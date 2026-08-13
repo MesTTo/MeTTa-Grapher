@@ -1,10 +1,8 @@
-"""Purpose: pettagrapher, MeTTa terms drawn, built on the petta library's
-public surface alone: a term renders as nested blocks (the reading
-MeTTaLingo's grapher proved for MeTTa structure), a space renders as its
-atoms stacked, a derivation renders as its proof tree with every call and
-equation visible, and every page is one self-contained HTML file with no
-external assets, served with any static server. dot() exports the same
-term as Graphviz source for the tools that speak it.
+"""Purpose: pettagrapher, MeTTa terms drawn through petta's public surface.
+Terms retain the nested block view, programs gain MeTTaLingo's connected
+node graph, traces animate calls and exits, spaces stack their atoms, and
+derivations show each proof step. Every page is self-contained. dot()
+exports Graphviz source for tools that speak it.
 Open Obligations:
   To Do: None
   Hacks: None
@@ -19,11 +17,18 @@ from typing import Any
 
 from petta.atoms import Atom, Expr, Gnd, Sym, Var
 
-__version__ = "0.1.0"
+from .anim import reduction_page
+from .color import role_of
+from .graph import graph_page, graph_svg
+
+__version__ = "0.2.0"
 
 __all__ = [
     "term_svg",
     "term_page",
+    "graph_svg",
+    "graph_page",
+    "reduction_page",
     "space_page",
     "derivation_page",
     "dot",
@@ -39,12 +44,19 @@ _LEAF_H = 22
 
 _STYLE = """
   svg.pg { font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-           font-size: 12px; }
-  .pg-expr { fill: #f5f7fa; stroke: #8a94a6; rx: 6; }
-  .pg-sym  { fill: #e8eef7; stroke: #5b7db1; rx: 4; }
-  .pg-var  { fill: #f3ecf9; stroke: #8f6bb1; rx: 4; }
-  .pg-gnd  { fill: #eaf5ee; stroke: #5f9d75; rx: 4; }
-  .pg-text { fill: #1d2433; }
+           font-size: 12px; background: #1b1d23; }
+  .pg-expr { stroke: #3d444d; rx: 6; }
+  .pg-sym  { fill: #21262d; stroke: #3d444d; rx: 4; }
+  .pg-var  { fill: #ffa657; stroke: #ffa657; rx: 4; }
+  .pg-gnd  { fill: #21262d; stroke: #3d444d; rx: 4; }
+  .pg-text { fill: #e6edf3; }
+  .pg-var + .pg-text { fill: #1b1d23; }
+  .pg-sym[data-role="operator"] + .pg-text,
+  .pg-sym[data-role="control"] + .pg-text { fill: #ff7b72; }
+  .pg-sym[data-role="spaceref"] + .pg-text { fill: #ffa657; }
+  .pg-sym[data-role="at"] + .pg-text { fill: #d2a8ff; }
+  .pg-gnd[data-role="number"] + .pg-text { fill: #79c0ff; }
+  .pg-gnd[data-role="string"] + .pg-text { fill: #a5d6ff; }
 """
 
 _PAGE = """<!doctype html>
@@ -53,13 +65,13 @@ _PAGE = """<!doctype html>
 <meta charset="utf-8">
 <title>{title}</title>
 <style>
-  body {{ background: #ffffff; color: #1d2433; margin: 2rem;
+  body {{ background: #0d1117; color: #e6edf3; margin: 2rem;
          font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }}
   h1 {{ font-size: 1.1rem; }}
   .pg-row {{ margin: 0.6rem 0; }}
   .pg-tree {{ list-style: none; padding-left: 1.2rem;
-              border-left: 1px solid #d5dbe4; }}
-  .pg-eq {{ color: #5b6472; font-size: 0.85rem; margin-left: 0.4rem; }}
+              border-left: 1px solid #3d444d; }}
+  .pg-eq {{ color: #9ca3af; font-size: 0.85rem; margin-left: 0.4rem; }}
   {style}
 </style>
 </head>
@@ -71,34 +83,38 @@ _PAGE = """<!doctype html>
 """
 
 
-def _label(atom: Atom) -> tuple[str, str]:
-    """The text and CSS class one leaf block shows."""
+def _label(atom: Atom) -> tuple[str, str, str]:
+    """The text, CSS class, and visual role one leaf block shows."""
     if isinstance(atom, Sym):
-        return str(atom), "pg-sym"
+        return str(atom), "pg-sym", role_of(str(atom))
     if isinstance(atom, Var):
-        return str(atom), "pg-var"
+        return str(atom), "pg-var", "variable"
     if isinstance(atom, Gnd):
-        return repr(atom.value) if isinstance(atom.value, str) else str(atom), "pg-gnd"
-    return str(atom), "pg-gnd"
+        text = repr(atom.value) if isinstance(atom.value, str) else str(atom)
+        return text, "pg-gnd", role_of(str(atom))
+    return str(atom), "pg-gnd", role_of(str(atom))
 
 
-def _block(atom: Atom) -> tuple[str, float, float]:
+def _block(atom: Atom, depth: int = 0) -> tuple[str, float, float]:
     """One atom as an SVG fragment positioned at its own origin, with its
     width and height, children nested left to right inside their holder."""
     if not isinstance(atom, Expr):
-        text, kind = _label(atom)
+        text, kind, role = _label(atom)
         width = max(len(text) * _CHAR + 2 * _PAD, 18)
         fragment = (
-            f'<rect class="{kind}" width="{width:.0f}" height="{_LEAF_H}"/>'
+            f'<rect class="{kind}" data-role="{role}" width="{width:.0f}" height="{_LEAF_H}"/>'
             f'<text class="pg-text" x="{_PAD}" y="{_LEAF_H - 7}">{html.escape(text)}</text>'
         )
         return fragment, width, _LEAF_H
-    parts = [_block(child) for child in atom.children]
+    parts = [_block(child, depth + 1) for child in atom.children]
     inner_w = sum(w for _, w, _ in parts) + _GAP * max(len(parts) - 1, 0)
     inner_h = max((h for _, _, h in parts), default=_LEAF_H)
     width = inner_w + 2 * _PAD
     height = inner_h + 2 * _PAD
-    pieces = [f'<rect class="pg-expr" width="{width:.0f}" height="{height:.0f}"/>']
+    fill = "#2b313b" if depth % 2 == 0 else "#21262d"
+    pieces = [
+        f'<rect class="pg-expr" fill="{fill}" width="{width:.0f}" height="{height:.0f}"/>'
+    ]
     x = _PAD
     for fragment, w, h in parts:
         y = _PAD + (inner_h - h) / 2
@@ -199,7 +215,7 @@ def dot(atom: Any, name: str = "term") -> str:
             for child in node.children:
                 lines.append(f"  {identity} -> {emit(child)};")
         else:
-            text, _ = _label(node)
+            text, _, _ = _label(node)
             escaped = text.replace("\\", "\\\\").replace('"', '\\"')
             lines.append(f'  {identity} [label="{escaped}"];')
         return identity

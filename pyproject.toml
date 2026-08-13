@@ -1,10 +1,10 @@
 [project]
 name = "pettagrapher"
-version = "0.1.0"
-description = "MeTTa terms, spaces and derivations drawn, on the petta library's public surface"
+version = "0.2.0"
+description = "MeTTa terms, graphs, reduction traces, spaces and derivations drawn through petta"
 readme = "README.md"
 requires-python = ">=3.10"
-dependencies = []
+dependencies = ["petta>=0.2.0"]
 
 [tool.setuptools.packages.find]
 include = ["pettagrapher*"]

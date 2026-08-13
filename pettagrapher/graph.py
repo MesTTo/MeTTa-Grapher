@@ -1,0 +1,617 @@
+"""Purpose: render PeTTa atoms as the static connected SVG graph from
+MeTTaLingo, including exact colors, shapes, layout, variable nets, edges,
+and direct MeTTa visualization directives in a self-contained page.
+Open Obligations:
+  To Do: None
+  Hacks: None
+  Future Enhancements: None
+"""
+
+from __future__ import annotations
+
+import html
+import math
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any
+
+from petta.atoms import Atom, Expr, Gnd, encode, parse
+
+from .color import (
+    ANSWER_COLOR,
+    CANVAS_BG,
+    DARK,
+    color_for,
+    heat_color,
+    lerp_color,
+    node_role,
+)
+from .layout import NODE_H, display_text, layout, node_width
+from .model import Graph, GraphNode, atom_to_graph
+from .variables import variable_links
+
+_GRAPH_STYLE = """
+.mg-svg { display: block; overflow: hidden; user-select: none;
+  font-family: ui-monospace, monospace; }
+.mg-edge { stroke-width: 1.6; }
+.mg-var-link { stroke: #ffa657; stroke-width: 1; stroke-dasharray: 3 4; opacity: 0.45; }
+.mg-node text { font-size: 12px; text-anchor: middle; dominant-baseline: central;
+  pointer-events: none; }
+.mg-node .box { stroke: #00000055; stroke-width: 1; }
+.mg-node .var { fill: none; stroke-width: 1.8; }
+.mg-sel { fill: none; stroke: #38bdf8; stroke-width: 1.5; }
+.mg-sel.primary { stroke: #f59e0b; }
+.mg-viz-hi { fill: none; stroke: #f2cc60; stroke-width: 2.5; }
+.mg-viz-label { font-size: 11px; fill: #f2cc60; text-anchor: middle;
+  dominant-baseline: central; }
+.mg-result { font-size: 11px; fill: #9ca3af; }
+.mg-result.error { fill: #f87171; }
+"""
+
+_PAGE_STYLE = """
+html, body { min-height: 100%; }
+body { margin: 0; padding: 24px; box-sizing: border-box; background: #0d1117;
+  color: #e6edf3; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+h1 { margin: 0 0 16px; font-size: 1.1rem; font-weight: 600; }
+.mg-frame { max-width: 100%; overflow: auto; }
+.mg-frame > svg { max-width: 100%; height: auto; }
+"""
+
+_NAMED_COLORS = {
+    "red": "#f85149",
+    "green": "#3fb950",
+    "blue": "#58a6ff",
+    "yellow": "#f2cc60",
+    "orange": "#ffa657",
+    "purple": "#d2a8ff",
+    "cyan": "#39c5cf",
+    "pink": "#f778ba",
+    "white": "#ffffff",
+    "black": "#0d1117",
+    "gray": "#8b949e",
+    "grey": "#8b949e",
+}
+_HEX_COLOR = re.compile(
+    r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+)
+
+
+@dataclass
+class _Overlay:
+    color: str | None = None
+    highlight: bool = False
+    label: str | None = None
+    size_scale: float | None = None
+    focused: bool = False
+
+
+@dataclass
+class _DirectiveResult:
+    overlays: dict[str, _Overlay]
+    focus: set[str]
+    background: str
+
+
+@dataclass
+class _StaticState:
+    selection: set[str]
+    primary: str | None
+    labels: dict[str, tuple[str, bool]]
+
+
+def _coerce_one(value: Any, where: str) -> Atom:
+    if isinstance(value, Atom):
+        return value
+    try:
+        return parse(value) if isinstance(value, str) else encode(value)
+    except Exception as error:
+        raise TypeError(f"{where} could not be converted to a petta Atom: {error}") from error
+
+
+def _coerce_atoms(values: Any, where: str = "atoms") -> list[Atom]:
+    if isinstance(values, (Atom, str)):
+        return [_coerce_one(values, where)]
+    if isinstance(values, (bytes, bytearray)):
+        raise TypeError(f"{where} must not be bytes")
+    try:
+        items = list(values)
+    except TypeError as error:
+        raise TypeError(
+            f"{where} must be an Atom, MeTTa source string, or iterable of atom-like values"
+        ) from error
+    return [_coerce_one(item, f"{where}[{index}]") for index, item in enumerate(items)]
+
+
+def _xml_visible(value: str) -> str:
+    pieces: list[str] = []
+    for character in value:
+        point = ord(character)
+        valid = (
+            character in "\t\n\r"
+            or 0x20 <= point <= 0xD7FF
+            or 0xE000 <= point <= 0xFFFD
+            or 0x10000 <= point <= 0x10FFFF
+        )
+        pieces.append(character if valid else f"\\u{point:04x}")
+    return "".join(pieces)
+
+
+def _text(value: str) -> str:
+    return html.escape(_xml_visible(value), quote=False)
+
+
+def _attr(value: str) -> str:
+    return html.escape(_xml_visible(value), quote=True)
+
+
+def _number(value: float) -> str:
+    if not math.isfinite(value):
+        raise ValueError(f"SVG coordinate must be finite, got {value!r}")
+    if abs(value - round(value)) < 1e-9:
+        return str(round(value))
+    return f"{value:.6f}".rstrip("0").rstrip(".")
+
+
+def _atom_value_text(atom: Atom) -> str:
+    return atom.value if isinstance(atom, Gnd) and isinstance(atom.value, str) else str(atom)
+
+
+def _color_value(atom: Atom, where: str) -> str:
+    source = _atom_value_text(atom)
+    named = _NAMED_COLORS.get(source.lower())
+    if named is not None:
+        return named
+    if _HEX_COLOR.fullmatch(source):
+        return source
+    raise ValueError(
+        f"{where} color must be a named grapher color or a valid CSS hex color, got {source!r}"
+    )
+
+
+def _finite_value(atom: Atom, where: str) -> float:
+    if isinstance(atom, Gnd) and isinstance(atom.value, bool):
+        raise ValueError(f"{where} must be a finite number, got {atom}")
+    try:
+        value = float(atom.value) if isinstance(atom, Gnd) else float(str(atom))
+    except (TypeError, ValueError) as error:
+        raise ValueError(f"{where} must be a finite number, got {atom}") from error
+    if not math.isfinite(value):
+        raise ValueError(f"{where} must be a finite number, got {atom}")
+    return value
+
+
+def _matches(graph: Graph, target: Atom) -> list[str]:
+    source = str(target)
+    matches: list[str] = []
+    for node in graph.nodes.values():
+        if node.name == source or graph.composed_text(node.id) == source:
+            matches.append(node.id)
+    return matches
+
+
+def _normalize(
+    values: list[tuple[str, float]], lower: float, upper: float
+) -> list[tuple[str, float]]:
+    if not values:
+        return []
+    minimum = min(value for _, value in values)
+    maximum = max(value for _, value in values)
+    span = maximum - minimum
+    return [
+        (
+            identity,
+            (lower + upper) / 2
+            if span == 0
+            else lower + ((value - minimum) / span) * (upper - lower),
+        )
+        for identity, value in values
+    ]
+
+
+def _merge_overlay(overlays: dict[str, _Overlay], identity: str, **changes: Any) -> None:
+    overlay = overlays.setdefault(identity, _Overlay())
+    for field, value in changes.items():
+        setattr(overlay, field, value)
+
+
+def _directives(graph: Graph, values: Any) -> _DirectiveResult:
+    if values is None:
+        return _DirectiveResult({}, set(), CANVAS_BG)
+    atoms = _coerce_atoms(values, "directives")
+    overlays: dict[str, _Overlay] = {}
+    focus: set[str] = set()
+    background = CANVAS_BG
+    sizes: list[tuple[str, float]] = []
+    shades: list[tuple[str, float]] = []
+
+    for index, directive in enumerate(atoms):
+        where = f"directives[{index}]"
+        if not isinstance(directive, Expr) or not directive.children:
+            raise ValueError(f"{where} must be a visualization directive expression")
+        items = directive.children
+        name = str(items[0])
+        if name == "background":
+            if len(items) != 2:
+                raise ValueError(f"{where} must have the form (background COLOR)")
+            background = _color_value(items[1], where)
+            continue
+        arity = 2 if name in ("highlight", "focus") else 3
+        if name not in ("color", "highlight", "focus", "label", "size", "shade"):
+            raise ValueError(f"{where} uses unsupported visualization directive {name!r}")
+        if len(items) != arity:
+            signature = (
+                f"({name} TARGET)"
+                if arity == 2
+                else f"({name} TARGET {'COLOR' if name == 'color' else 'VALUE'})"
+            )
+            raise ValueError(f"{where} must have the form {signature}")
+        targets = _matches(graph, items[1])
+        if not targets:
+            raise ValueError(f"{where} target {items[1]} matched no graph node")
+        if name == "color":
+            color = _color_value(items[2], where)
+            for identity in targets:
+                _merge_overlay(overlays, identity, color=color)
+        elif name == "highlight":
+            for identity in targets:
+                _merge_overlay(overlays, identity, highlight=True)
+        elif name == "focus":
+            focus.update(targets)
+            for identity in targets:
+                _merge_overlay(overlays, identity, focused=True)
+        elif name == "label":
+            label = _atom_value_text(items[2])
+            for identity in targets:
+                _merge_overlay(overlays, identity, label=label)
+        elif name == "size":
+            value = _finite_value(items[2], where)
+            sizes.extend((identity, value) for identity in targets)
+        else:
+            value = _finite_value(items[2], where)
+            shades.extend((identity, value) for identity in targets)
+
+    for identity, scale in _normalize(sizes, 0.8, 2):
+        _merge_overlay(overlays, identity, size_scale=scale)
+    for identity, amount in _normalize(shades, 0, 1):
+        _merge_overlay(overlays, identity, color=heat_color(amount))
+    return _DirectiveResult(overlays, focus, background)
+
+
+def _static_state(graph: Graph, selection: Any, labels: Any) -> _StaticState:
+    selected: set[str] = set()
+    primary: str | None = None
+    if selection is not None:
+        for index, target in enumerate(_coerce_atoms(selection, "selection")):
+            identities = _matches(graph, target)
+            if not identities:
+                raise ValueError(f"selection[{index}] target {target} matched no graph node")
+            if primary is None:
+                primary = identities[0]
+            selected.update(identities)
+
+    node_labels: dict[str, tuple[str, bool]] = {}
+    if labels is not None:
+        if not isinstance(labels, Mapping):
+            raise TypeError("labels must be a mapping from node targets to label text")
+        for index, (raw_target, raw_label) in enumerate(labels.items()):
+            target = _coerce_one(raw_target, f"labels target {index}")
+            identities = _matches(graph, target)
+            if not identities:
+                raise ValueError(f"labels target {target} matched no graph node")
+            if isinstance(raw_label, str):
+                label = raw_label
+                error = False
+            elif (
+                isinstance(raw_label, tuple)
+                and len(raw_label) == 2
+                and isinstance(raw_label[0], str)
+                and isinstance(raw_label[1], bool)
+            ):
+                label, error = raw_label
+            else:
+                raise TypeError(
+                    f"labels value {index} must be text or a (text, error_bool) tuple"
+                )
+            for identity in identities:
+                node_labels[identity] = (label, error)
+    return _StaticState(selected, primary, node_labels)
+
+
+def _blend_edge(
+    first: GraphNode,
+    second: GraphNode,
+    first_color: str,
+    second_color: str,
+) -> list[str]:
+    pieces: list[str] = []
+    segments = 8
+    for index in range(segments):
+        start = index / segments
+        end = (index + 1) / segments
+
+        def blend(left: float, right: float, amount: float) -> float:
+            return left + (right - left) * amount
+
+        pieces.append(
+            '<line class="mg-edge" '
+            f'x1="{_number(blend(first.x, second.x, start))}" '
+            f'y1="{_number(blend(first.y, second.y, start))}" '
+            f'x2="{_number(blend(first.x, second.x, end))}" '
+            f'y2="{_number(blend(first.y, second.y, end))}" '
+            f'stroke="{lerp_color(first_color, second_color, (index + 0.5) / segments)}"/>'
+        )
+    return pieces
+
+
+def _shape(node: GraphNode, width: float, fill: str) -> str:
+    half_width = width / 2
+    half_height = NODE_H / 2
+    role = node_role(node)
+    if role in ("operator", "control"):
+        points = (
+            f"0,{_number(-half_height)} {_number(half_width)},0 "
+            f"0,{_number(half_height)} {_number(-half_width)},0"
+        )
+        return f'<polygon class="box" points="{points}" fill="{fill}"/>'
+    if role == "variable":
+        return (
+            '<ellipse class="var" cx="0" cy="0" '
+            f'rx="{_number(half_width)}" ry="{_number(half_height)}" stroke="{fill}"/>'
+        )
+    if role in ("number", "string"):
+        radius = half_height
+    elif role == "boolean":
+        radius = 3
+    elif role == "list":
+        points = " ".join(
+            (
+                f"{_number(-half_width + 7)},{_number(-half_height)}",
+                f"{_number(half_width - 7)},{_number(-half_height)}",
+                f"{_number(half_width)},0",
+                f"{_number(half_width - 7)},{_number(half_height)}",
+                f"{_number(-half_width + 7)},{_number(half_height)}",
+                f"{_number(-half_width)},0",
+            )
+        )
+        return f'<polygon class="box" points="{points}" fill="{fill}"/>'
+    else:
+        radius = 5
+    return (
+        f'<rect class="box" x="{_number(-half_width)}" y="{_number(-half_height)}" '
+        f'width="{_number(width)}" height="{NODE_H}" rx="{_number(radius)}" fill="{fill}"/>'
+    )
+
+
+def _bounds(
+    graph: Graph,
+    overlays: Mapping[str, _Overlay],
+    focus: set[str],
+) -> tuple[float, float, float, float]:
+    nodes = [graph.nodes[identity] for identity in focus] if focus else list(graph.nodes.values())
+    if not nodes:
+        return 0, 0, 96, 96
+    if focus:
+        minimum_x = min(node.x for node in nodes) - 80
+        maximum_x = max(node.x for node in nodes) + 80
+        minimum_y = min(node.y for node in nodes) - 60
+        maximum_y = max(node.y for node in nodes) + 60
+        return minimum_x, minimum_y, maximum_x - minimum_x, maximum_y - minimum_y
+    minimum_x = math.inf
+    minimum_y = math.inf
+    maximum_x = -math.inf
+    maximum_y = -math.inf
+    for node in nodes:
+        scale = overlays.get(node.id, _Overlay()).size_scale or 1
+        half_width = node_width(node) * scale / 2
+        half_height = NODE_H * scale / 2
+        minimum_x = min(minimum_x, node.x - half_width)
+        maximum_x = max(maximum_x, node.x + half_width)
+        minimum_y = min(minimum_y, node.y - half_height)
+        maximum_y = max(maximum_y, node.y + half_height)
+    padding_x = 36
+    padding_y = 36
+    return (
+        minimum_x - padding_x,
+        minimum_y - padding_y,
+        maximum_x - minimum_x + padding_x * 2,
+        maximum_y - minimum_y + padding_y * 2,
+    )
+
+
+def _render_graph(
+    graph: Graph,
+    directives: _DirectiveResult,
+    state: _StaticState,
+) -> str:
+    overlays = directives.overlays
+    if any(overlay.size_scale is not None for overlay in overlays.values()):
+        layout(graph, scale_of=lambda node: overlays.get(node.id, _Overlay()).size_scale or 1)
+    view_x, view_y, view_width, view_height = _bounds(graph, overlays, directives.focus)
+    width = max(1, math.ceil(view_width))
+    height = max(1, math.ceil(view_height))
+    parts = [
+        '<svg class="mg-svg" xmlns="http://www.w3.org/2000/svg" ',
+        f'width="{width}" height="{height}" ',
+        f'viewBox="{_number(view_x)} {_number(view_y)} {_number(view_width)} {_number(view_height)}" ',
+        f'data-background="{directives.background}">',
+        f"<style>{_GRAPH_STYLE}</style>",
+        f'<rect class="mg-canvas" x="{_number(view_x)}" y="{_number(view_y)}" '
+        f'width="{_number(view_width)}" height="{_number(view_height)}" '
+        f'fill="{directives.background}"/>',
+        '<g class="mg-edges">',
+    ]
+    for parent in graph.nodes.values():
+        parent_fill = color_for(parent).fill
+        for child_id in graph.children_of(parent.id):
+            child = graph.nodes[child_id]
+            child_fill = color_for(child).fill
+            parts.extend(_blend_edge(parent, child, parent_fill, child_fill))
+    for first_id, second_id in variable_links(graph):
+        first = graph.nodes[first_id]
+        second = graph.nodes[second_id]
+        parts.append(
+            '<line class="mg-var-link" '
+            f'x1="{_number(first.x)}" y1="{_number(first.y)}" '
+            f'x2="{_number(second.x)}" y2="{_number(second.y)}"/>'
+        )
+    parts.append('</g><g class="mg-nodes">')
+    for node in graph.nodes.values():
+        overlay = overlays.get(node.id, _Overlay())
+        width_for_node = node_width(node)
+        base_color = color_for(node)
+        transform = f"translate({_number(node.x)} {_number(node.y)})"
+        if overlay.size_scale is not None:
+            transform += f" scale({overlay.size_scale:.3f})"
+        focus_attr = ' data-focused="true"' if overlay.focused else ""
+        parts.append(
+            f'<g class="mg-node" data-id="{_attr(node.id)}" data-name="{_attr(node.name)}"'
+            f'{focus_attr} transform="{transform}">'
+        )
+        if node.id in state.selection:
+            selection_class = "mg-sel primary" if node.id == state.primary else "mg-sel"
+            parts.append(
+                f'<rect class="{selection_class}" x="{_number(-width_for_node / 2 - 3)}" y="-14" '
+                f'width="{width_for_node + 6}" height="28" rx="7"/>'
+            )
+        if overlay.highlight:
+            parts.append(
+                f'<rect class="mg-viz-hi" x="{_number(-width_for_node / 2 - 5)}" y="-16" '
+                f'width="{width_for_node + 10}" height="32" rx="9"/>'
+            )
+        parts.append(_shape(node, width_for_node, overlay.color or base_color.fill))
+        parts.append(f'<text x="0" y="0" fill="{base_color.text}">{_text(display_text(node))}</text>')
+        if overlay.label:
+            parts.append(f'<text class="mg-viz-label" x="0" y="-21">{_text(overlay.label)}</text>')
+        result = state.labels.get(node.id)
+        if result is not None and result[0]:
+            label_class = "mg-result error" if result[1] else "mg-result"
+            parts.append(
+                f'<text class="{label_class}" x="0" y="24">{_text(result[0])}</text>'
+            )
+        parts.append("</g>")
+    parts.append("</g></svg>")
+    return "".join(parts)
+
+
+def graph_svg(
+    atoms: Any,
+    *,
+    directives: Any = None,
+    selection: Any = None,
+    labels: Mapping[Any, str | tuple[str, bool]] | None = None,
+) -> str:
+    """Draw atoms as the MeTTaLingo connected node graph.
+
+    ``directives`` accepts atoms such as ``(color if red)``,
+    ``(highlight if)``, ``(focus (fact 5))``, and ``(size $n 4)``.
+    """
+    graph = atom_to_graph(_coerce_atoms(atoms))
+    return _render_graph(
+        graph,
+        _directives(graph, directives),
+        _static_state(graph, selection, labels),
+    )
+
+
+def graph_page(
+    atoms: Any,
+    title: str = "graph",
+    *,
+    directives: Any = None,
+    selection: Any = None,
+    labels: Mapping[Any, str | tuple[str, bool]] | None = None,
+) -> str:
+    """Draw atoms as one self-contained dark HTML graph page."""
+    if not isinstance(title, str):
+        raise TypeError(f"title must be str, got {type(title).__name__}")
+    svg = graph_svg(atoms, directives=directives, selection=selection, labels=labels)
+    return (
+        "<!doctype html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n"
+        f"<title>{html.escape(title)}</title>\n<style>{_PAGE_STYLE}</style>\n"
+        "</head>\n<body>\n"
+        f"<h1>{html.escape(title)}</h1>\n<div class=\"mg-frame\">{svg}</div>\n"
+        "</body>\n</html>\n"
+    )
+
+
+def trace_frame(atom: Atom, *, answer: bool, active: bool) -> dict[str, Any]:
+    """Flatten one trace atom to JSON-ready keyed graph slots."""
+    graph = atom_to_graph([atom])
+    keys = graph.path_keys()
+    heads = graph.heads()
+    answer_head = heads[0].id if answer and heads else None
+    active_head = heads[0].id if active and heads else None
+    nodes: list[dict[str, Any]] = []
+    for node in graph.nodes.values():
+        color = color_for(node)
+        is_answer = node.id == answer_head
+        nodes.append(
+            {
+                "key": keys[node.id],
+                "leaf": not graph.children_of(node.id),
+                "x": node.x,
+                "y": node.y,
+                "name": node.name,
+                "kind": node.kind,
+                "role": node_role(node),
+                "width": node_width(node),
+                "text": display_text(node),
+                "fill": ANSWER_COLOR if is_answer else color.fill,
+                "textColor": DARK if is_answer else color.text,
+                "hollow": node_role(node) == "variable",
+                "active": node.id == active_head,
+                "control": node_role(node) == "control",
+                "label": "answer" if is_answer else "",
+            }
+        )
+    edges: list[dict[str, Any]] = []
+    for parent in graph.nodes.values():
+        parent_key = keys[parent.id]
+        parent_color = color_for(parent).fill
+        for child_id in graph.children_of(parent.id):
+            child = graph.nodes[child_id]
+            child_key = keys[child.id]
+            edges.append(
+                {
+                    "key": f"{parent_key}>{child_key}",
+                    "a": parent_key,
+                    "b": child_key,
+                    "colorA": parent_color,
+                    "colorB": color_for(child).fill,
+                }
+            )
+    for first_id, second_id in variable_links(graph):
+        first_key = keys[first_id]
+        second_key = keys[second_id]
+        edges.append(
+            {
+                "key": f"v:{first_key}:{second_key}",
+                "a": first_key,
+                "b": second_key,
+                "colorA": "",
+                "colorB": "",
+            }
+        )
+    return {
+        "nodes": nodes,
+        "edges": edges,
+        "viewport": _fit_viewport(graph),
+    }
+
+
+def _fit_viewport(graph: Graph) -> dict[str, float]:
+    if not graph.nodes:
+        return {"scale": 1, "panX": 400, "panY": 220}
+    minimum_x = min(node.x - node_width(node) / 2 for node in graph.nodes.values())
+    maximum_x = max(node.x + node_width(node) / 2 for node in graph.nodes.values())
+    minimum_y = min(node.y - NODE_H / 2 for node in graph.nodes.values())
+    maximum_y = max(node.y + NODE_H / 2 for node in graph.nodes.values())
+    width = maximum_x - minimum_x
+    height = maximum_y - minimum_y
+    scale = min(1.5, 704 / width, 344 / height)
+    return {
+        "scale": scale,
+        "panX": (800 - (minimum_x + maximum_x) * scale) / 2,
+        "panY": (440 - (minimum_y + maximum_y) * scale) / 2,
+    }
