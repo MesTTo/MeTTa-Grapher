@@ -1,0 +1,67 @@
+"""Purpose: the drawn output, verified structurally: blocks nest as terms
+do, labels survive escaping, pages are self-contained, derivations render
+their steps, and the Graphviz export parses as a digraph.
+Open Obligations:
+  To Do: None
+  Hacks: None
+  Future Enhancements: None
+"""
+
+import pytest
+
+import pettagrapher as pg
+from petta import S, V, expr
+
+
+@pytest.fixture()
+def m(metta):
+    with metta.fresh_space() as space:
+        yield space
+
+
+def test_terms_render_as_nested_blocks():
+    svg = pg.term_svg(expr(S.likes, S.cat, 9))
+    assert svg.count("<svg") == 1 and svg.count("</svg>") == 1
+    assert 'class="pg-expr"' in svg          # the holder
+    assert svg.count('class="pg-sym"') == 2  # likes, cat
+    assert svg.count('class="pg-gnd"') == 1  # 9
+    assert ">likes<" in svg and ">9<" in svg
+    nested = pg.term_svg(expr(S.a, expr(S.b, V.x)))
+    assert nested.count('class="pg-expr"') == 2
+    assert ">$x<" in nested and 'class="pg-var"' in nested
+
+
+def test_labels_escape_and_strings_stay_quoted():
+    svg = pg.term_svg(expr(S["<html>"], "a&b"))
+    assert "&lt;html&gt;" in svg and "&amp;" in svg
+    assert "&#x27;a&amp;b&#x27;" in svg  # the grounded string shows quoted
+
+
+def test_space_page_lists_every_atom(m):
+    m.add(S.edge(S.a, S.b), S.edge(S.b, S.c))
+    page = pg.space_page(m)
+    assert page.count('class="pg-row"') == 2
+    assert page.startswith("<!doctype html>")
+    assert "http" not in page.split("xmlns")[0]  # no external assets
+
+
+def test_derivation_page_shows_the_proof(m):
+    m.run("(= (double $n) (* 2 $n))")
+    page = pg.derivation_page(m, "(double 4)")
+    assert "proof 1" in page
+    assert ">double<" in page and ">8<" in page
+    assert "by" in page  # the firing equation is named
+
+
+def test_dot_exports_a_digraph():
+    source = pg.dot(expr(S.likes, S.cat, expr(S.of, V.x)))
+    assert source.startswith("digraph term {")
+    assert source.rstrip().endswith("}")
+    assert source.count("->") == 5  # two children + nested holder's two
+    assert 'label="likes"' in source and 'label="$x"' in source
+
+
+def test_save_round_trips(tmp_path):
+    path = pg.save(pg.term_page(expr(S.ok)), str(tmp_path / "t.html"))
+    assert (tmp_path / "t.html").read_text().startswith("<!doctype html>")
+    assert path.endswith("t.html")

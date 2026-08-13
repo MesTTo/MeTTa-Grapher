@@ -1,0 +1,13 @@
+[project]
+name = "pettagrapher"
+version = "0.1.0"
+description = "MeTTa terms, spaces and derivations drawn, on the petta library's public surface"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[tool.setuptools.packages.find]
+include = ["pettagrapher*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
