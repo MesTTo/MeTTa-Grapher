@@ -933,7 +933,10 @@ function stopTrace() {
 function exportGif() {
   if (tracePanel.classList.contains("pe-hidden")) { fail("Start a reduction before exporting a GIF"); return; }
   const button = tracePanel.contentDocument?.getElementById("mg-export");
-  if (!(button instanceof HTMLButtonElement)) { fail("The reduction player is not ready for GIF export"); return; }
+  if (button === null || button === undefined || button.tagName !== "BUTTON") {
+    fail("The reduction player is not ready for GIF export");
+    return;
+  }
   button.click();
 }
 
