@@ -1,4 +1,4 @@
-"""Purpose: test bootstrap for the pettorch repository. Locates the petta
+"""Purpose: test bootstrap for the pettagrapher repository. Locates the petta
 library and the PeTTa runtime in a sibling checkout (or through the
 PETTA_PYTHON and PETTA_PATH environment variables) and provides the same
 `metta` fixture the library's own suite uses.
