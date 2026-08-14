@@ -53,6 +53,15 @@ def test_derivation_page_shows_the_proof(m):
     assert "by" in page  # the firing equation is named
 
 
+def test_derivation_page_normalizes_engine_variables_deterministically(m):
+    with m.fresh_space() as space:
+        space.run("(= (pg-proof-stable $x) (+ $x $x))")
+        first = pg.derivation_page(space, "(pg-proof-stable 3)")
+        second = pg.derivation_page(space, "(pg-proof-stable 3)")
+    assert first == second
+    assert "$_0" in first
+
+
 def test_dot_exports_a_digraph():
     source = pg.dot(expr(S.likes, S.cat, expr(S.of, V.x)))
     assert source.startswith("digraph term {")

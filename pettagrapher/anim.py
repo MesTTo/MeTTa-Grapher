@@ -15,6 +15,7 @@ from typing import Any
 
 from petta.atoms import Atom
 
+from .canonical import canonical_atom
 from .color import ANSWER_COLOR, CANVAS_BG, RUNNING_BG
 from .gif import (
     DEFAULT_HOLD_MS,
@@ -812,13 +813,15 @@ def trace_payload(
             raise ValueError(f"trace event {index} call must not carry an answer")
         if kind == "exit" and not isinstance(answer, Atom):
             raise TypeError(f"trace event {index} exit answer must be a petta Atom")
-        shown = answer if kind == "exit" else term
+        stable_term = canonical_atom(term)
+        stable_answer = canonical_atom(answer) if answer is not None else None
+        shown = stable_answer if kind == "exit" else stable_term
         event_records.append(
             {
                 "depth": depth,
                 "kind": kind,
-                "term": str(term),
-                "answer": str(answer) if answer is not None else None,
+                "term": str(stable_term),
+                "answer": str(stable_answer) if stable_answer is not None else None,
             }
         )
         frames.append(trace_frame(shown, answer=kind == "exit", active=kind == "call"))

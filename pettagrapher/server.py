@@ -25,6 +25,7 @@ from petta.atoms import Expr, Sym
 from petta.trace import TraceEvent
 
 from .anim import trace_payload
+from .canonical import canonical_atom
 from .completions import known_symbols
 from .editor import editor_page
 from .serialize import TopForm, parse_program_tops
@@ -128,8 +129,8 @@ def _evaluate(m: Any, source: str) -> dict[str, Any]:
             else []
         )
     return {
-        "answers": [str(answer) for group in groups for answer in group],
-        "groups": [[str(answer) for answer in group] for group in groups],
+        "answers": [str(canonical_atom(answer)) for group in groups for answer in group],
+        "groups": [[str(canonical_atom(answer)) for answer in group] for group in groups],
         "queries": [str(form.atom) for form in queries],
     }
 
