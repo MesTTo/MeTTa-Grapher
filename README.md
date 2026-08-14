@@ -113,7 +113,10 @@ The server enumerates the directive space and returns its canonical sources
 in lexical order plus a SHA-256 version of that list. A changed
 version replaces the current visual overlays. Targets match a node name or
 an exact composed subterm. Removing an atom removes its overlay on the next
-poll. An unsupported directive or invalid size is an error. The browser
+poll. Raw `size` values are min-max normalized across all matches to the
+range 0.8 through 2. A single value uses the midpoint 1.4, and the graph is
+laid out again with the scaled widths. `focus` frames all matching nodes.
+An unsupported directive or invalid size is an error. The browser
 stops the directive watch and shows that error instead of ignoring it.
 
 Source can also carry a `(style ...)` block or an explicit
