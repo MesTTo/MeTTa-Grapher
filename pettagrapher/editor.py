@@ -14,9 +14,12 @@ import html
 from collections.abc import Iterable
 from typing import Any
 
+from petta.atoms import Expr, Sym
+
 from .anim import reduction_template, trace_payload
 from .completions import STDLIB
-from .serialize import from_source, parse_program, to_json
+from .model import Graph, atom_to_graph
+from .serialize import parse_program, to_json
 
 _EDITOR_STYLE = r"""
 :root { color-scheme: dark; --bg: #0d1117; --panel: #161b22; --line: #30363d;
@@ -142,6 +145,8 @@ const state = {
   edit: null,
   completionIndex: 0,
   directives: [],
+  sourceDirectives: [...payload.sourceDirectives],
+  remoteDirectives: [...payload.directives],
   overlays: new Map(),
   results: new Map(),
   blockScale: 1,
@@ -345,8 +350,30 @@ function graphToAtoms() {
   return heads().map((head) => graphNodeToAtom(head.id)).filter((atom) => atom !== null);
 }
 
-function graphToSource() {
+function programSource() {
   return graphToAtoms().map(atomSource).join("\n");
+}
+
+function graphToSource() {
+  const program = programSource();
+  if (state.sourceDirectives.length === 0) return program;
+  const style = `(style\n${state.sourceDirectives.map((source) => `  ${source}`).join("\n")}\n)`;
+  return program === "" ? style : `${program}\n\n${style}`;
+}
+
+function parseEditorSource(source) {
+  const content = [];
+  const directives = [];
+  for (const atom of parseProgram(source)) {
+    if (atom.kind === "expr" && atom.children[0]?.kind === "atom" && atom.children[0].text === "style") {
+      directives.push(...atom.children.slice(1).map(atomSource));
+    } else if (atom.kind === "expr" && atom.children.length === 3
+        && atom.children[0]?.kind === "atom" && atom.children[0].text === "add-atom"
+        && atom.children[1]?.kind === "atom" && atom.children[1].text === "&grapher") {
+      directives.push(atomSource(atom.children[2]));
+    } else content.push(atom);
+  }
+  return { content, directives };
 }
 
 function widthFor(node) {
@@ -545,7 +572,7 @@ function syncSource() {
 
 function changed(message) {
   state.results.clear();
-  applyDirectives(state.directives, false, false);
+  applyDirectives([...state.sourceDirectives, ...state.remoteDirectives], false, false);
   syncSource();
   renderGraph();
   if (state.view === "blocks") renderBlocks();
@@ -553,8 +580,9 @@ function changed(message) {
 }
 
 function replaceFromSource(source, message = "Loaded source") {
-  const atoms = parseProgram(source);
-  state.graph = atomsToGraph(atoms);
+  const parsed = parseEditorSource(source);
+  state.graph = atomsToGraph(parsed.content);
+  state.sourceDirectives = parsed.directives;
   state.selected.clear();
   state.blockPath = null;
   resetCounter();
@@ -887,6 +915,12 @@ function applyDirectives(sources, focus = true, relayout = true) {
   renderGraph();
 }
 
+function setEditorDirectives(sources) {
+  if (!Array.isArray(sources)) throw new TypeError("directives must be an array of MeTTa source strings");
+  state.remoteDirectives = [...sources];
+  applyDirectives([...state.sourceDirectives, ...state.remoteDirectives]);
+}
+
 function setView(view) {
   if (view !== "graph" && view !== "blocks") throw new Error(`unknown editor view ${view}`);
   state.view = view;
@@ -954,7 +988,7 @@ async function play() {
   try {
     if (payload.apiBase !== null) {
       inform("Running on the local PeTTa engine");
-      const response = await api("/api/trace", { source: graphToSource() });
+      const response = await api("/api/trace", { source: programSource() });
       showTrace(response.trace);
       return;
     }
@@ -972,7 +1006,7 @@ async function evaluate() {
   if (payload.apiBase === null) { fail("Evaluation needs python -m pettagrapher serve."); return; }
   try {
     inform("Running on the local PeTTa engine");
-    const response = await api("/api/evaluate", { source: graphToSource() });
+    const response = await api("/api/evaluate", { source: programSource() });
     state.results.clear();
     const graphHeads = heads();
     const used = new Set();
@@ -1048,7 +1082,8 @@ async function pollDirectives() {
     const response = await api("/api/directives", {});
     if (response.version !== state.directiveVersion) {
       state.directiveVersion = response.version;
-      applyDirectives(response.directives);
+      state.remoteDirectives = [...response.directives];
+      applyDirectives([...state.sourceDirectives, ...state.remoteDirectives]);
       inform(`Applied ${response.directives.length} grapher directives`);
     }
   } catch (error) {
@@ -1282,7 +1317,7 @@ const editorApi = Object.freeze({
   fit: fitGraph,
   setBlockPalette,
   completionsFor,
-  applyDirectives,
+  applyDirectives: setEditorDirectives,
   play,
   evaluate,
 });
@@ -1293,8 +1328,17 @@ const fluent = {
   load(source) { replaceFromSource(source); return fluent; },
   atoms(atoms) {
     if (!Array.isArray(atoms)) throw new TypeError("atoms must be an array");
-    const parsed = atoms.flatMap((atom) => typeof atom === "string" ? parseProgram(atom) : [structuredClone(atom)]);
-    state.graph = atomsToGraph(parsed); resetCounter(); changed("Loaded atoms"); return fluent;
+    const parsed = atoms.flatMap((atom) => {
+      if (typeof atom === "string") return parseProgram(atom);
+      if (atom !== null && typeof atom === "object" && (atom.kind === "atom" || atom.kind === "expr")) {
+        return [structuredClone(atom)];
+      }
+      if (atom !== null && atom !== undefined && typeof atom.toString === "function") {
+        return parseProgram(atom.toString());
+      }
+      throw new TypeError("each atom must be MeTTa source, an editor AST, or an object with toString()");
+    });
+    state.graph = atomsToGraph(parsed); state.sourceDirectives = []; resetCounter(); changed("Loaded atoms"); return fluent;
   },
   graph() { setView("graph"); return fluent; },
   blocks() { setView("blocks"); return fluent; },
@@ -1325,7 +1369,7 @@ window.grapher = (target = document.querySelector(".pe-shell")) => {
 resetCounter();
 syncSource();
 setBlockPalette(payload.palette);
-applyDirectives(payload.directives);
+applyDirectives([...state.sourceDirectives, ...state.remoteDirectives]);
 setView(payload.initialView);
 window.requestAnimationFrame(fitGraph);
 if (payload.apiBase !== null) state.pollId = window.setInterval(() => { void pollDirectives(); }, 400);
@@ -1432,6 +1476,31 @@ def _directive_sources(directives: Any) -> list[str]:
     return [str(value) for value in values]
 
 
+def _editor_program(source: str) -> tuple[Graph, list[str]]:
+    content = []
+    directives: list[str] = []
+    for atom in parse_program(source):
+        if (
+            isinstance(atom, Expr)
+            and atom.children
+            and isinstance(atom.children[0], Sym)
+            and str(atom.children[0]) == "style"
+        ):
+            directives.extend(str(child) for child in atom.children[1:])
+        elif (
+            isinstance(atom, Expr)
+            and len(atom.children) == 3
+            and isinstance(atom.children[0], Sym)
+            and str(atom.children[0]) == "add-atom"
+            and isinstance(atom.children[1], Sym)
+            and str(atom.children[1]) == "&grapher"
+        ):
+            directives.append(str(atom.children[2]))
+        else:
+            content.append(atom)
+    return atom_to_graph(content), directives
+
+
 def editor_page(
     source: str = "",
     title: str = "MeTTa editor",
@@ -1470,7 +1539,7 @@ def editor_page(
         palette = dict(palette)
     else:
         raise TypeError("palette must be site, teal, or a custom mapping")
-    graph = from_source(source)
+    graph, source_directives = _editor_program(source)
     embedded = None if trace is None else trace_payload(trace, autoplay=autoplay, loop=loop)
     payload = {
         "graph": to_json(graph),
@@ -1478,6 +1547,7 @@ def editor_page(
         "apiBase": "" if served else None,
         "knownNames": sorted(set(_strings(known_names, "known_names"))),
         "directives": _directive_sources(directives),
+        "sourceDirectives": source_directives,
         "initialView": view,
         "palette": palette,
         "stdlib": list(STDLIB),

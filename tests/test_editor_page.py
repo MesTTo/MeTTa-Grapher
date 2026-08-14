@@ -66,6 +66,7 @@ def test_editor_page_contains_each_structural_editor_operation_and_fluent_dsl():
         "state.results.set",
         "window.pettagrapherEditor",
         "window.grapher",
+        "an object with toString()",
         "dragstart",
         "pointerdown",
         "dblclick",
@@ -139,3 +140,18 @@ def test_editor_page_accepts_all_live_directive_forms():
         "(focus (f 1))",
         "(size f 2)",
     ]
+
+
+def test_editor_source_round_trips_style_blocks_without_drawing_them():
+    page = pg.editor_page(
+        "(f 1)\n(style (color f red) (highlight f))\n"
+        "(add-atom &grapher (size f 2))"
+    )
+    data = _payload(page)
+    assert pg.to_source(pg.from_json(data["graph"])) == "(f 1)"
+    assert data["sourceDirectives"] == [
+        "(color f red)",
+        "(highlight f)",
+        "(size f 2)",
+    ]
+    assert "function parseEditorSource" in page

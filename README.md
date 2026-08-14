@@ -116,6 +116,12 @@ an exact composed subterm. Removing an atom removes its overlay on the next
 poll. An unsupported directive or invalid size is an error. The browser
 stops the directive watch and shows that error instead of ignoring it.
 
+Source can also carry a `(style ...)` block or an explicit
+`(add-atom &grapher DIRECTIVE)` form. The editor removes those forms from
+the node graph, applies their bare directives, and writes them back as one
+canonical `(style ...)` block when it serializes source. Served-space
+directives remain external and are not written into the program.
+
 ## Draw a program
 
 `graph_page()` accepts one atom or an iterable of atoms. Its `directives`
