@@ -117,4 +117,3 @@ def test_coordinates_and_unknown_moves_hard_error():
         graph.move(node.id, float("nan"), 0)
     with pytest.raises(KeyError, match="missing"):
         graph.move("missing", 0, 0)
-

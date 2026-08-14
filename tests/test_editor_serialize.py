@@ -91,4 +91,3 @@ def test_property_atom_graph_serialize_petta_parse_identity(atom):
     assert reparsed == atom
     assert graph_to_atoms(from_json(to_json(graph))) == [atom]
     assert graph_to_atoms(from_source(source)) == [atom]
-
