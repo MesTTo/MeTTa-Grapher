@@ -703,6 +703,7 @@ async function exportGif() {
   exportButton.disabled = true;
   status.textContent = "Rendering GIF frames";
   try {
+    if (document.fonts !== undefined) await document.fonts.ready;
     const encoder = globalThis.PETTAGRAPHER_GIFENC;
     if (encoder === undefined) throw new Error("the inline gifenc encoder did not load");
     const gif = encoder.GIFEncoder();
