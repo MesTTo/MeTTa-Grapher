@@ -35,7 +35,7 @@ from .serialize import (
 from .server import EditorServer, serve
 from .viewport import Viewport, initial_viewport, pan, to_screen, to_world, zoom_at
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 __all__ = [
     "EditorServer",

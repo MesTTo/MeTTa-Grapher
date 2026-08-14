@@ -1,7 +1,7 @@
 [project]
 name = "pettagrapher"
-version = "0.2.0"
-description = "MeTTa terms, graphs, reduction traces, spaces and derivations drawn through petta"
+version = "0.3.0"
+description = "Edit and draw MeTTa graphs, blocks, reductions, spaces, and derivations through petta"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = ["petta>=0.2.0"]

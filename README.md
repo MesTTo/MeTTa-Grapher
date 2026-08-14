@@ -1,14 +1,105 @@
 # pettagrapher
 
-MeTTa structure, drawn through the `petta` library's public surface. A
-program renders as the connected node graph from MeTTaLingo, with its
-dark palette, math glyphs, semantic shapes, tidy layout, and variable
-nets. A term can still render as nested blocks. Spaces stack their atoms,
-and derivations show every call, answer, and firing equation.
+MeTTa structure, editing, and reductions through the `petta` library's
+public surface. A program can be edited as the connected node graph from
+MeTTaLingo or as nested blocks. Both views read and write the same atom
+graph. Static pages retain the dark palette, math glyphs, semantic shapes,
+tidy layout, and variable nets. Spaces stack their atoms, and derivations
+show every call, answer, and firing equation.
 
 Every page is one self-contained HTML file. There are no scripts, fonts,
 images, or stylesheets to fetch. `dot()` exports Graphviz source for tools
 that speak it.
+
+## Edit a program
+
+`editor_page()` writes the graph, source parser, serializer, block editor,
+completion finder, viewport controls, reduction player, and GIF encoder
+into one HTML file.
+
+    import pettagrapher as pg
+
+    source = """(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))
+    (fact 5)"""
+    pg.save(pg.editor_page(source), "editor.html")
+
+The Graph view supports node dragging, connector dragging, selection,
+adding and deleting nodes, double-click text editing, completion choices,
+rubber-band selection, panning, cursor-centered zoom, tidy layout, and
+fit. Double-click an input port to disconnect its incoming edges. The
+Blocks view supports leaf editing, insertion, deletion, keyboard movement,
+and drag reordering. Applying the source text rebuilds the same graph.
+Saving source downloads one canonical MeTTa form per graph head.
+
+An offline editor still performs every editing and serialization operation.
+Pass trace events to embed a reduction that it can play without a server.
+
+    events = m.trace("!(fact 5)")
+    page = pg.editor_page(source, trace=events, autoplay=False, loop=True)
+
+PeTTa uses SWI-Prolog, so its evaluator cannot run in the browser. Pressing
+Play or Evaluate in an offline page reports that evaluation needs
+`python -m pettagrapher serve`. It does not substitute a JavaScript
+interpreter or return an estimated result.
+
+## Serve the real evaluator
+
+`serve()` binds to loopback, serves the editor, and answers its same-origin
+evaluate, trace, and directive requests with the supplied PeTTa instance.
+
+    from petta import MeTTa
+    import pettagrapher as pg
+
+    m = MeTTa()
+    m.run("(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))")
+    server = pg.serve(m, "(fact 5)", loop=True)
+    print(server.url)
+    input("Press Enter to stop\n")
+    server.close()
+
+The command-line form reads an optional source file and blocks until
+Ctrl-C.
+
+    python -m pettagrapher serve program.metta --port 8765 --loop
+
+All engine calls run on one persistent PeTTa worker thread. Each evaluation
+gets a fresh scratch space seeded with the atoms currently stored in `m`.
+The edited program is loaded into that scratch. Explicit `!` forms are
+queries when an API client supplies them. The graph editor serializes no
+query markers, so its last top-level form is the query and the preceding
+forms are the program. The scratch is dropped after the request, including
+any evaluation side effects. The base instance is never changed by an
+editor request.
+
+PeTTa's trace records compiled MeTTa function calls. A query handled wholly
+by a grounded builtin can therefore return no trace events. The server then
+runs that query once in another discarded scratch and emits a call and exit
+boundary around the real answer. The trace response marks that case with
+`syntheticBoundary: true`. No internal builtin steps are claimed.
+
+The server accepts `127.0.0.1` or `localhost` only. It does not provide a
+remote deployment or an authentication mode.
+
+## Live editor directives
+
+The served editor watches a second space, `&grapher` by default. Put the
+four live editor directives there.
+
+    viz = m.space("&grapher")
+    viz.add(
+        m.parse("(color fact red)"),
+        m.parse("(highlight if)"),
+        m.parse("(focus (fact 5))"),
+        m.parse("(size $n 2)"),
+    )
+
+The browser posts an empty JSON object to `/api/directives` every 400 ms.
+The server enumerates the directive space in stored order and returns the
+canonical source plus a SHA-256 version of that ordered list. A changed
+version replaces the current visual overlays. Targets match a node name or
+an exact composed subterm. Removing an atom removes its overlay on the next
+poll. An unsupported directive or invalid size is an error. The browser
+stops the directive watch and shows that error instead of ignoring it.
 
 ## Draw a program
 
@@ -57,14 +148,24 @@ The query runs for real, so executable source includes `!`.
     m.run("(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))")
     pg.save(pg.reduction_page(m, "!(fact 3)"), "reduction.html")
 
-The page starts playing on load and also provides Prev, Next, Play, and
-Replay controls. It honors the browser's reduced-motion setting.
+The page starts playing on load and also provides Prev, Next, Play, Replay,
+and Export GIF controls. Pass `autoplay=False` to leave it at the first
+frame. Pass `loop=True` to hold briefly on the last frame and restart from
+the first. The editor accepts the same keyword options. Both players honor
+the browser's reduced-motion setting.
+
+GIF export rasterizes the SVG frames and encodes `reduction.gif` wholly in
+the browser. It makes no network request. The inline encoder is the minimal
+`gifenc` 1.0.3 implementation. Its MIT license text, copyright notice, and
+origin URL are retained at the start of `GIFENC_JS` in
+`pettagrapher/gif.py`. Export frame counts are deterministic and capped so
+long traces do not grow without a bound.
 
 ## Other views
 
-`term_svg()` and `term_page()` draw nested blocks. `space_page()` draws
-every stored atom. `derivation_page()` draws proof trees. `dot()` emits a
-Graphviz digraph. `save()` writes any page and returns its path.
+`term_svg()` and `term_page()` draw read-only nested blocks. `space_page()`
+draws every stored atom. `derivation_page()` draws proof trees. `dot()`
+emits a Graphviz digraph. `save()` writes any page and returns its path.
 
 Tests find a petta checkout beside this repository or through
 `PETTA_PYTHON`.
