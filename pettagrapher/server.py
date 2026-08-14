@@ -18,7 +18,7 @@ import threading
 from collections.abc import Mapping
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Any, Self
+from typing import Any
 from urllib.parse import urlsplit
 
 from petta.atoms import Expr, Sym
@@ -75,7 +75,8 @@ class EditorServer:
         if engine_alive:
             raise RuntimeError("editor engine thread did not stop within 10 seconds")
 
-    def __enter__(self) -> Self:
+    # Python 3.10 has no typing.Self, and core dependencies stay stdlib plus petta.
+    def __enter__(self) -> EditorServer:  # noqa: PYI034
         return self
 
     def __exit__(self, exc_type, exc, traceback) -> None:
