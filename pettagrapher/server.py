@@ -65,11 +65,13 @@ class EditorServer:
         self._httpd.shutdown()
         self._httpd.server_close()
         self._http_thread.join(timeout=10)
-        if self._http_thread.is_alive():
-            raise RuntimeError("editor HTTP thread did not stop within 10 seconds")
+        http_alive = self._http_thread.is_alive()
         self._work.put(None)
         self._engine_thread.join(timeout=10)
-        if self._engine_thread.is_alive():
+        engine_alive = self._engine_thread.is_alive()
+        if http_alive:
+            raise RuntimeError("editor HTTP thread did not stop within 10 seconds")
+        if engine_alive:
             raise RuntimeError("editor engine thread did not stop within 10 seconds")
 
     def __enter__(self) -> Self:
@@ -268,6 +270,7 @@ def serve(
     ).encode("utf-8")
 
     work: queue.Queue[Any] = queue.Queue()
+    ready: queue.SimpleQueue[Any] = queue.SimpleQueue()
 
     def handle(operation: str, request: Any) -> dict[str, Any]:
         if operation == "evaluate":
@@ -287,7 +290,12 @@ def serve(
     def worker() -> None:
         import petta as package
 
-        package.janus.attach_engine()
+        try:
+            package.janus.attach_engine()
+        except Exception as error:  # noqa: BLE001
+            ready.put((False, f"{type(error).__name__}: {error}"))
+            return
+        ready.put((True, None))
         try:
             while True:
                 item = work.get()
@@ -364,6 +372,15 @@ def serve(
     httpd = ThreadingHTTPServer((host, port), Handler)
     engine_thread = threading.Thread(target=worker, name="pettagrapher-engine", daemon=True)
     engine_thread.start()
+    try:
+        worker_ready, worker_error = ready.get(timeout=30)
+    except queue.Empty as error:
+        httpd.server_close()
+        raise RuntimeError("editor engine worker did not start within 30 seconds") from error
+    if not worker_ready:
+        httpd.server_close()
+        engine_thread.join(timeout=10)
+        raise RuntimeError(f"editor engine worker failed to start: {worker_error}")
     http_thread = threading.Thread(target=httpd.serve_forever, name="pettagrapher-http", daemon=True)
     http_thread.start()
     return EditorServer(httpd, http_thread, work, engine_thread)

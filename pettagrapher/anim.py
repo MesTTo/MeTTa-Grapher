@@ -864,6 +864,7 @@ def reduction_template(
 <html>
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="data:,">
 <title>{escaped_title}</title>
 <style>{_TRACE_STYLE}</style>
 </head>

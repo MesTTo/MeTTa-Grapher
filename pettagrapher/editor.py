@@ -1366,13 +1366,18 @@ window.grapher = (target = document.querySelector(".pe-shell")) => {
   return fluent;
 };
 
-resetCounter();
-syncSource();
-setBlockPalette(payload.palette);
-applyDirectives([...state.sourceDirectives, ...state.remoteDirectives]);
-setView(payload.initialView);
-window.requestAnimationFrame(fitGraph);
-if (payload.apiBase !== null) state.pollId = window.setInterval(() => { void pollDirectives(); }, 400);
+try {
+  resetCounter();
+  syncSource();
+  setBlockPalette(payload.palette);
+  applyDirectives([...state.sourceDirectives, ...state.remoteDirectives]);
+  setView(payload.initialView);
+  window.requestAnimationFrame(fitGraph);
+  if (payload.apiBase !== null) state.pollId = window.setInterval(() => { void pollDirectives(); }, 400);
+} catch (error) {
+  fail(`Editor initialization failed: ${error instanceof Error ? error.message : String(error)}`);
+  throw error;
+}
 """
 
 
@@ -1381,6 +1386,7 @@ _EDITOR_SHELL = """<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
 <title>__PETTAGRAPHER_TITLE__</title>
 <style>__PETTAGRAPHER_STYLE__</style>
 </head>

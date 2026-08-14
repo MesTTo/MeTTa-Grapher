@@ -3,6 +3,8 @@ Terms retain the nested block view, programs gain MeTTaLingo's connected
 node graph, traces animate calls and exits, spaces stack their atoms, and
 derivations show each proof step. Every page is self-contained. dot()
 exports Graphviz source for tools that speak it.
+Structural editor pages cannot run PeTTa's SWI-Prolog engine in the
+browser. serve() keeps that engine on localhost and bridges evaluation.
 Open Obligations:
   To Do: None
   Hacks: None
