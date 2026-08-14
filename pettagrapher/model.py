@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import cmp_to_key
+import math
 from typing import Callable, Iterable, Literal
 
 from petta.atoms import Atom, Expr, Gnd, Sym, Var
@@ -18,6 +19,17 @@ from petta.atoms import Atom, Expr, Gnd, Sym, Var
 NodeKind = Literal["symbol", "list", "dot"]
 _KINDS = frozenset(("symbol", "list", "dot"))
 _X_EPSILON = 0.01
+
+
+def _coordinates(x: float, y: float) -> tuple[float, float]:
+    if any(
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not math.isfinite(value)
+        for value in (x, y)
+    ):
+        raise ValueError("node coordinates must be finite numbers")
+    return x, y
 
 
 @dataclass
@@ -54,6 +66,7 @@ class Graph:
             raise TypeError(f"node name must be str, got {type(name).__name__}")
         if kind not in _KINDS:
             raise ValueError(f"node kind must be symbol, list, or dot, got {kind!r}")
+        x, y = _coordinates(x, y)
         identity = node_id if node_id is not None else self._fresh_id()
         if not isinstance(identity, str) or not identity:
             raise ValueError("node id must be a non-empty string")
@@ -62,6 +75,28 @@ class Graph:
         node = GraphNode(identity, name, kind, x, y)
         self.nodes[identity] = node
         return node
+
+    def remove(self, node_id: str) -> bool:
+        """Remove one node and every edge touching it."""
+        if node_id not in self.nodes:
+            return False
+        for parent_id in self.parents_of(node_id):
+            self.disconnect(parent_id, node_id)
+        for child_id in self.children_of(node_id):
+            self.disconnect(node_id, child_id)
+        del self.nodes[node_id]
+        self._children.pop(node_id, None)
+        self._parents.pop(node_id, None)
+        return True
+
+    def move(self, node_id: str, x: float, y: float) -> None:
+        """Move one known node to finite graph coordinates."""
+        node = self.nodes.get(node_id)
+        if node is None:
+            raise KeyError(f"graph has no node {node_id!r}")
+        x, y = _coordinates(x, y)
+        node.x = x
+        node.y = y
 
     def _fresh_id(self) -> str:
         while f"n{self._next_id}" in self.nodes:
@@ -94,6 +129,16 @@ class Graph:
             return False
         self._children.setdefault(parent_id, []).append(child_id)
         self._parents.setdefault(child_id, []).append(parent_id)
+        return True
+
+    def disconnect(self, parent_id: str, child_id: str) -> bool:
+        """Remove one edge in both directions and report whether it existed."""
+        children = self._children.get(parent_id)
+        if children is None or child_id not in children:
+            return False
+        self._children[parent_id] = [identity for identity in children if identity != child_id]
+        parents = self._parents.get(child_id, [])
+        self._parents[child_id] = [identity for identity in parents if identity != parent_id]
         return True
 
     def sorted_children(self, node_id: str) -> list[GraphNode]:
@@ -162,6 +207,26 @@ class Graph:
         for index, head in enumerate(self.heads()):
             walk(head.id, f"h{index}")
         return keys
+
+    def clone(self) -> "Graph":
+        """Copy node identities, coordinates, and ordered edges."""
+        copied = Graph()
+        for node in self.nodes.values():
+            copied.add(
+                node.name,
+                kind=node.kind,
+                x=node.x,
+                y=node.y,
+                node_id=node.id,
+            )
+        for parent_id, children in self._children.items():
+            for child_id in children:
+                if not copied.connect(parent_id, child_id):
+                    raise RuntimeError(
+                        f"failed to clone graph edge {parent_id!r} -> {child_id!r}"
+                    )
+        copied._next_id = self._next_id
+        return copied
 
     def _reaches(self, start: str, target: str) -> bool:
         seen: set[str] = set()

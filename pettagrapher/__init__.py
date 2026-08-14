@@ -19,7 +19,19 @@ from petta.atoms import Atom, Expr, Gnd, Sym, Var
 
 from .anim import reduction_page
 from .color import role_of
+from .completions import completions_for
 from .graph import graph_page, graph_svg
+from .model import Graph, GraphNode, atom_to_graph
+from .serialize import (
+    compose_atom,
+    from_json,
+    from_source,
+    graph_to_atoms,
+    parse_program,
+    to_json,
+    to_source,
+)
+from .viewport import Viewport, initial_viewport, pan, to_screen, to_world, zoom_at
 
 __version__ = "0.2.0"
 
@@ -29,6 +41,23 @@ __all__ = [
     "graph_svg",
     "graph_page",
     "reduction_page",
+    "Graph",
+    "GraphNode",
+    "atom_to_graph",
+    "graph_to_atoms",
+    "compose_atom",
+    "parse_program",
+    "to_json",
+    "from_json",
+    "to_source",
+    "from_source",
+    "Viewport",
+    "initial_viewport",
+    "to_world",
+    "to_screen",
+    "pan",
+    "zoom_at",
+    "completions_for",
     "space_page",
     "derivation_page",
     "dot",
