@@ -146,6 +146,7 @@ const state = {
   results: new Map(),
   blockScale: 1,
   blockPan: null,
+  pendingPlay: null,
   directiveVersion: null,
   pollId: 0,
   spaceDown: false,
@@ -962,6 +963,11 @@ async function play() {
   } catch (error) { fail(`Evaluation failed: ${error instanceof Error ? error.message : String(error)}`); }
 }
 
+function beginPlay() {
+  state.pendingPlay = play();
+  return state.pendingPlay;
+}
+
 async function evaluate() {
   if (payload.apiBase === null) { fail("Evaluation needs python -m pettagrapher serve."); return; }
   try {
@@ -1231,7 +1237,7 @@ document.getElementById("pe-delete").addEventListener("click", deleteSelection);
 document.getElementById("pe-tidy").addEventListener("click", tidy);
 document.getElementById("pe-fit").addEventListener("click", fitGraph);
 document.getElementById("pe-palette").addEventListener("change", (event) => setBlockPalette(event.target.value));
-document.getElementById("pe-play").addEventListener("click", () => { void play(); });
+document.getElementById("pe-play").addEventListener("click", () => { void beginPlay(); });
 document.getElementById("pe-evaluate").addEventListener("click", () => { void evaluate(); });
 stopButton.addEventListener("click", stopTrace);
 exportGifButton.addEventListener("click", () => {
@@ -1275,9 +1281,12 @@ const fluent = {
   palette(choice) { setBlockPalette(choice); return fluent; },
   fit() { tidy(); return fluent; },
   evaluate() { void evaluate(); return fluent; },
-  play() { void play(); return fluent; },
+  play() { void beginPlay(); return fluent; },
   source: graphToSource,
-  gif: exportGif,
+  async gif() {
+    if (state.pendingPlay !== null) await state.pendingPlay;
+    return exportGif();
+  },
   destroy() {
     if (state.pollId !== 0) window.clearInterval(state.pollId);
     tracePanel.srcdoc = "";

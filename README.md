@@ -31,6 +31,20 @@ Blocks view supports leaf editing, insertion, deletion, keyboard movement,
 and drag reordering. Applying the source text rebuilds the same graph.
 Saving source downloads one canonical MeTTa form per graph head.
 
+The mounted page also exposes the chainable browser DSL. Its `grapher`
+property is the lower-level editor API. `gif()` returns the encoded Blob
+after starting the same download as the button.
+
+    const editor = window.grapher(".pe-shell")
+      .load("(= (double $x) (+ $x $x))\n(double 4)")
+      .blocks()
+      .palette("teal")
+      .fit()
+      .play();
+
+    const gif = await editor.gif();
+    console.log(gif.type); // image/gif
+
 An offline editor still performs every editing and serialization operation.
 Pass trace events to embed a reduction that it can play without a server.
 
