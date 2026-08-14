@@ -930,14 +930,17 @@ function stopTrace() {
   setView(state.view);
 }
 
-function exportGif() {
-  if (tracePanel.classList.contains("pe-hidden")) { fail("Start a reduction before exporting a GIF"); return; }
+async function exportGif() {
+  if (tracePanel.classList.contains("pe-hidden")) throw new Error("Start a reduction before exporting a GIF");
   const button = tracePanel.contentDocument?.getElementById("mg-export");
   if (button === null || button === undefined || button.tagName !== "BUTTON") {
-    fail("The reduction player is not ready for GIF export");
-    return;
+    throw new Error("The reduction player is not ready for GIF export");
   }
-  button.click();
+  const reduction = tracePanel.contentWindow?.pettagrapherReduction;
+  if (reduction === null || reduction === undefined || typeof reduction.exportGif !== "function") {
+    throw new Error("The reduction GIF API is not ready");
+  }
+  return reduction.exportGif();
 }
 
 function downloadSource() {
@@ -1141,7 +1144,9 @@ document.getElementById("pe-palette").addEventListener("change", (event) => setB
 document.getElementById("pe-play").addEventListener("click", () => { void play(); });
 document.getElementById("pe-evaluate").addEventListener("click", () => { void evaluate(); });
 stopButton.addEventListener("click", stopTrace);
-exportGifButton.addEventListener("click", exportGif);
+exportGifButton.addEventListener("click", () => {
+  void exportGif().catch((error) => fail(`GIF export failed: ${error instanceof Error ? error.message : String(error)}`));
+});
 document.getElementById("pe-apply-source").addEventListener("click", () => {
   try { replaceFromSource(sourceInput.value); }
   catch (error) { fail(`Source error: ${error instanceof Error ? error.message : String(error)}`); }
@@ -1182,7 +1187,7 @@ const fluent = {
   evaluate() { void evaluate(); return fluent; },
   play() { void play(); return fluent; },
   source: graphToSource,
-  gif() { exportGif(); return Promise.resolve(null); },
+  gif: exportGif,
   destroy() {
     if (state.pollId !== 0) window.clearInterval(state.pollId);
     tracePanel.srcdoc = "";

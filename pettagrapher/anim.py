@@ -696,6 +696,7 @@ async function svgPixels(width, height) {
 async function exportGif() {
   const previousIndex = index;
   let failure = null;
+  let completedBlob = null;
   playing = false;
   cancelMotion();
   exportButton.disabled = true;
@@ -732,6 +733,7 @@ async function exportGif() {
     }
     gif.finish();
     const blob = new Blob([gif.bytes()], { type: "image/gif" });
+    completedBlob = blob;
     const url = URL.createObjectURL(blob);
     try {
       const link = document.createElement("a");
@@ -751,9 +753,12 @@ async function exportGif() {
     settle(previousIndex);
     if (failure !== null) status.textContent = `GIF export failed: ${failure}`;
   }
+  if (failure !== null) throw new Error(failure);
+  return completedBlob;
 }
 
-exportButton.addEventListener("click", () => { void exportGif(); });
+exportButton.addEventListener("click", () => { void exportGif().catch(() => {}); });
+globalThis.pettagrapherReduction = Object.freeze({ exportGif });
 settle(0);
 if (payload.autoplay) window.setTimeout(togglePlayback, 120);
 """

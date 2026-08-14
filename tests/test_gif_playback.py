@@ -84,6 +84,7 @@ def test_reduction_page_embeds_encoder_license_export_and_playback_options():
     assert "https://github.com/mattdesl/gifenc/tree/v1.0.3" in page
     assert "if (payload.autoplay)" in page
     assert "payload.loop" in page
+    assert "globalThis.pettagrapherReduction" in page
     assert page == pg.reduction_page(_Trace(), "!(f 1)", autoplay=False, loop=True)
 
 
