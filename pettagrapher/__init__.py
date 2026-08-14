@@ -20,6 +20,7 @@ from petta.atoms import Atom, Expr, Gnd, Sym, Var
 from .anim import reduction_page
 from .color import role_of
 from .completions import completions_for
+from .editor import editor_page
 from .graph import graph_page, graph_svg
 from .model import Graph, GraphNode, atom_to_graph
 from .serialize import (
@@ -31,37 +32,41 @@ from .serialize import (
     to_json,
     to_source,
 )
+from .server import EditorServer, serve
 from .viewport import Viewport, initial_viewport, pan, to_screen, to_world, zoom_at
 
 __version__ = "0.2.0"
 
 __all__ = [
-    "term_svg",
-    "term_page",
-    "graph_svg",
-    "graph_page",
-    "reduction_page",
+    "EditorServer",
     "Graph",
     "GraphNode",
-    "atom_to_graph",
-    "graph_to_atoms",
-    "compose_atom",
-    "parse_program",
-    "to_json",
-    "from_json",
-    "to_source",
-    "from_source",
     "Viewport",
-    "initial_viewport",
-    "to_world",
-    "to_screen",
-    "pan",
-    "zoom_at",
+    "atom_to_graph",
     "completions_for",
-    "space_page",
+    "compose_atom",
     "derivation_page",
     "dot",
+    "editor_page",
+    "from_json",
+    "from_source",
+    "graph_page",
+    "graph_svg",
+    "graph_to_atoms",
+    "initial_viewport",
+    "pan",
+    "parse_program",
+    "reduction_page",
     "save",
+    "serve",
+    "space_page",
+    "term_page",
+    "term_svg",
+    "to_json",
+    "to_screen",
+    "to_source",
+    "to_world",
+    "zoom_at",
 ]
 
 # Layout constants: a monospace estimate carries the whole geometry, so
