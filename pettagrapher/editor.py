@@ -1362,10 +1362,11 @@ const fluent = {
       if (atom !== null && typeof atom === "object" && (atom.kind === "atom" || atom.kind === "expr")) {
         return [structuredClone(atom)];
       }
-      if (atom !== null && atom !== undefined && typeof atom.toString === "function") {
-        return parseProgram(atom.toString());
+      const stringifier = atom === null || atom === undefined ? null : atom.toString;
+      if (typeof stringifier === "function" && stringifier !== Object.prototype.toString) {
+        return parseProgram(stringifier.call(atom));
       }
-      throw new TypeError("each atom must be MeTTa source, an editor AST, or an object with toString()");
+      throw new TypeError("each atom must be MeTTa source, an editor AST, or an object with a custom toString()");
     });
     state.graph = atomsToGraph(parsed); state.sourceDirectives = []; resetCounter(); changed("Loaded atoms", true); return fluent;
   },
