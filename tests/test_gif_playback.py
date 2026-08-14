@@ -86,6 +86,11 @@ def test_reduction_page_embeds_encoder_license_export_and_playback_options():
     assert "payload.loop" in page
     assert "globalThis.pettagrapherReduction" in page
     assert "await document.fonts.ready" in page
+    assert "Prime SVG font and filter caches" in page
+    assert "await visitFrames(append)" in page
+    assert "cancelMotion();\n  settle(previousIndex);" in page
+    assert "let cachedGifBlob = null" in page
+    assert "if (gifEncoding === null) gifEncoding = encodeGif()" in page
     assert page == pg.reduction_page(_Trace(), "!(f 1)", autoplay=False, loop=True)
 
 

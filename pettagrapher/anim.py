@@ -694,25 +694,45 @@ async function svgPixels(width, height) {
   }
 }
 
-async function exportGif() {
+let cachedGifBlob = null;
+let gifEncoding = null;
+
+async function encodeGif() {
   const previousIndex = index;
   let failure = null;
-  let completedBlob = null;
+  let completedBlob;
   playing = false;
   cancelMotion();
+  settle(previousIndex);
   exportButton.disabled = true;
   status.textContent = "Rendering GIF frames";
   try {
     if (document.fonts !== undefined) await document.fonts.ready;
     const encoder = globalThis.PETTAGRAPHER_GIFENC;
     if (encoder === undefined) throw new Error("the inline gifenc encoder did not load");
-    const gif = encoder.GIFEncoder();
     const transitions = Math.max(1, frames.length - 1);
     const wanted = Math.max(1, Math.round(payload.duration / payload.gif.stepMs));
     const perStep = Math.max(1, Math.min(
       wanted,
       Math.floor(payload.gif.maxFrames / transitions),
     ));
+    const visitFrames = async (visit) => {
+      await visit(interpolateTrace(frames[0], frames[0], 1), payload.gif.holdMs);
+      for (let target = 1; target < frames.length; target++) {
+        for (let step = 1; step <= perStep; step++) {
+          await visit(
+            interpolateTrace(frames[target - 1], frames[target], ease(step / perStep)),
+            step === perStep ? payload.gif.holdMs : payload.gif.stepMs,
+          );
+        }
+      }
+    };
+    // Prime SVG font and filter caches before collecting deterministic frame pixels.
+    await visitFrames(async (frame) => {
+      render(frame);
+      await svgPixels(payload.gif.width, payload.gif.height);
+    });
+    const gif = encoder.GIFEncoder();
     const append = async (frame, delay) => {
       render(frame);
       const rgba = await svgPixels(payload.gif.width, payload.gif.height);
@@ -724,29 +744,9 @@ async function exportGif() {
         { palette, delay, repeat: 0 },
       );
     };
-    await append(interpolateTrace(frames[0], frames[0], 1), payload.gif.holdMs);
-    for (let target = 1; target < frames.length; target++) {
-      for (let step = 1; step <= perStep; step++) {
-        await append(
-          interpolateTrace(frames[target - 1], frames[target], ease(step / perStep)),
-          step === perStep ? payload.gif.holdMs : payload.gif.stepMs,
-        );
-      }
-    }
+    await visitFrames(append);
     gif.finish();
-    const blob = new Blob([gif.bytes()], { type: "image/gif" });
-    completedBlob = blob;
-    const url = URL.createObjectURL(blob);
-    try {
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "reduction.gif";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-    } finally {
-      URL.revokeObjectURL(url);
-    }
+    completedBlob = new Blob([gif.bytes()], { type: "image/gif" });
   } catch (error) {
     failure = error instanceof Error ? error.message : String(error);
     console.error(error);
@@ -757,6 +757,33 @@ async function exportGif() {
   }
   if (failure !== null) throw new Error(failure);
   return completedBlob;
+}
+
+function downloadGif(blob) {
+  const url = URL.createObjectURL(blob);
+  try {
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "reduction.gif";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+async function exportGif() {
+  if (cachedGifBlob === null) {
+    if (gifEncoding === null) gifEncoding = encodeGif();
+    try {
+      cachedGifBlob = await gifEncoding;
+    } finally {
+      gifEncoding = null;
+    }
+  }
+  downloadGif(cachedGifBlob);
+  return cachedGifBlob;
 }
 
 exportButton.addEventListener("click", () => { void exportGif().catch(() => {}); });
