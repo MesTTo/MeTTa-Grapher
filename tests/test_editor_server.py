@@ -69,11 +69,16 @@ def test_serve_drives_real_evaluate_trace_and_directive_routes(metta):
         assert traced["trace"]["loop"] is True
         assert traced["trace"]["events"][-1]["answer"] == "8"
 
-        directives.add(parse("(color pg-double red)"), parse("(highlight pg-double)"))
+        directives.add(
+            parse("(color pg-double red)"),
+            parse("(highlight pg-double)"),
+            parse("(size pg-double -9)"),
+        )
         _, watched = _post(server, "/api/directives", {})
         assert watched["directives"] == [
             "(color pg-double red)",
             "(highlight pg-double)",
+            "(size pg-double -9)",
         ]
         assert len(watched["version"]) == 64
 

@@ -115,6 +115,10 @@ const CONTROL = new Set(["if","case","let","let*","match","superpose","collapse"
 const COLORS = { symbol: "#58a6ff", operator: "#ff7b72", control: "#f2cc60",
   variable: "#ffa657", number: "#79c0ff", string: "#a5d6ff", list: "#bc8cff",
   dot: "#8b949e", boolean: "#7ee787", spaceref: "#ffa657" };
+const DIRECTIVE_COLORS = { red: "#f85149", green: "#3fb950", blue: "#58a6ff",
+  yellow: "#f2cc60", orange: "#ffa657", purple: "#d2a8ff", cyan: "#39c5cf",
+  pink: "#f778ba", white: "#ffffff", black: "#0d1117", gray: "#8b949e",
+  grey: "#8b949e" };
 
 const svg = document.getElementById("pe-graph");
 const world = document.getElementById("pe-world");
@@ -570,9 +574,13 @@ function syncSource() {
   sourceInput.value = graphToSource();
 }
 
-function changed(message) {
+function changed(message, relayoutDirectives = false) {
   state.results.clear();
-  applyDirectives([...state.sourceDirectives, ...state.remoteDirectives], false, false);
+  applyDirectives(
+    [...state.sourceDirectives, ...state.remoteDirectives],
+    false,
+    relayoutDirectives,
+  );
   syncSource();
   renderGraph();
   if (state.view === "blocks") renderBlocks();
@@ -586,7 +594,7 @@ function replaceFromSource(source, message = "Loaded source") {
   state.selected.clear();
   state.blockPath = null;
   resetCounter();
-  changed(message);
+  changed(message, true);
   fitGraph();
 }
 
@@ -759,7 +767,7 @@ function finishEdit(commit) {
     atom.text = value;
     state.graph = atomsToGraph(atoms);
     resetCounter();
-    changed("Edited block");
+    changed("Edited block", true);
   }
 }
 
@@ -810,7 +818,7 @@ function deleteBlockPath(path) {
   state.graph = atomsToGraph(atoms);
   state.blockPath = null;
   resetCounter();
-  changed("Deleted block");
+  changed("Deleted block", true);
 }
 
 function addBlock(kind) {
@@ -828,7 +836,7 @@ function addBlock(kind) {
   }
   state.graph = atomsToGraph(atoms);
   resetCounter();
-  changed(`Added ${kind} block`);
+  changed(`Added ${kind} block`, true);
 }
 
 function moveBlock(fromPath, toPath) {
@@ -846,7 +854,7 @@ function moveBlock(fromPath, toPath) {
   state.graph = atomsToGraph(atoms);
   state.blockPath = null;
   resetCounter();
-  changed("Moved block");
+  changed("Moved block", true);
   return true;
 }
 
@@ -887,30 +895,51 @@ function directiveRecord(source) {
 function applyDirectives(sources, focus = true, relayout = true) {
   const records = sources.map(directiveRecord);
   const overlays = new Map();
-  let focusNode = null;
+  const focusNodes = [];
+  const sizeValues = [];
   for (const node of state.graph.nodes) overlays.set(node.id, { color: null, highlight: false, size: 1 });
   for (const record of records) {
     const matches = state.graph.nodes.filter((node) => targetMatches(node, record.target));
     for (const node of matches) {
       const overlay = overlays.get(node.id);
       if (record.operation === "color") {
-        if (!CSS.supports("color", record.value)) throw new Error(`invalid CSS color in directive: ${record.value}`);
-        overlay.color = record.value;
+        const source = record.value.replace(/^"|"$/g, "");
+        const color = DIRECTIVE_COLORS[source.toLowerCase()] || (/^#[0-9a-fA-F]{3,8}$/.test(source) ? source : null);
+        if (color === null) throw new Error(`invalid grapher color in directive: ${record.value}`);
+        overlay.color = color;
       } else if (record.operation === "highlight") overlay.highlight = true;
       else if (record.operation === "size") {
         const size = Number(record.value);
-        if (!Number.isFinite(size) || size <= 0) throw new Error(`size directive needs a positive number: ${record.value}`);
-        overlay.size = size;
-      } else if (record.operation === "focus" && focusNode === null && matches.length > 0) focusNode = matches[0];
+        if (!Number.isFinite(size)) throw new Error(`size directive needs a finite number: ${record.value}`);
+        sizeValues.push([node.id, size]);
+      } else if (record.operation === "focus" && !focusNodes.some((candidate) => candidate.id === node.id)) {
+        focusNodes.push(node);
+      }
+    }
+  }
+  if (sizeValues.length > 0) {
+    const values = sizeValues.map((entry) => entry[1]);
+    const minimum = Math.min(...values);
+    const maximum = Math.max(...values);
+    const span = maximum - minimum;
+    for (const [id, value] of sizeValues) {
+      overlays.get(id).size = span === 0 ? 1.4 : 0.8 + ((value - minimum) / span) * 1.2;
     }
   }
   state.directives = [...sources];
   state.overlays = overlays;
   if (relayout && records.some((record) => record.operation === "size")) tidyGraph(state.graph);
-  if (focus && focusNode !== null && svg.clientWidth > 0) {
-    const scale = Math.max(1, state.viewport.scale);
-    state.viewport = { scale, panX: svg.clientWidth / 2 - focusNode.x * scale,
-      panY: svg.clientHeight / 2 - focusNode.y * scale };
+  if (focus && focusNodes.length > 0 && svg.clientWidth > 0) {
+    const xs = focusNodes.map((node) => node.x);
+    const ys = focusNodes.map((node) => node.y);
+    const minX = Math.min(...xs) - 80, maxX = Math.max(...xs) + 80;
+    const minY = Math.min(...ys) - 60, maxY = Math.max(...ys) + 60;
+    const scale = Math.min(1.5, Math.max(0.2, Math.min(
+      (svg.clientWidth - 96) / Math.max(1, maxX - minX),
+      (svg.clientHeight - 96) / Math.max(1, maxY - minY),
+    )));
+    state.viewport = { scale, panX: svg.clientWidth / 2 - ((minX + maxX) / 2) * scale,
+      panY: svg.clientHeight / 2 - ((minY + maxY) / 2) * scale };
   }
   renderGraph();
 }
@@ -1338,7 +1367,7 @@ const fluent = {
       }
       throw new TypeError("each atom must be MeTTa source, an editor AST, or an object with toString()");
     });
-    state.graph = atomsToGraph(parsed); state.sourceDirectives = []; resetCounter(); changed("Loaded atoms"); return fluent;
+    state.graph = atomsToGraph(parsed); state.sourceDirectives = []; resetCounter(); changed("Loaded atoms", true); return fluent;
   },
   graph() { setView("graph"); return fluent; },
   blocks() { setView("blocks"); return fluent; },

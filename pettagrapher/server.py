@@ -181,9 +181,9 @@ def _directive_sources(m: Any, space_name: str) -> list[str]:
             try:
                 size = float(str(atom.children[2]))
             except ValueError as error:
-                raise ValueError(f"{space_name} size directive must use a positive number: {atom}") from error
-            if not math.isfinite(size) or not size > 0:
-                raise ValueError(f"{space_name} size directive must use a positive number: {atom}")
+                raise ValueError(f"{space_name} size directive must use a finite number: {atom}") from error
+            if not math.isfinite(size):
+                raise ValueError(f"{space_name} size directive must use a finite number: {atom}")
         result.append(str(atom))
     return sorted(result)
 

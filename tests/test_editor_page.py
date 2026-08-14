@@ -78,6 +78,7 @@ def test_editor_page_contains_each_structural_editor_operation_and_fluent_dsl():
     assert "button instanceof HTMLButtonElement" not in page
     assert "if (state.pendingPlay !== null) await state.pendingPlay" in page
     assert "function reductionPlayerReady" in page
+    assert "span === 0 ? 1.4" in page
 
 
 def test_editor_page_embeds_an_offline_trace_with_requested_playback():
