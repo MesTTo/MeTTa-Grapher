@@ -80,6 +80,11 @@ def test_editor_page_contains_each_structural_editor_operation_and_fluent_dsl():
     assert "function reductionPlayerReady" in page
     assert "span === 0 ? 1.4" in page
     assert "stringifier !== Object.prototype.toString" in page
+    # The overlay layer must not intercept the pointer: the connect drop
+    # resolves its target with elementFromPoint at the cursor, and the
+    # rubber-band line ends exactly there, so a hit-testable overlay makes
+    # the port unreachable whenever the endpoint lands on a dash.
+    assert "#pe-overlay { pointer-events: none; }" in page
 
 
 def test_editor_page_embeds_an_offline_trace_with_requested_playback():

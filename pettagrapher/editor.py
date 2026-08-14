@@ -59,6 +59,12 @@ button:disabled { cursor: default; opacity: 0.45; }
 .pe-port:hover { fill: var(--accent); stroke: #ffffff; }
 .pe-selection { fill: #58a6ff22; stroke: var(--accent); stroke-dasharray: 5 4; }
 .pe-connect { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 5 4; }
+/* The overlay layer is feedback only. Without this, the connect gesture's
+   rubber-band line sits under the cursor at drop time, elementFromPoint
+   answers the line instead of the in-port beneath it, and the connection
+   is refused whenever the endpoint lands on a dash rather than a gap. The
+   original grapher carries the same rule on its overlay layer. */
+#pe-overlay { pointer-events: none; }
 #pe-blocks { overflow: auto; padding: 28px; background: #11161d;
   --pe-block-0: #21262d; --pe-block-1: #2b313b; --pe-block-2: #252b34; --pe-leaf: #30363d; }
 #pe-blocks[data-palette="teal"] { --pe-block-0: #12373a; --pe-block-1: #185054;
