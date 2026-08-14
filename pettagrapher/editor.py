@@ -1000,6 +1000,7 @@ function stopTrace() {
 
 async function exportGif() {
   if (tracePanel.classList.contains("pe-hidden")) throw new Error("Start a reduction before exporting a GIF");
+  await reductionPlayerReady();
   const button = tracePanel.contentDocument?.getElementById("mg-export");
   if (button === null || button === undefined || button.tagName !== "BUTTON") {
     throw new Error("The reduction player is not ready for GIF export");
@@ -1009,6 +1010,25 @@ async function exportGif() {
     throw new Error("The reduction GIF API is not ready");
   }
   return reduction.exportGif();
+}
+
+function reductionPlayerReady() {
+  const ready = () => typeof tracePanel.contentWindow?.pettagrapherReduction?.exportGif === "function";
+  if (ready()) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const timeout = window.setTimeout(() => {
+      tracePanel.removeEventListener("load", loaded);
+      reject(new Error("The reduction player did not load within 10 seconds"));
+    }, 10000);
+    const loaded = () => {
+      if (!ready()) return;
+      window.clearTimeout(timeout);
+      tracePanel.removeEventListener("load", loaded);
+      resolve();
+    };
+    tracePanel.addEventListener("load", loaded);
+    window.queueMicrotask(loaded);
+  });
 }
 
 function downloadSource() {
