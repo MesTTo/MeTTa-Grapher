@@ -694,10 +694,12 @@ async function svgPixels(width, height) {
   }
 }
 
+const gifRasterReady = new Promise((resolve) => window.setTimeout(resolve, 180));
 let cachedGifBlob = null;
 let gifEncoding = null;
 
 async function encodeGif() {
+  await gifRasterReady;
   const previousIndex = index;
   let failure = null;
   let completedBlob;
