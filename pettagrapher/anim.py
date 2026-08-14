@@ -16,6 +16,13 @@ from typing import Any
 from petta.atoms import Atom
 
 from .color import ANSWER_COLOR, CANVAS_BG, RUNNING_BG
+from .gif import (
+    DEFAULT_HOLD_MS,
+    DEFAULT_MAX_FRAMES,
+    DEFAULT_MORPH_MS,
+    DEFAULT_STEP_MS,
+    GIFENC_JS,
+)
 from .graph import trace_frame
 
 _TRACE_STYLE = f"""
@@ -57,6 +64,7 @@ const status = document.getElementById("mg-status");
 const prevButton = document.getElementById("mg-prev");
 const nextButton = document.getElementById("mg-next");
 const playButton = document.getElementById("mg-play");
+const exportButton = document.getElementById("mg-export");
 const SHAPE_N = 40;
 const CORNER_SEG = 6;
 
@@ -619,8 +627,17 @@ function animateTo(targetIndex, complete) {
 function advancePlayback() {
   if (!playing) return;
   if (index >= frames.length - 1) {
-    playing = false;
-    updateControls();
+    if (payload.loop && frames.length > 1) {
+      holdId = window.setTimeout(() => {
+        holdId = 0;
+        if (!playing) return;
+        settle(0);
+        advancePlayback();
+      }, payload.loopHold);
+    } else {
+      playing = false;
+      updateControls();
+    }
     return;
   }
   animateTo(index + 1, () => {
@@ -651,8 +668,94 @@ nextButton.addEventListener("click", () => {
   animateTo(Math.min(frames.length - 1, index + 1), updateControls);
 });
 playButton.addEventListener("click", togglePlayback);
+
+async function svgPixels(width, height) {
+  const clone = svg.cloneNode(true);
+  clone.setAttribute("width", String(width));
+  clone.setAttribute("height", String(height));
+  const source = new XMLSerializer().serializeToString(clone);
+  const url = URL.createObjectURL(new Blob([source], { type: "image/svg+xml" }));
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const raster = document.createElement("canvas");
+    raster.width = width;
+    raster.height = height;
+    const context = raster.getContext("2d", { willReadFrequently: true });
+    if (context === null) throw new Error("the browser did not provide a 2d canvas context");
+    context.fillStyle = payload.colors.canvas;
+    context.fillRect(0, 0, width, height);
+    context.drawImage(image, 0, 0, width, height);
+    return context.getImageData(0, 0, width, height).data;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+async function exportGif() {
+  const previousIndex = index;
+  let failure = null;
+  playing = false;
+  cancelMotion();
+  exportButton.disabled = true;
+  status.textContent = "Rendering GIF frames";
+  try {
+    const encoder = globalThis.PETTAGRAPHER_GIFENC;
+    if (encoder === undefined) throw new Error("the inline gifenc encoder did not load");
+    const gif = encoder.GIFEncoder();
+    const transitions = Math.max(1, frames.length - 1);
+    const wanted = Math.max(1, Math.round(payload.duration / payload.gif.stepMs));
+    const perStep = Math.max(1, Math.min(
+      wanted,
+      Math.floor(payload.gif.maxFrames / transitions),
+    ));
+    const append = async (frame, delay) => {
+      render(frame);
+      const rgba = await svgPixels(payload.gif.width, payload.gif.height);
+      const palette = encoder.quantize(rgba, 128);
+      gif.writeFrame(
+        encoder.applyPalette(rgba, palette),
+        payload.gif.width,
+        payload.gif.height,
+        { palette, delay, repeat: 0 },
+      );
+    };
+    await append(interpolateTrace(frames[0], frames[0], 1), payload.gif.holdMs);
+    for (let target = 1; target < frames.length; target++) {
+      for (let step = 1; step <= perStep; step++) {
+        await append(
+          interpolateTrace(frames[target - 1], frames[target], ease(step / perStep)),
+          step === perStep ? payload.gif.holdMs : payload.gif.stepMs,
+        );
+      }
+    }
+    gif.finish();
+    const blob = new Blob([gif.bytes()], { type: "image/gif" });
+    const url = URL.createObjectURL(blob);
+    try {
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "reduction.gif";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  } catch (error) {
+    failure = error instanceof Error ? error.message : String(error);
+    console.error(error);
+  } finally {
+    exportButton.disabled = false;
+    settle(previousIndex);
+    if (failure !== null) status.textContent = `GIF export failed: ${failure}`;
+  }
+}
+
+exportButton.addEventListener("click", () => { void exportGif(); });
 settle(0);
-window.setTimeout(togglePlayback, 120);
+if (payload.autoplay) window.setTimeout(togglePlayback, 120);
 """
 
 
@@ -665,26 +768,27 @@ def _safe_json(value: Any) -> str:
     )
 
 
-def reduction_page(m: Any, source: str, title: str = "reduction") -> str:
-    """Run ``m.trace(source)`` and animate its call and exit events."""
-    if not isinstance(source, str):
-        raise TypeError(f"source must be str, got {type(source).__name__}")
-    if not source.strip():
-        raise ValueError("source must contain an executable MeTTa query")
-    if not isinstance(title, str):
-        raise TypeError(f"title must be str, got {type(title).__name__}")
-    trace = getattr(m, "trace", None)
-    if not callable(trace):
-        raise TypeError("m must provide the public callable trace(source) method")
-    raw_events = trace(source)
+def _boolean(value: Any, name: str) -> bool:
+    if not isinstance(value, bool):
+        raise TypeError(f"{name} must be bool, got {type(value).__name__}")
+    return value
+
+
+def trace_payload(
+    raw_events: Any,
+    *,
+    autoplay: bool = True,
+    loop: bool = False,
+) -> dict[str, Any]:
+    """Validate trace events and return the deterministic player payload."""
+    autoplay = _boolean(autoplay, "autoplay")
+    loop = _boolean(loop, "loop")
     try:
         events = list(raw_events)
     except TypeError as error:
-        raise TypeError("m.trace(source) must return an iterable of TraceEvent records") from error
+        raise TypeError("trace events must be an iterable of TraceEvent records") from error
     if not events:
-        raise ValueError(
-            "m.trace(source) returned no events; pass executable source such as '!(fact 3)'"
-        )
+        raise ValueError("trace events must contain at least one call or exit event")
 
     event_records: list[dict[str, Any]] = []
     frames: list[dict[str, Any]] = []
@@ -714,18 +818,42 @@ def reduction_page(m: Any, source: str, title: str = "reduction") -> str:
         )
         frames.append(trace_frame(shown, answer=kind == "exit", active=kind == "call"))
 
-    payload = _safe_json(
-        {
-            "events": event_records,
-            "frames": frames,
-            "duration": 550,
-            "colors": {
-                "canvas": CANVAS_BG,
-                "running": RUNNING_BG,
-                "answer": ANSWER_COLOR,
-            },
-        }
-    )
+    return {
+        "events": event_records,
+        "frames": frames,
+        "duration": DEFAULT_MORPH_MS,
+        "autoplay": autoplay,
+        "loop": loop,
+        "loopHold": DEFAULT_HOLD_MS,
+        "gif": {
+            "width": 640,
+            "height": 352,
+            "stepMs": DEFAULT_STEP_MS,
+            "holdMs": DEFAULT_HOLD_MS,
+            "maxFrames": DEFAULT_MAX_FRAMES,
+        },
+        "colors": {
+            "canvas": CANVAS_BG,
+            "running": RUNNING_BG,
+            "answer": ANSWER_COLOR,
+        },
+    }
+
+
+_TRACE_PAYLOAD_MARKER = "__PETTAGRAPHER_TRACE_PAYLOAD__"
+
+
+def reduction_template(
+    title: str = "reduction",
+    *,
+    autoplay: bool = True,
+    loop: bool = False,
+) -> str:
+    """Return the player document with a JSON marker for an editor iframe."""
+    if not isinstance(title, str):
+        raise TypeError(f"title must be str, got {type(title).__name__}")
+    _boolean(autoplay, "autoplay")
+    _boolean(loop, "loop")
     escaped_title = html.escape(title)
     return f"""<!doctype html>
 <html>
@@ -740,6 +868,7 @@ def reduction_page(m: Any, source: str, title: str = "reduction") -> str:
 <svg id="mg-trace" class="mg-trace-svg" xmlns="http://www.w3.org/2000/svg"
      width="800" height="440" viewBox="0 0 800 440" role="img"
      aria-label="PeTTa reduction trace">
+  <style>{_TRACE_STYLE}</style>
   <defs>
     <filter id="mg-goo" x="-50%" y="-50%" width="200%" height="200%">
       <feGaussianBlur in="SourceGraphic" stdDeviation="6" result="blurred"/>
@@ -763,11 +892,49 @@ def reduction_page(m: Any, source: str, title: str = "reduction") -> str:
   <button id="mg-prev" type="button">Prev</button>
   <button id="mg-play" type="button">Play</button>
   <button id="mg-next" type="button">Next</button>
+  <button id="mg-export" type="button">Export GIF</button>
   <output id="mg-status" class="mg-status" aria-live="polite"></output>
 </div>
 </main>
-<script id="mg-trace-data" type="application/json">{payload}</script>
-<script>{_TRACE_SCRIPT}</script>
+<script id="mg-trace-data" type="application/json">{_TRACE_PAYLOAD_MARKER}</script>
+<script>{GIFENC_JS}
+{_TRACE_SCRIPT}</script>
 </body>
 </html>
 """
+
+
+def reduction_document(payload: dict[str, Any], title: str = "reduction") -> str:
+    """Put one validated trace payload into a self-contained player page."""
+    template = reduction_template(title)
+    return template.replace(_TRACE_PAYLOAD_MARKER, _safe_json(payload), 1)
+
+
+def reduction_page(
+    m: Any,
+    source: str,
+    title: str = "reduction",
+    *,
+    autoplay: bool = True,
+    loop: bool = False,
+) -> str:
+    """Run ``m.trace(source)`` and animate its call and exit events."""
+    if not isinstance(source, str):
+        raise TypeError(f"source must be str, got {type(source).__name__}")
+    if not source.strip():
+        raise ValueError("source must contain an executable MeTTa query")
+    if not isinstance(title, str):
+        raise TypeError(f"title must be str, got {type(title).__name__}")
+    trace = getattr(m, "trace", None)
+    if not callable(trace):
+        raise TypeError("m must provide the public callable trace(source) method")
+    raw_events = trace(source)
+    try:
+        payload = trace_payload(raw_events, autoplay=autoplay, loop=loop)
+    except ValueError as error:
+        if str(error) == "trace events must contain at least one call or exit event":
+            raise ValueError(
+                "m.trace(source) returned no events; pass executable source such as '!(fact 3)'"
+            ) from error
+        raise
+    return reduction_document(payload, title)
