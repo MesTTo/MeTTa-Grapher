@@ -9,10 +9,11 @@ Open Obligations:
 
 from __future__ import annotations
 
+import math
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from functools import cmp_to_key
-import math
-from typing import Callable, Iterable, Literal
+from typing import Literal
 
 from petta.atoms import Atom, Expr, Gnd, Sym, Var
 
@@ -208,7 +209,7 @@ class Graph:
             walk(head.id, f"h{index}")
         return keys
 
-    def clone(self) -> "Graph":
+    def clone(self) -> Graph:
         """Copy node identities, coordinates, and ordered edges."""
         copied = Graph()
         for node in self.nodes.values():

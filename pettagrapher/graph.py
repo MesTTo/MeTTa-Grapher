@@ -171,7 +171,7 @@ def _color_value(atom: Atom, where: str) -> str:
 
 def _finite_value(atom: Atom, where: str) -> float:
     if isinstance(atom, Gnd) and isinstance(atom.value, bool):
-        raise ValueError(f"{where} must be a finite number, got {atom}")
+        raise ValueError(f"{where} must be a finite number, got {atom}")  # noqa: TRY004
     try:
         value = float(atom.value) if isinstance(atom, Gnd) else float(str(atom))
     except (TypeError, ValueError) as error:
@@ -436,9 +436,11 @@ def _render_graph(
         f'viewBox="{_number(view_x)} {_number(view_y)} {_number(view_width)} {_number(view_height)}" ',
         f'data-background="{directives.background}">',
         f"<style>{_GRAPH_STYLE}</style>",
-        f'<rect class="mg-canvas" x="{_number(view_x)}" y="{_number(view_y)}" '
-        f'width="{_number(view_width)}" height="{_number(view_height)}" '
-        f'fill="{directives.background}"/>',
+        (
+            f'<rect class="mg-canvas" x="{_number(view_x)}" y="{_number(view_y)}" '
+            f'width="{_number(view_width)}" height="{_number(view_height)}" '
+            f'fill="{directives.background}"/>'
+        ),
         '<g class="mg-edges">',
     ]
     for parent in graph.nodes.values():

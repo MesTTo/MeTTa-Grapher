@@ -8,6 +8,8 @@ Open Obligations:
 
 from __future__ import annotations
 
+from itertools import pairwise
+
 from .model import Graph
 
 
@@ -30,5 +32,5 @@ def variable_links(graph: Graph) -> list[tuple[str, str]]:
             (graph.nodes[identity] for identity in identities),
             key=lambda node: (node.x, node.y),
         )
-        links.extend((left.id, right.id) for left, right in zip(nodes, nodes[1:]))
+        links.extend((left.id, right.id) for left, right in pairwise(nodes))
     return links

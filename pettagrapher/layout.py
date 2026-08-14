@@ -8,7 +8,7 @@ Open Obligations:
 
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Callable
 
 from .color import display_glyph
 from .model import Graph, GraphNode

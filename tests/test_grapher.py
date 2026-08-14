@@ -8,9 +8,9 @@ Open Obligations:
 """
 
 import pytest
+from petta import S, V, expr
 
 import pettagrapher as pg
-from petta import S, V, expr
 
 
 @pytest.fixture()
