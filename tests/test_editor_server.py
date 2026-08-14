@@ -89,6 +89,22 @@ def test_serve_synthesizes_only_the_unobservable_builtin_boundary(metta):
     assert traced["trace"]["events"][-1]["answer"] == "3"
 
 
+def test_evaluate_runs_every_non_definition_head_and_trace_uses_the_last(metta):
+    name = "&pettagrapher_multiple_queries_test"
+    source = "(= (pg-next $x) (+ $x 1))\n(pg-next 1)\n(pg-next 4)"
+    with _directive_space(metta, name), pg.serve(
+        metta, source, directive_space=name
+    ) as server:
+        _, evaluated = _post(server, "/api/evaluate", {"source": source})
+        _, traced = _post(server, "/api/trace", {"source": source})
+    assert evaluated == {
+        "answers": ["2", "5"],
+        "groups": [["2"], ["5"]],
+        "queries": ["(pg-next 1)", "(pg-next 4)"],
+    }
+    assert traced["query"] == "(pg-next 4)"
+
+
 def test_evaluation_uses_a_discarded_scratch_space(metta):
     name = "&pettagrapher_scratch_test"
     stored_before = [str(atom) for atom in metta.atoms()]

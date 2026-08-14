@@ -50,6 +50,8 @@ button:disabled { cursor: default; opacity: 0.45; }
   font-size: 12px; pointer-events: none; }
 .pe-node.selected .pe-node-shape { stroke: var(--accent); stroke-width: 3; }
 .pe-node.highlighted .pe-node-shape { stroke: #f2cc60; stroke-width: 4; }
+.pe-node text.pe-result { text-anchor: middle; fill: #7ee787; font-size: 11px; }
+.pe-node text.pe-result.error { fill: #ff7b72; }
 .pe-port { fill: #11161d; stroke: #8c959f; stroke-width: 1.5; cursor: crosshair; }
 .pe-port:hover { fill: var(--accent); stroke: #ffffff; }
 .pe-selection { fill: #58a6ff22; stroke: var(--accent); stroke-dasharray: 5 4; }
@@ -59,6 +61,10 @@ button:disabled { cursor: default; opacity: 0.45; }
 #pe-blocks[data-palette="teal"] { --pe-block-0: #12373a; --pe-block-1: #185054;
   --pe-block-2: #164448; --pe-leaf: #1c5f62; }
 .pe-program { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 20px; }
+.pe-block-canvas { position: relative; min-width: 100%; min-height: 100%; }
+.pe-block-canvas > .pe-program { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.pe-block-root { display: inline-flex; flex-direction: column; align-items: center; gap: 7px; }
+.pe-block-result { color: #7ee787; font-size: 11px; max-width: 280px; overflow-wrap: anywhere; }
 .pe-block { border: 1px solid #3d444d; border-radius: 7px; padding: 7px;
   display: inline-flex; align-items: center; gap: 5px; min-height: 34px; background: var(--pe-block-0); }
 .pe-block.depth-1 { background: var(--pe-block-1); }
@@ -137,6 +143,9 @@ const state = {
   completionIndex: 0,
   directives: [],
   overlays: new Map(),
+  results: new Map(),
+  blockScale: 1,
+  blockPan: null,
   directiveVersion: null,
   pollId: 0,
   spaceDown: false,
@@ -463,6 +472,12 @@ function renderGraph() {
     group.appendChild(label);
     group.appendChild(svgElement("circle", { class: "pe-port in", cx: 0, cy: -17, r: 4, "data-id": node.id }));
     group.appendChild(svgElement("circle", { class: "pe-port out", cx: 0, cy: 17, r: 4, "data-id": node.id }));
+    const result = state.results.get(node.id);
+    if (result !== undefined) {
+      const resultText = svgElement("text", { class: `pe-result${result.error ? " error" : ""}`, x: 0, y: 31 });
+      resultText.textContent = result.text;
+      group.appendChild(resultText);
+    }
     nodesLayer.appendChild(group);
   }
   setViewport();
@@ -490,11 +505,37 @@ function renderAtom(atom, path, depth) {
 }
 
 function renderBlocks() {
+  const canvas = document.createElement("div");
+  canvas.className = "pe-block-canvas";
   const program = document.createElement("div");
   program.className = "pe-program";
   const atoms = graphToAtoms();
-  atoms.forEach((atom, index) => program.appendChild(renderAtom(atom, String(index), 0)));
-  blocksPanel.replaceChildren(program);
+  const graphHeads = heads();
+  atoms.forEach((atom, index) => {
+    const root = document.createElement("div");
+    root.className = "pe-block-root";
+    root.appendChild(renderAtom(atom, String(index), 0));
+    const result = state.results.get(graphHeads[index].id);
+    if (result !== undefined) {
+      const output = document.createElement("output");
+      output.className = `pe-block-result${result.error ? " error" : ""}`;
+      output.textContent = result.text;
+      root.appendChild(output);
+    }
+    program.appendChild(root);
+  });
+  canvas.appendChild(program);
+  blocksPanel.replaceChildren(canvas);
+  applyBlockTransform();
+}
+
+function applyBlockTransform() {
+  const canvas = blocksPanel.querySelector(".pe-block-canvas");
+  const program = blocksPanel.querySelector(".pe-program");
+  if (canvas === null || program === null) return;
+  program.style.transform = `scale(${state.blockScale})`;
+  canvas.style.width = `${Math.max(blocksPanel.clientWidth, program.offsetWidth * state.blockScale)}px`;
+  canvas.style.height = `${Math.max(blocksPanel.clientHeight, program.offsetHeight * state.blockScale)}px`;
 }
 
 function syncSource() {
@@ -502,6 +543,7 @@ function syncSource() {
 }
 
 function changed(message) {
+  state.results.clear();
   applyDirectives(state.directives, false, false);
   syncSource();
   renderGraph();
@@ -528,6 +570,12 @@ function graphBounds() {
 }
 
 function fitGraph() {
+  if (state.view === "blocks") {
+    state.blockScale = 1;
+    renderBlocks();
+    blocksPanel.scrollTo(0, 0);
+    return;
+  }
   const bounds = graphBounds();
   if (bounds === null) {
     state.viewport = { panX: svg.clientWidth / 2, panY: svg.clientHeight / 2, scale: 1 };
@@ -919,6 +967,20 @@ async function evaluate() {
   try {
     inform("Running on the local PeTTa engine");
     const response = await api("/api/evaluate", { source: graphToSource() });
+    state.results.clear();
+    const graphHeads = heads();
+    const used = new Set();
+    response.queries.forEach((query, index) => {
+      const answers = response.groups[index] || [];
+      if (answers.length === 0 || (answers.length === 1 && answers[0] === query)) return;
+      const head = graphHeads.find((candidate) => !used.has(candidate.id) && composedNode(candidate.id) === query);
+      if (head === undefined) return;
+      used.add(head.id);
+      const joined = answers.join(", ");
+      state.results.set(head.id, { text: joined.length > 80 ? `${joined.slice(0, 79)}…` : joined, error: false });
+    });
+    renderGraph();
+    if (state.view === "blocks") renderBlocks();
     inform(response.answers.length === 0 ? "Evaluation returned no answers" : response.answers.join(" | "));
   } catch (error) { fail(`Evaluation failed: ${error instanceof Error ? error.message : String(error)}`); }
 }
@@ -1099,6 +1161,34 @@ blocksPanel.addEventListener("drop", (event) => {
   event.preventDefault();
   moveBlock(event.dataTransfer.getData("text/x-pettagrapher-path"), target.dataset.path);
 });
+blocksPanel.addEventListener("wheel", (event) => {
+  if (!event.ctrlKey && !event.metaKey) return;
+  event.preventDefault();
+  const bounds = blocksPanel.getBoundingClientRect();
+  const screenX = event.clientX - bounds.left;
+  const screenY = event.clientY - bounds.top;
+  const worldX = (blocksPanel.scrollLeft + screenX) / state.blockScale;
+  const worldY = (blocksPanel.scrollTop + screenY) / state.blockScale;
+  state.blockScale = Math.max(0.25, Math.min(3, state.blockScale * Math.exp(-event.deltaY * 0.0015)));
+  applyBlockTransform();
+  blocksPanel.scrollLeft = worldX * state.blockScale - screenX;
+  blocksPanel.scrollTop = worldY * state.blockScale - screenY;
+}, { passive: false });
+blocksPanel.addEventListener("pointerdown", (event) => {
+  if (event.button !== 1 && event.button !== 2) return;
+  blocksPanel.setPointerCapture(event.pointerId);
+  state.blockPan = { pointer: event.pointerId, x: event.clientX, y: event.clientY,
+    left: blocksPanel.scrollLeft, top: blocksPanel.scrollTop };
+});
+blocksPanel.addEventListener("pointermove", (event) => {
+  const pan = state.blockPan;
+  if (pan === null || pan.pointer !== event.pointerId) return;
+  blocksPanel.scrollLeft = pan.left - (event.clientX - pan.x);
+  blocksPanel.scrollTop = pan.top - (event.clientY - pan.y);
+});
+blocksPanel.addEventListener("pointerup", () => { state.blockPan = null; });
+blocksPanel.addEventListener("pointercancel", () => { state.blockPan = null; });
+blocksPanel.addEventListener("contextmenu", (event) => event.preventDefault());
 
 nameInput.addEventListener("input", () => { state.completionIndex = 0; updateCompletions(); });
 nameInput.addEventListener("keydown", (event) => {

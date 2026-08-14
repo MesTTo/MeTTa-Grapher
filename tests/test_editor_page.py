@@ -63,6 +63,7 @@ def test_editor_page_contains_each_structural_editor_operation_and_fluent_dsl():
         "function fitGraph",
         "function setBlockPalette",
         "function applyDirectives",
+        "state.results.set",
         "window.pettagrapherEditor",
         "window.grapher",
         "dragstart",

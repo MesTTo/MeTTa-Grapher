@@ -66,10 +66,11 @@ All engine calls run on one persistent PeTTa worker thread. Each evaluation
 gets a fresh scratch space seeded with the atoms currently stored in `m`.
 The edited program is loaded into that scratch. Explicit `!` forms are
 queries when an API client supplies them. The graph editor serializes no
-query markers, so its last top-level form is the query and the preceding
-forms are the program. The scratch is dropped after the request, including
-any evaluation side effects. The base instance is never changed by an
-editor request.
+query markers, so Evaluate runs every head except `=` definitions and `:`
+type declarations. Genuine results appear below their graph node and block.
+Play traces the last such head. The scratch is dropped after the request,
+including any evaluation side effects. The base instance is never changed
+by an editor request.
 
 PeTTa's trace records compiled MeTTa function calls. A query handled wholly
 by a grounded builtin can therefore return no trace events. The server then
@@ -94,8 +95,8 @@ four live editor directives there.
     )
 
 The browser posts an empty JSON object to `/api/directives` every 400 ms.
-The server enumerates the directive space in stored order and returns the
-canonical source plus a SHA-256 version of that ordered list. A changed
+The server enumerates the directive space and returns its canonical sources
+in lexical order plus a SHA-256 version of that list. A changed
 version replaces the current visual overlays. Targets match a node name or
 an exact composed subterm. Removing an atom removes its overlay on the next
 poll. An unsupported directive or invalid size is an error. The browser

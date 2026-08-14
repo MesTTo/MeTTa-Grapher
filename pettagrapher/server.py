@@ -92,7 +92,18 @@ def _split_program(source: str) -> tuple[list[TopForm], list[TopForm]]:
     explicit_queries = [form for form in forms if form.bang]
     if explicit_queries:
         return [form for form in forms if not form.bang], explicit_queries
-    return forms[:-1], [forms[-1]]
+    queries = [form for form in forms if not _definition(form)]
+    return forms, queries
+
+
+def _definition(form: TopForm) -> bool:
+    atom = form.atom
+    return (
+        isinstance(atom, Expr)
+        and bool(atom.children)
+        and isinstance(atom.children[0], Sym)
+        and str(atom.children[0]) in ("=", ":")
+    )
 
 
 @contextmanager
@@ -109,7 +120,11 @@ def _load_scratch(m: Any, program: list[TopForm]):
 def _evaluate(m: Any, source: str) -> dict[str, Any]:
     program, queries = _split_program(source)
     with _load_scratch(m, program) as scratch:
-        groups = scratch.run("\n".join(f"!{form.atom}" for form in queries))
+        groups = (
+            scratch.run("\n".join(f"!{form.atom}" for form in queries))
+            if queries
+            else []
+        )
     return {
         "answers": [str(answer) for group in groups for answer in group],
         "groups": [[str(answer) for answer in group] for group in groups],
@@ -134,6 +149,8 @@ def _trace(
     loop: bool,
 ) -> dict[str, Any]:
     program, queries = _split_program(source)
+    if not queries:
+        raise ValueError("edited source has no non-definition head to trace")
     query = queries[-1]
     with _load_scratch(m, program) as scratch:
         events = list(scratch.trace(f"!{query.atom}"))
@@ -165,7 +182,7 @@ def _directive_sources(m: Any, space_name: str) -> list[str]:
             if not math.isfinite(size) or not size > 0:
                 raise ValueError(f"{space_name} size directive must use a positive number: {atom}")
         result.append(str(atom))
-    return result
+    return sorted(result)
 
 
 def _directives(m: Any, space_name: str) -> dict[str, Any]:
