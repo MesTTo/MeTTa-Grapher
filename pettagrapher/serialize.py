@@ -13,7 +13,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from petta.atoms import Atom, Expr, Sym, parse
+from metta.atoms import Atom, Expression, Symbol, parse
 
 from .model import Graph, GraphNode, atom_to_graph
 
@@ -155,7 +155,7 @@ def parse_leaf(source: str) -> Atom | None:
         forms = parse_program_tops(source)
     except ValueError:
         return None
-    if len(forms) != 1 or forms[0].bang or isinstance(forms[0].atom, Expr):
+    if len(forms) != 1 or forms[0].bang or isinstance(forms[0].atom, Expression):
         return None
     return forms[0].atom
 
@@ -167,13 +167,18 @@ def _compose(graph: Graph, node: GraphNode) -> Atom | None:
         if (atom := _compose(graph, child)) is not None
     ]
     if node.kind == "list":
-        return Expr(children)
+        return Expression(children)
     if node.kind == "dot":
         if not children:
             return None
-        return children[0] if len(children) == 1 else Expr(children)
-    leaf = parse_leaf(node.name) or Sym(node.name)
-    return Expr([leaf, *children]) if children else leaf
+        return children[0] if len(children) == 1 else Expression(children)
+    # `or` would be wrong here: Grounded(False) is the one atom Python reads
+    # as falsy, so `parse_leaf(name) or Symbol(name)` turned the node named
+    # "False" into the SYMBOL False and lost the boolean on every round trip.
+    leaf = parse_leaf(node.name)
+    if leaf is None:
+        leaf = Symbol(node.name)
+    return Expression([leaf, *children]) if children else leaf
 
 
 def compose_atom(graph: Graph, node_id: str) -> Atom | None:

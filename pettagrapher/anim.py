@@ -11,9 +11,10 @@ from __future__ import annotations
 
 import html
 import json
+from dataclasses import dataclass
 from typing import Any
 
-from petta.atoms import Atom
+from metta.atoms import Atom
 
 from .canonical import canonical_atom
 from .color import ANSWER_COLOR, CANVAS_BG, RUNNING_BG
@@ -810,6 +811,26 @@ def _boolean(value: Any, name: str) -> bool:
     return value
 
 
+@dataclass(frozen=True)
+class TraceEvent:
+    """One reduction step: depth is the nesting level, kind is call or exit,
+    term is what reduced, and answer carries an exit's result and stays None
+    on a call.
+
+    The four fields ARE the contract, which is why trace_payload reads them
+    with getattr rather than checking a type: whatever `m.trace(source)`
+    answers satisfies it, and this record is what a caller synthesising
+    events of its own builds. The engine's own trace record is not on the
+    library's public surface, and reaching into a private module to reuse a
+    four-field dataclass would buy nothing.
+    """
+
+    depth: int
+    kind: str
+    term: Atom
+    answer: Atom | None = None
+
+
 def trace_payload(
     raw_events: Any,
     *,
@@ -838,11 +859,11 @@ def trace_payload(
         if kind not in ("call", "exit"):
             raise ValueError(f"trace event {index} kind must be 'call' or 'exit', got {kind!r}")
         if not isinstance(term, Atom):
-            raise TypeError(f"trace event {index} term must be a petta Atom")
+            raise TypeError(f"trace event {index} term must be a metta Atom")
         if kind == "call" and answer is not None:
             raise ValueError(f"trace event {index} call must not carry an answer")
         if kind == "exit" and not isinstance(answer, Atom):
-            raise TypeError(f"trace event {index} exit answer must be a petta Atom")
+            raise TypeError(f"trace event {index} exit answer must be a metta Atom")
         stable_term = canonical_atom(term)
         stable_answer = canonical_atom(answer) if answer is not None else None
         shown = stable_answer if kind == "exit" else stable_term

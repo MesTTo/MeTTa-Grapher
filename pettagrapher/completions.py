@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any
 
-from petta.atoms import Atom, Expr, Sym
+from metta.atoms import Atom, Expression, Symbol
 
 STDLIB = (
     "if",
@@ -60,9 +60,9 @@ def _atom_symbols(atom: Atom) -> set[str]:
     stack = [atom]
     while stack:
         current = stack.pop()
-        if isinstance(current, Sym):
+        if isinstance(current, Symbol):
             names.add(str(current))
-        elif isinstance(current, Expr):
+        elif isinstance(current, Expression):
             stack.extend(reversed(current.children))
     return names
 
@@ -75,7 +75,7 @@ def known_symbols(space: Any) -> set[str]:
     names: set[str] = set()
     for index, atom in enumerate(atoms()):
         if not isinstance(atom, Atom):
-            raise TypeError(f"space.atoms()[{index}] must be a petta Atom")
+            raise TypeError(f"space.atoms()[{index}] must be a metta Atom")
         names.update(_atom_symbols(atom))
     builtins = getattr(space, "builtins", None)
     if callable(builtins):

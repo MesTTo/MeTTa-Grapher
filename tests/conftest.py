@@ -1,7 +1,12 @@
-"""Purpose: test bootstrap for the pettagrapher repository. Locates the petta
-library and the PeTTa runtime in a sibling checkout (or through the
+"""Purpose: test bootstrap for the pettagrapher repository. Locates the metta
+library and the PeTTa runtime in the workspace checkout (or through the
 PETTA_PYTHON and PETTA_PATH environment variables) and provides the same
 `metta` fixture the library's own suite uses.
+Assumes: the workspace checkout sits at <siblings>/PyPeTTa1/PeTTa unless
+PETTA_PYTHON names the directory holding the `metta` package.
+Guarantees: discovery either yields that one checkout or raises naming every
+path it checked. It never selects a second tree, and it never lets an
+already-imported `metta` from elsewhere stand in for the one it found.
 Open Obligations:
   To Do: None
   Hacks: None
@@ -16,30 +21,118 @@ import pytest
 
 HERE = Path(__file__).resolve().parents[1]
 
+#: The one checkout tested against when PETTA_PYTHON says nothing. There is
+#: deliberately no second candidate. The list that used to sit here fell
+#: through to an unrelated checkout whose `metta` package had a different
+#: shape, and the ImportError that produced named a missing symbol rather
+#: than the wrong tree it came from.
+WORKSPACE_PYTHON = HERE.parent / "PyPeTTa1" / "PeTTa" / "bindings" / "python"
 
-def _petta_python() -> Path:
-    override = os.environ.get("PETTA_PYTHON")
-    candidates = [Path(override)] if override else [
-        HERE.parent / "PyPeTTa1" / "PeTTa" / "python",
-        HERE.parent / "PeTTa" / "python",
-    ]
-    for candidate in candidates:
-        if (candidate / "petta" / "__init__.py").exists():
-            return candidate
-    raise RuntimeError(
-        "petta was not found; set PETTA_PYTHON to a PeTTa checkout's "
-        "python/ directory"
+#: The library package, relative to the directory PETTA_PYTHON names.
+PACKAGE_MARKER = Path("metta") / "__init__.py"
+
+#: The engine entry point, relative to a runtime tree. `metta` consults
+#: whichever of the two a tree carries, so discovery accepts either.
+ENGINE_MARKERS = (Path("engine") / "main.pl", Path("src") / "main.pl")
+
+
+def _runtime_root(package_dir: Path) -> Path | None:
+    """The PeTTa runtime tree `package_dir` belongs to, or None.
+
+    Two shapes, both of which `metta` itself resolves: a wheel bundles the
+    runtime under `metta/_runtime`, and a source checkout keeps it at the
+    checkout root, two levels above `bindings/python`.
+    """
+    for root in (package_dir / "metta" / "_runtime", package_dir.parent.parent):
+        if any((root / marker).exists() for marker in ENGINE_MARKERS):
+            return root
+    return None
+
+
+def _refuse(candidate: Path, source: str, reason: str) -> RuntimeError:
+    """Build the one refusal, naming what was wanted and where it was sought."""
+    hint = ""
+    if (candidate / "bindings" / "python" / PACKAGE_MARKER).exists():
+        hint = (
+            f"\n{candidate} IS a PeTTa checkout, but PETTA_PYTHON names the\n"
+            f"directory holding the `metta` package, one level further in:\n"
+            f"  {candidate / 'bindings' / 'python'}\n"
+        )
+    elif (candidate / "metta" / "__init__.py").exists() or (
+        candidate / "python" / "metta" / "__init__.py"
+    ).exists():
+        hint = (
+            f"\n{candidate} carries the older layout, which kept the library\n"
+            f"at python/metta. It moved to bindings/python and the package is\n"
+            f"named `metta`; a checkout without that move is too old for this\n"
+            f"suite, whatever else it can still import.\n"
+        )
+    return RuntimeError(
+        f"the PeTTa workspace checkout was not found: {reason}.\n"
+        f"  source:  {source}\n"
+        f"  looked at:  {candidate}\n"
+        f"  wanted:  {PACKAGE_MARKER}  (the library package)\n"
+        f"           ../../engine/main.pl or ../../src/main.pl  (its engine)\n"
+        f"{hint}"
+        f"\nSet PETTA_PYTHON to the directory holding the `metta` package:\n"
+        f"  PETTA_PYTHON={WORKSPACE_PYTHON}\n"
+        f"\nThere is no second candidate on purpose. Discovery used to fall\n"
+        f"through to whatever else was on disk, and a wrong checkout fails\n"
+        f"later, somewhere that says nothing about the cause."
     )
 
 
-_PYTHON = _petta_python()
+def _petta_python() -> tuple[Path, Path]:
+    """The directory holding the `metta` package and its runtime tree.
+
+    Refuses with the paths it checked rather than trying anywhere else.
+    """
+    override = os.environ.get("PETTA_PYTHON")
+    candidate = (Path(override) if override else WORKSPACE_PYTHON).expanduser()
+    candidate = candidate.resolve()
+    source = "PETTA_PYTHON" if override else f"the workspace beside {HERE}"
+
+    if not (candidate / PACKAGE_MARKER).exists():
+        raise _refuse(candidate, source, f"no {PACKAGE_MARKER} there")
+    runtime = _runtime_root(candidate)
+    if runtime is None:
+        raise _refuse(
+            candidate, source, "the `metta` package is there but its engine is not"
+        )
+    return candidate, runtime
+
+
+_PYTHON, _RUNTIME = _petta_python()
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(_PYTHON))
-os.environ.setdefault("PETTA_PATH", str(_PYTHON.parent))
+os.environ.setdefault("PETTA_PATH", str(_RUNTIME))
+# Exported so a subprocess this suite starts (an example, the packaged
+# CLI) discovers the same checkout instead of repeating the search and
+# possibly landing somewhere else.
+os.environ.setdefault("PETTA_PYTHON", str(_PYTHON))
+
+# Confirm the `metta` that actually imports is the one discovered above. A
+# copy already imported by a plugin, or installed earlier on sys.path, would
+# otherwise answer here, and every later failure would describe that copy's
+# surface while naming nothing that leads back to it.
+import metta as _metta  # noqa: E402
+
+_IMPORTED_FROM = Path(_metta.__file__).resolve().parent.parent
+if _IMPORTED_FROM != _PYTHON:
+    raise RuntimeError(
+        f"`import metta` answered a different tree than discovery found.\n"
+        f"  discovered:  {_PYTHON}\n"
+        f"  imported:    {_IMPORTED_FROM}\n"
+        f"Something imported `metta` before this conftest ran, or an "
+        f"installed copy shadows the checkout. Uninstall it, or point "
+        f"PETTA_PYTHON at the copy you mean to test against."
+    )
 
 
 @pytest.fixture(scope="session")
 def metta():
-    from petta import MeTTa
-
-    return MeTTa(petta_path=os.environ["PETTA_PATH"])
+    """The default space on the discovered runtime, as the library's own suite
+    spells it: MeTTa is the evaluation context and `.self` is its `&self`
+    space, which is where run, eval, add and match live.
+    """
+    return _metta.MeTTa(petta_path=os.environ["PETTA_PATH"]).self

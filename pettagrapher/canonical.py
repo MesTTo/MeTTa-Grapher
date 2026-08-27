@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 
-from petta.atoms import Atom, Expr, Var
+from metta.atoms import Atom, Expression, Variable
 
 _ENGINE_VARIABLE = re.compile(r"^_\d+$")
 _ENGINE_VARIABLE_TEXT = re.compile(r"\$_\d+")
@@ -19,7 +19,7 @@ _ENGINE_VARIABLE_TEXT = re.compile(r"\$_\d+")
 def canonical_atom(atom: Atom) -> Atom:
     """Rename engine-generated variables by first-appearance order."""
     if not isinstance(atom, Atom):
-        raise TypeError(f"atom must be a petta Atom, got {type(atom).__name__}")
+        raise TypeError(f"atom must be a metta Atom, got {type(atom).__name__}")
     names: dict[str, str] = {}
     rebuilt: dict[int, Atom] = {}
     stack: list[tuple[Atom, bool]] = [(atom, False)]
@@ -28,15 +28,15 @@ def canonical_atom(atom: Atom) -> Atom:
         identity = id(current)
         if identity in rebuilt:
             continue
-        if isinstance(current, Expr):
+        if isinstance(current, Expression):
             if not expanded:
                 stack.append((current, True))
                 stack.extend((child, False) for child in reversed(current.children))
                 continue
-            rebuilt[identity] = Expr([rebuilt[id(child)] for child in current.children])
-        elif isinstance(current, Var) and _ENGINE_VARIABLE.fullmatch(current.name):
+            rebuilt[identity] = Expression([rebuilt[id(child)] for child in current.children])
+        elif isinstance(current, Variable) and _ENGINE_VARIABLE.fullmatch(current.name):
             name = names.setdefault(current.name, f"_{len(names)}")
-            rebuilt[identity] = Var(name)
+            rebuilt[identity] = Variable(name)
         else:
             rebuilt[identity] = current
     return rebuilt[id(atom)]

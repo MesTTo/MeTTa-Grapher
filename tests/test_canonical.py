@@ -6,7 +6,7 @@ Open Obligations:
   Future Enhancements: None
 """
 
-from petta import parse
+from metta import parse
 
 from pettagrapher.canonical import canonical_atom, canonical_text
 
@@ -24,6 +24,6 @@ def test_canonical_atom_rejects_non_atoms():
     try:
         canonical_atom("(f $x)")
     except TypeError as error:
-        assert str(error) == "atom must be a petta Atom, got str"
+        assert str(error) == "atom must be a metta Atom, got str"
     else:
         raise AssertionError("canonical_atom must reject source text")

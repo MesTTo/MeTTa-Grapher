@@ -13,7 +13,6 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-import queue
 import threading
 from collections.abc import Mapping
 from contextlib import contextmanager
@@ -21,10 +20,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import urlsplit
 
-from petta.atoms import Expr, Sym
-from petta.trace import TraceEvent
+from metta.atoms import Expression, Symbol
+from metta.parallel import pool
 
-from .anim import trace_payload
+from .anim import TraceEvent, trace_payload
 from .canonical import canonical_atom
 from .completions import known_symbols
 from .editor import editor_page
@@ -47,19 +46,17 @@ class EditorServer:
         self,
         httpd: ThreadingHTTPServer,
         http_thread: threading.Thread,
-        work: queue.Queue[Any],
-        engine_thread: threading.Thread,
+        engine_pool: Any,
     ) -> None:
         self._httpd = httpd
         self._http_thread = http_thread
-        self._work = work
-        self._engine_thread = engine_thread
+        self._engine_pool = engine_pool
         self._closed = False
         self.host, self.port = httpd.server_address[:2]
         self.url = f"http://{self.host}:{self.port}"
 
     def close(self) -> None:
-        """Stop accepting HTTP requests and detach the engine worker."""
+        """Stop accepting HTTP requests and release the engine worker."""
         if self._closed:
             return
         self._closed = True
@@ -67,15 +64,11 @@ class EditorServer:
         self._httpd.server_close()
         self._http_thread.join(timeout=10)
         http_alive = self._http_thread.is_alive()
-        self._work.put(None)
-        self._engine_thread.join(timeout=10)
-        engine_alive = self._engine_thread.is_alive()
+        self._engine_pool.close()
         if http_alive:
             raise RuntimeError("editor HTTP thread did not stop within 10 seconds")
-        if engine_alive:
-            raise RuntimeError("editor engine thread did not stop within 10 seconds")
 
-    # Python 3.10 has no typing.Self, and core dependencies stay stdlib plus petta.
+    # Python 3.10 has no typing.Self, and core dependencies stay stdlib plus metta.
     def __enter__(self) -> EditorServer:  # noqa: PYI034
         return self
 
@@ -84,7 +77,14 @@ class EditorServer:
 
 
 def _engine_surface(m: Any) -> None:
-    missing = [name for name in ("atoms", "fresh_space", "space") if not callable(getattr(m, name, None))]
+    """Refuse anything but a space handle, before any thread is started."""
+    missing = [
+        name
+        for name in ("atoms", "run", "trace")
+        if not callable(getattr(m, name, None))
+    ]
+    if not callable(getattr(getattr(m, "metta", None), "space", None)):
+        missing.append("metta.space")
     if missing:
         raise TypeError(f"m must provide callable {', '.join(missing)} methods")
 
@@ -103,21 +103,25 @@ def _split_program(source: str) -> tuple[list[TopForm], list[TopForm]]:
 def _definition(form: TopForm) -> bool:
     atom = form.atom
     return (
-        isinstance(atom, Expr)
+        isinstance(atom, Expression)
         and bool(atom.children)
-        and isinstance(atom.children[0], Sym)
+        and isinstance(atom.children[0], Symbol)
         and str(atom.children[0]) in ("=", ":")
     )
 
 
 @contextmanager
 def _load_scratch(m: Any, program: list[TopForm]):
-    with m.fresh_space() as scratch:
+    with m.metta.space() as scratch:
         base_atoms = list(m.atoms())
         if base_atoms:
             scratch.add(*base_atoms)
         if program:
-            scratch.run("\n".join(str(form.atom) for form in program), atomic=True)
+            # Loading the edited program is one committing transaction, so a
+            # source whose later forms are broken leaves no half-loaded
+            # scratch. `atomic` is a scope now rather than a run keyword.
+            with scratch.atomic():
+                scratch.run("\n".join(str(form.atom) for form in program))
         yield scratch
 
 
@@ -171,8 +175,8 @@ def _trace(
 
 def _directive_sources(m: Any, space_name: str) -> list[str]:
     result: list[str] = []
-    for index, atom in enumerate(m.space(space_name).atoms()):
-        if not isinstance(atom, Expr) or not atom.children or not isinstance(atom.children[0], Sym):
+    for index, atom in enumerate(m.metta.space(space_name).atoms()):
+        if not isinstance(atom, Expression) or not atom.children or not isinstance(atom.children[0], Symbol):
             raise ValueError(f"{space_name} atom {index} is not a grapher directive: {atom}")
         operation = str(atom.children[0])
         expected = _DIRECTIVES.get(operation)
@@ -271,9 +275,6 @@ def serve(
         served=True,
     ).encode("utf-8")
 
-    work: queue.Queue[Any] = queue.Queue()
-    ready: queue.SimpleQueue[Any] = queue.SimpleQueue()
-
     def handle(operation: str, request: Any) -> dict[str, Any]:
         if operation == "evaluate":
             return _evaluate(m, _source_request(request))
@@ -288,28 +289,6 @@ def serve(
             _empty_request(request)
             return _directives(m, directive_space)
         raise ValueError(f"unknown editor operation {operation!r}")
-
-    def worker() -> None:
-        import petta as package
-
-        try:
-            package.janus.attach_engine()
-        except Exception as error:  # noqa: BLE001
-            ready.put((False, f"{type(error).__name__}: {error}"))
-            return
-        ready.put((True, None))
-        try:
-            while True:
-                item = work.get()
-                if item is None:
-                    return
-                operation, request, reply = item
-                try:
-                    reply.put((True, handle(operation, request)))
-                except Exception as error:  # noqa: BLE001
-                    reply.put((False, f"{type(error).__name__}: {error}"))
-        finally:
-            package.janus.detach_engine()
 
     class Handler(BaseHTTPRequestHandler):
         def _headers(self, status: int, content_type: str, length: int) -> None:
@@ -358,13 +337,8 @@ def serve(
                 if operation not in ("evaluate", "trace", "directives"):
                     self._json({"error": f"unknown path {self.path!r}"}, 404)
                     return
-                reply: queue.SimpleQueue[Any] = queue.SimpleQueue()
-                work.put((operation, request, reply))
-                ok, answer = reply.get(timeout=600)
-                if ok:
-                    self._json(answer)
-                else:
-                    self._json({"error": answer}, 400)
+                answer = engine_pool.submit(handle, operation, request).result(timeout=600)
+                self._json(answer)
             except Exception as error:  # noqa: BLE001
                 self._json({"error": f"{type(error).__name__}: {error}"}, 400)
 
@@ -372,17 +346,18 @@ def serve(
             return
 
     httpd = ThreadingHTTPServer((host, port), Handler)
-    engine_thread = threading.Thread(target=worker, name="pettagrapher-engine", daemon=True)
-    engine_thread.start()
+    # One worker holding its own attached Prolog engine for the server's
+    # lifetime, which serialises every call into the shared runtime the way
+    # a hand-rolled thread did, without this package attaching an engine
+    # itself. A no-op call forces the attachment now, so a runtime that
+    # cannot start is a failure from serve() rather than from a request.
+    engine_pool = pool(workers=1)
     try:
-        worker_ready, worker_error = ready.get(timeout=30)
-    except queue.Empty as error:
+        engine_pool.submit(lambda: None).result(timeout=30)
+    except Exception as error:
+        engine_pool.close()
         httpd.server_close()
-        raise RuntimeError("editor engine worker did not start within 30 seconds") from error
-    if not worker_ready:
-        httpd.server_close()
-        engine_thread.join(timeout=10)
-        raise RuntimeError(f"editor engine worker failed to start: {worker_error}")
+        raise RuntimeError(f"editor engine worker failed to start: {error}") from error
     http_thread = threading.Thread(target=httpd.serve_forever, name="pettagrapher-http", daemon=True)
     http_thread.start()
-    return EditorServer(httpd, http_thread, work, engine_thread)
+    return EditorServer(httpd, http_thread, engine_pool)

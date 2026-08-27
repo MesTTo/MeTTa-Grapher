@@ -10,7 +10,7 @@ Open Obligations:
 import xml.etree.ElementTree as ET
 
 import pytest
-from petta.atoms import parse
+from metta.atoms import parse
 
 import pettagrapher as pg
 from pettagrapher.color import PALETTE, color_for, display_glyph, lerp_color, role_of

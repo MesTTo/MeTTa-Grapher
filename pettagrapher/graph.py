@@ -16,7 +16,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from petta.atoms import Atom, Expr, Gnd, encode, parse
+from metta.atoms import Atom, Expression, Grounded, parse
+from metta.wire import encode
 
 from .color import (
     ANSWER_COLOR,
@@ -106,7 +107,7 @@ def _coerce_one(value: Any, where: str) -> Atom:
     try:
         return parse(value) if isinstance(value, str) else encode(value)
     except Exception as error:
-        raise TypeError(f"{where} could not be converted to a petta Atom: {error}") from error
+        raise TypeError(f"{where} could not be converted to a metta Atom: {error}") from error
 
 
 def _coerce_atoms(values: Any, where: str = "atoms") -> list[Atom]:
@@ -154,7 +155,7 @@ def _number(value: float) -> str:
 
 
 def _atom_value_text(atom: Atom) -> str:
-    return atom.value if isinstance(atom, Gnd) and isinstance(atom.value, str) else str(atom)
+    return atom.value if isinstance(atom, Grounded) and isinstance(atom.value, str) else str(atom)
 
 
 def _color_value(atom: Atom, where: str) -> str:
@@ -170,10 +171,10 @@ def _color_value(atom: Atom, where: str) -> str:
 
 
 def _finite_value(atom: Atom, where: str) -> float:
-    if isinstance(atom, Gnd) and isinstance(atom.value, bool):
+    if isinstance(atom, Grounded) and isinstance(atom.value, bool):
         raise ValueError(f"{where} must be a finite number, got {atom}")  # noqa: TRY004
     try:
-        value = float(atom.value) if isinstance(atom, Gnd) else float(str(atom))
+        value = float(atom.value) if isinstance(atom, Grounded) else float(str(atom))
     except (TypeError, ValueError) as error:
         raise ValueError(f"{where} must be a finite number, got {atom}") from error
     if not math.isfinite(value):
@@ -227,7 +228,7 @@ def _directives(graph: Graph, values: Any) -> _DirectiveResult:
 
     for index, directive in enumerate(atoms):
         where = f"directives[{index}]"
-        if not isinstance(directive, Expr) or not directive.children:
+        if not isinstance(directive, Expression) or not directive.children:
             raise ValueError(f"{where} must be a visualization directive expression")
         items = directive.children
         name = str(items[0])

@@ -13,10 +13,11 @@ import re
 import xml.etree.ElementTree as ET
 
 from hypothesis import given, settings
-from petta import expr, parse, testing
-from petta.trace import TraceEvent
+from metta import parse, testing
+from metta.atoms import Expression
 
 import pettagrapher as pg
+from pettagrapher import TraceEvent
 
 _TRACE_DATA = re.compile(
     r'<script id="mg-trace-data" type="application/json">(.*?)</script>', re.DOTALL
@@ -81,7 +82,7 @@ def test_reduction_pages_embed_valid_json_for_generated_expressions(atom):
 
 
 def test_reduction_page_embeds_real_recursive_call_and_exit_events(metta):
-    with metta.fresh_space() as space:
+    with metta.metta.space() as space:
         space.run("(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))")
         page = pg.reduction_page(space, "!(fact 3)")
     data = _payload(page)
@@ -137,7 +138,7 @@ def test_graph_and_reduction_output_are_byte_deterministic():
 
 
 def test_trace_json_cannot_close_its_script_element():
-    atom = expr("</script><script>not-code</script>")
+    atom = Expression(("</script><script>not-code</script>",))
     page = pg.reduction_page(_Trace(atom), "!(generated)")
     assert page.count("</script>") == 2
     assert _payload(page)["events"][0]["term"] == '("</script><script>not-code</script>")'

@@ -7,7 +7,8 @@ Open Obligations:
 """
 
 from hypothesis import given, settings
-from petta import parse, testing
+from metta import parse, testing
+from metta.atoms import Grounded
 
 from pettagrapher.model import Graph, atom_to_graph
 from pettagrapher.serialize import (
@@ -84,10 +85,23 @@ def test_source_round_trip_uses_petta_parse_for_every_saved_head():
 
 @settings(max_examples=200, deadline=None)
 @given(testing.atoms(max_leaves=10))
-def test_property_atom_graph_serialize_petta_parse_identity(atom):
+def test_property_atom_graph_serialize_metta_parse_identity(atom):
     graph = atom_to_graph([atom])
     source = to_source(graph)
     reparsed = parse(source)
     assert reparsed == atom
     assert graph_to_atoms(from_json(to_json(graph))) == [atom]
     assert graph_to_atoms(from_source(source)) == [atom]
+
+
+def test_the_false_atom_survives_the_round_trip():
+    """Grounded(False) is the one atom Python reads as falsy, so composing a
+    leaf with `parse_leaf(name) or Symbol(name)` turned the node named False
+    into the SYMBOL False. Pinned because the property above only catches it
+    when hypothesis happens to draw a bare boolean."""
+    for atom in (Grounded(False), Grounded(True), Grounded(0), Grounded("")):
+        graph = atom_to_graph([atom])
+        assert graph_to_atoms(from_json(to_json(graph))) == [atom], atom
+        assert graph_to_atoms(from_source(to_source(graph))) == [atom], atom
+    nested = parse("(and False True)")
+    assert graph_to_atoms(atom_to_graph([nested])) == [nested]

@@ -1,6 +1,6 @@
 # pettagrapher
 
-MeTTa structure, editing, and reductions through the `petta` library's
+MeTTa structure, editing, and reductions through the `metta` library's
 public surface. A program can be edited as the connected node graph from
 MeTTaLingo or as nested blocks. Both views read and write the same atom
 graph. Static pages retain the dark palette, math glyphs, semantic shapes,
@@ -61,10 +61,10 @@ interpreter or return an estimated result.
 `serve()` binds to loopback, serves the editor, and answers its same-origin
 evaluate, trace, and directive requests with the supplied PeTTa instance.
 
-    from petta import MeTTa
+    from metta import space
     import pettagrapher as pg
 
-    m = MeTTa()
+    m = space()
     m.run("(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))")
     server = pg.serve(m, "(fact 5)", loop=True)
     print(server.url)
@@ -76,7 +76,8 @@ Ctrl-C.
 
     python -m pettagrapher serve program.metta --port 8765 --loop
 
-All engine calls run on one persistent PeTTa worker thread. Each evaluation
+All engine calls run on one `metta.parallel` worker holding its own Prolog
+engine, so every call into the shared runtime is serialised. Each evaluation
 gets a fresh scratch space seeded with the atoms currently stored in `m`.
 The edited program is loaded into that scratch. Explicit `!` forms are
 queries when an API client supplies them. The graph editor serializes no
@@ -132,7 +133,7 @@ argument accepts ordinary PeTTa atoms. Targets match an exact node name
 or an exact composed subterm.
 
     import pettagrapher as pg
-    from petta import parse
+    from metta import parse
 
     rule = parse("(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))")
     query = parse("(fact 5)")
@@ -166,9 +167,9 @@ as JSON. The inline vanilla JavaScript morphs the SVG between the events.
 The query runs for real, so executable source includes `!`.
 
     import pettagrapher as pg
-    from petta import MeTTa
+    from metta import space
 
-    m = MeTTa()
+    m = space()
     m.run("(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))")
     pg.save(pg.reduction_page(m, "!(fact 3)"), "reduction.html")
 
@@ -191,7 +192,13 @@ long traces do not grow without a bound.
 draws every stored atom. `derivation_page()` draws proof trees. `dot()`
 emits a Graphviz digraph. `save()` writes any page and returns its path.
 
-Tests find a petta checkout beside this repository or through
-`PETTA_PYTHON`.
+Everything here takes a Space, the handle `run`, `eval`, `add`, `match` and
+`trace` live on. `metta.space()` mints an anonymous one and
+`metta.engine().self` names the shared `&self`.
+
+The suite finds the PeTTa workspace checkout at `../PyPeTTa1/PeTTa`, or
+wherever `PETTA_PYTHON` names. There is no second candidate: discovery
+refuses with the paths it checked rather than selecting a checkout of a
+different shape.
 
     /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q

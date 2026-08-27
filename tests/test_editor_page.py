@@ -13,10 +13,10 @@ import re
 import subprocess
 
 import pytest
-from petta import parse
-from petta.trace import TraceEvent
+from metta import parse
 
 import pettagrapher as pg
+from pettagrapher import TraceEvent
 
 _DATA = re.compile(
     r'<script id="pe-data" type="application/json">(.*?)</script>', re.DOTALL

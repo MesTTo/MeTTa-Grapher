@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from functools import cmp_to_key
 from typing import Literal
 
-from petta.atoms import Atom, Expr, Gnd, Sym, Var
+from metta.atoms import Atom, Expression, Grounded, Symbol, Variable
 
 NodeKind = Literal["symbol", "list", "dot"]
 _KINDS = frozenset(("symbol", "list", "dot"))
@@ -253,7 +253,7 @@ def atom_to_graph(
     for index, atom in enumerate(atoms):
         if not isinstance(atom, Atom):
             raise TypeError(
-                f"atoms[{index}] must be a petta Atom, got {type(atom).__name__}"
+                f"atoms[{index}] must be a metta Atom, got {type(atom).__name__}"
             )
         _build_node(graph, atom)
     from .layout import layout
@@ -263,10 +263,10 @@ def atom_to_graph(
 
 
 def _build_node(graph: Graph, atom: Atom) -> str:
-    if isinstance(atom, Expr):
+    if isinstance(atom, Expression):
         items = atom.children
         head = items[0] if items else None
-        if len(items) >= 2 and isinstance(head, (Sym, Var, Gnd)):
+        if len(items) >= 2 and isinstance(head, (Symbol, Variable, Grounded)):
             node = graph.add(str(head))
             for child in items[1:]:
                 connected = graph.connect(node.id, _build_node(graph, child))

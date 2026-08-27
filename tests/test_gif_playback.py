@@ -12,7 +12,7 @@ import json
 import re
 
 import pytest
-from petta.atoms import parse
+from metta.atoms import parse
 
 import pettagrapher as pg
 from pettagrapher.gif import frames_per_step

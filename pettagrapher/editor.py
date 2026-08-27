@@ -14,7 +14,7 @@ import html
 from collections.abc import Iterable
 from typing import Any
 
-from petta.atoms import Expr, Sym
+from metta.atoms import Expression, Symbol
 
 from .anim import reduction_template, trace_payload
 from .completions import STDLIB
@@ -1523,18 +1523,18 @@ def _editor_program(source: str) -> tuple[Graph, list[str]]:
     directives: list[str] = []
     for atom in parse_program(source):
         if (
-            isinstance(atom, Expr)
+            isinstance(atom, Expression)
             and atom.children
-            and isinstance(atom.children[0], Sym)
+            and isinstance(atom.children[0], Symbol)
             and str(atom.children[0]) == "style"
         ):
             directives.extend(str(child) for child in atom.children[1:])
         elif (
-            isinstance(atom, Expr)
+            isinstance(atom, Expression)
             and len(atom.children) == 3
-            and isinstance(atom.children[0], Sym)
+            and isinstance(atom.children[0], Symbol)
             and str(atom.children[0]) == "add-atom"
-            and isinstance(atom.children[1], Sym)
+            and isinstance(atom.children[1], Symbol)
             and str(atom.children[1]) == "&grapher"
         ):
             directives.append(str(atom.children[2]))

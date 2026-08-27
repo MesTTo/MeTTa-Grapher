@@ -1,4 +1,4 @@
-"""Purpose: pettagrapher, MeTTa terms drawn through petta's public surface.
+"""Purpose: pettagrapher, MeTTa terms drawn through metta's public surface.
 Terms retain the nested block view, programs gain MeTTaLingo's connected
 node graph, traces animate calls and exits, spaces stack their atoms, and
 derivations show each proof step. Every page is self-contained. dot()
@@ -17,9 +17,9 @@ from __future__ import annotations
 import html
 from typing import Any
 
-from petta.atoms import Atom, Expr, Gnd, Sym, Var
+from metta.atoms import Atom, Expression, Grounded, Handle, Symbol, Variable
 
-from .anim import reduction_page
+from .anim import TraceEvent, reduction_page
 from .canonical import canonical_atom, canonical_text
 from .color import role_of
 from .completions import completions_for
@@ -44,6 +44,7 @@ __all__ = [
     "EditorServer",
     "Graph",
     "GraphNode",
+    "TraceEvent",
     "Viewport",
     "atom_to_graph",
     "canonical_atom",
@@ -124,11 +125,16 @@ _PAGE = """<!doctype html>
 
 def _label(atom: Atom) -> tuple[str, str, str]:
     """The text, CSS class, and visual role one leaf block shows."""
-    if isinstance(atom, Sym):
+    if isinstance(atom, Symbol):
         return str(atom), "pg-sym", role_of(str(atom))
-    if isinstance(atom, Var):
+    if isinstance(atom, Variable):
         return str(atom), "pg-var", "variable"
-    if isinstance(atom, Gnd):
+    # Handle before Grounded: a live reference is a Grounded species whose
+    # value slot is deliberately unset, identity rather than payload, so
+    # &self shows its name and never asks for a payload it does not carry.
+    if isinstance(atom, Handle):
+        return str(atom), "pg-gnd", role_of(str(atom))
+    if isinstance(atom, Grounded):
         text = repr(atom.value) if isinstance(atom.value, str) else str(atom)
         return text, "pg-gnd", role_of(str(atom))
     return str(atom), "pg-gnd", role_of(str(atom))
@@ -137,7 +143,7 @@ def _label(atom: Atom) -> tuple[str, str, str]:
 def _block(atom: Atom, depth: int = 0) -> tuple[str, float, float]:
     """One atom as an SVG fragment positioned at its own origin, with its
     width and height, children nested left to right inside their holder."""
-    if not isinstance(atom, Expr):
+    if not isinstance(atom, Expression):
         text, kind, role = _label(atom)
         width = max(len(text) * _CHAR + 2 * _PAD, 18)
         fragment = (
@@ -179,7 +185,8 @@ def term_svg(atom: Any) -> str:
 
 
 def _parse(source: Any) -> Atom:
-    from petta.atoms import encode, parse
+    from metta.atoms import parse
+    from metta.wire import encode
 
     if isinstance(source, str):
         return parse(source)
@@ -198,12 +205,12 @@ def space_page(m, title: str | None = None) -> str:
         for atom in m.atoms()
     )
     return _PAGE.format(
-        title=html.escape(title or f"space {m.space_name}"), style="", body=rows
+        title=html.escape(title or f"space {m.name}"), style="", body=rows
     )
 
 
 def _tree(node: Any) -> str:
-    from petta.derivation import Builtin, Fact, Step
+    from metta.derivation import Builtin, Fact, Step
 
     if isinstance(node, Step):
         children = "".join(f"<li>{_tree(c)}</li>" for c in node.children)
@@ -256,7 +263,7 @@ def dot(atom: Any, name: str = "term") -> str:
     def emit(node: Atom) -> str:
         identity = f"n{counter[0]}"
         counter[0] += 1
-        if isinstance(node, Expr):
+        if isinstance(node, Expression):
             lines.append(f'  {identity} [label="()" shape=box];')
             for child in node.children:
                 lines.append(f"  {identity} -> {emit(child)};")

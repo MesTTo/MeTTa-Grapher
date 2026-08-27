@@ -49,6 +49,6 @@ def test_completions_rank_stdlib_and_fuzzy_matches():
 
 
 def test_completions_read_user_defined_names(metta):
-    with metta.fresh_space() as space:
+    with metta.metta.space() as space:
         space.run("(= (double $x) (* $x 2))")
         assert "double" in completions_for("dou", space)

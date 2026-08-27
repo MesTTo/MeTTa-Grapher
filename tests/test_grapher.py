@@ -8,31 +8,32 @@ Open Obligations:
 """
 
 import pytest
-from petta import S, V, expr
+from metta import S, V
+from metta.atoms import Expression
 
 import pettagrapher as pg
 
 
 @pytest.fixture()
 def m(metta):
-    with metta.fresh_space() as space:
+    with metta.metta.space() as space:
         yield space
 
 
 def test_terms_render_as_nested_blocks():
-    svg = pg.term_svg(expr(S.likes, S.cat, 9))
+    svg = pg.term_svg(S.likes(S.cat, 9))
     assert svg.count("<svg") == 1 and svg.count("</svg>") == 1
     assert 'class="pg-expr"' in svg          # the holder
     assert svg.count('class="pg-sym"') == 2  # likes, cat
     assert svg.count('class="pg-gnd"') == 1  # 9
     assert ">likes<" in svg and ">9<" in svg
-    nested = pg.term_svg(expr(S.a, expr(S.b, V.x)))
+    nested = pg.term_svg(S.a(S.b(V.x)))
     assert nested.count('class="pg-expr"') == 2
     assert ">$x<" in nested and 'class="pg-var"' in nested
 
 
 def test_labels_escape_and_strings_stay_quoted():
-    svg = pg.term_svg(expr(S["<html>"], "a&b"))
+    svg = pg.term_svg(S["<html>"]("a&b"))
     assert "&lt;html&gt;" in svg and "&amp;" in svg
     assert "&#x27;a&amp;b&#x27;" in svg  # the grounded string shows quoted
 
@@ -54,7 +55,7 @@ def test_derivation_page_shows_the_proof(m):
 
 
 def test_derivation_page_normalizes_engine_variables_deterministically(m):
-    with m.fresh_space() as space:
+    with m.metta.space() as space:
         space.run("(= (pg-proof-stable $x) (+ $x $x))")
         first = pg.derivation_page(space, "(pg-proof-stable 3)")
         second = pg.derivation_page(space, "(pg-proof-stable 3)")
@@ -63,7 +64,7 @@ def test_derivation_page_normalizes_engine_variables_deterministically(m):
 
 
 def test_dot_exports_a_digraph():
-    source = pg.dot(expr(S.likes, S.cat, expr(S.of, V.x)))
+    source = pg.dot(S.likes(S.cat, S.of(V.x)))
     assert source.startswith("digraph term {")
     assert source.rstrip().endswith("}")
     assert source.count("->") == 5  # two children + nested holder's two
@@ -71,6 +72,6 @@ def test_dot_exports_a_digraph():
 
 
 def test_save_round_trips(tmp_path):
-    path = pg.save(pg.term_page(expr(S.ok)), str(tmp_path / "t.html"))
+    path = pg.save(pg.term_page(Expression((S.ok,))), str(tmp_path / "t.html"))
     assert (tmp_path / "t.html").read_text().startswith("<!doctype html>")
     assert path.endswith("t.html")

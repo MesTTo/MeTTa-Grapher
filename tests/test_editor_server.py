@@ -14,7 +14,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 import pytest
-from petta import parse
+from metta import parse
 
 import pettagrapher as pg
 
@@ -32,7 +32,7 @@ def _post(server, path, body, *, content_type="application/json"):
 
 @contextmanager
 def _directive_space(metta, name):
-    space = metta.space(name)
+    space = metta.metta.space(name)
     space.clear()
     try:
         yield space

@@ -32,7 +32,7 @@ def main(argv: list[str] | None = None) -> int:
     arguments = _parser().parse_args(argv)
     if arguments.command != "serve":
         raise RuntimeError(f"unhandled command {arguments.command!r}")
-    from petta import MeTTa
+    from metta import engine
 
     from .server import serve
 
@@ -40,7 +40,7 @@ def main(argv: list[str] | None = None) -> int:
     if arguments.source is not None:
         source = Path(arguments.source).read_text(encoding="utf-8")
     server = serve(
-        MeTTa(),
+        engine().self,
         source,
         arguments.title,
         arguments.host,
