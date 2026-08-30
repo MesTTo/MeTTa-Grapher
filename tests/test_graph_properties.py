@@ -1,6 +1,6 @@
-"""Purpose: exercise graph SVGs and reduction pages over generated PeTTa
-expressions, then verify a real recursive trace is serialized with every
-call and exit event.
+"""Purpose: exercise graph SVGs and semantic reduction pages over generated
+PeTTa expressions, then verify recursive substitutions and answers.
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -12,12 +12,13 @@ import math
 import re
 import xml.etree.ElementTree as ET
 
+import pytest
 from hypothesis import given, settings
-from metta import parse, testing
-from metta.atoms import Expression
+from metta import Expression, S, parse, testing
 
 import pettagrapher as pg
-from pettagrapher import TraceEvent
+from pettagrapher import Reduction, ReductionFrame
+from pettagrapher.anim import reduction_document, reduction_payload
 
 _TRACE_DATA = re.compile(
     r'<script id="mg-trace-data" type="application/json">(.*?)</script>', re.DOTALL
@@ -57,51 +58,53 @@ def test_every_generated_expression_renders_as_well_formed_finite_svg(atom):
                 assert "none" not in value.lower()
 
 
-class _Trace:
-    def __init__(self, atom):
-        self.atom = atom
-
-    def trace(self, source):
-        assert source == "!(generated)"
-        return [
-            TraceEvent(0, "call", self.atom, None),
-            TraceEvent(0, "exit", self.atom, self.atom),
-        ]
+def _generated_page(atom):
+    query = S.generated
+    reduction = Reduction(
+        query,
+        (atom,),
+        (
+            ReductionFrame((query,), "query", "evaluate generated"),
+            ReductionFrame((atom,), "answer", "completed PeTTa answer frontier"),
+        ),
+        True,
+    )
+    return reduction_document(reduction_payload(reduction))
 
 
 @settings(max_examples=60, deadline=None)
 @given(testing.expressions(max_leaves=10))
 def test_reduction_pages_embed_valid_json_for_generated_expressions(atom):
-    page = pg.reduction_page(_Trace(atom), "!(generated)")
+    page = _generated_page(atom)
     data = _payload(page)
     assert json.loads(json.dumps(data)) == data
-    assert [event["kind"] for event in data["events"]] == ["call", "exit"]
+    assert [event["kind"] for event in data["events"]] == ["query", "answer"]
     assert len(data["frames"]) == 2
     assert data["frames"][1]["nodes"][0]["label"] == "answer"
     _assert_finite_numbers(data)
 
 
-def test_reduction_page_embeds_real_recursive_call_and_exit_events(metta):
+def test_reduction_page_embeds_substitution_motion_and_nested_reductions(metta):
     with metta.metta.space() as space:
         space.run("(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))")
         page = pg.reduction_page(space, "!(fact 3)")
     data = _payload(page)
-    assert [(event["depth"], event["kind"]) for event in data["events"]] == [
-        (0, "call"),
-        (1, "call"),
-        (2, "call"),
-        (3, "call"),
-        (3, "exit"),
-        (2, "exit"),
-        (1, "exit"),
-        (0, "exit"),
+    assert [event["kind"] for event in data["events"][:4]] == [
+        "query",
+        "rule",
+        "substitute",
+        "bind",
     ]
-    assert data["events"][-1] == {
-        "depth": 0,
-        "kind": "exit",
-        "term": "(fact 3)",
-        "answer": "6",
-    }
+    assert data["frontiers"][1] == ["(if (> $a 0) (* $a (fact (- $a 1))) 1)"]
+    assert data["frontiers"][2] == ["(if (> $a 0) (* $a (fact (- $a 1))) 1)"]
+    assert data["frontiers"][3] == ["(if (> 3 0) (* 3 (fact (- 3 1))) 1)"]
+    assert data["events"][2]["label"] == (
+        "move bound values into matching variable holes"
+    )
+    assert data["events"][3]["label"] == "materialize the substituted expression"
+    assert data["events"][2]["substitutions"] == [[{"variable": "$a", "value": "3"}]]
+    assert data["events"][3]["substitutions"] == []
+    assert data["events"][-1]["answer"] == ["6"]
     assert data["colors"] == {
         "canvas": "#1b1d23",
         "running": "#141a2e",
@@ -111,34 +114,50 @@ def test_reduction_page_embeds_real_recursive_call_and_exit_events(metta):
     assert "function shapePoints" in page
     assert "function interpolateTrace" in page
     assert 'filter id="mg-goo"' in page
+    assert "&& substitutionTargets.size === 0" in page
 
 
-def test_reduction_page_rejects_a_non_executable_trace():
-    class Empty:
-        def trace(self, source):
-            return []
-
-    try:
-        pg.reduction_page(Empty(), "(fact 3)")
-    except ValueError as error:
-        assert str(error) == (
-            "m.trace(source) returned no events; pass executable source such as '!(fact 3)'"
-        )
-    else:
-        raise AssertionError("empty traces must be rejected")
+def test_reduction_page_passes_atom_queries_to_petta_eval_and_analysis(metta):
+    with metta.metta.space() as space:
+        space.run("(= (pg-atom-trace $x) (+ $x 1))")
+        page = pg.reduction_page(space, S.pg_atom_trace(4))
+    assert _payload(page)["events"][-1]["answer"] == ["5"]
 
 
-def test_graph_and_reduction_output_are_byte_deterministic():
+def test_reduction_page_executes_explicit_source_forms_before_the_final_query(metta):
+    source = "!(add-atom &self (= (pg-rp-side-effect) 7))\n!(pg-rp-side-effect)"
+    page = pg.reduction_page(metta, source, autoplay=False)
+    assert _payload(page)["events"][-1]["answer"] == ["7"]
+
+
+def test_petta_parallel_and_async_forms_have_distinct_semantic_shapes():
+    hyperpose = pg.atom_to_graph(parse("(hyperpose (a b))"))
+    spawn = pg.atom_to_graph(parse("(spawn (work a))"))
+    hyperpose_head = hyperpose.heads()[0]
+    spawn_head = spawn.heads()[0]
+    assert pg.role_of(hyperpose_head.name) == "parallel"
+    assert pg.role_of(spawn_head.name) == "async"
+    assert "∥" in pg.graph_svg(parse("(hyperpose (a b))"))
+
+
+def test_reduction_page_requires_a_real_petta_space():
+    with pytest.raises(TypeError, match="m must be a metta Space"):
+        pg.reduction_page(object(), "(fact 3)")
+
+
+def test_graph_and_reduction_output_are_byte_deterministic(metta):
     atom = parse("(f $x 1)")
     assert pg.graph_page(atom) == pg.graph_page(atom)
-    trace = _Trace(atom)
-    assert pg.reduction_page(trace, "!(generated)") == pg.reduction_page(
-        trace, "!(generated)"
-    )
+    with metta.metta.space() as first, metta.metta.space() as second:
+        first.run("(= (generated) (f $x 1))")
+        second.run("(= (generated) (f $x 1))")
+        assert pg.reduction_page(first, S.generated()) == pg.reduction_page(
+            second, S.generated()
+        )
 
 
 def test_trace_json_cannot_close_its_script_element():
     atom = Expression(("</script><script>not-code</script>",))
-    page = pg.reduction_page(_Trace(atom), "!(generated)")
+    page = _generated_page(atom)
     assert page.count("</script>") == 2
-    assert _payload(page)["events"][0]["term"] == '("</script><script>not-code</script>")'
+    assert _payload(page)["frontiers"][-1] == ['("</script><script>not-code</script>")']

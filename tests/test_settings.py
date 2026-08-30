@@ -1,0 +1,345 @@
+"""Purpose: prove MeTTa equations configure every renderer through one policy.
+Guarantees: explicit API values override ``&mettagrapher`` and missing settings
+fall back, while invalid, empty, ambiguous, and unknown equations fail loudly.
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from contextlib import contextmanager
+
+import pytest
+
+import pettagrapher as pg
+
+_TRACE_DATA = re.compile(
+    r'<script id="mg-trace-data" type="application/json">(.*?)</script>',
+    re.DOTALL,
+)
+_EDITOR_DATA = re.compile(
+    r'<script id="pe-data" type="application/json">(.*?)</script>',
+    re.DOTALL,
+)
+
+
+@contextmanager
+def _configuration(metta, name):
+    configuration = metta.metta.space(name)
+    configuration.clear()
+    try:
+        yield configuration
+    finally:
+        configuration.drop()
+
+
+def _payload(page, pattern):
+    match = pattern.search(page)
+    assert match is not None
+    return json.loads(match.group(1))
+
+
+def test_missing_equations_return_the_typed_fallback(metta):
+    with _configuration(metta, "&pg-settings-empty"):
+        settings = pg.settings_from_space(metta, "&pg-settings-empty")
+    assert settings is pg.DEFAULT_GRAPHER_SETTINGS
+    assert settings.substitution_motion is pg.DEFAULT_SUBSTITUTION_MOTION
+
+
+def test_equations_can_compute_grouped_settings_with_petta_eval(metta):
+    name = "&pg-settings-computed"
+    with _configuration(metta, name) as configuration:
+        configuration.run(
+            """
+            (= (twice $x) (* 2 $x))
+            (= (setting output view) graph)
+            (= (setting output width) (twice 160))
+            (= (setting output scale) (/ 3 2))
+            (= (setting editor view) blocks)
+            (= (setting animation frames-per-step) auto)
+            (= (setting animation morph-ms) 720)
+            (= (setting evaluation show-pruned) True)
+            (= (setting playback autoplay) False)
+            (= (setting substitution arrow-max-length) 11)
+            (= (setting substitution path-samples) 24)
+            """
+        )
+        settings = pg.settings_from_space(metta, name)
+    assert settings.gif_view == "graph"
+    assert settings.width == 320
+    assert settings.scale == 1.5
+    assert settings.editor_view == "blocks"
+    assert settings.frames_per_step is None
+    assert settings.morph_ms == 720
+    assert settings.show_pruned is True
+    assert settings.autoplay is False
+    assert settings.substitution_motion.arrow_max_length == 11
+    assert settings.substitution_motion.path_samples == 24
+
+
+def test_every_documented_equation_maps_to_the_typed_policy(metta):
+    name = "&pg-settings-complete"
+    with _configuration(metta, name) as configuration:
+        configuration.run(
+            """
+            (= (setting output view) side-by-side)
+            (= (setting output width) 240)
+            (= (setting output scale) 1.25)
+            (= (setting output max-frames) 200)
+            (= (setting editor view) graph)
+            (= (setting animation frames-per-step) 7)
+            (= (setting animation hold-ms) 90)
+            (= (setting animation step-ms) 15)
+            (= (setting animation morph-ms) 600)
+            (= (setting evaluation max-steps) 400)
+            (= (setting evaluation max-events) 200000)
+            (= (setting evaluation show-pruned) True)
+            (= (setting playback autoplay) False)
+            (= (setting playback loop) True)
+            (= (setting substitution curve-distance-ratio) 0.1)
+            (= (setting substitution curve-min-bend) 4)
+            (= (setting substitution curve-max-bend) 20)
+            (= (setting substitution fan-spacing) 2)
+            (= (setting substitution overlap-padding) 7)
+            (= (setting substitution stroke-width) 1.5)
+            (= (setting substitution target-stroke-width) 3)
+            (= (setting substitution route-opacity) 0.6)
+            (= (setting substitution source-opacity) 0.7)
+            (= (setting substitution arrow-length-ratio) 0.08)
+            (= (setting substitution arrow-min-length) 5)
+            (= (setting substitution arrow-max-length) 11)
+            (= (setting substitution arrow-width-ratio) 0.6)
+            (= (setting substitution arrow-reveal-start) 0.8)
+            (= (setting substitution enter-fraction) 0.4)
+            (= (setting substitution exit-fraction) 0.25)
+            (= (setting substitution path-samples) 16)
+            """
+        )
+        settings = pg.settings_from_space(metta, name)
+
+    assert settings.to_json() == {
+        "output": {
+            "view": "side-by-side",
+            "width": 240,
+            "scale": 1.25,
+            "maxFrames": 200,
+        },
+        "editor": {"view": "graph"},
+        "animation": {
+            "framesPerStep": 7,
+            "holdMs": 90.0,
+            "stepMs": 15.0,
+            "morphMs": 600.0,
+        },
+        "evaluation": {
+            "maxSteps": 400,
+            "maxEvents": 200000,
+            "showPruned": True,
+        },
+        "playback": {"autoplay": False, "loop": True},
+        "substitutionMotion": {
+            "curveDistanceRatio": 0.1,
+            "curveMinBend": 4.0,
+            "curveMaxBend": 20.0,
+            "fanSpacing": 2.0,
+            "overlapPadding": 7.0,
+            "strokeWidth": 1.5,
+            "targetStrokeWidth": 3.0,
+            "routeOpacity": 0.6,
+            "sourceOpacity": 0.7,
+            "arrowLengthRatio": 0.08,
+            "arrowMinLength": 5.0,
+            "arrowMaxLength": 11.0,
+            "arrowWidthRatio": 0.6,
+            "arrowRevealStart": 0.8,
+            "enterFraction": 0.4,
+            "exitFraction": 0.25,
+            "pathSamples": 16,
+        },
+    }
+
+
+def test_only_equations_local_to_the_configuration_space_override(metta):
+    metta.run("(= (setting output scale) 3)")
+    with _configuration(metta, "&pg-settings-local-only"):
+        settings = pg.settings_from_space(metta, "&pg-settings-local-only")
+    assert settings.scale == 1
+
+
+@pytest.mark.parametrize(
+    ("source", "error", "message"),
+    [
+        (
+            "(= (setting output scale) 2) (= (setting output scale) 3)",
+            ValueError,
+            "must evaluate to exactly one value, got 2",
+        ),
+        (
+            "(= (setting output scale) (empty))",
+            ValueError,
+            "must evaluate to exactly one value, got 0",
+        ),
+        (
+            "(= (setting output unknown) 2)",
+            ValueError,
+            "unsupported .* setting",
+        ),
+        (
+            "(= (setting output width) wide)",
+            TypeError,
+            "must evaluate to a grounded value",
+        ),
+        (
+            "(setting output scale 2)",
+            ValueError,
+            "settings must be equations",
+        ),
+        (
+            (
+                "(= (setting substitution arrow-min-length) 12) "
+                "(= (setting substitution arrow-max-length) 4)"
+            ),
+            ValueError,
+            "arrow_min_length must not exceed arrow_max_length",
+        ),
+    ],
+)
+def test_invalid_setting_equations_fail_instead_of_falling_back(
+    metta,
+    source,
+    error,
+    message,
+):
+    name = "&pg-settings-invalid"
+    with _configuration(metta, name) as configuration:
+        configuration.run(source)
+        with pytest.raises(error, match=message):
+            pg.settings_from_space(metta, name)
+
+
+def test_direct_svg_uses_equations_and_explicit_options_win(metta):
+    name = "&pg-settings-render"
+    source = "(= (pick $x) (if (> $x 0) $x 0))\n!(pick 5)"
+    with _configuration(metta, name) as configuration:
+        configuration.run(
+            """
+            (= (setting output view) graph)
+            (= (setting output width) 120)
+            (= (setting output scale) 2)
+            (= (setting substitution stroke-width) 3.25)
+            (= (setting substitution target-stroke-width) 4.75)
+            """
+        )
+        frames, _durations, width, _height, _synthetic = pg.reduction_svgs(
+            source,
+            space=metta,
+            settings_space=name,
+            frames_per_step=1,
+        )
+        overridden, _durations, explicit_width, _height, _synthetic = pg.reduction_svgs(
+            source,
+            space=metta,
+            settings_space=name,
+            view="blocks",
+            width=100,
+            scale=1,
+            frames_per_step=1,
+        )
+    assert width == 240
+    assert 'viewBox="0 0 800 440"' in frames[0]
+    transfer = next(frame for frame in frames if "mg-substitutions" in frame)
+    assert 'class="mg-sub-arrow"' in transfer
+    assert 'stroke-width="3.250"' in transfer
+    assert 'stroke-width="4.75"' in transfer
+    assert explicit_width == 100
+    assert 'class="blk-block"' in overridden[0]
+
+
+def test_source_can_populate_the_configuration_space_before_direct_render(metta):
+    name = "&pg-settings-source"
+    with _configuration(metta, name):
+        source = (
+            f"!(add-atom {name} (= (setting output width) 120))\n"
+            f"!(add-atom {name} (= (setting output scale) 2))\n"
+            "!(+ 1 2)"
+        )
+        _frames, _durations, width, _height, _synthetic = pg.reduction_svgs(
+            source,
+            space=metta,
+            settings_space=name,
+            frames_per_step=1,
+        )
+    assert width == 240
+
+
+def test_source_configuration_precedes_standalone_page_resolution(metta):
+    name = "&pg-settings-page-source"
+    with _configuration(metta, name):
+        source = (
+            f"!(add-atom {name} (= (setting output width) 200))\n"
+            f"!(add-atom {name} (= (setting output scale) 2))\n"
+            "!(+ 1 2)"
+        )
+        page = pg.reduction_page(
+            metta,
+            source,
+            settings_space=name,
+            autoplay=False,
+        )
+    assert _payload(page, _TRACE_DATA)["gif"]["width"] == 400
+
+
+def test_reduction_and_editor_pages_share_the_resolved_policy(metta):
+    name = "&pg-settings-pages"
+    with _configuration(metta, name) as configuration:
+        configuration.run(
+            """
+            (= (setting output width) 320)
+            (= (setting output scale) 1.5)
+            (= (setting editor view) blocks)
+            (= (setting animation morph-ms) 810)
+            (= (setting playback autoplay) False)
+            (= (setting substitution overlap-padding) 9)
+            """
+        )
+        reduction_page = pg.reduction_page(metta, "(+ 1 2)", settings_space=name)
+        editor_page = pg.editor_page("(f 1)", space=metta, settings_space=name)
+        reduction = _payload(reduction_page, _TRACE_DATA)
+        editor = _payload(editor_page, _EDITOR_DATA)
+    assert reduction["autoplay"] is False
+    assert reduction["duration"] == 810
+    assert reduction["gif"]["width"] == 480
+    assert reduction["gif"]["height"] == 264
+    assert reduction["substitutionMotion"]["overlapPadding"] == 9
+    assert editor["initialView"] == "blocks"
+    assert editor["settings"]["animation"]["morphMs"] == 810
+    assert editor["settings"]["substitutionMotion"]["overlapPadding"] == 9
+    for source in (reduction_page, editor_page):
+        assert "motion.arrowLengthRatio" in source
+        assert "motion.arrowMinLength" in source
+        assert "motion.arrowMaxLength" in source
+        assert "motion.arrowWidthRatio" in source
+        assert "motion.pathSamples" in source
+    assert (
+        ".mg-sub-arrow { fill: none; stroke: #f2cc60; stroke-width:"
+        not in reduction_page
+    )
+    assert ".mg-node-shape { stroke-width:" not in reduction_page
+    assert '"stroke-width":motion.strokeWidth' in reduction_page
+    assert "target.style.strokeWidth=String(motion.targetStrokeWidth)" in editor_page
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"arrow_reveal_start": 1},
+        {"enter_fraction": 0},
+        {"exit_fraction": 1.1},
+        {"path_samples": 1},
+        {"target_stroke_width": 0},
+    ],
+)
+def test_substitution_motion_validates_every_generalized_boundary(kwargs):
+    with pytest.raises(ValueError):
+        pg.SubstitutionMotion(**kwargs)

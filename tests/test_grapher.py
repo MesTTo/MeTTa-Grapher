@@ -1,6 +1,7 @@
 """Purpose: the drawn output, verified structurally: blocks nest as terms
 do, labels survive escaping, pages are self-contained, derivations render
 their steps, and the Graphviz export parses as a digraph.
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -8,8 +9,7 @@ Open Obligations:
 """
 
 import pytest
-from metta import S, V
-from metta.atoms import Expression
+from metta import Expression, S, V
 
 import pettagrapher as pg
 
@@ -23,19 +23,18 @@ def m(metta):
 def test_terms_render_as_nested_blocks():
     svg = pg.term_svg(S.likes(S.cat, 9))
     assert svg.count("<svg") == 1 and svg.count("</svg>") == 1
-    assert 'class="pg-expr"' in svg          # the holder
-    assert svg.count('class="pg-sym"') == 2  # likes, cat
-    assert svg.count('class="pg-gnd"') == 1  # 9
+    assert 'class="blk-block"' in svg
+    assert svg.count('class="blk-glyph"') == 3
     assert ">likes<" in svg and ">9<" in svg
     nested = pg.term_svg(S.a(S.b(V.x)))
-    assert nested.count('class="pg-expr"') == 2
-    assert ">$x<" in nested and 'class="pg-var"' in nested
+    assert nested.count('class="blk-block"') == 3
+    assert ">$x<" in nested and 'class="blk-hole-text"' in nested
 
 
 def test_labels_escape_and_strings_stay_quoted():
     svg = pg.term_svg(S["<html>"]("a&b"))
     assert "&lt;html&gt;" in svg and "&amp;" in svg
-    assert "&#x27;a&amp;b&#x27;" in svg  # the grounded string shows quoted
+    assert "&quot;a&amp;b&quot;" in svg
 
 
 def test_space_page_lists_every_atom(m):

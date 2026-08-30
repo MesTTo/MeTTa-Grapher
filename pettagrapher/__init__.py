@@ -1,10 +1,13 @@
 """Purpose: pettagrapher, MeTTa terms drawn through metta's public surface.
 Terms retain the nested block view, programs gain MeTTaLingo's connected
-node graph, traces animate calls and exits, spaces stack their atoms, and
+node graph, reductions expose substitutions and branch frontiers, spaces stack their atoms, and
 derivations show each proof step. Every page is self-contained. dot()
 exports Graphviz source for tools that speak it.
 Structural editor pages cannot run PeTTa's SWI-Prolog engine in the
 browser. serve() keeps that engine on localhost and bridges evaluation.
+Guarantees: runtime-facing code imports PeTTa's curated root surface and
+spaces are consumed through their public collection protocol.
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -17,15 +20,27 @@ from __future__ import annotations
 import html
 from typing import Any
 
-from metta.atoms import Atom, Expression, Grounded, Handle, Symbol, Variable
+try:
+    from metta import Atom, Expression, Grounded, Handle, Symbol, Variable
+except ModuleNotFoundError as error:
+    if error.name != "metta":
+        raise
+    raise ModuleNotFoundError(
+        "pettagrapher requires the unreleased PeTTa petta-branch Python package; "
+        "install the PeTTa checkout first with "
+        "`python -m pip install -e /path/to/PyPeTTa1/PeTTa`"
+    ) from error
 
 from .anim import TraceEvent, reduction_page
+from .blocks import block_svg
 from .canonical import canonical_atom, canonical_text
 from .color import role_of
 from .completions import completions_for
 from .editor import editor_page
 from .graph import graph_page, graph_svg
 from .model import Graph, GraphNode, atom_to_graph
+from .raster import reduction_svgs, render_reduction_gif, write_reduction_gif
+from .reduction import Reduction, ReductionFrame, reduction_trace
 from .serialize import (
     compose_atom,
     from_json,
@@ -36,14 +51,28 @@ from .serialize import (
     to_source,
 )
 from .server import EditorServer, serve
+from .settings import (
+    DEFAULT_GRAPHER_SETTINGS,
+    DEFAULT_SETTINGS_SPACE,
+    GrapherSettings,
+    settings_from_space,
+)
+from .substitution import DEFAULT_SUBSTITUTION_MOTION, SubstitutionMotion
 from .viewport import Viewport, initial_viewport, pan, to_screen, to_world, zoom_at
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 __all__ = [
+    "DEFAULT_GRAPHER_SETTINGS",
+    "DEFAULT_SETTINGS_SPACE",
+    "DEFAULT_SUBSTITUTION_MOTION",
     "EditorServer",
     "Graph",
     "GraphNode",
+    "GrapherSettings",
+    "Reduction",
+    "ReductionFrame",
+    "SubstitutionMotion",
     "TraceEvent",
     "Viewport",
     "atom_to_graph",
@@ -56,6 +85,7 @@ __all__ = [
     "editor_page",
     "from_json",
     "from_source",
+    "gif",
     "graph_page",
     "graph_svg",
     "graph_to_atoms",
@@ -63,8 +93,13 @@ __all__ = [
     "pan",
     "parse_program",
     "reduction_page",
+    "reduction_svgs",
+    "reduction_trace",
+    "render_reduction_gif",
     "save",
+    "save_gif",
     "serve",
+    "settings_from_space",
     "space_page",
     "term_page",
     "term_svg",
@@ -72,32 +107,12 @@ __all__ = [
     "to_screen",
     "to_source",
     "to_world",
+    "write_reduction_gif",
     "zoom_at",
 ]
 
-# Layout constants: a monospace estimate carries the whole geometry, so
-# the output is deterministic with no font metrics dependency.
-_CHAR = 7.4
-_PAD = 6
-_GAP = 4
-_LEAF_H = 22
-
-_STYLE = """
-  svg.pg { font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-           font-size: 12px; background: #1b1d23; }
-  .pg-expr { stroke: #3d444d; rx: 6; }
-  .pg-sym  { fill: #21262d; stroke: #3d444d; rx: 4; }
-  .pg-var  { fill: #ffa657; stroke: #ffa657; rx: 4; }
-  .pg-gnd  { fill: #21262d; stroke: #3d444d; rx: 4; }
-  .pg-text { fill: #e6edf3; }
-  .pg-var + .pg-text { fill: #1b1d23; }
-  .pg-sym[data-role="operator"] + .pg-text,
-  .pg-sym[data-role="control"] + .pg-text { fill: #ff7b72; }
-  .pg-sym[data-role="spaceref"] + .pg-text { fill: #ffa657; }
-  .pg-sym[data-role="at"] + .pg-text { fill: #d2a8ff; }
-  .pg-gnd[data-role="number"] + .pg-text { fill: #79c0ff; }
-  .pg-gnd[data-role="string"] + .pg-text { fill: #a5d6ff; }
-"""
+gif = render_reduction_gif
+save_gif = write_reduction_gif
 
 _PAGE = """<!doctype html>
 <html>
@@ -140,34 +155,6 @@ def _label(atom: Atom) -> tuple[str, str, str]:
     return str(atom), "pg-gnd", role_of(str(atom))
 
 
-def _block(atom: Atom, depth: int = 0) -> tuple[str, float, float]:
-    """One atom as an SVG fragment positioned at its own origin, with its
-    width and height, children nested left to right inside their holder."""
-    if not isinstance(atom, Expression):
-        text, kind, role = _label(atom)
-        width = max(len(text) * _CHAR + 2 * _PAD, 18)
-        fragment = (
-            f'<rect class="{kind}" data-role="{role}" width="{width:.0f}" height="{_LEAF_H}"/>'
-            f'<text class="pg-text" x="{_PAD}" y="{_LEAF_H - 7}">{html.escape(text)}</text>'
-        )
-        return fragment, width, _LEAF_H
-    parts = [_block(child, depth + 1) for child in atom.children]
-    inner_w = sum(w for _, w, _ in parts) + _GAP * max(len(parts) - 1, 0)
-    inner_h = max((h for _, _, h in parts), default=_LEAF_H)
-    width = inner_w + 2 * _PAD
-    height = inner_h + 2 * _PAD
-    fill = "#2b313b" if depth % 2 == 0 else "#21262d"
-    pieces = [
-        f'<rect class="pg-expr" fill="{fill}" width="{width:.0f}" height="{height:.0f}"/>'
-    ]
-    x = _PAD
-    for fragment, w, h in parts:
-        y = _PAD + (inner_h - h) / 2
-        pieces.append(f'<g transform="translate({x:.0f},{y:.0f})">{fragment}</g>')
-        x += w + _GAP
-    return "".join(pieces), width, height
-
-
 def term_svg(atom: Any) -> str:
     """One term as a self-contained SVG: expressions are holders, leaves
     are labeled blocks colored by metatype.
@@ -175,17 +162,11 @@ def term_svg(atom: Any) -> str:
         svg = pettagrapher.term_svg(m.parse("(= (fact $n) ...)"))
     """
     target = atom if isinstance(atom, Atom) else _parse(atom)
-    fragment, width, height = _block(target)
-    return (
-        f'<svg class="pg" xmlns="http://www.w3.org/2000/svg" '
-        f'width="{width:.0f}" height="{height:.0f}" '
-        f'viewBox="0 0 {width:.0f} {height:.0f}">'
-        f"<style>{_STYLE}</style>{fragment}</svg>"
-    )
+    return block_svg([target])
 
 
 def _parse(source: Any) -> Atom:
-    from metta.atoms import parse
+    from metta import parse
     from metta.wire import encode
 
     if isinstance(source, str):
@@ -202,7 +183,7 @@ def space_page(m, title: str | None = None) -> str:
     """Every stored atom of a space, one block per atom, in stored order."""
     rows = "\n".join(
         f'<div class="pg-row">{term_svg(canonical_atom(atom))}</div>'
-        for atom in m.atoms()
+        for atom in m
     )
     return _PAGE.format(
         title=html.escape(title or f"space {m.name}"), style="", body=rows
@@ -210,7 +191,7 @@ def space_page(m, title: str | None = None) -> str:
 
 
 def _tree(node: Any) -> str:
-    from metta.derivation import Builtin, Fact, Step
+    from metta.derivation import Builtin, Fact, Step, Truncated
 
     if isinstance(node, Step):
         children = "".join(f"<li>{_tree(c)}</li>" for c in node.children)
@@ -229,6 +210,11 @@ def _tree(node: Any) -> str:
     if isinstance(node, Builtin):
         return (
             f'<div class="pg-row"><span class="pg-eq">builtin '
+            f'{html.escape(canonical_text(node.text))}</span></div>'
+        )
+    if isinstance(node, Truncated):
+        return (
+            '<div class="pg-row"><span class="pg-eq">truncated '
             f'{html.escape(canonical_text(node.text))}</span></div>'
         )
     return f'<div class="pg-row">{html.escape(canonical_text(str(node)))}</div>'

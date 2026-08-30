@@ -1,5 +1,9 @@
 """Purpose: construct MeTTaLingo's semantic node boundaries and sample
 them at equal angles for point-aligned reduction morphs.
+Guarantees: static shape tests and animated frame preparation share one
+role-and-width sampler, so their node outlines cannot drift.
+[source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/render.ts; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -54,6 +58,17 @@ def _shape_polygon(role: str, width: float) -> list[Point]:
     half_height = NODE_H / 2
     if role in ("operator", "control"):
         return [(0, -half_height), (half_width, 0), (0, half_height), (-half_width, 0)]
+    if role == "parallel":
+        return [
+            (-half_width + 6, -half_height),
+            (half_width - 6, -half_height),
+            (half_width, 0),
+            (half_width - 6, half_height),
+            (-half_width + 6, half_height),
+            (-half_width, 0),
+        ]
+    if role == "async":
+        return _rounded_rect(half_width, half_height, half_height)
     if role == "variable":
         return _ellipse(half_width, half_height)
     if role in ("number", "string"):
@@ -92,12 +107,17 @@ def _raycast(polygon: list[Point], angle: float) -> Point:
     return hit
 
 
-def shape_points(node: GraphNode, count: int) -> list[Point]:
-    """Sample one node boundary at evenly spaced angles."""
+def sample_shape(role: str, width: float, count: int) -> list[Point]:
+    """Sample one semantic role and width at evenly spaced angles."""
     if isinstance(count, bool) or not isinstance(count, int) or count <= 0:
         raise ValueError("shape point count must be a positive integer")
-    polygon = _shape_polygon(node_role(node), node_width(node))
+    polygon = _shape_polygon(role, width)
     return [_raycast(polygon, 2 * math.pi * index / count) for index in range(count)]
+
+
+def shape_points(node: GraphNode, count: int) -> list[Point]:
+    """Sample one graph node boundary at evenly spaced angles."""
+    return sample_shape(node_role(node), node_width(node), count)
 
 
 def points_attr(points: list[Point]) -> str:

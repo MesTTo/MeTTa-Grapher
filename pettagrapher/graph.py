@@ -1,6 +1,9 @@
 """Purpose: render PeTTa atoms as the static connected SVG graph from
 MeTTaLingo, including exact colors, shapes, layout, variable nets, edges,
 and direct MeTTa visualization directives in a self-contained page.
+Guarantees: directive targets and selections compare PeTTa atoms rather than
+their display strings, so lookalike Symbols and Grounded values stay distinct.
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -16,7 +19,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from metta.atoms import Atom, Expression, Grounded, parse
+from metta import Atom, Expression, Grounded, parse
 from metta.wire import encode
 
 from .color import (
@@ -183,10 +186,13 @@ def _finite_value(atom: Atom, where: str) -> float:
 
 
 def _matches(graph: Graph, target: Atom) -> list[str]:
-    source = str(target)
+    from .serialize import compose_atom
+
     matches: list[str] = []
     for node in graph.nodes.values():
-        if node.name == source or graph.composed_text(node.id) == source:
+        candidate = compose_atom(graph, node.id)
+        retained = node.atom if node.atom is not None and str(node.atom) == node.name else None
+        if retained == target or candidate == target:
             matches.append(node.id)
     return matches
 
@@ -538,17 +544,25 @@ def graph_page(
     )
 
 
-def trace_frame(atom: Atom, *, answer: bool, active: bool) -> dict[str, Any]:
-    """Flatten one trace atom to JSON-ready keyed graph slots."""
-    graph = atom_to_graph([atom])
+def trace_frame(
+    frontier: Atom | list[Atom] | tuple[Atom, ...],
+    *,
+    answer: bool,
+    active: bool,
+) -> dict[str, Any]:
+    """Flatten one reduction frontier to JSON-ready keyed graph slots."""
+    atoms = [frontier] if isinstance(frontier, Atom) else list(frontier)
+    if not atoms or not all(isinstance(atom, Atom) for atom in atoms):
+        raise TypeError("trace frontier must contain at least one metta Atom")
+    graph = atom_to_graph(atoms)
     keys = graph.path_keys()
     heads = graph.heads()
-    answer_head = heads[0].id if answer and heads else None
-    active_head = heads[0].id if active and heads else None
+    answer_heads = {head.id for head in heads} if answer else set()
+    active_heads = {head.id for head in heads} if active else set()
     nodes: list[dict[str, Any]] = []
     for node in graph.nodes.values():
         color = color_for(node)
-        is_answer = node.id == answer_head
+        is_answer = node.id in answer_heads
         nodes.append(
             {
                 "key": keys[node.id],
@@ -563,8 +577,8 @@ def trace_frame(atom: Atom, *, answer: bool, active: bool) -> dict[str, Any]:
                 "fill": ANSWER_COLOR if is_answer else color.fill,
                 "textColor": DARK if is_answer else color.text,
                 "hollow": node_role(node) == "variable",
-                "active": node.id == active_head,
-                "control": node_role(node) == "control",
+                "active": node.id in active_heads,
+                "control": node_role(node) in ("control", "parallel", "async"),
                 "label": "answer" if is_answer else "",
             }
         )

@@ -2,6 +2,11 @@
 The browser owns editing, layout, serialization, block rendering, playback,
 and GIF export. Evaluation stays on the supplied PeTTa engine and is only
 available when the page is hosted by pettagrapher.serve.
+Guarantees: graph and block rendering follow the current MeTTaLingo editor;
+Play adopts the reduction scene into that same canvas, while every evaluation
+and data-driven visual mapper stays on PeTTa.
+[source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/editor.ts; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -14,48 +19,107 @@ import html
 from collections.abc import Iterable
 from typing import Any
 
-from metta.atoms import Expression, Symbol
+from metta import Expression, Space, Symbol
 
-from .anim import reduction_template, trace_payload
+from .anim import (
+    _OKLAB_INTERPOLATION_SCRIPT,
+    reduction_payload,
+    reduction_template,
+    trace_payload,
+)
 from .completions import STDLIB
 from .model import Graph, atom_to_graph
+from .reduction import Reduction
 from .serialize import parse_program, to_json
+from .settings import (
+    DEFAULT_GRAPHER_SETTINGS,
+    DEFAULT_SETTINGS_SPACE,
+    GrapherSettings,
+    override_settings,
+    require_grapher_settings,
+    settings_from_space,
+)
+from .substitution import SubstitutionMotion
 
 _EDITOR_STYLE = r"""
-:root { color-scheme: dark; --bg: #0d1117; --panel: #161b22; --line: #30363d;
-  --text: #e6edf3; --muted: #8b949e; --accent: #58a6ff; --danger: #f85149; }
+:root { color-scheme: dark; --bg: #0d1117; --panel: #161b22; --panel-raised: #1c222b;
+  --canvas: #1b1d23; --line: #30363d; --line-soft: #252b34; --text: #e6edf3;
+  --muted: #8b949e; --accent: #58a6ff; --accent-soft: #1f3b5b; --danger: #f85149; }
 * { box-sizing: border-box; }
 html, body { min-height: 100%; }
 body { margin: 0; background: var(--bg); color: var(--text);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 button, input, textarea, select { font: inherit; }
-button { border: 1px solid var(--line); border-radius: 5px; background: #21262d;
-  color: var(--text); padding: 6px 10px; cursor: pointer; }
-button:hover, button[aria-pressed="true"] { border-color: var(--accent); background: #26364a; }
+button { border: 1px solid var(--line); border-radius: 6px; background: #21262d;
+  color: var(--text); padding: 6px 10px; cursor: pointer; transition: 120ms ease;
+  transition-property: background, border-color, color, opacity; }
+button:hover { border-color: #526071; background: #29313b; }
+button:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent);
+  outline-offset: 2px; }
 button:disabled { cursor: default; opacity: 0.45; }
-.pe-shell { min-height: 100vh; display: grid; grid-template-rows: auto minmax(430px, 1fr) auto; }
-.pe-toolbar { display: flex; align-items: center; gap: 7px; padding: 10px 12px;
-  border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
-.pe-toolbar h1 { font-size: 14px; margin: 0 8px 0 0; font-weight: 650; }
-.pe-separator { width: 1px; height: 25px; background: var(--line); margin: 0 2px; }
+.pe-shell { min-height: 100vh; display: grid; grid-template-rows: 58px minmax(430px, 1fr) auto; }
+.pe-appbar { display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 0 16px; border-bottom: 1px solid var(--line); background: #12171e; }
+.pe-brand { min-width: 0; display: flex; align-items: center; gap: 11px; }
+.pe-brand-mark { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 9px;
+  color: #dbeafe; background: linear-gradient(145deg, #284f79, #192c43); border: 1px solid #3e648c;
+  box-shadow: inset 0 1px #ffffff12, 0 5px 18px #00000032; }
+.pe-brand-mark svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.pe-brand-copy { min-width: 0; }
+.pe-brand-copy h1 { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 14px; line-height: 1.25; font-weight: 650; }
+.pe-brand-copy small { display: block; margin-top: 2px; color: var(--muted); font-size: 10px;
+  letter-spacing: 0.06em; text-transform: uppercase; }
+.pe-runtime { display: inline-flex; align-items: center; gap: 7px; color: #a9b4c0; font-size: 11px; }
+.pe-runtime::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #3fb950;
+  box-shadow: 0 0 0 3px #3fb95018; }
+.pe-studio { min-height: 430px; display: grid; grid-template-columns: 184px minmax(0, 1fr);
+  overflow: hidden; background: var(--canvas); }
+.pe-sidebar { position: relative; z-index: 4; min-width: 0; overflow: auto; padding: 12px 10px;
+  border-right: 1px solid var(--line); background: #141920; box-shadow: 6px 0 20px #00000018; }
+.pe-view-switch { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 16px; padding: 3px;
+  border: 1px solid var(--line); border-radius: 8px; background: #0f141a; }
+.pe-view-switch button { border: 0; padding: 7px 5px; background: transparent; color: var(--muted);
+  font-size: 11px; font-weight: 650; }
+.pe-view-switch button[aria-pressed="true"] { color: #f3f7fb; background: #26364a;
+  box-shadow: inset 0 0 0 1px #3d5875; }
+.pe-tool-section { margin: 0 0 18px; }
+.pe-tool-title { margin: 0 6px 7px; color: #687583; font-size: 9px; font-weight: 700;
+  letter-spacing: 0.12em; text-transform: uppercase; }
+.pe-tool-list { display: grid; gap: 5px; }
+.pe-tool { width: 100%; min-height: 42px; display: grid; grid-template-columns: 28px minmax(0, 1fr);
+  align-items: center; gap: 8px; padding: 6px 8px; text-align: left; border-color: transparent;
+  background: transparent; }
+.pe-tool:hover { border-color: var(--line); background: #1d242d; }
+.pe-tool-icon { width: 27px; height: 27px; display: grid; place-items: center; border-radius: 6px;
+  color: #b8c7d9; background: #202832; border: 1px solid #34404c; }
+.pe-tool-icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.5;
+  stroke-linecap: round; stroke-linejoin: round; }
+.pe-tool-copy { min-width: 0; }
+.pe-tool-copy strong { display: block; color: #dce5ee; font-size: 11px; font-weight: 600; }
+.pe-tool-copy small { display: block; margin-top: 2px; overflow: hidden; color: #707d8a;
+  font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.pe-tool.danger:hover .pe-tool-icon { color: #ff938a; border-color: #713c3c; background: #331f22; }
+.pe-studio.tracing .pe-edit-tools { opacity: 0.38; pointer-events: none; }
+.pe-main { min-width: 0; min-height: 0; display: grid; grid-template-rows: minmax(380px, 1fr) auto; }
 .pe-work { position: relative; min-height: 430px; overflow: hidden; }
 .pe-panel { position: absolute; inset: 0; }
 .pe-hidden { display: none !important; }
-#pe-graph { width: 100%; height: 100%; display: block; background: #11161d;
+#pe-graph { width: 100%; height: 100%; display: block; background: var(--canvas);
   touch-action: none; user-select: none; }
-.pe-grid { fill: url(#pe-grid-pattern); }
-.pe-edge { fill: none; stroke: #6e7681; stroke-width: 1.7; }
+.pe-grid { fill: url(#pe-grid-major); }
+.pe-edge { fill: none; stroke-width: 1.6; }
 .pe-edge:hover { stroke: var(--danger); stroke-width: 3; cursor: pointer; }
 .pe-node { cursor: grab; }
 .pe-node:active { cursor: grabbing; }
-.pe-node-shape { stroke: #768390; stroke-width: 1.5; }
-.pe-node text { text-anchor: middle; dominant-baseline: central; fill: #e6edf3;
+.pe-node-shape { stroke: #00000055; stroke-width: 1; }
+.pe-node text { text-anchor: middle; dominant-baseline: central;
   font-size: 12px; pointer-events: none; }
 .pe-node.selected .pe-node-shape { stroke: var(--accent); stroke-width: 3; }
 .pe-node.highlighted .pe-node-shape { stroke: #f2cc60; stroke-width: 4; }
 .pe-node text.pe-result { text-anchor: middle; fill: #7ee787; font-size: 11px; }
 .pe-node text.pe-result.error { fill: #ff7b72; }
-.pe-port { fill: #11161d; stroke: #8c959f; stroke-width: 1.5; cursor: crosshair; }
+.pe-port { fill: #cbd5e1; stroke: #1b1d23; stroke-width: 1; cursor: crosshair; }
 .pe-port:hover { fill: var(--accent); stroke: #ffffff; }
 .pe-selection { fill: #58a6ff22; stroke: var(--accent); stroke-dasharray: 5 4; }
 .pe-connect { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 5 4; }
@@ -65,13 +129,29 @@ button:disabled { cursor: default; opacity: 0.45; }
    is refused whenever the endpoint lands on a dash rather than a gap. The
    original grapher carries the same rule on its overlay layer. */
 #pe-overlay { pointer-events: none; }
-#pe-blocks { overflow: auto; padding: 28px; background: #11161d;
+#pe-blocks { overflow: auto; padding: 28px; background-color: #1b1d23;
+  background-image:
+    linear-gradient(#303945 1px, transparent 1px),
+    linear-gradient(90deg, #303945 1px, transparent 1px),
+    linear-gradient(#242a33 1px, transparent 1px),
+    linear-gradient(90deg, #242a33 1px, transparent 1px);
+  background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+  background-position: -1px -1px;
   --pe-block-0: #21262d; --pe-block-1: #2b313b; --pe-block-2: #252b34; --pe-leaf: #30363d; }
-#pe-blocks[data-palette="teal"] { --pe-block-0: #12373a; --pe-block-1: #185054;
-  --pe-block-2: #164448; --pe-leaf: #1c5f62; }
 .pe-program { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 20px; }
 .pe-block-canvas { position: relative; min-width: 100%; min-height: 100%; }
-.pe-block-canvas > .pe-program { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.pe-block-canvas > .pe-program { position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+  transform-origin: 0 0; }
+.pe-block-svg { width: 100%; height: 100%; display: block; overflow: clip;
+  background: transparent;
+  font-family: Iosevka, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.pe-block-svg text { text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.blk-block { stroke-width: 1; }
+.blk-hole-text { font-weight: 600; }
+.blk-hit { fill: transparent; }
+.blk-sel { fill: none; stroke-width: 2; }
+.pe-block-svg path.selected, .pe-block-svg text.selected { filter: drop-shadow(0 0 2px #f2cc60); }
+.pe-substitution-scene { pointer-events: none; }
 .pe-block-root { display: inline-flex; flex-direction: column; align-items: center; gap: 7px; }
 .pe-block-result { color: #7ee787; font-size: 11px; max-width: 280px; overflow-wrap: anywhere; }
 .pe-block { border: 1px solid #3d444d; border-radius: 7px; padding: 7px;
@@ -85,14 +165,31 @@ button:disabled { cursor: default; opacity: 0.45; }
 .pe-leaf[data-role="string"] { color: #a5d6ff; }
 .pe-leaf[data-role="operator"], .pe-leaf[data-role="control"] { color: #ff7b72; }
 .pe-leaf.selected, .pe-block.selected { outline: 2px solid var(--accent); outline-offset: 2px; }
-#pe-trace { width: 100%; height: 100%; border: 0; background: var(--bg); }
-.pe-source { border-top: 1px solid var(--line); background: var(--panel); padding: 10px 12px;
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
-#pe-source { width: 100%; min-height: 92px; resize: vertical; color: var(--text);
-  background: #0d1117; border: 1px solid var(--line); border-radius: 5px; padding: 8px; }
-.pe-source-actions { display: flex; flex-direction: column; gap: 7px; }
-.pe-status { grid-column: 1 / -1; min-height: 18px; color: var(--muted); font-size: 12px; }
+.pe-work.tracing .pe-node { cursor: default; }
+#pe-trace-surface { display: none; }
+#mg-trace.pe-reduction-scene { pointer-events: none; }
+.pe-transport { min-height: 52px; display: flex; align-items: center; gap: 7px; padding: 8px 12px;
+  border-top: 1px solid var(--line); background: #151b22; }
+.pe-transport button { min-height: 32px; padding: 6px 11px; font-size: 11px; font-weight: 600; }
+.pe-transport .primary { color: #f4f8fc; border-color: #3d6a95; background: #28517a; }
+.pe-transport .primary:hover { background: #326390; }
+.pe-transport .transport-icon { display: inline-block; width: 10px; height: 10px; margin-right: 5px;
+  vertical-align: -1px; fill: currentColor; }
+.pe-transport-spacer { flex: 1; }
+.pe-status { min-width: 150px; max-width: 38%; overflow: hidden; color: var(--muted); font-size: 10px;
+  text-align: right; text-overflow: ellipsis; white-space: nowrap; }
 .pe-status.error { color: #ff7b72; }
+.pe-source { border-top: 1px solid var(--line); background: #10151b; padding: 0 12px 12px;
+  display: grid; grid-template-rows: auto minmax(80px, auto); gap: 7px; }
+.pe-source-head { min-height: 39px; display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; }
+.pe-source-title { display: flex; align-items: baseline; gap: 8px; color: #cbd5df; font-size: 11px;
+  font-weight: 650; }
+.pe-source-title small { color: #667381; font-size: 9px; font-weight: 500; }
+#pe-source { width: 100%; min-height: 86px; resize: vertical; color: #dbe4ed; line-height: 1.45;
+  background: #0b1015; border: 1px solid #28313b; border-radius: 7px; padding: 9px 10px; }
+.pe-source-actions { display: flex; gap: 6px; }
+.pe-source-actions button { padding: 5px 9px; font-size: 10px; }
 .pe-editor { position: absolute; z-index: 10; display: none; min-width: 150px; }
 #pe-name { width: 100%; color: var(--text); background: #0d1117; border: 2px solid var(--accent);
   border-radius: 4px; padding: 5px 7px; outline: 0; }
@@ -101,11 +198,20 @@ button:disabled { cursor: default; opacity: 0.45; }
 #pe-completions:empty { display: none; }
 #pe-completions button { width: 100%; text-align: left; border: 0; background: transparent; padding: 4px 6px; }
 #pe-completions button.active { background: #26364a; }
-@media (max-width: 700px) {
-  .pe-shell { grid-template-rows: auto minmax(360px, 1fr) auto; }
+@media (max-width: 760px) {
+  .pe-shell { grid-template-rows: 52px minmax(360px, 1fr) auto; }
+  .pe-appbar { padding: 0 10px; }
+  .pe-brand-copy small, .pe-runtime { display: none; }
+  .pe-studio { grid-template-columns: 64px minmax(0, 1fr); }
+  .pe-sidebar { padding: 9px 7px; }
+  .pe-view-switch { grid-template-columns: 1fr; }
+  .pe-view-switch button { padding: 6px 2px; font-size: 9px; }
+  .pe-tool-title, .pe-tool-copy { display: none; }
+  .pe-tool { display: grid; grid-template-columns: 1fr; justify-items: center; padding: 5px; }
+  .pe-tool-icon { width: 31px; height: 31px; }
   .pe-work { min-height: 360px; }
-  .pe-source { grid-template-columns: 1fr; }
-  .pe-source-actions { flex-direction: row; }
+  .pe-transport { flex-wrap: wrap; }
+  .pe-status { order: 5; max-width: none; width: 100%; text-align: left; }
 }
 """
 
@@ -117,10 +223,17 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const STDLIB = payload.stdlib;
 const OPERATOR = new Set(["+","-","*","/","%","==","!=","<",">","<=",">="]);
 const CONTROL = new Set(["if","case","let","let*","match","superpose","collapse","empty",
-  "unify","quote","sealed"]);
-const COLORS = { symbol: "#58a6ff", operator: "#ff7b72", control: "#f2cc60",
-  variable: "#ffa657", number: "#79c0ff", string: "#a5d6ff", list: "#bc8cff",
-  dot: "#8b949e", boolean: "#7ee787", spaceref: "#ffa657" };
+  "unify","quote","sealed","once","cut","prog1","progn","transaction","atomically",
+  "with-lock","with_mutex","timeout"]);
+const PARALLEL = new Set(["hyperpose","par-map","par-filter","par-forall","par-any","race"]);
+const ASYNC = new Set(["spawn","after","await","cancel","settled?","channel","send","recv","pool","submit"]);
+const COLORS = { symbol: "#454c5a", operator: "#ff7b72", control: "#f2cc60",
+  variable: "#ffa657", number: "#79c0ff", string: "#a5d6ff", list: "#7ee787",
+  dot: "#6e7681", boolean: "#39c5cf", spaceref: "#ffa657", at: "#d2a8ff",
+  parallel: "#39c5cf", async: "#d2a8ff" };
+const TEXT_COLORS = { symbol: "#e6edf3", variable: "#ffa657", dot: "#e6edf3" };
+const GLYPHS = { "*": "×", "-": "−", "/": "÷", "%": "mod", ">=": "≥", "<=": "≤",
+  "!=": "≠", "->": "→", "=": "≡", and: "∧", or: "∨", not: "¬", xor: "⊕", superpose: "∪", hyperpose: "∥" };
 const DIRECTIVE_COLORS = { red: "#f85149", green: "#3fb950", blue: "#58a6ff",
   yellow: "#f2cc60", orange: "#ffa657", purple: "#d2a8ff", cyan: "#39c5cf",
   pink: "#f778ba", white: "#ffffff", black: "#0d1117", gray: "#8b949e",
@@ -132,7 +245,9 @@ const edgesLayer = document.getElementById("pe-edges");
 const nodesLayer = document.getElementById("pe-nodes");
 const overlayLayer = document.getElementById("pe-overlay");
 const blocksPanel = document.getElementById("pe-blocks");
-const tracePanel = document.getElementById("pe-trace");
+const traceSurface = document.getElementById("pe-trace-surface");
+const workPanel = document.querySelector(".pe-work");
+const studioPanel = document.querySelector(".pe-studio");
 const sourceInput = document.getElementById("pe-source");
 const status = document.getElementById("pe-status");
 const editor = document.getElementById("pe-editor");
@@ -141,8 +256,13 @@ const completionList = document.getElementById("pe-completions");
 const graphButton = document.getElementById("pe-view-graph");
 const blocksButton = document.getElementById("pe-view-blocks");
 const addDotButton = document.getElementById("pe-add-dot");
+const playButton = document.getElementById("pe-play");
+const prevButton = document.getElementById("pe-prev");
+const nextButton = document.getElementById("pe-next");
 const stopButton = document.getElementById("pe-stop");
 const exportGifButton = document.getElementById("pe-export-gif");
+const editButtons = ["pe-add-node", "pe-add-list", "pe-add-dot", "pe-delete", "pe-tidy", "pe-evaluate", "pe-apply-source"]
+  .map((id) => document.getElementById(id));
 
 const state = {
   graph: cloneGraph(payload.graph),
@@ -161,8 +281,15 @@ const state = {
   results: new Map(),
   blockScale: 1,
   blockPan: null,
+  blockFrame: [],
+  blockPending: null,
+  blockRect: null,
+  blockRaf: 0,
+  blockSubstitutions: [],
   pendingPlay: null,
+  trace: null,
   directiveVersion: null,
+  mapperGeneration: 0,
   pollId: 0,
   spaceDown: false,
 };
@@ -356,8 +483,25 @@ function graphNodeToAtom(id, seen = new Set()) {
   return children.length === 0 ? leaf : { kind: "expr", children: [leaf, ...children] };
 }
 
+function graphAtoms(graph) {
+  const byId = new Map(graph.nodes.map((node) => [node.id, node]));
+  const children = (id) => graph.edges.filter((edge) => edge[0] === id).map((edge) => byId.get(edge[1]))
+    .filter((node) => node !== undefined).sort((left, right) => Math.abs(left.x - right.x) < 0.01 ? left.y - right.y : left.x - right.x);
+  const build = (id, seen = new Set()) => {
+    if (seen.has(id)) throw new Error(`cycle reached while serializing node ${id}`);
+    const node = byId.get(id); if (node === undefined) throw new Error(`graph has no node ${JSON.stringify(id)}`);
+    const next = new Set(seen); next.add(id); const nested = children(id).map((child) => build(child.id, next));
+    if (node.kind === "list") return { kind: "expr", children: nested };
+    if (node.kind === "dot") return nested.length === 0 ? null : nested.length === 1 ? nested[0] : { kind: "expr", children: nested };
+    const leaf = { kind: "atom", text: node.name === "" ? "?" : node.name };
+    return nested.length === 0 ? leaf : { kind: "expr", children: [leaf, ...nested] };
+  };
+  const childIds = new Set(graph.edges.map((edge) => edge[1]));
+  return graph.nodes.filter((node) => !childIds.has(node.id)).map((node) => build(node.id)).filter((atom) => atom !== null);
+}
+
 function graphToAtoms() {
-  return heads().map((head) => graphNodeToAtom(head.id)).filter((atom) => atom !== null);
+  return graphAtoms(state.graph);
 }
 
 function programSource() {
@@ -379,7 +523,7 @@ function parseEditorSource(source) {
       directives.push(...atom.children.slice(1).map(atomSource));
     } else if (atom.kind === "expr" && atom.children.length === 3
         && atom.children[0]?.kind === "atom" && atom.children[0].text === "add-atom"
-        && atom.children[1]?.kind === "atom" && atom.children[1].text === "&grapher") {
+        && atom.children[1]?.kind === "atom" && atom.children[1].text === "&mettagrapher") {
       directives.push(atomSource(atom.children[2]));
     } else content.push(atom);
   }
@@ -387,11 +531,11 @@ function parseEditorSource(source) {
 }
 
 function widthFor(node) {
-  const text = node.kind === "list" ? "( )" : node.kind === "dot" ? "•" : node.name || "?";
+  const text = node.kind === "list" ? "( )" : node.kind === "dot" ? "•" : GLYPHS[node.name] || node.name || "?";
   return Math.max(24, [...text].length * 7 + 12);
 }
 
-function tidyGraph(graph) {
+function tidyGraph(graph, overlays = state.overlays) {
   const nodes = new Map(graph.nodes.map((node) => [node.id, node]));
   const children = (id) => graph.edges.filter((edge) => edge[0] === id).map((edge) => edge[1]);
   const parents = (id) => graph.edges.some((edge) => edge[1] === id);
@@ -405,7 +549,7 @@ function tidyGraph(graph) {
     node.y = depth * 48;
     const childIds = children(id);
     if (childIds.length === 0) {
-      const scale = state.overlays.get(id)?.size || 1;
+      const scale = overlays.get(id)?.size || 1;
       node.x = cursor + widthFor(node) * scale / 2;
       cursor += widthFor(node) * scale + 14;
       return node.x;
@@ -419,7 +563,7 @@ function tidyGraph(graph) {
   }
 }
 
-function atomsToGraph(atoms) {
+function atomsToGraph(atoms, overlays = state.overlays) {
   const graph = { nodes: [], edges: [] };
   let counter = 0;
   const add = (name, kind = "symbol") => {
@@ -441,21 +585,30 @@ function atomsToGraph(atoms) {
     return add(atom.text);
   };
   for (const atom of atoms) build(atom);
-  tidyGraph(graph);
+  tidyGraph(graph, overlays);
   return graph;
+}
+
+function activeGraph() {
+  return state.trace === null ? state.graph : state.trace.graphs[state.trace.index];
 }
 
 function roleFor(node) {
   if (node.kind !== "symbol") return node.kind;
   if (node.name.startsWith("$")) return "variable";
   if (node.name.startsWith("&")) return "spaceref";
+  if (node.name.startsWith("@")) return "at";
   if (/^-?(?:\d+(?:\.\d*)?|\.\d+)$/.test(node.name)) return "number";
   if (/^"(?:[^"\\]|\\.)*"$/.test(node.name)) return "string";
   if (node.name === "True" || node.name === "False") return "boolean";
   if (OPERATOR.has(node.name)) return "operator";
   if (CONTROL.has(node.name)) return "control";
+  if (PARALLEL.has(node.name)) return "parallel";
+  if (ASYNC.has(node.name)) return "async";
   return "symbol";
 }
+
+__PETTAGRAPHER_OKLAB_INTERPOLATION__
 
 function svgElement(name, attributes = {}) {
   const element = document.createElementNS(SVG_NS, name);
@@ -472,24 +625,36 @@ function overlayFor(node) {
 }
 
 function renderGraph() {
+  const graph = activeGraph();
+  const byId = new Map(graph.nodes.map((node) => [node.id, node]));
   edgesLayer.replaceChildren();
   nodesLayer.replaceChildren();
   overlayLayer.replaceChildren();
-  for (const [parentId, childId] of state.graph.edges) {
-    const parent = nodeById(parentId);
-    const child = nodeById(childId);
-    const edge = svgElement("path", {
-      class: "pe-edge", "data-parent": parentId, "data-child": childId,
-      d: `M ${parent.x} ${parent.y + 12} C ${parent.x} ${parent.y + 30} ${child.x} ${child.y - 30} ${child.x} ${child.y - 12}`,
-    });
-    edge.addEventListener("dblclick", () => disconnect(parentId, childId));
-    edgesLayer.appendChild(edge);
+  for (const [parentId, childId] of graph.edges) {
+    const parent = byId.get(parentId);
+    const child = byId.get(childId);
+    if (parent === undefined || child === undefined) continue;
+    const parentColor = COLORS[roleFor(parent)] || COLORS.symbol;
+    const childColor = COLORS[roleFor(child)] || COLORS.symbol;
+    for (let index = 0; index < 8; index++) {
+      const start = index / 8; const end = (index + 1) / 8;
+      const edge = svgElement("line", {
+        class: "pe-edge", "data-parent": parentId, "data-child": childId,
+        x1: parent.x + (child.x - parent.x) * start,
+        y1: parent.y + (child.y - parent.y) * start,
+        x2: parent.x + (child.x - parent.x) * end,
+        y2: parent.y + (child.y - parent.y) * end,
+        stroke: lerpColor(parentColor, childColor, (index + 0.5) / 8),
+      });
+      if (state.trace === null) edge.addEventListener("dblclick", () => disconnect(parentId, childId));
+      edgesLayer.appendChild(edge);
+    }
   }
-  for (const node of state.graph.nodes) {
+  for (const node of graph.nodes) {
     const role = roleFor(node);
-    const visual = overlayFor(node);
+    const visual = state.trace === null ? overlayFor(node) : { color: null, highlight: false, size: 1, label: null };
     const group = svgElement("g", {
-      class: `pe-node${state.selected.has(node.id) ? " selected" : ""}${visual.highlight ? " highlighted" : ""}`,
+      class: `pe-node${state.trace === null && state.selected.has(node.id) ? " selected" : ""}${visual.highlight ? " highlighted" : ""}`,
       transform: `translate(${node.x} ${node.y}) scale(${visual.size})`, "data-id": node.id,
       tabindex: "0", role: "button", "aria-label": `node ${node.name || node.kind}`,
     });
@@ -497,83 +662,300 @@ function renderGraph() {
     let shape;
     if (role === "operator" || role === "control") {
       shape = svgElement("polygon", { class: "pe-node-shape", points: `0,-12 ${width / 2},0 0,12 ${-width / 2},0` });
+    } else if (role === "parallel") {
+      shape = svgElement("polygon", { class: "pe-node-shape", points:
+        `${-width/2+6},-12 ${width/2-6},-12 ${width/2},0 ${width/2-6},12 ${-width/2+6},12 ${-width/2},0` });
     } else if (role === "variable") {
       shape = svgElement("ellipse", { class: "pe-node-shape", cx: 0, cy: 0, rx: width / 2, ry: 12 });
+      shape.setAttribute("fill", "none");
+      shape.setAttribute("stroke", visual.color || COLORS.variable);
+    } else if (role === "list") {
+      shape = svgElement("polygon", { class: "pe-node-shape", points:
+        `${-width / 2 + 7},-12 ${width / 2 - 7},-12 ${width / 2},0 ${width / 2 - 7},12 ${-width / 2 + 7},12 ${-width / 2},0` });
     } else {
       shape = svgElement("rect", { class: "pe-node-shape", x: -width / 2, y: -12,
-        width, height: 24, rx: role === "number" || role === "string" ? 12 : 5 });
+        width, height: 24, rx: role === "number" || role === "string" || role === "async" ? 12 : 5 });
     }
-    shape.setAttribute("fill", visual.color || COLORS[role] || COLORS.symbol);
+    if (role !== "variable") shape.setAttribute("fill", visual.color || COLORS[role] || COLORS.symbol);
     group.appendChild(shape);
     const label = svgElement("text", { x: 0, y: 0 });
-    label.textContent = node.kind === "list" ? "( )" : node.kind === "dot" ? "•" : node.name || "?";
+    label.textContent = node.kind === "list" ? "( )" : node.kind === "dot" ? "•" : GLYPHS[node.name] || node.name || "?";
+    label.setAttribute("fill", TEXT_COLORS[role] || "#0d1117");
     group.appendChild(label);
-    group.appendChild(svgElement("circle", { class: "pe-port in", cx: 0, cy: -17, r: 4, "data-id": node.id }));
-    group.appendChild(svgElement("circle", { class: "pe-port out", cx: 0, cy: 17, r: 4, "data-id": node.id }));
-    const result = state.results.get(node.id);
+    if (state.trace === null) group.appendChild(svgElement("circle", { class: "pe-port in out", cx: 0, cy: -17, r: 4, "data-id": node.id }));
+    const result = state.trace === null ? state.results.get(node.id) : undefined;
     if (result !== undefined) {
       const resultText = svgElement("text", { class: `pe-result${result.error ? " error" : ""}`, x: 0, y: 31 });
       resultText.textContent = result.text;
       group.appendChild(resultText);
+    }
+    if (visual.label) {
+      const visualLabel = svgElement("text", { class: "pe-viz-label", x: 0, y: -24, fill: "#f2cc60" });
+      visualLabel.textContent = visual.label;
+      group.appendChild(visualLabel);
     }
     nodesLayer.appendChild(group);
   }
   setViewport();
 }
 
-function renderAtom(atom, path, depth) {
+const BLOCK_SITE = { canvas: "#1b1d23", bkg: "#21262d", block: "#2b313b", outline: "#3d444d",
+  form: "#e6edf3", identifier: "#e6edf3", literal: "#79c0ff", string: "#a5d6ff",
+  operator: "#ff7b72", spaceref: "#ffa657", at: "#d2a8ff", hole: "#ffa657", holeText: "#1b1d23" };
+const IF_LIKE = new Set(["if", "and", "or"]);
+const LAMBDA_LIKE = new Set(["=", "let", "let*", "match", "function", "lambda", "|->", "sealed", "chain"]);
+const COND_LIKE = new Set(["case","cond","superpose","hyperpose","collapse","unify",
+  "par-map","par-filter","par-forall","par-any","race"]);
+
+function blockSettings() {
+  return { ...BLOCK_SITE, font: 17, unit: 10, row: 26, radius: 12, radiusAdj: 9, cutoff: 14 };
+}
+
+function blockRole(atom) { return roleFor({ kind: "symbol", name: atom.text }); }
+function blockGlyphColor(atom, head, settings) {
+  const role = blockRole(atom);
+  if (role === "number") return settings.literal;
+  if (role === "string") return settings.string;
+  if (role === "operator" || role === "control") return settings.operator;
+  if (role === "parallel") return "#39c5cf";
+  if (role === "async") return settings.at;
+  if (role === "spaceref") return settings.spaceref;
+  if (role === "at") return settings.at;
+  return head ? settings.form : settings.identifier;
+}
+function blockClass(head, unit) {
+  if (IF_LIKE.has(head)) return { count: 2, indent: unit, exception: false };
+  if (LAMBDA_LIKE.has(head)) return { count: 2, indent: unit, exception: true };
+  if (COND_LIKE.has(head)) return { count: 1, indent: unit, exception: false };
+  return null;
+}
+function layoutBlockRow(boxes, start, unit) {
+  let x = start; let height = 0; let right = start;
+  for (const box of boxes) { box.x = x; box.y = 0; right = x + box.w; height = Math.max(height, box.h); x = right + unit; }
+  return { right, height };
+}
+function buildBlock(atom, depth, path, head, settings) {
+  const unit = settings.unit;
+  if (atom.kind === "atom" && atom.text.startsWith("$")) {
+    return { kind: "hole", path, x: 0, y: 0, w: atom.text.length * unit + unit, h: settings.row, depth, text: atom.text };
+  }
   if (atom.kind === "atom") {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = `pe-leaf${state.blockPath === path ? " selected" : ""}`;
-    button.dataset.path = path;
-    button.dataset.role = roleFor({ kind: "symbol", name: atom.text });
-    button.textContent = atom.text;
-    button.draggable = true;
-    return button;
+    const text = GLYPHS[atom.text] || atom.text;
+    return { kind: "atom", path, x: 0, y: 0, w: [...text].length * unit, h: settings.row,
+      depth, text, color: blockGlyphColor(atom, head, settings) };
   }
-  const block = document.createElement("div");
-  block.className = `pe-block depth-${depth % 3}${state.blockPath === path ? " selected" : ""}`;
-  block.dataset.path = path;
-  block.draggable = true;
-  for (let index = 0; index < atom.children.length; index++) {
-    block.appendChild(renderAtom(atom.children[index], `${path}.${index}`, depth + 1));
+  const items = atom.children;
+  const fill = depth % 2 === 0 ? settings.block : settings.bkg;
+  if (items.length === 0) return { kind: "expr", path, x: 0, y: 0, w: 3 * unit, h: settings.row,
+    depth, orient: "h", fill, outline: settings.outline, exception: false, children: [],
+    right: [{ x: 3 * unit, h: settings.row }], left: [{ x: 0, h: settings.row }] };
+  const headed = items.length >= 2 && items[0].kind === "atom";
+  const children = items.map((child, index) => buildBlock(child, headed && index === 0 ? depth : depth + 1,
+    [...path, index], headed && index === 0, settings));
+  const cls = headed && children.length >= 2 ? blockClass(items[0].text, unit) : null;
+  const stacks = cls !== null && children.reduce((sum, child) => sum + child.w, 0) / unit >= settings.cutoff
+    && children.length > cls.count;
+  if (!stacks) {
+    const row = layoutBlockRow(children, unit, unit); const last = children.at(-1);
+    const width = row.right + (last.kind === "expr" ? 0 : unit);
+    return { kind: "expr", path, x: 0, y: 0, w: width, h: row.height, depth, orient: "h", fill,
+      outline: settings.outline, exception: false, children,
+      right: [{ x: width, h: row.height }], left: [{ x: 0, h: row.height }] };
   }
-  return block;
+  const header = children.slice(0, cls.count); const body = children.slice(cls.count);
+  const row = layoutBlockRow(header, unit, unit); const last = header.at(-1);
+  const right = [{ x: row.right + (last.kind === "expr" ? 0 : unit), h: row.height }];
+  const left = [{ x: 0, h: row.height }]; let cursor = row.height;
+  for (const child of body) { child.x = cls.indent; child.y = cursor; cursor += child.h;
+    right.push({ x: cls.indent + child.w + (child.kind === "expr" ? 0 : unit), h: child.h });
+    left.push({ x: 0, h: child.h }); }
+  return { kind: "expr", path, x: 0, y: 0, w: Math.max(...right.map((row) => row.x)), h: cursor,
+    depth, orient: "v", fill, outline: settings.outline, exception: cls.exception, children, right, left };
 }
-
-function renderBlocks() {
-  const canvas = document.createElement("div");
-  canvas.className = "pe-block-canvas";
-  const program = document.createElement("div");
-  program.className = "pe-program";
-  const atoms = graphToAtoms();
-  const graphHeads = heads();
-  atoms.forEach((atom, index) => {
-    const root = document.createElement("div");
-    root.className = "pe-block-root";
-    root.appendChild(renderAtom(atom, String(index), 0));
-    const result = state.results.get(graphHeads[index].id);
-    if (result !== undefined) {
-      const output = document.createElement("output");
-      output.className = `pe-block-result${result.error ? " error" : ""}`;
-      output.textContent = result.text;
-      root.appendChild(output);
+function placeBlock(box, ox, oy) { box.x += ox; box.y += oy; if (box.kind === "expr") for (const child of box.children) placeBlock(child, box.x, box.y); }
+function placeBlocks(atoms, settings) {
+  const boxes = []; let y = 0;
+  atoms.forEach((atom, index) => { const box = buildBlock(atom, 0, [index], false, settings); placeBlock(box, 0, y);
+    boxes.push(box); y += box.h + settings.row; });
+  return boxes;
+}
+const trimBlock = (number) => String(Math.round(number * 100) / 100);
+function blockRot(x, y, degrees) { const angle = degrees * Math.PI / 180;
+  return { x: x * Math.cos(angle) - y * Math.sin(angle), y: x * Math.sin(angle) + y * Math.cos(angle) }; }
+function blockPulledPath(points) {
+  if (points.length === 0) return ""; let result = `M ${trimBlock(points[0].x)} ${trimBlock(points[0].y)}`;
+  points.forEach((previous, index) => { const current = points[(index + 1) % points.length];
+    const vx = current.x - previous.x; const vy = current.y - previous.y;
+    const first = blockRot(vx, vy, previous.ra); const second = blockRot(-vx, -vy, current.la);
+    result += ` C ${trimBlock(previous.x + previous.rp * first.x)} ${trimBlock(previous.y + previous.rp * first.y)}`
+      + ` ${trimBlock(current.x + current.lp * second.x)} ${trimBlock(current.y + current.lp * second.y)}`
+      + ` ${trimBlock(current.x)} ${trimBlock(current.y)}`; }); return `${result} Z`;
+}
+function blockRectPath(width, height, initial) {
+  const radius = width < 2 * initial ? Math.floor(width / 2) : Math.round(initial); const sx = Math.max(0, width - 2 * radius);
+  const sy = Math.max(0, height - 2 * radius); const T = 0.39; const point = (lp, la, x, y, rp, ra) => ({ lp, la, x, y, rp, ra });
+  return blockPulledPath([point(T,0,0,radius,T,-45),point(T,45,radius,0,0,0),point(0,0,radius+sx,0,T,-45),
+    point(T,45,2*radius+sx,radius,0,0),point(0,0,2*radius+sx,radius+sy,T,-45),
+    point(T,45,radius+sx,2*radius+sy,0,0),point(0,0,radius,2*radius+sy,T,-45),point(T,45,0,radius+sy,T,0)]);
+}
+const blockSign = (a, b, polarity) => a > b ? polarity : a === b ? 0 : -polarity;
+function blockAugment(polarity, initial, rows) {
+  let previous = initial; const output = rows.map((row) => { const item = { ...row, previous: blockSign(row.x, previous, polarity), next: 0 }; previous = row.x; return item; });
+  let following = initial; for (let index = output.length - 1; index >= 0; index--) { output[index].next = blockSign(output[index].x, following, polarity); following = output[index].x; }
+  return output;
+}
+function blockFour(polarity, row, offset, previous, next, initial, final, radius) { const T = 0.39;
+  const y1=2*row*radius+initial,y2=y1+polarity*radius,y3=2*row*radius+polarity*radius+final,y4=2*row*radius+polarity*2*radius+final;
+  const x1=offset-polarity*previous*radius,x4=offset-polarity*next*radius;
+  return [{lp:T,la:0,x:x1,y:y1,rp:T,ra:previous*-45},{lp:T,la:previous*45,x:offset,y:y2,rp:T,ra:0},
+    {lp:T,la:0,x:offset,y:y3,rp:T,ra:next*-45},{lp:T,la:next*45,x:x4,y:y4,rp:T,ra:0}]; }
+function blockBackingPath(box, radius) {
+  const right = box.right.map((row) => ({x:row.x,h:row.h-2*radius})); const left = box.left.map((row) => ({x:row.x,h:row.h-2*radius}));
+  let row = 0; let total = 0; const points = []; const first = blockAugment(1,0,right); if (box.exception && first.length) first[0].next=Math.abs(first[0].next);
+  for (const item of first) { points.push(...blockFour(1,row,item.x,item.previous,item.next,total,total+item.h,radius)); row++; total+=item.h; }
+  for (const item of blockAugment(-1,Infinity,[...left].reverse())) { points.push(...blockFour(-1,row,item.x,item.previous,item.next,total,total-item.h,radius)); row--; total-=item.h; }
+  return blockPulledPath(points);
+}
+function blockPrimitives(boxes, settings, selectedPath) {
+  const output=[];
+  const draw=(box)=>{const path=box.path.join(".");
+    if(box.kind==="expr"){output.push({t:"path",key:`b:${path}`,d:box.orient==="h"?blockRectPath(box.w,box.h,settings.radius):blockBackingPath(box,settings.radius),tx:box.x,ty:box.y,fill:box.fill,stroke:box.outline,op:1,dataPath:path});
+      if(box.children.length===0)output.push({t:"text",key:`t:${path}`,x:box.x+box.w/2,y:box.y+box.h/2,text:"()",fill:settings.identifier,size:settings.font,weight:false,op:1});
+      for(const child of box.children)draw(child);return;}
+    if(box.kind==="hole"){const height=settings.font+6,y=box.y+(box.h-height)/2;
+      output.push({t:"path",key:`b:${path}`,d:blockRectPath(box.w,height,height/2),tx:box.x,ty:y,fill:settings.hole,stroke:"none",op:1,dataPath:path});
+      output.push({t:"text",key:`t:${path}`,x:box.x+box.w/2,y:box.y+box.h/2,text:box.text,fill:settings.holeText,size:settings.font,weight:true,op:1});return;}
+    output.push({t:"hit",key:`r:${path}`,x:box.x,y:box.y,w:box.w,h:box.h,dataPath:path});
+    output.push({t:"text",key:`t:${path}`,x:box.x+box.w/2,y:box.y+box.h/2,text:box.text,fill:box.color,size:settings.font,weight:false,op:1});};
+  for(const box of boxes)draw(box);
+  if(selectedPath!==null){const stack=[...boxes];let selected=null;while(stack.length){const box=stack.pop();if(box.path.join(".")===selectedPath){selected=box;break;}if(box.kind==="expr")stack.push(...box.children);}
+    if(selected!==null){const d=selected.kind==="expr"?(selected.orient==="h"?blockRectPath(selected.w,selected.h,settings.radius):blockBackingPath(selected,settings.radius)):blockRectPath(selected.w,selected.h,selected.kind==="hole"?settings.radiusAdj:settings.radius);
+      output.push({t:"path",key:"sel",d,tx:selected.x,ty:selected.y,fill:"none",stroke:"#f2cc60",op:1});}}
+  return output;
+}
+const BLOCK_NUM=/-?\d+(?:\.\d+)?/g;
+function blockCompatible(previous,next){if(previous.t!==next.t)return false;if(previous.t==="path")return (previous.d.match(BLOCK_NUM)?.length||0)===(next.d.match(BLOCK_NUM)?.length||0);if(previous.t==="text")return previous.text===next.text;return true;}
+function blockPathLerp(previous,next,amount){const left=previous.match(BLOCK_NUM),right=next.match(BLOCK_NUM);if(left===null||right===null||left.length!==right.length)return next;let index=0;return next.replace(BLOCK_NUM,()=>trimBlock(Number(left[index])+(Number(right[index++])-Number(left[index-1]))*amount));}
+function blockFaded(primitive,opacity){return primitive.t==="hit"?primitive:{...primitive,op:opacity};}
+function blockMorph(previous,next,amount){if(previous.t==="path")return{...next,d:blockPathLerp(previous.d,next.d,amount),tx:previous.tx+(next.tx-previous.tx)*amount,ty:previous.ty+(next.ty-previous.ty)*amount,op:previous.op+(next.op-previous.op)*amount};if(previous.t==="text")return{...next,x:previous.x+(next.x-previous.x)*amount,y:previous.y+(next.y-previous.y)*amount,size:previous.size+(next.size-previous.size)*amount,op:previous.op+(next.op-previous.op)*amount};return next;}
+function interpolateBlocks(previous,next,amount){const previousMap=new Map(previous.map((item)=>[item.key,item]));const nextKeys=new Set(next.map((item)=>item.key));const exiting=new Map(),entering=new Map();
+  const push=(map,key,value)=>map.set(key,[...(map.get(key)||[]),value]);
+  for(const item of previous)if(item.t==="text"&&!item.weight&&!nextKeys.has(item.key))push(exiting,item.text,item);
+  for(const item of next)if(item.t==="text"&&!item.weight&&!previousMap.has(item.key))push(entering,item.text,item);
+  const glide=new Map(),glided=new Set();for(const[text,targets]of entering){const sources=exiting.get(text);if(targets.length===1&&sources?.length===1){glide.set(targets[0].key,sources[0]);glided.add(sources[0].key);}}
+  const output=[];for(const item of next){if(item.t==="hit")continue;const before=previousMap.get(item.key)||glide.get(item.key);if(before===undefined)output.push(blockFaded(item,amount));else if(blockCompatible(before,item))output.push(blockMorph(before,item,amount));else{output.push(blockFaded(item,amount));output.push(blockFaded({...before,key:`${before.key}:x`},1-amount));}}
+  for(const item of previous)if(item.t!=="hit"&&!nextKeys.has(item.key)&&!glided.has(item.key))output.push(blockFaded(item,1-amount));return output;}
+function paintBlocks(scene,primitives){const output=[];for(const item of primitives){if(item.t==="path")output.push(svgElement("path",{class:item.key==="sel"?"blk-sel":"blk-block",d:item.d,transform:`translate(${item.tx} ${item.ty})`,fill:item.fill,stroke:item.stroke,opacity:item.op,...(item.dataPath===undefined?{}:{"data-path":item.dataPath})}));else if(item.t==="text"){const text=svgElement("text",{class:item.weight?"blk-hole-text":"blk-glyph",x:item.x,y:item.y,"font-size":item.size,fill:item.fill,opacity:item.op});text.textContent=item.text;output.push(text);}else output.push(svgElement("rect",{class:"blk-hit","data-path":item.dataPath,x:item.x,y:item.y,width:item.w,height:item.h}));}scene.replaceChildren(...output);}
+function blockViewRect(boxes,settings){const maxWidth=Math.max(1,...boxes.map((box)=>box.x+box.w));const maxHeight=Math.max(1,...boxes.map((box)=>box.y+box.h));return{x:-settings.row,y:-settings.row,w:maxWidth+2*settings.row,h:maxHeight+2*settings.row};}
+function setBlockRect(svgBlock,rect){svgBlock.setAttribute("viewBox",`${rect.x} ${rect.y} ${rect.w} ${rect.h}`);svgBlock.setAttribute("preserveAspectRatio","xMidYMid meet");}
+function blockOriginsAt(index, settings) {
+  const trace=state.trace;if(trace===null)return new Map();
+  while(trace.blockOrigins.length<=index){
+    const position=trace.blockOrigins.length;
+    if(position===0){trace.blockOrigins.push(new Map());continue;}
+    const origins=new Map(trace.blockOrigins[position-1]);
+    const boxes=placeBlocks(graphAtoms(trace.graphs[position-1]),settings);
+    for(const item of blockPrimitives(boxes,settings,null)){
+      if(item.t==="text")origins.set(item.text,{x:item.x,y:item.y,fill:item.fill,width:Math.max(28,item.text.length*7.44+14)});
     }
-    program.appendChild(root);
-  });
-  canvas.appendChild(program);
-  blocksPanel.replaceChildren(canvas);
-  applyBlockTransform();
+    trace.blockOrigins.push(origins);
+  }
+  return trace.blockOrigins[index];
 }
-
+function substitutionMotion() {
+  return state.trace?.payload.substitutionMotion ?? payload.settings.substitutionMotion;
+}
+function blockSubstitutionSpecs(primitives, rect, settings) {
+  if (state.trace === null) return [];
+  const contexts = state.trace.payload.events[state.trace.index]?.substitutions;
+  if (!Array.isArray(contexts)) return [];
+  const origins=blockOriginsAt(state.trace.index,settings);
+  const motion=substitutionMotion();
+  const output=[];
+  for(const context of contexts)for(const binding of context){
+    const targets=primitives.filter((item)=>item.t==="text"&&item.text===binding.variable);
+    const origin=origins.get(binding.value);
+    targets.forEach((target,targetIndex)=>{const originX=origin?.x??rect.x+rect.w/2,originY=origin?.y??rect.y+18;
+      const distance=Math.hypot(target.x-originX,target.y-originY),direction=target.x<originX?-1:1;
+      const spread=(targetIndex-(targets.length-1)/2)*motion.fanSpacing;
+      output.push({variable:binding.variable,value:binding.value,originX,originY,
+        targetX:target.x,targetY:target.y,targetKey:target.key,
+        originWidth:origin?.width??Math.max(28,binding.value.length*7.44+14),
+        targetWidth:Math.max(26,binding.variable.length*10+10),
+        bend:direction*Math.min(motion.curveMaxBend,motion.curveMinBend+distance*motion.curveDistanceRatio)+spread,fill:origin?.fill??"#58a6ff"});});
+  }
+  return output;
+}
+function interpolateBlockSubstitutions(previous,next,amount){
+  const motion=substitutionMotion();
+  const source=next.length>0?next:previous;if(source.length===0)return[];
+  const progress=next.length>0?amount:1,op=next.length>0?Math.min(1,amount/motion.enterFraction):Math.max(0,1-amount/motion.exitFraction);
+  return op<=0.02?[]:source.map((item)=>({...item,progress,op}));
+}
+function paintBlockSubstitutions(svgBlock, substitutions) {
+  const motion=substitutionMotion();
+  let layer=svgBlock.querySelector(".pe-substitution-scene");
+  if(layer===null){layer=svgElement("g",{class:"pe-substitution-scene"});svgBlock.appendChild(layer);}
+  const output=[];
+  const sourceKeys=new Set();
+  for(const item of substitutions){const sourceKey=`${item.originX}:${item.originY}:${item.value}`;
+    if(sourceKeys.has(sourceKey))continue;sourceKeys.add(sourceKey);const width=Math.max(28,item.originWidth||28);
+    const source=svgElement("g",{class:"mg-sub-source",transform:`translate(${item.originX} ${item.originY})`,opacity:item.op*motion.sourceOpacity});
+    source.appendChild(svgElement("rect",{x:-width/2,y:-11,width,height:22,rx:11,fill:item.fill,stroke:"#d29922","stroke-width":0.8}));
+    const label=svgElement("text",{x:0,y:0,fill:"#0d1117","font-size":12,"font-weight":650});label.textContent=item.value;
+    source.appendChild(label);output.push(source);}
+  for(const item of substitutions){
+    const dx=item.targetX-item.originX,dy=item.targetY-item.originY,distance=Math.max(1,Math.hypot(dx,dy));
+    const overlapLimit=Math.max((item.originWidth||28)/2,11)+Math.max((item.targetWidth||26)/2,11)+motion.overlapPadding;
+    if(distance<=overlapLimit)continue;
+    const px=-dy/distance,py=dx/distance,controlX=(item.originX+item.targetX)/2+px*item.bend,controlY=(item.originY+item.targetY)/2+py*item.bend;
+    const startDx=controlX-item.originX,startDy=controlY-item.originY,startLength=Math.max(1,Math.hypot(startDx,startDy));
+    const endDx=item.targetX-controlX,endDy=item.targetY-controlY,endLength=Math.max(1,Math.hypot(endDx,endDy));
+    const startUx=startDx/startLength,startUy=startDy/startLength,endUx=endDx/endLength,endUy=endDy/endLength;
+    const sourceRx=Math.max(14,(item.originWidth||28)/2),sourceRadius=1/Math.sqrt((startUx/sourceRx)**2+(startUy/11)**2);
+    const startX=item.originX+startUx*sourceRadius,startY=item.originY+startUy*sourceRadius;
+    const targetRx=Math.max(13,(item.targetWidth||26)/2),targetRadius=1/Math.sqrt((endUx/targetRx)**2+(endUy/11)**2);
+    const endX=item.targetX-endUx*targetRadius,endY=item.targetY-endUy*targetRadius;
+    const inverse=1-item.progress,x=inverse*inverse*item.originX+2*inverse*item.progress*controlX+item.progress*item.progress*item.targetX;
+    const y=inverse*inverse*item.originY+2*inverse*item.progress*controlY+item.progress*item.progress*item.targetY;
+    let routeLength=0,previousX=startX,previousY=startY;
+    for(let sample=1;sample<=motion.pathSamples;sample++){const amount=sample/motion.pathSamples,inverseAmount=1-amount;
+      const routeX=inverseAmount*inverseAmount*startX+2*inverseAmount*amount*controlX+amount*amount*endX;
+      const routeY=inverseAmount*inverseAmount*startY+2*inverseAmount*amount*controlY+amount*amount*endY;
+      routeLength+=Math.hypot(routeX-previousX,routeY-previousY);previousX=routeX;previousY=routeY;}
+    const arrow=Math.min(motion.arrowMaxLength,Math.max(motion.arrowMinLength,routeLength*motion.arrowLengthRatio)),half=arrow*motion.arrowWidthRatio;
+    const baseX=endX-endUx*arrow,baseY=endY-endUy*arrow,headPx=-endUy*half,headPy=endUx*half,routeOpacity=item.op*motion.routeOpacity;
+    const arrowheadOpacity=routeOpacity*Math.min(1,Math.max(0,(item.progress-motion.arrowRevealStart)/(1-motion.arrowRevealStart)));
+    output.push(svgElement("path",{d:`M ${startX} ${startY} Q ${controlX} ${controlY} ${endX} ${endY}`,
+      fill:"none",stroke:"#f2cc60","stroke-width":motion.strokeWidth,"stroke-linecap":"round",opacity:routeOpacity,
+      pathLength:1,"stroke-dasharray":1,"stroke-dashoffset":1-item.progress}));
+    output.push(svgElement("polygon",{points:`${endX},${endY} ${baseX+headPx},${baseY+headPy} ${baseX-headPx},${baseY-headPy}`,fill:"#f2cc60",opacity:arrowheadOpacity}));
+    const width=Math.max(28,item.value.length*7.44+14),token=svgElement("g",{transform:`translate(${x} ${y})`,opacity:item.op});
+    token.appendChild(svgElement("rect",{x:-width/2,y:-11,width,height:22,rx:11,fill:item.fill,stroke:"#d29922","stroke-width":0.8}));
+    const label=svgElement("text",{x:0,y:0,fill:"#0d1117","font-size":12,"font-weight":650});label.textContent=item.value;
+    token.appendChild(label);output.push(token);
+  }
+  layer.replaceChildren(...output);
+  const scene=svgBlock.querySelector(".pe-block-scene");
+  for(const item of substitutions){const path=item.targetKey?.startsWith("t:")?item.targetKey.slice(2):null;
+    if(path===null)continue;const target=scene?.querySelector(`[data-path="${CSS.escape(path)}"]`);
+    if(target!==null&&target!==undefined){target.style.stroke="#f2cc60";target.style.strokeWidth=String(motion.targetStrokeWidth);}}
+}
+function renderBlocks(animate=false) {
+  const settings=blockSettings(),boxes=placeBlocks(graphAtoms(activeGraph()),settings),next=blockPrimitives(boxes,settings,state.trace===null?state.blockPath:null),nextRect=blockViewRect(boxes,settings);
+  const nextSubstitutions=blockSubstitutionSpecs(next,nextRect,settings);
+  let svgBlock=blocksPanel.querySelector(".pe-block-svg"),scene=svgBlock?.querySelector(".pe-block-scene");
+  if(svgBlock===null||scene===null){svgBlock=svgElement("svg",{class:"pe-block-svg",xmlns:SVG_NS});scene=svgElement("g",{class:"pe-block-scene"});svgBlock.appendChild(scene);const canvas=document.createElement("div");canvas.className="pe-block-canvas";const program=document.createElement("div");program.className="pe-program";program.appendChild(svgBlock);canvas.appendChild(program);blocksPanel.replaceChildren(canvas);}
+  svgBlock.style.background="transparent";
+  if(state.blockRaf!==0){cancelAnimationFrame(state.blockRaf);state.blockRaf=0;if(state.blockPending!==null)state.blockFrame=state.blockPending;}
+  if(!animate||state.blockFrame.length===0||state.blockRect===null||window.matchMedia("(prefers-reduced-motion: reduce)").matches){paintBlocks(scene,next);paintBlockSubstitutions(svgBlock,interpolateBlockSubstitutions(nextSubstitutions,nextSubstitutions,1));setBlockRect(svgBlock,nextRect);state.blockFrame=next;state.blockRect=nextRect;state.blockSubstitutions=nextSubstitutions;state.blockPending=null;applyBlockTransform();return;}
+  const previous=state.blockFrame,previousRect=state.blockRect,previousSubstitutions=state.blockSubstitutions;state.blockPending=next;const duration=state.trace?.payload.duration??payload.settings.animation.morphMs;const start=performance.now();const step=(now)=>{const progress=Math.min(1,(now-start)/duration),amount=progress**3*(progress*(progress*6-15)+10);paintBlocks(scene,interpolateBlocks(previous,next,amount));paintBlockSubstitutions(svgBlock,interpolateBlockSubstitutions(previousSubstitutions,nextSubstitutions,amount));setBlockRect(svgBlock,{x:previousRect.x+(nextRect.x-previousRect.x)*amount,y:previousRect.y+(nextRect.y-previousRect.y)*amount,w:previousRect.w+(nextRect.w-previousRect.w)*amount,h:previousRect.h+(nextRect.h-previousRect.h)*amount});if(progress<1)state.blockRaf=requestAnimationFrame(step);else{state.blockRaf=0;paintBlocks(scene,next);paintBlockSubstitutions(svgBlock,interpolateBlockSubstitutions(nextSubstitutions,nextSubstitutions,1));setBlockRect(svgBlock,nextRect);state.blockFrame=next;state.blockRect=nextRect;state.blockSubstitutions=nextSubstitutions;state.blockPending=null;}};state.blockRaf=requestAnimationFrame(step);applyBlockTransform();
+}
 function applyBlockTransform() {
-  const canvas = blocksPanel.querySelector(".pe-block-canvas");
-  const program = blocksPanel.querySelector(".pe-program");
-  if (canvas === null || program === null) return;
-  program.style.transform = `scale(${state.blockScale})`;
-  canvas.style.width = `${Math.max(blocksPanel.clientWidth, program.offsetWidth * state.blockScale)}px`;
-  canvas.style.height = `${Math.max(blocksPanel.clientHeight, program.offsetHeight * state.blockScale)}px`;
+  const canvas=blocksPanel.querySelector(".pe-block-canvas"); const program=blocksPanel.querySelector(".pe-program");
+  if (canvas===null||program===null)return; program.style.transform=`scale(${state.blockScale})`;
+  canvas.style.width=`${Math.max(blocksPanel.clientWidth,program.offsetWidth*state.blockScale)}px`;
+  canvas.style.height=`${Math.max(blocksPanel.clientHeight,program.offsetHeight*state.blockScale)}px`;
 }
 
 function syncSource() {
@@ -605,9 +987,10 @@ function replaceFromSource(source, message = "Loaded source") {
 }
 
 function graphBounds() {
-  if (state.graph.nodes.length === 0) return null;
-  const xs = state.graph.nodes.map((node) => node.x);
-  const ys = state.graph.nodes.map((node) => node.y);
+  const graph = activeGraph();
+  if (graph.nodes.length === 0) return null;
+  const xs = graph.nodes.map((node) => node.x);
+  const ys = graph.nodes.map((node) => node.y);
   return { minX: Math.min(...xs) - 50, maxX: Math.max(...xs) + 50,
     minY: Math.min(...ys) - 42, maxY: Math.max(...ys) + 42 };
 }
@@ -894,17 +1277,88 @@ function directiveRecord(source) {
   if ((operation === "highlight" || operation === "focus") && items.length === 2) {
     return { operation, target: word(items[1]), value: null };
   }
-  if (operation === "size" && items.length === 3) return { operation, target: word(items[1]), value: word(items[2]) };
+  if ((operation === "size" || operation === "shade" || operation === "label") && items.length === 3) {
+    return { operation, target: word(items[1]), value: word(items[2]) };
+  }
+  if (operation === "background" && items.length === 2) return { operation, target: null, value: word(items[1]) };
+  if ((operation === "size-by" || operation === "shade-by") && items.length === 2) {
+    return { operation, target: null, value: word(items[1]) };
+  }
   throw new Error(`unsupported grapher directive: ${source}`);
 }
 
-function applyDirectives(sources, focus = true, relayout = true) {
+function applyRange(overlays, values, property) {
+  if (values.length === 0) return;
+  const numbers = values.map((entry) => entry[1]);
+  const minimum = Math.min(...numbers); const maximum = Math.max(...numbers); const span = maximum - minimum;
+  for (const [id, value] of values) {
+    const amount = span === 0 ? 0.5 : (value - minimum) / span;
+    if (property === "shade") {
+      overlays.get(id).color = amount < 0.5 ? lerpColor("#3fb950", "#f2cc60", amount * 2)
+        : lerpColor("#f2cc60", "#f85149", (amount - 0.5) * 2);
+    } else overlays.get(id).size = 0.8 + amount * 1.2;
+  }
+}
+
+async function requestDirectiveMappers(sources, records, generation, focus, relayout) {
+  const mappers = records.filter((record) => record.operation === "size-by" || record.operation === "shade-by");
+  try {
+    const response = await api("/api/map", {
+      source: programSource(), functions: mappers.map((record) => record.value),
+      nodes: state.graph.nodes.map((node) => composedNode(node.id)),
+    });
+    if (generation !== state.mapperGeneration) return;
+    applyDirectives(sources, focus, relayout, response.values, generation);
+  } catch (error) {
+    if (generation === state.mapperGeneration) {
+      fail(`Visual mapper failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+}
+
+function applyDirectives(sources, focus = true, relayout = true, mapperValues = null, generation = null) {
   const records = sources.map(directiveRecord);
+  const mapperRecords = records.filter((record) => record.operation === "size-by" || record.operation === "shade-by");
+  if (generation === null) {
+    state.mapperGeneration += 1;
+    generation = state.mapperGeneration;
+  }
+  if (mapperValues !== null) {
+    if (!Array.isArray(mapperValues) || mapperValues.length !== mapperRecords.length) {
+      throw new Error("PeTTa returned the wrong number of visual mapper result sets");
+    }
+  }
   const overlays = new Map();
   const focusNodes = [];
   const sizeValues = [];
-  for (const node of state.graph.nodes) overlays.set(node.id, { color: null, highlight: false, size: 1 });
+  const shadeValues = [];
+  let background = "#1b1d23";
+  for (const node of state.graph.nodes) overlays.set(node.id, { color: null, highlight: false, size: 1, label: null });
+  if (mapperValues !== null) {
+    mapperRecords.forEach((record, mapperIndex) => {
+      const values = mapperValues[mapperIndex];
+      if (!Array.isArray(values) || values.length !== state.graph.nodes.length) {
+        throw new Error(`PeTTa returned the wrong number of values for ${record.operation}`);
+      }
+      const pairs = [];
+      values.forEach((value, nodeIndex) => {
+        if (value === null) return;
+        if (typeof value !== "number" || !Number.isFinite(value)) {
+          throw new Error(`PeTTa returned a non-finite value for ${record.operation}`);
+        }
+        pairs.push([state.graph.nodes[nodeIndex].id, value]);
+      });
+      applyRange(overlays, pairs, record.operation === "shade-by" ? "shade" : "size");
+    });
+  }
   for (const record of records) {
+    if (record.operation === "background") {
+      const source = record.value.replace(/^"|"$/g, "");
+      background = DIRECTIVE_COLORS[source.toLowerCase()] || (/^#[0-9a-fA-F]{3,8}$/.test(source) ? source : null);
+      if (background === null) throw new Error(`invalid grapher color in directive: ${record.value}`);
+      continue;
+    }
+    if (record.operation === "size-by" || record.operation === "shade-by") continue;
     const matches = state.graph.nodes.filter((node) => targetMatches(node, record.target));
     for (const node of matches) {
       const overlay = overlays.get(node.id);
@@ -914,27 +1368,27 @@ function applyDirectives(sources, focus = true, relayout = true) {
         if (color === null) throw new Error(`invalid grapher color in directive: ${record.value}`);
         overlay.color = color;
       } else if (record.operation === "highlight") overlay.highlight = true;
+      else if (record.operation === "label") overlay.label = record.value.replace(/^"|"$/g, "");
       else if (record.operation === "size") {
         const size = Number(record.value);
         if (!Number.isFinite(size)) throw new Error(`size directive needs a finite number: ${record.value}`);
         sizeValues.push([node.id, size]);
+      } else if (record.operation === "shade") {
+        const shade = Number(record.value);
+        if (!Number.isFinite(shade)) throw new Error(`shade directive needs a finite number: ${record.value}`);
+        shadeValues.push([node.id, shade]);
       } else if (record.operation === "focus" && !focusNodes.some((candidate) => candidate.id === node.id)) {
         focusNodes.push(node);
       }
     }
   }
-  if (sizeValues.length > 0) {
-    const values = sizeValues.map((entry) => entry[1]);
-    const minimum = Math.min(...values);
-    const maximum = Math.max(...values);
-    const span = maximum - minimum;
-    for (const [id, value] of sizeValues) {
-      overlays.get(id).size = span === 0 ? 1.4 : 0.8 + ((value - minimum) / span) * 1.2;
-    }
-  }
+  applyRange(overlays, shadeValues, "shade");
+  applyRange(overlays, sizeValues, "size");
   state.directives = [...sources];
   state.overlays = overlays;
-  if (relayout && records.some((record) => record.operation === "size")) tidyGraph(state.graph);
+  svg.style.background = background;
+  blocksPanel.style.backgroundColor = background;
+  if (relayout && records.some((record) => record.operation === "size" || record.operation === "size-by")) tidyGraph(state.graph);
   if (focus && focusNodes.length > 0 && svg.clientWidth > 0) {
     const xs = focusNodes.map((node) => node.x);
     const ys = focusNodes.map((node) => node.y);
@@ -948,6 +1402,10 @@ function applyDirectives(sources, focus = true, relayout = true) {
       panY: svg.clientHeight / 2 - ((minY + maxY) / 2) * scale };
   }
   renderGraph();
+  if (mapperRecords.length > 0 && mapperValues === null) {
+    if (payload.apiBase === null) throw new Error("shade-by and size-by need python -m pettagrapher serve");
+    void requestDirectiveMappers(sources, records, generation, focus, relayout);
+  }
 }
 
 function setEditorDirectives(sources) {
@@ -963,49 +1421,182 @@ function setView(view) {
   blocksButton.setAttribute("aria-pressed", String(view === "blocks"));
   svg.classList.toggle("pe-hidden", view !== "graph");
   blocksPanel.classList.toggle("pe-hidden", view !== "blocks");
-  addDotButton.disabled = view === "blocks";
-  tracePanel.classList.add("pe-hidden");
-  stopButton.disabled = true;
-  if (view === "blocks") renderBlocks();
+  addDotButton.disabled = view === "blocks" || state.trace !== null;
+  if (state.trace !== null) renderTraceStep(false);
+  else if (view === "blocks") renderBlocks();
   else window.requestAnimationFrame(fitGraph);
-  inform(view === "graph" ? "Graph view" : "Blocks view");
-}
-
-function setBlockPalette(palette) {
-  if (palette === "site" || palette === "teal") {
-    blocksPanel.dataset.palette = palette;
-    for (const name of ["--pe-block-0", "--pe-block-1", "--pe-block-2", "--pe-leaf"]) {
-      blocksPanel.style.removeProperty(name);
-    }
-  } else if (palette !== null && typeof palette === "object" && !Array.isArray(palette)) {
-    const keys = { outer: "--pe-block-0", inner: "--pe-block-1", nested: "--pe-block-2", leaf: "--pe-leaf" };
-    for (const [key, property] of Object.entries(keys)) {
-      const value = palette[key];
-      if (typeof value !== "string" || !CSS.supports("color", value)) {
-        throw new Error(`custom block palette ${key} must be a CSS color`);
-      }
-      blocksPanel.style.setProperty(property, value);
-    }
-    blocksPanel.dataset.palette = "custom";
-  } else throw new Error(`unknown block palette ${String(palette)}`);
-  const selector = document.getElementById("pe-palette");
-  if (typeof palette === "string") selector.value = palette;
-  if (state.view === "blocks") renderBlocks();
+  if (state.trace === null) inform(view === "graph" ? "Graph view" : "Blocks view");
 }
 
 function safeJson(value) {
   return JSON.stringify(value).replaceAll("&", "\\u0026").replaceAll("<", "\\u003c").replaceAll(">", "\\u003e");
 }
 
-function showTrace(trace) {
+function editorTraceFrame(graph) {
+  const children = (id) => graph.edges.filter((edge) => edge[0] === id).map((edge) => edge[1]);
+  const parents = (id) => graph.edges.filter((edge) => edge[1] === id).map((edge) => edge[0]);
+  const byId = new Map(graph.nodes.map((node) => [node.id, node]));
+  const ordered = (id) => children(id).map((child) => byId.get(child)).filter(Boolean).sort((left, right) => {
+    const delta = Math.abs(left.x - right.x) < 0.01 ? left.y - right.y : left.x - right.x;
+    return delta;
+  });
+  const keys = new Map();
+  const visit = (id, key) => {
+    keys.set(id, key);
+    ordered(id).forEach((child, index) => visit(child.id, `${key}.${index}`));
+  };
+  graph.nodes.filter((node) => parents(node.id).length === 0).forEach((head, index) => visit(head.id, `h${index}`));
+  const nodes = graph.nodes.map((node) => {
+    const role = roleFor(node);
+    return {
+      key: keys.get(node.id), leaf: children(node.id).length === 0,
+      x: node.x, y: node.y, name: node.name, kind: node.kind, role,
+      width: widthFor(node), text: node.kind === "list" ? "( )" : node.kind === "dot" ? "•" : GLYPHS[node.name] || node.name || "?",
+      fill: COLORS[role] || COLORS.symbol, textColor: TEXT_COLORS[role] || "#0d1117",
+      hollow: role === "variable", active: false, control: ["control","parallel","async"].includes(role), label: "",
+    };
+  });
+  const edges = graph.edges.map(([parentId, childId]) => {
+    const parent = byId.get(parentId), child = byId.get(childId);
+    return {
+      key: `${keys.get(parentId)}>${keys.get(childId)}`,
+      a: keys.get(parentId), b: keys.get(childId),
+      colorA: COLORS[roleFor(parent)] || COLORS.symbol,
+      colorB: COLORS[roleFor(child)] || COLORS.symbol,
+    };
+  });
+  const width = Math.max(1, svg.clientWidth), height = Math.max(1, svg.clientHeight);
+  const fit = Math.min(width / 800, height / 440);
+  const offsetX = (width - 800 * fit) / 2, offsetY = (height - 440 * fit) / 2;
+  return { nodes, edges, viewport: {
+    scale: state.viewport.scale / fit,
+    panX: (state.viewport.panX - offsetX) / fit,
+    panY: (state.viewport.panY - offsetY) / fit,
+  } };
+}
+
+function withEditorFrame(trace) {
+  const terms = graphAtoms(state.graph).map(atomSource);
+  return {
+    ...trace,
+    events: [{ kind: "edit", label: "editable program", terms, answer: null, substitutions: [] }, ...trace.events],
+    frontiers: [terms, ...trace.frontiers],
+    frames: [editorTraceFrame(state.graph), ...trace.frames],
+  };
+}
+
+function seamlessPlayerSource(trace) {
   if (!payload.playerTemplate.includes(payload.playerMarker)) throw new Error("reduction player template marker was not found");
-  const source = payload.playerTemplate.replace(payload.playerMarker, safeJson(trace));
-  tracePanel.srcdoc = source;
-  svg.classList.add("pe-hidden");
-  blocksPanel.classList.add("pe-hidden");
-  tracePanel.classList.remove("pe-hidden");
-  stopButton.disabled = false;
-  inform("Reduction ready");
+  const seamless = `<style>
+    html, body { width: 100%; height: 100%; overflow: hidden; }
+    body { margin: 0; padding: 0; background: #1b1d23; }
+    body > h1, .mg-controls { display: none !important; }
+    .mg-stage { width: 100%; height: 100%; }
+    #mg-trace { width: 100%; height: 100%; border-radius: 0; }
+  </style>`;
+  return payload.playerTemplate.replace("</head>", `${seamless}</head>`)
+    .replace(payload.playerMarker, safeJson(trace));
+}
+
+function traceText(event) {
+  if (typeof event.label === "string") return event.label;
+  return event.kind === "exit" ? `exit depth ${event.depth}: ${event.term} = ${event.answer}`
+    : `call depth ${event.depth}: ${event.term}`;
+}
+
+function traceWorker() {
+  return traceSurface.contentWindow?.pettagrapherReduction;
+}
+
+function cancelTraceTimer() {
+  if (state.trace !== null && state.trace.syncTimer !== 0) window.clearInterval(state.trace.syncTimer);
+  if (state.trace !== null) state.trace.syncTimer = 0;
+}
+
+function updateTraceControls() {
+  const trace = state.trace;
+  const active = trace !== null;
+  workPanel.classList.toggle("tracing", active);
+  studioPanel.classList.toggle("tracing", active);
+  for (const button of editButtons) button.disabled = active;
+  addDotButton.disabled = active || state.view === "blocks";
+  playButton.disabled = active && (!trace.workerReady || trace.stopping);
+  stopButton.disabled = !active || trace.stopping;
+  prevButton.disabled = !active || trace.index === 0;
+  nextButton.disabled = !active || trace.index === trace.graphs.length - 1;
+  playButton.textContent = !active ? "Play" : trace.playing ? "Pause" : trace.index === trace.graphs.length - 1 ? "Replay" : "Play";
+}
+
+function renderTraceStep(animate = true) {
+  const trace = state.trace;
+  if (trace === null) return;
+  svg.classList.toggle("pe-hidden", state.view !== "graph");
+  blocksPanel.classList.toggle("pe-hidden", state.view !== "blocks");
+  world.style.visibility = state.view === "graph" && trace.scene !== null ? "hidden" : "";
+  if (trace.scene !== null) trace.scene.style.display = state.view === "graph" ? "" : "none";
+  if (state.view === "blocks") renderBlocks(animate);
+  updateTraceControls();
+  inform(`${trace.index + 1}/${trace.graphs.length}  ${traceText(trace.payload.events[trace.index])}`);
+}
+
+function toggleTracePlayback() {
+  const trace = state.trace;
+  if (trace === null) return;
+  const worker = traceWorker();
+  if (typeof worker?.togglePlayback !== "function") return;
+  worker.togglePlayback();
+  syncTraceWorker();
+}
+
+function syncTraceWorker() {
+  const trace = state.trace;
+  const worker = traceWorker();
+  if (trace === null || typeof worker?.playbackState !== "function") return;
+  const snapshot = worker.playbackState();
+  const changed = trace.index !== snapshot.index;
+  trace.workerReady = true;
+  trace.index = snapshot.index;
+  trace.playing = snapshot.playing;
+  if (changed && state.view === "blocks") renderTraceStep(true);
+  else {
+    updateTraceControls();
+    inform(`${trace.index + 1}/${trace.graphs.length}  ${traceText(snapshot.event)}`);
+  }
+}
+
+function showTrace(trace) {
+  if (!Array.isArray(trace.events) || trace.events.length === 0) throw new Error("PeTTa returned no reduction frames");
+  if (!Array.isArray(trace.frontiers) || trace.frontiers.length !== trace.events.length) throw new Error("PeTTa reduction frontiers do not match their frame labels");
+  cancelTraceTimer();
+  const playerTrace = withEditorFrame(trace);
+  const graphs = [cloneGraph(state.graph), ...trace.frontiers.map((frontier, index) => {
+    if (!Array.isArray(frontier) || frontier.length === 0 || !frontier.every((source) => typeof source === "string")) {
+      throw new Error(`PeTTa reduction frontier ${index} has no display Atoms`);
+    }
+    return atomsToGraph(frontier.flatMap((source) => parseProgram(source)), new Map());
+  })];
+  state.trace = { payload: playerTrace, graphs, blockOrigins: [], index: 0, playing: false, workerReady: false, syncTimer: 0, scene: null, stopping: false };
+  state.gesture = null;
+  editor.style.display = "none";
+  traceSurface.onload = () => {
+    if (state.trace === null) return;
+    const scene = traceSurface.contentDocument?.getElementById("mg-trace");
+    if (scene === null || scene.namespaceURI !== SVG_NS) { fail("Reduction player did not provide an SVG scene"); return; }
+    scene.classList.add("pe-reduction-scene");
+    scene.setAttribute("x", "0"); scene.setAttribute("y", "0");
+    scene.setAttribute("width", "100%"); scene.setAttribute("height", "100%");
+    scene.style.width = "100%"; scene.style.height = "100%";
+    const embeddedStyle = document.createElementNS(SVG_NS, "style");
+    embeddedStyle.textContent = ".mg-trace-svg{background:transparent!important}#mg-canvas{fill:transparent!important}";
+    scene.prepend(embeddedStyle);
+    svg.appendChild(scene);
+    state.trace.scene = scene;
+    world.style.visibility = state.view === "graph" ? "hidden" : "";
+    syncTraceWorker();
+    state.trace.syncTimer = window.setInterval(syncTraceWorker, 40);
+  };
+  traceSurface.srcdoc = seamlessPlayerSource(playerTrace);
+  renderTraceStep(false);
 }
 
 async function api(path, request) {
@@ -1021,6 +1612,7 @@ async function api(path, request) {
 
 async function play() {
   try {
+    if (state.trace !== null) { toggleTracePlayback(); return; }
     if (payload.apiBase !== null) {
       inform("Running on the local PeTTa engine");
       const response = await api("/api/trace", { source: programSource() });
@@ -1033,8 +1625,10 @@ async function play() {
 }
 
 function beginPlay() {
-  state.pendingPlay = play();
-  return state.pendingPlay;
+  const pending = play();
+  state.pendingPlay = pending;
+  void pending.finally(() => { if (state.pendingPlay === pending) state.pendingPlay = null; });
+  return pending;
 }
 
 async function evaluate() {
@@ -1060,45 +1654,73 @@ async function evaluate() {
   } catch (error) { fail(`Evaluation failed: ${error instanceof Error ? error.message : String(error)}`); }
 }
 
-function stopTrace() {
-  tracePanel.srcdoc = "";
-  tracePanel.classList.add("pe-hidden");
-  stopButton.disabled = true;
-  setView(state.view);
+async function stopTrace() {
+  if (state.trace === null) return;
+  const trace = state.trace;
+  if (trace.stopping) return;
+  trace.stopping = true;
+  updateTraceControls();
+  const worker = traceWorker();
+  if (typeof worker?.returnToStart === "function") await worker.returnToStart();
+  if (state.trace !== trace) return;
+  cancelTraceTimer();
+  traceSurface.onload = null;
+  trace.scene?.remove();
+  traceSurface.srcdoc = "";
+  world.style.visibility = "";
+  state.trace = null;
+  updateTraceControls();
+  if (state.view === "blocks") renderBlocks(); else {
+    svg.classList.remove("pe-hidden"); renderGraph(); fitGraph();
+  }
+  inform("Returned to the editable program");
 }
 
-async function exportGif() {
-  if (tracePanel.classList.contains("pe-hidden")) throw new Error("Start a reduction before exporting a GIF");
-  await reductionPlayerReady();
-  const button = tracePanel.contentDocument?.getElementById("mg-export");
-  if (button === null || button === undefined || button.tagName !== "BUTTON") {
-    throw new Error("The reduction player is not ready for GIF export");
-  }
-  const reduction = tracePanel.contentWindow?.pettagrapherReduction;
-  if (reduction === null || reduction === undefined || typeof reduction.exportGif !== "function") {
-    throw new Error("The reduction GIF API is not ready");
-  }
-  return reduction.exportGif();
-}
-
-function reductionPlayerReady() {
-  const ready = () => typeof tracePanel.contentWindow?.pettagrapherReduction?.exportGif === "function";
-  if (ready()) return Promise.resolve();
+function reductionWorkerReady(worker) {
   return new Promise((resolve, reject) => {
     const timeout = window.setTimeout(() => {
-      tracePanel.removeEventListener("load", loaded);
+      worker.removeEventListener("load", loaded);
       reject(new Error("The reduction player did not load within 10 seconds"));
     }, 10000);
     const loaded = () => {
-      if (!ready()) return;
+      if (typeof worker.contentWindow?.pettagrapherReduction?.renderGif !== "function") return;
       window.clearTimeout(timeout);
-      tracePanel.removeEventListener("load", loaded);
+      worker.removeEventListener("load", loaded);
       resolve();
     };
-    tracePanel.addEventListener("load", loaded);
-    window.queueMicrotask(loaded);
+    worker.addEventListener("load", loaded);
   });
 }
+
+async function renderTraceGif(download = false) {
+  if (state.pendingPlay !== null) await state.pendingPlay;
+  if (state.trace === null) { await beginPlay(); }
+  if (state.trace === null) throw new Error("Start a reduction before exporting a GIF");
+  if (!payload.playerTemplate.includes(payload.playerMarker)) throw new Error("reduction player template marker was not found");
+  const worker = document.createElement("iframe");
+  worker.hidden = true;
+  worker.title = "reduction GIF encoder";
+  document.body.appendChild(worker);
+  try {
+    const ready = reductionWorkerReady(worker);
+    const tracePayload = state.trace.payload.events[0]?.kind === "edit"
+      ? { ...state.trace.payload, events: state.trace.payload.events.slice(1), frames: state.trace.payload.frames.slice(1), frontiers: state.trace.payload.frontiers.slice(1) }
+      : state.trace.payload;
+    worker.srcdoc = payload.playerTemplate.replace(payload.playerMarker, safeJson({ ...tracePayload, autoplay: false, loop: false }));
+    await ready;
+    const blob = await worker.contentWindow.pettagrapherReduction.renderGif();
+    if (download) {
+      const url = URL.createObjectURL(blob);
+      try {
+        const link = document.createElement("a"); link.href = url; link.download = "reduction.gif";
+        document.body.appendChild(link); link.click(); link.remove();
+      } finally { URL.revokeObjectURL(url); }
+    }
+    return blob;
+  } finally { worker.remove(); }
+}
+
+function exportGif() { return renderTraceGif(true); }
 
 function downloadSource() {
   const url = URL.createObjectURL(new Blob([graphToSource() + "\n"], { type: "text/plain;charset=utf-8" }));
@@ -1118,7 +1740,11 @@ async function pollDirectives() {
     if (response.version !== state.directiveVersion) {
       state.directiveVersion = response.version;
       state.remoteDirectives = [...response.directives];
+      payload.settings = response.settings;
       applyDirectives([...state.sourceDirectives, ...state.remoteDirectives]);
+      if (state.trace === null && state.view !== response.settings.editor.view) {
+        setView(response.settings.editor.view);
+      }
       inform(`Applied ${response.directives.length} grapher directives`);
     }
   } catch (error) {
@@ -1129,6 +1755,7 @@ async function pollDirectives() {
 }
 
 svg.addEventListener("pointerdown", (event) => {
+  if (state.trace !== null) return;
   if (!(event.target instanceof Element)) return;
   svg.setPointerCapture(event.pointerId);
   const port = event.target.closest(".pe-port");
@@ -1212,6 +1839,7 @@ svg.addEventListener("pointerup", (event) => {
 svg.addEventListener("pointercancel", () => { overlayLayer.replaceChildren(); state.gesture = null; });
 svg.addEventListener("contextmenu", (event) => event.preventDefault());
 svg.addEventListener("dblclick", (event) => {
+  if (state.trace !== null) return;
   if (!(event.target instanceof Element)) return;
   const input = event.target.closest(".pe-port.in");
   if (input !== null) {
@@ -1232,6 +1860,7 @@ svg.addEventListener("wheel", (event) => {
 }, { passive: false });
 
 blocksPanel.addEventListener("click", (event) => {
+  if (state.trace !== null) return;
   if (!(event.target instanceof Element)) return;
   const target = event.target.closest("[data-path]");
   if (target === null) return;
@@ -1240,11 +1869,13 @@ blocksPanel.addEventListener("click", (event) => {
   renderBlocks();
 });
 blocksPanel.addEventListener("dblclick", (event) => {
+  if (state.trace !== null) return;
   if (!(event.target instanceof Element)) return;
   const target = event.target.closest(".pe-leaf");
   if (target !== null) startBlockEdit(target.dataset.path);
 });
 blocksPanel.addEventListener("dragstart", (event) => {
+  if (state.trace !== null) { event.preventDefault(); return; }
   const target = event.target instanceof Element ? event.target.closest("[data-path]") : null;
   if (target !== null) event.dataTransfer.setData("text/x-pettagrapher-path", target.dataset.path);
 });
@@ -1252,6 +1883,7 @@ blocksPanel.addEventListener("dragover", (event) => {
   if (event.target instanceof Element && event.target.closest("[data-path]") !== null) event.preventDefault();
 });
 blocksPanel.addEventListener("drop", (event) => {
+  if (state.trace !== null) return;
   const target = event.target instanceof Element ? event.target.closest("[data-path]") : null;
   if (target === null) return;
   event.preventDefault();
@@ -1302,6 +1934,7 @@ nameInput.addEventListener("blur", () => window.setTimeout(() => finishEdit(true
 
 document.addEventListener("keydown", (event) => {
   if (state.edit !== null || event.target === sourceInput) return;
+  if (state.trace !== null) return;
   if (event.code === "Space" && state.view === "graph") { state.spaceDown = true; event.preventDefault(); }
   else if (event.key === "Delete" || event.key === "Backspace") { event.preventDefault(); deleteSelection(); }
   else if (state.view === "blocks" && event.key === "Enter" && state.blockPath !== null) {
@@ -1326,10 +1959,17 @@ addDotButton.addEventListener("click", () => addNode("dot"));
 document.getElementById("pe-delete").addEventListener("click", deleteSelection);
 document.getElementById("pe-tidy").addEventListener("click", tidy);
 document.getElementById("pe-fit").addEventListener("click", fitGraph);
-document.getElementById("pe-palette").addEventListener("change", (event) => setBlockPalette(event.target.value));
 document.getElementById("pe-play").addEventListener("click", () => { void beginPlay(); });
+prevButton.addEventListener("click", () => {
+  const worker = traceWorker(); if (typeof worker?.previousFrame !== "function") return;
+  worker.previousFrame(); window.setTimeout(syncTraceWorker, 0);
+});
+nextButton.addEventListener("click", () => {
+  const worker = traceWorker(); if (typeof worker?.nextFrame !== "function") return;
+  worker.nextFrame(); window.setTimeout(syncTraceWorker, 0);
+});
 document.getElementById("pe-evaluate").addEventListener("click", () => { void evaluate(); });
-stopButton.addEventListener("click", stopTrace);
+stopButton.addEventListener("click", () => { void stopTrace(); });
 exportGifButton.addEventListener("click", () => {
   void exportGif().catch((error) => fail(`GIF export failed: ${error instanceof Error ? error.message : String(error)}`));
 });
@@ -1350,7 +1990,6 @@ const editorApi = Object.freeze({
   disconnect,
   tidy,
   fit: fitGraph,
-  setBlockPalette,
   completionsFor,
   applyDirectives: setEditorDirectives,
   play,
@@ -1378,18 +2017,17 @@ const fluent = {
   },
   graph() { setView("graph"); return fluent; },
   blocks() { setView("blocks"); return fluent; },
-  palette(choice) { setBlockPalette(choice); return fluent; },
   fit() { tidy(); return fluent; },
   evaluate() { void evaluate(); return fluent; },
   play() { void beginPlay(); return fluent; },
   source: graphToSource,
   async gif() {
     if (state.pendingPlay !== null) await state.pendingPlay;
-    return exportGif();
+    return renderTraceGif(false);
   },
   destroy() {
     if (state.pollId !== 0) window.clearInterval(state.pollId);
-    tracePanel.srcdoc = "";
+    cancelTraceTimer();
     document.querySelector(".pe-shell").remove();
   },
 };
@@ -1405,7 +2043,6 @@ window.grapher = (target = document.querySelector(".pe-shell")) => {
 try {
   resetCounter();
   syncSource();
-  setBlockPalette(payload.palette);
   applyDirectives([...state.sourceDirectives, ...state.remoteDirectives]);
   setView(payload.initialView);
   window.requestAnimationFrame(fitGraph);
@@ -1415,6 +2052,9 @@ try {
   throw error;
 }
 """
+_EDITOR_SCRIPT = _EDITOR_SCRIPT.replace(
+    "__PETTAGRAPHER_OKLAB_INTERPOLATION__", _OKLAB_INTERPOLATION_SCRIPT
+)
 
 
 _EDITOR_SHELL = """<!doctype html>
@@ -1428,47 +2068,101 @@ _EDITOR_SHELL = """<!doctype html>
 </head>
 <body>
 <div class="pe-shell">
-<header class="pe-toolbar">
-  <h1>__PETTAGRAPHER_TITLE__</h1>
-  <button id="pe-view-graph" type="button" aria-pressed="true">Graph</button>
-  <button id="pe-view-blocks" type="button" aria-pressed="false">Blocks</button>
-  <span class="pe-separator"></span>
-  <button id="pe-add-node" type="button">Add Node</button>
-  <button id="pe-add-list" type="button">Add List</button>
-  <button id="pe-add-dot" type="button">Add Dot</button>
-  <button id="pe-delete" type="button">Delete</button>
-  <button id="pe-tidy" type="button">Tidy</button>
-  <button id="pe-fit" type="button">Fit</button>
-  <select id="pe-palette" aria-label="block palette"><option value="site">Site palette</option>
-    <option value="teal">Teal palette</option></select>
-  <span class="pe-separator"></span>
-  <button id="pe-evaluate" type="button">Evaluate</button>
-  <button id="pe-play" type="button">Play</button>
-  <button id="pe-stop" type="button" disabled>Stop</button>
-  <button id="pe-export-gif" type="button">Export GIF</button>
+<header class="pe-appbar">
+  <div class="pe-brand">
+    <span class="pe-brand-mark" aria-hidden="true"><svg viewBox="0 0 20 20">
+      <circle cx="5" cy="5" r="2.2"/><circle cx="15" cy="5" r="2.2"/>
+      <circle cx="10" cy="15" r="2.2"/><path d="M6.9 6.2 9.1 13M13.1 6.2 10.9 13M7.2 5h5.6"/>
+    </svg></span>
+    <div class="pe-brand-copy"><h1>__PETTAGRAPHER_TITLE__</h1><small>Structural MeTTa editor</small></div>
+  </div>
+  <span class="pe-runtime">PeTTa workspace</span>
 </header>
-<main class="pe-work">
-  <svg id="pe-graph" class="pe-panel" xmlns="http://www.w3.org/2000/svg" role="application"
-       aria-label="structural MeTTa graph editor">
-    <defs><pattern id="pe-grid-pattern" width="24" height="24" patternUnits="userSpaceOnUse">
-      <circle cx="1" cy="1" r="1" fill="#30363d"/></pattern></defs>
-    <rect class="pe-grid" width="100%" height="100%"/>
-    <g id="pe-world"><g id="pe-edges"></g><g id="pe-nodes"></g><g id="pe-overlay"></g></g>
-  </svg>
-  <div id="pe-blocks" class="pe-panel pe-hidden" tabindex="0"></div>
-  <iframe id="pe-trace" class="pe-panel pe-hidden" title="reduction player"></iframe>
-  <div id="pe-editor" class="pe-editor">
-    <input id="pe-name" type="text" autocomplete="off" spellcheck="false" aria-label="node name">
-    <ul id="pe-completions" role="listbox"></ul>
+<div class="pe-studio">
+  <aside class="pe-sidebar" aria-label="Editor tools">
+    <div class="pe-view-switch" aria-label="Editor view">
+      <button id="pe-view-graph" type="button" aria-pressed="true">Graph</button>
+      <button id="pe-view-blocks" type="button" aria-pressed="false">Blocks</button>
+    </div>
+    <section class="pe-tool-section pe-edit-tools">
+      <h2 class="pe-tool-title">Insert</h2>
+      <div class="pe-tool-list">
+        <button id="pe-add-node" class="pe-tool" type="button" title="Add a symbol node">
+          <span class="pe-tool-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><rect x="4" y="5" width="12" height="10" rx="2"/><circle cx="10" cy="2.5" r="1"/><circle cx="10" cy="17.5" r="1"/></svg></span>
+          <span class="pe-tool-copy"><strong>Add node</strong><small>symbol or value</small></span>
+        </button>
+        <button id="pe-add-list" class="pe-tool" type="button" title="Add an expression list">
+          <span class="pe-tool-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M6 3C3.5 5.2 3.5 14.8 6 17M14 3c2.5 2.2 2.5 11.8 0 14"/><circle cx="8" cy="10" r=".8"/><circle cx="10" cy="10" r=".8"/><circle cx="12" cy="10" r=".8"/></svg></span>
+          <span class="pe-tool-copy"><strong>Add list</strong><small>empty expression</small></span>
+        </button>
+        <button id="pe-add-dot" class="pe-tool" type="button" title="Add a structural dot">
+          <span class="pe-tool-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><circle cx="5" cy="10" r="2"/><circle cx="15" cy="5" r="2"/><circle cx="15" cy="15" r="2"/><path d="m7 9 6-3M7 11l6 3"/></svg></span>
+          <span class="pe-tool-copy"><strong>Add dot</strong><small>structural junction</small></span>
+        </button>
+      </div>
+    </section>
+    <section class="pe-tool-section pe-edit-tools">
+      <h2 class="pe-tool-title">Edit</h2>
+      <div class="pe-tool-list">
+        <button id="pe-delete" class="pe-tool danger" type="button" title="Delete the selection">
+          <span class="pe-tool-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4 6h12M8 3h4l1 3M6 6l1 11h6l1-11M9 9v5M11 9v5"/></svg></span>
+          <span class="pe-tool-copy"><strong>Delete</strong><small>selected nodes</small></span>
+        </button>
+        <button id="pe-tidy" class="pe-tool" type="button" title="Tidy the graph layout">
+          <span class="pe-tool-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><rect x="7" y="2" width="6" height="4" rx="1"/><rect x="2" y="14" width="6" height="4" rx="1"/><rect x="12" y="14" width="6" height="4" rx="1"/><path d="M10 6v4M5 14v-4h10v4"/></svg></span>
+          <span class="pe-tool-copy"><strong>Tidy</strong><small>arrange the program</small></span>
+        </button>
+        <button id="pe-fit" class="pe-tool" type="button" title="Fit the program in the workspace">
+          <span class="pe-tool-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/></svg></span>
+          <span class="pe-tool-copy"><strong>Fit</strong><small>frame all nodes</small></span>
+        </button>
+      </div>
+    </section>
+  </aside>
+  <div class="pe-main">
+    <main class="pe-work">
+      <svg id="pe-graph" class="pe-panel" xmlns="http://www.w3.org/2000/svg" role="application"
+           aria-label="structural MeTTa graph editor">
+        <defs>
+          <pattern id="pe-grid-fine" width="24" height="24" patternUnits="userSpaceOnUse">
+            <path d="M24 0H0V24" fill="none" stroke="#242a33" stroke-width="1"/>
+          </pattern>
+          <pattern id="pe-grid-major" width="120" height="120" patternUnits="userSpaceOnUse">
+            <rect width="120" height="120" fill="url(#pe-grid-fine)"/>
+            <path d="M120 0H0V120" fill="none" stroke="#303945" stroke-width="1"/>
+          </pattern>
+        </defs>
+        <rect class="pe-grid" width="100%" height="100%"/>
+        <g id="pe-world"><g id="pe-edges"></g><g id="pe-nodes"></g><g id="pe-overlay"></g></g>
+      </svg>
+      <div id="pe-blocks" class="pe-panel pe-hidden" tabindex="0"></div>
+      <iframe id="pe-trace-surface" class="pe-panel pe-hidden" title="reduction animation"></iframe>
+      <div id="pe-editor" class="pe-editor">
+        <input id="pe-name" type="text" autocomplete="off" spellcheck="false" aria-label="node name">
+        <ul id="pe-completions" role="listbox"></ul>
+      </div>
+    </main>
+    <div class="pe-transport" aria-label="Evaluation and playback">
+      <button id="pe-evaluate" type="button">Evaluate</button>
+      <button id="pe-play" class="primary" type="button"><svg class="transport-icon" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5 11 6 2.5 10.5Z"/></svg>Play</button>
+      <button id="pe-prev" type="button" disabled>Prev</button>
+      <button id="pe-next" type="button" disabled>Next</button>
+      <button id="pe-stop" type="button" disabled>Reset</button>
+      <span class="pe-transport-spacer"></span>
+      <output id="pe-status" class="pe-status" aria-live="polite"></output>
+      <button id="pe-export-gif" type="button">Export GIF</button>
+    </div>
   </div>
-</main>
+</div>
 <section class="pe-source">
+  <header class="pe-source-head">
+    <span class="pe-source-title">Source <small>PeTTa program</small></span>
+    <div class="pe-source-actions">
+      <button id="pe-apply-source" type="button">Apply</button>
+      <button id="pe-save-source" type="button">Save .metta</button>
+    </div>
+  </header>
   <textarea id="pe-source" spellcheck="false" aria-label="MeTTa source"></textarea>
-  <div class="pe-source-actions">
-    <button id="pe-apply-source" type="button">Apply Source</button>
-    <button id="pe-save-source" type="button">Save Source</button>
-  </div>
-  <output id="pe-status" class="pe-status" aria-live="polite"></output>
 </section>
 </div>
 <script id="pe-data" type="application/json">__PETTAGRAPHER_PAYLOAD__</script>
@@ -1535,7 +2229,7 @@ def _editor_program(source: str) -> tuple[Graph, list[str]]:
             and isinstance(atom.children[0], Symbol)
             and str(atom.children[0]) == "add-atom"
             and isinstance(atom.children[1], Symbol)
-            and str(atom.children[1]) == "&grapher"
+            and str(atom.children[1]) == "&mettagrapher"
         ):
             directives.append(str(atom.children[2]))
         else:
@@ -1548,13 +2242,23 @@ def editor_page(
     title: str = "MeTTa editor",
     *,
     trace: Any | None = None,
-    autoplay: bool = True,
-    loop: bool = False,
+    autoplay: bool | None = None,
+    loop: bool | None = None,
     known_names: Iterable[str] = (),
     directives: Any = None,
     served: bool = False,
-    view: str = "graph",
-    palette: str | dict[str, str] = "site",
+    view: str | None = None,
+    space: Space | None = None,
+    settings: GrapherSettings | None = None,
+    settings_space: str = DEFAULT_SETTINGS_SPACE,
+    width: int | None = None,
+    scale: float | None = None,
+    frames_per_step: int | None = None,
+    max_frames: int | None = None,
+    hold_ms: float | None = None,
+    step_ms: float | None = None,
+    morph_ms: float | None = None,
+    substitution_motion: SubstitutionMotion | None = None,
 ) -> str:
     """Build one offline-capable structural editor page.
 
@@ -1565,24 +2269,35 @@ def editor_page(
         raise TypeError(f"source must be str, got {type(source).__name__}")
     if not isinstance(title, str):
         raise TypeError(f"title must be str, got {type(title).__name__}")
-    autoplay = _bool(autoplay, "autoplay")
-    loop = _bool(loop, "loop")
     served = _bool(served, "served")
-    if view not in ("graph", "blocks"):
-        raise ValueError(f"view must be graph or blocks, got {view!r}")
-    if isinstance(palette, str):
-        if palette not in ("site", "teal"):
-            raise ValueError(f"palette must be site, teal, or a custom mapping, got {palette!r}")
-    elif isinstance(palette, dict):
-        if set(palette) != {"outer", "inner", "nested", "leaf"} or not all(
-            isinstance(value, str) for value in palette.values()
-        ):
-            raise ValueError("a custom palette needs string outer, inner, nested, and leaf colors")
-        palette = dict(palette)
+    if settings is not None:
+        base_settings = require_grapher_settings(settings)
+    elif space is not None:
+        base_settings = settings_from_space(space, settings_space)
     else:
-        raise TypeError("palette must be site, teal, or a custom mapping")
+        base_settings = DEFAULT_GRAPHER_SETTINGS
+    settings = override_settings(
+        base_settings,
+        autoplay=autoplay,
+        loop=loop,
+        editor_view=view,
+        width=width,
+        scale=scale,
+        frames_per_step=frames_per_step,
+        max_frames=max_frames,
+        hold_ms=hold_ms,
+        step_ms=step_ms,
+        morph_ms=morph_ms,
+        substitution_motion=substitution_motion,
+    )
     graph, source_directives = _editor_program(source)
-    embedded = None if trace is None else trace_payload(trace, autoplay=autoplay, loop=loop)
+    embedded = (
+        None
+        if trace is None
+        else reduction_payload(trace, settings=settings)
+        if isinstance(trace, Reduction)
+        else trace_payload(trace, settings=settings)
+    )
     payload = {
         "graph": to_json(graph),
         "trace": embedded,
@@ -1590,8 +2305,8 @@ def editor_page(
         "knownNames": sorted(set(_strings(known_names, "known_names"))),
         "directives": _directive_sources(directives),
         "sourceDirectives": source_directives,
-        "initialView": view,
-        "palette": palette,
+        "initialView": settings.editor_view,
+        "settings": settings.to_json(),
         "stdlib": list(STDLIB),
         "playerTemplate": reduction_template("Reduction"),
         "playerMarker": "__PETTAGRAPHER_TRACE_PAYLOAD__",

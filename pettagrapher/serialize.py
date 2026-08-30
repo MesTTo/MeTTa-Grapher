@@ -1,6 +1,12 @@
 """Purpose: parse whole MeTTa programs with comments and top-level query
 markers, compose editable node graphs back into PeTTa atoms, and serialize
-graphs as deterministic source or position-preserving JSON data.
+graphs as deterministic source or position-preserving typed JSON data.
+Assumes: PeTTa's public forms() is the grammar authority; the local scanner
+only locates top-level query markers and must agree with those parsed forms.
+Guarantees: unchanged imported atoms retain their species and opaque identity
+in memory; JSON marks custom values as display fallbacks and source export
+refuses values without an exact reader spelling.
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -13,7 +19,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from metta.atoms import Atom, Expression, Symbol, parse
+from metta import Atom, Expression, Grounded, Handle, Space, Symbol, Variable, forms
 
 from .model import Graph, GraphNode, atom_to_graph
 
@@ -24,6 +30,16 @@ class TopForm:
 
     atom: Atom
     bang: bool = False
+
+
+def is_definition(atom: Atom) -> bool:
+    """Return whether one top-level atom declares an equation or type."""
+    return (
+        isinstance(atom, Expression)
+        and bool(atom.children)
+        and isinstance(atom.children[0], Symbol)
+        and str(atom.children[0]) in ("=", ":")
+    )
 
 
 class _ProgramReader:
@@ -53,9 +69,9 @@ class _ProgramReader:
             return False
         next_position = self.position + 1
         if next_position >= len(self.source):
-            return True
+            return False
         following = self.source[next_position]
-        return following == "(" or following == ";" or following.isspace()
+        return following == "(" or following.isspace()
 
     def read_atom_source(self, depth: int = 0) -> str:
         self.skip_trivia()
@@ -119,32 +135,87 @@ class _ProgramReader:
 
 
 def parse_program_tops(source: str) -> list[TopForm]:
-    """Parse every top-level form, preserving exact ``!`` query markers."""
+    """Parse with PeTTa and preserve top-level ``!`` as document metadata."""
     if not isinstance(source, str):
         raise TypeError(f"source must be str, got {type(source).__name__}")
+    try:
+        parsed = forms(source)
+    except Exception as error:
+        raise ValueError(f"could not parse MeTTa program: {error}") from error
     reader = _ProgramReader(source)
-    forms: list[TopForm] = []
+    located: list[tuple[str, bool]] = []
     while True:
         reader.skip_trivia()
         if reader.done():
-            return forms
+            break
         bang = reader.bang_prefix()
         if bang:
             reader.position += 1
             reader.skip_trivia()
+            # PeTTa treats a trailing query marker, including one followed
+            # only by comments, as an incomplete form rather than an atom.
+            if reader.done():
+                break
         atom_source = reader.read_atom_source()
+        located.append((atom_source, bang))
+
+    if len(located) != len(parsed):
+        raise ValueError(
+            "pettagrapher's query-marker locator found "
+            f"{len(located)} forms but PeTTa parsed {len(parsed)}; "
+            "the document locator and PeTTa reader disagree"
+        )
+
+    result: list[TopForm] = []
+    for index, ((atom_source, bang), atom) in enumerate(zip(located, parsed, strict=True)):
         try:
-            atom = parse(atom_source)
+            isolated = forms(atom_source)
         except Exception as error:
             raise ValueError(
-                f"could not parse top-level MeTTa form {atom_source!r}: {error}"
+                f"could not validate top-level MeTTa form {index} {atom_source!r}: {error}"
             ) from error
-        forms.append(TopForm(atom, bang))
+        contextual_bang_symbol = atom_source == "!" and not bang and str(atom) == "!"
+        if not contextual_bang_symbol and (
+            len(isolated) != 1 or not _same_atom(isolated[0], atom)
+        ):
+            raise ValueError(
+                f"top-level MeTTa form {index} {atom_source!r} does not match "
+                "the atom PeTTa parsed for the complete document"
+            )
+        result.append(TopForm(atom, bang))
+    return result
 
 
 def parse_program(source: str) -> list[Atom]:
     """Parse a whole program into atoms without evaluating it."""
     return [form.atom for form in parse_program_tops(source)]
+
+
+def prepare_source_query(scratch: Space, source: str) -> Atom:
+    """Load definitions and execute explicit forms before the final query."""
+    if not isinstance(scratch, Space):
+        raise TypeError(f"scratch must be a metta Space, got {type(scratch).__name__}")
+    forms = parse_program_tops(source)
+    if not forms:
+        raise ValueError("source must contain at least one top-level MeTTa atom")
+    explicit = any(form.bang for form in forms)
+    candidates = [
+        index
+        for index, form in enumerate(forms)
+        if form.bang or (not explicit and not is_definition(form.atom))
+    ]
+    if not candidates:
+        raise ValueError("source has no query; add a non-definition atom")
+    query_index = candidates[-1]
+    if explicit:
+        for form in forms[:query_index]:
+            if form.bang:
+                scratch.eval(form.atom)
+            else:
+                scratch.add(form.atom)
+    else:
+        scratch.add(*(form.atom for form in forms))
+    return forms[query_index].atom
 
 
 def parse_leaf(source: str) -> Atom | None:
@@ -172,10 +243,11 @@ def _compose(graph: Graph, node: GraphNode) -> Atom | None:
         if not children:
             return None
         return children[0] if len(children) == 1 else Expression(children)
-    # `or` would be wrong here: Grounded(False) is the one atom Python reads
-    # as falsy, so `parse_leaf(name) or Symbol(name)` turned the node named
-    # "False" into the SYMBOL False and lost the boolean on every round trip.
-    leaf = parse_leaf(node.name)
+    leaf = (
+        node.atom
+        if node.atom is not None and str(node.atom) == node.name
+        else parse_leaf(node.name)
+    )
     if leaf is None:
         leaf = Symbol(node.name)
     return Expression([leaf, *children]) if children else leaf
@@ -199,19 +271,21 @@ def graph_to_atoms(graph: Graph) -> list[Atom]:
 
 
 def to_json(graph: Graph) -> dict[str, list[Any]]:
-    """Snapshot nodes, positions, and ordered edges as JSON-ready data."""
+    """Snapshot graph state, including portable retained atom species."""
     if not isinstance(graph, Graph):
         raise TypeError(f"graph must be Graph, got {type(graph).__name__}")
-    nodes = [
-        {
+    nodes: list[dict[str, Any]] = []
+    for node in graph.nodes.values():
+        record: dict[str, Any] = {
             "id": node.id,
             "name": node.name,
             "kind": node.kind,
             "x": node.x,
             "y": node.y,
         }
-        for node in graph.nodes.values()
-    ]
+        if node.atom is not None and str(node.atom) == node.name:
+            record["atom"] = _portable_atom(node.atom, f"graph node {node.id!r}")
+        nodes.append(record)
     edges = [
         [node.id, child_id]
         for node in graph.nodes.values()
@@ -247,6 +321,9 @@ def from_json(value: Mapping[str, Any]) -> Graph:
             x=_required(raw_node, "x", where),
             y=_required(raw_node, "y", where),
             node_id=_required(raw_node, "id", where),
+            atom=_portable_atom_from_json(raw_node["atom"], where)
+            if "atom" in raw_node
+            else None,
         )
     for index, raw_edge in enumerate(edges):
         where = f"graph JSON edges[{index}]"
@@ -267,10 +344,110 @@ def from_json(value: Mapping[str, Any]) -> Graph:
 
 
 def to_source(graph: Graph) -> str:
-    """Serialize one graph head per canonical MeTTa source line."""
-    return "\n".join(str(atom) for atom in graph_to_atoms(graph))
+    """Serialize graph heads that have an exact PeTTa reader spelling."""
+    return "\n".join(_source_atom(atom) for atom in graph_to_atoms(graph))
 
 
 def from_source(source: str) -> Graph:
     """Parse a whole MeTTa program and lay it out as an editable graph."""
     return atom_to_graph(parse_program(source))
+
+
+def _same_atom(left: Atom, right: Atom) -> bool:
+    """Species-preserving equality modulo PeTTa's fresh anonymous variables."""
+    pending = [(left, right)]
+    left_variables: dict[str, str] = {}
+    right_variables: dict[str, str] = {}
+    while pending:
+        first, second = pending.pop()
+        if type(first) is not type(second):
+            return False
+        if isinstance(first, Expression):
+            if len(first.children) != len(second.children):
+                return False
+            pending.extend(zip(first.children, second.children, strict=True))
+        elif isinstance(first, Variable):
+            first_machine = first.name.startswith("_")
+            second_machine = second.name.startswith("_")
+            if first_machine != second_machine:
+                return False
+            if not first_machine and first.name != second.name:
+                return False
+            if first_machine:
+                mapped_right = left_variables.setdefault(first.name, second.name)
+                mapped_left = right_variables.setdefault(second.name, first.name)
+                if mapped_right != second.name or mapped_left != first.name:
+                    return False
+        elif first != second:
+            return False
+    return True
+
+
+def _source_atom(atom: Atom) -> str:
+    source = str(atom)
+    try:
+        parsed = forms(source)
+    except Exception as error:
+        raise ValueError(
+            f"atom {atom!r} has no lossless PeTTa source spelling: {error}"
+        ) from error
+    if len(parsed) != 1 or not _same_atom(parsed[0], atom):
+        raise ValueError(
+            f"atom {atom!r} has no lossless PeTTa source spelling; "
+            f"PeTTa reads {source!r} as {parsed!r}"
+        )
+    return source
+
+
+def _portable_atom(atom: Atom, where: str) -> list[Any]:
+    if isinstance(atom, Handle):
+        return ["fallback", type(atom).__name__, str(atom)]
+    if isinstance(atom, Symbol):
+        return ["symbol", atom.name]
+    if isinstance(atom, Variable):
+        return ["variable", atom.name]
+    if isinstance(atom, Grounded):
+        value = atom.value
+        if type(value) is bool:
+            return ["boolean", value]
+        if type(value) is str:
+            return ["string", value]
+        if type(value) is int:
+            return ["integer", str(value)]
+        if type(value) is float:
+            return ["float", value.hex()]
+        qualified = f"{type(value).__module__}.{type(value).__qualname__}"
+        return ["fallback", qualified, str(atom)]
+    raise ValueError(
+        f"{where} retains unsupported atom species {type(atom).__name__}"
+    )
+
+
+def _portable_atom_from_json(value: Any, where: str) -> Atom:
+    if isinstance(value, (str, bytes)) or not isinstance(value, Sequence) or not value:
+        raise TypeError(f"{where} atom must be a non-empty tagged sequence")
+    tag, *payload = value
+    if tag in ("symbol", "variable", "string"):
+        if len(payload) != 1 or not isinstance(payload[0], str):
+            raise TypeError(f"{where} {tag} atom must carry one string")
+        constructors = {"symbol": Symbol, "variable": Variable, "string": Grounded}
+        return constructors[tag](payload[0])
+    if tag == "fallback":
+        if len(payload) != 2 or not all(isinstance(item, str) for item in payload):
+            raise TypeError(
+                f"{where} fallback atom must carry a type name and display string"
+            )
+        return Symbol(payload[1])
+    if tag == "boolean":
+        if len(payload) != 1 or type(payload[0]) is not bool:
+            raise TypeError(f"{where} boolean atom must carry one bool")
+        return Grounded(payload[0])
+    if tag in ("integer", "float"):
+        if len(payload) != 1 or not isinstance(payload[0], str):
+            raise TypeError(f"{where} {tag} atom must carry one string")
+        try:
+            number = int(payload[0]) if tag == "integer" else float.fromhex(payload[0])
+        except ValueError as error:
+            raise ValueError(f"{where} has invalid {tag} atom {payload[0]!r}") from error
+        return Grounded(number)
+    raise ValueError(f"{where} uses unknown portable atom tag {tag!r}")

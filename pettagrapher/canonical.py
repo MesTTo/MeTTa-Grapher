@@ -1,5 +1,6 @@
 """Purpose: remove PeTTa's process-local numeric variable suffixes from
 rendered output while preserving author-written MeTTa variable names.
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -10,7 +11,7 @@ from __future__ import annotations
 
 import re
 
-from metta.atoms import Atom, Expression, Variable
+from metta import Atom, Expression, Variable
 
 _ENGINE_VARIABLE = re.compile(r"^_\d+$")
 _ENGINE_VARIABLE_TEXT = re.compile(r"\$_\d+")

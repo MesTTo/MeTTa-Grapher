@@ -1,6 +1,9 @@
 """Purpose: represent imported PeTTa atoms as the cycle-guarded node graph
 used by the MeTTaLingo visual system, with deterministic node identities,
-ordered edges, composed-subterm matching, and tidy-layout entry points.
+ordered edges, retained semantic leaves, and tidy-layout entry points.
+Guarantees: an unchanged imported leaf or expression head keeps its original
+PeTTa Atom, including opaque grounded identity and live handles.
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -15,7 +18,7 @@ from dataclasses import dataclass
 from functools import cmp_to_key
 from typing import Literal
 
-from metta.atoms import Atom, Expression, Grounded, Symbol, Variable
+from metta import Atom, Expression, Grounded, Symbol, Variable
 
 NodeKind = Literal["symbol", "list", "dot"]
 _KINDS = frozenset(("symbol", "list", "dot"))
@@ -35,13 +38,14 @@ def _coordinates(x: float, y: float) -> tuple[float, float]:
 
 @dataclass
 class GraphNode:
-    """One named and positioned node in a graph."""
+    """One named and positioned node, with an optional semantic leaf."""
 
     id: str
     name: str
     kind: NodeKind = "symbol"
     x: float = 0
     y: float = 0
+    atom: Atom | None = None
 
 
 class Graph:
@@ -61,19 +65,31 @@ class Graph:
         x: float = 0,
         y: float = 0,
         node_id: str | None = None,
+        atom: Atom | None = None,
     ) -> GraphNode:
         """Add one node, preserving an explicit identity when supplied."""
         if not isinstance(name, str):
             raise TypeError(f"node name must be str, got {type(name).__name__}")
         if kind not in _KINDS:
             raise ValueError(f"node kind must be symbol, list, or dot, got {kind!r}")
+        if atom is not None:
+            if not isinstance(atom, Atom):
+                raise TypeError(
+                    f"node atom must be a metta Atom, got {type(atom).__name__}"
+                )
+            if kind != "symbol":
+                raise ValueError("only symbol graph nodes can retain a PeTTa atom")
+            if str(atom) != name:
+                raise ValueError(
+                    f"node name {name!r} does not display retained atom {atom!s}"
+                )
         x, y = _coordinates(x, y)
         identity = node_id if node_id is not None else self._fresh_id()
         if not isinstance(identity, str) or not identity:
             raise ValueError("node id must be a non-empty string")
         if identity in self.nodes:
             raise ValueError(f"node id {identity!r} already exists")
-        node = GraphNode(identity, name, kind, x, y)
+        node = GraphNode(identity, name, kind, x, y, atom)
         self.nodes[identity] = node
         return node
 
@@ -219,6 +235,11 @@ class Graph:
                 x=node.x,
                 y=node.y,
                 node_id=node.id,
+                atom=(
+                    node.atom
+                    if node.atom is not None and str(node.atom) == node.name
+                    else None
+                ),
             )
         for parent_id, children in self._children.items():
             for child_id in children:
@@ -267,7 +288,7 @@ def _build_node(graph: Graph, atom: Atom) -> str:
         items = atom.children
         head = items[0] if items else None
         if len(items) >= 2 and isinstance(head, (Symbol, Variable, Grounded)):
-            node = graph.add(str(head))
+            node = graph.add(str(head), atom=head)
             for child in items[1:]:
                 connected = graph.connect(node.id, _build_node(graph, child))
                 if not connected:
@@ -279,4 +300,4 @@ def _build_node(graph: Graph, atom: Atom) -> str:
             if not connected:
                 raise RuntimeError(f"failed to import list child of {atom}")
         return node.id
-    return graph.add(str(atom)).id
+    return graph.add(str(atom), atom=atom).id

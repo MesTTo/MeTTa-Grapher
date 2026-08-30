@@ -1,5 +1,6 @@
 """Purpose: carry deterministic GIF pacing and the self-contained, MIT-licensed
 gifenc 1.0.3 encoder used by every generated animation page.
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -11,9 +12,9 @@ from __future__ import annotations
 import math
 
 DEFAULT_MORPH_MS = 550
-DEFAULT_STEP_MS = 40
-DEFAULT_HOLD_MS = 260
-DEFAULT_MAX_FRAMES = 180
+DEFAULT_STEP_MS = 20
+DEFAULT_HOLD_MS = 120
+DEFAULT_MAX_FRAMES = 360
 
 
 def frames_per_step(
@@ -47,12 +48,16 @@ def frames_per_step(
         isinstance(explicit, bool) or not isinstance(explicit, int) or explicit < 1
     ):
         raise ValueError("explicit frames per step must be a positive integer")
+    if transitions + 1 > max_frames:
+        raise ValueError(
+            f"max_frames={max_frames} cannot retain {transitions + 1} semantic states"
+        )
     wanted = (
         explicit
         if explicit is not None
         else max(1, math.floor(morph_ms / step_ms + 0.5))
     )
-    budget = max_frames // max(1, transitions)
+    budget = (max_frames - 1) // max(1, transitions)
     return max(1, min(wanted, budget))
 
 

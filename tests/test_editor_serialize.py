@@ -1,14 +1,20 @@
 """Purpose: prove editable graphs round-trip through JSON, canonical MeTTa
-source, whole-program parsing, and PeTTa's own parser over generated atoms.
+source, whole-program parsing, retained Atom identity, and explicit custom
+value display fallbacks.
+Guarantees: tests distinguish in-memory semantic identity from portable JSON
+and source boundaries, including Symbol spellings that resemble grounded data.
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
   Future Enhancements: None
 """
 
+from fractions import Fraction
+
+import pytest
 from hypothesis import given, settings
-from metta import parse, testing
-from metta.atoms import Grounded
+from metta import Grounded, S, Symbol, parse, testing
 
 from pettagrapher.model import Graph, atom_to_graph
 from pettagrapher.serialize import (
@@ -76,6 +82,29 @@ def test_program_reader_handles_comments_strings_queries_and_several_forms():
     assert parse_leaf("(x)") is None
 
 
+def test_program_reader_uses_petta_bang_and_comment_semantics():
+    adjacent = parse_program_tops("!; comment\n(foo)")
+    assert [str(form.atom) for form in adjacent] == ["!", "(foo)"]
+    assert [form.bang for form in adjacent] == [False, False]
+
+    separated = parse_program_tops("! ; comment\n(foo)")
+    assert [str(form.atom) for form in separated] == ["(foo)"]
+    assert [form.bang for form in separated] == [True]
+    assert parse_program_tops("! ; incomplete query") == []
+
+
+def test_program_reader_accepts_contextually_fresh_anonymous_variables():
+    source = (
+        "(= (bc $_ (: ax₁ (→ $𝜑 (→ $𝜓 $𝜑)))) "
+        "(: ax₁ (→ $𝜑 (→ $𝜓 $𝜑))))\n"
+        "!(bc (S Z) (: $x (→ 𝜑 𝜑)))"
+    )
+    parsed = parse_program_tops(source)
+    assert len(parsed) == 2
+    assert parsed[0].bang is False
+    assert parsed[1].bang is True
+
+
 def test_source_round_trip_uses_petta_parse_for_every_saved_head():
     graph = from_source("(+ 10 (* 25 2))\n(parent Tom Bob)")
     source = to_source(graph)
@@ -105,3 +134,53 @@ def test_the_false_atom_survives_the_round_trip():
         assert graph_to_atoms(from_source(to_source(graph))) == [atom], atom
     nested = parse("(and False True)")
     assert graph_to_atoms(atom_to_graph([nested])) == [nested]
+
+
+def test_in_memory_graphs_retain_lookalike_symbols_and_custom_grounded_identity():
+    payload = object()
+    custom = Grounded(payload)
+    atom = S.f(Symbol("42"), custom)
+    rebuilt = graph_to_atoms(atom_to_graph([atom]))[0]
+    assert rebuilt == atom
+    assert rebuilt.children[2].value is payload
+
+
+def test_portable_json_tags_atom_species_and_marks_custom_fallbacks(metta):
+    portable = [
+        Symbol("42"),
+        Grounded(False),
+        Grounded(10**100),
+        Grounded(-0.0),
+        Grounded("text"),
+    ]
+    for atom in portable:
+        graph = atom_to_graph([atom])
+        assert graph_to_atoms(from_json(to_json(graph))) == [atom]
+
+    payload = object()
+    custom_graph = atom_to_graph([Grounded(payload)])
+    custom_data = to_json(custom_graph)
+    assert custom_data["nodes"][0]["atom"][:2] == ["fallback", "builtins.object"]
+    assert graph_to_atoms(from_json(custom_data)) == [Symbol(str(Grounded(payload)))]
+
+    rational_data = to_json(atom_to_graph([Grounded(Fraction(2, 3))]))
+    assert rational_data["nodes"][0]["atom"][:2] == [
+        "fallback",
+        "fractions.Fraction",
+    ]
+
+    handle_graph = atom_to_graph([metta])
+    assert graph_to_atoms(handle_graph) == [metta]
+    handle_data = to_json(handle_graph)
+    assert handle_data["nodes"][0]["atom"] == [
+        "fallback",
+        type(metta).__name__,
+        str(metta),
+    ]
+    assert graph_to_atoms(from_json(handle_data)) == [Symbol(str(metta))]
+
+
+def test_source_export_refuses_atoms_without_an_exact_reader_spelling():
+    for atom in (Symbol("42"), Grounded(object())):
+        with pytest.raises(ValueError, match="no lossless PeTTa source spelling"):
+            to_source(atom_to_graph([atom]))

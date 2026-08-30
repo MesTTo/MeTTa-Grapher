@@ -1,6 +1,7 @@
 """Purpose: prove the Python graph port against the concrete palette,
 measurement, layout, shape, and variable-net values in MeTTaLingo's
 color.test.ts, layout.test.ts, shapes.test.ts, and variables.test.ts.
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -10,10 +11,17 @@ Open Obligations:
 import xml.etree.ElementTree as ET
 
 import pytest
-from metta.atoms import parse
+from metta import Grounded, Symbol, parse
 
 import pettagrapher as pg
-from pettagrapher.color import PALETTE, color_for, display_glyph, lerp_color, role_of
+from pettagrapher.color import (
+    PALETTE,
+    color_for,
+    display_glyph,
+    lerp_color,
+    node_role,
+    role_of,
+)
 from pettagrapher.layout import display_text, layout, node_width
 from pettagrapher.model import Graph, atom_to_graph
 from pettagrapher.shapes import shape_points
@@ -38,7 +46,10 @@ def test_role_palette_is_hex_identical_to_color_test_ts():
         "paren": ("#7ee787", "#0d1117"),
         "symbol": ("#454c5a", "#e6edf3"),
     }
-    assert {role: (color.fill, color.text) for role, color in PALETTE.items()} == expected
+    actual = {role: (color.fill, color.text) for role, color in PALETTE.items()}
+    assert {role: actual[role] for role in expected} == expected
+    assert actual["parallel"] == expected["boolean"]
+    assert actual["async"] == expected["at"]
     assert (color_for(_node("", "dot")).fill, color_for(_node("", "dot")).text) == (
         "#6e7681",
         "#e6edf3",
@@ -71,6 +82,14 @@ def test_role_palette_is_hex_identical_to_color_test_ts():
 )
 def test_role_classification_matches_color_test_ts(name, expected):
     assert role_of(name) == expected
+
+
+def test_retained_atom_species_override_lookalike_display_text():
+    symbol = next(iter(atom_to_graph([Symbol("42")]).nodes.values()))
+    number = next(iter(atom_to_graph([Grounded(42)]).nodes.values()))
+    assert symbol.name == number.name == "42"
+    assert node_role(symbol) == "symbol"
+    assert node_role(number) == "number"
 
 
 def test_glyphs_and_node_widths_match_measure_ts():
@@ -178,14 +197,14 @@ def test_existing_block_view_uses_mettalingo_site_palette():
     assert 'fill="#2b313b"' in svg
     assert 'fill="#21262d"' in svg
     assert "#3d444d" in svg
-    assert '.pg-var  { fill: #ffa657; stroke: #ffa657; rx: 4; }' in svg
-    assert '.pg-var + .pg-text { fill: #1b1d23; }' in svg
-    assert '.pg-sym[data-role="operator"] + .pg-text,' in svg
-    assert '.pg-sym[data-role="spaceref"] + .pg-text { fill: #ffa657; }' in svg
-    assert '.pg-sym[data-role="at"] + .pg-text { fill: #d2a8ff; }' in svg
-    assert '.pg-gnd[data-role="number"] + .pg-text { fill: #79c0ff; }' in svg
-    assert '.pg-gnd[data-role="string"] + .pg-text { fill: #a5d6ff; }' in svg
-    assert '.pg-gnd[data-role="boolean"]' not in svg
+    assert 'class="blk-hole-text"' in svg
+    assert 'fill="#ffa657" stroke="none"' in svg
+    assert 'fill="#1b1d23" opacity="1"' in svg
+    assert '>×</text>' in svg
+    assert 'fill="#ff7b72"' in svg
+    assert 'fill="#d2a8ff"' in svg
+    assert 'fill="#79c0ff"' in svg
+    assert 'fill="#a5d6ff"' in svg
 
 
 def test_graph_svg_draws_reference_shapes_edges_nets_and_directives():

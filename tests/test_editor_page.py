@@ -1,5 +1,6 @@
 """Purpose: verify the self-contained editor document, embedded graph bridge,
 offline evaluation boundary, playback embedding, DSL surface, and scripts.
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -32,15 +33,15 @@ def _payload(page):
 
 def test_editor_page_is_self_contained_deterministic_and_serializable():
     source = "(= (double $x) (+ $x $x))\n(double 4)"
-    page = pg.editor_page(source, "Double editor", view="blocks", palette="teal")
+    page = pg.editor_page(source, "Double editor", view="blocks")
     data = _payload(page)
 
-    assert page == pg.editor_page(source, "Double editor", view="blocks", palette="teal")
+    assert page == pg.editor_page(source, "Double editor", view="blocks")
     assert page.startswith("<!doctype html>")
     assert page.count("</script>") == 2
     assert re.search(r'(?:src|href)="https?://', page) is None
     assert data["initialView"] == "blocks"
-    assert data["palette"] == "teal"
+    assert "palette" not in data
     assert data["apiBase"] is None
     assert pg.to_source(pg.from_json(data["graph"])) == source
     assert [parse(line) for line in pg.to_source(pg.from_json(data["graph"])).splitlines()] == [
@@ -61,7 +62,6 @@ def test_editor_page_contains_each_structural_editor_operation_and_fluent_dsl():
         "function deleteSelection",
         "function completionsFor",
         "function fitGraph",
-        "function setBlockPalette",
         "function applyDirectives",
         "state.results.set",
         "window.pettagrapherEditor",
@@ -74,11 +74,39 @@ def test_editor_page_contains_each_structural_editor_operation_and_fluent_dsl():
         assert marker in page
     assert "Evaluation needs python -m pettagrapher serve." in page
     assert '<button id="pe-export-gif" type="button">Export GIF</button>' in page
-    assert 'button.tagName !== "BUTTON"' in page
-    assert "button instanceof HTMLButtonElement" not in page
+    assert '<button id="pe-prev" type="button" disabled>Prev</button>' in page
+    assert '<button id="pe-next" type="button" disabled>Next</button>' in page
+    assert '<aside class="pe-sidebar" aria-label="Editor tools">' in page
+    assert '<h2 class="pe-tool-title">Insert</h2>' in page
+    assert '<strong>Add node</strong><small>symbol or value</small>' in page
+    assert '<strong>Add list</strong><small>empty expression</small>' in page
+    assert '<strong>Add dot</strong><small>structural junction</small>' in page
+    assert 'id="pe-palette"' not in page
+    assert "BLOCK_TEAL" not in page
+    assert 'id="pe-grid-major"' in page
+    assert "background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px" in page
+    assert "linear-gradient(#303945 1px, transparent 1px)" in page
+    assert 'svgBlock.style.background="transparent"' in page
+    assert "function blockSubstitutionSpecs" in page
+    assert "function blockOriginsAt" in page
+    assert "function paintBlockSubstitutions" in page
+    assert "mg-substitutions" in page
+    assert "pe-binding-card" not in page
+    assert 'class="pe-toolbar"' not in page
+    assert 'id="pe-trace"' not in page
     assert "if (state.pendingPlay !== null) await state.pendingPlay" in page
-    assert "function reductionPlayerReady" in page
-    assert "span === 0 ? 1.4" in page
+    assert "function renderTraceStep" in page
+    assert "function editorTraceFrame" in page
+    assert "function withEditorFrame" in page
+    assert "svg.appendChild(scene)" in page
+    assert '#mg-canvas{fill:transparent!important}' in page
+    assert '.pe-work.tracing #pe-graph' not in page
+    assert 'svg.classList.toggle("pe-hidden", view !== "graph")' in page
+    assert 'world.style.visibility = state.view === "graph" && trace.scene !== null ? "hidden" : ""' in page
+    assert "await worker.returnToStart()" in page
+    assert "function reductionWorkerReady" in page
+    assert "return renderTraceGif(false)" in page
+    assert "0.8 + amount * 1.2" in page
     assert "stringifier !== Object.prototype.toString" in page
     # The overlay layer must not intercept the pointer: the connect drop
     # resolves its target with elementFromPoint at the cursor, and the
@@ -127,7 +155,6 @@ def test_every_editor_inline_javascript_program_passes_node_check():
         ({"loop": 1}, TypeError),
         ({"served": 1}, TypeError),
         ({"view": "tree"}, ValueError),
-        ({"palette": "purple"}, ValueError),
         ({"known_names": "not-an-iterable"}, TypeError),
     ],
 )
@@ -152,7 +179,7 @@ def test_editor_page_accepts_all_live_directive_forms():
 def test_editor_source_round_trips_style_blocks_without_drawing_them():
     page = pg.editor_page(
         "(f 1)\n(style (color f red) (highlight f))\n"
-        "(add-atom &grapher (size f 2))"
+        "(add-atom &mettagrapher (size f 2))"
     )
     data = _payload(page)
     assert pg.to_source(pg.from_json(data["graph"])) == "(f 1)"

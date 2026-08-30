@@ -1,10 +1,18 @@
+# Purpose: package pettagrapher against the private pymetta runtime and its raster dependencies.
+# Assumes: the unreleased PeTTa petta branch supplies pymetta>=0.2.0 before public installation.
+# Guarantees: dependency resolution names pymetta and never selects the unrelated metta package.
+# [tested: python -m build && clean-wheel install/import smoke; commit=WORKTREE]
 [project]
 name = "pettagrapher"
-version = "0.3.0"
+version = "0.4.0"
 description = "Edit and draw MeTTa graphs, blocks, reductions, spaces, and derivations through metta"
 readme = "README.md"
-requires-python = ">=3.10"
-dependencies = ["pymetta>=0.2.0"]
+requires-python = ">=3.12"
+dependencies = [
+  "Pillow>=12.2,<13",
+  "pymetta>=0.2.0",
+  "resvg>=0.2,<0.3",
+]
 
 [tool.setuptools.packages.find]
 include = ["pettagrapher*"]

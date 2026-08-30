@@ -1,5 +1,8 @@
 """Purpose: classify MeTTa graph nodes, apply the exact GitHub-dark
 MeTTaLingo palette and math glyphs, and blend colors in OKLab.
+Guarantees: retained PeTTa atoms determine grounded, variable, and symbol
+roles; textual heuristics apply only to hand-built or edited graph nodes.
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -11,7 +14,10 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass
+from numbers import Number
 from typing import Literal
+
+from metta import Grounded, Handle, Symbol, Variable
 
 from .model import GraphNode
 
@@ -22,6 +28,8 @@ NodeRole = Literal[
     "boolean",
     "operator",
     "control",
+    "parallel",
+    "async",
     "spaceref",
     "at",
     "paren",
@@ -48,6 +56,7 @@ GLYPHS = {
     "not": "¬",
     "xor": "⊕",
     "superpose": "∪",
+    "hyperpose": "∥",
 }
 
 OPERATORS = frozenset(
@@ -73,7 +82,16 @@ OPERATORS = frozenset(
         "xor",
     )
 )
-CONTROL = frozenset(("if", "case", "cond", "match", "switch", "unify"))
+CONTROL = frozenset(
+    (
+        "if", "case", "cond", "match", "switch", "unify", "let", "let*",
+        "collapse", "empty", "quote", "sealed", "once", "cut", "prog1",
+        "progn", "transaction", "atomically", "with-lock", "with_mutex",
+        "timeout",
+    )
+)
+PARALLEL = frozenset(("hyperpose", "par-map", "par-filter", "par-forall", "par-any", "race"))
+ASYNC = frozenset(("spawn", "after", "await", "cancel", "settled?", "channel", "send", "recv", "pool", "submit"))
 BOOLEANS = frozenset(("True", "False"))
 _NUMERIC = re.compile(r"^[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)$")
 
@@ -95,6 +113,8 @@ PALETTE: dict[NodeRole, NodeColor] = {
     "boolean": NodeColor("#39c5cf", DARK),
     "operator": NodeColor("#ff7b72", DARK),
     "control": NodeColor("#f2cc60", DARK),
+    "parallel": NodeColor("#39c5cf", DARK),
+    "async": NodeColor("#d2a8ff", DARK),
     "paren": NodeColor("#7ee787", DARK),
     "symbol": NodeColor("#454c5a", "#e6edf3"),
 }
@@ -127,12 +147,34 @@ def role_of(name: str) -> NodeRole:
         return "operator"
     if name in CONTROL:
         return "control"
+    if name in PARALLEL:
+        return "parallel"
+    if name in ASYNC:
+        return "async"
     return "symbol"
 
 
 def node_role(node: GraphNode) -> str:
     """Answer the shape role of a graph node."""
-    return role_of(node.name) if node.kind == "symbol" else node.kind
+    if node.kind != "symbol":
+        return node.kind
+    atom = node.atom if node.atom is not None and str(node.atom) == node.name else None
+    if isinstance(atom, Variable):
+        return "variable"
+    if isinstance(atom, Handle):
+        return role_of(node.name)
+    if isinstance(atom, Grounded):
+        if type(atom.value) is bool:
+            return "boolean"
+        if type(atom.value) is str:
+            return "string"
+        if isinstance(atom.value, Number):
+            return "number"
+        return "symbol"
+    if isinstance(atom, Symbol):
+        textual = role_of(node.name)
+        return "symbol" if textual in ("number", "string", "boolean") else textual
+    return role_of(node.name)
 
 
 def color_for(node: GraphNode) -> NodeColor:
@@ -141,7 +183,7 @@ def color_for(node: GraphNode) -> NodeColor:
         return PALETTE["paren"]
     if node.kind == "dot":
         return NodeColor("#6e7681", "#e6edf3")
-    return PALETTE[role_of(node.name)]
+    return PALETTE[node_role(node)]
 
 
 def _srgb_to_linear(channel: float) -> float:

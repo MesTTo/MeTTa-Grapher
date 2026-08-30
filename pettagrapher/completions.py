@@ -1,5 +1,8 @@
 """Purpose: rank graph-editor symbol completions from MeTTa's common
 forms, the current graph, and symbols stored in a supplied PeTTa space.
+Guarantees: known_symbols consumes the public Space collection protocol and
+never depends on the hidden atoms implementation module.
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -11,7 +14,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any
 
-from metta.atoms import Atom, Expression, Symbol
+from metta import Atom, Expression, Symbol
 
 STDLIB = (
     "if",
@@ -69,13 +72,14 @@ def _atom_symbols(atom: Atom) -> set[str]:
 
 def known_symbols(space: Any) -> set[str]:
     """Collect symbols from a PeTTa space's stored atoms and builtins."""
-    atoms = getattr(space, "atoms", None)
-    if not callable(atoms):
-        raise TypeError("space must provide a callable atoms() method")
+    try:
+        atoms = iter(space)
+    except TypeError as error:
+        raise TypeError("space must implement the PeTTa Space collection protocol") from error
     names: set[str] = set()
-    for index, atom in enumerate(atoms()):
+    for index, atom in enumerate(atoms):
         if not isinstance(atom, Atom):
-            raise TypeError(f"space.atoms()[{index}] must be a metta Atom")
+            raise TypeError(f"space item {index} must be a metta Atom")
         names.update(_atom_symbols(atom))
     builtins = getattr(space, "builtins", None)
     if callable(builtins):
