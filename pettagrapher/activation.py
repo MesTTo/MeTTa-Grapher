@@ -1,8 +1,8 @@
 """Purpose: define the shared shape-preserving activation-glow policy.
 Guarantees: activation uses a slightly dilated and softly blurred copy of the
 active SVG silhouette; invalid geometry fails before rendering.
-[source: https://github.com/performous/performous/blob/4451926e81e0988eca4989dbae9f9ab9a0c996be/data/themes/default/notebarfs_hi.svg#L70-L121; commit=WORKTREE]
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=WORKTREE]
+[source: https://github.com/performous/performous/blob/4451926e81e0988eca4989dbae9f9ab9a0c996be/data/themes/default/notebarfs_hi.svg#L70-L121; commit=38f03d832023bf39bf17ede216179c7a0e568247]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=38f03d832023bf39bf17ede216179c7a0e568247]
 """
 
 from __future__ import annotations

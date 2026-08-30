@@ -5,9 +5,9 @@ available when the page is hosted by pettagrapher.serve.
 Guarantees: graph and block rendering follow the current MeTTaLingo editor;
 Play adopts the reduction scene into that same canvas, while every evaluation
 and data-driven visual mapper stays on PeTTa.
-[source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/editor.ts; commit=WORKTREE]
-[source: https://github.com/pbeshai/d3-interpolate-path/blob/293005eccefffaeff7b132a7c49ebd6f5e187c0f/src/interpolatePath.js; commit=WORKTREE]
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=WORKTREE]
+[source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/editor.ts; commit=38f03d832023bf39bf17ede216179c7a0e568247]
+[source: https://github.com/pbeshai/d3-interpolate-path/blob/293005eccefffaeff7b132a7c49ebd6f5e187c0f/src/interpolatePath.js; commit=38f03d832023bf39bf17ede216179c7a0e568247]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=38f03d832023bf39bf17ede216179c7a0e568247]
 Open Obligations:
   To Do: None
   Hacks: None

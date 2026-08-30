@@ -3,7 +3,7 @@ MeTTaLingo palette and math glyphs, and blend colors in OKLab.
 Guarantees: retained PeTTa atoms determine grounded, variable, and symbol
 roles; one role-style table supplies fill, text, border, opacity, and shape to
 static, editable, animated, and raster renderers.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=38f03d832023bf39bf17ede216179c7a0e568247]
 Open Obligations:
   To Do: None
   Hacks: None

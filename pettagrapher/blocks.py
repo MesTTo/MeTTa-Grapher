@@ -3,10 +3,10 @@ geometry, and SVG primitives for static pages and reduction frames.
 Guarantees: block metrics, form stacking, colors, path geometry, and primitive
 ordering match ``packages/grapher/src/block`` at upstream commit
 ``a9a5e7f0c0db3da26af244ba8dcc4762bae8560a``.
-[source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/block/layout.ts; commit=WORKTREE]
-[source: https://github.com/pbeshai/d3-interpolate-path/blob/293005eccefffaeff7b132a7c49ebd6f5e187c0f/src/interpolatePath.js; commit=WORKTREE]
-[source: https://github.com/vuejs/core/blob/d63616ca17de965ed32dcb449a4c5cd9982f15d2/packages/runtime-core/src/components/BaseTransition.ts#L228-L241; commit=WORKTREE]
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=WORKTREE]
+[source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/block/layout.ts; commit=38f03d832023bf39bf17ede216179c7a0e568247]
+[source: https://github.com/pbeshai/d3-interpolate-path/blob/293005eccefffaeff7b132a7c49ebd6f5e187c0f/src/interpolatePath.js; commit=38f03d832023bf39bf17ede216179c7a0e568247]
+[source: https://github.com/vuejs/core/blob/d63616ca17de965ed32dcb449a4c5cd9982f15d2/packages/runtime-core/src/components/BaseTransition.ts#L228-L241; commit=38f03d832023bf39bf17ede216179c7a0e568247]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=38f03d832023bf39bf17ede216179c7a0e568247]
 """
 
 from __future__ import annotations

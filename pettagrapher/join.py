@@ -1,8 +1,8 @@
 """Purpose: stage collapse results on opposite sides of one fixed join bar.
 Guarantees: wait and pass phases keep result keys stable, move every result
 primitive across the same barrier, and share a viewport that contains both sides.
-[source: https://www.omg.org/spec/UML/ISO/19505-2/PDF; commit=WORKTREE]
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=WORKTREE]
+[source: https://www.omg.org/spec/UML/ISO/19505-2/PDF; commit=38f03d832023bf39bf17ede216179c7a0e568247]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=38f03d832023bf39bf17ede216179c7a0e568247]
 """
 
 from __future__ import annotations
