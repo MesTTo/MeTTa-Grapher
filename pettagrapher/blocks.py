@@ -3,8 +3,8 @@ geometry, and SVG primitives for static pages and reduction frames.
 Guarantees: block metrics, form stacking, colors, path geometry, and primitive
 ordering match ``packages/grapher/src/block`` at upstream commit
 ``a9a5e7f0c0db3da26af244ba8dcc4762bae8560a``.
-[source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/block/layout.ts; commit=WORKTREE]
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
+[source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/block/layout.ts; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
 """
 
 from __future__ import annotations

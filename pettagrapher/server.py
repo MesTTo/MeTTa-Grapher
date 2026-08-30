@@ -9,7 +9,7 @@ snapshots are subscription-invalidated.
 Owns resources: EditorServer.close() stops HTTP, cancels the standing query,
 then closes the one-worker PeTTa pool, reporting every cleanup failure.
 Guarded by: _DirectiveSnapshot._lock protects callback invalidation and cache state.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
 Open Obligations:
   To Do: None
   Hacks: None

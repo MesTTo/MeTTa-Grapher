@@ -3,7 +3,7 @@ MeTTaLingo, including exact colors, shapes, layout, variable nets, edges,
 and direct MeTTa visualization directives in a self-contained page.
 Guarantees: directive targets and selections compare PeTTa atoms rather than
 their display strings, so lookalike Symbols and Grounded values stay distinct.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
 Open Obligations:
   To Do: None
   Hacks: None

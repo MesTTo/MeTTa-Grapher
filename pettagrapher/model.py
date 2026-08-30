@@ -3,7 +3,7 @@ used by the MeTTaLingo visual system, with deterministic node identities,
 ordered edges, retained semantic leaves, and tidy-layout entry points.
 Guarantees: an unchanged imported leaf or expression head keeps its original
 PeTTa Atom, including opaque grounded identity and live handles.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
 Open Obligations:
   To Do: None
   Hacks: None

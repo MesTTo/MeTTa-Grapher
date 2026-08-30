@@ -5,8 +5,8 @@ available when the page is hosted by pettagrapher.serve.
 Guarantees: graph and block rendering follow the current MeTTaLingo editor;
 Play adopts the reduction scene into that same canvas, while every evaluation
 and data-driven visual mapper stays on PeTTa.
-[source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/editor.ts; commit=WORKTREE]
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
+[source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/editor.ts; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
 Open Obligations:
   To Do: None
   Hacks: None

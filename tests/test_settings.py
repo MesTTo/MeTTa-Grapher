@@ -1,7 +1,7 @@
 """Purpose: prove MeTTa equations configure every renderer through one policy.
 Guarantees: explicit API values override ``&mettagrapher`` and missing settings
 fall back, while invalid, empty, ambiguous, and unknown equations fail loudly.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
 """
 
 from __future__ import annotations

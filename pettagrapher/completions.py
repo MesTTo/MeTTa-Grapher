@@ -2,7 +2,7 @@
 forms, the current graph, and symbols stored in a supplied PeTTa space.
 Guarantees: known_symbols consumes the public Space collection protocol and
 never depends on the hidden atoms implementation module.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
 Open Obligations:
   To Do: None
   Hacks: None

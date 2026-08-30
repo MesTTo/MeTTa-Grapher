@@ -3,7 +3,7 @@ Assumes: setting equations use ``(= (setting FAMILY KEY) VALUE)`` heads.
 Guarantees: only equations stored directly in the selected named space override
 typed defaults; missing values fall back, while empty, ambiguous, unknown, or
 ill-typed settings fail with the setting path in the error.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
 """
 
 from __future__ import annotations

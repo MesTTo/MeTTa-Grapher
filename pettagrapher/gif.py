@@ -1,6 +1,6 @@
 """Purpose: carry deterministic GIF pacing and the self-contained, MIT-licensed
 gifenc 1.0.3 encoder used by every generated animation page.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
 Open Obligations:
   To Do: None
   Hacks: None

@@ -2,7 +2,7 @@
 Guarantees: substitutions remain visual metadata; values travel from an
 observed source position into every matching hollow variable before the next
 semantic frame morphs each hole into the bound atom's normal shape.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
 """
 
 from __future__ import annotations

@@ -1,7 +1,7 @@
 """Purpose: the drawn output, verified structurally: blocks nest as terms
 do, labels survive escaping, pages are self-contained, derivations render
 their steps, and the Graphviz export parses as a digraph.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
 Open Obligations:
   To Do: None
   Hacks: None

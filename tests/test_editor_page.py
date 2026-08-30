@@ -1,6 +1,6 @@
 """Purpose: verify the self-contained editor document, embedded graph bridge,
 offline evaluation boundary, playback embedding, DSL surface, and scripts.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
 Open Obligations:
   To Do: None
   Hacks: None

@@ -6,7 +6,7 @@ only locates top-level query markers and must agree with those parsed forms.
 Guarantees: unchanged imported atoms retain their species and opaque identity
 in memory; JSON marks custom values as display fallbacks and source export
 refuses values without an exact reader spelling.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
 Open Obligations:
   To Do: None
   Hacks: None
