@@ -54,20 +54,46 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Substitutions now appear as branch-preserving in-canvas motion in Graph
   playback, Blocks playback, standalone pages, and direct GIF output. Solid
-  curves run from the source boundary to each hollow variable node's highlighted
-  existing border, and carry the value along that exact route. Arrowheads scale
+  curves start at a keyed source handoff and run to each hollow variable node's
+  highlighted existing border, carrying the value along that exact route. A
+  keyed value remains one token while those routes overlap, then fans into
+  destination copies only after their centers visibly separate. Arrowheads scale
   with route length so short transfers remain subordinate to their nodes. Each
   route reveals from source to destination and its head appears on arrival.
-  Active-root halos are suppressed during transfer frames so they do not
-  compete with the substitution focus;
-  the next frame morphs those holes into the values' normal semantic shapes.
+  A travelling token uses the bound Atom's semantic glyph color and the target
+  renderer's typography while retaining the destination container background.
+  Target borders brighten once on arrival and decay once during handoff. The
+  next frame grows Blocks values from size zero and morphs Graph holes into the
+  values' normal semantic shapes. Dashed variable-net guides are no longer
+  rendered.
   No separate binding card or caption is rendered, and the motion metadata
   does not alter the PeTTa frontier.
+
+- Blocks no longer cross-fade whole layouts or interpolate corners along
+  diagonal paths. Same-topology outlines align their closed contours. Different
+  topologies switch inside an interpolated, non-collapsing root container, so
+  incompatible cubic control points never twist together and the active value
+  remains inside the structure. Removed
+  descendants shrink into their nearest structural parent before new
+  descendants grow from it, so two complete layouts never overlap. Interrupted
+  playback continues from the geometry already painted instead of jumping to a
+  pending frame. `(setting blocks axis-order)`, `(setting
+  blocks axis-split)`, `(setting blocks content-exit-end)`, `(setting blocks
+  content-enter-start)`, `(setting blocks topology-exit-end)`, and `(setting
+  blocks topology-enter-start)` configure the axis, content, and contour
+  handoff schedules.
+
+- Radial active-expression halos are replaced by softly blurred, slightly
+  expanded copies of the active nodes' own silhouettes. `ActivationGlow` and
+  `(setting activation expansion|blur|opacity)` configure the effect across
+  standalone playback and direct Graph GIF frames.
 
 - Play now begins from the editor's current graph and viewport inside the
   existing SVG canvas. Graph and Blocks keep one playback index, the source
   panel stays visible, and Stop animates back to the editable layout before
-  restoring node interaction.
+  restoring node interaction. The first Play click starts playback. Space plus
+  left-drag temporarily pans Graph or Blocks during playback, wheel zoom remains
+  available, and both views ease back to automatic framing after release.
 
 - The editor is now one structural workspace with fine and major grid lines,
   a persistent left insert/edit sidebar, and a playback transport below the
@@ -128,7 +154,8 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `python -m pettagrapher gif` renders a source file or stdin directly to a
   bounded GIF.
 
-- `GrapherSettings`, `SubstitutionMotion`, `settings_from_space()`, and their
+- `GrapherSettings`, `ActivationGlow`, `SubstitutionMotion`,
+  `settings_from_space()`, and their
   default values expose the validated Python representation behind
   `&mettagrapher` equations.
 

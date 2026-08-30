@@ -15,6 +15,12 @@ from typing import Any
 
 from metta import Atom, Expression, Grounded, S, Space, Symbol
 
+from .activation import (
+    DEFAULT_ACTIVATION_GLOW,
+    ActivationGlow,
+    require_activation_glow,
+)
+from .blocks import DEFAULT_BLOCK_MOTION, BlockMotion, require_block_motion
 from .gif import (
     DEFAULT_HOLD_MS,
     DEFAULT_MAX_FRAMES,
@@ -79,7 +85,9 @@ class GrapherSettings:
     morph_ms: float = DEFAULT_MORPH_MS
     autoplay: bool = True
     loop: bool = False
+    activation_glow: ActivationGlow = DEFAULT_ACTIVATION_GLOW
     substitution_motion: SubstitutionMotion = DEFAULT_SUBSTITUTION_MOTION
+    block_motion: BlockMotion = DEFAULT_BLOCK_MOTION
 
     def __post_init__(self) -> None:
         if self.gif_view not in ("blocks", "graph", "side-by-side"):
@@ -116,7 +124,9 @@ class GrapherSettings:
         _milliseconds("hold_ms", self.hold_ms)
         _milliseconds("step_ms", self.step_ms, positive=True)
         _milliseconds("morph_ms", self.morph_ms)
+        require_activation_glow(self.activation_glow)
         require_substitution_motion(self.substitution_motion)
+        require_block_motion(self.block_motion)
 
     def to_json(self) -> dict[str, Any]:
         """Return grouped MeTTa-setting names for diagnostics and browser data."""
@@ -140,7 +150,9 @@ class GrapherSettings:
                 "showPruned": self.show_pruned,
             },
             "playback": {"autoplay": self.autoplay, "loop": self.loop},
+            "activationGlow": self.activation_glow.to_json(),
             "substitutionMotion": self.substitution_motion.to_json(),
+            "blockMotion": self.block_motion.to_json(),
         }
 
 
@@ -213,6 +225,12 @@ _SETTING_SPECS: dict[tuple[str, str], SettingSpec] = {
     ("playback", "loop"): ("loop", _bool),
 }
 
+_ACTIVATION_SPECS: dict[str, tuple[str, Reader]] = {
+    "expansion": ("expansion", _float),
+    "blur": ("blur", _float),
+    "opacity": ("opacity", _float),
+}
+
 _SUBSTITUTION_SPECS: dict[str, tuple[str, Reader]] = {
     "curve-distance-ratio": ("curve_distance_ratio", _float),
     "curve-min-bend": ("curve_min_bend", _float),
@@ -221,8 +239,15 @@ _SUBSTITUTION_SPECS: dict[str, tuple[str, Reader]] = {
     "overlap-padding": ("overlap_padding", _float),
     "stroke-width": ("stroke_width", _float),
     "target-stroke-width": ("target_stroke_width", _float),
+    "target-glow-start": ("target_glow_start", _float),
+    "target-glow-exit-fraction": ("target_glow_exit_fraction", _float),
     "route-opacity": ("route_opacity", _float),
     "source-opacity": ("source_opacity", _float),
+    "source-anchor-ratio": ("source_anchor_ratio", _float),
+    "materialize-scale-start": ("materialize_scale_start", _float),
+    "materialize-move-start": ("materialize_move_start", _float),
+    "fanout-split-start-ratio": ("fanout_split_start_ratio", _float),
+    "fanout-split-end-ratio": ("fanout_split_end_ratio", _float),
     "arrow-length-ratio": ("arrow_length_ratio", _float),
     "arrow-min-length": ("arrow_min_length", _float),
     "arrow-max-length": ("arrow_max_length", _float),
@@ -231,6 +256,18 @@ _SUBSTITUTION_SPECS: dict[str, tuple[str, Reader]] = {
     "enter-fraction": ("enter_fraction", _float),
     "exit-fraction": ("exit_fraction", _float),
     "path-samples": ("path_samples", _int),
+}
+
+_BLOCK_MOTION_SPECS: dict[str, tuple[str, Reader]] = {
+    "axis-order": (
+        "axis_order",
+        _choice("horizontal-first", "vertical-first"),
+    ),
+    "axis-split": ("axis_split", _float),
+    "content-exit-end": ("content_exit_end", _float),
+    "content-enter-start": ("content_enter_start", _float),
+    "topology-exit-end": ("topology_exit_end", _float),
+    "topology-enter-start": ("topology_enter_start", _float),
 }
 
 
@@ -306,8 +343,11 @@ def settings_from_configuration(
         path = _setting_path(atom)
         if path is None:
             continue
-        if path not in _SETTING_SPECS and not (
-            path[0] == "substitution" and path[1] in _SUBSTITUTION_SPECS
+        if (
+            path not in _SETTING_SPECS
+            and not (path[0] == "substitution" and path[1] in _SUBSTITUTION_SPECS)
+            and not (path[0] == "activation" and path[1] in _ACTIVATION_SPECS)
+            and not (path[0] == "blocks" and path[1] in _BLOCK_MOTION_SPECS)
         ):
             raise ValueError(
                 f"unsupported {configuration.name} setting "
@@ -318,7 +358,9 @@ def settings_from_configuration(
         return fallback
 
     settings_changes: dict[str, Any] = {}
+    activation_changes: dict[str, Any] = {}
     motion_changes: dict[str, Any] = {}
+    block_motion_changes: dict[str, Any] = {}
     for family, key in sorted(declared):
         path = f"(setting {family} {key})"
         query = S.setting(S[family], S[key])
@@ -331,11 +373,25 @@ def settings_from_configuration(
         if family == "substitution":
             attribute, reader = _SUBSTITUTION_SPECS[key]
             motion_changes[attribute] = reader(answers[0], path)
+        elif family == "activation":
+            attribute, reader = _ACTIVATION_SPECS[key]
+            activation_changes[attribute] = reader(answers[0], path)
+        elif family == "blocks":
+            attribute, reader = _BLOCK_MOTION_SPECS[key]
+            block_motion_changes[attribute] = reader(answers[0], path)
         else:
             attribute, reader = _SETTING_SPECS[(family, key)]
             settings_changes[attribute] = reader(answers[0], path)
     motion = replace(fallback.substitution_motion, **motion_changes)
-    return replace(fallback, substitution_motion=motion, **settings_changes)
+    activation = replace(fallback.activation_glow, **activation_changes)
+    block_motion = replace(fallback.block_motion, **block_motion_changes)
+    return replace(
+        fallback,
+        activation_glow=activation,
+        substitution_motion=motion,
+        block_motion=block_motion,
+        **settings_changes,
+    )
 
 
 def require_grapher_settings(value: Any) -> GrapherSettings:

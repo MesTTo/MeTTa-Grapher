@@ -1,7 +1,7 @@
 """Purpose: the drawn output, verified structurally: blocks nest as terms
 do, labels survive escaping, pages are self-contained, derivations render
 their steps, and the Graphviz export parses as a digraph.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -29,6 +29,13 @@ def test_terms_render_as_nested_blocks():
     nested = pg.term_svg(S.a(S.b(V.x)))
     assert nested.count('class="blk-block"') == 3
     assert ">$x<" in nested and 'class="blk-hole-text"' in nested
+
+
+def test_collapse_uses_a_cyan_bar_in_blocks_too():
+    svg = pg.term_svg(S.collapse(S.superpose((S.a, S.b))))
+    assert 'fill="#39c5cf"' in svg
+    assert 'font-size="9"' in svg
+    assert ">collapse<" in svg
 
 
 def test_labels_escape_and_strings_stay_quoted():

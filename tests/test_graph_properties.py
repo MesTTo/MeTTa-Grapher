@@ -77,6 +77,10 @@ def _generated_page(atom):
 def test_reduction_pages_embed_valid_json_for_generated_expressions(atom):
     page = _generated_page(atom)
     data = _payload(page)
+    token_rule = page.split(".mg-sub-token text {", 1)[1].split("}", 1)[0]
+    assert "fill:" not in token_rule
+    assert "font-size:" not in token_rule
+    assert "font-weight:" not in token_rule
     assert json.loads(json.dumps(data)) == data
     assert [event["kind"] for event in data["events"]] == ["query", "answer"]
     assert len(data["frames"]) == 2
@@ -102,7 +106,16 @@ def test_reduction_page_embeds_substitution_motion_and_nested_reductions(metta):
         "move bound values into matching variable holes"
     )
     assert data["events"][3]["label"] == "materialize the substituted expression"
-    assert data["events"][2]["substitutions"] == [[{"variable": "$a", "value": "3"}]]
+    assert data["events"][2]["substitutions"] == [
+        [
+            {
+                "variable": "$a",
+                "value": "3",
+                "role": "number",
+                "glyphColor": "#79c0ff",
+            }
+        ]
+    ]
     assert data["events"][3]["substitutions"] == []
     assert data["events"][-1]["answer"] == ["6"]
     assert data["colors"] == {
@@ -114,7 +127,7 @@ def test_reduction_page_embeds_substitution_motion_and_nested_reductions(metta):
     assert "function shapePoints" in page
     assert "function interpolateTrace" in page
     assert 'filter id="mg-goo"' in page
-    assert "&& substitutionTargets.size === 0" in page
+    assert "const sourceHandoffs=new Map" in page
 
 
 def test_reduction_page_passes_atom_queries_to_petta_eval_and_analysis(metta):

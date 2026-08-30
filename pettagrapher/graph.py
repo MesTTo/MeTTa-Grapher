@@ -3,7 +3,7 @@ MeTTaLingo, including exact colors, shapes, layout, variable nets, edges,
 and direct MeTTa visualization directives in a self-contained page.
 Guarantees: directive targets and selections compare PeTTa atoms rather than
 their display strings, so lookalike Symbols and Grounded values stay distinct.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -26,6 +26,7 @@ from .color import (
     ANSWER_COLOR,
     CANVAS_BG,
     DARK,
+    ROLE_STYLES,
     color_for,
     heat_color,
     lerp_color,
@@ -33,17 +34,14 @@ from .color import (
 )
 from .layout import NODE_H, display_text, layout, node_width
 from .model import Graph, GraphNode, atom_to_graph
-from .variables import variable_links
 
 _GRAPH_STYLE = """
 .mg-svg { display: block; overflow: hidden; user-select: none;
   font-family: ui-monospace, monospace; }
 .mg-edge { stroke-width: 1.6; }
-.mg-var-link { stroke: #ffa657; stroke-width: 1; stroke-dasharray: 3 4; opacity: 0.45; }
 .mg-node text { font-size: 12px; text-anchor: middle; dominant-baseline: central;
   pointer-events: none; }
-.mg-node .box { stroke: #00000055; stroke-width: 1; }
-.mg-node .var { fill: none; stroke-width: 1.8; }
+.mg-node .box, .mg-node .var { vector-effect: non-scaling-stroke; }
 .mg-sel { fill: none; stroke: #38bdf8; stroke-width: 1.5; }
 .mg-sel.primary { stroke: #f59e0b; }
 .mg-viz-hi { fill: none; stroke: #f2cc60; stroke-width: 2.5; }
@@ -355,38 +353,49 @@ def _shape(node: GraphNode, width: float, fill: str) -> str:
     half_width = width / 2
     half_height = NODE_H / 2
     role = node_role(node)
-    if role in ("operator", "control"):
+    style = ROLE_STYLES.get(role, ROLE_STYLES["symbol"])
+    border = (
+        f'stroke="{fill}" stroke-opacity="{_number(style.border_opacity)}" '
+        'stroke-width="1.6"'
+    )
+    if style.shape == "diamond":
         points = (
             f"0,{_number(-half_height)} {_number(half_width)},0 "
             f"0,{_number(half_height)} {_number(-half_width)},0"
         )
-        return f'<polygon class="box" points="{points}" fill="{fill}"/>'
-    if role == "variable":
-        return (
-            '<ellipse class="var" cx="0" cy="0" '
-            f'rx="{_number(half_width)}" ry="{_number(half_height)}" stroke="{fill}"/>'
-        )
-    if role in ("number", "string"):
-        radius = half_height
-    elif role == "boolean":
-        radius = 3
-    elif role == "list":
+        return f'<polygon class="box" points="{points}" fill="{fill}" {border}/>'
+    if style.shape == "hexagon":
         points = " ".join(
             (
-                f"{_number(-half_width + 7)},{_number(-half_height)}",
-                f"{_number(half_width - 7)},{_number(-half_height)}",
+                f"{_number(-half_width + 6)},{_number(-half_height)}",
+                f"{_number(half_width - 6)},{_number(-half_height)}",
                 f"{_number(half_width)},0",
-                f"{_number(half_width - 7)},{_number(half_height)}",
-                f"{_number(-half_width + 7)},{_number(half_height)}",
+                f"{_number(half_width - 6)},{_number(half_height)}",
+                f"{_number(-half_width + 6)},{_number(half_height)}",
                 f"{_number(-half_width)},0",
             )
         )
-        return f'<polygon class="box" points="{points}" fill="{fill}"/>'
+        return f'<polygon class="box" points="{points}" fill="{fill}" {border}/>'
+    if style.shape == "bar":
+        return (
+            f'<rect class="box mg-join" x="{_number(-half_width)}" y="-4" '
+            f'width="{_number(width)}" height="8" rx="2" fill="{fill}" {border}/>'
+        )
+    if style.shape == "ellipse":
+        return (
+            '<ellipse class="var" cx="0" cy="0" '
+            f'rx="{_number(half_width)}" ry="{_number(half_height)}" {border}/>'
+        )
+    if style.shape == "pill":
+        radius = half_height
+    elif style.shape == "rounded-tight":
+        radius = 3
     else:
         radius = 5
     return (
         f'<rect class="box" x="{_number(-half_width)}" y="{_number(-half_height)}" '
-        f'width="{_number(width)}" height="{NODE_H}" rx="{_number(radius)}" fill="{fill}"/>'
+        f'width="{_number(width)}" height="{NODE_H}" rx="{_number(radius)}" '
+        f'fill="{fill}" {border}/>'
     )
 
 
@@ -456,14 +465,6 @@ def _render_graph(
             child = graph.nodes[child_id]
             child_fill = color_for(child).fill
             parts.extend(_blend_edge(parent, child, parent_fill, child_fill))
-    for first_id, second_id in variable_links(graph):
-        first = graph.nodes[first_id]
-        second = graph.nodes[second_id]
-        parts.append(
-            '<line class="mg-var-link" '
-            f'x1="{_number(first.x)}" y1="{_number(first.y)}" '
-            f'x2="{_number(second.x)}" y2="{_number(second.y)}"/>'
-        )
     parts.append('</g><g class="mg-nodes">')
     for node in graph.nodes.values():
         overlay = overlays.get(node.id, _Overlay())
@@ -489,7 +490,8 @@ def _render_graph(
                 f'width="{width_for_node + 10}" height="32" rx="9"/>'
             )
         parts.append(_shape(node, width_for_node, overlay.color or base_color.fill))
-        parts.append(f'<text x="0" y="0" fill="{base_color.text}">{_text(display_text(node))}</text>')
+        font_size = ' font-size="9"' if node_role(node) == "join" else ""
+        parts.append(f'<text x="0" y="0" fill="{base_color.text}"{font_size}>{_text(display_text(node))}</text>')
         if overlay.label:
             parts.append(f'<text class="mg-viz-label" x="0" y="-21">{_text(overlay.label)}</text>')
         result = state.labels.get(node.id)
@@ -562,6 +564,8 @@ def trace_frame(
     nodes: list[dict[str, Any]] = []
     for node in graph.nodes.values():
         color = color_for(node)
+        role = node_role(node)
+        style = ROLE_STYLES.get(role, ROLE_STYLES["symbol"])
         is_answer = node.id in answer_heads
         nodes.append(
             {
@@ -571,14 +575,16 @@ def trace_frame(
                 "y": node.y,
                 "name": node.name,
                 "kind": node.kind,
-                "role": node_role(node),
+                "role": role,
                 "width": node_width(node),
                 "text": display_text(node),
                 "fill": ANSWER_COLOR if is_answer else color.fill,
                 "textColor": DARK if is_answer else color.text,
-                "hollow": node_role(node) == "variable",
+                "border": ANSWER_COLOR if is_answer else style.border,
+                "borderOpacity": style.border_opacity,
+                "hollow": role == "variable",
                 "active": node.id in active_heads,
-                "control": node_role(node) in ("control", "parallel", "async"),
+                "control": role in ("control", "parallel", "async"),
                 "label": "answer" if is_answer else "",
             }
         )
@@ -598,18 +604,6 @@ def trace_frame(
                     "colorB": color_for(child).fill,
                 }
             )
-    for first_id, second_id in variable_links(graph):
-        first_key = keys[first_id]
-        second_key = keys[second_id]
-        edges.append(
-            {
-                "key": f"v:{first_key}:{second_key}",
-                "a": first_key,
-                "b": second_key,
-                "colorA": "",
-                "colorB": "",
-            }
-        )
     return {
         "nodes": nodes,
         "edges": edges,

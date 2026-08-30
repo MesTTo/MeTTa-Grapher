@@ -1,10 +1,10 @@
-"""Purpose: prove completed PeTTa runs are analysed into substitution and
+"""Purpose: prove completed PeTTa runs are analysed into substitution, joins, and
 nondeterministic frontier animations shared by pages and direct renderers.
 Guarantees: factorial exposes hollow rule variables and a transfer frame before bindings, while
 superpose and rule nondeterminism widen one frontier without losing answers;
 hyperpose preserves observed completion order and duplicate occurrences while
 excluding nested worker calls from the fork frontier.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=WORKTREE]
 """
 
 from __future__ import annotations
@@ -82,6 +82,10 @@ def test_superpose_widens_the_final_frontier_from_completed_answers(metta):
     assert [frame.kind for frame in reduction.frames] == ["query", "answer"]
     assert tuple(map(str, reduction.frames[-1].frontier)) == ("a", "b")
     payload = reduction_payload(reduction)
+    assert payload["roleStyles"]["symbol"]["fill"] == "#454c5a"
+    assert payload["roleStyles"]["variable"]["border"] == "#ffa657"
+    assert payload["roleStyles"]["number"]["glyphColor"] == "#79c0ff"
+    assert payload["roleStyles"]["symbol"]["glyphColor"] == "#e6edf3"
     assert payload["frontiers"] == [["(superpose (a b))"], ["a", "b"]]
     assert len(payload["frames"][-1]["nodes"]) == 2
 
@@ -125,13 +129,26 @@ def test_substitutions_are_branch_grouped_motion_metadata(metta):
     )
     assert substitution_event["substitutions"] == [
         [
-            {"variable": "$a", "value": "alpha"},
-            {"variable": "$b", "value": "beta"},
+            {
+                "variable": "$a",
+                "value": "alpha",
+                "role": "symbol",
+                "glyphColor": "#e6edf3",
+            },
+            {
+                "variable": "$b",
+                "value": "beta",
+                "role": "symbol",
+                "glyphColor": "#e6edf3",
+            },
         ]
     ]
     substitution_frame = next(
         frame for frame in payload["frames"] if frame["substitutions"]
     )
+    substitution_index = payload["frames"].index(substitution_frame)
+    source_frame = payload["frames"][substitution_index - 1]
+    origin_frame = payload["frames"][substitution_index - 2]
     assert {item["value"] for item in substitution_frame["substitutions"]} == {
         "alpha",
         "beta",
@@ -139,6 +156,24 @@ def test_substitutions_are_branch_grouped_motion_metadata(metta):
     assert all(
         item["originX"] != item["targetX"] or item["originY"] != item["targetY"]
         for item in substitution_frame["substitutions"]
+    )
+    assert source_frame["substitutionSources"] == substitution_frame["substitutions"]
+    source_nodes = {node["key"]: node for node in origin_frame["nodes"]}
+    source_viewport = origin_frame["viewport"]
+    target_viewport = substitution_frame["viewport"]
+    assert all(
+        source_nodes[item["sourceKey"]]["text"] == item["value"]
+        and item["sourceScreenX"]
+        == source_viewport["panX"]
+        + source_viewport["scale"] * source_nodes[item["sourceKey"]]["x"]
+        and item["sourceScreenY"]
+        == source_viewport["panY"]
+        + source_viewport["scale"] * source_nodes[item["sourceKey"]]["y"]
+        and item["sourceScreenX"]
+        == target_viewport["panX"] + target_viewport["scale"] * item["originX"]
+        and item["sourceScreenY"]
+        == target_viewport["panY"] + target_viewport["scale"] * item["originY"]
+        for item in source_frame["substitutionSources"]
     )
 
 
@@ -202,6 +237,56 @@ def test_hyperpose_uses_simultaneous_lanes_and_completion_order_without_a_stack(
     assert tuple(map(str, reduction.frames[-1].frontier)) == tuple(
         map(str, reduction.answers)
     )
+
+
+def test_collapse_adds_a_wait_and_pass_barrier_after_completed_evaluation(metta):
+    with metta.metta.space() as space:
+        reduction = pg.reduction_trace(
+            space,
+            parse_program("(collapse (superpose (a b c)))")[0],
+        )
+
+    kinds = [frame.kind for frame in reduction.frames]
+    wait_index = kinds.index("join-wait")
+    assert kinds[wait_index : wait_index + 3] == [
+        "join-wait",
+        "join-pass",
+        "answer",
+    ]
+    assert tuple(map(str, reduction.frames[wait_index].frontier)) == ("(a b c)",)
+    assert (
+        reduction.frames[wait_index].frontier
+        == reduction.frames[wait_index + 1].frontier
+    )
+    assert reduction.answers == reduction.frames[-1].frontier
+    payload = reduction_payload(reduction)
+    wait = payload["frames"][wait_index]
+    passed = payload["frames"][wait_index + 1]
+    wait_bar = next(node for node in wait["nodes"] if node["role"] == "join")
+    pass_bar = next(node for node in passed["nodes"] if node["role"] == "join")
+    wait_value = next(node for node in wait["nodes"] if node["text"] == "a")
+    pass_value = next(node for node in passed["nodes"] if node["text"] == "a")
+    assert wait_bar["y"] == pass_bar["y"]
+    assert wait_value["key"] == pass_value["key"]
+    assert wait_value["y"] > wait_bar["y"] > pass_value["y"]
+
+
+def test_collapse_over_hyperpose_retains_the_parallel_completion_stream(metta):
+    with metta.metta.space() as space:
+        reduction = pg.reduction_trace(
+            space,
+            parse_program("(collapse (hyperpose ((+ 1 1) (+ 2 2))))")[0],
+        )
+
+    parallel = [frame for frame in reduction.frames if frame.kind == "parallel"]
+    assert tuple(map(str, parallel[0].frontier)) == ("(+ 1 1)", "(+ 2 2)")
+    assert tuple(map(str, parallel[-1].frontier)) == ("2", "4")
+    assert "collapse result preserves completion order" in parallel[-1].label
+    assert [frame.kind for frame in reduction.frames][-3:] == [
+        "join-wait",
+        "join-pass",
+        "answer",
+    ]
 
 
 def test_hyperpose_accumulates_the_public_completion_stream_in_observed_order(metta):

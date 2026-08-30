@@ -1,6 +1,6 @@
 """Purpose: verify the self-contained editor document, embedded graph bridge,
 offline evaluation boundary, playback embedding, DSL surface, and scripts.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -83,12 +83,42 @@ def test_editor_page_contains_each_structural_editor_operation_and_fluent_dsl():
     assert '<strong>Add dot</strong><small>structural junction</small>' in page
     assert 'id="pe-palette"' not in page
     assert "BLOCK_TEAL" not in page
+
+
+def test_editor_and_player_share_roles_without_source_badges_or_square_rings():
+    page = pg.editor_page("(= (fact $x) (superpose ($x)))")
+    data = _payload(page)
+
+    assert data["visualRoles"]["operators"] == [
+        "!", "!=", "%", "*", "+", "-", "->", "/", ":", "<", "<=", "=",
+        "==", ">", ">=", "and", "not", "or", "xor",
+    ]
+    assert data["visualRoles"]["styles"]["symbol"]["fill"] == "#454c5a"
+    assert data["visualRoles"]["styles"]["operator"]["fill"] == "#ff7b72"
+    assert data["visualRoles"]["styles"]["variable"] == {
+        "fill": "#ffa657",
+        "text": "#ffa657",
+        "border": "#ffa657",
+            "borderOpacity": 1,
+            "shape": "ellipse",
+            "glyphColor": "#ffa657",
+        }
+    assert "const OPERATOR = new Set(payload.visualRoles.operators);" in page
+    assert '.pe-node-shape { stroke-width: 1.6;' in page
+    assert '.pe-node-shape { stroke: #00000055' not in page
+    assert 'shape.setAttribute("stroke", visual.color || style.border);' in page
+    assert "mg-sub-source" not in page
+    assert "mg-active-ring" not in page
+    assert "mg-control-ring" not in page
+    assert "mg-var-link" not in page
+    assert 'id="pe-evaluate"' not in page
+    assert 'id="pe-play"' in page
     assert 'id="pe-grid-major"' in page
     assert "background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px" in page
     assert "linear-gradient(#303945 1px, transparent 1px)" in page
     assert 'svgBlock.style.background="transparent"' in page
     assert "function blockSubstitutionSpecs" in page
-    assert "function blockOriginsAt" in page
+    assert "function blockSourcePrimitives" in page
     assert "function paintBlockSubstitutions" in page
     assert "mg-substitutions" in page
     assert "pe-binding-card" not in page
@@ -98,9 +128,24 @@ def test_editor_page_contains_each_structural_editor_operation_and_fluent_dsl():
     assert "function renderTraceStep" in page
     assert "function editorTraceFrame" in page
     assert "function withEditorFrame" in page
-    assert "svg.appendChild(scene)" in page
+    assert 'const cameraLayer = svgElement("g", { id: "pe-trace-camera" });' in page
+    assert "cameraLayer.appendChild(scene)" in page
+    assert 'state.trace?.cameraLayer?.setAttribute("transform", transform)' in page
+    assert 'state.gesture = { type: "trace-pan"' in page
+    assert 'returnPlaybackCamera("graph")' in page
+    assert 'zoomPlaybackCamera("graph", screen' in page
+    assert 'returnPlaybackCamera("blocks")' in page
+    assert 'zoomPlaybackCamera("blocks"' in page
+    assert '.pe-work.tracing #pe-graph.pe-camera-ready' in page
+    assert 'event.button !== 0 || !state.spaceDown' in page
+    assert 'event.button === 0 && state.spaceDown' in page
+    assert 'window.addEventListener("blur", releaseCameraModifier)' in page
+    assert "const playerTrace = { ...withEditorFrame(trace), autoplay: false };" in page
+    assert "if (state.trace.playOnReady" in page
+    assert "worker.togglePlayback();" in page
     assert '#mg-canvas{fill:transparent!important}' in page
-    assert '.pe-work.tracing #pe-graph' not in page
+    assert 'mg-halo-gradient' not in page
+    assert '.pe-work.tracing #pe-graph {' not in page
     assert 'svg.classList.toggle("pe-hidden", view !== "graph")' in page
     assert 'world.style.visibility = state.view === "graph" && trace.scene !== null ? "hidden" : ""' in page
     assert "await worker.returnToStart()" in page

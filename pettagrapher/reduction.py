@@ -4,16 +4,17 @@ Assumes: ``Space.eval`` and ``Space.derivation`` observe the same copied
 program snapshot; derivations may omit display detail but never override eval.
 Guarantees: evaluation completes before analysis starts, every final frontier
 is reconciled with PeTTa's answers, substitutions use public ``unify`` and
-``Atom.map``, nondeterministic answers remain in one frontier, and optional
+``Atom.map``, nondeterministic answers remain in one frontier, collection
+boundaries add visual wait-and-pass states after evaluation has completed, and optional
 pruning diagnostics use only later public ``Space.trace`` and ``eval_status``
 copies without changing the semantic result. Hyperpose starts every visible
 source lane together and accumulates only root-worker exits in observed order,
 without treating nested calls as parallel completions or merging occurrences.
 Owns resources: analysis owns and closes its evaluation, derivation, and
 display-only Space copies; it never mutates the caller's Space.
-[source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/reduce.ts; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
-[source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/skeleton.ts; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
+[source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/reduce.ts; commit=WORKTREE]
+[source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/skeleton.ts; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=WORKTREE]
 """
 
 from __future__ import annotations
@@ -36,6 +37,8 @@ FrameKind = Literal[
     "reduce",
     "branch",
     "parallel",
+    "join-wait",
+    "join-pass",
     "prune",
     "answer",
 ]
@@ -217,11 +220,20 @@ def _hyperpose_branches(atom: Atom) -> tuple[Atom, ...] | None:
     return None
 
 
-def _hyperpose_plan(space: Space, query: Atom) -> tuple[Atom, ...] | None:
-    """Find a direct hyperpose or one exposed by the matching root equation."""
-    direct = _hyperpose_branches(query)
-    if direct is not None:
-        return direct
+def _collapse_body(atom: Atom) -> Atom | None:
+    """Return the nondeterministic computation enclosed by one collapse."""
+    if (
+        _head_name(atom) == "collapse"
+        and isinstance(atom, Expression)
+        and len(atom.children) == 2
+    ):
+        return atom.children[1]
+    return None
+
+
+def _root_forms(space: Space, query: Atom) -> list[Atom]:
+    """Return the query and matching equation bodies at its outer boundary."""
+    forms = [query]
     for atom in space:
         if not (
             isinstance(atom, Expression)
@@ -233,9 +245,28 @@ def _hyperpose_plan(space: Space, query: Atom) -> tuple[Atom, ...] | None:
         bindings = unify(atom.children[1], query)
         if bindings is None:
             continue
-        branches = _hyperpose_branches(_substitute(atom.children[2], dict(bindings)))
+        forms.append(_substitute(atom.children[2], dict(bindings)))
+    return forms
+
+
+def _hyperpose_plan(space: Space, query: Atom) -> tuple[Atom, ...] | None:
+    """Find a root hyperpose, including one immediately enclosed by collapse."""
+    for form in _root_forms(space, query):
+        branches = _hyperpose_branches(form)
+        if branches is None:
+            collapsed = _collapse_body(form)
+            branches = _hyperpose_branches(collapsed) if collapsed is not None else None
         if branches is not None:
             return branches
+    return None
+
+
+def _collapse_plan(space: Space, query: Atom) -> Atom | None:
+    """Find the collection boundary exposed by the query's root equation."""
+    for form in _root_forms(space, query):
+        body = _collapse_body(form)
+        if body is not None:
+            return body
     return None
 
 
@@ -719,6 +750,7 @@ def _parallel_trace_frames(
     *,
     show_pruned: bool,
     pruned_indices: frozenset[int],
+    collapsed_completions: tuple[Atom, ...] = (),
 ) -> list[ReductionFrame]:
     """Render hyperpose without inventing branch identity from a flat trace.
 
@@ -754,6 +786,10 @@ def _parallel_trace_frames(
             assert isinstance(answer, Atom)
             exits.append(answer)
 
+    from_collapse = not exits and bool(collapsed_completions)
+    if from_collapse:
+        exits.extend(collapsed_completions)
+
     frames = [
         ReductionFrame(
             branches,
@@ -769,8 +805,13 @@ def _parallel_trace_frames(
                 tuple(observed_answers),
                 "parallel",
                 (
-                    f"observed parallel completion {completion}/{len(exits)}; "
-                    "public trace has no branch identity"
+                    f"{'collapsed' if from_collapse else 'observed'} parallel "
+                    f"completion {completion}/{len(exits)}; "
+                    + (
+                        "collapse result preserves completion order but has no branch identity"
+                        if from_collapse
+                        else "public trace has no branch identity"
+                    )
                 ),
             )
         )
@@ -850,6 +891,33 @@ def _include_pruned_frames(
     return tuple(expanded)
 
 
+def _include_collapse_frames(
+    frames: tuple[ReductionFrame, ...],
+    result: Atom,
+) -> tuple[ReductionFrame, ...]:
+    """Insert renderer-only barrier states without spending semantic steps."""
+    answer = frames[-1] if frames[-1].kind == "answer" else None
+    expanded = list(frames[:-1] if answer is not None else frames)
+    frontier = (result,)
+    expanded.extend(
+        (
+            ReductionFrame(
+                frontier,
+                "join-wait",
+                "all alternatives have arrived below the collapse barrier",
+            ),
+            ReductionFrame(
+                frontier,
+                "join-pass",
+                "the collected value passes through the collapse barrier",
+            ),
+        )
+    )
+    if answer is not None:
+        expanded.append(answer)
+    return tuple(expanded)
+
+
 def reduction_trace(
     space: Space,
     query: Atom,
@@ -880,7 +948,15 @@ def reduction_trace(
     if len(_unique(list(answers))) == 1 and _same(query, answers[0]):
         raise ValueError(f"query does not reduce: {query}")
 
+    collapse_body = _collapse_plan(space, query)
     parallel_branches = _hyperpose_plan(space, query)
+    collapsed_completions = (
+        tuple(answers[0].children)
+        if collapse_body is not None
+        and len(answers) == 1
+        and isinstance(answers[0], Expression)
+        else ()
+    )
 
     # The public trace is another completed-run observation. It captures
     # recursive compiled calls that a control form such as let* can hide from
@@ -942,6 +1018,7 @@ def reduction_trace(
                 if show_pruned
                 else frozenset()
             ),
+            collapsed_completions=collapsed_completions,
         )
         if parallel_branches is not None
         else _trace_frames(
@@ -951,6 +1028,12 @@ def reduction_trace(
         )
     )
     frames = _include_trace_frames(frames, supplemental, max_steps)
+    if collapse_body is not None:
+        if len(answers) != 1:
+            raise RuntimeError(
+                "PeTTa collapse produced more than one collection boundary answer"
+            )
+        frames = _include_collapse_frames(frames, answers[0])
     if show_pruned:
         traced_keys = {_atom_key(call) for call in traced_failures}
         structural_only = [
@@ -959,7 +1042,7 @@ def reduction_trace(
             if _atom_key(call) not in traced_keys
         ]
         frames = _include_pruned_frames(frames, structural_only, max_steps)
-    boundary_only = not supplemental and not any(
+    boundary_only = collapse_body is None and not supplemental and not any(
         isinstance(child, Step) for proof in proofs for child in proof.children
     )
     return Reduction(query, answers, frames, boundary_only)

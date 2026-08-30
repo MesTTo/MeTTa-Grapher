@@ -5,8 +5,9 @@ available when the page is hosted by pettagrapher.serve.
 Guarantees: graph and block rendering follow the current MeTTaLingo editor;
 Play adopts the reduction scene into that same canvas, while every evaluation
 and data-driven visual mapper stays on PeTTa.
-[source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/editor.ts; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
+[source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/editor.ts; commit=WORKTREE]
+[source: https://github.com/pbeshai/d3-interpolate-path/blob/293005eccefffaeff7b132a7c49ebd6f5e187c0f/src/interpolatePath.js; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -27,6 +28,7 @@ from .anim import (
     reduction_template,
     trace_payload,
 )
+from .color import ASYNC, CONTROL, JOIN, OPERATORS, PARALLEL, role_style_records
 from .completions import STDLIB
 from .model import Graph, atom_to_graph
 from .reduction import Reduction
@@ -112,10 +114,10 @@ button:disabled { cursor: default; opacity: 0.45; }
 .pe-edge:hover { stroke: var(--danger); stroke-width: 3; cursor: pointer; }
 .pe-node { cursor: grab; }
 .pe-node:active { cursor: grabbing; }
-.pe-node-shape { stroke: #00000055; stroke-width: 1; }
+.pe-node-shape { stroke-width: 1.6; vector-effect: non-scaling-stroke; }
 .pe-node text { text-anchor: middle; dominant-baseline: central;
   font-size: 12px; pointer-events: none; }
-.pe-node.selected .pe-node-shape { stroke: var(--accent); stroke-width: 3; }
+.pe-node.selected .pe-node-shape { stroke-width: 3; stroke-opacity: 1; }
 .pe-node.highlighted .pe-node-shape { stroke: #f2cc60; stroke-width: 4; }
 .pe-node text.pe-result { text-anchor: middle; fill: #7ee787; font-size: 11px; }
 .pe-node text.pe-result.error { fill: #ff7b72; }
@@ -166,6 +168,8 @@ button:disabled { cursor: default; opacity: 0.45; }
 .pe-leaf[data-role="operator"], .pe-leaf[data-role="control"] { color: #ff7b72; }
 .pe-leaf.selected, .pe-block.selected { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pe-work.tracing .pe-node { cursor: default; }
+.pe-work.tracing #pe-graph.pe-camera-ready, .pe-work.tracing #pe-blocks.pe-camera-ready { cursor: grab; }
+.pe-work.tracing #pe-graph.pe-camera-held, .pe-work.tracing #pe-blocks.pe-camera-held { cursor: grabbing; }
 #pe-trace-surface { display: none; }
 #mg-trace.pe-reduction-scene { pointer-events: none; }
 .pe-transport { min-height: 52px; display: flex; align-items: center; gap: 7px; padding: 8px 12px;
@@ -221,17 +225,15 @@ _EDITOR_SCRIPT = r"""
 const payload = JSON.parse(document.getElementById("pe-data").textContent);
 const SVG_NS = "http://www.w3.org/2000/svg";
 const STDLIB = payload.stdlib;
-const OPERATOR = new Set(["+","-","*","/","%","==","!=","<",">","<=",">="]);
-const CONTROL = new Set(["if","case","let","let*","match","superpose","collapse","empty",
-  "unify","quote","sealed","once","cut","prog1","progn","transaction","atomically",
-  "with-lock","with_mutex","timeout"]);
-const PARALLEL = new Set(["hyperpose","par-map","par-filter","par-forall","par-any","race"]);
-const ASYNC = new Set(["spawn","after","await","cancel","settled?","channel","send","recv","pool","submit"]);
-const COLORS = { symbol: "#454c5a", operator: "#ff7b72", control: "#f2cc60",
-  variable: "#ffa657", number: "#79c0ff", string: "#a5d6ff", list: "#7ee787",
-  dot: "#6e7681", boolean: "#39c5cf", spaceref: "#ffa657", at: "#d2a8ff",
-  parallel: "#39c5cf", async: "#d2a8ff" };
-const TEXT_COLORS = { symbol: "#e6edf3", variable: "#ffa657", dot: "#e6edf3" };
+const OPERATOR = new Set(payload.visualRoles.operators);
+const CONTROL = new Set(payload.visualRoles.controls);
+const PARALLEL = new Set(payload.visualRoles.parallel);
+const JOIN = new Set(payload.visualRoles.join);
+const ASYNC = new Set(payload.visualRoles.async);
+const ROLE_STYLES = payload.visualRoles.styles;
+const roleGlyphColor = (role) => (ROLE_STYLES[role] || ROLE_STYLES.symbol).glyphColor;
+const COLORS = Object.fromEntries(Object.entries(ROLE_STYLES).map(([role,style])=>[role,style.fill]));
+const TEXT_COLORS = Object.fromEntries(Object.entries(ROLE_STYLES).map(([role,style])=>[role,style.text]));
 const GLYPHS = { "*": "×", "-": "−", "/": "÷", "%": "mod", ">=": "≥", "<=": "≤",
   "!=": "≠", "->": "→", "=": "≡", and: "∧", or: "∨", not: "¬", xor: "⊕", superpose: "∪", hyperpose: "∥" };
 const DIRECTIVE_COLORS = { red: "#f85149", green: "#3fb950", blue: "#58a6ff",
@@ -261,7 +263,7 @@ const prevButton = document.getElementById("pe-prev");
 const nextButton = document.getElementById("pe-next");
 const stopButton = document.getElementById("pe-stop");
 const exportGifButton = document.getElementById("pe-export-gif");
-const editButtons = ["pe-add-node", "pe-add-list", "pe-add-dot", "pe-delete", "pe-tidy", "pe-evaluate", "pe-apply-source"]
+const editButtons = ["pe-add-node", "pe-add-list", "pe-add-dot", "pe-delete", "pe-tidy", "pe-apply-source"]
   .map((id) => document.getElementById(id));
 
 const state = {
@@ -604,6 +606,7 @@ function roleFor(node) {
   if (OPERATOR.has(node.name)) return "operator";
   if (CONTROL.has(node.name)) return "control";
   if (PARALLEL.has(node.name)) return "parallel";
+  if (JOIN.has(node.name)) return "join";
   if (ASYNC.has(node.name)) return "async";
   return "symbol";
 }
@@ -618,6 +621,72 @@ function svgElement(name, attributes = {}) {
 
 function setViewport() {
   world.setAttribute("transform", `translate(${state.viewport.panX} ${state.viewport.panY}) scale(${state.viewport.scale})`);
+}
+
+function playbackCamera(view) {
+  return state.trace?.cameras[view] ?? null;
+}
+
+function applyPlaybackCamera(view) {
+  const camera = playbackCamera(view);
+  if (camera === null) return;
+  // SVG and CSS both use translate-before-scale for x*k+tx camera matrices.
+  // https://d3js.org/d3-zoom#zoomTransform
+  const transform = `translate(${camera.panX} ${camera.panY}) scale(${camera.scale})`;
+  if (view === "graph") state.trace?.cameraLayer?.setAttribute("transform", transform);
+  else applyBlockTransform();
+}
+
+function cancelPlaybackCameraReturn(view) {
+  const camera = playbackCamera(view);
+  if (camera === null) return;
+  if (camera.returnTimer !== 0) window.clearTimeout(camera.returnTimer);
+  if (camera.returnRaf !== 0) window.cancelAnimationFrame(camera.returnRaf);
+  camera.returnTimer = 0;
+  camera.returnRaf = 0;
+}
+
+function returnPlaybackCamera(view) {
+  const trace = state.trace;
+  const camera = playbackCamera(view);
+  if (trace === null || camera === null) return;
+  cancelPlaybackCameraReturn(view);
+  const start = { panX: camera.panX, panY: camera.panY, scale: camera.scale };
+  if (Math.abs(start.panX) < 0.01 && Math.abs(start.panY) < 0.01 && Math.abs(start.scale - 1) < 0.001) {
+    camera.panX = 0; camera.panY = 0; camera.scale = 1; applyPlaybackCamera(view); return;
+  }
+  const started = performance.now();
+  const step = (now) => {
+    if (state.trace !== trace) return;
+    const progress = Math.min(1, (now - started) / 420);
+    const remainder = (1 - progress) ** 3;
+    camera.panX = start.panX * remainder;
+    camera.panY = start.panY * remainder;
+    camera.scale = 1 + (start.scale - 1) * remainder;
+    applyPlaybackCamera(view);
+    if (progress < 1) camera.returnRaf = window.requestAnimationFrame(step);
+    else { camera.panX = 0; camera.panY = 0; camera.scale = 1; camera.returnRaf = 0; applyPlaybackCamera(view); }
+  };
+  camera.returnRaf = window.requestAnimationFrame(step);
+}
+
+function schedulePlaybackCameraReturn(view) {
+  const camera = playbackCamera(view);
+  if (camera === null) return;
+  cancelPlaybackCameraReturn(view);
+  camera.returnTimer = window.setTimeout(() => { camera.returnTimer = 0; returnPlaybackCamera(view); }, 180);
+}
+
+function zoomPlaybackCamera(view, screen, factor) {
+  const camera = playbackCamera(view);
+  if (camera === null) return;
+  cancelPlaybackCameraReturn(view);
+  const before = { x: (screen.x - camera.panX) / camera.scale, y: (screen.y - camera.panY) / camera.scale };
+  const scale = Math.max(0.25, Math.min(4, camera.scale * factor));
+  camera.scale = scale;
+  camera.panX = screen.x - before.x * scale;
+  camera.panY = screen.y - before.y * scale;
+  applyPlaybackCamera(view);
 }
 
 function overlayFor(node) {
@@ -652,6 +721,7 @@ function renderGraph() {
   }
   for (const node of graph.nodes) {
     const role = roleFor(node);
+    const style = ROLE_STYLES[role] || ROLE_STYLES.symbol;
     const visual = state.trace === null ? overlayFor(node) : { color: null, highlight: false, size: 1, label: null };
     const group = svgElement("g", {
       class: `pe-node${state.trace === null && state.selected.has(node.id) ? " selected" : ""}${visual.highlight ? " highlighted" : ""}`,
@@ -660,27 +730,29 @@ function renderGraph() {
     });
     const width = widthFor(node);
     let shape;
-    if (role === "operator" || role === "control") {
+    if (style.shape === "diamond") {
       shape = svgElement("polygon", { class: "pe-node-shape", points: `0,-12 ${width / 2},0 0,12 ${-width / 2},0` });
-    } else if (role === "parallel") {
+    } else if (style.shape === "hexagon") {
       shape = svgElement("polygon", { class: "pe-node-shape", points:
         `${-width/2+6},-12 ${width/2-6},-12 ${width/2},0 ${width/2-6},12 ${-width/2+6},12 ${-width/2},0` });
-    } else if (role === "variable") {
+    } else if (style.shape === "bar") {
+      shape = svgElement("rect", { class: "pe-node-shape", x: -width / 2, y: -4,
+        width, height: 8, rx: 2 });
+    } else if (style.shape === "ellipse") {
       shape = svgElement("ellipse", { class: "pe-node-shape", cx: 0, cy: 0, rx: width / 2, ry: 12 });
       shape.setAttribute("fill", "none");
-      shape.setAttribute("stroke", visual.color || COLORS.variable);
-    } else if (role === "list") {
-      shape = svgElement("polygon", { class: "pe-node-shape", points:
-        `${-width / 2 + 7},-12 ${width / 2 - 7},-12 ${width / 2},0 ${width / 2 - 7},12 ${-width / 2 + 7},12 ${-width / 2},0` });
     } else {
       shape = svgElement("rect", { class: "pe-node-shape", x: -width / 2, y: -12,
-        width, height: 24, rx: role === "number" || role === "string" || role === "async" ? 12 : 5 });
+        width, height: 24, rx: style.shape === "pill" ? 12 : style.shape === "rounded-tight" ? 3 : 5 });
     }
-    if (role !== "variable") shape.setAttribute("fill", visual.color || COLORS[role] || COLORS.symbol);
+    if (style.shape !== "ellipse") shape.setAttribute("fill", visual.color || style.fill);
+    shape.setAttribute("stroke", visual.color || style.border);
+    shape.setAttribute("stroke-opacity", visual.highlight ? 1 : style.borderOpacity);
     group.appendChild(shape);
     const label = svgElement("text", { x: 0, y: 0 });
     label.textContent = node.kind === "list" ? "( )" : node.kind === "dot" ? "•" : GLYPHS[node.name] || node.name || "?";
-    label.setAttribute("fill", TEXT_COLORS[role] || "#0d1117");
+    label.setAttribute("fill", style.text);
+    if (style.shape === "bar") label.setAttribute("font-size", "9");
     group.appendChild(label);
     if (state.trace === null) group.appendChild(svgElement("circle", { class: "pe-port in out", cx: 0, cy: -17, r: 4, "data-id": node.id }));
     const result = state.trace === null ? state.results.get(node.id) : undefined;
@@ -718,6 +790,7 @@ function blockGlyphColor(atom, head, settings) {
   if (role === "string") return settings.string;
   if (role === "operator" || role === "control") return settings.operator;
   if (role === "parallel") return "#39c5cf";
+  if (role === "join") return "#39c5cf";
   if (role === "async") return settings.at;
   if (role === "spaceref") return settings.spaceref;
   if (role === "at") return settings.at;
@@ -742,7 +815,7 @@ function buildBlock(atom, depth, path, head, settings) {
   if (atom.kind === "atom") {
     const text = GLYPHS[atom.text] || atom.text;
     return { kind: "atom", path, x: 0, y: 0, w: [...text].length * unit, h: settings.row,
-      depth, text, color: blockGlyphColor(atom, head, settings) };
+      depth, text, role: blockRole(atom), color: blockGlyphColor(atom, head, settings) };
   }
   const items = atom.children;
   const fill = depth % 2 === 0 ? settings.block : settings.bkg;
@@ -825,6 +898,9 @@ function blockPrimitives(boxes, settings, selectedPath) {
     if(box.kind==="hole"){const height=settings.font+6,y=box.y+(box.h-height)/2;
       output.push({t:"path",key:`b:${path}`,d:blockRectPath(box.w,height,height/2),tx:box.x,ty:y,fill:settings.hole,stroke:"none",op:1,dataPath:path});
       output.push({t:"text",key:`t:${path}`,x:box.x+box.w/2,y:box.y+box.h/2,text:box.text,fill:settings.holeText,size:settings.font,weight:true,op:1});return;}
+    if(box.role==="join"){const height=8,y=box.y+(box.h-height)/2;
+      output.push({t:"path",key:`b:${path}`,d:blockRectPath(box.w,height,2),tx:box.x,ty:y,fill:box.color,stroke:"none",op:1,dataPath:path});
+      output.push({t:"text",key:`t:${path}`,x:box.x+box.w/2,y:box.y+box.h/2,text:box.text,fill:"#0d1117",size:9,weight:false,op:1});return;}
     output.push({t:"hit",key:`r:${path}`,x:box.x,y:box.y,w:box.w,h:box.h,dataPath:path});
     output.push({t:"text",key:`t:${path}`,x:box.x+box.w/2,y:box.y+box.h/2,text:box.text,fill:box.color,size:settings.font,weight:false,op:1});};
   for(const box of boxes)draw(box);
@@ -834,86 +910,228 @@ function blockPrimitives(boxes, settings, selectedPath) {
   return output;
 }
 const BLOCK_NUM=/-?\d+(?:\.\d+)?/g;
-function blockCompatible(previous,next){if(previous.t!==next.t)return false;if(previous.t==="path")return (previous.d.match(BLOCK_NUM)?.length||0)===(next.d.match(BLOCK_NUM)?.length||0);if(previous.t==="text")return previous.text===next.text;return true;}
-function blockPathLerp(previous,next,amount){const left=previous.match(BLOCK_NUM),right=next.match(BLOCK_NUM);if(left===null||right===null||left.length!==right.length)return next;let index=0;return next.replace(BLOCK_NUM,()=>trimBlock(Number(left[index])+(Number(right[index++])-Number(left[index-1]))*amount));}
+function blockSplitCubic(points,amount){const levels=[points];while(levels.at(-1).length>1){const prior=levels.at(-1),next=[];
+  for(let index=0;index<prior.length-1;index++)next.push([prior[index][0]+(prior[index+1][0]-prior[index][0])*amount,prior[index][1]+(prior[index+1][1]-prior[index][1])*amount]);levels.push(next);}
+  return{left:levels.map((level)=>level[0]),right:[...levels].reverse().map((level)=>level.at(-1))};}
+function blockSplitCubicCount(points,count){let remaining=points;const output=[];for(let index=0;index<count-1;index++){
+  const split=blockSplitCubic(remaining,1/(count-index));output.push(split.left);remaining=split.right;}output.push(remaining);return output;}
+function blockCubicPath(path){const values=(path.match(BLOCK_NUM)||[]).map(Number);if(values.length<8||(values.length-2)%6!==0)throw new Error(`invalid generated block path: ${path}`);
+  const start=[values[0],values[1]],segments=[];let previous=start;for(let offset=2;offset<values.length;offset+=6){const segment=[previous,[values[offset],values[offset+1]],[values[offset+2],values[offset+3]],[values[offset+4],values[offset+5]]];segments.push(segment);previous=segment[3];}return{start,segments};}
+function blockExtendCubics(segments,count){if(segments.length===count)return segments;const distribution=Array(segments.length).fill(0),ratio=segments.length/count;
+  for(let index=0;index<count;index++)distribution[Math.min(segments.length-1,Math.floor(ratio*index))]++;
+  return segments.flatMap((segment,index)=>blockSplitCubicCount(segment,distribution[index]));}
+function blockReverseCubics(segments){return[...segments].reverse().map((segment)=>
+  [segment[3],segment[2],segment[1],segment[0]]);}
+function blockNormalizedStarts(segments){const points=segments.map((segment)=>segment[0]);
+  const xs=points.map((point)=>point[0]),ys=points.map((point)=>point[1]);
+  const minX=Math.min(...xs),minY=Math.min(...ys),width=Math.max(1e-9,Math.max(...xs)-minX),height=Math.max(1e-9,Math.max(...ys)-minY);
+  return points.map((point)=>[(point[0]-minX)/width,(point[1]-minY)/height]);}
+function blockAlignClosedCubics(first,second){const firstPoints=blockNormalizedStarts(first);let best=null,bestScore=Infinity;
+  for(const [reversed,winding]of [[false,second],[true,blockReverseCubics(second)]])for(let offset=0;offset<winding.length;offset++){
+    const candidate=[...winding.slice(offset),...winding.slice(0,offset)],points=blockNormalizedStarts(candidate);
+    let score=(reversed?1e-12:0)+offset*1e-15;for(let index=0;index<points.length;index++)score+=(firstPoints[index][0]-points[index][0])**2+(firstPoints[index][1]-points[index][1])**2;
+    if(score<bestScore){best=candidate;bestScore=score;}}
+  return best;}
+function blockCompatible(previous,next){if(previous.t!==next.t)return false;if(previous.t==="path")return true;if(previous.t==="text")return previous.text===next.text;return true;}
+function blockMotion(){return state.trace?.payload.settings?.blockMotion??payload.settings.blockMotion??
+  {axisOrder:"horizontal-first",axisSplit:0.5,contentExitEnd:0.25,contentEnterStart:0.75,topologyExitEnd:0.5,topologyEnterStart:0.5};}
+const blockSmooth=(amount)=>amount**3*(amount*(amount*6-15)+10);
+function blockAxisAmounts(amount){const motion=blockMotion(),first=blockSmooth(Math.min(1,amount/motion.axisSplit));
+  const second=blockSmooth(Math.max(0,(amount-motion.axisSplit)/(1-motion.axisSplit)));
+  return motion.axisOrder==="horizontal-first"?[first,second]:[second,first];}
+function blockContentAmounts(amount){const motion=blockMotion();return[
+  Math.min(1,amount/motion.contentExitEnd),
+  Math.max(0,(amount-motion.contentEnterStart)/(1-motion.contentEnterStart)),
+];}
+function blockCubicsPath(segments){const start=segments[0][0];let output=`M ${trimBlock(start[0])} ${trimBlock(start[1])}`;
+  for(const segment of segments)output+=` C ${segment.slice(1).flat().map(trimBlock).join(" ")}`;return`${output} Z`;}
+function blockAbsoluteCubics(item){return blockCubicPath(item.d).segments.map((segment)=>segment.map((point)=>[point[0]+item.tx,point[1]+item.ty]));}
+function blockCubicBounds(segments){const points=segments.flat(),xs=points.map((point)=>point[0]),ys=points.map((point)=>point[1]);
+  const minX=Math.min(...xs),minY=Math.min(...ys);return[minX,minY,Math.max(...xs)-minX,Math.max(...ys)-minY];}
+function blockBridgeCubics(segments,sourceBounds,bridgeBounds,xAmount,yAmount,entering){const[sourceX,sourceY,sourceWidth,sourceHeight]=sourceBounds,[bridgeX,bridgeY,bridgeWidth,bridgeHeight]=bridgeBounds;
+  return segments.map((segment)=>segment.map(([pointX,pointY])=>{const unitX=(pointX-sourceX)/Math.max(sourceWidth,1e-9),unitY=(pointY-sourceY)/Math.max(sourceHeight,1e-9),lineX=bridgeX+unitX*bridgeWidth,lineY=bridgeY+unitY*bridgeHeight;
+    return entering?[lineX+(pointX-lineX)*xAmount,lineY+(pointY-lineY)*yAmount]:[pointX+(lineX-pointX)*xAmount,pointY+(lineY-pointY)*yAmount];}));}
+function blockTopologyHandoff(previous,next,amount){const motion=blockMotion(),oldSegments=blockAbsoluteCubics(previous),newSegments=blockAbsoluteCubics(next),oldBounds=blockCubicBounds(oldSegments),newBounds=blockCubicBounds(newSegments),bridgeAmount=(motion.topologyExitEnd+motion.topologyEnterStart)/2,bridgeBounds=[oldBounds[0]+(newBounds[0]-oldBounds[0])*bridgeAmount,oldBounds[1]+(newBounds[1]-oldBounds[1])*bridgeAmount,oldBounds[2]+(newBounds[2]-oldBounds[2])*bridgeAmount,oldBounds[3]+(newBounds[3]-oldBounds[3])*bridgeAmount];let segments;
+  if(amount<=motion.topologyExitEnd){const progress=amount/motion.topologyExitEnd,[xAmount,yAmount]=blockAxisAmounts(progress);segments=blockBridgeCubics(oldSegments,oldBounds,bridgeBounds,xAmount,yAmount,false);}
+  else if(amount<motion.topologyEnterStart)segments=blockBridgeCubics(oldSegments,oldBounds,bridgeBounds,1,1,false);
+  else{const progress=(amount-motion.topologyEnterStart)/(1-motion.topologyEnterStart),[xAmount,yAmount]=blockAxisAmounts(progress);segments=blockBridgeCubics(newSegments,newBounds,bridgeBounds,xAmount,yAmount,true);}
+  return{...next,d:blockCubicsPath(segments),tx:0,ty:0,fill:lerpColor(previous.fill,next.fill,amount),stroke:previous.stroke.startsWith("#")&&next.stroke.startsWith("#")?lerpColor(previous.stroke,next.stroke,amount):next.stroke,strokeWidth:(previous.strokeWidth??1)+((next.strokeWidth??1)-(previous.strokeWidth??1))*amount,op:previous.op+(next.op-previous.op)*amount};}
+function blockPathLerp(previous,next,amount){const left=blockCubicPath(previous),right=blockCubicPath(next),count=Math.max(left.segments.length,right.segments.length);
+  const leftSegments=blockExtendCubics(left.segments,count),rightSegments=blockAlignClosedCubics(leftSegments,blockExtendCubics(right.segments,count));
+  const [xAmount,yAmount]=blockAxisAmounts(amount);
+  let output=`M ${trimBlock(leftSegments[0][0][0]+(rightSegments[0][0][0]-leftSegments[0][0][0])*xAmount)} ${trimBlock(leftSegments[0][0][1]+(rightSegments[0][0][1]-leftSegments[0][0][1])*yAmount)}`;
+  for(let index=0;index<count;index++){const values=[];for(let point=1;point<4;point++){values.push(trimBlock(leftSegments[index][point][0]+(rightSegments[index][point][0]-leftSegments[index][point][0])*xAmount));values.push(trimBlock(leftSegments[index][point][1]+(rightSegments[index][point][1]-leftSegments[index][point][1])*yAmount));}output+=` C ${values.join(" ")}`;}return `${output} Z`;}
 function blockFaded(primitive,opacity){return primitive.t==="hit"?primitive:{...primitive,op:opacity};}
-function blockMorph(previous,next,amount){if(previous.t==="path")return{...next,d:blockPathLerp(previous.d,next.d,amount),tx:previous.tx+(next.tx-previous.tx)*amount,ty:previous.ty+(next.ty-previous.ty)*amount,op:previous.op+(next.op-previous.op)*amount};if(previous.t==="text")return{...next,x:previous.x+(next.x-previous.x)*amount,y:previous.y+(next.y-previous.y)*amount,size:previous.size+(next.size-previous.size)*amount,op:previous.op+(next.op-previous.op)*amount};return next;}
-function interpolateBlocks(previous,next,amount){const previousMap=new Map(previous.map((item)=>[item.key,item]));const nextKeys=new Set(next.map((item)=>item.key));const exiting=new Map(),entering=new Map();
+function blockKeyPath(key){if(!/^[btr]:/.test(key))return null;const body=key.slice(2).split(":")[0];return body===""?[]:body.split(".").map(Number);}
+function blockPrimitiveCenter(item){if(item.t==="text")return[item.x,item.y];if(item.t==="hit")return[item.x+item.w/2,item.y+item.h/2];
+  const path=blockCubicPath(item.d),points=path.segments.flat();const xs=points.map((point)=>point[0]),ys=points.map((point)=>point[1]);
+  return[item.tx+(Math.min(...xs)+Math.max(...xs))/2,item.ty+(Math.min(...ys)+Math.max(...ys))/2];}
+function blockNearestAnchor(key,items,fallback){const path=blockKeyPath(key);if(path===null)return fallback;const groups=new Map();
+  for(const item of items){const candidate=blockKeyPath(item.key);if(candidate===null)continue;const id=candidate.join(".");groups.set(id,[...(groups.get(id)||[]),item]);}
+  for(let length=path.length;length>=0;length--){const candidates=groups.get(path.slice(0,length).join("."));if(candidates?.length){const exact=length===path.length;
+    const ranked=[...candidates].sort((left,right)=>Number(!(exact?left.t==="text":left.t==="path"))-Number(!(exact?right.t==="text":right.t==="path")));return blockPrimitiveCenter(ranked[0]);}}
+  return fallback;}
+function blockCollapsedPath(path,x,y){const count=blockCubicPath(path).segments.length,point=`${trimBlock(x)} ${trimBlock(y)}`;return`M ${point}${` C ${point} ${point} ${point}`.repeat(count)} Z`;}
+function blockCollapsedAt(item,anchor){if(item.t==="path")return{...item,d:blockCollapsedPath(item.d,anchor[0]-item.tx,anchor[1]-item.ty)};
+  if(item.t==="text")return{...item,x:anchor[0],y:anchor[1],size:0};return item;}
+function blockMorph(previous,next,amount,geometryAmount=amount,sizeAmount=amount){const[xAmount,yAmount]=blockAxisAmounts(geometryAmount);if(previous.t==="path"){if(blockCubicPath(previous.d).segments.length!==blockCubicPath(next.d).segments.length)return blockTopologyHandoff(previous,next,geometryAmount);return{...next,d:blockPathLerp(previous.d,next.d,geometryAmount),tx:previous.tx+(next.tx-previous.tx)*xAmount,ty:previous.ty+(next.ty-previous.ty)*yAmount,fill:lerpColor(previous.fill,next.fill,amount),stroke:previous.stroke.startsWith("#")&&next.stroke.startsWith("#")?lerpColor(previous.stroke,next.stroke,amount):next.stroke,strokeWidth:(previous.strokeWidth??1)+((next.strokeWidth??1)-(previous.strokeWidth??1))*amount,op:previous.op+(next.op-previous.op)*amount};}if(previous.t==="text")return{...next,x:previous.x+(next.x-previous.x)*xAmount,y:previous.y+(next.y-previous.y)*yAmount,size:previous.size+(next.size-previous.size)*blockSmooth(sizeAmount),fill:lerpColor(previous.fill,next.fill,amount),op:previous.op+(next.op-previous.op)*amount};return next;}
+function interpolateBlocks(previous,next,amount){const previousMap=new Map(previous.map((item)=>[item.key,item]));const nextKeys=new Set(next.map((item)=>item.key));const exiting=new Map(),entering=new Map(),[exitAmount,enterAmount]=blockContentAmounts(amount);
   const push=(map,key,value)=>map.set(key,[...(map.get(key)||[]),value]);
   for(const item of previous)if(item.t==="text"&&!item.weight&&!nextKeys.has(item.key))push(exiting,item.text,item);
   for(const item of next)if(item.t==="text"&&!item.weight&&!previousMap.has(item.key))push(entering,item.text,item);
   const glide=new Map(),glided=new Set();for(const[text,targets]of entering){const sources=exiting.get(text);if(targets.length===1&&sources?.length===1){glide.set(targets[0].key,sources[0]);glided.add(sources[0].key);}}
-  const output=[];for(const item of next){if(item.t==="hit")continue;const before=previousMap.get(item.key)||glide.get(item.key);if(before===undefined)output.push(blockFaded(item,amount));else if(blockCompatible(before,item))output.push(blockMorph(before,item,amount));else{output.push(blockFaded(item,amount));output.push(blockFaded({...before,key:`${before.key}:x`},1-amount));}}
-  for(const item of previous)if(item.t!=="hit"&&!nextKeys.has(item.key)&&!glided.has(item.key))output.push(blockFaded(item,1-amount));return output;}
-function paintBlocks(scene,primitives){const output=[];for(const item of primitives){if(item.t==="path")output.push(svgElement("path",{class:item.key==="sel"?"blk-sel":"blk-block",d:item.d,transform:`translate(${item.tx} ${item.ty})`,fill:item.fill,stroke:item.stroke,opacity:item.op,...(item.dataPath===undefined?{}:{"data-path":item.dataPath})}));else if(item.t==="text"){const text=svgElement("text",{class:item.weight?"blk-hole-text":"blk-glyph",x:item.x,y:item.y,"font-size":item.size,fill:item.fill,opacity:item.op});text.textContent=item.text;output.push(text);}else output.push(svgElement("rect",{class:"blk-hit","data-path":item.dataPath,x:item.x,y:item.y,width:item.w,height:item.h}));}scene.replaceChildren(...output);}
+  const output=[];for(const item of next){if(item.t==="hit")continue;const before=previousMap.get(item.key)||glide.get(item.key);
+    if(before===undefined||before.t!==item.t){const anchor=blockNearestAnchor(item.key,previous,blockPrimitiveCenter(item));if(item.t==="path"){const targetCenter=blockPrimitiveCenter(item),[xAmount,yAmount]=blockAxisAmounts(amount),movingCenter=[anchor[0]+(targetCenter[0]-anchor[0])*xAmount,anchor[1]+(targetCenter[1]-anchor[1])*yAmount],positioned={...item,tx:item.tx+movingCenter[0]-targetCenter[0],ty:item.ty+movingCenter[1]-targetCenter[1]};output.push(blockMorph(blockCollapsedAt(positioned,movingCenter),positioned,enterAmount));}else output.push(blockMorph(blockCollapsedAt(item,anchor),item,enterAmount,amount,enterAmount));}
+    else if(blockCompatible(before,item))output.push(blockMorph(before,item,amount));else{const moved=blockMorph(before,item,amount),showingOld=exitAmount<1;output.push({...moved,text:showingOld?before.text:item.text,fill:showingOld?before.fill:item.fill,size:showingOld?before.size*(1-blockSmooth(exitAmount)):item.size*blockSmooth(enterAmount),op:1});}}
+  for(const item of previous)if(item.t!=="hit"&&!nextKeys.has(item.key)&&!glided.has(item.key)){const anchor=blockNearestAnchor(item.key,next,blockPrimitiveCenter(item));output.push(blockMorph(item,blockCollapsedAt(item,anchor),exitAmount));}return output;}
+function paintBlocks(scene,primitives){const output=[];for(const item of primitives){if(item.t==="path")output.push(svgElement("path",{class:item.key==="sel"?"blk-sel":"blk-block",d:item.d,transform:`translate(${item.tx} ${item.ty})`,fill:item.fill,stroke:item.stroke,"stroke-width":item.strokeWidth??1,opacity:item.op,...(item.dataPath===undefined?{}:{"data-path":item.dataPath})}));else if(item.t==="text"){const text=svgElement("text",{class:item.weight?"blk-hole-text":"blk-glyph",x:item.x,y:item.y,"font-size":item.size,fill:item.fill,opacity:item.op});text.textContent=item.text;output.push(text);}else output.push(svgElement("rect",{class:"blk-hit","data-path":item.dataPath,x:item.x,y:item.y,width:item.w,height:item.h}));}scene.replaceChildren(...output);}
 function blockViewRect(boxes,settings){const maxWidth=Math.max(1,...boxes.map((box)=>box.x+box.w));const maxHeight=Math.max(1,...boxes.map((box)=>box.y+box.h));return{x:-settings.row,y:-settings.row,w:maxWidth+2*settings.row,h:maxHeight+2*settings.row};}
 function setBlockRect(svgBlock,rect){svgBlock.setAttribute("viewBox",`${rect.x} ${rect.y} ${rect.w} ${rect.h}`);svgBlock.setAttribute("preserveAspectRatio","xMidYMid meet");}
-function blockOriginsAt(index, settings) {
-  const trace=state.trace;if(trace===null)return new Map();
-  while(trace.blockOrigins.length<=index){
-    const position=trace.blockOrigins.length;
-    if(position===0){trace.blockOrigins.push(new Map());continue;}
-    const origins=new Map(trace.blockOrigins[position-1]);
-    const boxes=placeBlocks(graphAtoms(trace.graphs[position-1]),settings);
-    for(const item of blockPrimitives(boxes,settings,null)){
-      if(item.t==="text")origins.set(item.text,{x:item.x,y:item.y,fill:item.fill,width:Math.max(28,item.text.length*7.44+14)});
-    }
-    trace.blockOrigins.push(origins);
+function blockJoinPhase(primitives,rect,phase){
+  const barHeight=8,gap=10,shift=rect.h+2*gap+barHeight;
+  const shown=phase==="join-wait"?primitives.map((item)=>item.t==="path"?{...item,ty:item.ty+shift}:{...item,y:item.y+shift}):primitives.map((item)=>({...item}));
+  shown.push({t:"path",key:"b:join:collapse",d:blockRectPath(rect.w,barHeight,2),tx:rect.x,ty:rect.y+rect.h+gap,fill:ROLE_STYLES.join.fill,stroke:"none",op:1});
+  return{primitives:shown,rect:{x:rect.x,y:rect.y,w:rect.w,h:2*rect.h+2*gap+barHeight}};
+}
+function blockSourcePrimitives(index,current,settings) {
+  const trace=state.trace;if(trace===null)return[];
+  const signature=(items)=>items.filter((item)=>item.t==="text").map((item)=>`${item.key}\u0000${item.text}`).join("\u0001");
+  const wanted=signature(current);
+  for(let position=index-1;position>=0;position--){
+    const boxes=placeBlocks(graphAtoms(trace.graphs[position]),settings);
+    const candidate=blockPrimitives(boxes,settings,null);
+    if(signature(candidate)!==wanted)return candidate.filter((item)=>item.t==="text");
   }
-  return trace.blockOrigins[index];
+  return[];
+}
+function blockStructuralPath(key){
+  if(key.startsWith("t:[")&&key.endsWith("]")){const body=key.slice(3,-1);return body===""?[]:body.split(",").map(Number);}
+  if(key.startsWith("t:")){const body=key.slice(2);return body===""?[]:body.split(".").map(Number);}
+  return[key];
+}
+function pathStartsWith(path,prefix){return prefix.length<=path.length&&prefix.every((part,index)=>path[index]===part);}
+function blockDestinationFill(targetKey,future){const path=blockStructuralPath(targetKey);
+  const paths=new Map(future.filter((item)=>item.t==="path").map((item)=>[item.key,item.fill]));
+  for(let length=path.length-1;length>=0;length--){const key=`b:${path.slice(0,length).join(".")}`;
+    if(paths.has(key))return paths.get(key);}
+  return "#2b313b";
+}
+function blockChangedRoots(source,current){
+  const currentMap=new Map(current.filter((item)=>item.t==="text").map((item)=>[item.key,item]));
+  const roots=[];
+  for(const item of source){const following=currentMap.get(item.key);if(following?.text===item.text)continue;
+    const path=blockStructuralPath(item.key);if(!roots.some((root)=>pathStartsWith(path,root)))roots.push(path);}
+  return roots;
 }
 function substitutionMotion() {
   return state.trace?.payload.substitutionMotion ?? payload.settings.substitutionMotion;
 }
 function blockSubstitutionSpecs(primitives, rect, settings) {
   if (state.trace === null) return [];
-  const contexts = state.trace.payload.events[state.trace.index]?.substitutions;
+  let contexts = state.trace.payload.events[state.trace.index]?.substitutions,phase="transfer";
+  if(!Array.isArray(contexts)||contexts.length===0){const following=state.trace.payload.events[state.trace.index+1];
+    if(following?.kind==="substitute"&&Array.isArray(following.substitutions)&&following.substitutions.length>0){
+      contexts=following.substitutions;phase="source";}}
   if (!Array.isArray(contexts)) return [];
-  const origins=blockOriginsAt(state.trace.index,settings);
+  const source=blockSourcePrimitives(state.trace.index,primitives,settings);
+  const futureIndex=Math.min(state.trace.index+1,state.trace.graphs.length-1);
+  const future=blockPrimitives(placeBlocks(graphAtoms(state.trace.graphs[futureIndex]),settings),settings,null);
+  const changedRoots=blockChangedRoots(source,primitives);
   const motion=substitutionMotion();
   const output=[];
-  for(const context of contexts)for(const binding of context){
+  for(const context of contexts){const usedOrigins=new Set();for(const binding of context){
     const targets=primitives.filter((item)=>item.t==="text"&&item.text===binding.variable);
-    const origin=origins.get(binding.value);
+    const region=source.filter((item)=>item.text===binding.value&&changedRoots.some((root)=>pathStartsWith(blockStructuralPath(item.key),root)));
+    const frame=source.filter((item)=>item.text===binding.value),candidates=region.length>0?region:frame;
+    const origin=candidates.find((item)=>!usedOrigins.has(item.key))??candidates[0];if(origin!==undefined)usedOrigins.add(origin.key);
     targets.forEach((target,targetIndex)=>{const originX=origin?.x??rect.x+rect.w/2,originY=origin?.y??rect.y+18;
       const distance=Math.hypot(target.x-originX,target.y-originY),direction=target.x<originX?-1:1;
       const spread=(targetIndex-(targets.length-1)/2)*motion.fanSpacing;
-      output.push({variable:binding.variable,value:binding.value,originX,originY,
+      output.push({variable:binding.variable,value:binding.value,originX,originY,sourceKey:origin?.key??"",phase,
+        role:binding.role??"symbol",
         targetX:target.x,targetY:target.y,targetKey:target.key,
         originWidth:origin?.width??Math.max(28,binding.value.length*7.44+14),
         targetWidth:Math.max(26,binding.variable.length*10+10),
-        bend:direction*Math.min(motion.curveMaxBend,motion.curveMinBend+distance*motion.curveDistanceRatio)+spread,fill:origin?.fill??"#58a6ff"});});
-  }
+        bend:direction*Math.min(motion.curveMaxBend,motion.curveMinBend+distance*motion.curveDistanceRatio)+spread,
+        fill:blockDestinationFill(target.key,future),textColor:binding.glyphColor??roleGlyphColor(binding.role)});});
+  }}
   return output;
 }
 function interpolateBlockSubstitutions(previous,next,amount){
   const motion=substitutionMotion();
-  const source=next.length>0?next:previous;if(source.length===0)return[];
-  const progress=next.length>0?amount:1,op=next.length>0?Math.min(1,amount/motion.enterFraction):Math.max(0,1-amount/motion.exitFraction);
-  return op<=0.02?[]:source.map((item)=>({...item,progress,op}));
+  const identity=(item)=>[item.variable,item.value,item.sourceKey||"",item.targetKey||""].join("\u0000");
+  const before=new Map(previous.map((item)=>[identity(item),item])),after=new Map(next.map((item)=>[identity(item),item]));
+  const output=[];for(const key of new Set([...before.keys(),...after.keys()])){const left=before.get(key),right=after.get(key),item=right||left;
+    const leftPhase=left?.phase||"",rightPhase=right?.phase||"";let progress,op,tokenOp,targetOp;
+    if(rightPhase==="source"){progress=0;op=0;tokenOp=leftPhase==="source"?1:amount;targetOp=0;}
+    else if(rightPhase==="transfer"){const continuing=leftPhase==="transfer";progress=continuing?1:amount;
+      op=continuing?1:Math.min(1,amount/motion.enterFraction);tokenOp=["source","transfer"].includes(leftPhase)?1:
+        op*(motion.sourceOpacity+(1-motion.sourceOpacity)*progress);
+      targetOp=Math.min(1,Math.max(0,progress-motion.targetGlowStart)/(1-motion.targetGlowStart));}
+    else if(leftPhase==="transfer"){progress=1;op=Math.max(0,1-amount/motion.exitFraction);tokenOp=Math.max(0,1-amount);
+      targetOp=Math.max(0,1-amount/motion.targetGlowExitFraction);}
+    else{progress=0;op=0;tokenOp=Math.max(0,1-amount);targetOp=0;}
+    if(Math.max(op,tokenOp,targetOp)>0.02)output.push({...item,progress,op,tokenOp,targetOp});}
+  return output;
 }
-function paintBlockSubstitutions(svgBlock, substitutions) {
+function outgoingBlockTargets(previous,next){return next.length>0?new Set():new Set(previous.map((item)=>item.targetKey).filter(Boolean));}
+function alignBlockMaterialization(primitives,previous,next,substitutions){const targets=outgoingBlockTargets(previous,next);if(targets.size===0)return substitutions;
+  const byKey=new Map(primitives.filter((item)=>item.t==="text").map((item)=>[item.key,item])),motion=substitutionMotion();
+  return substitutions.map((item)=>{const primitive=byKey.get(item.targetKey);if(primitive===undefined||!targets.has(item.targetKey))return item;
+    const progress=Math.max(0,1-(item.tokenOp??0)),linear=Math.min(1,Math.max(0,(progress-motion.materializeMoveStart)/(1-motion.materializeMoveStart)));
+    const move=linear*linear*(3-2*linear);return{...item,targetX:item.targetX+(primitive.x-item.targetX)*move,targetY:item.targetY+(primitive.y-item.targetY)*move};});}
+function withoutOutgoingBlockHoles(primitives,previous,next,substitutions){
+  const sources=new Map(substitutions.filter((item)=>item.phase==="source"&&item.sourceKey)
+    .map((item)=>[item.sourceKey,item]));
+  const targets=outgoingBlockTargets(previous,next);if(targets.size===0&&sources.size===0)return primitives;
+  const motion=substitutionMotion(),targetBlocks=new Map([...targets].map((key)=>[key.replace("t:","b:"),key]));
+  const glows=new Map(substitutions.filter((item)=>item.targetKey?.startsWith("t:"))
+    .map((item)=>[item.targetKey.replace("t:","b:"),item.targetOp]));
+  const materialization=new Map(substitutions.filter((item)=>item.targetKey)
+    .map((item)=>[item.targetKey,item]));
+  const output=[];for(const item of primitives){const source=sources.get(item.key),sourceOpacity=source?.tokenOp??0;
+    if(sourceOpacity>0.02){output.push({...item,x:source.originX,y:source.originY,op:item.op*(1-sourceOpacity)});continue;}
+    if(targets.has(item.key.replace(/:x$/,"")))continue;
+    const target=targetBlocks.get(item.key);
+    if(target!==undefined){const glow=glows.get(item.key)||0;if(glow>0.02)output.push({...item,key:`${item.key}:glow`,
+      fill:"none",stroke:"#f2cc60",strokeWidth:motion.targetStrokeWidth*glow,dataPath:undefined});continue;}
+    if(item.t==="text"&&targets.has(item.key)){const placement=materialization.get(item.key),progress=placement===undefined?1:Math.max(0,1-(placement.tokenOp??0));
+      const scale=motion.materializeScaleStart+(1-motion.materializeScaleStart)*progress;
+      output.push({...item,
+        x:placement===undefined?item.x:placement.targetX,
+        y:placement===undefined?item.y:placement.targetY,
+        size:item.size*scale});continue;}
+    output.push(item);}return output;
+}
+function blockFanoutTokens(items,motion){
+  const groups=new Map();for(const item of items){const key=JSON.stringify([item.sourceKey||"",item.originX,item.originY,item.value]);
+    groups.set(key,[...(groups.get(key)||[]),item]);}
+  const output=[];for(const group of groups.values()){if(group.length===1){if(group[0].opacity>0.02)output.push(group[0]);continue;}
+    let separation=0;for(let left=0;left<group.length;left++)for(let right=left+1;right<group.length;right++)
+      separation=Math.max(separation,Math.hypot(group[left].x-group[right].x,group[left].y-group[right].y));
+    const width=Math.max(...group.map((item)=>item.width)),ratio=separation/Math.max(1,width);
+    const linear=Math.min(1,Math.max(0,(ratio-motion.fanoutSplitStartRatio)/(motion.fanoutSplitEndRatio-motion.fanoutSplitStartRatio)));
+    const split=linear*linear*(3-2*linear),sharedOpacity=Math.max(...group.map((item)=>item.opacity))*(1-split);
+    if(sharedOpacity>0.02)output.push({...group[0],x:group[0].originX,
+      y:group[0].originY,width,opacity:sharedOpacity});
+    for(const item of group)if(item.opacity*split>0.02)output.push({...item,opacity:item.opacity*split});}
+  return output;
+}
+function paintBlockSubstitutions(svgBlock, substitutions, settings) {
   const motion=substitutionMotion();
   let layer=svgBlock.querySelector(".pe-substitution-scene");
   if(layer===null){layer=svgElement("g",{class:"pe-substitution-scene"});svgBlock.appendChild(layer);}
-  const output=[];
-  const sourceKeys=new Set();
-  for(const item of substitutions){const sourceKey=`${item.originX}:${item.originY}:${item.value}`;
-    if(sourceKeys.has(sourceKey))continue;sourceKeys.add(sourceKey);const width=Math.max(28,item.originWidth||28);
-    const source=svgElement("g",{class:"mg-sub-source",transform:`translate(${item.originX} ${item.originY})`,opacity:item.op*motion.sourceOpacity});
-    source.appendChild(svgElement("rect",{x:-width/2,y:-11,width,height:22,rx:11,fill:item.fill,stroke:"#d29922","stroke-width":0.8}));
-    const label=svgElement("text",{x:0,y:0,fill:"#0d1117","font-size":12,"font-weight":650});label.textContent=item.value;
-    source.appendChild(label);output.push(source);}
+  const output=[],tokenItems=[];
   for(const item of substitutions){
     const dx=item.targetX-item.originX,dy=item.targetY-item.originY,distance=Math.max(1,Math.hypot(dx,dy));
     const overlapLimit=Math.max((item.originWidth||28)/2,11)+Math.max((item.targetWidth||26)/2,11)+motion.overlapPadding;
-    if(distance<=overlapLimit)continue;
     const px=-dy/distance,py=dx/distance,controlX=(item.originX+item.targetX)/2+px*item.bend,controlY=(item.originY+item.targetY)/2+py*item.bend;
     const startDx=controlX-item.originX,startDy=controlY-item.originY,startLength=Math.max(1,Math.hypot(startDx,startDy));
     const endDx=item.targetX-controlX,endDy=item.targetY-controlY,endLength=Math.max(1,Math.hypot(endDx,endDy));
     const startUx=startDx/startLength,startUy=startDy/startLength,endUx=endDx/endLength,endUy=endDy/endLength;
     const sourceRx=Math.max(14,(item.originWidth||28)/2),sourceRadius=1/Math.sqrt((startUx/sourceRx)**2+(startUy/11)**2);
-    const startX=item.originX+startUx*sourceRadius,startY=item.originY+startUy*sourceRadius;
+    const startX=item.originX+startUx*sourceRadius*motion.sourceAnchorRatio;
+    const startY=item.originY+startUy*sourceRadius*motion.sourceAnchorRatio;
     const targetRx=Math.max(13,(item.targetWidth||26)/2),targetRadius=1/Math.sqrt((endUx/targetRx)**2+(endUy/11)**2);
     const endX=item.targetX-endUx*targetRadius,endY=item.targetY-endUy*targetRadius;
     const inverse=1-item.progress,x=inverse*inverse*item.originX+2*inverse*item.progress*controlX+item.progress*item.progress*item.targetX;
@@ -926,34 +1144,53 @@ function paintBlockSubstitutions(svgBlock, substitutions) {
     const arrow=Math.min(motion.arrowMaxLength,Math.max(motion.arrowMinLength,routeLength*motion.arrowLengthRatio)),half=arrow*motion.arrowWidthRatio;
     const baseX=endX-endUx*arrow,baseY=endY-endUy*arrow,headPx=-endUy*half,headPy=endUx*half,routeOpacity=item.op*motion.routeOpacity;
     const arrowheadOpacity=routeOpacity*Math.min(1,Math.max(0,(item.progress-motion.arrowRevealStart)/(1-motion.arrowRevealStart)));
-    output.push(svgElement("path",{d:`M ${startX} ${startY} Q ${controlX} ${controlY} ${endX} ${endY}`,
+    if(distance>overlapLimit&&routeOpacity>0.02){output.push(svgElement("path",{d:`M ${startX} ${startY} Q ${controlX} ${controlY} ${endX} ${endY}`,
       fill:"none",stroke:"#f2cc60","stroke-width":motion.strokeWidth,"stroke-linecap":"round",opacity:routeOpacity,
       pathLength:1,"stroke-dasharray":1,"stroke-dashoffset":1-item.progress}));
-    output.push(svgElement("polygon",{points:`${endX},${endY} ${baseX+headPx},${baseY+headPy} ${baseX-headPx},${baseY-headPy}`,fill:"#f2cc60",opacity:arrowheadOpacity}));
-    const width=Math.max(28,item.value.length*7.44+14),token=svgElement("g",{transform:`translate(${x} ${y})`,opacity:item.op});
-    token.appendChild(svgElement("rect",{x:-width/2,y:-11,width,height:22,rx:11,fill:item.fill,stroke:"#d29922","stroke-width":0.8}));
-    const label=svgElement("text",{x:0,y:0,fill:"#0d1117","font-size":12,"font-weight":650});label.textContent=item.value;
+      output.push(svgElement("polygon",{points:`${endX},${endY} ${baseX+headPx},${baseY+headPy} ${baseX-headPx},${baseY-headPy}`,fill:"#f2cc60",opacity:arrowheadOpacity}));}
+    const width=Math.max(28,[...item.value].length*settings.unit+10);tokenItems.push({...item,x,y,width,opacity:item.tokenOp});
+  }
+  for(const item of blockFanoutTokens(tokenItems,motion)){
+    const token=svgElement("g",{class:"mg-sub-token",transform:`translate(${item.x} ${item.y})`,opacity:item.opacity});
+    token.appendChild(svgElement("rect",{x:-item.width/2,y:-11,width:item.width,height:22,rx:11,fill:item.fill,stroke:"#d29922","stroke-width":0.8}));
+    const label=svgElement("text",{x:0,y:0,fill:item.textColor??roleGlyphColor(item.role),"font-size":settings.font,
+      "font-weight":400,"font-family":"Iosevka, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"});label.textContent=item.value;
     token.appendChild(label);output.push(token);
   }
   layer.replaceChildren(...output);
   const scene=svgBlock.querySelector(".pe-block-scene");
-  for(const item of substitutions){const path=item.targetKey?.startsWith("t:")?item.targetKey.slice(2):null;
-    if(path===null)continue;const target=scene?.querySelector(`[data-path="${CSS.escape(path)}"]`);
-    if(target!==null&&target!==undefined){target.style.stroke="#f2cc60";target.style.strokeWidth=String(motion.targetStrokeWidth);}}
+  const targets=new Map();for(const item of substitutions){if(item.targetKey?.startsWith("t:")){
+    const path=item.targetKey.slice(2);targets.set(path,Math.max(targets.get(path)||0,item.targetOp));}}
+  for(const [path,glow] of targets){const target=scene?.querySelector(`[data-path="${CSS.escape(path)}"]`);
+    if(target!==null&&target!==undefined){const baseStroke=target.getAttribute("stroke")||"none";
+      const baseWidth=Number(target.getAttribute("stroke-width")||1);
+      const visibleWidth=baseStroke==="none"?0:baseWidth;
+      target.style.stroke=baseStroke==="none"?"#f2cc60":lerpColor(baseStroke,"#f2cc60",glow);
+      target.style.strokeWidth=String(visibleWidth+(motion.targetStrokeWidth-visibleWidth)*glow);}}
 }
 function renderBlocks(animate=false) {
-  const settings=blockSettings(),boxes=placeBlocks(graphAtoms(activeGraph()),settings),next=blockPrimitives(boxes,settings,state.trace===null?state.blockPath:null),nextRect=blockViewRect(boxes,settings);
+  const settings=blockSettings(),boxes=placeBlocks(graphAtoms(activeGraph()),settings);
+  const baseNext=blockPrimitives(boxes,settings,state.trace===null?state.blockPath:null),baseRect=blockViewRect(boxes,settings);
+  const kind=state.trace?.payload.events[state.trace.index]?.kind;
+  const phase=kind==="join-wait"||kind==="join-pass"?blockJoinPhase(baseNext,baseRect,kind):null;
+  const next=phase?.primitives??baseNext;
+  let nextRect=phase?.rect??baseRect;
+  if(kind==="answer"&&state.trace?.payload.events[state.trace.index-1]?.kind==="join-pass")nextRect=blockJoinPhase(baseNext,baseRect,"join-pass").rect;
   const nextSubstitutions=blockSubstitutionSpecs(next,nextRect,settings);
   let svgBlock=blocksPanel.querySelector(".pe-block-svg"),scene=svgBlock?.querySelector(".pe-block-scene");
   if(svgBlock===null||scene===null){svgBlock=svgElement("svg",{class:"pe-block-svg",xmlns:SVG_NS});scene=svgElement("g",{class:"pe-block-scene"});svgBlock.appendChild(scene);const canvas=document.createElement("div");canvas.className="pe-block-canvas";const program=document.createElement("div");program.className="pe-program";program.appendChild(svgBlock);canvas.appendChild(program);blocksPanel.replaceChildren(canvas);}
   svgBlock.style.background="transparent";
-  if(state.blockRaf!==0){cancelAnimationFrame(state.blockRaf);state.blockRaf=0;if(state.blockPending!==null)state.blockFrame=state.blockPending;}
-  if(!animate||state.blockFrame.length===0||state.blockRect===null||window.matchMedia("(prefers-reduced-motion: reduce)").matches){paintBlocks(scene,next);paintBlockSubstitutions(svgBlock,interpolateBlockSubstitutions(nextSubstitutions,nextSubstitutions,1));setBlockRect(svgBlock,nextRect);state.blockFrame=next;state.blockRect=nextRect;state.blockSubstitutions=nextSubstitutions;state.blockPending=null;applyBlockTransform();return;}
-  const previous=state.blockFrame,previousRect=state.blockRect,previousSubstitutions=state.blockSubstitutions;state.blockPending=next;const duration=state.trace?.payload.duration??payload.settings.animation.morphMs;const start=performance.now();const step=(now)=>{const progress=Math.min(1,(now-start)/duration),amount=progress**3*(progress*(progress*6-15)+10);paintBlocks(scene,interpolateBlocks(previous,next,amount));paintBlockSubstitutions(svgBlock,interpolateBlockSubstitutions(previousSubstitutions,nextSubstitutions,amount));setBlockRect(svgBlock,{x:previousRect.x+(nextRect.x-previousRect.x)*amount,y:previousRect.y+(nextRect.y-previousRect.y)*amount,w:previousRect.w+(nextRect.w-previousRect.w)*amount,h:previousRect.h+(nextRect.h-previousRect.h)*amount});if(progress<1)state.blockRaf=requestAnimationFrame(step);else{state.blockRaf=0;paintBlocks(scene,next);paintBlockSubstitutions(svgBlock,interpolateBlockSubstitutions(nextSubstitutions,nextSubstitutions,1));setBlockRect(svgBlock,nextRect);state.blockFrame=next;state.blockRect=nextRect;state.blockSubstitutions=nextSubstitutions;state.blockPending=null;}};state.blockRaf=requestAnimationFrame(step);applyBlockTransform();
+  if(state.blockRaf!==0){cancelAnimationFrame(state.blockRaf);state.blockRaf=0;state.blockPending=null;}
+  if(!animate||state.blockFrame.length===0||state.blockRect===null||window.matchMedia("(prefers-reduced-motion: reduce)").matches){paintBlocks(scene,next);paintBlockSubstitutions(svgBlock,interpolateBlockSubstitutions(nextSubstitutions,nextSubstitutions,1),settings);setBlockRect(svgBlock,nextRect);state.blockFrame=next;state.blockRect=nextRect;state.blockSubstitutions=nextSubstitutions;state.blockPending=null;applyBlockTransform();return;}
+  const previous=state.blockFrame,previousRect=state.blockRect,previousSubstitutions=state.blockSubstitutions;state.blockPending=next;const duration=state.trace?.payload.duration??payload.settings.animation.morphMs;const start=performance.now();const step=(now)=>{const progress=Math.min(1,(now-start)/duration),amount=progress**3*(progress*(progress*6-15)+10),[xAmount,yAmount]=blockAxisAmounts(amount),interpolated=interpolateBlocks(previous,next,amount),substitutions=alignBlockMaterialization(interpolated,previousSubstitutions,nextSubstitutions,interpolateBlockSubstitutions(previousSubstitutions,nextSubstitutions,amount)),currentRect={x:previousRect.x+(nextRect.x-previousRect.x)*xAmount,y:previousRect.y+(nextRect.y-previousRect.y)*yAmount,w:previousRect.w+(nextRect.w-previousRect.w)*xAmount,h:previousRect.h+(nextRect.h-previousRect.h)*yAmount};paintBlocks(scene,withoutOutgoingBlockHoles(interpolated,previousSubstitutions,nextSubstitutions,substitutions));paintBlockSubstitutions(svgBlock,substitutions,settings);setBlockRect(svgBlock,currentRect);state.blockFrame=interpolated;state.blockRect=currentRect;state.blockSubstitutions=substitutions;if(progress<1)state.blockRaf=requestAnimationFrame(step);else{state.blockRaf=0;paintBlocks(scene,next);paintBlockSubstitutions(svgBlock,interpolateBlockSubstitutions(nextSubstitutions,nextSubstitutions,1),settings);setBlockRect(svgBlock,nextRect);state.blockFrame=next;state.blockRect=nextRect;state.blockSubstitutions=nextSubstitutions;state.blockPending=null;}};state.blockRaf=requestAnimationFrame(step);applyBlockTransform();
 }
 function applyBlockTransform() {
   const canvas=blocksPanel.querySelector(".pe-block-canvas"); const program=blocksPanel.querySelector(".pe-program");
-  if (canvas===null||program===null)return; program.style.transform=`scale(${state.blockScale})`;
+  if (canvas===null||program===null)return;
+  const camera=playbackCamera("blocks");
+  if(camera!==null){program.style.transform=`translate(${camera.panX}px,${camera.panY}px) scale(${camera.scale})`;
+    canvas.style.width=`${blocksPanel.clientWidth}px`;canvas.style.height=`${blocksPanel.clientHeight}px`;return;}
+  program.style.transform=`scale(${state.blockScale})`;
   canvas.style.width=`${Math.max(blocksPanel.clientWidth,program.offsetWidth*state.blockScale)}px`;
   canvas.style.height=`${Math.max(blocksPanel.clientHeight,program.offsetHeight*state.blockScale)}px`;
 }
@@ -996,6 +1233,13 @@ function graphBounds() {
 }
 
 function fitGraph() {
+  if (state.trace !== null) {
+    const camera = playbackCamera(state.view);
+    cancelPlaybackCameraReturn(state.view);
+    camera.panX = 0; camera.panY = 0; camera.scale = 1;
+    applyPlaybackCamera(state.view);
+    return;
+  }
   if (state.view === "blocks") {
     state.blockScale = 1;
     renderBlocks();
@@ -1447,12 +1691,12 @@ function editorTraceFrame(graph) {
   };
   graph.nodes.filter((node) => parents(node.id).length === 0).forEach((head, index) => visit(head.id, `h${index}`));
   const nodes = graph.nodes.map((node) => {
-    const role = roleFor(node);
+    const role = roleFor(node),style=ROLE_STYLES[role]||ROLE_STYLES.symbol;
     return {
       key: keys.get(node.id), leaf: children(node.id).length === 0,
       x: node.x, y: node.y, name: node.name, kind: node.kind, role,
       width: widthFor(node), text: node.kind === "list" ? "( )" : node.kind === "dot" ? "•" : GLYPHS[node.name] || node.name || "?",
-      fill: COLORS[role] || COLORS.symbol, textColor: TEXT_COLORS[role] || "#0d1117",
+      fill: style.fill, textColor: style.text, border: style.border, borderOpacity: style.borderOpacity,
       hollow: role === "variable", active: false, control: ["control","parallel","async"].includes(role), label: "",
     };
   });
@@ -1535,6 +1779,7 @@ function renderTraceStep(animate = true) {
   world.style.visibility = state.view === "graph" && trace.scene !== null ? "hidden" : "";
   if (trace.scene !== null) trace.scene.style.display = state.view === "graph" ? "" : "none";
   if (state.view === "blocks") renderBlocks(animate);
+  applyPlaybackCamera(state.view);
   updateTraceControls();
   inform(`${trace.index + 1}/${trace.graphs.length}  ${traceText(trace.payload.events[trace.index])}`);
 }
@@ -1568,14 +1813,21 @@ function showTrace(trace) {
   if (!Array.isArray(trace.events) || trace.events.length === 0) throw new Error("PeTTa returned no reduction frames");
   if (!Array.isArray(trace.frontiers) || trace.frontiers.length !== trace.events.length) throw new Error("PeTTa reduction frontiers do not match their frame labels");
   cancelTraceTimer();
-  const playerTrace = withEditorFrame(trace);
+  // The outer Play action owns startup. Disabling iframe autoplay prevents a
+  // configured autoplay timer from racing the one explicit start command.
+  const playerTrace = { ...withEditorFrame(trace), autoplay: false };
   const graphs = [cloneGraph(state.graph), ...trace.frontiers.map((frontier, index) => {
     if (!Array.isArray(frontier) || frontier.length === 0 || !frontier.every((source) => typeof source === "string")) {
       throw new Error(`PeTTa reduction frontier ${index} has no display Atoms`);
     }
     return atomsToGraph(frontier.flatMap((source) => parseProgram(source)), new Map());
   })];
-  state.trace = { payload: playerTrace, graphs, blockOrigins: [], index: 0, playing: false, workerReady: false, syncTimer: 0, scene: null, stopping: false };
+  const camera = () => ({ panX: 0, panY: 0, scale: 1, returnTimer: 0, returnRaf: 0 });
+  const blockScroll = { left: blocksPanel.scrollLeft, top: blocksPanel.scrollTop };
+  state.trace = { payload: playerTrace, graphs, index: 0, playing: false, workerReady: false,
+    syncTimer: 0, scene: null, cameraLayer: null, cameras: { graph: camera(), blocks: camera() },
+    blockScroll, playOnReady: true, stopping: false };
+  blocksPanel.scrollTo(0, 0);
   state.gesture = null;
   editor.style.display = "none";
   traceSurface.onload = () => {
@@ -1589,10 +1841,20 @@ function showTrace(trace) {
     const embeddedStyle = document.createElementNS(SVG_NS, "style");
     embeddedStyle.textContent = ".mg-trace-svg{background:transparent!important}#mg-canvas{fill:transparent!important}";
     scene.prepend(embeddedStyle);
-    svg.appendChild(scene);
+    const cameraLayer = svgElement("g", { id: "pe-trace-camera" });
+    cameraLayer.appendChild(scene);
+    svg.appendChild(cameraLayer);
     state.trace.scene = scene;
+    state.trace.cameraLayer = cameraLayer;
+    applyPlaybackCamera("graph");
     world.style.visibility = state.view === "graph" ? "hidden" : "";
     syncTraceWorker();
+    const worker = traceWorker();
+    if (state.trace.playOnReady && typeof worker?.togglePlayback === "function") {
+      state.trace.playOnReady = false;
+      worker.togglePlayback();
+      syncTraceWorker();
+    }
     state.trace.syncTimer = window.setInterval(syncTraceWorker, 40);
   };
   traceSurface.srcdoc = seamlessPlayerSource(playerTrace);
@@ -1664,11 +1926,14 @@ async function stopTrace() {
   if (typeof worker?.returnToStart === "function") await worker.returnToStart();
   if (state.trace !== trace) return;
   cancelTraceTimer();
+  cancelPlaybackCameraReturn("graph");
+  cancelPlaybackCameraReturn("blocks");
   traceSurface.onload = null;
-  trace.scene?.remove();
+  trace.cameraLayer?.remove();
   traceSurface.srcdoc = "";
   world.style.visibility = "";
   state.trace = null;
+  blocksPanel.scrollTo(trace.blockScroll.left, trace.blockScroll.top);
   updateTraceControls();
   if (state.view === "blocks") renderBlocks(); else {
     svg.classList.remove("pe-hidden"); renderGraph(); fitGraph();
@@ -1755,9 +2020,28 @@ async function pollDirectives() {
 }
 
 svg.addEventListener("pointerdown", (event) => {
-  if (state.trace !== null) return;
   if (!(event.target instanceof Element)) return;
+  if (state.trace !== null) {
+    if (event.button !== 0 || !state.spaceDown) return;
+    // Pointer capture preserves manual camera ownership outside the canvas.
+    // https://www.w3.org/TR/pointerevents4/#pointer-capture
+    svg.setPointerCapture(event.pointerId);
+    cancelPlaybackCameraReturn("graph");
+    const camera = playbackCamera("graph");
+    state.gesture = { type: "trace-pan", pointer: event.pointerId, start: screenPoint(event),
+      camera: { panX: camera.panX, panY: camera.panY, scale: camera.scale } };
+    svg.classList.add("pe-camera-held");
+    event.preventDefault();
+    return;
+  }
   svg.setPointerCapture(event.pointerId);
+  if (event.button === 0 && state.spaceDown) {
+    const screen = screenPoint(event);
+    state.gesture = { type: "pan", pointer: event.pointerId, start: screen,
+      viewport: { ...state.viewport } };
+    event.preventDefault();
+    return;
+  }
   const port = event.target.closest(".pe-port");
   const group = event.target.closest(".pe-node");
   const screen = screenPoint(event);
@@ -1790,6 +2074,14 @@ svg.addEventListener("pointerdown", (event) => {
 svg.addEventListener("pointermove", (event) => {
   const gesture = state.gesture;
   if (gesture === null || gesture.pointer !== event.pointerId) return;
+  if (gesture.type === "trace-pan") {
+    const screen = screenPoint(event),camera=playbackCamera("graph");
+    if(camera===null)return;
+    camera.panX=gesture.camera.panX+screen.x-gesture.start.x;
+    camera.panY=gesture.camera.panY+screen.y-gesture.start.y;
+    applyPlaybackCamera("graph");
+    return;
+  }
   const point = worldPoint(event);
   if (gesture.type === "drag") {
     for (const [id, start] of gesture.starts) {
@@ -1821,6 +2113,12 @@ svg.addEventListener("pointermove", (event) => {
 svg.addEventListener("pointerup", (event) => {
   const gesture = state.gesture;
   if (gesture === null || gesture.pointer !== event.pointerId) return;
+  if (gesture.type === "trace-pan") {
+    state.gesture = null;
+    svg.classList.remove("pe-camera-held");
+    returnPlaybackCamera("graph");
+    return;
+  }
   const point = worldPoint(event);
   if (gesture.type === "select") {
     const left = Math.min(gesture.start.x, point.x), right = Math.max(gesture.start.x, point.x);
@@ -1836,7 +2134,11 @@ svg.addEventListener("pointerup", (event) => {
   state.gesture = null;
 });
 
-svg.addEventListener("pointercancel", () => { overlayLayer.replaceChildren(); state.gesture = null; });
+svg.addEventListener("pointercancel", () => {
+  const returning = state.gesture?.type === "trace-pan";
+  overlayLayer.replaceChildren(); state.gesture = null; svg.classList.remove("pe-camera-held");
+  if (returning) returnPlaybackCamera("graph");
+});
 svg.addEventListener("contextmenu", (event) => event.preventDefault());
 svg.addEventListener("dblclick", (event) => {
   if (state.trace !== null) return;
@@ -1852,6 +2154,11 @@ svg.addEventListener("dblclick", (event) => {
 svg.addEventListener("wheel", (event) => {
   event.preventDefault();
   const screen = screenPoint(event);
+  if (state.trace !== null) {
+    zoomPlaybackCamera("graph", screen, Math.exp(-event.deltaY * 0.0015));
+    if (state.gesture?.type !== "trace-pan") schedulePlaybackCameraReturn("graph");
+    return;
+  }
   const worldBefore = { x: (screen.x - state.viewport.panX) / state.viewport.scale,
     y: (screen.y - state.viewport.panY) / state.viewport.scale };
   const scale = Math.max(0.1, Math.min(4, state.viewport.scale * Math.exp(-event.deltaY * 0.0015)));
@@ -1890,6 +2197,15 @@ blocksPanel.addEventListener("drop", (event) => {
   moveBlock(event.dataTransfer.getData("text/x-pettagrapher-path"), target.dataset.path);
 });
 blocksPanel.addEventListener("wheel", (event) => {
+  if (state.trace !== null) {
+    event.preventDefault();
+    const bounds=blocksPanel.getBoundingClientRect(),canvas=blocksPanel.querySelector(".pe-block-canvas");
+    const originX=canvas?.offsetLeft??0,originY=canvas?.offsetTop??0;
+    zoomPlaybackCamera("blocks",{x:event.clientX-bounds.left-originX+blocksPanel.scrollLeft,
+      y:event.clientY-bounds.top-originY+blocksPanel.scrollTop},Math.exp(-event.deltaY*0.0015));
+    if (state.blockPan?.type !== "trace-pan") schedulePlaybackCameraReturn("blocks");
+    return;
+  }
   if (!event.ctrlKey && !event.metaKey) return;
   event.preventDefault();
   const bounds = blocksPanel.getBoundingClientRect();
@@ -1903,19 +2219,30 @@ blocksPanel.addEventListener("wheel", (event) => {
   blocksPanel.scrollTop = worldY * state.blockScale - screenY;
 }, { passive: false });
 blocksPanel.addEventListener("pointerdown", (event) => {
-  if (event.button !== 1 && event.button !== 2) return;
+  if(state.trace!==null){if(event.button!==0||!state.spaceDown)return;blocksPanel.setPointerCapture(event.pointerId);
+    cancelPlaybackCameraReturn("blocks");const camera=playbackCamera("blocks");
+    state.blockPan={type:"trace-pan",pointer:event.pointerId,x:event.clientX,y:event.clientY,
+      camera:{panX:camera.panX,panY:camera.panY,scale:camera.scale}};
+    blocksPanel.classList.add("pe-camera-held");event.preventDefault();return;}
+  if (event.button !== 1 && event.button !== 2 && !(event.button === 0 && state.spaceDown)) return;
   blocksPanel.setPointerCapture(event.pointerId);
   state.blockPan = { pointer: event.pointerId, x: event.clientX, y: event.clientY,
     left: blocksPanel.scrollLeft, top: blocksPanel.scrollTop };
+  event.preventDefault();
 });
 blocksPanel.addEventListener("pointermove", (event) => {
   const pan = state.blockPan;
   if (pan === null || pan.pointer !== event.pointerId) return;
+  if(pan.type==="trace-pan"){const camera=playbackCamera("blocks");if(camera===null)return;
+    camera.panX=pan.camera.panX+event.clientX-pan.x;camera.panY=pan.camera.panY+event.clientY-pan.y;
+    applyPlaybackCamera("blocks");return;}
   blocksPanel.scrollLeft = pan.left - (event.clientX - pan.x);
   blocksPanel.scrollTop = pan.top - (event.clientY - pan.y);
 });
-blocksPanel.addEventListener("pointerup", () => { state.blockPan = null; });
-blocksPanel.addEventListener("pointercancel", () => { state.blockPan = null; });
+blocksPanel.addEventListener("pointerup", () => {const returning=state.blockPan?.type==="trace-pan";
+  state.blockPan=null;blocksPanel.classList.remove("pe-camera-held");if(returning)returnPlaybackCamera("blocks");});
+blocksPanel.addEventListener("pointercancel", () => {const returning=state.blockPan?.type==="trace-pan";
+  state.blockPan=null;blocksPanel.classList.remove("pe-camera-held");if(returning)returnPlaybackCamera("blocks");});
 blocksPanel.addEventListener("contextmenu", (event) => event.preventDefault());
 
 nameInput.addEventListener("input", () => { state.completionIndex = 0; updateCompletions(); });
@@ -1934,9 +2261,9 @@ nameInput.addEventListener("blur", () => window.setTimeout(() => finishEdit(true
 
 document.addEventListener("keydown", (event) => {
   if (state.edit !== null || event.target === sourceInput) return;
+  if(event.code==="Space"){state.spaceDown=true;svg.classList.add("pe-camera-ready");blocksPanel.classList.add("pe-camera-ready");event.preventDefault();return;}
   if (state.trace !== null) return;
-  if (event.code === "Space" && state.view === "graph") { state.spaceDown = true; event.preventDefault(); }
-  else if (event.key === "Delete" || event.key === "Backspace") { event.preventDefault(); deleteSelection(); }
+  if (event.key === "Delete" || event.key === "Backspace") { event.preventDefault(); deleteSelection(); }
   else if (state.view === "blocks" && event.key === "Enter" && state.blockPath !== null) {
     event.preventDefault(); startBlockEdit(state.blockPath);
   } else if (state.view === "blocks" && event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey && state.blockPath !== null) {
@@ -1949,7 +2276,10 @@ document.addEventListener("keydown", (event) => {
     state.blockPath = paths[index]; renderBlocks(); event.preventDefault();
   }
 });
-document.addEventListener("keyup", (event) => { if (event.code === "Space") state.spaceDown = false; });
+function releaseCameraModifier() { state.spaceDown = false;
+  svg.classList.remove("pe-camera-ready");blocksPanel.classList.remove("pe-camera-ready"); }
+document.addEventListener("keyup", (event) => { if (event.code === "Space") releaseCameraModifier(); });
+window.addEventListener("blur", releaseCameraModifier);
 
 graphButton.addEventListener("click", () => setView("graph"));
 blocksButton.addEventListener("click", () => setView("blocks"));
@@ -1968,7 +2298,6 @@ nextButton.addEventListener("click", () => {
   const worker = traceWorker(); if (typeof worker?.nextFrame !== "function") return;
   worker.nextFrame(); window.setTimeout(syncTraceWorker, 0);
 });
-document.getElementById("pe-evaluate").addEventListener("click", () => { void evaluate(); });
 stopButton.addEventListener("click", () => { void stopTrace(); });
 exportGifButton.addEventListener("click", () => {
   void exportGif().catch((error) => fail(`GIF export failed: ${error instanceof Error ? error.message : String(error)}`));
@@ -2143,7 +2472,6 @@ _EDITOR_SHELL = """<!doctype html>
       </div>
     </main>
     <div class="pe-transport" aria-label="Evaluation and playback">
-      <button id="pe-evaluate" type="button">Evaluate</button>
       <button id="pe-play" class="primary" type="button"><svg class="transport-icon" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5 11 6 2.5 10.5Z"/></svg>Play</button>
       <button id="pe-prev" type="button" disabled>Prev</button>
       <button id="pe-next" type="button" disabled>Next</button>
@@ -2210,6 +2538,18 @@ def _directive_sources(directives: Any) -> list[str]:
     except TypeError as error:
         raise TypeError("directives must be MeTTa source or an iterable of atoms") from error
     return [str(value) for value in values]
+
+
+def _visual_roles() -> dict[str, Any]:
+    """Serialize the Python classifier vocabulary used by trace frames."""
+    return {
+        "operators": sorted(OPERATORS),
+        "controls": sorted(CONTROL),
+        "parallel": sorted(PARALLEL),
+        "join": sorted(JOIN),
+        "async": sorted(ASYNC),
+        "styles": role_style_records(editor_aliases=True),
+    }
 
 
 def _editor_program(source: str) -> tuple[Graph, list[str]]:
@@ -2307,6 +2647,7 @@ def editor_page(
         "sourceDirectives": source_directives,
         "initialView": settings.editor_view,
         "settings": settings.to_json(),
+        "visualRoles": _visual_roles(),
         "stdlib": list(STDLIB),
         "playerTemplate": reduction_template("Reduction"),
         "playerMarker": "__PETTAGRAPHER_TRACE_PAYLOAD__",

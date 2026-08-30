@@ -5,7 +5,7 @@ public surface. A program can be edited as the connected node graph from
 MeTTaLingo or as nested blocks. Both views read and write the same atom
 graph. Imported graph nodes retain their PeTTa Atom rather than reconstructing
 it from display text. Static pages retain the dark palette, math glyphs, semantic shapes,
-tidy layout, and variable nets. Spaces stack their atoms, and derivations
+tidy layout, and semantic wires. Spaces stack their atoms, and derivations
 show their public proof trees. Reduction playback combines those equations
 with PeTTa's completed public call and exit trace.
 
@@ -49,10 +49,14 @@ cursor-centered zoom, and tidy layout. Double-click an input port to disconnect
 its incoming edges. The Blocks view supports leaf editing, insertion, deletion,
 keyboard movement, and drag reordering. Applying the source text rebuilds the
 same graph. Saving source downloads one canonical MeTTa form per graph head.
+Hold Space and drag with the left mouse button to pan either view. During
+playback, wheel zoom and Space-drag temporarily take camera control; releasing
+the gesture eases back to the reduction's automatic framing while playback
+continues.
 
 The mounted page also exposes the chainable browser DSL. Its `grapher`
-property is the lower-level editor API. `gif()` returns the encoded Blob
-after starting the same download as the button.
+property is the lower-level editor API. `gif()` returns the encoded Blob;
+the transport's Export GIF button performs the download.
 
     const editor = window.grapher(".pe-shell")
       .load("(= (double $x) (+ $x $x))\n(double 4)")
@@ -77,7 +81,7 @@ frames so the page can play them without a server.
     page = pg.editor_page(source, trace=reduction, autoplay=False, loop=True)
 
 PeTTa uses SWI-Prolog, so its evaluator cannot run in the browser. In an
-offline page without embedded reduction frames, pressing Play or Evaluate
+offline page without embedded reduction frames, pressing Play
 reports that evaluation needs `python -m pettagrapher serve`. It does not
 substitute a JavaScript interpreter or return an estimated result.
 
@@ -128,9 +132,12 @@ border of every matching variable hole. The curve reveals from source to
 destination while the value travels, and its arrowhead appears only as the
 route reaches the hole. Arrowheads scale with the measured visible curve
 length after border clipping, so a short transfer does not end in an oversized
-marker. The next frame
-materializes the substituted expression, so each filled hole morphs into the
-value's normal semantic shape, such as a number circle or a control diamond.
+marker. Before movement begins, the travelling token takes over at the keyed
+source node, so an arrow never starts from an unrepresented coordinate. The
+target border brightens once on arrival and decays once during handoff. The
+next frame materializes the substituted expression, growing each Blocks glyph
+from the variable hole's center while each Graph node morphs into the value's
+normal semantic shape, such as a number circle or a control diamond.
 These transfers are visual metadata and never atoms inserted into the PeTTa
 program. Pettagrapher does not add a separate binding caption or card.
 
@@ -182,6 +189,8 @@ of being limited to a literal.
       (= (setting output scale) (twice 1))
       (= (setting animation morph-ms) 700)
       (= (setting evaluation show-pruned) True)
+      (= (setting activation expansion) 1.5)
+      (= (setting activation blur) 0.85)
       (= (setting substitution arrow-min-length) 5)
       (= (setting substitution arrow-max-length) 10)
       (= (setting substitution arrow-length-ratio) 0.07)
@@ -202,6 +211,16 @@ holds live node directives.
 
 The supported equations are:
 
+Blocks use one orthogonal structural handoff in hosted playback and direct GIFs.
+Shared contours with the same topology retain their identity. A row contour and
+a stacked contour switch topology inside an interpolated, non-collapsing root
+container, so their cubic control points are never twisted into each other and
+the active value never floats outside the structure. Removed content scales out
+before new content scales in, while each entering child follows its parent
+position. Binding tokens keep the bound Atom's glyph color and typography while
+using the destination container's background. An interrupted transition resumes
+from the geometry already on screen.
+
 | Family | Keys | Values |
 |---|---|---|
 | `output` | `view`, `width`, `scale`, `max-frames` | `blocks`, `graph`, or `side-by-side`; positive dimensions and limits |
@@ -209,8 +228,11 @@ The supported equations are:
 | `animation` | `frames-per-step`, `hold-ms`, `step-ms`, `morph-ms` | positive frame count or `auto`; millisecond values |
 | `evaluation` | `max-steps`, `max-events`, `show-pruned` | positive limits and `True` or `False` |
 | `playback` | `autoplay`, `loop` | `True` or `False` |
-| `substitution` | `curve-distance-ratio`, `curve-min-bend`, `curve-max-bend`, `fan-spacing`, `overlap-padding` | finite geometry values |
-| `substitution` | `stroke-width`, `target-stroke-width`, `route-opacity`, `source-opacity` | positive widths and opacities from 0 through 1 |
+| `activation` | `expansion`, `blur`, `opacity` | positive silhouette expansion, non-negative blur, and opacity from 0 through 1 |
+| `blocks` | `axis-order`, `axis-split`, `content-exit-end`, `content-enter-start`, `topology-exit-end`, `topology-enter-start` | axis order; first-axis fraction; non-overlapping content and incompatible-contour handoff boundaries strictly between 0 and 1 |
+| `substitution` | `curve-distance-ratio`, `curve-min-bend`, `curve-max-bend`, `fan-spacing`, `overlap-padding`, `fanout-split-start-ratio`, `fanout-split-end-ratio` | finite geometry values; the fan-out start must be less than its end |
+| `substitution` | `stroke-width`, `target-stroke-width`, `target-glow-start`, `target-glow-exit-fraction` | positive widths, a glow start below 1, and a positive decay fraction at most 1 |
+| `substitution` | `route-opacity`, `source-opacity`, `source-anchor-ratio`, `materialize-scale-start`, `materialize-move-start` | opacities, source center-to-boundary anchor ratio, Blocks arrival scale, and the fraction before an arrived glyph joins its new layout |
 | `substitution` | `arrow-length-ratio`, `arrow-min-length`, `arrow-max-length`, `arrow-width-ratio`, `arrow-reveal-start` | finite arrow geometry and a reveal fraction below 1 |
 | `substitution` | `enter-fraction`, `exit-fraction`, `path-samples` | positive transition fractions at most 1 and an integer sample count of at least 2 |
 
@@ -396,6 +418,11 @@ morphs from that editable program into the query, and rewinds to the same
 layout when Stop is pressed. Graph and Blocks share the same frame index, and
 the source panel remains visible. Both players honor the browser's
 reduced-motion setting.
+
+The active expression is marked by a softly blurred, slightly expanded copy of
+its own node silhouettes. It is not enclosed by a radial blob. Configure its
+expansion, blur, and opacity with the `activation` equations above or the typed
+`ActivationGlow` fallback.
 
 GIF export rasterizes the SVG frames and encodes `reduction.gif` wholly in
 the browser. It makes no network request. The inline encoder is the minimal

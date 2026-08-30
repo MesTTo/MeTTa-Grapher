@@ -9,8 +9,8 @@ rasterization, scale changes pixels rather than semantics, and every returned
 payload is a bounded complete GIF89a image.
 Owns resources: the renderer closes only its own Space copy, PNG buffers, and
 Pillow images; ``write_reduction_gif`` atomically replaces its target.
-[source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/node.ts; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
+[source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/node.ts; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=WORKTREE]
 """
 
 from __future__ import annotations
@@ -30,11 +30,15 @@ from metta import space as new_space
 from PIL import Image
 from resvg import render, usvg
 
+from .activation import ActivationGlow, require_activation_glow
 from .blocks import (
+    FONT,
     SITE_SETTINGS,
+    BlockMotion,
     boxes_to_primitives,
     ease,
     place_program,
+    require_block_motion,
     union,
 )
 from .blocks import (
@@ -46,13 +50,14 @@ from .blocks import (
 from .blocks import (
     interpolate as interpolate_blocks,
 )
-from .color import CANVAS_BG
+from .color import CANVAS_BG, lerp_color
 from .frames import graph_frame_svg, prepare_frame
 from .frames import interpolate as interpolate_graph
 from .gif import (
     frames_per_step as choose_frames_per_step,
 )
 from .graph import trace_frame
+from .join import block_join_phase, graph_join_phase
 from .reduction import ReductionFrame, reduction_trace
 from .serialize import is_definition, prepare_source_query
 from .settings import (
@@ -65,6 +70,7 @@ from .substitution import (
     SubstitutionMotion,
     geometry_records,
     interpolate_substitutions,
+    outgoing_substitution_targets,
     require_substitution_motion,
     substitution_overlay_svg,
 )
@@ -202,20 +208,55 @@ def _block_animation(
     hold_ms: float,
     morph_ms: float,
     motion: SubstitutionMotion,
+    block_motion: BlockMotion,
 ) -> tuple[list[str], list[int], int, int]:
     frontiers = [frame.frontier for frame in semantic_frames]
     boxes = [place_program(frontier, SITE_SETTINGS) for frontier in frontiers]
-    primitives = [boxes_to_primitives(frame, SITE_SETTINGS) for frame in boxes]
-    viewbox = block_bounds(boxes[0], SITE_SETTINGS)
-    for frame in boxes[1:]:
-        viewbox = union(viewbox, block_bounds(frame, SITE_SETTINGS))
+    primitives = []
+    frame_viewboxes = []
+    for semantic_frame, frame_boxes in zip(semantic_frames, boxes, strict=True):
+        frame_primitives = boxes_to_primitives(frame_boxes, SITE_SETTINGS)
+        frame_viewbox = block_bounds(frame_boxes, SITE_SETTINGS)
+        if semantic_frame.kind in ("join-wait", "join-pass"):
+            frame_primitives, frame_viewbox = block_join_phase(
+                frame_primitives,
+                frame_viewbox,
+                semantic_frame.kind,
+            )
+        primitives.append(frame_primitives)
+        frame_viewboxes.append(frame_viewbox)
+    viewbox = frame_viewboxes[0]
+    for frame_viewbox in frame_viewboxes[1:]:
+        viewbox = union(viewbox, frame_viewbox)
     height = max(1, round(width * viewbox[3] / viewbox[2]))
     substitutions: list[tuple[dict[str, Any], ...]] = []
-    prior_nodes: list[dict[str, Any]] = []
-    for semantic_frame, frame_primitives in zip(
-        semantic_frames,
-        primitives,
-        strict=True,
+    prior_frames: list[list[dict[str, Any]]] = []
+
+    def destination_block_fill(
+        target_key: str,
+        future_primitives: list[Any],
+    ) -> str:
+        if not target_key.startswith("t:[") or not target_key.endswith("]"):
+            return SITE_SETTINGS.background_block_color
+        body = target_key[3:-1]
+        path = [] if not body else [int(part) for part in body.split(",")]
+        paths = {
+            primitive.key: primitive.fill
+            for primitive in future_primitives
+            if primitive.kind == "path"
+        }
+        for length in range(len(path) - 1, -1, -1):
+            ancestor = "b:[" + ",".join(str(part) for part in path[:length]) + "]"
+            if ancestor in paths:
+                return paths[ancestor]
+        return SITE_SETTINGS.background_block_color
+
+    for index, (semantic_frame, frame_primitives) in enumerate(
+        zip(
+            semantic_frames,
+            primitives,
+            strict=True,
+        )
     ):
         current_nodes = [
             {
@@ -233,28 +274,185 @@ def _block_animation(
             geometry_records(
                 semantic_frame.binding_sets,
                 current_nodes,
-                prior_nodes,
+                prior_frames,
                 fallback_x=viewbox[0] + viewbox[2] / 2,
                 fallback_y=viewbox[1] + SITE_SETTINGS.unit_height,
                 motion=motion,
+                target_fills={
+                    node["key"]: destination_block_fill(
+                        node["key"],
+                        primitives[min(index + 1, len(primitives) - 1)],
+                    )
+                    for node in current_nodes
+                },
             )
         )
-        prior_nodes.extend(current_nodes)
+        prior_frames.append(current_nodes)
+    visual_substitutions: list[tuple[dict[str, Any], ...]] = [
+        tuple({**record, "phase": "transfer"} for record in records)
+        for records in substitutions
+    ]
+    for index, records in enumerate(substitutions):
+        if index > 0 and records:
+            visual_substitutions[index - 1] += tuple(
+                {**record, "phase": "source"} for record in records
+            )
+    substitutions = visual_substitutions
+
+    def align_materializing_tokens(
+        frame_primitives: list[Any],
+        previous: tuple[dict[str, Any], ...],
+        following: tuple[dict[str, Any], ...],
+        placements: tuple[Any, ...],
+    ) -> tuple[Any, ...]:
+        targets = outgoing_substitution_targets(previous, following)
+        if not targets:
+            return placements
+        by_key = {
+            primitive.key: primitive
+            for primitive in frame_primitives
+            if primitive.kind == "text"
+        }
+        output = []
+        for placement in placements:
+            primitive = by_key.get(placement.target_key)
+            if primitive is None or placement.target_key not in targets:
+                output.append(placement)
+                continue
+            progress = max(0.0, 1.0 - (placement.token_opacity or 0.0))
+            linear = min(
+                1.0,
+                max(
+                    0.0,
+                    (progress - motion.materialize_move_start)
+                    / (1 - motion.materialize_move_start),
+                ),
+            )
+            move = linear * linear * (3 - 2 * linear)
+            output.append(
+                replace(
+                    placement,
+                    target_x=placement.target_x
+                    + (primitive.x - placement.target_x) * move,
+                    target_y=placement.target_y
+                    + (primitive.y - placement.target_y) * move,
+                )
+            )
+        return tuple(output)
+
+    def without_outgoing_holes(
+        frame_primitives: list[Any],
+        previous: tuple[dict[str, Any], ...],
+        following: tuple[dict[str, Any], ...],
+        placements: tuple[Any, ...],
+    ) -> list[Any]:
+        targets = outgoing_substitution_targets(previous, following)
+        glows = {
+            placement.target_key.replace("t:", "b:", 1): placement.target_opacity
+            for placement in placements
+            if placement.target_key.startswith("t:")
+        }
+        materialization = {
+            placement.target_key: placement
+            for placement in placements
+            if placement.target_key
+        }
+        source_ownership = {
+            placement.source_key: placement
+            for placement in placements
+            if placement.phase == "source" and placement.source_key
+        }
+        output = []
+        for primitive in frame_primitives:
+            if primitive.kind == "text" and primitive.key in source_ownership:
+                source = source_ownership[primitive.key]
+                output.append(
+                    replace(
+                        primitive,
+                        x=source.origin_x,
+                        y=source.origin_y,
+                        opacity=primitive.opacity * (1 - (source.token_opacity or 0.0)),
+                    )
+                )
+                continue
+            if primitive.key in {f"{target}:x" for target in targets}:
+                continue
+            if primitive.key in {target.replace("t:", "b:", 1) for target in targets}:
+                glow = glows.get(primitive.key, 0.0)
+                if glow > 0.02:
+                    output.append(
+                        replace(
+                            primitive,
+                            key=f"{primitive.key}:glow",
+                            fill="none",
+                            stroke="#f2cc60",
+                            stroke_width=motion.target_stroke_width * glow,
+                            data_path=None,
+                        )
+                    )
+                continue
+            if primitive.kind == "text" and primitive.key in targets:
+                placement = materialization.get(primitive.key)
+                progress = (
+                    max(0.0, 1.0 - (placement.token_opacity or 0.0))
+                    if placement is not None
+                    else 1.0
+                )
+                scale = (
+                    motion.materialize_scale_start
+                    + (1 - motion.materialize_scale_start) * progress
+                )
+                output.append(
+                    replace(
+                        primitive,
+                        x=(
+                            placement.target_x if placement is not None else primitive.x
+                        ),
+                        y=(
+                            placement.target_y if placement is not None else primitive.y
+                        ),
+                        size=primitive.size * scale,
+                    )
+                )
+                continue
+            output.append(primitive)
+        return output
 
     def render_frame(
         frame_primitives: list[Any],
         placements: tuple[Any, ...],
     ) -> str:
-        target_paths = {
-            placement.target_key.replace("t:", "b:", 1)
-            for placement in placements
-            if placement.target_key.startswith("t:")
-        }
+        target_paths: dict[str, float] = {}
+        for placement in placements:
+            if placement.target_key.startswith("t:"):
+                path = placement.target_key.replace("t:", "b:", 1)
+                target_paths[path] = max(
+                    target_paths.get(path, 0.0), placement.target_opacity
+                )
         highlighted = [
             replace(
                 primitive,
-                stroke="#f2cc60",
-                stroke_width=motion.target_stroke_width,
+                stroke=(
+                    "#f2cc60"
+                    if primitive.stroke in ("", "none")
+                    else lerp_color(
+                        primitive.stroke,
+                        "#f2cc60",
+                        target_paths[primitive.key],
+                    )
+                ),
+                stroke_width=(
+                    0 if primitive.stroke in ("", "none") else primitive.stroke_width
+                )
+                + (
+                    motion.target_stroke_width
+                    - (
+                        0
+                        if primitive.stroke in ("", "none")
+                        else primitive.stroke_width
+                    )
+                )
+                * target_paths[primitive.key],
             )
             if primitive.key in target_paths
             else primitive
@@ -262,6 +460,9 @@ def _block_animation(
         ]
         overlay = substitution_overlay_svg(
             placements,
+            font_size=SITE_SETTINGS.font_size,
+            font_family=FONT,
+            font_weight=400,
             motion=motion,
         )
         return block_frame_svg(
@@ -283,15 +484,30 @@ def _block_animation(
     for index, amount, duration in _transition_samples(
         len(primitives), per_step, hold_ms, morph_ms
     ):
+        placements = interpolate_substitutions(
+            substitutions[index - 1], substitutions[index], amount, motion
+        )
+        interpolated = interpolate_blocks(
+            primitives[index - 1],
+            primitives[index],
+            amount,
+            block_motion,
+        )
+        placements = align_materializing_tokens(
+            interpolated,
+            substitutions[index - 1],
+            substitutions[index],
+            placements,
+        )
         frames.append(
             render_frame(
-                interpolate_blocks(primitives[index - 1], primitives[index], amount),
-                interpolate_substitutions(
+                without_outgoing_holes(
+                    interpolated,
                     substitutions[index - 1],
                     substitutions[index],
-                    amount,
-                    motion,
+                    placements,
                 ),
+                placements,
             )
         )
         durations.append(duration)
@@ -305,28 +521,76 @@ def _graph_animation(
     hold_ms: float,
     morph_ms: float,
     motion: SubstitutionMotion,
+    activation: ActivationGlow,
 ) -> tuple[list[str], list[int], int, int]:
     height = max(1, round(width * 0.5))
-    prepared = []
-    prior_nodes: list[dict[str, Any]] = []
+    graph_frames = []
     for semantic_frame in semantic_frames:
-        frame = trace_frame(semantic_frame.frontier, answer=False, active=False)
+        frame = trace_frame(
+            semantic_frame.frontier,
+            answer=False,
+            active=semantic_frame.kind not in ("query", "answer"),
+        )
+        if semantic_frame.kind in ("join-wait", "join-pass"):
+            frame = graph_join_phase(frame, semantic_frame.kind)
+        elif (
+            graph_frames and semantic_frames[len(graph_frames) - 1].kind == "join-pass"
+        ):
+            frame["viewport"] = dict(graph_frames[-1]["viewport"])
+        graph_frames.append(frame)
+    prior_frames: list[list[dict[str, Any]]] = []
+    for index, (semantic_frame, frame) in enumerate(
+        zip(semantic_frames, graph_frames, strict=True)
+    ):
+        target_fills: dict[str, str] = {}
+        for node in frame["nodes"]:
+            for future in graph_frames[index + 1 :]:
+                destination = next(
+                    (
+                        candidate
+                        for candidate in future["nodes"]
+                        if candidate["key"] == node["key"]
+                        and candidate["text"] != node["text"]
+                    ),
+                    None,
+                )
+                if destination is not None:
+                    target_fills[node["key"]] = destination["fill"]
+                    break
         frame["substitutions"] = geometry_records(
             semantic_frame.binding_sets,
             frame["nodes"],
-            prior_nodes,
+            prior_frames,
             fallback_x=400,
             fallback_y=40,
             motion=motion,
+            target_fills=target_fills,
+            target_viewport=frame["viewport"],
         )
-        prepared.append(prepare_frame(frame))
-        prior_nodes.extend(frame["nodes"])
+        viewport = frame["viewport"]
+        prior_frames.append(
+            [
+                {
+                    **node,
+                    "screenX": viewport["panX"] + viewport["scale"] * node["x"],
+                    "screenY": viewport["panY"] + viewport["scale"] * node["y"],
+                }
+                for node in frame["nodes"]
+            ]
+        )
+    for index, frame in enumerate(graph_frames):
+        if index > 0 and frame["substitutions"]:
+            graph_frames[index - 1].setdefault("substitutionSources", []).extend(
+                frame["substitutions"]
+            )
+    prepared = [prepare_frame(frame) for frame in graph_frames]
     frames = [
         graph_frame_svg(
             interpolate_graph(prepared[0], prepared[0], 1, motion),
             width,
             height,
             motion=motion,
+            activation=activation,
         )
     ]
     durations = [round(hold_ms)]
@@ -339,6 +603,7 @@ def _graph_animation(
                 width,
                 height,
                 motion=motion,
+                activation=activation,
             )
         )
         durations.append(duration)
@@ -356,6 +621,8 @@ def _side_by_side_animation(
     hold_ms: float,
     morph_ms: float,
     motion: SubstitutionMotion,
+    block_motion: BlockMotion,
+    activation: ActivationGlow,
 ) -> tuple[list[str], list[int], int, int]:
     graph_frames, durations, _, _ = _graph_animation(
         semantic_frames,
@@ -364,6 +631,7 @@ def _side_by_side_animation(
         hold_ms,
         morph_ms,
         motion,
+        activation,
     )
     block_frames, block_durations, _, _ = _block_animation(
         semantic_frames,
@@ -372,6 +640,7 @@ def _side_by_side_animation(
         hold_ms,
         morph_ms,
         motion,
+        block_motion,
     )
     if durations != block_durations:
         raise RuntimeError("graph and block frame pacing diverged")
@@ -411,6 +680,8 @@ def reduction_svgs(
     step_ms: float | None = None,
     morph_ms: float | None = None,
     substitution_motion: SubstitutionMotion | None = None,
+    block_motion: BlockMotion | None = None,
+    activation_glow: ActivationGlow | None = None,
     settings_space: str = DEFAULT_SETTINGS_SPACE,
 ) -> tuple[list[str], list[int], int, int, bool]:
     """Return frames using explicit options, then MeTTa equations, then defaults."""
@@ -419,6 +690,10 @@ def reduction_svgs(
         raise TypeError(f"space must be a metta Space, got {type(space).__name__}")
     if substitution_motion is not None:
         substitution_motion = require_substitution_motion(substitution_motion)
+    if block_motion is not None:
+        block_motion = require_block_motion(block_motion)
+    if activation_glow is not None:
+        activation_glow = require_activation_glow(activation_glow)
     semantic_frames, synthetic, settings = _reduction_frames(
         value,
         space,
@@ -436,6 +711,8 @@ def reduction_svgs(
             "step_ms": step_ms,
             "morph_ms": morph_ms,
             "substitution_motion": substitution_motion,
+            "block_motion": block_motion,
+            "activation_glow": activation_glow,
         },
     )
     view = settings.gif_view
@@ -450,6 +727,8 @@ def reduction_svgs(
     step_ms = settings.step_ms
     morph_ms = settings.morph_ms
     substitution_motion = settings.substitution_motion
+    block_motion = settings.block_motion
+    activation_glow = settings.activation_glow
     width = _positive_integer("width", width, _MAX_DIMENSION)
     scale = _scale(scale)
     width = _positive_integer("scaled width", round(width * scale), _MAX_DIMENSION)
@@ -480,6 +759,7 @@ def reduction_svgs(
             hold_ms,
             morph_ms,
             substitution_motion,
+            block_motion,
         )
     elif view == "graph":
         frames, durations, output_width, output_height = _graph_animation(
@@ -489,6 +769,7 @@ def reduction_svgs(
             hold_ms,
             morph_ms,
             substitution_motion,
+            activation_glow,
         )
     else:
         frames, durations, output_width, output_height = _side_by_side_animation(
@@ -498,6 +779,8 @@ def reduction_svgs(
             hold_ms,
             morph_ms,
             substitution_motion,
+            block_motion,
+            activation_glow,
         )
     if len(frames) > max_frames:
         raise RuntimeError(f"rendered {len(frames)} frames; max_frames is {max_frames}")

@@ -44,7 +44,9 @@ def test_missing_equations_return_the_typed_fallback(metta):
     with _configuration(metta, "&pg-settings-empty"):
         settings = pg.settings_from_space(metta, "&pg-settings-empty")
     assert settings is pg.DEFAULT_GRAPHER_SETTINGS
+    assert settings.activation_glow is pg.DEFAULT_ACTIVATION_GLOW
     assert settings.substitution_motion is pg.DEFAULT_SUBSTITUTION_MOTION
+    assert settings.block_motion is pg.DEFAULT_BLOCK_MOTION
 
 
 def test_equations_can_compute_grouped_settings_with_petta_eval(metta):
@@ -63,6 +65,13 @@ def test_equations_can_compute_grouped_settings_with_petta_eval(metta):
             (= (setting playback autoplay) False)
             (= (setting substitution arrow-max-length) 11)
             (= (setting substitution path-samples) 24)
+            (= (setting substitution materialize-move-start) 0.6)
+            (= (setting blocks axis-order) vertical-first)
+            (= (setting blocks axis-split) 0.4)
+            (= (setting blocks content-exit-end) 0.3)
+            (= (setting blocks content-enter-start) 0.7)
+            (= (setting blocks topology-exit-end) 0.45)
+            (= (setting blocks topology-enter-start) 0.55)
             """
         )
         settings = pg.settings_from_space(metta, name)
@@ -76,6 +85,15 @@ def test_equations_can_compute_grouped_settings_with_petta_eval(metta):
     assert settings.autoplay is False
     assert settings.substitution_motion.arrow_max_length == 11
     assert settings.substitution_motion.path_samples == 24
+    assert settings.substitution_motion.materialize_move_start == 0.6
+    assert settings.block_motion == pg.BlockMotion(
+        axis_order="vertical-first",
+        axis_split=0.4,
+        content_exit_end=0.3,
+        content_enter_start=0.7,
+        topology_exit_end=0.45,
+        topology_enter_start=0.55,
+    )
 
 
 def test_every_documented_equation_maps_to_the_typed_policy(metta):
@@ -97,6 +115,9 @@ def test_every_documented_equation_maps_to_the_typed_policy(metta):
             (= (setting evaluation show-pruned) True)
             (= (setting playback autoplay) False)
             (= (setting playback loop) True)
+            (= (setting activation expansion) 3.5)
+            (= (setting activation blur) 1.25)
+            (= (setting activation opacity) 0.45)
             (= (setting substitution curve-distance-ratio) 0.1)
             (= (setting substitution curve-min-bend) 4)
             (= (setting substitution curve-max-bend) 20)
@@ -104,8 +125,15 @@ def test_every_documented_equation_maps_to_the_typed_policy(metta):
             (= (setting substitution overlap-padding) 7)
             (= (setting substitution stroke-width) 1.5)
             (= (setting substitution target-stroke-width) 3)
+            (= (setting substitution target-glow-start) 0.75)
+            (= (setting substitution target-glow-exit-fraction) 0.3)
             (= (setting substitution route-opacity) 0.6)
             (= (setting substitution source-opacity) 0.7)
+            (= (setting substitution source-anchor-ratio) 0)
+            (= (setting substitution materialize-scale-start) 0.1)
+            (= (setting substitution materialize-move-start) 0.6)
+            (= (setting substitution fanout-split-start-ratio) 0.2)
+            (= (setting substitution fanout-split-end-ratio) 0.8)
             (= (setting substitution arrow-length-ratio) 0.08)
             (= (setting substitution arrow-min-length) 5)
             (= (setting substitution arrow-max-length) 11)
@@ -114,6 +142,12 @@ def test_every_documented_equation_maps_to_the_typed_policy(metta):
             (= (setting substitution enter-fraction) 0.4)
             (= (setting substitution exit-fraction) 0.25)
             (= (setting substitution path-samples) 16)
+            (= (setting blocks axis-order) horizontal-first)
+            (= (setting blocks axis-split) 0.45)
+            (= (setting blocks content-exit-end) 0.3)
+            (= (setting blocks content-enter-start) 0.7)
+            (= (setting blocks topology-exit-end) 0.45)
+            (= (setting blocks topology-enter-start) 0.55)
             """
         )
         settings = pg.settings_from_space(metta, name)
@@ -138,6 +172,11 @@ def test_every_documented_equation_maps_to_the_typed_policy(metta):
             "showPruned": True,
         },
         "playback": {"autoplay": False, "loop": True},
+        "activationGlow": {
+            "expansion": 3.5,
+            "blur": 1.25,
+            "opacity": 0.45,
+        },
         "substitutionMotion": {
             "curveDistanceRatio": 0.1,
             "curveMinBend": 4.0,
@@ -146,8 +185,15 @@ def test_every_documented_equation_maps_to_the_typed_policy(metta):
             "overlapPadding": 7.0,
             "strokeWidth": 1.5,
             "targetStrokeWidth": 3.0,
+            "targetGlowStart": 0.75,
+            "targetGlowExitFraction": 0.3,
             "routeOpacity": 0.6,
             "sourceOpacity": 0.7,
+            "sourceAnchorRatio": 0.0,
+            "materializeScaleStart": 0.1,
+            "materializeMoveStart": 0.6,
+            "fanoutSplitStartRatio": 0.2,
+            "fanoutSplitEndRatio": 0.8,
             "arrowLengthRatio": 0.08,
             "arrowMinLength": 5.0,
             "arrowMaxLength": 11.0,
@@ -156,6 +202,14 @@ def test_every_documented_equation_maps_to_the_typed_policy(metta):
             "enterFraction": 0.4,
             "exitFraction": 0.25,
             "pathSamples": 16,
+        },
+        "blockMotion": {
+            "axisOrder": "horizontal-first",
+            "axisSplit": 0.45,
+            "contentExitEnd": 0.3,
+            "contentEnterStart": 0.7,
+            "topologyExitEnd": 0.45,
+            "topologyEnterStart": 0.55,
         },
     }
 
@@ -203,6 +257,22 @@ def test_only_equations_local_to_the_configuration_space_override(metta):
             ValueError,
             "arrow_min_length must not exceed arrow_max_length",
         ),
+        (
+            (
+                "(= (setting blocks content-exit-end) 0.8) "
+                "(= (setting blocks content-enter-start) 0.2)"
+            ),
+            ValueError,
+            "content_exit_end must not exceed content_enter_start",
+        ),
+        (
+            (
+                "(= (setting blocks topology-exit-end) 0.8) "
+                "(= (setting blocks topology-enter-start) 0.2)"
+            ),
+            ValueError,
+            "topology_exit_end must not exceed topology_enter_start",
+        ),
     ],
 )
 def test_invalid_setting_equations_fail_instead_of_falling_back(
@@ -229,13 +299,16 @@ def test_direct_svg_uses_equations_and_explicit_options_win(metta):
             (= (setting output scale) 2)
             (= (setting substitution stroke-width) 3.25)
             (= (setting substitution target-stroke-width) 4.75)
+            (= (setting activation expansion) 4)
+            (= (setting activation blur) 0.75)
+            (= (setting activation opacity) 0.4)
             """
         )
         frames, _durations, width, _height, _synthetic = pg.reduction_svgs(
             source,
             space=metta,
             settings_space=name,
-            frames_per_step=1,
+            frames_per_step=4,
         )
         overridden, _durations, explicit_width, _height, _synthetic = pg.reduction_svgs(
             source,
@@ -248,10 +321,15 @@ def test_direct_svg_uses_equations_and_explicit_options_win(metta):
         )
     assert width == 240
     assert 'viewBox="0 0 800 440"' in frames[0]
-    transfer = next(frame for frame in frames if "mg-substitutions" in frame)
+    transfer = next(frame for frame in frames if 'class="mg-sub-arrow"' in frame)
     assert 'class="mg-sub-arrow"' in transfer
     assert 'stroke-width="3.250"' in transfer
-    assert 'stroke-width="4.75"' in transfer
+    assert any('stroke-width="4.75"' in frame for frame in frames)
+    active = next(
+        frame for frame in frames if 'class="mg-activation-silhouette"' in frame
+    )
+    assert 'radius="4"' in active
+    assert 'stdDeviation="0.75"' in active
     assert explicit_width == 100
     assert 'class="blk-block"' in overridden[0]
 
@@ -301,6 +379,7 @@ def test_reduction_and_editor_pages_share_the_resolved_policy(metta):
             (= (setting animation morph-ms) 810)
             (= (setting playback autoplay) False)
             (= (setting substitution overlap-padding) 9)
+            (= (setting activation expansion) 3)
             """
         )
         reduction_page = pg.reduction_page(metta, "(+ 1 2)", settings_space=name)
@@ -312,9 +391,11 @@ def test_reduction_and_editor_pages_share_the_resolved_policy(metta):
     assert reduction["gif"]["width"] == 480
     assert reduction["gif"]["height"] == 264
     assert reduction["substitutionMotion"]["overlapPadding"] == 9
+    assert reduction["activationGlow"]["expansion"] == 3
     assert editor["initialView"] == "blocks"
     assert editor["settings"]["animation"]["morphMs"] == 810
     assert editor["settings"]["substitutionMotion"]["overlapPadding"] == 9
+    assert editor["settings"]["activationGlow"]["expansion"] == 3
     for source in (reduction_page, editor_page):
         assert "motion.arrowLengthRatio" in source
         assert "motion.arrowMinLength" in source
@@ -327,13 +408,23 @@ def test_reduction_and_editor_pages_share_the_resolved_policy(metta):
     )
     assert ".mg-node-shape { stroke-width:" not in reduction_page
     assert '"stroke-width":motion.strokeWidth' in reduction_page
-    assert "target.style.strokeWidth=String(motion.targetStrokeWidth)" in editor_page
+    assert "motion.targetStrokeWidth-visibleWidth" in editor_page
+    assert "motion.targetGlowStart" in editor_page
+    assert "motion.sourceAnchorRatio" in editor_page
+    assert "mg-activation-silhouette" in reduction_page
+    assert 'operator="dilate"' in reduction_page
 
 
 @pytest.mark.parametrize(
     "kwargs",
     [
         {"arrow_reveal_start": 1},
+        {"target_glow_start": 1},
+        {"target_glow_exit_fraction": 0},
+        {"source_anchor_ratio": 1.1},
+        {"materialize_scale_start": -0.1},
+        {"fanout_split_start_ratio": 0.7, "fanout_split_end_ratio": 0.7},
+        {"fanout_split_start_ratio": 0.8, "fanout_split_end_ratio": 0.7},
         {"enter_fraction": 0},
         {"exit_fraction": 1.1},
         {"path_samples": 1},
@@ -343,3 +434,17 @@ def test_reduction_and_editor_pages_share_the_resolved_policy(metta):
 def test_substitution_motion_validates_every_generalized_boundary(kwargs):
     with pytest.raises(ValueError):
         pg.SubstitutionMotion(**kwargs)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"expansion": 0},
+        {"blur": -0.1},
+        {"opacity": -0.1},
+        {"opacity": 1.1},
+    ],
+)
+def test_activation_glow_validates_shape_effect_boundaries(kwargs):
+    with pytest.raises(ValueError):
+        pg.ActivationGlow(**kwargs)

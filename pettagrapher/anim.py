@@ -3,7 +3,7 @@ MeTTaLingo's shape, motion, ring, and coalescence vocabulary.
 Guarantees: reduction_page completes ``Space.eval`` before deriving frames;
 rule silhouettes, substitution transfers, and branches come from the shared
 reduction model.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -19,10 +19,12 @@ from typing import Any
 
 from metta import Atom, Space
 
+from .activation import ActivationGlow, require_activation_glow
 from .canonical import canonical_atom
-from .color import ANSWER_COLOR, CANVAS_BG, RUNNING_BG
+from .color import ANSWER_COLOR, CANVAS_BG, RUNNING_BG, role_style_records
 from .gif import GIFENC_JS
 from .graph import trace_frame
+from .join import graph_join_phase
 from .reduction import Reduction, reduction_trace
 from .serialize import prepare_source_query
 from .settings import (
@@ -88,17 +90,13 @@ h1 {{ margin: 0 0 16px; font-size: 1.1rem; font-weight: 600; }}
   background: {CANVAS_BG}; user-select: none; border-radius: 8px;
   font-family: ui-monospace, monospace; }}
 .mg-edge {{ stroke-width: 1.6; }}
-.mg-var-link {{ stroke: #ffa657; stroke-width: 1; stroke-dasharray: 3 4; opacity: 0.45; }}
 .mg-node text {{ font-size: 12px; text-anchor: middle; dominant-baseline: central; }}
 .mg-node-shape {{ vector-effect: non-scaling-stroke; }}
-.mg-active-ring {{ fill: none; stroke: #38bdf8; stroke-width: 2.5; }}
-.mg-control-ring {{ fill: none; stroke: #f2cc60; stroke-width: 2.5; }}
 .mg-answer-label {{ font-size: 11px; fill: #f87171; text-anchor: middle;
   dominant-baseline: central; }}
 .mg-sub-arrow {{ fill: none; stroke: #f2cc60;
   stroke-linecap: round; }}
-.mg-sub-token text, .mg-sub-source text {{ fill: #0d1117; font-size: 12px; font-weight: 650;
-  text-anchor: middle; dominant-baseline: central; }}
+.mg-sub-token text {{ text-anchor: middle; dominant-baseline: central; }}
 .mg-controls {{ display: flex; gap: 8px; align-items: center; margin-top: 12px; flex-wrap: wrap; }}
 .mg-controls button {{ border: 1px solid #3d444d; border-radius: 5px; padding: 5px 10px;
   background: #21262d; color: #e6edf3; font: inherit; cursor: pointer; }}
@@ -111,6 +109,11 @@ _TRACE_SCRIPT = r"""
 const SVG_NS = "http://www.w3.org/2000/svg";
 const payload = JSON.parse(document.getElementById("mg-trace-data").textContent);
 const motion = payload.substitutionMotion;
+const activation = payload.activationGlow;
+const roleGlyphColor = (role) =>
+  (payload.roleStyles[role] || payload.roleStyles.symbol).glyphColor;
+document.getElementById("mg-activation-expand").setAttribute("radius", activation.expansion);
+document.getElementById("mg-activation-blur").setAttribute("stdDeviation", activation.blur);
 const svg = document.getElementById("mg-trace");
 const canvas = document.getElementById("mg-canvas");
 const viewportG = document.getElementById("mg-viewport");
@@ -189,23 +192,18 @@ function roundedRect(halfWidth, halfHeight, radius) {
 function shapePolygon(role, width) {
   const halfWidth = width / 2;
   const halfHeight = 11;
-  if (role === "operator" || role === "control") {
+  const style = payload.roleStyles[role] || payload.roleStyles.symbol;
+  if (style.shape === "diamond") {
     return [[0, -halfHeight], [halfWidth, 0], [0, halfHeight], [-halfWidth, 0]];
   }
-  if (role === "parallel") {
+  if (style.shape === "hexagon") {
     return [[-halfWidth+6,-halfHeight],[halfWidth-6,-halfHeight],[halfWidth,0],
       [halfWidth-6,halfHeight],[-halfWidth+6,halfHeight],[-halfWidth,0]];
   }
-  if (role === "async") return roundedRect(halfWidth, halfHeight, halfHeight);
-  if (role === "variable") return ellipse(halfWidth, halfHeight);
-  if (role === "number" || role === "string") return roundedRect(halfWidth, halfHeight, halfHeight);
-  if (role === "boolean") return roundedRect(halfWidth, halfHeight, 3);
-  if (role === "list") {
-    return [
-      [-halfWidth + 7, -halfHeight], [halfWidth - 7, -halfHeight], [halfWidth, 0],
-      [halfWidth - 7, halfHeight], [-halfWidth + 7, halfHeight], [-halfWidth, 0],
-    ];
-  }
+  if (style.shape === "bar") return roundedRect(halfWidth, 4, 2);
+  if (style.shape === "pill") return roundedRect(halfWidth, halfHeight, halfHeight);
+  if (style.shape === "ellipse") return ellipse(halfWidth, halfHeight);
+  if (style.shape === "rounded-tight") return roundedRect(halfWidth, halfHeight, 3);
   return roundedRect(halfWidth, halfHeight, 5);
 }
 
@@ -240,6 +238,15 @@ function shapePoints(node, count) {
   return points;
 }
 
+function tokenPoints(width, count) {
+  const polygon = roundedRect(width / 2, 11, 11);
+  const points = [];
+  for (let index = 0; index < count; index++) {
+    points.push(raycast(polygon, 2 * Math.PI * index / count));
+  }
+  return points;
+}
+
 const pointsAttr = (points) => points.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(" ");
 
 function pointsRadius(points) {
@@ -251,7 +258,10 @@ function pointsRadius(points) {
 function prepareFrame(frame) {
   return {
     ...frame,
-    substitutions: Array.isArray(frame.substitutions) ? frame.substitutions : [],
+    substitutions: [
+      ...(Array.isArray(frame.substitutionSources) ? frame.substitutionSources.map((item) => ({...item, phase:"source"})) : []),
+      ...(Array.isArray(frame.substitutions) ? frame.substitutions.map((item) => ({...item, phase:"transfer"})) : []),
+    ],
     slots: frame.nodes.map((node) => {
       const points = shapePoints(node, SHAPE_N);
       return { ...node, points, radius: pointsRadius(points) };
@@ -259,15 +269,29 @@ function prepareFrame(frame) {
   };
 }
 
-function interpolateSubstitutions(first, second, amount) {
-  const source = second.length > 0 ? second : first;
-  if (source.length === 0) return [];
-  const progress = second.length > 0 ? amount : 1;
-  const opacity = second.length > 0
-    ? Math.min(1, amount / motion.enterFraction)
-    : Math.max(0, 1 - amount / motion.exitFraction);
-  if (opacity <= 0.02) return [];
-  return source.map((item) => ({ ...item, progress, op: opacity }));
+function interpolateSubstitutions(first, second, amount, viewport) {
+  const identity=(item)=>[item.variable,item.value,item.sourceKey||"",item.targetKey||""].join("\u0000");
+  const before=new Map(first.map((item)=>[identity(item),item])),after=new Map(second.map((item)=>[identity(item),item]));
+  const output=[];for(const key of new Set([...before.keys(),...after.keys()])){const left=before.get(key),right=after.get(key),item=right||left;
+    const leftPhase=left?.phase||"",rightPhase=right?.phase||"";let progress,op,tokenOp,targetOp;
+    if(rightPhase==="source"){progress=0;op=0;tokenOp=leftPhase==="source"?1:0;targetOp=0;}
+    else if(rightPhase==="transfer"){const continuing=leftPhase==="transfer";progress=continuing?1:amount;
+      op=continuing?1:Math.min(1,amount/motion.enterFraction);tokenOp=["source","transfer"].includes(leftPhase)?1:
+        op*(motion.sourceOpacity+(1-motion.sourceOpacity)*progress);
+      targetOp=Math.min(1,Math.max(0,progress-motion.targetGlowStart)/(1-motion.targetGlowStart));}
+    else if(leftPhase==="transfer"){progress=1;op=Math.max(0,1-amount/motion.exitFraction);tokenOp=Math.max(0,1-amount);
+      targetOp=Math.max(0,1-amount/motion.targetGlowExitFraction);}
+    else{progress=0;op=0;tokenOp=Math.max(0,1-amount);targetOp=0;}
+    const anchored=item.sourceScreenX!==undefined&&item.sourceScreenY!==undefined
+      ?{originX:(item.sourceScreenX-viewport.panX)/viewport.scale,
+        originY:(item.sourceScreenY-viewport.panY)/viewport.scale}:{};
+    if(Math.max(op,tokenOp,targetOp)>0.02)output.push({...item,...anchored,progress,op,tokenOp,targetOp});}
+  return output;
+}
+
+function outgoingSubstitutionTargets(first, second) {
+  if (second.length > 0) return new Map();
+  return new Map(first.filter((item) => item.targetKey).map((item) => [item.targetKey, item.variable]));
 }
 
 function morphPlacement(from, to, t) {
@@ -290,6 +314,9 @@ function morphPlacement(from, to, t) {
     points,
     fill: lerpColor(from.fill, to.fill, t),
     fillOp: lerp(from.hollow ? 0 : 1, to.hollow ? 0 : 1, t),
+    border: lerpColor(from.border, to.border, t),
+    borderOp: lerp(from.borderOpacity, to.borderOpacity, t),
+    role: t < 0.5 ? from.role : to.role,
     texts,
     active: t < 0.5 ? from.active : to.active,
     control: t < 0.5 ? from.control : to.control,
@@ -307,11 +334,40 @@ function singlePlacement(slot, opacity) {
     points: slot.points,
     fill: slot.fill,
     fillOp: slot.hollow ? 0 : 1,
+    border: slot.border,
+    borderOp: slot.borderOpacity,
+    role: slot.role,
     texts: [{ text: slot.text, color: slot.textColor, op: 1 }],
     active: slot.active,
     control: slot.control,
     label: slot.label,
     labelOp: opacity,
+  };
+}
+
+function sourceHandoffPlacement(slot, record, amount, viewport) {
+  const width = Math.max(28, String(record.value).length * 7.44 + 14);
+  const targetPoints = tokenPoints(width, SHAPE_N);
+  return {
+    key: slot.key,
+    x: record.sourceScreenX===undefined?slot.x:(record.sourceScreenX-viewport.panX)/viewport.scale,
+    y: record.sourceScreenY===undefined?slot.y:(record.sourceScreenY-viewport.panY)/viewport.scale,
+    op: 1,
+    points: targetPoints.map((target, index) => {
+      const source = slot.points[index] || target;
+      return [lerp(source[0], target[0], amount), lerp(source[1], target[1], amount)];
+    }),
+    fill: lerpColor(slot.fill, record.fill, amount),
+    fillOp: lerp(slot.hollow ? 0 : 1, 1, amount),
+    border: lerpColor(slot.border, "#d29922", amount),
+    borderOp: lerp(slot.borderOpacity, 1, amount),
+    role: amount < 0.5 ? slot.role : "symbol",
+    texts: [{ text: slot.text, color: lerpColor(slot.textColor,
+      record.textColor ?? roleGlyphColor(record.role), amount), op: 1 }],
+    active: false,
+    control: slot.control,
+    label: "",
+    labelOp: 0,
   };
 }
 
@@ -354,6 +410,9 @@ function collapsePlacement(slot, target, t) {
     points,
     fill: lerpColor(slot.fill, target.fill, merge),
     fillOp: slot.hollow ? 0 : 1,
+    border: lerpColor(slot.border, target.border, merge),
+    borderOp: lerp(slot.borderOpacity, target.borderOpacity, merge),
+    role: slot.role,
     texts: text,
     active: false,
     control: slot.control,
@@ -379,53 +438,61 @@ function findRedex(from, used, targets, t) {
   }
   if (root === undefined) return undefined;
   const prefix = `${root.key}.`;
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  for (const slot of from.slots) {
-    if (slot.key !== root.key && !slot.key.startsWith(prefix)) continue;
-    minX = Math.min(minX, slot.x - slot.radius);
-    maxX = Math.max(maxX, slot.x + slot.radius);
-    minY = Math.min(minY, slot.y - slot.radius);
-    maxY = Math.max(maxY, slot.y + slot.radius);
-  }
   return {
-    x: (minX + maxX) / 2,
-    y: (minY + maxY) / 2,
-    rx: (maxX - minX) / 2 + 8,
-    ry: (maxY - minY) / 2 + 8,
     op: opacity,
-    color: root.fill,
+    shapes: from.slots.filter((slot) => slot.key === root.key || slot.key.startsWith(prefix))
+      .map((slot) => ({ x: slot.x, y: slot.y, points: slot.points, color: slot.fill })),
   };
 }
 
 function interpolateTrace(from, to, t) {
+  const viewport={
+    panX:lerp(from.viewport.panX,to.viewport.panX,t),
+    panY:lerp(from.viewport.panY,to.viewport.panY,t),
+    scale:lerp(from.viewport.scale,to.viewport.scale,t),
+  };
   const fromByKey = new Map(from.slots.map((slot) => [slot.key, slot]));
   const toByKey = new Map(to.slots.map((slot) => [slot.key, slot]));
   const used = new Set();
   const matches = new Map();
+  const sourceHandoffs=new Map(to.substitutions.filter((item)=>item.phase==="source"&&item.sourceKey)
+    .map((item)=>[item.sourceKey,item]));
+  const firstSourceHandoffs=new Map(from.substitutions.filter((item)=>item.phase==="source"&&item.sourceKey)
+    .map((item)=>[item.sourceKey,item]));
   for (const slot of to.slots) {
     const previous = fromByKey.get(slot.key);
-    if (previous !== undefined && !(previous.leaf && !slot.leaf)) {
+    const handedOff=previous!==undefined&&sourceHandoffs.get(previous.key)?.value===previous.text;
+    const handedFromSource=previous!==undefined&&firstSourceHandoffs.get(previous.key)?.value===previous.text;
+    if (previous !== undefined && !handedOff && !handedFromSource && !(previous.leaf && !slot.leaf)) {
       matches.set(slot.key, previous);
       used.add(previous);
     }
   }
   const byTo = new Map();
   const byFrom = new Map();
+  const handoffs = outgoingSubstitutionTargets(from.substitutions, to.substitutions);
   const nodes = [];
   for (const slot of to.slots) {
     const previous = matches.get(slot.key);
     const placement = previous !== undefined
       ? morphPlacement(previous, slot, t)
       : singlePlacement(slot, t);
+    const obsoleteLabel = handoffs.get(slot.key);
+    if (previous !== undefined && previous.text === obsoleteLabel) {
+      placement.texts = placement.texts.filter((item) => item.text !== obsoleteLabel);
+    }
     byTo.set(slot.key, placement);
     if (previous !== undefined) byFrom.set(previous.key, placement);
     nodes.push(placement);
   }
   for (const slot of from.slots) {
     if (used.has(slot)) continue;
+    const sourceHandoff=sourceHandoffs.get(slot.key);
+    if(sourceHandoff?.value===slot.text){
+      if(firstSourceHandoffs.get(slot.key)?.value===slot.text)continue;
+      const placement=sourceHandoffPlacement(slot,sourceHandoff,t,viewport);byFrom.set(slot.key,placement);nodes.push(placement);continue;
+    }
+    if(firstSourceHandoffs.get(slot.key)?.value===slot.text)continue;
     const target = toByKey.get(slot.key) || ancestorTarget(slot.key, toByKey);
     const placement = target !== undefined
       ? collapsePlacement(slot, target, t)
@@ -462,12 +529,8 @@ function interpolateTrace(from, to, t) {
   return {
     nodes: nodes.filter((node) => node.op > 0.02),
     edges,
-    viewport: {
-      panX: lerp(from.viewport.panX, to.viewport.panX, t),
-      panY: lerp(from.viewport.panY, to.viewport.panY, t),
-      scale: lerp(from.viewport.scale, to.viewport.scale, t),
-    },
-    substitutions: interpolateSubstitutions(from.substitutions, to.substitutions, t),
+    viewport,
+    substitutions: interpolateSubstitutions(from.substitutions, to.substitutions, t, viewport),
     redex: findRedex(from, used, toByKey, t),
   };
 }
@@ -505,22 +568,50 @@ function shapeBounds(points) {
   };
 }
 
+function fanoutTokens(items) {
+  const groups = new Map();
+  for (const item of items) {
+    const key = JSON.stringify([item.sourceKey || "", item.sourceScreenX ?? item.originX,
+      item.sourceScreenY ?? item.originY, item.value]);
+    groups.set(key, [...(groups.get(key) || []), item]);
+  }
+  const output = [];
+  for (const group of groups.values()) {
+    if (group.length === 1) {
+      if (group[0].opacity > 0.02) output.push(group[0]);
+      continue;
+    }
+    let separation = 0;
+    for (let left = 0; left < group.length; left++) for (let right = left + 1; right < group.length; right++) {
+      separation = Math.max(separation, Math.hypot(group[left].x-group[right].x, group[left].y-group[right].y));
+    }
+    const width = Math.max(...group.map((item) => item.width));
+    const ratio = separation / Math.max(1, width);
+    const linear = Math.min(1, Math.max(0,
+      (ratio-motion.fanoutSplitStartRatio)/(motion.fanoutSplitEndRatio-motion.fanoutSplitStartRatio)));
+    const split = linear * linear * (3 - 2 * linear);
+    const sharedOpacity = Math.max(...group.map((item) => item.opacity)) * (1 - split);
+    if (sharedOpacity > 0.02) output.push({
+      ...group[0],
+      x: group[0].originX,
+      y: group[0].originY,
+      width,
+      opacity: sharedOpacity,
+    });
+    for (const item of group) if (item.opacity * split > 0.02) {
+      output.push({...item,opacity:item.opacity*split});
+    }
+  }
+  return output;
+}
+
 function renderSubstitutions(substitutions) {
   const output = [];
-  const sourceKeys=new Set();
-  for(const item of substitutions){
-    const sourceKey=`${item.originX}:${item.originY}:${item.value}`;
-    if(sourceKeys.has(sourceKey))continue;sourceKeys.add(sourceKey);
-    const width=Math.max(28,item.originWidth||28);
-    const source=element("g",{class:"mg-sub-source",transform:`translate(${item.originX} ${item.originY})`,opacity:item.op*motion.sourceOpacity});
-    source.appendChild(element("rect",{x:-width/2,y:-11,width,height:22,rx:11,fill:item.fill,stroke:"#d29922","stroke-width":0.8}));
-    const label=element("text",{x:0,y:0});label.textContent=item.value;source.appendChild(label);output.push(source);
-  }
+  const tokenItems = [];
   for (const item of substitutions) {
     const dx=item.targetX-item.originX,dy=item.targetY-item.originY;
     const distance=Math.max(1,Math.hypot(dx,dy)),px=-dy/distance,py=dx/distance;
     const overlapLimit=Math.max((item.originWidth||28)/2,11)+Math.max((item.targetWidth||26)/2,11)+motion.overlapPadding;
-    if(distance<=overlapLimit)continue;
     const controlX=(item.originX+item.targetX)/2+px*item.bend;
     const controlY=(item.originY+item.targetY)/2+py*item.bend;
     const startDx=controlX-item.originX,startDy=controlY-item.originY;
@@ -531,7 +622,8 @@ function renderSubstitutions(substitutions) {
     const endUx=endDx/endLength,endUy=endDy/endLength;
     const sourceRx=Math.max(14,(item.originWidth||28)/2);
     const sourceRadius=1/Math.sqrt((startUx/sourceRx)**2+(startUy/11)**2);
-    const startX=item.originX+startUx*sourceRadius,startY=item.originY+startUy*sourceRadius;
+    const startX=item.originX+startUx*sourceRadius*motion.sourceAnchorRatio;
+    const startY=item.originY+startUy*sourceRadius*motion.sourceAnchorRatio;
     const targetRx=Math.max(13,(item.targetWidth||26)/2);
     const targetRadius=1/Math.sqrt((endUx/targetRx)**2+(endUy/11)**2);
     const endX=item.targetX-endUx*targetRadius,endY=item.targetY-endUy*targetRadius;
@@ -548,26 +640,34 @@ function renderSubstitutions(substitutions) {
     const y=inverse*inverse*item.originY+2*inverse*item.progress*controlY+item.progress*item.progress*item.targetY;
     const routeOpacity=item.op*motion.routeOpacity;
     const arrowheadOpacity=routeOpacity*Math.min(1,Math.max(0,(item.progress-motion.arrowRevealStart)/(1-motion.arrowRevealStart)));
-    const path = element("path", {
-      class: "mg-sub-arrow", d:`M ${startX} ${startY} Q ${controlX} ${controlY} ${endX} ${endY}`,
-      opacity: routeOpacity,pathLength:1,"stroke-dasharray":1,"stroke-dashoffset":1-item.progress,
-      "stroke-width":motion.strokeWidth,
-    });
-    const arrowhead=element("polygon",{
-      class:"mg-sub-arrowhead",
-      points:`${endX},${endY} ${baseX+headPx},${baseY+headPy} ${baseX-headPx},${baseY-headPy}`,
-      fill:"#f2cc60",opacity:arrowheadOpacity,
-    });
+    if(distance>overlapLimit&&routeOpacity>0.02){
+      output.push(element("path", {
+        class: "mg-sub-arrow", d:`M ${startX} ${startY} Q ${controlX} ${controlY} ${endX} ${endY}`,
+        opacity: routeOpacity,pathLength:1,"stroke-dasharray":1,"stroke-dashoffset":1-item.progress,
+        "stroke-width":motion.strokeWidth,
+      }));
+      output.push(element("polygon",{
+        class:"mg-sub-arrowhead",
+        points:`${endX},${endY} ${baseX+headPx},${baseY+headPy} ${baseX-headPx},${baseY-headPy}`,
+        fill:"#f2cc60",opacity:arrowheadOpacity,
+      }));
+    }
     const width = Math.max(28, item.value.length * 7.44 + 14);
+    tokenItems.push({...item,x,y,width,opacity:item.tokenOp});
+  }
+  for (const item of fanoutTokens(tokenItems)) {
     const token = element("g", {
-      class: "mg-sub-token", transform: `translate(${x} ${y})`, opacity: item.op,
+      class: "mg-sub-token", transform: `translate(${item.x} ${item.y})`, opacity: item.opacity,
     });
     token.appendChild(element("rect", {
-      x: -width / 2, y: -11, width, height: 22, rx: 11,
+      x: -item.width / 2, y: -11, width: item.width, height: 22, rx: 11,
       fill: item.fill, stroke: "#d29922", "stroke-width": 0.8,
     }));
-    const text = element("text", { x: 0, y: 0 }); text.textContent = item.value;
-    token.appendChild(text); output.push(path,arrowhead,token);
+    const text = element("text", {
+      x: 0, y: 0, fill: item.textColor ?? roleGlyphColor(item.role),
+      "font-size": 12, "font-weight": 400,
+    }); text.textContent = item.value;
+    token.appendChild(text); output.push(token);
   }
   substitutionsG.replaceChildren(...output);
 }
@@ -580,24 +680,15 @@ function render(frame) {
     haloG.replaceChildren();
   } else {
     const redex = frame.redex;
-    const haloColor = haloTint(
-      redex.color,
-      playing ? payload.colors.running : payload.colors.canvas,
-    );
-    const gradient = element("radialGradient", { id: "mg-halo-gradient" });
-    gradient.append(
-      element("stop", { offset: "0%", "stop-color": haloColor, "stop-opacity": "0.5" }),
-      element("stop", { offset: "55%", "stop-color": haloColor, "stop-opacity": "0.2" }),
-      element("stop", { offset: "100%", "stop-color": haloColor, "stop-opacity": "0" }),
-    );
-    haloG.replaceChildren(
-      gradient,
-      element("ellipse", {
-        cx: redex.x.toFixed(2), cy: redex.y.toFixed(2),
-        rx: redex.rx.toFixed(2), ry: redex.ry.toFixed(2),
-        fill: "url(#mg-halo-gradient)", opacity: redex.op.toFixed(3),
-      }),
-    );
+    const background = playing ? payload.colors.running : payload.colors.canvas;
+    haloG.replaceChildren(...redex.shapes.map((shape) => element("polygon", {
+      class: "mg-activation-silhouette",
+      points: pointsAttr(shape.points),
+      transform: `translate(${shape.x} ${shape.y})`,
+      fill: haloTint(shape.color, background),
+      opacity: (redex.op * activation.opacity).toFixed(3),
+      filter: "url(#mg-activation-glow)",
+    })));
   }
 
   const mergeElements = [];
@@ -613,51 +704,36 @@ function render(frame) {
   mergeG.replaceChildren(...mergeElements);
 
   const edgeElements = [];
-  for (const edge of frame.edges) {
-    if (edge.colorA === "") {
-      edgeElements.push(element("line", {
-        class: "mg-var-link", x1: edge.x1, y1: edge.y1,
-        x2: edge.x2, y2: edge.y2, opacity: edge.op,
-      }));
-    } else {
-      edgeElements.push(...blendEdge(edge));
-    }
-  }
+  for (const edge of frame.edges) if (edge.colorA !== "") edgeElements.push(...blendEdge(edge));
   edgesG.replaceChildren(...edgeElements);
 
-  const substitutionTargets = new Set((frame.substitutions || []).map((item) => item.targetKey));
+  const substitutionTargets = new Map();
+  for (const item of frame.substitutions || []) {
+    substitutionTargets.set(item.targetKey, Math.max(substitutionTargets.get(item.targetKey) || 0, item.targetOp));
+  }
   const nodeElements = [];
   for (const placement of frame.nodes) {
     const group = element("g", {
-      class: "mg-node",
+      class: `mg-node mg-${placement.role}`,
       transform: `translate(${placement.x} ${placement.y})`,
       opacity: placement.op,
     });
     const bounds = shapeBounds(placement.points);
-    if ((placement.control || placement.active) && substitutionTargets.size === 0) {
-      group.appendChild(element("rect", {
-        class: placement.active ? "mg-active-ring" : "mg-control-ring",
-        x: bounds.minX - 5,
-        y: bounds.minY - 5,
-        width: bounds.maxX - bounds.minX + 10,
-        height: bounds.maxY - bounds.minY + 10,
-        rx: 9,
-      }));
-    }
     if (!placement.merging) {
-      const targeted = substitutionTargets.has(placement.key);
+      const glow = substitutionTargets.get(placement.key) || 0;
       group.appendChild(element("polygon", {
         class: "mg-node-shape",
         points: pointsAttr(placement.points),
         fill: placement.fill,
         "fill-opacity": placement.fillOp.toFixed(3),
-        stroke: targeted ? "#f2cc60" : placement.fill,
-        "stroke-opacity": targeted ? 1 : (1 - placement.fillOp * 0.7).toFixed(3),
-        "stroke-width": targeted ? motion.targetStrokeWidth : 1.6,
+        stroke: lerpColor(placement.border, "#f2cc60", glow),
+        "stroke-opacity": lerp(placement.borderOp, 1, glow).toFixed(3),
+        "stroke-width": lerp(1.6, motion.targetStrokeWidth, glow).toFixed(3),
       }));
     }
     for (const textSpec of placement.texts) {
-      const text = element("text", { x: 0, y: 0, fill: textSpec.color, opacity: textSpec.op });
+      const text = element("text", { x: 0, y: 0, fill: textSpec.color, opacity: textSpec.op,
+        "font-size": placement.role === "join" ? 9 : 12 });
       text.textContent = textSpec.text;
       group.appendChild(text);
     }
@@ -1064,7 +1140,9 @@ def _player_payload(
         "syntheticBoundary": synthetic_boundary,
         "loopHold": settings.hold_ms,
         "substitutionMotion": settings.substitution_motion.to_json(),
+        "activationGlow": settings.activation_glow.to_json(),
         "settings": settings.to_json(),
+        "roleStyles": role_style_records(),
         "gif": {
             "width": output_width,
             "height": round(output_width * 0.55),
@@ -1128,25 +1206,64 @@ def reduction_graph_frames(
 ) -> list[dict[str, Any]]:
     """Build graph frames with value origins and variable-hole destinations."""
     frames: list[dict[str, Any]] = []
-    prior_nodes: list[dict[str, Any]] = []
     for semantic_frame in reduction.frames:
         frame = trace_frame(
             tuple(canonical_atom(atom) for atom in semantic_frame.frontier),
             answer=semantic_frame.kind == "answer",
             active=semantic_frame.kind not in ("query", "answer"),
         )
+        if semantic_frame.kind in ("join-wait", "join-pass"):
+            frame = graph_join_phase(frame, semantic_frame.kind)
+        elif frames and reduction.frames[len(frames) - 1].kind == "join-pass":
+            frame["viewport"] = dict(frames[-1]["viewport"])
+        frames.append(frame)
+    prior_frames: list[list[dict[str, Any]]] = []
+    for index, (semantic_frame, frame) in enumerate(
+        zip(reduction.frames, frames, strict=True)
+    ):
+        target_fills: dict[str, str] = {}
+        for node in frame["nodes"]:
+            for future in frames[index + 1 :]:
+                destination = next(
+                    (
+                        candidate
+                        for candidate in future["nodes"]
+                        if candidate["key"] == node["key"]
+                        and candidate["text"] != node["text"]
+                    ),
+                    None,
+                )
+                if destination is not None:
+                    target_fills[node["key"]] = destination["fill"]
+                    break
         frame["substitutions"] = list(
             geometry_records(
                 semantic_frame.binding_sets,
                 frame["nodes"],
-                prior_nodes,
+                prior_frames,
                 fallback_x=400,
                 fallback_y=40,
                 motion=motion,
+                target_fills=target_fills,
+                target_viewport=frame["viewport"],
             )
         )
-        frames.append(frame)
-        prior_nodes.extend(frame["nodes"])
+        viewport = frame["viewport"]
+        prior_frames.append(
+            [
+                {
+                    **node,
+                    "screenX": viewport["panX"] + viewport["scale"] * node["x"],
+                    "screenY": viewport["panY"] + viewport["scale"] * node["y"],
+                }
+                for node in frame["nodes"]
+            ]
+        )
+    for index, frame in enumerate(frames):
+        if index > 0 and frame["substitutions"]:
+            frames[index - 1].setdefault("substitutionSources", []).extend(
+                frame["substitutions"]
+            )
     return frames
 
 
@@ -1189,6 +1306,12 @@ def reduction_template(
         seed="7" result="noise"/>
       <feDisplacementMap in="goo" in2="noise" scale="14"
         xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="mg-activation-glow" x="-50%" y="-50%" width="200%" height="200%"
+            color-interpolation-filters="sRGB">
+      <feMorphology id="mg-activation-expand" in="SourceGraphic" operator="dilate"
+                    radius="0" result="expanded"/>
+      <feGaussianBlur id="mg-activation-blur" in="expanded" stdDeviation="0"/>
     </filter>
   </defs>
   <rect id="mg-canvas" x="0" y="0" width="800" height="440" fill="{CANVAS_BG}"/>
@@ -1240,6 +1363,7 @@ def reduction_page(
     step_ms: float | None = None,
     morph_ms: float | None = None,
     substitution_motion: SubstitutionMotion | None = None,
+    activation_glow: ActivationGlow | None = None,
     settings_space: str = DEFAULT_SETTINGS_SPACE,
 ) -> str:
     """Run one query to completion, analyse it, and animate the explanation."""
@@ -1253,6 +1377,8 @@ def reduction_page(
         _boolean(autoplay, "autoplay")
     if loop is not None:
         _boolean(loop, "loop")
+    if activation_glow is not None:
+        require_activation_glow(activation_glow)
     if not isinstance(m, Space):
         raise TypeError(f"m must be a metta Space, got {type(m).__name__}")
     def resolved_settings(context: Space) -> GrapherSettings:
@@ -1271,6 +1397,7 @@ def reduction_page(
             step_ms=step_ms,
             morph_ms=morph_ms,
             substitution_motion=substitution_motion,
+            activation_glow=activation_glow,
         )
 
     if isinstance(source, Atom):

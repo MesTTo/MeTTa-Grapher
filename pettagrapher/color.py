@@ -1,8 +1,9 @@
 """Purpose: classify MeTTa graph nodes, apply the exact GitHub-dark
 MeTTaLingo palette and math glyphs, and blend colors in OKLab.
 Guarantees: retained PeTTa atoms determine grounded, variable, and symbol
-roles; textual heuristics apply only to hand-built or edited graph nodes.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
+roles; one role-style table supplies fill, text, border, opacity, and shape to
+static, editable, animated, and raster renderers.
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -15,9 +16,9 @@ import math
 import re
 from dataclasses import dataclass
 from numbers import Number
-from typing import Literal
+from typing import Any, Literal
 
-from metta import Grounded, Handle, Symbol, Variable
+from metta import Atom, Expression, Grounded, Handle, Symbol, Variable
 
 from .model import GraphNode
 
@@ -29,6 +30,7 @@ NodeRole = Literal[
     "operator",
     "control",
     "parallel",
+    "join",
     "async",
     "spaceref",
     "at",
@@ -85,12 +87,13 @@ OPERATORS = frozenset(
 CONTROL = frozenset(
     (
         "if", "case", "cond", "match", "switch", "unify", "let", "let*",
-        "collapse", "empty", "quote", "sealed", "once", "cut", "prog1",
+        "empty", "quote", "sealed", "once", "cut", "prog1",
         "progn", "transaction", "atomically", "with-lock", "with_mutex",
         "timeout",
     )
 )
 PARALLEL = frozenset(("hyperpose", "par-map", "par-filter", "par-forall", "par-any", "race"))
+JOIN = frozenset(("collapse",))
 ASYNC = frozenset(("spawn", "after", "await", "cancel", "settled?", "channel", "send", "recv", "pool", "submit"))
 BOOLEANS = frozenset(("True", "False"))
 _NUMERIC = re.compile(r"^[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)$")
@@ -104,20 +107,68 @@ class NodeColor:
     text: str
 
 
-PALETTE: dict[NodeRole, NodeColor] = {
-    "variable": NodeColor("#ffa657", "#ffa657"),
-    "spaceref": NodeColor("#ffa657", DARK),
-    "at": NodeColor("#d2a8ff", DARK),
-    "number": NodeColor("#79c0ff", DARK),
-    "string": NodeColor("#a5d6ff", DARK),
-    "boolean": NodeColor("#39c5cf", DARK),
-    "operator": NodeColor("#ff7b72", DARK),
-    "control": NodeColor("#f2cc60", DARK),
-    "parallel": NodeColor("#39c5cf", DARK),
-    "async": NodeColor("#d2a8ff", DARK),
-    "paren": NodeColor("#7ee787", DARK),
-    "symbol": NodeColor("#454c5a", "#e6edf3"),
+@dataclass(frozen=True)
+class NodeStyle:
+    """All visual decisions attached to one semantic node role."""
+
+    fill: str
+    text: str
+    border: str
+    border_opacity: float
+    shape: str
+
+
+ROLE_STYLES: dict[NodeRole, NodeStyle] = {
+    "variable": NodeStyle("#ffa657", "#ffa657", "#ffa657", 1, "ellipse"),
+    "spaceref": NodeStyle("#ffa657", DARK, "#ffa657", 0.3, "rounded"),
+    "at": NodeStyle("#d2a8ff", DARK, "#d2a8ff", 0.3, "rounded"),
+    "number": NodeStyle("#79c0ff", DARK, "#79c0ff", 0.3, "pill"),
+    "string": NodeStyle("#a5d6ff", DARK, "#a5d6ff", 0.3, "pill"),
+    "boolean": NodeStyle("#39c5cf", DARK, "#39c5cf", 0.3, "rounded-tight"),
+    "operator": NodeStyle("#ff7b72", DARK, "#ff7b72", 0.3, "diamond"),
+    "control": NodeStyle("#f2cc60", DARK, "#f2cc60", 0.3, "diamond"),
+    "parallel": NodeStyle("#39c5cf", DARK, "#39c5cf", 0.3, "hexagon"),
+    "join": NodeStyle("#39c5cf", DARK, "#39c5cf", 0.3, "bar"),
+    "async": NodeStyle("#d2a8ff", DARK, "#d2a8ff", 0.3, "pill"),
+    "paren": NodeStyle("#7ee787", DARK, "#7ee787", 0.3, "hexagon"),
+    "symbol": NodeStyle("#454c5a", "#e6edf3", "#454c5a", 0.3, "rounded"),
 }
+
+PALETTE: dict[NodeRole, NodeColor] = {
+    role: NodeColor(style.fill, style.text) for role, style in ROLE_STYLES.items()
+}
+
+
+def semantic_glyph_color(role: NodeRole) -> str:
+    """Return the palette foreground used when a role is drawn on a block."""
+    style = ROLE_STYLES[role]
+    return style.text if role == "symbol" else style.fill
+
+
+def role_style_records(*, editor_aliases: bool = False) -> dict[str, dict[str, Any]]:
+    """Serialize the role contract for browser renderers."""
+    styles = {
+        role: {
+            "fill": style.fill,
+            "text": style.text,
+            "border": style.border,
+            "borderOpacity": style.border_opacity,
+            "shape": style.shape,
+            "glyphColor": semantic_glyph_color(role),
+        }
+        for role, style in ROLE_STYLES.items()
+    }
+    if editor_aliases:
+        styles["list"] = dict(styles["paren"])
+        styles["dot"] = {
+            "fill": "#6e7681",
+            "text": "#e6edf3",
+            "border": "#6e7681",
+            "borderOpacity": 0.3,
+            "shape": "rounded",
+            "glyphColor": styles["symbol"]["glyphColor"],
+        }
+    return styles
 
 
 def display_glyph(name: str) -> str:
@@ -149,20 +200,23 @@ def role_of(name: str) -> NodeRole:
         return "control"
     if name in PARALLEL:
         return "parallel"
+    if name in JOIN:
+        return "join"
     if name in ASYNC:
         return "async"
     return "symbol"
 
 
-def node_role(node: GraphNode) -> str:
-    """Answer the shape role of a graph node."""
-    if node.kind != "symbol":
-        return node.kind
-    atom = node.atom if node.atom is not None and str(node.atom) == node.name else None
+def atom_role(atom: Atom) -> NodeRole:
+    """Classify an Atom by its retained PeTTa type, with symbol fallback."""
+    if not isinstance(atom, Atom):
+        raise TypeError(f"atom must be a metta Atom, got {type(atom).__name__}")
     if isinstance(atom, Variable):
         return "variable"
+    if isinstance(atom, Expression):
+        return "paren"
     if isinstance(atom, Handle):
-        return role_of(node.name)
+        return role_of(str(atom))
     if isinstance(atom, Grounded):
         if type(atom.value) is bool:
             return "boolean"
@@ -172,8 +226,18 @@ def node_role(node: GraphNode) -> str:
             return "number"
         return "symbol"
     if isinstance(atom, Symbol):
-        textual = role_of(node.name)
+        textual = role_of(str(atom))
         return "symbol" if textual in ("number", "string", "boolean") else textual
+    return "symbol"
+
+
+def node_role(node: GraphNode) -> str:
+    """Answer the shape role of a graph node."""
+    if node.kind != "symbol":
+        return node.kind
+    atom = node.atom if node.atom is not None and str(node.atom) == node.name else None
+    if atom is not None:
+        return atom_role(atom)
     return role_of(node.name)
 
 

@@ -31,8 +31,9 @@ except ModuleNotFoundError as error:
         "`python -m pip install -e /path/to/PyPeTTa1/PeTTa`"
     ) from error
 
+from .activation import DEFAULT_ACTIVATION_GLOW, ActivationGlow
 from .anim import TraceEvent, reduction_page
-from .blocks import block_svg
+from .blocks import DEFAULT_BLOCK_MOTION, BlockMotion, block_svg
 from .canonical import canonical_atom, canonical_text
 from .color import role_of
 from .completions import completions_for
@@ -63,9 +64,13 @@ from .viewport import Viewport, initial_viewport, pan, to_screen, to_world, zoom
 __version__ = "0.4.0"
 
 __all__ = [
+    "DEFAULT_ACTIVATION_GLOW",
+    "DEFAULT_BLOCK_MOTION",
     "DEFAULT_GRAPHER_SETTINGS",
     "DEFAULT_SETTINGS_SPACE",
     "DEFAULT_SUBSTITUTION_MOTION",
+    "ActivationGlow",
+    "BlockMotion",
     "EditorServer",
     "Graph",
     "GraphNode",
@@ -182,8 +187,7 @@ def term_page(atom: Any, title: str = "term") -> str:
 def space_page(m, title: str | None = None) -> str:
     """Every stored atom of a space, one block per atom, in stored order."""
     rows = "\n".join(
-        f'<div class="pg-row">{term_svg(canonical_atom(atom))}</div>'
-        for atom in m
+        f'<div class="pg-row">{term_svg(canonical_atom(atom))}</div>' for atom in m
     )
     return _PAGE.format(
         title=html.escape(title or f"space {m.name}"), style="", body=rows
@@ -197,9 +201,9 @@ def _tree(node: Any) -> str:
         children = "".join(f"<li>{_tree(c)}</li>" for c in node.children)
         return (
             f'<div class="pg-row">{term_svg(canonical_atom(node.call))} = '
-            f'{term_svg(canonical_atom(node.answer))}'
+            f"{term_svg(canonical_atom(node.answer))}"
             f'<span class="pg-eq">by '
-            f'{html.escape(str(canonical_atom(node.equation)))}</span></div>'
+            f"{html.escape(str(canonical_atom(node.equation)))}</span></div>"
             + (f'<ul class="pg-tree">{children}</ul>' if children else "")
         )
     if isinstance(node, Fact):
@@ -210,12 +214,12 @@ def _tree(node: Any) -> str:
     if isinstance(node, Builtin):
         return (
             f'<div class="pg-row"><span class="pg-eq">builtin '
-            f'{html.escape(canonical_text(node.text))}</span></div>'
+            f"{html.escape(canonical_text(node.text))}</span></div>"
         )
     if isinstance(node, Truncated):
         return (
             '<div class="pg-row"><span class="pg-eq">truncated '
-            f'{html.escape(canonical_text(node.text))}</span></div>'
+            f"{html.escape(canonical_text(node.text))}</span></div>"
         )
     return f'<div class="pg-row">{html.escape(canonical_text(str(node)))}</div>'
 
@@ -230,7 +234,7 @@ def derivation_page(m, target: Any, title: str | None = None) -> str:
         sections.append(
             f"<h2>proof {i}</h2>"
             f'<div class="pg-row">{term_svg(canonical_atom(derivation.call))} = '
-            f'{term_svg(canonical_atom(derivation.answer))}</div>'
+            f"{term_svg(canonical_atom(derivation.answer))}</div>"
             + (f'<ul class="pg-tree">{children}</ul>' if children else "")
         )
     return _PAGE.format(

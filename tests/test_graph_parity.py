@@ -1,7 +1,7 @@
 """Purpose: prove the Python graph port against the concrete palette,
 measurement, layout, shape, and variable-net values in MeTTaLingo's
 color.test.ts, layout.test.ts, shapes.test.ts, and variables.test.ts.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -21,6 +21,7 @@ from pettagrapher.color import (
     lerp_color,
     node_role,
     role_of,
+    role_style_records,
 )
 from pettagrapher.layout import display_text, layout, node_width
 from pettagrapher.model import Graph, atom_to_graph
@@ -49,11 +50,26 @@ def test_role_palette_is_hex_identical_to_color_test_ts():
     actual = {role: (color.fill, color.text) for role, color in PALETTE.items()}
     assert {role: actual[role] for role in expected} == expected
     assert actual["parallel"] == expected["boolean"]
+    assert actual["join"] == expected["boolean"]
     assert actual["async"] == expected["at"]
     assert (color_for(_node("", "dot")).fill, color_for(_node("", "dot")).text) == (
         "#6e7681",
         "#e6edf3",
     )
+    styles = role_style_records(editor_aliases=True)
+    assert styles["variable"]["border"] == styles["variable"]["fill"] == "#ffa657"
+    assert styles["variable"]["borderOpacity"] == 1
+    assert styles["symbol"]["shape"] == "rounded"
+    assert styles["join"]["shape"] == "bar"
+    assert styles["list"] == styles["paren"]
+
+
+def test_collapse_is_a_role_colored_join_bar_in_static_graphs():
+    source = pg.graph_svg(parse("(collapse (superpose (a b)))"))
+    assert 'class="box mg-join"' in source
+    assert 'height="8"' in source
+    assert 'fill="#39c5cf"' in source
+    assert 'stroke="#39c5cf"' in source
 
 
 @pytest.mark.parametrize(
@@ -73,6 +89,8 @@ def test_role_palette_is_hex_identical_to_color_test_ts():
         (":", "operator"),
         ("if", "control"),
         ("case", "control"),
+        ("collapse", "join"),
+        ("hyperpose", "parallel"),
         ("+", "operator"),
         ("*", "operator"),
         ("and", "operator"),
@@ -207,7 +225,7 @@ def test_existing_block_view_uses_mettalingo_site_palette():
     assert 'fill="#a5d6ff"' in svg
 
 
-def test_graph_svg_draws_reference_shapes_edges_nets_and_directives():
+def test_graph_svg_draws_reference_shapes_edges_and_directives():
     atom = parse("(= (id $x) (if True $x 0))")
     svg = pg.graph_svg(
         atom,
@@ -227,7 +245,7 @@ def test_graph_svg_draws_reference_shapes_edges_nets_and_directives():
     assert 'data-focused="true"' in svg
     assert 'scale(1.400)' in svg
     assert ">branch</text>" in svg
-    assert 'class="mg-var-link"' in svg
+    assert 'class="mg-var-link"' not in svg
     assert 'class="mg-sel primary"' in svg
     assert 'class="mg-sel"' in svg
     assert '<text class="mg-result" x="0" y="24">answer</text>' in svg

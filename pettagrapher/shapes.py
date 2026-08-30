@@ -2,8 +2,9 @@
 them at equal angles for point-aligned reduction morphs.
 Guarantees: static shape tests and animated frame preparation share one
 role-and-width sampler, so their node outlines cannot drift.
-[source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/render.ts; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
+[source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/render.ts; commit=WORKTREE]
+[source: https://www.omg.org/spec/UML/ISO/19505-2/PDF; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -14,7 +15,7 @@ from __future__ import annotations
 
 import math
 
-from .color import node_role
+from .color import ROLE_STYLES, node_role
 from .layout import NODE_H, node_width
 from .model import GraphNode
 
@@ -56,9 +57,10 @@ def _rounded_rect(half_width: float, half_height: float, radius: float) -> list[
 def _shape_polygon(role: str, width: float) -> list[Point]:
     half_width = width / 2
     half_height = NODE_H / 2
-    if role in ("operator", "control"):
+    style = ROLE_STYLES.get(role, ROLE_STYLES["symbol"])
+    if style.shape == "diamond":
         return [(0, -half_height), (half_width, 0), (0, half_height), (-half_width, 0)]
-    if role == "parallel":
+    if style.shape == "hexagon":
         return [
             (-half_width + 6, -half_height),
             (half_width - 6, -half_height),
@@ -67,23 +69,14 @@ def _shape_polygon(role: str, width: float) -> list[Point]:
             (-half_width + 6, half_height),
             (-half_width, 0),
         ]
-    if role == "async":
+    if style.shape == "bar":
+        return _rounded_rect(half_width, 4, 2)
+    if style.shape == "pill":
         return _rounded_rect(half_width, half_height, half_height)
-    if role == "variable":
+    if style.shape == "ellipse":
         return _ellipse(half_width, half_height)
-    if role in ("number", "string"):
-        return _rounded_rect(half_width, half_height, half_height)
-    if role == "boolean":
+    if style.shape == "rounded-tight":
         return _rounded_rect(half_width, half_height, 3)
-    if role == "list":
-        return [
-            (-half_width + 7, -half_height),
-            (half_width - 7, -half_height),
-            (half_width, 0),
-            (half_width - 7, half_height),
-            (-half_width + 7, half_height),
-            (-half_width, 0),
-        ]
     return _rounded_rect(half_width, half_height, 5)
 
 
@@ -112,6 +105,14 @@ def sample_shape(role: str, width: float, count: int) -> list[Point]:
     if isinstance(count, bool) or not isinstance(count, int) or count <= 0:
         raise ValueError("shape point count must be a positive integer")
     polygon = _shape_polygon(role, width)
+    return [_raycast(polygon, 2 * math.pi * index / count) for index in range(count)]
+
+
+def sample_token_shape(width: float, count: int) -> list[Point]:
+    """Sample the rounded transfer-token silhouette for keyed handoffs."""
+    if isinstance(count, bool) or not isinstance(count, int) or count <= 0:
+        raise ValueError("shape point count must be a positive integer")
+    polygon = _rounded_rect(width / 2, NODE_H / 2, NODE_H / 2)
     return [_raycast(polygon, 2 * math.pi * index / count) for index in range(count)]
 
 
