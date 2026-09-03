@@ -1,6 +1,6 @@
 """Purpose: exercise graph SVGs and semantic reduction pages over generated
 PeTTa expressions, then verify recursive substitutions and answers.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -99,22 +99,33 @@ def test_reduction_page_embeds_substitution_motion_and_nested_reductions(metta):
         "substitute",
         "bind",
     ]
-    assert data["frontiers"][1] == ["(if (> $a 0) (* $a (fact (- $a 1))) 1)"]
-    assert data["frontiers"][2] == ["(if (> $a 0) (* $a (fact (- $a 1))) 1)"]
-    assert data["frontiers"][3] == ["(if (> 3 0) (* 3 (fact (- 3 1))) 1)"]
+    equation = "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
+    # The call and the equation it matched, side by side, for as long as the
+    # values are moving between them.
+    assert data["frontiers"][1] == ["(fact 3)", equation]
+    assert data["frontiers"][2] == ["(fact 3)", equation]
+    assert data["frontiers"][3] == [
+        "(fact 3)",
+        "(= (fact 3) (if (> 3 0) (* 3 (fact (- 3 1))) 1))",
+    ]
     assert data["events"][2]["label"] == (
-        "move bound values into matching variable holes"
+        "move the call's values into the equation's variables"
     )
-    assert data["events"][3]["label"] == "materialize the substituted expression"
+    assert data["events"][3]["label"] == "materialize the bound equation"
     assert data["events"][2]["substitutions"] == [
-        [
-            {
-                "variable": "$a",
-                "value": "3",
-                "role": "number",
-                "glyphColor": "#79c0ff",
-            }
-        ]
+        {
+            "from": "h0",
+            "into": "h0~m0",
+            "bindings": [
+                {
+                    "variable": "$a",
+                    "path": [1],
+                    "value": "3",
+                    "role": "number",
+                    "glyphColor": "#79c0ff",
+                }
+            ],
+        }
     ]
     assert data["events"][3]["substitutions"] == []
     assert data["events"][-1]["answer"] == ["6"]
@@ -122,11 +133,22 @@ def test_reduction_page_embeds_substitution_motion_and_nested_reductions(metta):
         "canvas": "#1b1d23",
         "running": "#141a2e",
         "answer": "#f85149",
+        "trayBorder": "#3d444d",
     }
     assert "function lerpColor" in page
+    # The shared transfer motion, substituted into this page and into the
+    # editor's from one text in `substitution.SUBSTITUTION_SCRIPT`.
+    assert "function interpolateSubstitutions" in page
+    assert "function fanoutTokens" in page
+    assert "__PETTAGRAPHER_SUBSTITUTION_MOTION__" not in page
     assert "function shapePoints" in page
     assert "function interpolateTrace" in page
-    assert 'filter id="mg-goo"' in page
+    # A contraction SPLITS: the survivor moves out and the parent fades where
+    # it stands, so there is no blended outline to filter and no layer to
+    # filter it in.
+    assert 'filter id="mg-goo"' not in page
+    assert 'id="mg-merge"' not in page
+    assert "function departingPlacement" in page
     assert "const sourceHandoffs=new Map" in page
 
 

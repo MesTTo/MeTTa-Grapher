@@ -118,8 +118,12 @@ def test_editor_and_player_share_roles_without_source_badges_or_square_rings():
     assert "linear-gradient(#303945 1px, transparent 1px)" in page
     assert 'svgBlock.style.background="transparent"' in page
     assert "function blockSubstitutionSpecs" in page
-    assert "function blockSourcePrimitives" in page
     assert "function paintBlockSubstitutions" in page
+    # The shared transfer motion, substituted into this page and into the
+    # player's from one text in `substitution.SUBSTITUTION_SCRIPT`.
+    assert "function interpolateSubstitutions" in page
+    assert "function fanoutTokens" in page
+    assert "__PETTAGRAPHER_SUBSTITUTION_MOTION__" not in page
     assert "mg-substitutions" in page
     assert "pe-binding-card" not in page
     assert 'class="pe-toolbar"' not in page
@@ -178,6 +182,105 @@ def test_editor_payload_and_title_cannot_close_script_or_markup():
     assert page.count("</script>") == 2
     assert "<h1>&lt;b&gt;editor&lt;/b&gt;</h1>" in page
     assert pg.to_source(pg.from_json(_payload(page)["graph"])) == '(f "</script><script>bad()</script>")'
+
+
+def test_the_editors_own_labels_are_cut_exactly_as_pythons_are():
+    """The editor sizes nodes itself, so it has to agree with the renderer.
+
+    It draws a node the animation will later draw, so a label it measures
+    differently is a node that changes size the moment the program is played.
+    Its width formula also counted CODE POINTS where Python counts UTF-16
+    units, so the two already disagreed about anything outside the basic
+    plane; both now measure the same way.
+    """
+    script = _SCRIPT.findall(pg.editor_page("(f 1)"))[-1]
+    glyphs = re.search(r"const GLYPHS = \{.*?\};", script, re.DOTALL)
+    lifted = re.search(
+        r"const MAX_TEXT = 48;.*?function widthFor\(node\) \{.*?\n\}",
+        script,
+        re.DOTALL,
+    )
+    assert glyphs is not None and lifted is not None, "the editor moved its label code"
+
+    cases = [
+        ("parent", "symbol"),
+        ("*", "symbol"),
+        ("", "list"),
+        ("", "dot"),
+        ("", "symbol"),
+        ("\U0001f600" * 60, "symbol"),
+        (
+            '"subtract-atom: the atom is unbound, so no single occurrence is '
+            'named; use remove-atom to drain every atom, or name a pattern"',
+            "symbol",
+        ),
+    ]
+    program = "\n".join(
+        [
+            glyphs.group(0),
+            lifted.group(0),
+            f"const cases = {json.dumps([{'name': n, 'kind': k} for n, k in cases])};",
+            "console.log(JSON.stringify("
+            "cases.map((node) => [displayText(node), widthFor(node)])));",
+        ]
+    )
+    answered = subprocess.run(
+        ["node", "--input-type=module", "-e", program],
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    assert answered.returncode == 0, answered.stderr
+
+    from pettagrapher.layout import display_text, node_width
+    from pettagrapher.model import GraphNode
+
+    expected = [
+        [display_text(node), node_width(node)]
+        for node in (GraphNode(id="n", name=name, kind=kind) for name, kind in cases)
+    ]
+    assert json.loads(answered.stdout) == expected
+
+
+def test_the_playback_controls_cannot_be_squeezed_out_of_the_layout():
+    """A grid row does not shrink an item that asks for more than it has.
+
+    The item overflows the row, and a POSITIONED item then paints over whatever
+    sits below it. The drawing area asked for 430px inside a row with 378px to
+    give, so it covered the transport bar underneath and Play and Prev were
+    simply gone; Next survived only because it sat past the drawing. It showed
+    up on programs with long source, because the source panel is sized from the
+    program and left the studio at its own floor.
+
+    So every row that CAN give way is `minmax(0, ...)` and the items in those
+    rows carry no floor of their own, which leaves the rows that cannot give
+    way -- the transport and the source panel -- their room in any window.
+    """
+    style = re.search(r"<style>(.*?)</style>", pg.editor_page("(f 1)"), re.DOTALL)
+    assert style is not None
+    sheet = re.sub(r"/\*.*?\*/", " ", style.group(1), flags=re.DOTALL)
+    rules = {}
+    for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", sheet):
+        # A rule inside `@media` carries the query in front of it; the selector
+        # is whatever follows the last brace.
+        name = " ".join(selector.rsplit("{", 1)[-1].split())
+        rules.setdefault(name, []).append(" ".join(body.split()))
+
+    def declaration(selector, name):
+        for body in rules.get(selector, []):
+            for part in body.split(";"):
+                key, _, value = part.partition(":")
+                if key.strip() == name:
+                    return value.strip()
+        return None
+
+    # The two flexible rows, and the items sitting in them.
+    assert declaration(".pe-shell", "grid-template-rows") == "58px minmax(0, 1fr) auto"
+    assert declaration(".pe-main", "grid-template-rows") == "minmax(0, 1fr) auto"
+    assert declaration(".pe-studio", "min-height") == "0"
+    assert declaration(".pe-work", "min-height") == "0"
+    # And the row that must never be given away.
+    assert declaration(".pe-transport", "min-height") == "52px"
 
 
 def test_every_editor_inline_javascript_program_passes_node_check():

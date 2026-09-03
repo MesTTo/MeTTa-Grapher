@@ -1,13 +1,28 @@
 """Purpose: generate the self-contained structural MeTTa editor port.
-The browser owns editing, layout, serialization, block rendering, playback,
-and GIF export. Evaluation stays on the supplied PeTTa engine and is only
-available when the page is hosted by pettagrapher.serve.
+The browser owns editing, serialization, drawing, playback, and GIF export.
+Evaluation stays on the supplied PeTTa engine and is only available when the
+page is hosted by pettagrapher.serve, and so does every PLACEMENT decision a
+reduction makes: during playback the page draws the placement that travels
+with the trace rather than deciding one of its own.
+Assumes: a trace payload carries one blocks record per frame, in frame order,
+with the editor's own frame at the front carrying none.
 Guarantees: graph and block rendering follow the current MeTTaLingo editor;
 Play adopts the reduction scene into that same canvas, while every evaluation
-and data-driven visual mapper stays on PeTTa.
-[source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/editor.ts; commit=38f03d832023bf39bf17ede216179c7a0e568247]
-[source: https://github.com/pbeshai/d3-interpolate-path/blob/293005eccefffaeff7b132a7c49ebd6f5e187c0f/src/interpolatePath.js; commit=38f03d832023bf39bf17ede216179c7a0e568247]
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=38f03d832023bf39bf17ede216179c7a0e568247]
+and data-driven visual mapper stays on PeTTa. One block is drawn from one atom
+identically here and in `blocks._build`, which
+tests/test_graph_parity.py::test_block_geometry_matches_between_python_and_the_editor
+runs both ways and compares. The Blocks transition reads the same named
+animation curves the GIF reads, through one sampler, so a lane cannot quietly
+morph on a different clock.
+Decides: the panel FITS the stage rather than panning across it, because the
+stage carries furniture that has to stay on screen -- the answer belt along its
+bottom and each space's name along the top of its box -- and any resting zoom
+crops exactly those two edges.
+[source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/editor.ts; commit=WORKTREE]
+[source: https://github.com/pbeshai/d3-interpolate-path/blob/293005eccefffaeff7b132a7c49ebd6f5e187c0f/src/interpolatePath.js; commit=WORKTREE]
+[source: https://github.com/w3c/csswg-drafts/blob/8fe035fe18fe98a62becff96df0e55dc3a5c1033/css-view-transitions-1/Overview.bs#L145-L154; commit=WORKTREE]
+[source: https://github.com/material-components/material-components-android/blob/ac7e18efeefb331850c561faf9ab8bf81d27ba68/lib/java/com/google/android/material/transition/MaterialSharedAxis.java#L30-L38; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -17,22 +32,31 @@ Open Obligations:
 from __future__ import annotations
 
 import html
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
-from metta import Expression, Space, Symbol
+from metta import Space
 
 from .anim import (
     _OKLAB_INTERPOLATION_SCRIPT,
+    frames_payload,
     reduction_payload,
     reduction_template,
     trace_payload,
 )
-from .color import ASYNC, CONTROL, JOIN, OPERATORS, PARALLEL, role_style_records
+from .color import (
+    ASYNC,
+    CONTROL,
+    JOIN,
+    OPERATORS,
+    PARALLEL,
+    region_style_records,
+    role_style_records,
+)
 from .completions import STDLIB
 from .model import Graph, atom_to_graph
-from .reduction import Reduction
-from .serialize import parse_program, to_json
+from .reduction import Reduction, ReductionFrame
+from .serialize import parse_program, parse_program_tops, split_directives, to_json
 from .settings import (
     DEFAULT_GRAPHER_SETTINGS,
     DEFAULT_SETTINGS_SPACE,
@@ -41,12 +65,13 @@ from .settings import (
     require_grapher_settings,
     settings_from_space,
 )
-from .substitution import SubstitutionMotion
+from .substitution import SUBSTITUTION_SCRIPT, SubstitutionMotion
 
 _EDITOR_STYLE = r"""
 :root { color-scheme: dark; --bg: #0d1117; --panel: #161b22; --panel-raised: #1c222b;
   --canvas: #1b1d23; --line: #30363d; --line-soft: #252b34; --text: #e6edf3;
-  --muted: #8b949e; --accent: #58a6ff; --accent-soft: #1f3b5b; --danger: #f85149; }
+  --muted: #8b949e; --accent: #58a6ff; --accent-soft: #1f3b5b; --danger: #f85149;
+  }
 * { box-sizing: border-box; }
 html, body { min-height: 100%; }
 body { margin: 0; background: var(--bg); color: var(--text);
@@ -59,7 +84,22 @@ button:hover { border-color: #526071; background: #29313b; }
 button:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent);
   outline-offset: 2px; }
 button:disabled { cursor: default; opacity: 0.45; }
-.pe-shell { min-height: 100vh; display: grid; grid-template-rows: 58px minmax(430px, 1fr) auto; }
+/* A definite height, so the studio row's `1fr` resolves against the WINDOW
+   rather than against its own content. With only a minimum, a tall sidebar
+   grew the row, the row grew the page, and the whole app scrolled behind a
+   canvas that was supposed to fill the window. A window too short for the
+   minimums still scrolls, which is the right fallback. */
+/* Every FLEXIBLE row here has a minimum of zero, and that is the whole point.
+   A grid row whose item demands more than the row can give does not shrink it:
+   the item overflows the row and, if it is positioned, paints over whatever is
+   below. That is what hid the playback buttons -- the drawing area asked for
+   430px inside a row that had 378px to give, so it covered the transport bar
+   underneath it, and Play and Prev were simply gone. It showed up on programs
+   with long source because the source panel is sized from the program and left
+   the studio at its floor. So the rows that CAN give way (the studio, and the
+   drawing area inside it) give way, and the rows that cannot (the transport,
+   the source panel) always get their room. */
+.pe-shell { height: 100vh; display: grid; grid-template-rows: 58px minmax(0, 1fr) auto; }
 .pe-appbar { display: flex; align-items: center; justify-content: space-between; gap: 16px;
   padding: 0 16px; border-bottom: 1px solid var(--line); background: #12171e; }
 .pe-brand { min-width: 0; display: flex; align-items: center; gap: 11px; }
@@ -75,9 +115,11 @@ button:disabled { cursor: default; opacity: 0.45; }
 .pe-runtime { display: inline-flex; align-items: center; gap: 7px; color: #a9b4c0; font-size: 11px; }
 .pe-runtime::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #3fb950;
   box-shadow: 0 0 0 3px #3fb95018; }
-.pe-studio { min-height: 430px; display: grid; grid-template-columns: 184px minmax(0, 1fr);
+.pe-studio { min-height: 0; display: grid; grid-template-columns: 184px minmax(0, 1fr);
   overflow: hidden; background: var(--canvas); }
-.pe-sidebar { position: relative; z-index: 4; min-width: 0; overflow: auto; padding: 12px 10px;
+/* On a window too short for the tools AND a usable list, the SIDEBAR scrolls
+   rather than crushing the list to a few rows. */
+.pe-sidebar { position: relative; z-index: 4; min-width: 0; min-height: 0; overflow: auto; padding: 12px 10px;
   border-right: 1px solid var(--line); background: #141920; box-shadow: 6px 0 20px #00000018; }
 .pe-view-switch { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 16px; padding: 3px;
   border: 1px solid var(--line); border-radius: 8px; background: #0f141a; }
@@ -85,26 +127,70 @@ button:disabled { cursor: default; opacity: 0.45; }
   font-size: 11px; font-weight: 650; }
 .pe-view-switch button[aria-pressed="true"] { color: #f3f7fb; background: #26364a;
   box-shadow: inset 0 0 0 1px #3d5875; }
-.pe-tool-section { margin: 0 0 18px; }
+/* A tool section never shrinks, so a short sidebar SCROLLS rather than
+   letting the examples list keep its floor and spill over the tools below
+   it, which drew Delete and Tidy on top of the list. */
+.pe-tool-section { flex: 0 0 auto; margin: 0 0 18px; }
 .pe-tool-title { margin: 0 6px 7px; color: #687583; font-size: 9px; font-weight: 700;
   letter-spacing: 0.12em; text-transform: uppercase; }
-.pe-tool-list { display: grid; gap: 5px; }
-.pe-tool { width: 100%; min-height: 42px; display: grid; grid-template-columns: 28px minmax(0, 1fr);
-  align-items: center; gap: 8px; padding: 6px 8px; text-align: left; border-color: transparent;
-  background: transparent; }
+/* Two across. The tools are recognised by their icons, and stacking six of
+   them one per row spent the height the examples list needs. */
+.pe-tool-list { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.pe-tool { width: 100%; min-height: 42px; display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: center; gap: 6px; padding: 5px 6px; text-align: left;
+  border-color: transparent; background: transparent; }
 .pe-tool:hover { border-color: var(--line); background: #1d242d; }
 .pe-tool-icon { width: 27px; height: 27px; display: grid; place-items: center; border-radius: 6px;
   color: #b8c7d9; background: #202832; border: 1px solid #34404c; }
 .pe-tool-icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.5;
   stroke-linecap: round; stroke-linejoin: round; }
 .pe-tool-copy { min-width: 0; }
-.pe-tool-copy strong { display: block; color: #dce5ee; font-size: 11px; font-weight: 600; }
+.pe-tool-copy strong { display: block; overflow: hidden; color: #dce5ee;
+  font-size: 10.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .pe-tool-copy small { display: block; margin-top: 2px; overflow: hidden; color: #707d8a;
   font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
 .pe-tool.danger:hover .pe-tool-icon { color: #ff938a; border-color: #713c3c; background: #331f22; }
 .pe-studio.tracing .pe-edit-tools { opacity: 0.38; pointer-events: none; }
-.pe-main { min-width: 0; min-height: 0; display: grid; grid-template-rows: minmax(380px, 1fr) auto; }
-.pe-work { position: relative; min-height: 430px; overflow: hidden; }
+/* The examples browser stays live while a reduction plays, because clicking
+   the next program mid-playback is the whole point of browsing a corpus. */
+.pe-studio.has-examples { grid-template-columns: 258px minmax(0, 1fr); }
+.pe-sidebar { display: flex; flex-direction: column; }
+.pe-examples { flex: 1 1 auto; min-height: 168px; overflow: hidden;
+  display: flex; flex-direction: column; margin-bottom: 10px; }
+#pe-examples-count { color: #566472; font-weight: 600; letter-spacing: 0; }
+#pe-examples-filter { width: 100%; margin: 0 0 6px; padding: 5px 7px; border-radius: 6px;
+  border: 1px solid var(--line); background: #0f141a; color: var(--text); font-size: 10px; }
+/* The list owns its own scroll and takes whatever the sidebar has left, so a
+   238-program corpus cannot stretch the studio row past the window. */
+.pe-ex-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
+  overscroll-behavior: contain; display: grid; align-content: start; gap: 1px; }
+.pe-ex-chapter { margin: 8px 2px 3px; color: #566472; font-size: 8.5px; font-weight: 700;
+  letter-spacing: 0.06em; text-transform: uppercase; overflow-wrap: anywhere; }
+.pe-ex-chapter:first-child { margin-top: 0; }
+.pe-ex { width: 100%; display: flex; align-items: center; gap: 6px; padding: 4px 6px;
+  border-color: transparent; border-radius: 5px; background: transparent; text-align: left;
+  font-size: 10px; line-height: 1.35; }
+.pe-ex:hover { border-color: var(--line); background: #1d242d; }
+.pe-ex.open { color: #f3f7fb; background: #26364a; box-shadow: inset 0 0 0 1px #3d5875; }
+.pe-ex.refused .pe-ex-name { color: #a8737a; text-decoration: line-through; }
+.pe-ex-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; color: #c3ced9; }
+.pe-ex.open .pe-ex-name { color: #f3f7fb; }
+.pe-ex-mark { flex: none; width: 6px; height: 6px; border-radius: 50%; background: #3d4650; }
+.pe-ex-mark.drew { background: #3fb950; }
+.pe-ex-mark.failed { background: var(--danger); }
+.pe-ex-heads { display: grid; gap: 1px; margin: 1px 0 4px 8px;
+  border-left: 1px solid #2c3742; padding-left: 5px; }
+.pe-ex-head { width: 100%; display: flex; align-items: center; gap: 6px; padding: 3px 5px;
+  border-color: transparent; border-radius: 4px; background: transparent; text-align: left;
+  color: #79c0ff; font-size: 9.5px; }
+.pe-ex-head:hover { border-color: var(--line); background: #1b222b; }
+.pe-ex-head.current { background: #1f3b5b; color: #cfe6ff; }
+.pe-ex-head-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; }
+.pe-main { min-width: 0; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.pe-work { position: relative; min-height: 0; overflow: hidden; }
 .pe-panel { position: absolute; inset: 0; }
 .pe-hidden { display: none !important; }
 #pe-graph { width: 100%; height: 100%; display: block; background: var(--canvas);
@@ -115,6 +201,7 @@ button:disabled { cursor: default; opacity: 0.45; }
 .pe-node { cursor: grab; }
 .pe-node:active { cursor: grabbing; }
 .pe-node-shape { stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.pe-bang { fill: #f2cc60; font-size: 13px; font-weight: 700; }
 .pe-node text { text-anchor: middle; dominant-baseline: central;
   font-size: 12px; pointer-events: none; }
 .pe-node.selected .pe-node-shape { stroke-width: 3; stroke-opacity: 1; }
@@ -148,6 +235,10 @@ button:disabled { cursor: default; opacity: 0.45; }
   background: transparent;
   font-family: Iosevka, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .pe-block-svg text { text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+/* A region's own name is set beside its border, not centred in it, and the
+   attributes that say so lose to the rule above. */
+.pe-block-regions text { text-anchor: start; dominant-baseline: auto; }
+.pe-block-regions text.pe-region-name { dominant-baseline: central; }
 .blk-block { stroke-width: 1; }
 .blk-hole-text { font-weight: 600; }
 .blk-hit { fill: transparent; }
@@ -203,7 +294,7 @@ button:disabled { cursor: default; opacity: 0.45; }
 #pe-completions button { width: 100%; text-align: left; border: 0; background: transparent; padding: 4px 6px; }
 #pe-completions button.active { background: #26364a; }
 @media (max-width: 760px) {
-  .pe-shell { grid-template-rows: 52px minmax(360px, 1fr) auto; }
+  .pe-shell { grid-template-rows: 52px minmax(0, 1fr) auto; }
   .pe-appbar { padding: 0 10px; }
   .pe-brand-copy small, .pe-runtime { display: none; }
   .pe-studio { grid-template-columns: 64px minmax(0, 1fr); }
@@ -213,7 +304,6 @@ button:disabled { cursor: default; opacity: 0.45; }
   .pe-tool-title, .pe-tool-copy { display: none; }
   .pe-tool { display: grid; grid-template-columns: 1fr; justify-items: center; padding: 5px; }
   .pe-tool-icon { width: 31px; height: 31px; }
-  .pe-work { min-height: 360px; }
   .pe-transport { flex-wrap: wrap; }
   .pe-status { order: 5; max-width: none; width: 100%; text-align: left; }
 }
@@ -231,6 +321,7 @@ const PARALLEL = new Set(payload.visualRoles.parallel);
 const JOIN = new Set(payload.visualRoles.join);
 const ASYNC = new Set(payload.visualRoles.async);
 const ROLE_STYLES = payload.visualRoles.styles;
+const REGION_STYLES = payload.visualRoles.regions;
 const roleGlyphColor = (role) => (ROLE_STYLES[role] || ROLE_STYLES.symbol).glyphColor;
 const COLORS = Object.fromEntries(Object.entries(ROLE_STYLES).map(([role,style])=>[role,style.fill]));
 const TEXT_COLORS = Object.fromEntries(Object.entries(ROLE_STYLES).map(([role,style])=>[role,style.text]));
@@ -272,6 +363,7 @@ const state = {
   viewport: { panX: 0, panY: 0, scale: 1 },
   selected: new Set(),
   blockPath: null,
+  blockRegions: [],
   view: "graph",
   gesture: null,
   edit: null,
@@ -294,6 +386,9 @@ const state = {
   mapperGeneration: 0,
   pollId: 0,
   spaceDown: false,
+  // Which of the program's heads to animate, or null for its last one. A
+  // program holds as many heads as it has `!` lines.
+  headIndex: null,
 };
 
 function fail(message) {
@@ -460,8 +555,14 @@ function parseProgram(source) {
   while (true) {
     reader.skipTrivia();
     if (reader.done()) return atoms;
-    if (reader.bangPrefix()) { reader.position += 1; reader.skipTrivia(); }
-    atoms.push(reader.readAtom());
+    let bang = false;
+    if (reader.bangPrefix()) { bang = true; reader.position += 1; reader.skipTrivia(); }
+    // A trailing marker, including one followed only by comments, is an
+    // incomplete form to PeTTa rather than an atom.
+    if (bang && reader.done()) return atoms;
+    const atom = reader.readAtom();
+    if (bang) atom.bang = true;
+    atoms.push(atom);
   }
 }
 
@@ -485,7 +586,7 @@ function graphNodeToAtom(id, seen = new Set()) {
   return children.length === 0 ? leaf : { kind: "expr", children: [leaf, ...children] };
 }
 
-function graphAtoms(graph) {
+function graphHeads(graph) {
   const byId = new Map(graph.nodes.map((node) => [node.id, node]));
   const children = (id) => graph.edges.filter((edge) => edge[0] === id).map((edge) => byId.get(edge[1]))
     .filter((node) => node !== undefined).sort((left, right) => Math.abs(left.x - right.x) < 0.01 ? left.y - right.y : left.x - right.x);
@@ -499,7 +600,12 @@ function graphAtoms(graph) {
     return nested.length === 0 ? leaf : { kind: "expr", children: [leaf, ...nested] };
   };
   const childIds = new Set(graph.edges.map((edge) => edge[1]));
-  return graph.nodes.filter((node) => !childIds.has(node.id)).map((node) => build(node.id)).filter((atom) => atom !== null);
+  return graph.nodes.filter((node) => !childIds.has(node.id))
+    .map((node) => ({ node, atom: build(node.id) })).filter((head) => head.atom !== null);
+}
+
+function graphAtoms(graph) {
+  return graphHeads(graph).map((head) => head.atom);
 }
 
 function graphToAtoms() {
@@ -507,7 +613,9 @@ function graphToAtoms() {
 }
 
 function programSource() {
-  return graphToAtoms().map(atomSource).join("\n");
+  return graphHeads(state.graph)
+    .map((head) => (head.node.bang ? `!${atomSource(head.atom)}` : atomSource(head.atom)))
+    .join("\n");
 }
 
 function graphToSource() {
@@ -532,9 +640,45 @@ function parseEditorSource(source) {
   return { content, directives };
 }
 
+// The same limit and the same measurement as pettagrapher.layout, because a
+// node drawn here has to be the size the animation will draw it. A label with
+// no upper bound becomes a box wider than the stage, which is read as a
+// horizontal line rather than as text and shrinks every other graph to fit.
+const MAX_TEXT = 48;
+
+function textUnits(text) {
+  let units = 0;
+  for (const character of text) units += character.codePointAt(0) > 0xffff ? 2 : 1;
+  return units;
+}
+
+function shorten(text) {
+  if (textUnits(text) <= MAX_TEXT) return text;
+  const headBudget = Math.floor(((MAX_TEXT - 1) * 2) / 3);
+  const take = (characters, budget) => {
+    const kept = [];
+    let used = 0;
+    for (const character of characters) {
+      const cost = character.codePointAt(0) > 0xffff ? 2 : 1;
+      if (used + cost > budget) break;
+      kept.push(character);
+      used += cost;
+    }
+    return kept;
+  };
+  const head = take([...text], headBudget).join("");
+  const tail = take([...text].reverse(), MAX_TEXT - 1 - headBudget).reverse().join("");
+  return head + "\u2026" + tail;
+}
+
+function displayText(node) {
+  if (node.kind === "list") return "( )";
+  if (node.kind === "dot") return "•";
+  return shorten(GLYPHS[node.name] || node.name || "?");
+}
+
 function widthFor(node) {
-  const text = node.kind === "list" ? "( )" : node.kind === "dot" ? "•" : GLYPHS[node.name] || node.name || "?";
-  return Math.max(24, [...text].length * 7 + 12);
+  return Math.max(24, textUnits(displayText(node)) * 7 + 12);
 }
 
 function tidyGraph(graph, overlays = state.overlays) {
@@ -575,7 +719,7 @@ function atomsToGraph(atoms, overlays = state.overlays) {
   };
   const build = (atom) => {
     if (atom.kind === "expr") {
-      if (atom.children.length >= 2 && atom.children[0].kind === "atom") {
+      if (atom.children.length >= 2 && headsExpression(atom.children[0])) {
         const id = add(atom.children[0].text);
         for (const child of atom.children.slice(1)) graph.edges.push([id, build(child)]);
         return id;
@@ -586,13 +730,27 @@ function atomsToGraph(atoms, overlays = state.overlays) {
     }
     return add(atom.text);
   };
-  for (const atom of atoms) build(atom);
+  for (const atom of atoms) {
+    const id = build(atom);
+    if (atom.bang) graph.nodes.find((node) => node.id === id).bang = true;
+  }
   tidyGraph(graph, overlays);
   return graph;
 }
 
 function activeGraph() {
   return state.trace === null ? state.graph : state.trace.graphs[state.trace.index];
+}
+
+// Whether this atom can HEAD an expression, so the expression is a call.
+// `(len (1 2 3))` is a call whose argument is a list of three values, and was
+// drawn as `1` applied to `2` and `3` because any atom head was taken as a
+// function position. A number, a string and a boolean are values: nothing
+// applies them. `model.heads` is the same question in Python.
+const LITERAL_ROLES = new Set(["number", "string", "boolean"]);
+function headsExpression(atom) {
+  return atom.kind === "atom"
+    && !LITERAL_ROLES.has(roleFor({ kind: "symbol", name: atom.text }));
 }
 
 function roleFor(node) {
@@ -627,6 +785,36 @@ function playbackCamera(view) {
   return state.trace?.cameras[view] ?? null;
 }
 
+function restingCamera() {
+  // Where the camera sits when nobody is dragging it: showing the whole stage.
+  //
+  // A drawing magnified to keep its nodes readable is drawn on a LARGER stage,
+  // and fitting that stage back into the same panel undoes the magnification
+  // exactly, so it is tempting to rest at the magnification instead and let
+  // the view pan, which is what a minimum zoom means for a plain drawing.
+  //
+  // This stage is not a plain drawing. It carries FURNITURE that has to stay
+  // on screen: the answer belt along the bottom, where every answer the
+  // program produces ends up, and each space's own name along the top of its
+  // box. Any resting zoom above 1 crops exactly those two edges. Measured on
+  // `ch05/06-specializecyclic.metta`, a rest of 1.34 put the scene's top 79
+  // pixels above the panel and took the whole belt off the bottom.
+  //
+  // So the editor fits, and for a fitted view the floor cannot change how
+  // large a node is drawn at all: magnifying scales the stage and the drawing
+  // by the same number. What changes it is a bigger panel, or the wheel. The
+  // floor does its work where a drawing is shown at its own size, which is the
+  // exported GIF.
+  return { scale: 1, panX: 0, panY: 0 };
+}
+
+function restPlaybackCamera(view) {
+  const camera = playbackCamera(view);
+  if (camera === null) return;
+  Object.assign(camera, restingCamera());
+  applyPlaybackCamera(view);
+}
+
 function applyPlaybackCamera(view) {
   const camera = playbackCamera(view);
   if (camera === null) return;
@@ -652,20 +840,22 @@ function returnPlaybackCamera(view) {
   if (trace === null || camera === null) return;
   cancelPlaybackCameraReturn(view);
   const start = { panX: camera.panX, panY: camera.panY, scale: camera.scale };
-  if (Math.abs(start.panX) < 0.01 && Math.abs(start.panY) < 0.01 && Math.abs(start.scale - 1) < 0.001) {
-    camera.panX = 0; camera.panY = 0; camera.scale = 1; applyPlaybackCamera(view); return;
+  const rest = restingCamera();
+  if (Math.abs(start.panX - rest.panX) < 0.01 && Math.abs(start.panY - rest.panY) < 0.01
+      && Math.abs(start.scale - rest.scale) < 0.001) {
+    restPlaybackCamera(view); return;
   }
   const started = performance.now();
   const step = (now) => {
     if (state.trace !== trace) return;
     const progress = Math.min(1, (now - started) / 420);
     const remainder = (1 - progress) ** 3;
-    camera.panX = start.panX * remainder;
-    camera.panY = start.panY * remainder;
-    camera.scale = 1 + (start.scale - 1) * remainder;
+    camera.panX = rest.panX + (start.panX - rest.panX) * remainder;
+    camera.panY = rest.panY + (start.panY - rest.panY) * remainder;
+    camera.scale = rest.scale + (start.scale - rest.scale) * remainder;
     applyPlaybackCamera(view);
     if (progress < 1) camera.returnRaf = window.requestAnimationFrame(step);
-    else { camera.panX = 0; camera.panY = 0; camera.scale = 1; camera.returnRaf = 0; applyPlaybackCamera(view); }
+    else { camera.returnRaf = 0; restPlaybackCamera(view); }
   };
   camera.returnRaf = window.requestAnimationFrame(step);
 }
@@ -719,6 +909,7 @@ function renderGraph() {
       edgesLayer.appendChild(edge);
     }
   }
+  const parented = new Set(graph.edges.map((edge) => edge[1]));
   for (const node of graph.nodes) {
     const role = roleFor(node);
     const style = ROLE_STYLES[role] || ROLE_STYLES.symbol;
@@ -735,9 +926,6 @@ function renderGraph() {
     } else if (style.shape === "hexagon") {
       shape = svgElement("polygon", { class: "pe-node-shape", points:
         `${-width/2+6},-12 ${width/2-6},-12 ${width/2},0 ${width/2-6},12 ${-width/2+6},12 ${-width/2},0` });
-    } else if (style.shape === "bar") {
-      shape = svgElement("rect", { class: "pe-node-shape", x: -width / 2, y: -4,
-        width, height: 8, rx: 2 });
     } else if (style.shape === "ellipse") {
       shape = svgElement("ellipse", { class: "pe-node-shape", cx: 0, cy: 0, rx: width / 2, ry: 12 });
       shape.setAttribute("fill", "none");
@@ -750,9 +938,8 @@ function renderGraph() {
     shape.setAttribute("stroke-opacity", visual.highlight ? 1 : style.borderOpacity);
     group.appendChild(shape);
     const label = svgElement("text", { x: 0, y: 0 });
-    label.textContent = node.kind === "list" ? "( )" : node.kind === "dot" ? "•" : GLYPHS[node.name] || node.name || "?";
+    label.textContent = displayText(node);
     label.setAttribute("fill", style.text);
-    if (style.shape === "bar") label.setAttribute("font-size", "9");
     group.appendChild(label);
     if (state.trace === null) group.appendChild(svgElement("circle", { class: "pe-port in out", cx: 0, cy: -17, r: 4, "data-id": node.id }));
     const result = state.trace === null ? state.results.get(node.id) : undefined;
@@ -765,6 +952,14 @@ function renderGraph() {
       const visualLabel = svgElement("text", { class: "pe-viz-label", x: 0, y: -24, fill: "#f2cc60" });
       visualLabel.textContent = visual.label;
       group.appendChild(visualLabel);
+    }
+    // The query marker is a property of a HEAD, so it is drawn only where it
+    // still speaks. Give a node a parent and its marker goes quiet; make it a
+    // head again and the marker comes back.
+    if (node.bang && !parented.has(node.id)) {
+      const marker = svgElement("text", { class: "pe-bang", x: -width / 2 - 8, y: 0 });
+      marker.textContent = "!";
+      group.appendChild(marker);
     }
     nodesLayer.appendChild(group);
   }
@@ -779,8 +974,13 @@ const LAMBDA_LIKE = new Set(["=", "let", "let*", "match", "function", "lambda", 
 const COND_LIKE = new Set(["case","cond","superpose","hyperpose","collapse","unify",
   "par-map","par-filter","par-forall","par-any","race"]);
 
-function blockSettings() {
-  return { ...BLOCK_SITE, font: 17, unit: 10, row: 26, radius: 12, radiusAdj: 9, cutoff: 14 };
+function blockSettings(scale = 1) {
+  // Every length a block is built from is one of these, and `cutoff` counts
+  // characters rather than units, so scaling them scales the whole box tree
+  // exactly and decides every stacking question the same way. This mirrors
+  // `blocks._resized`.
+  return { ...BLOCK_SITE, scale, font: 17 * scale, unit: 10 * scale, row: 26 * scale,
+    radius: 12 * scale, radiusAdj: 9 * scale, cutoff: 14 };
 }
 
 function blockRole(atom) { return roleFor({ kind: "symbol", name: atom.text }); }
@@ -810,11 +1010,16 @@ function layoutBlockRow(boxes, start, unit) {
 function buildBlock(atom, depth, path, head, settings) {
   const unit = settings.unit;
   if (atom.kind === "atom" && atom.text.startsWith("$")) {
-    return { kind: "hole", path, x: 0, y: 0, w: atom.text.length * unit + unit, h: settings.row, depth, text: atom.text };
+    // Cut to the same limit as a graph node and measured in the same UTF-16
+    // units, because `blocks._build` does: counting JavaScript string length
+    // instead drew an astral character one unit wide where Python drew two,
+    // and cutting nothing at all drew a 48-unit atom at full width.
+    const text = shorten(atom.text);
+    return { kind: "hole", path, x: 0, y: 0, w: textUnits(text) * unit + unit, h: settings.row, depth, text };
   }
   if (atom.kind === "atom") {
-    const text = GLYPHS[atom.text] || atom.text;
-    return { kind: "atom", path, x: 0, y: 0, w: [...text].length * unit, h: settings.row,
+    const text = shorten(GLYPHS[atom.text] || atom.text);
+    return { kind: "atom", path, x: 0, y: 0, w: textUnits(text) * unit, h: settings.row,
       depth, text, role: blockRole(atom), color: blockGlyphColor(atom, head, settings) };
   }
   const items = atom.children;
@@ -822,7 +1027,7 @@ function buildBlock(atom, depth, path, head, settings) {
   if (items.length === 0) return { kind: "expr", path, x: 0, y: 0, w: 3 * unit, h: settings.row,
     depth, orient: "h", fill, outline: settings.outline, exception: false, children: [],
     right: [{ x: 3 * unit, h: settings.row }], left: [{ x: 0, h: settings.row }] };
-  const headed = items.length >= 2 && items[0].kind === "atom";
+  const headed = items.length >= 2 && headsExpression(items[0]);
   const children = items.map((child, index) => buildBlock(child, headed && index === 0 ? depth : depth + 1,
     [...path, index], headed && index === 0, settings));
   const cls = headed && children.length >= 2 ? blockClass(items[0].text, unit) : null;
@@ -846,7 +1051,21 @@ function buildBlock(atom, depth, path, head, settings) {
     depth, orient: "v", fill, outline: settings.outline, exception: cls.exception, children, right, left };
 }
 function placeBlock(box, ox, oy) { box.x += ox; box.y += oy; if (box.kind === "expr") for (const child of box.children) placeBlock(child, box.x, box.y); }
-function placeBlocks(atoms, settings) {
+function placeBlocks(atoms, settings, spots = null) {
+  // Given a placement, the layout is Python's: each form is named by the
+  // program slot it came from and sits where `blocks.stage_program` put it,
+  // for the whole run. Without one -- the live editor, which has no run to
+  // lay out -- they stack in source order.
+  if (spots !== null && spots !== undefined) {
+    if (spots.length !== atoms.length) {
+      throw new Error(`reduction placed ${spots.length} forms where ${atoms.length} are on screen`);
+    }
+    return atoms.map((atom, index) => {
+      const box = buildBlock(atom, 0, [spots[index].cell], false, settings);
+      placeBlock(box, spots[index].x, spots[index].y);
+      return box;
+    });
+  }
   const boxes = []; let y = 0;
   atoms.forEach((atom, index) => { const box = buildBlock(atom, 0, [index], false, settings); placeBlock(box, 0, y);
     boxes.push(box); y += box.h + settings.row; });
@@ -889,139 +1108,176 @@ function blockBackingPath(box, radius) {
   for (const item of blockAugment(-1,Infinity,[...left].reverse())) { points.push(...blockFour(-1,row,item.x,item.previous,item.next,total,total-item.h,radius)); row--; total-=item.h; }
   return blockPulledPath(points);
 }
+// One grammar for a block's key, shared with `blocks._path_key`. The root
+// component names a program slot, which is not a number and may itself hold
+// the comma the parts are joined with, so it is percent-encoded rather than
+// substituted: `(f a, b)` and `(f a; b)` must not become one key and therefore
+// one block.
+function blockEscape(part){return String(part).replaceAll("%","%25").replaceAll(",","%2C");}
+function blockUnescape(part){return part.replaceAll("%2C",",").replaceAll("%25","%");}
+function blockKey(path){return "["+path.map(blockEscape).join(",")+"]";}
+function blockPathParts(key){
+  const body=key.startsWith("[")&&key.endsWith("]")?key.slice(1,-1):key;
+  return body===""?[]:body.split(",").map(blockUnescape);
+}
 function blockPrimitives(boxes, settings, selectedPath) {
   const output=[];
-  const draw=(box)=>{const path=box.path.join(".");
+  const draw=(box)=>{const path=blockKey(box.path);
     if(box.kind==="expr"){output.push({t:"path",key:`b:${path}`,d:box.orient==="h"?blockRectPath(box.w,box.h,settings.radius):blockBackingPath(box,settings.radius),tx:box.x,ty:box.y,fill:box.fill,stroke:box.outline,op:1,dataPath:path});
       if(box.children.length===0)output.push({t:"text",key:`t:${path}`,x:box.x+box.w/2,y:box.y+box.h/2,text:"()",fill:settings.identifier,size:settings.font,weight:false,op:1});
       for(const child of box.children)draw(child);return;}
-    if(box.kind==="hole"){const height=settings.font+6,y=box.y+(box.h-height)/2;
+    if(box.kind==="hole"){const height=settings.font+6*settings.scale,y=box.y+(box.h-height)/2;
       output.push({t:"path",key:`b:${path}`,d:blockRectPath(box.w,height,height/2),tx:box.x,ty:y,fill:settings.hole,stroke:"none",op:1,dataPath:path});
       output.push({t:"text",key:`t:${path}`,x:box.x+box.w/2,y:box.y+box.h/2,text:box.text,fill:settings.holeText,size:settings.font,weight:true,op:1});return;}
-    if(box.role==="join"){const height=8,y=box.y+(box.h-height)/2;
-      output.push({t:"path",key:`b:${path}`,d:blockRectPath(box.w,height,2),tx:box.x,ty:y,fill:box.color,stroke:"none",op:1,dataPath:path});
-      output.push({t:"text",key:`t:${path}`,x:box.x+box.w/2,y:box.y+box.h/2,text:box.text,fill:"#0d1117",size:9,weight:false,op:1});return;}
     output.push({t:"hit",key:`r:${path}`,x:box.x,y:box.y,w:box.w,h:box.h,dataPath:path});
     output.push({t:"text",key:`t:${path}`,x:box.x+box.w/2,y:box.y+box.h/2,text:box.text,fill:box.color,size:settings.font,weight:false,op:1});};
   for(const box of boxes)draw(box);
-  if(selectedPath!==null){const stack=[...boxes];let selected=null;while(stack.length){const box=stack.pop();if(box.path.join(".")===selectedPath){selected=box;break;}if(box.kind==="expr")stack.push(...box.children);}
+  if(selectedPath!==null){const stack=[...boxes];let selected=null;while(stack.length){const box=stack.pop();if(blockKey(box.path)===selectedPath){selected=box;break;}if(box.kind==="expr")stack.push(...box.children);}
     if(selected!==null){const d=selected.kind==="expr"?(selected.orient==="h"?blockRectPath(selected.w,selected.h,settings.radius):blockBackingPath(selected,settings.radius)):blockRectPath(selected.w,selected.h,selected.kind==="hole"?settings.radiusAdj:settings.radius);
       output.push({t:"path",key:"sel",d,tx:selected.x,ty:selected.y,fill:"none",stroke:"#f2cc60",op:1});}}
   return output;
 }
 const BLOCK_NUM=/-?\d+(?:\.\d+)?/g;
-function blockSplitCubic(points,amount){const levels=[points];while(levels.at(-1).length>1){const prior=levels.at(-1),next=[];
-  for(let index=0;index<prior.length-1;index++)next.push([prior[index][0]+(prior[index+1][0]-prior[index][0])*amount,prior[index][1]+(prior[index+1][1]-prior[index][1])*amount]);levels.push(next);}
-  return{left:levels.map((level)=>level[0]),right:[...levels].reverse().map((level)=>level.at(-1))};}
-function blockSplitCubicCount(points,count){let remaining=points;const output=[];for(let index=0;index<count-1;index++){
-  const split=blockSplitCubic(remaining,1/(count-index));output.push(split.left);remaining=split.right;}output.push(remaining);return output;}
-function blockCubicPath(path){const values=(path.match(BLOCK_NUM)||[]).map(Number);if(values.length<8||(values.length-2)%6!==0)throw new Error(`invalid generated block path: ${path}`);
-  const start=[values[0],values[1]],segments=[];let previous=start;for(let offset=2;offset<values.length;offset+=6){const segment=[previous,[values[offset],values[offset+1]],[values[offset+2],values[offset+3]],[values[offset+4],values[offset+5]]];segments.push(segment);previous=segment[3];}return{start,segments};}
-function blockExtendCubics(segments,count){if(segments.length===count)return segments;const distribution=Array(segments.length).fill(0),ratio=segments.length/count;
-  for(let index=0;index<count;index++)distribution[Math.min(segments.length-1,Math.floor(ratio*index))]++;
-  return segments.flatMap((segment,index)=>blockSplitCubicCount(segment,distribution[index]));}
-function blockReverseCubics(segments){return[...segments].reverse().map((segment)=>
-  [segment[3],segment[2],segment[1],segment[0]]);}
-function blockNormalizedStarts(segments){const points=segments.map((segment)=>segment[0]);
-  const xs=points.map((point)=>point[0]),ys=points.map((point)=>point[1]);
-  const minX=Math.min(...xs),minY=Math.min(...ys),width=Math.max(1e-9,Math.max(...xs)-minX),height=Math.max(1e-9,Math.max(...ys)-minY);
-  return points.map((point)=>[(point[0]-minX)/width,(point[1]-minY)/height]);}
-function blockAlignClosedCubics(first,second){const firstPoints=blockNormalizedStarts(first);let best=null,bestScore=Infinity;
-  for(const [reversed,winding]of [[false,second],[true,blockReverseCubics(second)]])for(let offset=0;offset<winding.length;offset++){
-    const candidate=[...winding.slice(offset),...winding.slice(0,offset)],points=blockNormalizedStarts(candidate);
-    let score=(reversed?1e-12:0)+offset*1e-15;for(let index=0;index<points.length;index++)score+=(firstPoints[index][0]-points[index][0])**2+(firstPoints[index][1]-points[index][1])**2;
-    if(score<bestScore){best=candidate;bestScore=score;}}
-  return best;}
-function blockCompatible(previous,next){if(previous.t!==next.t)return false;if(previous.t==="path")return true;if(previous.t==="text")return previous.text===next.text;return true;}
-function blockMotion(){return state.trace?.payload.settings?.blockMotion??payload.settings.blockMotion??
-  {axisOrder:"horizontal-first",axisSplit:0.5,contentExitEnd:0.25,contentEnterStart:0.75,topologyExitEnd:0.5,topologyEnterStart:0.5};}
-const blockSmooth=(amount)=>amount**3*(amount*(amount*6-15)+10);
-function blockAxisAmounts(amount){const motion=blockMotion(),first=blockSmooth(Math.min(1,amount/motion.axisSplit));
-  const second=blockSmooth(Math.max(0,(amount-motion.axisSplit)/(1-motion.axisSplit)));
-  return motion.axisOrder==="horizontal-first"?[first,second]:[second,first];}
-function blockContentAmounts(amount){const motion=blockMotion();return[
-  Math.min(1,amount/motion.contentExitEnd),
-  Math.max(0,(amount-motion.contentEnterStart)/(1-motion.contentEnterStart)),
-];}
-function blockCubicsPath(segments){const start=segments[0][0];let output=`M ${trimBlock(start[0])} ${trimBlock(start[1])}`;
-  for(const segment of segments)output+=` C ${segment.slice(1).flat().map(trimBlock).join(" ")}`;return`${output} Z`;}
-function blockAbsoluteCubics(item){return blockCubicPath(item.d).segments.map((segment)=>segment.map((point)=>[point[0]+item.tx,point[1]+item.ty]));}
-function blockCubicBounds(segments){const points=segments.flat(),xs=points.map((point)=>point[0]),ys=points.map((point)=>point[1]);
-  const minX=Math.min(...xs),minY=Math.min(...ys);return[minX,minY,Math.max(...xs)-minX,Math.max(...ys)-minY];}
-function blockBridgeCubics(segments,sourceBounds,bridgeBounds,xAmount,yAmount,entering){const[sourceX,sourceY,sourceWidth,sourceHeight]=sourceBounds,[bridgeX,bridgeY,bridgeWidth,bridgeHeight]=bridgeBounds;
-  return segments.map((segment)=>segment.map(([pointX,pointY])=>{const unitX=(pointX-sourceX)/Math.max(sourceWidth,1e-9),unitY=(pointY-sourceY)/Math.max(sourceHeight,1e-9),lineX=bridgeX+unitX*bridgeWidth,lineY=bridgeY+unitY*bridgeHeight;
-    return entering?[lineX+(pointX-lineX)*xAmount,lineY+(pointY-lineY)*yAmount]:[pointX+(lineX-pointX)*xAmount,pointY+(lineY-pointY)*yAmount];}));}
-function blockTopologyHandoff(previous,next,amount){const motion=blockMotion(),oldSegments=blockAbsoluteCubics(previous),newSegments=blockAbsoluteCubics(next),oldBounds=blockCubicBounds(oldSegments),newBounds=blockCubicBounds(newSegments),bridgeAmount=(motion.topologyExitEnd+motion.topologyEnterStart)/2,bridgeBounds=[oldBounds[0]+(newBounds[0]-oldBounds[0])*bridgeAmount,oldBounds[1]+(newBounds[1]-oldBounds[1])*bridgeAmount,oldBounds[2]+(newBounds[2]-oldBounds[2])*bridgeAmount,oldBounds[3]+(newBounds[3]-oldBounds[3])*bridgeAmount];let segments;
-  if(amount<=motion.topologyExitEnd){const progress=amount/motion.topologyExitEnd,[xAmount,yAmount]=blockAxisAmounts(progress);segments=blockBridgeCubics(oldSegments,oldBounds,bridgeBounds,xAmount,yAmount,false);}
-  else if(amount<motion.topologyEnterStart)segments=blockBridgeCubics(oldSegments,oldBounds,bridgeBounds,1,1,false);
-  else{const progress=(amount-motion.topologyEnterStart)/(1-motion.topologyEnterStart),[xAmount,yAmount]=blockAxisAmounts(progress);segments=blockBridgeCubics(newSegments,newBounds,bridgeBounds,xAmount,yAmount,true);}
-  return{...next,d:blockCubicsPath(segments),tx:0,ty:0,fill:lerpColor(previous.fill,next.fill,amount),stroke:previous.stroke.startsWith("#")&&next.stroke.startsWith("#")?lerpColor(previous.stroke,next.stroke,amount):next.stroke,strokeWidth:(previous.strokeWidth??1)+((next.strokeWidth??1)-(previous.strokeWidth??1))*amount,op:previous.op+(next.op-previous.op)*amount};}
-function blockPathLerp(previous,next,amount){const left=blockCubicPath(previous),right=blockCubicPath(next),count=Math.max(left.segments.length,right.segments.length);
-  const leftSegments=blockExtendCubics(left.segments,count),rightSegments=blockAlignClosedCubics(leftSegments,blockExtendCubics(right.segments,count));
-  const [xAmount,yAmount]=blockAxisAmounts(amount);
-  let output=`M ${trimBlock(leftSegments[0][0][0]+(rightSegments[0][0][0]-leftSegments[0][0][0])*xAmount)} ${trimBlock(leftSegments[0][0][1]+(rightSegments[0][0][1]-leftSegments[0][0][1])*yAmount)}`;
-  for(let index=0;index<count;index++){const values=[];for(let point=1;point<4;point++){values.push(trimBlock(leftSegments[index][point][0]+(rightSegments[index][point][0]-leftSegments[index][point][0])*xAmount));values.push(trimBlock(leftSegments[index][point][1]+(rightSegments[index][point][1]-leftSegments[index][point][1])*yAmount));}output+=` C ${values.join(" ")}`;}return `${output} Z`;}
-function blockFaded(primitive,opacity){return primitive.t==="hit"?primitive:{...primitive,op:opacity};}
-function blockKeyPath(key){if(!/^[btr]:/.test(key))return null;const body=key.slice(2).split(":")[0];return body===""?[]:body.split(".").map(Number);}
-function blockPrimitiveCenter(item){if(item.t==="text")return[item.x,item.y];if(item.t==="hit")return[item.x+item.w/2,item.y+item.h/2];
-  const path=blockCubicPath(item.d),points=path.segments.flat();const xs=points.map((point)=>point[0]),ys=points.map((point)=>point[1]);
-  return[item.tx+(Math.min(...xs)+Math.max(...xs))/2,item.ty+(Math.min(...ys)+Math.max(...ys))/2];}
-function blockNearestAnchor(key,items,fallback){const path=blockKeyPath(key);if(path===null)return fallback;const groups=new Map();
-  for(const item of items){const candidate=blockKeyPath(item.key);if(candidate===null)continue;const id=candidate.join(".");groups.set(id,[...(groups.get(id)||[]),item]);}
-  for(let length=path.length;length>=0;length--){const candidates=groups.get(path.slice(0,length).join("."));if(candidates?.length){const exact=length===path.length;
-    const ranked=[...candidates].sort((left,right)=>Number(!(exact?left.t==="text":left.t==="path"))-Number(!(exact?right.t==="text":right.t==="path")));return blockPrimitiveCenter(ranked[0]);}}
-  return fallback;}
-function blockCollapsedPath(path,x,y){const count=blockCubicPath(path).segments.length,point=`${trimBlock(x)} ${trimBlock(y)}`;return`M ${point}${` C ${point} ${point} ${point}`.repeat(count)} Z`;}
-function blockCollapsedAt(item,anchor){if(item.t==="path")return{...item,d:blockCollapsedPath(item.d,anchor[0]-item.tx,anchor[1]-item.ty)};
-  if(item.t==="text")return{...item,x:anchor[0],y:anchor[1],size:0};return item;}
-function blockMorph(previous,next,amount,geometryAmount=amount,sizeAmount=amount){const[xAmount,yAmount]=blockAxisAmounts(geometryAmount);if(previous.t==="path"){if(blockCubicPath(previous.d).segments.length!==blockCubicPath(next.d).segments.length)return blockTopologyHandoff(previous,next,geometryAmount);return{...next,d:blockPathLerp(previous.d,next.d,geometryAmount),tx:previous.tx+(next.tx-previous.tx)*xAmount,ty:previous.ty+(next.ty-previous.ty)*yAmount,fill:lerpColor(previous.fill,next.fill,amount),stroke:previous.stroke.startsWith("#")&&next.stroke.startsWith("#")?lerpColor(previous.stroke,next.stroke,amount):next.stroke,strokeWidth:(previous.strokeWidth??1)+((next.strokeWidth??1)-(previous.strokeWidth??1))*amount,op:previous.op+(next.op-previous.op)*amount};}if(previous.t==="text")return{...next,x:previous.x+(next.x-previous.x)*xAmount,y:previous.y+(next.y-previous.y)*yAmount,size:previous.size+(next.size-previous.size)*blockSmooth(sizeAmount),fill:lerpColor(previous.fill,next.fill,amount),op:previous.op+(next.op-previous.op)*amount};return next;}
-function interpolateBlocks(previous,next,amount){const previousMap=new Map(previous.map((item)=>[item.key,item]));const nextKeys=new Set(next.map((item)=>item.key));const exiting=new Map(),entering=new Map(),[exitAmount,enterAmount]=blockContentAmounts(amount);
+// One sampler for every named animation curve, so a lane cannot quietly use a
+// different clock from the one the GIF uses. `progressCurve` is the morph and
+// `settleCurve` is the travel; a curve a program has not written falls back to
+// the morph, which is what the player script does with the same names.
+function animationCurves(){return state.trace?.payload.settings?.animation??payload.settings.animation;}
+function animationCurve(name,amount){const curves=animationCurves(),samples=curves[name]??curves.progressCurve,
+  bounded=Math.max(0,Math.min(1,amount)),position=bounded*(samples.length-1),
+  left=Math.min(samples.length-2,Math.floor(position));
+  return samples[left]+(samples[left+1]-samples[left])*(position-left);}
+// The block transition, in the four rules the renderer this view comes from
+// gives it. Ported alongside `blocks.interpolate`; the two are compared by
+// tests/test_graph_parity.py.
+// [source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/block/animate.ts]
+const BLOCK_NUMBER=/-?\d+(\.\d+)?/g;
+function blockNumbers(d){return d.match(BLOCK_NUMBER)??[];}
+function blockLerpPath(first,second,amount){
+  const before=blockNumbers(first),after=blockNumbers(second);
+  if(before.length!==after.length)return second;
+  let index=0;
+  return second.replace(BLOCK_NUMBER,()=>{
+    const value=Number(before[index])+(Number(after[index])-Number(before[index]))*amount;
+    index++;
+    return trimBlock(value);
+  });
+}
+function blockMorphable(before,item){
+  if(before.t!==item.t)return false;
+  if(before.t==="path")return blockNumbers(before.d).length===blockNumbers(item.d).length;
+  if(before.t==="text")return before.text===item.text;
+  return true;
+}
+function blockFaded(item,op){return item.t==="hit"?item:{...item,op};}
+function blockMorph(before,item,amount){
+  if(item.t==="path")return{...item,d:blockLerpPath(before.d,item.d,amount),
+    tx:before.tx+(item.tx-before.tx)*amount,ty:before.ty+(item.ty-before.ty)*amount,
+    op:before.op+(item.op-before.op)*amount};
+  // Straight into place: an arc bows a short horizontal move sideways and
+  // looks like a hop rather than settling in.
+  if(item.t==="text")return{...item,x:before.x+(item.x-before.x)*amount,
+    y:before.y+(item.y-before.y)*amount,size:before.size+(item.size-before.size)*amount,
+    op:before.op+(item.op-before.op)*amount};
+  return item;
+}
+function interpolateBlocks(previous,next,amount){
+  const previousMap=new Map(previous.map((item)=>[item.key,item]));
+  const nextKeys=new Set(next.map((item)=>item.key));
   const push=(map,key,value)=>map.set(key,[...(map.get(key)||[]),value]);
-  for(const item of previous)if(item.t==="text"&&!item.weight&&!nextKeys.has(item.key))push(exiting,item.text,item);
-  for(const item of next)if(item.t==="text"&&!item.weight&&!previousMap.has(item.key))push(entering,item.text,item);
-  const glide=new Map(),glided=new Set();for(const[text,targets]of entering){const sources=exiting.get(text);if(targets.length===1&&sources?.length===1){glide.set(targets[0].key,sources[0]);glided.add(sources[0].key);}}
-  const output=[];for(const item of next){if(item.t==="hit")continue;const before=previousMap.get(item.key)||glide.get(item.key);
-    if(before===undefined||before.t!==item.t){const anchor=blockNearestAnchor(item.key,previous,blockPrimitiveCenter(item));if(item.t==="path"){const targetCenter=blockPrimitiveCenter(item),[xAmount,yAmount]=blockAxisAmounts(amount),movingCenter=[anchor[0]+(targetCenter[0]-anchor[0])*xAmount,anchor[1]+(targetCenter[1]-anchor[1])*yAmount],positioned={...item,tx:item.tx+movingCenter[0]-targetCenter[0],ty:item.ty+movingCenter[1]-targetCenter[1]};output.push(blockMorph(blockCollapsedAt(positioned,movingCenter),positioned,enterAmount));}else output.push(blockMorph(blockCollapsedAt(item,anchor),item,enterAmount,amount,enterAmount));}
-    else if(blockCompatible(before,item))output.push(blockMorph(before,item,amount));else{const moved=blockMorph(before,item,amount),showingOld=exitAmount<1;output.push({...moved,text:showingOld?before.text:item.text,fill:showingOld?before.fill:item.fill,size:showingOld?before.size*(1-blockSmooth(exitAmount)):item.size*blockSmooth(enterAmount),op:1});}}
-  for(const item of previous)if(item.t!=="hit"&&!nextKeys.has(item.key)&&!glided.has(item.key)){const anchor=blockNearestAnchor(item.key,next,blockPrimitiveCenter(item));output.push(blockMorph(item,blockCollapsedAt(item,anchor),exitAmount));}return output;}
+  const exiting=new Map(),entering=new Map();
+  for(const item of previous)
+    if(item.t==="text"&&!item.weight&&!nextKeys.has(item.key))push(exiting,item.text,item);
+  for(const item of next)
+    if(item.t==="text"&&!item.weight&&!previousMap.has(item.key))push(entering,item.text,item);
+  // A glyph that persists but moved glides from where it was, matched only
+  // when its text is unique on both sides so there is no question which went
+  // where.
+  const glide=new Map(),glided=new Set();
+  for(const[text,arrivals]of entering){
+    const departures=exiting.get(text);
+    if(arrivals.length===1&&departures!==undefined&&departures.length===1){
+      glide.set(arrivals[0].key,departures[0]);glided.add(departures[0].key);
+    }
+  }
+  const output=[];
+  for(const item of next){
+    if(item.t==="hit")continue;
+    const before=previousMap.get(item.key)??glide.get(item.key);
+    if(before===undefined)output.push(blockFaded(item,amount));
+    else if(blockMorphable(before,item))output.push(blockMorph(before,item,amount));
+    else{output.push(blockFaded(item,amount));
+      output.push(blockFaded({...before,key:`${before.key}:x`},1-amount));}
+  }
+  for(const item of previous)
+    if(item.t!=="hit"&&!nextKeys.has(item.key)&&!glided.has(item.key))
+      output.push(blockFaded(item,1-amount));
+  return output;
+}
 function paintBlocks(scene,primitives){const output=[];for(const item of primitives){if(item.t==="path")output.push(svgElement("path",{class:item.key==="sel"?"blk-sel":"blk-block",d:item.d,transform:`translate(${item.tx} ${item.ty})`,fill:item.fill,stroke:item.stroke,"stroke-width":item.strokeWidth??1,opacity:item.op,...(item.dataPath===undefined?{}:{"data-path":item.dataPath})}));else if(item.t==="text"){const text=svgElement("text",{class:item.weight?"blk-hole-text":"blk-glyph",x:item.x,y:item.y,"font-size":item.size,fill:item.fill,opacity:item.op});text.textContent=item.text;output.push(text);}else output.push(svgElement("rect",{class:"blk-hit","data-path":item.dataPath,x:item.x,y:item.y,width:item.w,height:item.h}));}scene.replaceChildren(...output);}
 function blockViewRect(boxes,settings){const maxWidth=Math.max(1,...boxes.map((box)=>box.x+box.w));const maxHeight=Math.max(1,...boxes.map((box)=>box.y+box.h));return{x:-settings.row,y:-settings.row,w:maxWidth+2*settings.row,h:maxHeight+2*settings.row};}
 function setBlockRect(svgBlock,rect){svgBlock.setAttribute("viewBox",`${rect.x} ${rect.y} ${rect.w} ${rect.h}`);svgBlock.setAttribute("preserveAspectRatio","xMidYMid meet");}
-function blockJoinPhase(primitives,rect,phase){
-  const barHeight=8,gap=10,shift=rect.h+2*gap+barHeight;
-  const shown=phase==="join-wait"?primitives.map((item)=>item.t==="path"?{...item,ty:item.ty+shift}:{...item,y:item.y+shift}):primitives.map((item)=>({...item}));
-  shown.push({t:"path",key:"b:join:collapse",d:blockRectPath(rect.w,barHeight,2),tx:rect.x,ty:rect.y+rect.h+gap,fill:ROLE_STYLES.join.fill,stroke:"none",op:1});
-  return{primitives:shown,rect:{x:rect.x,y:rect.y,w:rect.w,h:2*rect.h+2*gap+barHeight}};
-}
-function blockSourcePrimitives(index,current,settings) {
-  const trace=state.trace;if(trace===null)return[];
-  const signature=(items)=>items.filter((item)=>item.t==="text").map((item)=>`${item.key}\u0000${item.text}`).join("\u0001");
-  const wanted=signature(current);
-  for(let position=index-1;position>=0;position--){
-    const boxes=placeBlocks(graphAtoms(trace.graphs[position]),settings);
-    const candidate=blockPrimitives(boxes,settings,null);
-    if(signature(candidate)!==wanted)return candidate.filter((item)=>item.t==="text");
+function paintBlockRegions(layer,regions){
+  // The same boxes `frames.regions_svg` draws, from the same records: a space
+  // is a labelled dashed rectangle, a hyperpose the same in cyan, and the
+  // collapse barrier a plain rule because it divides rather than encloses.
+  const output=[];
+  for(const region of regions??[]){
+    const shown=region.op??1;
+    if(shown<=0.02)continue;
+    const style=REGION_STYLES[region.style]??REGION_STYLES.space;
+    output.push(svgElement("rect",{x:region.x,y:region.y,width:region.width,height:region.height,
+      rx:style.radius,fill:"none",stroke:style.stroke,"stroke-width":1.25,
+      "stroke-dasharray":style.dash,"stroke-opacity":(style.opacity*shown).toFixed(3)}));
+    if(!region.label)continue;
+    const label=svgElement("text",{class:"pe-region-name",x:region.x+12,y:region.y+12,fill:style.label,
+      "font-size":11,"font-family":"ui-monospace,monospace",
+      opacity:(style.labelOpacity*shown).toFixed(3)});
+    label.textContent=region.label;output.push(label);
   }
-  return[];
+  layer.replaceChildren(...output);
+}
+// A settle law overshoots, so it moves a box but must not set its opacity:
+// `amount` is presence and `travel` is movement, which is how the Graph lane
+// and `frames.interpolate_regions` already separate them.
+function interpolateBlockRegions(previous,next,amount,travel){
+  // Keyed the way the graph player keys them: a box that is in both turns
+  // moves, one that is only in the new turn fades in, and one that is only in
+  // the old turn fades out. A hyperpose box exists for the turns its call has
+  // fanned and for no others, so this is how it opens and closes.
+  const was=new Map((previous??[]).map((region)=>[region.key,region]));
+  const now=new Map((next??[]).map((region)=>[region.key,region]));
+  const output=[];
+  for(const region of next??[]){
+    const before=was.get(region.key);
+    if(before===undefined){output.push({...region,op:amount});continue;}
+    output.push({...region,
+      x:before.x+(region.x-before.x)*travel,
+      y:before.y+(region.y-before.y)*travel,
+      width:before.width+(region.width-before.width)*travel,
+      height:before.height+(region.height-before.height)*travel,
+      op:1});
+  }
+  for(const region of previous??[]){
+    if(!now.has(region.key))output.push({...region,op:1-amount});
+  }
+  return output;
 }
 function blockStructuralPath(key){
-  if(key.startsWith("t:[")&&key.endsWith("]")){const body=key.slice(3,-1);return body===""?[]:body.split(",").map(Number);}
-  if(key.startsWith("t:")){const body=key.slice(2);return body===""?[]:body.split(".").map(Number);}
+  // Components as WRITTEN, the way `blocks._structural_path` reads them: the
+  // root one names a program slot rather than a position, so it is not a
+  // number, and the path is only ever compared and re-joined.
+  if(key.length>3&&"btr".includes(key[0])&&key.slice(1).startsWith(":[")){
+    const end=key.indexOf("]",3);
+    if(end>=0)return blockPathParts(key.slice(2,end+1));
+  }
   return[key];
 }
-function pathStartsWith(path,prefix){return prefix.length<=path.length&&prefix.every((part,index)=>path[index]===part);}
 function blockDestinationFill(targetKey,future){const path=blockStructuralPath(targetKey);
   const paths=new Map(future.filter((item)=>item.t==="path").map((item)=>[item.key,item.fill]));
-  for(let length=path.length-1;length>=0;length--){const key=`b:${path.slice(0,length).join(".")}`;
+  for(let length=path.length-1;length>=0;length--){const key=`b:${blockKey(path.slice(0,length))}`;
     if(paths.has(key))return paths.get(key);}
   return "#2b313b";
-}
-function blockChangedRoots(source,current){
-  const currentMap=new Map(current.filter((item)=>item.t==="text").map((item)=>[item.key,item]));
-  const roots=[];
-  for(const item of source){const following=currentMap.get(item.key);if(following?.text===item.text)continue;
-    const path=blockStructuralPath(item.key);if(!roots.some((root)=>pathStartsWith(path,root)))roots.push(path);}
-  return roots;
 }
 function substitutionMotion() {
   return state.trace?.payload.substitutionMotion ?? payload.settings.substitutionMotion;
@@ -1033,47 +1289,50 @@ function blockSubstitutionSpecs(primitives, rect, settings) {
     if(following?.kind==="substitute"&&Array.isArray(following.substitutions)&&following.substitutions.length>0){
       contexts=following.substitutions;phase="source";}}
   if (!Array.isArray(contexts)) return [];
-  const source=blockSourcePrimitives(state.trace.index,primitives,settings);
   const futureIndex=Math.min(state.trace.index+1,state.trace.graphs.length-1);
-  const future=blockPrimitives(placeBlocks(graphAtoms(state.trace.graphs[futureIndex]),settings),settings,null);
-  const changedRoots=blockChangedRoots(source,primitives);
+  const future=blockPrimitives(placeBlocks(graphAtoms(state.trace.graphs[futureIndex]),settings,blockPlacement(futureIndex)?.spots??null),settings,null);
   const motion=substitutionMotion();
   const output=[];
-  for(const context of contexts){const usedOrigins=new Set();for(const binding of context){
-    const targets=primitives.filter((item)=>item.t==="text"&&item.text===binding.variable);
-    const region=source.filter((item)=>item.text===binding.value&&changedRoots.some((root)=>pathStartsWith(blockStructuralPath(item.key),root)));
-    const frame=source.filter((item)=>item.text===binding.value),candidates=region.length>0?region:frame;
-    const origin=candidates.find((item)=>!usedOrigins.has(item.key))??candidates[0];if(origin!==undefined)usedOrigins.add(origin.key);
-    targets.forEach((target,targetIndex)=>{const originX=origin?.x??rect.x+rect.w/2,originY=origin?.y??rect.y+18;
+  const cell=(item)=>blockStructuralPath(item.key)[0];
+  // Where a block glyph sits inside its form. A block draws the head as its
+  // own child, so the key path IS the atom path, which is what a binding's
+  // recorded position is compared against.
+  const at=(item)=>blockStructuralPath(item.key).slice(1).join(",");
+  const glyphs=primitives.filter((item)=>item.t==="text");
+  // Both ends are cells of THIS turn: `from` holds the call the values leave
+  // and `into` the equation instance drawn beside it that they arrive in. They
+  // travel with the group rather than with the turn because one call can be
+  // matched against two equations at once, and because the same position means
+  // different things in each -- at [1] the call `(f 1)` has the `1` and the
+  // instance `(= (f $a) ...)` has `(f $a)`.
+  for(const group of contexts){for(const binding of group.bindings){
+    // A hole outside the equation being applied is not a destination, however
+    // it is spelled: a program whose equations share variable names fired a
+    // token into every one of them, most of them stored equations drawn
+    // receded precisely because they are not what is happening.
+    const targets=glyphs.filter((item)=>item.text===binding.variable&&cell(item)===group.into);
+    // And a value comes from WHERE IT SAT in the call. Unification is
+    // positional, so the binding carries that position and the node is looked
+    // up rather than searched for: a node carrying the same text is a
+    // different value spelled the same way, and the middle of the frame is not
+    // a place in the program at all.
+    const wanted=(binding.path??[]).join(",");
+    const origin=glyphs.find((item)=>cell(item)===group.from&&at(item)===wanted);
+    if(origin===undefined)continue;
+    targets.forEach((target,targetIndex)=>{const originX=origin.x,originY=origin.y;
       const distance=Math.hypot(target.x-originX,target.y-originY),direction=target.x<originX?-1:1;
       const spread=(targetIndex-(targets.length-1)/2)*motion.fanSpacing;
-      output.push({variable:binding.variable,value:binding.value,originX,originY,sourceKey:origin?.key??"",phase,
+      output.push({variable:binding.variable,value:binding.value,originX,originY,sourceKey:origin.key,phase,
         role:binding.role??"symbol",
         targetX:target.x,targetY:target.y,targetKey:target.key,
-        originWidth:origin?.width??Math.max(28,binding.value.length*7.44+14),
+        originWidth:origin.width??Math.max(28,binding.value.length*7.44+14),
         targetWidth:Math.max(26,binding.variable.length*10+10),
         bend:direction*Math.min(motion.curveMaxBend,motion.curveMinBend+distance*motion.curveDistanceRatio)+spread,
         fill:blockDestinationFill(target.key,future),textColor:binding.glyphColor??roleGlyphColor(binding.role)});});
   }}
   return output;
 }
-function interpolateBlockSubstitutions(previous,next,amount){
-  const motion=substitutionMotion();
-  const identity=(item)=>[item.variable,item.value,item.sourceKey||"",item.targetKey||""].join("\u0000");
-  const before=new Map(previous.map((item)=>[identity(item),item])),after=new Map(next.map((item)=>[identity(item),item]));
-  const output=[];for(const key of new Set([...before.keys(),...after.keys()])){const left=before.get(key),right=after.get(key),item=right||left;
-    const leftPhase=left?.phase||"",rightPhase=right?.phase||"";let progress,op,tokenOp,targetOp;
-    if(rightPhase==="source"){progress=0;op=0;tokenOp=leftPhase==="source"?1:amount;targetOp=0;}
-    else if(rightPhase==="transfer"){const continuing=leftPhase==="transfer";progress=continuing?1:amount;
-      op=continuing?1:Math.min(1,amount/motion.enterFraction);tokenOp=["source","transfer"].includes(leftPhase)?1:
-        op*(motion.sourceOpacity+(1-motion.sourceOpacity)*progress);
-      targetOp=Math.min(1,Math.max(0,progress-motion.targetGlowStart)/(1-motion.targetGlowStart));}
-    else if(leftPhase==="transfer"){progress=1;op=Math.max(0,1-amount/motion.exitFraction);tokenOp=Math.max(0,1-amount);
-      targetOp=Math.max(0,1-amount/motion.targetGlowExitFraction);}
-    else{progress=0;op=0;tokenOp=Math.max(0,1-amount);targetOp=0;}
-    if(Math.max(op,tokenOp,targetOp)>0.02)output.push({...item,progress,op,tokenOp,targetOp});}
-  return output;
-}
+__PETTAGRAPHER_SUBSTITUTION_MOTION__
 function outgoingBlockTargets(previous,next){return next.length>0?new Set():new Set(previous.map((item)=>item.targetKey).filter(Boolean));}
 function alignBlockMaterialization(primitives,previous,next,substitutions){const targets=outgoingBlockTargets(previous,next);if(targets.size===0)return substitutions;
   const byKey=new Map(primitives.filter((item)=>item.t==="text").map((item)=>[item.key,item])),motion=substitutionMotion();
@@ -1102,20 +1361,6 @@ function withoutOutgoingBlockHoles(primitives,previous,next,substitutions){
         y:placement===undefined?item.y:placement.targetY,
         size:item.size*scale});continue;}
     output.push(item);}return output;
-}
-function blockFanoutTokens(items,motion){
-  const groups=new Map();for(const item of items){const key=JSON.stringify([item.sourceKey||"",item.originX,item.originY,item.value]);
-    groups.set(key,[...(groups.get(key)||[]),item]);}
-  const output=[];for(const group of groups.values()){if(group.length===1){if(group[0].opacity>0.02)output.push(group[0]);continue;}
-    let separation=0;for(let left=0;left<group.length;left++)for(let right=left+1;right<group.length;right++)
-      separation=Math.max(separation,Math.hypot(group[left].x-group[right].x,group[left].y-group[right].y));
-    const width=Math.max(...group.map((item)=>item.width)),ratio=separation/Math.max(1,width);
-    const linear=Math.min(1,Math.max(0,(ratio-motion.fanoutSplitStartRatio)/(motion.fanoutSplitEndRatio-motion.fanoutSplitStartRatio)));
-    const split=linear*linear*(3-2*linear),sharedOpacity=Math.max(...group.map((item)=>item.opacity))*(1-split);
-    if(sharedOpacity>0.02)output.push({...group[0],x:group[0].originX,
-      y:group[0].originY,width,opacity:sharedOpacity});
-    for(const item of group)if(item.opacity*split>0.02)output.push({...item,opacity:item.opacity*split});}
-  return output;
 }
 function paintBlockSubstitutions(svgBlock, substitutions, settings) {
   const motion=substitutionMotion();
@@ -1150,7 +1395,7 @@ function paintBlockSubstitutions(svgBlock, substitutions, settings) {
       output.push(svgElement("polygon",{points:`${endX},${endY} ${baseX+headPx},${baseY+headPy} ${baseX-headPx},${baseY-headPy}`,fill:"#f2cc60",opacity:arrowheadOpacity}));}
     const width=Math.max(28,[...item.value].length*settings.unit+10);tokenItems.push({...item,x,y,width,opacity:item.tokenOp});
   }
-  for(const item of blockFanoutTokens(tokenItems,motion)){
+  for(const item of fanoutTokens(tokenItems,motion)){
     const token=svgElement("g",{class:"mg-sub-token",transform:`translate(${item.x} ${item.y})`,opacity:item.opacity});
     token.appendChild(svgElement("rect",{x:-item.width/2,y:-11,width:item.width,height:22,rx:11,fill:item.fill,stroke:"#d29922","stroke-width":0.8}));
     const label=svgElement("text",{x:0,y:0,fill:item.textColor??roleGlyphColor(item.role),"font-size":settings.font,
@@ -1168,21 +1413,30 @@ function paintBlockSubstitutions(svgBlock, substitutions, settings) {
       target.style.stroke=baseStroke==="none"?"#f2cc60":lerpColor(baseStroke,"#f2cc60",glow);
       target.style.strokeWidth=String(visibleWidth+(motion.targetStrokeWidth-visibleWidth)*glow);}}
 }
+function blockPlacement(index) {
+  // What Python decided about this turn: the stage, the scale, where every
+  // form goes and what boxes are drawn round them. `null` for the editor's own
+  // frame and for a trace of bare terms, neither of which is a program with
+  // slots to place.
+  const blocks = state.trace?.payload.blocks;
+  return Array.isArray(blocks) ? blocks[index] ?? null : null;
+}
 function renderBlocks(animate=false) {
-  const settings=blockSettings(),boxes=placeBlocks(graphAtoms(activeGraph()),settings);
-  const baseNext=blockPrimitives(boxes,settings,state.trace===null?state.blockPath:null),baseRect=blockViewRect(boxes,settings);
-  const kind=state.trace?.payload.events[state.trace.index]?.kind;
-  const phase=kind==="join-wait"||kind==="join-pass"?blockJoinPhase(baseNext,baseRect,kind):null;
-  const next=phase?.primitives??baseNext;
-  let nextRect=phase?.rect??baseRect;
-  if(kind==="answer"&&state.trace?.payload.events[state.trace.index-1]?.kind==="join-pass")nextRect=blockJoinPhase(baseNext,baseRect,"join-pass").rect;
+  const placement=state.trace===null?null:blockPlacement(state.trace.index);
+  const settings=blockSettings(placement?.scale??1);
+  const boxes=placeBlocks(graphAtoms(activeGraph()),settings,placement?.spots??null);
+  const next=blockPrimitives(boxes,settings,state.trace===null?state.blockPath:null);
+  const nextRect=placement===null?blockViewRect(boxes,settings):{
+    x:placement.view.x,y:placement.view.y,w:placement.view.width,h:placement.view.height};
+  const nextRegions=placement?.regions??[];
   const nextSubstitutions=blockSubstitutionSpecs(next,nextRect,settings);
   let svgBlock=blocksPanel.querySelector(".pe-block-svg"),scene=svgBlock?.querySelector(".pe-block-scene");
-  if(svgBlock===null||scene===null){svgBlock=svgElement("svg",{class:"pe-block-svg",xmlns:SVG_NS});scene=svgElement("g",{class:"pe-block-scene"});svgBlock.appendChild(scene);const canvas=document.createElement("div");canvas.className="pe-block-canvas";const program=document.createElement("div");program.className="pe-program";program.appendChild(svgBlock);canvas.appendChild(program);blocksPanel.replaceChildren(canvas);}
+  let regionLayer=svgBlock?.querySelector(".pe-block-regions");
+  if(svgBlock===null||scene===null||regionLayer===null||regionLayer===undefined){svgBlock=svgElement("svg",{class:"pe-block-svg",xmlns:SVG_NS});regionLayer=svgElement("g",{class:"pe-block-regions"});scene=svgElement("g",{class:"pe-block-scene"});svgBlock.appendChild(regionLayer);svgBlock.appendChild(scene);const canvas=document.createElement("div");canvas.className="pe-block-canvas";const program=document.createElement("div");program.className="pe-program";program.appendChild(svgBlock);canvas.appendChild(program);blocksPanel.replaceChildren(canvas);}
   svgBlock.style.background="transparent";
   if(state.blockRaf!==0){cancelAnimationFrame(state.blockRaf);state.blockRaf=0;state.blockPending=null;}
-  if(!animate||state.blockFrame.length===0||state.blockRect===null||window.matchMedia("(prefers-reduced-motion: reduce)").matches){paintBlocks(scene,next);paintBlockSubstitutions(svgBlock,interpolateBlockSubstitutions(nextSubstitutions,nextSubstitutions,1),settings);setBlockRect(svgBlock,nextRect);state.blockFrame=next;state.blockRect=nextRect;state.blockSubstitutions=nextSubstitutions;state.blockPending=null;applyBlockTransform();return;}
-  const previous=state.blockFrame,previousRect=state.blockRect,previousSubstitutions=state.blockSubstitutions;state.blockPending=next;const duration=state.trace?.payload.duration??payload.settings.animation.morphMs;const start=performance.now();const step=(now)=>{const progress=Math.min(1,(now-start)/duration),amount=progress**3*(progress*(progress*6-15)+10),[xAmount,yAmount]=blockAxisAmounts(amount),interpolated=interpolateBlocks(previous,next,amount),substitutions=alignBlockMaterialization(interpolated,previousSubstitutions,nextSubstitutions,interpolateBlockSubstitutions(previousSubstitutions,nextSubstitutions,amount)),currentRect={x:previousRect.x+(nextRect.x-previousRect.x)*xAmount,y:previousRect.y+(nextRect.y-previousRect.y)*yAmount,w:previousRect.w+(nextRect.w-previousRect.w)*xAmount,h:previousRect.h+(nextRect.h-previousRect.h)*yAmount};paintBlocks(scene,withoutOutgoingBlockHoles(interpolated,previousSubstitutions,nextSubstitutions,substitutions));paintBlockSubstitutions(svgBlock,substitutions,settings);setBlockRect(svgBlock,currentRect);state.blockFrame=interpolated;state.blockRect=currentRect;state.blockSubstitutions=substitutions;if(progress<1)state.blockRaf=requestAnimationFrame(step);else{state.blockRaf=0;paintBlocks(scene,next);paintBlockSubstitutions(svgBlock,interpolateBlockSubstitutions(nextSubstitutions,nextSubstitutions,1),settings);setBlockRect(svgBlock,nextRect);state.blockFrame=next;state.blockRect=nextRect;state.blockSubstitutions=nextSubstitutions;state.blockPending=null;}};state.blockRaf=requestAnimationFrame(step);applyBlockTransform();
+  if(!animate||state.blockFrame.length===0||state.blockRect===null||window.matchMedia("(prefers-reduced-motion: reduce)").matches){paintBlocks(scene,next);paintBlockRegions(regionLayer,nextRegions);paintBlockSubstitutions(svgBlock,interpolateSubstitutions(nextSubstitutions,nextSubstitutions,1,substitutionMotion(),false),settings);setBlockRect(svgBlock,nextRect);state.blockFrame=next;state.blockRect=nextRect;state.blockRegions=nextRegions;state.blockSubstitutions=nextSubstitutions;state.blockPending=null;applyBlockTransform();return;}
+  const previous=state.blockFrame,previousRect=state.blockRect,previousSubstitutions=state.blockSubstitutions,previousRegions=state.blockRegions;state.blockPending=next;const duration=state.trace?.payload.duration??payload.settings.animation.morphMs;const start=performance.now();const step=(now)=>{const elapsed=Math.min(1,(now-start)/duration),progress=animationCurve("progressCurve",elapsed),travel=animationCurve("settleCurve",elapsed),interpolated=interpolateBlocks(previous,next,progress),substitutions=alignBlockMaterialization(interpolated,previousSubstitutions,nextSubstitutions,interpolateSubstitutions(previousSubstitutions,nextSubstitutions,progress,substitutionMotion(),false)),currentRect={x:previousRect.x+(nextRect.x-previousRect.x)*travel,y:previousRect.y+(nextRect.y-previousRect.y)*travel,w:previousRect.w+(nextRect.w-previousRect.w)*travel,h:previousRect.h+(nextRect.h-previousRect.h)*travel};paintBlocks(scene,withoutOutgoingBlockHoles(interpolated,previousSubstitutions,nextSubstitutions,substitutions));paintBlockRegions(regionLayer,interpolateBlockRegions(previousRegions,nextRegions,progress,travel));paintBlockSubstitutions(svgBlock,substitutions,settings);setBlockRect(svgBlock,currentRect);state.blockFrame=interpolated;state.blockRect=currentRect;state.blockSubstitutions=substitutions;if(elapsed<1)state.blockRaf=requestAnimationFrame(step);else{state.blockRaf=0;paintBlocks(scene,next);paintBlockRegions(regionLayer,nextRegions);paintBlockSubstitutions(svgBlock,interpolateSubstitutions(nextSubstitutions,nextSubstitutions,1,substitutionMotion(),false),settings);setBlockRect(svgBlock,nextRect);state.blockFrame=next;state.blockRect=nextRect;state.blockRegions=nextRegions;state.blockSubstitutions=nextSubstitutions;state.blockPending=null;}};state.blockRaf=requestAnimationFrame(step);applyBlockTransform();
 }
 function applyBlockTransform() {
   const canvas=blocksPanel.querySelector(".pe-block-canvas"); const program=blocksPanel.querySelector(".pe-program");
@@ -1234,10 +1488,8 @@ function graphBounds() {
 
 function fitGraph() {
   if (state.trace !== null) {
-    const camera = playbackCamera(state.view);
     cancelPlaybackCameraReturn(state.view);
-    camera.panX = 0; camera.panY = 0; camera.scale = 1;
-    applyPlaybackCamera(state.view);
+    restPlaybackCamera(state.view);
     return;
   }
   if (state.view === "blocks") {
@@ -1425,7 +1677,7 @@ function updateCompletions() {
 }
 
 function atomAtPath(atoms, path) {
-  const parts = path.split(".").map(Number);
+  const parts = blockPathParts(path).map(Number);
   let atom = atoms[parts[0]];
   if (atom === undefined) return null;
   for (const index of parts.slice(1)) {
@@ -1436,9 +1688,9 @@ function atomAtPath(atoms, path) {
 }
 
 function parentForPath(atoms, path) {
-  const parts = path.split(".").map(Number);
+  const parts = blockPathParts(path).map(Number);
   if (parts.length === 1) return { list: atoms, index: parts[0] };
-  const parent = atomAtPath(atoms, parts.slice(0, -1).join("."));
+  const parent = atomAtPath(atoms, blockKey(parts.slice(0, -1)));
   if (parent === null || parent.kind !== "expr") return null;
   return { list: parent.children, index: parts[parts.length - 1] };
 }
@@ -1695,7 +1947,7 @@ function editorTraceFrame(graph) {
     return {
       key: keys.get(node.id), leaf: children(node.id).length === 0,
       x: node.x, y: node.y, name: node.name, kind: node.kind, role,
-      width: widthFor(node), text: node.kind === "list" ? "( )" : node.kind === "dot" ? "•" : GLYPHS[node.name] || node.name || "?",
+      width: widthFor(node), text: displayText(node),
       fill: style.fill, textColor: style.text, border: style.border, borderOpacity: style.borderOpacity,
       hollow: role === "variable", active: false, control: ["control","parallel","async"].includes(role), label: "",
     };
@@ -1726,6 +1978,11 @@ function withEditorFrame(trace) {
     events: [{ kind: "edit", label: "editable program", terms, answer: null, substitutions: [] }, ...trace.events],
     frontiers: [terms, ...trace.frontiers],
     frames: [editorTraceFrame(state.graph), ...trace.frames],
+    // The edit frame is the program as typed, which no reduction placed, so it
+    // has NO placement and falls back to the plain stack. Leaving it out of
+    // this array instead would slide every later frame's placement onto the
+    // frame before it.
+    blocks: Array.isArray(trace.blocks) ? [null, ...trace.blocks] : trace.blocks,
   };
 }
 
@@ -1817,16 +2074,23 @@ function showTrace(trace) {
   // configured autoplay timer from racing the one explicit start command.
   const playerTrace = { ...withEditorFrame(trace), autoplay: false };
   const graphs = [cloneGraph(state.graph), ...trace.frontiers.map((frontier, index) => {
-    if (!Array.isArray(frontier) || frontier.length === 0 || !frontier.every((source) => typeof source === "string")) {
+    // An EMPTY frontier is a program whose every call has come off the line
+    // into the answer belt. There is nothing left above it, and saying so is
+    // the point of the frame.
+    if (!Array.isArray(frontier) || !frontier.every((source) => typeof source === "string")) {
       throw new Error(`PeTTa reduction frontier ${index} has no display Atoms`);
     }
     return atomsToGraph(frontier.flatMap((source) => parseProgram(source)), new Map());
   })];
   const camera = () => ({ panX: 0, panY: 0, scale: 1, returnTimer: 0, returnRaf: 0 });
+  // Settled onto the magnified stage once the trace is in state, below.
   const blockScroll = { left: blocksPanel.scrollLeft, top: blocksPanel.scrollTop };
   state.trace = { payload: playerTrace, graphs, index: 0, playing: false, workerReady: false,
     syncTimer: 0, scene: null, cameraLayer: null, cameras: { graph: camera(), blocks: camera() },
     blockScroll, playOnReady: true, stopping: false };
+  // Both cameras start on the stage this run was laid out on, which is larger
+  // than the nominal one when the drawing had to be magnified to stay readable.
+  restPlaybackCamera("blocks");
   blocksPanel.scrollTo(0, 0);
   state.gesture = null;
   editor.style.display = "none";
@@ -1846,7 +2110,7 @@ function showTrace(trace) {
     svg.appendChild(cameraLayer);
     state.trace.scene = scene;
     state.trace.cameraLayer = cameraLayer;
-    applyPlaybackCamera("graph");
+    restPlaybackCamera("graph");
     world.style.visibility = state.view === "graph" ? "hidden" : "";
     syncTraceWorker();
     const worker = traceWorker();
@@ -1877,8 +2141,15 @@ async function play() {
     if (state.trace !== null) { toggleTracePlayback(); return; }
     if (payload.apiBase !== null) {
       inform("Running on the local PeTTa engine");
-      const response = await api("/api/trace", { source: programSource() });
+      const response = await api("/api/trace",
+        { source: programSource(), head: state.headIndex });
       showTrace(response.trace);
+      // Say what was animated. An assertion wrapper is unwrapped to the
+      // computation it is about, so `!(test (fact 5) 120)` draws `(fact 5)`,
+      // and the head being drawn is not always the last one.
+      const raised = response.skipped.length === 0 ? "" :
+        ` (${response.skipped.length} thing${response.skipped.length === 1 ? "" : "s"} missing from this drawing)`;
+      inform(`Reducing ${response.query}${raised}`);
       return;
     }
     if (payload.trace !== null) { showTrace(payload.trace); return; }
@@ -1969,7 +2240,8 @@ async function renderTraceGif(download = false) {
   try {
     const ready = reductionWorkerReady(worker);
     const tracePayload = state.trace.payload.events[0]?.kind === "edit"
-      ? { ...state.trace.payload, events: state.trace.payload.events.slice(1), frames: state.trace.payload.frames.slice(1), frontiers: state.trace.payload.frontiers.slice(1) }
+      ? { ...state.trace.payload, events: state.trace.payload.events.slice(1), frames: state.trace.payload.frames.slice(1), frontiers: state.trace.payload.frontiers.slice(1),
+          blocks: Array.isArray(state.trace.payload.blocks) ? state.trace.payload.blocks.slice(1) : state.trace.payload.blocks }
       : state.trace.payload;
     worker.srcdoc = payload.playerTemplate.replace(payload.playerMarker, safeJson({ ...tracePayload, autoplay: false, loop: false }));
     await ready;
@@ -2308,6 +2580,185 @@ document.getElementById("pe-apply-source").addEventListener("click", () => {
 });
 document.getElementById("pe-save-source").addEventListener("click", downloadSource);
 
+// The corpus browser. Selecting a program loads it into THIS editor and
+// animates one of its heads, so browsing a corpus and editing one program are
+// the same surface: every transport control, the frame stepper and the GIF
+// export all work on whatever is open.
+const examplesPanel = document.getElementById("pe-examples");
+const examplesList = document.getElementById("pe-examples-list");
+const examplesFilter = document.getElementById("pe-examples-filter");
+const examplesCount = document.getElementById("pe-examples-count");
+const examples = {
+  index: Array.isArray(payload.examples) ? payload.examples : [],
+  filter: "",
+  open: null,
+  heads: [],
+  head: null,
+  // What happened last time each head was drawn, keyed "slug#head", so
+  // walking the corpus accumulates a report of the renderer as you watch it.
+  outcomes: new Map(),
+};
+
+function errorText(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function visibleExamples() {
+  const needle = examples.filter.trim().toLowerCase();
+  if (needle === "") return examples.index;
+  return examples.index.filter((entry) =>
+    `${entry.chapter}/${entry.name}`.toLowerCase().includes(needle));
+}
+
+function outcomeMark(key) {
+  const mark = document.createElement("span");
+  const known = examples.outcomes.has(key);
+  mark.className = `pe-ex-mark${known ? (examples.outcomes.get(key) === null ? " drew" : " failed") : ""}`;
+  if (known && examples.outcomes.get(key) !== null) mark.title = examples.outcomes.get(key);
+  return mark;
+}
+
+function fileOutcome(slug) {
+  let seen = false;
+  for (const [key, value] of examples.outcomes) {
+    if (!key.startsWith(`${slug}#`)) continue;
+    if (value !== null) return "failed";
+    seen = true;
+  }
+  return seen ? "drew" : "";
+}
+
+function renderExamples() {
+  if (examples.index.length === 0) return;
+  const visible = visibleExamples();
+  examplesCount.textContent = visible.length === examples.index.length
+    ? `${examples.index.length}` : `${visible.length}/${examples.index.length}`;
+  examplesList.replaceChildren();
+  let chapter = null;
+  for (const entry of visible) {
+    if (entry.chapter !== chapter) {
+      chapter = entry.chapter;
+      const heading = document.createElement("div");
+      heading.className = "pe-ex-chapter";
+      heading.textContent = chapter;
+      examplesList.appendChild(heading);
+    }
+    const open = entry.slug === examples.open;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `pe-ex${open ? " open" : ""}${entry.refusal ? " refused" : ""}`;
+    button.title = entry.refusal
+      ? `${entry.slug}: ${entry.refusal}`
+      : `${entry.slug} (${entry.heads} head${entry.heads === 1 ? "" : "s"})`;
+    const name = document.createElement("span");
+    name.className = "pe-ex-name";
+    name.textContent = entry.name;
+    button.appendChild(name);
+    const mark = document.createElement("span");
+    mark.className = `pe-ex-mark ${fileOutcome(entry.slug)}`.trimEnd();
+    button.appendChild(mark);
+    button.addEventListener("click", () => { void openExample(entry.slug); });
+    examplesList.appendChild(button);
+    if (!open || examples.heads.length === 0) continue;
+    const heads = document.createElement("div");
+    heads.className = "pe-ex-heads";
+    examples.heads.forEach((head, index) => {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = `pe-ex-head${index === examples.head ? " current" : ""}`;
+      item.title = head;
+      const label = document.createElement("span");
+      label.className = "pe-ex-head-text";
+      label.textContent = head;
+      item.appendChild(label);
+      item.appendChild(outcomeMark(`${entry.slug}#${index}`));
+      item.addEventListener("click", () => { void openHead(index); });
+      heads.appendChild(item);
+    });
+    examplesList.appendChild(heads);
+    window.requestAnimationFrame(() => button.scrollIntoView({ block: "nearest" }));
+  }
+}
+
+async function openExample(slug, head = null) {
+  try {
+    inform(`Loading ${slug}`);
+    const answer = await api("/api/example", { slug });
+    examples.open = slug;
+    examples.heads = answer.heads;
+    examples.head = null;
+    if (answer.refusal !== null) {
+      renderExamples();
+      fail(`${slug}: ${answer.refusal}`);
+      return;
+    }
+    if (state.trace !== null) await stopTrace();
+    replaceFromSource(answer.source, slug);
+    // Opening a program RUNS it: every call in turn, answers collecting on the
+    // belt. Picking a head from the list narrows to that one call.
+    await openHead(head);
+  } catch (error) {
+    fail(`Could not open ${slug}: ${errorText(error)}`);
+  }
+}
+
+async function openHead(index) {
+  examples.head = index;
+  state.headIndex = index;
+  renderExamples();
+  if (state.trace !== null) await stopTrace();
+  await beginPlay();
+  if (examples.open !== null) {
+    // `whole` is the program run rather than any one of its calls.
+    examples.outcomes.set(
+      `${examples.open}#${index === null ? "whole" : index}`,
+      state.trace === null ? status.textContent : null,
+    );
+    renderExamples();
+  }
+}
+
+// One repeated keypress walks the whole corpus: through the open program's
+// heads, then on into the next program.
+function walkExamples(delta) {
+  const visible = visibleExamples();
+  if (visible.length === 0) return;
+  const position = visible.findIndex((entry) => entry.slug === examples.open);
+  if (position < 0) {
+    void openExample(visible[delta > 0 ? 0 : visible.length - 1].slug);
+    return;
+  }
+  const nextHead = (examples.head === null ? -1 : examples.head) + delta;
+  if (nextHead === -1 && delta < 0) { void openHead(null); return; }
+  if (nextHead >= 0 && nextHead < examples.heads.length) {
+    void openHead(nextHead);
+    return;
+  }
+  const nextFile = position + delta;
+  if (nextFile < 0 || nextFile >= visible.length) return;
+  void openExample(visible[nextFile].slug, delta > 0 ? 0 : null);
+}
+
+if (examples.index.length > 0) {
+  examplesPanel.hidden = false;
+  document.querySelector(".pe-studio").classList.add("has-examples");
+  examplesFilter.addEventListener("input", () => {
+    examples.filter = examplesFilter.value;
+    renderExamples();
+  });
+  examplesFilter.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    const visible = visibleExamples();
+    if (visible.length > 0) void openExample(visible[0].slug);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (!event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    walkExamples(event.key === "ArrowDown" ? 1 : -1);
+  });
+}
+
 const editorApi = Object.freeze({
   source: graphToSource,
   graph: () => cloneGraph(state.graph),
@@ -2372,6 +2823,7 @@ window.grapher = (target = document.querySelector(".pe-shell")) => {
 try {
   resetCounter();
   syncSource();
+  renderExamples();
   applyDirectives([...state.sourceDirectives, ...state.remoteDirectives]);
   setView(payload.initialView);
   window.requestAnimationFrame(fitGraph);
@@ -2383,7 +2835,7 @@ try {
 """
 _EDITOR_SCRIPT = _EDITOR_SCRIPT.replace(
     "__PETTAGRAPHER_OKLAB_INTERPOLATION__", _OKLAB_INTERPOLATION_SCRIPT
-)
+).replace("__PETTAGRAPHER_SUBSTITUTION_MOTION__", SUBSTITUTION_SCRIPT)
 
 
 _EDITOR_SHELL = """<!doctype html>
@@ -2429,6 +2881,12 @@ _EDITOR_SHELL = """<!doctype html>
           <span class="pe-tool-copy"><strong>Add dot</strong><small>structural junction</small></span>
         </button>
       </div>
+    </section>
+    <section class="pe-tool-section pe-examples" id="pe-examples" hidden>
+      <h2 class="pe-tool-title">Examples <span id="pe-examples-count"></span></h2>
+      <input id="pe-examples-filter" type="search" autocomplete="off" spellcheck="false"
+             placeholder="filter" aria-label="filter examples">
+      <div id="pe-examples-list" class="pe-ex-list" aria-label="example programs"></div>
     </section>
     <section class="pe-tool-section pe-edit-tools">
       <h2 class="pe-tool-title">Edit</h2>
@@ -2549,32 +3007,50 @@ def _visual_roles() -> dict[str, Any]:
         "join": sorted(JOIN),
         "async": sorted(ASYNC),
         "styles": role_style_records(editor_aliases=True),
+        # The blocks panel draws the same space and hyperpose boxes the graph
+        # lane draws, so the page needs the same contract the player is given.
+        "regions": region_style_records(),
     }
 
 
+def _example_index(examples: Any) -> list[dict[str, Any]]:
+    """Validate the corpus index the page will browse."""
+    if isinstance(examples, (str, bytes)) or not isinstance(examples, Sequence):
+        raise TypeError("examples must be a sequence of example records")
+    index: list[dict[str, Any]] = []
+    for position, record in enumerate(examples):
+        if not isinstance(record, Mapping):
+            raise TypeError(f"examples[{position}] must be a mapping")
+        missing = {"slug", "chapter", "name", "heads"} - set(record)
+        if missing:
+            raise ValueError(
+                f"examples[{position}] is missing {', '.join(sorted(missing))}"
+            )
+        heads = record["heads"]
+        if isinstance(heads, bool) or not isinstance(heads, int) or heads < 0:
+            raise TypeError(f"examples[{position}] heads must be a count")
+        index.append(
+            {
+                "slug": str(record["slug"]),
+                "chapter": str(record["chapter"]),
+                "name": str(record["name"]),
+                "heads": heads,
+                "refusal": None
+                if record.get("refusal") is None
+                else str(record["refusal"]),
+            }
+        )
+    return index
+
+
 def _editor_program(source: str) -> tuple[Graph, list[str]]:
-    content = []
-    directives: list[str] = []
-    for atom in parse_program(source):
-        if (
-            isinstance(atom, Expression)
-            and atom.children
-            and isinstance(atom.children[0], Symbol)
-            and str(atom.children[0]) == "style"
-        ):
-            directives.extend(str(child) for child in atom.children[1:])
-        elif (
-            isinstance(atom, Expression)
-            and len(atom.children) == 3
-            and isinstance(atom.children[0], Symbol)
-            and str(atom.children[0]) == "add-atom"
-            and isinstance(atom.children[1], Symbol)
-            and str(atom.children[1]) == "&mettagrapher"
-        ):
-            directives.append(str(atom.children[2]))
-        else:
-            content.append(atom)
-    return atom_to_graph(content), directives
+    content, directives = split_directives(parse_program_tops(source))
+    return (
+        atom_to_graph(
+            [form.atom for form in content], bangs=[form.bang for form in content]
+        ),
+        directives,
+    )
 
 
 def editor_page(
@@ -2599,11 +3075,16 @@ def editor_page(
     step_ms: float | None = None,
     morph_ms: float | None = None,
     substitution_motion: SubstitutionMotion | None = None,
+    examples: Sequence[Mapping[str, Any]] = (),
 ) -> str:
     """Build one offline-capable structural editor page.
 
     ``served=True`` enables the same-origin evaluation and directive routes.
     Callers should normally get that mode from :func:`pettagrapher.serve`.
+
+    ``examples`` is a corpus index, one record per program, which the page
+    lists in its sidebar and opens in itself. Only the index travels with the
+    page; a program's source is fetched when it is opened.
     """
     if not isinstance(source, str):
         raise TypeError(f"source must be str, got {type(source).__name__}")
@@ -2631,13 +3112,19 @@ def editor_page(
         substitution_motion=substitution_motion,
     )
     graph, source_directives = _editor_program(source)
-    embedded = (
-        None
-        if trace is None
-        else reduction_payload(trace, settings=settings)
-        if isinstance(trace, Reduction)
-        else trace_payload(trace, settings=settings)
-    )
+    # A whole PROGRAM run arrives as its frames, one call after another; a
+    # single call arrives as its Reduction; a bare event stream is the oldest
+    # spelling and still works.
+    if trace is None:
+        embedded = None
+    elif isinstance(trace, Reduction):
+        embedded = reduction_payload(trace, settings=settings)
+    elif isinstance(trace, Sequence) and all(
+        isinstance(frame, ReductionFrame) for frame in trace
+    ):
+        embedded = frames_payload(trace, settings=settings)
+    else:
+        embedded = trace_payload(trace, settings=settings)
     payload = {
         "graph": to_json(graph),
         "trace": embedded,
@@ -2651,6 +3138,7 @@ def editor_page(
         "stdlib": list(STDLIB),
         "playerTemplate": reduction_template("Reduction"),
         "playerMarker": "__PETTAGRAPHER_TRACE_PAYLOAD__",
+        "examples": _example_index(examples),
     }
     escaped_title = html.escape(title)
     return (

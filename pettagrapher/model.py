@@ -2,8 +2,10 @@
 used by the MeTTaLingo visual system, with deterministic node identities,
 ordered edges, retained semantic leaves, and tidy-layout entry points.
 Guarantees: an unchanged imported leaf or expression head keeps its original
-PeTTa Atom, including opaque grounded identity and live handles.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
+PeTTa Atom, including opaque grounded identity and live handles; a node
+imported from a form that source marked with ``!`` carries that marker, which
+speaks while the node is a head and is dormant while it has a parent.
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -13,12 +15,14 @@ Open Obligations:
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from functools import cmp_to_key
 from typing import Literal
 
-from metta import Atom, Expression, Grounded, Symbol, Variable
+from numbers import Number
+
+from metta import Atom, Expression, Grounded, Handle
 
 NodeKind = Literal["symbol", "list", "dot"]
 _KINDS = frozenset(("symbol", "list", "dot"))
@@ -46,6 +50,21 @@ class GraphNode:
     x: float = 0
     y: float = 0
     atom: Atom | None = None
+    #: Whether source wrote this top-level form with a ``!`` query marker. The
+    #: flag lives on the node rather than beside the graph because a program's
+    #: heads are its parentless nodes, and MeTTa's meaning turns on it: a
+    #: program that marks anything runs only what it marked and loads the rest.
+    #: It is dormant while the node has a parent, and speaks again if editing
+    #: makes the node a head once more.
+    bang: bool = False
+    #: Where this node's atom sits inside its top-level form, as the chain of
+    #: child indices. STATED by the importer rather than read off the drawn
+    #: path, because the drawing elides a headed expression's head into the
+    #: expression's own node: `(pick 5)` draws as one node `pick` with one
+    #: child `5`, so the child at atom index 1 is drawn at position 0 and the
+    #: two numberings differ by a shift that changes level by level. This is
+    #: what a binding's recorded position is compared against.
+    at: tuple[int, ...] = ()
 
 
 class Graph:
@@ -66,6 +85,7 @@ class Graph:
         y: float = 0,
         node_id: str | None = None,
         atom: Atom | None = None,
+        bang: bool = False,
     ) -> GraphNode:
         """Add one node, preserving an explicit identity when supplied."""
         if not isinstance(name, str):
@@ -89,7 +109,9 @@ class Graph:
             raise ValueError("node id must be a non-empty string")
         if identity in self.nodes:
             raise ValueError(f"node id {identity!r} already exists")
-        node = GraphNode(identity, name, kind, x, y, atom)
+        if not isinstance(bang, bool):
+            raise TypeError(f"node bang must be bool, got {type(bang).__name__}")
+        node = GraphNode(identity, name, kind, x, y, atom, bang)
         self.nodes[identity] = node
         return node
 
@@ -212,8 +234,15 @@ class Graph:
             return children[0] if len(children) == 1 else f"({' '.join(children)})"
         return node.name if not children else f"({node.name} {' '.join(children)})"
 
-    def path_keys(self) -> dict[str, str]:
-        """Map each node to its stable path within the ordered head trees."""
+    def path_keys(self, slots: Sequence[str] | None = None) -> dict[str, str]:
+        """Map each node to its stable path within the ordered head trees.
+
+        ``slots`` names each head instead of numbering it by position. A head
+        numbered by position is the index-as-key mistake: drop one head and
+        every head after it renames, so a reconciler pairs one call's nodes
+        with the next call's and morphs one into the other. A caller that knows
+        which program slot each head came from says so here.
+        """
         keys: dict[str, str] = {}
 
         def walk(node_id: str, path: str) -> None:
@@ -221,15 +250,20 @@ class Graph:
             for index, child in enumerate(self.sorted_children(node_id)):
                 walk(child.id, f"{path}.{index}")
 
-        for index, head in enumerate(self.heads()):
-            walk(head.id, f"h{index}")
+        heads = self.heads()
+        if slots is not None and len(slots) != len(heads):
+            raise ValueError(
+                f"path_keys got {len(slots)} slots for {len(heads)} heads"
+            )
+        for index, head in enumerate(heads):
+            walk(head.id, f"h{index}" if slots is None else slots[index])
         return keys
 
     def clone(self) -> Graph:
         """Copy node identities, coordinates, and ordered edges."""
         copied = Graph()
         for node in self.nodes.values():
-            copied.add(
+            made = copied.add(
                 node.name,
                 kind=node.kind,
                 x=node.x,
@@ -241,6 +275,11 @@ class Graph:
                     else None
                 ),
             )
+            # Where the node's atom sits travels with it. A copy that lost it
+            # would still draw, and every binding origin in that copy would
+            # then fail to find the argument it came from.
+            made.at = node.at
+            made.bang = node.bang
         for parent_id, children in self._children.items():
             for child_id in children:
                 if not copied.connect(parent_id, child_id):
@@ -267,37 +306,91 @@ class Graph:
 def atom_to_graph(
     atoms: Iterable[Atom],
     *,
+    bangs: Iterable[bool] = (),
     scale_of: Callable[[GraphNode], float] | None = None,
 ) -> Graph:
-    """Import atoms to graph nodes, edges, and the MeTTaLingo tidy layout."""
+    """Import atoms to graph nodes, edges, and the MeTTaLingo tidy layout.
+
+    ``bangs`` marks which of ``atoms`` source wrote with a ``!`` query marker,
+    positionally. A shorter sequence leaves the remaining heads unmarked, which
+    is what a program with no markers at all means.
+    """
     graph = Graph()
+    marks = list(bangs)
     for index, atom in enumerate(atoms):
         if not isinstance(atom, Atom):
             raise TypeError(
                 f"atoms[{index}] must be a metta Atom, got {type(atom).__name__}"
             )
-        _build_node(graph, atom)
+        node_id = _build_node(graph, atom)
+        if index < len(marks) and marks[index]:
+            graph.nodes[node_id].bang = True
     from .layout import layout
 
     layout(graph, scale_of=scale_of)
     return graph
 
 
-def _build_node(graph: Graph, atom: Atom) -> str:
+def heads(atom: Atom) -> bool:
+    """Whether this atom can HEAD an expression, so the expression is a call.
+
+    `(len (1 2 3))` is a call whose argument is a list of three values. It was
+    drawn as `1` applied to `2` and `3`, because any non-expression head was
+    taken as a function position, and a `collapse` of that list then read as
+    two numbers folding into a third [reported 2026-09-02]. A number, a string
+    and a boolean are values: nothing applies them, so an expression that
+    starts with one is data and is drawn as a list.
+
+    A SYMBOL that happens to spell a number still heads: `42` written as a
+    symbol is a name, which is what `color.atom_role` says of it too.
+
+    A HANDLE never heads. A space, a stream and a state cell are runtime
+    objects a program passes around, not functions it applies, and a handle
+    carries no `value` at all: reading one raised
+    `'metta._space.Space' object has no attribute 'value'` on every program
+    that puts a space in an expression [reported 2026-09-03,
+    ch04/05-spaces_succeedspredicate.metta].
+
+    Both lanes and the browser ask this one question, so they cannot answer it
+    differently.
+    """
+    if isinstance(atom, Expression):
+        return False
+    if isinstance(atom, Handle):
+        return False
+    if isinstance(atom, Grounded):
+        value = atom.value
+        return not (
+            type(value) is bool
+            or type(value) is str
+            or isinstance(value, Number)
+        )
+    return True
+
+
+def _build_node(graph: Graph, atom: Atom, at: tuple[int, ...] = ()) -> str:
     if isinstance(atom, Expression):
         items = atom.children
         head = items[0] if items else None
-        if len(items) >= 2 and isinstance(head, (Symbol, Variable, Grounded)):
+        if len(items) >= 2 and head is not None and heads(head):
+            # The head becomes the expression's own node, so it is at the
+            # expression's position and the arguments keep their own.
             node = graph.add(str(head), atom=head)
-            for child in items[1:]:
-                connected = graph.connect(node.id, _build_node(graph, child))
+            node.at = at
+            for index, child in enumerate(items[1:], start=1):
+                connected = graph.connect(
+                    node.id, _build_node(graph, child, (*at, index))
+                )
                 if not connected:
                     raise RuntimeError(f"failed to import child of {atom}")
             return node.id
         node = graph.add("", kind="list")
-        for child in items:
-            connected = graph.connect(node.id, _build_node(graph, child))
+        node.at = at
+        for index, child in enumerate(items):
+            connected = graph.connect(node.id, _build_node(graph, child, (*at, index)))
             if not connected:
                 raise RuntimeError(f"failed to import list child of {atom}")
         return node.id
-    return graph.add(str(atom), atom=atom).id
+    node = graph.add(str(atom), atom=atom)
+    node.at = at
+    return node.id

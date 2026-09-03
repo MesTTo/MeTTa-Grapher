@@ -31,10 +31,15 @@ def test_terms_render_as_nested_blocks():
     assert ">$x<" in nested and 'class="blk-hole-text"' in nested
 
 
-def test_collapse_uses_a_cyan_bar_in_blocks_too():
+def test_collapse_is_a_cyan_block_in_blocks_too():
+    """It reads at the same size as every other block, not as a flat bar.
+
+    A block 8 units tall could not hold the word `collapse`, so it was drawn
+    at font-size 9 and spilled out of its own shape.
+    """
     svg = pg.term_svg(S.collapse(S.superpose((S.a, S.b))))
     assert 'fill="#39c5cf"' in svg
-    assert 'font-size="9"' in svg
+    assert 'font-size="9"' not in svg
     assert ">collapse<" in svg
 
 

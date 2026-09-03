@@ -6,11 +6,16 @@ are needed; source text is parsed by public ``metta.forms`` through
 Guarantees: built Atoms are never stringified for execution, caller Spaces are
 not mutated, substitution transfers and optional pruned branches survive
 rasterization, scale changes pixels rather than semantics, and every returned
-payload is a bounded complete GIF89a image.
+payload is a bounded complete GIF89a image. Both lanes draw the placement
+``anim.block_stage`` and ``anim.reduction_graph_frames`` decide, which is the
+same placement the hosted player is given.
+Decides: a rendering over the total-pixel budget is drawn smaller rather than
+refused, because the budget is about memory and losing the picture is not an
+improvement on losing some of its pixels.
 Owns resources: the renderer closes only its own Space copy, PNG buffers, and
 Pillow images; ``write_reduction_gif`` atomically replaces its target.
 [source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/node.ts; commit=38f03d832023bf39bf17ede216179c7a0e568247]
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=38f03d832023bf39bf17ede216179c7a0e568247]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 """
 
 from __future__ import annotations
@@ -21,7 +26,7 @@ import math
 import tempfile
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal
 
@@ -31,18 +36,23 @@ from PIL import Image
 from resvg import render, usvg
 
 from .activation import ActivationGlow, require_activation_glow
+from .anim import (
+    CAMERA_RELEASE,
+    STAGE_WIDTH,
+    TRAY_MARGIN,
+    TRAY_PADDING,
+    binding_groups,
+    _tray_view,
+    block_stage,
+    program_reduction,
+    reduction_graph_frames,
+)
 from .blocks import (
     FONT,
     SITE_SETTINGS,
-    BlockMotion,
+    _structural_path,
     boxes_to_primitives,
-    ease,
-    place_program,
-    require_block_motion,
     union,
-)
-from .blocks import (
-    bounds as block_bounds,
 )
 from .blocks import (
     frame_svg as block_frame_svg,
@@ -51,16 +61,24 @@ from .blocks import (
     interpolate as interpolate_blocks,
 )
 from .color import CANVAS_BG, lerp_color
-from .frames import graph_frame_svg, prepare_frame
+from .frames import (
+    graph_frame_svg,
+    interpolate_regions,
+    interpolate_tray,
+    prepare_frame,
+    regions_svg,
+    tray_svg,
+)
 from .frames import interpolate as interpolate_graph
 from .gif import (
     frames_per_step as choose_frames_per_step,
 )
-from .graph import trace_frame
-from .join import block_join_phase, graph_join_phase
+from .motion import ProgressCurve, SettleCurve
+from .reduction import isolated
 from .reduction import ReductionFrame, reduction_trace
-from .serialize import is_definition, prepare_source_query
+from .serialize import is_definition
 from .settings import (
+    DEFAULT_GRAPHER_SETTINGS,
     DEFAULT_SETTINGS_SPACE,
     GrapherSettings,
     override_settings,
@@ -81,6 +99,7 @@ _MAX_DIMENSION = 4096
 _MAX_FRAMES = 360
 _MAX_STEPS = 10_000
 _MAX_EVENTS = 10_000_000
+_MAX_INFERENCES = 1_000_000_000
 _MAX_TOTAL_PIXELS = 100_000_000
 _MAX_OUTPUT_BYTES = 128 * 1024 * 1024
 
@@ -108,7 +127,7 @@ def _scratch(base: Space | None):
         with new_space() as scratch:
             yield scratch
     else:
-        with base.copy() as scratch:
+        with isolated(base) as scratch:
             yield scratch
 
 
@@ -129,21 +148,38 @@ def _reduction_frames(
     overrides: dict[str, Any],
 ) -> tuple[list[ReductionFrame], bool, GrapherSettings]:
     with _scratch(base) as scratch:
-        query = (
-            prepare_source_query(scratch, value)
-            if isinstance(value, str)
-            else _atom_query(scratch, value)
-        )
-        settings = override_settings(
-            settings_from_space(scratch, settings_space),
-            **overrides,
-        )
+
+        def resolved() -> GrapherSettings:
+            return override_settings(
+                settings_from_space(scratch, settings_space), **overrides
+            )
+
+        if isinstance(value, str):
+            # A GIF of a PROGRAM is the program running: every call in source
+            # order, each answer coming off the line into the belt. The hosted
+            # player shows exactly this, and the two lanes are kept level. The
+            # policy is re-read as the program runs, so a program that writes
+            # its own render settings still configures itself.
+            frames, _queries, _skipped, boundary = program_reduction(
+                scratch,
+                value,
+                bounds=lambda: (
+                    resolved().max_steps,
+                    resolved().show_pruned,
+                    resolved().max_events,
+                    resolved().max_inferences,
+                ),
+                configuration=settings_space,
+            )
+            return frames, boundary, resolved()
+        settings = resolved()
         reduction = reduction_trace(
             scratch,
-            query,
+            _atom_query(scratch, value),
             max_steps=settings.max_steps,
             show_pruned=settings.show_pruned,
             max_events=settings.max_events,
+            max_inferences=settings.max_inferences,
         )
     return list(reduction.frames), reduction.boundary_only, settings
 
@@ -196,41 +232,198 @@ def _transition_samples(
         for step in range(1, per_step + 1):
             yield (
                 index,
-                ease(step / per_step),
+                step / per_step,
                 round(hold_ms if step == per_step else transition_ms),
             )
 
 
+def _within_budget(width: int, height: int, count: int) -> tuple[int, int]:
+    """The largest image of `count` frames that fits the pixel budget.
+
+    Refusing is what this used to do, and it refuses real programs:
+    `ch08/04-curry.metta` asks for 254 million pixels at the shipped settings
+    and `ch08/15-roman.metta` for 426 million, against a budget of 100 million
+    [measured 2026-09-02, ai-tmp/gif_cost.py]. A drawing too large for the
+    budget is drawn smaller, which is what a rasteriser does with one; losing
+    the picture entirely is not an improvement on losing some of its pixels.
+
+    The budget is about memory -- every frame is decoded to RGB before the GIF
+    is assembled -- so it is the TOTAL that has to come down, and both axes
+    shrink by the square root of the overshoot to keep the aspect.
+    """
+    total = max(1, width) * max(1, height) * max(1, count)
+    if total <= _MAX_TOTAL_PIXELS:
+        return width, height
+    shrink = math.sqrt(_MAX_TOTAL_PIXELS / total)
+    return max(1, int(width * shrink)), max(1, int(height * shrink))
+
+
+@dataclass(frozen=True)
+class Pacing:
+    """Everything a GIF lane needs beyond the frames themselves.
+
+    One record rather than eleven parameters written out at three definitions
+    and three call sites: adding a policy field meant editing six places, and
+    the three signatures were identical enough that jscpd read them as a clone.
+    A lane that does not use a field ignores it, which is cheaper than three
+    signatures that drift.
+    """
+
+    #: The NOMINAL stage width in pixels. A drawing magnified to keep its nodes
+    #: readable is rendered larger than this; see `_graph_animation`.
+    width: int
+    #: Morph frames per reduction step.
+    per_step: int
+    hold_ms: float
+    morph_ms: float
+    motion: SubstitutionMotion
+    activation: ActivationGlow
+    #: How the transition is timed, and how a form TRAVELS inside it, which is
+    #: allowed to overshoot where `progress_curve` is not.
+    progress_curve: ProgressCurve
+    settle_curve: SettleCurve
+    #: How much the camera may zoom back IN from one turn to the next.
+    camera_release: float = CAMERA_RELEASE
+    min_scale: float | None = None
+    max_growth: float | None = None
+    #: How much a form that is not the call being reduced drifts once a
+    #: neighbour arrives or leaves.
+    drift: float = DEFAULT_GRAPHER_SETTINGS.drift
+    #: How long the packer may search, in deterministic time.
+    pack_effort: float = DEFAULT_GRAPHER_SETTINGS.pack_effort
+
+
 def _block_animation(
     semantic_frames: list[ReductionFrame],
-    width: int,
-    per_step: int,
-    hold_ms: float,
-    morph_ms: float,
-    motion: SubstitutionMotion,
-    block_motion: BlockMotion,
+    pacing: Pacing,
 ) -> tuple[list[str], list[int], int, int]:
-    frontiers = [frame.frontier for frame in semantic_frames]
-    boxes = [place_program(frontier, SITE_SETTINGS) for frontier in frontiers]
-    primitives = []
-    frame_viewboxes = []
-    for semantic_frame, frame_boxes in zip(semantic_frames, boxes, strict=True):
-        frame_primitives = boxes_to_primitives(frame_boxes, SITE_SETTINGS)
-        frame_viewbox = block_bounds(frame_boxes, SITE_SETTINGS)
-        if semantic_frame.kind in ("join-wait", "join-pass"):
-            frame_primitives, frame_viewbox = block_join_phase(
-                frame_primitives,
-                frame_viewbox,
-                semantic_frame.kind,
+    width, per_step = pacing.width, pacing.per_step
+    hold_ms, morph_ms, motion = pacing.hold_ms, pacing.morph_ms, pacing.motion
+    progress_curve, settle_curve = pacing.progress_curve, pacing.settle_curve
+    min_scale, max_growth = pacing.min_scale, pacing.max_growth
+    # The SAME placement the hosted player is given. `block_stage` reserves
+    # every form's room over the whole run, so a form nothing touched neither
+    # moves nor is redrawn, and it says which box each form is in so the two
+    # lanes cannot draw the same space or the same hyperpose differently.
+    staged, records = block_stage(
+        semantic_frames, min_scale=min_scale, max_growth=max_growth
+    )
+    boxes = [frame.boxes for frame in staged.frames]
+    primitives = [
+        boxes_to_primitives(frame.boxes, SITE_SETTINGS) for frame in staged.frames
+    ]
+    regions = [record["regions"] for record in records]
+    # The camera each turn is seen through, mapping the room that turn asks for
+    # onto the stage. The stage is one canvas and the belt sits below it and
+    # holds still; what changes is how much of the drawing is shown.
+    views = [
+        (
+            float(record["view"]["x"]),
+            float(record["view"]["y"]),
+            float(record["view"]["width"]),
+            float(record["view"]["height"]),
+        )
+        for record in records
+    ]
+    viewbox = staged.stage
+
+    sample_trays = [_tray_view(frame.collected) for frame in semantic_frames]
+    visible_items = [
+        item
+        for tray in sample_trays
+        if tray is not None
+        for item in tray["items"]
+    ]
+    widest_item = max(
+        (float(item["width"]) for item in visible_items),
+        default=0.0,
+    )
+    trays: list[dict[str, Any] | None]
+    if any(tray is not None for tray in sample_trays):
+        stage_width = max(
+            viewbox[2],
+            widest_item + 2 * TRAY_PADDING + 2 * TRAY_MARGIN,
+        )
+        stage_x = viewbox[0] - (stage_width - viewbox[2]) / 2
+        maximum_tray_height = max(
+            float(tray["height"])
+            for tray in sample_trays
+            if tray is not None
+        )
+        content_bottom = viewbox[1] + viewbox[3]
+        tray_bottom = content_bottom + TRAY_MARGIN + maximum_tray_height
+        tray_width = stage_width - 2 * TRAY_MARGIN
+        trays = [
+            _tray_view(
+                frame.collected,
+                x=stage_x + TRAY_MARGIN,
+                bottom=tray_bottom,
+                width=tray_width,
             )
-        primitives.append(frame_primitives)
-        frame_viewboxes.append(frame_viewbox)
-    viewbox = frame_viewboxes[0]
-    for frame_viewbox in frame_viewboxes[1:]:
-        viewbox = union(viewbox, frame_viewbox)
+            for frame in semantic_frames
+        ]
+        viewbox = (
+            stage_x,
+            viewbox[1],
+            stage_width,
+            tray_bottom + TRAY_MARGIN - viewbox[1],
+        )
+    else:
+        trays = [None] * len(semantic_frames)
+
+    for index, tray in enumerate(trays):
+        if tray is None or index == 0:
+            continue
+        previous = trays[index - 1]
+        settled = {item["key"] for item in (previous or {}).get("items", ())}
+        by_slot = dict(
+            zip(staged.frames[index - 1].cells, boxes[index - 1], strict=True)
+        )
+        for item in tray["items"]:
+            if item["key"] in settled:
+                continue
+            origin = by_slot.get(str(item["key"]).split("#", 1)[0])
+            if origin is None:
+                continue
+            item["originX"] = origin.x + origin.w / 2
+            item["originY"] = origin.y + origin.h / 2
+
+    # A settle law may carry the BELT past both endpoint rectangles, and the
+    # belt is drawn outside the camera, so its travel is the one thing the root
+    # SVG has to reserve room for. The boxes and their containers are framed by
+    # the camera instead.
+    travel_extremes = (min(settle_curve.samples), max(settle_curve.samples))
+    for index in range(1, len(semantic_frames)):
+        for travel in travel_extremes:
+            travelling_tray = interpolate_tray(
+                trays[index - 1],
+                trays[index],
+                0.5,
+                travel,
+            )
+            if travelling_tray is None:
+                continue
+            item_height = float(travelling_tray["itemHeight"])
+            for item in travelling_tray["items"]:
+                item_width = float(item["width"])
+                viewbox = union(
+                    viewbox,
+                    (
+                        float(item["x"]) - item_width / 2 - 1,
+                        float(item["y"]) - item_height / 2 - 1,
+                        item_width + 2,
+                        item_height + 2,
+                    ),
+                )
+    # A drawing magnified to keep its type readable is drawn on a larger stage,
+    # and the image grows with it, exactly as the graph lane does: the
+    # requested width is the width of the NOMINAL stage.
+    width = max(1, round(width * staged.stage[2] / STAGE_WIDTH))
     height = max(1, round(width * viewbox[3] / viewbox[2]))
+    width, height = _within_budget(
+        width, height, 1 + (len(semantic_frames) - 1) * per_step
+    )
     substitutions: list[tuple[dict[str, Any], ...]] = []
-    prior_frames: list[list[dict[str, Any]]] = []
 
     def destination_block_fill(
         target_key: str,
@@ -239,14 +432,16 @@ def _block_animation(
         if not target_key.startswith("t:[") or not target_key.endswith("]"):
             return SITE_SETTINGS.background_block_color
         body = target_key[3:-1]
-        path = [] if not body else [int(part) for part in body.split(",")]
+        # Components are kept as written. The root one names a program slot
+        # rather than a position, so it is not a number.
+        path = [] if not body else body.split(",")
         paths = {
             primitive.key: primitive.fill
             for primitive in future_primitives
             if primitive.kind == "path"
         }
         for length in range(len(path) - 1, -1, -1):
-            ancestor = "b:[" + ",".join(str(part) for part in path[:length]) + "]"
+            ancestor = "b:[" + ",".join(path[:length]) + "]"
             if ancestor in paths:
                 return paths[ancestor]
         return SITE_SETTINGS.background_block_color
@@ -265,18 +460,31 @@ def _block_animation(
                 "x": primitive.x,
                 "y": primitive.y,
                 "fill": primitive.fill,
-                "width": max(26, len(primitive.text) * SITE_SETTINGS.unit_width + 10),
+                # Measured at the design size and scaled as a whole, the way a
+                # token's own pill is, so a binding travelling into a block
+                # drawn at a third of its design size arrives the size of the
+                # hole it lands in.
+                "width": staged.scale
+                * max(26, len(primitive.text) * SITE_SETTINGS.unit_width + 10),
+                "scale": staged.scale,
+                # The cell this glyph belongs to, which a block key names in
+                # its first component, and where its atom sits inside that
+                # form, which is the rest of the key. A block draws the head as
+                # its own child, so the key path IS the atom path.
+                "cell": (_structural_path(primitive.key) or ("",))[0],
+                "at": [
+                    int(part)
+                    for part in (_structural_path(primitive.key) or ("",))[1:]
+                    if str(part).isdigit()
+                ],
             }
             for primitive in frame_primitives
             if primitive.kind == "text"
         ]
         substitutions.append(
             geometry_records(
-                semantic_frame.binding_sets,
+                binding_groups(semantic_frame),
                 current_nodes,
-                prior_frames,
-                fallback_x=viewbox[0] + viewbox[2] / 2,
-                fallback_y=viewbox[1] + SITE_SETTINGS.unit_height,
                 motion=motion,
                 target_fills={
                     node["key"]: destination_block_fill(
@@ -285,9 +493,9 @@ def _block_animation(
                     )
                     for node in current_nodes
                 },
+                token_surface="blocks",
             )
         )
-        prior_frames.append(current_nodes)
     visual_substitutions: list[tuple[dict[str, Any], ...]] = [
         tuple({**record, "phase": "transfer"} for record in records)
         for records in substitutions
@@ -418,9 +626,17 @@ def _block_animation(
             output.append(primitive)
         return output
 
+    def camera_for(view: tuple[float, float, float, float]) -> tuple[float, float, float]:
+        """Map the room a turn asks for onto the stage."""
+        scale = staged.stage[2] / max(1e-6, view[2])
+        return (scale, -view[0] * scale, -view[1] * scale)
+
     def render_frame(
         frame_primitives: list[Any],
         placements: tuple[Any, ...],
+        frame_regions: list[dict[str, Any]],
+        tray: dict[str, Any] | None,
+        view: tuple[float, float, float, float],
     ) -> str:
         target_paths: dict[str, float] = {}
         for placement in placements:
@@ -471,27 +687,35 @@ def _block_animation(
             width,
             height,
             SITE_SETTINGS.canvas,
+            underlay=regions_svg(frame_regions),
             overlay=overlay,
+            furniture=tray_svg(tray, SITE_SETTINGS.canvas),
+            camera=camera_for(view),
         )
 
     frames = [
         render_frame(
             primitives[0],
             interpolate_substitutions(substitutions[0], substitutions[0], 1, motion),
+            interpolate_regions(regions[0], regions[0], 1),
+            interpolate_tray(trays[0], trays[0], 1),
+            views[0],
         )
     ]
     durations = [round(hold_ms)]
     for index, amount, duration in _transition_samples(
         len(primitives), per_step, hold_ms, morph_ms
     ):
+        progress = progress_curve.at(amount)
+        travel = settle_curve.at(amount)
         placements = interpolate_substitutions(
-            substitutions[index - 1], substitutions[index], amount, motion
+            substitutions[index - 1],
+            substitutions[index],
+            progress,
+            motion,
         )
         interpolated = interpolate_blocks(
-            primitives[index - 1],
-            primitives[index],
-            amount,
-            block_motion,
+            primitives[index - 1], primitives[index], progress
         )
         placements = align_materializing_tokens(
             interpolated,
@@ -508,6 +732,26 @@ def _block_animation(
                     placements,
                 ),
                 placements,
+                interpolate_regions(
+                    regions[index - 1],
+                    regions[index],
+                    progress,
+                    travel,
+                ),
+                interpolate_tray(
+                    trays[index - 1],
+                    trays[index],
+                    progress,
+                    travel,
+                ),
+                # The camera travels with the drawing, on the same law the
+                # boxes move under.
+                tuple(
+                    before + (after - before) * travel
+                    for before, after in zip(
+                        views[index - 1], views[index], strict=True
+                    )
+                ),
             )
         )
         durations.append(duration)
@@ -516,73 +760,37 @@ def _block_animation(
 
 def _graph_animation(
     semantic_frames: list[ReductionFrame],
-    width: int,
-    per_step: int,
-    hold_ms: float,
-    morph_ms: float,
-    motion: SubstitutionMotion,
-    activation: ActivationGlow,
+    pacing: Pacing,
 ) -> tuple[list[str], list[int], int, int]:
+    width, per_step = pacing.width, pacing.per_step
+    hold_ms, morph_ms, motion = pacing.hold_ms, pacing.morph_ms, pacing.motion
+    activation = pacing.activation
+    progress_curve, settle_curve = pacing.progress_curve, pacing.settle_curve
+    min_scale, max_growth = pacing.min_scale, pacing.max_growth
+    # The one builder, shared with the hosted player. This lane held a copy of
+    # it and the two drifted apart.
+    graph_frames = reduction_graph_frames(
+        semantic_frames,
+        motion,
+        min_scale=min_scale,
+        max_growth=max_growth,
+        camera_release=pacing.camera_release,
+        drift=pacing.drift,
+        effort=pacing.pack_effort,
+    )
+    # A drawing that had to be magnified to keep its nodes readable is drawn on
+    # a larger stage, and the image grows with it. Rendering the larger stage
+    # into the requested pixel width instead would put the nodes back at the
+    # size they were, which is the whole thing being avoided: there is no way
+    # to hold the canvas fixed, keep every form, and keep a node readable. The
+    # requested width is therefore the width of the NOMINAL stage.
+    stage = graph_frames[0].get("stage") if graph_frames else None
+    growth = float(stage["width"]) / STAGE_WIDTH if stage else 1.0
+    width = max(1, round(width * growth))
     height = max(1, round(width * 0.5))
-    graph_frames = []
-    for semantic_frame in semantic_frames:
-        frame = trace_frame(
-            semantic_frame.frontier,
-            answer=False,
-            active=semantic_frame.kind not in ("query", "answer"),
-        )
-        if semantic_frame.kind in ("join-wait", "join-pass"):
-            frame = graph_join_phase(frame, semantic_frame.kind)
-        elif (
-            graph_frames and semantic_frames[len(graph_frames) - 1].kind == "join-pass"
-        ):
-            frame["viewport"] = dict(graph_frames[-1]["viewport"])
-        graph_frames.append(frame)
-    prior_frames: list[list[dict[str, Any]]] = []
-    for index, (semantic_frame, frame) in enumerate(
-        zip(semantic_frames, graph_frames, strict=True)
-    ):
-        target_fills: dict[str, str] = {}
-        for node in frame["nodes"]:
-            for future in graph_frames[index + 1 :]:
-                destination = next(
-                    (
-                        candidate
-                        for candidate in future["nodes"]
-                        if candidate["key"] == node["key"]
-                        and candidate["text"] != node["text"]
-                    ),
-                    None,
-                )
-                if destination is not None:
-                    target_fills[node["key"]] = destination["fill"]
-                    break
-        frame["substitutions"] = geometry_records(
-            semantic_frame.binding_sets,
-            frame["nodes"],
-            prior_frames,
-            fallback_x=400,
-            fallback_y=40,
-            motion=motion,
-            target_fills=target_fills,
-            target_viewport=frame["viewport"],
-        )
-        viewport = frame["viewport"]
-        prior_frames.append(
-            [
-                {
-                    **node,
-                    "screenX": viewport["panX"] + viewport["scale"] * node["x"],
-                    "screenY": viewport["panY"] + viewport["scale"] * node["y"],
-                }
-                for node in frame["nodes"]
-            ]
-        )
-    for index, frame in enumerate(graph_frames):
-        if index > 0 and frame["substitutions"]:
-            graph_frames[index - 1].setdefault("substitutionSources", []).extend(
-                frame["substitutions"]
-            )
+    width, height = _within_budget(
+        width, height, 1 + (len(graph_frames) - 1) * per_step
+    )
     prepared = [prepare_frame(frame) for frame in graph_frames]
     frames = [
         graph_frame_svg(
@@ -599,7 +807,13 @@ def _graph_animation(
     ):
         frames.append(
             graph_frame_svg(
-                interpolate_graph(prepared[index - 1], prepared[index], amount, motion),
+                interpolate_graph(
+                    prepared[index - 1],
+                    prepared[index],
+                    progress_curve.at(amount),
+                    motion,
+                    settle_curve.at(amount),
+                ),
                 width,
                 height,
                 motion=motion,
@@ -616,32 +830,13 @@ def _svg_data(source: str) -> str:
 
 def _side_by_side_animation(
     semantic_frames: list[ReductionFrame],
-    width: int,
-    per_step: int,
-    hold_ms: float,
-    morph_ms: float,
-    motion: SubstitutionMotion,
-    block_motion: BlockMotion,
-    activation: ActivationGlow,
+    pacing: Pacing,
 ) -> tuple[list[str], list[int], int, int]:
-    graph_frames, durations, _, _ = _graph_animation(
-        semantic_frames,
-        720,
-        per_step,
-        hold_ms,
-        morph_ms,
-        motion,
-        activation,
-    )
-    block_frames, block_durations, _, _ = _block_animation(
-        semantic_frames,
-        720,
-        per_step,
-        hold_ms,
-        morph_ms,
-        motion,
-        block_motion,
-    )
+    width = pacing.width
+    # Both panels are rendered at one width and composed at the requested one.
+    panel = replace(pacing, width=720)
+    graph_frames, durations, _, _ = _graph_animation(semantic_frames, panel)
+    block_frames, block_durations, _, _ = _block_animation(semantic_frames, panel)
     if durations != block_durations:
         raise RuntimeError("graph and block frame pacing diverged")
     gap = max(1, round(width * 28 / 1468))
@@ -674,14 +869,16 @@ def reduction_svgs(
     max_frames: int | None = None,
     max_steps: int | None = None,
     max_events: int | None = None,
+    max_inferences: int | None = None,
     show_pruned: bool | None = None,
     scale: float | None = None,
     hold_ms: float | None = None,
     step_ms: float | None = None,
     morph_ms: float | None = None,
     substitution_motion: SubstitutionMotion | None = None,
-    block_motion: BlockMotion | None = None,
     activation_glow: ActivationGlow | None = None,
+    min_scale: float | None = None,
+    max_growth: float | None = None,
     settings_space: str = DEFAULT_SETTINGS_SPACE,
 ) -> tuple[list[str], list[int], int, int, bool]:
     """Return frames using explicit options, then MeTTa equations, then defaults."""
@@ -690,8 +887,6 @@ def reduction_svgs(
         raise TypeError(f"space must be a metta Space, got {type(space).__name__}")
     if substitution_motion is not None:
         substitution_motion = require_substitution_motion(substitution_motion)
-    if block_motion is not None:
-        block_motion = require_block_motion(block_motion)
     if activation_glow is not None:
         activation_glow = require_activation_glow(activation_glow)
     semantic_frames, synthetic, settings = _reduction_frames(
@@ -705,13 +900,13 @@ def reduction_svgs(
             "max_frames": max_frames,
             "max_steps": max_steps,
             "max_events": max_events,
+            "max_inferences": max_inferences,
             "show_pruned": show_pruned,
             "scale": scale,
             "hold_ms": hold_ms,
             "step_ms": step_ms,
             "morph_ms": morph_ms,
             "substitution_motion": substitution_motion,
-            "block_motion": block_motion,
             "activation_glow": activation_glow,
         },
     )
@@ -721,20 +916,25 @@ def reduction_svgs(
     max_frames = settings.max_frames
     max_steps = settings.max_steps
     max_events = settings.max_events
+    max_inferences = settings.max_inferences
     show_pruned = settings.show_pruned
     scale = settings.scale
     hold_ms = settings.hold_ms
     step_ms = settings.step_ms
     morph_ms = settings.morph_ms
     substitution_motion = settings.substitution_motion
-    block_motion = settings.block_motion
     activation_glow = settings.activation_glow
+    progress_curve = settings.progress_curve
+    settle_curve = settings.settle_curve
     width = _positive_integer("width", width, _MAX_DIMENSION)
     scale = _scale(scale)
     width = _positive_integer("scaled width", round(width * scale), _MAX_DIMENSION)
     max_frames = _positive_integer("max_frames", max_frames, _MAX_FRAMES)
     max_steps = _positive_integer("max_steps", max_steps, _MAX_STEPS)
     max_events = _positive_integer("max_events", max_events, _MAX_EVENTS)
+    max_inferences = _positive_integer(
+        "max_inferences", max_inferences, _MAX_INFERENCES
+    )
     if not isinstance(show_pruned, bool):
         raise TypeError(f"show_pruned must be bool, got {type(show_pruned).__name__}")
     if frames_per_step is not None:
@@ -751,37 +951,27 @@ def reduction_svgs(
         step_ms=step_ms,
         max_frames=max_frames,
     )
-    if view == "blocks":
-        frames, durations, output_width, output_height = _block_animation(
-            semantic_frames,
-            width,
-            per_step,
-            hold_ms,
-            morph_ms,
-            substitution_motion,
-            block_motion,
-        )
-    elif view == "graph":
-        frames, durations, output_width, output_height = _graph_animation(
-            semantic_frames,
-            width,
-            per_step,
-            hold_ms,
-            morph_ms,
-            substitution_motion,
-            activation_glow,
-        )
-    else:
-        frames, durations, output_width, output_height = _side_by_side_animation(
-            semantic_frames,
-            width,
-            per_step,
-            hold_ms,
-            morph_ms,
-            substitution_motion,
-            block_motion,
-            activation_glow,
-        )
+    lane = {"blocks": _block_animation, "graph": _graph_animation}.get(
+        view, _side_by_side_animation
+    )
+    frames, durations, output_width, output_height = lane(
+        semantic_frames,
+        Pacing(
+            width=width,
+            per_step=per_step,
+            hold_ms=hold_ms,
+            morph_ms=morph_ms,
+            motion=substitution_motion,
+            activation=activation_glow,
+            progress_curve=progress_curve,
+            settle_curve=settle_curve,
+            camera_release=settings.camera_release,
+            min_scale=min_scale,
+            max_growth=max_growth,
+            drift=settings.drift,
+            pack_effort=settings.pack_effort,
+        ),
+    )
     if len(frames) > max_frames:
         raise RuntimeError(f"rendered {len(frames)} frames; max_frames is {max_frames}")
     pixels = output_width * output_height * len(frames)

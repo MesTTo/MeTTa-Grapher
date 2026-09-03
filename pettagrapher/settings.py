@@ -1,9 +1,11 @@
 """Purpose: resolve grapher policy from ordinary equations in a PeTTa space.
-Assumes: setting equations use ``(= (setting FAMILY KEY) VALUE)`` heads.
+Assumes: setting equations use ``(= (setting FAMILY KEY) VALUE)`` heads and an
+optional ``animation-progress`` equation is pure.
 Guarantees: only equations stored directly in the selected named space override
 typed defaults; missing values fall back, while empty, ambiguous, unknown, or
-ill-typed settings fail with the setting path in the error.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
+ill-typed settings fail with the setting path in the error. The animation law
+is compiled through PeTTa's bound function namespace for offline renderers.
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_settings.py tests/test_motion.py; commit=WORKTREE]
 """
 
 from __future__ import annotations
@@ -20,12 +22,28 @@ from .activation import (
     ActivationGlow,
     require_activation_glow,
 )
-from .blocks import DEFAULT_BLOCK_MOTION, BlockMotion, require_block_motion
 from .gif import (
     DEFAULT_HOLD_MS,
     DEFAULT_MAX_FRAMES,
     DEFAULT_MORPH_MS,
     DEFAULT_STEP_MS,
+)
+from .field import (
+    CAMERA_RELEASE,
+    MAX_STAGE_GROWTH,
+    MAX_ZOOM,
+    MIN_SCALE,
+    PACK_EFFORT,
+)
+from .motion import (
+    DEFAULT_PROGRESS_CURVE,
+    DEFAULT_SETTLE_CURVE,
+    ProgressCurve,
+    SettleCurve,
+    compile_progress_curve,
+    compile_settle_curve,
+    require_progress_curve,
+    require_settle_curve,
 )
 from .substitution import (
     DEFAULT_SUBSTITUTION_MOTION,
@@ -39,6 +57,7 @@ _MAX_DIMENSION = 4096
 _MAX_FRAMES = 360
 _MAX_STEPS = 10_000
 _MAX_EVENTS = 10_000_000
+_MAX_INFERENCES = 1_000_000_000
 _MAX_MILLISECONDS = 60_000
 
 
@@ -67,6 +86,11 @@ def _milliseconds(name: str, value: Any, *, positive: bool = False) -> None:
         )
 
 
+#: Past this the image stops being one anyone can look at: the stage is
+#: already allowed to be sixteen times the nominal one in each direction.
+_MAX_STAGE_GROWTH = 16.0
+
+
 @dataclass(frozen=True)
 class GrapherSettings:
     """The typed fallback and resolved value of ``&mettagrapher`` equations."""
@@ -79,15 +103,49 @@ class GrapherSettings:
     max_frames: int = DEFAULT_MAX_FRAMES
     max_steps: int = 300
     max_events: int = 100_000
+    #: The engine steps ONE evidence channel may spend on one call. The
+    #: derivation is meta-interpreted and searches: deriving
+    #: `(compilefib)`, which compiles a `fib` and then calls it, does not
+    #: return at all, while the same derivation under a bound refuses in
+    #: 0.07s at 1e6 and 1.27s at 2e7
+    #: [measured 2026-09-03, ai-tmp/probe_derivation_bound.py]. A channel
+    #: that reaches the bound costs detail and says so, exactly as one
+    #: that exceeds `max_events` does.
+    max_inferences: int = 2_000_000
     show_pruned: bool = False
+    #: How long the packer may search for the arrangement that draws the
+    #: forms largest, in DETERMINISTIC time rather than seconds, so the same
+    #: program packs the same way on a fast machine and a slow one. CP-SAT
+    #: is anytime and the greedy placement is hinted in, so a smaller budget
+    #: costs how large the drawing is and never the drawing itself; 0 takes
+    #: the greedy answer.
+    pack_effort: float = PACK_EFFORT
+    #: The smallest a graph node is drawn and how far the stage may grow to
+    #: reach it. Both default to `field`'s, which is where they are documented.
+    min_scale: float = MIN_SCALE
+    max_stage_growth: float = MAX_STAGE_GROWTH
     hold_ms: float = DEFAULT_HOLD_MS
     step_ms: float = DEFAULT_STEP_MS
     morph_ms: float = DEFAULT_MORPH_MS
+    #: How much the camera may zoom back IN from one turn to the next. It pulls
+    #: OUT at once, because not pulling out crops. 1.0 holds the whole run at
+    #: its widest moment; a large number is a raw per-turn fit, which snaps.
+    camera_release: float = CAMERA_RELEASE
+    #: How much a form that is NOT the call being reduced drifts toward
+    #: the middle of what is on screen once a neighbour arrives or leaves.
+    #: 1 is the damped physical settling `field.drifted` describes; 0 holds
+    #: everything still and moves only what the active call lands on, so
+    #: the gap a call leaves when it answers stands open for the rest of
+    #: the run.
+    drift: float = 1.0
     autoplay: bool = True
     loop: bool = False
+    progress_curve: ProgressCurve = DEFAULT_PROGRESS_CURVE
+    #: How a form TRAVELS, which is allowed to overshoot where the
+    #: progress curve is not.
+    settle_curve: SettleCurve = DEFAULT_SETTLE_CURVE
     activation_glow: ActivationGlow = DEFAULT_ACTIVATION_GLOW
     substitution_motion: SubstitutionMotion = DEFAULT_SUBSTITUTION_MOTION
-    block_motion: BlockMotion = DEFAULT_BLOCK_MOTION
 
     def __post_init__(self) -> None:
         if self.gif_view not in ("blocks", "graph", "side-by-side"):
@@ -111,11 +169,35 @@ class GrapherSettings:
             )
         scaled_width = round(self.width * self.scale)
         _integer("scaled width", scaled_width, _MAX_DIMENSION)
+        # A floor above MAX_ZOOM can never be reached, and a growth limit below
+        # 1 would shrink the very thing it is asked to protect; both are
+        # mistakes worth naming here rather than silently doing nothing.
+        if (
+            isinstance(self.min_scale, bool)
+            or not isinstance(self.min_scale, (int, float))
+            or not math.isfinite(self.min_scale)
+            or not 0 <= self.min_scale <= MAX_ZOOM
+        ):
+            raise ValueError(
+                f"min_scale must be a number from 0 to {MAX_ZOOM}, "
+                f"got {self.min_scale!r}"
+            )
+        if (
+            isinstance(self.max_stage_growth, bool)
+            or not isinstance(self.max_stage_growth, (int, float))
+            or not math.isfinite(self.max_stage_growth)
+            or not 1 <= self.max_stage_growth <= _MAX_STAGE_GROWTH
+        ):
+            raise ValueError(
+                f"max_stage_growth must be a number from 1 to {_MAX_STAGE_GROWTH}, "
+                f"got {self.max_stage_growth!r}"
+            )
         if self.frames_per_step is not None:
             _integer("frames_per_step", self.frames_per_step, _MAX_FRAMES)
         _integer("max_frames", self.max_frames, _MAX_FRAMES)
         _integer("max_steps", self.max_steps, _MAX_STEPS)
         _integer("max_events", self.max_events, _MAX_EVENTS)
+        _integer("max_inferences", self.max_inferences, _MAX_INFERENCES)
         for name in ("show_pruned", "autoplay", "loop"):
             if not isinstance(getattr(self, name), bool):
                 raise TypeError(
@@ -124,9 +206,38 @@ class GrapherSettings:
         _milliseconds("hold_ms", self.hold_ms)
         _milliseconds("step_ms", self.step_ms, positive=True)
         _milliseconds("morph_ms", self.morph_ms)
+        if (
+            isinstance(self.pack_effort, bool)
+            or not isinstance(self.pack_effort, (int, float))
+            or not math.isfinite(self.pack_effort)
+            or self.pack_effort < 0
+        ):
+            raise ValueError(
+                f"pack_effort must be a non-negative number, got {self.pack_effort!r}"
+            )
+        if (
+            isinstance(self.drift, bool)
+            or not isinstance(self.drift, (int, float))
+            or not math.isfinite(self.drift)
+            or not 0.0 <= self.drift <= 1.0
+        ):
+            raise ValueError(
+                f"drift must be a number from 0 to 1, got {self.drift!r}"
+            )
+        if (
+            isinstance(self.camera_release, bool)
+            or not isinstance(self.camera_release, (int, float))
+            or not math.isfinite(self.camera_release)
+            or self.camera_release < 1
+        ):
+            raise ValueError(
+                "camera_release must be a finite number of at least 1, got "
+                f"{self.camera_release!r}"
+            )
+        require_progress_curve(self.progress_curve)
+        require_settle_curve(self.settle_curve)
         require_activation_glow(self.activation_glow)
         require_substitution_motion(self.substitution_motion)
-        require_block_motion(self.block_motion)
 
     def to_json(self) -> dict[str, Any]:
         """Return grouped MeTTa-setting names for diagnostics and browser data."""
@@ -136,6 +247,7 @@ class GrapherSettings:
                 "width": self.width,
                 "scale": self.scale,
                 "maxFrames": self.max_frames,
+                "packEffort": self.pack_effort,
             },
             "editor": {"view": self.editor_view},
             "animation": {
@@ -143,16 +255,20 @@ class GrapherSettings:
                 "holdMs": self.hold_ms,
                 "stepMs": self.step_ms,
                 "morphMs": self.morph_ms,
+                "cameraRelease": self.camera_release,
+                "drift": self.drift,
+                "progressCurve": self.progress_curve.to_json(),
+                "settleCurve": self.settle_curve.to_json(),
             },
             "evaluation": {
                 "maxSteps": self.max_steps,
                 "maxEvents": self.max_events,
+                "maxInferences": self.max_inferences,
                 "showPruned": self.show_pruned,
             },
             "playback": {"autoplay": self.autoplay, "loop": self.loop},
             "activationGlow": self.activation_glow.to_json(),
             "substitutionMotion": self.substitution_motion.to_json(),
-            "blockMotion": self.block_motion.to_json(),
         }
 
 
@@ -213,13 +329,19 @@ _SETTING_SPECS: dict[tuple[str, str], SettingSpec] = {
     ("output", "width"): ("width", _int),
     ("output", "scale"): ("scale", _float),
     ("output", "max-frames"): ("max_frames", _int),
+    ("output", "min-scale"): ("min_scale", _float),
+    ("output", "max-stage-growth"): ("max_stage_growth", _float),
+    ("output", "pack-effort"): ("pack_effort", _float),
     ("editor", "view"): ("editor_view", _choice("graph", "blocks")),
     ("animation", "frames-per-step"): ("frames_per_step", _optional_int),
     ("animation", "hold-ms"): ("hold_ms", _float),
     ("animation", "step-ms"): ("step_ms", _float),
     ("animation", "morph-ms"): ("morph_ms", _float),
+    ("animation", "camera-release"): ("camera_release", _float),
+    ("animation", "drift"): ("drift", _float),
     ("evaluation", "max-steps"): ("max_steps", _int),
     ("evaluation", "max-events"): ("max_events", _int),
+    ("evaluation", "max-inferences"): ("max_inferences", _int),
     ("evaluation", "show-pruned"): ("show_pruned", _bool),
     ("playback", "autoplay"): ("autoplay", _bool),
     ("playback", "loop"): ("loop", _bool),
@@ -257,19 +379,6 @@ _SUBSTITUTION_SPECS: dict[str, tuple[str, Reader]] = {
     "exit-fraction": ("exit_fraction", _float),
     "path-samples": ("path_samples", _int),
 }
-
-_BLOCK_MOTION_SPECS: dict[str, tuple[str, Reader]] = {
-    "axis-order": (
-        "axis_order",
-        _choice("horizontal-first", "vertical-first"),
-    ),
-    "axis-split": ("axis_split", _float),
-    "content-exit-end": ("content_exit_end", _float),
-    "content-enter-start": ("content_enter_start", _float),
-    "topology-exit-end": ("topology_exit_end", _float),
-    "topology-enter-start": ("topology_enter_start", _float),
-}
-
 
 def _setting_path(atom: Atom) -> tuple[str, str] | None:
     if not isinstance(atom, Expression) or not atom.children:
@@ -347,20 +456,24 @@ def settings_from_configuration(
             path not in _SETTING_SPECS
             and not (path[0] == "substitution" and path[1] in _SUBSTITUTION_SPECS)
             and not (path[0] == "activation" and path[1] in _ACTIVATION_SPECS)
-            and not (path[0] == "blocks" and path[1] in _BLOCK_MOTION_SPECS)
         ):
             raise ValueError(
                 f"unsupported {configuration.name} setting "
                 f"(setting {path[0]} {path[1]})"
             )
         declared.add(path)
-    if not declared:
+    progress_curve = compile_progress_curve(configuration)
+    settle_curve = compile_settle_curve(configuration)
+    if (
+        not declared
+        and progress_curve == fallback.progress_curve
+        and settle_curve == fallback.settle_curve
+    ):
         return fallback
 
     settings_changes: dict[str, Any] = {}
     activation_changes: dict[str, Any] = {}
     motion_changes: dict[str, Any] = {}
-    block_motion_changes: dict[str, Any] = {}
     for family, key in sorted(declared):
         path = f"(setting {family} {key})"
         query = S.setting(S[family], S[key])
@@ -376,20 +489,17 @@ def settings_from_configuration(
         elif family == "activation":
             attribute, reader = _ACTIVATION_SPECS[key]
             activation_changes[attribute] = reader(answers[0], path)
-        elif family == "blocks":
-            attribute, reader = _BLOCK_MOTION_SPECS[key]
-            block_motion_changes[attribute] = reader(answers[0], path)
         else:
             attribute, reader = _SETTING_SPECS[(family, key)]
             settings_changes[attribute] = reader(answers[0], path)
     motion = replace(fallback.substitution_motion, **motion_changes)
     activation = replace(fallback.activation_glow, **activation_changes)
-    block_motion = replace(fallback.block_motion, **block_motion_changes)
     return replace(
         fallback,
+        progress_curve=progress_curve,
+        settle_curve=settle_curve,
         activation_glow=activation,
         substitution_motion=motion,
-        block_motion=block_motion,
         **settings_changes,
     )
 

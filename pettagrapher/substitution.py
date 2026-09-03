@@ -1,25 +1,45 @@
 """Purpose: turn inferred PeTTa bindings into in-canvas transfer motion.
-Guarantees: substitutions remain visual metadata; values travel from the
-changed call region into every matching hollow variable, then keep one visual
-identity until the bound atom owns the target without reviving the old hole.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=38f03d832023bf39bf17ede216179c7a0e568247]
+Assumes: every binding carries the position its value occupied in the call,
+every drawn node states its own cell and the position of its atom, and the
+caller names the cell holding the call and the cell holding the equation
+instance it is being matched against, both drawn in the same frame.
+Guarantees: substitutions remain visual metadata; a value travels FROM the node
+at the position the match bound it from, INTO the matching hollow variables of
+the equation instance, and keeps one visual identity until the bound atom owns
+the target without reviving the old hole. Both ends belong to the frame being
+drawn, so nothing is read out of an earlier camera or an earlier arrangement.
+There is no fallback: a binding whose argument is not drawn produces no record,
+because an arrow from an invented point claims a propagation the run never
+performed.
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py tests/test_motion.py; commit=WORKTREE]
 """
 
 from __future__ import annotations
 
 import html
 import math
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
 from metta import Atom
 
 from .canonical import canonical_atom
-from .color import atom_role, semantic_glyph_color
+from .layout import shorten
+from .color import (
+    TokenSurface,
+    atom_role,
+    semantic_glyph_color,
+    semantic_token_text_color,
+)
 
-Binding = tuple[str, Atom]
+#: One matched variable: its readable name, the value it took, and WHERE that
+#: value sat in the call, as the chain of child indices from the call's root.
+#: The position is what makes a binding's origin a fact rather than a search:
+#: unification is positional, so the variable at path `p` in an equation's head
+#: took the value at path `p` in the call, whatever that value is spelled.
+Binding = tuple[str, Atom, tuple[int, ...]]
 BindingSet = tuple[Binding, ...]
-BindingSets = tuple[BindingSet, ...]
 
 
 @dataclass(frozen=True)
@@ -192,6 +212,8 @@ class SubstitutionPlacement:
     source_key: str = ""
     phase: str = "transfer"
     text_color: str = semantic_glyph_color("symbol")
+    #: How large the trees this value is moving between are drawn.
+    scale: float = 1.0
 
 
 @dataclass(frozen=True)
@@ -205,136 +227,95 @@ class _TokenVisual:
     width: float
     opacity: float
     text_color: str
+    scale: float = 1.0
 
 
-def substitution_records(binding_sets: BindingSets) -> list[list[dict[str, str]]]:
-    """Return JSON-ready branch contexts without turning them into captions."""
-    records = []
-    for binding_set in binding_sets:
-        context = []
-        for name, value in binding_set:
-            role = atom_role(value)
-            context.append(
-                {
-                    "variable": f"${name}",
-                    "value": str(canonical_atom(value)),
-                    "role": role,
-                    "glyphColor": semantic_glyph_color(role),
-                }
-            )
-        if context:
-            records.append(context)
-    return records
+def substitution_records(binding_set: BindingSet) -> list[dict[str, Any]]:
+    """Return one match's bindings, JSON-ready and without captions."""
+    return [
+        {
+            "variable": f"${name}",
+            # Where the value sat in the call, so a renderer can find the node
+            # it came from instead of looking for one that happens to carry
+            # the same text.
+            "path": list(path),
+            # Shortened the same way the node that carries it is, so the token
+            # and the node it leaves read the same.
+            "value": shorten(str(canonical_atom(value))),
+            "role": (role := atom_role(value)),
+            "glyphColor": semantic_glyph_color(role),
+        }
+        for name, value, path in binding_set
+    ]
 
 
 def geometry_records(
-    binding_sets: BindingSets,
+    groups: Sequence[Mapping[str, Any]],
     current_nodes: list[dict[str, Any]],
-    prior_frames: list[list[dict[str, Any]]],
     *,
-    fallback_x: float,
-    fallback_y: float,
     motion: SubstitutionMotion = DEFAULT_SUBSTITUTION_MOTION,
     target_fills: dict[str, str] | None = None,
-    target_viewport: dict[str, float] | None = None,
+    token_surface: TokenSurface = "graph",
 ) -> tuple[dict[str, Any], ...]:
-    """Resolve origins from the changed call region, not equal-looking literals."""
-    current_signature = tuple(
-        (str(node.get("key", "")), str(node.get("text", ""))) for node in current_nodes
-    )
-    source_nodes = next(
-        (
-            nodes
-            for nodes in reversed(prior_frames)
-            if tuple(
-                (str(node.get("key", "")), str(node.get("text", ""))) for node in nodes
-            )
-            != current_signature
-        ),
-        [],
-    )
+    """Route each value from where it sat in the call into the equation's holes.
 
-    def structural_path(key: str) -> tuple[str | int, ...]:
-        if key.startswith("t:[") and key.endswith("]"):
-            body = key[3:-1]
-            return tuple(int(part) for part in body.split(",") if part)
-        head, *tail = key.split(".")
-        if head.startswith("h") and all(part.isdigit() for part in tail):
-            return (head, *(int(part) for part in tail))
-        return (key,)
+    A group is one match: ``from`` names the cell holding the call it read, and
+    ``into`` the cell holding the equation instance it is filling. Both are
+    cells of THIS frame, which is what makes the arrow readable: the call and
+    the equation are drawn side by side, so a viewer can see the value leave a
+    form that is there. Reading the origin out of an earlier frame put every
+    token at a coordinate that by then held nothing.
 
-    current_by_key = {str(node.get("key", "")): node for node in current_nodes}
-    changed_roots: list[tuple[str | int, ...]] = []
-    for node in source_nodes:
-        key = str(node.get("key", ""))
-        following = current_by_key.get(key)
-        if following is not None and following.get("text") == node.get("text"):
-            continue
-        path = structural_path(key)
-        if not any(path[: len(root)] == root for root in changed_roots):
-            changed_roots.append(path)
+    The two ends are named separately because a position means something
+    different in each: at `[1]` the call `(f 1)` has the `1` and the instance
+    `(= (f $a) (* $a $a))` has `(f $a)`. And they are named per group rather
+    than once for the frame, because `(coin)` matches `(= (coin) Heads)` and
+    `(= (coin) Tails)` at the same time and each context belongs to one of
+    them.
 
-    def in_changed_region(node: dict[str, Any]) -> bool:
-        path = structural_path(str(node.get("key", "")))
-        return any(path[: len(root)] == root for root in changed_roots)
-
+    A hole outside the group's own cell is not a destination however it is
+    spelled. Without that, every node whose text matched the variable was a
+    target, and a program whose equations share variable names fired a token
+    into each of them: on `ch05/06-specializecyclic.metta`, whose five
+    equations all bind `$a` and `$b`, 79 of 100 tokens flew into stored
+    equations that are drawn receded precisely because they are not what is
+    happening.
+    """
+    if token_surface not in ("graph", "blocks"):
+        raise ValueError(f"unknown token surface {token_surface!r}")
     records: list[dict[str, Any]] = []
-    for context in substitution_records(binding_sets):
-        used_origins: set[str] = set()
-        for binding in context:
+    for group in groups:
+        origin_cell = str(group["from"])
+        target_cell = str(group["into"])
+        for binding in group["bindings"]:
             targets = [
                 node
                 for node in current_nodes
                 if node.get("text") == binding["variable"]
+                and str(node.get("cell") or "") == target_cell
             ]
-            region_origins = [
-                node
-                for node in source_nodes
-                if node.get("text") == binding["value"] and in_changed_region(node)
-            ]
-            frame_origins = [
-                node for node in source_nodes if node.get("text") == binding["value"]
-            ]
-            historical_origins = [
-                node
-                for nodes in reversed(prior_frames)
-                for node in nodes
-                if node.get("text") == binding["value"]
-            ]
-            candidates = region_origins or frame_origins or historical_origins
+            # A value comes from WHERE IT SAT in the call. Unification is
+            # positional, so the binding carries that position and the node is
+            # looked up rather than searched for: a node that merely carries
+            # the same text is a different value spelled the same way, and an
+            # invented point is not a place in the program at all. Both drew an
+            # arrow claiming a propagation the run never performed.
+            wanted = tuple(binding["path"])
             origin = next(
                 (
-                    candidate
-                    for candidate in candidates
-                    if str(candidate.get("key", "")) not in used_origins
+                    node
+                    for node in current_nodes
+                    if str(node.get("cell") or "") == origin_cell
+                    and tuple(node.get("at") or ()) == wanted
                 ),
-                candidates[0] if candidates else None,
+                None,
             )
-            if origin is not None:
-                used_origins.add(str(origin.get("key", "")))
+            if origin is None:
+                continue
             for target_index, target in enumerate(targets):
                 target_key = str(target.get("key", ""))
-                source_screen_x = (
-                    float(origin.get("screenX", origin.get("x", fallback_x)))
-                    if origin
-                    else fallback_x
-                )
-                source_screen_y = (
-                    float(origin.get("screenY", origin.get("y", fallback_y)))
-                    if origin
-                    else fallback_y
-                )
-                if target_viewport is not None and origin is not None:
-                    target_scale = float(target_viewport["scale"])
-                    origin_x = (
-                        source_screen_x - float(target_viewport["panX"])
-                    ) / target_scale
-                    origin_y = (
-                        source_screen_y - float(target_viewport["panY"])
-                    ) / target_scale
-                else:
-                    origin_x = origin.get("x", fallback_x) if origin else fallback_x
-                    origin_y = origin.get("y", fallback_y) if origin else fallback_y
+                origin_x = origin["x"]
+                origin_y = origin["y"]
                 target_x = target["x"]
                 target_y = target["y"]
                 distance = math.hypot(target_x - origin_x, target_y - origin_y)
@@ -345,18 +326,20 @@ def geometry_records(
                         **binding,
                         "originX": origin_x,
                         "originY": origin_y,
-                        "sourceScreenX": source_screen_x,
-                        "sourceScreenY": source_screen_y,
                         "targetX": target_x,
                         "targetY": target_y,
                         "targetKey": target_key,
-                        "sourceKey": str(origin.get("key", "")) if origin else "",
+                        "sourceKey": str(origin.get("key", "")),
+                        # The token is drawn at the size of the trees it moves
+                        # between. Without this it was drawn at full size while
+                        # the graph around it was scaled to fit its box, so on a
+                        # program drawn at 0.35 a binding was nearly three times
+                        # the height of the nodes it was travelling between.
+                        "scale": float(target.get("scale", origin.get("scale", 1.0))),
                         "originWidth": float(
                             origin.get(
                                 "width", max(28, len(binding["value"]) * 7.44 + 14)
                             )
-                            if origin
-                            else max(28, len(binding["value"]) * 7.44 + 14)
                         ),
                         "targetWidth": float(
                             target.get(
@@ -374,10 +357,10 @@ def geometry_records(
                             target_fills.get(target_key)
                             if target_fills is not None and target_key in target_fills
                             else origin.get("fill", "#58a6ff")
-                            if origin
-                            else "#58a6ff"
                         ),
-                        "textColor": binding["glyphColor"],
+                        "textColor": semantic_token_text_color(
+                            binding["role"], token_surface
+                        ),
                     }
                 )
     return tuple(records)
@@ -390,7 +373,6 @@ def interpolate_substitutions(
     motion: SubstitutionMotion = DEFAULT_SUBSTITUTION_MOTION,
     *,
     morph_source: bool = False,
-    viewport: dict[str, float] | None = None,
 ) -> tuple[SubstitutionPlacement, ...]:
     """Move values into holes, then hand tokens to materialized keyed atoms."""
 
@@ -446,27 +428,15 @@ def interpolate_substitutions(
             target_opacity = 0.0
         if max(route_opacity, token_opacity, target_opacity) <= 0.02:
             continue
-        origin_x = float(record["originX"])
-        origin_y = float(record["originY"])
-        if (
-            viewport is not None
-            and "sourceScreenX" in record
-            and "sourceScreenY" in record
-        ):
-            origin_x = (
-                float(record["sourceScreenX"]) - float(viewport["panX"])
-            ) / float(viewport["scale"])
-            origin_y = (
-                float(record["sourceScreenY"]) - float(viewport["panY"])
-            ) / float(viewport["scale"])
         placements.append(
             SubstitutionPlacement(
                 variable=record["variable"],
                 value=record["value"],
-                origin_x=origin_x,
-                origin_y=origin_y,
+                origin_x=float(record["originX"]),
+                origin_y=float(record["originY"]),
                 target_x=float(record["targetX"]),
                 target_y=float(record["targetY"]),
+                scale=float(record.get("scale", 1.0)) or 1.0,
                 target_key=str(record.get("targetKey", "")),
                 origin_width=float(record.get("originWidth", 28)),
                 target_width=float(record.get("targetWidth", 26)),
@@ -542,6 +512,7 @@ def _fanout_tokens(
                     width=token_width,
                     opacity=shared_opacity,
                     text_color=items[0].text_color,
+                    scale=items[0].scale,
                 )
             )
         output.extend(
@@ -553,6 +524,7 @@ def _fanout_tokens(
                 width=item.width,
                 opacity=item.opacity * split,
                 text_color=item.text_color,
+                scale=item.scale,
             )
             for item in items
             if item.opacity * split > 0.02
@@ -660,7 +632,11 @@ def substitution_overlay_svg(
             + 2 * inverse * progress * control_y
             + progress * progress * placement.target_y
         )
-        width = max(28.0, len(placement.value) * font_size * 0.62 + 14)
+        # Measured unscaled and then scaled as a whole, so the pill, its text
+        # and its padding stay in the proportions they were designed in.
+        width = placement.scale * max(
+            28.0, len(placement.value) * font_size * 0.62 + 14
+        )
         route_opacity = placement.opacity * motion.route_opacity
         arrowhead_opacity = route_opacity * min(
             1.0,
@@ -699,6 +675,7 @@ def substitution_overlay_svg(
                 width=width,
                 opacity=token_opacity,
                 text_color=placement.text_color,
+                scale=placement.scale,
             )
         )
         token_groups.append(
@@ -714,10 +691,11 @@ def substitution_overlay_svg(
         output.append(
             f'<g class="mg-sub-token" transform="translate({token.x:.3f} {token.y:.3f})" '
             f'opacity="{token.opacity:.3f}">'
-            f'<rect x="{-token.width / 2:.3f}" y="-11" width="{token.width:.3f}" height="22" '
-            f'rx="11" fill="{html.escape(token.fill, quote=True)}" stroke="#d29922" '
-            'stroke-width="0.8"/>'
-            f'<text x="0" y="0" font-size="{font_size:.3f}" '
+            f'<rect x="{-token.width / 2:.3f}" y="{-11 * token.scale:.3f}" '
+            f'width="{token.width:.3f}" height="{22 * token.scale:.3f}" '
+            f'rx="{11 * token.scale:.3f}" fill="{html.escape(token.fill, quote=True)}" '
+            'stroke="#d29922" stroke-width="0.8"/>'
+            f'<text x="0" y="0" font-size="{font_size * token.scale:.3f}" '
             f'fill="{html.escape(token.text_color, quote=True)}" '
             'text-anchor="middle" dominant-baseline="central" '
             f'font-family="{html.escape(font_family, quote=True)}" '
@@ -726,3 +704,51 @@ def substitution_overlay_svg(
         )
     output.append("</g>")
     return "".join(output)
+
+
+#: The browser spelling of `interpolate_substitutions` and `_fanout_tokens`,
+#: emitted into BOTH shipped scripts. The player runs in its own document and
+#: the editor in another, so neither can import the other's function; they can
+#: share the text they are built from, which is stronger than pinning two
+#: copies against each other with a test. Substituted for the marker
+#: `__PETTAGRAPHER_SUBSTITUTION_MOTION__`, the way the OKLab helpers are.
+#:
+#: ``morphSource`` is whether a source token that has just appeared is drawn.
+#: The graph lane morphs the NODE the value came from into the token, so the
+#: token itself starts invisible there; the blocks lane has no such morph and
+#: fades the token in.
+SUBSTITUTION_SCRIPT = r"""
+function interpolateSubstitutions(first, second, amount, motion, morphSource) {
+  const identity=(item)=>[item.variable,item.value,item.sourceKey||"",item.targetKey||""].join("\u0000");
+  const before=new Map(first.map((item)=>[identity(item),item])),after=new Map(second.map((item)=>[identity(item),item]));
+  const output=[];for(const key of new Set([...before.keys(),...after.keys()])){const left=before.get(key),right=after.get(key),item=right||left;
+    const leftPhase=left?.phase||"",rightPhase=right?.phase||"";let progress,op,tokenOp,targetOp;
+    if(rightPhase==="source"){progress=0;op=0;tokenOp=leftPhase==="source"?1:morphSource?0:amount;targetOp=0;}
+    else if(rightPhase==="transfer"){const continuing=leftPhase==="transfer";progress=continuing?1:amount;
+      op=continuing?1:Math.min(1,amount/motion.enterFraction);tokenOp=["source","transfer"].includes(leftPhase)?1:
+        op*(motion.sourceOpacity+(1-motion.sourceOpacity)*progress);
+      targetOp=Math.min(1,Math.max(0,progress-motion.targetGlowStart)/(1-motion.targetGlowStart));}
+    else if(leftPhase==="transfer"){progress=1;op=Math.max(0,1-amount/motion.exitFraction);tokenOp=Math.max(0,1-amount);
+      targetOp=Math.max(0,1-amount/motion.targetGlowExitFraction);}
+    else{progress=0;op=0;tokenOp=Math.max(0,1-amount);targetOp=0;}
+    if(Math.max(op,tokenOp,targetOp)>0.02)output.push({...item,progress,op,tokenOp,targetOp});}
+  return output;
+}
+
+// Copies of one value keep ONE token until their routes have visibly fanned
+// apart, so a value arriving in four holes does not leave as four pills stacked
+// on the same point.
+function fanoutTokens(items, motion) {
+  const groups=new Map();for(const item of items){const key=JSON.stringify([item.sourceKey||"",item.originX,item.originY,item.value]);
+    groups.set(key,[...(groups.get(key)||[]),item]);}
+  const output=[];for(const group of groups.values()){if(group.length===1){if(group[0].opacity>0.02)output.push(group[0]);continue;}
+    let separation=0;for(let left=0;left<group.length;left++)for(let right=left+1;right<group.length;right++)
+      separation=Math.max(separation,Math.hypot(group[left].x-group[right].x,group[left].y-group[right].y));
+    const width=Math.max(...group.map((item)=>item.width)),ratio=separation/Math.max(1,width);
+    const linear=Math.min(1,Math.max(0,(ratio-motion.fanoutSplitStartRatio)/(motion.fanoutSplitEndRatio-motion.fanoutSplitStartRatio)));
+    const split=linear*linear*(3-2*linear),sharedOpacity=Math.max(...group.map((item)=>item.opacity))*(1-split);
+    if(sharedOpacity>0.02)output.push({...group[0],x:group[0].originX,y:group[0].originY,width,opacity:sharedOpacity});
+    for(const item of group)if(item.opacity*split>0.02)output.push({...item,opacity:item.opacity*split});}
+  return output;
+}
+"""

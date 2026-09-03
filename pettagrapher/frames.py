@@ -1,19 +1,30 @@
 """Purpose: build MeTTaLingo-compatible graph reduction SVG frames from
 completed PeTTa frontiers, including keyed shape morphs and OKLab wire blends.
 Guarantees: geometry and interpolation follow ``render.ts`` at upstream
-commit ``a9a5e7f0c0db3da26af244ba8dcc4762bae8560a``.
+commit ``a9a5e7f0c0db3da26af244ba8dcc4762bae8560a``; the answer belt and its
+arrivals are drawn exactly as the hosted player draws them, which
+tests/test_graph_parity.py checks by running the player's own function.
 [source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/render.ts; commit=38f03d832023bf39bf17ede216179c7a0e568247]
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=38f03d832023bf39bf17ede216179c7a0e568247]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 """
 
 from __future__ import annotations
 
 import html
 import math
+from collections.abc import Sequence
 from typing import Any
 
 from .activation import DEFAULT_ACTIVATION_GLOW, ActivationGlow
-from .color import CANVAS_BG, lerp_color, semantic_glyph_color
+from .color import (
+    ANSWER_COLOR,
+    CANVAS_BG,
+    REGION_STYLES,
+    TRAY_BORDER,
+    lerp_color,
+    semantic_glyph_color,
+)
+from .motion import DEFAULT_PROGRESS_CURVE
 from .shapes import sample_shape, sample_token_shape
 from .substitution import (
     DEFAULT_SUBSTITUTION_MOTION,
@@ -31,13 +42,15 @@ def _lerp(first: float, second: float, amount: float) -> float:
 
 
 def ease(amount: float) -> float:
-    return amount**3 * (amount * (amount * 6 - 15) + 10)
+    return DEFAULT_PROGRESS_CURVE.at(amount)
 
 
 def prepare_frame(frame: dict[str, Any]) -> dict[str, Any]:
     slots = []
     for node in frame["nodes"]:
-        points = sample_shape(node["role"], node["width"], _SHAPE_POINTS)
+        points = sample_shape(
+            node["role"], node["width"], _SHAPE_POINTS, node.get("scale", 1.0)
+        )
         slots.append(
             {
                 **node,
@@ -65,6 +78,7 @@ def _single(slot: dict[str, Any], opacity: float) -> dict[str, Any]:
         "y": slot["y"],
         "opacity": opacity,
         "points": slot["points"],
+        "scale": slot.get("scale", 1.0),
         "fill": slot["fill"],
         "fillOpacity": 0 if slot["hollow"] else 1,
         "border": slot["border"],
@@ -82,24 +96,37 @@ def _source_handoff(
     slot: dict[str, Any],
     record: dict[str, Any],
     amount: float,
-    viewport: dict[str, float],
 ) -> dict[str, Any]:
     """Morph one keyed source node into the single shared transfer token."""
     width = max(28.0, len(str(record["value"])) * 7.44 + 14)
     token_points = sample_token_shape(width, _SHAPE_POINTS)
-    x = slot["x"]
-    y = slot["y"]
-    if "sourceScreenX" in record and "sourceScreenY" in record:
-        x = (float(record["sourceScreenX"]) - viewport["panX"]) / viewport["scale"]
-        y = (float(record["sourceScreenY"]) - viewport["panY"]) / viewport["scale"]
     return {
         "key": slot["key"],
-        "x": x,
-        "y": y,
+        "x": slot["x"],
+        "y": slot["y"],
         "opacity": 1,
+        # The size the token's label is drawn at, which is the size the node it
+        # came out of was drawn at. The player carries this and this lane did
+        # not, so a handoff inside a form drawn small had a full-size label.
+        "scale": slot.get("scale", 1.0),
+        # Over the TOKEN's points, taking the source's where it has one. The
+        # player is written this way and this lane zipped the two instead,
+        # which silently truncates to whichever is shorter: a node sampled at
+        # fewer points than the token morphed into a fragment of it.
         "points": [
-            (_lerp(source[0], target[0], amount), _lerp(source[1], target[1], amount))
-            for source, target in zip(slot["points"], token_points)
+            (
+                _lerp(
+                    slot["points"][index][0] if index < len(slot["points"]) else target[0],
+                    target[0],
+                    amount,
+                ),
+                _lerp(
+                    slot["points"][index][1] if index < len(slot["points"]) else target[1],
+                    target[1],
+                    amount,
+                ),
+            )
+            for index, target in enumerate(token_points)
         ],
         "fill": lerp_color(slot["fill"], str(record["fill"]), amount),
         "fillOpacity": _lerp(0 if slot["hollow"] else 1, 1, amount),
@@ -139,9 +166,9 @@ def _arc(
 
 
 def _morph(
-    first: dict[str, Any], second: dict[str, Any], amount: float
+    first: dict[str, Any], second: dict[str, Any], amount: float, travel: float
 ) -> dict[str, Any]:
-    x, y = _arc(first, second, amount)
+    x, y = _arc(first, second, travel)
     points = [
         (_lerp(source[0], target[0], amount), _lerp(source[1], target[1], amount))
         for source, target in zip(first["points"], second["points"])
@@ -165,6 +192,7 @@ def _morph(
         "y": y,
         "opacity": 1,
         "points": points,
+        "scale": _lerp(first.get("scale", 1.0), second.get("scale", 1.0), amount),
         "fill": lerp_color(first["fill"], second["fill"], amount),
         "fillOpacity": _lerp(
             0 if first["hollow"] else 1, 0 if second["hollow"] else 1, amount
@@ -180,60 +208,78 @@ def _morph(
     }
 
 
-def _ancestor(key: str, targets: dict[str, dict[str, Any]]) -> dict[str, Any] | None:
-    current = key
-    while "." in current:
-        current = current.rsplit(".", 1)[0]
-        if current in targets:
-            return targets[current]
-    return None
+def _slot_depth(slot: dict[str, Any], by_key: dict[str, dict[str, Any]]) -> int:
+    """How deep a slot sits, counted along its parents.
+
+    Not the number of dots in its key. A key is an identity that outlives a
+    rewrite, so once a lifted subtree keeps the key it had, the key says who
+    the node is and the parent link says where it sits.
+    """
+    depth = 0
+    current = slot.get("parent")
+    while current is not None and depth <= len(by_key):
+        depth += 1
+        parent = by_key.get(current)
+        current = None if parent is None else parent.get("parent")
+    return depth
 
 
-def _collapse(
-    slot: dict[str, Any], target: dict[str, Any], amount: float
+def _under(
+    slot: dict[str, Any], root_key: str, by_key: dict[str, dict[str, Any]]
+) -> bool:
+    """Whether a slot is the root or sits somewhere beneath it."""
+    current: str | None = slot["key"]
+    steps = 0
+    while current is not None and current != root_key and steps <= len(by_key):
+        steps += 1
+        parent = by_key.get(current)
+        current = None if parent is None else parent.get("parent")
+    return current == root_key
+
+
+def _departing(slot: dict[str, Any], amount: float) -> dict[str, Any]:
+    """A node the rewrite threw away, fading where it stands.
+
+    What a contraction throws away is everything between the redex and the part
+    of it that survived: `(test (len (1 2 3)) 3)` keeps `(len (1 2 3))` and
+    discards `test` and the `3`. The part that survived SPLITS OFF and moves to
+    where the redex was, and what is left fades in place.
+
+    It used to be the other way round -- each discarded node travelled into the
+    survivor and its outline was blended into it -- which reads as the parent
+    eating its child rather than as the child coming out of the parent
+    [reported 2026-09-02].
+    """
+    placement = _single(slot, 1 - amount)
+    placement.update(active=False, control=slot["control"], label="", labelOpacity=0)
+    return placement
+
+
+def _emerge(
+    slot: dict[str, Any], origin: dict[str, Any], amount: float, travel: float
 ) -> dict[str, Any]:
-    distance = math.hypot(slot["x"] - target["x"], slot["y"] - target["y"])
-    if distance < slot["radius"] + target["radius"]:
-        placement = _single(slot, 1 - amount)
-        placement.update(
-            active=False, control=slot["control"], label="", labelOpacity=0
-        )
-        return placement
-    x = _lerp(slot["x"], target["x"], amount)
-    y = _lerp(slot["y"], target["y"], amount)
-    merge = max(
-        0.0,
-        min(1.0, 1 - ((1 - amount) * distance) / (slot["radius"] + target["radius"])),
-    )
-    points = (
-        slot["points"]
-        if merge <= 0
-        else [
-            (
-                _lerp(source[0], destination[0], merge),
-                _lerp(source[1], destination[1], merge),
-            )
-            for source, destination in zip(slot["points"], target["points"])
-        ]
-    )
-    return {
-        "key": slot["key"],
-        "x": x,
-        "y": y,
-        "opacity": 1 if merge < 0.7 else (1 - merge) / 0.3,
-        "points": points,
-        "fill": lerp_color(slot["fill"], target["fill"], merge),
-        "fillOpacity": 0 if slot["hollow"] else 1,
-        "border": lerp_color(slot["border"], target["border"], merge),
-        "borderOpacity": _lerp(slot["borderOpacity"], target["borderOpacity"], merge),
-        "role": slot["role"],
-        "texts": [{"text": slot["text"], "color": slot["textColor"], "opacity": 1}],
-        "active": False,
-        "control": slot["control"],
-        "label": "",
-        "labelOpacity": 0,
-        "merging": merge > 0.001,
-    }
+    """Grow one arriving node out of the node whose place it took.
+
+    The mirror of `_departing`, and the other half of a rewrite span: what the
+    rule deletes is consumed at the gluing point and what it adds is produced
+    from it. Fading a new node up where it will end leaves the step reading as
+    a cross-fade between two pictures rather than as a replacement, and it is
+    what a flip is reaching for when it swaps faces, without the moment in the
+    middle where a flip shows nothing at all.
+    """
+    placement = _single(slot, min(1.0, amount * 1.4))
+    spread = max(0.0, min(1.0, amount / 0.7))
+    carried = max(0.0, min(1.0, travel / 0.7))
+    placement["x"] = _lerp(origin["x"], slot["x"], carried)
+    placement["y"] = _lerp(origin["y"], slot["y"], carried)
+    # It GROWS, always, and not only when it has somewhere to travel. A term
+    # replaced in place lands within a node's width of the one it replaced, so
+    # a version that moved but did not grow was a cross-fade between two
+    # pictures wherever it mattered most. Opening from a point at the redex is
+    # what makes it read as produced there.
+    grow = max(0.06, spread)
+    placement["points"] = [(x * grow, y * grow) for x, y in slot["points"]]
+    return placement
 
 
 def _activation_redex(
@@ -246,6 +292,7 @@ def _activation_redex(
     opacity = max(0.0, 1 - amount * 1.7)
     if opacity <= 0.01:
         return None
+    by_key = {slot["key"]: slot for slot in first["slots"]}
     root = None
     depth = math.inf
     for slot in first["slots"]:
@@ -253,13 +300,12 @@ def _activation_redex(
         changed = slot["key"] not in used or (
             target is not None and target["text"] != slot["text"]
         )
-        candidate_depth = len(slot["key"].split("."))
+        candidate_depth = _slot_depth(slot, by_key)
         if changed and candidate_depth < depth:
             depth = candidate_depth
             root = slot
     if root is None:
         return None
-    prefix = f"{root['key']}."
     shapes = [
         {
             "x": slot["x"],
@@ -268,7 +314,7 @@ def _activation_redex(
             "color": slot["fill"],
         }
         for slot in first["slots"]
-        if slot["key"] == root["key"] or slot["key"].startswith(prefix)
+        if _under(slot, root["key"], by_key)
     ]
     return {"opacity": opacity, "shapes": shapes}
 
@@ -278,7 +324,18 @@ def interpolate(
     second: dict[str, Any],
     amount: float,
     motion: SubstitutionMotion = DEFAULT_SUBSTITUTION_MOTION,
+    travel: float | None = None,
 ) -> dict[str, Any]:
+    """``travel`` is how far a form has MOVED, which is a separate law.
+
+    It may overshoot and come back, so a form arrives with give in it rather
+    than stopping dead. Everything else here -- opacity, colour, how far one
+    outline has become another -- keeps ``amount``, because overshooting any
+    of those means nothing. Defaulting to ``amount`` keeps a caller that has
+    only one clock working exactly as before.
+    """
+    if travel is None:
+        travel = amount
     viewport = {
         key: _lerp(first["viewport"][key], second["viewport"][key], amount)
         for key in ("panX", "panY", "scale")
@@ -292,31 +349,82 @@ def interpolate(
         for record in second["substitutions"]
         if record.get("phase") == "source" and record.get("sourceKey")
     }
-    first_source_handoffs = {
-        str(record.get("sourceKey", "")): record
-        for record in first["substitutions"]
-        if record.get("phase") == "source" and record.get("sourceKey")
-    }
+    def available(previous: dict[str, Any]) -> bool:
+        """Whether this node may be paired, or is busy being a token.
+
+        Only for the transition it hands off IN. A node that handed off in the
+        PREVIOUS transition has done so: the token is away travelling and the
+        node is a node again. Excluding it here as well made a call's own
+        argument enter from nothing on the transfer beat, and the edges holding
+        it fade with it, so `(h (justdata haha 30) 40)` blinked both of its
+        values and both of their lines off and back on every time it bound
+        [reported 2026-09-02].
+        """
+        return (
+            previous["key"] not in used
+            and source_handoffs.get(previous["key"], {}).get("value")
+            != previous["text"]
+        )
+
+    def retain(slot: dict[str, Any], previous: dict[str, Any]) -> None:
+        matches[slot["key"]] = previous
+        used.add(previous["key"])
+
     for slot in second["slots"]:
         previous = first_by_key.get(slot["key"])
-        handed_off = (
-            previous is not None
-            and source_handoffs.get(previous["key"], {}).get("value")
-            == previous["text"]
-        )
-        handed_from_source = (
-            previous is not None
-            and first_source_handoffs.get(previous["key"], {}).get("value")
-            == previous["text"]
-        )
         if (
             previous is not None
-            and not handed_off
-            and not handed_from_source
+            and available(previous)
+            and previous["text"] == slot["text"]
+            and previous["role"] == slot["role"]
+            and previous["leaf"] == slot["leaf"]
+        ):
+            retain(slot, previous)
+
+    movable_targets = [
+        slot
+        for slot in second["slots"]
+        if slot["key"] not in matches and not slot["leaf"]
+    ]
+    movable_sources = [
+        slot for slot in first["slots"] if not slot["leaf"] and available(slot)
+    ]
+    while movable_targets and movable_sources:
+        candidates = [
+            (
+                math.hypot(source["x"] - target["x"], source["y"] - target["y"]),
+                source["key"],
+                target["key"],
+                source,
+                target,
+            )
+            for source in movable_sources
+            for target in movable_targets
+            # Two top-level forms are independent, so a node of one never
+            # becomes a node of another however alike they look. Matching on
+            # text and role alone let an unrelated atom's `42` be claimed by a
+            # call's answer and flown across the canvas.
+            if source.get("slot") == target.get("slot")
+            and source["text"] == target["text"]
+            and source["role"] == target["role"]
+        ]
+        if not candidates:
+            break
+        _distance, _source_key, _target_key, source, target = min(candidates)
+        retain(target, source)
+        movable_sources.remove(source)
+        movable_targets.remove(target)
+
+    for slot in second["slots"]:
+        if slot["key"] in matches:
+            continue
+        previous = first_by_key.get(slot["key"])
+        if (
+            previous is not None
+            and available(previous)
             and not (previous["leaf"] and not slot["leaf"])
         ):
-            matches[slot["key"]] = previous
-            used.add(previous["key"])
+            retain(slot, previous)
     by_second: dict[str, dict[str, Any]] = {}
     by_first: dict[str, dict[str, Any]] = {}
     handoffs = outgoing_substitution_targets(
@@ -324,11 +432,17 @@ def interpolate(
         second["substitutions"],
     )
     nodes = []
+    emerges = first.get("emerges", {})
     for slot in second["slots"]:
         previous = matches.get(slot["key"])
+        origin = (
+            None if previous is not None else first_by_key.get(emerges.get(slot["key"]))
+        )
         placement = (
-            _morph(previous, slot, amount)
+            _morph(previous, slot, amount, travel)
             if previous is not None
+            else _emerge(slot, origin, amount, travel)
+            if origin is not None
             else _single(slot, amount)
         )
         obsolete_label = handoffs.get(slot["key"])
@@ -345,20 +459,16 @@ def interpolate(
             continue
         handoff = source_handoffs.get(slot["key"])
         if handoff is not None and handoff.get("value") == slot["text"]:
-            if first_source_handoffs.get(slot["key"], {}).get("value") == slot["text"]:
-                continue
-            placement = _source_handoff(slot, handoff, amount, viewport)
+            placement = _source_handoff(slot, handoff, amount)
             by_first[slot["key"]] = placement
             nodes.append(placement)
             continue
-        if first_source_handoffs.get(slot["key"], {}).get("value") == slot["text"]:
-            continue
-        target = second_by_key.get(slot["key"]) or _ancestor(slot["key"], second_by_key)
-        placement = (
-            _collapse(slot, target, amount)
-            if target is not None
-            else _single(slot, 1 - amount)
-        )
+        # Where a node goes when it leaves. The frame it is leaving says so:
+        # a redex that contracted records each discarded node against the one
+        # that replaced it, so `if` and its unused arm collapse DOWN into the
+        # branch that survived instead of fading where they stand. A node with
+        # no such record falls back to its nearest surviving ancestor.
+        placement = _departing(slot, amount)
         by_first[slot["key"]] = placement
         nodes.append(placement)
     edges = []
@@ -401,16 +511,108 @@ def interpolate(
         "nodes": [node for node in nodes if node["opacity"] > 0.02],
         "edges": edges,
         "viewport": viewport,
+        # One size for the whole run, so it is carried rather than blended.
+        "stage": first.get("stage", second.get("stage", DEFAULT_STAGE)),
         "substitutions": interpolate_substitutions(
             first["substitutions"],
             second["substitutions"],
             amount,
             motion,
             morph_source=True,
-            viewport=viewport,
         ),
         "redex": _activation_redex(first, used, second_by_key, amount),
+        "tray": interpolate_tray(
+            first.get("tray"), second.get("tray"), amount, travel
+        ),
+        "regions": interpolate_regions(
+            first.get("regions"), second.get("regions"), amount, travel
+        ),
     }
+
+
+def interpolate_regions(
+    first: Sequence[dict[str, Any]] | None,
+    second: Sequence[dict[str, Any]] | None,
+    amount: float,
+    travel: float | None = None,
+) -> list[dict[str, Any]]:
+    """The boxes the forms live in, between two frames.
+
+    A box is keyed by what it IS -- one atomspace, one hyperpose call -- so a
+    space that survives a recomposition glides to its new size rather than
+    being torn down and drawn again somewhere else. A box only one side has
+    fades, because a space a program has just bound did not exist a frame ago.
+    """
+    if travel is None:
+        travel = amount
+    previous = {region["key"]: region for region in (first or ())}
+    following = {region["key"]: region for region in (second or ())}
+    output: list[dict[str, Any]] = []
+    for region in second or ():
+        was = previous.get(region["key"])
+        if was is None:
+            output.append({**region, "opacity": amount})
+            continue
+        output.append(
+            {
+                **region,
+                "x": _lerp(was["x"], region["x"], travel),
+                "y": _lerp(was["y"], region["y"], travel),
+                "width": _lerp(was["width"], region["width"], travel),
+                "height": _lerp(was["height"], region["height"], travel),
+                "opacity": 1.0,
+            }
+        )
+    for region in first or ():
+        if region["key"] not in following:
+            output.append({**region, "opacity": 1 - amount})
+    return output
+
+
+def interpolate_tray(
+    first: dict[str, Any] | None,
+    second: dict[str, Any] | None,
+    amount: float,
+    travel: float | None = None,
+) -> dict[str, Any] | None:
+    """The answer belt between two frames, mirroring the hosted player's own.
+
+    An item that is new in this frame ARRIVES: it travels from where its call
+    last stood on screen down into its slot, which is what makes the belt read
+    as a conveyor rather than a list that grew. Everything already on the belt
+    slides to its new slot, because the belt scrolls as one belt.
+    """
+    if second is None:
+        return None
+    if travel is None:
+        travel = amount
+    settled = amount >= 0.999
+    previous = {item["key"]: item for item in (first or {}).get("items", ())}
+    items = []
+    for item in second["items"]:
+        was = previous.get(item["key"])
+        if was is not None:
+            items.append(
+                {
+                    **item,
+                    "x": _lerp(was["x"], item["x"], travel),
+                    "y": _lerp(was["y"], item["y"], travel),
+                    "opacity": 1.0,
+                }
+            )
+            continue
+        if settled or "originX" not in item:
+            items.append({**item, "opacity": 1.0 if settled else amount})
+            continue
+        items.append(
+            {
+                **item,
+                "x": _lerp(item["originX"], item["x"], travel),
+                "y": _lerp(item["originY"], item["y"], travel),
+                "opacity": min(1.0, amount * 1.6),
+            }
+        )
+    return {**second, "items": items}
 
 
 def _number(value: float) -> str:
@@ -420,6 +622,12 @@ def _number(value: float) -> str:
 
 def _points(points: list[tuple[float, float]]) -> str:
     return " ".join(f"{_number(x)},{_number(y)}" for x, y in points)
+
+
+#: The stage a frame is drawn on when it does not say otherwise. The same
+#: 800x440 the layout uses, named so the renderers and the layout cannot
+#: disagree about it.
+DEFAULT_STAGE = {"width": 800.0, "height": 440.0}
 
 
 def graph_frame_svg(
@@ -432,8 +640,14 @@ def graph_frame_svg(
 ) -> str:
     viewport = frame["viewport"]
     transform = f"translate({_number(viewport['panX'])} {_number(viewport['panY'])}) scale({_number(viewport['scale'])})"
+    # The stage the frame was laid out on, which is larger than the nominal one
+    # when the drawing had to be magnified to keep a node readable.
+    stage = frame.get("stage") or DEFAULT_STAGE
+    stage_width = float(stage["width"])
+    stage_height = float(stage["height"])
     output = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 800 440">',
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
+        f'viewBox="0 0 {_number(stage_width)} {_number(stage_height)}">',
         (
             '<defs><filter id="mg-activation-glow" x="-50%" y="-50%" '
             'width="200%" height="200%" color-interpolation-filters="sRGB">'
@@ -443,9 +657,10 @@ def graph_frame_svg(
             f'stdDeviation="{_number(activation.blur)}"/>'
             "</filter></defs>"
         ),
-        f'<rect width="800" height="440" fill="{background}"/>',
+        f'<rect width="{_number(stage_width)}" height="{_number(stage_height)}" fill="{background}"/>',
         f'<g transform="{transform}">',
     ]
+    output.append(regions_svg(frame.get("regions")))
     redex = frame.get("redex")
     if redex:
         for shape in redex["shapes"]:
@@ -479,13 +694,27 @@ def graph_frame_svg(
         output.append(
             f'<g class="mg-node mg-{node["role"]}" transform="translate({_number(node["x"])} {_number(node["y"])})" opacity="{_number(node["opacity"])}">'
         )
-        if not node.get("merging", False):
-            output.append(
-                f'<polygon points="{_points(node["points"])}" fill="{node["fill"]}" fill-opacity="{_number(node["fillOpacity"])}" stroke="{border}" stroke-opacity="{_number(border_opacity)}" stroke-width="{_number(border_width)}"/>'
-            )
+        output.append(
+            f'<polygon points="{_points(node["points"])}" fill="{node["fill"]}" fill-opacity="{_number(node["fillOpacity"])}" stroke="{border}" stroke-opacity="{_number(border_opacity)}" stroke-width="{_number(border_width)}"/>'
+        )
         for text in node["texts"]:
             output.append(
-                f'<text x="0" y="0" font-size="{9 if node["role"] == "join" else 12}" fill="{text["color"]}" opacity="{_number(text["opacity"])}" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace,monospace">{html.escape(text["text"])}</text>'
+                f'<text x="0" y="0" font-size="{_number(12 * node.get("scale", 1.0))}" fill="{text["color"]}" opacity="{_number(text["opacity"])}" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace,monospace">{html.escape(text["text"])}</text>'
+            )
+        # The answer caption, sized with its node. The hosted player has always
+        # drawn this and the GIF never did, so a reduction exported to a GIF
+        # was missing the one word that says a term has finished.
+        if node.get("label") and node.get("labelOpacity", 0) > 0.02:
+            size = node.get("scale", 1.0)
+            bottom = max(y for _x, y in node["points"])
+            output.append(
+                f'<text class="mg-answer-label" x="0" '
+                f'y="{_number(bottom + 14 * size)}" '
+                f'font-size="{_number(11 * size)}" fill="#f87171" '
+                f'opacity="{_number(node["labelOpacity"])}" text-anchor="middle" '
+                'dominant-baseline="central" '
+                'font-family="ui-monospace,monospace">'
+                f'{html.escape(str(node["label"]))}</text>'
             )
         output.append("</g>")
     output.append(
@@ -494,5 +723,82 @@ def graph_frame_svg(
             motion=motion,
         )
     )
-    output.append("</g></svg>")
+    # The belt closes the camera group first: it is drawn in stage coordinates
+    # so it holds still while the program above it is panned and scaled.
+    output.append("</g>")
+    output.append(tray_svg(frame.get("tray"), background))
+    output.append("</svg>")
+    return "".join(output)
+
+
+def regions_svg(regions: Sequence[dict[str, Any]] | None) -> str:
+    """The boxes the forms live in, drawn behind them inside the camera."""
+    output: list[str] = []
+    for region in regions or ():
+        opacity = region.get("opacity", 1.0)
+        if opacity <= 0.02:
+            continue
+        style = REGION_STYLES.get(region["style"], REGION_STYLES["space"])
+        output.append(
+            f'<rect x="{_number(region["x"])}" y="{_number(region["y"])}" '
+            f'width="{_number(region["width"])}" height="{_number(region["height"])}" '
+            f'rx="{_number(style.radius)}" fill="none" stroke="{style.stroke}" '
+            f'stroke-width="1.25" stroke-dasharray="{style.dash}" '
+            f'stroke-opacity="{_number(style.opacity * opacity)}"/>'
+        )
+        if not region.get("label"):
+            continue
+        output.append(
+            f'<text x="{_number(region["x"] + 12)}" y="{_number(region["y"] + 12)}" '
+            f'font-size="11" fill="{style.label}" text-anchor="start" '
+            f'dominant-baseline="central" font-family="ui-monospace,monospace" '
+            f'opacity="{_number(style.label_opacity * opacity)}">'
+            f'{html.escape(str(region["label"]))}</text>'
+        )
+    return "".join(output)
+
+
+def tray_svg(tray: dict[str, Any] | None, background: str) -> str:
+    """The answer belt, in stage coordinates, outside the camera."""
+    if not tray:
+        return ""
+    output = [
+        f'<rect x="{_number(tray["x"])}" y="{_number(tray["y"])}" '
+        f'width="{_number(tray["width"])}" height="{_number(tray["height"])}" '
+        f'rx="9" fill="{background}" fill-opacity="0.86" '
+        f'stroke="{TRAY_BORDER}" stroke-width="1"/>'
+    ]
+    for lane in range(1, int(tray["lanes"])):
+        y = tray["y"] + 7 + lane * tray["laneHeight"]
+        output.append(
+            f'<line x1="{_number(tray["x"] + 7)}" x2="{_number(tray["x"] + tray["width"] - 7)}" '
+            f'y1="{_number(y)}" y2="{_number(y)}" stroke="{TRAY_BORDER}" '
+            'stroke-width="1" stroke-opacity="0.45" stroke-dasharray="3 4"/>'
+        )
+    note = tray.get("note") or (
+        f'+{tray["hidden"]} earlier' if tray["hidden"] else ""
+    )
+    if note:
+        output.append(
+            f'<text x="{_number(tray["x"] + 5)}" y="{_number(tray["y"] - 4)}" '
+            f'font-size="9" fill="{TRAY_BORDER}" text-anchor="start" '
+            f'font-family="ui-monospace,monospace">{html.escape(note)}</text>'
+        )
+    height = tray["itemHeight"]
+    for item in tray["items"]:
+        opacity = item.get("opacity", 1.0)
+        if opacity <= 0.02:
+            continue
+        output.append(
+            f'<g opacity="{_number(opacity)}">'
+            f'<rect x="{_number(item["x"] - item["width"] / 2)}" '
+            f'y="{_number(item["y"] - height / 2)}" width="{_number(item["width"])}" '
+            f'height="{_number(height)}" rx="{_number(height / 2)}" '
+            f'fill="{ANSWER_COLOR}" stroke="{ANSWER_COLOR}"/>'
+            f'<text x="{_number(item["x"])}" y="{_number(item["y"])}" '
+            f'font-size="{_number(tray.get("fontSize", 12))}" '
+            f'fill="{background}" text-anchor="middle" dominant-baseline="central" '
+            f'font-family="ui-monospace,monospace">{html.escape(item["text"])}</text>'
+            "</g>"
+        )
     return "".join(output)

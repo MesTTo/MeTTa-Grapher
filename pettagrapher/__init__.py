@@ -7,7 +7,7 @@ Structural editor pages cannot run PeTTa's SWI-Prolog engine in the
 browser. serve() keeps that engine on localhost and bridges evaluation.
 Guarantees: runtime-facing code imports PeTTa's curated root surface and
 spaces are consumed through their public collection protocol.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -33,13 +33,22 @@ except ModuleNotFoundError as error:
 
 from .activation import DEFAULT_ACTIVATION_GLOW, ActivationGlow
 from .anim import TraceEvent, reduction_page
-from .blocks import DEFAULT_BLOCK_MOTION, BlockMotion, block_svg
+from .blocks import block_svg
 from .canonical import canonical_atom, canonical_text
 from .color import role_of
 from .completions import completions_for
 from .editor import editor_page
 from .graph import graph_page, graph_svg
 from .model import Graph, GraphNode, atom_to_graph
+from .reduction import emptied, isolated
+from .motion import (
+    CURVE_SAMPLE_COUNT,
+    DEFAULT_PROGRESS_CURVE,
+    DEFAULT_SETTLE_CURVE,
+    ProgressCurve,
+    SettleCurve,
+    compile_settle_curve,
+)
 from .raster import reduction_svgs, render_reduction_gif, write_reduction_gif
 from .reduction import Reduction, ReductionFrame, reduction_trace
 from .serialize import (
@@ -65,16 +74,22 @@ __version__ = "0.4.0"
 
 __all__ = [
     "DEFAULT_ACTIVATION_GLOW",
-    "DEFAULT_BLOCK_MOTION",
     "DEFAULT_GRAPHER_SETTINGS",
+    "DEFAULT_PROGRESS_CURVE",
+    "DEFAULT_SETTLE_CURVE",
+    "CURVE_SAMPLE_COUNT",
+    "compile_settle_curve",
     "DEFAULT_SETTINGS_SPACE",
     "DEFAULT_SUBSTITUTION_MOTION",
     "ActivationGlow",
-    "BlockMotion",
     "EditorServer",
     "Graph",
     "GraphNode",
     "GrapherSettings",
+    "ProgressCurve",
+    "emptied",
+    "isolated",
+    "SettleCurve",
     "Reduction",
     "ReductionFrame",
     "SubstitutionMotion",

@@ -5,8 +5,14 @@ Assumes: PeTTa's public forms() is the grammar authority; the local scanner
 only locates top-level query markers and must agree with those parsed forms.
 Guarantees: unchanged imported atoms retain their species and opaque identity
 in memory; JSON marks custom values as display fallbacks and source export
-refuses values without an exact reader spelling.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
+refuses values without an exact reader spelling; a top-level ``!`` marker
+survives source -> graph -> source and source -> JSON -> source, riding the
+head node it belongs to. This module owns the head rule every other module
+reads: query_indexes says which forms a program runs, traced_claim says what
+an assertion head is about, and prepare_source_query loads everything before
+one chosen head, answering the earlier lines that raised rather than stopping
+at them.
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -20,6 +26,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from metta import Atom, Expression, Grounded, Handle, Space, Symbol, Variable, forms
+from metta.errors import MettaError
 
 from .model import Graph, GraphNode, atom_to_graph
 
@@ -191,31 +198,182 @@ def parse_program(source: str) -> list[Atom]:
     return [form.atom for form in parse_program_tops(source)]
 
 
-def prepare_source_query(scratch: Space, source: str) -> Atom:
-    """Load definitions and execute explicit forms before the final query."""
-    if not isinstance(scratch, Space):
-        raise TypeError(f"scratch must be a metta Space, got {type(scratch).__name__}")
+#: The space grapher directives are written into, either as `(style ...)`
+#: wrapping them or as an explicit `(add-atom &mettagrapher ...)`.
+DIRECTIVE_SPACE = "&mettagrapher"
+
+
+def is_configuration(atom: Atom, space: str = DIRECTIVE_SPACE) -> bool:
+    """Whether one form writes to the grapher's configuration space.
+
+    A configuration write is a DIRECTIVE, not a call: it says how to draw, not
+    what to compute. Animating one is meaningless, and running it as a traced
+    call runs it several times, because deciding what to draw evaluates the
+    call to answer it, to trace it and to derive it. A program that configured
+    its own output width therefore wrote that width three times and could not
+    read it back.
+    """
+    if not isinstance(atom, Expression) or len(atom.children) != 3:
+        return False
+    head, target, _value = atom.children
+    return (
+        isinstance(head, Symbol)
+        and str(head) == "add-atom"
+        and isinstance(target, Symbol)
+        and str(target) == space
+    )
+
+
+def split_directives(forms: Sequence[TopForm]) -> tuple[list[TopForm], list[str]]:
+    """Separate a program's own forms from the grapher directives in it.
+
+    Directives are presentation, not program: the editor keeps them out of the
+    graph, so anything that has to line up with what the editor draws has to
+    split them off the same way. The server and the editor disagreeing here
+    would leave the animation one head out of step with the canvas.
+    """
+    content: list[TopForm] = []
+    directives: list[str] = []
+    for form in forms:
+        atom = form.atom
+        children = atom.children if isinstance(atom, Expression) else ()
+        head = children[0] if children else None
+        if isinstance(head, Symbol) and str(head) == "style":
+            directives.extend(str(child) for child in children[1:])
+        elif (
+            isinstance(head, Symbol)
+            and str(head) == "add-atom"
+            and len(children) == 3
+            and isinstance(children[1], Symbol)
+            and str(children[1]) == DIRECTIVE_SPACE
+        ):
+            directives.append(str(children[2]))
+        else:
+            content.append(form)
+    return content, directives
+
+
+#: Assertion forms whose FIRST argument is the computation, not the assertion.
+#: PeTTa's own examples are simultaneously its test suite, so 225 of the 236
+#: programs end `!(test <form> <expected>)`; the corpus README says outright
+#: that "the form on the left is the program and the value on the right is the
+#: claim". Animating the wrapper draws the comparison and hides the program.
+ASSERTION_WRAPPERS = ("test", "assertEqual", "assertEqualToResult")
+
+
+def query_indexes(
+    forms: Sequence[TopForm],
+    configuration: str = DIRECTIVE_SPACE,
+) -> tuple[list[int], bool]:
+    """Which forms source-order evaluation runs, and whether ``!`` marked them.
+
+    A program that marks anything with ``!`` is taken at its word: only the
+    marked forms run, and everything else is a definition to load. A program
+    that marks nothing runs every non-definition atom.
+
+    A configuration write is not among them. It says how to draw rather than
+    what to compute, so it is loaded and run as setup and never counted as a
+    call. This is the ONE place that decides, because a head is addressed by
+    its number: the browser that lists a program's heads and the server that
+    resolves the number a browser sends must be reading the same list.
+    """
+    explicit = any(form.bang for form in forms)
+    indexes = [
+        index
+        for index, form in enumerate(forms)
+        if (form.bang or (not explicit and not is_definition(form.atom)))
+        and not is_configuration(form.atom, configuration)
+    ]
+    return indexes, explicit
+
+
+def traced_claim(atom: Atom) -> Atom:
+    """The computation an assertion is about, or the atom itself.
+
+    Unwrapping repeats because the wrappers nest: a program writes
+    `!(test (assertEqual (+ 1 2) (- 6 3)) True)` and the computation being
+    shown is two layers in.
+    """
+    while (
+        isinstance(atom, Expression)
+        and len(atom.children) >= 2
+        and isinstance(atom.children[0], Symbol)
+        and str(atom.children[0]) in ASSERTION_WRAPPERS
+    ):
+        atom = atom.children[1]
+    return atom
+
+
+def program_forms(source: str) -> list[TopForm]:
+    """A program's own forms, with the grapher directives split off."""
     forms = parse_program_tops(source)
     if not forms:
         raise ValueError("source must contain at least one top-level MeTTa atom")
-    explicit = any(form.bang for form in forms)
-    candidates = [
-        index
-        for index, form in enumerate(forms)
-        if form.bang or (not explicit and not is_definition(form.atom))
-    ]
+    content, _directives = split_directives(forms)
+    return content
+
+
+def head_index(
+    forms: Sequence[TopForm],
+    head: int | None,
+    configuration: str = DIRECTIVE_SPACE,
+) -> tuple[int, bool]:
+    """Which form one head NUMBER names, and whether ``!`` marked the program.
+
+    A head number counts the queries, not the forms, because that is how a
+    reader counts them and how a browser lists them. ``None`` means the last,
+    which is what a program's own final ``!`` line asks about.
+    """
+    candidates, explicit = query_indexes(forms, configuration)
     if not candidates:
         raise ValueError("source has no query; add a non-definition atom")
-    query_index = candidates[-1]
+    if head is None:
+        return candidates[-1], explicit
+    if isinstance(head, bool) or not isinstance(head, int):
+        raise TypeError(f"head must be an int index, got {type(head).__name__}")
+    if not 0 <= head < len(candidates):
+        raise ValueError(
+            f"source has {len(candidates)} queries, so head {head} is out of range"
+        )
+    return candidates[head], explicit
+
+
+def prepare_source_query(
+    scratch: Space,
+    source: str,
+    head: int | None = None,
+) -> tuple[Atom, list[str]]:
+    """Load everything before one query, then answer the claim it makes.
+
+    ``head`` selects which query by its index among the ones ``query_indexes``
+    found, defaulting to the last, which is what a program's own final ``!``
+    line asks about. The atom answered is the traced claim, so a program that
+    ends in an assertion animates the computation the assertion is about.
+
+    Each earlier ``!`` line is run on its own and the ones that raise are
+    answered beside the query rather than ending the load. A program whose
+    third check deliberately fails is still a program whose eighth head is
+    worth watching, and a whole chapter of PeTTa's corpus is about refusals.
+    Loading is still all-or-nothing about ORDER: everything before the chosen
+    head runs, in source order, so the head sees the space the program built.
+    """
+    if not isinstance(scratch, Space):
+        raise TypeError(f"scratch must be a metta Space, got {type(scratch).__name__}")
+    forms = program_forms(source)
+    query_index, explicit = head_index(forms, head)
+    skipped: list[str] = []
     if explicit:
         for form in forms[:query_index]:
-            if form.bang:
-                scratch.eval(form.atom)
-            else:
+            if not form.bang:
                 scratch.add(form.atom)
+                continue
+            try:
+                scratch.eval(form.atom)
+            except MettaError as error:
+                skipped.append(f"{form.atom}: {type(error).__name__}: {error}")
     else:
         scratch.add(*(form.atom for form in forms))
-    return forms[query_index].atom
+    return traced_claim(forms[query_index].atom), skipped
 
 
 def parse_leaf(source: str) -> Atom | None:
@@ -259,15 +417,20 @@ def compose_atom(graph: Graph, node_id: str) -> Atom | None:
     return None if node is None else _compose(graph, node)
 
 
-def graph_to_atoms(graph: Graph) -> list[Atom]:
-    """Compose one atom per parentless node in graph insertion order."""
+def _head_atoms(graph: Graph) -> list[tuple[GraphNode, Atom]]:
+    """Each parentless node that composes, with the atom it composes to."""
     if not isinstance(graph, Graph):
         raise TypeError(f"graph must be Graph, got {type(graph).__name__}")
     return [
-        atom
+        (head, atom)
         for head in graph.heads()
         if (atom := _compose(graph, head)) is not None
     ]
+
+
+def graph_to_atoms(graph: Graph) -> list[Atom]:
+    """Compose one atom per parentless node in graph insertion order."""
+    return [atom for _head, atom in _head_atoms(graph)]
 
 
 def to_json(graph: Graph) -> dict[str, list[Any]]:
@@ -285,6 +448,8 @@ def to_json(graph: Graph) -> dict[str, list[Any]]:
         }
         if node.atom is not None and str(node.atom) == node.name:
             record["atom"] = _portable_atom(node.atom, f"graph node {node.id!r}")
+        if node.bang:
+            record["bang"] = True
         nodes.append(record)
     edges = [
         [node.id, child_id]
@@ -292,6 +457,12 @@ def to_json(graph: Graph) -> dict[str, list[Any]]:
         for child_id in graph.children_of(node.id)
     ]
     return {"nodes": nodes, "edges": edges}
+
+
+def _bang_from_json(value: Any, where: str) -> bool:
+    if not isinstance(value, bool):
+        raise TypeError(f"{where} bang must be true or false")
+    return value
 
 
 def _required(record: Mapping[str, Any], key: str, where: str) -> Any:
@@ -324,6 +495,7 @@ def from_json(value: Mapping[str, Any]) -> Graph:
             atom=_portable_atom_from_json(raw_node["atom"], where)
             if "atom" in raw_node
             else None,
+            bang=_bang_from_json(raw_node.get("bang", False), where),
         )
     for index, raw_edge in enumerate(edges):
         where = f"graph JSON edges[{index}]"
@@ -345,12 +517,18 @@ def from_json(value: Mapping[str, Any]) -> Graph:
 
 def to_source(graph: Graph) -> str:
     """Serialize graph heads that have an exact PeTTa reader spelling."""
-    return "\n".join(_source_atom(atom) for atom in graph_to_atoms(graph))
+    return "\n".join(
+        f"!{_source_atom(atom)}" if head.bang else _source_atom(atom)
+        for head, atom in _head_atoms(graph)
+    )
 
 
 def from_source(source: str) -> Graph:
     """Parse a whole MeTTa program and lay it out as an editable graph."""
-    return atom_to_graph(parse_program(source))
+    forms = parse_program_tops(source)
+    return atom_to_graph(
+        [form.atom for form in forms], bangs=[form.bang for form in forms]
+    )
 
 
 def _same_atom(left: Atom, right: Atom) -> bool:

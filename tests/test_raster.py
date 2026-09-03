@@ -1,12 +1,11 @@
 """Purpose: verify real host-free GIF bytes, all three MeTTaLingo views,
 PeTTa eval/derivation behavior, pacing, file output, and the CLI boundary.
 Guarantees: tests decode the actual GIF rather than inspecting JavaScript.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=38f03d832023bf39bf17ede216179c7a0e568247]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 """
 
 from __future__ import annotations
 
-import math
 import re
 from io import BytesIO
 
@@ -16,9 +15,9 @@ from PIL import Image, ImageChops, ImageStat
 
 import pettagrapher as pg
 from pettagrapher.__main__ import main
+from pettagrapher.anim import reduction_payload
 from pettagrapher.blocks import (
     SITE_SETTINGS,
-    BlockMotion,
     Primitive,
     boxes_to_primitives,
     place_program,
@@ -26,6 +25,12 @@ from pettagrapher.blocks import (
 from pettagrapher.blocks import (
     interpolate as interpolate_blocks,
 )
+from pettagrapher.canonical import canonical_atom
+from pettagrapher.color import role_style_records
+from pettagrapher.layout import display_text
+from pettagrapher.model import GraphNode
+from pettagrapher.frames import prepare_frame
+from pettagrapher.frames import interpolate as interpolate_graph
 from pettagrapher.substitution import (
     DEFAULT_SUBSTITUTION_MOTION,
     SubstitutionPlacement,
@@ -51,14 +56,16 @@ def test_builtin_reduction_encodes_real_gif_views_without_a_host(metta, view):
     assert payload.startswith(b"GIF89a")
     with Image.open(BytesIO(payload)) as image:
         assert image.width == 160
-        assert image.n_frames == 3
+        # Query, `(+ 10 50)`, answer. The inner multiplication is a step of
+        # its own and is drawn as one.
+        assert image.n_frames == 5
         durations = []
         frames = []
         for index in range(image.n_frames):
             image.seek(index)
             durations.append(image.info["duration"])
             frames.append(image.convert("RGB"))
-        assert durations == [120, 550, 120]
+        assert durations == [120, 550, 120, 550, 120]
         difference = ImageChops.difference(frames[0], frames[-1])
         assert sum(ImageStat.Stat(difference).mean) > 1
 
@@ -78,8 +85,25 @@ def test_user_equation_uses_atom_reduction_and_preserves_the_caller_space(metta)
 
         assert synthetic is False
         assert len(frames) == len(durations) > 2
-        assert (width, height) == (240, 120)
+        # The requested width is the width of the NOMINAL stage. This drawing
+        # cannot hold its nodes at the floor inside that stage, so it is drawn
+        # on a larger one and the image grows with it; asking for 240 and
+        # getting 240 would mean the floor had done nothing.
+        assert width >= 240 and height == round(width * 0.5)
+        assert (width, height) == (240, 120) or width > 240
         assert [pg.canonical_text(str(atom)) for atom in base] == before
+
+        # And a caller that would rather have the requested size says so.
+        flat = pg.reduction_svgs(
+            S.fact(4),
+            space=base,
+            view="graph",
+            width=240,
+            frames_per_step=1,
+            max_frames=120,
+            min_scale=0.0,
+        )
+        assert (flat[2], flat[3]) == (240, 120)
 
 
 def test_direct_gif_bytes_are_deterministic(metta):
@@ -235,6 +259,61 @@ def test_substitution_arrowhead_scales_with_visible_curve_length():
     assert source.count('d="M 0.000 0.000 Q') == 3
 
 
+def test_a_binding_token_is_drawn_at_the_size_of_the_trees_it_moves_between():
+    """A value flying into a hole is part of the drawing, so it scales with it.
+
+    The token was drawn at a fixed 22-unit pill and 12px text whatever the graph
+    around it was scaled to, so on a program drawn at 0.386 the binding was
+    nearly three times the height of the nodes it was travelling between
+    [measured 2026-09-02, ai-tmp/probe_tokensize.py].
+    """
+    def token(scale):
+        return substitution_overlay_svg(
+            (
+                SubstitutionPlacement(
+                    variable="$x",
+                    value="5",
+                    origin_x=0,
+                    origin_y=0,
+                    target_x=90,
+                    target_y=0,
+                    target_key="0.1",
+                    origin_width=28,
+                    target_width=26,
+                    bend=8,
+                    fill="#79c0ff",
+                    progress=1,
+                    opacity=1,
+                    scale=scale,
+                ),
+            )
+        )
+
+    full, half = token(1.0), token(0.5)
+
+    assert 'height="22.000"' in full and 'font-size="12.000"' in full
+    assert 'height="11.000"' in half and 'font-size="6.000"' in half
+    # The pill's corner follows too, so it stays a pill rather than becoming a
+    # rounded rectangle as it shrinks.
+    assert 'rx="11.000"' in full and 'rx="5.500"' in half
+
+
+def test_the_player_scales_a_binding_token_by_the_same_arithmetic():
+    """Both lanes draw the same program, so they must size a token the same way.
+
+    The browser player builds its own SVG rather than consuming the Python
+    lane's, so the correspondence is in the source and is checked there. The
+    numbers are the ones `substitution_overlay_svg` uses: a 22-unit pill with an
+    11-unit corner and 12px text, all taken at the scale of the trees the value
+    is moving between.
+    """
+    from pettagrapher.anim import _TRACE_SCRIPT
+
+    assert "const width = scale * Math.max(28, item.value.length * 7.44 + 14);" in _TRACE_SCRIPT
+    assert "height: 22 * tokenScale, rx: 11 * tokenScale," in _TRACE_SCRIPT
+    assert '"font-size": 12 * tokenScale,' in _TRACE_SCRIPT
+
+
 def test_overlapping_source_and_hole_use_one_moving_token_without_a_micro_arrow():
     placement = SubstitutionPlacement(
         variable="$x",
@@ -296,33 +375,24 @@ def test_one_keyed_source_token_fans_out_only_after_destinations_separate():
     assert separated.count('class="mg-sub-token"') == 3
 
 
-def test_source_screen_anchor_survives_an_interpolated_camera_change():
-    record = (
-        {
-            "variable": "$x",
-            "value": "5",
-            "originX": 0,
-            "originY": 0,
-            "sourceScreenX": 230,
-            "sourceScreenY": 170,
-            "targetX": 100,
-            "targetY": 80,
-            "targetKey": "h0",
-            "originWidth": 28,
-            "targetWidth": 26,
-            "bend": 8,
-            "fill": "#2b313b",
-            "textColor": "#79c0ff",
-        },
-    )
-    viewport = {"panX": 50, "panY": 20, "scale": 2}
+def test_a_long_binding_still_matches_the_node_it_came_from():
+    """A binding finds its source node by comparing text, so both must be cut.
 
-    placement = interpolate_substitutions((), record, 0.25, viewport=viewport)[0]
+    `substitution._binding_transfers` looks for the node whose drawn text
+    equals the binding's value, and that is how an arrow knows where to fly
+    from. Once node labels were shortened and binding values were not, a long
+    binding matched nothing: its arrow lost its origin and its token was sized
+    from the untrimmed string, 146 characters against the node's 48.
+    """
+    message = '"' + "the atom is unbound, so no occurrence is named; " * 3 + '"'
+    atom = parse(message)
 
-    assert viewport["panX"] + viewport["scale"] * placement.origin_x == 230
-    assert viewport["panY"] + viewport["scale"] * placement.origin_y == 170
-    assert placement.fill == "#2b313b"
-    assert placement.text_color == "#79c0ff"
+    record = substitution_records((("answer", atom, (1,)),))[0]
+
+    drawn = display_text(GraphNode(id="n", name=str(canonical_atom(atom)), kind="symbol"))
+    assert record["value"] == drawn
+    assert record["value"].startswith('"the atom is unbound')
+    assert record["value"].endswith('named; "')
 
 
 def test_binding_visual_style_comes_from_the_bound_atom_type():
@@ -332,64 +402,73 @@ def test_binding_visual_style_comes_from_the_bound_atom_type():
 
     records = substitution_records(
         (
-            (
-                ("integer", Grounded(2)),
-                ("custom", Grounded(CustomValue())),
-            ),
+            ("integer", Grounded(2), (1,)),
+            ("custom", Grounded(CustomValue()), (2,)),
         )
     )
 
     assert records == [
-        [
-            {
-                "variable": "$integer",
-                "value": "2",
-                "role": "number",
-                "glyphColor": "#79c0ff",
-            },
-            {
-                "variable": "$custom",
-                "value": "<CustomValue>",
-                "role": "symbol",
-                "glyphColor": "#e6edf3",
-            },
-        ]
+        {
+            "variable": "$integer",
+            "path": [1],
+            "value": "2",
+            "role": "number",
+            "glyphColor": "#79c0ff",
+        },
+        {
+            "variable": "$custom",
+            "path": [2],
+            "value": "<CustomValue>",
+            "role": "symbol",
+            "glyphColor": "#e6edf3",
+        },
     ]
 
 
-def test_block_binding_combines_destination_background_with_typed_glyph_color():
+@pytest.mark.parametrize(
+    ("token_surface", "style_key"),
+    [("graph", "text"), ("blocks", "glyphColor")],
+)
+def test_binding_text_uses_the_atom_role_and_renderer_surface(
+    token_surface, style_key
+):
     records = geometry_records(
-        ((('a', Grounded(2)),),),
         [
             {
-                "key": "t:[0,1,1]",
+                "from": "0",
+                "into": "0~m0",
+                "bindings": substitution_records((("a", Grounded(2), (1,)),)),
+            }
+        ],
+        [
+            {
+                "key": "t:[0~m0,1,1]",
+                "cell": "0~m0",
+                "at": [1, 1],
                 "text": "$a",
                 "x": 80,
                 "y": 13,
                 "width": 30,
                 "fill": "#1b1d23",
-            }
+            },
+            {
+                "key": "t:[0,1]",
+                "cell": "0",
+                "at": [1],
+                "text": "2",
+                "x": 60,
+                "y": 13,
+                "width": 20,
+                "fill": "#79c0ff",
+            },
         ],
-        [
-            [
-                {
-                    "key": "t:[0,1]",
-                    "text": "2",
-                    "x": 60,
-                    "y": 13,
-                    "width": 20,
-                    "fill": "#79c0ff",
-                }
-            ]
-        ],
-        fallback_x=0,
-        fallback_y=0,
-        target_fills={"t:[0,1,1]": "#21262d"},
+        target_fills={"t:[0~m0,1,1]": "#21262d"},
+        token_surface=token_surface,
     )
 
     assert records[0]["fill"] == "#21262d"
     assert records[0]["role"] == "number"
-    assert records[0]["textColor"] == "#79c0ff"
+    assert records[0]["textColor"] == role_style_records()["number"][style_key]
 
 
 def test_materialization_handoff_keeps_the_token_after_routes_have_faded():
@@ -466,20 +545,19 @@ def test_block_materialization_expands_from_zero_to_the_final_glyph_size(metta):
         space=metta,
         view="blocks",
         width=240,
-        frames_per_step=8,
+        frames_per_step=16,
     )
-    materialized_sizes = []
-    for frame in frames:
-        sizes = [
-            float(value)
-            for value in re.findall(
-                r'<text[^>]*font-size="([0-9.]+)"[^>]*>5</text>', frame
-            )
-            if not math.isclose(float(value), 12.0)
-            and float(value) < SITE_SETTINGS.font_size
-        ]
-        if sizes:
-            materialized_sizes.append(min(sizes))
+    # Block GLYPHS only. The transfer token carries the same text and is drawn
+    # by the substitution overlay, and both are scaled by the stage, so neither
+    # can be told apart from the other by a fixed size.
+    glyphs = r'<text class="blk-(?:glyph|hole-text)"[^>]*font-size="([0-9.]+)"[^>]*>5</text>'
+    settled = max(float(value) for value in re.findall(glyphs, frames[-1]))
+    assert settled > 0
+    materialized_sizes = [
+        min(sizes)
+        for frame in frames
+        if (sizes := [float(value) for value in re.findall(glyphs, frame)])
+    ]
 
     runs = [[materialized_sizes[0]]]
     for size in materialized_sizes[1:]:
@@ -487,13 +565,15 @@ def test_block_materialization_expands_from_zero_to_the_final_glyph_size(metta):
             runs.append([size])
         else:
             runs[-1].append(size)
-    arrival_sizes = max(
-        (run for run in runs if len(run) > 1),
-        key=lambda run: run[-1],
-    )
+    # The run that STARTS smallest is the one that materialized. Picking the
+    # run that ends highest instead picked the settled glyph sitting at its
+    # full size for the whole run before this one.
+    arrival_sizes = min((run for run in runs if len(run) > 1), key=lambda run: run[0])
     assert arrival_sizes == sorted(arrival_sizes)
     assert arrival_sizes[0] < 1
-    assert arrival_sizes[-1] > SITE_SETTINGS.font_size * 0.85
+    # All the way to the size the glyph is drawn at when it has settled, which
+    # is the stage's scale rather than the design constant.
+    assert arrival_sizes[-1] == pytest.approx(settled)
 
 
 def test_materialized_block_glyph_stays_in_the_hole_during_token_handoff(metta):
@@ -505,175 +585,86 @@ def test_materialized_block_glyph_stays_in_the_hole_during_token_handoff(metta):
         frames_per_step=8,
     )
     shared_centers = []
-    final_center = None
+    final_centers: list[float] = []
+    #: The `5` glyphs on screen before anything materializes, which is the one
+    #: the call itself carries.
+    resting: list[float] = []
     for frame in frames:
         token = re.search(
             r'class="mg-sub-token" transform="translate\(([-0-9.]+) [-0-9.]+\)" '
             r'opacity="([-0-9.]+)"',
             frame,
         )
-        glyph = re.search(
-            r'<text class="blk-glyph" x="([-0-9.]+)"[^>]*>5</text>', frame
-        )
-        if glyph is not None:
-            final_center = float(glyph.group(1))
-        if token is not None and glyph is not None and float(token.group(2)) >= 0.5:
-            shared_centers.append((float(token.group(1)), float(glyph.group(1))))
+        # EVERY `5` on screen. The call keeps its own beside the equation the
+        # value is arriving in, so there is more than one and the token belongs
+        # over exactly one of them.
+        glyphs = [
+            float(value)
+            for value in re.findall(
+                r'<text class="blk-glyph" x="([-0-9.]+)"[^>]*>5</text>', frame
+            )
+        ]
+        if glyphs:
+            if not resting:
+                resting = glyphs
+            final_centers = glyphs
+        # Only once a glyph HAS materialized. Before that the token is in
+        # flight between the call it left and the hole it is heading for, and
+        # there is nothing in the hole for it to sit on.
+        if token is not None and len(glyphs) > len(resting) and float(token.group(2)) >= 0.5:
+            shared_centers.append((float(token.group(1)), glyphs))
 
     assert shared_centers
-    assert all(token_x == glyph_x for token_x, glyph_x in shared_centers)
-    assert final_center is not None
-    assert final_center != shared_centers[-1][0]
-
-
-def test_persistent_block_paths_switch_topology_inside_a_non_collapsing_box():
-    before = Primitive(
-        "path",
-        "b:0",
-        path="M 0 0 C 0 0 10 0 10 10 C 10 10 0 10 0 0 Z",
-        fill="#2b313b",
+    # To the precision the two writers use. The glyph is written by
+    # `blocks._fmt`, which rounds to 2 places, and the token by
+    # `substitution` at 3, so two numbers that agree exactly can still be
+    # written 286.765 and 286.76. Exact equality held only while block
+    # coordinates happened to be whole numbers, which stopped being true once
+    # the drawing was scaled to its stage.
+    assert all(
+        any(abs(token_x - glyph_x) <= 0.005 for glyph_x in glyphs)
+        for token_x, glyphs in shared_centers
     )
-    after = Primitive(
-        "path",
-        "b:0",
-        path=("M 0 0 C 0 0 5 0 5 5 C 5 5 10 5 10 10 C 10 10 5 10 5 5 C 5 5 0 5 0 0 Z"),
-        fill="#2b313b",
+    assert final_centers
+    assert all(
+        abs(shared_centers[-1][0] - glyph_x) > 0.005 for glyph_x in final_centers
     )
 
-    before_bridge = interpolate_blocks([before], [after], 0.49)[0]
-    halfway = interpolate_blocks([before], [after], 0.5)
-    after_bridge = interpolate_blocks([before], [after], 0.51)[0]
 
-    assert len(halfway) == 1
-    assert halfway[0].key == "b:0"
-    assert halfway[0].opacity == 1
-    assert before_bridge.path.count(" C ") == 2
-    assert halfway[0].path.count(" C ") == 2
-    assert after_bridge.path.count(" C ") == 4
-    for primitive in (before_bridge, halfway[0], after_bridge):
-        values = [
-            float(value)
-            for value in re.findall(r"-?\d+(?:\.\d+)?", primitive.path)
-        ]
-        assert max(values[0::2]) - min(values[0::2]) > 5
-        assert max(values[1::2]) - min(values[1::2]) > 5
+def test_graph_function_head_keeps_identity_when_equation_becomes_visual_runtime(metta):
+    with metta.metta.space() as space:
+        space.run("(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))")
+        payload = reduction_payload(pg.reduction_trace(space, parse("(fact 2)")))
 
-
-def test_block_geometry_moves_one_axis_at_a_time():
-    before = Primitive(
-        "path",
-        "b:[0]",
-        path="M 0 0 C 0 0 10 0 10 10 C 10 10 0 10 0 0 Z",
-        tx=0,
-        ty=0,
-        fill="#21262d",
-        stroke="#3d444d",
-    )
-    after = Primitive(
-        "path",
-        "b:[0]",
-        path="M 0 20 C 0 20 30 20 30 40 C 30 40 0 40 0 20 Z",
-        tx=40,
-        ty=60,
-        fill="#2b313b",
-        stroke="#3d444d",
-    )
-
-    horizontal = interpolate_blocks(
-        [before], [after], 0.25, BlockMotion(axis_split=0.5)
-    )[0]
-    vertical = interpolate_blocks([before], [after], 0.75, BlockMotion(axis_split=0.5))[
-        0
+    first = prepare_frame(payload["frames"][0])
+    equation = prepare_frame(payload["frames"][1])
+    opening = interpolate_graph(first, equation, 0)
+    source = next(slot for slot in first["slots"] if slot["text"] == "fact")
+    visible_heads = [
+        node
+        for node in opening["nodes"]
+        if any(text["text"] == "fact" and text["opacity"] > 0.02 for text in node["texts"])
     ]
 
-    horizontal_values = [
-        float(value) for value in re.findall(r"-?\d+(?:\.\d+)?", horizontal.path)
-    ]
-    before_values = [
-        float(value) for value in re.findall(r"-?\d+(?:\.\d+)?", before.path)
-    ]
-    after_values = [
-        float(value) for value in re.findall(r"-?\d+(?:\.\d+)?", after.path)
-    ]
-    vertical_values = [
-        float(value) for value in re.findall(r"-?\d+(?:\.\d+)?", vertical.path)
-    ]
-    assert horizontal.ty == before.ty
-    assert horizontal_values[1::2] == before_values[1::2]
-    assert vertical.tx == after.tx
-    assert vertical_values[0::2] == after_values[0::2]
-
-
-def test_new_block_content_expands_from_its_structural_parent_without_ghosting():
-    parent = Primitive(
-        "path",
-        "b:[0]",
-        path="M 0 0 C 0 0 40 0 40 20 C 40 20 0 20 0 0 Z",
-        fill="#2b313b",
-        stroke="#3d444d",
+    assert len(visible_heads) == 1
+    # The head the equation carries, standing where the call's head stood. Its
+    # key is not spelled out: a key is an identity a node keeps across a
+    # rewrite rather than the path it happens to sit at, so `h0.0` named this
+    # node only while the two frames had the same shape.
+    equation_head = next(
+        node for node in equation["slots"] if node["text"] == "fact"
     )
-    new_text = Primitive(
-        "text",
-        "t:[0,1]",
-        x=70,
-        y=40,
-        text="fact",
-        fill="#e6edf3",
-        size=17,
+    assert visible_heads[0]["key"] == equation_head["key"]
+    assert (visible_heads[0]["x"], visible_heads[0]["y"]) == (
+        source["x"],
+        source["y"],
     )
 
-    late = interpolate_blocks([parent], [parent, new_text], 0.8)
-    entering = next(item for item in late if item.key == new_text.key)
 
-    assert entering.opacity == 1
-    assert 0 < entering.size < new_text.size
-
-
-def test_changed_block_layout_hands_content_off_without_double_exposure():
-    before = boxes_to_primitives(place_program([parse("(fact 2)")]))
-    after = boxes_to_primitives(
-        place_program([parse("(if (> $a 0) (* $a (fact (- $a 1))) 1)")])
-    )
-    motion = BlockMotion(content_exit_end=0.35, content_enter_start=0.65)
-
-    leaving = interpolate_blocks(before, after, 0.2, motion)
-    handoff = interpolate_blocks(before, after, 0.5, motion)
-    entering = interpolate_blocks(before, after, 0.8, motion)
-
-    visible = lambda primitives: {
-        item.text
-        for item in primitives
-        if item.kind == "text" and item.size > 0.01 and item.opacity > 0.02
-    }
-    assert "2" in visible(leaving)
-    assert "if" not in visible(leaving)
-    assert visible(handoff) == set()
-    assert "2" not in visible(entering)
-    assert "if" in visible(entering)
-
-
-def test_rule_unfold_keeps_the_source_argument_inside_the_structural_container():
-    before = boxes_to_primitives(place_program([parse("(fact 2)")]))
-    after = boxes_to_primitives(
-        place_program([parse("(if (> $a 0) (* $a (fact (- $a 1))) 1)")])
-    )
-
-    midpoint = interpolate_blocks(before, after, 0.5)
-    root = next(item for item in midpoint if item.key == "b:[0]")
-    values = [float(value) for value in re.findall(r"-?\d+(?:\.\d+)?", root.path)]
-    absolute_x = [value + root.tx for value in values[0::2]]
-    absolute_y = [value + root.ty for value in values[1::2]]
-
-    source_argument = next(
-        item for item in before if item.kind == "text" and item.text == "2"
-    )
-    assert min(absolute_x) <= source_argument.x <= max(absolute_x)
-    assert min(absolute_y) <= source_argument.y <= max(absolute_y)
-    assert max(absolute_x) > min(absolute_x)
-    assert max(absolute_y) > min(absolute_y)
-    assert root.opacity == 1
-
-
+#: The phase policy these two curve tests were written against: content leaves
+#: in the first quarter and arrives in the last. The default now crosses the
+#: two over the whole transition, so the curve is measured against this
+#: explicitly rather than against whatever the default happens to be.
 def test_entering_block_content_tracks_the_parent_axis_before_scaling_in():
     before = boxes_to_primitives(place_program([parse("(fact 2)")]))
     after = boxes_to_primitives(
@@ -691,79 +682,167 @@ def test_entering_block_content_tracks_the_parent_axis_before_scaling_in():
     assert max(item.y for item in visible_text) - min(item.y for item in visible_text) > 20
 
 
-def test_only_the_persistent_root_container_is_visible_before_content_entry():
-    before = boxes_to_primitives(place_program([parse("(fact 2)")]))
+def test_naming_blocks_with_the_wrong_number_of_slots_is_refused():
+    """Falling back to positions would put the identity bug back silently.
+
+    It would do so on exactly the frames whose slots went missing, which is the
+    hardest case to notice and the one this naming exists for.
+    """
+    with pytest.raises(ValueError, match="2 keys for 1 forms"):
+        place_program([parse("(f 1)")], SITE_SETTINGS, ("h0", "h1"))
+
+    # And no names at all is the static view's own case, which numbers them.
+    numbered = boxes_to_primitives(place_program([parse("(f 1)")], SITE_SETTINGS))
+    assert any(item.key.startswith("t:[0,") for item in numbered)
+
+
+def test_a_block_holds_still_when_a_form_appears_above_it():
+    """A form is named by its slot, because a position is not an identity.
+
+    `ch01/01-hello.metta` stores `(the-answer 42)`, which is data and never
+    reduces. It joins the frontier part way through the run and pushes
+    `(+ 2 (* 2 20))` from the first row to the second; named by position, every
+    block below it is then seen as a different block and crosses over to
+    itself, so a form nothing happened to blanks out and comes back.
+    """
+    settled = [parse("(+ 2 (* 2 20))")]
+    joined = [parse("(the-answer 42)"), parse("(+ 2 (* 2 20))")]
+
+    before = boxes_to_primitives(place_program(settled, SITE_SETTINGS, ("h2",)))
     after = boxes_to_primitives(
-        place_program([parse("(if (> $a 0) (* $a (fact (- $a 1))) 1)")])
+        place_program(joined, SITE_SETTINGS, ("s1:(the-answer 42)", "h2"))
     )
 
-    before_entry = interpolate_blocks(before, after, 0.625)
-    visible_paths = []
-    for item in before_entry:
-        if item.kind != "path":
-            continue
-        values = [
-            float(value)
-            for value in re.findall(r"-?\d+(?:\.\d+)?", item.path)
-        ]
-        width = max(values[0::2]) - min(values[0::2])
-        height = max(values[1::2]) - min(values[1::2])
-        if width * height > 1:
-            visible_paths.append(item.key)
+    held = {item.key for item in before if item.kind == "text"}
+    assert held and held <= {item.key for item in after if item.kind == "text"}, (
+        "the form that did not change was renamed"
+    )
+    # So nothing about it is part way through a fade while the new form arrives.
+    middle = {
+        item.key: item.opacity
+        for item in interpolate_blocks(before, after, 0.5)
+        if item.kind == "text"
+    }
+    assert all(middle[key] == pytest.approx(1.0) for key in held), (
+        "a form nothing happened to was faded"
+    )
+    # And the form that did arrive is the one part way through.
+    arriving = [key for key, opacity in middle.items() if 0.02 < opacity < 0.98]
+    assert arriving and all(key not in held for key in arriving)
 
-    assert visible_paths == ["b:[0]"]
+
+def test_one_seat_holding_new_content_draws_both_while_they_cross():
+    """A crossfade needs two layers; one primitive can only swap.
+
+    A block that keeps its place and changes what it says was drawn as a single
+    primitive that held the old text and then switched to the new one, so the
+    old faded out over the whole transition and the new appeared at the end of
+    it rather than arriving. The old content is drawn again beside the new one
+    under `key:x`, which is how this was written before.
+    """
+    def text(body):
+        return Primitive("text", "t:[0]", x=10, y=5, text=body, fill="#79c0ff", size=17)
+
+    seen = {}
+    for amount in (0.25, 0.5, 0.75):
+        drawn = {
+            item.text: item.opacity
+            for item in interpolate_blocks([text("alpha")], [text("omega")], amount)
+            if item.kind == "text"
+        }
+        assert set(drawn) == {"alpha", "omega"}, f"only one layer at {amount}"
+        seen[amount] = drawn
+
+    # The old one gives way as the new one arrives, and they meet in the middle.
+    assert seen[0.5]["alpha"] == pytest.approx(seen[0.5]["omega"])
+    assert seen[0.25]["alpha"] > seen[0.75]["alpha"]
+    assert seen[0.25]["omega"] < seen[0.75]["omega"]
 
 
-def test_substitution_origin_comes_from_the_last_changed_call_not_a_rule_literal():
-    call = [
-        {"key": "h0", "text": "fact", "x": 40, "y": 0, "width": 40, "fill": "#454c5a"},
-        {"key": "h0.0", "text": "4", "x": 40, "y": 48, "width": 24, "fill": "#79c0ff"},
+def test_a_value_comes_from_where_it_sat_in_the_call():
+    """The origin is a POSITION, not a search for matching text.
+
+    The rule this arrow lands in carries its own literal `4`, and so did every
+    stored equation on screen; matching by text picked whichever came first.
+    Unification is positional, so the binding records where the value sat and
+    the node is looked up: `$a` took the value at argument 1, so the arrow
+    leaves argument 1 and nothing else is a candidate.
+    """
+    nodes = [
+        {"key": "h0", "cell": "h0", "at": [], "text": "fact", "x": 40, "y": 0, "width": 40, "fill": "#454c5a"},
+        {"key": "h0.0", "cell": "h0", "at": [1], "text": "4", "x": 40, "y": 48, "width": 24, "fill": "#79c0ff"},
+        {"key": "h0~m0", "cell": "h0~m0", "at": [], "text": ">", "x": 70, "y": 0, "width": 24, "fill": "#ff7b72"},
+        {"key": "h0~m0.0", "cell": "h0~m0", "at": [1], "text": "$a", "x": 30, "y": 48, "width": 26, "fill": "#ffa657"},
+        {"key": "h0~m0.1", "cell": "h0~m0", "at": [2], "text": "4", "x": 110, "y": 48, "width": 24, "fill": "#79c0ff"},
     ]
-    rule = [
-        {"key": "h0", "text": ">", "x": 70, "y": 0, "width": 24, "fill": "#ff7b72"},
-        {"key": "h0.0", "text": "$a", "x": 30, "y": 48, "width": 26, "fill": "#ffa657"},
-        {"key": "h0.1", "text": "4", "x": 110, "y": 48, "width": 24, "fill": "#79c0ff"},
-    ]
+
     records = geometry_records(
-        ((("a", parse("4")),),),
-        rule,
-        [call, [dict(node) for node in rule]],
-        fallback_x=999,
-        fallback_y=999,
-        target_fills={"h0.0": "#2b313b"},
+        [
+            {
+                "from": "h0",
+                "into": "h0~m0",
+                "bindings": substitution_records((("a", parse("4"), (1,)),)),
+            }
+        ],
+        nodes,
+        target_fills={"h0~m0.0": "#2b313b"},
     )
 
     assert len(records) == 1
     assert (records[0]["originX"], records[0]["originY"]) == (40, 48)
     assert (records[0]["targetX"], records[0]["targetY"]) == (30, 48)
     assert records[0]["fill"] == "#2b313b"
-    assert records[0]["textColor"] == "#79c0ff"
+    assert records[0]["textColor"] == role_style_records()["number"]["text"]
 
 
-def test_equal_bindings_use_distinct_equal_valued_call_arguments_when_available():
-    call = [
-        {"key": "h0", "text": "pair", "x": 50, "y": 0, "width": 40, "fill": "#454c5a"},
-        {"key": "h0.0", "text": "1", "x": 25, "y": 48, "width": 24, "fill": "#79c0ff"},
-        {"key": "h0.1", "text": "1", "x": 75, "y": 48, "width": 24, "fill": "#79c0ff"},
+def test_a_binding_whose_argument_is_not_on_screen_draws_no_arrow():
+    """No fallback. An arrow from a point that is not in the program is a
+    claim about a propagation the run never performed.
+    """
+    nodes = [
+        {"key": "h0~m0", "cell": "h0~m0", "at": [], "text": ">", "x": 70, "y": 0, "width": 24, "fill": "#ff7b72"},
+        {"key": "h0~m0.0", "cell": "h0~m0", "at": [1], "text": "$a", "x": 30, "y": 48, "width": 26, "fill": "#ffa657"},
+        {"key": "h9", "cell": "h9", "at": [], "text": "other", "x": 0, "y": 0, "width": 40, "fill": "#454c5a"},
     ]
-    rule = [
-        {
-            "key": "h0",
-            "text": "result",
-            "x": 50,
-            "y": 0,
-            "width": 50,
-            "fill": "#454c5a",
-        },
-        {"key": "h0.0", "text": "$a", "x": 25, "y": 48, "width": 26, "fill": "#ffa657"},
-        {"key": "h0.1", "text": "$b", "x": 75, "y": 48, "width": 26, "fill": "#ffa657"},
+
+    assert geometry_records(
+        [
+            {
+                "from": "h0",
+                "into": "h0~m0",
+                "bindings": substitution_records((("a", parse("4"), (1,)),)),
+            }
+        ],
+        nodes,
+    ) == ()
+
+
+def test_two_bindings_of_the_same_value_come_from_their_own_arguments():
+    """`(pair 1 1)` binds two variables to equal values.
+
+    Which argument each took is not a question a renderer has to answer: the
+    match already did, and each binding carries its own position.
+    """
+    nodes = [
+        {"key": "h0", "cell": "h0", "at": [], "text": "pair", "x": 50, "y": 0, "width": 40, "fill": "#454c5a"},
+        {"key": "h0.0", "cell": "h0", "at": [1], "text": "1", "x": 25, "y": 48, "width": 24, "fill": "#79c0ff"},
+        {"key": "h0.1", "cell": "h0", "at": [2], "text": "1", "x": 75, "y": 48, "width": 24, "fill": "#79c0ff"},
+        {"key": "h0~m0", "cell": "h0~m0", "at": [], "text": "result", "x": 50, "y": 100, "width": 50, "fill": "#454c5a"},
+        {"key": "h0~m0.0", "cell": "h0~m0", "at": [1], "text": "$a", "x": 25, "y": 148, "width": 26, "fill": "#ffa657"},
+        {"key": "h0~m0.1", "cell": "h0~m0", "at": [2], "text": "$b", "x": 75, "y": 148, "width": 26, "fill": "#ffa657"},
     ]
+
     records = geometry_records(
-        ((("a", parse("1")), ("b", parse("1"))),),
-        rule,
-        [call],
-        fallback_x=999,
-        fallback_y=999,
+        [
+            {
+                "from": "h0",
+                "into": "h0~m0",
+                "bindings": substitution_records(
+                    (("a", parse("1"), (1,)), ("b", parse("1"), (2,)))
+                ),
+            }
+        ],
+        nodes,
     )
 
     assert [(record["originX"], record["originY"]) for record in records] == [
@@ -826,3 +905,78 @@ def test_show_pruned_is_independent_from_raster_frame_sampling(metta):
 def test_direct_gif_rejects_invalid_options(metta, kwargs, message):
     with pytest.raises(ValueError, match=message):
         pg.gif(S["+"](1, 2), space=metta, **kwargs)
+
+
+def _prim(kind, key, **fields):
+    return Primitive(kind, key, **fields)
+
+
+def test_a_block_in_both_frames_morphs_and_one_in_only_one_fades():
+    """The whole transition, in the four rules it now has.
+
+    Ported from the renderer this view comes from, replacing an accumulated
+    machine of axis-at-a-time motion, separate content and topology windows,
+    distance-weighted opacity, and growth out of a collapsed anchor. What the
+    port keeps is what MeTTaLingo does: morph, glide, fade, cross over.
+    """
+    stays = _prim("path", "b:[h0]", path="M 0 0 C 0 0 10 0 10 10 Z", tx=0, ty=0)
+    moved = _prim("path", "b:[h0]", path="M 0 0 C 0 0 30 0 30 10 Z", tx=20, ty=6)
+    leaves = _prim("text", "t:[h0,1]", x=5, y=5, text="gone", size=17)
+    arrives = _prim("text", "t:[h0,2]", x=9, y=9, text="new", size=17)
+
+    middle = {item.key: item for item in interpolate_blocks([stays, leaves], [moved, arrives], 0.5)}
+
+    # In both: the backing blends coordinate by coordinate and slides.
+    assert middle["b:[h0]"].tx == 10
+    assert middle["b:[h0]"].ty == 3
+    assert "20" in middle["b:[h0]"].path, "the path itself blended, not just its transform"
+    # In one: half faded, each way.
+    assert middle["t:[h0,2]"].opacity == 0.5
+    assert middle["t:[h0,1]"].opacity == 0.5
+
+
+def test_a_glyph_that_moved_glides_from_where_it_was():
+    """A key changes when a form is restructured; the glyph is the same glyph.
+
+    Matched only when the text is unique on both sides, so there is never a
+    question which went where.
+    """
+    was = _prim("text", "t:[h0,1]", x=10, y=10, text="value", size=17)
+    now = _prim("text", "t:[h0,2,0]", x=50, y=30, text="value", size=17)
+
+    middle = interpolate_blocks([was], [now], 0.5)
+
+    glided = next(item for item in middle if item.key == "t:[h0,2,0]")
+    assert (glided.x, glided.y) == (30, 20), "straight from one slot to the other"
+    assert glided.opacity == 1, "it did not fade; it is the same glyph"
+    assert all(item.key != "t:[h0,1]" for item in middle), "and it did not leave a ghost"
+
+
+def test_two_glyphs_of_the_same_text_do_not_guess_which_went_where():
+    """Ambiguity is not resolved by proximity; both simply fade."""
+    first = _prim("text", "t:[h0,1]", x=0, y=0, text="1", size=17)
+    second = _prim("text", "t:[h0,2]", x=90, y=0, text="1", size=17)
+    landed = _prim("text", "t:[h0,3,0]", x=5, y=40, text="1", size=17)
+
+    middle = interpolate_blocks([first, second], [landed], 0.5)
+
+    arriving = next(item for item in middle if item.key == "t:[h0,3,0]")
+    assert (arriving.x, arriving.y) == (5, 40), "it did not glide from either"
+    assert arriving.opacity == 0.5
+
+
+def test_a_shape_that_cannot_blend_crosses_over_instead():
+    """Two paths of different structure have no coordinates in common.
+
+    The new one fades in while the old fades out over the same span, so both
+    are half drawn in the middle rather than the box standing empty.
+    """
+    simple = _prim("path", "b:[h0]", path="M 0 0 C 0 0 10 0 10 10 Z", tx=0, ty=0)
+    complicated = _prim(
+        "path", "b:[h0]", path="M 0 0 C 0 0 10 0 10 10 C 10 10 0 10 0 0 Z", tx=0, ty=0
+    )
+
+    middle = interpolate_blocks([simple], [complicated], 0.5)
+
+    assert {round(item.opacity, 3) for item in middle} == {0.5}
+    assert {item.key for item in middle} == {"b:[h0]", "b:[h0]:x"}

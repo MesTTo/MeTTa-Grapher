@@ -1,0 +1,402 @@
+# pymetta: defects and rough edges found while building pettagrapher
+
+Everything below was measured on the checkout at
+`/home/user/Dev/PyPeTTa1/PeTTa` (`41ad5e24`) on 2026-09-01, with
+`/home/user/Dev/.venv-pypetta/bin/python`. Each entry gives the reproduction and
+the observed output. Where I worked around something in pettagrapher, the
+workaround is named so it can be deleted when the engine closes the hole.
+
+Ordered by how much damage each one did, not by how hard it looks to fix. The
+numbers are stable identifiers rather than ranks, so an item added later sits
+where its damage puts it and keeps its own number.
+
+---
+
+## 1. `Space.derivation()` writes through `speculative()`
+
+**Severity: high. It silently ran every program's side effects twice.**
+
+`speculative()` is documented as "Run each source against a snapshot and discard
+its writes", and it does that for everything except `derivation`. I bisected
+every call pettagrapher makes inside one speculative scope:
+
+```python
+with root.speculative():
+    ...one of the following...
+```
+
+| call | `root.atoms()` afterwards |
+| --- | --- |
+| `copy().eval(query)` | `[]` |
+| `copy().trace(query)` | `[]` |
+| `eval_status(query)` | `[]` |
+| `derivation(query)` | `['(p 1)']` |
+
+with `query = !(add-atom &self (p 1))`.
+
+So a tool that analyses a call inside `speculative()` and then runs it for real
+applies the effect twice. pettagrapher draws the atomspace behind the program,
+so every fact a program added appeared twice, which reads on screen as the whole
+program drawn on top of itself.
+
+**Workaround:** `anim.program_reduction` photographs every space before the
+analysis and only runs the call afterwards if nothing changed
+(`stored() == held`). It is written to stay correct whichever way this is fixed.
+
+---
+
+## 2. `Space.copy()` does not rebind `&self`
+
+**Severity: high. One program's facts appear in the next program's drawing.**
+
+```python
+with s.copy() as c:
+    c.eval(parse("!(add-atom &self (p 1))"))
+    # c.atoms()  -> []            the write did not land in the copy
+    # s.atoms()  -> ['(p 1)']     it landed in the base
+# s.atoms()      -> ['(p 1)']     and outlived the copy
+```
+
+A second, freshly constructed `Space(metta_path=...)` sees `(p 1)` as well, so
+`&self` is engine-global across handles rather than per-handle.
+
+The practical effect: after rendering
+`examples/ch02-programming-a-family-tree/04-the-whole-program.metta`, rendering
+`examples/ch01-getting-started/01-hello.metta` drew it holding the five
+`(parent ...)` facts it never mentions.
+
+There IS one door that isolates and one that does not, which is the surprising
+part. `Space.run` resolves `&self` to the space it is called on; `Space.eval`
+resolves it to the ambient space:
+
+```
+run  : copy ['(leak a b)']   base []          isolated
+eval : copy []               base ['(leak a b)']   leaked
+```
+
+Same source, same copy, opposite results. Nothing in either docstring
+distinguishes them on this point. A caller holding Atoms rather than source
+text has only `eval`, and re-rendering an Atom as text to reach `run` is
+exactly the round trip a structural tool exists to avoid.
+
+Making `eval` agree with `run` would close this item, item 1's practical damage,
+and remove the need for the workaround below.
+
+**Workaround:** `reduction.isolated` photographs every space on the way in and
+puts them back on the way out. It has to restore by `clear()` and re-add rather
+than by removing what appeared, because of item 3.
+
+---
+
+## 11. `limits(timeout=)` does not bound work the program scheduled
+
+**Severity: high. It defeats the only bound the library offers.**
+
+`examples/ch17-concurrency-and-the-loop/01-thread_lib.metta` has a head that
+schedules work thirty seconds out, `(after 30 (inc 41))`. Analysing that
+program with a three-second deadline armed takes thirty seconds, every time:
+
+```
+draw 0: returned after   29.6s, threads now 1
+draw 1: returned after   29.5s, threads now 1
+draw 2: returned after   29.0s, threads now 1
+```
+
+`Space.limits(timeout=3)` was in scope for each of those, ten times smaller
+than the wait it was supposed to bound. The deadline bounds the engine's own
+inference; it does not cancel or bound a timer the program started, and the
+call waits for that timer to come due. Thread count is back to one afterwards,
+so nothing leaks. The call simply cannot be bounded from the outside.
+
+Each door is fine alone, which is what made this hard to see. `run` over the
+whole program returns in 1.3s, and every head under `eval`, `trace` and
+`derivation` returns or refuses in under a tenth of a second with the same
+three-second limit armed. Only the whole program, where the scheduled work is
+actually reached, overruns.
+
+A corpus walk therefore stalls thirty seconds per rendering of such a program.
+An earlier sweep with no deadline at all sat on this same program for over an
+hour; I have not established that this timer accounts for all of that, only
+that a deadline does not prevent it.
+
+**Workaround:** none is possible in-process. `gallery.render` runs every
+program in its own session with `start_new_session=True` and kills the process
+GROUP on overrun, because a process-group kill is the only bound that reaches
+work the program scheduled. This is R3 with a measurement attached.
+
+---
+
+## 12. The engine segfaults partway through a long corpus walk
+
+**Severity: high. It takes the host process down, so no Python can catch it.**
+
+Analysing the examples in one process, in path order, died with SIGSEGV on
+`ch05-equations-and-evaluation/05-01-an-equation-is-a-rewrite/08-functionhead3.metta`.
+That program is not the cause:
+
+| what was run | result |
+| --- | --- |
+| `08-functionhead3` alone, three times, fresh process | fine |
+| `07-functionhead2` (which refuses) then `08-functionhead3` | fine |
+| reached after the preceding thirty-odd programs | SIGSEGV |
+
+So it needs accumulated engine state, which I have not minimised further. It is
+worth recording as it stands because it is a CRASH rather than an exception: a
+tool cannot catch it, record it and carry on, and a walk that dies a third of
+the way through loses everything after that point unless it writes results
+incrementally.
+
+**Workaround:** `gallery.render` already renders each program in a separate
+process, so a crash costs one listed failure rather than the run. It now names
+the signal, `the engine crashed: Segmentation fault`, because the previous
+message, `the renderer exited -11`, read as a program the tool could not draw
+rather than the engine dying underneath it.
+
+---
+
+## 3. There is no way to remove one exact occurrence
+
+**Severity: medium. It rules out the obvious restore, and it is surprising.**
+
+Every removal door matches by unification and takes the most general atom it
+finds, not the one named. Given a space holding `(p $x)`, `(p 1)`, `(p 1)`,
+`(q 2)`:
+
+```
+s.remove((p 1))  ->  ['(p 1)', '(p 1)', '(q 2)']     took (p $x)
+s -= (p 1)       ->  ['(p 1)', '(p 1)', '(q 2)']     took (p $x)
+del s[(p 1)]     ->  []                              drained all three p atoms
+```
+
+`__isub__` documents a multiset grain ("takes ONE occurrence per operand
+element"), and it does take one, but it goes through the same
+`metta_py_remove` predicate as `remove()`, so *which* one is decided by
+unification. The Python-side change does not reach the selection.
+
+If the intent is that `+=` and `-=` are inverses, this is not yet that: `s += a`
+followed by `s -= a` can leave a space that is missing a different atom.
+
+---
+
+## 4. `metta.parse(source)` takes one form, and indexing the result is a trap
+
+**Severity: medium. It cost me an hour and a wrong conclusion.**
+
+Two forms raise, with the whole source echoed back rather than a position:
+
+```
+metta.parse("(a 1)\n(b 2)")
+EngineError: Syntax error: Parse error in form: (a 1)
+```
+
+Worse, `parse` returns one `Expression`, and indexing an `Expression` yields its
+children. So the natural-looking `parse(src)[0]` silently gives the head symbol:
+
+```python
+metta.parse("(exp 1.0)")      # -> (exp 1.0)
+metta.parse("(exp 1.0)")[0]   # -> exp        the HEAD, not the form
+```
+
+`space.eval(parse("(exp 1.0)")[0])` therefore evaluates the symbol `exp`, which
+answers `[exp]`, and I concluded the engine had no `exp`. It has one. The
+combination of a list-shaped call, a single-atom return, and item 5 makes this
+mistake easy to make and hard to see.
+
+---
+
+## 5. An unapplicable term evaluates to itself instead of refusing
+
+**Severity: medium. A typo becomes an inert term rather than an error.**
+
+```
+s.eval(A("(nonsense-xyz 1)"))  ->  [(nonsense-xyz 1)]
+s.eval(A("(sin 0.5)"))         ->  [(sin 0.5)]
+```
+
+There is no way to tell "this reduced to itself because that is its normal
+form" from "nothing matched this head" at the call site. `eval_status` exists,
+but the common path does not use it, so a misspelled operator flows onward as
+data and fails somewhere unrelated.
+
+---
+
+## 6. The maths surface is uneven
+
+**Severity: low, but it is invisible until you hit it.**
+
+```
+(exp 1.0)          -> 2.718281828459045
+(pow-math 2.0 3.0) -> 8.0
+(sin 0.5)          -> (sin 0.5)      unevaluated
+(cos 0.5)          -> (cos 0.5)      unevaluated
+(sqrt 2.0)         -> (sqrt 2.0)     unevaluated
+(log 2.718281828)  -> (log ...)      unevaluated
+```
+
+`exp` and `pow-math` are there and `sin`, `cos`, `sqrt`, `log` are not, and by
+item 5 the missing ones fail silently. pettagrapher needs a damped spring for
+its motion law, so the trig goes through `py-call (math.sin $x)`; that works
+well and is a fine answer, but the split is not discoverable.
+
+---
+
+## 7. Engine output bypasses `sys.stdout`
+
+**Severity: low for a library, high for anything embedding it.**
+
+A failing `!(test ...)` prints `is 2, should 3. ❌` and a passing one prints
+`is 2, should 2. ✅`, and neither can be captured or suppressed from Python:
+
+```python
+buf = io.StringIO()
+with contextlib.redirect_stdout(buf):
+    s.run("!(test (+ 1 1) 2)")
+buf.getvalue()   # ''   the line still appeared on the terminal
+```
+
+The write goes to file descriptor 1 directly, under Python's redirection. Any
+tool that renders a corpus, or that speaks a protocol on stdout, has its output
+interleaved with assertion chatter it cannot turn off.
+
+A failing test additionally raises `AssertionFailure`, so the information is
+already available through the exception; the print is a second, unsuppressable
+channel for the same fact.
+
+---
+
+## 8. `speculative()` hands back a scope object that cannot be used
+
+**Severity: low. It only costs one wrong first attempt.**
+
+```python
+with s.speculative() as spec:
+    spec.eval(atom)     # AttributeError: 'ScopedExecution' object has no attribute 'eval'
+    spec.run(source)    # AttributeError: ... no attribute 'run'
+```
+
+`ScopedExecution`'s only public attribute is `mode`. The `as` clause invites you
+to use the yielded object, and the correct shape is to ignore it and keep using
+the original space inside the block. Either yielding the space itself, or not
+yielding anything, would remove the invitation.
+
+---
+
+## 9. `Space.children()` is about atoms, not spaces
+
+**Severity: cosmetic.**
+
+```
+s.children()
+TypeError: Space('&self') is a leaf atom and has no children
+```
+
+On a type whose neighbours are `space_names()`, `copy()` and `merge()`, the name
+reads as "child spaces". The error message is good; the name invites the call.
+
+---
+
+## 10. `metta.MeTTa`, not `metta.Metta`
+
+**Severity: cosmetic.** The import error suggests the fix, so this costs one
+round trip. Noting it only because every other public name in the package is
+ordinary Python casing.
+
+---
+
+## Risks, rather than defects
+
+These are not bugs. They are places where the library's behaviour is defensible
+but a caller can be caught out, and where a small change would remove a whole
+class of mistake.
+
+### R1. Engine-assigned names leak into anything that compares atoms as text
+
+A stored equation's variables carry machine names, and they differ between two
+reads of the same space:
+
+```
+before restore: (= (pg-kept $_1) (+ $_1 1))
+after  restore: (= (pg-kept $_5) (+ $_5 1))
+```
+
+Same equation, and it still fires. But any caller that keys, caches, diffs or
+hashes atoms by `str(atom)` sees a change that did not happen. pettagrapher
+canonicalises through its own reader before comparing anything, which is fine
+once you know; the risk is that nothing tells you until a diff is mysteriously
+non-empty.
+
+The same applies to generated SPACE names. `space_names()` returns
+`&pyspace_1`, `&pyspace_2`, `&metta-space-1` and so on, and the counter advances
+with use, so the same program run twice reports different names. Labelling a
+drawing with one of those put a different name on the same picture every time it
+was drawn. Anything user-visible has to be derived from what the program said,
+never from the handle.
+
+### R2. Nothing distinguishes a program's spaces from the engine's
+
+`space_names()` returns `&metta` (the library), `&self`, whatever the program
+bound, and whatever the caller's own tooling created, all in one flat list of
+strings. There is no flag for "the program made this" or "this is engine
+furniture". A tool that wants to show a program's spaces has to hard-code the
+exclusions, which is exactly the coupling to engine internals a public API is
+supposed to prevent.
+
+A `Space.origin` or a `space_names(program_only=True)` would remove the guessing.
+
+### R3. `limits()` is the only bound, and it is per call
+
+`Space.limits(timeout=, inferences=)` works well: a corpus program that never
+returns becomes a clean refusal in about eight seconds rather than hanging the
+process. The risk is that it bounds one call, so a tool walking a corpus has to
+re-arm it around every call and remember to. A space-level default that a call
+could tighten would be harder to forget.
+
+I then forgot it. A corpus sweep without `limits()` hung on
+`examples/ch17-concurrency-and-the-loop/01-thread_lib.metta` and sat there for
+over an hour with no output and no error, looking exactly like a slow run.
+Nothing in the API surface suggests a bound is needed until a program takes one
+forever, and the failure mode is silence rather than a refusal. A default would
+have turned an hour into eight seconds.
+
+Arming it is also not enough on its own: item 11 is a program that overruns a
+three-second deadline by a factor of ten, because the deadline does not reach
+work the program scheduled for later.
+
+### R4. Effects are invisible before they happen
+
+There is no way to ask "would evaluating this write anything?" without
+evaluating it. `eval_status` reports how a term ended, not what it touched.
+Anything that wants to analyse a call and then decide whether to apply it has to
+run it and compare the space before and after, which is what pettagrapher now
+does. An effect declaration on the operation registration (`EffectClass` already
+exists for `op`) exposed through a query would make this a lookup instead of an
+experiment.
+
+### R5. The failure mode of an unknown head is silence
+
+Covered as item 5 above, but worth restating as a risk because of how it
+compounds: a misspelled operator becomes an inert term, that term flows into a
+larger structure, and the error surfaces somewhere with no connection to the
+typo. Every hour I lost to the library, I lost to some version of this. A strict
+mode that refused an unapplicable head would have caught items 4 and 6 at their
+source.
+
+---
+
+## What worked well, for contrast
+
+These are worth recording because I checked them specifically and they held:
+
+- `speculative()` itself rolls back correctly, including on a copy and around a
+  nested `copy()`. Item 1 is `derivation` alone, not the scope.
+- `Space.rules` is a good API. A decorated generator's parameters become
+  rule-local variables and its yields are ordinary matchable equations, so a law
+  can be built with Python arithmetic over symbolic terms instead of formatting
+  numbers into source text. pettagrapher's motion law is written this way.
+- `space_names()` does what it says, including spaces a program bound, and
+  `metta.space(name)` reaches each one. Reading a program's real space structure
+  was straightforward.
+- `py-call` reaches arbitrary Python cleanly and was the answer to item 6.
+- `Space.limits(timeout=, inferences=)` bounds a runaway program properly; a
+  corpus program that never returns turns into a clean refusal in about five
+  seconds rather than hanging the process.

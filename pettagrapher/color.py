@@ -3,7 +3,7 @@ MeTTaLingo palette and math glyphs, and blend colors in OKLab.
 Guarantees: retained PeTTa atoms determine grounded, variable, and symbol
 roles; one role-style table supplies fill, text, border, opacity, and shape to
 static, editable, animated, and raster renderers.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=38f03d832023bf39bf17ede216179c7a0e568247]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -37,11 +37,69 @@ NodeRole = Literal[
     "paren",
     "symbol",
 ]
+TokenSurface = Literal["graph", "blocks"]
 
 DARK = "#0d1117"
 CANVAS_BG = "#1b1d23"
 RUNNING_BG = "#141a2e"
 ANSWER_COLOR = "#f85149"
+#: The answer belt's well, drawn behind the answers a program has produced.
+TRAY_BORDER = "#3d444d"
+
+
+@dataclass(frozen=True)
+class RegionStyle:
+    """How one enclosure around a group of forms is drawn.
+
+    A region is not an atom. It is the boundary of something a form BELONGS to
+    -- the space it lives in, the parallel call it is a branch of -- so it is
+    drawn as an outline behind the forms rather than as a shape among them.
+    """
+
+    stroke: str
+    #: Dash pattern, "" for a solid line. A space is dashed because its
+    #: boundary is a membership, not an edge of the drawing.
+    dash: str
+    #: How far the outline is drawn, against a canvas-coloured background.
+    opacity: float
+    label: str
+    label_opacity: float
+    #: Corner radius, and 0 for a region drawn as a single horizontal line.
+    radius: float
+
+
+REGION_STYLES: dict[str, RegionStyle] = {
+    # An atomspace. Everything inside it is stored in, or addressed to, that
+    # one space, and a program that binds a second space gets a second box.
+    "space": RegionStyle("#6e7681", "6 5", 0.55, "#8b949e", 0.85, 12.0),
+    # One hyperpose call's branches, which run at the same time and are drawn
+    # as one line across the box for exactly that reason.
+    "parallel": RegionStyle("#39c5cf", "4 4", 0.6, "#39c5cf", 0.9, 12.0),
+    # The equation being applied to the call beside it. SOLID, where the other
+    # two are dashed: a space and a fan are memberships, and this is the one
+    # thing on screen that is not part of the program's own data -- it is the
+    # rule firing. A rule drawn in its own frame beside the graph it rewrites
+    # is how graph-rewriting tools draw one.
+    # [source: Ehrig, Ermel, Golas and Hermann, "Graph and Model
+    #  Transformation", Springer 2015, chapter 2: a rule is drawn as its own
+    #  framed diagram beside the host graph it is matched into]
+    "rule": RegionStyle("#7ee787", "", 0.7, "#7ee787", 0.9, 10.0),
+}
+
+
+def region_style_records() -> dict[str, dict[str, Any]]:
+    """Serialize the region contract for browser renderers."""
+    return {
+        name: {
+            "stroke": style.stroke,
+            "dash": style.dash,
+            "opacity": style.opacity,
+            "label": style.label,
+            "labelOpacity": style.label_opacity,
+            "radius": style.radius,
+        }
+        for name, style in REGION_STYLES.items()
+    }
 
 GLYPHS = {
     "*": "×",
@@ -128,7 +186,12 @@ ROLE_STYLES: dict[NodeRole, NodeStyle] = {
     "operator": NodeStyle("#ff7b72", DARK, "#ff7b72", 0.3, "diamond"),
     "control": NodeStyle("#f2cc60", DARK, "#f2cc60", 0.3, "diamond"),
     "parallel": NodeStyle("#39c5cf", DARK, "#39c5cf", 0.3, "hexagon"),
-    "join": NodeStyle("#39c5cf", DARK, "#39c5cf", 0.3, "bar"),
+    # `collapse` gathers what `hyperpose` fans out, so the two are drawn as
+    # the pair they are. A `bar` used to be its shape, which is a shape with
+    # no room for a label: `collapse` was drawn 8 units tall with its name at
+    # font-size 9 spilling out of both ends. The barrier a collapse draws is
+    # not this -- a collapse is drawn by the gathering itself.
+    "join": NodeStyle("#39c5cf", DARK, "#39c5cf", 0.3, "hexagon"),
     "async": NodeStyle("#d2a8ff", DARK, "#d2a8ff", 0.3, "pill"),
     "paren": NodeStyle("#7ee787", DARK, "#7ee787", 0.3, "hexagon"),
     "symbol": NodeStyle("#454c5a", "#e6edf3", "#454c5a", 0.3, "rounded"),
@@ -143,6 +206,15 @@ def semantic_glyph_color(role: NodeRole) -> str:
     """Return the palette foreground used when a role is drawn on a block."""
     style = ROLE_STYLES[role]
     return style.text if role == "symbol" else style.fill
+
+
+def semantic_token_text_color(role: NodeRole, surface: TokenSurface) -> str:
+    """Select one role's text treatment for a graph node or block glyph."""
+    if surface == "graph":
+        return ROLE_STYLES[role].text
+    if surface == "blocks":
+        return semantic_glyph_color(role)
+    raise ValueError(f"unknown token surface {surface!r}")
 
 
 def role_style_records(*, editor_aliases: bool = False) -> dict[str, dict[str, Any]]:
@@ -229,6 +301,12 @@ def atom_role(atom: Atom) -> NodeRole:
         textual = role_of(str(atom))
         return "symbol" if textual in ("number", "string", "boolean") else textual
     return "symbol"
+
+
+#: The roles that make an atom a VALUE rather than a name for something.
+#: `model.heads` decides the same question from the atom's own type, and
+#: tests/test_grapher.py holds the two to the same answer.
+LITERAL_ROLES = frozenset(("number", "string", "boolean"))
 
 
 def node_role(node: GraphNode) -> str:

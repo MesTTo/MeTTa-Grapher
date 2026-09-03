@@ -1,12 +1,28 @@
 """Purpose: port MeTTaLingo's profile-based nested-block layout, pulled-point
-geometry, and SVG primitives for static pages and reduction frames.
+geometry, and SVG primitives, and stage a whole reduction on them so both
+renderers draw one placement.
+Assumes: each program atom becomes one top-level BlockBox named by the program
+slot it came from; `stage_program` is given every turn of a run at once, and a
+region key for every form it shows.
 Guarantees: block metrics, form stacking, colors, path geometry, and primitive
 ordering match ``packages/grapher/src/block`` at upstream commit
-``a9a5e7f0c0db3da26af244ba8dcc4762bae8560a``.
+``a9a5e7f0c0db3da26af244ba8dcc4762bae8560a``, and so does the transition
+between two frames: morph what is in both, glide a glyph that moved, fade what
+is in one, cross over what cannot flow. A cell keeps one place and one
+size for the whole run, so a form no turn touched neither moves nor is redrawn;
+every form is inside the region it names; and a block key survives a round trip
+through `_structural_path` whatever a slot is spelled.
+Fails when: a turn shows a form no placement names, or a placement names a
+region no region tree declares. Both are refused rather than guessed at,
+because inventing either puts a form in a box it is not in.
+Decides: a container is what it holds plus its padding, and its contents flow
+down as many columns as the stage's aspect wants.
 [source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/block/layout.ts; commit=38f03d832023bf39bf17ede216179c7a0e568247]
-[source: https://github.com/pbeshai/d3-interpolate-path/blob/293005eccefffaeff7b132a7c49ebd6f5e187c0f/src/interpolatePath.js; commit=38f03d832023bf39bf17ede216179c7a0e568247]
-[source: https://github.com/vuejs/core/blob/d63616ca17de965ed32dcb449a4c5cd9982f15d2/packages/runtime-core/src/components/BaseTransition.ts#L228-L241; commit=38f03d832023bf39bf17ede216179c7a0e568247]
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=38f03d832023bf39bf17ede216179c7a0e568247]
+[source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/block/animate.ts `interpolate`; commit=WORKTREE]
+[source: https://github.com/disconcision/fructure/blob/master/src/layout/draw-fruct.rkt `render-menu`, which sizes a popout from the width and height of its laid-out contents; commit=WORKTREE]
+[source: https://www.w3.org/TR/css-multicol-1/#pseudo-algorithm; commit=WORKTREE]
+[measured: 80924 form pairs over 213 corpus programs stay in two consecutive turns and 0 of them move, and 0 forms fall outside the box they name; command=ai-tmp/stage_all.py; fixture=PeTTa examples; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_blocks_stage.py tests/test_graph_parity.py tests/test_raster.py tests/test_editor_page.py; commit=WORKTREE]
 """
 
 from __future__ import annotations
@@ -14,12 +30,29 @@ from __future__ import annotations
 import html
 import math
 import re
-from dataclasses import dataclass, field
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from typing import Any, Literal
 
 from metta import Atom, Expression, Variable
 
-from .color import atom_role, display_glyph, lerp_color
+from .color import atom_role, display_glyph
+from .field import (
+    FORM_GAP,
+    REGION_LABEL,
+    MAX_ZOOM,
+    MIN_SCALE,
+    REGION_MIN,
+    REGION_PAD,
+    STAGE_HEIGHT,
+    STAGE_WIDTH,
+    Region,
+    _box,
+    _magnified,
+    hugged,
+)
+from .layout import shorten, text_units
+from .model import heads
 
 FONT = "Iosevka, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
 _IF_LIKE = frozenset(("if", "and", "or"))
@@ -42,6 +75,9 @@ _COND_LIKE = frozenset(
     )
 )
 _NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
+#: Every number in an SVG path string, for blending two paths that share their
+#: command structure.
+_PATH_NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
 _PULL = 0.39
 
 
@@ -68,75 +104,6 @@ class BlockSettings:
     hole_text: str = "#1b1d23"
     selected_color: str = "#f2cc60"
     selected_atom_color: str = "#1b1d23"
-
-
-@dataclass(frozen=True)
-class BlockMotion:
-    """Orthogonal transition policy for nested block geometry."""
-
-    axis_order: Literal["horizontal-first", "vertical-first"] = "horizontal-first"
-    axis_split: float = 0.5
-    content_exit_end: float = 0.25
-    content_enter_start: float = 0.75
-    topology_exit_end: float = 0.5
-    topology_enter_start: float = 0.5
-
-    def __post_init__(self) -> None:
-        if self.axis_order not in ("horizontal-first", "vertical-first"):
-            raise ValueError(
-                "axis_order must be 'horizontal-first' or 'vertical-first', got "
-                f"{self.axis_order!r}"
-            )
-        if (
-            isinstance(self.axis_split, bool)
-            or not isinstance(self.axis_split, (int, float))
-            or not math.isfinite(self.axis_split)
-            or not 0 < self.axis_split < 1
-        ):
-            raise ValueError("axis_split must be a finite number between 0 and 1")
-        for name in (
-            "content_exit_end",
-            "content_enter_start",
-            "topology_exit_end",
-            "topology_enter_start",
-        ):
-            value = getattr(self, name)
-            if (
-                isinstance(value, bool)
-                or not isinstance(value, (int, float))
-                or not math.isfinite(value)
-                or not 0 < value < 1
-            ):
-                raise ValueError(f"{name} must be a finite number between 0 and 1")
-        if self.content_exit_end > self.content_enter_start:
-            raise ValueError(
-                "content_exit_end must not exceed content_enter_start"
-            )
-        if self.topology_exit_end > self.topology_enter_start:
-            raise ValueError(
-                "topology_exit_end must not exceed topology_enter_start"
-            )
-
-    def to_json(self) -> dict[str, str | float]:
-        return {
-            "axisOrder": self.axis_order,
-            "axisSplit": self.axis_split,
-            "contentExitEnd": self.content_exit_end,
-            "contentEnterStart": self.content_enter_start,
-            "topologyExitEnd": self.topology_exit_end,
-            "topologyEnterStart": self.topology_enter_start,
-        }
-
-
-DEFAULT_BLOCK_MOTION = BlockMotion()
-
-
-def require_block_motion(value: Any) -> BlockMotion:
-    if not isinstance(value, BlockMotion):
-        raise TypeError(
-            f"block_motion must be a BlockMotion, got {type(value).__name__}"
-        )
-    return value
 
 
 SITE_SETTINGS = BlockSettings()
@@ -168,7 +135,7 @@ class ProfileRow:
 @dataclass
 class BlockBox:
     kind: Literal["atom", "hole", "expr"]
-    path: tuple[int, ...]
+    path: tuple[int | str, ...]
     x: float
     y: float
     w: float
@@ -184,6 +151,12 @@ class BlockBox:
     right_profile: list[ProfileRow] = field(default_factory=list)
     left_profile: list[ProfileRow] = field(default_factory=list)
     role: str = ""
+    #: How far this block's geometry was scaled from the settings it is drawn
+    #: with. The box tree is exactly similar under scaling -- every length in
+    #: `_build` comes from `unit_width`, `unit_height` or a profile made of
+    #: them -- so the corner radius and the type size are the only two things a
+    #: scaled tree still has to be told.
+    scale: float = 1.0
 
 
 @dataclass
@@ -267,24 +240,37 @@ def _layout_row(
 
 
 def _build(
-    atom: Atom, depth: int, path: tuple[int, ...], is_head: bool, s: BlockSettings
+    atom: Atom,
+    depth: int,
+    path: tuple[int | str, ...],
+    is_head: bool,
+    s: BlockSettings,
 ) -> BlockBox:
     unit = s.unit_width
     if isinstance(atom, Variable):
-        text = str(atom)
+        # Cut to the same limit as a graph node, so a block is never wider than
+        # its text can be read at and the two views agree on what they show.
+        text = shorten(str(atom))
         return BlockBox(
-            "hole", path, 0, 0, len(text) * unit + unit, s.unit_height, depth, text=text
+            "hole",
+            path,
+            0,
+            0,
+            text_units(text) * unit + unit,
+            s.unit_height,
+            depth,
+            text=text,
         )
     if not isinstance(atom, Expression):
         source = str(atom)
-        text = display_glyph(source)
+        text = shorten(display_glyph(source))
         role = atom_role(atom)
         return BlockBox(
             "atom",
             path,
             0,
             0,
-            len(text.encode("utf-16-le", errors="surrogatepass")) / 2 * unit,
+            text_units(text) * unit,
             s.unit_height,
             depth,
             text=text,
@@ -308,7 +294,7 @@ def _build(
             right_profile=[ProfileRow(width, s.unit_height)],
             left_profile=[ProfileRow(0, s.unit_height)],
         )
-    headed = len(items) >= 2 and not isinstance(items[0], Expression)
+    headed = len(items) >= 2 and heads(items[0])
     children = [
         _build(
             child,
@@ -391,17 +377,478 @@ def _place(box: BlockBox, origin_x: float, origin_y: float) -> None:
 
 
 def place_program(
-    atoms: list[Atom], s: BlockSettings = SITE_SETTINGS
+    atoms: list[Atom],
+    s: BlockSettings = SITE_SETTINGS,
+    keys: Sequence[str] | None = None,
 ) -> list[BlockBox]:
+    """Lay a program out top to bottom, one block per form.
+
+    ``keys`` names each form with something that survives the turn -- the
+    program slot the animation already uses. Without it a form is named by its
+    POSITION, and a position is not an identity: a program whose stored data
+    comes and goes renumbers everything below it, so a block that did not
+    change is seen as a different block and crosses over to itself. In
+    `ch01/01-hello.metta` the stored `(the-answer 42)` appears between two
+    turns and pushes `(+ 2 (* 2 20))` from index 0 to index 1; both then
+    animate although neither was reduced.
+    """
     boxes: list[BlockBox] = []
     cursor = 0.0
+    if keys is not None and len(keys) != len(atoms):
+        # Falling back to positions here would put the identity bug back
+        # silently, on exactly the frames whose slots went missing.
+        raise ValueError(
+            f"place_program was given {len(keys)} keys for {len(atoms)} forms"
+        )
     for index, atom in enumerate(atoms):
-        box = _build(atom, 0, (index,), False, s)
+        box = _build(atom, 0, (keys[index] if keys else index,), False, s)
         _place(box, 0, cursor)
         boxes.append(box)
         cursor += box.h + s.unit_height
     return boxes
 
+
+@dataclass(frozen=True)
+class StagedFrame:
+    """One turn's blocks, and the boxes drawn round them."""
+
+    #: The top-level blocks on screen this turn, positioned and scaled.
+    boxes: list[BlockBox]
+    #: The cell each of ``boxes`` is, in the same order.
+    cells: tuple[str, ...]
+    #: Space and hyperpose rectangles, in the shape a renderer draws.
+    regions: list[dict[str, object]]
+
+
+@dataclass(frozen=True)
+class Staging:
+    """A whole run's blocks, laid out once."""
+
+    frames: list[StagedFrame]
+    #: The stage every frame is drawn on: x, y, width, height. Held for the
+    #: whole run, so the picture neither swells nor shrinks as calls come and
+    #: go, and the SAME stage the graph lane uses, so the furniture drawn on
+    #: it -- the answer belt, a region's label, the collapse rule -- is the
+    #: size it was designed at in both lanes.
+    stage: tuple[float, float, float, float]
+    #: How far the drawing was scaled to fit that stage.
+    scale: float
+
+
+def _along(sizes: Sequence[float], gap: float) -> tuple[list[float], float]:
+    """Offsets down a line of items, and the length the line takes.
+
+    One function for both the measuring pass and the placing pass, because the
+    two have to agree exactly: a sizing rule and a placing rule written apart
+    drift by one gap and the last item hangs out of its box.
+    """
+    offsets: list[float] = []
+    cursor = 0.0
+    for size in sizes:
+        offsets.append(cursor)
+        cursor += size + gap
+    return offsets, max(0.0, cursor - gap)
+
+
+def _room(
+    cell: str | None,
+    child: Region | None,
+    reserved: Mapping[str, tuple[float, float]],
+    pack: Any,
+) -> list[tuple[float, float]]:
+    """The sizes one slot has to hold: a form, a box inside it, or both."""
+    sizes = []
+    if cell is not None:
+        sizes.append(reserved[cell])
+    if child is not None:
+        sizes.append(pack(child)[2:])
+    return sizes or [(0.0, 0.0)]
+
+def _flow(
+    items: Sequence[tuple[float, float]], gap: float, aspect: float
+) -> tuple[list[tuple[float, float]], float, float]:
+    """Flow items down columns, using as many columns as the shape wants.
+
+    One column of forty forms is a strip forty rows tall, and fitting that to
+    a canvas leaves the type too small to read. Newspapers, and CSS
+    multi-column layout after them, answer this by flowing the same ordered
+    content into as many columns as the space wants and filling each to a
+    target height: reading order is preserved -- down a column, then on to the
+    next -- and the block of text comes out the shape of the page.
+    [source: https://www.w3.org/TR/css-multicol-1/#pseudo-algorithm]
+
+    The column count is chosen for the ASPECT the result comes out at, so the
+    drawing matches the canvas it is drawn on rather than a fixed number of
+    columns that is wrong for most programs.
+    """
+    if not items:
+        return [], 0.0, 0.0
+    best: tuple[float, int] | None = None
+    for count in range(1, len(items) + 1):
+        _spots, width, height = _into_columns(items, gap, count)
+        penalty = abs(math.log((width / height) / aspect)) if height else 0.0
+        if best is None or penalty < best[0] - 1e-9:
+            best = (penalty, count)
+    return _into_columns(items, gap, (best or (0.0, 1))[1])
+
+
+def _into_columns(
+    items: Sequence[tuple[float, float]], gap: float, count: int
+) -> tuple[list[tuple[float, float]], float, float]:
+    """Fill `count` columns in order, each to its share of the total height."""
+    total = sum(height for _w, height in items) + gap * max(0, len(items) - 1)
+    target = total / count
+    spots: list[tuple[float, float]] = []
+    column, x, y, tallest, widest = 0, 0.0, 0.0, 0.0, 0.0
+    for width, height in items:
+        if y > 0 and y + height > target and column < count - 1:
+            column += 1
+            x += widest + gap
+            widest, y = 0.0, 0.0
+        spots.append((x, y))
+        widest = max(widest, width)
+        y += height + gap
+        tallest = max(tallest, y - gap)
+    return spots, x + widest, tallest
+
+def _slot_order(cell: str, first_seen: Mapping[str, int]) -> tuple[int, int, str]:
+    """The order forms are stacked in: the program's own order.
+
+    A file is read top to bottom, and its stored atoms are the space its calls
+    run in, so they come first and the calls follow in source order. `h{n}` is
+    a call at source position n; everything else is a stored atom, ordered by
+    when the run first showed it, which is the space's own order.
+    """
+    slot, _, branch = cell.partition("~")
+    if slot.startswith("h") and slot[1:].isdigit():
+        return (1, int(slot[1:]), branch)
+    return (0, first_seen.get(cell, 0), cell)
+
+
+def stage_program(
+    turns: Sequence[Sequence[tuple[str, Atom]]],
+    places: Sequence[Mapping[str, str]],
+    regions: Sequence[Region],
+    *,
+    width: float = STAGE_WIDTH,
+    height: float = STAGE_HEIGHT,
+    min_scale: float | None = None,
+    max_growth: float | None = None,
+    s: BlockSettings = SITE_SETTINGS,
+) -> Staging:
+    """Lay a whole run's blocks out ONCE, inside the boxes they belong to.
+
+    Three things follow from doing it once rather than per turn, and all three
+    are things the per-turn stacker got wrong:
+
+    *   A form keeps its place. Every cell the run will ever show is given a
+        row up front, at the largest that cell ever gets, so a form that was
+        not touched does not move when one appears above it or a neighbour
+        grows. `ch01/01-hello.metta` stores `(the-answer 42)` between its two
+        calls; it joins the frontier partway through, and under the per-turn
+        stacker it took row 0 and pushed `(+ 2 (* 2 20))` down although
+        nothing had reduced it. This is the rule a side-by-side diff uses for
+        exactly the same reason: pad the side that has nothing, so the lines
+        that did not change stay level.
+    *   A form keeps its SIZE. One scale is decided from the whole run, so the
+        drawing does not swell and shrink as calls come and go.
+    *   A space is a box, and a hyperpose is a box inside it. The boxes are
+        content-sized, in Fructure's idiom: a container is what it holds plus
+        its padding, rather than a share of the stage.
+        [source: https://github.com/disconcision/fructure/blob/master/src/layout/draw-fruct.rkt
+         `render-menu`, which sizes a popout from `image-width`/`image-height`
+         of its laid-out contents]
+
+    ``turns`` is what is on screen each turn, as (cell, atom). ``places`` says
+    which box each cell is in, and ``regions`` is the tree of those boxes; both
+    come from `anim.program_regions` so that the two lanes cannot disagree
+    about them.
+    """
+    if len(turns) != len(places):
+        raise ValueError(
+            f"stage_program was given {len(turns)} turns and {len(places)} placements"
+        )
+    for index, (turn, mapping) in enumerate(zip(turns, places, strict=True)):
+        # Every form on screen has to be in a box. A form whose placement went
+        # missing would otherwise be found by `spots[cell]` further down, and a
+        # bare KeyError names the cell without saying what is wrong with it.
+        homeless = [cell for cell, _atom in turn if cell not in mapping]
+        if homeless:
+            raise ValueError(
+                f"turn {index} shows {homeless} with no region to draw them in"
+            )
+
+    # Every cell at the largest it ever gets, per axis. Per axis rather than by
+    # area, because a row has to hold the widest AND the tallest the cell ever
+    # is; reserving the biggest single frame lets a wider-but-shorter frame
+    # hang out of the row.
+    reserved: dict[str, tuple[float, float]] = {}
+    first_seen: dict[str, int] = {}
+    for turn in turns:
+        for cell, atom in turn:
+            first_seen.setdefault(cell, len(first_seen))
+            box = _build(atom, 0, (cell,), False, s)
+            was = reserved.get(cell)
+            reserved[cell] = (
+                (box.w, box.h)
+                if was is None
+                else (max(was[0], box.w), max(was[1], box.h))
+            )
+
+    known = {region.key: region for root in regions for region in root.walk()}
+    members: dict[str, list[str]] = {key: [] for key in known}
+    # Driven by what is SHOWN rather than by the placement table, so a
+    # placement naming a cell no turn ever draws reserves no room and is not
+    # looked for among the measured forms.
+    for turn, mapping in zip(turns, places, strict=True):
+        for cell, _atom in turn:
+            region = mapping[cell]
+            if region not in members:
+                raise ValueError(
+                    f"cell {cell!r} names region {region!r}, which is not declared"
+                )
+            if cell not in members[region]:
+                members[region].append(cell)
+    for cells in members.values():
+        cells.sort(key=lambda cell: _slot_order(cell, first_seen))
+
+    packed: dict[
+        str,
+        tuple[
+            list[tuple[str | None, Region | None]],
+            list[tuple[float, float]],
+            float,
+            float,
+        ],
+    ] = {}
+
+    def pack(
+        region: Region,
+    ) -> tuple[
+        list[tuple[str | None, Region | None]],
+        list[tuple[float, float]],
+        float,
+        float,
+    ]:
+        """What this box holds, where each of them goes, and how big it is.
+
+        A call and the branches it becomes SHARE one slot. They are the same
+        thing at two moments -- the call is on screen before the fan and gone
+        after it -- so giving the call a row and its fan another reserves the
+        same content twice, and the fan then opens somewhere the call never
+        was. The graph lane allocates them together for the same reason.
+
+        One function answers both "how big" and "where", because a sizing rule
+        and a placing rule written apart drift and the last item hangs out.
+        """
+        if region.key in packed:
+            return packed[region.key]
+        by_call = {child.key.partition(":")[2]: child for child in region.children}
+        taken = {
+            by_call[cell].key for cell in members[region.key] if cell in by_call
+        }
+        slots: list[tuple[str | None, Region | None]] = [
+            (cell, by_call.get(cell)) for cell in members[region.key]
+        ]
+        slots += [
+            (None, child) for child in region.children if child.key not in taken
+        ]
+        items = [
+            (
+                max(size[0] for size in _room(cell, child, reserved, pack)),
+                max(size[1] for size in _room(cell, child, reserved, pack)),
+            )
+            for cell, child in slots
+        ]
+        if region.split:
+            # Branches run AT THE SAME TIME, so they are laid side by side in
+            # one row. A column would say they took turns, which is the one
+            # thing about a hyperpose a drawing has to get right.
+            offsets, content_w = _along([w for w, _h in items], FORM_GAP)
+            spread = (
+                [(offset, 0.0) for offset in offsets],
+                content_w,
+                max((h for _w, h in items), default=0.0),
+            )
+        else:
+            spread = _flow(items, FORM_GAP, STAGE_WIDTH / STAGE_HEIGHT)
+        packed[region.key] = (
+            slots,
+            spread[0],
+            max(REGION_MIN, spread[1] + 2 * REGION_PAD),
+            max(REGION_MIN, spread[2] + 2 * REGION_PAD + REGION_LABEL),
+        )
+        return packed[region.key]
+
+    live = [root for root in regions if any(members[r.key] for r in root.walk())]
+    if not live:
+        return Staging(
+            [StagedFrame([], (), []) for _turn in turns],
+            (0.0, 0.0, width, height),
+            1.0,
+        )
+
+    spots: dict[str, tuple[float, float]] = {}
+    rects: dict[str, tuple[float, float, float, float]] = {}
+
+    def place(region: Region, x: float, y: float) -> None:
+        slots, offsets, across, down = pack(region)
+        rects[region.key] = (x, y, x + across, y + down)
+        left = x + REGION_PAD
+        top = y + REGION_PAD + REGION_LABEL
+        for (cell, child), (dx, dy) in zip(slots, offsets, strict=True):
+            if cell is not None:
+                spots[cell] = (left + dx, top + dy)
+            if child is not None:
+                place(child, left + dx, top + dy)
+
+    # Spaces are peers, so they flow the same way their contents do rather than
+    # being forced into one line: three spaces side by side on a wide canvas is
+    # three narrow strips.
+    roots = [pack(root)[2:] for root in live]
+    columns, stage_w, stage_h = _flow(roots, FORM_GAP, STAGE_WIDTH / STAGE_HEIGHT)
+    for root, (x, y) in zip(live, columns, strict=True):
+        place(root, x, y)
+
+    # The drawing is fitted to the stage, and if that would draw it under the
+    # floor the STAGE grows instead, which is what every graph editor does at
+    # its minimum zoom: the view is a window onto a drawing that may be larger
+    # than it. One scale for the whole run and the whole picture, so nothing
+    # resizes between turns and the two lanes' type stays in step.
+    floor = MIN_SCALE if min_scale is None else min_scale
+    fit = min(width / stage_w, height / stage_h)
+    growth = _magnified({"blocks": fit}, min_scale, max_growth)
+    # Never blown up past `MAX_ZOOM`, so a program of two short forms does not
+    # fill the canvas with them; the graph lane caps a form the same way. The
+    # cap can never sit under the floor, or asking for large type would ask for
+    # a larger stage and then refuse to use it.
+    scale = min(fit * growth, max(MAX_ZOOM, floor))
+    stage = (0.0, 0.0, width * growth, height * growth)
+    origin_x = (stage[2] - stage_w * scale) / 2
+    origin_y = (stage[3] - stage_h * scale) / 2
+    drawn = _resized(s, scale)
+
+    staged: list[StagedFrame] = []
+    for turn, mapping in zip(turns, places, strict=True):
+        shown = sorted(turn, key=lambda item: _slot_order(item[0], first_seen))
+        boxes: list[BlockBox] = []
+        for cell, atom in shown:
+            box = _build(atom, 0, (cell,), False, drawn)
+            _at_scale(box, scale)
+            _place(
+                box,
+                origin_x + spots[cell][0] * scale,
+                origin_y + spots[cell][1] * scale,
+            )
+            boxes.append(box)
+        # A box is drawn only in the turns something is inside it. A hyperpose
+        # box therefore appears when the call fans and goes when it collects,
+        # which is what the renderer fades in and out.
+        here = {mapping[cell] for cell, _atom in turn if cell in mapping}
+        shows = [
+            key
+            for key in sorted(rects)
+            if key in here or any(inner.key in here for inner in known[key].walk())
+        ]
+        # Every box drawn round what it HOLDS this turn, innermost first so a
+        # box that holds another holds it at the size it ended up rather than
+        # at the room it was allocated. The whole run is laid out once, so most
+        # turns use only part of the room, and a box drawn at its allocation is
+        # mostly empty. In DESIGN units, because `_box` insets a region's
+        # border by a fixed padding and `_scaled_box` scales the result.
+        rooms = {key: rects[key] for key in shows}
+        inside: dict[str, list[tuple[float, float, float, float]]] = {
+            key: [] for key in shows
+        }
+        for cell, box in zip((cell for cell, _atom in shown), boxes, strict=True):
+            key = mapping.get(cell)
+            if key in inside:
+                inside[key].append(
+                    (
+                        (box.x - origin_x) / scale,
+                        (box.y - origin_y) / scale,
+                        (box.x + box.w - origin_x) / scale,
+                        (box.y + box.h - origin_y) / scale,
+                    )
+                )
+        for key in sorted(
+            shows,
+            key=lambda name: (rooms[name][2] - rooms[name][0])
+            * (rooms[name][3] - rooms[name][1]),
+        ):
+            rooms[key] = hugged(
+                rooms[key],
+                [
+                    *inside[key],
+                    *(
+                        rooms[inner.key]
+                        for inner in known[key].walk()
+                        if inner.key != key and inner.key in rooms
+                    ),
+                ],
+                REGION_PAD,
+                REGION_LABEL,
+            )
+        drawn_regions = [
+            _scaled_box(
+                _box(key, rooms[key], known[key].label, known[key].style),
+                scale,
+                origin_x,
+                origin_y,
+            )
+            for key in shows
+        ]
+        staged.append(
+            StagedFrame(boxes, tuple(cell for cell, _atom in shown), drawn_regions)
+        )
+    return Staging(staged, stage, scale)
+
+
+def _scaled_box(
+    record: dict[str, object], scale: float, origin_x: float, origin_y: float
+) -> dict[str, object]:
+    """One region record, moved onto the stage the drawing is scaled to.
+
+    The whole layout is solved in design units and scaled at the end, so a
+    region's border has to be scaled with it. Handing `_box` a rect that was
+    already scaled inset the border by a FIXED `REGION_PAD / 2` while the
+    contents were inset by `REGION_PAD * scale`, so below scale 0.5 the border
+    passed inside its own contents: 1172 forms over 5 corpus programs were
+    drawn outside the box that held them [measured 2026-09-02,
+    ai-tmp/stage_all.py].
+    """
+    return {
+        **record,
+        "x": origin_x + float(record["x"]) * scale,
+        "y": origin_y + float(record["y"]) * scale,
+        "width": float(record["width"]) * scale,
+        "height": float(record["height"]) * scale,
+    }
+
+
+def _resized(s: BlockSettings, scale: float) -> BlockSettings:
+    """The same settings at another size.
+
+    Every length `_build` uses comes from `unit_width`, `unit_height` or a
+    profile made of them, and `cutoff` counts characters rather than units, so
+    scaling these five fields scales the whole box tree exactly and decides
+    every stacking question the same way.
+    """
+    return replace(
+        s,
+        unit_width=s.unit_width * scale,
+        unit_height=s.unit_height * scale,
+        font_size=s.font_size * scale,
+        radius=s.radius * scale,
+        radius_adj=s.radius_adj * scale,
+    )
+
+
+def _at_scale(box: BlockBox, scale: float) -> None:
+    """Record the scale a whole box tree was built at."""
+    box.scale = scale
+    for child in box.children:
+        _at_scale(child, scale)
 
 def _fmt(value: float) -> str:
     rounded = round(value, 2)
@@ -542,8 +989,26 @@ def rounded_backing_path(box: BlockBox, radius: float) -> str:
     return _path(points)
 
 
-def _path_key(path: tuple[int, ...]) -> str:
-    return "[" + ",".join(str(item) for item in path) + "]"
+def _path_key(path: tuple[int | str, ...]) -> str:
+    return "[" + ",".join(_escaped(item) for item in path) + "]"
+
+
+def _escaped(part: object) -> str:
+    """One path component, safe to join with commas.
+
+    The root component names a program slot, and a slot names a stored atom by
+    its own text: `s1:(f a, b)` holds the separator the path is joined with.
+    Replacing the comma with a semicolon, which is what this did, is not
+    injective -- `(f a, b)` and `(f a; b)` become one key and therefore one
+    block. Percent-encoding is, and it is the encoding every reader of these
+    keys already knows.
+    """
+    return str(part).replace("%", "%25").replace(",", "%2C")
+
+
+def _unescaped(part: str) -> str:
+    """The inverse of `_escaped`."""
+    return part.replace("%2C", ",").replace("%25", "%")
 
 
 def boxes_to_primitives(
@@ -553,11 +1018,13 @@ def boxes_to_primitives(
 
     def draw(box: BlockBox) -> None:
         key = _path_key(box.path)
+        radius = s.radius * box.scale
+        font = s.font_size * box.scale
         if box.kind == "expr":
             path = (
-                rounded_rect_path(box.w, box.h, s.radius)
+                rounded_rect_path(box.w, box.h, radius)
                 if box.orient == "h"
-                else rounded_backing_path(box, s.radius)
+                else rounded_backing_path(box, radius)
             )
             primitives.append(
                 Primitive(
@@ -580,14 +1047,14 @@ def boxes_to_primitives(
                         y=box.y + box.h / 2,
                         text="()",
                         fill=s.identifier_color,
-                        size=s.font_size,
+                        size=font,
                     )
                 )
             for child in box.children:
                 draw(child)
             return
         if box.kind == "hole":
-            height = s.font_size + 6
+            height = font + 6 * box.scale
             y = box.y + (box.h - height) / 2
             primitives.append(
                 Primitive(
@@ -609,34 +1076,8 @@ def boxes_to_primitives(
                     y=box.y + box.h / 2,
                     text=box.text,
                     fill=s.hole_text,
-                    size=s.font_size,
+                    size=font,
                     weight=True,
-                )
-            )
-            return
-        if box.role == "join":
-            bar_height = 8
-            primitives.append(
-                Primitive(
-                    "path",
-                    f"b:{key}",
-                    path=rounded_rect_path(box.w, bar_height, 2),
-                    tx=box.x,
-                    ty=box.y + (box.h - bar_height) / 2,
-                    fill=box.color,
-                    stroke="none",
-                    data_path=key,
-                )
-            )
-            primitives.append(
-                Primitive(
-                    "text",
-                    f"t:{key}",
-                    x=box.x + box.w / 2,
-                    y=box.y + box.h / 2,
-                    text=box.text,
-                    fill="#0d1117",
-                    size=9,
                 )
             )
             return
@@ -653,7 +1094,7 @@ def boxes_to_primitives(
                 y=box.y + box.h / 2,
                 text=box.text,
                 fill=box.color,
-                size=s.font_size,
+                size=font,
             )
         )
 
@@ -720,13 +1161,30 @@ def frame_svg(
     height: int,
     background: str,
     *,
+    underlay: str = "",
     overlay: str = "",
+    furniture: str = "",
+    camera: tuple[float, float, float] | None = None,
 ) -> str:
+    """One frame, optionally seen through a camera.
+
+    ``camera`` is `(scale, panX, panY)` and frames the boxes, their containers
+    and the transfer tokens together, because those are the drawing. Anything
+    passed as ``furniture`` is drawn OUTSIDE it and holds still, the way a
+    status bar does; the answer belt is the only thing that is.
+    """
     x, y, view_width, view_height = viewbox
+    scene = f"{underlay}{_primitive_svg(primitives)}{overlay}"
+    if camera is not None:
+        scale, pan_x, pan_y = camera
+        scene = (
+            f'<g transform="translate({_fmt(pan_x)} {_fmt(pan_y)}) '
+            f'scale({_fmt(scale)})">{scene}</g>'
+        )
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="{_fmt(x)} {_fmt(y)} {_fmt(view_width)} {_fmt(view_height)}">'
         f'<rect x="{_fmt(x)}" y="{_fmt(y)}" width="{_fmt(view_width)}" height="{_fmt(view_height)}" fill="{background}"/>'
-        f"{_primitive_svg(primitives)}{overlay}</svg>"
+        f"{scene}{furniture}</svg>"
     )
 
 
@@ -745,448 +1203,89 @@ def _lerp(first: float, second: float, amount: float) -> float:
     return first + (second - first) * amount
 
 
-def _split_cubic(
-    points: list[tuple[float, float]], amount: float
-) -> tuple[list[tuple[float, float]], list[tuple[float, float]]]:
-    levels = [points]
-    while len(levels[-1]) > 1:
-        levels.append(
-            [
-                (
-                    _lerp(first[0], second[0], amount),
-                    _lerp(first[1], second[1], amount),
-                )
-                for first, second in zip(levels[-1], levels[-1][1:])
-            ]
-        )
-    return (
-        [level[0] for level in levels],
-        [level[-1] for level in reversed(levels)],
-    )
+def _structural_path(key: str) -> tuple[int | str, ...] | None:
+    """The path a block key names, component by component.
 
-
-def _split_cubic_count(
-    points: list[tuple[float, float]], count: int
-) -> list[list[tuple[float, float]]]:
-    remaining = points
-    output = []
-    for index in range(count - 1):
-        left, remaining = _split_cubic(remaining, 1 / (count - index))
-        output.append(left)
-    output.append(remaining)
-    return output
-
-
-def _cubic_path(
-    path: str,
-) -> tuple[tuple[float, float], list[list[tuple[float, float]]]]:
-    values = [float(value) for value in _NUMBER.findall(path)]
-    if len(values) < 8 or (len(values) - 2) % 6:
-        raise ValueError(
-            f"block path must contain M followed by cubic segments: {path}"
-        )
-    start = (values[0], values[1])
-    segments = []
-    previous = start
-    for offset in range(2, len(values), 6):
-        segment = [
-            previous,
-            (values[offset], values[offset + 1]),
-            (values[offset + 2], values[offset + 3]),
-            (values[offset + 4], values[offset + 5]),
-        ]
-        segments.append(segment)
-        previous = segment[-1]
-    return start, segments
-
-
-def _extend_cubics(
-    segments: list[list[tuple[float, float]]], count: int
-) -> list[list[tuple[float, float]]]:
-    if len(segments) == count:
-        return segments
-    distribution = [0] * len(segments)
-    ratio = len(segments) / count
-    for index in range(count):
-        distribution[min(len(segments) - 1, math.floor(ratio * index))] += 1
-    return [
-        split
-        for segment, segment_count in zip(segments, distribution, strict=True)
-        for split in _split_cubic_count(segment, segment_count)
-    ]
-
-
-def _reverse_cubics(
-    segments: list[list[tuple[float, float]]],
-) -> list[list[tuple[float, float]]]:
-    """Reverse one closed contour while preserving each cubic's geometry."""
-    return [
-        [segment[3], segment[2], segment[1], segment[0]]
-        for segment in reversed(segments)
-    ]
-
-
-def _normalized_starts(
-    segments: list[list[tuple[float, float]]],
-) -> list[tuple[float, float]]:
-    points = [segment[0] for segment in segments]
-    minimum_x = min(point[0] for point in points)
-    maximum_x = max(point[0] for point in points)
-    minimum_y = min(point[1] for point in points)
-    maximum_y = max(point[1] for point in points)
-    width = max(1e-9, maximum_x - minimum_x)
-    height = max(1e-9, maximum_y - minimum_y)
-    return [
-        ((point[0] - minimum_x) / width, (point[1] - minimum_y) / height)
-        for point in points
-    ]
-
-
-def _align_closed_cubics(
-    first: list[list[tuple[float, float]]],
-    second: list[list[tuple[float, float]]],
-) -> list[list[tuple[float, float]]]:
-    """Choose the winding and cyclic origin with least normalized travel."""
-    first_points = _normalized_starts(first)
-    best: list[list[tuple[float, float]]] | None = None
-    best_score = math.inf
-    for reversed_winding, winding in (
-        (False, second),
-        (True, _reverse_cubics(second)),
-    ):
-        for offset in range(len(winding)):
-            candidate = winding[offset:] + winding[:offset]
-            candidate_points = _normalized_starts(candidate)
-            score = sum(
-                (source[0] - target[0]) ** 2 + (source[1] - target[1]) ** 2
-                for source, target in zip(first_points, candidate_points, strict=True)
-            )
-            # Equal-cost contours retain their original winding and origin.
-            score += (1e-12 if reversed_winding else 0) + offset * 1e-15
-            if score < best_score:
-                best = candidate
-                best_score = score
-    assert best is not None
-    return best
-
-
-def _cubics_path(segments: list[list[tuple[float, float]]]) -> str:
-    start = segments[0][0]
-    output = [f"M {_fmt(start[0])} {_fmt(start[1])}"]
-    for segment in segments:
-        output.append(
-            " C "
-            + " ".join(
-                _fmt(value) for point in segment[1:] for value in point
-            )
-        )
-    return "".join(output) + " Z"
-
-
-def _absolute_cubics(primitive: Primitive) -> list[list[tuple[float, float]]]:
-    _start, segments = _cubic_path(primitive.path)
-    return [
-        [(point[0] + primitive.tx, point[1] + primitive.ty) for point in segment]
-        for segment in segments
-    ]
-
-
-def _cubic_bounds(
-    segments: list[list[tuple[float, float]]],
-) -> tuple[float, float, float, float]:
-    points = [point for segment in segments for point in segment]
-    minimum_x = min(point[0] for point in points)
-    maximum_x = max(point[0] for point in points)
-    minimum_y = min(point[1] for point in points)
-    maximum_y = max(point[1] for point in points)
-    return minimum_x, minimum_y, maximum_x - minimum_x, maximum_y - minimum_y
-
-
-def _bridge_cubics(
-    segments: list[list[tuple[float, float]]],
-    source_bounds: tuple[float, float, float, float],
-    bridge_bounds: tuple[float, float, float, float],
-    x_amount: float,
-    y_amount: float,
-    *,
-    entering: bool,
-) -> list[list[tuple[float, float]]]:
-    source_x, source_y, source_width, source_height = source_bounds
-    bridge_x, bridge_y, bridge_width, bridge_height = bridge_bounds
-    output = []
-    for segment in segments:
-        transformed = []
-        for point_x, point_y in segment:
-            unit_x = (point_x - source_x) / max(source_width, 1e-9)
-            unit_y = (point_y - source_y) / max(source_height, 1e-9)
-            bridge_point_x = bridge_x + unit_x * bridge_width
-            bridge_point_y = bridge_y + unit_y * bridge_height
-            if entering:
-                transformed.append(
-                    (
-                        _lerp(bridge_point_x, point_x, x_amount),
-                        _lerp(bridge_point_y, point_y, y_amount),
-                    )
-                )
-            else:
-                transformed.append(
-                    (
-                        _lerp(point_x, bridge_point_x, x_amount),
-                        _lerp(point_y, bridge_point_y, y_amount),
-                    )
-                )
-        output.append(transformed)
-    return output
-
-
-def _axis_amounts(amount: float, motion: BlockMotion) -> tuple[float, float]:
-    """Return independently eased x/y progress for an orthogonal route."""
-    first = ease(min(1.0, amount / motion.axis_split))
-    second = ease(max(0.0, (amount - motion.axis_split) / (1 - motion.axis_split)))
-    return (
-        (first, second) if motion.axis_order == "horizontal-first" else (second, first)
-    )
-
-
-def _content_amounts(amount: float, motion: BlockMotion) -> tuple[float, float]:
-    """Return disjoint exit and enter progress for structural descendants."""
-    return (
-        min(1.0, amount / motion.content_exit_end),
-        max(
-            0.0,
-            (amount - motion.content_enter_start)
-            / (1 - motion.content_enter_start),
-        ),
-    )
-
-
-def _topology_handoff(
-    old: Primitive,
-    new: Primitive,
-    amount: float,
-    motion: BlockMotion,
-) -> Primitive:
-    """Switch contour topology inside one non-collapsing semantic container."""
-    old_segments = _absolute_cubics(old)
-    new_segments = _absolute_cubics(new)
-    old_bounds = _cubic_bounds(old_segments)
-    new_bounds = _cubic_bounds(new_segments)
-    bridge_amount = (motion.topology_exit_end + motion.topology_enter_start) / 2
-    bridge_bounds = (
-        _lerp(old_bounds[0], new_bounds[0], bridge_amount),
-        _lerp(old_bounds[1], new_bounds[1], bridge_amount),
-        _lerp(old_bounds[2], new_bounds[2], bridge_amount),
-        _lerp(old_bounds[3], new_bounds[3], bridge_amount),
-    )
-    if amount <= motion.topology_exit_end:
-        progress = amount / motion.topology_exit_end
-        x_amount, y_amount = _axis_amounts(progress, motion)
-        segments = _bridge_cubics(
-            old_segments,
-            old_bounds,
-            bridge_bounds,
-            x_amount,
-            y_amount,
-            entering=False,
-        )
-    elif amount < motion.topology_enter_start:
-        segments = _bridge_cubics(
-            old_segments,
-            old_bounds,
-            bridge_bounds,
-            1,
-            1,
-            entering=False,
-        )
-    else:
-        progress = (amount - motion.topology_enter_start) / (
-            1 - motion.topology_enter_start
-        )
-        x_amount, y_amount = _axis_amounts(progress, motion)
-        segments = _bridge_cubics(
-            new_segments,
-            new_bounds,
-            bridge_bounds,
-            x_amount,
-            y_amount,
-            entering=True,
-        )
-    return Primitive(
-        **{
-            **new.__dict__,
-            "path": _cubics_path(segments),
-            "tx": 0,
-            "ty": 0,
-            "fill": lerp_color(old.fill, new.fill, amount),
-            "stroke": (
-                lerp_color(old.stroke, new.stroke, amount)
-                if old.stroke.startswith("#") and new.stroke.startswith("#")
-                else new.stroke
-            ),
-            "stroke_width": _lerp(old.stroke_width, new.stroke_width, amount),
-            "opacity": _lerp(old.opacity, new.opacity, amount),
-        }
-    )
-
-
-def _lerp_path(
-    first: str,
-    second: str,
-    amount: float,
-    motion: BlockMotion,
-) -> str:
-    _first_start, first_segments = _cubic_path(first)
-    _second_start, second_segments = _cubic_path(second)
-    count = max(len(first_segments), len(second_segments))
-    first_segments = _extend_cubics(first_segments, count)
-    second_segments = _extend_cubics(second_segments, count)
-    second_segments = _align_closed_cubics(first_segments, second_segments)
-    x_amount, y_amount = _axis_amounts(amount, motion)
-    start_x = _fmt(_lerp(first_segments[0][0][0], second_segments[0][0][0], x_amount))
-    start_y = _fmt(_lerp(first_segments[0][0][1], second_segments[0][0][1], y_amount))
-    output = [f"M {start_x} {start_y}"]
-    for first_segment, second_segment in zip(
-        first_segments, second_segments, strict=True
-    ):
-        points = [
-            (
-                _lerp(source[0], target[0], x_amount),
-                _lerp(source[1], target[1], y_amount),
-            )
-            for source, target in zip(
-                first_segment[1:], second_segment[1:], strict=True
-            )
-        ]
-        output.append(
-            " C " + " ".join(_fmt(value) for point in points for value in point)
-        )
-    return "".join(output) + " Z"
-
-
-def _structural_path(key: str) -> tuple[int, ...] | None:
+    Components are kept as WRITTEN. The root one names a program slot rather
+    than a position in a list, so it is not a number, and the path is only ever
+    compared and re-joined rather than counted.
+    """
     if len(key) < 4 or key[0] not in "btr" or not key[1:].startswith(":["):
         return None
     end = key.find("]", 3)
     if end < 0:
         return None
     body = key[3:end]
-    return tuple(int(part) for part in body.split(",") if part)
+    return tuple(_unescaped(part) for part in body.split(",") if part)
 
 
-def _primitive_center(primitive: Primitive) -> tuple[float, float]:
-    if primitive.kind == "text":
-        return primitive.x, primitive.y
-    if primitive.kind == "hit":
-        return primitive.x + primitive.w / 2, primitive.y + primitive.h / 2
-    _start, segments = _cubic_path(primitive.path)
-    points = [point for segment in segments for point in segment]
+def _numbers(path: str) -> list[str]:
+    """Every number in a path string, in the order it is written."""
+    return _PATH_NUMBER.findall(path)
+
+
+def _lerp_path(first: str, second: str, amount: float) -> str:
+    """Blend two paths that share their command structure.
+
+    Number by number, in written order, which is what makes this work at all:
+    two block backings with the same number of coordinates describe the same
+    sequence of curves at different sizes, so the numbers correspond one to
+    one. Paths that do not correspond are cross-faded instead of being
+    resampled into each other.
+    [source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/block/animate.ts `lerpD`]
+    """
+    before = _numbers(first)
+    after = _numbers(second)
+    if len(before) != len(after):
+        return second
+    blended = iter(
+        _fmt(_lerp(float(one), float(other), amount))
+        for one, other in zip(before, after, strict=True)
+    )
+    return _PATH_NUMBER.sub(lambda _match: next(blended), second)
+
+
+def _morphable(old: Primitive, new: Primitive) -> bool:
+    """Whether these two can flow into each other, or have to cross over."""
+    if old.kind != new.kind:
+        return False
+    if old.kind == "path":
+        return len(_numbers(old.path)) == len(_numbers(new.path))
+    if old.kind == "text":
+        return old.text == new.text
+    return True
+
+
+def _faded(primitive: Primitive, opacity: float) -> Primitive:
     return (
-        primitive.tx
-        + (min(point[0] for point in points) + max(point[0] for point in points)) / 2,
-        primitive.ty
-        + (min(point[1] for point in points) + max(point[1] for point in points)) / 2,
+        primitive
+        if primitive.kind == "hit"
+        else Primitive(**{**primitive.__dict__, "opacity": opacity})
     )
 
 
-def _nearest_anchor(
-    key: str,
-    primitives: list[Primitive],
-    fallback: tuple[float, float],
-) -> tuple[float, float]:
-    path = _structural_path(key)
-    if path is None:
-        return fallback
-    by_path: dict[tuple[int, ...], list[Primitive]] = {}
-    for primitive in primitives:
-        candidate = _structural_path(primitive.key)
-        if candidate is not None:
-            by_path.setdefault(candidate, []).append(primitive)
-    for length in range(len(path), -1, -1):
-        candidates = by_path.get(path[:length], ())
-        if candidates:
-            ranked = sorted(
-                candidates,
-                key=lambda primitive: (
-                    0
-                    if length == len(path) and primitive.kind == "text"
-                    else 0
-                    if length < len(path) and primitive.kind == "path"
-                    else 1
-                ),
-            )
-            return _primitive_center(ranked[0])
-    return fallback
-
-
-def _collapsed_path(path: str, x: float, y: float) -> str:
-    _start, segments = _cubic_path(path)
-    point = f"{_fmt(x)} {_fmt(y)}"
-    return f"M {point}" + f" C {point} {point} {point}" * len(segments) + " Z"
-
-
-def _collapsed_at(primitive: Primitive, anchor: tuple[float, float]) -> Primitive:
-    if primitive.kind == "path":
-        return Primitive(
-            **{
-                **primitive.__dict__,
-                "path": _collapsed_path(
-                    primitive.path,
-                    anchor[0] - primitive.tx,
-                    anchor[1] - primitive.ty,
-                ),
-            }
-        )
-    if primitive.kind == "text":
-        return Primitive(
-            **{
-                **primitive.__dict__,
-                "x": anchor[0],
-                "y": anchor[1],
-                "size": 0,
-            }
-        )
-    return primitive
-
-
-def _morph_primitive(
-    old: Primitive,
-    new: Primitive,
-    amount: float,
-    motion: BlockMotion,
-    *,
-    geometry_amount: float | None = None,
-    size_amount: float | None = None,
-) -> Primitive:
-    geometry = amount if geometry_amount is None else geometry_amount
-    size_progress = amount if size_amount is None else size_amount
-    x_amount, y_amount = _axis_amounts(geometry, motion)
+def _morphed(old: Primitive, new: Primitive, amount: float) -> Primitive:
+    """One primitive on its way to another."""
     if new.kind == "path":
-        if len(_cubic_path(old.path)[1]) != len(_cubic_path(new.path)[1]):
-            return _topology_handoff(old, new, geometry, motion)
         return Primitive(
             **{
                 **new.__dict__,
-                "path": _lerp_path(old.path, new.path, geometry, motion),
-                "tx": _lerp(old.tx, new.tx, x_amount),
-                "ty": _lerp(old.ty, new.ty, y_amount),
-                "fill": lerp_color(old.fill, new.fill, amount),
-                "stroke": (
-                    lerp_color(old.stroke, new.stroke, amount)
-                    if old.stroke.startswith("#") and new.stroke.startswith("#")
-                    else new.stroke
-                ),
-                "stroke_width": _lerp(old.stroke_width, new.stroke_width, amount),
+                "path": _lerp_path(old.path, new.path, amount),
+                "tx": _lerp(old.tx, new.tx, amount),
+                "ty": _lerp(old.ty, new.ty, amount),
                 "opacity": _lerp(old.opacity, new.opacity, amount),
             }
         )
     if new.kind == "text":
+        # Straight into place. A glyph in a nested box reads best moving
+        # directly to its slot; an arc bows a short horizontal move sideways
+        # and looks like a hop rather than settling in.
         return Primitive(
             **{
                 **new.__dict__,
-                "x": _lerp(old.x, new.x, x_amount),
-                "y": _lerp(old.y, new.y, y_amount),
-                "size": _lerp(old.size, new.size, ease(size_progress)),
-                "fill": lerp_color(old.fill, new.fill, amount),
+                "x": _lerp(old.x, new.x, amount),
+                "y": _lerp(old.y, new.y, amount),
+                "size": _lerp(old.size, new.size, amount),
                 "opacity": _lerp(old.opacity, new.opacity, amount),
             }
         )
@@ -1197,106 +1296,68 @@ def interpolate(
     previous: list[Primitive],
     following: list[Primitive],
     amount: float,
-    motion: BlockMotion = DEFAULT_BLOCK_MOTION,
 ) -> list[Primitive]:
-    require_block_motion(motion)
-    exit_amount, enter_amount = _content_amounts(amount, motion)
+    """The frame between two block drawings, at an already-eased `amount`.
+
+    Four rules, and no more, ported from the renderer this view comes from:
+
+    *   A primitive in both frames MORPHS. Its backing blends coordinate by
+        coordinate and its glyph slides straight to its new slot.
+    *   A glyph that persists but MOVED -- its path, and so its key, changed --
+        glides from where it was, the way a matching part of an equation
+        travels to its new position. Matched only when the text is unique on
+        both sides, so there is no question which went where.
+    *   A primitive in only one frame fades, in over `amount` or out over what
+        is left of it.
+    *   A pair that cannot flow into each other CROSSES OVER: the new one fades
+        in while the old one fades out over the same span.
+
+    [source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/block/animate.ts `interpolate`]
+    """
     previous_by_key = {primitive.key: primitive for primitive in previous}
     following_keys = {primitive.key for primitive in following}
-    exiting_by_text: dict[str, list[Primitive]] = {}
-    entering_by_text: dict[str, list[Primitive]] = {}
+
+    exiting: dict[str, list[Primitive]] = {}
+    entering: dict[str, list[Primitive]] = {}
     for primitive in previous:
         if (
             primitive.kind == "text"
             and not primitive.weight
             and primitive.key not in following_keys
         ):
-            exiting_by_text.setdefault(primitive.text, []).append(primitive)
+            exiting.setdefault(primitive.text, []).append(primitive)
     for primitive in following:
         if (
             primitive.kind == "text"
             and not primitive.weight
             and primitive.key not in previous_by_key
         ):
-            entering_by_text.setdefault(primitive.text, []).append(primitive)
+            entering.setdefault(primitive.text, []).append(primitive)
     glides: dict[str, Primitive] = {}
     glided: set[str] = set()
-    for text, targets in entering_by_text.items():
-        sources = exiting_by_text.get(text, ())
-        if len(targets) == len(sources) == 1:
-            glides[targets[0].key] = sources[0]
-            glided.add(sources[0].key)
+    for text, arrivals in entering.items():
+        departures = exiting.get(text)
+        if len(arrivals) == 1 and departures is not None and len(departures) == 1:
+            glides[arrivals[0].key] = departures[0]
+            glided.add(departures[0].key)
+
     output: list[Primitive] = []
     for new in following:
         if new.kind == "hit":
             continue
         old = previous_by_key.get(new.key) or glides.get(new.key)
-        if old is None or old.kind != new.kind:
-            anchor = _nearest_anchor(new.key, previous, _primitive_center(new))
-            if new.kind == "path":
-                target_center = _primitive_center(new)
-                x_amount, y_amount = _axis_amounts(amount, motion)
-                moving_center = (
-                    _lerp(anchor[0], target_center[0], x_amount),
-                    _lerp(anchor[1], target_center[1], y_amount),
-                )
-                positioned = Primitive(
-                    **{
-                        **new.__dict__,
-                        "tx": new.tx + moving_center[0] - target_center[0],
-                        "ty": new.ty + moving_center[1] - target_center[1],
-                    }
-                )
-                output.append(
-                    _morph_primitive(
-                        _collapsed_at(positioned, moving_center),
-                        positioned,
-                        enter_amount,
-                        motion,
-                    )
-                )
-            else:
-                output.append(
-                    _morph_primitive(
-                        _collapsed_at(new, anchor),
-                        new,
-                        enter_amount,
-                        motion,
-                        geometry_amount=amount,
-                        size_amount=enter_amount,
-                    )
-                )
-        elif new.kind == "path" or (new.kind == "text" and old.text == new.text):
-            output.append(_morph_primitive(old, new, amount, motion))
+        if old is None:
+            output.append(_faded(new, amount))
+        elif _morphable(old, new):
+            output.append(_morphed(old, new, amount))
         else:
-            moved_old = _morph_primitive(old, new, amount, motion)
-            showing_old = exit_amount < 1
+            output.append(_faded(new, amount))
             output.append(
-                Primitive(
-                    **{
-                        **moved_old.__dict__,
-                        "text": old.text if showing_old else new.text,
-                        "fill": old.fill if showing_old else new.fill,
-                        "size": (
-                            _lerp(old.size, 0, ease(exit_amount))
-                            if showing_old
-                            else _lerp(0, new.size, ease(enter_amount))
-                        ),
-                        "opacity": 1,
-                    }
-                )
+                _faded(Primitive(**{**old.__dict__, "key": f"{old.key}:x"}), 1 - amount)
             )
     for old in previous:
-        if (
-            old.kind != "hit"
-            and old.key not in following_keys
-            and old.key not in glided
-        ):
-            anchor = _nearest_anchor(old.key, following, _primitive_center(old))
-            collapsed = _collapsed_at(old, anchor)
-            output.append(_morph_primitive(old, collapsed, exit_amount, motion))
+        if old.kind == "hit":
+            continue
+        if old.key not in following_keys and old.key not in glided:
+            output.append(_faded(old, 1 - amount))
     return output
-
-
-def ease(amount: float) -> float:
-    return amount**3 * (amount * (amount * 6 - 15) + 10)

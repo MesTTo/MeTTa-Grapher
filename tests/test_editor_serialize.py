@@ -3,7 +3,7 @@ source, whole-program parsing, retained Atom identity, and explicit custom
 value display fallbacks.
 Guarantees: tests distinguish in-memory semantic identity from portable JSON
 and source boundaries, including Symbol spellings that resemble grounded data.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -110,6 +110,42 @@ def test_source_round_trip_uses_petta_parse_for_every_saved_head():
     source = to_source(graph)
     assert source == "(+ 10 (* 25 2))\n(parent Tom Bob)"
     assert [parse(line) for line in source.splitlines()] == graph_to_atoms(graph)
+
+
+def test_the_query_marker_survives_the_round_trip():
+    """`!` is the whole of MeTTa's directive, so losing it changes the program.
+
+    A program that marks anything runs only what it marked and loads the rest.
+    Dropping the markers turned every query into a stored atom and stopped the
+    earlier `!` lines from running at all, which is most of a real program's
+    setup. The marker rides the HEAD node, because a program's heads are its
+    parentless nodes.
+    """
+    program = "!(+ 40 2)\n(the-answer 42)\n!(+ 2 (* 2 20))"
+    graph = from_source(program)
+
+    assert to_source(graph) == program
+    assert [node.bang for node in graph.heads()] == [True, False, True]
+    # JSON is the editor's wire format, and carries the marker only where it
+    # is set, so an unmarked graph's JSON is what it was before markers.
+    assert to_source(from_json(to_json(graph))) == program
+    assert "bang" not in to_json(from_source("(a b)"))["nodes"][0]
+
+
+def test_a_marker_is_dormant_while_its_node_has_a_parent():
+    """The marker is a property of a head. Give the node a parent and it goes
+    quiet; make it a head again and it speaks, which is what the graph draws.
+    """
+    graph = from_source("!(+ 1 2)\n(g h)")
+    marked, host = graph.heads()
+    assert marked.bang is True
+
+    assert graph.connect(host.id, marked.id)
+    assert "!" not in to_source(graph)
+    assert marked.bang is True
+
+    assert graph.disconnect(host.id, marked.id)
+    assert "!(+ 1 2)" in to_source(graph).splitlines()
 
 
 @settings(max_examples=200, deadline=None)

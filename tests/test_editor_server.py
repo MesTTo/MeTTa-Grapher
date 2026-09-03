@@ -2,7 +2,7 @@
 evaluation, traces, scratch isolation, directive watching, and error paths.
 Guarantees: explicit queries execute in source order, Space.copy() retains base
 equations, and the directive standing query exists only for the server lifetime.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -106,8 +106,11 @@ def test_serve_synthesizes_only_the_unobservable_builtin_boundary(metta):
     ) as server:
         _, traced = _post(server, "/api/trace", {"source": "(+ 1 2)"})
     assert traced["syntheticBoundary"] is True
+    # The last beat is the call coming off the line into the answer belt, which
+    # is a frame the reduction does not have and the presentation does.
     assert [event["kind"] for event in traced["trace"]["events"]] == [
         "query",
+        "answer",
         "answer",
     ]
     assert traced["trace"]["events"][-1]["answer"] == ["3"]
@@ -133,7 +136,14 @@ def test_serve_can_include_failed_nondeterministic_branches(metta):
     assert traced["trace"]["events"][-1]["answer"] == ["live"]
 
 
-def test_evaluate_runs_every_non_definition_head_and_trace_uses_the_last(metta):
+def test_play_runs_the_whole_program_one_call_after_another(metta):
+    """A program is a sequence of calls, and Play runs it.
+
+    Each call reduces in turn, in source order, and the answer it settles on
+    comes off the line into the belt, so the last frame holds every answer the
+    program produced, in the order it produced them. Animating only the last
+    call showed an eighth of what PeTTa's own corpus computes.
+    """
     name = "&pettagrapher_multiple_queries_test"
     source = "(= (pg-next $x) (+ $x 1))\n(pg-next 1)\n(pg-next 4)"
     with _directive_space(metta, name), pg.serve(
@@ -146,7 +156,17 @@ def test_evaluate_runs_every_non_definition_head_and_trace_uses_the_last(metta):
         "groups": [["2"], ["5"]],
         "queries": ["(pg-next 1)", "(pg-next 4)"],
     }
-    assert traced["query"] == "(pg-next 4)"
+    assert traced["query"] == "(pg-next 1), (pg-next 4)"
+    frames = traced["trace"]["frames"]
+    belts = [frame.get("tray") for frame in frames]
+    assert belts[0] is None, "nothing has answered yet, so there is no belt"
+    assert [item["text"] for item in belts[-1]["items"]] == ["2", "5"]
+    assert belts[-1]["lanes"] == 1
+    # The program empties of CALLS as they come off the line. What is left is
+    # the SPACE they ran in, which is where the equation lives.
+    last = {str(node.get("slot", "")) for node in frames[-1]["nodes"]}
+    assert last, "the space is not drawn"
+    assert all(slot.startswith("s") for slot in last), "a call is still standing"
 
 
 def test_explicit_queries_execute_in_source_order(metta):
@@ -298,6 +318,171 @@ def test_serve_surfaces_invalid_requests(metta, path, body, message):
         error = json.loads(refusal.value.read().decode("utf-8"))["error"]
         refusal.value.close()
     assert message in error
+
+
+def _corpus(root):
+    sources = root / "corpus"
+    (sources / "ch01").mkdir(parents=True)
+    (sources / "ch01" / "double.metta").write_text(
+        "(= (pg-double $x) (+ $x $x))\n!(test (pg-double 4) 8)\n!(pg-double 5)\n",
+        encoding="utf-8",
+    )
+    (sources / "ch01" / "only-defines.metta").write_text(
+        "(= (pg-unused $x) $x)\n", encoding="utf-8"
+    )
+    return sources
+
+
+def test_serve_browses_a_corpus_and_opens_one_program_in_the_editor(metta, tmp_path):
+    """The gallery IS the editor: the page carries the index, and a program's
+    source arrives on demand so a large corpus is not a large page.
+    """
+    name = "&pettagrapher_corpus_test"
+    with _directive_space(metta, name), pg.serve(
+        metta, "(f 1)", configuration_space=name, examples=_corpus(tmp_path)
+    ) as server:
+        with urlopen(server.url + "/", timeout=30) as response:
+            page = response.read().decode("utf-8")
+        index = json.loads(
+            page.split('<script id="pe-data" type="application/json">')[1]
+            .split("</script>")[0]
+        )["examples"]
+        assert [entry["slug"] for entry in index] == [
+            "ch01/double.metta",
+            "ch01/only-defines.metta",
+        ]
+        assert index[0]["heads"] == 2
+        assert index[1]["heads"] == 0
+        assert "only defines" in index[1]["refusal"]
+        # The source is NOT in the index; the page fetches it when opened.
+        assert "pg-double" not in json.dumps(index)
+
+        status, answer = _post(
+            server, "/api/example", {"slug": "ch01/double.metta"}
+        )
+        assert status == 200
+        assert answer["source"].startswith("(= (pg-double $x)")
+        # The heads listed are the computations the assertions are about.
+        assert answer["heads"] == ["(pg-double 4)", "(pg-double 5)"]
+
+        with pytest.raises(HTTPError) as refusal:
+            _post(server, "/api/example", {"slug": "ch01/absent.metta"})
+        error = json.loads(refusal.value.read().decode("utf-8"))["error"]
+        refusal.value.close()
+        assert "no example named" in error
+
+
+def test_a_trace_animates_the_head_it_is_asked_for(metta, tmp_path):
+    """A program holds as many heads as it has `!` lines, and PeTTa's corpus
+    averages seven. Naming the head is how a browser walks all of them; leaving
+    it out keeps the editor's own meaning, which is the last.
+    """
+    name = "&pettagrapher_head_test"
+    source = "(= (pg-double $x) (+ $x $x))\n!(test (pg-double 4) 8)\n!(pg-double 5)\n"
+    with _directive_space(metta, name), pg.serve(
+        metta, source, configuration_space=name
+    ) as server:
+        _status, first = _post(server, "/api/trace", {"source": source, "head": 0})
+        _status, whole = _post(server, "/api/trace", {"source": source})
+        # Naming a head animates that call alone; leaving it out runs the
+        # program, which is every call in source order.
+        assert first["query"] == "(pg-double 4)"
+        assert whole["query"] == "(pg-double 4), (pg-double 5)"
+
+        with pytest.raises(HTTPError) as refusal:
+            _post(server, "/api/trace", {"source": source, "head": 9})
+        error = json.loads(refusal.value.read().decode("utf-8"))["error"]
+        refusal.value.close()
+        assert "head 9 is out of range" in error
+
+
+def test_an_earlier_line_that_raises_is_reported_rather_than_fatal(metta):
+    """A whole chapter of PeTTa's corpus is about refusals, and a program whose
+    third check deliberately fails is still a program whose last head is worth
+    watching. The failure is answered beside the trace, not swallowed.
+    """
+    name = "&pettagrapher_skipped_test"
+    # An unknown head is an ordinary unevaluated MeTTa value, not a failure,
+    # so the line that raises has to genuinely raise: comparing an unbound
+    # variable is a refusal the engine states.
+    source = (
+        "(= (pg-triple $x) (* 3 $x))\n"
+        "!(> $pg-unbound 0)\n"
+        "!(pg-triple 5)\n"
+    )
+    with _directive_space(metta, name), pg.serve(
+        metta, "(f 1)", configuration_space=name
+    ) as server:
+        _status, answer = _post(server, "/api/trace", {"source": source})
+
+    assert answer["query"] == "(> $pg-unbound 0), (pg-triple 5)"
+    assert len(answer["skipped"]) == 1
+    assert "sufficiently instantiated" in answer["skipped"][0]
+    # The refusing call still came off the line, and the one after it ran.
+    assert answer["trace"]["events"][-1]["answer"] == ["15"]
+
+
+def test_one_engine_call_inside_a_request_cannot_run_forever(metta, tmp_path):
+    """A corpus holds programs that do not terminate, and browsing one of them
+    must cost that request rather than the server. The worker runs inside the
+    shared SWI runtime and cannot be interrupted from outside, so the bound has
+    to be the engine's own.
+    """
+    name = "&pettagrapher_bound_test"
+    source = "(= (pg-spin $n) (pg-spin (+ $n 1)))\n!(pg-spin 0)\n"
+    with _directive_space(metta, name), pg.serve(
+        metta, "(f 1)", configuration_space=name, call_seconds=2.0
+    ) as server:
+        with pytest.raises(HTTPError) as refusal:
+            _post(server, "/api/trace", {"source": source})
+        refusal.value.close()
+        # The server is still answering, which is the whole point of the bound.
+        assert _post(server, "/api/evaluate", {"source": "!(+ 1 2)"})[0] == 200
+
+
+def test_a_program_writing_through_self_does_not_reach_the_next_request(metta):
+    """One request's writes must not be in the next request's picture.
+
+    `Space.copy()` clones the atoms into an anonymous space but does not
+    rebind `&self`, so a term evaluated in the scratch still resolves `&self`
+    to the engine's ambient space: the write lands in the BASE and outlives
+    the request. Every handle onto an engine sees that same `&self`, so the
+    next program drawn sees it too. `ch01/01-hello.metta` was drawn holding
+    five `(parent ...)` facts left behind by `ch02/04-the-whole-program.metta`
+    [measured 2026-09-01, ai-tmp/probe_leak.py].
+
+    `reduction.isolated` runs a program in a space CONTEXT of its own, which
+    is the door that rebinds `&self`, so the write lands where the reader is
+    looking and the base is never touched. The request also SEES its own
+    write: `(space-atom-count &self)` counts the atom the line before it added,
+    which is what PeTTa's own `ch02/01-facts.metta` asserts and what the
+    drawing was getting wrong in the other direction.
+    """
+    with metta.metta.space() as base:
+        source = "!(add-atom &self (pg-leak tom bob))\n!(space-atom-count &self)"
+        first = _evaluate_through(base, source)
+        second = _evaluate_through(base, source)
+        left_behind = [atom for atom in base.atoms() if "pg-leak" in str(atom)]
+
+    try:
+        assert first["answers"][0] == "True"
+        assert first["answers"][1] == "1", "the request cannot see its own write"
+        assert first["answers"][1] == second["answers"][1], (
+            "the second request saw the first request's write"
+        )
+        assert left_behind == []
+        assert not any("pg-leak" in str(atom) for atom in metta.atoms())
+    finally:
+        # If the isolation ever regresses, do not leave the atom behind for
+        # every other test in this file to trip over.
+        for atom in [atom for atom in metta.atoms() if "pg-leak" in str(atom)]:
+            metta.remove(atom)
+
+
+def _evaluate_through(base, source):
+    from pettagrapher.server import _evaluate
+
+    return _evaluate(base, source, "&mettagrapher")
 
 
 def test_serve_rejects_non_loopback_hosts(metta):

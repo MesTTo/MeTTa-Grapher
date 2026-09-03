@@ -2,8 +2,11 @@
 MeTTaLingo, including exact colors, shapes, layout, variable nets, edges,
 and direct MeTTa visualization directives in a self-contained page.
 Guarantees: directive targets and selections compare PeTTa atoms rather than
-their display strings, so lookalike Symbols and Grounded values stay distinct.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=38f03d832023bf39bf17ede216179c7a0e568247]
+their display strings, so lookalike Symbols and Grounded values stay distinct;
+every node of a frame states the top-level form it belongs to, so no pass may
+pair a node of one form with a node of another, and a head may be named by its
+program slot rather than numbered by its position.
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -15,7 +18,7 @@ from __future__ import annotations
 import html
 import math
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -376,11 +379,6 @@ def _shape(node: GraphNode, width: float, fill: str) -> str:
             )
         )
         return f'<polygon class="box" points="{points}" fill="{fill}" {border}/>'
-    if style.shape == "bar":
-        return (
-            f'<rect class="box mg-join" x="{_number(-half_width)}" y="-4" '
-            f'width="{_number(width)}" height="8" rx="2" fill="{fill}" {border}/>'
-        )
     if style.shape == "ellipse":
         return (
             '<ellipse class="var" cx="0" cy="0" '
@@ -490,8 +488,7 @@ def _render_graph(
                 f'width="{width_for_node + 10}" height="32" rx="9"/>'
             )
         parts.append(_shape(node, width_for_node, overlay.color or base_color.fill))
-        font_size = ' font-size="9"' if node_role(node) == "join" else ""
-        parts.append(f'<text x="0" y="0" fill="{base_color.text}"{font_size}>{_text(display_text(node))}</text>')
+        parts.append(f'<text x="0" y="0" fill="{base_color.text}">{_text(display_text(node))}</text>')
         if overlay.label:
             parts.append(f'<text class="mg-viz-label" x="0" y="-21">{_text(overlay.label)}</text>')
         result = state.labels.get(node.id)
@@ -551,16 +548,86 @@ def trace_frame(
     *,
     answer: bool,
     active: bool,
+    reserved: dict[str, float] | None = None,
+    focus: tuple[int, int] | None = None,
+    slots: Sequence[str] | None = None,
+    scales: Mapping[str, float] | None = None,
 ) -> dict[str, Any]:
-    """Flatten one reduction frontier to JSON-ready keyed graph slots."""
+    """Flatten one reduction frontier to JSON-ready keyed graph slots.
+
+    ``reserved`` gives a width per path key to lay the frame out with instead
+    of the node's own measured width, so a frame whose neighbour differs only
+    in a leaf's text places every node where that neighbour will place it.
+
+    ``focus`` names the heads this frame is ABOUT, as ``(offset, count)``, and
+    only those are drawn as active or as the answer. A frame that holds a whole
+    program holds calls that are not reducing, and labelling all of them
+    "answer" said three unrelated calls had just answered. Omitting it means
+    every head is the call, which is what a bare term is.
+
+    ``slots`` names each head instead of numbering it by position, so a call
+    that finishes and leaves the program does not rename the calls after it.
+
+    ``scales`` sizes each head. A form is laid out AT its size rather than laid
+    out full size and shrunk, because shrinking a layout shrinks the gaps in it
+    too: at 0.45 two labels sat six pixels apart and read as one word. The
+    nodes get smaller and the spacing between them does not.
+    """
     atoms = [frontier] if isinstance(frontier, Atom) else list(frontier)
-    if not atoms or not all(isinstance(atom, Atom) for atom in atoms):
-        raise TypeError("trace frontier must contain at least one metta Atom")
+    if not all(isinstance(atom, Atom) for atom in atoms):
+        raise TypeError("trace frontier must contain metta Atoms")
+    if not atoms:
+        # A program whose every call has come off the line. There is nothing
+        # left to draw above the belt, and saying so is the point of the frame.
+        return {
+            "nodes": [],
+            "edges": [],
+            "viewport": {"scale": 1.0, "panX": 0.0, "panY": 0.0},
+        }
     graph = atom_to_graph(atoms)
-    keys = graph.path_keys()
+    keys = graph.path_keys(slots)
+    head_of: dict[str, str] = {}
+    for head in graph.heads():
+        pending = [head.id]
+        while pending:
+            node_id = pending.pop()
+            head_of[node_id] = head.id
+            pending.extend(graph.children_of(node_id))
+    scale_of = {
+        node_id: 1.0
+        if scales is None
+        else scales.get(str(keys[head]).split("~", 1)[0], 1.0)
+        for node_id, head in head_of.items()
+    }
+    widths = {
+        node.id: scale_of[node.id]
+        * (
+            node_width(node)
+            if reserved is None
+            else reserved.get(keys[node.id], node_width(node))
+        )
+        for node in graph.nodes.values()
+    }
+    if reserved is not None or scales is not None:
+        # layout/2 spends a width only on a leaf, and scale_of is where a
+        # width that is not the node's own already enters it, so the reserved
+        # slot rides the same hook the size directive does.
+        layout(graph, scale_of=lambda node: widths[node.id] / node_width(node))
     heads = graph.heads()
+    if focus is not None:
+        offset, count = focus
+        if not 0 <= offset <= len(heads) or not 0 <= count <= len(heads) - offset:
+            raise ValueError(
+                f"focus {focus} does not name heads of a {len(heads)}-head frontier"
+            )
+        heads = heads[offset : offset + count]
     answer_heads = {head.id for head in heads} if answer else set()
     active_heads = {head.id for head in heads} if active else set()
+    parents = {
+        child_id: keys[parent.id]
+        for parent in graph.nodes.values()
+        for child_id in graph.children_of(parent.id)
+    }
     nodes: list[dict[str, Any]] = []
     for node in graph.nodes.values():
         color = color_for(node)
@@ -570,13 +637,30 @@ def trace_frame(
         nodes.append(
             {
                 "key": keys[node.id],
+                # Which top-level form this node belongs to. Two forms of a
+                # program are independent, so nothing downstream may pair a
+                # node of one with a node of another, whatever they look like.
+                "slot": str(keys[head_of[node.id]]).split(".", 1)[0].split("~", 1)[0],
+                # Which HEAD it belongs to, which is finer: one hyperpose call
+                # fans into several heads that share its slot, and they are
+                # placed separately because they are separate things on
+                # screen. For everything else this is the slot.
+                "cell": str(keys[head_of[node.id]]).split(".", 1)[0],
+                # Stated rather than read off the key. A key is an identity
+                # that survives a rewrite, so it stops describing where the
+                # node sits the moment a subtree is lifted out of another.
+                "parent": parents.get(node.id),
+                # Where this node's atom sits inside its form, which is what a
+                # binding's recorded position is compared against.
+                "at": list(node.at),
+                "scale": scale_of[node.id],
                 "leaf": not graph.children_of(node.id),
                 "x": node.x,
                 "y": node.y,
                 "name": node.name,
                 "kind": node.kind,
                 "role": role,
-                "width": node_width(node),
+                "width": widths[node.id],
                 "text": display_text(node),
                 "fill": ANSWER_COLOR if is_answer else color.fill,
                 "textColor": DARK if is_answer else color.text,

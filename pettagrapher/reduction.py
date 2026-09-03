@@ -1,7 +1,8 @@
 """Purpose: run a PeTTa query to completion, then infer a truthful visual
 reduction from its authoritative answers and public derivation forest.
 Assumes: ``Space.eval`` and ``Space.derivation`` observe the same copied
-program snapshot; derivations may omit display detail but never override eval.
+program snapshot; derivations may omit display detail but never override eval,
+and ``Space.trace`` and ``Space.derivation`` may refuse outright.
 Guarantees: evaluation completes before analysis starts, every final frontier
 is reconciled with PeTTa's answers, substitutions use public ``unify`` and
 ``Atom.map``, nondeterministic answers remain in one frontier, collection
@@ -10,24 +11,48 @@ pruning diagnostics use only later public ``Space.trace`` and ``eval_status``
 copies without changing the semantic result. Hyperpose starts every visible
 source lane together and accumulates only root-worker exits in observed order,
 without treating nested calls as parallel completions or merging occurrences.
+A fired equation whose instance names one source variable twice is realigned
+against the equation stored in the space before it binds. Asking what a
+subterm reduces to is a question about a term the completed run already
+decided, so a term that still holds variables and a term the engine declines
+both answer "no successor" rather than ending the trace, while a time limit,
+inference limit or interrupt propagates, because a run that was cut short is
+not a term that does not reduce. The answers still come only from
+``Space.eval``, which still raises. A call that answers NOTHING is an outcome
+rather than a refusal, and a corroborating channel that refuses costs detail
+rather than the call: what it could not supply is reported on the Reduction.
+The equation a call matched is carried BESIDE that call as a `Match` rather
+than drawn in its place, so the call is still on screen while its values move
+into the equation's holes, and each match holds its own bindings because one
+call can be matched against more than one equation at a time. An answer the
+derivation channel does not prove is walked toward rather than jumped to, by
+asking the engine what each innermost subterm reduces to.
 Owns resources: analysis owns and closes its evaluation, derivation, and
-display-only Space copies; it never mutates the caller's Space.
-[source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/reduce.ts; commit=38f03d832023bf39bf17ede216179c7a0e568247]
-[source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/skeleton.ts; commit=38f03d832023bf39bf17ede216179c7a0e568247]
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=38f03d832023bf39bf17ede216179c7a0e568247]
+display-only Space copies; it never mutates the caller's Space. `isolated`
+does mutate the space it is given, and puts it back: a program runs in its OWN
+space, because `&self` inside a copy still names the original and a copy
+therefore splits a program between two spaces.
+[source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/reduce.ts; commit=WORKTREE]
+[source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/skeleton.ts; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 """
 
 from __future__ import annotations
 
+import threading
+from contextlib import contextmanager
+
 import string
-from dataclasses import dataclass
-from typing import Any, Literal
+from collections.abc import Callable, Iterator, Mapping
+from dataclasses import dataclass, replace
+from typing import Any, Literal, TypeVar
 
 from metta import Atom, Expression, S, Space, Symbol, Undefined, Variable, unify
 from metta.derivation import Derivation, Step
+from metta.errors import EngineError, Interrupted, MettaError, ResourceLimitError
 
 from .canonical import canonical_atom
-from .substitution import BindingSet, BindingSets
+from .substitution import BindingSet
 
 FrameKind = Literal[
     "query",
@@ -45,13 +70,93 @@ FrameKind = Literal[
 
 
 @dataclass(frozen=True)
+class Collected:
+    """One settled answer, on the belt it came off.
+
+    ``lane`` is the observed completion position within a parallel call, and
+    ``lanes`` how many ways that call ran. PeTTa's public trace carries no
+    branch identity, so a lane is the order a completion was OBSERVED in, not
+    a claim about which source branch produced it.
+    """
+
+    key: str
+    atom: Atom
+    lane: int = 0
+    lanes: int = 1
+
+
+@dataclass(frozen=True)
+class Match:
+    """One equation being applied, drawn BESIDE the call it is matching.
+
+    A binding is a relation between two terms: the value sat in the call and
+    the variable sits in the equation. Drawing the equation in the call's own
+    place left the call off screen for exactly the frames whose whole subject
+    is where its values went, so every arrow then started at a coordinate
+    holding nothing -- 582 of the corpus's 720 arrows, present in neither the
+    frame that drew them nor the frame before
+    [measured 2026-09-02, ai-tmp/sweep_gone.py]. A goal and the clause heads it
+    calls are aligned the same way in Logichart's Prolog diagrams, for the same
+    reason: the correspondence between the two is the thing being shown
+    [source: https://arxiv.org/abs/0903.2207 section 2].
+    """
+
+    #: Which reduction path this instance belongs to. A path is fixed for the
+    #: whole run, so naming the instance's cell after it keeps one cell for as
+    #: long as that path is matching; numbering by position among the instances
+    #: renames the rest whenever one ends.
+    path: int
+    #: Which of the frame's CALL heads this instance is matching, by position.
+    #: The value a binding carries came from that head and no other: two calls
+    #: on screen have a node at the same position and only one of them is the
+    #: one that bound it.
+    call: int
+    #: The instance as it stands in this frame: the equation with readable
+    #: variables while it is being matched, and the bound equation after.
+    atom: Atom
+    #: What this match bound, empty until it does. Held HERE rather than in one
+    #: list on the frame because a context belongs to ONE instance: `(coin)`
+    #: matches `(= (coin) Heads)` and `(= (coin) Tails)` at once, and a flat
+    #: list would fire each context into both sets of holes.
+    bindings: BindingSet = ()
+
+
+@dataclass(frozen=True)
 class ReductionFrame:
     """One simultaneously visible set of terms after completed-run analysis."""
 
     frontier: tuple[Atom, ...]
     kind: FrameKind
     label: str
-    binding_sets: BindingSets = ()
+    #: Which of ``frontier``'s heads are the call this frame is about, as
+    #: ``(offset, count)``. A frame drawn as a whole PROGRAM holds the other
+    #: calls too, and they are not what is reducing: marking every head as the
+    #: answer put the word "answer" over three unrelated calls at once. ``None``
+    #: means the frontier is the call, which is what a bare term is.
+    focus: tuple[int, int] | None = None
+    #: One key per frontier head, naming the program slot it came from. A head
+    #: numbered by position renames every head after one that finishes and
+    #: leaves, which is the index-as-key mistake; ``None`` numbers them.
+    slots: tuple[str, ...] | None = None
+    #: Every answer the program has produced up to and including this frame,
+    #: in the order it produced them. This is what the answer tray holds.
+    collected: tuple[Collected, ...] = ()
+    #: Per slot, how many calls away its turn is: 0 while it is reducing, 1 for
+    #: the call after this one, and absent for a form that never fires. A
+    #: program's data and definitions are the atomspace the calls run in; they
+    #: are not the thing to look at, and knowing which is which up front is
+    #: what lets the drawing put the attention where the change is.
+    turns: tuple[tuple[str, int], ...] = ()
+    #: Per slot, the atomspace it belongs to. A stored atom belongs to the
+    #: space it was read out of; a call belongs to the space it addresses.
+    #: This is what the drawing draws a box around, and it cannot be read off
+    #: the atom: `(parent tom bob)` names no space, and which space it is in
+    #: is the whole difference between one box and two. A slot absent here is
+    #: in `&self`.
+    spaces: tuple[tuple[str, str], ...] = ()
+    #: The equations being applied this frame, each drawn as its own frontier
+    #: head after the calls. See `Match`.
+    matches: tuple[Match, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -62,6 +167,13 @@ class Reduction:
     answers: tuple[Atom, ...]
     frames: tuple[ReductionFrame, ...]
     boundary_only: bool
+    #: Which corroborating evidence channels refused, and why. `Space.eval` is
+    #: the only authority here; the trace and the derivation explain a run that
+    #: has already answered. One of them refusing costs detail, so it is
+    #: reported rather than raised -- and reported rather than swallowed,
+    #: because a boundary-only drawing that is boundary-only for a REASON
+    #: should be able to say so.
+    missing: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -70,6 +182,9 @@ class _PathState:
     kind: FrameKind
     label: str
     bindings: BindingSet = ()
+    #: The equation instance this state is matching ``atom`` against, drawn
+    #: BESIDE it. See `ReductionFrame.matches`.
+    match: Atom | None = None
 
 
 def _validate_reduction_options(
@@ -117,11 +232,23 @@ def _unique(atoms: list[Atom] | tuple[Atom, ...]) -> tuple[Atom, ...]:
 
 
 def _append(states: list[_PathState], state: _PathState) -> None:
-    if (
-        not states
-        or not _same(states[-1].atom, state.atom)
-        or state.kind == "substitute"
-    ):
+    """Keep a state unless it puts exactly what the previous one put on screen.
+
+    What is on screen is the term AND the equation instance beside it, so a
+    state that holds the call still and brings the instance in is a change;
+    comparing the term alone dropped the whole rule/substitute/bind sequence
+    the moment the call stopped being overwritten by the equation.
+    """
+    if not states:
+        states.append(state)
+        return
+    previous = states[-1]
+    if previous.match is None or state.match is None:
+        same_match = previous.match is None and state.match is None
+    else:
+        same_match = _same(previous.match, state.match)
+    unchanged = same_match and _same(previous.atom, state.atom)
+    if not unchanged or state.kind == "substitute":
         states.append(state)
 
 
@@ -143,16 +270,23 @@ def _machine_variables(atom: Atom) -> tuple[Atom, dict[str, str]]:
     return atom.map(readable), names
 
 
-def _substitute(atom: Atom, bindings: dict[str, Atom]) -> Atom:
-    return atom.map(
-        lambda item: (
-            bindings.get(item.name, item) if isinstance(item, Variable) else item
-        )
-    )
+def _readable(atom: Atom) -> Atom:
+    """One atom as it goes ON SCREEN, with the engine's own numbering taken out.
+
+    A variable the engine generated is numbered by how much work the process
+    has done, so the same program drew `(f $_10 1)` on its first run and
+    `(f $_20 1)` on its second, and the space box around it came out one glyph
+    wider the second time [reported 2026-09-03,
+    test_graph_and_reduction_output_are_byte_deterministic].
+    `canonical_atom` numbers them by first appearance instead and leaves a name
+    the source wrote exactly as written. It is what every KEY is already read
+    through, so renaming here changes what is drawn and not what anything is
+    paired with.
+    """
+    return canonical_atom(atom)
 
 
-def _equation_parts(step: Step) -> tuple[Atom, Atom] | None:
-    equation = step.equation
+def _equation_parts(equation: Atom) -> tuple[Atom, Atom] | None:
     if not (
         isinstance(equation, Expression)
         and len(equation.children) == 3
@@ -163,17 +297,92 @@ def _equation_parts(step: Step) -> tuple[Atom, Atom] | None:
     return equation.children[1], equation.children[2]
 
 
+def _aliased_equation(space: Space, equation: Atom) -> Atom | None:
+    """The instance with one source variable back under one name, or None.
+
+    The engine hands a fired equation back as a renamed instance of a stored
+    one. A renaming that is not uniform gives two names to one source
+    variable, so unifying the head with the call binds one of them and the
+    body keeps the other: (fact 3) read
+    (= (fact $a) (if (> $a 0) (* $a (fact (- $b 1))) 1)) and substituting 3
+    left (- $b 1), which the engine refuses rather than reduces. The stored
+    equation is the naming authority, so unifying it with the instance puts
+    every occurrence of one source variable on one name again. An instance
+    that is already uniform unifies too and comes back alpha-equivalent to
+    itself, which is why this repairs rather than reshapes.
+
+    Unifying is how a candidate is found and not why it is accepted. A space
+    may hold several equations for one head, and this host matcher keeps its
+    historical no-occurs-check behaviour, so an unrelated equation can unify
+    with the instance and its bindings would collapse variables that are not
+    one. What is being claimed is that the instance is a RENAMING of a stored
+    equation, so that is what is checked: the realigned instance is kept only
+    when it is alpha-equivalent to the equation it was aligned against.
+    """
+    for stored in space:
+        if _equation_parts(stored) is None:
+            continue
+        bindings = unify(stored, equation)
+        if bindings is None:
+            continue
+        aligned = equation.subs(bindings)
+        if aligned.alpha_eq(stored):
+            return aligned
+    return None
+
+
 def _binding_set(
     lhs: Atom,
-    bindings: dict[str, Atom],
+    bindings: Mapping[Atom, Atom],
     readable_names: dict[str, str],
 ) -> BindingSet:
-    """Retain one match context in source-variable order for visual display."""
-    return tuple(
-        (readable_names.get(name, name), canonical_atom(bindings[name]))
-        for name in lhs.vars
-        if name in bindings
-    )
+    """Retain one match context in source-variable order for visual display.
+
+    PeTTa keys a binding by the VARIABLE, not by its name, which is what
+    ``unify`` answers and what ``Atom.subs`` consumes. A name cannot say
+    whether it means a variable or a symbol on a surface that has both.
+    """
+    matched = []
+    for variable in lhs.vars:
+        if variable not in bindings:
+            continue
+        # Unification is POSITIONAL, so the variable's own place in the pattern
+        # is the place its value sat in the call. That is the value's origin,
+        # as a fact about the match rather than a search for a node that
+        # happens to carry the same text.
+        path = _variable_path(lhs, variable)
+        if path is None:
+            continue
+        matched.append(
+            (
+                readable_names.get(variable.name, variable.name),
+                canonical_atom(bindings[variable]),
+                path,
+            )
+        )
+    return tuple(matched)
+
+
+def _variable_path(pattern: Atom, variable: Variable) -> tuple[int, ...] | None:
+    """Where one variable first occurs in a pattern, by child index.
+
+    By NAME, not by canonical text. `canonical_atom` renames an atom's
+    variables into a canonical sequence, so a variable canonicalised on its own
+    is always the first name in that sequence and every variable of a pattern
+    compares equal to every other: `(pair $x $y)` reported both of its
+    variables at index 1, and both values then flew from the same argument.
+    """
+    stack: list[tuple[Atom, tuple[int, ...]]] = [(pattern, ())]
+    while stack:
+        current, path = stack.pop()
+        if isinstance(current, Variable) and current.name == variable.name:
+            return path
+        if isinstance(current, Expression):
+            stack.extend(
+                (child, (*path, index))
+                for index, child in reversed(tuple(enumerate(current.children)))
+            )
+    return None
 
 
 def _find_path(atom: Atom, target: Atom) -> tuple[int, ...] | None:
@@ -245,7 +454,7 @@ def _root_forms(space: Space, query: Atom) -> list[Atom]:
         bindings = unify(atom.children[1], query)
         if bindings is None:
             continue
-        forms.append(_substitute(atom.children[2], dict(bindings)))
+        forms.append(atom.children[2].subs(bindings))
     return forms
 
 
@@ -270,11 +479,79 @@ def _collapse_plan(space: Space, query: Atom) -> Atom | None:
     return None
 
 
-def _eval_successors(space: Space, atom: Atom) -> list[Atom]:
-    successors = [_answer_atom(answer) for answer in space.eval(atom)]
+def _eval_successors(
+    space: Space,
+    atom: Atom,
+    lazy_cache: dict[str, frozenset[int]] | None = None,
+) -> list[Atom]:
+    """What one subterm reduces to, or nothing when the engine declines it.
+
+    Every caller here is asking a QUESTION about a term the completed run has
+    already answered: does this child reduce, does this head have a type, does
+    this candidate reach the answer. A term the engine refuses is a term with
+    no visual successor, so the refusal is the answer rather than the end of
+    the drawing. `(> $x 0)` read out of a rule body before substitution is the
+    ordinary case: PeTTa raises rather than failing, and it is right to.
+
+    An OPEN term is refused before the engine sees it. The completed run only
+    ever reduced instantiated terms, so a term with a free variable in a
+    position its head evaluates is a PATTERN read out of a rule body before
+    substitution, and evaluating one asks the engine to narrow an open goal
+    rather than to reduce a step the run took. On a backward chainer that is
+    not slow, it is unbounded: the `let*` body of
+
+        (= (prove (S $k) (: (mp $f $x) $b))
+           (let* (((: $f (imp $a $b)) (prove $k (: $f (imp $a $b))))
+                  ((: $x $a) (prove $k (: $x $a))))
+              (: (mp $f $x) $b)))
+
+    reaches `(prove $k (: $x $a))` with every argument unbound, which enumerates
+    the whole space of proofs of anything and never returns.
+
+    A variable in a position the head takes UNEVALUATED is data rather than a
+    goal, and refusing those too left `(add-atom &self (= (fib $n) ...))` with
+    no successor at all: the rule a program compiles is exactly a term with
+    variables in a quoted position, so a program that compiles a function
+    stopped one frame after its own equation fired [reported 2026-09-02].
+
+    A stop is not a refusal. A time limit, an inference limit or an interrupt
+    means the run was cut short, and reporting a cut-short run as "no
+    successor" would draw a shorter animation than the program has. PeTTa's
+    own registration.pl draws this line in the same words: an interrupt is a
+    stopped program pretending it succeeded.
+    """
+    if _open(space, atom, {} if lazy_cache is None else lazy_cache):
+        return []
+    try:
+        successors = [_answer_atom(answer) for answer in space.eval(atom)]
+    except (ResourceLimitError, Interrupted):
+        raise
+    except EngineError:
+        return []
     return [
-        successor for successor in _unique(successors) if not _same(successor, atom)
+        successor
+        for successor in _unique(successors)
+        if not _same(successor, atom) and not _resolves_a_space(space, atom, successor)
     ]
+
+
+def _resolves_a_space(space: Space, atom: Atom, successor: Atom) -> bool:
+    """Whether this step only looked a space's NAME up and found the space.
+
+    `&self` evaluates to the name of the space it refers to, which is the same
+    space, so the step changes nothing about the program and everything about
+    what is on screen: `(add-atom &self (= (fib $n) ...))` was drawn becoming
+    `(add-atom &pettagrapher-scratch-2 (= (fib $n) ...))`, putting this
+    library's own scratch name in the picture where the program wrote `&self`.
+    The space is asked its own NAME rather than the spelling being guessed at,
+    and an alias resolving to any OTHER space is a step this one did not take.
+    A LEAF only, because `(new-space)` answers a space too and making one is a
+    real step. A leaf rather than a Symbol: source writes `&self` and the
+    reader hands back a `Space`, which is a Handle and not a Symbol at all.
+    """
+    if isinstance(atom, Expression):
+        return False
+    return str(successor) == getattr(space, "name", None)
 
 
 def _lazy_positions(
@@ -298,29 +575,400 @@ def _lazy_positions(
     return result
 
 
+#: The variable a contractum is read out under. Spelled so no program can
+#: write it, because the space is asked with a pattern the program's own
+#: variables share a namespace with.
+_CONTRACTUM = Variable("pettagrapher-contractum")
+
+#: The binder forms, as ``(pattern, value, body)`` argument positions. `chain`
+#: IS `let` with its three arguments in the same order; PeTTa compiles both
+#: through one clause and builds `chain`'s dual as the `let` dual of the same
+#: three terms [source: PyPeTTa1/PeTTa/engine/duals.pl:1050-1051]. The pattern
+#: is the side holding the variables, which for `chain` is the second.
+_BINDERS: dict[str, tuple[int, int, int]] = {"let": (1, 2, 3), "chain": (2, 1, 3)}
+
+
+@dataclass(frozen=True)
+class _Successor:
+    """One term a single visible rewrite produces, and what performed it."""
+
+    #: The whole term after the rewrite.
+    atom: Atom
+    #: Where inside the term the rewrite happened, as child indices.
+    at: tuple[int, ...] = ()
+    #: What is drawn BESIDE the term while it hands over its values: the
+    #: equation for an equation, the binder's own pattern for a `let`. Absent
+    #: for a step no rule of the program performed, such as arithmetic.
+    instance: Atom | None = None
+    #: What the rewrite bound, and where in the term on screen each value sat.
+    bindings: BindingSet = ()
+    #: The instance with its variables filled, drawn once the values land.
+    bound: Atom | None = None
+    #: What this step did, for the frame that shows it.
+    label: str = "reduce the active expression"
+    #: The word for what is taking the values, in the two frames that show
+    #: them moving. An equation fills its own variables; a `let` fills its
+    #: pattern's.
+    subject: str = "equation"
+
+
+def _inside(successor: _Successor, atom: Expression, index: int) -> _Successor:
+    """One successor of a subterm, restated as a successor of the whole term.
+
+    A binding says where its value sat in the term ON SCREEN, so descending
+    one level prefixes every position with the level descended into, exactly
+    as splicing a derivation's nested step does.
+    """
+    items = list(atom.children)
+    items[index] = successor.atom
+    return replace(
+        successor,
+        atom=Expression(items),
+        at=(index, *successor.at),
+        bindings=tuple(
+            (name, value, (index, *path)) for name, value, path in successor.bindings
+        ),
+    )
+
+
+def _engine_bindings(
+    space: Space, pattern: Atom, subject: Atom
+) -> list[dict[Atom, Atom]]:
+    """What PeTTa's OWN binder makes of this pattern against this term.
+
+    `Space.solve` is `let`'s binder published on its own, so a pattern this
+    engine matches and the host `unify` cannot -- `(cons $h $t)` over the flat
+    tuple `(1 2 3 4 5 6)` -- binds here too. It evaluates its subject, which is
+    why callers ask it about a term that is already a value.
+    """
+    if not pattern.vars or subject.vars:
+        return []
+    try:
+        rows = list(space.solve(pattern, subject))
+    except (ResourceLimitError, Interrupted):
+        raise
+    except (ValueError, EngineError, MettaError):
+        return []
+    found: list[dict[Atom, Atom]] = []
+    for row in rows:
+        columns = row.asdict()
+        if any(variable.name not in columns for variable in pattern.vars):
+            continue
+        found.append({variable: columns[variable.name] for variable in pattern.vars})
+    return found
+
+
+def _structured_bindings(
+    space: Space, pattern: Atom, subject: Atom
+) -> dict[Atom, Atom] | None:
+    """Align a pattern with a term, descending before asking the engine.
+
+    The descent is what keeps `solve` off a term that is still a CALL. Asked
+    about `(len (cons $h $t))` against `(len (1 2 3))` at the top, `solve`
+    would evaluate `(len (1 2 3))` -- running the call a second time, effects
+    and all -- and then try to match a pattern against its answer. Walking the
+    two terms together instead reaches `(cons $h $t)` against `(1 2 3)`, which
+    is data, and asks there.
+    """
+    if not pattern.vars:
+        return {} if _same(pattern, subject) else None
+    structural = unify(pattern, subject)
+    if structural is not None:
+        return dict(structural)
+    if (
+        isinstance(pattern, Expression)
+        and isinstance(subject, Expression)
+        and len(pattern.children) == len(subject.children)
+    ):
+        bindings: dict[Atom, Atom] = {}
+        for part, item in zip(pattern.children, subject.children):
+            piece = _structured_bindings(space, part, item)
+            if piece is None:
+                break
+            bindings.update(piece)
+        else:
+            return bindings
+    rows = _engine_bindings(space, pattern, subject)
+    return rows[0] if rows else None
+
+
+def _aligned_bindings(
+    space: Space, pattern: Atom, subject: Atom
+) -> tuple[dict[Atom, Atom] | None, bool]:
+    """What a pattern bound, and whether the correspondence is POSITIONAL.
+
+    Unification is positional, so a variable's own place in the pattern is the
+    place its value sat in the term, and that is what a binding arrow claims.
+    PeTTa's list matching is not: `$Tail` of `(cons $Head $Tail)` over
+    `(1 2 3 4 5 6)` is `(2 3 4 5 6)`, a term that sits nowhere in the tuple at
+    all. Both bind; only the first can say where the value came from.
+    """
+    structural = unify(pattern, subject)
+    if structural is not None:
+        return dict(structural), True
+    return _structured_bindings(space, pattern, subject), False
+
+
+def _equation_candidates(space: Space, atom: Expression) -> list[Atom]:
+    """Every stored equation whose head has this call's shape, as written.
+
+    Read with ONE indexed query rather than by walking the space: asking for
+    `(= (len $a) $b)` answers the argument pattern and body of each `len`
+    equation, whatever those patterns are, so a cons-headed equation arrives
+    with the rest. Asking for `(= <the call> $b)` instead -- the obvious
+    query -- answers nothing at all for a cons-headed equation, because the
+    stored `=` atom does not unify with the call structurally even though the
+    engine's dispatch fires it [measured 2026-09-03].
+    """
+    head = atom.children[0]
+    holes = [
+        Variable(f"pettagrapher-argument-{index}")
+        for index in range(len(atom.children) - 1)
+    ]
+    body = Variable("pettagrapher-body")
+    pattern = Expression((S["="], Expression((head, *holes)), body))
+    try:
+        rows = list(space.match(pattern))
+    except (ResourceLimitError, Interrupted):
+        raise
+    except (EngineError, MettaError):
+        return []
+    return [
+        Expression(
+            (S["="], Expression((head, *tuple(row)[: len(holes)])), row[len(holes)])
+        )
+        for row in rows
+    ]
+
+
+def _contractions(space: Space, atom: Atom) -> list[_Successor]:
+    """What one stored equation rewrites this term to, and which equation did.
+
+    PeTTa's `eval` is a FULL evaluation: `(eval (fib 5))` answers 5, so there
+    is no single-step evaluation to ask for and the rewrite has to be read as
+    the match it is. MeTTaScript reads the same step out of minimal MeTTa's
+    single-outer-rewrite `(eval X)`, which Hyperon has and this engine does not
+    [source: MeTTaScript/packages/grapher/src/reduce.ts stepAll].
+
+    Without this the walk had no rewrite of its own at all: it asked the engine
+    what a term evaluates to, which for anything with no reducible argument is
+    the whole answer, so `(compilefib)` went from the call to its result in one
+    frame and every step the program took was off screen.
+    """
+    if atom.vars or not isinstance(atom, Expression) or not atom.children:
+        return []
+    candidates = [
+        parts
+        for parts in (
+            (equation, _equation_parts(equation))
+            for equation in _equation_candidates(space, atom)
+        )
+        if parts[1] is not None
+    ]
+
+    def fired(
+        equation: Atom,
+        lhs: Atom,
+        rhs: Atom,
+        bindings: Mapping[Atom, Atom],
+        positional: bool,
+    ) -> _Successor | None:
+        contractum = rhs.subs(bindings)
+        if _same(contractum, atom):
+            return None
+        readable, readable_names = _machine_variables(equation)
+        return _Successor(
+            contractum,
+            instance=readable,
+            bindings=(
+                _binding_set(lhs, bindings, readable_names) if positional else ()
+            ),
+            bound=equation.subs(bindings),
+            label="reduce the bound equation to its body",
+        )
+
+    # The structural pass first, and the engine's own binder only if nothing
+    # matched. `Space.solve` EVALUATES its subject, so asking it about every
+    # equation of a head that already matched one costs a full evaluation per
+    # candidate per step: `ch23/15-roman.metta` spent its whole run inside
+    # `solve` [measured 2026-09-03, ai-tmp/time_walk.py].
+    successors = [
+        found
+        for equation, parts in candidates
+        for bindings in (unify(parts[0], atom),)
+        if bindings is not None
+        for found in (fired(equation, parts[0], parts[1], bindings, True),)
+        if found is not None
+    ]
+    if successors:
+        return successors
+    for equation, parts in candidates:
+        bindings, positional = _aligned_bindings(space, parts[0], atom)
+        if bindings is None:
+            continue
+        found = fired(equation, parts[0], parts[1], bindings, positional)
+        if found is not None:
+            successors.append(found)
+    return successors
+
+
+def _letstar_expansion(atom: Expression) -> Atom | None:
+    """`let*` as the nested `let`s the engine compiles it to, one level.
+
+    [source: PyPeTTa1/PeTTa/engine/translator/runtime.pl:17-18]
+        letstar_to_rec_let([], Body, Body) :- !.
+        letstar_to_rec_let([[Pat,Val]|Rest], Body, [let,Pat,Val,Out]) :- ...
+
+    Expanding ONE pair a step is what makes the expansion visible: a `let*` of
+    three bindings binds three times, and collapsing all of them into a single
+    frame is the same jump to the answer that hid the binding in the first
+    place.
+    """
+    items = list(atom.children)
+    if len(items) != 3 or not isinstance(items[1], Expression):
+        return None
+    pairs = list(items[1].children)
+    body = items[2]
+    if not pairs:
+        return body
+    first = pairs[0]
+    if not isinstance(first, Expression) or len(first.children) != 2:
+        return None
+    pattern, value = first.children
+    rest = Expression((items[0], Expression(pairs[1:]), body))
+    return Expression((S["let"], pattern, value, rest))
+
+
+def _binder_successors(
+    space: Space,
+    atom: Expression,
+    lazy_cache: dict[str, frozenset[int]],
+) -> list[_Successor]:
+    """The one step a `let`, `let*` or `chain` takes: it binds, then hands over.
+
+    A binder matches a pattern against a value and gives the body what that
+    match bound, which is the shape of an equation firing and is drawn the same
+    way. Without it the engine was asked what the whole `let` evaluates to and
+    answered the final value, so `(let (cons $Head $Tail) (1 2 3 4 5 6) ...)`
+    reached its answer without the match that produced it ever being on screen.
+
+    `Space.solve` is the engine's own binder, so a pattern PeTTa matches and
+    the host `unify` cannot -- `(cons $h $t)` over a flat tuple -- binds here
+    too. The POSITION each value came from is a separate claim: unification is
+    positional, but cons matching is not, and `$Tail` is a term that sits
+    nowhere in `(1 2 3 4 5 6)` at all. The positions are stated only when the
+    host unifier reproduces the same bindings, which is exactly when the
+    correspondence is positional; otherwise the binding is drawn landing
+    without an arrow saying where it came from.
+    """
+    name = _head_name(atom)
+    if name == "let*":
+        expansion = _letstar_expansion(atom)
+        if expansion is None:
+            return []
+        return [_Successor(expansion, label="expand one binding into a let")]
+    places = _BINDERS.get(name or "")
+    items = list(atom.children)
+    if places is None or len(items) != 4:
+        return []
+    pattern, value, body = (items[place] for place in places)
+    if not pattern.vars or _open(space, value, lazy_cache):
+        return []
+    readable, readable_names = _machine_variables(pattern)
+    positional = unify(pattern, value)
+    successors: list[_Successor] = []
+    for bindings in _engine_bindings(space, pattern, value):
+        agrees = positional is not None and all(
+            variable in positional and _same(positional[variable], bound)
+            for variable, bound in bindings.items()
+        )
+        successors.append(
+            _Successor(
+                body.subs(bindings),
+                instance=readable,
+                bindings=(
+                    tuple(
+                        (held, held_value, (places[1], *path))
+                        for held, held_value, path in _binding_set(
+                            pattern, bindings, readable_names
+                        )
+                    )
+                    if agrees
+                    else ()
+                ),
+                bound=pattern.subs(bindings),
+                label="hand the body what the pattern bound",
+                subject="pattern",
+            )
+        )
+    return successors
+
+
+def _open(
+    space: Space,
+    atom: Atom,
+    lazy_cache: dict[str, frozenset[int]],
+) -> bool:
+    """Whether this term holds a variable the engine would have to SOLVE for.
+
+    A variable in a position its head takes unevaluated is DATA. `add-atom`
+    declares its second argument `Atom`, so
+    `(add-atom &self (= (fib $n) ...))` stores a rule and never narrows `$n`,
+    while `(> $n 0)` compares one the run has not bound and asking the engine
+    for it enumerates rather than reduces. The question is asked of the whole
+    term, level by level, because a quoted position quotes everything inside
+    it.
+    """
+    if not atom.vars:
+        return False
+    if not isinstance(atom, Expression) or not atom.children:
+        return True
+    lazy = _lazy_positions(space, atom.children[0], lazy_cache)
+    if not lazy:
+        return True
+    return any(
+        index not in lazy and _open(space, child, lazy_cache)
+        for index, child in enumerate(atom.children)
+    )
+
+
 def _visual_successors(
     space: Space,
     atom: Atom,
     protected: tuple[Atom, ...],
     lazy_cache: dict[str, frozenset[int]],
-) -> list[Atom]:
+) -> list[_Successor]:
+    """One visible rewrite of this term, leftmost-innermost, with what did it.
+
+    The traversal is MeTTaScript's `reduceStep`: reduce the leftmost eager
+    argument that can reduce, skipping the positions a head declares `Atom` or
+    `Expression` so a branch that is not taken is never forced, and only then
+    rewrite the whole term
+    [source: MeTTaScript/packages/grapher/src/reduce.ts reduceStep].
+    """
     if any(_same(atom, call) for call in protected):
         return []
     if isinstance(atom, Expression) and atom.children:
         items = list(atom.children)
         name = _head_name(atom)
         if name == "superpose" and len(items) == 2 and isinstance(items[1], Expression):
-            return list(_unique(list(items[1].children)))
+            return [
+                _Successor(branch, label="select the active branch")
+                for branch in _unique(list(items[1].children))
+            ]
         if name in ("if", "if*") and len(items) >= 4:
             condition = items[1]
             condition_text = str(condition).lower()
             if condition_text in ("true", "false"):
-                return [items[2] if condition_text == "true" else items[3]]
+                return [
+                    _Successor(
+                        items[2] if condition_text == "true" else items[3],
+                        label="select the active branch",
+                    )
+                ]
             reduced = _visual_successors(space, condition, protected, lazy_cache)
             if reduced:
-                return [
-                    Expression((items[0], result, *items[2:])) for result in reduced
-                ]
+                return [_inside(successor, atom, 1) for successor in reduced]
         head = items[0]
         lazy = _lazy_positions(space, head, lazy_cache)
         for index in range(1, len(items)):
@@ -328,31 +976,263 @@ def _visual_successors(
                 continue
             reduced = _visual_successors(space, items[index], protected, lazy_cache)
             if reduced:
-                return [
-                    Expression((*items[:index], result, *items[index + 1 :]))
-                    for result in reduced
-                ]
-    return _eval_successors(space, atom)
+                return [_inside(successor, atom, index) for successor in reduced]
+        binder = _binder_successors(space, atom, lazy_cache)
+        if binder:
+            return binder
+        contracted = _contractions(space, atom)
+        if contracted:
+            return contracted
+    return [
+        _Successor(successor)
+        for successor in _eval_successors(space, atom, lazy_cache)
+    ]
 
 
 def _choose_successor(
     space: Space,
-    candidates: list[Atom],
+    candidates: list[_Successor],
     remaining: list[Step],
     answer: Atom,
-) -> Atom:
+) -> _Successor:
+    """Which of several successors is the one this path took.
+
+    One candidate is not a choice. The last resort below EVALUATES a candidate
+    to the end to see whether it reaches the answer, and running that for a
+    step with nothing to decide cost a full evaluation of the program per
+    rewrite: `(compilefib)` spent its whole 2000000-inference budget inside
+    this function on a walk that never had two candidates to weigh
+    [measured 2026-09-03, ai-tmp/probe_bound_where.py].
+    """
+    if len(candidates) == 1:
+        return candidates[0]
     if remaining:
         wanted = remaining[0].call
         for candidate in candidates:
-            if _find_path(candidate, wanted) is not None:
+            if _find_path(candidate.atom, wanted) is not None:
                 return candidate
     for candidate in candidates:
-        if _same(candidate, answer):
+        if _same(candidate.atom, answer):
             return candidate
     for candidate in candidates:
-        if any(_same(result, answer) for result in _eval_successors(space, candidate)):
+        if any(
+            _same(result, answer)
+            for result in _eval_successors(space, candidate.atom)
+        ):
             return candidate
     return candidates[0]
+
+
+def _rewrite_states(
+    states: list[_PathState], current: Atom, successor: _Successor
+) -> None:
+    """The visible rewrite: the rule arrives, takes its values, then fires.
+
+    The term HOLDS STILL while the rule that matched it comes in beside it,
+    takes its values and becomes bound. Nothing about the term changes until
+    the body replaces it, which is the one thing the rewrite does to it. Every
+    channel emits this one sequence, so a step the engine walk found is drawn
+    exactly like a step the derivation proved.
+    """
+    if successor.instance is not None:
+        _append(
+            states,
+            _PathState(
+                current,
+                "rule",
+                f"match against {canonical_atom(successor.instance)}",
+                match=successor.instance,
+            ),
+        )
+        if successor.bindings:
+            _append(
+                states,
+                _PathState(
+                    current,
+                    "substitute",
+                    f"move the call's values into the {successor.subject}'s variables",
+                    successor.bindings,
+                    match=successor.instance,
+                ),
+            )
+        if successor.bound is not None:
+            _append(
+                states,
+                _PathState(
+                    current,
+                    "bind",
+                    f"materialize the bound {successor.subject}",
+                    match=successor.bound,
+                ),
+            )
+    # A term becoming a rule's body is a RULE firing, and a step the engine
+    # took with no rule of the program behind it is a reduction. The kind is
+    # read off whether a rule was drawn rather than stated twice.
+    _append(
+        states,
+        _PathState(
+            successor.atom,
+            "rule" if successor.instance is not None else "reduce",
+            successor.label,
+        ),
+    )
+
+
+def _note_pruned_branches(
+    space: Space,
+    current: Atom,
+    pruned: dict[str, Atom] | None,
+    key: str,
+    iterations: int,
+) -> None:
+    """Record the superpose branches this space answers nothing for."""
+    if (
+        pruned is None
+        or _head_name(current) != "superpose"
+        or not isinstance(current, Expression)
+        or len(current.children) != 2
+        or not isinstance(current.children[1], Expression)
+    ):
+        return
+    for branch_index, branch in enumerate(current.children[1].children):
+        statuses = space.eval_status(branch)
+        if statuses and all(status == "empty" for status, _answer in statuses):
+            pruned.setdefault(
+                f"{key}:{iterations}:{branch_index}:{_atom_key(branch)}", branch
+            )
+
+
+def _walk(
+    states: list[_PathState],
+    current: Atom,
+    answer: Atom,
+    space: Space,
+    max_steps: int,
+    *,
+    remaining: list[Step],
+    stack: tuple[str, ...] = (),
+    key: str = "",
+    pruned: dict[str, Atom] | None = None,
+) -> None:
+    """Step one term toward its answer, one visible rewrite at a time.
+
+    This is the whole of how a term gets from where it is to what it answers:
+    take the leftmost-innermost rewrite it can make, and repeat. `remaining`
+    are the derivation's own nested steps, spliced in where they apply so a
+    nested rewrite is explained rather than jumped over.
+
+    Every path uses this, whether it started from a fired equation's body or
+    from the query itself. A query the derivation channel cannot prove used to
+    get a two-state path straight to its answer instead, so
+    `!(+ 2 (* 2 20))` went from the call to 42 without ever drawing
+    `(+ 2 40)`: PeTTa's derivation reports that call as
+    `(Error ... "+ expects two numbers")` because it does not evaluate the
+    argument first, so there is no proof to walk and the arithmetic was the
+    one thing on screen that never happened.
+
+    The bound is on STATES rather than on iterations, because that is what
+    `_combine_paths` measures: one rewrite is up to four frames, so a walk
+    bounded at max_steps iterations could hand it four times max_steps frames
+    and be refused for exceeding a limit it was written to respect.
+    """
+    lazy_cache: dict[str, frozenset[int]] = {}
+    iterations = 0
+    while not _same(current, answer) and len(states) < max_steps:
+        iterations += 1
+        # Control forms select their lazy branch before a nested rule inside
+        # that branch can fire. In particular, superpose must widen to
+        # ``a`` and ``(next a)`` before the latter is reduced to ``b``.
+        if _head_name(current) in ("superpose", "if", "if*"):
+            _note_pruned_branches(space, current, pruned, key, iterations)
+            candidates = _visual_successors(
+                space,
+                current,
+                tuple(child.call for child in remaining),
+                lazy_cache,
+            )
+            if candidates:
+                chosen = _choose_successor(space, candidates, remaining, answer)
+                _rewrite_states(states, current, chosen)
+                current = chosen.atom
+                continue
+        occurrence = None if not remaining else _find_path(current, remaining[0].call)
+        if occurrence is not None:
+            child = remaining.pop(0)
+            child_states = _step_states(child, space, max_steps, (*stack, key), pruned)
+            for child_state in child_states[1:]:
+                current = _replace(current, occurrence, child_state.atom)
+                _append(
+                    states,
+                    _PathState(
+                        current,
+                        child_state.kind,
+                        child_state.label,
+                        # A binding's position is where its value sits in the
+                        # term ON SCREEN, and the nested call sits at
+                        # `occurrence` inside it. Without the prefix, the `2`
+                        # bound by `(fact 2)` inside `(* 3 (fact 2))` was
+                        # looked up at [1], which is the 3.
+                        tuple(
+                            (name, value, (*occurrence, *path))
+                            for name, value, path in child_state.bindings
+                        ),
+                        # The instance travels up unchanged. It is drawn BESIDE
+                        # the term rather than inside it, so there is nothing
+                        # to substitute it into, and dropping it here left a
+                        # nested rewrite with a binding and no equation to send
+                        # it to.
+                        match=child_state.match,
+                    ),
+                )
+            continue
+        candidates = _visual_successors(
+            space,
+            current,
+            tuple(child.call for child in remaining),
+            lazy_cache,
+        )
+        if not candidates:
+            break
+        chosen = _choose_successor(space, candidates, remaining, answer)
+        _rewrite_states(states, current, chosen)
+        current = chosen.atom
+    _append(states, _PathState(answer, "answer", f"answer {canonical_atom(answer)}"))
+
+
+def _engine_path(
+    query: Atom,
+    answer: Atom,
+    space: Space,
+    max_steps: int,
+    pruned: dict[str, Atom] | None = None,
+    missing: list[str] | None = None,
+) -> list[_PathState]:
+    """One answer's path when the derivation channel offers no proof of it.
+
+    A walk that runs out of BUDGET keeps the steps it took and ends at the
+    answer, with the reason travelling on the Reduction. The budget is a bound
+    this library armed, so the walk stopping is a fact about the drawing rather
+    than one about the program, and a partial explanation plus a stated reason
+    beats refusing a call the engine answered.
+    """
+    states = [_PathState(query, "query", f"evaluate {canonical_atom(query)}")]
+    try:
+        _walk(
+            states,
+            query,
+            answer,
+            space,
+            max_steps,
+            remaining=[],
+            key=_atom_key(query),
+            pruned=pruned,
+        )
+    except ResourceLimitError as error:
+        if missing is None:
+            raise
+        missing.append(f"walk: {type(error).__name__}: {error}")
+        _append(states, _PathState(answer, "answer", f"answer {canonical_atom(answer)}"))
+    return states
 
 
 def _step_states(
@@ -369,110 +1249,75 @@ def _step_states(
             _PathState(step.answer, "answer", f"answer {canonical_atom(step.answer)}"),
         ]
     states = [_PathState(step.call, "query", f"evaluate {canonical_atom(step.call)}")]
-    parts = _equation_parts(step)
-    if parts is None:
-        _append(states, _PathState(step.answer, "reduce", "engine reduction"))
+    parts = _equation_parts(step.equation)
+    bindings, positional = (
+        (None, False)
+        if parts is None
+        else _aligned_bindings(space, parts[0], step.call)
+    )
+    if parts is None or bindings is None:
+        # No equation fired HERE, but the call's own arguments may still have
+        # reduced, and each of those is a step of its own.
+        _walk(
+            states,
+            step.call,
+            step.answer,
+            space,
+            max_steps,
+            remaining=[
+                child for child in step.children if isinstance(child, Step)
+            ],
+            stack=stack,
+            key=call_key,
+            pruned=pruned,
+        )
         return states
     lhs, rhs = parts
-    bindings = unify(lhs, step.call)
-    if bindings is None:
-        _append(states, _PathState(step.answer, "reduce", "engine reduction"))
-        return states
-    rule_body, readable_names = _machine_variables(rhs)
-    bound_body = _substitute(rhs, dict(bindings))
-    if rhs.vars:
-        _append(states, _PathState(rule_body, "rule", "show matching rule body"))
-        _append(
-            states,
-            _PathState(
-                rule_body,
-                "substitute",
-                "move bound values into matching variable holes",
-                _binding_set(lhs, dict(bindings), readable_names),
-            ),
-        )
-        _append(
-            states,
-            _PathState(
-                bound_body,
-                "bind",
-                "materialize the substituted expression",
-            ),
-        )
-    else:
-        _append(states, _PathState(bound_body, "rule", "apply matching rule"))
-
-    current = bound_body
-    remaining = [child for child in step.children if isinstance(child, Step)]
-    lazy_cache: dict[str, frozenset[int]] = {}
-    iterations = 0
-    while not _same(current, step.answer) and iterations < max_steps:
-        iterations += 1
-        # Control forms select their lazy branch before a nested rule inside
-        # that branch can fire. In particular, superpose must widen to
-        # ``a`` and ``(next a)`` before the latter is reduced to ``b``.
-        if _head_name(current) in ("superpose", "if", "if*"):
-            if (
-                pruned is not None
-                and _head_name(current) == "superpose"
-                and isinstance(current, Expression)
-                and len(current.children) == 2
-                and isinstance(current.children[1], Expression)
-            ):
-                for branch_index, branch in enumerate(current.children[1].children):
-                    statuses = space.eval_status(branch)
-                    if statuses and all(
-                        status == "empty" for status, _answer in statuses
-                    ):
-                        key = f"{call_key}:{iterations}:{branch_index}:{_atom_key(branch)}"
-                        pruned.setdefault(key, branch)
-            candidates = _visual_successors(
-                space,
-                current,
-                tuple(child.call for child in remaining),
-                lazy_cache,
+    equation = step.equation
+    if rhs.subs(bindings).vars:
+        # The body still holds a variable the call did not reach. An equation
+        # whose body legitimately introduces one, such as a let, looks the
+        # same here, so ask the space rather than assume: a repair that finds
+        # nothing to alias leaves the instance exactly as it arrived.
+        aliased = _aliased_equation(space, equation)
+        aliased_parts = None if aliased is None else _equation_parts(aliased)
+        if aliased_parts is not None:
+            aliased_bindings, aliased_positional = _aligned_bindings(
+                space, aliased_parts[0], step.call
             )
-            if candidates:
-                current = _choose_successor(space, candidates, remaining, step.answer)
-                _append(
-                    states, _PathState(current, "reduce", "select the active branch")
-                )
-                continue
-        occurrence = None if not remaining else _find_path(current, remaining[0].call)
-        if occurrence is not None:
-            child = remaining.pop(0)
-            child_states = _step_states(
-                child,
-                space,
-                max_steps,
-                (*stack, call_key),
-                pruned,
-            )
-            for child_state in child_states[1:]:
-                current = _replace(current, occurrence, child_state.atom)
-                _append(
-                    states,
-                    _PathState(
-                        current,
-                        child_state.kind,
-                        child_state.label,
-                        child_state.bindings,
-                    ),
-                )
-            continue
-        candidates = _visual_successors(
-            space,
-            current,
-            tuple(child.call for child in remaining),
-            lazy_cache,
-        )
-        if not candidates:
-            break
-        current = _choose_successor(space, candidates, remaining, step.answer)
-        _append(states, _PathState(current, "reduce", "reduce the active expression"))
-    _append(
+            if aliased_bindings is not None:
+                equation = aliased
+                lhs, rhs = aliased_parts
+                bindings = aliased_bindings
+                positional = aliased_positional
+    readable_equation, readable_names = _machine_variables(equation)
+    if not isinstance(readable_equation, Expression):
+        raise TypeError("selected equation did not remain an expression")
+    bound_body = rhs.subs(bindings)
+    _rewrite_states(
         states,
-        _PathState(step.answer, "answer", f"answer {canonical_atom(step.answer)}"),
+        step.call,
+        _Successor(
+            bound_body,
+            instance=readable_equation,
+            bindings=(
+                _binding_set(lhs, bindings, readable_names) if positional else ()
+            ),
+            bound=equation.subs(bindings),
+            label="reduce the bound equation to its body",
+        ),
+    )
+
+    _walk(
+        states,
+        bound_body,
+        step.answer,
+        space,
+        max_steps,
+        remaining=[child for child in step.children if isinstance(child, Step)],
+        stack=stack,
+        key=call_key,
+        pruned=pruned,
     )
     return states
 
@@ -482,7 +1327,12 @@ def _proof_path(
     space: Space,
     max_steps: int,
     pruned: dict[str, Atom] | None = None,
+    missing: list[str] | None = None,
 ) -> list[_PathState]:
+    boundary = [
+        _PathState(proof.call, "query", f"evaluate {canonical_atom(proof.call)}"),
+        _PathState(proof.answer, "answer", f"answer {canonical_atom(proof.answer)}"),
+    ]
     root = next(
         (
             child
@@ -492,13 +1342,16 @@ def _proof_path(
         None,
     )
     if root is None:
-        return [
-            _PathState(proof.call, "query", f"evaluate {canonical_atom(proof.call)}"),
-            _PathState(
-                proof.answer, "answer", f"answer {canonical_atom(proof.answer)}"
-            ),
-        ]
-    return _step_states(root, space, max_steps, pruned=pruned)
+        return boundary
+    try:
+        return _step_states(root, space, max_steps, pruned=pruned)
+    except ResourceLimitError as error:
+        # See `_engine_path`: the budget is this library's, so it costs the
+        # explanation rather than the call.
+        if missing is None:
+            raise
+        missing.append(f"proof: {type(error).__name__}: {error}")
+        return boundary
 
 
 def _frame_label(
@@ -531,52 +1384,101 @@ def _combine_paths(
     answers: tuple[Atom, ...],
     paths: list[list[_PathState]],
     max_steps: int,
+    missing: list[str] | None = None,
 ) -> tuple[ReductionFrame, ...]:
+    """The paths, advanced together, one frame per visible change.
+
+    A path longer than the step budget is CUT and the reason travels on the
+    Reduction. Refusing instead lost the whole program: the small-step walk
+    explains a recursion rewrite by rewrite, so fifteen of PeTTa's 238 corpus
+    programs run past 300 states and every one of them stopped being drawn at
+    all [measured 2026-09-03, ai-tmp/sweep_render.py]. The last frame is still
+    the engine's own answer, so what is cut is the middle of the explanation
+    and `missing` says so.
+    """
     positions = [0] * len(paths)
-    frames = [ReductionFrame((query,), "query", f"evaluate {canonical_atom(query)}")]
+    frames = [
+        ReductionFrame((_readable(query),), "query", f"evaluate {canonical_atom(query)}")
+    ]
     for _ in range(max_steps):
         if all(position == len(path) - 1 for position, path in zip(positions, paths)):
             break
         previous = frames[-1].frontier
+        previous_calls = len(previous) - len(frames[-1].matches)
         advanced: list[_PathState] = []
         for index, path in enumerate(paths):
             if positions[index] < len(path) - 1:
                 positions[index] += 1
             advanced.append(path[positions[index]])
-        frontier = _unique([state.atom for state in advanced])
-        binding_sets: list[BindingSet] = []
-        binding_keys: set[tuple[tuple[str, str], ...]] = set()
-        for state in advanced:
-            key = tuple((name, _atom_key(value)) for name, value in state.bindings)
-            if state.bindings and key not in binding_keys:
-                binding_keys.add(key)
-                binding_sets.append(state.bindings)
+        calls = _unique([_readable(state.atom) for state in advanced])
+        positions_of = {_atom_key(atom): index for index, atom in enumerate(calls)}
+        # One instance per (call, equation) pair, named after the lowest
+        # numbered path using it. Two paths matching one call against two
+        # equations really are two instances -- `(= (coin) Heads)` and
+        # `(= (coin) Tails)` both match `(coin)` and drawing one would say the
+        # other never ran -- but two answers out of ONE equation, which is what
+        # a `superpose` body gives, are one instance drawn once. Pairing on the
+        # CALL too keeps two paths rewriting different terms with the same
+        # equation apart, because their bindings are not the same bindings.
+        matches: list[Match] = []
+        instances: dict[tuple[str, str], int] = {}
+        for index, state in enumerate(advanced):
+            if state.match is None:
+                continue
+            key = (_atom_key(state.atom), _atom_key(state.match))
+            if key in instances:
+                continue
+            instances[key] = len(matches)
+            matches.append(
+                Match(
+                    path=index,
+                    call=positions_of[_atom_key(state.atom)],
+                    atom=_readable(state.match),
+                    bindings=state.bindings,
+                )
+            )
+        # The instances are part of the frontier, at the end of it, because
+        # they are on screen. Handing them to renderers separately would let
+        # any caller that draws a `ReductionFrame` directly lose them.
+        frontier = (*calls, *(match.atom for match in matches))
         same_frontier = tuple(map(_atom_key, frontier)) == tuple(
             map(_atom_key, previous)
         )
-        if same_frontier and not binding_sets:
+        if same_frontier and not any(match.bindings for match in matches):
             continue
         final = all(
             position == len(path) - 1 for position, path in zip(positions, paths)
         )
-        kind, label = _frame_label(advanced, len(frontier) > len(previous), final)
-        frames.append(ReductionFrame(frontier, kind, label, tuple(binding_sets)))
+        # Widening is about the CALLS. An equation instance arriving beside a
+        # call adds a head without branching anything, and counting it made the
+        # frame announce "branch into 2 alternatives" over one rewrite.
+        kind, label = _frame_label(advanced, len(calls) > previous_calls, final)
+        frames.append(
+            ReductionFrame(frontier, kind, label, matches=tuple(matches))
+        )
     else:
-        raise RuntimeError(f"visual reduction exceeded max_steps={max_steps}")
+        if missing is not None:
+            missing.append(
+                f"steps: the visual reduction was cut at max_steps={max_steps}"
+            )
 
-    final_frontier = answers
+    final_frontier = tuple(_readable(answer) for answer in answers)
+    # A call that answers NOTHING is an outcome, not a failure: a match that
+    # finds nothing and a call whose input never arrives both reduce to no
+    # results, which is `(empty)` and is what the engine reports. Saying
+    # "completed PeTTa answer frontier" over an empty frontier would claim
+    # answers that are not there.
+    settled = (
+        "completed PeTTa answer frontier"
+        if final_frontier
+        else "completed with no answers"
+    )
     if tuple(map(_atom_key, frames[-1].frontier)) != tuple(
         map(_atom_key, final_frontier)
     ):
-        frames.append(
-            ReductionFrame(final_frontier, "answer", "completed PeTTa answer frontier")
-        )
+        frames.append(ReductionFrame(final_frontier, "answer", settled))
     elif frames[-1].kind != "answer":
-        frames[-1] = ReductionFrame(
-            frames[-1].frontier,
-            "answer",
-            "completed PeTTa answer frontier",
-        )
+        frames[-1] = ReductionFrame(frames[-1].frontier, "answer", settled)
     return tuple(frames)
 
 
@@ -598,6 +1500,25 @@ class _ObservedEvent:
     call: _ObservedCall
 
 
+def _trace_event(event: Any, index: int) -> tuple[int, str, Atom, Atom | None]:
+    """One public ``TraceEvent``, checked once for both readers of the stream.
+
+    A trace event is a record this library does not own, so what it must carry
+    is stated here rather than at each place that reads one.
+    """
+    depth = getattr(event, "depth", None)
+    kind = getattr(event, "kind", None)
+    term = getattr(event, "term", None)
+    answer = getattr(event, "answer", None)
+    if isinstance(depth, bool) or not isinstance(depth, int) or depth < 0:
+        raise TypeError(f"PeTTa trace event {index} has an invalid depth")
+    if kind not in ("call", "exit") or not isinstance(term, Atom):
+        raise TypeError(f"PeTTa trace event {index} is not a public TraceEvent")
+    if kind == "exit" and not isinstance(answer, Atom):
+        raise TypeError(f"PeTTa trace exit event {index} has no Atom answer")
+    return depth, kind, term, answer
+
+
 def _observed_trace(
     events: list[Any],
 ) -> tuple[list[_ObservedEvent], list[_ObservedCall]]:
@@ -611,14 +1532,7 @@ def _observed_trace(
             active.pop().close_index = event_index
 
     for index, event in enumerate(events):
-        depth = getattr(event, "depth", None)
-        kind = getattr(event, "kind", None)
-        term = getattr(event, "term", None)
-        answer = getattr(event, "answer", None)
-        if isinstance(depth, bool) or not isinstance(depth, int) or depth < 0:
-            raise TypeError(f"PeTTa trace event {index} has an invalid depth")
-        if kind not in ("call", "exit") or not isinstance(term, Atom):
-            raise TypeError(f"PeTTa trace event {index} is not a public TraceEvent")
+        depth, kind, term, answer = _trace_event(event, index)
         if kind == "call":
             close_from(depth, index)
             call = _ObservedCall(depth, term, index)
@@ -626,8 +1540,6 @@ def _observed_trace(
             calls.append(call)
             observed.append(_ObservedEvent(depth, kind, term, None, call))
             continue
-        if not isinstance(answer, Atom):
-            raise TypeError(f"PeTTa trace exit event {index} has no Atom answer")
         call = next(
             (
                 candidate
@@ -671,7 +1583,24 @@ def _trace_frames(
     include_success: bool,
     include_failed: bool,
 ) -> list[ReductionFrame]:
-    """Expose public trace calls omitted from the derivation tree."""
+    """The public trace's calls, each drawn inside the calls it is nested in.
+
+    PeTTa's trace is a flat stream of call and exit records carrying a nesting
+    DEPTH, which is the caller relation and the only context there is: a call
+    at depth 3 was made while the depth-2 call was open. It does not carry the
+    term the nested call sits inside, so `(fib 4)` cannot be spliced into
+    `(+ (fib 4) (fib 3))` the way a derivation's nested step is; what it can be
+    drawn as is what it is, one of the calls that are open at that moment.
+
+    So the frontier is the OPEN CALL STACK. A call joins it, the calls that
+    made it stay on screen underneath, an exit puts the answer in that call's
+    place, and then it leaves. Drawing each event as a lone term instead put
+    `(compilefib)`'s whole `fib` recursion through one unconnected node, which
+    flickered `(fib 5) -> (fib 4) -> ... -> 1 -> 0 -> 1 -> 2 -> 3 -> 5` with
+    nothing on screen to say where any of it came from [reported 2026-09-02].
+    This is the Byrd box model's picture of a call: the ports are the same
+    call, exit and fail, and the stack is what makes them legible.
+    """
     observed, calls = _observed_trace(events)
     closures: dict[int, list[_ObservedCall]] = {}
     for call in calls:
@@ -679,6 +1608,14 @@ def _trace_frames(
             closures.setdefault(call.close_index, []).append(call)
 
     frames: list[ReductionFrame] = []
+    # The calls open right now, outermost first, each with the term standing in
+    # its place. A pair rather than the call alone, because an exit replaces
+    # the call's term with its answer for the one frame that shows the answer.
+    stack: list[list[Any]] = []
+
+    def frontier() -> tuple[Atom, ...]:
+        return tuple(term for _call, term in stack)
+
     for index in range(len(observed) + 1):
         for call in reversed(closures.get(index, [])):
             if include_failed and not call.exited and call.depth > 0:
@@ -695,12 +1632,15 @@ def _trace_frames(
         if event.depth == 0:
             continue
         if event.kind == "call":
+            while stack and stack[-1][0].depth >= event.depth:
+                stack.pop()
+            stack.append([event.call, event.term])
             if (event.call.exited and include_success) or (
                 not event.call.exited and include_failed
             ):
                 frames.append(
                     ReductionFrame(
-                        (event.term,),
+                        frontier(),
                         "query",
                         f"call depth {event.depth}: {canonical_atom(event.term)}",
                     )
@@ -708,39 +1648,52 @@ def _trace_frames(
             continue
         if not include_success:
             continue
+        while stack and stack[-1][0] is not event.call:
+            stack.pop()
+        if not stack:
+            stack.append([event.call, event.call.term])
         bindings = unify(event.call.term, event.term)
         binding_set: BindingSet = ()
         if bindings:
             _readable, readable_names = _machine_variables(event.call.term)
             binding_set = _binding_set(
                 event.call.term,
-                dict(bindings),
+                bindings,
                 readable_names,
             )
         if binding_set and not _same(event.call.term, event.term):
+            # No instance, so no arrow. A public-trace call binds its own
+            # variable by evaluating: `(foo $x)` exits as `(foo 3)` and the 3
+            # was produced inside the call rather than taken from a term on
+            # screen. The hole filling between these two frames is the whole
+            # of what happened, and an arrow would have to invent a source
+            # for it.
+            stack[-1][1] = event.call.term
             frames.append(
                 ReductionFrame(
-                    (event.call.term,),
+                    frontier(),
                     "substitute",
                     f"move call-depth {event.depth} values into variable holes",
-                    (binding_set,),
                 )
             )
+            stack[-1][1] = event.term
             frames.append(
                 ReductionFrame(
-                    (event.term,),
+                    frontier(),
                     "bind",
                     f"materialize call-depth {event.depth} substitutions",
                 )
             )
         assert event.answer is not None
+        stack[-1][1] = event.answer
         frames.append(
             ReductionFrame(
-                (event.answer,),
+                frontier(),
                 "reduce",
                 f"exit depth {event.depth}: {canonical_atom(event.answer)}",
             )
         )
+        stack.pop()
     return frames
 
 
@@ -763,18 +1716,7 @@ def _parallel_trace_frames(
         return []
     exits: list[Atom] = []
     for event_index, event in enumerate(events):
-        depth = getattr(event, "depth", None)
-        kind = getattr(event, "kind", None)
-        term = getattr(event, "term", None)
-        answer = getattr(event, "answer", None)
-        if isinstance(depth, bool) or not isinstance(depth, int) or depth < 0:
-            raise TypeError(f"PeTTa trace event {event_index} has an invalid depth")
-        if kind not in ("call", "exit") or not isinstance(term, Atom):
-            raise TypeError(
-                f"PeTTa trace event {event_index} is not a public TraceEvent"
-            )
-        if kind == "exit" and not isinstance(answer, Atom):
-            raise TypeError(f"PeTTa trace exit event {event_index} has no Atom answer")
+        depth, kind, term, answer = _trace_event(event, event_index)
         # Every hyperpose worker starts its own trace-depth counter at zero.
         # A deeper exit is nested work inside a lane, even when a broad source
         # branch such as ``(walk $x)`` also unifies with that nested call.
@@ -849,6 +1791,7 @@ def _include_trace_frames(
     frames: tuple[ReductionFrame, ...],
     trace_frames: list[ReductionFrame],
     max_steps: int,
+    missing: list[str] | None = None,
 ) -> tuple[ReductionFrame, ...]:
     """Insert completed public trace observations before the final answer."""
     if not trace_frames:
@@ -858,15 +1801,35 @@ def _include_trace_frames(
     expanded.extend(trace_frames)
     if answer is not None:
         expanded.append(answer)
-    if len(expanded) > max_steps + 1:
-        raise RuntimeError(f"visual reduction exceeded max_steps={max_steps}")
-    return tuple(expanded)
+    return _within_budget(expanded, max_steps, missing)
+
+
+def _within_budget(
+    frames: list[ReductionFrame],
+    max_steps: int,
+    missing: list[str] | None,
+) -> tuple[ReductionFrame, ...]:
+    """Keep the drawing inside its step budget, ending on the answer.
+
+    The answer is the engine's, so it is what survives a cut; the explanation
+    in front of it is what the budget spends.
+    """
+    if len(frames) <= max_steps + 1:
+        return tuple(frames)
+    if missing is not None:
+        missing.append(
+            f"steps: the visual reduction was cut at max_steps={max_steps}"
+        )
+    answer = frames[-1] if frames[-1].kind == "answer" else None
+    kept = frames[: max_steps if answer is not None else max_steps + 1]
+    return tuple(kept if answer is None else [*kept, answer])
 
 
 def _include_pruned_frames(
     frames: tuple[ReductionFrame, ...],
     calls: list[Atom],
     max_steps: int,
+    missing: list[str] | None = None,
 ) -> tuple[ReductionFrame, ...]:
     """Insert observed failed branches before the authoritative answer frontier."""
     if not calls:
@@ -886,36 +1849,459 @@ def _include_pruned_frames(
         )
     if answer is not None:
         expanded.append(answer)
-    if len(expanded) > max_steps + 1:
-        raise RuntimeError(f"visual reduction exceeded max_steps={max_steps}")
-    return tuple(expanded)
+    return _within_budget(expanded, max_steps, missing)
 
 
 def _include_collapse_frames(
     frames: tuple[ReductionFrame, ...],
     result: Atom,
 ) -> tuple[ReductionFrame, ...]:
-    """Insert renderer-only barrier states without spending semantic steps."""
+    """Show the gathering itself: the alternatives, then the one term.
+
+    `collapse` turns many answers into one expression, and that turn IS the
+    drawing: the alternatives stand apart, then become the members of a single
+    term, so a stack becomes a row. Both frames used to hold the collected term
+    already, so nothing changed between them and a labelled horizontal rule was
+    drawn across the picture to say what had happened instead of showing it.
+    """
     answer = frames[-1] if frames[-1].kind == "answer" else None
     expanded = list(frames[:-1] if answer is not None else frames)
-    frontier = (result,)
+    gathering = (
+        tuple(result.children)
+        if isinstance(result, Expression) and result.children
+        else (result,)
+    )
     expanded.extend(
         (
             ReductionFrame(
-                frontier,
+                gathering,
                 "join-wait",
-                "all alternatives have arrived below the collapse barrier",
+                f"{len(gathering)} alternatives, each still its own term",
             ),
             ReductionFrame(
-                frontier,
+                (result,),
                 "join-pass",
-                "the collected value passes through the collapse barrier",
+                f"collected into one term of {len(gathering)}",
             ),
         )
     )
     if answer is not None:
         expanded.append(answer)
     return tuple(expanded)
+
+
+#: The engine's own library space. It is not a program's, so it is never
+#: photographed and never put back.
+BUILTIN_SPACE = "&metta"
+
+
+#: The scratch spaces this library owns. A pettagrapher scratch is NAMED and
+#: kept, because dropping one returns its name to the engine's ANONYMOUS pool
+#: and a space that takes a pooled name back can answer twice: a fresh space
+#: holding one `(= (double $x) (* 2 $x))` answered `(double 21)` with `42` and
+#: `42` once enough anonymous spaces had been allocated and released ahead of
+#: it [measured 2026-09-03; reproduced by eleven earlier tests, none of which
+#: reproduces it alone]. Keeping the names out of that pool keeps every module
+#: this library compiles into its own, for the life of the process.
+_SCRATCH_PREFIX = "&pettagrapher-scratch-"
+_SCRATCH_LOCK = threading.Lock()
+_SCRATCH_FREE: list[str] = []
+_SCRATCH_MADE = 0
+
+
+def _take_scratch() -> str:
+    """A scratch name no other live isolation is using."""
+    global _SCRATCH_MADE
+    with _SCRATCH_LOCK:
+        if _SCRATCH_FREE:
+            return _SCRATCH_FREE.pop()
+        _SCRATCH_MADE += 1
+        return f"{_SCRATCH_PREFIX}{_SCRATCH_MADE}"
+
+
+def _give_scratch(name: str) -> None:
+    """Hand one scratch name back for the next isolation to take."""
+    with _SCRATCH_LOCK:
+        _SCRATCH_FREE.append(name)
+
+
+@contextmanager
+def isolated(base: Space) -> Iterator[Space]:
+    """The program's own space, and every other space put back as it was found.
+
+    A program runs in a space CONTEXT of its own, which is the one thing that
+    makes `&self` mean the space being drawn. `Space.copy()` looks like the
+    obvious answer and is not one: `&self` inside a copy still names the
+    ORIGINAL space, so `!(add-atom &self X)` run in a copy lands in the base
+    and is still there when the copy has gone, and the drawing then has to
+    choose between the copy the program's forms went into and the base its
+    writes went to. Hiding the base is what made
+    `!(add-atom &self (parent tom bob))` end on an empty canvas -- the atom was
+    in `&self`, and `&self` was the space being hidden -- while showing the
+    copy is what let `!(remove-atom &self X)` leave X on screen after the
+    program had removed it [measured 2026-09-02, ai-tmp/probe_writes.py].
+    `base.metta.space()` is neither: it makes the scratch the ambient space, so
+    `&self` IS the space the program's forms are in and a write lands where the
+    reader is looking. What the base holds is COPIED in, so the program runs
+    against the same atoms it would have run against and every write, addition
+    and removal behaves exactly as it would there. `inherits=base` reads the
+    same atoms without copying them and was rejected for one difference that
+    matters: `!(remove-atom &self X)` on an inherited atom does not take it, so
+    a program that removes a fact the caller supplied would have been drawn
+    still holding it [measured 2026-09-02, ai-tmp/probe_inherits.py].
+
+    The base is then never written to, and never restored. Restoring it meant
+    clearing it and re-storing what it held, and `Space.clear` takes the
+    module's compiled state with it: a Python `define` anywhere in the engine
+    compiles to a body calling `py-operator` in `&self`'s module, so clearing
+    `&self` left every such definition raising
+    `Unknown procedure: '$metta_exec:&self':'py-operator'/4` for the rest of
+    the session [measured 2026-09-02, ai-tmp/probe_define_leak.py].
+
+    The photograph is still taken, for the OTHER spaces. A program that writes
+    to a named space writes to the one space every context shares, and a
+    program that binds a new one leaves it behind; both would otherwise be
+    drawn around the next program. Put back by clearing and re-storing rather
+    than by removing what appeared, because removal matches by UNIFICATION at
+    the engine door that both `remove()` and `-=` go through: asked to take
+    `(p 1)` from a space holding `(p $x)` and two `(p 1)`, it takes `(p $x)`
+    [measured 2026-09-01]. A space the program created is dropped rather than
+    restored, since there was nothing to restore it to.
+    """
+    if getattr(base, "name", "").startswith(_SCRATCH_PREFIX):
+        # Already a scratch this library made, so there is nothing to isolate
+        # it from and nesting one inside another only copies the program again:
+        # `program_reduction` opens one for the whole run and `reduction_trace`
+        # opened another per call, which on a program with a large space and
+        # many heads spent the run storing its atoms over and over
+        # [measured 2026-09-03, ai-tmp/time_channels.py]. Every channel of the
+        # analysis undoes its own writes, so there is nothing left to put back.
+        yield base
+        return
+    before = _photograph(base)
+    name = _take_scratch()
+    try:
+        with base.metta.space(name) as scratch:
+            try:
+                _rebuild(scratch, list(base.atoms()))
+                yield scratch
+            finally:
+                _rebuild(scratch, [])
+    finally:
+        _give_scratch(name)
+        _develop(base, before)
+
+
+def _photograph(base: Space) -> dict[str, tuple[str | None, list[Atom]]]:
+    """What every space this engine has is holding, and its content digest."""
+    try:
+        names = list(base.space_names())
+    except MettaError:
+        return {}
+    held: dict[str, tuple[str | None, list[Atom]]] = {}
+    for name in names:
+        if name == BUILTIN_SPACE or name.startswith(_SCRATCH_PREFIX):
+            continue
+        try:
+            handle = base.metta.space(name)
+            held[name] = (_digest(handle), list(handle.atoms()))
+        except (MettaError, ValueError, TypeError):
+            continue
+    return held
+
+
+def _digest(handle: Space) -> str | None:
+    """This space's content hash, or None when the engine will not take one.
+
+    A canonical sha256 the engine computes over the stored atoms, which is the
+    comparison `_restore` wants and is one crossing rather than one per atom:
+    reading and canonicalising every atom to decide whether a space had changed
+    cost 180 of the 250 seconds a peano program spent being drawn
+    [measured 2026-09-03, ai-tmp/time_walk.py]. A space holding a live host
+    object has no digest, because such an object has no identity across
+    processes, and those spaces fall back to reading their atoms.
+    """
+    try:
+        return handle.digest()
+    except (MettaError, ValueError, TypeError):
+        return None
+
+
+def _develop(base: Space, before: dict[str, tuple[str | None, list[Atom]]]) -> None:
+    """Put every space back the way the photograph found it."""
+    try:
+        names = list(base.space_names())
+    except MettaError:
+        return
+    for name in names:
+        if name == BUILTIN_SPACE or name.startswith(_SCRATCH_PREFIX):
+            continue
+        try:
+            handle = base.metta.space(name)
+        except (MettaError, ValueError, TypeError):
+            continue
+        if name not in before:
+            # The program made this one. Nothing to put back.
+            try:
+                handle.drop()
+            except (MettaError, ValueError, TypeError, AttributeError):
+                pass
+            continue
+        _restore(handle, *before[name])
+
+
+def _restore(handle: Space, digest: str | None, was: list[Atom]) -> None:
+    """One space, back to the atoms it held, without clearing it.
+
+    Compared by the engine's own content DIGEST, which canonicalises. Comparing
+    the printed atoms instead never matched a space holding an equation, since
+    every read renames its machine variables: `(= (double $x) ...)` prints
+    `$_1`, then `$_2`, then `$_3` on three consecutive reads.
+
+    Emptied ATOM BY ATOM rather than with `Space.clear`, which takes the
+    module's compiled state with it. Clearing `&self` unregisters the engine's
+    own predicates for the rest of the PROCESS: `(get-type let)` answered the
+    type before and raised
+    `Unknown procedure: '$metta_exec:&self':get_type_rule/2` after, in that
+    engine and in every `Space()` opened afterwards, so `_lazy_positions` then
+    read no type for any head and the walk descended into branches MeTTa never
+    evaluates. A Python `define` broke the same way, on `py-operator/4`.
+    Removing each atom leaves both intact
+    [measured 2026-09-02, ai-tmp/probe_empty_by_remove.py,
+    ai-tmp/probe_define_survives.py].
+
+    Removal takes ONE UNIFYING occurrence, so which atom a single removal takes
+    is not decidable here: asked to take `(p 1)` from a space holding `(p $x)`
+    and two `(p 1)`, it takes `(p $x)` [measured 2026-09-01]. Emptying does not
+    have to decide, because everything goes; the photograph then puts the
+    survivors back in the order it found them, which is the order the engine
+    tries equations in.
+    """
+    try:
+        if _unchanged(handle, digest, was):
+            return
+        _reseed(handle, was)
+    except (MettaError, ValueError, TypeError, RuntimeError):
+        # A space whose atoms no removal takes cannot be put back from here.
+        # `&family-child` INHERITS its parent's atoms, and an inherited atom is
+        # not this space's to remove [measured 2026-09-03,
+        # ch19/01-inherited_spaces.metta]. Restoring is best effort; refusing
+        # to draw a program over a space it does not own is not.
+        return
+
+
+def emptied(space: Space) -> None:
+    """Remove every atom from one space, without clearing it.
+
+    `Space.clear` takes the module's compiled state with it. Clearing `&self`
+    unregisters the engine's own predicates for the rest of the PROCESS:
+    `(get-type let)` answered the type before and raised
+    `Unknown procedure: '$metta_exec:&self':get_type_rule/2` after, in that
+    engine and in every `Space()` opened afterwards, and a Python `define`
+    broke the same way on `py-operator/4`
+    [measured 2026-09-02, ai-tmp/probe_empty_by_remove.py,
+    ai-tmp/probe_define_survives.py]. Removing each atom leaves both intact and
+    empties the space just as well, which is what this library does and what a
+    caller who wants a clean space should do.
+    """
+    if not isinstance(space, Space):
+        raise TypeError(f"space must be a metta Space, got {type(space).__name__}")
+    _reseed(space, [])
+
+
+def _unchanged(handle: Space, digest: str | None, was: list[Atom]) -> bool:
+    """Whether this space is holding exactly what the photograph found."""
+    if digest is not None:
+        now = _digest(handle)
+        if now is not None:
+            return now == digest
+    return [_atom_key(atom) for atom in handle.atoms()] == [
+        _atom_key(atom) for atom in was
+    ]
+
+
+def _rebuild(handle: Space, atoms: list[Atom]) -> None:
+    """Put a space THIS LIBRARY OWNS back, by clearing it and storing again.
+
+    `Space.clear` takes the module's compiled state with it, which is why no
+    space a caller owns is ever restored this way. A scratch's module holds
+    nothing but the program stored into it a moment ago, so clearing it costs
+    that and nothing else, and it costs no READ: emptying by removal has to
+    fetch every atom first to know what to remove, which decoded a peano
+    program's terms 53 times and spent 46 of the 142 seconds it took to draw
+    [measured 2026-09-03, ai-tmp/time_walk.py]. Clearing the scratch leaves a
+    Python `define`, `(get-type let)` and the answer-table reset all intact
+    [measured 2026-09-03, ai-tmp/probe_scratch_clear.py].
+    """
+    handle.clear()
+    if atoms:
+        handle.add(*atoms)
+
+
+def _reseed(handle: Space, atoms: list[Atom]) -> None:
+    """Empty one space, then store `atoms` back in the order they were found.
+
+    One crossing per pass rather than one per atom: `remove` and `add` are both
+    variadic and each takes the lot inside one engine transaction.
+    """
+    while True:
+        held = list(handle.atoms())
+        if not held:
+            break
+        handle.remove(*held)
+        if len(list(handle.atoms())) >= len(held):
+            raise RuntimeError(
+                f"emptying {handle} left {len(held)} atoms no removal took"
+            )
+    if atoms:
+        handle.add(*atoms)
+
+
+class _Rolled(Exception):
+    """Raised to end a transaction that was only ever opened to be undone."""
+
+
+def _derived(space: Space, query: Atom) -> list[Any]:
+    """Every proof of `query`, read without leaving anything behind.
+
+    The derivation writes through a copy AND through the ambient space: proving
+    `(add-atom &self (parent tom bob))` put the atom in the engine's root
+    `&self` while every other channel wrote into the scratch, and a peano
+    program left 7500 atoms there that then cost 55 of the 134 seconds it took
+    to draw, taking them back out again
+    [measured 2026-09-03, ai-tmp/probe_derivation_rollback.py]. An engine
+    transaction undoes them where they land, and undoes them faster than the
+    same run without one. It is rolled back deliberately: the proofs are what
+    this channel is for and nothing it wrote is part of them.
+    """
+    def read() -> list[Any]:
+        with space.copy() as copy:
+            return list(copy.derivation(query))
+
+    return _undone(space, read)
+
+
+def _evidence(
+    space: Space,
+    what: str,
+    gather: Callable[[Space], list[Any]],
+    missing: list[str],
+) -> list[Any]:
+    """Read one corroborating channel, or record why it is not there.
+
+    ``Space.eval`` decides the answers; the trace and the derivation only
+    EXPLAIN a run that has already answered. So a channel that refuses costs
+    detail, and the documented fallback for missing detail is the labelled
+    query-to-answer boundary rather than a refusal of the whole call.
+
+    Two corpus programs made the difference concrete. `04-matespace2.metta`
+    answers in 6.6s and its trace exceeds 100000 events in 1.8s, while its
+    derivation refuses outright: the whole program was unrenderable for want
+    of evidence about an answer that was already in hand
+    [measured 2026-09-02, ai-tmp/probe_bound.py].
+
+    An ``Interrupted`` is re-raised. That is not a channel declining, it is
+    the run being stopped, and continuing as though the evidence were merely
+    absent would draw a stopped program as a finished one.
+
+    ``gather`` is handed the space to READ, and each channel says how it wants
+    to be isolated: the derivation opens a copy, and the trace runs in a
+    scratch of its own, because it executes the query for real and cannot do
+    that inside an execution scope when the query runs in parallel.
+    """
+    try:
+        return gather(space)
+    except Interrupted:
+        raise
+    except MettaError as error:
+        missing.append(f"{what}: {type(error).__name__}: {error}")
+        return []
+
+
+_Read = TypeVar("_Read")
+
+
+def _undone(space: Space, run: Callable[[], _Read]) -> _Read:
+    """Run one channel of the analysis and undo everything it writes.
+
+    Each channel runs the query for REAL and must see its own writes and no one
+    else's. A program that configures itself by writing a setting into a
+    configuration space wrote that setting once per channel into one shared
+    space, and reading it back refused because a setting must have exactly one
+    value; a program that compiles a function with `add-atom` needs the
+    equation it just wrote to be there for the next step of the same walk. An
+    engine transaction gives both: the writes are real inside it and gone after
+    it. `Space.speculative()` gives only the second half, so `(compilefib)`
+    added `(= (fib $N) ...)`, answered True, and then walked into a `(fib 5)`
+    that no equation matched [reported 2026-09-02].
+
+    It also undoes what a channel writes where the ambient space cannot reach:
+    `&self` inside a compiled equation body resolves to the engine's ROOT
+    space, so a peano program left 5000 atoms there that then cost 22 seconds
+    to take back out one pass at a time
+    [measured 2026-09-03, ai-tmp/probe_derivation_rollback.py].
+
+    And it leaves the engine's answer TABLE as it found it: PeTTa answers a
+    query it has already answered in the same space from that table and a
+    second `trace` of it records nothing, while after a rolled-back run the
+    same trace records its events again
+    [measured 2026-09-03, ai-tmp/probe_trace_rollback.py].
+    """
+    held: list[_Read] = []
+    failure: list[BaseException] = []
+
+    def go() -> None:
+        # Caught here and re-raised below, because a transaction re-raises a
+        # Python exception AS ITSELF: an engine error that reached this door as
+        # `EngineError` arrived at the caller as the `AttributeError` a
+        # `py-call` raised inside it, and a program whose one bad call should
+        # have cost that call took the whole drawing down
+        # [reported 2026-09-03, ch11/01-python.metta]. Raising is still how the
+        # transaction is told to undo everything.
+        try:
+            held.append(run())
+        except BaseException as error:  # noqa: BLE001 -- re-raised unchanged
+            failure.append(error)
+        raise _Rolled
+
+    try:
+        space.transaction(go)
+    except _Rolled:
+        pass
+    if failure:
+        raise failure[0]
+    if not held:
+        raise RuntimeError(f"the {space} transaction produced no result")
+    return held[0]
+
+
+def _traced(
+    space: Space,
+    query: Atom,
+    max_events: int,
+    branches: tuple[Atom, ...] | None,
+) -> list[Any]:
+    """The public trace of one query, undone unless the query runs in parallel.
+
+    A hyperpose's lanes run outside the task a transaction is bound to, so a
+    traced PARALLEL query answers with no events at all inside one: the same
+    `(hyperpose ((hsq 1) (hsq 2)))` traced 4 events plainly and 0 inside a
+    rolled-back transaction, while a serial `(fib 4)` traced its 10 either way
+    [measured 2026-09-03, ai-tmp/probe_trace_rollback.py]. What that run writes
+    is put back by the photograph `isolated` took around the whole call.
+    """
+    def read() -> list[Any]:
+        return list(space.trace(query, max_events=max_events))
+
+    if branches is None:
+        return _undone(space, read)
+    held = list(space.atoms())
+    photograph = _photograph(space)
+    try:
+        return read()
+    finally:
+        _rebuild(space, held)
+        _develop(space, photograph)
 
 
 def reduction_trace(
@@ -925,12 +2311,13 @@ def reduction_trace(
     max_steps: int = 300,
     show_pruned: bool = False,
     max_events: int = 100_000,
+    max_inferences: int = 2_000_000,
 ) -> Reduction:
     """Run ``query`` fully, then infer substitution and branch frames.
 
     ``Space.eval`` is the semantic authority. ``Space.derivation`` is read
-    only after eval returns and supplies the firing equations used to expose
-    rule silhouettes and bindings. Any missing proof detail falls back to a
+    only after eval returns and supplies the firing equations shown as visual
+    runtime expressions with bindings. Any missing proof detail falls back to a
     labelled query-to-answer boundary rather than inventing an answer.
     """
     if not isinstance(space, Space):
@@ -938,18 +2325,81 @@ def reduction_trace(
     if not isinstance(query, Atom):
         raise TypeError(f"query must be a metta Atom, got {type(query).__name__}")
     _validate_reduction_options(max_steps, show_pruned, max_events)
+    if (
+        isinstance(max_inferences, bool)
+        or not isinstance(max_inferences, int)
+        or max_inferences < 1
+    ):
+        raise ValueError(
+            f"max_inferences must be a positive integer, got {max_inferences!r}"
+        )
 
-    # Execution is deliberately first. Later work interprets this completed
-    # result and cannot affect the answers or the caller's program state.
-    with space.copy() as execution:
-        answers = tuple(_answer_atom(answer) for answer in execution.eval(query))
-    if not answers:
-        raise ValueError(f"query has no PeTTa answers: {query}")
-    if len(_unique(list(answers))) == 1 and _same(query, answers[0]):
-        raise ValueError(f"query does not reduce: {query}")
+    with isolated(space) as scratch:
+        # Execution is deliberately first. Everything after it interprets a
+        # completed result and cannot affect the answers or the caller's
+        # program.
+        answers = _undone(
+            scratch,
+            lambda: tuple(_answer_atom(answer) for answer in scratch.eval(query)),
+        )
+        if answers and len(_unique(list(answers))) == 1 and _same(query, answers[0]):
+            raise ValueError(f"query does not reduce: {query}")
 
+        missing: list[str] = []
+        # Every engine call that EXPLAINS the answers is bounded; the call that
+        # decides them is not. The derivation is meta-interpreted and searches,
+        # so deriving a call that compiles a function and then runs it does not
+        # return at all: `(compilefib)` sat in `Space.derivation` with no
+        # output and no error, which looks exactly like a slow program. Under a
+        # bound the same derivation refuses in 0.07s at 1e6 inferences and
+        # 1.27s at 2e7 [measured 2026-09-03,
+        # ai-tmp/probe_derivation_bound.py]. `inferences` rather than
+        # `timeout`, so one program draws the same frames on a fast machine and
+        # a slow one.
+        #
+        # Bounding the ANSWERS too would refuse programs the engine can answer:
+        # over PeTTa's corpus, eval spends a median 712 inferences and a 99th
+        # percentile 611301, but eleven of its 1670 heads spend between 2e7 and
+        # 2.3e8, and at 2e6 every one of them stopped being drawn at all
+        # [measured 2026-09-03, ai-tmp/sweep_inferences.py]. Two derivations of
+        # 1634 pass the same mark, and they cost detail rather than the call.
+        with space.limits(inferences=max_inferences):
+            branches = _hyperpose_plan(scratch, query)
+            trace_events = _evidence(
+                scratch,
+                "trace",
+                lambda reading: _traced(reading, query, max_events, branches),
+                missing,
+            )
+            return _reduction_trace(
+                scratch,
+                query,
+                answers,
+                branches,
+                trace_events,
+                missing,
+                max_steps,
+                show_pruned,
+            )
+
+
+def _reduction_trace(
+    space: Space,
+    query: Atom,
+    answers: tuple[Atom, ...],
+    parallel_branches: tuple[Atom, ...] | None,
+    trace_events: list[Any],
+    missing: list[str],
+    max_steps: int,
+    show_pruned: bool,
+) -> Reduction:
+    """The analysis: one scratch space, one undone transaction per channel.
+
+    This runs the query four ways: to answer it, to trace it, to derive it, and
+    to walk it. Each run must see its OWN writes and no one else's, which is
+    what `_undone` gives it.
+    """
     collapse_body = _collapse_plan(space, query)
-    parallel_branches = _hyperpose_plan(space, query)
     collapsed_completions = (
         tuple(answers[0].children)
         if collapse_body is not None
@@ -958,27 +2408,33 @@ def reduction_trace(
         else ()
     )
 
-    # The public trace is another completed-run observation. It captures
-    # recursive compiled calls that a control form such as let* can hide from
-    # the public derivation tree. It is never used to decide the answers.
-    with space.copy() as traced:
-        trace_events = list(traced.trace(query, max_events=max_events))
-
     if parallel_branches is None:
-        with space.copy() as diagnostics:
-            proofs = [
-                proof
-                for proof in diagnostics.derivation(query)
-                if isinstance(proof, Derivation)
-                and any(_same(proof.answer, answer) for answer in answers)
-            ]
+        # The derivation writes through a copy AND through the ambient space:
+        # proving `(add-atom &self (parent tom bob))` put the atom in the
+        # engine's root `&self` while every other channel wrote into the
+        # scratch [measured 2026-09-02, ai-tmp/probe_leak_nested.py]. The
+        # photograph `isolated` took around this whole call takes it back out.
+        proofs = [
+            proof
+            for proof in _evidence(
+                space,
+                "derivation",
+                lambda reading: _derived(reading, query),
+                missing,
+            )
+            if isinstance(proof, Derivation)
+            and any(_same(proof.answer, answer) for answer in answers)
+        ]
     else:
         # PeTTa's current derivation channel does not model hyperpose workers;
         # its completed eval and flat public trace are the supported evidence.
         proofs = []
     pruned: dict[str, Atom] | None = {} if show_pruned else None
-    with space.copy() as analysis:
-        paths = [_proof_path(proof, analysis, max_steps, pruned) for proof in proofs]
+    paths: list[list[_PathState]] = []
+    for proof in proofs:
+        paths.append(
+            _undone(space, lambda: _proof_path(proof, space, max_steps, pruned, missing))
+        )
 
     traced_failures = (
         _failed_trace_calls(trace_events)
@@ -987,27 +2443,33 @@ def reduction_trace(
     )
 
     represented = {_atom_key(path[-1].atom) for path in paths}
-    paths.extend(
-        [
-            _PathState(query, "query", f"evaluate {canonical_atom(query)}"),
-            _PathState(answer, "answer", f"answer {canonical_atom(answer)}"),
-        ]
-        for answer in _unique(list(answers))
-        if _atom_key(answer) not in represented
-    )
+    # An answer the derivation channel did not prove is still walked to rather
+    # than jumped to. PeTTa's derivation does not evaluate a builtin's
+    # arguments first, so `(+ 2 (* 2 20))` is reported as an Error and proves
+    # nothing; a two-state path from the call to 42 then skipped `(+ 2 40)`,
+    # which is the only arithmetic the program does.
+    for answer in _unique(list(answers)):
+        if _atom_key(answer) in represented:
+            continue
+        paths.append(
+            _undone(
+                space,
+                lambda: _engine_path(query, answer, space, max_steps, pruned, missing),
+            )
+        )
     unique_paths: list[list[_PathState]] = []
     signatures: set[tuple[str, ...]] = set()
     for path in paths:
         signature = tuple(
             _atom_key(state.atom)
             + "|"
-            + ";".join(f"{name}={_atom_key(value)}" for name, value in state.bindings)
+            + ";".join(f"{name}={_atom_key(value)}" for name, value, _path in state.bindings)
             for state in path
         )
         if signature not in signatures:
             signatures.add(signature)
             unique_paths.append(path)
-    frames = _combine_paths(query, answers, unique_paths, max_steps)
+    frames = _combine_paths(query, answers, unique_paths, max_steps, missing)
     supplemental = (
         _parallel_trace_frames(
             trace_events,
@@ -1027,7 +2489,7 @@ def reduction_trace(
             include_failed=show_pruned,
         )
     )
-    frames = _include_trace_frames(frames, supplemental, max_steps)
+    frames = _include_trace_frames(frames, supplemental, max_steps, missing)
     if collapse_body is not None:
         if len(answers) != 1:
             raise RuntimeError(
@@ -1041,8 +2503,11 @@ def reduction_trace(
             for call in (pruned or {}).values()
             if _atom_key(call) not in traced_keys
         ]
-        frames = _include_pruned_frames(frames, structural_only, max_steps)
-    boundary_only = collapse_body is None and not supplemental and not any(
-        isinstance(child, Step) for proof in proofs for child in proof.children
-    )
-    return Reduction(query, answers, frames, boundary_only)
+        frames = _include_pruned_frames(frames, structural_only, max_steps, missing)
+    # What the DRAWING is, rather than which channel supplied it. A call whose
+    # derivation proves nothing is still walked toward its answer by asking the
+    # engine what each innermost subterm reduces to, so `(+ 2 (* 2 20))` shows
+    # `(+ 2 40)`; reporting that as a bare boundary would describe a picture
+    # that is not on screen. `missing` still says which channels refused.
+    boundary_only = len(frames) <= 2
+    return Reduction(query, answers, frames, boundary_only, tuple(missing))

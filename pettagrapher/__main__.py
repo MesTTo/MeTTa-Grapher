@@ -1,6 +1,6 @@
 """Purpose: expose direct GIF generation and the optional local structural
 editor server through ``python -m pettagrapher``.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -18,7 +18,15 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m pettagrapher")
     commands = parser.add_subparsers(dest="command", required=True)
     serve_parser = commands.add_parser("serve", help="serve the structural editor on localhost")
-    serve_parser.add_argument("source", nargs="?", help="optional MeTTa source file")
+    serve_parser.add_argument(
+        "source",
+        nargs="?",
+        help="a MeTTa source file, or a directory to browse as a corpus",
+    )
+    serve_parser.add_argument(
+        "--examples",
+        help="directory of .metta programs to browse in the editor's sidebar",
+    )
     serve_parser.add_argument("--host", default="127.0.0.1", choices=("127.0.0.1", "localhost"))
     serve_parser.add_argument("--port", type=int, default=8765)
     serve_parser.add_argument("--title", default="MeTTa editor")
@@ -32,8 +40,23 @@ def _parser() -> argparse.ArgumentParser:
     serve_loop.add_argument("--loop", dest="loop", action="store_true")
     serve_loop.add_argument("--no-loop", dest="loop", action="store_false")
     serve_parser.set_defaults(loop=None)
+    serve_parser.add_argument(
+        "--min-scale",
+        type=float,
+        help=(
+            "smallest a node may be drawn, as a fraction of its designed size "
+            "(default 0.75). A drawing that cannot fit at this size is drawn on "
+            "a larger stage rather than shrunk"
+        ),
+    )
+    serve_parser.add_argument(
+        "--max-stage-growth",
+        type=float,
+        help="how far the stage may grow to reach --min-scale, per axis (default 2.5)",
+    )
     serve_parser.add_argument("--max-steps", type=int)
     serve_parser.add_argument("--max-events", type=int)
+    serve_parser.add_argument("--max-inferences", type=int)
     serve_pruning = serve_parser.add_mutually_exclusive_group()
     serve_pruning.add_argument("--show-pruned", dest="show_pruned", action="store_true")
     serve_pruning.add_argument("--hide-pruned", dest="show_pruned", action="store_false")
@@ -50,6 +73,7 @@ def _parser() -> argparse.ArgumentParser:
     gif_parser.add_argument("--max-frames", type=int)
     gif_parser.add_argument("--max-steps", type=int)
     gif_parser.add_argument("--max-events", type=int)
+    gif_parser.add_argument("--max-inferences", type=int)
     gif_pruning = gif_parser.add_mutually_exclusive_group()
     gif_pruning.add_argument("--show-pruned", dest="show_pruned", action="store_true")
     gif_pruning.add_argument("--hide-pruned", dest="show_pruned", action="store_false")
@@ -59,7 +83,40 @@ def _parser() -> argparse.ArgumentParser:
         type=float,
         help="multiply output pixel dimensions, for example --scale 2",
     )
+    gif_parser.add_argument(
+        "--min-scale",
+        type=float,
+        help=(
+            "smallest a node may be drawn, as a fraction of its designed size "
+            "(default 0.75, which is 9px text). A drawing that cannot fit at "
+            "this size is drawn on a larger stage rather than shrunk, so the "
+            "image grows with it"
+        ),
+    )
+    gif_parser.add_argument(
+        "--max-stage-growth",
+        type=float,
+        help=(
+            "how much larger than the nominal stage the drawing may get while "
+            "reaching --min-scale, per axis (default 2.5)"
+        ),
+    )
     gif_parser.add_argument("--configuration-space", default="&mettagrapher")
+    gallery_parser = commands.add_parser(
+        "gallery",
+        help="render a directory of MeTTa programs to one browsable gallery",
+    )
+    gallery_parser.add_argument("sources", help="directory holding .metta programs")
+    gallery_parser.add_argument(
+        "-o", "--output", default="gallery", help="directory to write the gallery into"
+    )
+    gallery_parser.add_argument("--max-steps", type=int, default=64)
+    gallery_parser.add_argument(
+        "--timeout",
+        type=float,
+        default=60.0,
+        help="seconds one program may take before it is reported as overrunning",
+    )
     return parser
 
 
@@ -86,6 +143,7 @@ def main(argv: list[str] | None = None) -> int:
             "max_frames": arguments.max_frames,
             "max_steps": arguments.max_steps,
             "max_events": arguments.max_events,
+            "max_inferences": arguments.max_inferences,
             "show_pruned": arguments.show_pruned,
             "scale": arguments.scale,
             "settings_space": arguments.configuration_space,
@@ -94,30 +152,83 @@ def main(argv: list[str] | None = None) -> int:
             options["width"] = arguments.width
         if arguments.frames_per_step is not None:
             options["frames_per_step"] = arguments.frames_per_step
+        if arguments.min_scale is not None:
+            options["min_scale"] = arguments.min_scale
+        if arguments.max_stage_growth is not None:
+            options["max_growth"] = arguments.max_stage_growth
         output = write_reduction_gif(arguments.output, source, **options)
         print(output, flush=True)
+        return 0
+    if arguments.command == "gallery":
+        from .gallery import write_gallery
+
+        def report(entry):
+            mark = "drew   " if entry.rendered else "refused"
+            detail = "" if entry.rendered else f": {entry.refusal}"
+            print(f"{mark} {entry.title}{detail}", flush=True)
+
+        entries = write_gallery(
+            Path(arguments.sources),
+            Path(arguments.output),
+            max_steps=arguments.max_steps,
+            timeout=arguments.timeout,
+            on_result=report,
+        )
+        drawn = sum(1 for entry in entries if entry.rendered)
+        print(
+            f"{drawn} of {len(entries)} programs rendered into "
+            f"{Path(arguments.output) / 'index.html'}",
+            flush=True,
+        )
         return 0
     if arguments.command != "serve":
         raise RuntimeError(f"unhandled command {arguments.command!r}")
 
     from .server import serve
 
+    # A directory is a corpus. Naming one is the short way to say "browse
+    # these", and the first program in it opens so the editor is never empty.
     source = ""
+    examples = None if arguments.examples is None else Path(arguments.examples)
     if arguments.source is not None:
-        source = Path(arguments.source).read_text(encoding="utf-8")
+        given = Path(arguments.source)
+        if given.is_dir():
+            if examples is not None and examples != given:
+                raise ValueError(
+                    "serve was given two corpora: "
+                    f"{given} as its source and {examples} as --examples"
+                )
+            examples = given
+        else:
+            source = given.read_text(encoding="utf-8")
+    if source == "" and examples is not None:
+        first = next(
+            (
+                path
+                for path in sorted(examples.rglob("*.metta"))
+                if "_fixtures" not in path.parts
+            ),
+            None,
+        )
+        if first is not None:
+            source = first.read_text(encoding="utf-8")
     server = serve(
         engine().self,
         source,
         arguments.title,
         arguments.host,
         arguments.port,
+        examples=examples,
         configuration_space=arguments.configuration_space,
         autoplay=arguments.autoplay,
         loop=arguments.loop,
         max_steps=arguments.max_steps,
         max_events=arguments.max_events,
+        max_inferences=arguments.max_inferences,
         show_pruned=arguments.show_pruned,
         view=arguments.view,
+        min_scale=arguments.min_scale,
+        max_stage_growth=arguments.max_stage_growth,
     )
     print(server.url, flush=True)
     try:

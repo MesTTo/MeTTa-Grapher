@@ -1,7 +1,7 @@
 """Purpose: prove MeTTa equations configure every renderer through one policy.
 Guarantees: explicit API values override ``&mettagrapher`` and missing settings
 fall back, while invalid, empty, ambiguous, and unknown equations fail loudly.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from contextlib import contextmanager
 import pytest
 
 import pettagrapher as pg
+from pettagrapher.settings import GrapherSettings
 
 _TRACE_DATA = re.compile(
     r'<script id="mg-trace-data" type="application/json">(.*?)</script>',
@@ -40,13 +41,29 @@ def _payload(page, pattern):
     return json.loads(match.group(1))
 
 
+def test_the_node_size_floor_and_its_growth_limit_are_checked():
+    """A floor above the zoom cap can never be reached and a growth limit below
+    one would shrink the very thing it protects; both are mistakes, not
+    settings that quietly do nothing.
+    """
+    for value in (-1, 5, float("nan"), float("inf"), True, "0.75"):
+        with pytest.raises(ValueError, match="min_scale"):
+            GrapherSettings(min_scale=value)
+    for value in (0.5, 0, 99, float("nan"), True, "2.5"):
+        with pytest.raises(ValueError, match="max_stage_growth"):
+            GrapherSettings(max_stage_growth=value)
+
+    # And the ends of the range are accepted: zero turns the floor off.
+    assert GrapherSettings(min_scale=0.0).min_scale == 0.0
+    assert GrapherSettings(max_stage_growth=1.0).max_stage_growth == 1.0
+
+
 def test_missing_equations_return_the_typed_fallback(metta):
     with _configuration(metta, "&pg-settings-empty"):
         settings = pg.settings_from_space(metta, "&pg-settings-empty")
     assert settings is pg.DEFAULT_GRAPHER_SETTINGS
     assert settings.activation_glow is pg.DEFAULT_ACTIVATION_GLOW
     assert settings.substitution_motion is pg.DEFAULT_SUBSTITUTION_MOTION
-    assert settings.block_motion is pg.DEFAULT_BLOCK_MOTION
 
 
 def test_equations_can_compute_grouped_settings_with_petta_eval(metta):
@@ -66,12 +83,6 @@ def test_equations_can_compute_grouped_settings_with_petta_eval(metta):
             (= (setting substitution arrow-max-length) 11)
             (= (setting substitution path-samples) 24)
             (= (setting substitution materialize-move-start) 0.6)
-            (= (setting blocks axis-order) vertical-first)
-            (= (setting blocks axis-split) 0.4)
-            (= (setting blocks content-exit-end) 0.3)
-            (= (setting blocks content-enter-start) 0.7)
-            (= (setting blocks topology-exit-end) 0.45)
-            (= (setting blocks topology-enter-start) 0.55)
             """
         )
         settings = pg.settings_from_space(metta, name)
@@ -86,14 +97,6 @@ def test_equations_can_compute_grouped_settings_with_petta_eval(metta):
     assert settings.substitution_motion.arrow_max_length == 11
     assert settings.substitution_motion.path_samples == 24
     assert settings.substitution_motion.materialize_move_start == 0.6
-    assert settings.block_motion == pg.BlockMotion(
-        axis_order="vertical-first",
-        axis_split=0.4,
-        content_exit_end=0.3,
-        content_enter_start=0.7,
-        topology_exit_end=0.45,
-        topology_enter_start=0.55,
-    )
 
 
 def test_every_documented_equation_maps_to_the_typed_policy(metta):
@@ -105,13 +108,17 @@ def test_every_documented_equation_maps_to_the_typed_policy(metta):
             (= (setting output width) 240)
             (= (setting output scale) 1.25)
             (= (setting output max-frames) 200)
+            (= (setting output pack-effort) 0.5)
             (= (setting editor view) graph)
             (= (setting animation frames-per-step) 7)
             (= (setting animation hold-ms) 90)
             (= (setting animation step-ms) 15)
             (= (setting animation morph-ms) 600)
+            (= (setting animation camera-release) 1.2)
+            (= (setting animation drift) 0.5)
             (= (setting evaluation max-steps) 400)
             (= (setting evaluation max-events) 200000)
+            (= (setting evaluation max-inferences) 3000000)
             (= (setting evaluation show-pruned) True)
             (= (setting playback autoplay) False)
             (= (setting playback loop) True)
@@ -142,12 +149,6 @@ def test_every_documented_equation_maps_to_the_typed_policy(metta):
             (= (setting substitution enter-fraction) 0.4)
             (= (setting substitution exit-fraction) 0.25)
             (= (setting substitution path-samples) 16)
-            (= (setting blocks axis-order) horizontal-first)
-            (= (setting blocks axis-split) 0.45)
-            (= (setting blocks content-exit-end) 0.3)
-            (= (setting blocks content-enter-start) 0.7)
-            (= (setting blocks topology-exit-end) 0.45)
-            (= (setting blocks topology-enter-start) 0.55)
             """
         )
         settings = pg.settings_from_space(metta, name)
@@ -158,6 +159,7 @@ def test_every_documented_equation_maps_to_the_typed_policy(metta):
             "width": 240,
             "scale": 1.25,
             "maxFrames": 200,
+            "packEffort": 0.5,
         },
         "editor": {"view": "graph"},
         "animation": {
@@ -165,10 +167,15 @@ def test_every_documented_equation_maps_to_the_typed_policy(metta):
             "holdMs": 90.0,
             "stepMs": 15.0,
             "morphMs": 600.0,
+            "cameraRelease": 1.2,
+            "drift": 0.5,
+            "progressCurve": pg.DEFAULT_PROGRESS_CURVE.to_json(),
+            "settleCurve": pg.DEFAULT_SETTLE_CURVE.to_json(),
         },
         "evaluation": {
             "maxSteps": 400,
             "maxEvents": 200000,
+            "maxInferences": 3000000,
             "showPruned": True,
         },
         "playback": {"autoplay": False, "loop": True},
@@ -202,14 +209,6 @@ def test_every_documented_equation_maps_to_the_typed_policy(metta):
             "enterFraction": 0.4,
             "exitFraction": 0.25,
             "pathSamples": 16,
-        },
-        "blockMotion": {
-            "axisOrder": "horizontal-first",
-            "axisSplit": 0.45,
-            "contentExitEnd": 0.3,
-            "contentEnterStart": 0.7,
-            "topologyExitEnd": 0.45,
-            "topologyEnterStart": 0.55,
         },
     }
 
@@ -256,22 +255,6 @@ def test_only_equations_local_to_the_configuration_space_override(metta):
             ),
             ValueError,
             "arrow_min_length must not exceed arrow_max_length",
-        ),
-        (
-            (
-                "(= (setting blocks content-exit-end) 0.8) "
-                "(= (setting blocks content-enter-start) 0.2)"
-            ),
-            ValueError,
-            "content_exit_end must not exceed content_enter_start",
-        ),
-        (
-            (
-                "(= (setting blocks topology-exit-end) 0.8) "
-                "(= (setting blocks topology-enter-start) 0.2)"
-            ),
-            ValueError,
-            "topology_exit_end must not exceed topology_enter_start",
         ),
     ],
 )
@@ -390,10 +373,16 @@ def test_reduction_and_editor_pages_share_the_resolved_policy(metta):
     assert reduction["duration"] == 810
     assert reduction["gif"]["width"] == 480
     assert reduction["gif"]["height"] == 264
+    assert reduction["settings"]["animation"]["progressCurve"] == (
+        pg.DEFAULT_PROGRESS_CURVE.to_json()
+    )
     assert reduction["substitutionMotion"]["overlapPadding"] == 9
     assert reduction["activationGlow"]["expansion"] == 3
     assert editor["initialView"] == "blocks"
     assert editor["settings"]["animation"]["morphMs"] == 810
+    assert editor["settings"]["animation"]["progressCurve"] == (
+        pg.DEFAULT_PROGRESS_CURVE.to_json()
+    )
     assert editor["settings"]["substitutionMotion"]["overlapPadding"] == 9
     assert editor["settings"]["activationGlow"]["expansion"] == 3
     for source in (reduction_page, editor_page):
@@ -448,3 +437,24 @@ def test_substitution_motion_validates_every_generalized_boundary(kwargs):
 def test_activation_glow_validates_shape_effect_boundaries(kwargs):
     with pytest.raises(ValueError):
         pg.ActivationGlow(**kwargs)
+
+
+def test_the_readability_floor_is_a_setting_like_every_other_policy(metta):
+    """How large a drawing insists on being is rendering policy.
+
+    It reached the CLI and `GrapherSettings` without reaching the one place a
+    program configures its own rendering, so a program could not say it while
+    every other visual decision could.
+    """
+    name = "&pg-settings-floor"
+    with _configuration(metta, name) as configuration:
+        configuration.run(
+            """
+            (= (setting output min-scale) 1.25)
+            (= (setting output max-stage-growth) (* 2 1.5))
+            """
+        )
+        settings = pg.settings_from_space(metta, name)
+
+    assert settings.min_scale == 1.25
+    assert settings.max_stage_growth == 3.0

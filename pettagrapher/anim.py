@@ -1,9 +1,23 @@
 """Purpose: animate completed PeTTa evaluations as semantic frontiers using
-MeTTaLingo's shape, motion, ring, and coalescence vocabulary.
+MeTTaLingo's shape, motion, ring, and coalescence vocabulary, and decide the
+placement both lanes and both renderers draw.
 Guarantees: reduction_page completes ``Space.eval`` before deriving frames;
 rule silhouettes, substitution transfers, and branches come from the shared
-reduction model.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=38f03d832023bf39bf17ede216179c7a0e568247]
+reduction model. `program_regions` is the ONE place either lane asks which box
+a form belongs in, so the two cannot answer differently.
+A drawn frame is the WHOLE program: the calls hold the middle
+in source order and each keeps a slot as wide as the widest it ever is, the
+data and definitions are lifted into the margin and sunk toward the canvas, and
+a settled answer comes off the line into the answer belt, which shows what fits
+the viewport and counts what scrolled off. What a call WRITES to a space is on
+screen in the frame that answers, because by then it has written it. The equation a call is matching gets
+a cell of its own beside that call, named for the reduction path it belongs to,
+and `binding_groups` names the two cells each match's values move between so
+neither lane has to work it out from a position.
+Decides: a call still waiting brightens as its turn approaches, and a parallel
+call splits the belt the way its fan splits, in observed completion order,
+because PeTTa's public trace carries no branch identity.
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -14,19 +28,58 @@ from __future__ import annotations
 
 import html
 import json
-from dataclasses import dataclass
+from collections.abc import Callable, Collection, Mapping, Sequence
+from dataclasses import dataclass, replace
 from typing import Any
 
-from metta import Atom, Space
+from metta import Atom, Expression, Space
+from metta.errors import MettaError
 
 from .activation import ActivationGlow, require_activation_glow
+from .blocks import Staging, stage_program, union
 from .canonical import canonical_atom
-from .color import ANSWER_COLOR, CANVAS_BG, RUNNING_BG, role_style_records
+from .color import (
+    ANSWER_COLOR,
+    CANVAS_BG,
+    RUNNING_BG,
+    TRAY_BORDER,
+    lerp_color,
+    region_style_records,
+    role_style_records,
+)
 from .gif import GIFENC_JS
 from .graph import trace_frame
-from .join import graph_join_phase
-from .reduction import Reduction, reduction_trace
-from .serialize import prepare_source_query
+from .field import (
+    CAMERA_RELEASE,
+    MAX_ZOOM,
+    released,
+    REGION_LABEL,
+    REGION_PAD,
+    STAGE_HEIGHT,
+    STAGE_WIDTH,
+    Arrangement,
+    Form,
+    Region,
+    Step,
+    arrange,
+)
+from .layout import CHAR_W, MIN_W, NODE_H, PAD_X, shorten
+from .reduction import (
+    Collected,
+    Reduction,
+    ReductionFrame,
+    _machine_variables,
+    reduction_trace,
+)
+from .serialize import (
+    TopForm,
+    DIRECTIVE_SPACE,
+    head_index,
+    prepare_source_query,
+    program_forms,
+    query_indexes,
+    traced_claim,
+)
 from .settings import (
     DEFAULT_GRAPHER_SETTINGS,
     DEFAULT_SETTINGS_SPACE,
@@ -35,7 +88,12 @@ from .settings import (
     require_grapher_settings,
     settings_from_space,
 )
-from .substitution import SubstitutionMotion, geometry_records, substitution_records
+from .substitution import (
+    SUBSTITUTION_SCRIPT,
+    SubstitutionMotion,
+    geometry_records,
+    substitution_records,
+)
 
 _OKLAB_INTERPOLATION_SCRIPT = r"""
 const srgbToLinear = (c) => c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
@@ -90,9 +148,12 @@ h1 {{ margin: 0 0 16px; font-size: 1.1rem; font-weight: 600; }}
   background: {CANVAS_BG}; user-select: none; border-radius: 8px;
   font-family: ui-monospace, monospace; }}
 .mg-edge {{ stroke-width: 1.6; }}
-.mg-node text {{ font-size: 12px; text-anchor: middle; dominant-baseline: central; }}
+/* No font-size here: each node states its own, because a form drawn smaller
+   than another needs smaller text too, and a stylesheet rule beats the
+   presentation attribute that carries it. */
+.mg-node text {{ text-anchor: middle; dominant-baseline: central; }}
 .mg-node-shape {{ vector-effect: non-scaling-stroke; }}
-.mg-answer-label {{ font-size: 11px; fill: #f87171; text-anchor: middle;
+.mg-answer-label {{ fill: #f87171; text-anchor: middle;
   dominant-baseline: central; }}
 .mg-sub-arrow {{ fill: none; stroke: #f2cc60;
   stroke-linecap: round; }}
@@ -110,18 +171,19 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const payload = JSON.parse(document.getElementById("mg-trace-data").textContent);
 const motion = payload.substitutionMotion;
 const activation = payload.activationGlow;
-const roleGlyphColor = (role) =>
-  (payload.roleStyles[role] || payload.roleStyles.symbol).glyphColor;
+const roleTextColor = (role) =>
+  (payload.roleStyles[role] || payload.roleStyles.symbol).text;
 document.getElementById("mg-activation-expand").setAttribute("radius", activation.expansion);
 document.getElementById("mg-activation-blur").setAttribute("stdDeviation", activation.blur);
 const svg = document.getElementById("mg-trace");
 const canvas = document.getElementById("mg-canvas");
 const viewportG = document.getElementById("mg-viewport");
+const regionsG = document.getElementById("mg-regions");
 const haloG = document.getElementById("mg-halo");
 const edgesG = document.getElementById("mg-edges");
-const mergeG = document.getElementById("mg-merge");
 const nodesG = document.getElementById("mg-nodes");
 const substitutionsG = document.getElementById("mg-substitutions");
+const trayG = document.getElementById("mg-tray");
 const status = document.getElementById("mg-status");
 const prevButton = document.getElementById("mg-prev");
 const nextButton = document.getElementById("mg-next");
@@ -131,7 +193,20 @@ const SHAPE_N = 40;
 const CORNER_SEG = 6;
 
 const lerp = (a, b, t) => a + (b - a) * t;
-const ease = (t) => t * t * t * (t * (t * 6 - 15) + 10);
+const sampleCurve = (curve, amount) => {
+  const bounded = Math.max(0, Math.min(1, amount));
+  const position = bounded * (curve.length - 1);
+  const left = Math.min(curve.length - 2, Math.floor(position));
+  return lerp(curve[left], curve[left + 1], position - left);
+};
+const progressCurve = payload.settings.animation.progressCurve;
+const ease = (amount) => sampleCurve(progressCurve, amount);
+// How a form TRAVELS, which is a different law from how the rest of a step is
+// timed: it is allowed to go past where it is going and come back, so a form
+// arrives with give in it instead of stopping dead. Overshooting an opacity or
+// a colour blend would mean nothing, so those keep `ease`.
+const settleCurve = payload.settings.animation.settleCurve || progressCurve;
+const travelEase = (amount) => sampleCurve(settleCurve, amount);
 
 function arcPoint(ax, ay, bx, by, t) {
   const mx = lerp(ax, bx, t);
@@ -189,22 +264,23 @@ function roundedRect(halfWidth, halfHeight, radius) {
   return points;
 }
 
-function shapePolygon(role, width) {
+// `scale` sizes the whole shape, not just its width, so a form drawn smaller
+// than another is smaller in both directions.
+function shapePolygon(role, width, scale) {
   const halfWidth = width / 2;
-  const halfHeight = 11;
+  const halfHeight = 11 * scale;
   const style = payload.roleStyles[role] || payload.roleStyles.symbol;
   if (style.shape === "diamond") {
     return [[0, -halfHeight], [halfWidth, 0], [0, halfHeight], [-halfWidth, 0]];
   }
   if (style.shape === "hexagon") {
-    return [[-halfWidth+6,-halfHeight],[halfWidth-6,-halfHeight],[halfWidth,0],
-      [halfWidth-6,halfHeight],[-halfWidth+6,halfHeight],[-halfWidth,0]];
+    return [[-halfWidth+6*scale,-halfHeight],[halfWidth-6*scale,-halfHeight],[halfWidth,0],
+      [halfWidth-6*scale,halfHeight],[-halfWidth+6*scale,halfHeight],[-halfWidth,0]];
   }
-  if (style.shape === "bar") return roundedRect(halfWidth, 4, 2);
   if (style.shape === "pill") return roundedRect(halfWidth, halfHeight, halfHeight);
   if (style.shape === "ellipse") return ellipse(halfWidth, halfHeight);
-  if (style.shape === "rounded-tight") return roundedRect(halfWidth, halfHeight, 3);
-  return roundedRect(halfWidth, halfHeight, 5);
+  if (style.shape === "rounded-tight") return roundedRect(halfWidth, halfHeight, 3*scale);
+  return roundedRect(halfWidth, halfHeight, 5*scale);
 }
 
 function raycast(polygon, angle) {
@@ -230,7 +306,7 @@ function raycast(polygon, angle) {
 }
 
 function shapePoints(node, count) {
-  const polygon = shapePolygon(node.role, node.width);
+  const polygon = shapePolygon(node.role, node.width, node.scale === undefined ? 1 : node.scale);
   const points = [];
   for (let index = 0; index < count; index++) {
     points.push(raycast(polygon, 2 * Math.PI * index / count));
@@ -269,33 +345,15 @@ function prepareFrame(frame) {
   };
 }
 
-function interpolateSubstitutions(first, second, amount, viewport) {
-  const identity=(item)=>[item.variable,item.value,item.sourceKey||"",item.targetKey||""].join("\u0000");
-  const before=new Map(first.map((item)=>[identity(item),item])),after=new Map(second.map((item)=>[identity(item),item]));
-  const output=[];for(const key of new Set([...before.keys(),...after.keys()])){const left=before.get(key),right=after.get(key),item=right||left;
-    const leftPhase=left?.phase||"",rightPhase=right?.phase||"";let progress,op,tokenOp,targetOp;
-    if(rightPhase==="source"){progress=0;op=0;tokenOp=leftPhase==="source"?1:0;targetOp=0;}
-    else if(rightPhase==="transfer"){const continuing=leftPhase==="transfer";progress=continuing?1:amount;
-      op=continuing?1:Math.min(1,amount/motion.enterFraction);tokenOp=["source","transfer"].includes(leftPhase)?1:
-        op*(motion.sourceOpacity+(1-motion.sourceOpacity)*progress);
-      targetOp=Math.min(1,Math.max(0,progress-motion.targetGlowStart)/(1-motion.targetGlowStart));}
-    else if(leftPhase==="transfer"){progress=1;op=Math.max(0,1-amount/motion.exitFraction);tokenOp=Math.max(0,1-amount);
-      targetOp=Math.max(0,1-amount/motion.targetGlowExitFraction);}
-    else{progress=0;op=0;tokenOp=Math.max(0,1-amount);targetOp=0;}
-    const anchored=item.sourceScreenX!==undefined&&item.sourceScreenY!==undefined
-      ?{originX:(item.sourceScreenX-viewport.panX)/viewport.scale,
-        originY:(item.sourceScreenY-viewport.panY)/viewport.scale}:{};
-    if(Math.max(op,tokenOp,targetOp)>0.02)output.push({...item,...anchored,progress,op,tokenOp,targetOp});}
-  return output;
-}
+__PETTAGRAPHER_SUBSTITUTION_MOTION__
 
 function outgoingSubstitutionTargets(first, second) {
   if (second.length > 0) return new Map();
   return new Map(first.filter((item) => item.targetKey).map((item) => [item.targetKey, item.variable]));
 }
 
-function morphPlacement(from, to, t) {
-  const point = arcPoint(from.x, from.y, to.x, to.y, t);
+function morphPlacement(from, to, t, travel) {
+  const point = arcPoint(from.x, from.y, to.x, to.y, travel);
   const points = to.points.map((target, index) => {
     const source = from.points[index] || target;
     return [lerp(source[0], target[0], t), lerp(source[1], target[1], t)];
@@ -312,6 +370,15 @@ function morphPlacement(from, to, t) {
     y: point.y,
     op: 1,
     points,
+    // The size the label is drawn at. `frames.py` has always interpolated
+    // this and the player did not, so a node that MORPHED -- which is most of
+    // them once two frames pair up -- drew its outline at the size it had
+    // been given and its text at font-size 12 regardless. Every label in a
+    // form drawn at 0.71 came out 1.4x too wide for its own box and ran into
+    // the label beside it [measured 2026-09-01 in the DOM: `descendants-of`
+    // 101.1 units of text in a 78.4 unit shape, colliding by 6.6].
+    scale: lerp(from.scale === undefined ? 1 : from.scale,
+                to.scale === undefined ? 1 : to.scale, t),
     fill: lerpColor(from.fill, to.fill, t),
     fillOp: lerp(from.hollow ? 0 : 1, to.hollow ? 0 : 1, t),
     border: lerpColor(from.border, to.border, t),
@@ -332,6 +399,7 @@ function singlePlacement(slot, opacity) {
     y: slot.y,
     op: opacity,
     points: slot.points,
+    scale: slot.scale === undefined ? 1 : slot.scale,
     fill: slot.fill,
     fillOp: slot.hollow ? 0 : 1,
     border: slot.border,
@@ -345,14 +413,19 @@ function singlePlacement(slot, opacity) {
   };
 }
 
-function sourceHandoffPlacement(slot, record, amount, viewport) {
+function sourceHandoffPlacement(slot, record, amount) {
   const width = Math.max(28, String(record.value).length * 7.44 + 14);
   const targetPoints = tokenPoints(width, SHAPE_N);
   return {
     key: slot.key,
-    x: record.sourceScreenX===undefined?slot.x:(record.sourceScreenX-viewport.panX)/viewport.scale,
-    y: record.sourceScreenY===undefined?slot.y:(record.sourceScreenY-viewport.panY)/viewport.scale,
+    x: slot.x,
+    y: slot.y,
     op: 1,
+    // `slot`, because this function has no `to`: it morphs ONE node into the
+    // transfer token rather than pairing two frames. Naming `to` here threw a
+    // ReferenceError every time a binding handed off, which took the whole
+    // player down with it and is why the binding arrows stopped appearing.
+    scale: (slot.scale === undefined ? 1 : slot.scale),
     points: targetPoints.map((target, index) => {
       const source = slot.points[index] || target;
       return [lerp(source[0], target[0], amount), lerp(source[1], target[1], amount)];
@@ -363,7 +436,7 @@ function sourceHandoffPlacement(slot, record, amount, viewport) {
     borderOp: lerp(slot.borderOpacity, 1, amount),
     role: amount < 0.5 ? slot.role : "symbol",
     texts: [{ text: slot.text, color: lerpColor(slot.textColor,
-      record.textColor ?? roleGlyphColor(record.role), amount), op: 1 }],
+      record.textColor ?? roleTextColor(record.role), amount), op: 1 }],
     active: false,
     control: slot.control,
     label: "",
@@ -371,81 +444,90 @@ function sourceHandoffPlacement(slot, record, amount, viewport) {
   };
 }
 
-function ancestorTarget(key, targets) {
-  let current = key;
-  for (;;) {
-    const dot = current.lastIndexOf(".");
-    if (dot < 0) return undefined;
-    current = current.slice(0, dot);
-    const target = targets.get(current);
-    if (target !== undefined) return target;
+// Hierarchy is read along parent links, never off the key. A key is an
+// identity that outlives a rewrite, so once a lifted subtree keeps the key it
+// had, the key says WHO a node is and the parent says WHERE it sits.
+function slotDepth(slot, byKey) {
+  let depth = 0;
+  let current = slot.parent;
+  while (current !== null && current !== undefined && depth <= byKey.size) {
+    depth += 1;
+    current = byKey.get(current)?.parent;
   }
+  return depth;
 }
 
-function collapsePlacement(slot, target, t) {
-  const distance = Math.hypot(slot.x - target.x, slot.y - target.y);
-  const text = [{ text: slot.text, color: slot.textColor, op: 1 }];
-  if (distance < slot.radius + target.radius) {
-    return {
-      ...singlePlacement(slot, 1 - t),
-      texts: text,
-      active: false,
-      control: slot.control,
-      label: "",
-      labelOp: 0,
-    };
+function slotUnder(slot, rootKey, byKey) {
+  let current = slot.key;
+  let steps = 0;
+  while (current !== undefined && current !== null && current !== rootKey && steps <= byKey.size) {
+    steps += 1;
+    current = byKey.get(current)?.parent;
   }
-  const x = lerp(slot.x, target.x, t);
-  const y = lerp(slot.y, target.y, t);
-  const merge = Math.max(0, Math.min(1, 1 - ((1 - t) * distance) / (slot.radius + target.radius)));
-  const points = merge <= 0 ? slot.points : target.points.map((targetPoint, index) => {
-    const sourcePoint = slot.points[index] || targetPoint;
-    return [lerp(sourcePoint[0], targetPoint[0], merge), lerp(sourcePoint[1], targetPoint[1], merge)];
-  });
+  return current === rootKey;
+}
+
+// A node the rewrite threw away, fading where it stands. What a contraction
+// throws away is everything between the redex and the part of it that
+// survived, and the part that survived SPLITS OFF and moves to where the redex
+// was. It used to be the other way round -- each discarded node travelled into
+// the survivor and its outline was blended into it -- which reads as the
+// parent eating its child rather than as the child coming out of the parent.
+function departingPlacement(slot, t) {
   return {
-    key: slot.key,
-    x,
-    y,
-    op: merge < 0.7 ? 1 : (1 - merge) / 0.3,
-    points,
-    fill: lerpColor(slot.fill, target.fill, merge),
-    fillOp: slot.hollow ? 0 : 1,
-    border: lerpColor(slot.border, target.border, merge),
-    borderOp: lerp(slot.borderOpacity, target.borderOpacity, merge),
-    role: slot.role,
-    texts: text,
+    ...singlePlacement(slot, 1 - t),
+    texts: [{ text: slot.text, color: slot.textColor, op: 1 }],
     active: false,
     control: slot.control,
     label: "",
     labelOp: 0,
-    merging: merge > 0.001,
   };
+}
+
+// The other half of a rewrite span. What the rule deletes is consumed at the
+// gluing point by collapsePlacement, and what it adds is PRODUCED from that
+// same point here: it opens from a dot where the redex stood and grows into
+// its own place. Fading a new node up already at its destination reads as a
+// cross-fade between two pictures rather than as a replacement, which is what
+// a flip is reaching for when it swaps faces, without the moment in the
+// middle where a flip shows nothing at all.
+function emergePlacement(slot, origin, t, travel) {
+  const placement = singlePlacement(slot, Math.min(1, t * 1.4));
+  const spread = Math.max(0, Math.min(1, t / 0.7));
+  const carried = Math.max(0, Math.min(1, travel / 0.7));
+  const grow = Math.max(0.06, spread);
+  placement.x = lerp(origin.x, slot.x, carried);
+  placement.y = lerp(origin.y, slot.y, carried);
+  placement.points = slot.points.map(([x, y]) => [x * grow, y * grow]);
+  return placement;
 }
 
 function findRedex(from, used, targets, t) {
   const opacity = Math.max(0, 1 - t * 1.7);
   if (opacity <= 0.01) return undefined;
+  const byKey = new Map(from.slots.map((slot) => [slot.key, slot]));
   let root;
   let depth = Infinity;
   for (const slot of from.slots) {
     const target = targets.get(slot.key);
     const changed = !used.has(slot) || (target !== undefined && target.text !== slot.text);
-    const candidateDepth = slot.key.split(".").length;
+    const candidateDepth = slotDepth(slot, byKey);
     if (changed && candidateDepth < depth) {
       depth = candidateDepth;
       root = slot;
     }
   }
   if (root === undefined) return undefined;
-  const prefix = `${root.key}.`;
   return {
     op: opacity,
-    shapes: from.slots.filter((slot) => slot.key === root.key || slot.key.startsWith(prefix))
+    shapes: from.slots.filter((slot) => slotUnder(slot, root.key, byKey))
       .map((slot) => ({ x: slot.x, y: slot.y, points: slot.points, color: slot.fill })),
   };
 }
 
-function interpolateTrace(from, to, t) {
+function interpolateTrace(from, to, t, travel) {
+  // A settled frame and the GIF exporter have one clock, not two.
+  if (travel === undefined) travel = t;
   const viewport={
     panX:lerp(from.viewport.panX,to.viewport.panX,t),
     panY:lerp(from.viewport.panY,to.viewport.panY,t),
@@ -457,16 +539,31 @@ function interpolateTrace(from, to, t) {
   const matches = new Map();
   const sourceHandoffs=new Map(to.substitutions.filter((item)=>item.phase==="source"&&item.sourceKey)
     .map((item)=>[item.sourceKey,item]));
-  const firstSourceHandoffs=new Map(from.substitutions.filter((item)=>item.phase==="source"&&item.sourceKey)
-    .map((item)=>[item.sourceKey,item]));
+  // Only for the transition it hands off IN. A node that handed off in the
+  // PREVIOUS transition has done so: the token is away travelling and the node
+  // is a node again.
+  const available=(previous)=>!used.has(previous)&&sourceHandoffs.get(previous.key)?.value!==previous.text;
+  const retain=(slot,previous)=>{matches.set(slot.key,previous);used.add(previous);};
   for (const slot of to.slots) {
     const previous = fromByKey.get(slot.key);
-    const handedOff=previous!==undefined&&sourceHandoffs.get(previous.key)?.value===previous.text;
-    const handedFromSource=previous!==undefined&&firstSourceHandoffs.get(previous.key)?.value===previous.text;
-    if (previous !== undefined && !handedOff && !handedFromSource && !(previous.leaf && !slot.leaf)) {
-      matches.set(slot.key, previous);
-      used.add(previous);
-    }
+    if(previous!==undefined&&available(previous)&&previous.text===slot.text&&
+      previous.role===slot.role&&previous.leaf===slot.leaf)retain(slot,previous);
+  }
+  const movableTargets=to.slots.filter((slot)=>!matches.has(slot.key)&&!slot.leaf);
+  const movableSources=from.slots.filter((slot)=>!slot.leaf&&available(slot));
+  while(movableTargets.length&&movableSources.length){let best=null;
+    for(const source of movableSources)for(const target of movableTargets){
+      // Two top-level forms are independent, so a node of one never becomes a
+      // node of another however alike they look.
+      if(source.slot!==target.slot||source.text!==target.text||source.role!==target.role)continue;
+      const candidate=[Math.hypot(source.x-target.x,source.y-target.y),source.key,target.key,source,target];
+      if(best===null||candidate[0]<best[0]||candidate[0]===best[0]&&
+        (candidate[1]<best[1]||candidate[1]===best[1]&&candidate[2]<best[2]))best=candidate;}
+    if(best===null)break;const source=best[3],target=best[4];retain(target,source);
+    movableSources.splice(movableSources.indexOf(source),1);movableTargets.splice(movableTargets.indexOf(target),1);
+  }
+  for(const slot of to.slots){if(matches.has(slot.key))continue;const previous=fromByKey.get(slot.key);
+    if(previous!==undefined&&available(previous)&&!(previous.leaf&&!slot.leaf))retain(slot,previous);
   }
   const byTo = new Map();
   const byFrom = new Map();
@@ -474,9 +571,12 @@ function interpolateTrace(from, to, t) {
   const nodes = [];
   for (const slot of to.slots) {
     const previous = matches.get(slot.key);
+    const origin = previous === undefined ? fromByKey.get(from.emerges?.[slot.key]) : undefined;
     const placement = previous !== undefined
-      ? morphPlacement(previous, slot, t)
-      : singlePlacement(slot, t);
+      ? morphPlacement(previous, slot, t, travel)
+      : origin !== undefined
+        ? emergePlacement(slot, origin, t, travel)
+        : singlePlacement(slot, t);
     const obsoleteLabel = handoffs.get(slot.key);
     if (previous !== undefined && previous.text === obsoleteLabel) {
       placement.texts = placement.texts.filter((item) => item.text !== obsoleteLabel);
@@ -489,14 +589,13 @@ function interpolateTrace(from, to, t) {
     if (used.has(slot)) continue;
     const sourceHandoff=sourceHandoffs.get(slot.key);
     if(sourceHandoff?.value===slot.text){
-      if(firstSourceHandoffs.get(slot.key)?.value===slot.text)continue;
-      const placement=sourceHandoffPlacement(slot,sourceHandoff,t,viewport);byFrom.set(slot.key,placement);nodes.push(placement);continue;
+      const placement=sourceHandoffPlacement(slot,sourceHandoff,t);byFrom.set(slot.key,placement);nodes.push(placement);continue;
     }
-    if(firstSourceHandoffs.get(slot.key)?.value===slot.text)continue;
-    const target = toByKey.get(slot.key) || ancestorTarget(slot.key, toByKey);
-    const placement = target !== undefined
-      ? collapsePlacement(slot, target, t)
-      : singlePlacement(slot, 1 - t);
+    // Where a node goes when it leaves. The frame it is leaving says so: a
+    // redex that contracted records each discarded node against the one that
+    // replaced it, so `if` and its unused arm collapse DOWN into the branch
+    // that survived instead of fading where they stand.
+    const placement = departingPlacement(slot, t);
     byFrom.set(slot.key, placement);
     nodes.push(placement);
   }
@@ -530,9 +629,70 @@ function interpolateTrace(from, to, t) {
     nodes: nodes.filter((node) => node.op > 0.02),
     edges,
     viewport,
-    substitutions: interpolateSubstitutions(from.substitutions, to.substitutions, t, viewport),
+    // One size for the whole run, so it is carried rather than blended. The
+    // same field `frames.interpolate` carries in the GIF lane; without it here
+    // the player never learned the stage had grown and drew a magnified
+    // arrangement into the nominal 800x440 box.
+    stage: from.stage ?? to.stage,
+    substitutions: interpolateSubstitutions(from.substitutions, to.substitutions, t, motion, true),
     redex: findRedex(from, used, toByKey, t),
+    tray: interpolateTray(from.tray, to.tray, t, travel),
+    regions: interpolateRegions(from.regions, to.regions, t, travel),
   };
+}
+
+// The boxes the forms live in: one per atomspace, one per hyperpose call, and
+// the collapse rule. A box is keyed by what it IS, so a space that survives a
+// recomposition glides to its new size instead of being torn down and rebuilt.
+// A box only one side has fades, because a space that a program has just bound
+// did not exist a frame ago.
+function interpolateRegions(from, to, t, travel) {
+  const previous = new Map((from ?? []).map((region) => [region.key, region]));
+  const next = new Map((to ?? []).map((region) => [region.key, region]));
+  const out = [];
+  for (const region of to ?? []) {
+    const was = previous.get(region.key);
+    if (was === undefined) { out.push({ ...region, op: t }); continue; }
+    out.push({
+      ...region,
+      x: lerp(was.x, region.x, travel),
+      y: lerp(was.y, region.y, travel),
+      width: lerp(was.width, region.width, travel),
+      height: lerp(was.height, region.height, travel),
+      op: 1,
+    });
+  }
+  for (const region of from ?? []) {
+    if (!next.has(region.key)) out.push({ ...region, op: 1 - t });
+  }
+  return out;
+}
+
+// The answer belt. An item that is new in this frame ARRIVES: it travels from
+// where its call last stood on screen down into its slot, which is what makes
+// the belt read as a conveyor rather than a list that grew. Everything already
+// on the belt slides to its new slot, because the belt scrolls as one belt.
+function interpolateTray(from, to, t, travel) {
+  if (to === undefined || to === null) return null;
+  const settled = t >= 0.999;
+  const previous = new Map((from?.items ?? []).map((item) => [item.key, item]));
+  const items = to.items.map((item) => {
+    const was = previous.get(item.key);
+    if (was !== undefined) {
+      return { ...item, x: lerp(was.x, item.x, travel), y: lerp(was.y, item.y, travel), op: 1 };
+    }
+    if (settled || item.originX === undefined) return { ...item, op: settled ? 1 : t };
+    // An arriving answer travels from the call it came out of. Where that was
+    // is recorded when the frames are built, while a key is still the program
+    // slot that names it.
+    return {
+      ...item,
+      x: lerp(item.originX, item.x, travel),
+      y: lerp(item.originY, item.y, travel),
+      op: Math.min(1, t * 1.6),
+    };
+  });
+  return { ...to, items };
 }
 
 function element(tag, attributes) {
@@ -568,42 +728,6 @@ function shapeBounds(points) {
   };
 }
 
-function fanoutTokens(items) {
-  const groups = new Map();
-  for (const item of items) {
-    const key = JSON.stringify([item.sourceKey || "", item.sourceScreenX ?? item.originX,
-      item.sourceScreenY ?? item.originY, item.value]);
-    groups.set(key, [...(groups.get(key) || []), item]);
-  }
-  const output = [];
-  for (const group of groups.values()) {
-    if (group.length === 1) {
-      if (group[0].opacity > 0.02) output.push(group[0]);
-      continue;
-    }
-    let separation = 0;
-    for (let left = 0; left < group.length; left++) for (let right = left + 1; right < group.length; right++) {
-      separation = Math.max(separation, Math.hypot(group[left].x-group[right].x, group[left].y-group[right].y));
-    }
-    const width = Math.max(...group.map((item) => item.width));
-    const ratio = separation / Math.max(1, width);
-    const linear = Math.min(1, Math.max(0,
-      (ratio-motion.fanoutSplitStartRatio)/(motion.fanoutSplitEndRatio-motion.fanoutSplitStartRatio)));
-    const split = linear * linear * (3 - 2 * linear);
-    const sharedOpacity = Math.max(...group.map((item) => item.opacity)) * (1 - split);
-    if (sharedOpacity > 0.02) output.push({
-      ...group[0],
-      x: group[0].originX,
-      y: group[0].originY,
-      width,
-      opacity: sharedOpacity,
-    });
-    for (const item of group) if (item.opacity * split > 0.02) {
-      output.push({...item,opacity:item.opacity*split});
-    }
-  }
-  return output;
-}
 
 function renderSubstitutions(substitutions) {
   const output = [];
@@ -652,29 +776,126 @@ function renderSubstitutions(substitutions) {
         fill:"#f2cc60",opacity:arrowheadOpacity,
       }));
     }
-    const width = Math.max(28, item.value.length * 7.44 + 14);
-    tokenItems.push({...item,x,y,width,opacity:item.tokenOp});
+    // Measured unscaled and then scaled as a whole, so the pill, its text and
+    // its padding keep the proportions they were designed in. The same
+    // arithmetic as substitution.substitution_overlay_svg.
+    const scale = item.scale ?? 1;
+    const width = scale * Math.max(28, item.value.length * 7.44 + 14);
+    tokenItems.push({...item,x,y,width,scale,opacity:item.tokenOp});
   }
-  for (const item of fanoutTokens(tokenItems)) {
+  for (const item of fanoutTokens(tokenItems, motion)) {
     const token = element("g", {
       class: "mg-sub-token", transform: `translate(${item.x} ${item.y})`, opacity: item.opacity,
     });
+    const tokenScale = item.scale ?? 1;
     token.appendChild(element("rect", {
-      x: -item.width / 2, y: -11, width: item.width, height: 22, rx: 11,
+      x: -item.width / 2, y: -11 * tokenScale, width: item.width,
+      height: 22 * tokenScale, rx: 11 * tokenScale,
       fill: item.fill, stroke: "#d29922", "stroke-width": 0.8,
     }));
     const text = element("text", {
-      x: 0, y: 0, fill: item.textColor ?? roleGlyphColor(item.role),
-      "font-size": 12, "font-weight": 400,
+      x: 0, y: 0, fill: item.textColor ?? roleTextColor(item.role),
+      "font-size": 12 * tokenScale, "font-weight": 400,
     }); text.textContent = item.value;
     token.appendChild(text); output.push(token);
   }
   substitutionsG.replaceChildren(...output);
 }
 
+function renderTray(tray) {
+  if (!tray) { trayG.replaceChildren(); return; }
+  const parts = [element("rect", {
+    class: "mg-tray-well", x: tray.x, y: tray.y, width: tray.width, height: tray.height,
+    rx: 9, fill: payload.colors.canvas, stroke: payload.colors.trayBorder, "stroke-width": 1,
+    "fill-opacity": 0.86,
+  })];
+  // One divider per extra lane: a parallel call splits the belt the same
+  // number of ways the fan above it splits.
+  for (let lane = 1; lane < tray.lanes; lane++) {
+    const y = tray.y + 7 + lane * tray.laneHeight;
+    parts.push(element("line", {
+      class: "mg-tray-lane", x1: tray.x + 7, x2: tray.x + tray.width - 7, y1: y, y2: y,
+      stroke: payload.colors.trayBorder, "stroke-width": 1, "stroke-opacity": 0.45,
+      "stroke-dasharray": "3 4",
+    }));
+  }
+  const note = tray.note !== undefined ? tray.note
+    : (tray.hidden > 0 ? `+${tray.hidden} earlier` : "");
+  if (note) {
+    const label = element("text", {
+      class: "mg-tray-hidden", x: tray.x + 5, y: tray.y - 4,
+      fill: payload.colors.trayBorder, "font-size": 9, "text-anchor": "start",
+    });
+    label.textContent = note;
+    parts.push(label);
+  }
+  for (const item of tray.items) {
+    const opacity = item.op === undefined ? 1 : item.op;
+    if (opacity <= 0.02) continue;
+    const group = element("g", { class: "mg-tray-item", opacity: opacity.toFixed(3) });
+    group.appendChild(element("rect", {
+      x: item.x - item.width / 2, y: item.y - tray.itemHeight / 2,
+      width: item.width, height: tray.itemHeight, rx: tray.itemHeight / 2,
+      fill: payload.colors.answer, stroke: payload.colors.answer,
+    }));
+    const text = element("text", {
+      x: item.x, y: item.y, fill: payload.colors.canvas,
+      "font-size": tray.fontSize === undefined ? 12 : tray.fontSize,
+      "text-anchor": "middle", "dominant-baseline": "central",
+    });
+    text.textContent = item.text;
+    group.appendChild(text);
+    parts.push(group);
+  }
+  trayG.replaceChildren(...parts);
+}
+
+function renderRegions(regions) {
+  const elements = [];
+  for (const region of regions ?? []) {
+    if (region.op <= 0.02) continue;
+    const style = payload.regionStyles[region.style] || payload.regionStyles.space;
+    elements.push(element("rect", {
+      x: region.x, y: region.y, width: region.width, height: region.height,
+      rx: style.radius, fill: "none", stroke: style.stroke,
+      "stroke-width": 1.25, "stroke-dasharray": style.dash,
+      "stroke-opacity": (style.opacity * region.op).toFixed(3),
+    }));
+    if (!region.label) continue;
+    const label = element("text", {
+      x: region.x + 12, y: region.y + 12, fill: style.label,
+      "font-size": 11, "text-anchor": "start",
+      opacity: (style.labelOpacity * region.op).toFixed(3),
+    });
+    label.textContent = region.label;
+    elements.push(label);
+  }
+  regionsG.replaceChildren(...elements);
+}
+
 function render(frame) {
   const viewport = frame.viewport;
+  // The stage this run was laid out on, which is larger than the nominal one
+  // when the drawing had to be magnified to keep a node readable. Set on the
+  // SVG rather than folded into the camera so the picture keeps its size and
+  // the view is simply a window onto it.
+  const stage = frame.stage;
+  if (stage !== undefined && stage !== null) {
+    const box = `0 0 ${stage.width} ${stage.height}`;
+    if (svg.getAttribute("viewBox") !== box) {
+      svg.setAttribute("viewBox", box);
+      // Only when this page owns the element's size. Embedded in the editor it
+      // is sized in percentages by its host, and writing pixels here would take
+      // that away and leave the scene at whatever the stage happens to be.
+      if (!String(svg.getAttribute("width") ?? "").includes("%")) {
+        svg.setAttribute("width", stage.width);
+        svg.setAttribute("height", stage.height);
+      }
+    }
+  }
   viewportG.setAttribute("transform", `translate(${viewport.panX} ${viewport.panY}) scale(${viewport.scale})`);
+  renderTray(frame.tray === undefined ? null : frame.tray);
+  renderRegions(frame.regions);
 
   if (frame.redex === undefined) {
     haloG.replaceChildren();
@@ -690,18 +911,6 @@ function render(frame) {
       filter: "url(#mg-activation-glow)",
     })));
   }
-
-  const mergeElements = [];
-  for (const placement of frame.nodes) {
-    if (!placement.merging || placement.op <= 0.02) continue;
-    mergeElements.push(element("polygon", {
-      points: pointsAttr(placement.points),
-      transform: `translate(${placement.x.toFixed(1)} ${placement.y.toFixed(1)})`,
-      fill: placement.fill,
-      opacity: placement.op.toFixed(3),
-    }));
-  }
-  mergeG.replaceChildren(...mergeElements);
 
   const edgeElements = [];
   for (const edge of frame.edges) if (edge.colorA !== "") edgeElements.push(...blendEdge(edge));
@@ -719,7 +928,7 @@ function render(frame) {
       opacity: placement.op,
     });
     const bounds = shapeBounds(placement.points);
-    if (!placement.merging) {
+    {
       const glow = substitutionTargets.get(placement.key) || 0;
       group.appendChild(element("polygon", {
         class: "mg-node-shape",
@@ -733,13 +942,15 @@ function render(frame) {
     }
     for (const textSpec of placement.texts) {
       const text = element("text", { x: 0, y: 0, fill: textSpec.color, opacity: textSpec.op,
-        "font-size": placement.role === "join" ? 9 : 12 });
+        "font-size": 12 * (placement.scale === undefined ? 1 : placement.scale) });
       text.textContent = textSpec.text;
       group.appendChild(text);
     }
     if (placement.label && placement.labelOp > 0.02) {
+      const size = placement.scale === undefined ? 1 : placement.scale;
       const label = element("text", {
-        class: "mg-answer-label", x: 0, y: bounds.maxY + 14, opacity: placement.labelOp,
+        class: "mg-answer-label", x: 0, y: bounds.maxY + 14 * size,
+        "font-size": 11 * size, opacity: placement.labelOp,
       });
       label.textContent = placement.label;
       group.appendChild(label);
@@ -797,7 +1008,7 @@ function animateTo(targetIndex, complete) {
   const start = performance.now();
   const step = (now) => {
     const progress = Math.min(1, (now - start) / payload.duration);
-    render(interpolateTrace(from, to, ease(progress)));
+    render(interpolateTrace(from, to, ease(progress), travelEase(progress)));
     if (progress < 1) {
       animationId = requestAnimationFrame(step);
     } else {
@@ -938,7 +1149,8 @@ async function encodeGif(options = {}) {
       for (let target = 1; target < frames.length; target++) {
         for (let step = 1; step <= perStep; step++) {
           await visit(
-            interpolateTrace(frames[target - 1], frames[target], ease(step / perStep)),
+            interpolateTrace(frames[target - 1], frames[target],
+              ease(step / perStep), travelEase(step / perStep)),
             step === perStep ? holdMs : transitionMs,
           );
         }
@@ -1019,7 +1231,7 @@ if (payload.autoplay) window.setTimeout(togglePlayback, 120);
 """
 _TRACE_SCRIPT = _TRACE_SCRIPT.replace(
     "__PETTAGRAPHER_OKLAB_INTERPOLATION__", _OKLAB_INTERPOLATION_SCRIPT
-)
+).replace("__PETTAGRAPHER_SUBSTITUTION_MOTION__", SUBSTITUTION_SCRIPT)
 
 
 def _safe_json(value: Any) -> str:
@@ -1128,12 +1340,20 @@ def _player_payload(
     *,
     settings: GrapherSettings,
     synthetic_boundary: bool,
+    blocks: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     output_width = round(settings.width * settings.scale)
     return {
         "events": events,
         "frames": frames,
         "frontiers": frontiers,
+        # One entry per frame, or nothing at all for a trace of bare terms that
+        # never had program slots to place.
+        "blocks": blocks,
+        # The stage before any magnification. A player compares a frame's own
+        # stage against this to know how far the drawing was magnified, and so
+        # how much larger than its panel the picture is meant to be.
+        "nominalStage": {"width": STAGE_WIDTH, "height": STAGE_HEIGHT},
         "duration": settings.morph_ms,
         "autoplay": settings.autoplay,
         "loop": settings.loop,
@@ -1143,6 +1363,7 @@ def _player_payload(
         "activationGlow": settings.activation_glow.to_json(),
         "settings": settings.to_json(),
         "roleStyles": role_style_records(),
+        "regionStyles": region_style_records(),
         "gif": {
             "width": output_width,
             "height": round(output_width * 0.55),
@@ -1155,8 +1376,660 @@ def _player_payload(
             "canvas": CANVAS_BG,
             "running": RUNNING_BG,
             "answer": ANSWER_COLOR,
+            "trayBorder": TRAY_BORDER,
         },
     }
+
+
+def _lane_count(frames: Sequence[ReductionFrame]) -> int:
+    """How many ways one call ran at once, or 1 when it ran the one way.
+
+    A hyperpose call starts every source lane together, and its first parallel
+    frame IS those lanes, so the belt below splits the same number of ways the
+    fan above does.
+    """
+    for frame in frames:
+        if frame.kind == "parallel":
+            return max(1, len(frame.frontier))
+    return 1
+
+
+def program_reduction(
+    space: Space,
+    source: str,
+    *,
+    head: int | None = None,
+    max_steps: int = 300,
+    show_pruned: bool = False,
+    max_events: int = 100_000,
+    max_inferences: int = 2_000_000,
+    bounds: Callable[[], tuple[int, bool, int, int]] | None = None,
+    configuration: str = DIRECTIVE_SPACE,
+) -> tuple[list[ReductionFrame], list[Atom], list[str], bool]:
+    """Reduce a whole program, one ``!`` call after another, in source order.
+
+    A program is a sequence of calls, and this walks them the way PeTTa's own
+    ``Space.run`` does: one answer group per ``!`` directive, in order, each
+    call seeing what the calls before it left behind. Every frame drawn is the
+    WHOLE program, so the calls that have not run yet stay on screen while the
+    current one reduces.
+
+    Only a SETTLED answer reaches the tray. The steps a call passes through on
+    the way are reductions, not results: what lands is what the call answered,
+    which is the term it stopped reducing at. The call then leaves the program,
+    so the last frame shows every answer the program produced, in order, and
+    nothing still waiting to run.
+
+    ``head`` narrows this to one call, which is what the corpus browser asks
+    for when a single head is selected; the rest of the program is still drawn
+    around it and still holds still.
+
+    The answers and their order are the engine's. The only evaluation added is
+    running each call for the effects the next one may depend on, which is what
+    makes this a program run rather than a list of independent traces;
+    ``reduction_trace`` decides answers on a copy, so nothing it did has
+    reached this space.
+
+    ``bounds`` is re-read before each call, so a program that writes its own
+    trace policy into a configuration space configures the calls that follow
+    the line that wrote it. Reading the policy once before the program ran left
+    a program unable to configure itself at all.
+    """
+    forms = program_forms(source)
+    indexes, explicit = query_indexes(forms, configuration)
+    if not indexes:
+        raise ValueError("source has no query; add a non-definition atom")
+    chosen = indexes if head is None else [head_index(forms, head, configuration)[0]]
+
+    # The CALLS still to run. Everything else a program says is an atom, and an
+    # atom lives in the space, so it is drawn from the space rather than from
+    # the source: a definition appears when the program loads it and a fact
+    # appears when a call adds it.
+    standing: list[tuple[str, Atom]] = [
+        (f"h{position}", forms[position].atom) for position in indexes
+    ]
+    frames: list[ReductionFrame] = []
+    collected: list[Collected] = []
+    skipped: list[str] = []
+    refusals: list[str] = []
+    queries: list[Atom] = []
+    boundary = False
+
+    def ran(form: TopForm) -> None:
+        try:
+            space.eval(form.atom)
+        except MettaError as error:
+            skipped.append(f"{form.atom}: {type(error).__name__}: {error}")
+
+    def stored() -> tuple[str, ...]:
+        """What every space the program can reach is holding, right now.
+
+        As the engine's own content DIGESTS, one call per space, which is what
+        a canonical comparison needs anyway: two reads of the same atom are two
+        Atom objects and the engine renames a stored equation's variables
+        between them, so comparing the atoms as text never matches a space that
+        holds one.
+        """
+        try:
+            names = [name for name in space.space_names() if name != LIBRARY_SPACE]
+        except MettaError:
+            return ()
+        seen: list[str] = []
+        for name in names:
+            try:
+                seen.append(f"{name}={space.metta.space(name).digest()}")
+            except (MettaError, ValueError, TypeError):
+                continue
+        return tuple(sorted(seen))
+
+    for position, form in enumerate(forms):
+        slot = f"h{position}"
+        if position not in chosen:
+            if explicit and form.bang:
+                ran(form)
+            else:
+                space.add(form.atom)
+            continue
+        at = next(
+            index for index, (key, _atom) in enumerate(standing) if key == slot
+        )
+        # The space AS IT STANDS. It grows while the program runs, so the field
+        # the calls sit in fills as they add to it.
+        field = _field(space, configuration)
+        query = traced_claim(form.atom)
+        queries.append(query)
+        steps, pruned, events, budget = (
+            (max_steps, show_pruned, max_events, max_inferences)
+            if bounds is None
+            else bounds()
+        )
+        # What the spaces held before the call was ANALYSED. The analysis runs
+        # in a scratch space of its own and is meant to leave nothing behind;
+        # `Space.derivation` is the one channel that writes past it, into the
+        # engine's root `&self`, and `reduction.isolated` photographs the
+        # spaces around the whole call to take that back out. Asking the spaces
+        # rather than assuming keeps this right whichever way the engine
+        # settles: a fact applied by the analysis AND by the run below would
+        # put two of it in the field, which reads as the program playing twice
+        # on top of itself.
+        held = stored()
+        try:
+            reduction = reduction_trace(
+                space,
+                query,
+                max_steps=steps,
+                show_pruned=pruned,
+                max_events=events,
+                max_inferences=budget,
+            )
+        except (MettaError, ValueError) as error:
+            # One call refusing is not the program failing. It answered
+            # nothing, so nothing reaches the belt; it still comes off the
+            # line, and the reason travels with the trace. A program whose
+            # only call refuses has nothing to draw, and that refusal is
+            # raised below rather than swallowed.
+            refusals.append(f"{query}: {type(error).__name__}: {error}")
+            skipped.append(refusals[-1])
+            del standing[at]
+            # Not run again for effects: reduction_trace decides answers on a
+            # copy, so this call raised without leaving anything behind, and
+            # running it a second time would only report the same refusal.
+            if position == chosen[-1]:
+                break
+            continue
+        boundary = boundary or reduction.boundary_only
+        # A corroborating channel that refused costs DETAIL, not the call. It
+        # travels with the drawing so a three-frame animation of a program that
+        # ran for six seconds says why it is three frames.
+        skipped.extend(f"{query}: {reason}" for reason in reduction.missing)
+        # How far each call still standing is from its own turn, which is
+        # what says where the attention belongs.
+        remaining = chosen[chosen.index(position) :]
+        turns = {
+            f"h{other}": remaining.index(other)
+            for other in remaining
+            if any(key == f"h{other}" for key, _atom in standing)
+        }
+        # The call has answered, so its EFFECTS have happened.
+        # `reduction_trace` decides answers on a copy, so nothing it did
+        # reached this space; running the call here is what makes
+        # `!(add-atom &self (parent tom bob))` put an atom in the field.
+        # Reading the field before this ran it one call late: every atom
+        # appeared in the frame after the call that added it, and the last
+        # call's writes never appeared at all, because the loop broke first.
+        # Run it only if the analysis did not already leave the effects
+        # behind, asking the spaces rather than assuming either way, so this
+        # stays right whichever way the engine settles.
+        if stored() == held:
+            ran(form)
+        settled = _field(space, configuration)
+
+        def compose(
+            shown: Sequence[ReductionFrame],
+            around: Sequence[tuple[str, Atom, str]],
+        ) -> list[ReductionFrame]:
+            return frames_in_program(
+                shown,
+                [*around, *standing[:at]],
+                standing[at + 1 :],
+                slot,
+                collected,
+                turns,
+                _spaces(around, standing, (slot, form.atom)),
+            )
+
+        # The field the call ran IN, and then the field it LEAVES. A call that
+        # writes to a space has done so by the time it answers, so the atom it
+        # added is on screen in the frame that answers rather than a beat
+        # after: `!(add-atom &self (parent tom bob))` used to answer `True`
+        # over an empty canvas and produce the atom only once the call had
+        # come off the line. Most calls write nothing and the two fields are
+        # the same, so nothing moves.
+        frames.extend(compose(reduction.frames[:-1], field))
+        frames.extend(compose(reduction.frames[-1:], settled))
+        lanes = _lane_count(reduction.frames)
+        for index, answer in enumerate(reduction.answers):
+            collected.append(
+                Collected(f"{slot}#{index}", answer, index % lanes, lanes)
+            )
+        del standing[at]
+        frames.append(
+            ReductionFrame(
+                frontier=tuple(
+                    [atom for _key, atom, _space in settled]
+                    + [atom for _key, atom in standing]
+                ),
+                kind="answer",
+                label=_collected_label(collected),
+                focus=(0, 0),
+                slots=tuple(
+                    [key for key, _atom, _space in settled]
+                    + [key for key, _atom in standing]
+                ),
+                collected=tuple(collected),
+                turns=tuple(
+                    sorted(
+                        (f"h{other}", index)
+                        for index, other in enumerate(
+                            chosen[chosen.index(position) + 1 :]
+                        )
+                        if any(key == f"h{other}" for key, _atom in standing)
+                    )
+                ),
+                spaces=_spaces(settled, standing, None),
+            )
+        )
+        if position == chosen[-1]:
+            # Nothing after the last call being animated runs. A query observes
+            # only the stored forms and earlier query side effects that precede
+            # it, so the calls still on screen are calls that have not run.
+            break
+    if not frames:
+        raise ValueError(
+            refusals[0] if refusals else f"no call in this program reduces: {source!r}"
+        )
+    return frames, queries, skipped, boundary
+
+
+#: How many of a space's atoms are drawn behind the calls. A space can hold a
+#: bajillion atoms and a canvas cannot, so the most recent are shown: those
+#: are the ones the program has just been working with.
+FIELD_LIMIT = 32
+
+#: The library space, which every program has and no program wrote. It holds
+#: the engine's own definitions, so drawing a box round it would draw a box
+#: round the language.
+LIBRARY_SPACE = "&metta"
+
+#: How many spaces are drawn at once. Each is a box on a finite canvas, and a
+#: program that binds a dozen of them gets the ones it has most recently
+#: written to; `&self` is always among them because it is where a program
+#: that says nothing about spaces puts everything.
+FIELD_SPACES = 4
+
+
+def _field(space: Space, configuration: str = DIRECTIVE_SPACE) -> list[tuple[str, Atom, str]]:
+    """Every atomspace the program has, and what is in it, newest last.
+
+    Keyed by what the atom IS, so an atom that stays in the space keeps its
+    place in the field for the whole run and an atom a call adds appears where
+    there is room, rather than everything shuffling each time the space grows.
+
+    Reading only `&self` drew nothing at all for a program whose content is in
+    a space it bound: `ch19-spaces-backed-by-anything` leaves `&self` empty
+    and puts all nine atoms in `&family-parent` and `&family-child`
+    [measured 2026-09-01, ai-tmp/probe_spaces.py].
+
+    A space is named as the PROGRAM names it. A program is usually reduced in
+    a copy of `&self`, and the engine calls that copy `&pyspace_1`, then
+    `&pyspace_2` for the next one: labelling boxes with the engine's handle
+    put a different name on the same box every time the same program was
+    drawn [measured 2026-09-01, ai-tmp/probe_motion.py].
+    """
+    own = str(getattr(space, "name", "&self") or "&self")
+    hidden = {LIBRARY_SPACE, configuration}
+    if own != "&self":
+        # The program is running in a copy, and the copy IS its `&self`. The
+        # original is still registered and holds whatever the last program
+        # left in it, which is nothing this program said.
+        hidden.add("&self")
+    try:
+        names = [name for name in space.space_names() if name not in hidden]
+    except MettaError:
+        names = [own]
+    if not names:
+        names = [own]
+    field: list[tuple[str, Atom, str]] = []
+    seen: dict[str, int] = {}
+    for name in _shown_spaces(space, names):
+        try:
+            atoms = list(space.metta.space(name).atoms())
+        except (MettaError, ValueError, TypeError):
+            continue
+        shown = "&self" if name == own else name
+        for atom in atoms[-FIELD_LIMIT:]:
+            # A stored equation carries the machine names the engine gave its
+            # variables, and those differ from run to run: drawing them made
+            # the same program render differently twice. Read them as a reader
+            # would.
+            readable, _names = _machine_variables(canonical_atom(atom))
+            text = str(readable)
+            seen[text] = seen.get(text, 0) + 1
+            field.append((f"s{seen[text]}:{text}", readable, shown))
+    return field
+
+
+def _shown_spaces(space: Space, names: Sequence[str]) -> list[str]:
+    """Which spaces get a box, when a program has bound more than fit."""
+    if len(names) <= FIELD_SPACES:
+        return list(names)
+    populated = []
+    for name in names:
+        try:
+            populated.append((len(list(space.metta.space(name).atoms())), name))
+        except (MettaError, ValueError, TypeError):
+            populated.append((0, name))
+    # The fullest spaces, then back into the engine's own sorted order so the
+    # boxes are laid out the same way whichever ones were chosen.
+    chosen = {name for _count, name in sorted(populated, reverse=True)[:FIELD_SPACES]}
+    return [name for name in names if name in chosen]
+
+
+def _call_space(atom: Atom) -> str:
+    """Which atomspace a call addresses.
+
+    The first space it names, which is what a reader sees: `(match &kb ...)`
+    is a question about `&kb` however deeply the reference is buried. A call
+    that names none is about `&self`, which is where a program that says
+    nothing about spaces puts everything.
+    """
+    pending = [atom]
+    while pending:
+        current = pending.pop(0)
+        text = str(current)
+        if not isinstance(current, Expression):
+            if text.startswith("&"):
+                return text
+            continue
+        pending.extend(current.children)
+    return "&self"
+
+
+def _spaces(
+    field: Sequence[tuple[str, Atom, str]],
+    standing: Sequence[tuple[str, Atom]],
+    running: tuple[str, Atom] | None,
+) -> tuple[tuple[str, str], ...]:
+    """Which space each slot on screen belongs to.
+
+    A stored atom belongs to the space it was read out of, which cannot be
+    recovered from the atom: `(parent tom bob)` names no space at all. A call
+    belongs to the space it addresses. The call being reduced is named
+    separately because it has been lifted out of the standing calls.
+    """
+    placed = {key: name for key, _atom, name in field}
+    for key, atom in standing:
+        placed[key] = _call_space(atom)
+    if running is not None:
+        placed[running[0]] = _call_space(running[1])
+    return tuple(sorted(placed.items()))
+
+
+def _collected_label(collected: Sequence[Collected]) -> str:
+    """What the status line says once a call has come off the line."""
+    count = len(collected)
+    joined = ", ".join(str(canonical_atom(item.atom)) for item in collected)
+    if len(joined) > 60:
+        joined = f"{joined[:59]}\u2026"
+    lanes = max((item.lanes for item in collected), default=1)
+    parallel = "" if lanes < 2 else f" across {lanes} lanes in observed order"
+    return f"{count} answer{'' if count == 1 else 's'}{parallel}: {joined}"
+
+
+def frames_in_program(
+    frames: Sequence[ReductionFrame],
+    before: Sequence[tuple[str, Atom] | tuple[str, Atom, str]],
+    after: Sequence[tuple[str, Atom]],
+    slot: str,
+    collected: Sequence[Collected],
+    turns: Mapping[str, int],
+    spaces: tuple[tuple[str, str], ...] = (),
+) -> list[ReductionFrame]:
+    """Each frame as the WHOLE program, with one call at its current step.
+
+    ``before`` and ``after`` are the program's other calls as ``(slot, atom)``
+    pairs, in source order. They are the same atoms frame after frame, so they
+    key the same, hold still, and read as what they are: other calls waiting
+    their turn. Drawing only the reduced call let the player pair its nodes
+    with an unrelated call's and morph one into the other.
+
+    Each head is named by the program slot it came from rather than by its
+    position, so a call that finishes and leaves does not rename the rest.
+    """
+    # What a parallel call shows is two different lists at two moments: its
+    # BRANCHES, once, and then the answers observed so far, growing. They are
+    # named apart because they are not each other. Sharing one name made cell
+    # `h0~0` the first branch in one frame and the first answer in the next,
+    # so it reserved room for the larger and its pane came out three times its
+    # siblings'; naming a lone completion after the call itself instead put a
+    # seventh thing beside six branches [measured 2026-09-01].
+    kinds = [frame.kind for frame in frames]
+    marks = []
+    for index, kind in enumerate(kinds):
+        if kind == "join-wait":
+            # The alternatives a collapse is gathering are separate terms and
+            # have to be named apart, or all of them share the call's one name
+            # and a reconciler pairs the first with the second.
+            marks.append("c")
+        elif kind != "parallel":
+            marks.append("")
+        elif index and kinds[index - 1] == "parallel":
+            marks.append("a")
+        else:
+            marks.append("b")
+    composed: list[ReductionFrame] = []
+    for position, frame in enumerate(frames):
+        heads = len(frame.frontier)
+        # The equation instances are the LAST heads of the frontier. They go
+        # with the call they are matching and are part of what the frame is
+        # about, so they stay inside the focus rather than joining the calls
+        # waiting their turn.
+        calls = heads - len(frame.matches)
+        mark = marks[position]
+        composed.append(
+            replace(
+                frame,
+                frontier=(
+                    *(item[1] for item in before),
+                    *frame.frontier,
+                    *(atom for _key, atom in after),
+                ),
+                focus=(len(before), heads),
+                slots=(
+                    *(item[0] for item in before),
+                    # A fan names EVERY branch, including the first. Letting
+                    # branch zero keep the call's own name made it share a
+                    # placement cell with the call, so it was measured at the
+                    # size of the whole `(collapse (hyperpose ...))` term and
+                    # its pane came out four times the size of its siblings'
+                    # for a branch drawn identically to them.
+                    #
+                    # An ordinary WIDENING is the other way round: the call is
+                    # gone and its alternatives stand where it stood, so the
+                    # first keeps its name and the rest are new cells. They
+                    # have to be named apart at all -- `(coin)` widening to
+                    # `Heads` and `Tails` gave both heads the cell `h2` and
+                    # both drew as the one node key `h2~m1.1`, so one of the
+                    # two answers was not on screen [measured 2026-09-03].
+                    *(
+                        f"{slot}~{mark}{index}"
+                        if mark
+                        else (slot if index == 0 else f"{slot}~{index}")
+                        for index in range(calls)
+                    ),
+                    # Named after the PATH the instance belongs to, which is
+                    # what `matches` carries, so an instance keeps one cell for
+                    # as long as its path is matching.
+                    *(f"{slot}~m{match.path}" for match in frame.matches),
+                    *(key for key, _atom in after),
+                ),
+                collected=tuple(collected),
+                turns=tuple(sorted(turns.items())),
+                spaces=spaces,
+            )
+        )
+    return composed
+
+
+def frames_payload(
+    frames: Sequence[ReductionFrame],
+    *,
+    settings: GrapherSettings = DEFAULT_GRAPHER_SETTINGS,
+    synthetic_boundary: bool = False,
+    autoplay: bool | None = None,
+    loop: bool | None = None,
+) -> dict[str, Any]:
+    """Encode already-composed frames for the shared player.
+
+    A frame's frontier may be a whole program, so what it REPORTS is the call
+    it is about, which ``focus`` names. Reporting the program as the answer
+    would say the other calls had just answered too.
+    """
+    settings = override_settings(
+        require_grapher_settings(settings), autoplay=autoplay, loop=loop
+    )
+
+    def call(frame: ReductionFrame) -> tuple[Atom, ...]:
+        if frame.focus is None:
+            return frame.frontier
+        offset, count = frame.focus
+        if count == 0:
+            # The call has come off the line, so what this frame is about is
+            # what the belt now holds rather than anything still on screen.
+            return tuple(item.atom for item in frame.collected)
+        return frame.frontier[offset : offset + count]
+
+    events = []
+    for frame in frames:
+        terms = [str(canonical_atom(atom)) for atom in call(frame)]
+        events.append(
+            {
+                "kind": frame.kind,
+                "label": frame.label,
+                "terms": terms,
+                "answer": terms if frame.kind == "answer" else None,
+                # Each match's bindings with the two cells they move between,
+                # so a renderer that recomputes the geometry cannot route a
+                # context into an equation it does not belong to.
+                "substitutions": list(binding_groups(frame)),
+            }
+        )
+    frontiers = [
+        [str(canonical_atom(atom)) for atom in frame.frontier] for frame in frames
+    ]
+    return _player_payload(
+        events,
+        reduction_graph_frames(
+            frames,
+            settings.substitution_motion,
+            min_scale=settings.min_scale,
+            max_growth=settings.max_stage_growth,
+            camera_release=settings.camera_release,
+            drift=settings.drift,
+            effort=settings.pack_effort,
+        ),
+        frontiers,
+        settings=settings,
+        synthetic_boundary=synthetic_boundary,
+        blocks=block_stage(
+            frames,
+            min_scale=settings.min_scale,
+            max_growth=settings.max_stage_growth,
+        )[1],
+    )
+
+
+def block_stage(
+    frames: Sequence[ReductionFrame],
+    *,
+    min_scale: float | None = None,
+    max_growth: float | None = None,
+    camera_release: float = CAMERA_RELEASE,
+) -> tuple[Staging, list[dict[str, Any]]]:
+    """Lay a run's blocks out, and say it in the shape a renderer can draw.
+
+    The browser used to decide this itself, and deciding it twice is what let
+    the two renderers disagree: the GIF named a block by the program slot it
+    came from while the browser named it by its POSITION in the frontier, so a
+    stored atom joining the program renumbered every block below it and the
+    browser cross-faded forms that nothing had touched. The browser also had no
+    idea a space or a hyperpose was a box at all.
+
+    So the placement is computed once, here, and travels with the trace. What
+    is left in the browser is drawing one block from one atom, which is a pure
+    function of that atom and is pinned against this lane by
+    tests/test_graph_parity.py.
+    """
+    tree, places, named = program_regions(frames)
+    staged = stage_program(
+        [
+            tuple(zip(cells, frame.frontier, strict=True))
+            for cells, frame in zip(named, frames, strict=True)
+        ],
+        places,
+        tree,
+        min_scale=min_scale,
+        max_growth=max_growth,
+    )
+    # What each turn HOLDS, which is what the camera frames. The staging lays
+    # the whole run out once so a form keeps its place, and most turns use only
+    # part of it; framing the stage instead drew every turn at the size the
+    # busiest one needed. The renderer this view comes from frames each state
+    # exactly -- its first `!(f 3)` frame is a 122x78 viewBox round one block
+    # where this lane's was the whole 800x508 stage
+    # [measured 2026-09-02, ai-tmp/blockcmp].
+    held: list[tuple[float, float, float, float]] = []
+    for placed in staged.frames:
+        span = staged.stage
+        first = True
+        for record in placed.regions:
+            edges = (
+                float(record["x"]) - 1.0,
+                float(record["y"]) - 1.0,
+                float(record["width"]) + 2.0,
+                float(record["height"]) + 2.0,
+            )
+            span = edges if first else union(span, edges)
+            first = False
+        for box in placed.boxes:
+            edges = (box.x, box.y, box.w, box.h)
+            span = edges if first else union(span, edges)
+            first = False
+        held.append(span)
+    # One aspect for the whole run, because the picture is one canvas; only how
+    # much of the stage it shows may change.
+    aspect = staged.stage[2] / max(1e-6, staged.stage[3])
+    fits = [
+        min(
+            MAX_ZOOM,
+            staged.stage[2]
+            / max(1e-6, max(span[2], span[3] * aspect)),
+        )
+        for span in held
+    ]
+    views = []
+    for span, scale in zip(held, released(fits, camera_release), strict=True):
+        width = staged.stage[2] / max(1e-6, scale)
+        height = width / max(1e-6, aspect)
+        views.append(
+            (
+                span[0] + span[2] / 2 - width / 2,
+                span[1] + span[3] / 2 - height / 2,
+                width,
+                height,
+            )
+        )
+    records = []
+    for cells, frame, placed, view in zip(
+        named, frames, staged.frames, views, strict=True
+    ):
+        regions = list(placed.regions)
+        by_cell = dict(zip(placed.cells, placed.boxes, strict=True))
+        records.append(
+            {
+                "stage": {"width": staged.stage[2], "height": staged.stage[3]},
+                "view": {"x": view[0], "y": view[1], "width": view[2], "height": view[3]},
+                "scale": staged.scale,
+                # In FRONTIER order, so a renderer holding the frame's terms can
+                # pair them off by position without knowing the staging order.
+                "spots": [
+                    {"cell": cell, "x": by_cell[cell].x, "y": by_cell[cell].y}
+                    for cell in cells
+                ],
+                "regions": [dict(record) for record in regions],
+            }
+        )
+    return staged, records
 
 
 def reduction_payload(
@@ -1165,99 +2038,1471 @@ def reduction_payload(
     autoplay: bool | None = None,
     loop: bool | None = None,
     settings: GrapherSettings = DEFAULT_GRAPHER_SETTINGS,
+    before: Sequence[Atom] = (),
+    after: Sequence[Atom] = (),
 ) -> dict[str, Any]:
-    """Encode completed-evaluation reduction frontiers for the shared player."""
+    """Encode one call's completed reduction for the shared player.
+
+    ``before`` and ``after`` are the rest of the program the call sits in, in
+    source order, drawn unchanged in every frame. A program is a sequence of
+    independent calls: `!(+ 40 2)` and `!(+ 2 (* 2 20))` are two of them, and
+    drawing only the reduced one left the player pairing the first call's nodes
+    with the third call's and morphing `+` into `*` across the canvas.
+    """
     if not isinstance(reduction, Reduction):
         raise TypeError(
             f"reduction must be a Reduction, got {type(reduction).__name__}"
         )
-    settings = override_settings(
-        require_grapher_settings(settings),
+    slot = f"h{len(before)}"
+    return frames_payload(
+        frames_in_program(
+            reduction.frames,
+            [(f"h{index}", atom) for index, atom in enumerate(before)],
+            [
+                (f"h{len(before) + 1 + index}", atom)
+                for index, atom in enumerate(after)
+            ],
+            slot,
+            (),
+            {slot: 0},
+        ),
+        settings=settings,
+        synthetic_boundary=reduction.boundary_only,
         autoplay=autoplay,
         loop=loop,
     )
-    frontiers = [
-        [str(canonical_atom(atom)) for atom in frame.frontier]
-        for frame in reduction.frames
-    ]
-    events = [
-        {
-            "kind": frame.kind,
-            "label": frame.label,
-            "terms": frontier,
-            "answer": frontier if frame.kind == "answer" else None,
-            "substitutions": substitution_records(frame.binding_sets),
-        }
-        for frame, frontier in zip(reduction.frames, frontiers, strict=True)
-    ]
-    frames = reduction_graph_frames(reduction, settings.substitution_motion)
-    return _player_payload(
-        events,
-        frames,
-        frontiers,
-        settings=settings,
-        synthetic_boundary=reduction.boundary_only,
+
+#: The answer belt, in the player's own 800x440 stage coordinates. It is drawn
+#: OUTSIDE the camera, so it holds still while the program above it is panned
+#: and scaled, the way a status bar does.
+TRAY_MARGIN = 12.0
+TRAY_LANE_HEIGHT = 30.0
+TRAY_PADDING = 7.0
+TRAY_GAP = 7.0
+TRAY_ITEM_HEIGHT = 22.0
+#: The most of the stage the belt's whole band may take, margins included. One
+#: lane is 15.5% of it, which is what a sequential program costs and is fine; a
+#: six-way `hyperpose` at the full lane height wants 49.5%, which is half the
+#: picture given to the answers rather than to the program that produced them
+#: [measured 2026-09-01, ai-notes/ai-open-items.md]. At 0.36 every hyperpose up
+#: to six ways still shows every lane.
+TRAY_BUDGET = 0.36
+#: A lane may be squeezed to here before lanes start being hidden instead.
+#: This is where the answer text, which shrinks with its lane, reaches 8 point;
+#: five readable lanes say more than six unreadable ones.
+TRAY_LANE_MIN = 23.0
+#: How much shorter an item is than the lane holding it.
+TRAY_LANE_INSET = TRAY_LANE_HEIGHT - TRAY_ITEM_HEIGHT
+#: The answer text at the full lane height. It scales WITH the item rather than
+#: being inset by a fixed amount, because a fixed inset collapses: at a 12 unit
+#: item it left 2 point type.
+TRAY_TEXT_SIZE = 12.0
+
+
+def _tray_label(item: Collected) -> str:
+    """The text a belt item draws, shortened the way a node's label is."""
+    return shorten(str(canonical_atom(item.atom)))
+
+
+def _tray_item_width(text: str) -> float:
+    """Measure a belt item the way a node is measured, so the two agree."""
+    units = len(text.encode("utf-16-le", errors="surrogatepass")) // 2
+    return float(max(MIN_W, units * CHAR_W + PAD_X))
+
+
+def _tray_height(lanes: int, lane_height: float = TRAY_LANE_HEIGHT) -> float:
+    return 2 * TRAY_PADDING + lanes * lane_height
+
+
+def _tray_lanes(lanes: int, band: float) -> tuple[int, float, float, int]:
+    """How many lanes are drawn, how tall each is, and how many are left out.
+
+    A wide parallel call must not spend the whole picture on its own answers.
+    The lanes are squeezed first, because a shorter lane says the same thing in
+    smaller type; only when they would be shorter than their own text are the
+    extra ones dropped, with a note, exactly as the belt already drops items
+    that have scrolled off the back of it.
+
+    ``band`` is the room for the belt AND its margins, so this is the knob that
+    decides the belt's share of the stage rather than a knob that has to be
+    converted into one.
+    """
+    room = max(TRAY_LANE_MIN, band - 2 * TRAY_MARGIN - 2 * TRAY_PADDING)
+    if lanes * TRAY_LANE_HEIGHT <= room:
+        return lanes, TRAY_LANE_HEIGHT, TRAY_ITEM_HEIGHT, 0
+    squeezed = room / lanes
+    if squeezed >= TRAY_LANE_MIN:
+        return lanes, squeezed, squeezed - TRAY_LANE_INSET, 0
+    shown = max(1, int(room // TRAY_LANE_MIN))
+    return shown, TRAY_LANE_MIN, TRAY_LANE_MIN - TRAY_LANE_INSET, lanes - shown
+
+
+def _magnify_tray(tray: dict[str, Any], growth: float) -> None:
+    """Grow the answer belt with the stage it is drawn on.
+
+    The belt is measured before the graph is packed, because the graph is
+    fitted into what the belt leaves. When the drawing then has to be magnified
+    to keep a node readable, the belt is magnified with it rather than staying
+    the size it was measured at on a stage that is no longer that size.
+    """
+    for key in ("x", "y", "width", "height", "laneHeight", "itemHeight", "fontSize"):
+        if key in tray:
+            tray[key] = float(tray[key]) * growth
+    for item in tray.get("items", ()):
+        for key in ("x", "y", "width"):
+            if key in item:
+                item[key] = float(item[key]) * growth
+
+
+def _tray_view(
+    collected: Sequence[Collected],
+    *,
+    x: float = TRAY_MARGIN,
+    bottom: float = STAGE_HEIGHT - TRAY_MARGIN,
+    width: float = STAGE_WIDTH - 2 * TRAY_MARGIN,
+    band: float = TRAY_BUDGET * STAGE_HEIGHT,
+) -> dict[str, Any] | None:
+    """The belt at one frame: what fits, where it sits, and what scrolled off.
+
+    The window is sized by the VIEWPORT rather than by the answer count, so a
+    program that answers a bajillion times shows the most recent answers that
+    fit and says how many are behind them. Filling from the newest backwards is
+    what makes it a belt: work comes off the line at the right and the oldest
+    falls off the left.
+
+    A parallel call splits the belt the same number of ways the fan above it
+    splits, and an item's lane is the order its completion was OBSERVED in.
+    PeTTa's public trace carries no branch identity, so the belt does not claim
+    one.
+    """
+    if not collected:
+        return None
+    # As many lanes as have actually produced. A parallel call that collapses
+    # to one answer ran three ways above the belt but put one thing on it, and
+    # reserving three empty tracks for that is a taller belt saying less.
+    produced = 1 + max(item.lane for item in collected)
+    # A wide parallel call must not spend the whole picture on its own answers.
+    lanes, lane_height, item_height, hidden_lanes = _tray_lanes(produced, band)
+    height = _tray_height(lanes, lane_height)
+    inner = width - 2 * TRAY_PADDING
+    rows: list[list[Collected]] = [[] for _ in range(lanes)]
+    for item in collected:
+        # A lane that is not drawn puts its answers on the last one that is,
+        # so an answer is never lost, only its track.
+        rows[min(item.lane, lanes - 1)].append(item)
+
+    # Every lane shares one window, so the belt scrolls as one belt: the widest
+    # lane decides how far back the window reaches.
+    def fits(depth: int) -> bool:
+        for row in rows:
+            used = 0.0
+            for item in row[len(row) - depth :] if depth else []:
+                used += _tray_item_width(_tray_label(item)) + TRAY_GAP
+            if used - TRAY_GAP > inner:
+                return False
+        return True
+
+    depth = max(len(row) for row in rows)
+    while depth > 1 and not fits(depth):
+        depth -= 1
+
+    items: list[dict[str, Any]] = []
+    top = bottom - height
+    hidden = 0
+    for lane, row in enumerate(rows):
+        shown = row[len(row) - depth :] if depth else []
+        hidden += len(row) - len(shown)
+        cursor = x + TRAY_PADDING
+        centre = top + TRAY_PADDING + lane * lane_height + lane_height / 2
+        for item in shown:
+            label = _tray_label(item)
+            item_width = _tray_item_width(label)
+            items.append(
+                {
+                    "key": item.key,
+                    "text": label,
+                    "x": cursor + item_width / 2,
+                    "y": centre,
+                    "width": item_width,
+                    "lane": lane,
+                }
+            )
+            cursor += item_width + TRAY_GAP
+    return {
+        "x": x,
+        "y": top,
+        "width": width,
+        "height": height,
+        "lanes": lanes,
+        "laneHeight": lane_height,
+        "itemHeight": item_height,
+        # The text shrinks with its lane rather than being clipped by it.
+        "fontSize": TRAY_TEXT_SIZE * item_height / TRAY_ITEM_HEIGHT,
+        "items": items,
+        "hidden": hidden,
+        "hiddenLanes": hidden_lanes,
+        # Composed once, so the two renderers cannot word it differently.
+        "note": _tray_note(hidden, hidden_lanes),
+        "total": len(collected),
+    }
+
+
+def _tray_note(items: int, lanes: int) -> str:
+    """What the belt says about the answers and tracks it is not showing."""
+    said = []
+    if items:
+        said.append(f"+{items} earlier")
+    if lanes:
+        said.append(f"+{lanes} lane{'' if lanes == 1 else 's'}")
+    return ", ".join(said)
+
+
+def _reserved_widths(
+    frames: list[dict[str, Any]],
+) -> list[dict[str, float] | None]:
+    """One width per key for each run of frames that share a shape.
+
+    A frame that differs from its neighbour only in a leaf's TEXT must not
+    move anything: the slot a value lands in is the size of that value before
+    it arrives, so the binding materializes in place instead of the graph
+    settling around it. Widths come from a fixed-width formula with a 24 pixel
+    floor, so `(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))` packs each
+    $a two pixels wider than the 3 that replaces it, and every node in the
+    equation drifted left as the binding landed [measured 2026-08-31: 14 of 14
+    nodes moved, the furthest by 8 pixels].
+
+    A run is consecutive frames carrying the same keys, which is exactly when
+    one frame's nodes are the next frame's nodes; a frame whose shape differs
+    from both neighbours reserves nothing and is laid out as it measures.
+
+    The width reserved is the width BEFORE the form's own scale, because
+    `trace_frame` multiplies a reserved width by that scale again. Reserving
+    the drawn width applied it twice: at 0.62 a `descendants-of` box came out
+    42.3 wide instead of 68.2, while its label was still drawn at font-size
+    12 x 0.62 and measured 62.5, so the text hung ten pixels past each end of
+    its own box and ran into its neighbour's
+    [measured 2026-09-01: 8 of 1167 adjacent same-row pairs overlapped].
+    """
+    runs: list[tuple[frozenset[str], list[int]]] = []
+    for index, frame in enumerate(frames):
+        keys = frozenset(node["key"] for node in frame["nodes"])
+        if runs and runs[-1][0] == keys:
+            runs[-1][1].append(index)
+        else:
+            runs.append((keys, [index]))
+
+    reservations: list[dict[str, float] | None] = [None] * len(frames)
+    for _keys, indexes in runs:
+        if len(indexes) < 2:
+            continue
+        reserved: dict[str, float] = {}
+        for index in indexes:
+            for node in frames[index]["nodes"]:
+                unscaled = node["width"] / max(1e-9, node.get("scale", 1.0))
+                reserved[node["key"]] = max(reserved.get(node["key"], 0.0), unscaled)
+        for index in indexes:
+            reservations[index] = reserved
+    return reservations
+
+
+#: One frame read as a tree: what each node is, its children in order, and
+#: the nodes with no parent. Every one of these comes from what the frame
+#: STATES rather than from the shape of its keys, because a key is an
+#: identity that outlives a rewrite: once a lifted subtree keeps the keys it
+#: had, `h0.1.1` can be the child of `h0` and reading the dots says otherwise.
+Tree = tuple[dict[str, tuple[str, str]], dict[str, list[str]], list[str]]
+
+
+def _tree(frame: dict[str, Any]) -> Tree:
+    marks = {
+        node["key"]: (node["text"], node["role"]) for node in frame["nodes"]
+    }
+    children: dict[str, list[str]] = {key: [] for key in marks}
+    # Child ORDER is the edge order, which is the order the graph connected
+    # them, so a subtree compares against another one argument by argument.
+    for edge in frame["edges"]:
+        parent_key, _, child_key = edge["key"].partition(">")
+        if parent_key in children and child_key in marks:
+            children[parent_key].append(child_key)
+    claimed = {child for group in children.values() for child in group}
+    roots = [node["key"] for node in frame["nodes"] if node["key"] not in claimed]
+    return marks, children, roots
+
+
+def _descendants(tree: Tree, key: str) -> list[str]:
+    """One subtree's keys, the root first, in child order."""
+    _marks, children, _roots = tree
+    collected = [key]
+    index = 0
+    while index < len(collected):
+        collected.extend(children.get(collected[index], ()))
+        index += 1
+    return collected
+
+
+def _shape(tree: Tree, key: str) -> tuple:
+    """One subtree as a value, so two subtrees compare by what they are.
+
+    A node is its text AND its role: the symbol `"42"` and the number 42 draw
+    the same glyph and are not the same atom, so text alone would carry one
+    onto the other and call a type change a survival.
+    """
+    marks, children, _roots = tree
+    return (
+        marks[key],
+        tuple(_shape(tree, child) for child in children.get(key, ())),
     )
 
 
-def reduction_graph_frames(
-    reduction: Reduction,
-    motion: SubstitutionMotion,
-) -> list[dict[str, Any]]:
-    """Build graph frames with value origins and variable-hole destinations."""
-    frames: list[dict[str, Any]] = []
-    for semantic_frame in reduction.frames:
-        frame = trace_frame(
-            tuple(canonical_atom(atom) for atom in semantic_frame.frontier),
-            answer=semantic_frame.kind == "answer",
-            active=semantic_frame.kind not in ("query", "answer"),
-        )
-        if semantic_frame.kind in ("join-wait", "join-pass"):
-            frame = graph_join_phase(frame, semantic_frame.kind)
-        elif frames and reduction.frames[len(frames) - 1].kind == "join-pass":
-            frame["viewport"] = dict(frames[-1]["viewport"])
-        frames.append(frame)
-    prior_frames: list[list[dict[str, Any]]] = []
-    for index, (semantic_frame, frame) in enumerate(
-        zip(reduction.frames, frames, strict=True)
+def _pair(
+    before: Tree,
+    after: Tree,
+    before_key: str,
+    after_key: str,
+    found: dict[str, str],
+    emerged: dict[str, str],
+) -> None:
+    """Map each key of the AFTER subtree onto the BEFORE node it came from.
+
+    Three cases, and they are the three things a reduction step does to a
+    subtree. It leaves it alone, so the two are the same value and map across
+    one for one. It rewrites it in place, so the head and arity survive and
+    the children are paired off. Or it CONTRACTS it to one of its own
+    descendants, which is what `(if True X 1)` -> `X` does, and then the
+    descendant that survived is the one the whole after-subtree came from.
+    Anything else is a subtree with no predecessor.
+    """
+    before_marks, before_children, _before_roots = before
+    after_marks, after_children, _after_roots = after
+    if _shape(before, before_key) == _shape(after, after_key):
+        _transplant(before, after, before_key, after_key, found)
+        return
+    kids_before = before_children.get(before_key, [])
+    kids_after = after_children.get(after_key, [])
+    same_role = before_marks[before_key][1] == after_marks[after_key][1]
+    if kids_before and same_role and len(kids_before) == len(kids_after):
+        # SAME ROLE AND SAME ARITY is the same node with its head rewritten,
+        # so the arguments underneath it are paired rather than thrown away:
+        # (f a b) -> (g a b) changes one glyph and keeps `a` and `b`. Only the
+        # head's text may differ here; a change of role is a change of what
+        # the node IS and falls through to the searches below.
+        found[after_key] = before_key
+        for before_child, after_child in zip(kids_before, kids_after):
+            _pair(before, after, before_child, after_child, found, emerged)
+        return
+    if not kids_before and not kids_after:
+        # A HOLE FILLED is the same node with new content. The `$a` in
+        # (fact $a) and the 3 that lands in it are one node, which is what
+        # makes the value arrive in the slot that was waiting rather than
+        # replace it, and it is why this is decided before the contraction
+        # search below: a leaf did not contract to anything, it took a value.
+        found[after_key] = before_key
+        return
+    wanted = _shape(after, after_key)
+    inside = _descendants(before, before_key)
+    contracted = next(
+        (
+            candidate
+            for candidate in inside[1:]
+            if _shape(before, candidate) == wanted
+        ),
+        None,
+    )
+    if contracted is not None:
+        _transplant(before, after, contracted, after_key, found)
+        # What a contraction throws away is everything between the redex and
+        # the part of it that survived: `if`, its condition and its unused arm.
+        # They fade where they stand while the part that survived splits off
+        # and moves, which is the child coming OUT of the parent rather than
+        # the parent eating it.
+        return
+    # Nothing of this subtree survived. This is the whole of a rewrite span
+    # at one place: what stood here is L \\ K and goes, what stands here now is
+    # R \\ K and arrives, and the two are glued at this position. So the redex
+    # collapses into the term that replaced it AND that term is produced from
+    # where the redex was, rather than fading up already in place.
+    emerged.update({key: before_key for key in _descendants(after, after_key)})
+
+
+def _transplant(
+    before: Tree,
+    after: Tree,
+    before_key: str,
+    after_key: str,
+    found: dict[str, str],
+) -> None:
+    """Carry a whole surviving subtree's keys over, one node for one node."""
+    found[after_key] = before_key
+    _before_marks, before_children, _br = before
+    _after_marks, after_children, _ar = after
+    for before_child, after_child in zip(
+        before_children.get(before_key, ()), after_children.get(after_key, ())
     ):
-        target_fills: dict[str, str] = {}
-        for node in frame["nodes"]:
-            for future in frames[index + 1 :]:
-                destination = next(
-                    (
-                        candidate
-                        for candidate in future["nodes"]
-                        if candidate["key"] == node["key"]
-                        and candidate["text"] != node["text"]
-                    ),
-                    None,
+        _transplant(before, after, before_child, after_child, found)
+
+
+def _rekey(frames: list[dict[str, Any]]) -> None:
+    """Give every frame the keys of the frame before it, where a node survives.
+
+    A key started as a node's PATH, so a step that lifts a subtree renamed
+    every node inside it: `(if True (* 3 ...) 1)` -> `(* 3 ...)` moved the
+    branch from h0.1 to h0, and the player, which pairs frames by key, then
+    morphed `if` into `*`, `True` into `3` and `*` into `fact`. The middle of
+    that transition drew `True` hanging off `*` and the 3 adrift, because the
+    pairs were between nodes with nothing to do with each other.
+
+    Each frame is therefore aligned to the one before it and keeps ITS keys
+    for the nodes that survived, so a lifted subtree stays one subtree and the
+    discarded `if`, `True` and `1` leave together. A node with no predecessor
+    takes a key that is free, and every node states its parent, so nothing
+    downstream has to read a hierarchy out of the spelling.
+    """
+    if not frames:
+        return
+    # Which top-level form each node belongs to, carried by key so it survives
+    # the renaming this function does.
+    previous_slots = {node["key"]: node.get("slot") for node in frames[0]["nodes"]}
+    previous = _tree(frames[0])
+    emergences: list[dict[str, str]] = []
+    minted = 0
+    for frame in frames[1:]:
+        current = _tree(frame)
+        current_slots = {node["key"]: node.get("slot") for node in frame["nodes"]}
+        found: dict[str, str] = {}
+        emerged: dict[str, str] = {}
+        # A root is spent once something has claimed it, by a match or by the
+        # replacement fallback below. Without this, a frontier of several
+        # heads with nothing in common let every new head claim the FIRST old
+        # one, so one tree was collapsed into repeatedly and the rest were
+        # left with nowhere to go.
+        consumed: set[str] = set()
+        for root in current[2]:
+            # Each candidate root is tried on its OWN maps and only a match is
+            # kept. Sharing them let a candidate that did not align still
+            # record its whole tree as merging into this root, and a later
+            # candidate that did align then left those claims standing over
+            # nodes that had in fact survived.
+            replacement: (
+                tuple[str, dict[str, str], dict[str, str], dict[str, str]] | None
+            ) = None
+            for before_root in previous[2]:
+                if before_root in consumed:
+                    continue
+                # Two top-level forms are independent. Pairing across them
+                # made a call's answer `42` claim the key of the unrelated
+                # atom `(the-answer 42)`, so the answer flew out of that atom
+                # and the atom faded in beside it as something new.
+                if previous_slots.get(before_root) != current_slots.get(root):
+                    continue
+                attempt_found: dict[str, str] = {}
+                attempt_emerged: dict[str, str] = {}
+                _pair(
+                    previous,
+                    current,
+                    before_root,
+                    root,
+                    attempt_found,
+                    attempt_emerged,
                 )
-                if destination is not None:
-                    target_fills[node["key"]] = destination["fill"]
+                if root in attempt_found:
+                    found.update(attempt_found)
+                    emerged.update(attempt_emerged)
+                    consumed.add(before_root)
+                    replacement = None
                     break
-        frame["substitutions"] = list(
-            geometry_records(
-                semantic_frame.binding_sets,
-                frame["nodes"],
-                prior_frames,
-                fallback_x=400,
-                fallback_y=40,
-                motion=motion,
-                target_fills=target_fills,
-                target_viewport=frame["viewport"],
+                if replacement is None:
+                    replacement = (
+                        before_root,
+                        attempt_found,
+                        attempt_emerged,
+                    )
+            if replacement is not None:
+                # Nothing aligned, so this is one tree replaced by another.
+                # The first candidate's reading is kept.
+                consumed.add(replacement[0])
+                found.update(replacement[1])
+                emerged.update(replacement[2])
+        # Every key the frame before used is spoken for, not just the ones a
+        # node was matched through. A key that meant `fact` a moment ago must
+        # not be handed to a `*` that has just entered, or the player pairs
+        # the two and morphs one into the other.
+        taken = set(previous[0]) | set(found.values())
+        assigned: dict[str, str] = {}
+        for node in frame["nodes"]:
+            key = node["key"]
+            if key in found:
+                assigned[key] = found[key]
+                continue
+            fresh = key
+            while fresh in taken:
+                minted += 1
+                fresh = f"new{minted}"
+            taken.add(fresh)
+            assigned[key] = fresh
+        for node in frame["nodes"]:
+            node["parent"] = (
+                None if node["parent"] is None else assigned.get(node["parent"])
+            )
+            node["key"] = assigned[node["key"]]
+        for edge in frame["edges"]:
+            # BOTH endpoints, not just the composed key. The renderer looks a
+            # placement up by `a` and `b` and drops the edge when either misses,
+            # so rewriting the key alone unhooked every edge whose endpoint had
+            # been renamed and left the nodes floating unattached.
+            edge["a"] = assigned[edge["a"]]
+            edge["b"] = assigned[edge["b"]]
+            edge["key"] = f"{edge['a']}>{edge['b']}"
+        emergences.append(
+            {assigned[key]: value for key, value in emerged.items()}
+        )
+        previous = _tree(frame)
+        previous_slots = {node["key"]: node.get("slot") for node in frame["nodes"]}
+    # One map per TRANSITION, held by the frame it leaves: aligning frame i+1
+    # against frame i is what discovers which of frame i's nodes are going.
+    # Keyed by the ARRIVING node and valued by the node it is produced from,
+    # both read while standing on the frame being left, which is the only frame
+    # that still holds the departing node's position.
+    for index, emerging in enumerate(emergences):
+        frames[index]["emerges"] = emerging
+    frames[-1]["emerges"] = {}
+
+
+#: How far a static atom is faded. The banner this borrows from calls the same
+#: thing `dim`: the field covers the canvas evenly and recedes, rather than
+#: being cut away, so what matters is not buried under the graph.
+STATIC_DIM = 0.26
+#: And how far a call still waiting its turn is faded. It brightens as its turn
+#: approaches, so a program reads as something about to happen rather than a
+#: row of equal things.
+PENDING_DIM = 0.72
+PENDING_STEP = 0.12
+#: A call is a call, whether it is reducing now or waiting its turn: they are
+#: all drawn the same size, and which one is live is said by its brightness and
+#: by its holding the middle. Drawing a waiting call at 0.78 and growing it to
+#: 1.0 when its turn came meant the handover resized it by 28%, which is big
+#: enough to notice and small enough to read as a wobble rather than as an
+#: event [measured 2026-09-01 on ch01/01-hello.metta: 1.191 then 1.5269].
+#:
+#: The atomspace IS smaller, because it is not a call. Only somewhat: scaling a
+#: form scales the gaps between its nodes too, so shrinking it hard turns
+#: readable structure into a smear, and at 0.45 two labels sat six pixels apart
+#: and read as one word. It is the FADE that says it is context.
+CALL_SCALE = 1.0
+STATIC_SCALE = 0.62
+
+
+#: How hard each kind of form seeks the middle of its space. The call being
+#: reduced is the thing that is happening, so it takes the centre and pushes
+#: everything else out of the way; a call whose turn is coming still wants it
+#: more than a stored atom does.
+ACTIVE_PULL = 1.0
+PENDING_PULL = 0.45
+PENDING_PULL_STEP = 0.08
+STATIC_PULL = 0.12
+
+
+def _segments(
+    frames: Sequence[dict[str, Any]],
+    semantic_frames: Sequence[ReductionFrame],
+) -> list[list[int]]:
+    """The frames grouped by which CALL they are about.
+
+    A call is the unit that holds still: the picture is composed once for a
+    call and holds for as long as that call is reducing, and it is recomposed
+    when the next one takes over. That is the one moment the arrangement may
+    move, because it is the moment the picture is changing anyway.
+
+    The beat where a call comes off the line into the belt has no active call
+    of its own. It belongs to the call that just finished, not to a segment of
+    its own: composing it separately made every call end on a frame arranged
+    differently from the one before it, so the whole picture shifted and
+    shifted back on the way past.
+
+    A call that FANS OUT is composed separately from the same call before it
+    fanned, because those are two different pictures: one term, then a branch
+    per way it ran. Holding them in one arrangement reserves room for both at
+    once, so the six panes of a six-way `hyperpose` were squeezed into a third
+    of the stage while the rest was held for the single term they came from,
+    empty in every frame after the first.
+    """
+    shows = _fan_frames(semantic_frames)
+    segments: list[list[int]] = []
+    previous: tuple[frozenset[str], bool] | None = None
+    for index, semantic in enumerate(semantic_frames):
+        active = frozenset(_active_slots(semantic))
+        fanned = index in shows
+        if not active and segments:
+            segments[-1].append(index)
+            continue
+        shape = (active, fanned)
+        if previous is None or shape != previous:
+            segments.append([index])
+            previous = shape
+        else:
+            segments[-1].append(index)
+    return segments
+
+
+def _extent(node: dict[str, Any]) -> tuple[float, float, float, float]:
+    """One node's drawn box, at the size it is drawn."""
+    half = NODE_H * node.get("scale", 1.0) / 2
+    return (
+        node["x"] - node["width"] / 2,
+        node["x"] + node["width"] / 2,
+        node["y"] - half,
+        node["y"] + half,
+    )
+
+
+def _cell_of(node: dict[str, Any]) -> str:
+    return str(node.get("cell") or node.get("slot") or str(node["key"]).split(".", 1)[0])
+
+
+def _region_of(
+    cell: str,
+    spaces: Mapping[str, str],
+    fan: Collection[str],
+) -> str:
+    """Which box a form belongs in.
+
+    A branch of a hyperpose call is in that call's own box, because the
+    branches run at the same time and the box drawn round them is what says
+    so. The equation a call is MATCHING gets a box of its own, because it is
+    the one thing on screen that is not part of the program: it is the rule
+    firing, drawn beside the call the way a graph-rewriting tool draws a rule
+    beside the graph it rewrites. Everything else is in the box of the space it
+    lives in.
+    """
+    slot, _, mark = cell.partition("~")
+    if cell in fan:
+        return f"parallel:{slot}"
+    if mark.startswith("m"):
+        return f"rule:{slot}"
+    return f"space:{spaces.get(slot, '&self')}"
+
+
+def _fanned(semantic_frames: Sequence[ReductionFrame]) -> set[str]:
+    """Every cell that belongs to a hyperpose box, over the whole run.
+
+    A call and the branches it becomes are the same thing at two moments, so
+    they share one box and one allocation of room. Giving the space room for
+    the call AND the fan room for its branches reserves the same content
+    twice: the fan was left a fifth of the space's box and its six panes came
+    out unequal, four of them at the smallest a box may be drawn
+    [measured 2026-09-01].
+    """
+    shows = _fan_frames(semantic_frames)
+    cells: set[str] = set()
+    for index in shows:
+        semantic = semantic_frames[index]
+        if semantic.focus is None or semantic.slots is None:
+            continue
+        offset, count = semantic.focus
+        if count < 2:
+            continue
+        cells.update(semantic.slots[offset : offset + count])
+    return cells
+
+
+def _fan_frames(semantic_frames: Sequence[ReductionFrame]) -> set[int]:
+    """Which frames show a call's BRANCHES, as opposed to its answers.
+
+    `reduction._parallel_trace_frames` writes one frame holding the branches
+    and then one frame per completion observed, each holding the answers so
+    far. Only the first is a fan. The completions are a growing list, and
+    drawing a pane per entry says six things ran when what is on screen is two
+    answers; it also puts a branch and an answer in one placement cell, whose
+    sizes then fight and collapse the scale.
+    """
+    fanned: set[int] = set()
+    for index, semantic in enumerate(semantic_frames):
+        if semantic.kind != "parallel":
+            continue
+        if index and semantic_frames[index - 1].kind == "parallel":
+            continue
+        fanned.add(index)
+    return fanned
+
+
+def _stage(
+    frames: list[dict[str, Any]],
+    semantic_frames: Sequence[ReductionFrame],
+    bottom_inset: float = 0.0,
+    min_scale: float | None = None,
+    max_growth: float | None = None,
+    drift: float | None = None,
+    effort: float | None = None,
+) -> tuple[float, float]:
+    """Put every form in the box it belongs to, with the active call centred.
+
+    A program's data and definitions are the space its calls run in. Nothing
+    rewrites them, so they must not move while a call reduces, and they are
+    not what to look at, so they must not hold the middle either:
+    `(the-answer 42)` sitting in the centre of the frame took the attention of
+    a step that never touched it.
+
+    They are therefore drawn inside the box of the space they live in, faded
+    the way the field behind a diagram is faded rather than cut away, and
+    pushed out of the middle by the call that is reducing.
+
+    The whole run is handed to `field.arrange` at once rather than a turn at a
+    time, because what must not change between turns is decided from all of
+    them: how the stage divides between the spaces, how much room each form
+    reserves, and how far everything is scaled. Only the positions move, and
+    only as far as the call taking the middle makes them.
+    """
+    fires = _firing_slots(semantic_frames)
+    available = max(120.0, STAGE_HEIGHT - bottom_inset)
+    segments = _segments(frames, semantic_frames)
+    measured = [
+        _measure(frames, semantic_frames, segment, fires) for segment in segments
+    ]
+    steps = [step for step, _boxes, _anchors in measured]
+    if not any(step.forms for step in steps):
+        return (STAGE_WIDTH, STAGE_HEIGHT)
+    spaces = {
+        form.region: f"space:{dict(semantic_frames[segment[0]].spaces).get(form.cell.split('~', 1)[0], '&self')}"
+        for segment, (step, _boxes, _anchors) in zip(segments, measured, strict=True)
+        for form in step.forms
+        if form.region.startswith("parallel:")
+    }
+    regions = _regions({form.region for step in steps for form in step.forms}, spaces)
+    placements = arrange(
+        steps,
+        regions,
+        width=STAGE_WIDTH,
+        height=available,
+        min_scale=min_scale,
+        max_growth=max_growth,
+        drift=DEFAULT_GRAPHER_SETTINGS.drift if drift is None else drift,
+        effort=(
+            DEFAULT_GRAPHER_SETTINGS.pack_effort if effort is None else effort
+        ),
+    )
+    for segment, (step, boxes, anchors), placed in zip(
+        segments, measured, placements, strict=True
+    ):
+        _apply(frames, segment, step, boxes, anchors, placed)
+    _recede(frames, semantic_frames, fires)
+    # The stage `arrange` needed, which is the nominal one unless it had to be
+    # magnified to keep a node readable. Reported as the whole stage rather
+    # than the part the graph got, so everything drawn on it -- the belt
+    # included -- is magnified by the same one number.
+    growth = placements[0].stage[0] / STAGE_WIDTH if placements else 1.0
+    return (STAGE_WIDTH * growth, STAGE_HEIGHT * growth)
+
+
+def _measure(
+    frames: list[dict[str, Any]],
+    semantic_frames: Sequence[ReductionFrame],
+    segment: Sequence[int],
+    fires: set[str],
+) -> tuple[Step, dict[str, tuple[float, float]], dict[str, tuple[float, float]]]:
+    """What one call's frames hold, how big it gets, and where its roots sit.
+
+    A form is measured at the biggest it gets during the call, and the ROOT is
+    what holds still inside that: a term grows out of its root, and pinning
+    anything else -- a bounding box centre, a top edge -- slides the whole
+    form sideways every time a leaf appears at one end.
+    """
+    members = [frames[index] for index in segment]
+    fan = _fanned(semantic_frames)
+    box: dict[str, tuple[float, float]] = {}
+    anchor: dict[str, tuple[float, float]] = {}
+    largest: dict[str, float] = {}
+    for frame in members:
+        spans: dict[str, tuple[float, float, float, float]] = {}
+        roots: dict[str, tuple[float, float]] = {}
+        for node in frame["nodes"]:
+            cell = _cell_of(node)
+            left, right, top, bottom = _extent(node)
+            if cell in spans:
+                was = spans[cell]
+                spans[cell] = (
+                    min(was[0], left), max(was[1], right),
+                    min(was[2], top), max(was[3], bottom),
+                )
+            else:
+                spans[cell] = (left, right, top, bottom)
+            if node.get("parent") is None:
+                roots[cell] = (node["x"], node["y"])
+        for cell, (left, right, top, bottom) in spans.items():
+            was = box.get(cell, (0.0, 0.0))
+            box[cell] = (max(was[0], right - left), max(was[1], bottom - top))
+            area = (right - left) * (bottom - top)
+            if area >= largest.get(cell, -1.0) and cell in roots:
+                largest[cell] = area
+                anchor[cell] = (roots[cell][0] - left, roots[cell][1] - top)
+
+    spaces = dict(semantic_frames[segment[0]].spaces)
+    pulls = _pulls(semantic_frames, segment, fires)
+    active: set[str] = set()
+    for index in segment:
+        for cell in _focus_slots(semantic_frames[index]):
+            if cell in box:
+                active.add(cell)
+    forms = tuple(
+        Form(
+            cell=cell,
+            region=_region_of(cell, spaces, fan),
+            width=box[cell][0],
+            height=box[cell][1],
+            pull=pulls.get(cell.split("~", 1)[0], STATIC_PULL),
+        )
+        for cell in sorted(box, key=_cell_order)
+        if cell in anchor
+    )
+    return Step(forms, frozenset(active)), box, anchor
+
+
+def _apply(
+    frames: list[dict[str, Any]],
+    segment: Sequence[int],
+    step: Step,
+    box: dict[str, tuple[float, float]],
+    anchor: dict[str, tuple[float, float]],
+    placed: Arrangement,
+) -> None:
+    """Move one call's frames to where the arrangement put them."""
+    zoom_of = {form.cell: placed.zooms.get(form.region, 1.0) for form in step.forms}
+    for index in segment:
+        frame = frames[index]
+        roots = {
+            _cell_of(node): (node["x"], node["y"])
+            for node in frame["nodes"]
+            if node.get("parent") is None
+        }
+        for node in frame["nodes"]:
+            cell = _cell_of(node)
+            centre = placed.centres.get(cell)
+            root = roots.get(cell)
+            span = box.get(cell)
+            offset = anchor.get(cell)
+            if centre is None or root is None or span is None or offset is None:
+                # A node whose cell was not measured is left where the layout
+                # put it rather than taking the drawing down with it. This
+                # cannot happen while a call names its heads consistently, and
+                # a naming that did not caused `KeyError: 'h5~1'` to abort a
+                # whole render for one misplaced node [2026-09-01].
+                continue
+            zoom = zoom_of.get(cell, 1.0)
+            span_x, span_y = span
+            offset_x, offset_y = offset
+            # Where this form's root goes: the top-left of the room reserved
+            # for it, plus the root's own place inside that room.
+            root_x = centre[0] - span_x * zoom / 2 + offset_x * zoom
+            root_y = centre[1] - span_y * zoom / 2 + offset_y * zoom
+            node["x"] = root_x + (node["x"] - root[0]) * zoom
+            node["y"] = root_y + (node["y"] - root[1]) * zoom
+            node["width"] *= zoom
+            node["scale"] = node.get("scale", 1.0) * zoom
+        frame["regions"] = _hugged(placed.boxes, step, frame["nodes"])
+
+
+def _hugged(
+    boxes: Sequence[Mapping[str, Any]],
+    step: Step,
+    nodes: Sequence[Mapping[str, Any]],
+) -> list[dict[str, Any]]:
+    """Each box drawn round WHAT IT HOLDS this frame, inside the room it got.
+
+    A container is its contents plus its padding, which is Fructure's idiom and
+    what the Blocks lane already does; the allocation decides how much room a
+    box may take, not how much of it to draw.
+    [source: https://github.com/disconcision/fructure/blob/master/src/layout/draw-fruct.rkt
+     `render-menu`, which sizes a popout from `image-width`/`image-height` of
+     its laid-out contents]
+
+    It is also what gives the camera something to frame. Boxes that fill the
+    stage ARE the stage, so a frame holding one small form would be framed no
+    tighter than a frame holding a whole equation beside its call.
+    """
+    records = [dict(record) for record in boxes]
+    if not records:
+        return records
+    where = {form.cell: form.region for form in step.forms}
+    keys = {str(record["key"]) for record in records}
+    # A split region draws one record per pane, keyed `region/cell`.
+    holder = {
+        cell: (f"{region}/{cell}" if f"{region}/{cell}" in keys else region)
+        for cell, region in where.items()
+    }
+    span: dict[str, list[float]] = {}
+    for node in nodes:
+        key = holder.get(_cell_of(node))
+        if key not in keys:
+            continue
+        left, right, top, bottom = _extent(node)
+        was = span.get(key)
+        span[key] = (
+            [left, right, top, bottom]
+            if was is None
+            else [min(was[0], left), max(was[1], right),
+                  min(was[2], top), max(was[3], bottom)]
+        )
+    empty: set[str] = set()
+    # Innermost first, so a box that holds another box holds it at the size it
+    # ended up rather than at the room it was allocated.
+    order = sorted(
+        records,
+        key=lambda record: float(record["width"]) * float(record["height"]),
+    )
+    rooms = {
+        str(record["key"]): (
+            float(record["x"]), float(record["y"]),
+            float(record["x"]) + float(record["width"]),
+            float(record["y"]) + float(record["height"]),
+        )
+        for record in records
+    }
+    for record in order:
+        key = str(record["key"])
+        room = rooms[key]
+        held = span.get(key)
+        for other in order:
+            inner = rooms[str(other["key"])]
+            if str(other["key"]) == key or not (
+                room[0] <= inner[0] and room[1] <= inner[1]
+                and inner[2] <= room[2] and inner[3] <= room[3]
+            ):
+                continue
+            edges = [
+                float(other["x"]), float(other["x"]) + float(other["width"]),
+                float(other["y"]), float(other["y"]) + float(other["height"]),
+            ]
+            held = (
+                edges
+                if held is None
+                else [min(held[0], edges[0]), max(held[1], edges[1]),
+                      min(held[2], edges[2]), max(held[3], edges[3])]
+            )
+        if held is None:
+            # A box holding NOTHING this frame is not drawn. Leaving it at the
+            # room it was allocated draws an empty outline the size of its
+            # whole allocation, which is the useless space this hugging exists
+            # to remove: the box a rule is drawn in was on screen at 299x321
+            # before the rule had arrived.
+            empty.add(key)
+            continue
+        left = max(room[0], held[0] - REGION_PAD)
+        top = max(room[1], held[2] - REGION_PAD - REGION_LABEL)
+        right = min(room[2], held[1] + REGION_PAD)
+        bottom = min(room[3], held[3] + REGION_PAD)
+        record["x"], record["y"] = left, top
+        record["width"] = max(0.0, right - left)
+        record["height"] = max(0.0, bottom - top)
+        rooms[key] = (left, top, right, bottom)
+    return [record for record in records if str(record["key"]) not in empty]
+
+
+def _cell_order(cell: str) -> tuple[int, int, str]:
+    """Calls in source order, then everything else by name.
+
+    A stable order is what makes the arrangement reproducible; a call's number
+    is what makes it read in the order the program is written in.
+    """
+    slot, _, branch = cell.partition("~")
+    digits = slot[1:] if slot.startswith("h") else ""
+    if digits.isdigit():
+        return (0, int(digits), branch)
+    return (1, 0, cell)
+
+
+def _pulls(
+    semantic_frames: Sequence[ReductionFrame],
+    segment: Sequence[int],
+    fires: set[str],
+) -> dict[str, float]:
+    """How hard each slot seeks the middle during one call."""
+    semantic = semantic_frames[segment[0]]
+    active = set()
+    for index in segment:
+        active |= _active_slots(semantic_frames[index])
+    turns = dict(semantic.turns)
+    pulls: dict[str, float] = {}
+    for slot in {slot.split("~", 1)[0] for slot in (semantic.slots or ())}:
+        if slot in active:
+            pulls[slot] = ACTIVE_PULL
+        elif slot in fires:
+            pulls[slot] = max(
+                STATIC_PULL, PENDING_PULL - PENDING_PULL_STEP * max(0, turns.get(slot, 1) - 1)
+            )
+        else:
+            pulls[slot] = STATIC_PULL
+    return pulls
+
+
+def program_regions(
+    semantic_frames: Sequence[ReductionFrame],
+) -> tuple[list[Region], list[dict[str, str]], list[tuple[str, ...]]]:
+    """The boxes a run's forms live in, the box each cell is in per frame, and
+    the cell names used.
+
+    Both lanes ask this of the same frames and must get the same answer: a
+    space is a box, and a hyperpose is a box inside the space its call belongs
+    to. Deriving it separately in each lane is what let the graph lane draw a
+    fan as panes while the blocks lane drew the same fan as a stack -- and what
+    let the blocks lane look a branch cell `h3~b0` up in a table keyed `h3`,
+    put every branch of every fan in `&self`, and draw one box where there
+    were two.
+
+    """
+    fan = _fanned(semantic_frames)
+    named = [_cells(semantic) for semantic in semantic_frames]
+    per_frame = [
+        {
+            cell: _region_of(cell, dict(semantic.spaces), fan)
+            for cell in cells
+        }
+        for semantic, cells in zip(semantic_frames, named, strict=True)
+    ]
+    # A fan's box, and a rule's, belong INSIDE the box of the space the call
+    # addresses: that is where the fan is running, and where the rule is stored.
+    parents = {
+        region: f"space:{dict(semantic.spaces).get(cell.split('~', 1)[0], '&self')}"
+        for semantic, mapping in zip(semantic_frames, per_frame, strict=True)
+        for cell, region in mapping.items()
+        if region.startswith(("parallel:", "rule:"))
+    }
+    keys = {region for mapping in per_frame for region in mapping.values()}
+    return _regions(keys, parents), per_frame, named
+
+
+def _regions(
+    keys: Collection[str], spaces: Mapping[str, str] | None = None
+) -> list[Region]:
+    """The tree of boxes these region keys name.
+
+    A space is a box on the stage. A hyperpose is a box INSIDE the space its
+    call belongs to, because that is where it is happening: its panes are
+    carved out of that space's room rather than competing with it for the
+    stage.
+
+    Takes the KEYS rather than the forms, because both lanes ask this same
+    question and only one of them has `Form`s to ask it with.
+    """
+    spaces = spaces or {}
+    #: The boxes that live inside another box, by the box they live in.
+    inner: dict[str, list[str]] = {}
+    seen: list[str] = []
+    for key in keys:
+        kind, _, _name = key.partition(":")
+        if kind in ("parallel", "rule"):
+            inner.setdefault(spaces.get(key, ""), []).append(key)
+        elif key not in seen:
+            seen.append(key)
+    for parent in inner:
+        if parent and parent not in seen:
+            seen.append(parent)
+    made: list[Region] = []
+    for key in sorted(seen):
+        _kind, _, name = key.partition(":")
+        made.append(
+            Region(
+                key,
+                name,
+                children=tuple(
+                    _inner_region(child)
+                    for child in sorted(set(inner.get(key, ())))
+                ),
             )
         )
-        viewport = frame["viewport"]
-        prior_frames.append(
-            [
-                {
-                    **node,
-                    "screenX": viewport["panX"] + viewport["scale"] * node["x"],
-                    "screenY": viewport["panY"] + viewport["scale"] * node["y"],
-                }
-                for node in frame["nodes"]
+    # A box whose space is not known stands on the stage rather than being
+    # dropped, so a branch is never placed into a box that does not exist.
+    for orphan in sorted(set(inner.get("", ()))):
+        made.append(_inner_region(orphan))
+    return made
+
+
+def _inner_region(key: str) -> Region:
+    """One box that lives inside a space: a hyperpose fan, or a rule."""
+    if key.startswith("rule:"):
+        return Region(key, "rule", style="rule")
+    return Region(key, "hyperpose", style="parallel", split=True)
+
+
+def _recede(
+    frames: Sequence[dict[str, Any]],
+    semantic_frames: Sequence[ReductionFrame],
+    fires: set[str],
+) -> None:
+    """Sink everything that is not the call being reduced toward the canvas."""
+    for frame, semantic in zip(frames, semantic_frames, strict=True):
+        turns = dict(semantic.turns)
+        strengths: dict[str, float] = {}
+        for node in frame["nodes"]:
+            slot = str(node.get("slot") or "")
+            if slot not in fires:
+                strengths[slot] = STATIC_DIM
+            elif turns.get(slot, 0) > 0:
+                strengths[slot] = max(
+                    STATIC_DIM, PENDING_DIM - PENDING_STEP * (turns[slot] - 1)
+                )
+        for node in frame["nodes"]:
+            strength = strengths.get(str(node.get("slot") or ""))
+            if strength is not None:
+                _fade(node, strength)
+        # An edge recedes with the nodes it joins, or a faded atom keeps bright
+        # wires and reads as something half drawn rather than something behind.
+        by_key = {node["key"]: node for node in frame["nodes"]}
+        for edge in frame["edges"]:
+            parent = by_key.get(edge["a"])
+            strength = (
+                None if parent is None else strengths.get(str(parent.get("slot") or ""))
+            )
+            if strength is None:
+                continue
+            edge["colorA"] = lerp_color(CANVAS_BG, edge["colorA"], strength)
+            edge["colorB"] = lerp_color(CANVAS_BG, edge["colorB"], strength)
+
+
+
+def _firing_slots(semantic_frames: Sequence[ReductionFrame]) -> set[str]:
+    """Every slot that is a CALL somewhere in the run.
+
+    What is left over is the program's data and definitions: the space the
+    calls run in rather than anything waiting to happen.
+    """
+    fires: set[str] = set()
+    for semantic in semantic_frames:
+        fires.update(slot for slot, _turn in semantic.turns)
+        fires.update(_active_slots(semantic))
+    return fires
+
+
+def _frame_scales(
+    semantic: ReductionFrame, fires: set[str]
+) -> dict[str, float]:
+    """How big each form is drawn.
+
+    A call is a call. Which one is reducing is said by its brightness and by
+    its holding the middle of its space, not by its size, so nothing resizes
+    when the turn passes from one call to the next. What is smaller is the
+    atomspace, because it is not a call at all.
+    """
+    slots = {slot.split("~", 1)[0] for slot in (semantic.slots or ())}
+    return {
+        slot: CALL_SCALE if slot in fires else STATIC_SCALE for slot in slots
+    }
+
+
+def _cells(semantic: ReductionFrame) -> tuple[str, ...]:
+    """What every head on screen is called, one name per frontier head.
+
+    A frame that names no slots is numbered here rather than by each caller,
+    so the fallback naming is in one place and every reader of a frame agrees
+    on what its heads are called.
+    """
+    return semantic.slots or tuple(
+        f"h{position}" for position in range(len(semantic.frontier))
+    )
+
+
+def _focus_slots(semantic: ReductionFrame) -> set[str]:
+    """The cells the call this frame is about occupies, keeping branch names.
+
+    `_active_slots` strips a branch suffix, because a branch of a hyperpose
+    call is that call; the barrier is drawn across the actual heads, so it
+    needs the names as they are.
+    """
+    cells = _cells(semantic)
+    if semantic.focus is None:
+        return set(cells)
+    offset, count = semantic.focus
+    return set(cells[offset : offset + count])
+
+
+def binding_groups(semantic: ReductionFrame) -> tuple[dict[str, Any], ...]:
+    """What each match on this frame bound, and the two cells it moves between.
+
+    One group per match that bound something, naming the cell holding the call
+    the values came out of and the cell holding the equation instance they go
+    into. Both ends are named per match rather than once for the frame: `(coin)`
+    matches `(= (coin) Heads)` and `(= (coin) Tails)` at the same time, and a
+    context belongs to one of them.
+
+    The instances are the last cells inside the focus, in `matches` order,
+    which is the order `frames_in_program` names them in.
+    """
+    if not semantic.matches:
+        return ()
+    cells = _cells(semantic)
+    offset, count = semantic.focus if semantic.focus is not None else (0, len(cells))
+    first = offset + count - len(semantic.matches)
+    return tuple(
+        {
+            "from": cells[offset + match.call],
+            "into": cells[first + position],
+            "bindings": substitution_records(match.bindings),
+        }
+        for position, match in enumerate(semantic.matches)
+        if match.bindings
+    )
+
+
+def _active_slots(semantic: ReductionFrame) -> set[str]:
+    """The slots the call being reduced occupies in one frame."""
+    if semantic.focus is None or semantic.slots is None:
+        return {slot.split("~", 1)[0] for slot in (semantic.slots or ())}
+    offset, count = semantic.focus
+    return {
+        slot.split("~", 1)[0] for slot in semantic.slots[offset : offset + count]
+    }
+
+
+def _fade(node: dict[str, Any], strength: float) -> None:
+    """Sink one node toward the canvas, so it recedes rather than vanishing.
+
+    The fade is folded into the node's OWN colours rather than carried as a
+    separate opacity, because every placement either renderer builds already
+    reads these, and a fade that only one of them applied would put a dim
+    atomspace in the browser and a bright one in the GIF.
+    """
+    node["fill"] = lerp_color(CANVAS_BG, node["fill"], strength)
+    node["border"] = lerp_color(CANVAS_BG, node["border"], strength)
+    node["textColor"] = lerp_color(CANVAS_BG, node["textColor"], strength)
+    node["borderOpacity"] = node["borderOpacity"] * strength
+
+
+def _tray_origins(
+    frames: list[dict[str, Any]],
+    trays: list[dict[str, Any] | None],
+) -> None:
+    """Note where each newly arriving answer was standing a frame ago.
+
+    An answer comes off the line: it travels from the call it came out of down
+    into the belt. The call is the head whose slot the item is named for, and
+    that name is readable only while keys are still slot paths.
+    """
+    for index, tray in enumerate(trays):
+        if tray is None or index == 0:
+            continue
+        was = {item["key"] for item in (trays[index - 1] or {}).get("items", ())}
+        standing = {node["key"]: node for node in frames[index - 1]["nodes"]}
+        for item in tray["items"]:
+            if item["key"] in was:
+                continue
+            origin = standing.get(str(item["key"]).split("#")[0])
+            if origin is None:
+                continue
+            item["originX"] = origin["x"]
+            item["originY"] = origin["y"]
+
+
+def _fitted_cameras(
+    frames: Sequence[dict[str, Any]],
+    stage: tuple[float, float],
+    inset: float,
+    release: float | None = None,
+) -> None:
+    """Frame each turn on what it holds, pulling out at once and easing in.
+
+    The arrangement is ONE drawing for the whole run -- the boxes divide the
+    stage once and a form keeps its place -- so this is a camera over it rather
+    than a second layout. Everything it does is a similarity: nothing moves
+    relative to anything else, the picture is simply framed closer or wider.
+
+    Fitting every frame exactly is what jitters. `!(fact 4)` needs 894 units of
+    width for the fifteen frames that show the matched equation beside the call
+    and about 400 for the other twenty-five, and it crosses between them five
+    times [measured 2026-09-02, ai-tmp/probe_reserved.py]; snapping each way is
+    five twitches. Easing only the way IN turns that into one pull-back as the
+    term grows and one push-in as it collapses, and the pull-out stays instant
+    because a camera that eased outward would crop.
+
+    The belt owns the bottom of the stage and is drawn outside the camera, so
+    the room to frame in is the stage less its band.
+    """
+    eased = CAMERA_RELEASE if release is None else release
+    usable = (max(1.0, stage[0]), max(1.0, stage[1] - inset))
+    spans: list[tuple[float, float, float, float] | None] = []
+    fits: list[float] = []
+    for frame in frames:
+        span: list[float] = []
+        for record in frame.get("regions") or ():
+            edges = (
+                float(record["x"]),
+                float(record["x"]) + float(record["width"]),
+                float(record["y"]),
+                float(record["y"]) + float(record["height"]),
+            )
+            span = list(edges) if not span else [
+                min(span[0], edges[0]), max(span[1], edges[1]),
+                min(span[2], edges[2]), max(span[3], edges[3]),
             ]
+        for node in frame["nodes"]:
+            left, right, top, bottom = _extent(node)
+            span = [left, right, top, bottom] if not span else [
+                min(span[0], left), max(span[1], right),
+                min(span[2], top), max(span[3], bottom),
+            ]
+        if not span:
+            spans.append(None)
+            fits.append(MAX_ZOOM)
+            continue
+        spans.append((span[0], span[1], span[2], span[3]))
+        fits.append(
+            min(
+                MAX_ZOOM,
+                usable[0] / max(1e-6, span[1] - span[0]),
+                usable[1] / max(1e-6, span[3] - span[2]),
+            )
+        )
+    for frame, scale, span in zip(frames, released(fits, eased), spans, strict=True):
+        if span is None:
+            frame["viewport"] = {"scale": 1.0, "panX": 0.0, "panY": 0.0}
+            continue
+        left, right, top, bottom = span
+        frame["viewport"] = {
+            "scale": scale,
+            "panX": (usable[0] - (right - left) * scale) / 2 - left * scale,
+            "panY": (usable[1] - (bottom - top) * scale) / 2 - top * scale,
+        }
+
+def _target_fills(frames: list[dict[str, Any]]) -> list[dict[str, str]]:
+    """Per frame and key, the colour that key's node is on its way to.
+
+    The next frame in which the key is drawn with DIFFERENT text, which is
+    where a value that is moving lands. Read in ONE backward pass rather than
+    by searching every later frame for every node: the search was
+    frames squared times nodes squared, 4.4 million generator steps and 35 of
+    a 43-second drawing on `ch22/05-fibadd.metta`, which the small-step walk
+    took from 10 frames to 305 [measured 2026-09-03,
+    ai-tmp/profile_draw.py].
+
+    Going backwards, a key's answer is the nearest later frame's fill when the
+    text there differs, and otherwise the answer that later frame already got,
+    because a run of frames holding the same text all land in the same place.
+    """
+    answers: list[dict[str, str]] = [{} for _ in frames]
+    pending: dict[str, str] = {}
+    seen: dict[str, str] = {}
+    later: dict[str, str] = {}
+    for index in range(len(frames) - 1, -1, -1):
+        drawn: dict[str, dict[str, Any]] = {}
+        for node in frames[index]["nodes"]:
+            drawn.setdefault(str(node["key"]), node)
+        target = answers[index]
+        for key, node in drawn.items():
+            text = str(node["text"])
+            if key in seen and seen[key] != text:
+                landing = later[key]
+            else:
+                landing = pending.get(key)
+            if landing is not None:
+                target[key] = landing
+        for key, node in drawn.items():
+            pending[key] = target.get(key)
+            seen[key] = str(node["text"])
+            later[key] = str(node["fill"])
+    return answers
+
+
+def reduction_graph_frames(
+    semantic_frames: Sequence[ReductionFrame],
+    motion: SubstitutionMotion,
+    *,
+    min_scale: float | None = None,
+    max_growth: float | None = None,
+    camera_release: float | None = None,
+    drift: float | None = None,
+    effort: float | None = None,
+) -> list[dict[str, Any]]:
+    """Build graph frames with value origins and variable-hole destinations.
+
+    Takes the FRAMES rather than the Reduction, because the direct GIF path
+    animates a list of frames and used to carry its own copy of this whole
+    body. The copy drifted the moment either side changed: widths were
+    reserved, keys became identities and a rewrite grew its added half in one
+    renderer while the other still morphed by path.
+    """
+
+    # Which forms ever fire, so the ones that never do can be laid out as the
+    # space the calls run in rather than as calls waiting their turn.
+    fires = _firing_slots(semantic_frames)
+
+    def built(reservations: list[dict[str, float] | None]) -> list[dict[str, Any]]:
+        frames: list[dict[str, Any]] = []
+        for semantic_frame, reserved in zip(
+            semantic_frames, reservations, strict=True
+        ):
+            frame = trace_frame(
+                tuple(canonical_atom(atom) for atom in semantic_frame.frontier),
+                answer=semantic_frame.kind == "answer",
+                active=semantic_frame.kind not in ("query", "answer"),
+                reserved=reserved,
+                focus=semantic_frame.focus,
+                slots=semantic_frame.slots,
+                scales=_frame_scales(semantic_frame, fires),
+            )
+            frames.append(frame)
+        return frames
+
+    # Measured first, then laid out again against the widths that measurement
+    # found, because a slot's width is only knowable once every frame sharing
+    # its shape has been measured.
+    frames = built([None] * len(semantic_frames))
+    reservations = _reserved_widths(frames)
+    if any(reservation is not None for reservation in reservations):
+        frames = built(reservations)
+    # While keys are still paths, because a path is what says which head a node
+    # belongs to, and a head's slot has to be reserved before the camera is
+    # fitted to what the frames will actually show.
+    # The belt is drawn outside the camera and owns the bottom of the stage, so
+    # the program above it is packed and then fitted into what is left rather
+    # than behind it.
+    trays = [_tray_view(semantic.collected) for semantic in semantic_frames]
+    reserved_band = max(
+        (tray["height"] for tray in trays if tray is not None), default=0.0
+    )
+    inset = 0.0 if reserved_band == 0 else reserved_band + 2 * TRAY_MARGIN
+    # While keys are still paths, because a path is what says which head a node
+    # belongs to, and the arrangement has to be settled before the camera is
+    # fitted to what the frames will actually show.
+    drawn = _stage(
+        frames, semantic_frames, inset, min_scale, max_growth, drift, effort
+    )
+    growth = drawn[0] / STAGE_WIDTH
+    if growth > 1.0:
+        for tray in trays:
+            if tray is not None:
+                _magnify_tray(tray, growth)
+    for frame in frames:
+        frame["stage"] = {"width": drawn[0], "height": drawn[1]}
+    # Where each arriving answer comes FROM, read while keys are still the
+    # program slots that say it. After _rekey a key is an identity minted for
+    # the alignment, so a name like "h2" is no longer there to look up.
+    _tray_origins(frames, trays)
+    for frame, tray in zip(frames, trays, strict=True):
+        if tray is not None:
+            frame["tray"] = tray
+    # Before anything below reads a key: the passes that follow pair frames by
+    # key, and a path is only a key while the shape holds still.
+    _rekey(frames)
+    _fitted_cameras(frames, drawn, inset, camera_release)
+    # The belt lives in stage coordinates, so an arrival's origin is converted
+    # once the camera that will actually be shown is known.
+    for frame in frames:
+        tray = frame.get("tray")
+        if tray is None:
+            continue
+        viewport = frame["viewport"]
+        for item in tray["items"]:
+            if "originX" not in item:
+                continue
+            item["originX"] = viewport["panX"] + viewport["scale"] * item["originX"]
+            item["originY"] = viewport["panY"] + viewport["scale"] * item["originY"]
+    fills = _target_fills(frames)
+    for semantic_frame, frame, target_fills in zip(
+        semantic_frames, frames, fills, strict=True
+    ):
+        frame["substitutions"] = list(
+            geometry_records(
+                binding_groups(semantic_frame),
+                frame["nodes"],
+                motion=motion,
+                target_fills=target_fills,
+            )
         )
     for index, frame in enumerate(frames):
         if index > 0 and frame["substitutions"]:
@@ -1298,15 +3543,6 @@ def reduction_template(
      aria-label="PeTTa reduction trace">
   <style>{_TRACE_STYLE}</style>
   <defs>
-    <filter id="mg-goo" x="-50%" y="-50%" width="200%" height="200%">
-      <feGaussianBlur in="SourceGraphic" stdDeviation="6" result="blurred"/>
-      <feColorMatrix in="blurred" type="matrix"
-        values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 19 -8" result="goo"/>
-      <feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="2"
-        seed="7" result="noise"/>
-      <feDisplacementMap in="goo" in2="noise" scale="14"
-        xChannelSelector="R" yChannelSelector="G"/>
-    </filter>
     <filter id="mg-activation-glow" x="-50%" y="-50%" width="200%" height="200%"
             color-interpolation-filters="sRGB">
       <feMorphology id="mg-activation-expand" in="SourceGraphic" operator="dilate"
@@ -1316,12 +3552,13 @@ def reduction_template(
   </defs>
   <rect id="mg-canvas" x="0" y="0" width="800" height="440" fill="{CANVAS_BG}"/>
   <g id="mg-viewport">
+    <g id="mg-regions"></g>
     <g id="mg-halo"></g>
     <g id="mg-edges"></g>
-    <g id="mg-merge" filter="url(#mg-goo)"></g>
     <g id="mg-nodes"></g>
     <g id="mg-substitutions"></g>
   </g>
+  <g id="mg-tray"></g>
 </svg>
 <div class="mg-controls">
   <button id="mg-prev" type="button">Prev</button>
@@ -1411,7 +3648,7 @@ def reduction_page(
         )
     else:
         with m.copy() as scratch:
-            query = prepare_source_query(scratch, source)
+            query, _skipped = prepare_source_query(scratch, source)
             settings = resolved_settings(scratch)
             reduction = reduction_trace(
                 scratch,

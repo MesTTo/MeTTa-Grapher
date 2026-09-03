@@ -4,7 +4,7 @@ Guarantees: static shape tests and animated frame preparation share one
 role-and-width sampler, so their node outlines cannot drift.
 [source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/render.ts; commit=38f03d832023bf39bf17ede216179c7a0e568247]
 [source: https://www.omg.org/spec/UML/ISO/19505-2/PDF; commit=38f03d832023bf39bf17ede216179c7a0e568247]
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=38f03d832023bf39bf17ede216179c7a0e568247]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -54,30 +54,31 @@ def _rounded_rect(half_width: float, half_height: float, radius: float) -> list[
     return points
 
 
-def _shape_polygon(role: str, width: float) -> list[Point]:
+def _shape_polygon(role: str, width: float, scale: float = 1.0) -> list[Point]:
+    """One role's outline. ``scale`` sizes the whole shape, not just its width,
+    so a form drawn smaller than another is smaller in both directions.
+    """
     half_width = width / 2
-    half_height = NODE_H / 2
+    half_height = scale * NODE_H / 2
     style = ROLE_STYLES.get(role, ROLE_STYLES["symbol"])
     if style.shape == "diamond":
         return [(0, -half_height), (half_width, 0), (0, half_height), (-half_width, 0)]
     if style.shape == "hexagon":
         return [
-            (-half_width + 6, -half_height),
-            (half_width - 6, -half_height),
+            (-half_width + 6 * scale, -half_height),
+            (half_width - 6 * scale, -half_height),
             (half_width, 0),
-            (half_width - 6, half_height),
-            (-half_width + 6, half_height),
+            (half_width - 6 * scale, half_height),
+            (-half_width + 6 * scale, half_height),
             (-half_width, 0),
         ]
-    if style.shape == "bar":
-        return _rounded_rect(half_width, 4, 2)
     if style.shape == "pill":
         return _rounded_rect(half_width, half_height, half_height)
     if style.shape == "ellipse":
         return _ellipse(half_width, half_height)
     if style.shape == "rounded-tight":
-        return _rounded_rect(half_width, half_height, 3)
-    return _rounded_rect(half_width, half_height, 5)
+        return _rounded_rect(half_width, half_height, 3 * scale)
+    return _rounded_rect(half_width, half_height, 5 * scale)
 
 
 def _raycast(polygon: list[Point], angle: float) -> Point:
@@ -100,11 +101,13 @@ def _raycast(polygon: list[Point], angle: float) -> Point:
     return hit
 
 
-def sample_shape(role: str, width: float, count: int) -> list[Point]:
+def sample_shape(
+    role: str, width: float, count: int, scale: float = 1.0
+) -> list[Point]:
     """Sample one semantic role and width at evenly spaced angles."""
     if isinstance(count, bool) or not isinstance(count, int) or count <= 0:
         raise ValueError("shape point count must be a positive integer")
-    polygon = _shape_polygon(role, width)
+    polygon = _shape_polygon(role, width, scale)
     return [_raycast(polygon, 2 * math.pi * index / count) for index in range(count)]
 
 

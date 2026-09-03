@@ -3,13 +3,21 @@ reduction-analysis, and live visual-directive requests to one PeTTa instance.
 The PeTTa engine stays server-side because its SWI-Prolog runtime cannot run
 inside the generated browser page.
 Assumes: m is a PeTTa Space from the curated root API.
-Guarantees: each request uses Space.copy(), completes Atom evaluation before
-visual analysis, and preserves source-order query semantics; directive
-snapshots are subscription-invalidated.
+Guarantees: each request runs in a space of its OWN through
+reduction.isolated, so `&self` names that space and a write neither reaches the
+base nor outlives the request; evaluation completes before visual analysis;
+source-order query semantics are preserved; directive snapshots are
+subscription-invalidated; one engine call inside a request is bounded by the
+engine's own time limit, so a corpus program that never returns costs that
+request rather than the server
+[tested: test_a_program_writing_through_self_does_not_reach_the_next_request;
+commit=WORKTREE].
+Decides: a served corpus is indexed once at startup and only its index travels
+with the page; a program's source is fetched when it is opened.
 Owns resources: EditorServer.close() stops HTTP, cancels the standing query,
 then closes the one-worker PeTTa pool, reporting every cleanup failure.
 Guarded by: _DirectiveSnapshot._lock protects callback invalidation and cache state.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -22,20 +30,25 @@ import hashlib
 import json
 import math
 import threading
-from collections.abc import Mapping
-from contextlib import contextmanager
+from collections.abc import Callable, Mapping
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
 from metta import Atom, Expression, Space, Symbol, Undefined, V
 
-from .anim import reduction_payload
+from .anim import frames_payload, program_reduction
 from .canonical import canonical_atom
 from .completions import known_symbols
+from .corpus import by_slug, scan
+from .reduction import isolated
 from .editor import editor_page
-from .reduction import reduction_trace
-from .serialize import TopForm, parse_program_tops
+from .serialize import (
+    parse_program_tops,
+    program_forms,
+    query_indexes,
+)
 from .settings import (
     DEFAULT_GRAPHER_SETTINGS,
     DEFAULT_SETTINGS_SPACE,
@@ -45,6 +58,11 @@ from .settings import (
     settings_from_space,
 )
 from .substitution import SubstitutionMotion
+
+#: How long one engine call inside a request may run. Generous for an editor
+#: and short enough that a corpus program which never returns costs the one
+#: request rather than the server.
+DEFAULT_CALL_SECONDS = 30.0
 
 _MAX_REQUEST_BYTES = 2 * 1024 * 1024
 _LOOPBACK_HOSTS = frozenset(("127.0.0.1", "localhost"))
@@ -176,33 +194,6 @@ def _engine_surface(m: Any) -> Space:
     return m
 
 
-def _program_forms(source: str) -> list[TopForm]:
-    forms = parse_program_tops(source)
-    if not forms:
-        raise ValueError("edited source must contain at least one top-level MeTTa atom")
-    return forms
-
-
-def _definition(form: TopForm) -> bool:
-    atom = form.atom
-    return (
-        isinstance(atom, Expression)
-        and bool(atom.children)
-        and isinstance(atom.children[0], Symbol)
-        and str(atom.children[0]) in ("=", ":")
-    )
-
-
-def _query_indexes(forms: list[TopForm]) -> tuple[list[int], bool]:
-    explicit = any(form.bang for form in forms)
-    indexes = [
-        index
-        for index, form in enumerate(forms)
-        if form.bang or (not explicit and not _definition(form))
-    ]
-    return indexes, explicit
-
-
 def _answer_text(answer: Atom | Undefined) -> str:
     if isinstance(answer, Undefined):
         value = canonical_atom(answer.value)
@@ -210,11 +201,14 @@ def _answer_text(answer: Atom | Undefined) -> str:
     return str(canonical_atom(answer))
 
 
-def _evaluate(m: Space, source: str) -> dict[str, Any]:
-    forms = _program_forms(source)
-    query_indexes, explicit = _query_indexes(forms)
+def _evaluate(m: Space, source: str, configuration: str) -> dict[str, Any]:
+    forms = program_forms(source)
+    # The SAME head list the trace reads. A head is addressed by its number, so
+    # two rules disagreeing would have Evaluate report one call's answer under
+    # another call's node.
+    indexes, explicit = query_indexes(forms, configuration)
     groups: list[list[Atom | Undefined]] = []
-    with m.copy() as scratch:
+    with isolated(m) as scratch:
         if explicit:
             for form in forms:
                 if form.bang:
@@ -223,57 +217,53 @@ def _evaluate(m: Space, source: str) -> dict[str, Any]:
                     scratch.add(form.atom)
         else:
             scratch.add(*(form.atom for form in forms))
-            groups.extend(list(scratch.eval(forms[index].atom)) for index in query_indexes)
+            groups.extend(list(scratch.eval(forms[index].atom)) for index in indexes)
     return {
         "answers": [_answer_text(answer) for group in groups for answer in group],
         "groups": [[_answer_text(answer) for answer in group] for group in groups],
-        "queries": [str(forms[index].atom) for index in query_indexes],
+        "queries": [str(forms[index].atom) for index in indexes],
     }
-
-
-@contextmanager
-def _scratch_for_trace(
-    m: Space,
-    forms: list[TopForm],
-    query_index: int,
-    explicit: bool,
-):
-    with m.copy() as scratch:
-        if explicit:
-            for form in forms[:query_index]:
-                if form.bang:
-                    scratch.eval(form.atom)
-                else:
-                    scratch.add(form.atom)
-        else:
-            scratch.add(*(form.atom for form in forms))
-        yield scratch
 
 
 def _trace(
     m: Space,
     source: str,
+    head: int | None,
     *,
-    settings: GrapherSettings,
+    settings: Callable[[], GrapherSettings],
+    configuration: str,
 ) -> dict[str, Any]:
-    forms = _program_forms(source)
-    query_indexes, explicit = _query_indexes(forms)
-    if not query_indexes:
-        raise ValueError("edited source has no non-definition head to trace")
-    query_index = query_indexes[-1]
-    query = forms[query_index]
-    with _scratch_for_trace(m, forms, query_index, explicit) as scratch:
-        reduction = reduction_trace(
+    """Animate the program, or one of its calls when a head is named.
+
+    Play runs the program: each ``!`` call reduces in turn, in source order,
+    and the answer it gives stays on screen while the next one reduces, so the
+    last frame holds every answer the program produced. Naming a head narrows
+    this to that one call, which is what the corpus browser asks for; the rest
+    of the program is drawn around it either way and holds still.
+    """
+    with isolated(m) as scratch:
+        frames, queries, skipped, boundary = program_reduction(
             scratch,
-            query.atom,
-            max_steps=settings.max_steps,
-            show_pruned=settings.show_pruned,
-            max_events=settings.max_events,
+            source,
+            head=head,
+            # Re-read as the program runs, so a program that writes its own
+            # trace policy configures the calls that follow the line that
+            # wrote it, exactly as the direct renderers do.
+            bounds=lambda: (
+                settings().max_steps,
+                settings().show_pruned,
+                settings().max_events,
+                settings().max_inferences,
+            ),
+            configuration=configuration,
         )
     return {
-        "trace": reduction_payload(reduction, settings=settings),
-        "query": str(query.atom),
-        "syntheticBoundary": reduction.boundary_only,
+        "trace": frames_payload(
+            frames, settings=settings(), synthetic_boundary=boundary
+        ),
+        "query": ", ".join(str(query) for query in queries),
+        "skipped": skipped,
+        "syntheticBoundary": boundary,
     }
 
 
@@ -320,11 +310,40 @@ def _source_request(value: Any) -> str:
     if not isinstance(value, Mapping):
         raise TypeError("request JSON must be an object")
     if set(value) != {"source"}:
-        raise ValueError("evaluate and trace requests require only the source field")
+        raise ValueError("evaluate requests require only the source field")
     source = value["source"]
     if not isinstance(source, str):
         raise TypeError("request source must be a string")
     return source
+
+
+def _trace_request(value: Any) -> tuple[str, int | None]:
+    """A program to animate, and optionally WHICH of its heads.
+
+    A program holds as many heads as it has ``!`` lines, and PeTTa's own
+    corpus averages seven of them. Naming the head is how a browser walks all
+    of them; leaving it out keeps the editor's own meaning, which is the last.
+    """
+    if not isinstance(value, Mapping):
+        raise TypeError("request JSON must be an object")
+    if not set(value) <= {"source", "head"} or "source" not in value:
+        raise ValueError("trace requests require a source field and an optional head")
+    source = value["source"]
+    if not isinstance(source, str):
+        raise TypeError("request source must be a string")
+    head = value.get("head")
+    if head is not None and (isinstance(head, bool) or not isinstance(head, int)):
+        raise TypeError("trace head must be an integer index or null")
+    return source, head
+
+
+def _example_request(value: Any) -> str:
+    if not isinstance(value, Mapping) or set(value) != {"slug"}:
+        raise ValueError("example requests require only the slug field")
+    slug = value["slug"]
+    if not isinstance(slug, str):
+        raise TypeError("example slug must be a string")
+    return slug
 
 
 def _empty_request(value: Any) -> None:
@@ -388,7 +407,7 @@ def _map_visuals(m: Space, request: Any) -> dict[str, Any]:
     """Evaluate ``(FUNC node)`` for every visual mapper and graph node."""
     source, functions, nodes = _mapper_request(request)
     program = parse_program_tops(source)
-    with m.copy() as scratch:
+    with isolated(m) as scratch:
         scratch.add(*(form.atom for form in program))
         values: list[list[float | None]] = []
         for function in functions:
@@ -463,6 +482,7 @@ def serve(
     max_steps: int | None = None,
     show_pruned: bool | None = None,
     max_events: int | None = None,
+    max_inferences: int | None = None,
     view: str | None = None,
     width: int | None = None,
     scale: float | None = None,
@@ -472,12 +492,20 @@ def serve(
     step_ms: float | None = None,
     morph_ms: float | None = None,
     substitution_motion: SubstitutionMotion | None = None,
+    min_scale: float | None = None,
+    max_stage_growth: float | None = None,
+    examples: Path | None = None,
+    call_seconds: float = DEFAULT_CALL_SECONDS,
 ) -> EditorServer:
     """Serve one editor and its PeTTa bridge on a loopback HTTP address.
 
     Each request executes in a fresh scratch space seeded from ``m``. Edited
     definitions and evaluation side effects are discarded with that scratch.
     A persistent worker thread owns every call into the shared SWI runtime.
+
+    ``examples`` names a directory of ``.metta`` programs. The editor then
+    carries that corpus in its sidebar and opens any program in itself, which
+    is what makes browsing a corpus and editing one program the same surface.
     """
     m = _engine_surface(m)
     if not isinstance(source, str):
@@ -499,6 +527,7 @@ def serve(
         "max_steps": max_steps,
         "show_pruned": show_pruned,
         "max_events": max_events,
+        "max_inferences": max_inferences,
         "editor_view": view,
         "width": width,
         "scale": scale,
@@ -508,8 +537,19 @@ def serve(
         "step_ms": step_ms,
         "morph_ms": morph_ms,
         "substitution_motion": substitution_motion,
+        "min_scale": min_scale,
+        "max_stage_growth": max_stage_growth,
     }
     override_settings(DEFAULT_GRAPHER_SETTINGS, **explicit_settings)
+
+    if examples is not None and not isinstance(examples, Path):
+        raise TypeError(
+            f"examples must be a pathlib.Path directory, got {type(examples).__name__}"
+        )
+    if isinstance(call_seconds, bool) or not isinstance(call_seconds, (int, float)):
+        raise TypeError("call_seconds must be a number of seconds")
+    if not call_seconds > 0:
+        raise ValueError("call_seconds must be greater than zero")
 
     engine_pool = m.pool(workers=1)
     snapshot: _DirectiveSnapshot | None = None
@@ -520,6 +560,11 @@ def serve(
             m,
             configuration_space,
         ).result(timeout=30)
+        corpus = (
+            []
+            if examples is None
+            else engine_pool.submit(scan, examples).result(timeout=300)
+        )
         initial_settings = override_settings(
             space_settings,
             **explicit_settings,
@@ -531,6 +576,7 @@ def serve(
             directives=initial_state["directives"],
             served=True,
             settings=initial_settings,
+            examples=[example.summary() for example in corpus],
         ).encode("utf-8")
     except BaseException as error:
         cleanup_failures = _cleanup_startup(engine_pool, snapshot, httpd)
@@ -549,14 +595,35 @@ def serve(
         )
 
     def handle(operation: str, request: Any) -> dict[str, Any]:
+        # One engine call may not run forever. A corpus holds programs that do
+        # not terminate, and browsing one of them must cost that request rather
+        # than the server: the worker thread runs inside the shared SWI
+        # runtime and cannot be interrupted from outside, so the bound has to
+        # be the engine's own. Measured: an interactive chess example that
+        # never returned became a TimeLimitError.
+        with m.limits(timeout=call_seconds):
+            return _handle(operation, request)
+
+    def _handle(operation: str, request: Any) -> dict[str, Any]:
         if operation == "evaluate":
-            return _evaluate(m, _source_request(request))
+            return _evaluate(m, _source_request(request), configuration_space)
         if operation == "trace":
+            source, head = _trace_request(request)
             return _trace(
                 m,
-                _source_request(request),
-                settings=current_settings(),
+                source,
+                head,
+                settings=current_settings,
+                configuration=configuration_space,
             )
+        if operation == "example":
+            example = by_slug(corpus, _example_request(request))
+            return {
+                "slug": example.slug,
+                "source": example.source,
+                "heads": list(example.heads),
+                "refusal": example.refusal,
+            }
         if operation == "directives":
             _empty_request(request)
             result = snapshot.read()
@@ -610,7 +677,7 @@ def serve(
                     raise ValueError(f"request body exceeds {_MAX_REQUEST_BYTES} bytes")
                 request = _strict_json(self.rfile.read(length))
                 operation = self.path.removeprefix("/api/") if self.path.startswith("/api/") else ""
-                if operation not in ("evaluate", "trace", "directives", "map"):
+                if operation not in ("evaluate", "trace", "directives", "map", "example"):
                     self._json({"error": f"unknown path {self.path!r}"}, 404)
                     return
                 answer = engine_pool.submit(handle, operation, request).result(timeout=600)

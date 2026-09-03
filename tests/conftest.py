@@ -7,7 +7,7 @@ METTA_PYTHON names the directory holding the `metta` package.
 Guarantees: discovery either yields that one checkout or raises naming every
 path it checked. It never selects a second tree, and it never lets an
 already-imported `metta` from elsewhere stand in for the one it found.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -132,8 +132,8 @@ if _IMPORTED_FROM != _PYTHON:
 
 @pytest.fixture(scope="session")
 def metta():
-    """The default space on the discovered runtime, as the library's own suite
-    spells it: MeTTa is the evaluation context and `.self` is its `&self`
-    space, which is where run, eval, add and match live.
+    """The context home on the discovered runtime, as PeTTa's own suite spells
+    it. ``Space(metta_path=...)`` owns ``&self`` without consuming the first
+    generated child-space name.
     """
-    return _metta.MeTTa(metta_path=os.environ["METTA_PATH"]).self
+    return _metta.Space(metta_path=os.environ["METTA_PATH"])

@@ -3,3 +3,12 @@ __pycache__/
 *.egg-info/
 dist/
 out/
+
+# Scratch: probes, captured logs and rendered artifacts for one session's work.
+# Evidence tags name a probe under here; the probe itself is not part of the
+# repository, the measurement it recorded is.
+ai-tmp/
+# Browser-automation captures.
+.playwright-mcp/
+# Checkouts read as prior art, not vendored.
+repos/

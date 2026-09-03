@@ -5,7 +5,832 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- A reduction is drawn one REWRITE at a time. PeTTa's `eval` is a full
+  evaluation, so asking it what a term becomes answers what the term finally
+  is, and every step in between was off screen: `(compilefib)` went from the
+  call to its result in one frame, and `(len (1 2 3))` straight to `3`. The
+  step is now read as the match it is, by asking the space for the equations
+  of that head and aligning one with the call, so a call, the equation beside
+  it, the values moving into its variables and the body replacing the call are
+  four frames of the same shape every channel emits. `(fact 3)` draws 31
+  states where it drew 6, and the whole of `fib` inside `compilefib` is on
+  screen. Minimal MeTTa's `(eval X)` is a single outer rewrite and MeTTaScript
+  reads the same step from it; this engine has no such operation, so the match
+  is read out of the space instead.
+
+- `let`, `let*` and `chain` show what they bind. A binder matches a pattern
+  against a value and hands the body what that match bound, which is the shape
+  of an equation firing and is drawn the same way:
+  `(let (cons $Head $Tail) (1 2 3 4 5 6) ...)` brings `(cons $Head $Tail)` in
+  beside the call and materialises it as `(cons 1 (2 3 4 5 6))`. `let*` expands
+  one binding into a `let` per step, which is what the engine compiles it to.
+  The engine's own binder does the matching, so PeTTa's list patterns bind here
+  too; where each value SAT is a separate claim, and it is stated only when the
+  correspondence is positional, because `$Tail` is a term that sits nowhere in
+  the tuple at all.
+
+- `(setting evaluation max-inferences)` and `--max-inferences` bound the engine
+  steps any one evidence channel may spend on a call. The derivation channel is
+  meta-interpreted and searches, so deriving a call that compiles a function
+  and then runs it never returned: it sat there with no output and no error,
+  which looks exactly like a slow program. It now refuses in a fraction of a
+  second and says so, and the drawing is left to the channels that did answer.
+  The bound counts inferences rather than seconds, so one program draws the
+  same frames on a fast machine and a slow one, and it is not applied to the
+  call that decides the answers.
+
+- `pettagrapher.emptied(space)` removes every atom from a space without
+  clearing it. `Space.clear` takes the module's compiled state with it:
+  clearing `&self` unregistered the engine's own predicates for the rest of the
+  PROCESS, so `(get-type let)` raised
+  `Unknown procedure: get_type_rule/2` afterwards and every Python `define`
+  broke on `py-operator/4`.
+
+- The Blocks lane draws the same boxes the Graph lane draws. A space is a
+  labelled dashed container holding its forms; a `hyperpose` call opens a cyan
+  container of panes side by side, because its branches are running at the same
+  time and a stack would say they took turns; the collapse barrier is the same
+  rule. Both lanes now ask one function which box a form belongs in, so they
+  cannot answer differently. The Blocks lane used to look a branch cell
+  `h3~b0` up in a table keyed `h3`, find nothing, and put every branch of every
+  fan in `&self`.
+
+- A Blocks run is laid out ONCE. Every form the run will ever show is given a
+  row up front, at the widest and tallest it ever gets, so a form nothing
+  touched neither moves nor is redrawn when one appears above it or a
+  neighbour grows -- the rule a side-by-side diff uses to keep unchanged lines
+  level. `ch01/01-hello.metta` stores `(the-answer 42)` between its two calls,
+  and the datum joining the frontier used to push `(+ 2 (* 2 20))` down a row
+  and make it animate although nothing had reduced it. Reserving costs little:
+  over PeTTa's examples the median program shows 8 forms across a run and 7 at
+  once. A call and the branches it becomes share one row, because they are the
+  same thing at two moments.
+
+- A container's forms flow down as many columns as the shape wants, the way
+  newspaper columns and CSS multi-column layout flow ordered content to fit a
+  page, so a program of forty forms is not a strip forty rows tall.
+
+
+- `pettagrapher serve <directory>` browses a corpus of MeTTa programs in the
+  editor's own sidebar. Selecting one loads it into the editor and animates
+  it, so browsing a corpus and editing one program are the same surface: the
+  frame stepper, both views, the source panel and the GIF export all work on
+  whatever is open. Programs are grouped by their directory and filtered by
+  name; the open one expands to list every head it offers, and `Alt` with the
+  arrow keys walks those heads and then on into the next program, so one
+  repeated keypress reviews a whole corpus. Each head remembers what happened
+  the last time it was drawn, so browsing accumulates a report of the renderer
+  as you watch it. `--examples <directory>` says the same thing when the
+  positional argument is a single file to open.
+
+- `/api/trace` takes an optional `head`, the index of the query to animate.
+  PeTTa's own corpus holds 1752 heads across 238 programs and only 51 of those
+  programs have a single one, so animating the last head alone showed an eighth
+  of what the corpus computes.
+
+- A form too small to read stops displacing its neighbours. Below a legibility
+  floor of 9% of its box in each direction, and so 0.81% of its area, a form is
+  a mark rather than something to read: the call being reduced settles over it
+  instead of shoving it aside, and an atom the program produces part way
+  through is fitted into a gap in the arrangement instead of extending it, which
+  on a settled pair of calls saved 117 units of movement and 46 units of growth.
+  Movement is not free: a form that moves carries past where it is going, and
+  the room it covers at that peak is part of what the drawing has to fit. Cartography sets minimum dimensions the same way, as an
+  area for an areal feature and a separate finer width for a linear one. The
+  opening packing still holds room for every form: applying the floor there too
+  made one program a quarter smaller, 0.463 to 0.351, because a tight opening
+  leaves the next call no slack to reach the middle.
+
+- `pettagrapher.corpus` indexes a directory into examples: a slug, the
+  directory it sits in, its own name, and the claim each of its heads makes. A
+  program that does not parse, or that only defines, is listed with its reason
+  rather than dropped.
+
 ### Changed
+
+- The camera frames what each turn holds instead of holding one framing for the
+  whole run. The arrangement is still one drawing, so everything the camera
+  does is a similarity and nothing moves relative to anything else; what
+  changes is how closely the turn is framed. It pulls OUT at once, because
+  easing outward would crop, and eases back IN by at most
+  `(setting animation camera-release)` per turn, which is a limiter's attack
+  and release. `!(fact 4)` crosses between 894 units of width and about 400
+  five times in one run; at the shipped 1.06 the camera drifts about 6%
+  between those frames rather than snapping 1.61 to 1.11 and back on each of
+  them, and opens to 1.46 as the recursion unwinds. A box is now drawn round
+  what it HOLDS rather than round the room it was allocated, which is what
+  gives the camera something to frame.
+
+- The Blocks lane is framed the same way. It lays the run out once so a form
+  keeps its place, and most turns use only part of that layout, so drawing the
+  whole stage meant every turn was drawn at the size the busiest one needed:
+  the renderer this view comes from frames `!(f 3)` in a 122x78 viewBox round
+  one block where this lane drew the whole 800x508 stage. The answer belt is
+  drawn outside the camera and holds still, as it already does in the Graph
+  lane.
+
+- A program runs in its OWN space rather than in a copy of it, and what a call
+  writes is on screen in the frame that answers. `Space.copy()` does not rebind
+  `&self`, so a copy split the program in two: its own forms went into the copy
+  while everything it addressed to `&self` went into the base, and the drawing
+  showed one of them. `!(add-atom &self (parent tom bob))` therefore answered
+  `True` over an empty canvas and the atom it added appeared nowhere at all,
+  while `!(remove-atom &self X)` left X on screen after the program had removed
+  it. Isolation was never the copy's doing anyway -- `reduction.isolated`
+  photographs every space on the way in and puts it back on the way out -- so
+  the copy is gone. `!(add-reduct &self (result (+ 1 2)))` now shows
+  `(result 3)`, the argument reduced, sitting in `&self`.
+
+- The equation being applied is drawn BESIDE the call rather than over it. A
+  binding is a relation between two terms -- the value sat in the call and the
+  variable sits in the equation -- and drawing the equation in the call's own
+  place left the call off screen for exactly the three frames whose subject is
+  where its values went. Every token then appeared at a coordinate that had
+  held the argument two frames earlier and by then held nothing: 582 of the
+  corpus's 720 arrows started that way, in neither the frame that drew them
+  nor the frame before. Both ends of an arrow now belong to the frame that
+  draws it, which also retires the screen-coordinate round trip the old origin
+  needed. A goal and the clause heads it calls are aligned the same way in
+  Logichart's Prolog diagrams (<https://arxiv.org/abs/0903.2207>).
+
+- A binding belongs to the equation it fills. `(coin)` matches
+  `(= (coin) Heads)` and `(= (coin) Tails)` at once, both are drawn, and each
+  keeps its own context; one flat list of contexts with one set of destination
+  cells would have fired every context into every hole on screen.
+  `ReductionFrame.binding_sets` is replaced by `ReductionFrame.matches`, and a
+  frame's `substitutions` in the payload is now a list of
+  `{from, into, bindings}` groups naming the two cells each context moves
+  between.
+
+- A nested call's binding leaves its own argument. `(fact 2)` inside
+  `(* 3 (fact 2))` binds `$n` to the 2 at position [2, 1]; the match records
+  [1], which is where the value sits in the CALL, so the enclosing term's own
+  path to that call is prefixed. Without it the arrow left the 3.
+
+- A term reduces one visible step at a time even when the derivation channel
+  proves nothing about it. PeTTa's derivation does not evaluate a builtin's
+  arguments first and reports `(+ 2 (* 2 20))` as
+  `(Error ... "+ expects two numbers")`, so that call went straight to 42 and
+  never drew `(+ 2 40)` -- the only arithmetic the program does. Every path now
+  walks the same way, asking the engine what the innermost reducible position
+  becomes. `syntheticBoundary` now reports what the drawing IS, only the query
+  and its answer, rather than which channel supplied it.
+
+- The browser eases the Blocks transition on the same curve the GIF does. The
+  export sampled `progressCurve` for the morph and `settleCurve` for the
+  travel, as the renderer this view comes from eases `k / perStep`; the browser
+  handed `interpolateBlocks` the raw elapsed fraction, so one reduction glided
+  in the export and slid linearly on screen. One sampler now reads every named
+  curve in both lanes, and the browser's `interpolateBlockRegions` takes
+  presence and movement as separate amounts the way Python's already does,
+  because a settle law overshoots and must not set an opacity.
+  `tests/test_graph_parity.py` runs the renderer's own `interpolate`, sliced
+  out of its built bundle, against `blocks.interpolate` and finds them
+  identical; the test skips without that checkout.
+
+- `interpolateSubstitutions` and `fanoutTokens` are one text emitted into both
+  shipped browser scripts, parameterised on the motion policy and on whether
+  the source token is morphed out of its node. The three GIF lanes take one
+  `raster.Pacing` record instead of eleven parameters written out at six
+  places, and `ProgressCurve` and `SettleCurve` share the reading they had
+  copied. `jscpd` reports no clones in the package.
+
+- The browser is given the Blocks placement rather than deciding it again. One
+  record per turn travels with the trace: the stage, the scale, where each form
+  goes and what boxes are round them; what is left in the browser is drawing
+  one block from one atom. Deciding it twice is what let the two renderers
+  disagree, and every one of those disagreements is now closed: the GIF named a
+  block by its program slot while the browser named it by its POSITION, so the
+  identity bug the GIF was fixed for was still live in the editor; the two
+  wrote different key grammars (`b:[h2,2,0]` against `b:h2.2.0`) and the
+  browser's reader turned every component into a number, so a slot name came
+  back as NaN; the browser measured text in JavaScript string length and never
+  applied the 48-unit limit, so a long atom drew at full width in one lane and
+  shortened in the other; and the browser drew `collapse` as an unlabelled 8px
+  bar where Python draws the word. `tests/test_graph_parity.py` now runs both
+  versions of the block builder and compares them.
+
+- A block key percent-encodes its components. A slot names a stored atom by its
+  own text, so `(f a, b)` holds the separator the key is joined with;
+  substituting a semicolon is not injective, and `(f a, b)` and `(f a; b)`
+  became one key and therefore one block.
+
+- A `collapse` is drawn by the GATHERING itself: its alternatives stand apart
+  as their own terms and then become the members of a single one, so a stack
+  becomes a row. Both of its phases used to hold the collected term already, so
+  nothing changed between them, and a labelled horizontal rule was swept across
+  the picture to say what had happened instead of showing it. The rule, the
+  `rule` region style and the whole `pettagrapher.join` module go with it.
+
+- The block transition is the one the view is ported from, in four rules and no
+  more: a primitive in both frames morphs, a glyph that moved glides from where
+  it was when its text is unique on both sides, a primitive in only one frame
+  fades, and a pair that cannot flow into each other crosses over. That
+  replaced axis-at-a-time motion, separate content and topology windows,
+  distance-weighted opacity and growth out of a collapsed anchor -- and with
+  them `BlockMotion`, `DEFAULT_BLOCK_MOTION`, the `block_motion` setting and
+  the eight `(setting blocks ...)` equations, none of which configures anything
+  that still exists. The transition now takes its timing from
+  `animation-progress` and `morph-ms` like everything else.
+  `tests/test_graph_parity.py` runs the Python and the browser version of it
+  against each other.
+
+- A binding comes from WHERE IT SAT in the call. Unification is positional, so
+  a binding now carries the path the value occupied and the renderer looks the
+  node up instead of searching for one that carries the same text. A node with
+  equal text is a different value spelled the same way, and there is no
+  fallback point: a binding whose argument is not on screen draws no arrow,
+  because an arrow from an invented place claims a propagation the run never
+  performed. `Binding` is now `(name, value, path)`, and every graph node
+  states the position of its atom, which the drawing cannot be read off --
+  `(pick 5)` draws as one node `pick` with one child `5`, so the child at atom
+  index 1 is drawn at position 0.
+
+- A binding lands only in the call that is REDUCING. If a value is arriving in
+  a hole then that hole is part of what is happening, so a hole anywhere else
+  is not one of its destinations however it is spelled. Every node whose text
+  matched the variable used to be a destination, so a program whose equations
+  share variable names fired a token into each of them: on
+  `ch05/06-specializecyclic.metta`, whose five equations all bind `$a` and
+  `$b`, 79 of 100 tokens flew into stored equations that are drawn receded
+  precisely because they are not the call being reduced. Fixed in the shared
+  geometry both lanes use and in the editor's own block lane, which decides its
+  own token targets.
+
+- The editor rests on the WHOLE stage, and a gesture that moves the camera
+  returns there. This is where the minimum-zoom analogy stops: a plain drawing
+  can be shown at its own size and panned, but this stage carries furniture
+  that has to stay on screen -- the answer belt along its bottom, and each
+  space's name along the top of its box -- and any resting zoom above 1 crops
+  exactly those two edges. On `ch05/06-specializecyclic.metta` a rest of 1.34
+  put the scene's top 79 pixels above the panel and took the whole belt with
+  the bottom. Everything drawn on the stage is now pinned to be inside it, so a
+  fit is enough.
+
+- `(setting output min-scale)` and `(setting output max-stage-growth)` are
+  readable from `&mettagrapher`, so a program can say how large its own drawing
+  insists on being. Both reached the command line and `GrapherSettings` without
+  reaching the one place a program configures its own rendering.
+
+- The graph node floor is the size a node is DESIGNED at rather than three
+  quarters of it, and the stage may grow four times rather than two and a half
+  to reach it. At 2.5 the tenth percentile stayed at 0.886 however high the
+  floor was set, because the growth ran out first; half the corpus now draws at
+  exactly its designed size.
+
+- A corroborating evidence channel that refuses costs DETAIL, not the call.
+  `Space.eval` decides the answers; the trace and the derivation explain a run
+  that has already answered, so one of them refusing now leaves the labelled
+  query-to-answer boundary the documentation already promised, and the reason
+  travels with the drawing. `ch22.../04-matespace2.metta` answers in 6.6s and
+  its trace exceeds 100000 events in 1.8s; it was unrenderable for want of
+  evidence about an answer that was already in hand.
+
+- A call that answers NOTHING is drawn rather than refused. A match that finds
+  nothing, and a call whose console input never arrives, both reduce to no
+  results; that is `(empty)` and it is what the engine reports.
+  `ch22.../06-greedy_chess.metta` reported "execution failed" for a program
+  that ran fine and simply had nothing to say without a terminal.
+
+- Play runs the PROGRAM. A program is a sequence of calls, so each `!` call
+  reduces in turn, in source order, each seeing what the calls before it left
+  behind, exactly as `Space.run` groups one answer per directive. Animating
+  only the last call showed an eighth of what PeTTa's own corpus computes.
+  Naming a head still animates that one call, which is what the corpus browser
+  asks for when a single head is selected.
+
+- Every drawn frame is the whole program, and only the call being reduced
+  changes. The calls that have not run yet stay where they are, each keeping a
+  horizontal slot as wide as the widest it ever gets, so a call that shrinks
+  never drags its neighbours. Frames used to hold the traced call alone, and
+  because a head was numbered by its position, the player paired the first
+  call's nodes with the third call's and morphed `+` into `*` across the
+  canvas. A head is now named by the program slot it came from.
+
+- A settled answer comes off the line into an ANSWER BELT along the bottom of
+  the frame, travelling there from the call it came out of, and the call
+  leaves the program. The steps a call passes through on the way are
+  reductions, not results, and never land. The belt shows the answers that fit
+  the viewport, newest last, and says how many scrolled off, so a program that
+  answers a bajillion times shows a sliding window rather than an unreadable
+  row. A hyperpose call splits the belt the same number of ways the fan above
+  it splits; a lane is the order a completion was OBSERVED in, because PeTTa's
+  public trace carries no branch identity and the belt does not invent one.
+
+- The Blocks lane draws the same atomspace boxes, collapse rule and answer belt
+  as the Graph lane, and its collapse behaves the same way too: the rule sweeps
+  across the blocks rather than the blocks moving across the rule. Moving them
+  cost the whole drawing, because a tree that travels its own height needs a
+  box twice as tall as the program to hold both phases, every frame is then
+  drawn into that box, and the belt underneath ends up a screen away from the
+  blocks it belongs to. Measured on `ch02/04-the-whole-program.metta`: a
+  760-wide rendering was 1884 tall to hold 850 of blocks, and is now 1005. The
+  block morph geometry is unchanged.
+
+- The call being reduced is the largest thing on screen. A call waiting its
+  turn is smaller and the program's data and definitions smaller still, so the
+  eye lands on the step that is happening. A form is laid out AT its size
+  rather than laid out full size and shrunk, because shrinking a layout shrinks
+  the gaps in it too: two labels ended up six pixels apart and read as one
+  word. Each slot is reserved at its full size, so a call grows into room
+  already held for it and nothing beside it moves.
+
+- The camera does not move at all. Every form is placed in stage coordinates,
+  the boxes drawn around them divide the stage between them, and each box's
+  contents are scaled to fill it, so there is nothing left for a camera to fit.
+  Fitting one anyway is what made the picture dance: a camera fitted per frame
+  rescaled whenever the frame's contents changed, and fitting it per call still
+  left a collapse frame, which moves its call across a barrier and so doubles
+  the height it occupies, rescaling twice more. Measured on
+  `ch02/04-the-whole-program.metta`, the scale swung between 0.236 and 0.567
+  across six of its twenty-four transitions, so the whole drawing shrank to two
+  fifths and grew back on the way past every collapse. It is now one fixed
+  scale for the whole run.
+
+- A node reserves its own width in the tidy layout. MeTTaLingo's layout centres
+  a node between its children and spends width only on leaves, so a node WIDER
+  than the subtree under it hung over whatever sat beside it. Drawing a
+  program's forms side by side made that visible: `descendants-of` overlapped
+  `children-of`, and one corpus program had 140 sibling overlaps across 25
+  frames, now none. This is a deliberate divergence from the pinned upstream
+  geometry, and the parity test says so and pins the property instead.
+
+- The opening arrangement is SOLVED rather than heaped. Placing a program's
+  forms so they can be drawn as large as possible is two-dimensional packing,
+  which is NP-hard and which constraint solvers are good at, so pettagrapher
+  now states it to CP-SAT: one interval variable per form per axis, one
+  `no_overlap_2d`, and an objective that minimises the bounding box measured
+  against the stage's own aspect, with the call being reduced kept in the
+  middle. A greedy contact-point placement is handed in as a hint, so the
+  solver starts from a feasible answer and spends its whole budget improving
+  it, and a program too large to solve still gets the greedy answer instead of
+  nothing. Measured over three real arrangements, the forms are drawn 46% and
+  23% larger on two of them and the third is bound by its own area; eight forms
+  are packed provably optimally in 8 milliseconds. The budget is deterministic
+  time rather than wall time, and the solver runs single-threaded from a fixed
+  seed, so the same program packs the same way on a fast machine and a slow
+  one. This adds `ortools` as a dependency.
+
+- Every turn after the first MOVES AS LITTLE AS IT CAN. The call now reducing
+  goes to the middle of its space and pushes whatever is in its way; nothing
+  else moves. That is a quadratic program -- minimise the weighted sum of
+  squared displacements subject to the forms not overlapping -- and it is
+  solved exactly, by a port of the VPSC algorithm (Dwyer, Marriott and Stuckey,
+  "Fast Node Overlap Removal", Graph Drawing 2005) that WebCola's
+  `removeOverlaps` also implements. The call being reduced carries a weight
+  large enough that it is the immovable one, so the displacement is spent
+  entirely on its neighbours. A move too small to be worth making is dropped,
+  in proportion to the form's own size, because twenty forms each drifting four
+  units reads as the whole program rearranging when nothing rearranged.
+  Measured on `ch02/04-the-whole-program.metta`: on one turn 148 of the 151
+  units moved are the call that took the middle, and five of six forms do not
+  move at all.
+
+- Opening a program from the corpus browser RUNS it. Selecting one of its
+  heads narrows to that call.
+
+- A SPACE is drawn as a dashed box with its name on it, and the forms that
+  live in it are inside. A program that binds a second space gets a second box,
+  and the stage is divided between them by a squarified treemap weighted by
+  what each holds. The field behind the calls is read from every space the
+  program has rather than from `&self` alone, which used to draw nothing at all
+  for a program whose content is elsewhere: `ch19-spaces-backed-by-anything`
+  leaves `&self` empty and puts all nine of its atoms in `&family-parent` and
+  `&family-child`. A space is named as the program names it, so a program
+  reduced in a copy of `&self` is still labelled `&self` rather than with the
+  engine's `&pyspace_1` handle, which changed every time the same program was
+  drawn.
+
+- The call being reduced holds the middle of its space, and the program's data
+  and definitions settle around it. Nothing rewrites a stored atom, so it must
+  not move; it is not the thing to look at either, so it must not hold the
+  centre. `(the-answer 42)` sitting in the middle of the frame took the
+  attention of a step that never touched it. Those forms are sunk toward the
+  canvas, the way the field behind a diagram recedes rather than being cut
+  away, and a call still waiting brightens as its own turn approaches, so a
+  program reads as something about to happen.
+
+- A hyperpose call SPLITS THE SCREEN, one framed pane per branch, the way one
+  screen is divided between two players. Its branches run at the same time, and
+  a shared box or a single row would say they were taking turns. The panes are
+  an equal grid, chosen to have no empty cell and to be shaped like what goes
+  in them, because a branch is a claim on attention equal to its siblings':
+  dividing the room by content instead gives equal branches equal AREA in
+  unequal shapes, and six identical branches came out in a 115 by 354 box and a
+  248 by 168 one.
+
+- Boxes are a containment TREE rather than a flat list. A hyperpose happens
+  inside the space its call belongs to, so its panes are carved out of that
+  space's room by the same rule that divides the stage between two spaces, all
+  the way down. Two boxes that are never on screen together take no room from
+  each other, which matters because a call and the branches it becomes are the
+  same thing at two moments: side by side they reserved the same content twice,
+  and a six way fan was left a third of the stage with the rest empty in the
+  only frames it is drawn in, its branches at 0.014 scale. A box also draws
+  nothing on a turn where it holds nothing.
+
+- A call's branches, its answers, and the call itself are named apart. They
+  were one name, so the cell holding the first branch also held the whole
+  `(collapse (hyperpose ...))` term and reserved room for the larger of the
+  two, and a lone arriving completion placed as a seventh thing beside six
+  branches.
+
+- The collapse barrier is a grey horizontal RULE, and it sweeps down across the
+  term rather than the term sliding past it. It is not an atom, no rule of the
+  language produced it, and drawing it as a node put it through the outline
+  sampler, which cannot describe a bar a thousand units wide and eight tall: it
+  came out as a cyan lens lying across the middle of the program. `collapse`
+  itself is now drawn as the dual of `hyperpose` and at the same size as every
+  other atom; as a bar it was eight units tall with its own name at font-size 9
+  spilling out of both ends.
+
+- The answer belt has a budget. One lane is 15.5% of the stage, which is what a
+  sequential program costs; six lanes at the full lane height wanted 49.5%, so
+  half the picture went to the answers rather than to the program that produced
+  them. The belt is now capped at 36% of the stage: lanes are squeezed first,
+  with the answer text shrinking alongside them rather than being clipped by
+  them, and only when the text would drop below 8 point are the extra lanes
+  left out, with a note, exactly as items that scroll off the back already are.
+  An answer whose lane is not drawn still lands on the belt. A single lane is
+  untouched.
+
+- A form MOVES like it has give in it. How far a form has travelled between two
+  frames is now a separate law from how the rest of a step is timed, and that
+  law is allowed to overshoot: the default is the step response of a spring
+  damped to 0.65 of critical, which passes its destination by 4.7% two thirds
+  of the way through and settles back. A program replaces it by defining
+  `(= (animation-settle $t) ...)` beside `animation-progress`. Opacity, colour
+  and shape keep the monotone progress law, because overshooting any of those
+  means nothing. The room a form needs to overshoot into is reserved from how
+  far anything in that box actually travels, so a picture where nothing moves
+  pays nothing and one form on a two-space program is no longer clipped 4.18
+  units by the edge of the stage.
+
+- Neither default timing law crosses into the engine any more. A program that
+  writes `(= (animation-progress $t) ...)` or `(= (animation-settle $t) ...)`
+  is stating policy, so reading it means evaluating it; the DEFAULTS are
+  arithmetic with no program in them, and computing them used to copy the
+  space, store equations and evaluate them sixty-five times each to arrive at
+  numbers Python already had. Reading the settings now costs 0.004 ms rather
+  than 6.08 ms, and every render did it twice.
+
+- One call refusing no longer ends the program. It comes off the line with
+  nothing, its reason travels with the trace, and the calls after it still run.
+  A program whose every call refuses still raises, because there is nothing to
+  draw.
+
+- A form that writes to the grapher's configuration space is a directive, not a
+  call: it says how to draw rather than what to compute. It runs once as setup
+  and is never animated. `serialize.query_indexes` is the one place that
+  decides, because a head is addressed by its number and the browser listing a
+  program's heads and the server resolving that number must read one list.
+
+- The trace policy is re-read as a program runs, so a program that writes its
+  own `max-steps` or output size configures the calls that follow the line that
+  wrote it. It was read once before the program ran, so a program could not
+  configure itself at all.
+
+- A head that is an assertion animates the computation the assertion is about.
+  225 of PeTTa's 236 example programs end in `!(test <form> <expected>)`, and
+  the corpus README says outright that "the form on the left is the program and
+  the value on the right is the claim", so drawing the wrapper drew the
+  comparison and hid the program. `!(test (fact 5) 120)` now draws `(fact 5)`,
+  and the status line names what was drawn.
+
+- An earlier `!` line that raises is reported beside the trace instead of
+  ending it. A whole chapter of PeTTa's corpus is about refusals, and a program
+  whose third check deliberately fails is still a program whose last head is
+  worth watching. The order is unchanged: everything before the chosen head
+  still runs, in source order.
+
+- One engine call inside a served request is bounded, 30 seconds by default and
+  settable with `serve(call_seconds=...)`. A corpus holds programs that do not
+  terminate, and browsing one of them now costs that request rather than the
+  server. The bound is the engine's own because the worker runs inside the
+  shared SWI runtime and cannot be interrupted from outside.
+
+- `pettagrapher gallery` writes editor pages rather than bare reduction pages,
+  so a gallery page opened from disk is the same surface the served editor is,
+  playable and steppable without a server. Evaluating a change still needs one.
+
+- The head rule lives in one place. `serialize.query_indexes` decides which
+  forms a program runs and `serialize.prepare_source_query` loads everything
+  before the chosen one; the server, the corpus index, the direct renderers and
+  the static gallery all read it there. There were three copies, and a browser
+  that numbers a program's heads cannot afford two rules that disagree.
+
+### Fixed
+
+- The equation a call is MATCHING is drawn in a box of its own, solid where the
+  space and hyperpose boxes are dashed. A space and a fan are memberships; this
+  is the one thing on screen that is not part of the program's own data, and it
+  is now shaped to say so. A box holding nothing this turn is no longer drawn
+  at all: it used to be left at the room it was allocated, which put an empty
+  outline the size of a whole allocation on screen before the rule arrived.
+
+- `(setting output pack-effort)` bounds the packer's search. The arrangement
+  that draws the forms largest is a two-dimensional packing, which CP-SAT
+  searches; the search is ANYTIME and the greedy contact-point placement is
+  hinted into it, so a smaller budget costs how large the drawing is and never
+  the drawing itself, and 0 takes the greedy answer. It is measured in
+  DETERMINISTIC time rather than seconds, so the same program packs the same
+  way on a fast machine and a slow one. The budget was already there and fixed
+  at 2.0; it is now a setting, and it is the whole of what the layout may
+  spend: over PeTTa's corpus a program places its boxes in milliseconds and
+  only a crowded box ever reaches the bound.
+
+- `(setting animation drift)` says how much a form that is NOT the call being
+  reduced moves once a neighbour arrives or leaves. Everything drifts: the call
+  that is reducing goes to the middle of its box, and everything else is drawn
+  gently toward the middle of what is on screen, so the gap a call leaves when
+  it answers closes over the turns that follow instead of standing open for the
+  rest of the run. It is one step of a damped physical system per turn --
+  gravity toward the middle, integrated into a velocity that decays, with the
+  separation constraints holding it off -- so the movement cools to a stop when
+  nothing is changing and reheats when something arrives or leaves. The SIZES
+  are not touched: a form nothing rewrote is never redrawn at a different size.
+  0 holds everything still and moves only what the active call lands on.
+
+- A box holding one small form stops taking a column the height of the
+  drawing. The stage was divided between the boxes by a squarified treemap,
+  and a treemap FILLS the rectangle it is given: with two boxes of very
+  different size the small one gets a sliver, so `ch16/01-event_catalog.metta`
+  drew `&native-events` at 90x1470 around content 33x61 and stood it 524 units
+  clear of `&metta` with nothing in between. Each box is now packed at the
+  room its contents come to and the packing is stretched to fill the stage by
+  one shared factor, which keeps the boxes in proportion to each other. The
+  boxes then STAND next to what they draw rather than next to what they were
+  given: a box is drawn round its contents, so a box using four fifths of its
+  room left a fifth of empty room against its neighbour, and the gaps added up.
+  Over PeTTa's corpus the boxes went from 40% of the area they span to 59%, and
+  the drawing came out 3.9% larger rather than smaller.
+
+- A public trace call is drawn inside the calls it is nested in. PeTTa's trace
+  carries a nesting depth and no enclosing term, so a nested call cannot be
+  spliced into the term it sits in; what it can be drawn as is one of the calls
+  that are open at that moment. Drawing each event alone put the whole `fib`
+  recursion of `ch20/01-callquoteevalreduce.metta` through one unconnected
+  node, which flickered `(fib 5)` to `1` to `0` to `2` to `3` to `5` with
+  nothing on screen to say where any of it came from.
+
+- Two alternatives of one call are two cells. `(coin)` widening to `Heads` and
+  `Tails` gave both heads the same cell name and drew them as the same node
+  key, so one of the two answers was not on screen.
+
+- A space handle no longer heads an expression. A space, a stream and a state
+  cell are runtime objects a program passes around rather than functions it
+  applies, and reading a `value` off one raised
+  `'metta._space.Space' object has no attribute 'value'` on every program that
+  puts a space in an expression.
+
+- A step budget CUTS the explanation and says why, instead of refusing the
+  call. A rewrite-by-rewrite drawing runs past 300 states on a recursive
+  program, and fifteen of PeTTa's 238 corpus programs stopped being drawn at
+  all. The last frame is still the engine's own answer.
+
+- A program runs in a space of its own, and the analysis puts back what it
+  writes. Each channel runs inside an engine transaction that is rolled back,
+  so a program that compiles a function sees the equation it just wrote for the
+  rest of that walk and nothing of it survives the call; `&self` inside a
+  compiled equation body resolves to the engine's ROOT space, and a peano
+  program was leaving 5000 atoms there. The scratch is a space this library
+  owns and never returns to the engine's anonymous pool, because a space that
+  takes a pooled name back could answer a query twice.
+
+- Drawing a long run is no longer quadratic in its length. The colour a moving
+  value is landing in was found by searching every later frame for every node,
+  which is 4.4 million comparisons on a 305-frame program and 35 of the 43
+  seconds it took to draw; it is read in one backward pass. With the engine
+  work that went with it, `ch22/05-fibadd.metta` draws in 2.2 seconds where it
+  took 43, and `ch18/01-scale.metta` walks in 3.7 where it took 20.
+
+- The picture is no longer scaled to room nothing uses. The drawing is fitted
+  to the widest and tallest the whole run ever gets, and the arrangement was
+  escaping the room its opening packing needed, so every frame was shrunk to
+  hold a moment that overflowed. The call being reduced was sent to the exact
+  middle whether or not there was room and shoved its neighbours through the
+  walls; it now comes as far as the room allows, which is always possible
+  because the opening packed a superset of the same forms inside those walls.
+  The walls were only reached through overlap removal, so a form once outside
+  was never brought back; staying inside them is now part of what the solver
+  must achieve before it stops. And a pair landing a fraction under the gap it
+  asked for, which is ordinary rounding from a packer working in whole units,
+  was treated as an overlap: closing a 0.24-unit shortfall produced an
+  arrangement 64.9 units outside the walls. `ch08/04-curry.metta` settled 182
+  units outside its room and was drawn at 0.287; it now stays inside.
+
+  Room is reserved for a form before it appears, as it already was before it
+  grows. The opening packs the turn on screen, and when a later arrival cannot
+  fit beside it the box is packed again for everything it will ever hold, with
+  whichever draws larger kept. Neither rule wins everywhere: packing everything
+  up front spreads the opening to hold forms nobody can see yet, which costs
+  `ch02/04-the-whole-program.metta` 0.818 against 0.716, while packing only the
+  first turn costs `ch09/12-types_dependent.metta` 0.793 against 0.534. The
+  second packing is computed only for a box that burst.
+
+  The room a moving form needs is measured rather than reserved, for the same
+  reason. A form that moves overshoots its destination and comes back, so the
+  room it needs is the room it covers at that peak; the peak is now computed
+  and included in what the drawing is fitted to, where before all four sides
+  were padded by the furthest any one form travelled, charging a form that
+  never moves for another's journey and charging both ends of both axes for a
+  journey that only goes one way. Taken together, `ch08/04-curry.metta` is drawn
+  at 0.447 where it was drawn at 0.332.
+
+- Measured together over PeTTa's examples, the fixes below draw 106 of the 183
+  programs whose layout is stable larger and none of them smaller, a median of
+  1.218x and 48 of them by a quarter or more, while the total distance anything
+  moves over a run falls by 24.1%.
+
+- A block is named by its program slot rather than by its position, so a form
+  nothing happened to holds still. `ch01/01-hello.metta` stores
+  `(the-answer 42)`, which is data and never reduces; it joins the frontier part
+  way through the run and pushed `(+ 2 (* 2 20))` from the first row to the
+  second. Named by position, every block below the arrival was seen as a
+  different block holding different content, so an untouched form blanked out
+  and came back and the arriving one crossfaded with whatever had been sitting
+  in its row. A position is not an identity.
+
+- Blocks cross over again. What is leaving fades for the whole of a transition
+  and what is arriving fades in over the same span, so the two share the middle.
+  They had been made to take turns -- content left in the first quarter and
+  arrived in the last -- which left the middle half of every transition with the
+  old content gone, the new content not yet there and only the outer container
+  still drawn. `content_exit_end` and `content_enter_start` say which it is and
+  may now overlap, which is what a crossfade is; requiring the exit to finish
+  before the entry began is what forbade it. A block that keeps its place and
+  changes what it says is drawn as two layers now, the old one under `key:x`
+  beside the new one, because a single primitive can only swap its own text:
+  the old content faded out over the whole transition and the new one appeared
+  at the end rather than arriving. Topology keeps its crossover at the midpoint,
+  because replacing one shape with another needs a moment where it happens
+  rather than a span.
+
+- A node is never drawn smaller than it can be read at. The floor is 0.75 of a
+  node's designed size, which is 9px text, and a drawing that cannot fit its box
+  at that size is magnified onto a larger stage rather than shrunk to fit, up to
+  two and a half times the stage per axis. Over PeTTa's examples it lifts 105 of
+  196 programs, half of which need no more than 1.08 times the stage. A quarter
+  of them used to be drawn at 0.42 or less and one in twenty at 0.042, which is
+  half a pixel of text. Both limits are arguments: `--min-scale` and
+  `--max-stage-growth` on `gif` and `serve`, `min_scale`/`max_growth` on
+  `arrange` and `reduction_svgs`, and `min_scale`/`max_stage_growth` on
+  `GrapherSettings`, which rejects a floor above the zoom cap or a growth limit
+  below one rather than quietly doing nothing. A graph GIF grows with the stage,
+  so the requested `--width` is the width of the nominal stage.
+
+- A binding token is drawn at the size of the trees it moves between. It was a
+  fixed 22-unit pill with 12px text whatever the graph around it was scaled to,
+  so on a program drawn at 0.386 a binding was nearly three times the height of
+  the nodes it was travelling between. The value on the record is now cut to the
+  same limit as a node's label as well, because a binding finds the node it came
+  from by comparing text and would otherwise match nothing.
+
+- The playback buttons no longer disappear on a program with long source. The
+  studio's grid gave the drawing area a row smaller than the drawing area asked
+  for, so it overflowed the row and, being positioned, painted over the
+  transport bar underneath: Play and Prev vanished and Next survived only
+  because it sat past the drawing. It showed up on heavy programs because the
+  source panel is sized from the program and left the studio at its own floor.
+  Every row that can give way is now `minmax(0, ...)` and the items in those
+  rows carry no floor of their own, so the rows that cannot give way keep their
+  room in any window.
+
+- The horizontal line across the picture was a node. An atom is drawn in a box
+  measured from its text with no upper bound, so a long string became a box
+  wider than the stage: PeTTa's examples hold one of 1301 characters, which is
+  9119 units against a stage of 800, and one program's arrangement came out
+  1194 wide inside a 782 box. Drawn at that scale it is not read as text, it is
+  read as a line, and everything else in the program is shrunk to make room for
+  it. A label is now cut to 48 units of text, elided in the middle so a quoted
+  string keeps both of its quotes, which leaves 99% of the corpus's atoms
+  untouched. The full text stays on the node, which is what the editor writes
+  back out.
+
+  Every surface that measures text is cut by the same rule, because they all
+  draw the same program: the answer belt, which drops items until they fit but
+  cannot drop the last one; block boxes, where a 290-character atom was a block
+  2900 units wide; the binding tokens, which find their source node by
+  comparing their text against that node's and so have to be cut with it; and
+  the editor, which sizes nodes itself in the browser and now runs the same
+  limit and the same UTF-16 measurement, where it had been counting code points
+  and disagreeing with the renderer about anything outside the basic plane.
+
+- The corpus gallery names a native crash instead of a number. The engine
+  segfaulted part way through a corpus walk, on a program that renders
+  perfectly on its own, and the entry read `the renderer exited -11`, which
+  looks like a program the tool cannot draw rather than the engine dying
+  underneath it. A renderer killed by a signal now reports
+  `the engine crashed: Segmentation fault`.
+
+- The `!` query marker survives the editor. A program's meaning turns on it:
+  one that marks anything runs only what it marked and loads the rest. The
+  editor's parser consumed the marker and its writer never emitted one, so
+  loading a program and playing it turned every query into a stored atom and
+  stopped the earlier `!` lines from running at all. The marker now rides the
+  head node, through JSON and source in both the Python and browser halves, and
+  the graph draws it beside the head that carries it. It goes quiet while the
+  node has a parent and speaks again if editing makes it a head.
+
+- Working out what to draw no longer leaves anything behind. `Space.copy()`
+  isolates `&self`, but a query that writes to a NAMED space writes to the one
+  space every copy shares, and deciding what to draw runs the query four times:
+  to answer it, to trace it, to derive it, and to probe its successors. A
+  program that configured itself by writing a setting into a configuration
+  space therefore wrote that setting four times, and reading it back refused
+  because a setting must have exactly one value. The whole analysis now runs
+  inside `Space.speculative()`.
+
+- No pass pairs a node of one top-level form with a node of another. A program's
+  forms are independent, and both the alignment that assigns identities and the
+  matcher that morphs between frames were pairing on text and role alone: a
+  call's answer `42` claimed the key of the unrelated atom `(the-answer 42)`,
+  so the answer flew out of that atom and the atom faded back in beside the
+  call as something new. Every node now states the form it belongs to, and a
+  head is named by its program slot rather than by its position, so a call that
+  finishes and leaves does not rename the calls after it.
+
+- A subterm that still holds variables is no longer evaluated while working out
+  what to draw. The visual walk reads a rule body BEFORE substitution, so on a
+  backward chainer it reached `(prove $k (: $x $a))` with every argument
+  unbound, which asks the chainer to prove anything and never returns. The
+  completed run never evaluated that term. An engine refusal now answers "no
+  successor" as well, while a time limit, inference limit or interrupt still
+  propagates, because a run that was cut short is not a term that does not
+  reduce.
+
+- Bindings follow PeTTa's published surface: `unify` answers a mapping keyed by
+  the variable rather than by its name, and `Atom.vars` answers the variables
+  themselves. The hand-rolled substitution walk is gone in favour of
+  `Atom.subs`.
+
+- The first `/api/trace` after `pettagrapher serve` started no longer fails
+  with `-: - ran backwards with more than one unknown`. PeTTa's Python
+  binding named a wire variable from its printed form, which SWI derives from
+  a stack offset that a collection moves, so one equation variable could
+  cross under two names; the reduction analysis then bound the call through
+  one of them and evaluated a body still holding the other. The binding now
+  names by first occurrence (`extensions/python/metta/shim.pl`, a change in
+  PyPeTTa1 rather than here), and this analysis realigns a split instance
+  against the equation stored in the space before binding, so a malformed
+  instance is repaired rather than evaluated whatever the runtime hands back.
+
+- Choosing among candidate successors treats an evaluation the engine
+  declines as "not this candidate" instead of ending the trace. The answers
+  still come only from `Space.eval`, which continues to raise.
+
+- A reduction step no longer tears the graph apart in the middle of the
+  transition. A node's key was its PATH, so lifting a subtree renamed
+  everything inside it: `(if True (* 3 ...) 1)` reducing to `(* 3 ...)` moved
+  the branch from `h0.1` to `h0`, and the player, which pairs frames by key,
+  then morphed `if` into `*`, `True` into `3` and `*` into `fact`. Halfway
+  through it drew `True` hanging off `*` with a numeral adrift. A key is now
+  an identity a node keeps while it survives, each frame is aligned to the one
+  before it, and hierarchy is read from a parent link each node states rather
+  than from the spelling of its key. The only pairing that crosses a text
+  change is a hole being filled, which is the substitution itself.
+
+- A step now reads as a rewrite rather than a cross-fade. Taking the step as
+  a span `L <- K -> R`, `K` is what the rule keeps, `L \ K` is deleted and
+  `R \ K` is added; a rewrite never mutates a node, so morphing one into
+  another states something the semantics does not. `K` holds still, `L \ K`
+  is consumed at the gluing point, and `R \ K` is now PRODUCED from that same
+  point: an arriving node opens from a dot where the redex stood and grows
+  into its place, instead of fading up already at its destination. That is
+  what a card flip reaches for when it swaps faces, without the moment at
+  ninety degrees where a flip shows nothing at all. The GIF renderer and the
+  hosted player carry the same motion, and a test runs the player's own
+  function against the Python one rather than comparing them by eye.
+
+- A node that leaves collapses into whatever replaced it. A frame records,
+  for each node it is about to lose, the node it merges into, so a discarded
+  `if` together with its condition and unused arm travel into the branch that
+  survived instead of fading where they stand, and a redex like `(- 3 1)`
+  collapses into the `2` it answered.
+
+- A substitution now lands without the graph settling around it. A node's
+  width is a fixed-width formula with a 24 pixel floor, so `$a` packs two
+  pixels wider than the `3` that replaces it; laid out frame by frame, every
+  node in `(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))` drifted left
+  as the binding materialized. Consecutive frames carrying the same nodes now
+  share one reserved width per node, so the slot a value lands in is already
+  that value's size and nothing moves. Frames whose shape genuinely changes
+  still lay out on their own. Both the hosted player and the direct GIF read
+  the same geometry, so both are fixed at once.
+
+### Changed
+
+- Animation pacing is now a PeTTa policy rather than a hard-coded renderer
+  function. A local `(animation-progress $t)` equation in `&mettagrapher` may
+  call other equations or be authored with `@Space.define`. Pettagrapher calls
+  it through the bound function namespace, validates one finite monotone curve,
+  and compiles 65 samples into every self-contained page and direct GIF job.
+  Graph, Blocks, substitutions, hosted playback, and GIF export therefore use
+  the same engine-defined law without requiring an evaluator during playback.
+  The default smootherstep is itself installed as a Python-authored PeTTa
+  equation on a disposable space copy.
 
 - Version 0.4 targets the Python API on PeTTa's `petta` branch and requires
   Python 3.12. Core Atom and Space types come from the curated `metta` root;
@@ -43,9 +868,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `Truncated` proof node.
 
 - Reductions now execute to completion before visual analysis. Completed
-  PeTTa answers remain authoritative, firing equations supply hollow rule-body
-  silhouettes, an extra frame moves each bound value into every matching hole,
-  and the following frame materializes each value with its semantic shape.
+  PeTTa answers remain authoritative. A selected firing equation becomes a
+  visual runtime expression with its function head, left-hand side, and body;
+  an extra frame moves each bound value into every matching hole, the following
+  frame materializes the bound equation, and the equation shell then gives way
+  to its body. These are explanatory visual states, not added PeTTa reductions.
   Nondeterministic results widen one frontier. A completed public trace fills in recursive
   calls and nondeterministic exits hidden inside control-form proof steps.
   `show_pruned` optionally retains calls with no exit and empty `superpose`
@@ -60,8 +887,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   destination copies only after their centers visibly separate. Arrowheads scale
   with route length so short transfers remain subordinate to their nodes. Each
   route reveals from source to destination and its head appears on arrival.
-  A travelling token uses the bound Atom's semantic glyph color and the target
-  renderer's typography while retaining the destination container background.
+  A travelling token uses the bound Atom role's normal dark node text in Graph
+  and its semantic glyph color and typography in Blocks, while retaining the
+  destination container background.
   Target borders brighten once on arrival and decay once during handoff. The
   next frame grows Blocks values from size zero and morphs Graph holes into the
   values' normal semantic shapes. Dashed variable-net guides are no longer
@@ -77,11 +905,18 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   descendants shrink into their nearest structural parent before new
   descendants grow from it, so two complete layouts never overlap. Interrupted
   playback continues from the geometry already painted instead of jumping to a
-  pending frame. `(setting blocks axis-order)`, `(setting
+  pending frame. Changed descendants now retain a distance-weighted opacity
+  transition while moving or reshaping. Short travel follows a fade-first curve;
+  long travel keeps the shape visible longer so its orthogonal movement reads.
+  Stable keyed descendants do not fade. `(setting blocks axis-order)`, `(setting
   blocks axis-split)`, `(setting blocks content-exit-end)`, `(setting blocks
   content-enter-start)`, `(setting blocks topology-exit-end)`, and `(setting
-  blocks topology-enter-start)` configure the axis, content, and contour
-  handoff schedules.
+  blocks topology-enter-start)` configure the axis, content, and contour handoff
+  schedules. `(setting blocks fade-distance)` and `(setting blocks fade-power)`
+  configure the exponential distance weighting and complementary opacity curves.
+  A single smootherstep clock now paces both legs of an orthogonal route. The
+  axis split changes direction without restarting acceleration, removing the
+  repeated slow-fast-stop cadence caused by the former double easing.
 
 - Radial active-expression halos are replaced by softly blurred, slightly
   expanded copies of the active nodes' own silhouettes. `ActivationGlow` and
