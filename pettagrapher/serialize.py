@@ -37,6 +37,50 @@ class TopForm:
 
     atom: Atom
     bang: bool = False
+    #: The form's own source, which is how a DEFINITION is loaded. `Space.add`
+    #: compiles an equation's `&self` against the process home rather than
+    #: against the space it is added to, so a definition has to be RUN where it
+    #: is meant to fire. See `store_forms`. Empty for a form built by hand
+    #: rather than read from a program.
+    source: str = ""
+
+
+def store_forms(space: Space, forms: Sequence[TopForm]) -> None:
+    """Put a program's own forms into the space they will run in.
+
+    A DEFINITION is loaded by RUNNING its source. `Space.add` compiles an
+    equation's `&self` against the process home rather than against the space
+    it is added to, so `(= (children-of $p) (match &self (parent $p $c) $c))`
+    added to a scratch answered nothing there while the same source run in the
+    same scratch answered: `ch02/03-a-rule.metta` was drawn with all three of
+    its match-based tests answering `()`, and PeTTa running the same file
+    passes them [measured 2026-09-03, ai-tmp/probe_load_door.py]. Two other
+    doors also compile it correctly, the engine's own `(add-atoms &self ...)`
+    and `Space.run`; running the source is the one that leaves `&self` in the
+    STORED atom, and the drawing shows what the program wrote.
+
+    A `!`-marked form here is a call being stored as DATA rather than run, so
+    it is added: running it would perform the very call this is not
+    performing. Forms are batched by kind in source ORDER, so the space holds
+    them in the order the program wrote them, which is the order they are
+    drawn in.
+    """
+    batch: list[TopForm] = []
+
+    def flush() -> None:
+        if not batch:
+            return
+        if batch[0].bang:
+            space.add(*(form.atom for form in batch))
+        else:
+            space.run("\n".join(form.source for form in batch))
+        batch.clear()
+
+    for form in forms:
+        if batch and batch[0].bang != form.bang:
+            flush()
+        batch.append(form)
+    flush()
 
 
 def is_definition(atom: Atom) -> bool:
@@ -189,7 +233,7 @@ def parse_program_tops(source: str) -> list[TopForm]:
                 f"top-level MeTTa form {index} {atom_source!r} does not match "
                 "the atom PeTTa parsed for the complete document"
             )
-        result.append(TopForm(atom, bang))
+        result.append(TopForm(atom, bang, atom_source))
     return result
 
 
@@ -365,14 +409,14 @@ def prepare_source_query(
     if explicit:
         for form in forms[:query_index]:
             if not form.bang:
-                scratch.add(form.atom)
+                store_forms(scratch, (form,))
                 continue
             try:
                 scratch.eval(form.atom)
             except MettaError as error:
                 skipped.append(f"{form.atom}: {type(error).__name__}: {error}")
     else:
-        scratch.add(*(form.atom for form in forms))
+        store_forms(scratch, forms)
     return traced_claim(forms[query_index].atom), skipped
 
 

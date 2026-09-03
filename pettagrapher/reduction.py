@@ -58,6 +58,7 @@ from metta.errors import EngineError, Interrupted, MettaError, ResourceLimitErro
 
 from . import analysis
 from .canonical import canonical_atom
+from .model import heads
 from .substitution import BindingSet
 
 FrameKind = Literal[
@@ -209,6 +210,23 @@ class _PathState:
     #: For the state a rewrite PRODUCES: where each value it was holding stood
     #: before and stands now. See `ReductionFrame.moves`.
     moves: tuple[tuple[tuple[int, ...], tuple[int, ...]], ...] = ()
+
+
+def _is_value(atom: Atom) -> bool:
+    """Whether this atom answers itself because it IS the answer.
+
+    A number, a string, a boolean and a space handle are values: nothing
+    applies to them, so answering themselves is what they do rather than
+    something failing to happen. A symbol and a call are names, and one that
+    answers itself is a term nothing reduced, which is what the refusal is
+    about. `model.heads` is the one predicate for that question and both lanes
+    and the browser already ask it.
+
+    `ch01/02-string.metta` is one line, `!(test "a test (with newlines and
+    parentheses)" ...)`, and refusing it showed a reader nothing of a file
+    whose whole subject is what may appear inside a string.
+    """
+    return not isinstance(atom, Expression) and not heads(atom)
 
 
 def _validate_reduction_options(
@@ -2454,7 +2472,12 @@ def reduction_trace(
             scratch,
             lambda: tuple(_answer_atom(answer) for answer in scratch.eval(query)),
         )
-        if answers and len(_unique(list(answers))) == 1 and _same(query, answers[0]):
+        if (
+            answers
+            and len(_unique(list(answers))) == 1
+            and _same(query, answers[0])
+            and not _is_value(query)
+        ):
             raise ValueError(f"query does not reduce: {query}")
 
         missing: list[str] = []
@@ -2582,25 +2605,41 @@ def _reduction_trace(
             signatures.add(signature)
             unique_paths.append(path)
     frames = _combine_paths(query, answers, unique_paths, max_steps, missing)
-    supplemental = (
-        _parallel_trace_frames(
-            trace_events,
-            parallel_branches,
-            show_pruned=show_pruned,
-            pruned_indices=(
-                _parallel_pruned_indices(space, parallel_branches)
-                if show_pruned
-                else frozenset()
-            ),
-            collapsed_completions=collapsed_completions,
-        )
-        if parallel_branches is not None
-        else _trace_frames(
-            trace_events,
-            include_success=not _has_nested_steps(proofs),
-            include_failed=show_pruned,
-        )
+    pruned_indices = (
+        _parallel_pruned_indices(space, parallel_branches)
+        if parallel_branches is not None and show_pruned
+        else frozenset()
     )
+    # The public trace is a CORROBORATING channel, so a trace this library
+    # cannot read costs its detail and not the call. PeTTa's trace does not
+    # always nest -- `ch06/07-tests.metta` and `ch09/07-foldallspacecount.metta`
+    # both report an exit with no open call at its depth -- and the refusal
+    # used to reach the caller and drop the whole head, which took
+    # `ch02/04-the-whole-program.metta` from 35 frames to 25 the moment its
+    # equations started firing and it had a trace to read at all
+    # [measured 2026-09-03, ai-tmp/render-sweep-load2.json]. The eval channel
+    # already answered; what is lost is the call-stack detail, and that is
+    # reported.
+    try:
+        supplemental = (
+            _parallel_trace_frames(
+                trace_events,
+                parallel_branches,
+                show_pruned=show_pruned,
+                pruned_indices=pruned_indices,
+                collapsed_completions=collapsed_completions,
+            )
+            if parallel_branches is not None
+            else _trace_frames(
+                trace_events,
+                include_success=not _has_nested_steps(proofs),
+                include_failed=show_pruned,
+            )
+        )
+    except (TypeError, ValueError) as error:
+        supplemental = []
+        if missing is not None:
+            missing.append(f"trace: {error}")
     frames = _include_trace_frames(frames, supplemental, max_steps, missing)
     if collapse_body is not None:
         if len(answers) != 1:

@@ -79,6 +79,7 @@ from .serialize import (
     prepare_source_query,
     program_forms,
     query_indexes,
+    store_forms,
     traced_claim,
 )
 from .settings import (
@@ -1535,7 +1536,7 @@ def program_reduction(
             if explicit and form.bang:
                 ran(form)
             else:
-                space.add(form.atom)
+                store_forms(space, (form,))
             continue
         at = next(
             index for index, (key, _atom) in enumerate(standing) if key == slot

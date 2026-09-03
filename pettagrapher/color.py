@@ -156,6 +156,24 @@ ASYNC = frozenset(("spawn", "after", "await", "cancel", "settled?", "channel", "
 BOOLEANS = frozenset(("True", "False"))
 _NUMERIC = re.compile(r"^[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)$")
 
+#: What the ENGINE calls each head it knows, filled once per runtime by
+#: `learn_heads` and empty until something asks. The sets above are a VISUAL
+#: taxonomy finer than the engine's -- `collapse` is a join and `hyperpose` is
+#: parallel where the engine says only that both are special forms -- so they
+#: are consulted first and this catches what they do not name. Without it 41 of
+#: the engine's 59 special forms were drawn as plain symbols, `superpose` and
+#: `eval` and `catch` among them, which is the drift `lib_reflect` exists to
+#: end [measured 2026-09-03, ai-tmp/probe_role_drift.py].
+_ENGINE_ROLES: dict[str, NodeRole] = {}
+
+
+def learn_heads(heads: dict[str, str]) -> None:
+    """Take the engine's own answer for what each head it knows is."""
+    _ENGINE_ROLES.clear()
+    _ENGINE_ROLES.update(
+        {name: role for name, role in heads.items() if role in ROLE_STYLES}
+    )
+
 
 @dataclass(frozen=True)
 class NodeColor:
@@ -276,7 +294,7 @@ def role_of(name: str) -> NodeRole:
         return "join"
     if name in ASYNC:
         return "async"
-    return "symbol"
+    return _ENGINE_ROLES.get(name, "symbol")
 
 
 def atom_role(atom: Atom) -> NodeRole:

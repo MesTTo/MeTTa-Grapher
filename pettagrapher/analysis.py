@@ -1,5 +1,6 @@
-"""Purpose: ask the ENGINE what one rewrite of a term does, and read every
-position the animation draws off its own answer.
+"""Purpose: ask the ENGINE about the language it is running -- what one rewrite
+of a term does, and what it knows each head as -- and read every position the
+animation draws off its own answers.
 Assumes: the runtime can register `unify-mod` from PeTTa's `minimal_metta_lib`,
 which is minimal MeTTa's own one-way matcher and takes all four arguments
 unevaluated. The question itself is `analysis.metta`, beside this file; what is
@@ -41,6 +42,8 @@ from pathlib import Path
 from metta import Atom, Expression, G, S, Space, Variable
 from metta.errors import EngineError, Interrupted, MettaError, ResourceLimitError
 
+from . import color
+
 #: The space the matcher is registered in. It holds no program: the equations
 #: a query asks about are handed in as literals, so the space being DRAWN is
 #: neither queried for the match nor written to by it. Answering the match in
@@ -53,6 +56,11 @@ ANALYSIS_SPACE = "&pettagrapher-analysis"
 #: unprefixed names are the ones that can land on a program's.
 _MATCHER_LIBRARY = "minimal_metta_lib.pl"
 _MATCHER = "unify-mod"
+
+#: The library that answers the engine's own surface as data. Its own note
+#: says why a consumer should ask rather than keep a list: "A list maintained
+#: in two places drifts; a list the engine answers cannot."
+_SURFACE_LIBRARY = "lib_reflect"
 
 #: What the answer is wrapped in, and the form that asks the question. Both
 #: are defined in `analysis.metta`, which is the analysis itself: this module
@@ -147,6 +155,41 @@ def sites(
     return tuple(found)
 
 
+def engine_heads(space: Space) -> dict[str, str]:
+    """What the engine calls every head it knows, in the drawing's own words.
+
+    A head the TRANSLATOR gives meaning to is a control form; a registered
+    function is an operation. That is the engine's own division, read from
+    `lib_reflect` rather than kept as a list here, and it is coarser than the
+    drawing's taxonomy on purpose: `collapse` is drawn as the join it is and
+    `hyperpose` as the parallel it is, both of which the engine calls only a
+    special form, so `color`'s own sets are consulted first and this answers
+    for what they do not name.
+    """
+    analysis = _register(space)
+    try:
+        analysis.eval(f"(import! {ANALYSIS_SPACE} (library {_SURFACE_LIBRARY}))")
+        special = {
+            str(name)
+            for name in analysis.eval("(collapse (special-forms))")[0].children
+        }
+        known = {
+            str(name)
+            for name in analysis.eval("(collapse (builtins))")[0].children
+        }
+    except (ResourceLimitError, Interrupted):
+        raise
+    except (EngineError, MettaError, ValueError, TypeError, IndexError) as error:
+        raise MatcherUnavailable(
+            f"pettagrapher reads the engine's own head surface from "
+            f"{_SURFACE_LIBRARY}, and this runtime could not answer it: "
+            f"{type(error).__name__}: {error}"
+        ) from error
+    heads = {name: "operator" for name in known}
+    heads.update({name: "control" for name in special})
+    return heads
+
+
 def prepare(space: Space) -> None:
     """Make the matcher ready before any channel opens a transaction.
 
@@ -156,8 +199,13 @@ def prepare(space: Space) -> None:
     matcher's declaration undone while the Prolog predicate behind it, being
     process state, stays. Every later query then came back as the unreduced
     call it was asked with.
+
+    The engine's head surface is read here too, and for the same reason: it is
+    one query per runtime, and doing it inside a channel would put it inside a
+    transaction that takes it back.
     """
     _register(space)
+    color.learn_heads(engine_heads(space))
 
 
 def _register(space: Space) -> Space:

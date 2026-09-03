@@ -7,6 +7,30 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A program's own definitions are loaded by RUNNING their source. `Space.add`
+  compiles an equation's `&self` against the process home rather than against
+  the space it is added to, so every equation that reaches into `&self` was
+  stored and never fired: `ch02/03-a-rule.metta` was drawn with all three of
+  its match-based tests answering `()`, and PeTTa running the same file passes
+  them. `ch02/04-the-whole-program.metta` likewise. `TopForm` now keeps the
+  source its scanner already had, and a `!`-marked form being stored as data
+  is still added, because running it would perform the call that is
+  deliberately not being performed.
+
+- A trace this library cannot read costs its DETAIL and not the call. PeTTa's
+  public trace does not always nest, and the refusal used to reach the caller
+  and drop the whole head: the moment `04-the-whole-program.metta`'s equations
+  started firing it had a trace to read and lost ten frames to it. The reason
+  now travels with the drawing, which is what the file already promised for a
+  corroborating channel.
+
+- A query that IS a value is drawn rather than refused. A number, a string, a
+  boolean and a space handle answer themselves because that is what they are,
+  not because nothing reduced them, and `ch01/02-string.metta` is one line
+  whose whole subject is what may appear inside a string. A symbol or a call
+  that answers itself is still refused, because that is a term nothing
+  rewrote.
+
 - An equation whose body mentions `&self` came back addressing PETTAGRAPHER's
   space. `&self` is a space HANDLE whose name is the space it is rendered in,
   not a symbol, so an answer built in the matcher's own space carries a fixed
@@ -20,6 +44,17 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   pettagrapher's own declaration in the drawing.
 
 ### Added
+
+- Every head the ENGINE knows is classified by asking it. pettagrapher kept
+  its own list of MeTTa head names, and 41 of the engine's 59 special forms
+  were not on it: `superpose`, `eval`, `chain`, `catch`, `forall`, `test`,
+  `add-atom`, `take` and `map-atom` among them were drawn as plain grey
+  symbols. `lib_reflect` answers the real surface in one query per runtime,
+  into pettagrapher's own space. The curated sets stay in front because they
+  are finer than the engine's -- `collapse` is drawn as the join it is and
+  `hyperpose` as the parallel it is, where the engine says only that both are
+  special forms -- and over the whole surface they disagree on four names, in
+  all four of which the curated answer is the better picture.
 
 - The MATCH a step is read from is now the ENGINE's own. `pettagrapher.analysis`
   asks minimal MeTTa's `unify-mod` which of a head's stored equations apply to
