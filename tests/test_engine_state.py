@@ -6,7 +6,9 @@ Guarantees: translating a call before the rolled-back channels touch it costs
 the program nothing and executes nothing; a call the engine refuses to plan
 whole has its subterms planned instead; a specialization the engine mints
 while the program runs is named by the engine and kept out of the field, while
-every equation the program itself wrote stays in it.
+every equation the program itself wrote stays in it; and a program that came
+from a file resolves its own relative imports against that file's directory,
+which is put back when the program is done.
 [tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/test_engine_state.py -q; commit=WORKTREE]
 """
 
@@ -15,6 +17,7 @@ from __future__ import annotations
 from metta import S, parse
 
 from pettagrapher import analysis
+from pettagrapher.analysis import relative_to
 from pettagrapher.anim import _engine_written, _field, program_reduction
 from pettagrapher.reduction import _translated, isolated
 
@@ -124,3 +127,55 @@ def test_a_specializing_program_still_draws_its_own_reduction(metta):
     assert not any(
         "_Spec_" in str(head) for frame in frames for head in frame.frontier
     ), "a generated name should not reach the drawing"
+
+
+def test_a_program_without_a_file_keeps_the_engine_default(metta):
+    """Source text has no directory, and saying so is not the same as lying."""
+    with isolated(metta) as space:
+        held = space.digest()
+        with relative_to(space, None):
+            pass
+        assert space.digest() == held
+
+
+def test_a_relative_import_resolves_against_the_program_s_own_directory(
+    metta, tmp_path
+):
+    """The whole point: a program that imports its neighbour finds it."""
+    (tmp_path / "neighbour.metta").write_text("(= (borrowed) 7)\n", encoding="utf-8")
+    program = tmp_path / "main.metta"
+    program.write_text("!(import! &self neighbour)\n!(borrowed)\n", encoding="utf-8")
+    source = program.read_text(encoding="utf-8")
+
+    with isolated(metta) as space, space.capture():
+        try:
+            program_reduction(space, source)
+            reached = True
+        except ValueError:
+            reached = False
+    assert not reached, "a relative import should not resolve without its directory"
+
+    with isolated(metta) as space, space.capture(), relative_to(space, tmp_path):
+        frames, _queries, _skipped, _boundary = program_reduction(space, source)
+    assert frames
+
+
+def test_the_base_is_put_back_when_the_program_is_done(metta, tmp_path):
+    """A base pushed for one program must not decide the next one's imports.
+
+    A SECOND module, because an import the engine has already performed is
+    served from its own marker and never resolves a path again.
+    """
+    (tmp_path / "first.metta").write_text("(= (one) 1)\n", encoding="utf-8")
+    (tmp_path / "second.metta").write_text("(= (two) 2)\n", encoding="utf-8")
+
+    with isolated(metta) as space, space.capture():
+        with relative_to(space, tmp_path):
+            program_reduction(space, "!(import! &self first)\n!(one)\n")
+        try:
+            program_reduction(space, "!(import! &self second)\n!(two)\n")
+            still_resolving = True
+        except ValueError:
+            still_resolving = False
+
+    assert not still_resolving, "the base outlived the program it was pushed for"

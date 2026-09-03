@@ -36,6 +36,8 @@ Open Obligations:
 from __future__ import annotations
 
 import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -74,6 +76,10 @@ _SOURCE = Path(__file__).with_name("analysis.metta")
 _GENERATED = "pettagrapher_generated"
 #: The engine's own reader token classes, asked for through the same file.
 _TOKENS = "pettagrapher_reader_tokens"
+#: The relative-path base an `import!` resolves against, pushed and popped
+#: around a program that came from a file.
+_PUSH_DIR = "pettagrapher_push_working_dir"
+_POP_DIR = "pettagrapher_pop_working_dir"
 _GENERATED_SOURCE = Path(__file__).with_name("analysis.pl")
 
 _ANALYSIS_LOCK = threading.Lock()
@@ -239,7 +245,7 @@ def _register(space: Space) -> Space:
             # the engine identifies a source by the hash of its content, so
             # registering the same file twice loads it once.
             analysis.register_prolog(
-                path=_GENERATED_SOURCE, names=[_GENERATED, _TOKENS]
+                path=_GENERATED_SOURCE, names=[_GENERATED, _TOKENS, _PUSH_DIR, _POP_DIR]
             )
             # The analysis itself, in MeTTa. Loaded only when it is not
             # already there: registration is a process-level claim that
@@ -263,6 +269,44 @@ def _register(space: Space) -> Space:
             ) from error
         _ANALYSIS_SPACES[key] = analysis
         return analysis
+
+
+@contextmanager
+def relative_to(space: Space, directory: Path | str | None) -> Iterator[None]:
+    """Resolve the program's own relative imports against ITS directory.
+
+    A program reaches pettagrapher as source text, and text has no directory,
+    so `!(import! &self 03-fibsmart)` resolved against wherever the renderer
+    was started and refused. Four of PeTTa's 238 example programs refuse for
+    that reason alone and all four run with the base set.
+
+    `None` is a program with no file behind it -- what the editor holds -- and
+    the engine's own default, the process directory, is then the right answer
+    and is left alone.
+    """
+    if directory is None:
+        yield
+        return
+    try:
+        _register(space)
+        space.eval(Expression((S[_PUSH_DIR], G(str(directory)))))
+    except (ResourceLimitError, Interrupted):
+        raise
+    except (MatcherUnavailable, EngineError, MettaError, ValueError, TypeError):
+        # The base could not be set, so relative imports resolve where they
+        # resolved before this existed. That costs those imports and nothing
+        # else, and the import's own refusal is what reports it.
+        yield
+        return
+    try:
+        yield
+    finally:
+        try:
+            space.eval(Expression((S[_POP_DIR],)))
+        except (ResourceLimitError, Interrupted):
+            raise
+        except (EngineError, MettaError, ValueError, TypeError):
+            pass
 
 
 def reader_tokens(space: Space) -> tuple[tuple[str, str], ...]:

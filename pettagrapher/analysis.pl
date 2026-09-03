@@ -59,3 +59,34 @@ pettagrapher_reader_tokens(Rows) :-
     ->  sort(Found, Rows)
     ;   Rows = []
     ).
+
+% The relative-path base an `import!` resolves against, so a program that came
+% from a FILE can import its neighbours. A program handed to pettagrapher as
+% source text has no directory of its own, and the engine then falls back to
+% the process's, which is wherever the editor or the renderer was started:
+% four of the corpus's programs refused on their own imports for that reason
+% alone, `04-fibsmartimport.metta` on `!(import! &self 03-fibsmart)` among
+% them.
+%
+% `working_dir/1` is exported for exactly this. The engine's own export list
+% calls it "the relative-path base a parity driver asserts from outside"
+% [source: PeTTa engine/filereader.pl:238-242], and a tool drawing a file is
+% one. `asserta` and a matching `retract` are how the engine's own
+% `push_working_dir/1` and `pop_working_dir/0` nest, so pushing a second base
+% inside the first and popping it restores the first.
+%
+% The directory crosses as a string and `working_dir/1` holds an atom, which
+% `import!` compares as an atom, so it is converted rather than stored as it
+% arrives.
+pettagrapher_push_working_dir(Directory, true) :-
+    (   atom(Directory)
+    ->  Dir = Directory
+    ;   atom_string(Dir, Directory)
+    ),
+    asserta(filereader:working_dir(Dir)).
+
+pettagrapher_pop_working_dir(true) :-
+    (   retract(filereader:working_dir(_))
+    ->  true
+    ;   true
+    ).

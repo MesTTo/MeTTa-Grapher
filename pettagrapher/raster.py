@@ -47,6 +47,7 @@ from .anim import (
     program_reduction,
     reduction_graph_frames,
 )
+from .analysis import relative_to
 from .blocks import (
     FONT,
     SITE_SETTINGS,
@@ -146,8 +147,9 @@ def _reduction_frames(
     base: Space | None,
     settings_space: str,
     overrides: dict[str, Any],
+    source_directory: str | Path | None = None,
 ) -> tuple[list[ReductionFrame], bool, GrapherSettings]:
-    with _scratch(base) as scratch:
+    with _scratch(base) as scratch, relative_to(scratch, source_directory):
 
         def resolved() -> GrapherSettings:
             return override_settings(
@@ -880,8 +882,15 @@ def reduction_svgs(
     min_scale: float | None = None,
     max_growth: float | None = None,
     settings_space: str = DEFAULT_SETTINGS_SPACE,
+    source_directory: str | Path | None = None,
 ) -> tuple[list[str], list[int], int, int, bool]:
-    """Return frames using explicit options, then MeTTa equations, then defaults."""
+    """Return frames using explicit options, then MeTTa equations, then defaults.
+
+    ``source_directory`` is where the program came from, and it is what its own
+    relative imports resolve against. Source text has no directory, so without
+    it `!(import! &self 03-fibsmart)` resolves against wherever the renderer
+    was started.
+    """
     value = _validate_input(input)
     if space is not None and not isinstance(space, Space):
         raise TypeError(f"space must be a metta Space, got {type(space).__name__}")
@@ -893,7 +902,8 @@ def reduction_svgs(
         value,
         space,
         settings_space,
-        {
+        source_directory=source_directory,
+        overrides={
             "gif_view": view,
             "width": width,
             "frames_per_step": frames_per_step,

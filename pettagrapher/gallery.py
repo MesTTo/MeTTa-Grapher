@@ -51,6 +51,7 @@ from metta import engine
 import pettagrapher as pg
 from pettagrapher.corpus import read
 from pettagrapher.anim import program_reduction
+from pettagrapher.analysis import relative_to
 
 source_path, page_path, report_path = sys.argv[1], sys.argv[2], sys.argv[3]
 max_steps = int(sys.argv[4])
@@ -78,7 +79,9 @@ query = example.heads[-1]
 # loads everything before the head and answers the claim the head makes.
 try:
     m = engine().self
-    with m.copy() as scratch:
+    # Against the example's OWN directory, so a program that imports its
+    # neighbour finds it: source text carries no directory of its own.
+    with m.copy() as scratch, relative_to(scratch, example.path.parent):
         frames, _queries, skipped, boundary = program_reduction(
             scratch, example.source, max_steps=max_steps
         )

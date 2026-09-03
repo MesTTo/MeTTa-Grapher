@@ -41,7 +41,8 @@ from metta import Atom, Expression, Space, Symbol, Undefined, V
 from .anim import frames_payload, program_reduction
 from .canonical import canonical_atom
 from .completions import known_symbols
-from .corpus import by_slug, scan
+from .analysis import relative_to
+from .corpus import Example, by_slug, scan
 from .reduction import isolated
 from .editor import editor_page
 from .serialize import (
@@ -232,6 +233,7 @@ def _trace(
     *,
     settings: Callable[[], GrapherSettings],
     configuration: str,
+    source_directory: Path | None = None,
 ) -> dict[str, Any]:
     """Animate the program, or one of its calls when a head is named.
 
@@ -241,7 +243,7 @@ def _trace(
     this to that one call, which is what the corpus browser asks for; the rest
     of the program is drawn around it either way and holds still.
     """
-    with isolated(m) as scratch:
+    with isolated(m) as scratch, relative_to(scratch, source_directory):
         frames, queries, skipped, boundary = program_reduction(
             scratch,
             source,
@@ -317,24 +319,50 @@ def _source_request(value: Any) -> str:
     return source
 
 
-def _trace_request(value: Any) -> tuple[str, int | None]:
-    """A program to animate, and optionally WHICH of its heads.
+def _trace_request(value: Any) -> tuple[str, int | None, str | None]:
+    """A program to animate, optionally WHICH of its heads, and where it lives.
 
     A program holds as many heads as it has ``!`` lines, and PeTTa's own
     corpus averages seven of them. Naming the head is how a browser walks all
     of them; leaving it out keeps the editor's own meaning, which is the last.
+
+    The slug names the corpus program the buffer was opened from, and it is
+    there for one reason: a program's own relative imports resolve against ITS
+    directory, and the buffer that reaches this door is text. A buffer nobody
+    opened from the corpus has no directory and says so.
     """
     if not isinstance(value, Mapping):
         raise TypeError("request JSON must be an object")
-    if not set(value) <= {"source", "head"} or "source" not in value:
-        raise ValueError("trace requests require a source field and an optional head")
+    if not set(value) <= {"source", "head", "slug"} or "source" not in value:
+        raise ValueError(
+            "trace requests require a source field and an optional head and slug"
+        )
     source = value["source"]
     if not isinstance(source, str):
         raise TypeError("request source must be a string")
     head = value.get("head")
     if head is not None and (isinstance(head, bool) or not isinstance(head, int)):
         raise TypeError("trace head must be an integer index or null")
-    return source, head
+    slug = value.get("slug")
+    if slug is not None and not isinstance(slug, str):
+        raise TypeError("trace slug must be a string or null")
+    return source, head, slug
+
+
+def _example_directory(corpus: list[Example], slug: str | None) -> Path | None:
+    """Where the corpus program a buffer was opened from lives.
+
+    The buffer may have been edited since; that does not move the file its
+    relative imports are written against. A slug no longer in the corpus, and
+    a buffer that was never opened from one, both answer None, which leaves
+    the engine's own default.
+    """
+    if not slug:
+        return None
+    try:
+        return by_slug(corpus, slug).path.parent
+    except (KeyError, LookupError, ValueError):
+        return None
 
 
 def _example_request(value: Any) -> str:
@@ -608,13 +636,14 @@ def serve(
         if operation == "evaluate":
             return _evaluate(m, _source_request(request), configuration_space)
         if operation == "trace":
-            source, head = _trace_request(request)
+            source, head, slug = _trace_request(request)
             return _trace(
                 m,
                 source,
                 head,
                 settings=current_settings,
                 configuration=configuration_space,
+                source_directory=_example_directory(corpus, slug),
             )
         if operation == "example":
             example = by_slug(corpus, _example_request(request))

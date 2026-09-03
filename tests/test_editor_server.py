@@ -396,6 +396,53 @@ def test_a_trace_animates_the_head_it_is_asked_for(metta, tmp_path):
         assert "head 9 is out of range" in error
 
 
+def test_a_served_example_imports_its_neighbours(metta, tmp_path):
+    """The slug says which file the buffer came from, and its imports need it.
+
+    A program reaches the server as TEXT, and text has no directory, so a
+    relative `import!` would otherwise resolve against wherever the server was
+    started. Four of PeTTa's own example programs refuse for exactly that.
+    """
+    (tmp_path / "neighbour.metta").write_text("(= (borrowed) 7)\n", encoding="utf-8")
+    program = tmp_path / "uses-neighbour.metta"
+    program.write_text("!(import! &self neighbour)\n!(borrowed)\n", encoding="utf-8")
+    source = program.read_text(encoding="utf-8")
+
+    name = "&pettagrapher_example_import_test"
+    with _directive_space(metta, name), pg.serve(
+        metta, source, configuration_space=name, examples=tmp_path
+    ) as server:
+        # Without the slug the import has nowhere to resolve against, every
+        # head of this program depends on it, and a program with no head left
+        # is a refusal rather than an empty drawing.
+        with pytest.raises(HTTPError) as refusal:
+            _post(server, "/api/trace", {"source": source})
+        reason = json.loads(refusal.value.read().decode("utf-8"))["error"]
+        refusal.value.close()
+        assert "import" in reason, reason
+
+        _status, with_slug = _post(
+            server, "/api/trace", {"source": source, "slug": "uses-neighbour.metta"}
+        )
+
+    assert with_slug["trace"]["frames"]
+    assert with_slug["query"] == "(import! &self neighbour), (borrowed)"
+
+
+def test_a_trace_slug_the_corpus_does_not_hold_is_not_an_error(metta):
+    """An unknown slug leaves the engine's own default, which is what a buffer
+    nobody opened from the corpus should get anyway."""
+    name = "&pettagrapher_unknown_slug_test"
+    source = "(= (pg-halve $x) (/ $x 2))\n!(pg-halve 8)\n"
+    with _directive_space(metta, name), pg.serve(
+        metta, source, configuration_space=name
+    ) as server:
+        _status, answer = _post(
+            server, "/api/trace", {"source": source, "slug": "no/such/program.metta"}
+        )
+    assert answer["query"] == "(pg-halve 8)"
+
+
 def test_an_earlier_line_that_raises_is_reported_rather_than_fatal(metta):
     """A whole chapter of PeTTa's corpus is about refusals, and a program whose
     third check deliberately fails is still a program whose last head is worth

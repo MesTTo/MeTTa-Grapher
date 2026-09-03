@@ -139,6 +139,10 @@ def main(argv: list[str] | None = None) -> int:
                 arguments.output = str(source_path.with_suffix(".gif"))
         options = {
             "space": engine().self,
+            # What the program's own relative imports resolve against. Reading
+            # from stdin there is no file and no directory, and the engine's
+            # own default -- the process directory -- is then the right answer.
+            "source_directory": None if arguments.source == "-" else source_path.parent,
             "view": arguments.view,
             "max_frames": arguments.max_frames,
             "max_steps": arguments.max_steps,

@@ -135,3 +135,40 @@ Decided: read the classes from `metta_reader_token_class/3`, which llms.txt
 names in the service list, through the same `analysis.pl`. It answers the four
 shipped rows and anything a program added with `register-token!`. Disagreements
 over the same 8,624 tokens: 0.
+
+## 2026-09-03, fourth thread: where a program's imports point
+
+Four corpus programs refused outright on their own `!(import! &self ...)`, and
+six more lose a head to it, ten head-losses in all
+[ai-tmp/probe_skip_reasons.py]. Some of those name a path written against the
+repository root (`./examples/ch07-.../02-fib.metta`) rather than the file's own
+directory, so they are a different case and are not expected to move. The cause is that pettagrapher is
+handed SOURCE TEXT, and text has no directory, so the engine falls back to the
+process's.
+
+Tried: `os.chdir(path.parent)` -> works, all four run. Rejected: the editor
+server is an HTTP server and the process directory is one piece of state shared
+by everything in it, including Python's own file handling. Revisit never; the
+next line is better.
+
+Decided: assert `filereader:working_dir/1` around the run. The engine exports
+it and its own export list says what for -- "the relative-path base a parity
+driver asserts from outside" [engine/filereader.pl:238-242] -- and a tool that
+draws a file is such a driver. `asserta` with a matching `retract` is how the
+engine's own `push_working_dir/1` and `pop_working_dir/0` nest.
+
+All four draw: 306, 5, 11 and 10 frames.
+
+The three callers that know a path pass it: the GIF renderer through
+`reduction_svgs(source_directory=)`, the gallery from the example it is
+rendering, and the editor server from the slug the client now sends with its
+trace request. A buffer nobody opened from the corpus sends no slug and keeps
+the engine's default, which is the right answer for text that has no file.
+
+Not a race: the server runs its engine on `m.pool(workers=1)` and every request
+is submitted to it, so the push and its pop cannot interleave with another
+request's.
+
+Open: PeTTa publishes `current_working_dir/1` for READING the base and nothing
+for setting it. Asserting the exported dynamic is what the CLI does, but a
+host-facing door would be better.

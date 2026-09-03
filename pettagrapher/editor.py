@@ -2150,8 +2150,11 @@ async function play() {
     if (state.trace !== null) { toggleTracePlayback(); return; }
     if (payload.apiBase !== null) {
       inform("Running on the local PeTTa engine");
+      // The open example's slug travels with the buffer so the server can
+      // resolve the program's own relative imports against the directory it
+      // came from. An unopened buffer is text with no directory.
       const response = await api("/api/trace",
-        { source: programSource(), head: state.headIndex });
+        { source: programSource(), head: state.headIndex, slug: examples.open ?? null });
       showTrace(response.trace);
       // Say what was animated. An assertion wrapper is unwrapped to the
       // computation it is about, so `!(test (fact 5) 120)` draws `(fact 5)`,

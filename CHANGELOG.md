@@ -7,6 +7,21 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A program that came from a file resolves its OWN relative imports. A program
+  reaches pettagrapher as source text, and text has no directory, so
+  `!(import! &self 03-fibsmart)` resolved against wherever the renderer was
+  started and refused. Four of PeTTa's 238 example programs refused outright
+  for that reason -- `ch07/04-fibsmartimport.metta`,
+  `ch11/03-python_import.metta`, `ch20/01-import_order_independence.metta` and
+  `ch20/02-import_relative_nested.metta` -- and they now draw 306, 5, 11 and 10
+  frames. Programs that render but lose a head to the same thing recover
+  those heads too.
+  The base is `working_dir/1`, which the engine exports for exactly this: its
+  own note calls it "the relative-path base a parity driver asserts from
+  outside". A program with no file behind it, which is what the editor holds
+  until an example is opened, keeps the engine's default. The editor sends the
+  open example's slug with its trace request so the server can resolve it.
+
 - The analysis leaves the engine able to RUN the program it just explained.
   Every channel runs inside a transaction that is rolled back, and a rollback
   takes the engine's translation of the call with it while leaving something
