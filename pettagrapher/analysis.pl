@@ -35,3 +35,27 @@ pettagrapher_generated(Names) :-
     ->  sort(Found, Names)
     ;   Names = []
     ).
+
+% The reader's own token classes, as full-token regular expressions paired with
+% what each builds. Shipped rows and rows a program registered with
+% `register-token!` come back together, so a program that teaches the reader a
+% literal has that literal coloured as the literal it is.
+%
+% pettagrapher kept its own number pattern instead, and it disagreed with the
+% engine on 13 of the corpus's 8,624 distinct tokens: `1.0e-9` and `1.0e-12`
+% are numbers the engine reads and pettagrapher drew as plain symbols, and
+% `42.` is a symbol the engine reads and pettagrapher drew as a number
+% [measured 2026-09-03, ai-tmp/probe_token_drift.py].
+%
+% [source: PeTTa engine/parser.pl:275-278, the shipped rows; llms.txt names
+% metta_reader_token_class/3 in the service list, which is the surface an
+% extension may call].
+pettagrapher_reader_tokens(Rows) :-
+    (   catch(findall([Pattern, Constructor],
+                      metta_reader_token_class(Pattern, Constructor, _Origin),
+                      Found),
+              _,
+              fail)
+    ->  sort(Found, Rows)
+    ;   Rows = []
+    ).

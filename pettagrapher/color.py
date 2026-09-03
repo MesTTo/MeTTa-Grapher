@@ -1,8 +1,10 @@
 """Purpose: classify MeTTa graph nodes, apply the exact GitHub-dark
 MeTTaLingo palette and math glyphs, and blend colors in OKLab.
 Guarantees: retained PeTTa atoms determine grounded, variable, and symbol
-roles; one role-style table supplies fill, text, border, opacity, and shape to
-static, editable, animated, and raster renderers.
+roles; what a bare TOKEN is comes from the engine's own reader classes rather
+than a pattern kept here, so a literal is drawn as whatever the reader that
+read it builds; one role-style table supplies fill, text, border, opacity, and
+shape to static, editable, animated, and raster renderers.
 [tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=ddf32421b12b353b375265742044d656a455031f]
 Open Obligations:
   To Do: None
@@ -14,6 +16,7 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from numbers import Number
 from typing import Any, Literal
@@ -154,7 +157,20 @@ PARALLEL = frozenset(("hyperpose", "par-map", "par-filter", "par-forall", "par-a
 JOIN = frozenset(("collapse",))
 ASYNC = frozenset(("spawn", "after", "await", "cancel", "settled?", "channel", "send", "recv", "pool", "submit"))
 BOOLEANS = frozenset(("True", "False"))
-_NUMERIC = re.compile(r"^[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)$")
+#: What the engine's own READER calls a literal, as (compiled pattern, role),
+#: filled once per runtime by `learn_tokens` and empty until something asks.
+#: pettagrapher kept its own number pattern and it was wrong in both
+#: directions: it read `1.0e-9` and `1.0e-12` as symbols where the engine reads
+#: numbers, and `42.` as a number where the engine reads a symbol, over 13 of
+#: the corpus's 8,624 distinct tokens [measured 2026-09-03,
+#: ai-tmp/probe_token_drift.py]. The engine's rows also carry whatever a
+#: program taught the reader with `register-token!`.
+_ENGINE_TOKENS: list[tuple[re.Pattern[str], NodeRole]] = []
+
+#: What each reader constructor is drawn as. A class pettagrapher has no
+#: colour for is left to fall through to the ordinary head lookup, because a
+#: literal a program invented is not a number and not a string.
+_TOKEN_ROLES: dict[str, NodeRole] = {"number": "number", "string": "string"}
 
 #: What the ENGINE calls each head it knows, filled once per runtime by
 #: `learn_heads` and empty until something asks. The sets above are a VISUAL
@@ -165,6 +181,25 @@ _NUMERIC = re.compile(r"^[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)$")
 #: `eval` and `catch` among them, which is the drift `lib_reflect` exists to
 #: end [measured 2026-09-03, ai-tmp/probe_role_drift.py].
 _ENGINE_ROLES: dict[str, NodeRole] = {}
+
+
+def learn_tokens(classes: Sequence[tuple[str, str]]) -> None:
+    """Take the engine's own reader classes for what a literal looks like.
+
+    A class is a FULL-TOKEN pattern, so it is matched whole. One the host's
+    regular expressions cannot compile is dropped rather than guessed at: the
+    token then reads as the symbol it would have read as anyway.
+    """
+    compiled: list[tuple[re.Pattern[str], NodeRole]] = []
+    for pattern, constructor in classes:
+        role = _TOKEN_ROLES.get(constructor)
+        if role is None:
+            continue
+        try:
+            compiled.append((re.compile(pattern), role))
+        except re.error:
+            continue
+    _ENGINE_TOKENS[:] = compiled
 
 
 def learn_heads(heads: dict[str, str]) -> None:
@@ -278,10 +313,9 @@ def role_of(name: str) -> NodeRole:
         return "spaceref"
     if name.startswith("@"):
         return "at"
-    if name.startswith('"'):
-        return "string"
-    if _NUMERIC.fullmatch(name):
-        return "number"
+    for pattern, role in _ENGINE_TOKENS:
+        if pattern.fullmatch(name):
+            return role
     if name in BOOLEANS:
         return "boolean"
     if name in OPERATORS:

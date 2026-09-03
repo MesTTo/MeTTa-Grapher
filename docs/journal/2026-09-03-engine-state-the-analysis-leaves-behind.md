@@ -120,3 +120,18 @@ four programs that hold the most).
 Open: that table is not on PeTTa's published service list, so this is the one
 place pettagrapher reaches past it. A published reflection over generated
 names would replace it.
+
+## 2026-09-03, third thread: what a token IS
+
+`color.role_of` kept its own regular expression for "is this text a number".
+
+Measured: over the 8,624 distinct tokens in the corpus, it disagreed with the
+engine's reader on 13, in both directions. `1.0e-9` and `1.0e-12` are numbers
+the engine reads and pettagrapher drew as plain symbols; `42.`, `3.`, `0.` and
+seven more are symbols the engine reads and pettagrapher drew as numbers
+[ai-tmp/probe_token_drift.py].
+
+Decided: read the classes from `metta_reader_token_class/3`, which llms.txt
+names in the service list, through the same `analysis.pl`. It answers the four
+shipped rows and anything a program added with `register-token!`. Disagreements
+over the same 8,624 tokens: 0.

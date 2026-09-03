@@ -72,6 +72,8 @@ _SOURCE = Path(__file__).with_name("analysis.metta")
 #: The engine's generated-function table, asked for through the Prolog beside
 #: this file. `analysis.pl` says why it is Prolog and not MeTTa.
 _GENERATED = "pettagrapher_generated"
+#: The engine's own reader token classes, asked for through the same file.
+_TOKENS = "pettagrapher_reader_tokens"
 _GENERATED_SOURCE = Path(__file__).with_name("analysis.pl")
 
 _ANALYSIS_LOCK = threading.Lock()
@@ -211,6 +213,7 @@ def prepare(space: Space) -> None:
     """
     _register(space)
     color.learn_heads(engine_heads(space))
+    color.learn_tokens(reader_tokens(space))
 
 
 def _register(space: Space) -> Space:
@@ -236,7 +239,7 @@ def _register(space: Space) -> Space:
             # the engine identifies a source by the hash of its content, so
             # registering the same file twice loads it once.
             analysis.register_prolog(
-                path=_GENERATED_SOURCE, names=[_GENERATED]
+                path=_GENERATED_SOURCE, names=[_GENERATED, _TOKENS]
             )
             # The analysis itself, in MeTTa. Loaded only when it is not
             # already there: registration is a process-level claim that
@@ -260,6 +263,44 @@ def _register(space: Space) -> Space:
             ) from error
         _ANALYSIS_SPACES[key] = analysis
         return analysis
+
+
+def reader_tokens(space: Space) -> tuple[tuple[str, str], ...]:
+    """What the engine's READER calls a literal, as (pattern, constructor).
+
+    A token class is a full-token regular expression, and the shipped number
+    and string rows are declared in the same registry a program writes to with
+    `register-token!`, so asking answers for both. Keeping a copy of the number
+    pattern here instead disagreed with the engine on 13 of the corpus's 8,624
+    distinct tokens, in both directions: `1.0e-9` is a number the engine reads
+    and pettagrapher drew as a symbol, `42.` a symbol the engine reads and
+    pettagrapher drew as a number [measured 2026-09-03,
+    ai-tmp/probe_token_drift.py].
+    """
+    analysis = _register(space)
+    try:
+        answers = analysis.eval(f"({_TOKENS})")
+    except (ResourceLimitError, Interrupted):
+        raise
+    except (EngineError, MettaError, ValueError, TypeError) as error:
+        raise MatcherUnavailable(
+            f"pettagrapher reads what a literal looks like from the engine's "
+            f"own reader classes, and this runtime could not answer it: "
+            f"{type(error).__name__}: {error}"
+        ) from error
+    if not answers or not isinstance(answers[0], Expression):
+        return ()
+    rows: list[tuple[str, str]] = []
+    for row in answers[0].children:
+        if not isinstance(row, Expression) or len(row.children) != 2:
+            continue
+        pattern, constructor = (str(part) for part in row.children)
+        # A custom class arrives as the STRING a program registered, quotes
+        # and all; a shipped one is a bare symbol.
+        if len(pattern) > 1 and pattern[0] == pattern[-1] == '"':
+            pattern = pattern[1:-1]
+        rows.append((pattern, constructor))
+    return tuple(rows)
 
 
 def generated(space: Space) -> frozenset[str]:

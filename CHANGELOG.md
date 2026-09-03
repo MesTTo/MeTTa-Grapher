@@ -40,6 +40,15 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the function it specializes. 19 of the corpus's 238 programs hold them; the
   frame counts do not move.
 
+- What a bare token IS comes from the engine's own reader classes. The number
+  pattern kept here disagreed with the reader on 13 of the corpus's 8,624
+  distinct tokens, in both directions: `1.0e-9` and `1.0e-12` are numbers the
+  engine reads and were drawn as plain symbols, and `42.`, `3.` and eight more
+  are symbols the engine reads and were drawn as numbers. The classes are now
+  read from `metta_reader_token_class/3`, which also answers with whatever a
+  program taught the reader through `register-token!`. Disagreements over the
+  same 8,624 tokens: 0.
+
 - A term deeper than about a thousand no longer loses the whole drawing.
   Eight walks recursed per level -- the graph builder, the tidy-tree layout,
   `path_keys`, `composed_text`, `find_heads`, the subtree fingerprint and
