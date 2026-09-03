@@ -26,6 +26,7 @@ from metta import Atom
 
 from .canonical import canonical_atom
 from .layout import shorten
+from .shapes import points_attr, sample_shape
 from .color import (
     TokenSurface,
     atom_role,
@@ -39,6 +40,10 @@ from .color import (
 #: unification is positional, so the variable at path `p` in an equation's head
 #: took the value at path `p` in the call, whatever that value is spelled.
 Binding = tuple[str, Atom, tuple[int, ...]]
+
+#: How finely a travelling token's outline is sampled. The same count the
+#: frame renderers sample a node at, so a handoff morphs point for point.
+_TOKEN_POINTS = 40
 BindingSet = tuple[Binding, ...]
 
 
@@ -67,6 +72,15 @@ class SubstitutionMotion:
     arrow_max_length: float = 8.5
     arrow_width_ratio: float = 0.52
     arrow_reveal_start: float = 0.72
+    #: How strongly the hop a value ALREADY made is drawn beside the hop it is
+    #: making now. History, so it is dimmer than the live route and is drawn
+    #: whole rather than running: what it says is where the value came in
+    #: from, not that anything is happening there again.
+    trail_opacity: float = 0.42
+    #: How strongly the value is drawn where it stood before this frame. The
+    #: hop's own origin has to be ON SCREEN, because an arrow reaching in from
+    #: a point holding nothing reads as coming from nowhere.
+    trail_ghost_opacity: float = 0.3
     enter_fraction: float = 0.5
     exit_fraction: float = 1 / 3
     path_samples: int = 12
@@ -102,6 +116,8 @@ class SubstitutionMotion:
             "source_opacity",
             "arrow_reveal_start",
             "target_glow_start",
+            "trail_opacity",
+            "trail_ghost_opacity",
         ):
             value = getattr(self, name)
             if (
@@ -123,6 +139,8 @@ class SubstitutionMotion:
             "source_opacity",
             "source_anchor_ratio",
             "materialize_scale_start",
+            "trail_opacity",
+            "trail_ghost_opacity",
         ):
             if not 0 <= getattr(self, name) <= 1:
                 raise ValueError(f"{name} must be from 0 through 1")
@@ -171,6 +189,8 @@ class SubstitutionMotion:
             "arrowMaxLength": self.arrow_max_length,
             "arrowWidthRatio": self.arrow_width_ratio,
             "arrowRevealStart": self.arrow_reveal_start,
+            "trailOpacity": self.trail_opacity,
+            "trailGhostOpacity": self.trail_ghost_opacity,
             "enterFraction": self.enter_fraction,
             "exitFraction": self.exit_fraction,
             "pathSamples": self.path_samples,
@@ -188,6 +208,32 @@ def require_substitution_motion(value: Any) -> SubstitutionMotion:
             f"{type(value).__name__}"
         )
     return value
+
+
+@dataclass(frozen=True)
+class TrailHop:
+    """Where a value stood before the rewrite that put it where it is now.
+
+    A binding is not always the first thing that happened to its value. An
+    equation's body can leave a value standing inside the next call, and the
+    step after takes it from there, so two frames apart the same value moves
+    twice. Drawing only the second move says the value appeared where it was
+    found; drawing this hop beside it says it was carried, which is what a
+    propagation is.
+
+    The point is a position in the frame the earlier hop was DRAWN in, and it
+    is only carried here so that the value can be drawn there again, faded.
+    The repo retired reading an origin out of an earlier frame precisely
+    because the node had moved on by the time the arrow was drawn; a ghost is
+    that origin put back rather than pointed at.
+    """
+
+    x: float
+    y: float
+    value: str
+    role: str
+    width: float
+    scale: float
 
 
 @dataclass(frozen=True)
@@ -212,8 +258,15 @@ class SubstitutionPlacement:
     source_key: str = ""
     phase: str = "transfer"
     text_color: str = semantic_glyph_color("symbol")
+    #: The value's own semantic role, which is the shape it wears while it
+    #: travels. A token drawn as one shape for every value made a `+` cross the
+    #: picture as a pill and land back in the diamond it left.
+    role: str = "symbol"
     #: How large the trees this value is moving between are drawn.
     scale: float = 1.0
+    #: The hops this value already made to reach the node it is leaving, most
+    #: recent last. Empty for a value that was where it was found.
+    trail: tuple[TrailHop, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -227,6 +280,7 @@ class _TokenVisual:
     width: float
     opacity: float
     text_color: str
+    role: str = "symbol"
     scale: float = 1.0
 
 
@@ -324,6 +378,10 @@ def geometry_records(
                 records.append(
                     {
                         **binding,
+                        # The cell the value came OUT of, which is what says
+                        # two bindings in different frames are about the same
+                        # call rather than about two heads that share a name.
+                        "cell": origin_cell,
                         "originX": origin_x,
                         "originY": origin_y,
                         "targetX": target_x,
@@ -451,6 +509,18 @@ def interpolate_substitutions(
                 text_color=str(
                     record.get("textColor", semantic_glyph_color("symbol"))
                 ),
+                role=str(record.get("role", "symbol")),
+                trail=tuple(
+                    TrailHop(
+                        float(hop["x"]),
+                        float(hop["y"]),
+                        str(hop["value"]),
+                        str(hop.get("role", "symbol")),
+                        float(hop.get("width", 28.0)),
+                        float(hop.get("scale", 1.0)) or 1.0,
+                    )
+                    for hop in record.get("trail", ())
+                ),
             )
         )
     return tuple(placements)
@@ -512,6 +582,7 @@ def _fanout_tokens(
                     width=token_width,
                     opacity=shared_opacity,
                     text_color=items[0].text_color,
+                    role=items[0].role,
                     scale=items[0].scale,
                 )
             )
@@ -532,6 +603,35 @@ def _fanout_tokens(
     return tuple(output)
 
 
+def token_opacity_of(placement: SubstitutionPlacement) -> float:
+    """How strongly one travelling value is drawn."""
+    return (
+        placement.opacity
+        if placement.token_opacity is None
+        else placement.token_opacity
+    )
+
+
+def trail_arc(
+    hop: TrailHop, to_x: float, to_y: float, bend: float
+) -> tuple[float, float, float]:
+    """The control point of one already-made hop, and its length.
+
+    Bent AGAINST the live route, so the two arcs read as one path that changes
+    direction rather than two parallel strokes: the value came in along the
+    first and leaves along the second, which is the bounce the pair is drawn
+    to show.
+    """
+    dx = to_x - hop.x
+    dy = to_y - hop.y
+    distance = max(1.0, math.hypot(dx, dy))
+    return (
+        (hop.x + to_x) / 2 - (-dy / distance) * bend,
+        (hop.y + to_y) / 2 - (dx / distance) * bend,
+        distance,
+    )
+
+
 def substitution_overlay_svg(
     placements: tuple[SubstitutionPlacement, ...],
     *,
@@ -544,6 +644,7 @@ def substitution_overlay_svg(
     if not placements:
         return ""
     output = ['<g class="mg-substitutions" aria-label="substitution motion">']
+    ghost_visuals: list[_TokenVisual] = []
     token_visuals: list[_TokenVisual] = []
     token_groups: list[tuple[str, float, float, str]] = []
     for placement in placements:
@@ -647,6 +748,37 @@ def substitution_overlay_svg(
             ),
         )
         output.append("<g>")
+        # The hops before this one, drawn first so the live route sits over
+        # them. Each is complete rather than running: it happened in an
+        # earlier frame and is here to say where the value came in from.
+        trail_opacity = route_opacity * motion.trail_opacity
+        for hop in placement.trail:
+            hop_control_x, hop_control_y, hop_distance = trail_arc(
+                hop, placement.origin_x, placement.origin_y, placement.bend
+            )
+            if hop_distance <= overlap_limit or trail_opacity <= 0.02:
+                continue
+            output.append(
+                f'<path class="mg-sub-trail" d="M {hop.x:.3f} {hop.y:.3f} Q '
+                f'{hop_control_x:.3f} {hop_control_y:.3f} '
+                f'{placement.origin_x:.3f} {placement.origin_y:.3f}" fill="none" '
+                f'stroke="#f2cc60" stroke-width="{motion.stroke_width:.3f}" '
+                f'stroke-linecap="round" stroke-dasharray="3 2.5" '
+                f'opacity="{trail_opacity:.3f}"/>'
+            )
+            ghost_visuals.append(
+                _TokenVisual(
+                    value=hop.value,
+                    fill=placement.fill,
+                    x=hop.x,
+                    y=hop.y,
+                    width=hop.scale * max(28.0, len(hop.value) * font_size * 0.62 + 14),
+                    opacity=token_opacity_of(placement) * motion.trail_ghost_opacity,
+                    text_color=placement.text_color,
+                    role=hop.role,
+                    scale=hop.scale,
+                )
+            )
         if distance > overlap_limit and route_opacity > 0.02:
             output.append(
                 f'<path class="mg-sub-arrow" d="M {start_x:.3f} {start_y:.3f} Q '
@@ -661,11 +793,6 @@ def substitution_overlay_svg(
                 f'{head_base_y - head_perpendicular_y:.3f}" fill="#f2cc60" '
                 f'opacity="{arrowhead_opacity:.3f}"/>'
             )
-        token_opacity = (
-            placement.opacity
-            if placement.token_opacity is None
-            else placement.token_opacity
-        )
         token_visuals.append(
             _TokenVisual(
                 value=placement.value,
@@ -673,8 +800,9 @@ def substitution_overlay_svg(
                 x=x,
                 y=y,
                 width=width,
-                opacity=token_opacity,
+                opacity=token_opacity_of(placement),
                 text_color=placement.text_color,
+                role=placement.role,
                 scale=placement.scale,
             )
         )
@@ -687,13 +815,13 @@ def substitution_overlay_svg(
             )
         )
         output.append("</g>")
-    for token in _fanout_tokens(token_visuals, token_groups, motion):
+    for token in (*ghost_visuals, *_fanout_tokens(token_visuals, token_groups, motion)):
         output.append(
             f'<g class="mg-sub-token" transform="translate({token.x:.3f} {token.y:.3f})" '
             f'opacity="{token.opacity:.3f}">'
-            f'<rect x="{-token.width / 2:.3f}" y="{-11 * token.scale:.3f}" '
-            f'width="{token.width:.3f}" height="{22 * token.scale:.3f}" '
-            f'rx="{11 * token.scale:.3f}" fill="{html.escape(token.fill, quote=True)}" '
+            f'<polygon points="'
+            f"{points_attr(sample_shape(token.role, token.width, _TOKEN_POINTS, token.scale))}\" "
+            f'fill="{html.escape(token.fill, quote=True)}" '
             'stroke="#d29922" stroke-width="0.8"/>'
             f'<text x="0" y="0" font-size="{font_size * token.scale:.3f}" '
             f'fill="{html.escape(token.text_color, quote=True)}" '
@@ -733,6 +861,15 @@ function interpolateSubstitutions(first, second, amount, motion, morphSource) {
     else{progress=0;op=0;tokenOp=Math.max(0,1-amount);targetOp=0;}
     if(Math.max(op,tokenOp,targetOp)>0.02)output.push({...item,progress,op,tokenOp,targetOp});}
   return output;
+}
+
+// The control point of one already-made hop, and its length. The same
+// arithmetic as substitution.trail_arc: bent AGAINST the live route, so the
+// two arcs read as one path that changes direction rather than two parallel
+// strokes.
+function trailArc(hop, toX, toY, bend) {
+  const dx=toX-hop.x,dy=toY-hop.y,distance=Math.max(1,Math.hypot(dx,dy));
+  return [(hop.x+toX)/2+(dy/distance)*bend,(hop.y+toY)/2-(dx/distance)*bend,distance];
 }
 
 // Copies of one value keep ONE token until their routes have visibly fanned

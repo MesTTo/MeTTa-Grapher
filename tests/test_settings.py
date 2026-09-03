@@ -146,6 +146,8 @@ def test_every_documented_equation_maps_to_the_typed_policy(metta):
             (= (setting substitution arrow-max-length) 11)
             (= (setting substitution arrow-width-ratio) 0.6)
             (= (setting substitution arrow-reveal-start) 0.8)
+            (= (setting substitution trail-opacity) 0.5)
+            (= (setting substitution trail-ghost-opacity) 0.25)
             (= (setting substitution enter-fraction) 0.4)
             (= (setting substitution exit-fraction) 0.25)
             (= (setting substitution path-samples) 16)
@@ -206,6 +208,8 @@ def test_every_documented_equation_maps_to_the_typed_policy(metta):
             "arrowMaxLength": 11.0,
             "arrowWidthRatio": 0.6,
             "arrowRevealStart": 0.8,
+            "trailOpacity": 0.5,
+            "trailGhostOpacity": 0.25,
             "enterFraction": 0.4,
             "exitFraction": 0.25,
             "pathSamples": 16,

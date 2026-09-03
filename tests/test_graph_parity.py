@@ -449,6 +449,13 @@ def test_emergence_matches_between_python_and_the_player():
         ], amount
 
 
+def _role_styles() -> dict[str, dict[str, str]]:
+    """The role shape table the page hands its own renderer."""
+    from pettagrapher.color import ROLE_STYLES
+
+    return {name: {"shape": style.shape} for name, style in ROLE_STYLES.items()}
+
+
 def test_a_binding_handoff_matches_between_python_and_the_player():
     """The moment a value leaves the term it was read from, drawn twice.
 
@@ -465,7 +472,16 @@ def test_a_binding_handoff_matches_between_python_and_the_player():
     from pettagrapher.frames import _source_handoff
 
     lifted = _lift_player_functions(
-        _TRACE_SCRIPT, ("lerp", "tokenPoints", "roundedRect", "raycast", "sourceHandoffPlacement")
+        _TRACE_SCRIPT,
+        (
+            "lerp",
+            "tokenPoints",
+            "shapePolygon",
+            "roundedRect",
+            "ellipse",
+            "raycast",
+            "sourceHandoffPlacement",
+        ),
     )
     slot = {
         "key": "k",
@@ -497,6 +513,9 @@ def test_a_binding_handoff_matches_between_python_and_the_player():
             "const SHAPE_N = 40;",
             "const CORNER_SEG = 6;",
             "const roleTextColor = () => \"#e6edf3\";",
+            # `shapePolygon` reads the role table off the payload, which is the
+            # page's, so the harness supplies the same table this lane reads.
+            f"const payload = {json.dumps({'roleStyles': _role_styles()})};",
             "const lerpColor = (a, b, t) => (t < 0.5 ? a : b);",
             *lifted,
             f"const slot = {json.dumps(slot)};",
@@ -1211,3 +1230,43 @@ def test_the_block_transition_matches_the_renderer_it_was_ported_from():
         ours.append(frame)
 
     assert ours == json.loads(ran.stdout)
+
+
+def test_a_propagation_hop_bends_the_same_way_in_both_renderers():
+    """The arc drawn for a hop a value already made, computed twice.
+
+    The hop bends AGAINST the live route so the pair reads as one path
+    changing direction. Both browser scripts are built from one spelling of
+    that arithmetic and the SVG renderer holds its own, so this is what keeps
+    the GIF and the page drawing the same bounce.
+    """
+    import json
+    import subprocess
+
+    from pettagrapher.substitution import SUBSTITUTION_SCRIPT, TrailHop, trail_arc
+
+    cases = [
+        {"hop": [10.0, 20.0], "to": [100.0, 60.0], "bend": 12.0},
+        {"hop": [-40.5, 8.25], "to": [-40.5, 8.25], "bend": 6.0},
+        {"hop": [300.0, 12.0], "to": [12.0, 300.0], "bend": -18.5},
+        {"hop": [0.0, 0.0], "to": [0.0, 90.0], "bend": 4.0},
+    ]
+    driver = "\n".join(
+        [
+            *_lift_player_functions(SUBSTITUTION_SCRIPT, ("trailArc",)),
+            f"const cases = {json.dumps(cases)};",
+            "console.log(JSON.stringify(cases.map((c) =>",
+            "  trailArc({x: c.hop[0], y: c.hop[1]}, c.to[0], c.to[1], c.bend))));",
+        ]
+    )
+    ran = subprocess.run(
+        ["node", "-e", driver], capture_output=True, text=True, check=False
+    )
+    assert ran.returncode == 0, ran.stderr
+
+    for answered, case in zip(json.loads(ran.stdout), cases):
+        hop = TrailHop(case["hop"][0], case["hop"][1], "x", "symbol", 30.0, 1.0)
+        expected = trail_arc(hop, case["to"][0], case["to"][1], case["bend"])
+        assert [round(value, 9) for value in answered] == [
+            round(value, 9) for value in expected
+        ], case

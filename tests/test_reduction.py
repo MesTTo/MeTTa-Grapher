@@ -219,6 +219,26 @@ def test_substitutions_are_branch_grouped_motion_metadata(metta):
                     "glyphColor": "#e6edf3",
                 },
             ],
+            # And where each value STANDS once the body has replaced the call.
+            # `(result $x $y)` puts both of them one position further along,
+            # which is what makes a binding taken from there a step later the
+            # same value carried on rather than a coincidence of spelling.
+            "carried": [
+                {
+                    "variable": "$a",
+                    "path": [1],
+                    "value": "alpha",
+                    "role": "symbol",
+                    "glyphColor": "#e6edf3",
+                },
+                {
+                    "variable": "$b",
+                    "path": [2],
+                    "value": "beta",
+                    "role": "symbol",
+                    "glyphColor": "#e6edf3",
+                },
+            ],
         }
     ]
     substitution_frame = next(

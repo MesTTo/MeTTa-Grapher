@@ -125,6 +125,34 @@ def test_reduction_page_embeds_substitution_motion_and_nested_reductions(metta):
                     "glyphColor": "#79c0ff",
                 }
             ],
+            # The 3 came from ONE place and goes to THREE: the body writes
+            # `$a` in the test, in the multiplication and inside the recursive
+            # call. Those are the positions a binding a step later can be
+            # shown continuing from, and they are read off the equation's own
+            # body rather than searched for by text.
+            "carried": [
+                {
+                    "variable": "$a",
+                    "path": [1, 1],
+                    "value": "3",
+                    "role": "number",
+                    "glyphColor": "#79c0ff",
+                },
+                {
+                    "variable": "$a",
+                    "path": [2, 1],
+                    "value": "3",
+                    "role": "number",
+                    "glyphColor": "#79c0ff",
+                },
+                {
+                    "variable": "$a",
+                    "path": [2, 2, 1, 1],
+                    "value": "3",
+                    "role": "number",
+                    "glyphColor": "#79c0ff",
+                },
+            ],
         }
     ]
     assert data["events"][3]["substitutions"] == []
@@ -196,3 +224,94 @@ def test_trace_json_cannot_close_its_script_element():
     page = _generated_page(atom)
     assert page.count("</script>") == 2
     assert _payload(page)["frontiers"][-1] == ['("</script><script>not-code</script>")']
+
+
+def test_a_branch_selection_keeps_the_arm_it_selected(metta):
+    """`(if C X Y) -> Y` is a CONTRACTION even when Y is another `if`.
+
+    The two `if`s share a role and an arity, and reading the step as a head
+    rewrite paired the discarded condition with the surviving one, the
+    discarded arm with the surviving call and the whole surviving `if` with
+    the arm after it. Everything then flew across the picture onto something
+    it had nothing to do with, dragging its edges over what was in between.
+    """
+    from pettagrapher.anim import _pair, _tree
+
+    before = _tree(
+        {
+            "nodes": [
+                {"key": "r", "text": "if", "role": "control", "parent": None},
+                {"key": "c", "text": "False", "role": "boolean", "parent": "r"},
+                {"key": "t", "text": "+", "role": "operator", "parent": "r"},
+                {"key": "e", "text": "if", "role": "control", "parent": "r"},
+                {"key": "e0", "text": "==", "role": "operator", "parent": "e"},
+                {"key": "e1", "text": "f2", "role": "symbol", "parent": "e"},
+                {"key": "e2", "text": "finish", "role": "symbol", "parent": "e"},
+            ],
+            "edges": [
+                {"key": "r>c"}, {"key": "r>t"}, {"key": "r>e"},
+                {"key": "e>e0"}, {"key": "e>e1"}, {"key": "e>e2"},
+            ],
+        }
+    )
+    after = _tree(
+        {
+            "nodes": [
+                {"key": "n", "text": "if", "role": "control", "parent": None},
+                {"key": "n0", "text": "==", "role": "operator", "parent": "n"},
+                {"key": "n1", "text": "f2", "role": "symbol", "parent": "n"},
+                {"key": "n2", "text": "finish", "role": "symbol", "parent": "n"},
+            ],
+            "edges": [{"key": "n>n0"}, {"key": "n>n1"}, {"key": "n>n2"}],
+        }
+    )
+    found: dict[str, str] = {}
+    emerged: dict[str, str] = {}
+    _pair(before, after, "r", "n", found, emerged)
+
+    assert found == {"n": "e", "n0": "e0", "n1": "e1", "n2": "e2"}
+    assert emerged == {}
+
+
+def test_the_equation_beside_a_call_is_not_the_call(metta):
+    """A call and the equation drawn beside it are two cells, so nothing pairs
+    across them.
+
+    They share a program SLOT, and guarding by the slot let the body of a
+    rewrite claim the instance's keys: twenty-one nodes flew two thousand
+    units out of the rule box into the call's, dragging every edge between
+    them across the picture.
+    """
+    import pettagrapher as pg
+    from pettagrapher.anim import frames_payload, program_reduction
+    from pettagrapher.settings import DEFAULT_GRAPHER_SETTINGS as bounds
+
+    pg.emptied(metta)
+    with pg.isolated(metta) as scratch:
+        frames, _queries, _skipped, boundary = program_reduction(
+            scratch,
+            "(= (f $a) (g $a))\n(= (g $a) (h $a))\n!(f 7)",
+            bounds=lambda: (
+                bounds.max_steps,
+                bounds.show_pruned,
+                bounds.max_events,
+                bounds.max_inferences,
+            ),
+        )
+    payload = frames_payload(frames, settings=bounds, synthetic_boundary=boundary)
+    drawn = payload["frames"]
+    stage = max(
+        (node["x"] ** 2 + node["y"] ** 2) ** 0.5
+        for frame in drawn
+        for node in frame["nodes"]
+    )
+
+    for index in range(len(drawn) - 1):
+        was = {str(n["key"]): (n["x"], n["y"], str(n.get("cell"))) for n in drawn[index]["nodes"]}
+        now = {str(n["key"]): (n["x"], n["y"], str(n.get("cell"))) for n in drawn[index + 1]["nodes"]}
+        for key in was.keys() & now.keys():
+            assert was[key][2] == now[key][2], f"{key} changed cell at {index}"
+            travel = (
+                (now[key][0] - was[key][0]) ** 2 + (now[key][1] - was[key][1]) ** 2
+            ) ** 0.5
+            assert travel < 0.35 * stage, f"{key} flew {travel:.0f} at {index}"

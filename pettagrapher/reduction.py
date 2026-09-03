@@ -4,8 +4,9 @@ Assumes: ``Space.eval`` and ``Space.derivation`` observe the same copied
 program snapshot; derivations may omit display detail but never override eval,
 and ``Space.trace`` and ``Space.derivation`` may refuse outright.
 Guarantees: evaluation completes before analysis starts, every final frontier
-is reconciled with PeTTa's answers, substitutions use public ``unify`` and
-``Atom.map``, nondeterministic answers remain in one frontier, collection
+is reconciled with PeTTa's answers, a rewrite is read from the ENGINE's own
+one-way matcher through `analysis.rewrites` and its positions off that answer,
+nondeterministic answers remain in one frontier, collection
 boundaries add visual wait-and-pass states after evaluation has completed, and optional
 pruning diagnostics use only later public ``Space.trace`` and ``eval_status``
 copies without changing the semantic result. Hyperpose starts every visible
@@ -26,7 +27,11 @@ than drawn in its place, so the call is still on screen while its values move
 into the equation's holes, and each match holds its own bindings because one
 call can be matched against more than one equation at a time. An answer the
 derivation channel does not prove is walked toward rather than jumped to, by
-asking the engine what each innermost subterm reduces to.
+asking the engine what each innermost subterm reduces to. Where each bound
+value LANDS in the term the rewrite produces is carried on the frame as
+`moves`, so the drawing carries that node across the step instead of
+discarding it and fading in a lookalike, and so the binding that takes the
+value next is drawn as the continuation it is.
 Owns resources: analysis owns and closes its evaluation, derivation, and
 display-only Space copies; it never mutates the caller's Space. `isolated`
 does mutate the space it is given, and puts it back: a program runs in its OWN
@@ -43,7 +48,7 @@ import threading
 from contextlib import contextmanager
 
 import string
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from typing import Any, Literal, TypeVar
 
@@ -51,6 +56,7 @@ from metta import Atom, Expression, S, Space, Symbol, Undefined, Variable, unify
 from metta.derivation import Derivation, Step
 from metta.errors import EngineError, Interrupted, MettaError, ResourceLimitError
 
+from . import analysis
 from .canonical import canonical_atom
 from .substitution import BindingSet
 
@@ -119,6 +125,10 @@ class Match:
     #: matches `(= (coin) Heads)` and `(= (coin) Tails)` at once, and a flat
     #: list would fire each context into both sets of holes.
     bindings: BindingSet = ()
+    #: Where each bound value STANDS in the term this rewrite produces, so the
+    #: step that binds the same value from there can be drawn as the
+    #: continuation it is rather than as an unrelated transfer.
+    carried: BindingSet = ()
 
 
 @dataclass(frozen=True)
@@ -157,6 +167,15 @@ class ReductionFrame:
     #: The equations being applied this frame, each drawn as its own frontier
     #: head after the calls. See `Match`.
     matches: tuple[Match, ...] = ()
+    #: Where the rewrite that produced THIS frame put the values it was
+    #: holding, as ``(head, from, to)``: the frontier head the rewrite happened
+    #: in, the position a value stood at in the term before, and the position
+    #: it stands at now. A value the body writes is the same value, so this is
+    #: what lets the drawing carry that node across the step instead of
+    #: discarding it and fading in a new one that happens to say the same
+    #: thing. Read off the equation's own body by `analysis.Rewrite.carried`,
+    #: never from matching text.
+    moves: tuple[tuple[int, tuple[int, ...], tuple[int, ...]], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -185,6 +204,11 @@ class _PathState:
     #: The equation instance this state is matching ``atom`` against, drawn
     #: BESIDE it. See `ReductionFrame.matches`.
     match: Atom | None = None
+    #: Where this state's bound values stand in the term the rewrite produces.
+    carried: BindingSet = ()
+    #: For the state a rewrite PRODUCES: where each value it was holding stood
+    #: before and stands now. See `ReductionFrame.moves`.
+    moves: tuple[tuple[tuple[int, ...], tuple[int, ...]], ...] = ()
 
 
 def _validate_reduction_options(
@@ -328,60 +352,6 @@ def _aliased_equation(space: Space, equation: Atom) -> Atom | None:
         aligned = equation.subs(bindings)
         if aligned.alpha_eq(stored):
             return aligned
-    return None
-
-
-def _binding_set(
-    lhs: Atom,
-    bindings: Mapping[Atom, Atom],
-    readable_names: dict[str, str],
-) -> BindingSet:
-    """Retain one match context in source-variable order for visual display.
-
-    PeTTa keys a binding by the VARIABLE, not by its name, which is what
-    ``unify`` answers and what ``Atom.subs`` consumes. A name cannot say
-    whether it means a variable or a symbol on a surface that has both.
-    """
-    matched = []
-    for variable in lhs.vars:
-        if variable not in bindings:
-            continue
-        # Unification is POSITIONAL, so the variable's own place in the pattern
-        # is the place its value sat in the call. That is the value's origin,
-        # as a fact about the match rather than a search for a node that
-        # happens to carry the same text.
-        path = _variable_path(lhs, variable)
-        if path is None:
-            continue
-        matched.append(
-            (
-                readable_names.get(variable.name, variable.name),
-                canonical_atom(bindings[variable]),
-                path,
-            )
-        )
-    return tuple(matched)
-
-
-def _variable_path(pattern: Atom, variable: Variable) -> tuple[int, ...] | None:
-    """Where one variable first occurs in a pattern, by child index.
-
-    By NAME, not by canonical text. `canonical_atom` renames an atom's
-    variables into a canonical sequence, so a variable canonicalised on its own
-    is always the first name in that sequence and every variable of a pattern
-    compares equal to every other: `(pair $x $y)` reported both of its
-    variables at index 1, and both values then flew from the same argument.
-    """
-    stack: list[tuple[Atom, tuple[int, ...]]] = [(pattern, ())]
-    while stack:
-        current, path = stack.pop()
-        if isinstance(current, Variable) and current.name == variable.name:
-            return path
-        if isinstance(current, Expression):
-            stack.extend(
-                (child, (*path, index))
-                for index, child in reversed(tuple(enumerate(current.children)))
-            )
     return None
 
 
@@ -602,6 +572,10 @@ class _Successor:
     instance: Atom | None = None
     #: What the rewrite bound, and where in the term on screen each value sat.
     bindings: BindingSet = ()
+    #: Where each of those values STANDS once the body has replaced the call,
+    #: which is what links this rewrite's binding to the next one that takes
+    #: the same value from there.
+    carried: BindingSet = ()
     #: The instance with its variables filled, drawn once the values land.
     bound: Atom | None = None
     #: What this step did, for the frame that shows it.
@@ -627,6 +601,9 @@ def _inside(successor: _Successor, atom: Expression, index: int) -> _Successor:
         at=(index, *successor.at),
         bindings=tuple(
             (name, value, (index, *path)) for name, value, path in successor.bindings
+        ),
+        carried=tuple(
+            (name, value, (index, *path)) for name, value, path in successor.carried
         ),
     )
 
@@ -741,6 +718,34 @@ def _equation_candidates(space: Space, atom: Expression) -> list[Atom]:
     ]
 
 
+def _bound_values(
+    sites: tuple[tuple[Variable, Atom, tuple[int, ...]], ...],
+    readable_names: dict[str, str],
+    first_only: bool,
+) -> BindingSet:
+    """One side of a rewrite, as the values and positions a viewer sees.
+
+    `first_only` says which side is being read. A value CAME FROM one place,
+    so the head reports each variable once, at the first place it is written;
+    a value GOES TO every place the body writes it, so the body reports them
+    all and a value landing in two holes travels to two holes.
+    """
+    held: list[tuple[str, Any, tuple[int, ...]]] = []
+    seen: set[str] = set()
+    for variable, value, path in sites:
+        if isinstance(value, Variable) and value.name == variable.name:
+            # Still a variable, so nothing was bound there. A hole that stayed
+            # a hole has no value to send anywhere.
+            continue
+        name = readable_names.get(variable.name, variable.name)
+        if first_only:
+            if name in seen:
+                continue
+            seen.add(name)
+        held.append((name, canonical_atom(value), path))
+    return tuple(held)
+
+
 def _contractions(space: Space, atom: Atom) -> list[_Successor]:
     """What one stored equation rewrites this term to, and which equation did.
 
@@ -754,59 +759,91 @@ def _contractions(space: Space, atom: Atom) -> list[_Successor]:
     what a term evaluates to, which for anything with no reducible argument is
     the whole answer, so `(compilefib)` went from the call to its result in one
     frame and every step the program took was off screen.
+
+    The MATCH is the engine's own, through minimal MeTTa's `unify-mod`, and
+    that is a decision about what the picture may claim rather than a
+    convenience. "Does this equation apply to this call" is ONE-WAY matching:
+    the head is a pattern and the call is data. The host `unify` answers a
+    different question, because it will bind the CALL's own variables to force
+    a match the engine would never have fired. Asking the engine also removes
+    a door this used to need: a nested argument pattern binds by the same call
+    rather than by a separate host descent, so `(= (len (cons $h $t)) ...)`
+    against `(len (cons 7 ()))` reports `$h` and `$t` at their own positions
+    inside the argument [tested: tests/test_analysis.py].
+
+    `Space.solve` stays as the SECOND door, for the patterns minimal MeTTa's
+    matcher declines and this engine's dispatch still fires: `(mymap $f
+    (cons $x $xs))` applies to `(mymap (== 1) (1 2 3))` here, and elementwise
+    matching of `(cons $x $xs)` against `(1 2 3)` compares `cons` with `1` and
+    refuses. Dropping it cost `03-holfunctions_intrinsicop.metta` 39 of its 44
+    frames and `04-specialize.metta` 117 of its 303 [measured 2026-09-03,
+    ai-tmp/render-sweep-engine-matcher.json]. It is asked only when nothing
+    matched, because it EVALUATES its subject and asking it per candidate per
+    step spent `ch23/15-roman.metta`'s whole run inside it, and what it binds
+    is not positional, so those bindings are drawn landing without an arrow
+    saying where they came from.
     """
     if atom.vars or not isinstance(atom, Expression) or not atom.children:
         return []
-    candidates = [
-        parts
-        for parts in (
-            (equation, _equation_parts(equation))
-            for equation in _equation_candidates(space, atom)
-        )
-        if parts[1] is not None
-    ]
+    candidates: list[tuple[Atom, tuple[Atom, Atom]]] = []
+    for equation in _equation_candidates(space, atom):
+        parts = _equation_parts(equation)
+        if parts is not None:
+            candidates.append((equation, parts))
 
     def fired(
         equation: Atom,
-        lhs: Atom,
-        rhs: Atom,
-        bindings: Mapping[Atom, Atom],
-        positional: bool,
+        matched: Atom,
+        contractum: Atom,
+        bindings: BindingSet,
+        carried: BindingSet,
     ) -> _Successor | None:
-        contractum = rhs.subs(bindings)
         if _same(contractum, atom):
             return None
-        readable, readable_names = _machine_variables(equation)
+        readable, _names = _machine_variables(equation)
         return _Successor(
             contractum,
             instance=readable,
-            bindings=(
-                _binding_set(lhs, bindings, readable_names) if positional else ()
-            ),
-            bound=equation.subs(bindings),
+            bindings=bindings,
+            carried=carried,
+            bound=Expression((S["="], matched, contractum)),
             label="reduce the bound equation to its body",
         )
 
-    # The structural pass first, and the engine's own binder only if nothing
-    # matched. `Space.solve` EVALUATES its subject, so asking it about every
-    # equation of a head that already matched one costs a full evaluation per
-    # candidate per step: `ch23/15-roman.metta` spent its whole run inside
-    # `solve` [measured 2026-09-03, ai-tmp/time_walk.py].
-    successors = [
-        found
-        for equation, parts in candidates
-        for bindings in (unify(parts[0], atom),)
-        if bindings is not None
-        for found in (fired(equation, parts[0], parts[1], bindings, True),)
-        if found is not None
-    ]
+    successors: list[_Successor] = []
+    for rewrite in analysis.rewrites(
+        space, atom, [parts for _equation, parts in candidates]
+    ):
+        equation, _parts = candidates[rewrite.index]
+        _readable, names = _machine_variables(equation)
+        found = fired(
+            equation,
+            rewrite.matched,
+            rewrite.contractum,
+            _bound_values(rewrite.bindings, names, True),
+            _bound_values(rewrite.carried, names, False),
+        )
+        if found is not None:
+            successors.append(found)
     if successors:
         return successors
-    for equation, parts in candidates:
-        bindings, positional = _aligned_bindings(space, parts[0], atom)
+    for equation, (lhs, rhs) in candidates:
+        bindings, positional = _aligned_bindings(space, lhs, atom)
         if bindings is None:
             continue
-        found = fired(equation, parts[0], parts[1], bindings, positional)
+        contractum = rhs.subs(bindings)
+        _readable, names = _machine_variables(equation)
+        found = fired(
+            equation,
+            lhs.subs(bindings),
+            contractum,
+            (
+                _bound_values(analysis.sites(lhs, lhs.subs(bindings)), names, True)
+                if positional
+                else ()
+            ),
+            _bound_values(analysis.sites(rhs, contractum), names, False),
+        )
         if found is not None:
             successors.append(found)
     return successors
@@ -882,19 +919,29 @@ def _binder_successors(
             variable in positional and _same(positional[variable], bound)
             for variable, bound in bindings.items()
         )
+        filled = body.subs(bindings)
         successors.append(
             _Successor(
-                body.subs(bindings),
+                filled,
                 instance=readable,
                 bindings=(
                     tuple(
                         (held, held_value, (places[1], *path))
-                        for held, held_value, path in _binding_set(
-                            pattern, bindings, readable_names
+                        for held, held_value, path in _bound_values(
+                            analysis.sites(pattern, pattern.subs(bindings)),
+                            readable_names,
+                            True,
                         )
                     )
                     if agrees
                     else ()
+                ),
+                # Where the values LAND is read off the body and its own
+                # substitution, so it is a fact about this binder whether or
+                # not the engine's list matching could say where they came
+                # from.
+                carried=_bound_values(
+                    analysis.sites(body, filled), readable_names, False
                 ),
                 bound=pattern.subs(bindings),
                 label="hand the body what the pattern bound",
@@ -1053,6 +1100,7 @@ def _rewrite_states(
                     f"move the call's values into the {successor.subject}'s variables",
                     successor.bindings,
                     match=successor.instance,
+                    carried=successor.carried,
                 ),
             )
         if successor.bound is not None:
@@ -1074,6 +1122,15 @@ def _rewrite_states(
             successor.atom,
             "rule" if successor.instance is not None else "reduce",
             successor.label,
+            # Where each value the rewrite was holding has ended up. The
+            # binding says where it stood, `carried` says where the body put
+            # it, and the two together are one value's move across this step.
+            moves=tuple(
+                (origin, landing)
+                for name, _value, origin in successor.bindings
+                for held, _held_value, landing in successor.carried
+                if held == name
+            ),
         ),
     )
 
@@ -1175,6 +1232,14 @@ def _walk(
                         tuple(
                             (name, value, (*occurrence, *path))
                             for name, value, path in child_state.bindings
+                        ),
+                        carried=tuple(
+                            (name, value, (*occurrence, *path))
+                            for name, value, path in child_state.carried
+                        ),
+                        moves=tuple(
+                            ((*occurrence, *origin), (*occurrence, *landing))
+                            for origin, landing in child_state.moves
                         ),
                         # The instance travels up unchanged. It is drawn BESIDE
                         # the term rather than inside it, so there is nothing
@@ -1301,7 +1366,14 @@ def _step_states(
             bound_body,
             instance=readable_equation,
             bindings=(
-                _binding_set(lhs, bindings, readable_names) if positional else ()
+                _bound_values(
+                    analysis.sites(lhs, lhs.subs(bindings)), readable_names, True
+                )
+                if positional
+                else ()
+            ),
+            carried=_bound_values(
+                analysis.sites(rhs, bound_body), readable_names, False
             ),
             bound=equation.subs(bindings),
             label="reduce the bound equation to its body",
@@ -1435,6 +1507,7 @@ def _combine_paths(
                     call=positions_of[_atom_key(state.atom)],
                     atom=_readable(state.match),
                     bindings=state.bindings,
+                    carried=state.carried,
                 )
             )
         # The instances are part of the frontier, at the end of it, because
@@ -1453,8 +1526,18 @@ def _combine_paths(
         # call adds a head without branching anything, and counting it made the
         # frame announce "branch into 2 alternatives" over one rewrite.
         kind, label = _frame_label(advanced, len(calls) > previous_calls, final)
+        # Which head each move happened in, so the drawing can find the two
+        # nodes it names. A state that moved nothing contributes nothing.
+        moves = tuple(
+            (positions_of[_atom_key(state.atom)], origin, landing)
+            for state in advanced
+            for origin, landing in state.moves
+            if _atom_key(state.atom) in positions_of
+        )
         frames.append(
-            ReductionFrame(frontier, kind, label, matches=tuple(matches))
+            ReductionFrame(
+                frontier, kind, label, matches=tuple(matches), moves=moves
+            )
         )
     else:
         if missing is not None:
@@ -1652,15 +1735,10 @@ def _trace_frames(
             stack.pop()
         if not stack:
             stack.append([event.call, event.call.term])
-        bindings = unify(event.call.term, event.term)
-        binding_set: BindingSet = ()
-        if bindings:
-            _readable, readable_names = _machine_variables(event.call.term)
-            binding_set = _binding_set(
-                event.call.term,
-                bindings,
-                readable_names,
-            )
+        _readable, readable_names = _machine_variables(event.call.term)
+        binding_set: BindingSet = _bound_values(
+            analysis.sites(event.call.term, event.term), readable_names, True
+        )
         if binding_set and not _same(event.call.term, event.term):
             # No instance, so no arrow. A public-trace call binds its own
             # variable by evaluating: `(foo $x)` exits as `(foo 3)` and the 3
@@ -1895,6 +1973,23 @@ def _include_collapse_frames(
 BUILTIN_SPACE = "&metta"
 
 
+def _ours(name: str) -> bool:
+    """Whether a space is this library's own rather than the program's.
+
+    The photograph is of what the PROGRAM has, so that a write the program
+    makes can be put back. Three spaces are not the program's: the engine's
+    own `&metta`, the scratch a run happens in, and the space holding the
+    matcher a rewrite is read with. Leaving the last one out of that list made
+    `_develop` drop it as something the program had made, and every later
+    analysis in the process asked a space that no longer existed.
+    """
+    return (
+        name == BUILTIN_SPACE
+        or name == analysis.ANALYSIS_SPACE
+        or name.startswith(_SCRATCH_PREFIX)
+    )
+
+
 #: The scratch spaces this library owns. A pettagrapher scratch is NAMED and
 #: kept, because dropping one returns its name to the engine's ANONYMOUS pool
 #: and a space that takes a pooled name back can answer twice: a fresh space
@@ -1968,6 +2063,9 @@ def isolated(base: Space) -> Iterator[Space]:
     [measured 2026-09-01]. A space the program created is dropped rather than
     restored, since there was nothing to restore it to.
     """
+    # Before the photograph, because every channel below runs inside a
+    # rolled-back transaction and a rollback is engine-wide.
+    analysis.prepare(base)
     if getattr(base, "name", "").startswith(_SCRATCH_PREFIX):
         # Already a scratch this library made, so there is nothing to isolate
         # it from and nesting one inside another only copies the program again:
@@ -2000,7 +2098,7 @@ def _photograph(base: Space) -> dict[str, tuple[str | None, list[Atom]]]:
         return {}
     held: dict[str, tuple[str | None, list[Atom]]] = {}
     for name in names:
-        if name == BUILTIN_SPACE or name.startswith(_SCRATCH_PREFIX):
+        if _ours(name):
             continue
         try:
             handle = base.metta.space(name)
@@ -2034,7 +2132,7 @@ def _develop(base: Space, before: dict[str, tuple[str | None, list[Atom]]]) -> N
     except MettaError:
         return
     for name in names:
-        if name == BUILTIN_SPACE or name.startswith(_SCRATCH_PREFIX):
+        if _ours(name):
             continue
         try:
             handle = base.metta.space(name)

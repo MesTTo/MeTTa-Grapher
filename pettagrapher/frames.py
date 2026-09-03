@@ -25,7 +25,7 @@ from .color import (
     semantic_glyph_color,
 )
 from .motion import DEFAULT_PROGRESS_CURVE
-from .shapes import sample_shape, sample_token_shape
+from .shapes import sample_shape
 from .substitution import (
     DEFAULT_SUBSTITUTION_MOTION,
     SubstitutionMotion,
@@ -97,9 +97,22 @@ def _source_handoff(
     record: dict[str, Any],
     amount: float,
 ) -> dict[str, Any]:
-    """Morph one keyed source node into the single shared transfer token."""
-    width = max(28.0, len(str(record["value"])) * 7.44 + 14)
-    token_points = sample_token_shape(width, _SHAPE_POINTS)
+    """Morph one keyed source node into the value it is handing over.
+
+    The token wears the VALUE'S OWN shape. Every token used to be one rounded
+    pill, so a `+` left an operator diamond, crossed the picture as a pill and
+    landed back in a diamond: the frame after the transfer then had nothing to
+    say but the shape coming back, which reads as the same binding being
+    substituted twice [reported 2026-09-03,
+    ch05/06-specializecyclic.metta]. With the value's own shape at both ends
+    and in between, the handoff and the arrival are shape no-ops and only the
+    colour and the position travel.
+    """
+    scale = float(slot.get("scale", 1.0))
+    width = scale * max(28.0, len(str(record["value"])) * 7.44 + 14)
+    token_points = sample_shape(
+        str(record.get("role", "symbol")), width, _SHAPE_POINTS, scale
+    )
     return {
         "key": slot["key"],
         "x": slot["x"],
@@ -132,7 +145,9 @@ def _source_handoff(
         "fillOpacity": _lerp(0 if slot["hollow"] else 1, 1, amount),
         "border": lerp_color(slot["border"], "#d29922", amount),
         "borderOpacity": _lerp(slot["borderOpacity"], 1, amount),
-        "role": slot["role"] if amount < 0.5 else "symbol",
+        # The value's own role the whole way, so the border and the text keep
+        # the treatment the value has at both ends of the journey.
+        "role": str(record.get("role", slot["role"])),
         "texts": [
             {
                 "text": slot["text"],

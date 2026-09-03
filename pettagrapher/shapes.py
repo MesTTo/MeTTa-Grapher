@@ -111,14 +111,6 @@ def sample_shape(
     return [_raycast(polygon, 2 * math.pi * index / count) for index in range(count)]
 
 
-def sample_token_shape(width: float, count: int) -> list[Point]:
-    """Sample the rounded transfer-token silhouette for keyed handoffs."""
-    if isinstance(count, bool) or not isinstance(count, int) or count <= 0:
-        raise ValueError("shape point count must be a positive integer")
-    polygon = _rounded_rect(width / 2, NODE_H / 2, NODE_H / 2)
-    return [_raycast(polygon, 2 * math.pi * index / count) for index in range(count)]
-
-
 def shape_points(node: GraphNode, count: int) -> list[Point]:
     """Sample one graph node boundary at evenly spaced angles."""
     return sample_shape(node_role(node), node_width(node), count)

@@ -138,8 +138,19 @@ while the value travels, and its arrowhead appears only as the route reaches
 the hole. Arrowheads scale with the measured visible curve length after border
 clipping, so a short transfer does not end in an oversized marker. Before
 movement begins, the travelling token takes over at the argument itself. The
-target border brightens once on arrival and decays once during handoff. The
-next frame materializes the bound equation, growing each Blocks glyph
+target border brightens once on arrival and decays once during handoff.
+
+A value is not always where it was found. An equation's body can leave a bound
+value standing inside the next call, and the step after binds it from there, so
+one value moves twice a few frames apart. That second transfer is drawn as a
+continuation: a dashed arc reaches back to where the value was picked up last
+time, and the value is redrawn faded at that place so the arc has an origin on
+screen. Both halves of the claim come from the run. Where a value lands is read
+off the equation's own body, and the node being left has to be the node the
+earlier binding left, so a value that arrived by some other route draws no arc
+at all.
+
+The next frame materializes the bound equation, growing each Blocks glyph
 from the variable hole's center while each Graph node morphs into the value's
 normal semantic shape, such as a number circle or a control diamond.
 The bound equation's body then replaces the call. These equation
@@ -311,6 +322,7 @@ The supported equations are:
 | `substitution` | `stroke-width`, `target-stroke-width`, `target-glow-start`, `target-glow-exit-fraction` | positive widths, a glow start below 1, and a positive decay fraction at most 1 |
 | `substitution` | `route-opacity`, `source-opacity`, `source-anchor-ratio`, `materialize-scale-start`, `materialize-move-start` | opacities, source center-to-boundary anchor ratio, Blocks arrival scale, and the fraction before an arrived glyph joins its new layout |
 | `substitution` | `arrow-length-ratio`, `arrow-min-length`, `arrow-max-length`, `arrow-width-ratio`, `arrow-reveal-start` | finite arrow geometry and a reveal fraction below 1 |
+| `substitution` | `trail-opacity`, `trail-ghost-opacity` | opacities from 0 through 1 for the hop a value already made and for the value redrawn where it stood |
 | `substitution` | `enter-fraction`, `exit-fraction`, `path-samples` | positive transition fractions at most 1 and an integer sample count of at least 2 |
 
 A source file used by the GIF command may populate the space before its final

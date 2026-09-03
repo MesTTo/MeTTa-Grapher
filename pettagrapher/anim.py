@@ -36,6 +36,7 @@ from metta import Atom, Expression, Space
 from metta.errors import MettaError
 
 from .activation import ActivationGlow, require_activation_glow
+from .analysis import ANALYSIS_SPACE
 from .blocks import Staging, stage_program, union
 from .canonical import canonical_atom
 from .color import (
@@ -156,6 +157,8 @@ h1 {{ margin: 0 0 16px; font-size: 1.1rem; font-weight: 600; }}
 .mg-answer-label {{ fill: #f87171; text-anchor: middle;
   dominant-baseline: central; }}
 .mg-sub-arrow {{ fill: none; stroke: #f2cc60;
+  stroke-linecap: round; }}
+.mg-sub-trail {{ fill: none; stroke: #f2cc60;
   stroke-linecap: round; }}
 .mg-sub-token text {{ text-anchor: middle; dominant-baseline: central; }}
 .mg-controls {{ display: flex; gap: 8px; align-items: center; margin-top: 12px; flex-wrap: wrap; }}
@@ -314,8 +317,12 @@ function shapePoints(node, count) {
   return points;
 }
 
-function tokenPoints(width, count) {
-  const polygon = roundedRect(width / 2, 11, 11);
+// A travelling token wears the VALUE'S OWN shape. Drawing every token as one
+// rounded pill made a `+` leave an operator diamond, cross the picture as a
+// pill and land back in a diamond, so the frame after the transfer had nothing
+// to say but the shape coming back.
+function tokenPoints(role, width, count, scale) {
+  const polygon = shapePolygon(role, width, scale === undefined ? 1 : scale);
   const points = [];
   for (let index = 0; index < count; index++) {
     points.push(raycast(polygon, 2 * Math.PI * index / count));
@@ -414,8 +421,9 @@ function singlePlacement(slot, opacity) {
 }
 
 function sourceHandoffPlacement(slot, record, amount) {
-  const width = Math.max(28, String(record.value).length * 7.44 + 14);
-  const targetPoints = tokenPoints(width, SHAPE_N);
+  const scale = slot.scale === undefined ? 1 : slot.scale;
+  const width = scale * Math.max(28, String(record.value).length * 7.44 + 14);
+  const targetPoints = tokenPoints(record.role ?? "symbol", width, SHAPE_N, scale);
   return {
     key: slot.key,
     x: slot.x,
@@ -425,7 +433,7 @@ function sourceHandoffPlacement(slot, record, amount) {
     // transfer token rather than pairing two frames. Naming `to` here threw a
     // ReferenceError every time a binding handed off, which took the whole
     // player down with it and is why the binding arrows stopped appearing.
-    scale: (slot.scale === undefined ? 1 : slot.scale),
+    scale: scale,
     points: targetPoints.map((target, index) => {
       const source = slot.points[index] || target;
       return [lerp(source[0], target[0], amount), lerp(source[1], target[1], amount)];
@@ -434,7 +442,9 @@ function sourceHandoffPlacement(slot, record, amount) {
     fillOp: lerp(slot.hollow ? 0 : 1, 1, amount),
     border: lerpColor(slot.border, "#d29922", amount),
     borderOp: lerp(slot.borderOpacity, 1, amount),
-    role: amount < 0.5 ? slot.role : "symbol",
+    // The value's own role the whole way, so the border and the text keep the
+    // treatment the value has at both ends of the journey.
+    role: record.role ?? slot.role,
     texts: [{ text: slot.text, color: lerpColor(slot.textColor,
       record.textColor ?? roleTextColor(record.role), amount), op: 1 }],
     active: false,
@@ -764,6 +774,31 @@ function renderSubstitutions(substitutions) {
     const y=inverse*inverse*item.originY+2*inverse*item.progress*controlY+item.progress*item.progress*item.targetY;
     const routeOpacity=item.op*motion.routeOpacity;
     const arrowheadOpacity=routeOpacity*Math.min(1,Math.max(0,(item.progress-motion.arrowRevealStart)/(1-motion.arrowRevealStart)));
+    // The hops this value already made, drawn first so the live route lies
+    // over them. Each is complete rather than running: it happened in an
+    // earlier frame and says where the value came in from. The bend is the
+    // OPPOSITE of the live route's, so the pair reads as one path changing
+    // direction rather than two parallel strokes.
+    const trailOpacity=routeOpacity*motion.trailOpacity;
+    for(const hop of item.trail||[]){
+      const [hopControlX,hopControlY,hopDistance]=trailArc(hop,item.originX,item.originY,item.bend);
+      if(hopDistance<=overlapLimit||trailOpacity<=0.02)continue;
+      output.push(element("path",{
+        class:"mg-sub-trail",d:`M ${hop.x} ${hop.y} Q ${hopControlX} ${hopControlY} ${item.originX} ${item.originY}`,
+        opacity:trailOpacity,"stroke-width":motion.strokeWidth,"stroke-dasharray":"3 2.5",
+      }));
+      const ghostScale=hop.scale??1;
+      const ghostWidth=ghostScale*Math.max(28,String(hop.value).length*7.44+14);
+      const ghost=element("g",{class:"mg-sub-token mg-sub-ghost",
+        transform:`translate(${hop.x} ${hop.y})`,opacity:item.tokenOp*motion.trailGhostOpacity});
+      ghost.appendChild(element("polygon",{
+        points:pointsAttr(tokenPoints(hop.role??"symbol",ghostWidth,SHAPE_N,ghostScale)),
+        fill:item.fill,stroke:"#d29922","stroke-width":0.8,
+      }));
+      const ghostText=element("text",{x:0,y:0,fill:item.textColor??roleTextColor(hop.role),
+        "font-size":12*ghostScale,"font-weight":400});
+      ghostText.textContent=hop.value;ghost.appendChild(ghostText);output.push(ghost);
+    }
     if(distance>overlapLimit&&routeOpacity>0.02){
       output.push(element("path", {
         class: "mg-sub-arrow", d:`M ${startX} ${startY} Q ${controlX} ${controlY} ${endX} ${endY}`,
@@ -788,9 +823,8 @@ function renderSubstitutions(substitutions) {
       class: "mg-sub-token", transform: `translate(${item.x} ${item.y})`, opacity: item.opacity,
     });
     const tokenScale = item.scale ?? 1;
-    token.appendChild(element("rect", {
-      x: -item.width / 2, y: -11 * tokenScale, width: item.width,
-      height: 22 * tokenScale, rx: 11 * tokenScale,
+    token.appendChild(element("polygon", {
+      points: pointsAttr(tokenPoints(item.role ?? "symbol", item.width, SHAPE_N, tokenScale)),
       fill: item.fill, stroke: "#d29922", "stroke-width": 0.8,
     }));
     const text = element("text", {
@@ -1471,7 +1505,11 @@ def program_reduction(
         holds one.
         """
         try:
-            names = [name for name in space.space_names() if name != LIBRARY_SPACE]
+            names = [
+                name
+                for name in space.space_names()
+                if name not in (LIBRARY_SPACE, ANALYSIS_SPACE)
+            ]
         except MettaError:
             return ()
         seen: list[str] = []
@@ -1667,7 +1705,9 @@ def _field(space: Space, configuration: str = DIRECTIVE_SPACE) -> list[tuple[str
     drawn [measured 2026-09-01, ai-tmp/probe_motion.py].
     """
     own = str(getattr(space, "name", "&self") or "&self")
-    hidden = {LIBRARY_SPACE, configuration}
+    # The matcher's own space is this library's, not the program's: it holds
+    # the declaration a rewrite is read through and nothing a program wrote.
+    hidden = {LIBRARY_SPACE, ANALYSIS_SPACE, configuration}
     if own != "&self":
         # The program is running in a copy, and the copy IS its `&self`. The
         # original is still registered and holds whatever the last program
@@ -2379,25 +2419,24 @@ def _pair(
         return
     kids_before = before_children.get(before_key, [])
     kids_after = after_children.get(after_key, [])
-    same_role = before_marks[before_key][1] == after_marks[after_key][1]
-    if kids_before and same_role and len(kids_before) == len(kids_after):
-        # SAME ROLE AND SAME ARITY is the same node with its head rewritten,
-        # so the arguments underneath it are paired rather than thrown away:
-        # (f a b) -> (g a b) changes one glyph and keeps `a` and `b`. Only the
-        # head's text may differ here; a change of role is a change of what
-        # the node IS and falls through to the searches below.
-        found[after_key] = before_key
-        for before_child, after_child in zip(kids_before, kids_after):
-            _pair(before, after, before_child, after_child, found, emerged)
-        return
     if not kids_before and not kids_after:
         # A HOLE FILLED is the same node with new content. The `$a` in
         # (fact $a) and the 3 that lands in it are one node, which is what
         # makes the value arrive in the slot that was waiting rather than
         # replace it, and it is why this is decided before the contraction
-        # search below: a leaf did not contract to anything, it took a value.
+        # search: a leaf did not contract to anything, it took a value.
         found[after_key] = before_key
         return
+    # A CONTRACTION is looked for BEFORE a head rewrite, because an exact
+    # match with a descendant is the stronger evidence: it says this whole
+    # subtree stood here a moment ago, where same-role-and-arity only says
+    # two nodes look alike. `(if False (+ nevercalled 42) (if (== 2 0) X
+    # finish))` selecting its else arm is both -- the two `if`s share a role
+    # and an arity -- and reading it as a head rewrite paired `False` with
+    # `==`, the `+` subtree with `f2` and the whole surviving `if` with
+    # `finish`, so the discarded arm flew across the picture onto the arm that
+    # survived and the edges between them stretched over everything in the way
+    # [reported 2026-09-03, ch05/06-specializecyclic.metta].
     wanted = _shape(after, after_key)
     inside = _descendants(before, before_key)
     contracted = next(
@@ -2415,6 +2454,17 @@ def _pair(
         # They fade where they stand while the part that survived splits off
         # and moves, which is the child coming OUT of the parent rather than
         # the parent eating it.
+        return
+    same_role = before_marks[before_key][1] == after_marks[after_key][1]
+    if kids_before and same_role and len(kids_before) == len(kids_after):
+        # SAME ROLE AND SAME ARITY is the same node with its head rewritten,
+        # so the arguments underneath it are paired rather than thrown away:
+        # (f a b) -> (g a b) changes one glyph and keeps `a` and `b`. Only the
+        # head's text may differ here; a change of role is a change of what
+        # the node IS and falls through to the search below.
+        found[after_key] = before_key
+        for before_child, after_child in zip(kids_before, kids_after):
+            _pair(before, after, before_child, after_child, found, emerged)
         return
     # Nothing of this subtree survived. This is the whole of a rewrite span
     # at one place: what stood here is L \\ K and goes, what stands here now is
@@ -2441,7 +2491,72 @@ def _transplant(
         _transplant(before, after, before_child, after_child, found)
 
 
-def _rekey(frames: list[dict[str, Any]]) -> None:
+def _at_position(
+    frame: dict[str, Any], cell: str, path: tuple[int, ...]
+) -> str | None:
+    """The key of the node standing at one position of one cell, or None."""
+    for node in frame["nodes"]:
+        if _cell_of(node) == cell and tuple(node.get("at") or ()) == path:
+            return str(node["key"])
+    return None
+
+
+def _carry_values(
+    before_frame: dict[str, Any],
+    after_frame: dict[str, Any],
+    before: Tree,
+    after: Tree,
+    semantic: ReductionFrame,
+    found: dict[str, str],
+    emerged: dict[str, str],
+) -> None:
+    """Carry the values a rewrite HELD across the step that moved them.
+
+    An equation firing replaces a term with a body of a different shape, so
+    nothing in `_pair`'s three cases applies to it and every node of the body
+    arrives as new. That is wrong about the values: `(f3 + 1)` matching
+    `(= (f3 $f $n) (if (== $n 0) finish (f4 $f $n)))` writes the SAME `+` into
+    the body, and drawing it as a new node says a `+` appeared out of the
+    rewrite while the one that was there was thrown away.
+
+    The move is not guessed from the two pictures. `analysis.Rewrite.carried`
+    reads it off the equation's own body: the value bound from one position is
+    written at these positions, so the node at the first is the node at the
+    second. That is the propagation itself, and once the node carries across
+    it, the animation shows the value travelling instead of blinking.
+
+    Only a node the pairing left with NO predecessor is claimed, so this adds
+    what `_pair` could not find and never overrides what it did.
+    """
+    cells = _cells(semantic)
+    # A move names a head of the CALLS, and the calls are the focus of the
+    # frame rather than the whole of it: a program frame holds its stored
+    # equations first, so counting from zero landed on an atomspace form.
+    # `binding_groups` reads a match's own head the same way.
+    offset = 0 if semantic.focus is None else semantic.focus[0]
+    for head, origin, landing in semantic.moves:
+        if offset + head >= len(cells):
+            continue
+        cell = cells[offset + head]
+        before_key = _at_position(before_frame, cell, origin)
+        after_key = _at_position(after_frame, cell, landing)
+        if before_key is None or after_key is None or after_key in found:
+            continue
+        if before_key in found.values():
+            # The pairing already gave this node a successor. A value written
+            # twice keeps the first place it landed rather than being claimed
+            # by two nodes at once, which would make one node the predecessor
+            # of two and morph it into both.
+            continue
+        _transplant(before, after, before_key, after_key, found)
+        for key in _descendants(after, after_key):
+            emerged.pop(key, None)
+
+
+def _rekey(
+    frames: list[dict[str, Any]],
+    semantic_frames: list[ReductionFrame] | None = None,
+) -> None:
     """Give every frame the keys of the frame before it, where a node survives.
 
     A key started as a node's PATH, so a step that lifts a subtree renamed
@@ -2459,15 +2574,21 @@ def _rekey(frames: list[dict[str, Any]]) -> None:
     """
     if not frames:
         return
-    # Which top-level form each node belongs to, carried by key so it survives
-    # the renaming this function does.
-    previous_slots = {node["key"]: node.get("slot") for node in frames[0]["nodes"]}
+    # Which CELL each node belongs to, carried by key so it survives the
+    # renaming this function does. The cell rather than the program slot: a
+    # call and the equation drawn beside it share a slot and are two separate
+    # things in two separate boxes, so pairing across them let the equation's
+    # body claim the instance's keys and fly 21 nodes two thousand units out
+    # of the rule box into the call's, dragging every edge between them across
+    # the picture [reported 2026-09-03, ch05/06-specializecyclic.metta].
+    previous_slots = {node["key"]: _cell_of(node) for node in frames[0]["nodes"]}
     previous = _tree(frames[0])
     emergences: list[dict[str, str]] = []
     minted = 0
-    for frame in frames[1:]:
+    semantics = list(semantic_frames or ())
+    for index, frame in enumerate(frames[1:], start=1):
         current = _tree(frame)
-        current_slots = {node["key"]: node.get("slot") for node in frame["nodes"]}
+        current_slots = {node["key"]: _cell_of(node) for node in frame["nodes"]}
         found: dict[str, str] = {}
         emerged: dict[str, str] = {}
         # A root is spent once something has claimed it, by a match or by the
@@ -2488,10 +2609,10 @@ def _rekey(frames: list[dict[str, Any]]) -> None:
             for before_root in previous[2]:
                 if before_root in consumed:
                     continue
-                # Two top-level forms are independent. Pairing across them
-                # made a call's answer `42` claim the key of the unrelated
-                # atom `(the-answer 42)`, so the answer flew out of that atom
-                # and the atom faded in beside it as something new.
+                # Two cells are independent. Pairing across them made a
+                # call's answer `42` claim the key of the unrelated atom
+                # `(the-answer 42)`, so the answer flew out of that atom and
+                # the atom faded in beside it as something new.
                 if previous_slots.get(before_root) != current_slots.get(root):
                     continue
                 attempt_found: dict[str, str] = {}
@@ -2522,6 +2643,16 @@ def _rekey(frames: list[dict[str, Any]]) -> None:
                 consumed.add(replacement[0])
                 found.update(replacement[1])
                 emerged.update(replacement[2])
+        if index < len(semantics) and semantics[index].moves:
+            _carry_values(
+                frames[index - 1],
+                frame,
+                previous,
+                current,
+                semantics[index],
+                found,
+                emerged,
+            )
         # Every key the frame before used is spoken for, not just the ones a
         # node was matched through. A key that meant `fact` a moment ago must
         # not be handed to a `*` that has just entered, or the player pairs
@@ -2556,7 +2687,7 @@ def _rekey(frames: list[dict[str, Any]]) -> None:
             {assigned[key]: value for key, value in emerged.items()}
         )
         previous = _tree(frame)
-        previous_slots = {node["key"]: node.get("slot") for node in frame["nodes"]}
+        previous_slots = {node["key"]: _cell_of(node) for node in frame["nodes"]}
     # One map per TRANSITION, held by the frame it leaves: aligning frame i+1
     # against frame i is what discovers which of frame i's nodes are going.
     # Keyed by the ARRIVING node and valued by the node it is produced from,
@@ -3234,10 +3365,92 @@ def binding_groups(semantic: ReductionFrame) -> tuple[dict[str, Any], ...]:
             "from": cells[offset + match.call],
             "into": cells[first + position],
             "bindings": substitution_records(match.bindings),
+            # What this rewrite leaves standing in the term it produces. Not
+            # geometry: it is the reason a binding two frames later is the
+            # SAME value carried on rather than a value that happens to be
+            # spelled the same.
+            "carried": substitution_records(match.carried),
         }
         for position, match in enumerate(semantic.matches)
         if match.bindings
     )
+
+
+def _propagation_trails(
+    semantic_frames: list[ReductionFrame], frames: list[dict[str, Any]]
+) -> None:
+    """Link a value the last rewrite CARRIED ON to the binding that takes it.
+
+    A binding is not always the first thing that happened to its value. An
+    equation's body can leave a value standing inside the next call --
+    `(= (f3 $f $n) (if (== $n 0) finish (f4 $f $n)))` puts `$f`'s value in the
+    `f4` call before that call is matched at all -- and the step after binds it
+    from there. Drawn as two unrelated transfers that reads as the value
+    appearing twice; drawn as a hop and then another hop, it reads as the
+    propagation it is.
+
+    Two separate claims have to hold, and the link is only drawn when both do.
+    The earlier rewrite must have CARRIED the value on, which is read off the
+    equation's own body rather than searched for: `carried` says where each
+    bound value stands in the term the rewrite produces
+    [see `analysis.Rewrite.carried`]. And the node the later binding leaves
+    must be the node the earlier one left, which is the key the frames were
+    reconciled under. Together those say the value reached here by being
+    carried: a node inside a redex survives the rewrite only by being written
+    into the body, and one that did not survive gets a new key and no hop.
+
+    The node's POSITION is deliberately not the link. Between the two
+    rewrites the term reduces around the value -- the `if` above collapses to
+    its branch -- so `$f` moves from `[3,1]` of the body to `[1]` of the whole
+    term while remaining the same value, put there by the same rewrite. Keying
+    on the path found two of these in the whole corpus; keying on the identity
+    the animation already maintains finds them where they are
+    [measured 2026-09-03, ai-tmp/probe_trails.py].
+
+    One hop back, not the whole history. A value threaded through a fold
+    propagates at every step, and a frame carrying thirty ghosts says less
+    than a frame carrying one. Each frame shows the hop it just made, so
+    following the animation still follows the whole chain.
+    """
+    carried_on: dict[str, dict[str, Any]] = {}
+    for semantic, frame in zip(semantic_frames, frames, strict=True):
+        drawn = {str(node.get("key", "")) for node in frame["nodes"]}
+        # A node the frame stopped drawing ends its chain. Keeping the entry
+        # would let a key minted again later inherit a hop from a node that is
+        # not the one it names.
+        carried_on = {key: hop for key, hop in carried_on.items() if key in drawn}
+        records = [
+            record
+            for record in frame.get("substitutions", ())
+            if record.get("phase", "transfer") == "transfer"
+        ]
+        for record in records:
+            hop = carried_on.get(str(record.get("sourceKey", "")))
+            if hop is not None and hop["value"] == record["value"]:
+                record["trail"] = [hop]
+        if not records:
+            continue
+        # What this frame's rewrites carry on, held at the ORIGIN of the same
+        # match: the ghost is drawn where the value was picked up, which is
+        # the place it will have left by the time the next hop is drawn.
+        origins = {
+            (str(record.get("cell", "")), str(record.get("variable", ""))): record
+            for record in records
+        }
+        carried_on = dict(carried_on)
+        for group in binding_groups(semantic):
+            for entry in group["carried"]:
+                record = origins.get((str(group["from"]), entry["variable"]))
+                if record is None or not record.get("sourceKey"):
+                    continue
+                carried_on[str(record["sourceKey"])] = {
+                    "x": record["originX"],
+                    "y": record["originY"],
+                    "value": record["value"],
+                    "role": record.get("role", "symbol"),
+                    "width": record.get("originWidth", 28.0),
+                    "scale": record.get("scale", 1.0),
+                }
 
 
 def _active_slots(semantic: ReductionFrame) -> set[str]:
@@ -3478,7 +3691,7 @@ def reduction_graph_frames(
             frame["tray"] = tray
     # Before anything below reads a key: the passes that follow pair frames by
     # key, and a path is only a key while the shape holds still.
-    _rekey(frames)
+    _rekey(frames, semantic_frames)
     _fitted_cameras(frames, drawn, inset, camera_release)
     # The belt lives in stage coordinates, so an arrival's origin is converted
     # once the camera that will actually be shown is known.
@@ -3504,6 +3717,7 @@ def reduction_graph_frames(
                 target_fills=target_fills,
             )
         )
+    _propagation_trails(semantic_frames, frames)
     for index, frame in enumerate(frames):
         if index > 0 and frame["substitutions"]:
             frames[index - 1].setdefault("substitutionSources", []).extend(

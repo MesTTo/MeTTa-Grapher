@@ -375,6 +375,8 @@ _SUBSTITUTION_SPECS: dict[str, tuple[str, Reader]] = {
     "arrow-max-length": ("arrow_max_length", _float),
     "arrow-width-ratio": ("arrow_width_ratio", _float),
     "arrow-reveal-start": ("arrow_reveal_start", _float),
+    "trail-opacity": ("trail_opacity", _float),
+    "trail-ghost-opacity": ("trail_ghost_opacity", _float),
     "enter-fraction": ("enter_fraction", _float),
     "exit-fraction": ("exit_fraction", _float),
     "path-samples": ("path_samples", _int),

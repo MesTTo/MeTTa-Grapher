@@ -267,7 +267,7 @@ def test_a_binding_token_is_drawn_at_the_size_of_the_trees_it_moves_between():
     nearly three times the height of the nodes it was travelling between
     [measured 2026-09-02, ai-tmp/probe_tokensize.py].
     """
-    def token(scale):
+    def token(scale, role="number"):
         return substitution_overlay_svg(
             (
                 SubstitutionPlacement(
@@ -285,17 +285,28 @@ def test_a_binding_token_is_drawn_at_the_size_of_the_trees_it_moves_between():
                     progress=1,
                     opacity=1,
                     scale=scale,
+                    role=role,
                 ),
             )
         )
 
+    def token_height(svg):
+        points = svg.split('class="mg-sub-token"')[1].split('points="')[1].split('"')[0]
+        ys = [float(pair.split(",")[1]) for pair in points.split()]
+        return round(max(ys) - min(ys), 3)
+
     full, half = token(1.0), token(0.5)
 
-    assert 'height="22.000"' in full and 'font-size="12.000"' in full
-    assert 'height="11.000"' in half and 'font-size="6.000"' in half
-    # The pill's corner follows too, so it stays a pill rather than becoming a
-    # rounded rectangle as it shrinks.
-    assert 'rx="11.000"' in full and 'rx="5.500"' in half
+    assert token_height(full) == 22.0 and 'font-size="12.000"' in full
+    assert token_height(half) == 11.0 and 'font-size="6.000"' in half
+    # And the token wears the VALUE'S own shape, so a `+` crosses the picture as
+    # the diamond it leaves and the diamond it lands in rather than as a pill.
+    diamond = token(1.0, "operator")
+    corners = (
+        diamond.split('class="mg-sub-token"')[1].split('points="')[1].split('"')[0]
+    )
+    assert len({round(float(pair.split(",")[0]), 2) for pair in corners.split()}) > 2
+    assert token_height(diamond) == 22.0
 
 
 def test_the_player_scales_a_binding_token_by_the_same_arithmetic():
@@ -303,14 +314,17 @@ def test_the_player_scales_a_binding_token_by_the_same_arithmetic():
 
     The browser player builds its own SVG rather than consuming the Python
     lane's, so the correspondence is in the source and is checked there. The
-    numbers are the ones `substitution_overlay_svg` uses: a 22-unit pill with an
-    11-unit corner and 12px text, all taken at the scale of the trees the value
-    is moving between.
+    numbers are the ones `substitution_overlay_svg` uses: the value's own shape
+    sampled at its own role, and 12px text, both taken at the scale of the
+    trees the value is moving between.
     """
     from pettagrapher.anim import _TRACE_SCRIPT
 
     assert "const width = scale * Math.max(28, item.value.length * 7.44 + 14);" in _TRACE_SCRIPT
-    assert "height: 22 * tokenScale, rx: 11 * tokenScale," in _TRACE_SCRIPT
+    assert (
+        'points: pointsAttr(tokenPoints(item.role ?? "symbol", item.width, SHAPE_N, tokenScale)),'
+        in _TRACE_SCRIPT
+    )
     assert '"font-size": 12 * tokenScale,' in _TRACE_SCRIPT
 
 

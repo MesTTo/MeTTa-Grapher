@@ -7,6 +7,41 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The MATCH a step is read from is now the ENGINE's own. `pettagrapher.analysis`
+  asks minimal MeTTa's `unify-mod` which of a head's stored equations apply to
+  a call, in one query for the whole candidate set, and reads every position
+  the animation draws off that answer. "Does this equation apply to this call"
+  is one-way matching: the head is a pattern and the call is data. The host
+  `unify` answers a different question and will bind the CALL's own variables
+  to force a match the engine would never have fired. Asking the engine also
+  removes a door the host needed: an argument pattern that nests, such as
+  `(= (len (cons $h $t)) ...)` against `(len (cons 7 ()))`, now reports `$h`
+  and `$t` at their own positions inside the argument rather than reporting the
+  whole argument under one name. The matcher lives in a space of pettagrapher's
+  own, `&pettagrapher-analysis`, so the space being drawn is neither queried
+  for the match nor written to by it. An answer that is not a step record is
+  refused rather than read as "nothing reduces".
+
+- A value the last rewrite CARRIED ON is drawn as a continuation of it. An
+  equation's body can leave a value standing inside the next call --
+  `(= (f3 $f $n) (if (== $n 0) finish (f4 $f $n)))` puts `$f`'s value in the
+  `f4` call before that call is matched at all -- and the step after binds it
+  from there. Drawn as two unrelated transfers that reads as the value
+  appearing twice; it is now drawn as a hop and then another hop, with the
+  place the value was picked up last time redrawn faded so the first arc has
+  an origin on screen. Where each value lands is read off the equation's own
+  body, never from matching text, and the node being left must be the node the
+  earlier binding left, so a value that reached this position some other way
+  draws no hop.
+
+- A value the body writes keeps its NODE across the rewrite. Nothing in the
+  frame-to-frame pairing could see this on its own: the body is a different
+  shape from the call, so every node of it arrived with no predecessor and a
+  `+` that was already on screen was discarded and faded back in. The rewrite
+  now says which of the body's nodes is the value that was already there, so
+  the value travels instead of blinking. Measured over the 238-program corpus,
+  the propagation this makes visible went from 16 links to 305.
+
 - A reduction is drawn one REWRITE at a time. PeTTa's `eval` is a full
   evaluation, so asking it what a term becomes answers what the term finally
   is, and every step in between was off screen: `(compilefib)` went from the

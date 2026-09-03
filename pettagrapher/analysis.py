@@ -1,0 +1,289 @@
+"""Purpose: ask the ENGINE what one rewrite of a term does, and read every
+position the animation draws off its own answer.
+Assumes: the runtime can register `unify-mod` from PeTTa's `minimal_metta_lib`,
+which is minimal MeTTa's own one-way matcher and takes all four arguments
+unevaluated.
+Guarantees: the matching decision is the engine's, not the host's; an equation
+whose head the engine declines produces no rewrite; the term and the equation
+come back with their structure intact, so a value that is still a call is
+still a call; and the space holding the program is neither read for the match
+nor written to, because the equations are handed in as literals.
+Fails when: the runtime cannot register the matcher. The refusal names the
+library, because a silently absent matcher would answer "nothing reduces" for
+every program.
+Owns resources: one analysis space per runtime, `&pettagrapher-analysis`, held
+for the runtime's life. Registering a Prolog predicate is a process-level
+claim with no per-member rollback, so it is made once and never withdrawn
+[source: PeTTa EXTENDING.md:587-593, `import_prolog_functions_from_file`; commit=91438b46c0bdc761f4b12d0e62167d09ba17cc34].
+Guarded by: `_ANALYSIS_LOCK`, which covers the cache of analysis spaces. The
+spaces themselves are the engine's, and the engine serialises its own calls.
+Decides: `unify-mod` rather than the host `unify`. The question a step asks is
+"does this stored equation apply to this call", which is ONE-WAY matching: an
+equation's head is the pattern and the call is the data. Two-way unification
+answers a different question and answers it wrongly here, because it will bind
+the CALL's variables to make a match the engine would never have fired
+[source: PeTTa lib/minimal_metta_lib/minimal_metta_lib.pl:249-264, `metta_mm_match`; commit=91438b46c0bdc761f4b12d0e62167d09ba17cc34].
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/test_analysis.py tests/test_propagation.py -q; commit=WORKTREE]
+Open Obligations:
+  To Do: None
+  Hacks: None
+  Future Enhancements: None
+"""
+
+from __future__ import annotations
+
+import threading
+from dataclasses import dataclass
+
+from metta import Atom, Expression, G, S, Space, Variable
+from metta.errors import EngineError, Interrupted, MettaError, ResourceLimitError
+
+#: The space the matcher is registered in. It holds no program: the equations
+#: a query asks about are handed in as literals, so the space being DRAWN is
+#: neither queried for the match nor written to by it. Answering the match in
+#: the program's own space would put the matcher's own declaration on screen.
+ANALYSIS_SPACE = "&pettagrapher-analysis"
+
+#: The library carrying `unify-mod`, and the one predicate wanted out of it.
+#: Registering the whole library instead would put `mm-switch`, `mm-reduce`
+#: and `if-partial` in reach as well, and the library's own note says the
+#: unprefixed names are the ones that can land on a program's.
+_MATCHER_LIBRARY = "minimal_metta_lib.pl"
+_MATCHER = "unify-mod"
+
+#: What the answer is wrapped in. Spelled so no program can write it.
+_STEP = "pettagrapher-step"
+
+_ANALYSIS_LOCK = threading.Lock()
+_ANALYSIS_SPACES: dict[int, Space] = {}
+
+
+class MatcherUnavailable(RuntimeError):
+    """The runtime could not register minimal MeTTa's matcher."""
+
+
+@dataclass(frozen=True)
+class Rewrite:
+    """One equation applied to one call, as the engine matched it.
+
+    `lhs`/`rhs` are the equation AS STORED, so they still carry the variables.
+    `matched`/`contractum` are the same two terms after the engine bound them.
+    Holding both is what makes a position a fact: the variable at a path in
+    `lhs` took whatever stands at that same path in `matched`, and no search
+    for a node carrying the same text is involved.
+    """
+
+    #: Which candidate this was, so a caller pairs it with the equation it
+    #: handed in rather than with the one at the same place in some other list.
+    index: int
+    lhs: Atom
+    rhs: Atom
+    matched: Atom
+    contractum: Atom
+
+    @property
+    def bindings(self) -> tuple[tuple[Variable, Atom, tuple[int, ...]], ...]:
+        """Every variable of the head, its value, and where that value SAT."""
+        return sites(self.lhs, self.matched)
+
+    @property
+    def carried(self) -> tuple[tuple[Variable, Atom, tuple[int, ...]], ...]:
+        """Every variable of the body, its value, and where that value GOES.
+
+        The body is where a value keeps travelling: `(= (f1 $a $b) (f2 $a ...))`
+        leaves `$a`'s value standing inside the next call before that call is
+        matched at all, so the step after binds it from a position this step
+        chose. That is what makes two steps one propagation rather than two
+        appearances of the same text.
+        """
+        return sites(self.rhs, self.contractum)
+
+
+def sites(
+    pattern: Atom, filled: Atom
+) -> tuple[tuple[Variable, Atom, tuple[int, ...]], ...]:
+    """Every variable occurrence in `pattern`, and what stands there in `filled`.
+
+    Recursive, because a pattern nests: `(len (cons $h $t))` against
+    `(len (cons 7 ()))` reports `$h` at [1,1] and `$t` at [1,2], and a walk
+    that only looked at the head's own arguments would report neither. One
+    routine reads both halves of a rewrite: run over head and matched head it
+    says where each value CAME FROM, and over body and contractum where each
+    value WENT.
+
+    Positions are reported in document order, and a variable written twice is
+    reported at each of its places, because a value that lands in two holes
+    travels to two holes.
+    """
+    found: list[tuple[Variable, Atom, tuple[int, ...]]] = []
+    stack: list[tuple[Atom, Atom, tuple[int, ...]]] = [(pattern, filled, ())]
+    while stack:
+        left, right, path = stack.pop()
+        if isinstance(left, Variable):
+            found.append((left, right, path))
+            continue
+        # Shapes that stopped agreeing are not descended into. The two terms
+        # are the same term before and after a substitution, so they agree by
+        # construction; refusing rather than guessing is what keeps a position
+        # a fact when they do not.
+        if (
+            isinstance(left, Expression)
+            and isinstance(right, Expression)
+            and len(left.children) == len(right.children)
+        ):
+            stack.extend(
+                (part, item, (*path, index))
+                for index, (part, item) in reversed(
+                    tuple(enumerate(zip(left.children, right.children)))
+                )
+            )
+    return tuple(found)
+
+
+def prepare(space: Space) -> None:
+    """Make the matcher ready before any channel opens a transaction.
+
+    A rolled-back transaction is ENGINE-WIDE: writes to every space go back,
+    not just to the space the transaction was opened on [measured 2026-09-03,
+    ai-tmp/probe_txn_scope.py]. Registering inside one therefore leaves the
+    matcher's declaration undone while the Prolog predicate behind it, being
+    process state, stays. Every later query then came back as the unreduced
+    call it was asked with.
+    """
+    _register(space)
+
+
+def _register(space: Space) -> Space:
+    """The analysis space for one runtime, with the matcher in it."""
+    key = id(space.runtime)
+    with _ANALYSIS_LOCK:
+        held = _ANALYSIS_SPACES.get(key)
+        if held is not None:
+            return held
+        try:
+            analysis = space.metta.space(ANALYSIS_SPACE)
+            # Named rather than `&self`. Opening a space does not make it the
+            # ambient one, so `(import! &self ...)` here imported into
+            # WHATEVER space was ambient: the library's four atoms landed in
+            # the program being drawn and appeared on the canvas beside its
+            # own forms.
+            analysis.eval(f"(import! {ANALYSIS_SPACE} (library lib_import))")
+            analysis.eval(
+                f"(import_prolog_functions_from_file"
+                f" (library {_MATCHER_LIBRARY}) ({_MATCHER}))"
+            )
+            # The Atom mask, and the whole reason this matcher is the one
+            # used: all four arguments arrive AS WRITTEN, so a call that is
+            # still a call is matched rather than run again.
+            #
+            # Added only when it is not already there. Registration is a
+            # process-level claim that outlives any one cache entry, and this
+            # engine refuses a duplicate declaration outright rather than
+            # ignoring it, so re-registering an already-registered matcher
+            # would raise instead of being the no-op it should be.
+            declaration = Expression(
+                (
+                    S[":"],
+                    S[_MATCHER],
+                    Expression(
+                        (S["->"], S["Atom"], S["Atom"], S["Atom"], S["Atom"],
+                         S["%Undefined%"])
+                    ),
+                )
+            )
+            if not any(held == declaration for held in analysis.atoms()):
+                analysis.add(declaration)
+        except (ResourceLimitError, Interrupted):
+            raise
+        except (EngineError, MettaError, ValueError, TypeError) as error:
+            raise MatcherUnavailable(
+                f"pettagrapher reads a rewrite with {_MATCHER} from PeTTa's "
+                f"{_MATCHER_LIBRARY}, and this runtime could not register it: "
+                f"{type(error).__name__}: {error}"
+            ) from error
+        _ANALYSIS_SPACES[key] = analysis
+        return analysis
+
+
+def _arm(index: int, call: Atom, lhs: Atom, rhs: Atom) -> Atom:
+    """One candidate, asked as `does this equation apply to this call`.
+
+    The answer is wrapped in `quote`, which is this engine's evaluation
+    barrier: without it the answer is EVALUATED on the way out and a step's
+    picture becomes its result, `(f2 plus (g 3))` arriving as whatever
+    `(g 3)` computes to.
+    """
+    payload = Expression((S[_STEP], G(index), lhs, rhs))
+    return Expression(
+        (S[_MATCHER], call, lhs, Expression((S["quote"], payload)), S["Empty"])
+    )
+
+
+def _read(answer: Atom, equations: list[tuple[Atom, Atom]]) -> Rewrite | None:
+    """One answer, checked against the candidates that were asked about."""
+    if (
+        not isinstance(answer, Expression)
+        or len(answer.children) != 4
+        or answer.children[0] != S[_STEP]
+    ):
+        return None
+    index = getattr(answer.children[1], "value", None)
+    if not isinstance(index, int) or isinstance(index, bool):
+        return None
+    if not 0 <= index < len(equations):
+        return None
+    lhs, rhs = equations[index]
+    return Rewrite(index, lhs, rhs, answer.children[2], answer.children[3])
+
+
+def rewrites(
+    space: Space, call: Atom, equations: list[tuple[Atom, Atom]]
+) -> list[Rewrite]:
+    """Which of these equations the engine's matcher applies to this call.
+
+    One engine call for the whole candidate set. The alternatives are
+    superposed rather than asked one at a time because a host-driven crossing
+    costs about five times an engine-driven one, and a step with five
+    candidates would otherwise pay five re-entries
+    [source: PeTTa EXTENDING.md:139-147, the who-calls-whom table; commit=91438b46c0bdc761f4b12d0e62167d09ba17cc34].
+
+    Each arm carries its own index, so the answer names the candidate it came
+    from and the caller pairs it with the equation it holds. Nothing is matched
+    by text and nothing is matched by position in the answer list, because the
+    engine answers only the arms that fired.
+    """
+    if not equations:
+        return []
+    analysis = _register(space)
+    arms = [
+        _arm(index, call, lhs, rhs) for index, (lhs, rhs) in enumerate(equations)
+    ]
+    query = Expression((S["superpose"], Expression(arms)))
+    try:
+        answers = list(analysis.eval(query))
+    except (ResourceLimitError, Interrupted):
+        raise
+    except (EngineError, MettaError, ValueError) as error:
+        raise MatcherUnavailable(
+            f"pettagrapher asked {_MATCHER} which equations apply to {call} "
+            f"and the engine refused: {type(error).__name__}: {error}"
+        ) from error
+    found = []
+    for answer in answers:
+        rewrite = _read(answer, equations)
+        if rewrite is None:
+            # The matcher did not run. `unify-mod` answers a step record or
+            # nothing, so anything else is the call handed back unreduced,
+            # which happens when the declaration carrying its Atom mask is
+            # not in the analysis space. Reporting "nothing reduces" there
+            # would draw every program as a single jump to its answer, which
+            # is the failure this whole channel exists to prevent.
+            raise MatcherUnavailable(
+                f"{_MATCHER} did not reduce in {ANALYSIS_SPACE}: asked about "
+                f"{call} and the engine answered {answer}. The matcher is "
+                f"registered by analysis.prepare, which must run before any "
+                f"rolled-back transaction, because a rollback is engine-wide "
+                f"and takes the declaration with it."
+            )
+        found.append(rewrite)
+    return found
