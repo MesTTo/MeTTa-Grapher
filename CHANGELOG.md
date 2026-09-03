@@ -7,6 +7,19 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The equation a call is matching is drawn BESIDE that call. It was given its
+  room as a sibling of the whole space, a column down one side of the stage, so
+  it was drawn a median 29.5% of the stage from the call whose values move into
+  it and 90% of 4,612 placements were more than a tenth of it away -- one
+  equation alone at the canvas edge with a connector crossing the whole
+  picture. It is now placed next to the call, on the side with the most stage
+  between the call and the edge, chosen once per call so it cannot change sides
+  between frames; everything else gives way around it through the same overlap
+  solver the forms inside a box already use. The median gap falls to 4.5% and
+  the share more than a tenth away from 90% to 20%. On
+  `ch05/04-specialize.metta` the drawing's whole extent falls from 2,678 units
+  to 1,729, so it is also drawn larger.
+
 - One program can no longer take the machine with it. `Space.trace` records
   its events engine-side, each carrying its term, and checks the event bound
   only after recording them, so a trace that will refuse still pays the whole

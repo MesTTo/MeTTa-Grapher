@@ -312,3 +312,63 @@ it. It is the frames themselves -- 305 of them holding terms 2,500 deep -- and
 it is proportional to what the program builds rather than to anything this
 repository chose. `02-datastructures_fingertree.metta` and
 `05-matespacefast.metta` are the other two over 4 GB.
+
+## 2026-09-03, ninth thread: the equation cell was never beside its call
+
+Reported from outside, with a screenshot: an equation cell alone at the right
+edge of the canvas, joined to the call it belongs to by a connector crossing
+the whole picture.
+
+Measured first, because a screenshot is one frame: over the corpus the equation
+and its call are a median 29.5% of the stage apart and 90% of 4,612 placements
+are more than a tenth of it apart [ai-tmp/sweep_gaps.py]. `anim`'s own account
+of the drawing says the equation "gets a cell of its own beside that call". It
+almost never is.
+
+Checked against the pre-session tree first: the same program puts the cell at
+x=3000 there and x=2928 here, so this is not today's work.
+
+Traced the mechanism. The allocation gives the equation a room as a sibling of
+the whole space, which is a column down one side, and at that point the two
+rooms are ADJACENT -- 15 units apart in an 800-unit room. Then `_hugged` draws
+each box around what it holds rather than the room it was given, the space's
+contents fill only part of theirs, and nothing closes the gap that shrinking
+opens: 1,359 units of empty canvas between a space box ending at 1,569 and an
+equation at 2,928.
+
+Rejected: translating the boxes after the fact and moving their contents to
+match. The substitution arcs, the ghosts and the camera all carry positions,
+and every one would have to be kept in step. Measured instead that a
+substitution's endpoints land inside the final box, which means they are
+derived from the FINAL node positions -- so moving the arrangement's centre
+moves the whole picture of the equation and nothing else has to be told.
+
+Rejected: placing the equation on a side that is FREE. Beside a call in a real
+program nothing is free, and the first version of this moved nothing at all on
+any corpus program because every candidate side was occupied.
+
+Decided: put it where it belongs and let the rest give way. `remove_overlaps`
+holds the call and the equation at `ACTIVE_WEIGHT` and moves everything else
+the least it can, which is the same VPSC solver the forms inside a box are
+separated with. The side is the one with the most stage between the call and
+the edge, chosen once per call rather than per frame, because a cell that
+changes sides between frames reads as movement the program did not make. Each
+box is then taken from where its cells ended up.
+
+A/B over the corpus on one engine, 4,612 placements against 4,705:
+
+| | without | with |
+| --- | --- | --- |
+| median gap | 0.295 | 0.045 |
+| p90 | 0.533 | 0.149 |
+| worst | 0.820 | 0.338 |
+| more than a tenth away | 4,147 (90%) | 940 (20%) |
+
+No program newly fails and `ch21/04-nilbc.metta` stops failing. On
+`ch05/04-specialize.metta` the widest gap falls from 1,359 units to 320 and the
+drawing's whole extent from 2,678 to 1,729, so it is also drawn larger.
+
+Open: 20% of placements are still more than a tenth of the stage away, and the
+worst is 34%. Those are calls with no room on any side, where the solver moves
+the equation as close as the rest of the drawing allows.
+

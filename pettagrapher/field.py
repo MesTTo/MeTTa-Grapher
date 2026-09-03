@@ -297,6 +297,145 @@ class Arrangement:
     boxes: list[dict[str, object]]
 
 
+#: How far an equation cell sits from the call it is matching. A pair closer
+#: than this reads as one drawing rather than two.
+BESIDE_GAP = FORM_GAP + REGION_PAD
+
+
+def beside(
+    placed: Arrangement,
+    sizes: Mapping[str, tuple[float, float]],
+    regions: Mapping[str, str],
+) -> None:
+    """Move each equation cell to sit BESIDE the call it is matching.
+
+    The allocation gives an equation its room as a sibling of the whole space,
+    which is a column down one side of the stage, so the equation is drawn
+    nowhere near the call whose values are moving into it: over PeTTa's corpus
+    the two were a median 38.5% of the stage apart, and 96% of 5,165 placements
+    were more than a tenth of it apart [measured 2026-09-03,
+    ai-tmp/sweep_gaps.py]. `anim`'s own account of the drawing says the
+    equation "gets a cell of its own beside that call", and this is what makes
+    that true.
+
+    The side is whichever has the most room between the call and the stage
+    edge, and it is chosen ONCE for the call rather than per frame: a cell that
+    changes sides between frames reads as movement, and the only movement this
+    drawing may show is the program's.
+
+    Nothing is asked to be free first. Beside a call in a full program there is
+    no free room, so the equation is put where it belongs and everything else
+    gives way around it: `remove_overlaps` holds the call and the equation
+    still at `ACTIVE_WEIGHT` and moves the rest the least it can, which is the
+    same solver the forms inside a box are separated with.
+
+    Each region's box is then taken from where its cells ended up rather than
+    from the room it was allocated, so a box still holds what it is drawn
+    around.
+    """
+    pairs = {
+        cell: cell.split("~", 1)[0]
+        for cell, region in regions.items()
+        if str(region).startswith("rule:")
+    }
+    drawn = {
+        cell: (
+            sizes[cell][0] * placed.zooms.get(regions[cell], 1.0),
+            sizes[cell][1] * placed.zooms.get(regions[cell], 1.0),
+        )
+        for cell in regions
+        if cell in sizes and cell in placed.centres
+    }
+    wanted = {
+        match: _roomiest_side(
+            placed.centres[call], drawn[call], drawn[match], placed.stage
+        )
+        for match, call in pairs.items()
+        if match in drawn and call in drawn
+    }
+    moving = {match: where for match, where in wanted.items() if where is not None}
+    if not moving:
+        return
+    placed.centres.update(moving)
+    held = set(moving) | {pairs[match] for match in moving}
+    order = sorted(drawn)
+    settled = remove_overlaps(
+        [
+            Rect(
+                *placed.centres[cell],
+                *drawn[cell],
+                ACTIVE_WEIGHT if cell in held else 1.0,
+            )
+            for cell in order
+        ],
+        FORM_GAP,
+        (0.0, 0.0, placed.stage[0], placed.stage[1]),
+    )
+    placed.centres.update(dict(zip(order, settled, strict=True)))
+    _refit(placed, drawn, regions)
+
+
+def _roomiest_side(
+    call: tuple[float, float],
+    call_size: tuple[float, float],
+    size: tuple[float, float],
+    stage: tuple[float, float],
+) -> tuple[float, float] | None:
+    """Beside this call, on the side with the most stage between it and the edge.
+
+    Room is measured for the BOX, not just the cell: a box is its contents
+    plus a pad on every side and a label strip on top, and a cell against the
+    stage edge puts that strip off it.
+    """
+    step_x = call_size[0] / 2 + BESIDE_GAP + size[0] / 2
+    step_y = call_size[1] / 2 + BESIDE_GAP + size[1] / 2
+    edge_x = size[0] / 2 + REGION_PAD
+    top_edge = size[1] / 2 + REGION_PAD + REGION_LABEL
+    bottom_edge = size[1] / 2 + REGION_PAD
+    candidates = [
+        ((call[0] + step_x, call[1]), stage[0] - (call[0] + step_x) - edge_x),
+        ((call[0] - step_x, call[1]), (call[0] - step_x) - edge_x),
+        ((call[0], call[1] + step_y), stage[1] - (call[1] + step_y) - bottom_edge),
+        ((call[0], call[1] - step_y), (call[1] - step_y) - top_edge),
+    ]
+    fits = [(room, where) for where, room in candidates if room >= 0]
+    if not fits:
+        return None
+    return max(fits, key=lambda pair: pair[0])[1]
+
+
+def _refit(
+    placed: Arrangement,
+    drawn: Mapping[str, tuple[float, float]],
+    regions: Mapping[str, str],
+) -> None:
+    """Each box redrawn around the cells that ended up in it."""
+    spans: dict[str, tuple[float, float, float, float]] = {}
+    for cell, region in regions.items():
+        if cell not in drawn or cell not in placed.centres:
+            continue
+        centre, (width, height) = placed.centres[cell], drawn[cell]
+        edges = (
+            centre[0] - width / 2, centre[1] - height / 2,
+            centre[0] + width / 2, centre[1] + height / 2,
+        )
+        was = spans.get(str(region))
+        spans[str(region)] = edges if was is None else (
+            min(was[0], edges[0]), min(was[1], edges[1]),
+            max(was[2], edges[2]), max(was[3], edges[3]),
+        )
+    for box in placed.boxes:
+        span = spans.get(str(box["key"]))
+        if span is None:
+            continue
+        left = max(0.0, span[0] - REGION_PAD)
+        top = max(0.0, span[1] - REGION_PAD - REGION_LABEL)
+        right = min(placed.stage[0], span[2] + REGION_PAD)
+        bottom = min(placed.stage[1], span[3] + REGION_PAD)
+        box["x"], box["y"] = left, top
+        box["width"], box["height"] = max(0.0, right - left), max(0.0, bottom - top)
+
+
 def pack(
     forms: Sequence[Form],
     rect: tuple[float, float, float, float],

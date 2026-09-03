@@ -53,6 +53,7 @@ from .color import (
 from .gif import GIFENC_JS
 from .graph import trace_frame
 from .field import (
+    beside,
     CAMERA_RELEASE,
     MAX_ZOOM,
     released,
@@ -3084,6 +3085,12 @@ def _apply(
     placed: Arrangement,
 ) -> None:
     """Move one call's frames to where the arrangement put them."""
+    # Beside the call, before anything is drawn from these centres. Every
+    # position downstream is derived from them -- the nodes, the box each
+    # region is hugged to, the ends of every substitution arc, and what the
+    # camera frames -- so moving the centre moves the whole picture of the
+    # equation with it and nothing else has to be told.
+    beside(placed, box, {form.cell: form.region for form in step.forms})
     zoom_of = {form.cell: placed.zooms.get(form.region, 1.0) for form in step.forms}
     for index in segment:
         frame = frames[index]

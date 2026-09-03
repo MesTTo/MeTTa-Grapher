@@ -711,3 +711,78 @@ def test_the_packer_is_anytime_so_a_smaller_budget_costs_size_not_the_drawing():
                     abs(x - at_x) >= (width + other.width) / 2 - 1e-6
                     or abs(y - at_y) >= (height + other.height) / 2 - 1e-6
                 ), f"{name} overlaps {other.cell}"
+
+
+def _arrangement(centres, boxes, stage=(1000.0, 600.0)):
+    return field.Arrangement(
+        centres=dict(centres), zooms={}, stage=stage, boxes=[dict(box) for box in boxes]
+    )
+
+
+def test_an_equation_is_moved_next_to_the_call_it_matches():
+    """The whole point: the values move a short way, not across the stage."""
+    placed = _arrangement(
+        {"h1": (200.0, 300.0), "h1~m0": (900.0, 300.0)},
+        [
+            {"key": "space:&self", "x": 0.0, "y": 0.0, "width": 400.0, "height": 600.0},
+            {"key": "rule:h1", "x": 820.0, "y": 240.0, "width": 160.0, "height": 120.0},
+        ],
+    )
+    sizes = {"h1": (120.0, 80.0), "h1~m0": (100.0, 60.0)}
+    regions = {"h1": "space:&self", "h1~m0": "rule:h1"}
+
+    field.beside(placed, sizes, regions)
+
+    call, match = placed.centres["h1"], placed.centres["h1~m0"]
+    between = abs(match[0] - call[0]) - (120.0 + 100.0) / 2
+    assert between == pytest.approx(field.BESIDE_GAP, abs=1.0)
+    # And the box it is drawn in came with it.
+    box = next(b for b in placed.boxes if b["key"] == "rule:h1")
+    assert box["x"] <= match[0] - 50.0
+    assert box["x"] + box["width"] >= match[0] + 50.0
+
+
+def test_the_equation_takes_the_side_with_more_room():
+    """A call hard against the right edge puts its equation on the left."""
+    placed = _arrangement(
+        {"h1": (930.0, 300.0), "h1~m0": (100.0, 300.0)},
+        [{"key": "rule:h1", "x": 40.0, "y": 240.0, "width": 120.0, "height": 120.0}],
+    )
+    field.beside(
+        placed,
+        {"h1": (120.0, 80.0), "h1~m0": (100.0, 60.0)},
+        {"h1": "space:&self", "h1~m0": "rule:h1"},
+    )
+    assert placed.centres["h1~m0"][0] < placed.centres["h1"][0]
+
+
+def test_a_program_with_no_equation_on_screen_is_left_alone():
+    """Nothing to place is nothing to move, and no box is redrawn."""
+    placed = _arrangement(
+        {"h1": (200.0, 300.0)},
+        [{"key": "space:&self", "x": 0.0, "y": 0.0, "width": 400.0, "height": 600.0}],
+    )
+    before = dict(placed.centres), [dict(box) for box in placed.boxes]
+
+    field.beside(placed, {"h1": (120.0, 80.0)}, {"h1": "space:&self"})
+
+    assert placed.centres == before[0]
+    assert placed.boxes == before[1]
+
+
+def test_the_equation_is_kept_on_the_stage():
+    """A box is its contents plus a pad and a label, and all of it stays on."""
+    placed = _arrangement(
+        {"h1": (500.0, 40.0), "h1~m0": (900.0, 40.0)},
+        [{"key": "rule:h1", "x": 850.0, "y": 10.0, "width": 100.0, "height": 60.0}],
+        stage=(1000.0, 600.0),
+    )
+    field.beside(
+        placed,
+        {"h1": (120.0, 40.0), "h1~m0": (100.0, 40.0)},
+        {"h1": "space:&self", "h1~m0": "rule:h1"},
+    )
+    box = next(b for b in placed.boxes if b["key"] == "rule:h1")
+    assert box["x"] >= 0.0 and box["y"] >= 0.0
+    assert box["x"] + box["width"] <= 1000.0
+    assert box["y"] + box["height"] <= 600.0
