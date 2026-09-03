@@ -274,3 +274,41 @@ its 302 frames, so this is where the two constraints meet. Revisit if PeTTa
 gains a memory bound on the trace, or a trace that stops recording when it
 knows it will refuse.
 
+## 2026-09-03, eighth thread: the engine moved under the measurement
+
+While the seventh thread's bound was being committed, another session changed
+`Space.trace` in the PeTTa checkout this repository measures against: it now
+TRUNCATES at `max_events` instead of recording past it and then refusing. That
+is the change item 15 of `ai-notes/ai-pymetta-findings.md` asks for. It is
+uncommitted in that tree, so nothing here is retuned to it, but what it does to
+the measurements has to be recorded or the seventh thread reads as current when
+it is not.
+
+Re-measured under it, at the 50,000 bound this repository now ships:
+
+| program | before | after |
+| --- | --- | --- |
+| `ch22/02-tilepuzzle.metta` h28 | 21.61 GB, refused | 0.38 GB, 4,035 events |
+| `ch18/04-peanofast.metta` | killed over 8 GB | 0.36 GB |
+| `ch07/06-peano.metta` h4 | 4.42 GB, 46,954 events | 0.40 GB, 12,477 events |
+| `ch08/02-datastructures_fingertree.metta` | MemoryError | 0.00 GB |
+
+So the seventh thread's reasoning is obsolete on its own terms: 50,000 was
+chosen because peano NEEDED 46,954 events and the worst head cost 21.61 GB at
+100,000, and under the new trace peano answers 12,477 at that bound and no head
+costs gigabytes. Revisit the bound once that change is committed; the value is
+not wrong, but the argument for it no longer describes the engine.
+
+Two tests went with it. `test_evidence_a_channel_cannot_supply_costs_detail`
+and its program-level twin forced a refusal with `max_events=1`, which is no
+longer a refusal. What is under test is pettagrapher's handling of a channel
+that cannot supply, not the engine's bound policy, so both now make the trace
+refuse directly and do not care what a bound does.
+
+Separately, and not the trace: rendering `04-peanofast.metta` peaks at 2.79 GB
+with every channel on, 2.76 with the trace off, 2.68 with the derivation off
+and 2.79 with the walk off [ai-tmp/probe_memory.py]. No channel accounts for
+it. It is the frames themselves -- 305 of them holding terms 2,500 deep -- and
+it is proportional to what the program builds rather than to anything this
+repository chose. `02-datastructures_fingertree.metta` and
+`05-matespacefast.metta` are the other two over 4 GB.

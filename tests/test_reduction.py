@@ -13,9 +13,9 @@ from __future__ import annotations
 import threading
 
 import pytest
-from metta import Atom, S, V, parse
+from metta import Atom, S, Space, V, parse
 from metta.derivation import Step
-from metta.errors import ResourceLimitError
+from metta.errors import EngineError, ResourceLimitError
 
 import pettagrapher as pg
 from pettagrapher.anim import (
@@ -1523,7 +1523,24 @@ def test_a_call_that_answers_nothing_is_drawn_rather_than_refused(metta):
     assert reduction.frames[-1].label == "completed with no answers"
 
 
-def test_evidence_a_channel_cannot_supply_costs_detail_and_not_the_call(metta):
+def _trace_refuses(monkeypatch):
+    """Make the trace channel refuse, whatever the engine's own bound does.
+
+    Forcing it with `max_events=1` used to work because the engine refused at
+    its bound; it now answers the events it recorded up to that point, so a
+    bound is no longer a refusal. What is under test here is pettagrapher's
+    handling of a channel that cannot supply, not the engine's bound policy,
+    so the refusal is made directly.
+    """
+    def refuse(self, *args, **kwargs):
+        raise EngineError("trace refused for the test")
+
+    monkeypatch.setattr(Space, "trace", refuse, raising=True)
+
+
+def test_evidence_a_channel_cannot_supply_costs_detail_and_not_the_call(
+    metta, monkeypatch
+):
     """`Space.eval` decides the answers; the trace and the derivation explain
     them. A channel that refuses therefore leaves a boundary drawing plus a
     stated reason, rather than taking the whole call down with it. Before this,
@@ -1532,9 +1549,8 @@ def test_evidence_a_channel_cannot_supply_costs_detail_and_not_the_call(metta):
     """
     with metta.metta.space() as space:
         space.run("(= (double $x) (* 2 $x))")
-        # One event is fewer than any real reduction records, so the bound is
-        # hit the way the corpus program hits it, without a corpus-sized run.
-        reduction = pg.reduction_trace(space, parse("(double 21)"), max_events=1)
+        _trace_refuses(monkeypatch)
+        reduction = pg.reduction_trace(space, parse("(double 21)"))
 
     assert tuple(map(str, reduction.answers)) == ("42",)
     assert reduction.frames[0].kind == "query"
@@ -1542,7 +1558,9 @@ def test_evidence_a_channel_cannot_supply_costs_detail_and_not_the_call(metta):
     assert any(reason.startswith("trace: ") for reason in reduction.missing)
 
 
-def test_an_evidence_refusal_travels_with_the_program_rather_than_vanishing(metta):
+def test_an_evidence_refusal_travels_with_the_program_rather_than_vanishing(
+    metta, monkeypatch
+):
     """A three-frame drawing of a program that ran for six seconds has to be
     able to say why it is three frames.
     """
@@ -1550,8 +1568,9 @@ def test_an_evidence_refusal_travels_with_the_program_rather_than_vanishing(mett
 
     pg.emptied(metta)
     with metta.copy() as scratch:
+        _trace_refuses(monkeypatch)
         _frames, _queries, skipped, _boundary = program_reduction(
-            scratch, "(= (double $x) (* 2 $x))\n!(double 21)\n", max_events=1
+            scratch, "(= (double $x) (* 2 $x))\n!(double 21)\n"
         )
 
     assert any("trace: " in note for note in skipped)
