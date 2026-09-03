@@ -22,5 +22,12 @@ dependencies = [
 [tool.setuptools.packages.find]
 include = ["pettagrapher*"]
 
+# The analysis a step is read with is MeTTa source rather than a query built in
+# Python, so it has to be installed beside the module that loads it. Without
+# this a wheel imports and then refuses every program, because the matcher's
+# own declaration is not there.
+[tool.setuptools.package-data]
+pettagrapher = ["*.metta"]
+
 [tool.pytest.ini_options]
 pythonpath = ["."]

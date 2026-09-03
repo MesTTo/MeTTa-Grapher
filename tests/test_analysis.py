@@ -212,6 +212,23 @@ def test_the_walk_reduces_a_cons_headed_equation_the_host_unifier_refuses(metta)
     ] == [("b", "(cons b ())", (2, 1))]
 
 
+def test_the_question_is_metta_source_and_is_shipped_beside_the_module():
+    """The analysis is a `.metta` file, and a wheel has to carry it.
+
+    Reading it is what registration does, so a package that installs the
+    module without it imports cleanly and then refuses every program.
+    """
+    from pettagrapher import analysis as module
+
+    source = module._SOURCE
+    assert source.name == "analysis.metta"
+    assert source.exists(), source
+    text = source.read_text(encoding="utf-8")
+    assert f"(= ({module._ASK} " in text
+    assert module._STEP in text
+    assert module._MATCHER in text
+
+
 def test_the_matcher_space_is_this_library_s_own_and_holds_no_program(metta):
     """It is created once, holds only the declaration, and is not drawn."""
     analysis.prepare(metta)

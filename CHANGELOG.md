@@ -22,6 +22,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   for the match nor written to by it. An answer that is not a step record is
   refused rather than read as "nothing reduces".
 
+  The question itself is MeTTa source, `pettagrapher/analysis.metta`, rather
+  than a query assembled in Python: what asking means, why the answer is
+  quoted and why a declined candidate answers nothing are written where a
+  reader of MeTTa can read them. A wheel ships it beside the module that
+  loads it.
+
 - A value the last rewrite CARRIED ON is drawn as a continuation of it. An
   equation's body can leave a value standing inside the next call --
   `(= (f3 $f $n) (if (== $n 0) finish (f4 $f $n)))` puts `$f`'s value in the

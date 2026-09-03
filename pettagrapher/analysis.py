@@ -2,7 +2,9 @@
 position the animation draws off its own answer.
 Assumes: the runtime can register `unify-mod` from PeTTa's `minimal_metta_lib`,
 which is minimal MeTTa's own one-way matcher and takes all four arguments
-unevaluated.
+unevaluated. The question itself is `analysis.metta`, beside this file; what is
+here is the loading of it, one call to it per candidate, and the reading of its
+answers.
 Guarantees: the matching decision is the engine's, not the host's; an equation
 whose head the engine declines produces no rewrite; the term and the equation
 come back with their structure intact, so a value that is still a call is
@@ -34,6 +36,7 @@ from __future__ import annotations
 
 import threading
 from dataclasses import dataclass
+from pathlib import Path
 
 from metta import Atom, Expression, G, S, Space, Variable
 from metta.errors import EngineError, Interrupted, MettaError, ResourceLimitError
@@ -51,8 +54,12 @@ ANALYSIS_SPACE = "&pettagrapher-analysis"
 _MATCHER_LIBRARY = "minimal_metta_lib.pl"
 _MATCHER = "unify-mod"
 
-#: What the answer is wrapped in. Spelled so no program can write it.
+#: What the answer is wrapped in, and the form that asks the question. Both
+#: are defined in `analysis.metta`, which is the analysis itself: this module
+#: loads it, builds one call to it per candidate, and reads the answers.
 _STEP = "pettagrapher-step"
+_ASK = "pettagrapher-fired"
+_SOURCE = Path(__file__).with_name("analysis.metta")
 
 _ANALYSIS_LOCK = threading.Lock()
 _ANALYSIS_SPACES: dict[int, Space] = {}
@@ -172,27 +179,18 @@ def _register(space: Space) -> Space:
                 f"(import_prolog_functions_from_file"
                 f" (library {_MATCHER_LIBRARY}) ({_MATCHER}))"
             )
-            # The Atom mask, and the whole reason this matcher is the one
-            # used: all four arguments arrive AS WRITTEN, so a call that is
-            # still a call is matched rather than run again.
-            #
-            # Added only when it is not already there. Registration is a
-            # process-level claim that outlives any one cache entry, and this
-            # engine refuses a duplicate declaration outright rather than
-            # ignoring it, so re-registering an already-registered matcher
-            # would raise instead of being the no-op it should be.
-            declaration = Expression(
-                (
-                    S[":"],
-                    S[_MATCHER],
-                    Expression(
-                        (S["->"], S["Atom"], S["Atom"], S["Atom"], S["Atom"],
-                         S["%Undefined%"])
-                    ),
-                )
-            )
-            if not any(held == declaration for held in analysis.atoms()):
-                analysis.add(declaration)
+            # The analysis itself, in MeTTa. Loaded only when it is not
+            # already there: registration is a process-level claim that
+            # outlives any one cache entry, and this engine refuses a
+            # duplicate declaration outright rather than ignoring it, so
+            # re-registering an already-registered matcher would raise
+            # instead of being the no-op it should be.
+            if not any(
+                isinstance(held, Expression)
+                and held.children[:2] == (S[":"], S[_MATCHER])
+                for held in analysis.atoms()
+            ):
+                analysis.run(_SOURCE.read_text(encoding="utf-8"))
         except (ResourceLimitError, Interrupted):
             raise
         except (EngineError, MettaError, ValueError, TypeError) as error:
@@ -206,17 +204,8 @@ def _register(space: Space) -> Space:
 
 
 def _arm(index: int, call: Atom, lhs: Atom, rhs: Atom) -> Atom:
-    """One candidate, asked as `does this equation apply to this call`.
-
-    The answer is wrapped in `quote`, which is this engine's evaluation
-    barrier: without it the answer is EVALUATED on the way out and a step's
-    picture becomes its result, `(f2 plus (g 3))` arriving as whatever
-    `(g 3)` computes to.
-    """
-    payload = Expression((S[_STEP], G(index), lhs, rhs))
-    return Expression(
-        (S[_MATCHER], call, lhs, Expression((S["quote"], payload)), S["Empty"])
-    )
+    """One candidate, asked. What the asking MEANS is in `analysis.metta`."""
+    return Expression((S[_ASK], G(index), call, lhs, rhs))
 
 
 def _read(answer: Atom, equations: list[tuple[Atom, Atom]]) -> Rewrite | None:
