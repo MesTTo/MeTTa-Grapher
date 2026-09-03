@@ -468,6 +468,12 @@ nothing on the list to reach instead.
 
 ## 15. `Space.trace` refuses at `max_events` rather than truncating
 
+**Addressed 2026-09-03 in a PeTTa working tree, not yet committed.** `trace`
+now answers the events it recorded up to the bound. `max_events=1` answers one
+event where it used to raise. Items 15 and 16 below describe the behaviour
+before that, which is what pettagrapher's own bound was chosen against; see the
+note at the end of item 16 for what changed.
+
 **Severity: low, but it costs all the detail rather than some.**
 
 A trace that reaches the bound raises `EngineError: metta_trace_record/4: Not
@@ -529,6 +535,20 @@ events than any bound tried and pays the whole bound for nothing.
 **Workaround:** pettagrapher keeps `max_events` well below PeTTa's 1,000,000
 default, at a value chosen by measuring the corpus at 20,000, 50,000 and
 100,000 with every render held to 6 GB resident.
+
+**What the truncating trace does to all of this**, measured the same day
+against the working tree that introduced it, at that 50,000 bound:
+`02-tilepuzzle.metta`'s head costs 0.38 GB for 4,035 events where it cost
+21.61 GB and refused; `ch18/04-peanofast.metta` 0.36 GB where it was killed
+over 8 GB; `ch07/06-peano.metta` 0.40 GB for 12,477 events where it cost 4.42
+for 46,954; `02-datastructures_fingertree.metta` 0.00 GB where it raised
+MemoryError. So the bound stops being the only thing between a drawing and the
+machine, and pettagrapher's choice of value wants re-measuring once this lands.
+
+What is left after it is not the trace: rendering `04-peanofast.metta` peaks at
+2.79 GB with every channel on and 2.68 to 2.79 with any one of them off. That
+is the frames themselves, 305 of them holding terms 2,500 deep, and it is
+proportional to what the program builds.
 
 ---
 
