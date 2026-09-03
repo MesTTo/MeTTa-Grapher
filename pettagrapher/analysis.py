@@ -23,7 +23,7 @@ equation's head is the pattern and the call is the data. Two-way unification
 answers a different question and answers it wrongly here, because it will bind
 the CALL's variables to make a match the engine would never have fired
 [source: PeTTa lib/minimal_metta_lib/minimal_metta_lib.pl:249-264, `metta_mm_match`; commit=91438b46c0bdc761f4b12d0e62167d09ba17cc34].
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/test_analysis.py tests/test_propagation.py -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/test_analysis.py tests/test_propagation.py -q; commit=a3976d4d20143472fb9aafd3cb9b2019fe58f47e]
 Open Obligations:
   To Do: None
   Hacks: None
