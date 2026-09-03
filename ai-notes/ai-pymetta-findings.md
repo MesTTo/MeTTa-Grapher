@@ -383,6 +383,101 @@ source.
 
 ---
 
+## 13. A rolled-back transaction leaves an evaluation worse than cold
+
+**Severity: high. It is the reason a drawing looked like a hang.**
+
+Measured 2026-09-03 on the checkout at `/home/user/Dev/PyPeTTa1/PeTTa`, on
+`examples/ch18-performance/18-01-larger-workloads/02-holbenchmark.metta`'s first
+call, `(test (with-pragma! ((max-stack-depth 100000000)) (let $temp (map-flat
+(+ 1) (range 1000000)) (length $temp))) 1000000)`:
+
+| what happened first | the same `space.eval` afterwards |
+| --- | --- |
+| nothing | 1.22s, 11,012,806 inferences |
+| the call ran in a scratch space | 0.31s, 11,002,816 inferences |
+| the call ran in a scratch space inside `space.transaction(fn)` that raised | did not finish in 900 seconds; still running at 100,000,000 inferences |
+
+The third row is not a cold run: it is nine times the work of answering the call
+and it does not stop. It also poisons a DIFFERENT call in the same program, so
+it is not a per-call answer table. Reproduction:
+
+```python
+def undo():
+    list(space.eval(target))
+    raise RuntimeError("undo")
+try:
+    space.transaction(undo)
+except RuntimeError:
+    pass
+list(space.eval(target))          # this is the run that does not come back
+```
+
+The answers are unchanged, so it is cost rather than corruption. What the
+rollback removes is visible in the space: running that call adds two atoms,
+`(= (map-flat_Spec_k5bz70z61... $f (cons $x $xs)) ...)`, which are the
+specializer's own equations. `(table-clear-all)` afterwards changes nothing, so
+SWI tabling is not what is lost.
+
+`ai-tmp/probe_perturb.py` bisects it to the answering channel: after a
+rolled-back `trace`, `derivation`, `collapse` or `hyperpose` the later
+evaluation is 1.14-1.30s, the cold price.
+
+This is the shape of a plan cache that survives the rollback of the plans it
+points at, which is why PostgreSQL invalidates its plan cache on DDL rollback
+and SQLite re-prepares a statement after a schema change. Either the derived
+artifact is transactional with the clauses, or its cache entry carries a version
+the rollback bumps.
+
+**Workaround:** `reduction._translated` calls `Space.effect_plan` on the query
+before the first rolled-back channel touches it, which translates the call and
+follows its nested compiled calls without evaluating it. It costs 0.00s and it
+is enough. `effect_plan` refuses some whole calls -- `(test (with-pragma! ...)
+...)` is one -- so a refused term is retried on its children.
+
+---
+
+## 14. Nothing published says which names the engine generated
+
+**Severity: medium. Half a drawing was engine bookkeeping presented as source.**
+
+Evaluating a higher-order call makes the specializer store its generated
+equation in the space, under a name like `twice_Spec_[inc]` or
+`map-flat_Spec_k5bz70z61...`. Those atoms save and digest, so by the library's
+own account they are space content -- but a tool that shows a program what it
+holds has no way to say "the engine wrote this one".
+
+`lib_reflect`'s `(origin-of ...)` answers `(equation $metta_exec:&self)` for a
+specialization exactly as it does for the function it specializes
+[`ai-tmp/probe_origin.py`]. `is-function` answers `False` for both.
+
+19 of the 238 example programs hold them, and the fraction is large where they
+appear: 40 of `ch08/15-roman.metta`'s 85 atoms, 17 of
+`ch05/04-specialize.metta`'s 36 [`ai-tmp/probe_spec_corpus.py`].
+
+**Request:** a published reflection over generated names -- the support graph
+already distinguishes a `specialization` node from a `function` one, and
+`lib_reflect` is where a consumer would look for it.
+
+**Workaround:** `pettagrapher/analysis.pl` reads
+`specializer:ho_specialization/3` directly. It is the one place pettagrapher
+reaches past the published service list, and it exists only because there is
+nothing on the list to reach instead.
+
+---
+
+## 15. `Space.trace` refuses at `max_events` rather than truncating
+
+**Severity: low, but it costs all the detail rather than some.**
+
+A trace that reaches the bound raises `EngineError: metta_trace_record/4: Not
+enough resources: metta_trace_events(100000)` and answers nothing, so a caller
+that asked for a bounded trace of a large program gets no trace at all rather
+than the prefix it asked to be bounded to. A truncating bound, with the fact of
+truncation on the result, would let a consumer show what it has.
+
+---
+
 ## What worked well, for contrast
 
 These are worth recording because I checked them specifically and they held:
