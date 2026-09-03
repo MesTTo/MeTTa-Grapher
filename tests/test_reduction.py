@@ -432,8 +432,23 @@ def test_collapse_over_hyperpose_retains_the_parallel_completion_stream(metta):
 
 
 def test_hyperpose_accumulates_the_public_completion_stream_in_observed_order(metta):
+    """One frame per branch that finished, each holding every branch so far.
+
+    The probe forces the branches to COMPLETE one at a time and in rank order,
+    which is what makes the accumulation observable. It cannot force the order
+    the engine COLLECTS them in, and those are different things: the frames
+    read the public trace and the answers come back from `Space.eval`, and
+    PeTTa promises no relation between them. Pinning either to `0, 1, 2` failed
+    about twice in fifteen runs on a loaded machine and passed twenty-five
+    times running on an idle one [measured 2026-09-03]. What pettagrapher owns
+    is that it invents no order and drops no branch, and that is what is
+    asserted.
+    """
     with metta.metta.space() as space:
-        rendezvous = threading.Barrier(3, timeout=5)
+        # Generous because these are the two places a loaded machine shows up
+        # as a test failure, and the probe is waiting on the engine's own
+        # workers rather than on anything with a deadline of its own.
+        rendezvous = threading.Barrier(3, timeout=60)
         condition = threading.Condition()
         completed = [0]
 
@@ -443,7 +458,7 @@ def test_hyperpose_accumulates_the_public_completion_stream_in_observed_order(me
             with condition:
                 if not condition.wait_for(
                     lambda: completed[0] % 3 == rank,
-                    timeout=5,
+                    timeout=60,
                 ):
                     raise RuntimeError("ordered completion probe timed out")
                 completed[0] += 1
@@ -463,13 +478,23 @@ def test_hyperpose_accumulates_the_public_completion_stream_in_observed_order(me
         )
 
     parallel = [frame for frame in reduction.frames if frame.kind == "parallel"]
-    assert [tuple(map(str, frame.frontier)) for frame in parallel] == [
-        ("(ordered-branch 2)", "(ordered-branch 0)", "(ordered-branch 1)"),
-        ("0",),
-        ("0", "1"),
-        ("0", "1", "2"),
-    ]
-    assert tuple(map(str, reduction.answers)) == ("0", "1", "2")
+    frontiers = [tuple(map(str, frame.frontier)) for frame in parallel]
+
+    # The fan, as written: every branch at once, in source order.
+    assert frontiers[0] == (
+        "(ordered-branch 2)",
+        "(ordered-branch 0)",
+        "(ordered-branch 1)",
+    )
+    # Then one frame per branch that finished, each extending the one before it
+    # by exactly that branch. Nothing is dropped, nothing appears twice, and
+    # nothing arrives before the frame that introduces it.
+    accumulated = frontiers[1:]
+    assert [len(frontier) for frontier in accumulated] == [1, 2, 3]
+    for earlier, later in zip(accumulated, accumulated[1:]):
+        assert later[: len(earlier)] == earlier
+    assert set(accumulated[-1]) == {"0", "1", "2"}
+    assert sorted(map(str, reduction.answers)) == ["0", "1", "2"]
 
 
 def test_hyperpose_does_not_promote_nested_matching_exits_to_lane_completions():
