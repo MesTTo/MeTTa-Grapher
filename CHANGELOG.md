@@ -5,6 +5,20 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- An equation whose body mentions `&self` came back addressing PETTAGRAPHER's
+  space. `&self` is a space HANDLE whose name is the space it is rendered in,
+  not a symbol, so an answer built in the matcher's own space carries a fixed
+  handle to that space: `(= (children-of $p) (match &self (parent $p $c) $c))`
+  was drawn as `(match &pettagrapher-analysis (parent tom $c) $c)`, and the
+  walk went on to ask that space a question only the program's space can
+  answer. The handle the question carried is put back, so the answer says what
+  the program wrote. The matcher cannot simply be asked in the program's space
+  instead: the Atom mask a `(: f (-> Atom ...))` declaration gives applies only
+  in the space the call is evaluated in, so asking there would put
+  pettagrapher's own declaration in the drawing.
+
 ### Added
 
 - The MATCH a step is read from is now the ENGINE's own. `pettagrapher.analysis`

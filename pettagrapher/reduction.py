@@ -749,16 +749,30 @@ def _bound_values(
 def _contractions(space: Space, atom: Atom) -> list[_Successor]:
     """What one stored equation rewrites this term to, and which equation did.
 
-    PeTTa's `eval` is a FULL evaluation: `(eval (fib 5))` answers 5, so there
-    is no single-step evaluation to ask for and the rewrite has to be read as
-    the match it is. MeTTaScript reads the same step out of minimal MeTTa's
-    single-outer-rewrite `(eval X)`, which Hyperon has and this engine does not
-    [source: MeTTaScript/packages/grapher/src/reduce.ts stepAll].
-
     Without this the walk had no rewrite of its own at all: it asked the engine
     what a term evaluates to, which for anything with no reducible argument is
     the whole answer, so `(compilefib)` went from the call to its result in one
     frame and every step the program took was off screen.
+
+    This engine DOES have minimal MeTTa's single outer rewrite, and this file
+    said for a long time that it does not. `(eval X)` is one equality step; only
+    a `chain`, `function` or `metta-thread` frame observes it raw, so at the top
+    level the driver runs the answer to completion and `(eval (fib 5))` looks
+    like a full evaluation. Inside a frame,
+    `(function (chain (eval (fact 3)) $x (return $x)))` answers
+    `(if (> 3 0) (* 3 (fact (- 3 1))) 1)`
+    [source: PeTTa llms.txt:387; commit=91438b46c0bdc761f4b12d0e62167d09ba17cc34].
+
+    The step is still read as the MATCH it is, because the engine's step answers
+    the term and nothing about the rule that produced it, and the rule box and
+    the arrows are what a viewer is being shown. It is CHECKED against the
+    engine's own: over 120 corpus programs and 1,318 terms this reports no
+    rewrite the engine's single step does not have, and where both answer they
+    agree on 241 of 244. The three that differ are one program's
+    runtime-specialised equations, where this reports every equation that
+    applies and the engine takes one -- the same reason `(coin)` is drawn
+    matching both of its equations
+    [measured 2026-09-03, ai-tmp/probe_contraction_agreement.py].
 
     The MATCH is the engine's own, through minimal MeTTa's `unify-mod`, and
     that is a decision about what the picture may claim rather than a

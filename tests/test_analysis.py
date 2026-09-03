@@ -15,6 +15,7 @@ import pytest
 from metta import Expression, S, Variable, parse
 
 from pettagrapher import analysis
+from pettagrapher.canonical import canonical_atom
 from pettagrapher.analysis import ANALYSIS_SPACE, MatcherUnavailable, rewrites, sites
 from pettagrapher.reduction import _contractions, _equation_candidates, _equation_parts
 
@@ -210,6 +211,36 @@ def test_the_walk_reduces_a_cons_headed_equation_the_host_unifier_refuses(metta)
     assert [
         (name, str(value), path) for name, value, path in found[0].carried
     ] == [("b", "(cons b ())", (2, 1))]
+
+
+def test_self_comes_back_naming_the_program_s_space_and_not_the_matcher_s(metta):
+    """`&self` is a HANDLE named by where it is rendered, not a symbol.
+
+    An answer built in the matcher's own space therefore carries
+    `Space('&pettagrapher-analysis')` where the equation carries
+    `Space('&self')`, so `(= (children-of $p) (match &self (parent $p $c) $c))`
+    came back addressing pettagrapher's space: the picture said so, and the
+    walk went on to ask that space a question only the program's space can
+    answer.
+    """
+    with metta.metta.space() as space:
+        found = _asked(
+            space,
+            "(= (children-of $p) (match &self (parent $p $c) $c))",
+            "(children-of tom)",
+        )
+        carried = _asked(
+            space,
+            "(= (drain $s) (collapse (match $s $a (remove-atom $s $a))))",
+            "(drain &self)",
+        )
+
+    assert str(canonical_atom(found[0].contractum)) == (
+        "(match &self (parent tom $_0) $_0)"
+    )
+    # And when the handle came in through the CALL rather than the equation.
+    assert "&pettagrapher" not in str(carried[0].contractum), carried[0].contractum
+    assert "&self" in str(carried[0].contractum)
 
 
 def test_the_question_is_metta_source_and_is_shipped_beside_the_module():

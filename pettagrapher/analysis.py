@@ -208,7 +208,55 @@ def _arm(index: int, call: Atom, lhs: Atom, rhs: Atom) -> Atom:
     return Expression((S[_ASK], G(index), call, lhs, rhs))
 
 
-def _read(answer: Atom, equations: list[tuple[Atom, Atom]]) -> Rewrite | None:
+def _home(*atoms: Atom) -> Atom | None:
+    """The `&self` handle the question carried, if it carried one."""
+    for atom in atoms:
+        for held in _walk(atom):
+            if isinstance(held, Space) and str(held) == "&self":
+                return held
+    return None
+
+
+def _walk(atom: Atom) -> list[Atom]:
+    """One term's atoms, itself first, in child order."""
+    collected = [atom]
+    index = 0
+    while index < len(collected):
+        held = collected[index]
+        if isinstance(held, Expression):
+            collected.extend(held.children)
+        index += 1
+    return collected
+
+
+def _at_home(atom: Atom, home: Atom | None) -> Atom:
+    """The answer with `&self` put back where the question asked it.
+
+    `&self` is a SPACE HANDLE whose name is the space it is rendered in, not a
+    symbol, so an answer built in the analysis space carries
+    `Space('&pettagrapher-analysis')` where the equation carries
+    `Space('&self')`. `(= (children-of $p) (match &self (parent $p $c) $c))`
+    then came back addressing pettagrapher's own space: the picture said so,
+    and the walk went on to ask that space a question only the program's space
+    can answer [measured 2026-09-03, ai-tmp/probe_answer_space.py].
+
+    The handle put back is the one the question CARRIED rather than one
+    constructed here, so what the answer says is what the program wrote. A
+    question with no `&self` in it cannot come back with one, because the
+    matcher only ever copies from its inputs.
+    """
+    if home is None:
+        return atom
+    return atom.map(
+        lambda held: home
+        if isinstance(held, Space) and str(held) == ANALYSIS_SPACE
+        else held
+    )
+
+
+def _read(
+    answer: Atom, call: Atom, equations: list[tuple[Atom, Atom]]
+) -> Rewrite | None:
     """One answer, checked against the candidates that were asked about."""
     if (
         not isinstance(answer, Expression)
@@ -222,7 +270,17 @@ def _read(answer: Atom, equations: list[tuple[Atom, Atom]]) -> Rewrite | None:
     if not 0 <= index < len(equations):
         return None
     lhs, rhs = equations[index]
-    return Rewrite(index, lhs, rhs, answer.children[2], answer.children[3])
+    # The CALL as well as the equation: `(remove-all-atoms &self)` carries the
+    # handle in its argument, and the equation that takes it has a variable
+    # there, so harvesting from the equation alone found nothing to put back.
+    home = _home(call, lhs, rhs)
+    return Rewrite(
+        index,
+        lhs,
+        rhs,
+        _at_home(answer.children[2], home),
+        _at_home(answer.children[3], home),
+    )
 
 
 def rewrites(
@@ -259,7 +317,7 @@ def rewrites(
         ) from error
     found = []
     for answer in answers:
-        rewrite = _read(answer, equations)
+        rewrite = _read(answer, call, equations)
         if rewrite is None:
             # The matcher did not run. `unify-mod` answers a step record or
             # nothing, so anything else is the call handed back unreduced,
