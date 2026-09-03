@@ -69,6 +69,11 @@ _STEP = "pettagrapher-step"
 _ASK = "pettagrapher-fired"
 _SOURCE = Path(__file__).with_name("analysis.metta")
 
+#: The engine's generated-function table, asked for through the Prolog beside
+#: this file. `analysis.pl` says why it is Prolog and not MeTTa.
+_GENERATED = "pettagrapher_generated"
+_GENERATED_SOURCE = Path(__file__).with_name("analysis.pl")
+
 _ANALYSIS_LOCK = threading.Lock()
 _ANALYSIS_SPACES: dict[int, Space] = {}
 
@@ -227,6 +232,12 @@ def _register(space: Space) -> Space:
                 f"(import_prolog_functions_from_file"
                 f" (library {_MATCHER_LIBRARY}) ({_MATCHER}))"
             )
+            # Process-wide, like every Prolog registration, and idempotent:
+            # the engine identifies a source by the hash of its content, so
+            # registering the same file twice loads it once.
+            analysis.register_prolog(
+                path=_GENERATED_SOURCE, names=[_GENERATED]
+            )
             # The analysis itself, in MeTTa. Loaded only when it is not
             # already there: registration is a process-level claim that
             # outlives any one cache entry, and this engine refuses a
@@ -249,6 +260,35 @@ def _register(space: Space) -> Space:
             ) from error
         _ANALYSIS_SPACES[key] = analysis
         return analysis
+
+
+def generated(space: Space) -> frozenset[str]:
+    """The names the ENGINE defined in this program's space, not the program.
+
+    Evaluating a higher-order call makes the specializer compile a dedicated
+    equation for it and store it under a generated name. It is real content --
+    it saves and it digests -- and it is not something the program says: on
+    `15-roman.metta` those equations are 40 of the 85 atoms, and on
+    `04-specialize.metta` 17 of 36 [measured 2026-09-03,
+    ai-tmp/probe_spec_corpus.py, 19 of the corpus's 238 programs].
+
+    Asked fresh each time rather than cached, because the table grows as the
+    program runs: the specialization for a call appears when that call is
+    first evaluated, which is exactly while the drawing is being made.
+
+    An engine that cannot answer has generated nothing as far as the drawing
+    is concerned, which is what pettagrapher assumed before it asked.
+    """
+    try:
+        analysis = _register(space)
+        answers = analysis.eval(f"({_GENERATED})")
+    except (ResourceLimitError, Interrupted):
+        raise
+    except (MatcherUnavailable, EngineError, MettaError, ValueError, TypeError):
+        return frozenset()
+    if not answers or not isinstance(answers[0], Expression):
+        return frozenset()
+    return frozenset(str(name) for name in answers[0].children)
 
 
 def _arm(index: int, call: Atom, lhs: Atom, rhs: Atom) -> Atom:

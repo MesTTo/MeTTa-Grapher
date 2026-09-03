@@ -91,3 +91,32 @@ slow drawing.
 Open: PeTTa leaves the engine in a state worse than cold after a rolled-back
 transaction that was the first to translate a call. Reported as a feature
 request; the warm-up is pettagrapher's side of it.
+
+## 2026-09-03, second thread: what the drawing claims the program says
+
+The specialization equations found above are stored in the space, so they were
+being drawn as though the program had written them.
+
+Measured: 19 of the corpus's 238 programs hold them, and the fraction is large
+where they appear -- 40 of `15-roman.metta`'s 85 atoms, 17 of
+`04-specialize.metta`'s 36, 6 of `02-holbenchmark.metta`'s 14. On
+`02-holbenchmark` a generated name appeared 375,082 times in the frame payload.
+
+Rejected: matching the generated NAMES by shape. `engine/specializer.pl` gives
+three shapes (`_Spec_[`, `_Spec_k`, `metta_Spec_h`) and they are gate-tested,
+but the drawing should not be reading a naming convention.
+
+Rejected: `lib_reflect`'s `(origin-of ...)`, which answers
+`(equation $metta_exec:&self)` for a specialization exactly as it does for the
+function it specializes [ai-tmp/probe_origin.py]. PeTTa publishes no reflection
+over generated names.
+
+Decided: read `specializer:ho_specialization/3`, the engine's own table,
+through a Prolog predicate in `pettagrapher/analysis.pl`, and withhold from the
+field any equation whose DEFINED head is a name in it. The generated names fall
+to 0 in the payload and the frame counts do not move (1208, 303, 522, 29 on the
+four programs that hold the most).
+
+Open: that table is not on PeTTa's published service list, so this is the one
+place pettagrapher reaches past it. A published reflection over generated
+names would replace it.

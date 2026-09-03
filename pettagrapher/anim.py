@@ -10,7 +10,9 @@ in source order and each keeps a slot as wide as the widest it ever is, the
 data and definitions are lifted into the margin and sunk toward the canvas, and
 a settled answer comes off the line into the answer belt, which shows what fits
 the viewport and counts what scrolled off. What a call WRITES to a space is on
-screen in the frame that answers, because by then it has written it. The equation a call is matching gets
+screen in the frame that answers, because by then it has written it, while an
+equation the ENGINE minted for itself is not: a specialization is real content
+of the space and is not something the program says. The equation a call is matching gets
 a cell of its own beside that call, named for the reduction path it belongs to,
 and `binding_groups` names the two cells each match's values move between so
 neither lane has to work it out from a position.
@@ -36,7 +38,7 @@ from metta import Atom, Expression, Space
 from metta.errors import MettaError
 
 from .activation import ActivationGlow, require_activation_glow
-from .analysis import ANALYSIS_SPACE
+from .analysis import ANALYSIS_SPACE, generated as engine_generated
 from .blocks import Staging, stage_program, union
 from .canonical import canonical_atom
 from .color import (
@@ -1696,6 +1698,26 @@ LIBRARY_SPACE = "&metta"
 FIELD_SPACES = 4
 
 
+def _engine_written(atom: Atom, generated: frozenset[str]) -> bool:
+    """Whether this atom is one the ENGINE defined, rather than the program.
+
+    A specialization is stored as an ordinary equation whose head is a name
+    the specializer minted, so what marks it is the NAME, and the names come
+    from the engine's own table rather than from their shape: `analysis.pl`
+    says why, and `(origin-of ...)` is the reflection that cannot tell one
+    from the function it specializes.
+    """
+    if not generated or not isinstance(atom, Expression):
+        return False
+    children = atom.children
+    if len(children) < 2 or str(children[0]) not in ("=", ":"):
+        return False
+    defined = children[1]
+    if isinstance(defined, Expression) and defined.children:
+        defined = defined.children[0]
+    return str(defined) in generated
+
+
 def _field(space: Space, configuration: str = DIRECTIVE_SPACE) -> list[tuple[str, Atom, str]]:
     """Every atomspace the program has, and what is in it, newest last.
 
@@ -1731,6 +1753,10 @@ def _field(space: Space, configuration: str = DIRECTIVE_SPACE) -> list[tuple[str
         names = [own]
     field: list[tuple[str, Atom, str]] = []
     seen: dict[str, int] = {}
+    # What the engine wrote for itself while the program ran. Asked once per
+    # field rather than per atom: it is one engine call and the answer covers
+    # every space.
+    generated = engine_generated(space)
     for name in _shown_spaces(space, names):
         shown = "&self" if name == own else name
         try:
@@ -1738,6 +1764,8 @@ def _field(space: Space, configuration: str = DIRECTIVE_SPACE) -> list[tuple[str
         except (MettaError, ValueError, TypeError):
             continue
         for atom in atoms:
+            if _engine_written(atom, generated):
+                continue
             # A stored equation carries the machine names the engine gave its
             # variables, and those differ from run to run: drawing them made
             # the same program render differently twice. Read them as a reader

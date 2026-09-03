@@ -28,6 +28,18 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   translator rule, translating first is the order the engine uses, and the 24
   frames were steps the compiled program does not take.
 
+- An equation the ENGINE wrote for itself is no longer drawn as something the
+  program says. Evaluating a higher-order call makes PeTTa's specializer
+  compile a dedicated equation and store it in the space under a generated
+  name, and those atoms were being drawn beside the program's own: 40 of
+  `ch08/15-roman.metta`'s 85 atoms, 17 of `ch05/04-specialize.metta`'s 36, and
+  375,082 occurrences of a generated name in `02-holbenchmark`'s frames. They
+  are named by the engine's own generated-function table rather than by the
+  shape of the name, because `lib_reflect`'s `(origin-of ...)` answers
+  `(equation $metta_exec:&self)` for a specialization exactly as it does for
+  the function it specializes. 19 of the corpus's 238 programs hold them; the
+  frame counts do not move.
+
 - A term deeper than about a thousand no longer loses the whole drawing.
   Eight walks recursed per level -- the graph builder, the tidy-tree layout,
   `path_keys`, `composed_text`, `find_heads`, the subtree fingerprint and

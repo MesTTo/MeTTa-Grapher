@@ -27,7 +27,7 @@ include = ["pettagrapher*"]
 # this a wheel imports and then refuses every program, because the matcher's
 # own declaration is not there.
 [tool.setuptools.package-data]
-pettagrapher = ["*.metta"]
+pettagrapher = ["*.metta", "*.pl"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
