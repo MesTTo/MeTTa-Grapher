@@ -2385,7 +2385,7 @@ def _derived(space: Space, query: Atom) -> list[Any]:
     The transaction is what keeps the read from leaving anything behind, and it
     did that either way; the copy only ever decided what the read could SEE.
     """
-    return _undone(space, lambda: list(space.derivation(query)))
+    return _apart(space, _spawns(space, query), lambda: list(space.derivation(query)))
 
 
 def _translated(space: Space, query: Atom) -> None:
@@ -2520,11 +2520,63 @@ def _undone(space: Space, run: Callable[[], _Read]) -> _Read:
     return held[0]
 
 
+def _restored(space: Space, run: Callable[[], _Read]) -> _Read:
+    """Run one channel and put the SPACES back, without a transaction.
+
+    A transaction is bound to the task that opened it and work the engine hands
+    to another thread is not in it, so a call that spawns cannot be isolated
+    this way: a traced hyperpose answers no events at all inside one, and
+    `(let $f (spawn (inc 41)) (await $f))` EVALUATED inside one never returns,
+    which is `ch17/01-thread_lib.metta` drawing nothing in 200 seconds for a
+    program that runs in 1.35 [measured 2026-09-04,
+    ai-tmp/probe_txn_thread.py].
+
+    Putting the spaces back by hand is the isolation that remains. It costs a
+    read of every space rather than an engine rollback, which is why it is the
+    exception rather than the rule.
+    """
+    held = list(space.atoms())
+    photograph = _photograph(space)
+    try:
+        return run()
+    finally:
+        _rebuild(space, held)
+        _develop(space, photograph)
+
+
+#: What the engine's own effect plan calls the operations that leave the task
+#: a transaction is bound to. `par_any` and `par_race` are threaded too and
+#: complete inside one; these are the ones that BLOCK, because the handle being
+#: awaited belongs to a worker the transaction never joins.
+_LEAVES_THE_TASK = frozenset({"thread_spawn", "thread_await"})
+
+
+def _apart(space: Space, spawns: bool, run: Callable[[], _Read]) -> _Read:
+    """Run one channel of the analysis, isolated the way this call allows."""
+    return _restored(space, run) if spawns else _undone(space, run)
+
+
+def _spawns(space: Space, query: Atom) -> bool:
+    """Whether this call hands work to a thread it then waits for."""
+    try:
+        plan = space.effect_plan(query)
+    except (ResourceLimitError, Interrupted):
+        raise
+    except (EngineError, MettaError, ValueError, TypeError):
+        # No plan is no evidence, and the transaction is the cheaper isolation,
+        # so the answer that changes nothing is the one to give.
+        return False
+    return any(
+        str(name) in _LEAVES_THE_TASK for name, _effect in getattr(plan, "operations", ())
+    )
+
+
 def _traced(
     space: Space,
     query: Atom,
     max_events: int,
     branches: tuple[Atom, ...] | None,
+    spawns: bool = False,
 ) -> list[Any]:
     """The public trace of one query, undone unless the query runs in parallel.
 
@@ -2538,15 +2590,7 @@ def _traced(
     def read() -> list[Any]:
         return list(space.trace(query, max_events=max_events))
 
-    if branches is None:
-        return _undone(space, read)
-    held = list(space.atoms())
-    photograph = _photograph(space)
-    try:
-        return read()
-    finally:
-        _rebuild(space, held)
-        _develop(space, photograph)
+    return _apart(space, spawns or branches is not None, read)
 
 
 def reduction_trace(
@@ -2586,10 +2630,11 @@ def reduction_trace(
         # Execution is deliberately first. Everything after it interprets a
         # completed result and cannot affect the answers or the caller's
         # program.
-        answers = _undone(
-            scratch,
-            lambda: tuple(_answer_atom(answer) for answer in scratch.eval(query)),
+        answer_all = lambda: tuple(  # noqa: E731 -- one expression, used twice
+            _answer_atom(answer) for answer in scratch.eval(query)
         )
+        spawns = _spawns(scratch, query)
+        answers = _apart(scratch, spawns, answer_all)
         if (
             answers
             and len(_unique(list(answers))) == 1
@@ -2630,7 +2675,9 @@ def reduction_trace(
             trace_events = _evidence(
                 scratch,
                 "trace",
-                lambda reading: _traced(reading, query, max_events, branches),
+                lambda reading: _traced(
+                    reading, query, max_events, branches, spawns
+                ),
                 missing,
             )
             return _reduction_trace(
@@ -2642,6 +2689,7 @@ def reduction_trace(
                 missing,
                 max_steps,
                 show_pruned,
+                spawns,
             )
 
 
@@ -2654,6 +2702,7 @@ def _reduction_trace(
     missing: list[str],
     max_steps: int,
     show_pruned: bool,
+    spawns: bool = False,
 ) -> Reduction:
     """The analysis: one scratch space, one undone transaction per channel.
 
@@ -2697,7 +2746,11 @@ def _reduction_trace(
     paths: list[list[_PathState]] = []
     for proof in proofs:
         paths.append(
-            _undone(space, lambda: _proof_path(proof, space, max_steps, pruned, missing))
+            _apart(
+                space,
+                spawns,
+                lambda: _proof_path(proof, space, max_steps, pruned, missing),
+            )
         )
 
     traced_failures = (
@@ -2716,8 +2769,9 @@ def _reduction_trace(
         if _atom_key(answer) in represented:
             continue
         paths.append(
-            _undone(
+            _apart(
                 space,
+                spawns,
                 lambda: _engine_path(query, answer, space, max_steps, pruned, missing),
             )
         )

@@ -491,3 +491,39 @@ reader and went with it.
 Open: `01-thread_lib.metta` still does not draw in 200 seconds and runs in
 1.35. Not looked at yet.
 
+## 2026-09-04, thirteenth thread: a call that spawns cannot be undone
+
+`ch17/01-thread_lib.metta` was the last program timing out for this
+repository's reasons rather than its own: it runs in 1.35 seconds and drew
+nothing in 280.
+
+Sampled: every sample in the answer channel's `eval`, inside `_undone`.
+Confirmed by running the heads both ways -- every head evaluates in 0.0s
+directly, and inside a rolled-back transaction it stalls at h13,
+`(let $f (spawn (inc 41)) (await $f))` [ai-tmp/probe_txn_thread.py].
+
+That is the same thing `_traced` already knew about a hyperpose and said so:
+"a hyperpose's lanes run outside the task a transaction is bound to". A
+transaction belongs to the task that opened it, the spawned worker is not in
+it, and the await never returns.
+
+The engine names the case itself. `Space.effect_plan` reports `thread_spawn`
+and `thread_await` for that head, and `par_any` and `par_race` for the heads
+before it -- which are threaded too and DO complete inside a transaction, so
+the set is the two that wait on a handle rather than everything parallel.
+
+Decided: one decision per call, `_spawns`, and one door, `_apart`, choosing
+between the transaction and the photograph-and-restore that `_traced` already
+used for a hyperpose. Every channel that runs the query goes through it: the
+answers, the trace, the derivation, and both walks. Fixing only the answers
+moved the stall to the trace, which is how it became clear it had to be all of
+them.
+
+`01-thread_lib.metta` now draws 355 frames in 11.15 seconds. Corpus: 233
+rendered / 18,880 frames / 5 refused / 1,184 seconds becomes 234 / 19,241 / 4 /
+1,030, nothing newly refused.
+
+What is left is `06-greedy_chess.metta`, which does not RUN in 300 seconds
+either, and three programs the sweep harness refuses at its own 4 GB
+self-limit and which render standalone. So 237 of the 238 draw.
+

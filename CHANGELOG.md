@@ -7,6 +7,19 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A call that spawns a thread and waits for it is isolated without a
+  transaction. A transaction belongs to the task that opened it and a spawned
+  worker is not in that task, so the await never returns:
+  `ch17/01-thread_lib.metta` drew nothing in 280 seconds for a program that
+  runs in 1.35, and every one of its heads evaluates in 0.0s outside one. The
+  drawing already knew this about a hyperpose and put its trace behind a
+  photograph instead; the same door now serves every channel -- the answers,
+  the trace, the derivation and both walks -- for any call the engine's own
+  effect plan reports as `thread_spawn` or `thread_await`. `par_any` and
+  `par_race` are threaded too and complete inside a transaction, so they are
+  left alone. That program now draws 355 frames in 11.15 seconds, and over the
+  corpus 233 rendered / 18,880 frames / 5 refused becomes 234 / 19,241 / 4.
+
 - The derivation is read without a `Space.copy`, and four programs draw that
   did not. A derivation taken inside a copy makes every LATER derivation in the
   process about fifty times slower: on `ch16/11-strategy.metta`, deriving the

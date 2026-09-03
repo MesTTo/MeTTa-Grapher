@@ -606,6 +606,34 @@ against 233 / 18,880 / 5 / 1,184.
 
 ---
 
+## 19. A call that spawns and awaits never returns inside a transaction
+
+**Severity: medium. One example program could not be drawn at all.**
+
+`space.transaction(fn)` is bound to the task that opened it. Work the engine
+hands to another thread is not in that task, so a call that waits on a spawned
+handle blocks forever inside one. Measured 2026-09-04 on
+`examples/ch17-concurrency-and-the-loop/01-thread_lib.metta`: every head
+evaluates in 0.0s directly, and inside a rolled-back transaction the run stalls
+at `(let $f (spawn (inc 41)) (await $f))` and never returns
+[ai-tmp/probe_txn_thread.py]. The same program runs in 1.35 seconds.
+
+This is the evaluating twin of a known one: a traced hyperpose answers no
+events at all inside a transaction. `par_any` and `par_race` are threaded and
+DO complete inside one, so it is waiting on a handle rather than parallelism as
+such.
+
+`Space.effect_plan` names the case, reporting `thread_spawn` and
+`thread_await`, which is what makes it detectable without running anything.
+
+**What would fix it:** a transaction whose rollback covers work its own call
+handed to a worker, or a refusal saying it cannot, rather than a block.
+
+**Workaround:** pettagrapher isolates such a call by photographing the spaces
+and putting them back instead of opening a transaction.
+
+---
+
 ## What worked well, for contrast
 
 These are worth recording because I checked them specifically and they held:

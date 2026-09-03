@@ -211,3 +211,37 @@ def test_the_derivation_is_read_without_a_copy(metta):
     assert taken == [], "the derivation channel took a copy"
     # And it still leaves nothing behind, which is the transaction's job.
     assert not any(str(atom).startswith("(seen") for atom in space.atoms())
+
+
+def test_a_call_that_spawns_is_isolated_without_a_transaction(metta):
+    """A transaction belongs to the task that opened it, and a spawned worker
+    is not in that task, so a call that waits on one never returns inside one.
+
+    `ch17/01-thread_lib.metta` drew nothing in 280 seconds for a program that
+    runs in 1.35 because of this.
+    """
+    with isolated(metta) as space, space.capture():
+        space.run("!(import! &self (library lib_thread))\n(= (inc $x) (+ $x 1))")
+        spawning = parse("(let $f (spawn (inc 41)) (await $f))")
+        plain = parse("(inc 41)")
+
+        assert reduction._spawns(space, spawning)
+        assert not reduction._spawns(space, plain)
+
+        # And it answers, which it does not inside a transaction.
+        answers = reduction._apart(
+            space, True, lambda: [str(a) for a in space.eval(spawning)]
+        )
+    assert answers == ["42"]
+
+
+def test_the_spaces_come_back_when_a_channel_is_restored_rather_than_undone(metta):
+    """The photograph is the isolation a spawning call gets instead."""
+    with isolated(metta) as space, space.capture():
+        space.run("(= (remember $x) (add-atom &self (seen $x)))")
+        held = space.digest()
+
+        reduction._apart(space, True, lambda: list(space.eval(parse("(remember 1)"))))
+
+        assert space.digest() == held
+        assert not any(str(atom).startswith("(seen") for atom in space.atoms())
