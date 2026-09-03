@@ -7,6 +7,16 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A space's box holds the equation drawn beside one of its calls. Each box is
+  drawn around what it holds, and a space's cells do not include an equation
+  that moved next to one of them, so the space shrank away from a box it
+  contains and the equation hung over its edge -- on
+  `ch08/13-patrick_iterate_quad.metta` the space ended at x=1508 with the
+  equation reaching 1616. A space is now drawn around its own cells and the
+  boxes belonging to it. Over the corpus, programs drawing a box that sticks
+  out of its space go from 49 to 2, and both of those are two spaces touching
+  rather than a box hanging out; the two that predate this are cleared too.
+
 - The equation a call is matching is drawn BESIDE that call. It was given its
   room as a sibling of the whole space, a column down one side of the stage, so
   it was drawn a median 29.5% of the stage from the call whose values move into

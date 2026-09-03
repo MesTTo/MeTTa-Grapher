@@ -410,3 +410,29 @@ improvement. Revisit if the equation's position stops being one value per turn
 position, and only something that follows the call per frame closes it, which
 is movement the program did not make.
 
+## 2026-09-04, eleventh thread: the box the equation moved into
+
+Checked the property the ninth thread's move could break and had not been
+measured: that no box is drawn crossing another. A rule box INSIDE a space box
+is containment, which is what the region tree says it is, so the check
+separates that from a box sticking out of its space and from two spaces
+touching.
+
+Measured: without the move, 2 programs draw a box sticking out, worst 77,636
+square units. With it, 49, worst 287,697. On
+`ch08/13-patrick_iterate_quad.metta` the space box ends at x=1508 with its
+equation reaching 1616.
+
+The cause is in the move's own refit: each box is redrawn around the cells that
+ended up in it, and a space's cells do not include the equation now sitting
+beside one of its calls. So the space shrank away from a child it holds.
+
+Decided: a space's box is the union of its own cells AND the boxes of the
+regions that belong to it, pad and label included. Measured after: 2 programs,
+worst 6,272 square units, and both of those are two SPACES touching rather than
+anything sticking out -- so this also cleared the two that predate the move,
+`ch20/07-translatorrule_refusal.metta` and `ch11/04-py_surface.metta`.
+
+Placement is untouched by it: median 0.044 against 0.045, p90 0.150 against
+0.149, worst 0.338 either way, 20% over a tenth either way.
+

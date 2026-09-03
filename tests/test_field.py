@@ -786,3 +786,30 @@ def test_the_equation_is_kept_on_the_stage():
     assert box["x"] >= 0.0 and box["y"] >= 0.0
     assert box["x"] + box["width"] <= 1000.0
     assert box["y"] + box["height"] <= 600.0
+
+
+def test_a_space_grows_to_hold_the_equation_beside_its_call():
+    """An equation is a CHILD of the space whose call it is beside.
+
+    Redrawing a space around its own cells alone leaves that child hanging
+    over its edge, which is a box crossing the container it belongs to.
+    """
+    placed = _arrangement(
+        {"h1": (300.0, 300.0), "h1~m0": (900.0, 300.0)},
+        [
+            {"key": "space:&self", "x": 0.0, "y": 0.0, "width": 500.0, "height": 600.0},
+            {"key": "rule:h1", "x": 820.0, "y": 240.0, "width": 160.0, "height": 120.0},
+        ],
+    )
+    field.beside(
+        placed,
+        {"h1": (120.0, 80.0), "h1~m0": (100.0, 60.0)},
+        {"h1": "space:&self", "h1~m0": "rule:h1"},
+    )
+    space = next(b for b in placed.boxes if b["key"] == "space:&self")
+    rule = next(b for b in placed.boxes if b["key"] == "rule:h1")
+
+    assert space["x"] <= rule["x"]
+    assert space["y"] <= rule["y"]
+    assert space["x"] + space["width"] >= rule["x"] + rule["width"]
+    assert space["y"] + space["height"] >= rule["y"] + rule["height"]

@@ -409,21 +409,45 @@ def _refit(
     drawn: Mapping[str, tuple[float, float]],
     regions: Mapping[str, str],
 ) -> None:
-    """Each box redrawn around the cells that ended up in it."""
+    """Each box redrawn around the cells that ended up in it.
+
+    And around the boxes that belong to it. An equation's box is a CHILD of
+    the space whose call it is beside, so a space redrawn around its own cells
+    alone can end with that child hanging over its edge: on
+    `ch08/13-patrick_iterate_quad.metta` the space ended at x=1508 with the
+    equation reaching 1616 [measured 2026-09-04, ai-tmp/sweep_overlaps.py].
+    """
     spans: dict[str, tuple[float, float, float, float]] = {}
+
+    def hold(region: str, edges: tuple[float, float, float, float]) -> None:
+        was = spans.get(region)
+        spans[region] = edges if was is None else (
+            min(was[0], edges[0]), min(was[1], edges[1]),
+            max(was[2], edges[2]), max(was[3], edges[3]),
+        )
+
     for cell, region in regions.items():
         if cell not in drawn or cell not in placed.centres:
             continue
         centre, (width, height) = placed.centres[cell], drawn[cell]
-        edges = (
+        hold(str(region), (
             centre[0] - width / 2, centre[1] - height / 2,
             centre[0] + width / 2, centre[1] + height / 2,
-        )
-        was = spans.get(str(region))
-        spans[str(region)] = edges if was is None else (
-            min(was[0], edges[0]), min(was[1], edges[1]),
-            max(was[2], edges[2]), max(was[3], edges[3]),
-        )
+        ))
+    # An inner box's own room first, then the space it belongs to grown to
+    # cover it, pad and label included, because that is what will be drawn.
+    for region in list(spans):
+        if region.startswith("space:"):
+            continue
+        call = region.partition(":")[2]
+        parent = regions.get(call)
+        if parent is None or not str(parent).startswith("space:"):
+            continue
+        inner = spans[region]
+        hold(str(parent), (
+            inner[0] - REGION_PAD, inner[1] - REGION_PAD - REGION_LABEL,
+            inner[2] + REGION_PAD, inner[3] + REGION_PAD,
+        ))
     for box in placed.boxes:
         span = spans.get(str(box["key"]))
         if span is None:
