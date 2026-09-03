@@ -39,7 +39,7 @@ space, because `&self` inside a copy still names the original and a copy
 therefore splits a program between two spaces.
 [source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/reduce.ts; commit=ddf32421b12b353b375265742044d656a455031f]
 [source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/skeleton.ts; commit=ddf32421b12b353b375265742044d656a455031f]
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=6c4c5759bf0b4074f1f03491fdb987da642fa282]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=804bb865a9f8b0d611ccb2f636606966a019d2e9]
 """
 
 from __future__ import annotations
