@@ -15,7 +15,7 @@ Open Obligations:
   To Do: None
   Hacks: None
   Future Enhancements: None
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=ddf32421b12b353b375265742044d656a455031f]
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ MIN_W = 24
 #: of the corpus's atoms are 22 characters or fewer, so it shortens 67 of
 #: 27391 of them.
 #: [measured: p50 3, p90 10, p99 22, max 1301 characters over 27391 atoms;
-#:  command=ai-tmp/probe_labels.py; fixture=PeTTa examples; commit=WORKTREE]
+#:  command=ai-tmp/probe_labels.py; fixture=PeTTa examples; commit=ddf32421b12b353b375265742044d656a455031f]
 MAX_TEXT = 48
 ROW = NODE_H + 26
 GAP = 14

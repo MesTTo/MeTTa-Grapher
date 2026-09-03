@@ -12,7 +12,7 @@ reads: query_indexes says which forms a program runs, traced_claim says what
 an assertion head is about, and prepare_source_query loads everything before
 one chosen head, answering the earlier lines that raised rather than stopping
 at them.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=ddf32421b12b353b375265742044d656a455031f]
 Open Obligations:
   To Do: None
   Hacks: None

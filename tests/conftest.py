@@ -7,7 +7,7 @@ METTA_PYTHON names the directory holding the `metta` package.
 Guarantees: discovery either yields that one checkout or raises naming every
 path it checked. It never selects a second tree, and it never lets an
 already-imported `metta` from elsewhere stand in for the one it found.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=ddf32421b12b353b375265742044d656a455031f]
 Open Obligations:
   To Do: None
   Hacks: None

@@ -3,8 +3,8 @@ Assumes: ``animation-progress`` is pure and answers one finite number for each
 input from 0 through 1.
 Guarantees: the sampled curve starts at 0, ends at 1, never moves backwards,
 and uses the same piecewise-linear interpolation in Python and browser output.
-[source: https://www.w3.org/TR/2024/WD-css-easing-2-20240829/#linear-easing-function-output; commit=WORKTREE]
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_motion.py tests/test_settings.py; commit=WORKTREE]
+[source: https://www.w3.org/TR/2024/WD-css-easing-2-20240829/#linear-easing-function-output; commit=ddf32421b12b353b375265742044d656a455031f]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_motion.py tests/test_settings.py; commit=ddf32421b12b353b375265742044d656a455031f]
 """
 
 from __future__ import annotations

@@ -7,7 +7,7 @@ Structural editor pages cannot run PeTTa's SWI-Prolog engine in the
 browser. serve() keeps that engine on localhost and bridges evaluation.
 Guarantees: runtime-facing code imports PeTTa's curated root surface and
 spaces are consumed through their public collection protocol.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=ddf32421b12b353b375265742044d656a455031f]
 Open Obligations:
   To Do: None
   Hacks: None

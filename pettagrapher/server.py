@@ -11,13 +11,13 @@ subscription-invalidated; one engine call inside a request is bounded by the
 engine's own time limit, so a corpus program that never returns costs that
 request rather than the server
 [tested: test_a_program_writing_through_self_does_not_reach_the_next_request;
-commit=WORKTREE].
+commit=ddf32421b12b353b375265742044d656a455031f].
 Decides: a served corpus is indexed once at startup and only its index travels
 with the page; a program's source is fetched when it is opened.
 Owns resources: EditorServer.close() stops HTTP, cancels the standing query,
 then closes the one-worker PeTTa pool, reporting every cleanup failure.
 Guarded by: _DirectiveSnapshot._lock protects callback invalidation and cache state.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=ddf32421b12b353b375265742044d656a455031f]
 Open Obligations:
   To Do: None
   Hacks: None

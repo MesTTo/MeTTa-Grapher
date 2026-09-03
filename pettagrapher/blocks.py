@@ -18,11 +18,11 @@ because inventing either puts a form in a box it is not in.
 Decides: a container is what it holds plus its padding, and its contents flow
 down as many columns as the stage's aspect wants.
 [source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/block/layout.ts; commit=38f03d832023bf39bf17ede216179c7a0e568247]
-[source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/block/animate.ts `interpolate`; commit=WORKTREE]
-[source: https://github.com/disconcision/fructure/blob/master/src/layout/draw-fruct.rkt `render-menu`, which sizes a popout from the width and height of its laid-out contents; commit=WORKTREE]
-[source: https://www.w3.org/TR/css-multicol-1/#pseudo-algorithm; commit=WORKTREE]
-[measured: 80924 form pairs over 213 corpus programs stay in two consecutive turns and 0 of them move, and 0 forms fall outside the box they name; command=ai-tmp/stage_all.py; fixture=PeTTa examples; commit=WORKTREE]
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_blocks_stage.py tests/test_graph_parity.py tests/test_raster.py tests/test_editor_page.py; commit=WORKTREE]
+[source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/block/animate.ts `interpolate`; commit=ddf32421b12b353b375265742044d656a455031f]
+[source: https://github.com/disconcision/fructure/blob/master/src/layout/draw-fruct.rkt `render-menu`, which sizes a popout from the width and height of its laid-out contents; commit=ddf32421b12b353b375265742044d656a455031f]
+[source: https://www.w3.org/TR/css-multicol-1/#pseudo-algorithm; commit=ddf32421b12b353b375265742044d656a455031f]
+[measured: 80924 form pairs over 213 corpus programs stay in two consecutive turns and 0 of them move, and 0 forms fall outside the box they name; command=ai-tmp/stage_all.py; fixture=PeTTa examples; commit=ddf32421b12b353b375265742044d656a455031f]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_blocks_stage.py tests/test_graph_parity.py tests/test_raster.py tests/test_editor_page.py; commit=ddf32421b12b353b375265742044d656a455031f]
 """
 
 from __future__ import annotations

@@ -2,7 +2,7 @@
 evaluation, traces, scratch isolation, directive watching, and error paths.
 Guarantees: explicit queries execute in source order, Space.copy() retains base
 equations, and the directive standing query exists only for the server lifetime.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=ddf32421b12b353b375265742044d656a455031f]
 Open Obligations:
   To Do: None
   Hacks: None

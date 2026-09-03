@@ -5,7 +5,7 @@ Guarantees: only equations stored directly in the selected named space override
 typed defaults; missing values fall back, while empty, ambiguous, unknown, or
 ill-typed settings fail with the setting path in the error. The animation law
 is compiled through PeTTa's bound function namespace for offline renderers.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_settings.py tests/test_motion.py; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_settings.py tests/test_motion.py; commit=ddf32421b12b353b375265742044d656a455031f]
 """
 
 from __future__ import annotations

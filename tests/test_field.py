@@ -1,7 +1,7 @@
 """Purpose: prove the whole animation is arranged as one system: the stage is
 divided once, the call being reduced takes the middle of its space, and nothing
 that was not pushed moves.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/test_field.py -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/test_field.py -q; commit=ddf32421b12b353b375265742044d656a455031f]
 Open Obligations:
   To Do: None
   Hacks: None

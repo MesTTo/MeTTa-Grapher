@@ -8,7 +8,7 @@ the relative paths, so they are stable across scans and safe to use as ids.
 Fails when: the root is not a directory, or a slug names a path outside it.
 Decides: `_fixtures` directories are skipped, which is what the corpus's own
 runners do with their deliberate negative controls.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=ddf32421b12b353b375265742044d656a455031f]
 Open Obligations:
   To Do: None
   Hacks: None

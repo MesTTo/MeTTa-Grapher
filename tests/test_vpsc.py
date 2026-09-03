@@ -1,6 +1,6 @@
 """Purpose: prove overlap removal moves rectangles the shortest distance that
 clears them, holds heavy ones still, and answers the same way every run.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/test_vpsc.py -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/test_vpsc.py -q; commit=ddf32421b12b353b375265742044d656a455031f]
 Open Obligations:
   To Do: None
   Hacks: None

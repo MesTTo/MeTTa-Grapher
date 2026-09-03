@@ -20,9 +20,9 @@ geometry with no policy in it, and which rectangles are held still is the
 caller's choice.
 [source: Dwyer, Marriott, Stuckey, "Fast Node Overlap Removal", Graph Drawing
 2005, LNCS 3843, pp 153-164 -- the VPSC algorithm and its block solver]
-[source: https://github.com/tgdwyer/WebCola/blob/master/src/vpsc.ts; commit=WORKTREE]
-[source: https://github.com/tgdwyer/WebCola/blob/master/src/rectangle.ts; commit=WORKTREE]
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/test_vpsc.py -q; commit=WORKTREE]
+[source: https://github.com/tgdwyer/WebCola/blob/master/src/vpsc.ts; commit=ddf32421b12b353b375265742044d656a455031f]
+[source: https://github.com/tgdwyer/WebCola/blob/master/src/rectangle.ts; commit=ddf32421b12b353b375265742044d656a455031f]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/test_vpsc.py -q; commit=ddf32421b12b353b375265742044d656a455031f]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -601,7 +601,7 @@ def remove_overlaps(
     Horizontal first, then vertical on the result, which is `removeOverlaps`
     in WebCola. Doing both at once is a harder problem; doing them in turn is
     what everything from Dunnart to Inkscape's connector tools does.
-    [source: https://github.com/tgdwyer/WebCola/blob/master/src/rectangle.ts; commit=WORKTREE]
+    [source: https://github.com/tgdwyer/WebCola/blob/master/src/rectangle.ts; commit=ddf32421b12b353b375265742044d656a455031f]
     """
     if len(rects) < 2:
         # Nothing to separate, but the box still holds. One rectangle has no

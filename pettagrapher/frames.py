@@ -5,7 +5,7 @@ commit ``a9a5e7f0c0db3da26af244ba8dcc4762bae8560a``; the answer belt and its
 arrivals are drawn exactly as the hosted player draws them, which
 tests/test_graph_parity.py checks by running the player's own function.
 [source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/render.ts; commit=38f03d832023bf39bf17ede216179c7a0e568247]
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=ddf32421b12b353b375265742044d656a455031f]
 """
 
 from __future__ import annotations

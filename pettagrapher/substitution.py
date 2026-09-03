@@ -11,7 +11,7 @@ drawn, so nothing is read out of an earlier camera or an earlier arrangement.
 There is no fallback: a binding whose argument is not drawn produces no record,
 because an arrow from an invented point claims a propagation the run never
 performed.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py tests/test_motion.py; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py tests/test_motion.py; commit=ddf32421b12b353b375265742044d656a455031f]
 """
 
 from __future__ import annotations

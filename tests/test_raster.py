@@ -1,7 +1,7 @@
 """Purpose: verify real host-free GIF bytes, all three MeTTaLingo views,
 PeTTa eval/derivation behavior, pacing, file output, and the CLI boundary.
 Guarantees: tests decode the actual GIF rather than inspecting JavaScript.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=ddf32421b12b353b375265742044d656a455031f]
 """
 
 from __future__ import annotations

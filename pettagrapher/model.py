@@ -5,7 +5,7 @@ Guarantees: an unchanged imported leaf or expression head keeps its original
 PeTTa Atom, including opaque grounded identity and live handles; a node
 imported from a form that source marked with ``!`` carries that marker, which
 speaks while the node is a head and is dormant while it has a parent.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=ddf32421b12b353b375265742044d656a455031f]
 Open Obligations:
   To Do: None
   Hacks: None

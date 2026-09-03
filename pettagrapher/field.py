@@ -20,8 +20,8 @@ of the stage, the packed boxes are stretched to fill it, and they are then
 stood next to what they DRAW rather than next to what they were given, so a
 box holding one small form stays small and stands beside its neighbour; a
 form's pull toward the middle is its own, so the active call wins the centre.
-[source: https://github.com/d3/d3-hierarchy/blob/main/src/pack/siblings.js; commit=WORKTREE]
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/test_field.py -q; commit=WORKTREE]
+[source: https://github.com/d3/d3-hierarchy/blob/main/src/pack/siblings.js; commit=ddf32421b12b353b375265742044d656a455031f]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/test_field.py -q; commit=ddf32421b12b353b375265742044d656a455031f]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -183,13 +183,13 @@ def released(fits: Sequence[float], release: float) -> list[float]:
 #: WIDTH for a linear one. Every form here is areal, a drawn subtree rather
 #: than a hairline, so the area rule is the one that applies.
 #: [source: Toepfer 1974, "0.25 mm^2 for the area of a lake as already
-#:  problematic", via https://doi.org/10.1080/23729333.2023.2165218; commit=WORKTREE]
+#:  problematic", via https://doi.org/10.1080/23729333.2023.2165218; commit=ddf32421b12b353b375265742044d656a455031f]
 #: [measured: names 98 of 3223 form/box pairs over 76 programs, every one a
 #:  single short atom drawn about 20x62 in an 800x372 box and never a call;
-#:  command=ai-tmp/probe_sizes.py; fixture=PeTTa examples; commit=WORKTREE]
+#:  command=ai-tmp/probe_sizes.py; fixture=PeTTa examples; commit=ddf32421b12b353b375265742044d656a455031f]
 #: [measured: applying it to the packing too made one program a quarter
 #:  smaller, 0.463 to 0.351, and changed no other program's scale at all;
-#:  command=ai-tmp/probe_where.py; fixture=PeTTa examples; commit=WORKTREE]
+#:  command=ai-tmp/probe_where.py; fixture=PeTTa examples; commit=ddf32421b12b353b375265742044d656a455031f]
 OVERLAP_FLOOR = 0.09
 
 
@@ -315,7 +315,7 @@ def pack(
     rather than tangent circles. The candidates are the standard ones from the
     rectangle-packing literature: flush against a placed box on one axis, and
     lined up with some placed box's centre or edge on the other.
-    [source: https://github.com/d3/d3-hierarchy/blob/main/src/pack/siblings.js; commit=WORKTREE]
+    [source: https://github.com/d3/d3-hierarchy/blob/main/src/pack/siblings.js; commit=ddf32421b12b353b375265742044d656a455031f]
     [source: Jylanki, "A Thousand Ways to Pack the Bin", 2010, section 4 (contact points)]
 
     A force simulation was measured against this first, in d3-force's own

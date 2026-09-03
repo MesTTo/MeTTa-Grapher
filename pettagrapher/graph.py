@@ -6,7 +6,7 @@ their display strings, so lookalike Symbols and Grounded values stay distinct;
 every node of a frame states the top-level form it belongs to, so no pass may
 pair a node of one form with a node of another, and a head may be named by its
 program slot rather than numbered by its position.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=ddf32421b12b353b375265742044d656a455031f]
 Open Obligations:
   To Do: None
   Hacks: None
