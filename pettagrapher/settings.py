@@ -35,6 +35,7 @@ from .field import (
     MIN_SCALE,
     PACK_EFFORT,
 )
+from .reduction import DEFAULT_MAX_EVENTS
 from .motion import (
     DEFAULT_PROGRESS_CURVE,
     DEFAULT_SETTLE_CURVE,
@@ -102,7 +103,7 @@ class GrapherSettings:
     frames_per_step: int | None = None
     max_frames: int = DEFAULT_MAX_FRAMES
     max_steps: int = 300
-    max_events: int = 100_000
+    max_events: int = DEFAULT_MAX_EVENTS
     #: The engine steps ONE evidence channel may spend on one call. The
     #: derivation is meta-interpreted and searches: deriving
     #: `(compilefib)`, which compiles a `fib` and then calls it, does not

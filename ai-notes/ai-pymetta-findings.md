@@ -478,6 +478,83 @@ truncation on the result, would let a consumer show what it has.
 
 ---
 
+## 16. `Space.trace`'s `max_events` bounds the COUNT, and nothing bounds the memory
+
+**Severity: high. It took a 60 GB machine to 2 GB free.**
+
+An event carries its term, and a term is as big as a program makes it, so the
+memory a trace costs is `max_events` times a size nothing bounds. The events
+are recorded on the Prolog side and are not on a stack SWI's `stack_limit`
+covers, so nothing raises: the process grows until the OS refuses.
+
+Measured 2026-09-03 on `examples/ch22-a-reasoner-you-can-serve/22-03-search/
+02-tilepuzzle.metta`, tracing its one head:
+
+| `max_events` | memory the trace added | outcome |
+| --- | --- | --- |
+| 5,000 | 0.06 GB | refuses in 0.2s |
+| 20,000 | 0.95 GB | refuses in 2.3s |
+| 50,000 | 5.77 GB | refuses in 13.4s |
+| 100,000 | over 14 GB | process killed at a 14 GB `ulimit -v` |
+
+Every row REFUSES with `metta_trace_record/4: Not enough resources:
+metta_trace_events(N)`, which is the second half of the problem: the bound is
+checked after the events have been recorded, so a trace that will refuse still
+pays the full memory of the bound it is refusing at. A caller cannot ask "trace
+this if it is cheap".
+
+The same shape without pettagrapher: `m.trace(src, max_events=1_000_000)`, the
+library's own default, on a `ch22` program reached 14.4 GB resident in one
+process. Six of those running took a 60 GB machine to 2 GB free.
+
+**What would fix it:** a memory bound beside the event bound, or a bound
+checked as the events are recorded rather than after, or the streaming door
+item 15 asks for -- any one of the three removes the failure.
+
+**And the memory is never given back.** The trace runs inside a transaction
+that is rolled back, the call answers no events at all because it refused, and
+the process still holds it: 0.25 GB before the trace, 17.45 GB after it,
+17.11 GB after `gc.collect()`, and 17.11 GB after a subsequent `(+ 1 2)`
+[measured 2026-09-03, ai-tmp/probe_release.py]. There is nothing on the Python
+side to collect -- the events list is empty. So this is not a spike a long
+process rides out: an editor server that renders one such program holds those
+seventeen gigabytes for the rest of its life.
+
+A caller's only lever is `max_events`, and it is a poor one, because what a
+program needs and what it costs are unrelated: `ch07/06-peano.metta`'s trace is
+46,954 events and costs 4.42 GB, and a bound below that costs it 299 of its 302
+frames while a bound above it costs nothing more. `02-tilepuzzle.metta` has more
+events than any bound tried and pays the whole bound for nothing.
+
+**Workaround:** pettagrapher keeps `max_events` well below PeTTa's 1,000,000
+default, at a value chosen by measuring the corpus at 20,000, 50,000 and
+100,000 with every render held to 6 GB resident.
+
+---
+
+## 17. `Space.limits(inferences=)` does not bound `Space.trace`
+
+**Severity: high. It is why item 16 has no workaround on the caller's side.**
+
+Every other engine call this repository's consumer makes is bounded by the
+inference limit, and it is the recommended bound because it is deterministic.
+It does not reach `trace`. Measured 2026-09-03 on `ch22/02-tilepuzzle.metta`'s
+one real head:
+
+```python
+with space.limits(inferences=2_000_000):
+    space.trace(query, max_events=100_000)   # 21.61 GB, 56.7s, then refuses
+
+with space.limits(inferences=200_000):
+    space.trace(query, max_events=100_000)   # 21.61 GB, 56.2s, then refuses
+```
+
+Identical to the unbounded call. A caller that wants "trace this, but not past
+what I can afford" has no way to say so, which is what makes item 16 a hazard
+rather than an inconvenience.
+
+---
+
 ## What worked well, for contrast
 
 These are worth recording because I checked them specifically and they held:

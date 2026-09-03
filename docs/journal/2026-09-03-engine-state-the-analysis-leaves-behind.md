@@ -172,3 +172,105 @@ request's.
 Open: PeTTa publishes `current_working_dir/1` for READING the base and nothing
 for setting it. Asserting the exported dynamic is what the CLI does, but a
 host-facing door would be better.
+
+## 2026-09-03, fifth thread: the trace has no memory bound
+
+Reported from outside: "somethiing is taking a crazy amoutn of ram". A 60 GB
+machine was at 2 GB free.
+
+Two causes, both mine. A probe raising `max_events` to PeTTa's own 1,000,000
+default reached 14.4 GB in one worker with six running. And an ordinary corpus
+render, `ch18-performance/...`, reached 27.6 GB on its own. Both killed.
+
+Measured: the memory is the TRACE's, and it is the engine's rather than
+Python's. With the trace channel disabled `ch22/02-tilepuzzle.metta` renders in
+0.52 GB and produces the same 37 frames; with it enabled the process dies at a
+14 GB limit. `tracemalloc` reports nothing before the death, and the failure is
+`[FATAL ERROR: Could not allocate memory]` from inside SWI.
+
+An event carries its term, so the cost is `max_events` times a size nothing
+bounds. Worse, the bound is checked AFTER the events are recorded, so a trace
+that will refuse still pays the full memory of the bound it refuses at.
+`02-tilepuzzle`'s trace refuses at every bound tried and costs 0.06 GB at
+5,000, 0.95 at 20,000 and 5.77 at 50,000.
+
+Rejected: `resource.setrlimit(RLIMIT_AS)` as the measuring instrument, because
+it bounds ADDRESS SPACE and SWI reserves far more of that than it resides in: a
+6 GB `RLIMIT_AS` refused `ch07/06-peano.metta`, which peaks at 4.42 GB resident.
+The first comparison of 20,000 against 100,000 was run under that cap and its
+conclusion, that 20,000 draws more frames, does not survive the correction.
+Measuring by RSS instead.
+
+Measured directly, `06-peano.metta`, whose trace is 46,954 events: 3 frames and
+0.26 GB at a 20,000 bound, 302 frames and 4.42 GB at 50,000, and the same 302
+and 4.42 at 100,000. So a bound below its event count costs it 299 frames and a
+bound above its count costs nothing more.
+
+Open: which bound. It has to sit above what a program like peano needs and
+below what makes a refusing trace ruinous. Three corpus sweeps at 20,000,
+50,000 and 100,000, four workers, anything over 6 GB resident killed and
+recorded, are running to decide it.
+
+## 2026-09-03, sixth thread: predicting a trace's cost, and failing to
+
+The obvious escape from the bound is to decline a trace pettagrapher cannot
+afford before paying for it. The answer channel runs first and its inference
+count is free to read, so the question was whether inferences predict the
+trace.
+
+Tried: measuring both over 77 programs and 173 heads with a completed trace ->
+a trace records at most one event per 21.2 inferences, median 682. Two
+promising points: `ch07/06-peano.metta` is 1,518,106 inferences and 46,954
+events, `ch22/02-tilepuzzle.metta`'s h28 is 29,920,501 inferences and refuses
+at 21.6 GB. A rule of `inferences > 21.2 x max_events` separates them and
+touches only 18 of the corpus's 1,692 heads.
+
+Rejected, because those 18 were then measured one at a time: SIX of them trace
+successfully, and one of those, `ch21/04-nilbc.metta` h42, is 486,962,169
+inferences and 3,918 events in 0.11 GB and 2.2 seconds. Its h41 is 102,401,751
+inferences and 791 events. Of the eleven that refuse, ten refuse in under 0.72
+GB and under 2.2 seconds. Exactly ONE head of the 1,692 is ruinous.
+
+So inferences do not predict trace MEMORY. They predict how much the program
+did, and the memory is how big its terms are, which is a different quantity
+that nothing available reports. Revisit if PeTTa exposes an event's size, or a
+trace that bounds its own memory.
+
+Tried: `Space.limits(inferences=)` around the trace, which is what every other
+channel is bounded by and what `reduction_trace` already wraps the trace call
+in. It does not apply: `02-tilepuzzle` h28 consumed 21.61 GB and took 56
+seconds under a 2,000,000 limit and the same 21.61 GB under a 200,000 limit
+[ai-tmp/probe_trace_limits.py]. Filed as a PeTTa defect; the bound pettagrapher
+already sets on that channel does nothing.
+
+Decided: `max_events` is the only lever, and the value is chosen by measuring.
+
+## 2026-09-03, seventh thread: the bound is 50,000
+
+Measured, whole corpus, four workers, anything over 7 GB resident killed and
+recorded:
+
+| `max_events` | rendered | frames | refused |
+| --- | --- | --- | --- |
+| 100,000 | 229 | 16,527 | 9 |
+| 50,000 | 231 | 18,744 | 7 |
+
+No program renders at 100,000 and fails at 50,000. Two render at 50,000 that
+were dying at 100,000, `ch08/02-datastructures_fingertree.metta` and
+`ch22/02-tilepuzzle.metta`. The only frame difference is
+`ch22/01-measure.metta` at +16, and that program calls `ws-sample!`, so its
+frame count varies run to run whatever the bound.
+
+Decided: 50,000. It is above the largest trace any corpus program NEEDS --
+`06-peano.metta`'s 46,954 -- and it quarters what the one ruinous head spends,
+5.77 GB against 21.61. `DEFAULT_MAX_EVENTS` lives in `reduction.py` beside the
+channel it bounds, the way `gif.py` owns `DEFAULT_MAX_FRAMES`, and the
+measurements are the comment above it.
+
+Open: 5.77 GB is still a lot for one program, and the engine never gives it
+back, so an editor server that renders `02-tilepuzzle` holds it for the rest of
+its life. There is no bound below 46,954 that does not cost `06-peano` 299 of
+its 302 frames, so this is where the two constraints meet. Revisit if PeTTa
+gains a memory bound on the trace, or a trace that stops recording when it
+knows it will refuse.
+

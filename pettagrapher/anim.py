@@ -69,6 +69,7 @@ from .field import (
 from .layout import CHAR_W, MIN_W, NODE_H, PAD_X, shorten
 from .reduction import (
     Collected,
+    DEFAULT_MAX_EVENTS,
     Reduction,
     ReductionFrame,
     _machine_variables,
@@ -1447,7 +1448,7 @@ def program_reduction(
     head: int | None = None,
     max_steps: int = 300,
     show_pruned: bool = False,
-    max_events: int = 100_000,
+    max_events: int = DEFAULT_MAX_EVENTS,
     max_inferences: int = 2_000_000,
     bounds: Callable[[], tuple[int, bool, int, int]] | None = None,
     configuration: str = DIRECTIVE_SPACE,

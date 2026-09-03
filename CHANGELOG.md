@@ -7,6 +7,22 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- One program can no longer take the machine with it. `Space.trace` records
+  its events engine-side, each carrying its term, and checks the event bound
+  only after recording them, so a trace that will refuse still pays the whole
+  bound -- and the process never gives the memory back.
+  `ch22/02-tilepuzzle.metta`'s one real head took the process from 0.25 GB to
+  17.45, answered no events at all because it refused, and was still holding
+  17.11 after its transaction had rolled back and Python had collected.
+  `Space.limits(inferences=)`, which bounds every other channel, does not reach
+  `trace` at all: the same head cost 21.61 GB under a 2,000,000 limit and the
+  same under a 200,000 one. So the event bound is the only guard there is, and
+  it is now 50,000 rather than 100,000: above the largest trace any corpus
+  program needs (`ch07/06-peano.metta`'s 46,954 events, below which it draws 3
+  frames instead of 302) and a quarter of what the ruinous head spends. Over
+  the corpus it costs nothing and gains two programs that were dying at
+  100,000: 229 rendered / 16,527 frames becomes 231 / 18,744.
+
 - A program that came from a file resolves its OWN relative imports. A program
   reaches pettagrapher as source text, and text has no directory, so
   `!(import! &self 03-fibsmart)` resolved against wherever the renderer was

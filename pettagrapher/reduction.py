@@ -2056,6 +2056,29 @@ def _ours(name: str) -> bool:
     )
 
 
+# How many trace events ONE call may record, and the only guard there is on
+# what a trace COSTS. An event carries its term, `Space.trace` records them
+# engine-side where nothing SWI bounds can see them, and the count is checked
+# only after they are recorded -- so a trace that will refuse still pays the
+# whole bound, and the process never gives the memory back:
+# `ch22/02-tilepuzzle.metta`'s one real head went from 0.25 GB to 17.45,
+# answered no events at all because it refused, and was still holding 17.11
+# after its transaction rolled back and Python collected [measured 2026-09-03,
+# ai-tmp/probe_release.py]. `Space.limits(inferences=)` does not reach `trace`:
+# the same head cost 21.61 GB under a 2,000,000 limit and 21.61 under a
+# 200,000 one.
+#
+# A twentieth of PeTTa's own 1,000,000 default. 50,000 sits above the largest
+# trace any corpus program NEEDS -- `ch07/06-peano.metta`'s is 46,954 events,
+# and below that it draws 3 frames instead of 302 -- and it quarters what the
+# ruinous head spends, 5.77 GB against 21.61. Over the 238-program corpus it
+# costs nothing and gains two programs that were dying at 100,000: 229
+# rendered / 16,527 frames becomes 231 / 18,744, and no program that renders
+# at 100,000 fails to render at 50,000 [measured 2026-09-03,
+# ai-tmp/sweep_render.py at both bounds, four workers, anything over 7 GB
+# resident killed].
+DEFAULT_MAX_EVENTS = 50_000
+
 #: The scratch spaces this library owns. A pettagrapher scratch is NAMED and
 #: kept, because dropping one returns its name to the engine's ANONYMOUS pool
 #: and a space that takes a pooled name back can answer twice: a fresh space
@@ -2557,7 +2580,7 @@ def reduction_trace(
     *,
     max_steps: int = 300,
     show_pruned: bool = False,
-    max_events: int = 100_000,
+    max_events: int = DEFAULT_MAX_EVENTS,
     max_inferences: int = 2_000_000,
 ) -> Reduction:
     """Run ``query`` fully, then infer substitution and branch frames.
