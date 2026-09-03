@@ -226,6 +226,15 @@ class TrailHop:
     The repo retired reading an origin out of an earlier frame precisely
     because the node had moved on by the time the arrow was drawn; a ghost is
     that origin put back rather than pointed at.
+
+    Limitation: only the graph lane fills this. Deciding that two drawings of a
+    value are one value needs frame-to-frame reconciliation, which the blocks
+    lane does not have -- it pairs glyphs by structural path, so a value that
+    moved is a different glyph to it. Tracking the position semantically
+    instead was measured and does not replace the reconciliation: over the
+    238-program corpus it recovered 22 of the 305 links, because most steps
+    move a value without a rule saying so [measured 2026-09-03,
+    ai-tmp/probe_semantic_hops.py].
     """
 
     x: float
@@ -861,15 +870,6 @@ function interpolateSubstitutions(first, second, amount, motion, morphSource) {
     else{progress=0;op=0;tokenOp=Math.max(0,1-amount);targetOp=0;}
     if(Math.max(op,tokenOp,targetOp)>0.02)output.push({...item,progress,op,tokenOp,targetOp});}
   return output;
-}
-
-// The control point of one already-made hop, and its length. The same
-// arithmetic as substitution.trail_arc: bent AGAINST the live route, so the
-// two arcs read as one path that changes direction rather than two parallel
-// strokes.
-function trailArc(hop, toX, toY, bend) {
-  const dx=toX-hop.x,dy=toY-hop.y,distance=Math.max(1,Math.hypot(dx,dy));
-  return [(hop.x+toX)/2+(dy/distance)*bend,(hop.y+toY)/2-(dx/distance)*bend,distance];
 }
 
 // Copies of one value keep ONE token until their routes have visibly fanned

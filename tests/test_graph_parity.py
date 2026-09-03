@@ -1243,7 +1243,8 @@ def test_a_propagation_hop_bends_the_same_way_in_both_renderers():
     import json
     import subprocess
 
-    from pettagrapher.substitution import SUBSTITUTION_SCRIPT, TrailHop, trail_arc
+    from pettagrapher.anim import _TRACE_SCRIPT
+    from pettagrapher.substitution import TrailHop, trail_arc
 
     cases = [
         {"hop": [10.0, 20.0], "to": [100.0, 60.0], "bend": 12.0},
@@ -1253,7 +1254,7 @@ def test_a_propagation_hop_bends_the_same_way_in_both_renderers():
     ]
     driver = "\n".join(
         [
-            *_lift_player_functions(SUBSTITUTION_SCRIPT, ("trailArc",)),
+            *_lift_player_functions(_TRACE_SCRIPT, ("trailArc",)),
             f"const cases = {json.dumps(cases)};",
             "console.log(JSON.stringify(cases.map((c) =>",
             "  trailArc({x: c.hop[0], y: c.hop[1]}, c.to[0], c.to[1], c.bend))));",

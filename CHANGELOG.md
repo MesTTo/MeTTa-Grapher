@@ -42,6 +42,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the value travels instead of blinking. Measured over the 238-program corpus,
   the propagation this makes visible went from 16 links to 305.
 
+  The hop is drawn on the GRAPH lane only. Saying two drawings of a value are
+  one value needs frame-to-frame reconciliation, and the blocks lane pairs
+  glyphs by their structural path, so a value that moved is a different glyph
+  to it. Following the position semantically instead was measured and does not
+  replace the reconciliation: it recovers 22 of the 305 links, because most
+  steps move a value without a rule saying so. The editor's trace lane embeds
+  the player, so a hop is on screen there.
+
 - A reduction is drawn one REWRITE at a time. PeTTa's `eval` is a full
   evaluation, so asking it what a term becomes answers what the term finally
   is, and every step in between was off screen: `(compilefib)` went from the

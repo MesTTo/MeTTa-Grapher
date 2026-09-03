@@ -26,7 +26,16 @@ crops exactly those two edges.
 Open Obligations:
   To Do: None
   Hacks: None
-  Future Enhancements: None
+  Future Enhancements:
+    - The BLOCKS lane draws no propagation hop. Saying that a value a later
+      binding takes is the value an earlier rewrite carried there needs the
+      two drawings of it to be the same drawing, and this lane pairs glyphs by
+      their structural path, so a value that MOVED is a different glyph to it.
+      The graph lane has that identity because `anim._rekey` reconciles frame
+      to frame and `anim._carry_values` feeds it `ReductionFrame.moves`; the
+      blocks lane would need the same reconciliation, which is a change to how
+      it morphs rather than an addition to what it draws. The trace lane the
+      editor embeds IS the player, so a hop is on screen there.
 """
 
 from __future__ import annotations
@@ -1389,28 +1398,6 @@ function paintBlockSubstitutions(svgBlock, substitutions, settings) {
     const arrow=Math.min(motion.arrowMaxLength,Math.max(motion.arrowMinLength,routeLength*motion.arrowLengthRatio)),half=arrow*motion.arrowWidthRatio;
     const baseX=endX-endUx*arrow,baseY=endY-endUy*arrow,headPx=-endUy*half,headPy=endUx*half,routeOpacity=item.op*motion.routeOpacity;
     const arrowheadOpacity=routeOpacity*Math.min(1,Math.max(0,(item.progress-motion.arrowRevealStart)/(1-motion.arrowRevealStart)));
-    // The hops this value already made, drawn first so the live route lies
-    // over them. Each is complete rather than running: it happened in an
-    // earlier frame and says where the value came in from. The bend is the
-    // OPPOSITE of the live route's, so the pair reads as one path changing
-    // direction rather than two parallel strokes.
-    const trailOpacity=routeOpacity*motion.trailOpacity;
-    for(const hop of item.trail||[]){
-      const [hopControlX,hopControlY,hopDistance]=trailArc(hop,item.originX,item.originY,item.bend);
-      if(hopDistance<=overlapLimit||trailOpacity<=0.02)continue;
-      output.push(svgElement("path",{d:`M ${hop.x} ${hop.y} Q ${hopControlX} ${hopControlY} ${item.originX} ${item.originY}`,
-        fill:"none",stroke:"#f2cc60","stroke-width":motion.strokeWidth,"stroke-linecap":"round",
-        "stroke-dasharray":"3 2.5",opacity:trailOpacity}));
-      const ghostWidth=Math.max(28,[...String(hop.value)].length*settings.unit+10);
-      const ghost=svgElement("g",{class:"mg-sub-token",transform:`translate(${hop.x} ${hop.y})`,
-        opacity:item.tokenOp*motion.trailGhostOpacity});
-      ghost.appendChild(svgElement("rect",{x:-ghostWidth/2,y:-11,width:ghostWidth,height:22,rx:11,
-        fill:item.fill,stroke:"#d29922","stroke-width":0.8}));
-      const ghostLabel=svgElement("text",{x:0,y:0,fill:item.textColor??roleGlyphColor(hop.role),
-        "font-size":settings.font,"font-weight":400,
-        "font-family":"Iosevka, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"});
-      ghostLabel.textContent=hop.value;ghost.appendChild(ghostLabel);output.push(ghost);
-    }
     if(distance>overlapLimit&&routeOpacity>0.02){output.push(svgElement("path",{d:`M ${startX} ${startY} Q ${controlX} ${controlY} ${endX} ${endY}`,
       fill:"none",stroke:"#f2cc60","stroke-width":motion.strokeWidth,"stroke-linecap":"round",opacity:routeOpacity,
       pathLength:1,"stroke-dasharray":1,"stroke-dashoffset":1-item.progress}));

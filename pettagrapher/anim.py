@@ -739,6 +739,15 @@ function shapeBounds(points) {
 }
 
 
+// The control point of one already-made hop, and its length. The same
+// arithmetic as substitution.trail_arc: bent AGAINST the live route, so the
+// two arcs read as one path that changes direction rather than two parallel
+// strokes.
+function trailArc(hop, toX, toY, bend) {
+  const dx=toX-hop.x,dy=toY-hop.y,distance=Math.max(1,Math.hypot(dx,dy));
+  return [(hop.x+toX)/2+(dy/distance)*bend,(hop.y+toY)/2-(dx/distance)*bend,distance];
+}
+
 function renderSubstitutions(substitutions) {
   const output = [];
   const tokenItems = [];
