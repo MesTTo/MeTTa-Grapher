@@ -7,6 +7,27 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The analysis leaves the engine able to RUN the program it just explained.
+  Every channel runs inside a transaction that is rolled back, and a rollback
+  takes the engine's translation of the call with it while leaving something
+  durable that stops it being rebuilt; the next evaluation of any call in that
+  program then runs on a path far worse than a cold one.
+  `ch18/02-holbenchmark.metta`'s first call costs 1.22 seconds and 11,012,806
+  inferences cold and 0.31 warm, and after a rolled-back run it was still
+  going at 100,000,000 inferences having not finished in 900 seconds -- which
+  is what "the drawing hangs" was. The call is now translated before the first
+  rolled-back channel touches it, through `Space.effect_plan`, which follows
+  nested compiled calls without evaluating the target, so warming can never
+  apply an effect. It costs 0.00 seconds. `02-holbenchmark` then draws 1,208
+  frames in 8 seconds and `ch18/03-superpose_primes.metta` 302 frames in 6,
+  where both had exceeded a 120-second budget with nothing drawn; over the
+  238-program corpus, 225 rendered / 16,442 frames / 9 timeouts became 227 /
+  18,355 / 7, with `ch22/02-soft.metta` regaining 163 frames and
+  `ch22/06-pln_roman.metta` 267. `ch20/06-translatorrule_fib.metta` draws 104
+  frames rather than 128, and that is the program's own point: it adds a
+  translator rule, translating first is the order the engine uses, and the 24
+  frames were steps the compiled program does not take.
+
 - A term deeper than about a thousand no longer loses the whole drawing.
   Eight walks recursed per level -- the graph builder, the tidy-tree layout,
   `path_keys`, `composed_text`, `find_heads`, the subtree fingerprint and

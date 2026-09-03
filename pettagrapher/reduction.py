@@ -3,7 +3,9 @@ reduction from its authoritative answers and public derivation forest.
 Assumes: ``Space.eval`` and ``Space.derivation`` observe the same copied
 program snapshot; derivations may omit display detail but never override eval,
 and ``Space.trace`` and ``Space.derivation`` may refuse outright.
-Guarantees: evaluation completes before analysis starts, every final frontier
+Guarantees: the call is TRANSLATED before any channel rolls back, so the
+analysis leaves the engine able to run the program it just explained;
+evaluation completes before analysis starts, every final frontier
 is reconciled with PeTTa's answers, a rewrite is read from the ENGINE's own
 one-way matcher through `analysis.rewrites` and its positions off that answer,
 nondeterministic answers remain in one frontier, collection
@@ -2388,6 +2390,44 @@ def _writes(space: Space, query: Atom) -> bool:
     )
 
 
+def _translated(space: Space, query: Atom) -> None:
+    """Make the engine TRANSLATE this call before any channel rolls back.
+
+    Every channel below runs inside a transaction that is then rolled back, and
+    a rollback takes the engine's translation of the call with it while leaving
+    something durable that stops it being rebuilt. The next evaluation of ANY
+    call in that program then runs on a path far slower than a cold one:
+    `02-holbenchmark.metta`'s first call costs 1.22s and 11,012,806 inferences
+    cold, 0.31s once the engine has translated it, and does not finish in 900
+    seconds after a rolled-back run -- it is still going at 100,000,000
+    inferences, nine times what answering it takes
+    [measured 2026-09-03, ai-tmp/probe_warm.py]. Translating first is the whole
+    fix: the same call then answers in 0.36s.
+
+    `Space.effect_plan` is the door because it translates the call and follows
+    its nested compiled calls WITHOUT EVALUATING IT, so warming can never apply
+    an effect the program has not reached yet. It refuses some calls outright --
+    `03-superpose_primes.metta`'s `(test (with-pragma! ...) ...)` is one -- and
+    the refusal is per TERM rather than per program, so a refused term is
+    retried on its children and the calls inside it are still translated: six
+    of that query's eight subterms plan, and its later evaluation falls from 95
+    seconds to 0.01.
+
+    A term nothing can plan is left alone. There is no warming to be had and
+    the drawing is exactly what it was before this existed.
+    """
+    pending = [query]
+    while pending:
+        current = pending.pop()
+        try:
+            space.effect_plan(current)
+        except (ResourceLimitError, Interrupted):
+            raise
+        except (EngineError, MettaError, ValueError, TypeError):
+            if isinstance(current, Expression):
+                pending.extend(current.children)
+
+
 def _evidence(
     space: Space,
     what: str,
@@ -2542,6 +2582,9 @@ def reduction_trace(
         )
 
     with isolated(space) as scratch:
+        # Before the first rolled-back channel, because a rollback takes the
+        # engine's translation of this call with it and nothing rebuilds it.
+        _translated(scratch, query)
         # Execution is deliberately first. Everything after it interprets a
         # completed result and cannot affect the answers or the caller's
         # program.
