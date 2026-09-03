@@ -372,3 +372,41 @@ Open: 20% of placements are still more than a tenth of the stage away, and the
 worst is 34%. Those are calls with no room on any side, where the solver moves
 the equation as close as the rest of the drawing allows.
 
+## 2026-09-04, tenth thread: the 20% that are still far, and a refinement that lost
+
+The ninth thread left 20% of equation placements more than a tenth of the stage
+from their call, worst 0.338. Instrumented the placement to find out which:
+none of them fail to find a side. Every one is placed at exactly `BESIDE_GAP`,
+44 units, from the call's RESERVED box.
+
+The gap is that the reservation is the call at its widest, which is after the
+rewrite has expanded it, and the equation is drawn before that.
+`03-fibsmart.metta` reserves 518 units for a call never drawn wider than 210
+while its equation is up, so 248 units of the gap are room the call has not
+grown into yet [ai-tmp/probe_reserved.py].
+
+Tried: measuring the call over just the frames where its equation is drawn, and
+placing beside that. Per program it works -- `03-fibsmart`'s median gap falls
+from 339 units to 185, `02-fib`'s from 370 to 286 -- and over the corpus the
+median falls from 0.045 to 0.031 and the share over a tenth from 20% to 18%.
+But the tail gets worse: p99 0.256 to 0.275 and the worst 0.338 to 0.432.
+
+That tail is a defect in the attempt rather than a property of the idea: the
+same narrowed size was handed to the OVERLAP solve, so `remove_overlaps` was
+told a matched call is smaller than it will be drawn and pushed other cells
+into room the call needs later.
+
+Tried: separating them, the narrowed size deciding only how far beside the call
+the equation goes and the reserved size still deciding what may be pushed where
+-> worse than the baseline on every measure. Median 0.046, p90 0.178, worst
+0.457, and 24% over a tenth against the baseline's 0.045, 0.149, 0.338 and 20%.
+With the reserved size back in the solve, the equation is pushed out again and
+the narrower step buys nothing.
+
+Rejected, and reverted: neither spelling beats what is already committed. The
+one that improves the median is unsound, and making it sound loses the
+improvement. Revisit if the equation's position stops being one value per turn
+-- the whole gap is the call's width varying frame to frame against a fixed
+position, and only something that follows the call per frame closes it, which
+is movement the program did not make.
+
