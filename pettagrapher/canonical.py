@@ -17,10 +17,34 @@ _ENGINE_VARIABLE = re.compile(r"^_\d+$")
 _ENGINE_VARIABLE_TEXT = re.compile(r"\$_\d+")
 
 
+def _engine_named(atom: Atom) -> bool:
+    """Whether this term holds a variable the ENGINE numbered.
+
+    One pass that allocates nothing, so the common case -- a term with no
+    machine variable in it -- costs a walk rather than a rebuild.
+    """
+    stack: list[Atom] = [atom]
+    while stack:
+        current = stack.pop()
+        if isinstance(current, Expression):
+            stack.extend(current.children)
+        elif isinstance(current, Variable) and _ENGINE_VARIABLE.fullmatch(current.name):
+            return True
+    return False
+
+
 def canonical_atom(atom: Atom) -> Atom:
     """Rename engine-generated variables by first-appearance order."""
     if not isinstance(atom, Atom):
         raise TypeError(f"atom must be a metta Atom, got {type(atom).__name__}")
+    if not _engine_named(atom):
+        # Nothing to rename, so the atom IS its own canonical form. Rebuilding
+        # it anyway allocated one node per node of the term, and a term is as
+        # big as a program makes it: on `ch12/04-peanofast.metta`, whose terms
+        # reach 2,500 deep, this was 14.4 of the drawing's 118 seconds over
+        # 12,762 calls, almost none of which had a machine variable in them
+        # [measured 2026-09-03, ai-tmp/profile_drawing.py].
+        return atom
     names: dict[str, str] = {}
     rebuilt: dict[int, Atom] = {}
     stack: list[tuple[Atom, bool]] = [(atom, False)]

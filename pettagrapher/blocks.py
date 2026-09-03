@@ -239,13 +239,20 @@ def _layout_row(
     return right, height
 
 
-def _build(
+def _alone(
     atom: Atom,
     depth: int,
     path: tuple[int | str, ...],
     is_head: bool,
     s: BlockSettings,
-) -> BlockBox:
+) -> BlockBox | None:
+    """One atom that needs no child built first, or None if it has children.
+
+    Split out of `_build` so the walk over a term can carry its own stack:
+    a term is as deep as a program makes it, and a peano example builds 2,500
+    nested `S`, which recursing per level cannot reach
+    [measured 2026-09-03, ai-tmp/probe_depth_limit.py].
+    """
     unit = s.unit_width
     if isinstance(atom, Variable):
         # Cut to the same limit as a graph node, so a block is never wider than
@@ -294,17 +301,21 @@ def _build(
             right_profile=[ProfileRow(width, s.unit_height)],
             left_profile=[ProfileRow(0, s.unit_height)],
         )
+    return None
+
+
+def _assembled(
+    atom: Expression,
+    depth: int,
+    path: tuple[int | str, ...],
+    children: list[BlockBox],
+    s: BlockSettings,
+) -> BlockBox:
+    """One expression, laid out once every child under it is built."""
+    unit = s.unit_width
+    items = atom.children
+    fill, outline = _block_colors(depth, s)
     headed = len(items) >= 2 and heads(items[0])
-    children = [
-        _build(
-            child,
-            depth if headed and index == 0 else depth + 1,
-            (*path, index),
-            headed and index == 0,
-            s,
-        )
-        for index, child in enumerate(items)
-    ]
     total_chars = sum(child.w for child in children) / unit
     classification = (
         _classify(str(items[0]), unit) if headed and len(children) >= 2 else None
@@ -368,12 +379,73 @@ def _build(
     )
 
 
+
+
+def _build(
+    atom: Atom,
+    depth: int,
+    path: tuple[int | str, ...],
+    is_head: bool,
+    s: BlockSettings,
+) -> BlockBox:
+    """One atom as a block, and everything under it, depth as DATA.
+
+    Post-order over an explicit stack: `_alone` answers the atoms that need
+    nothing built first, and `_assembled` lays an expression out once its
+    children are in hand.
+    """
+    built: dict[tuple[int | str, ...], BlockBox] = {}
+    #: atom, depth, path, whether it heads its parent, children already pushed
+    stack: list[tuple[Atom, int, tuple[int | str, ...], bool, bool]] = [
+        (atom, depth, path, is_head, False)
+    ]
+    while stack:
+        current, at, where, heading, expanded = stack.pop()
+        if not expanded:
+            leaf = _alone(current, at, where, heading, s)
+            if leaf is not None:
+                built[where] = leaf
+                continue
+            items = current.children
+            headed = len(items) >= 2 and heads(items[0])
+            stack.append((current, at, where, heading, True))
+            stack.extend(
+                (
+                    child,
+                    at if headed and index == 0 else at + 1,
+                    (*where, index),
+                    headed and index == 0,
+                    False,
+                )
+                for index, child in reversed(tuple(enumerate(items)))
+            )
+            continue
+        built[where] = _assembled(
+            current,
+            at,
+            where,
+            [built[(*where, index)] for index in range(len(current.children))],
+            s,
+        )
+    return built[path]
+
+
 def _place(box: BlockBox, origin_x: float, origin_y: float) -> None:
-    box.x += origin_x
-    box.y += origin_y
-    if box.kind == "expr":
-        for child in box.children:
-            _place(child, box.x, box.y)
+    """Shift a whole box tree into place, depth as DATA.
+
+    A term is as deep as a program makes it, and `ch12` builds 2,500 nested
+    `S`: recursing per level raised `RecursionError` and lost the drawing
+    [measured 2026-09-03, ai-tmp/probe_depth_limit.py].
+    """
+    pending = [(box, origin_x, origin_y)]
+    while pending:
+        current, at_x, at_y = pending.pop()
+        current.x += at_x
+        current.y += at_y
+        if current.kind == "expr":
+            pending.extend(
+                (child, current.x, current.y) for child in current.children
+            )
 
 
 def place_program(
@@ -845,10 +917,12 @@ def _resized(s: BlockSettings, scale: float) -> BlockSettings:
 
 
 def _at_scale(box: BlockBox, scale: float) -> None:
-    """Record the scale a whole box tree was built at."""
-    box.scale = scale
-    for child in box.children:
-        _at_scale(child, scale)
+    """Record the scale a whole box tree was built at, depth as DATA."""
+    pending = [box]
+    while pending:
+        current = pending.pop()
+        current.scale = scale
+        pending.extend(current.children)
 
 def _fmt(value: float) -> str:
     rounded = round(value, 2)

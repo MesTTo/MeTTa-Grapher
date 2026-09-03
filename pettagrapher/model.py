@@ -200,39 +200,63 @@ class Graph:
         return [node for node in self.nodes.values() if not self._parents.get(node.id)]
 
     def find_heads(self, node_id: str) -> list[GraphNode]:
-        """Walk upward to every parentless node, deduplicating shared roots."""
+        """Walk upward to every parentless node, deduplicating shared roots.
+
+        Depth as DATA. A term is as deep as a program makes it, and a peano
+        example builds 2,500 nested `S`, which is past Python's own limit
+        [measured 2026-09-03, ai-tmp/probe_depth_limit.py].
+        """
         heads: dict[str, GraphNode] = {}
         seen: set[str] = set()
-
-        def visit(current: str) -> None:
+        pending = [node_id]
+        while pending:
+            current = pending.pop()
             if current in seen:
-                return
+                continue
             seen.add(current)
             parents = self._parents.get(current, ())
             if not parents:
                 node = self.nodes.get(current)
                 if node is not None:
                     heads[current] = node
-                return
-            for parent in parents:
-                visit(parent)
-
-        visit(node_id)
+                continue
+            pending.extend(reversed(parents))
         return list(heads.values())
 
     def composed_text(self, node_id: str) -> str:
-        """Render the exact MeTTa subterm rooted at one node."""
-        node = self.nodes.get(node_id)
-        if node is None:
+        """Render the exact MeTTa subterm rooted at one node.
+
+        Post-order over an explicit stack, so the depth of the term is data.
+        """
+        if node_id not in self.nodes:
             raise KeyError(f"graph has no node {node_id!r}")
-        children = [self.composed_text(child.id) for child in self.sorted_children(node_id)]
-        if node.kind == "list":
-            return f"({' '.join(children)})"
-        if node.kind == "dot":
-            if not children:
-                return "()"
-            return children[0] if len(children) == 1 else f"({' '.join(children)})"
-        return node.name if not children else f"({node.name} {' '.join(children)})"
+        rendered: dict[str, str] = {}
+        # (node id, whether its children have already been pushed)
+        stack: list[tuple[str, bool]] = [(node_id, False)]
+        while stack:
+            current, expanded = stack.pop()
+            node = self.nodes.get(current)
+            if node is None:
+                raise KeyError(f"graph has no node {current!r}")
+            children = self.sorted_children(current)
+            if not expanded and children:
+                stack.append((current, True))
+                stack.extend((child.id, False) for child in reversed(children))
+                continue
+            parts = [rendered[child.id] for child in children]
+            if node.kind == "list":
+                rendered[current] = f"({' '.join(parts)})"
+            elif node.kind == "dot":
+                rendered[current] = (
+                    "()"
+                    if not parts
+                    else parts[0] if len(parts) == 1 else f"({' '.join(parts)})"
+                )
+            else:
+                rendered[current] = (
+                    node.name if not parts else f"({node.name} {' '.join(parts)})"
+                )
+        return rendered[node_id]
 
     def path_keys(self, slots: Sequence[str] | None = None) -> dict[str, str]:
         """Map each node to its stable path within the ordered head trees.
@@ -246,9 +270,17 @@ class Graph:
         keys: dict[str, str] = {}
 
         def walk(node_id: str, path: str) -> None:
-            keys[node_id] = path
-            for index, child in enumerate(self.sorted_children(node_id)):
-                walk(child.id, f"{path}.{index}")
+            """Depth as DATA: a term is as deep as a program makes it."""
+            pending = [(node_id, path)]
+            while pending:
+                current, at = pending.pop()
+                keys[current] = at
+                pending.extend(
+                    (child.id, f"{at}.{index}")
+                    for index, child in reversed(
+                        tuple(enumerate(self.sorted_children(current)))
+                    )
+                )
 
         heads = self.heads()
         if slots is not None and len(slots) != len(heads):
@@ -369,28 +401,45 @@ def heads(atom: Atom) -> bool:
 
 
 def _build_node(graph: Graph, atom: Atom, at: tuple[int, ...] = ()) -> str:
-    if isinstance(atom, Expression):
-        items = atom.children
-        head = items[0] if items else None
-        if len(items) >= 2 and head is not None and heads(head):
-            # The head becomes the expression's own node, so it is at the
-            # expression's position and the arguments keep their own.
-            node = graph.add(str(head), atom=head)
-            node.at = at
-            for index, child in enumerate(items[1:], start=1):
-                connected = graph.connect(
-                    node.id, _build_node(graph, child, (*at, index))
-                )
-                if not connected:
-                    raise RuntimeError(f"failed to import child of {atom}")
-            return node.id
-        node = graph.add("", kind="list")
-        node.at = at
-        for index, child in enumerate(items):
-            connected = graph.connect(node.id, _build_node(graph, child, (*at, index)))
-            if not connected:
-                raise RuntimeError(f"failed to import list child of {atom}")
-        return node.id
-    node = graph.add(str(atom), atom=atom)
-    node.at = at
-    return node.id
+    """Add one atom and everything under it, depth as DATA rather than stack.
+
+    A term is as deep as a program makes it, and 2,500 nested `S` is what a
+    peano example builds: recursing per level raised `RecursionError` at about
+    1,500 and the whole drawing was lost, where every other walk here already
+    carries its own stack [measured 2026-09-03,
+    ai-tmp/probe_depth_limit.py]. The work is done in two passes over one
+    explicit stack: every node is added on the way down, and each is connected
+    to its parent on the way back up, because `Graph.connect` needs both ends.
+    """
+    root: str | None = None
+    # (atom, position, parent node id, the index this child sits at)
+    pending: list[tuple[Atom, tuple[int, ...], str | None, int]] = [(atom, at, None, 0)]
+    while pending:
+        current, position, parent, index = pending.pop()
+        if isinstance(current, Expression):
+            items = current.children
+            head = items[0] if items else None
+            if len(items) >= 2 and head is not None and heads(head):
+                # The head becomes the expression's own node, so it is at the
+                # expression's position and the arguments keep their own.
+                node = graph.add(str(head), atom=head)
+                node.at = position
+                children = tuple(enumerate(items[1:], start=1))
+            else:
+                node = graph.add("", kind="list")
+                node.at = position
+                children = tuple(enumerate(items))
+            pending.extend(
+                (child, (*position, child_index), node.id, child_index)
+                for child_index, child in reversed(children)
+            )
+        else:
+            node = graph.add(str(current), atom=current)
+            node.at = position
+        if parent is None:
+            root = node.id
+        elif not graph.connect(parent, node.id):
+            raise RuntimeError(f"failed to import child {index} of {atom}")
+    if root is None:
+        raise RuntimeError(f"building {atom} added no node")
+    return root

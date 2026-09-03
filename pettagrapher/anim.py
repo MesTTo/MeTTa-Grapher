@@ -1732,12 +1732,12 @@ def _field(space: Space, configuration: str = DIRECTIVE_SPACE) -> list[tuple[str
     field: list[tuple[str, Atom, str]] = []
     seen: dict[str, int] = {}
     for name in _shown_spaces(space, names):
+        shown = "&self" if name == own else name
         try:
-            atoms = list(space.metta.space(name).atoms())
+            atoms = _held(space.metta.space(name))
         except (MettaError, ValueError, TypeError):
             continue
-        shown = "&self" if name == own else name
-        for atom in atoms[-FIELD_LIMIT:]:
+        for atom in atoms:
             # A stored equation carries the machine names the engine gave its
             # variables, and those differ from run to run: drawing them made
             # the same program render differently twice. Read them as a reader
@@ -1749,6 +1749,32 @@ def _field(space: Space, configuration: str = DIRECTIVE_SPACE) -> list[tuple[str
     return field
 
 
+#: The last read of each space, by name, with the content hash it was read at.
+#: A space is read once per head to draw it, and the same head reads it twice;
+#: on `ch12/04-peanofast.metta` those reads were 45.7 of the drawing's 115
+#: seconds, decoding 7,500 atoms each time to show the 32 that fit
+#: [measured 2026-09-03, ai-tmp/profile_drawing.py]. The engine's own content
+#: hash is one crossing and settles whether the last read still stands.
+_HELD: dict[str, tuple[str, list[Atom]]] = {}
+
+
+def _held(handle: Space) -> list[Atom]:
+    """The atoms one space is drawn from, re-read only when it has changed."""
+    name = str(getattr(handle, "name", "") or "")
+    try:
+        digest = handle.digest()
+    except (MettaError, ValueError, TypeError):
+        # A space holding a live host object has no content hash, so it is
+        # read every time rather than cached against nothing.
+        return list(handle.atoms())[-FIELD_LIMIT:]
+    seen = _HELD.get(name)
+    if seen is not None and seen[0] == digest:
+        return seen[1]
+    atoms = list(handle.atoms())[-FIELD_LIMIT:]
+    _HELD[name] = (digest, atoms)
+    return atoms
+
+
 def _shown_spaces(space: Space, names: Sequence[str]) -> list[str]:
     """Which spaces get a box, when a program has bound more than fit."""
     if len(names) <= FIELD_SPACES:
@@ -1756,7 +1782,10 @@ def _shown_spaces(space: Space, names: Sequence[str]) -> list[str]:
     populated = []
     for name in names:
         try:
-            populated.append((len(list(space.metta.space(name).atoms())), name))
+            # Counted rather than READ: `len` is one crossing and decodes
+            # nothing, where reading the atoms to count them decoded every one
+            # of a growing space on every head.
+            populated.append((len(space.metta.space(name)), name))
         except (MettaError, ValueError, TypeError):
             populated.append((0, name))
     # The fullest spaces, then back into the engine's own sorted order so the
@@ -2398,10 +2427,23 @@ def _shape(tree: Tree, key: str) -> tuple:
     onto the other and call a type change a survival.
     """
     marks, children, _roots = tree
-    return (
-        marks[key],
-        tuple(_shape(tree, child) for child in children.get(key, ())),
-    )
+    built: dict[str, tuple] = {}
+    # Post-order over an explicit stack: a term is as deep as a program makes
+    # it, and a peano example builds 2,500 nested `S`, well past Python's own
+    # limit [measured 2026-09-03, ai-tmp/probe_depth_limit.py].
+    stack: list[tuple[str, bool]] = [(key, False)]
+    while stack:
+        current, expanded = stack.pop()
+        kids = children.get(current, ())
+        if not expanded and kids:
+            stack.append((current, True))
+            stack.extend((child, False) for child in reversed(kids))
+            continue
+        built[current] = (
+            marks[current],
+            tuple(built[child] for child in kids),
+        )
+    return built[key]
 
 
 def _pair(
@@ -2491,14 +2533,22 @@ def _transplant(
     after_key: str,
     found: dict[str, str],
 ) -> None:
-    """Carry a whole surviving subtree's keys over, one node for one node."""
-    found[after_key] = before_key
+    """Carry a whole surviving subtree's keys over, one node for one node.
+
+    Depth as DATA, for the reason `_shape` is: the tree is as deep as the term.
+    """
     _before_marks, before_children, _br = before
     _after_marks, after_children, _ar = after
-    for before_child, after_child in zip(
-        before_children.get(before_key, ()), after_children.get(after_key, ())
-    ):
-        _transplant(before, after, before_child, after_child, found)
+    pending = [(before_key, after_key)]
+    while pending:
+        before_at, after_at = pending.pop()
+        found[after_at] = before_at
+        pending.extend(
+            zip(
+                before_children.get(before_at, ()),
+                after_children.get(after_at, ()),
+            )
+        )
 
 
 def _at_position(

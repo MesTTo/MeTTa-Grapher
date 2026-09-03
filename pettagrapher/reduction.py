@@ -361,9 +361,10 @@ def _aliased_equation(space: Space, equation: Atom) -> Atom | None:
     equation, so that is what is checked: the realigned instance is kept only
     when it is alpha-equivalent to the equation it was aligned against.
     """
-    for stored in space:
-        if _equation_parts(stored) is None:
-            continue
+    parts = _equation_parts(equation)
+    if parts is None:
+        return None
+    for stored in _equations_of(space, parts[0]):
         bindings = unify(stored, equation)
         if bindings is None:
             continue
@@ -429,20 +430,22 @@ def _collapse_body(atom: Atom) -> Atom | None:
 
 
 def _root_forms(space: Space, query: Atom) -> list[Atom]:
-    """Return the query and matching equation bodies at its outer boundary."""
+    """Return the query and matching equation bodies at its outer boundary.
+
+    Asked of the space by HEAD rather than by walking it. The walk decoded
+    every atom the space held, per head: on `ch12/04-peanofast.metta` that was
+    30.8 of the drawing's 205 seconds in four calls
+    [measured 2026-09-03, ai-tmp/profile_drawing.py].
+    """
     forms = [query]
-    for atom in space:
-        if not (
-            isinstance(atom, Expression)
-            and len(atom.children) == 3
-            and isinstance(atom.children[0], Symbol)
-            and atom.children[0].name == "="
-        ):
+    for atom in _equations_of(space, query):
+        parts = _equation_parts(atom)
+        if parts is None:
             continue
-        bindings = unify(atom.children[1], query)
+        bindings = unify(parts[0], query)
         if bindings is None:
             continue
-        forms.append(atom.children[2].subs(bindings))
+        forms.append(parts[1].subs(bindings))
     return forms
 
 
@@ -704,36 +707,57 @@ def _aligned_bindings(
     return _structured_bindings(space, pattern, subject), False
 
 
-def _equation_candidates(space: Space, atom: Expression) -> list[Atom]:
-    """Every stored equation whose head has this call's shape, as written.
+def _equations_of(space: Space, lhs: Atom) -> list[Atom]:
+    """Every stored equation whose head has this shape, as written.
 
-    Read with ONE indexed query rather than by walking the space: asking for
+    ONE indexed query rather than a walk of the space. Asking for
     `(= (len $a) $b)` answers the argument pattern and body of each `len`
     equation, whatever those patterns are, so a cons-headed equation arrives
     with the rest. Asking for `(= <the call> $b)` instead -- the obvious
     query -- answers nothing at all for a cons-headed equation, because the
     stored `=` atom does not unify with the call structurally even though the
     engine's dispatch fires it [measured 2026-09-03].
+
+    Walking instead is not a style question, it is a complexity one: every
+    atom of the space crosses the wire and is decoded. On
+    `ch12/04-peanofast.metta`, whose space grows as it runs, the scan
+    `_aliased_equation` used to do spent 29.9 of the drawing's 198 seconds in
+    four calls [measured 2026-09-03, ai-tmp/profile_drawing.py].
     """
-    head = atom.children[0]
-    holes = [
-        Variable(f"pettagrapher-argument-{index}")
-        for index in range(len(atom.children) - 1)
-    ]
+    if isinstance(lhs, Expression) and lhs.children:
+        head = lhs.children[0]
+        holes = [
+            Variable(f"pettagrapher-argument-{index}")
+            for index in range(len(lhs.children) - 1)
+        ]
+        shape: Atom = Expression((head, *holes))
+    else:
+        head = lhs
+        holes = []
+        shape = lhs
     body = Variable("pettagrapher-body")
-    pattern = Expression((S["="], Expression((head, *holes)), body))
     try:
-        rows = list(space.match(pattern))
+        rows = list(space.match(Expression((S["="], shape, body))))
     except (ResourceLimitError, Interrupted):
         raise
     except (EngineError, MettaError):
         return []
     return [
         Expression(
-            (S["="], Expression((head, *tuple(row)[: len(holes)])), row[len(holes)])
+            (
+                S["="],
+                Expression((head, *tuple(row)[: len(holes)])) if holes or
+                isinstance(lhs, Expression) else head,
+                row[len(holes)],
+            )
         )
         for row in rows
     ]
+
+
+def _equation_candidates(space: Space, atom: Expression) -> list[Atom]:
+    """Every stored equation this call could fire, as written."""
+    return _equations_of(space, atom)
 
 
 def _bound_values(
@@ -1767,10 +1791,18 @@ def _trace_frames(
             stack.pop()
         if not stack:
             stack.append([event.call, event.call.term])
-        _readable, readable_names = _machine_variables(event.call.term)
-        binding_set: BindingSet = _bound_values(
-            analysis.sites(event.call.term, event.term), readable_names, True
-        )
+        # A call term with no variable in it can bind nothing, so neither the
+        # walk nor the renaming is worth doing: on `ch12/04-peanofast.metta`
+        # they ran for all 2,501 exits and cost 27.6 of the drawing's 150
+        # seconds, and the terms they walked are large
+        # [measured 2026-09-03, ai-tmp/profile_drawing.py]. The renaming is
+        # only how a binding is NAMED, so it waits until there is one.
+        binding_set: BindingSet = ()
+        if event.call.term.vars:
+            found = analysis.sites(event.call.term, event.term)
+            if found:
+                _readable, readable_names = _machine_variables(event.call.term)
+                binding_set = _bound_values(found, readable_names, True)
         if binding_set and not _same(event.call.term, event.term):
             # No instance, so no arrow. A public-trace call binds its own
             # variable by evaluating: `(foo $x)` exits as `(foo 3)` and the 3
@@ -2303,12 +2335,57 @@ def _derived(space: Space, query: Atom) -> list[Any]:
     transaction undoes them where they land, and undoes them faster than the
     same run without one. It is rolled back deliberately: the proofs are what
     this channel is for and nothing it wrote is part of them.
+
+    The copy is taken only for a query that WRITES, and that is a measured
+    decision rather than a cautious one. The transaction decides what SURVIVES
+    the read; the copy decides what the read can SEE, which matters only when
+    the derivation adds to the space it is querying: reading
+    `ch07/06-peano.metta` directly took 65 seconds against the copy's 32
+    [measured 2026-09-03, ai-tmp/probe_copy_ab.py].
+
+    Taking it always is expensive in a way the atom count does not show.
+    `Space.copy` of a space that has imported a library gets linearly slower
+    with every copy the PROCESS has taken: twelve copies of one 46-atom space
+    cost 0.085, 0.203, 0.318 ... 1.571 seconds, with no derivation involved at
+    all and the space count never changing [measured 2026-09-03,
+    ai-tmp/probe_copy_degrades.py]. `ch08/15-roman.metta` imports a library and
+    has 27 heads, so its fourteenth copy cost 71.58 seconds where the same
+    proofs came back directly in 0.02 [ai-tmp/probe_derivation_growth.py].
+
+    `Space.effect_plan` answers whether the query writes without running it, in
+    well under a millisecond. Guessing wrong costs SPEED and not truth, because
+    the transaction rolls the writes back either way and both readings answer
+    the same proofs.
     """
     def read() -> list[Any]:
-        with space.copy() as copy:
-            return list(copy.derivation(query))
+        if _writes(space, query):
+            with space.copy() as copy:
+                return list(copy.derivation(query))
+        return list(space.derivation(query))
 
     return _undone(space, read)
+
+
+def _writes(space: Space, query: Atom) -> bool:
+    """Whether the engine's own plan for this query has a write in it.
+
+    The JOINED class cannot answer this: `oracleIO` outranks `writesState`, so
+    a plain `(match &self ...)` reads as the strongest class of all. The
+    operations are read one by one instead, and an operation the plan could not
+    see into is not counted as a write -- being wrong there costs a slower
+    derivation and nothing else.
+    """
+    try:
+        plan = space.effect_plan(query)
+    except (ResourceLimitError, Interrupted):
+        raise
+    except (EngineError, MettaError, ValueError, TypeError):
+        # No plan, so no evidence either way: take the isolation.
+        return True
+    return any(
+        str(getattr(effect, "value", effect)) == "writesState"
+        for _name, effect in getattr(plan, "operations", ())
+    )
 
 
 def _evidence(
@@ -2500,6 +2577,15 @@ def reduction_trace(
         # 1634 pass the same mark, and they cost detail rather than the call.
         with space.limits(inferences=max_inferences):
             branches = _hyperpose_plan(scratch, query)
+            # BEFORE the derivation, and that order is load-bearing. Running
+            # `Space.derivation` first changes what a later `Space.trace`
+            # records: the same query on `ch07/06-peano.metta` traced 46,954
+            # events on its own and ran past the 100,000 bound after a
+            # derivation, so the trace refused and the drawing fell from 302
+            # frames to 3 [measured 2026-09-03, ai-tmp/probe_trace_order.py].
+            # Reading the trace only when the proofs say it will be used is
+            # therefore not available: knowing that costs the proofs, and the
+            # proofs cost the trace.
             trace_events = _evidence(
                 scratch,
                 "trace",
@@ -2560,7 +2646,9 @@ def _reduction_trace(
             if isinstance(proof, Derivation)
             and any(_same(proof.answer, answer) for answer in answers)
         ]
+        include_success = not _has_nested_steps(proofs)
     else:
+        include_success = False
         # PeTTa's current derivation channel does not model hyperpose workers;
         # its completed eval and flat public trace are the supported evidence.
         proofs = []
@@ -2632,7 +2720,7 @@ def _reduction_trace(
             if parallel_branches is not None
             else _trace_frames(
                 trace_events,
-                include_success=not _has_nested_steps(proofs),
+                include_success=include_success,
                 include_failed=show_pruned,
             )
         )

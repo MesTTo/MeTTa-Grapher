@@ -7,6 +7,34 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A term deeper than about a thousand no longer loses the whole drawing.
+  Eight walks recursed per level -- the graph builder, the tidy-tree layout,
+  `path_keys`, `composed_text`, `find_heads`, the subtree fingerprint and
+  transplant, and the block builder and placer -- so `RecursionError` reached
+  the caller and nothing was drawn at all. Each carries its own stack now, and
+  the whole path from reduction to page draws a 3,000-deep term.
+
+- The derivation channel's space copy is taken only for a query that WRITES.
+  `Space.copy` of a space that has imported a library gets linearly slower
+  with every copy the PROCESS has taken: twelve copies of one 46-atom space
+  cost 0.085, 0.203, 0.318 ... 1.571 seconds, with no derivation involved and
+  the space count never changing. `ch08/15-roman.metta` imports a library and
+  has 27 heads, so its fourteenth copy cost 71.58 seconds where the same
+  proofs came back directly in 0.02, and the program went from over 400
+  seconds to 27 with 522 frames drawn. The copy still earns its place where
+  the derivation adds to the space it queries -- `ch07/06-peano.metta` is 32
+  seconds with it and 65 without -- and `Space.effect_plan` says which case a
+  query is in without running it.
+
+- The drawing no longer reads the whole space to show 32 atoms of it.
+  `_field` decoded every atom twice per head and `_shown_spaces` decoded them
+  again just to count; counting is `len(space)` and the read is cached against
+  the engine's own content hash. `_aliased_equation` and `_root_forms` each
+  walked the space atom by atom and now ask by head with one indexed query.
+  `canonical_atom` rebuilt a term node by node even with nothing to rename and
+  now returns it unchanged. Together, `ch12/04-peanofast.metta` went from 205
+  seconds to 110 at a fixed step budget.
+
 - A program's own definitions are loaded by RUNNING their source. `Space.add`
   compiles an equation's `&self` against the process home rather than against
   the space it is added to, so every equation that reaches into `&self` was

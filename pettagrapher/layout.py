@@ -21,6 +21,7 @@ Open Obligations:
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Any
 
 from .color import display_glyph
 from .model import Graph, GraphNode
@@ -133,41 +134,73 @@ def layout(
             raise ValueError(f"scale for node {node.id} must be a positive number")
         return node_width(node) * node_scale
 
-    def place(node_id: str, depth: int) -> float:
+    def place(head_id: str) -> None:
+        """Place one head and everything under it, depth as DATA.
+
+        A post-order walk: a node's own place is the middle of where its
+        children ended up, so the children are done first and each hands its
+        position back. Carried on an explicit stack rather than Python's,
+        because a term is as deep as a program makes it and `ch12` builds
+        2,500 nested `S`: recursing per level raised `RecursionError` at about
+        1,000 and lost the whole drawing [measured 2026-09-03,
+        ai-tmp/probe_depth_limit.py].
+        """
         nonlocal cursor_x
-        node = graph.nodes.get(node_id)
-        if node is None:
-            return cursor_x
-        if node_id in visited:
-            return node.x
-        visited.add(node_id)
-        placed.append(node_id)
-        node.y = float(origin_y) + depth * ROW
-        children = graph.children_of(node_id)
-        if not children:
+        #: node id, depth, whether its children are already on the stack, the
+        #: cursor when they started, how many nodes were placed before them,
+        #: where they ended up, and the list this node reports its own place to.
+        root_positions: list[float] = []
+        stack: list[list[Any]] = [[head_id, 0, False, 0.0, 0, [], root_positions]]
+        while stack:
+            frame = stack[-1]
+            node_id, depth, expanded, opening, mine, positions, report = frame
+            node = graph.nodes.get(node_id)
+            if node is None:
+                report.append(cursor_x)
+                stack.pop()
+                continue
+            if not expanded:
+                if node_id in visited:
+                    report.append(node.x)
+                    stack.pop()
+                    continue
+                visited.add(node_id)
+                placed.append(node_id)
+                node.y = float(origin_y) + depth * ROW
+                children = graph.children_of(node_id)
+                if not children:
+                    width = measure(node)
+                    node.x = cursor_x + width / 2
+                    cursor_x += width + GAP
+                    report.append(node.x)
+                    stack.pop()
+                    continue
+                frame[2] = True
+                frame[3] = cursor_x
+                frame[4] = len(placed)
+                stack.extend(
+                    [child, depth + 1, False, 0.0, 0, [], positions]
+                    for child in reversed(children)
+                )
+                continue
+            node.x = (min(positions) + max(positions)) / 2
+            # A node WIDER than the subtree under it still needs its own room.
+            # The centre of a narrow subtree left `descendants-of` hanging over
+            # whatever sat beside it, which is the contour a tidy tree is
+            # supposed to keep: the subtree is nudged right until the label
+            # clears the space already spoken for, and the cursor is advanced
+            # past its right edge.
             width = measure(node)
-            node.x = cursor_x + width / 2
-            cursor_x += width + GAP
-            return node.x
-        opening = cursor_x
-        mine = len(placed)
-        positions = [place(child, depth + 1) for child in children]
-        node.x = (min(positions) + max(positions)) / 2
-        # A node WIDER than the subtree under it still needs its own room. The
-        # centre of a narrow subtree left `descendants-of` hanging over
-        # whatever sat beside it, which is the contour a tidy tree is supposed
-        # to keep: the subtree is nudged right until the label clears the space
-        # already spoken for, and the cursor is advanced past its right edge.
-        width = measure(node)
-        overhang = opening - (node.x - width / 2)
-        if overhang > 0:
-            for moved in placed[mine:]:
-                graph.nodes[moved].x += overhang
-            node.x += overhang
-            cursor_x += overhang
-        cursor_x = max(cursor_x, node.x + width / 2 + GAP)
-        return node.x
+            overhang = opening - (node.x - width / 2)
+            if overhang > 0:
+                for moved in placed[mine:]:
+                    graph.nodes[moved].x += overhang
+                node.x += overhang
+                cursor_x += overhang
+            cursor_x = max(cursor_x, node.x + width / 2 + GAP)
+            report.append(node.x)
+            stack.pop()
 
     for head in graph.heads():
-        place(head.id, 0)
+        place(head.id)
         cursor_x += HEAD_GAP
