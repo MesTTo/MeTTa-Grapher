@@ -6,17 +6,19 @@ Guarantees: translating a call before the rolled-back channels touch it costs
 the program nothing and executes nothing; a call the engine refuses to plan
 whole has its subterms planned instead; a specialization the engine mints
 while the program runs is named by the engine and kept out of the field, while
-every equation the program itself wrote stays in it; and a program that came
-from a file resolves its own relative imports against that file's directory,
-which is put back when the program is done.
+every equation the program itself wrote stays in it; a program that came from
+a file resolves its own relative imports against that file's directory, which
+is put back when the program is done; and the derivation is read without a
+copy, because a derivation taken inside one slows every later derivation in
+the process.
 [tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/test_engine_state.py -q; commit=WORKTREE]
 """
 
 from __future__ import annotations
 
-from metta import S, parse
+from metta import S, Space, parse
 
-from pettagrapher import analysis
+from pettagrapher import analysis, reduction
 from pettagrapher.analysis import relative_to
 from pettagrapher.anim import _engine_written, _field, program_reduction
 from pettagrapher.reduction import _translated, isolated
@@ -179,3 +181,33 @@ def test_the_base_is_put_back_when_the_program_is_done(metta, tmp_path):
             still_resolving = False
 
     assert not still_resolving, "the base outlived the program it was pushed for"
+
+
+def test_the_derivation_is_read_without_a_copy(metta):
+    """A derivation taken inside a `Space.copy` makes every LATER derivation in
+    the process far slower, so this channel takes none.
+
+    The copy used to be the faster half of a trade for a query that writes.
+    What it costs now is four corpus programs that do not draw at all against
+    the one that pays.
+    """
+    taken = []
+    original = Space.copy
+
+    def counted(self, *args, **kwargs):
+        taken.append(self)
+        return original(self, *args, **kwargs)
+
+    with isolated(metta) as space, space.capture():
+        space.run("(= (remember $x) (add-atom &self (seen $x)))")
+        call = parse("(remember 1)")
+        Space.copy = counted
+        try:
+            proofs = reduction._derived(space, call)
+        finally:
+            Space.copy = original
+
+    assert proofs is not None
+    assert taken == [], "the derivation channel took a copy"
+    # And it still leaves nothing behind, which is the transaction's job.
+    assert not any(str(atom).startswith("(seen") for atom in space.atoms())

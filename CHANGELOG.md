@@ -7,6 +7,19 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The derivation is read without a `Space.copy`, and four programs draw that
+  did not. A derivation taken inside a copy makes every LATER derivation in the
+  process about fifty times slower: on `ch16/11-strategy.metta`, deriving the
+  one head whose effect plan says it writes takes a later head from 0.7 seconds
+  and a proof to 46.7 seconds and an inference limit, and deriving that same
+  head directly leaves it at 0.7. It is the copy and not the write -- twenty
+  copies with no derivation in them change nothing. The copy was the faster
+  half of a measured trade when it was added, 32 seconds against 65 on
+  `ch07/06-peano.metta`; that program now costs 14.8 seconds with it and 46.8
+  without, against four programs that do not draw at all. Over the corpus, 229
+  rendered / 17,468 frames / 9 refused / 1,529 seconds becomes 233 / 18,880 /
+  5 / 1,184, with nothing newly refused.
+
 - A space's box holds the equation drawn beside one of its calls. Each box is
   drawn around what it holds, and a space's cells do not include an equation
   that moved next to one of them, so the space shrank away from a box it

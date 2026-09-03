@@ -436,3 +436,58 @@ anything sticking out -- so this also cleared the two that predate the move,
 Placement is untouched by it: median 0.044 against 0.045, p90 0.150 against
 0.149, worst 0.338 either way, 20% over a tenth either way.
 
+## 2026-09-04, twelfth thread: the derivation's copy was costing four programs
+
+Six corpus programs exceed the 120-second budget. Five of them RUN in under ten
+seconds and one, `04-minimal_metta.metta`, in 0.02, so the cost is this
+repository's rather than theirs.
+
+Sampled `ch16/11-strategy.metta`: all 32 stack samples land on one line, the
+`with space.copy()` inside `_derived`. Timing the copies said opening is free
+and dropping cost 23.4 of a 90-second run, which left most of the time
+unaccounted for -- it is in `copy.derivation(query)`.
+
+`Space.limits(inferences=)` does bound the derivation, unlike the trace. It
+just does not bound the TIME: head 38 spends 37.8 seconds reaching a 2,000,000
+bound and 40.8 reaching a 200,000 one. So a tenfold tighter bound is the same
+wall clock.
+
+Bisected what makes it slow, by doing only one kind of earlier work on the
+heads before it:
+
+| earlier work on heads 0-37 | copies | h38's derivation |
+| --- | --- | --- |
+| none | 1 | 0.7s, 1 proof |
+| twenty extra `Space.copy()`s | 21 | 0.7s, 1 proof |
+| the answers channel | 1 | 0.7s, 1 proof |
+| the derivation channel | 2 | 35.1s, InferenceLimitError |
+
+Not accumulation either: deriving heads 0-26 leaves h38 at 0.7 seconds and
+0-27 takes it to 35.7. h27 is `(gtry strategy-fail strategy-a)`, the ONE head
+whose effect plan says it writes, so the only one derived inside a copy.
+
+So a derivation taken inside a `Space.copy` makes a later derivation in the
+same process fifty times slower, and it is the copy rather than the write:
+deriving the same head directly through `_undone` alone leaves h38 at 0.7
+seconds. Twenty copies with no derivation inside them do nothing, so it is
+neither the copy count nor the known way `Space.copy` degrades per copy.
+
+Decided: read the derivation directly, always. The copy's own justification is
+gone anyway -- it was 32 seconds against 65 on `06-peano.metta` when it was
+measured, and that program now costs 14.8 with it and 46.8 without, so the
+trade is one program's 32 seconds against four programs that do not draw at
+all.
+
+Corpus both ways: 229 rendered / 17,468 frames / 9 refused / 1,529 seconds
+becomes 233 / 18,880 / 5 / 1,184. `04-minimal_metta.metta`,
+`11-strategy.metta`, `03-constructive_negation.metta` and `ch21/04-nilbc.metta`
+newly draw; nothing newly refuses. Three of the five that remain are the
+sweep's own 4 GB self-limit and render standalone, so what is actually left is
+`01-thread_lib.metta` and `06-greedy_chess.metta`.
+
+`_writes` and the `Space.effect_plan` call behind it were the copy's only
+reader and went with it.
+
+Open: `01-thread_lib.metta` still does not draw in 200 seconds and runs in
+1.35. Not looked at yet.
+

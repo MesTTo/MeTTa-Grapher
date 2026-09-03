@@ -2361,56 +2361,31 @@ def _derived(space: Space, query: Atom) -> list[Any]:
     same run without one. It is rolled back deliberately: the proofs are what
     this channel is for and nothing it wrote is part of them.
 
-    The copy is taken only for a query that WRITES, and that is a measured
-    decision rather than a cautious one. The transaction decides what SURVIVES
-    the read; the copy decides what the read can SEE, which matters only when
-    the derivation adds to the space it is querying: reading
-    `ch07/06-peano.metta` directly took 65 seconds against the copy's 32
-    [measured 2026-09-03, ai-tmp/probe_copy_ab.py].
+    It is read DIRECTLY, never through a `Space.copy`. Reading a writing query
+    through one used to be the faster half of a measured trade -- reading
+    `ch07/06-peano.metta` directly took 65 seconds against the copy's 32 -- and
+    that trade no longer holds, because a derivation taken inside a copy makes
+    every LATER derivation in the process catastrophically slower. On
+    `ch16/11-strategy.metta`, deriving its one writing head inside a copy takes
+    a later head from 0.7 seconds and a proof to 46.7 seconds and an inference
+    limit, and it is the copy rather than the write: deriving the same head
+    directly leaves the later one at 0.7 [measured 2026-09-04,
+    ai-tmp/probe_accumulate.py]. Twenty copies with no derivation in them do
+    nothing at all, so it is neither the copy count nor the well-known way
+    `Space.copy` gets slower with every copy a process takes.
 
-    Taking it always is expensive in a way the atom count does not show.
-    `Space.copy` of a space that has imported a library gets linearly slower
-    with every copy the PROCESS has taken: twelve copies of one 46-atom space
-    cost 0.085, 0.203, 0.318 ... 1.571 seconds, with no derivation involved at
-    all and the space count never changing [measured 2026-09-03,
-    ai-tmp/probe_copy_degrades.py]. `ch08/15-roman.metta` imports a library and
-    has 27 heads, so its fourteenth copy cost 71.58 seconds where the same
-    proofs came back directly in 0.02 [ai-tmp/probe_derivation_growth.py].
+    Over the corpus that is four programs against one. `04-minimal_metta.metta`
+    goes from not drawing in 200 seconds to 0.51, `11-strategy.metta` to 1.65,
+    `03-constructive_negation.metta` to 0.66, and `ch21/04-nilbc.metta` from
+    128 seconds to 39; `06-peano.metta` is the one that pays, 14.8 seconds to
+    46.8. Whole corpus: 229 programs and 17,468 frames become 233 and 18,880,
+    nine refusals become five, and the summed time falls from 1,529 seconds to
+    1,184 [measured 2026-09-04, ai-tmp/sweep_render.py both ways].
 
-    `Space.effect_plan` answers whether the query writes without running it, in
-    well under a millisecond. Guessing wrong costs SPEED and not truth, because
-    the transaction rolls the writes back either way and both readings answer
-    the same proofs.
+    The transaction is what keeps the read from leaving anything behind, and it
+    did that either way; the copy only ever decided what the read could SEE.
     """
-    def read() -> list[Any]:
-        if _writes(space, query):
-            with space.copy() as copy:
-                return list(copy.derivation(query))
-        return list(space.derivation(query))
-
-    return _undone(space, read)
-
-
-def _writes(space: Space, query: Atom) -> bool:
-    """Whether the engine's own plan for this query has a write in it.
-
-    The JOINED class cannot answer this: `oracleIO` outranks `writesState`, so
-    a plain `(match &self ...)` reads as the strongest class of all. The
-    operations are read one by one instead, and an operation the plan could not
-    see into is not counted as a write -- being wrong there costs a slower
-    derivation and nothing else.
-    """
-    try:
-        plan = space.effect_plan(query)
-    except (ResourceLimitError, Interrupted):
-        raise
-    except (EngineError, MettaError, ValueError, TypeError):
-        # No plan, so no evidence either way: take the isolation.
-        return True
-    return any(
-        str(getattr(effect, "value", effect)) == "writesState"
-        for _name, effect in getattr(plan, "operations", ())
-    )
+    return _undone(space, lambda: list(space.derivation(query)))
 
 
 def _translated(space: Space, query: Atom) -> None:

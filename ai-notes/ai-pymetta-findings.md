@@ -575,6 +575,37 @@ rather than an inconvenience.
 
 ---
 
+## 18. A `Space.derivation` taken inside a `Space.copy` slows every later derivation
+
+**Severity: high. It cost four corpus programs their whole drawing.**
+
+Measured 2026-09-04 on `examples/ch16-.../11-strategy.metta`, which has 39
+traceable heads and exactly one whose `effect_plan` reports a write, h27
+`(gtry strategy-fail strategy-a)`. Deriving each head in order, and varying
+only what is done to the heads before h38:
+
+| earlier work on heads 0-37 | copies taken | h38's derivation |
+| --- | --- | --- |
+| none | 1 | 0.7s, 1 proof |
+| twenty extra `Space.copy()`s | 21 | 0.7s, 1 proof |
+| evaluating each of them | 1 | 0.7s, 1 proof |
+| DERIVING each of them | 2 | 35.1s, InferenceLimitError |
+
+Narrowing: heads 0-26 leave h38 at 0.7s, heads 0-27 take it to 35.7s, and h27
+is the only one derived inside a copy. Deriving that same head directly, with
+no copy, leaves h38 at 0.7s. So it is the copy around the derivation, not the
+write, not the copy count, and not the known per-copy degradation of item 2.
+
+`Space.limits(inferences=)` reaches the derivation but does not bound its TIME:
+the poisoned head spends 37.8s reaching a 2,000,000 bound and 40.8s reaching a
+200,000 one.
+
+**Workaround:** pettagrapher no longer takes the copy. Over PeTTa's 238
+examples that is 229 rendered / 17,468 frames / 9 refused / 1,529 seconds
+against 233 / 18,880 / 5 / 1,184.
+
+---
+
 ## What worked well, for contrast
 
 These are worth recording because I checked them specifically and they held:
