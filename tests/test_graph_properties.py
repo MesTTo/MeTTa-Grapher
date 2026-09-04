@@ -534,9 +534,12 @@ def test_a_shortened_label_can_be_read_in_full_on_hover():
     import pettagrapher as pg
 
     message = '"' + "the atom is unbound, so no occurrence is named; " * 4 + '"'
+    # Stored rather than called. `id` is one of Prolog's protected core
+    # predicates and writing an equation for it poisons the engine for every
+    # test after this one.
     frames, _durations, _width, _height, _synthetic = pg.reduction_svgs(
-        f"!(id {message})", space=Space("&self"), view="graph", width=400,
-        frames_per_step=1,
+        f"(pg-held {message})\n!(+ 1 1)",
+        space=Space("&self"), view="graph", width=400, frames_per_step=1,
     )
     titles = [one for frame in frames for one in re.findall(r"<title>([^<]*)</title>", frame)]
     assert any("the atom is unbound" in one and "…" not in one for one in titles), (
