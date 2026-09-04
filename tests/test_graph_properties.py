@@ -316,3 +316,131 @@ def test_the_equation_beside_a_call_is_not_the_call(metta):
                 (now[key][0] - was[key][0]) ** 2 + (now[key][1] - was[key][1]) ** 2
             ) ** 0.5
             assert travel < 0.35 * stage, f"{key} flew {travel:.0f} at {index}"
+
+
+def _frame(nodes, regions=()):
+    """A frame with just what `_anchored` and `_tray_origins` read."""
+    return {
+        "nodes": [
+            {
+                "key": key,
+                "cell": cell,
+                "slot": cell,
+                "parent": None,
+                "x": x,
+                "y": y,
+                "width": 24.0,
+            }
+            for key, cell, x, y in nodes
+        ],
+        "regions": [
+            {"x": x, "y": y, "width": w, "height": h} for x, y, w, h in regions
+        ],
+        "edges": [],
+    }
+
+
+def test_a_form_the_rewrite_did_not_move_is_drawn_where_it_was():
+    """The whole form sliding is not the rewrite saying anything.
+
+    Every frame is laid out on its own and a tidy layout centres a node over
+    its children, so rewriting one subtree moves its ancestors and everything
+    under them. Over `ch05/04-specialize.metta` that was 2,928 surviving nodes
+    moving on 243 structural transitions, a median of 55 pixels
+    [reported 2026-09-04].
+    """
+    from pettagrapher.anim import _anchored
+
+    frames = [
+        _frame([("a", "h0", 100.0, 50.0), ("b", "h0", 140.0, 98.0)]),
+        # The same two nodes, and the whole form has slid 30 right and 12 down.
+        _frame([("a", "h0", 130.0, 62.0), ("b", "h0", 170.0, 110.0)]),
+    ]
+
+    _anchored(frames)
+
+    assert [(node["x"], node["y"]) for node in frames[1]["nodes"]] == [
+        (100.0, 50.0),
+        (140.0, 98.0),
+    ]
+
+
+def test_what_the_rewrite_did_move_still_moves():
+    """Only the movement the whole form shares is taken back out."""
+    from pettagrapher.anim import _anchored
+
+    frames = [
+        _frame(
+            [
+                ("a", "h0", 100.0, 50.0),
+                ("b", "h0", 140.0, 98.0),
+                ("c", "h0", 180.0, 98.0),
+            ]
+        ),
+        # Two slid by 30; the third slid by 90, so it moved 60 of its own.
+        _frame(
+            [
+                ("a", "h0", 130.0, 50.0),
+                ("b", "h0", 170.0, 98.0),
+                ("c", "h0", 270.0, 98.0),
+            ]
+        ),
+    ]
+
+    _anchored(frames)
+
+    assert [node["x"] for node in frames[1]["nodes"]] == [100.0, 140.0, 240.0]
+
+
+def test_holding_a_form_still_never_takes_it_out_of_its_box():
+    """Holding still is a preference; staying in your own space is not.
+
+    Chaining the offsets unbounded carried one form 1,528 units from where it
+    started and took nodes outside every region from 100 to 1,665 of 59,770
+    [measured 2026-09-04].
+    """
+    from pettagrapher.anim import _anchored
+
+    # A box that starts at 10, so going all the way back would cross its edge.
+    box = (10.0, 0.0, 100.0, 200.0)
+    frames = [
+        _frame([("a", "h0", 20.0, 100.0)], regions=(box,)),
+        # It would like to go back 40 left, which would put its left edge at 8
+        # and outside the box it is in.
+        _frame([("a", "h0", 60.0, 100.0)], regions=(box,)),
+    ]
+
+    _anchored(frames)
+
+    node = frames[1]["nodes"][0]
+    # It went as far back as it could, which is until its edge met the box's.
+    assert node["x"] - node["width"] / 2 == box[0]
+    assert node["x"] == 22.0
+
+
+def test_an_answer_leaving_a_call_starts_where_the_call_is_drawn():
+    """The belt points at the call, not at where the call used to be.
+
+    The origin used to be read before the passes that rename and move a node
+    had run, so it named a point no frame ever showed. It is read by SLOT,
+    which neither pass touches, once the positions are final.
+    """
+    from pettagrapher.anim import _anchored, _tray_origins
+
+    frames = [
+        _frame([("a", "h0", 100.0, 50.0)]),
+        # This frame slid 30 right, and the anchor puts it back.
+        _frame([("a", "h0", 130.0, 50.0)]),
+        _frame([("a", "h0", 130.0, 50.0)]),
+    ]
+    # An answer arriving on the last frame came out of the call as the frame
+    # BEFORE drew it, which is the frame the anchor just moved.
+    trays = [None, None, {"items": [{"key": "h0#0"}]}]
+
+    _anchored(frames)
+    _tray_origins(frames, trays)
+
+    item = trays[2]["items"][0]
+    assert (item["originX"], item["originY"]) == (100.0, 50.0)
+    # And that is where the call is actually drawn on that frame.
+    assert (frames[1]["nodes"][0]["x"], frames[1]["nodes"][0]["y"]) == (100.0, 50.0)

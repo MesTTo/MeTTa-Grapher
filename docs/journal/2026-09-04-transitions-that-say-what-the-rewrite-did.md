@@ -204,3 +204,58 @@ size rather than by position alone.
 
 The test was checked by reverting the condition and watching it fail, because a
 test for a drawing that passes either way is decoration.
+
+## 2026-09-04 (holding a form still)
+
+"if x wants to add another children, then a and b dont move, or actually it
+does slighly move so that it equalises space when c is added".
+
+Tried: replacing the layout. `layout()` swept one cursor left to right across
+the whole drawing, so a node's x was the running total of everything placed
+before it and an insertion moved everything after it. Ported Buchheim, Junger
+and Leipert's linear-time Walker from d3-hierarchy's `tree.js`, with separation
+made width-aware to keep the "a node reserves its own width" divergence.
+-> Rejected. It drew tighter, as a contour layout should -- the `fact` variable
+net went from 190 units wide to 164 -- and it removed a worst-case quadratic
+shift loop. But on the defect it was for, it did nothing: old layout 2,928
+nodes moved, median 55, max 428; ported layout 2,962, median 56, max 471. It
+also silently changed DAG behaviour, dropping a shared child under its second
+parent where the old code reused the child's position, and `Graph` permits
+DAGs. A change that misses its target and quietly alters semantics is not worth
+its risk. Kept at `ai-tmp/layout_new.py`. Revisit if the drawing's width or the
+quadratic ever becomes the problem, and give shared nodes a reading first.
+
+That measurement also corrected an earlier one. The 2,649 / median 62 / max 416
+recorded above was taken on an older tree; measured again on the same tree, the
+two layouts are the same. Compare arms on one tree or do not compare them.
+
+Tried: subtracting, per form, the MEDIAN offset of the nodes that survived, to
+see whether the movement is the form sliding or its contents rearranging.
+-> 2,928 -> 616 moved, median 55 -> 29, max 428 -> 235. Almost all of it is the
+form sliding, and none of it is the layout algorithm.
+Decided: anchor each form to where its surviving nodes were. The median rather
+than the mean, so a form where half the nodes were replaced follows the half
+that stayed instead of being dragged halfway toward the new ones.
+
+Tried: chaining those offsets unbounded. -> Carried one form 1,528 units from
+where it started, and took nodes outside every region from 100 to 1,665 of
+59,770, breaking the guarantee that every form is inside the box it names.
+Decided: bound the offset by that box. Holding still is a preference; staying
+in your own space is not. Clamped: 842 moved, median 32, mean 43, max 235, and
+nodes outside every region fall to 20 -- fewer than before anchoring, because
+pulling a form back toward where it was also pulls it toward its box.
+
+The answer belt reads its origin from the frame before, and that was recorded
+before this pass moved anything, so a token would have travelled from where the
+call used to be.
+
+Tried: recording which form the origin came out of and moving it by whatever
+that frame was moved by. -> The lookup found nothing, every time. An answer
+arrives exactly when its call is coming off the line, so that form has no
+surviving nodes on that frame and therefore no offset to be moved by. Measured
+on `(= (g $a) (+ $a 1))` with two calls: both arrivals looked their form up and
+both missed.
+Decided: read the origin LAST, once every pass that moves a node has run, and
+find the call by its SLOT rather than by its key. `_rekey` renames keys and
+`_anchored` moves them; neither touches a slot, so the same search works
+wherever it runs. Both arrivals now start on the call as the frame draws it.

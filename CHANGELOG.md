@@ -7,6 +7,16 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A form is drawn where it was, when the rewrite did not move it. Every frame
+  is laid out on its own and a tidy layout centres a node over its children, so
+  rewriting one subtree slid its ancestors and everything under them: over
+  `ch05/04-specialize.metta`, 2,928 surviving nodes moved on the 243
+  transitions that change structure, a median of 55 pixels and up to 428. Each
+  form is now put back where its surviving nodes were, so what moves is what
+  the rewrite moved: 842 nodes, median 32, max 235. The move is bounded by the
+  box the form is in, and holding forms where they were also holds them nearer
+  their boxes, so nodes outside every region fall from 100 to 20 of 59,770.
+
 - A block being read lights up instead of wearing a copy of itself. The glyph
   faded out while a pill of the same value faded in over it, so the middle of
   every transition drew both and a block read as having two of everything; the

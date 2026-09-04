@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import html
 import json
+import statistics
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
@@ -3591,22 +3592,138 @@ def _tray_origins(
     """Note where each newly arriving answer was standing a frame ago.
 
     An answer comes off the line: it travels from the call it came out of down
-    into the belt. The call is the head whose slot the item is named for, and
-    that name is readable only while keys are still slot paths.
+    into the belt. The call is the head whose SLOT the item is named for, which
+    is why the search is by slot and not by key: a key is renamed by `_rekey`
+    and moved by `_anchored`, and a slot is neither, so this reads the same
+    call whenever it runs. It runs last, once positions are final, because an
+    origin read before those passes names a point the drawing never shows.
     """
     for index, tray in enumerate(trays):
         if tray is None or index == 0:
             continue
         was = {item["key"] for item in (trays[index - 1] or {}).get("items", ())}
-        standing = {node["key"]: node for node in frames[index - 1]["nodes"]}
         for item in tray["items"]:
             if item["key"] in was:
                 continue
-            origin = standing.get(str(item["key"]).split("#")[0])
+            wanted = str(item["key"]).split("#")[0]
+            origin = next(
+                (
+                    node
+                    for node in frames[index - 1]["nodes"]
+                    if node.get("parent") is None and str(node.get("slot", "")) == wanted
+                ),
+                None,
+            )
             if origin is None:
                 continue
             item["originX"] = origin["x"]
             item["originY"] = origin["y"]
+
+
+def _anchored(frames: list[dict[str, Any]]) -> None:
+    """Hold a form still where the rewrite did not move it.
+
+    Every frame is laid out on its own, and a tidy layout centres a node over
+    its children, so rewriting one subtree moves its ancestors and everything
+    under them with it. Over `ch05/04-specialize.metta`, 2,928 surviving nodes
+    moved on the 243 transitions that change structure, a median of 55 pixels
+    and up to 428 -- and almost all of that is the whole form sliding rather
+    than anything inside it rearranging. Each form is therefore put back where
+    its surviving nodes were, and what still moves is what the rewrite really
+    did move [measured 2026-09-04].
+
+    The MEDIAN offset, not the mean: a form where half the nodes were replaced
+    should follow the half that stayed rather than being dragged halfway toward
+    the ones that arrived.
+
+    Each frame is anchored to the frame before it AFTER that one was anchored,
+    so the whole run holds one thread rather than each step correcting against
+    a position the drawing never showed.
+
+    Bounded by the box the form is in, because holding still is a preference
+    and staying inside your own space is not: chaining the offsets unbounded
+    carried one form 1,528 units from where it started and took nodes outside
+    every region from 100 to 1,665 of 59,770 [measured 2026-09-04].
+    """
+    if len(frames) < 2:
+        return
+    previous = {node["key"]: (node["x"], node["y"]) for node in frames[0]["nodes"]}
+    for frame in frames[1:]:
+        staying: dict[str, list[tuple[float, float]]] = {}
+        extents: dict[str, list[float]] = {}
+        for node in frame["nodes"]:
+            cell = str(node.get("cell", ""))
+            was = previous.get(node["key"])
+            if was is not None:
+                staying.setdefault(cell, []).append(
+                    (node["x"] - was[0], node["y"] - was[1])
+                )
+            half = float(node.get("width", 0.0)) / 2
+            box = extents.get(cell)
+            edges = (node["x"] - half, node["y"] - _ROW_HALF,
+                     node["x"] + half, node["y"] + _ROW_HALF)
+            if box is None:
+                extents[cell] = list(edges)
+            else:
+                box[0] = min(box[0], edges[0])
+                box[1] = min(box[1], edges[1])
+                box[2] = max(box[2], edges[2])
+                box[3] = max(box[3], edges[3])
+        regions = [
+            (
+                float(record["x"]),
+                float(record["y"]),
+                float(record["x"]) + float(record["width"]),
+                float(record["y"]) + float(record["height"]),
+            )
+            for record in frame.get("regions", ())
+        ]
+        offsets: dict[str, tuple[float, float]] = {}
+        for cell, moves in staying.items():
+            wanted = (
+                statistics.median([dx for dx, _dy in moves]),
+                statistics.median([dy for _dx, dy in moves]),
+            )
+            offsets[cell] = _within(wanted, extents.get(cell), regions)
+        for node in frame["nodes"]:
+            offset = offsets.get(str(node.get("cell", "")))
+            if offset is None:
+                continue
+            node["x"] -= offset[0]
+            node["y"] -= offset[1]
+        previous = {node["key"]: (node["x"], node["y"]) for node in frame["nodes"]}
+
+
+#: Half the height a node occupies, for measuring what a form covers.
+_ROW_HALF = 11.0
+
+
+def _within(
+    wanted: tuple[float, float],
+    extent: list[float] | None,
+    regions: list[tuple[float, float, float, float]],
+) -> tuple[float, float]:
+    """As much of ``wanted`` as leaves this form inside the box holding it.
+
+    The box is the smallest region the form already fits in. A form that fits
+    in none of them is left where the layout put it, because there is nothing
+    to keep it inside and guessing a bound would move it for no stated reason.
+    """
+    if extent is None:
+        return wanted
+    holding = [
+        region
+        for region in regions
+        if region[0] <= extent[0] and region[1] <= extent[1]
+        and extent[2] <= region[2] and extent[3] <= region[3]
+    ]
+    if not holding:
+        return wanted
+    box = min(holding, key=lambda region: (region[2] - region[0]) * (region[3] - region[1]))
+    return (
+        min(max(wanted[0], extent[2] - box[2]), extent[0] - box[0]),
+        min(max(wanted[1], extent[3] - box[3]), extent[1] - box[1]),
+    )
 
 
 def _fitted_cameras(
@@ -3792,13 +3909,16 @@ def reduction_graph_frames(
     # Where each arriving answer comes FROM, read while keys are still the
     # program slots that say it. After _rekey a key is an identity minted for
     # the alignment, so a name like "h2" is no longer there to look up.
-    _tray_origins(frames, trays)
     for frame, tray in zip(frames, trays, strict=True):
         if tray is not None:
             frame["tray"] = tray
     # Before anything below reads a key: the passes that follow pair frames by
     # key, and a path is only a key while the shape holds still.
     _rekey(frames, semantic_frames)
+    _anchored(frames)
+    # Where each arriving answer comes FROM, read once every pass that moves a
+    # node has run, so the belt points at the call as the frame draws it.
+    _tray_origins(frames, trays)
     _fitted_cameras(frames, drawn, inset, camera_release)
     # The belt lives in stage coordinates, so an arrival's origin is converted
     # once the camera that will actually be shown is known.
