@@ -7,6 +7,18 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A drawing says when its trace was cut short. pymetta 0.7.0 made a trace that
+  reaches its bound answer the prefix it recorded, with `Trace.truncated` set,
+  instead of raising and discarding it; this read `list(space.trace(...))`,
+  which throws that flag away, so a prefix was drawn as a whole reduction with
+  nothing said. The bound also drops from 50,000 events to 10,000, the engine's
+  own default: since 0.7.0 a second bound in cells of the engine's store is
+  what holds the memory, so the count decides detail alone, and over the corpus
+  10,000 draws 234 programs and 19,243 frames where 50,000 draws 234 and 19,241
+  and 200,000 draws 232 and 18,932. Not one program that renders at both
+  differs by a frame between 10,000 and 200,000. `pymetta>=0.7.0` is the floor
+  now, because below it the bound throws away every event it already paid for.
+
 - A call that spawns a thread and waits for it is isolated without a
   transaction. A transaction belongs to the task that opened it and a spawned
   worker is not in that task, so the await never returns:

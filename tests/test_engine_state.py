@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from metta import S, Space, parse
 
+import pettagrapher as pg
 from pettagrapher import analysis, reduction
 from pettagrapher.analysis import relative_to
 from pettagrapher.anim import _engine_written, _field, program_reduction
@@ -245,3 +246,27 @@ def test_the_spaces_come_back_when_a_channel_is_restored_rather_than_undone(mett
 
         assert space.digest() == held
         assert not any(str(atom).startswith("(seen") for atom in space.atoms())
+
+
+def test_a_trace_cut_short_says_so(metta):
+    """A `Trace` is a list that also says whether the bound stopped it early.
+
+    Reading it as a plain list throws that away, and a prefix drawn as a whole
+    trace is a drawing claiming a reduction the run did not finish showing.
+    """
+    with isolated(metta) as space, space.capture():
+        space.run("(= (count $n) (if (== $n 0) done (count (- $n 1))))")
+        reduction = pg.reduction_trace(space, parse("(count 20)"), max_events=3)
+
+    assert tuple(map(str, reduction.answers)) == ("done",)
+    assert any("prefix" in reason for reason in reduction.missing), reduction.missing
+
+
+def test_a_trace_that_fits_says_nothing(metta):
+    """The note is for a prefix, not for every trace."""
+    with isolated(metta) as space, space.capture():
+        space.run("(= (double $x) (* 2 $x))")
+        reduction = pg.reduction_trace(space, parse("(double 21)"))
+
+    assert tuple(map(str, reduction.answers)) == ("42",)
+    assert not any("prefix" in reason for reason in reduction.missing), reduction.missing

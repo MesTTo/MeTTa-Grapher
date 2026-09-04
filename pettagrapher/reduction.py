@@ -2056,28 +2056,22 @@ def _ours(name: str) -> bool:
     )
 
 
-# How many trace events ONE call may record, and the only guard there is on
-# what a trace COSTS. An event carries its term, `Space.trace` records them
-# engine-side where nothing SWI bounds can see them, and the count is checked
-# only after they are recorded -- so a trace that will refuse still pays the
-# whole bound, and the process never gives the memory back:
-# `ch22/02-tilepuzzle.metta`'s one real head went from 0.25 GB to 17.45,
-# answered no events at all because it refused, and was still holding 17.11
-# after its transaction rolled back and Python collected [measured 2026-09-03,
-# ai-tmp/probe_release.py]. `Space.limits(inferences=)` does not reach `trace`:
-# the same head cost 21.61 GB under a 2,000,000 limit and 21.61 under a
-# 200,000 one.
+# How many trace events ONE call may record. The engine's own default, and
+# deliberately not a second opinion: since pymetta 0.7.0 a trace that reaches
+# its bound answers the prefix it recorded with `Trace.truncated` set instead
+# of raising, and a second bound in cells of the engine's store is what
+# actually bounds the memory. So this decides DETAIL and nothing else -- the
+# head that once took over 14 GB now stops at 4,035 events and 0.38 GB at any
+# count from 10,000 to 1,000,000 [measured 2026-09-04,
+# ai-tmp/probe_trace_now.py].
 #
-# A twentieth of PeTTa's own 1,000,000 default. 50,000 sits above the largest
-# trace any corpus program NEEDS -- `ch07/06-peano.metta`'s is 46,954 events,
-# and below that it draws 3 frames instead of 302 -- and it quarters what the
-# ruinous head spends, 5.77 GB against 21.61. Over the 238-program corpus it
-# costs nothing and gains two programs that were dying at 100,000: 229
-# rendered / 16,527 frames becomes 231 / 18,744, and no program that renders
-# at 100,000 fails to render at 50,000 [measured 2026-09-03,
-# ai-tmp/sweep_render.py at both bounds, four workers, anything over 7 GB
-# resident killed].
-DEFAULT_MAX_EVENTS = 50_000
+# Detail is what it was measured on. Over the 238-program corpus, 10,000 draws
+# 234 programs and 19,243 frames in 1,234 seconds, 50,000 draws 234 and 19,241
+# in 1,338, and 200,000 draws 232 and 18,932 in 1,288. No program that renders
+# at both differs by a frame between 10,000 and 200,000; the one program that
+# moves at all is `ch22/01-measure.metta`, which calls `ws-sample!` and varies
+# run to run [measured 2026-09-04, ai-tmp/sweep_render.py at all three].
+DEFAULT_MAX_EVENTS = 10_000
 
 #: The scratch spaces this library owns. A pettagrapher scratch is NAMED and
 #: kept, because dropping one returns its name to the engine's ANONYMOUS pool
@@ -2577,6 +2571,7 @@ def _traced(
     max_events: int,
     branches: tuple[Atom, ...] | None,
     spawns: bool = False,
+    missing: list[str] | None = None,
 ) -> list[Any]:
     """The public trace of one query, undone unless the query runs in parallel.
 
@@ -2588,7 +2583,17 @@ def _traced(
     is put back by the photograph `isolated` took around the whole call.
     """
     def read() -> list[Any]:
-        return list(space.trace(query, max_events=max_events))
+        # NOT `list(...)`: a `Trace` is a list that also says whether the bound
+        # stopped it, and that is the one thing a plain list cannot carry. A
+        # prefix drawn as a whole trace is a drawing claiming a reduction the
+        # run did not finish showing.
+        events = space.trace(query, max_events=max_events)
+        if getattr(events, "truncated", False) and missing is not None:
+            missing.append(
+                f"trace: stopped at the {max_events:,}-event bound, so what is "
+                f"drawn from it is a prefix"
+            )
+        return events
 
     return _apart(space, spawns or branches is not None, read)
 
@@ -2676,7 +2681,7 @@ def reduction_trace(
                 scratch,
                 "trace",
                 lambda reading: _traced(
-                    reading, query, max_events, branches, spawns
+                    reading, query, max_events, branches, spawns, missing
                 ),
                 missing,
             )

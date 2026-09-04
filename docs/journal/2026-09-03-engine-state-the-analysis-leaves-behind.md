@@ -527,3 +527,43 @@ What is left is `06-greedy_chess.metta`, which does not RUN in 300 seconds
 either, and three programs the sweep harness refuses at its own 4 GB
 self-limit and which render standalone. So 237 of the 238 draw.
 
+## 2026-09-04, fourteenth thread: brought up to pymetta 0.7.1
+
+The checkout was already at `v0.7.1`, exactly `origin/main` and clean, so there
+was nothing to pull. The work was what 0.7.0 changed underneath.
+
+0.7.0 made `Space.trace` answer the prefix it recorded with `Trace.truncated`
+set instead of raising, and gave it a second bound in cells of the engine's
+store. Its changelog cites this repository's measurements as the reason. This
+repository was reading `list(space.trace(...))`, which throws the flag away, so
+a cut-short trace was drawn as a whole reduction with nothing said. It is read
+as a `Trace` now and a prefix is reported as missing detail.
+
+Re-derived the bound, which the seventh thread said wanted re-measuring. The
+memory argument is gone: the head that once took over 14 GB stops at 4,035
+events and 0.38 GB at any count from 10,000 to 1,000,000, because the store
+bound stops it first. So the count decides detail alone. Corpus at three
+values: 10,000 draws 234 programs and 19,243 frames in 1,234 seconds; 50,000
+draws 234 and 19,241 in 1,338; 200,000 draws 232 and 18,932 in 1,288. Not one
+program that renders at both differs by a frame between 10,000 and 200,000.
+
+Decided: 10,000, which is the engine's own default. Keeping 50,000 would be a
+second opinion about a number this repository can no longer show a reason for.
+
+Re-ran every defect this repository has reported against the release rather
+than trusting the notes. Ten are fixed, including two that shaped the design
+here: `Space.copy()` now rebinds `&self`, and a rolled-back transaction no
+longer leaves a later evaluation worse than cold -- `02-holbenchmark.metta`
+draws in 8.9 seconds with the translate-first workaround and 8.9 without, where
+it was over 900 seconds without.
+
+Four are open, and the two found today were checked by putting the workaround
+back: restoring the derivation's copy stops `11-strategy.metta` finishing in
+150 seconds where it draws in 2.1, and removing the spawn guard stops
+`01-thread_lib.metta` finishing in 150 where it draws in 10.1. Both stay.
+
+Open: `_translated` is now a workaround for a defect that is fixed. It costs
+0.00s and it also makes the drawing show the compiled path, which is the order
+the engine itself uses, so removing it is a question about the drawing rather
+than about the workaround. Not answered yet.
+

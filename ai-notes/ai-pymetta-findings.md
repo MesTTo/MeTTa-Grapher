@@ -10,6 +10,39 @@ Ordered by how much damage each one did, not by how hard it looks to fix. The
 numbers are stable identifiers rather than ranks, so an item added later sits
 where its damage puts it and keeps its own number.
 
+## Status against pymetta 0.7.1, re-checked 2026-09-04
+
+Every item below was re-run against the released `v0.7.1`, not against the
+notes. What each check did is in `ai-tmp/verify_findings.py`,
+`verify_findings2.py`, `verify_old.py` and `probe_workarounds.py`.
+
+| item | status on 0.7.1 |
+| --- | --- |
+| 1 `derivation` writes through `speculative()` | FIXED, the scope leaves nothing |
+| 2 `Space.copy()` does not rebind `&self` | FIXED, a write inside a copy stays there |
+| 3 no way to remove one exact occurrence | FIXED, one `(p 1)` goes and `(p $x)` stays |
+| 4 `parse` silently takes one form | FIXED, `parse("(a) (b)")` raises |
+| 8 `speculative()` scope unusable | FIXED, it is a context manager |
+| 10 `metta.Metta` | FIXED, `metta.MeTTa` |
+| 11 `limits(timeout=)` misses scheduled work | FIXED, a 1s limit stops a 3s spawned sleep in 1.00s |
+| 13 rolled-back transaction leaves an evaluation worse than cold | FIXED, 8.9s either way where it was over 900s |
+| 15 trace refuses instead of truncating | FIXED in 0.7.0 |
+| 16 `max_events` bounds the count, nothing bounds the memory | FIXED in 0.7.0, a store-cell bound holds the worst head at 0.38 GB at any count |
+| 14 nothing published names a generated function | OPEN |
+| 17 `limits(inferences=)` does not bound `trace` | OPEN, 0.11s against 0.10s at a hundredfold tighter limit |
+| 18 a derivation inside a `Space.copy` slows later derivations | OPEN, putting the copy back stops `11-strategy.metta` finishing in 150s where it draws in 2.1 |
+| 19 a spawning call blocks inside a transaction | OPEN, removing the guard stops `01-thread_lib.metta` finishing in 150s where it draws in 10.1 |
+
+Not re-checked: 6, the maths surface, which is a survey rather than a defect;
+and 12, the segfault, which has not appeared in any of this session's corpus
+walks but cannot be provoked deliberately.
+
+Items 5, 7 and 9 are still true as written and are DESIGN rather than defects:
+an unapplicable term answering itself is what `llms.txt` documents, engine
+output bypassing `sys.stdout` has `m.capture()` as its door, and
+`Space.children` is a name. They are left below for the reader who trips on
+them, not as things to fix.
+
 ---
 
 ## 1. `Space.derivation()` writes through `speculative()`

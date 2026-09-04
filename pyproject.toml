@@ -1,5 +1,5 @@
 # Purpose: package pettagrapher against the private pymetta runtime and its raster dependencies.
-# Assumes: the unreleased PeTTa petta branch supplies pymetta>=0.2.0 before public installation.
+# Assumes: the unreleased MeTTa-Kernel main branch supplies pymetta>=0.7.0 before public installation.
 # Guarantees: dependency resolution names pymetta and never selects the unrelated metta package.
 # [tested: python -m build && clean-wheel install/import smoke; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
 [project]
@@ -15,7 +15,12 @@ dependencies = [
   # three real arrangements it draws them 46% and 23% larger than the greedy
   # placement it starts from, and proves eight forms optimal in 8 milliseconds.
   "ortools>=9.14,<10",
-  "pymetta>=0.2.0",
+  # 0.7.0 is the floor because that is where a trace stopped RAISING at its
+  # bound and started answering the prefix with `Trace.truncated` set. The
+  # drawing reads that flag to say when what it drew a reduction from was cut
+  # short, and on an older runtime the same bound throws away every event it
+  # had already paid for.
+  "pymetta>=0.7.0",
   "resvg>=0.2,<0.3",
 ]
 
