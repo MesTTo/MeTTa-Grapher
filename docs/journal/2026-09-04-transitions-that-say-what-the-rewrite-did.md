@@ -354,3 +354,29 @@ that still fits above 0.6 is framed whole, which is nearly every one.
 
 Measured: mutex 0.25 -> 1.10 through 1.34. `!(fact 3)`, which always fitted,
 is 1.29 either way.
+
+## 2026-09-05 (a box that does not hold what it says)
+
+Measured while looking at `!(fact 3)` frame by frame: 9 of 840 nodes are not
+fully inside any region box, worst being the substituted body's `if` sitting
+8.4 units above the top of `&self`. `_hugged` draws each box round what it
+holds but clamps it to the room the box was allocated, so a form that grew past
+its allocation is drawn outside the box the drawing says it is in.
+
+Tried: hugging without the clamp, so a box always contains its contents. ->
+0 of 840 outside and no boxes crossing on that program, but two real invariants
+broke. Six branches drawn alike got boxes of 168 and 186 -- exactly one label
+strip apart, because a branch against the stage top loses its strip and its
+neighbour does not -- and the camera's coverage of what a turn holds fell to
+0.896 against a floor of 0.9.
+
+Tried: clamping to the STAGE instead of to the allocation, so a box may grow
+past its room but not off the canvas. -> Same two failures. The stage clamp is
+where the label strip is lost, and that is what makes two identical branches
+different.
+
+Rejected, and reverted. One percent of nodes marginally outside their box is a
+smaller wrong than identical things drawn differently. Revisit when the layout
+reserves the label strip at the stage's top edge, because then no box has to be
+cut there and the pure hug costs nothing -- that is the condition, and it is a
+change to the allocation rather than to the drawing.
