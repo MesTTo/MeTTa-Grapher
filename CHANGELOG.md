@@ -40,6 +40,21 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The call that is reducing is drawn on top. Nodes were emitted in the order
+  they were built and a node that is LEAVING is built last, so what the rewrite
+  had thrown away was drawn over what it was doing.
+
+- A name the program writes equations for is drawn as a function, in purple,
+  rather than as a plain grey symbol. `is-function` is not what answers this --
+  it is a type predicate, true of `(-> Number Number)` and false of `fact` --
+  and `origin-of`, which does answer it, needs `lib_reflect` in the space being
+  asked; importing a library into the space being drawn puts the library's own
+  atoms on the canvas. The equations are on screen, so they are read there.
+
+- The camera frames the equation the ACTIVE call is matching rather than every
+  rule box on the turn, so a program matching two calls at once is not framed
+  whole again.
+
 - A drawing too big to read whole is framed on the action instead. The camera
   spanned every region on a turn, so one small box placed far away shrank
   everything: `ch15/01-mutex_and_transaction.metta` puts a 45-unit `&temp` box

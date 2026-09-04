@@ -640,7 +640,14 @@ def interpolate(
         if edge["key"] not in second_edges:
             push(edge, by_first.get(edge["a"]), by_first.get(edge["b"]), 1 - amount)
     return {
-        "nodes": [node for node in nodes if node["opacity"] > 0.02],
+        # A drawing is a stack, and what is happening belongs on top of it: a
+        # node that is leaving is appended last and was drawn over the call
+        # that is reducing. Sorted rather than reordered, so everything keeps
+        # the order it was built in within its own layer.
+        "nodes": sorted(
+            (node for node in nodes if node["opacity"] > 0.02),
+            key=lambda node: bool(node.get("active")),
+        ),
         "edges": edges,
         "viewport": viewport,
         # One size for the whole run, so it is carried rather than blended.

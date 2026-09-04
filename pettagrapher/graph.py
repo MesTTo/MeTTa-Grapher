@@ -18,7 +18,7 @@ from __future__ import annotations
 import html
 import math
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -29,6 +29,7 @@ from .color import (
     ANSWER_COLOR,
     CANVAS_BG,
     DARK,
+    PALETTE,
     ROLE_STYLES,
     color_for,
     heat_color,
@@ -552,6 +553,7 @@ def trace_frame(
     focus: tuple[int, int] | None = None,
     slots: Sequence[str] | None = None,
     scales: Mapping[str, float] | None = None,
+    functions: Collection[str] = (),
 ) -> dict[str, Any]:
     """Flatten one reduction frontier to JSON-ready keyed graph slots.
 
@@ -629,9 +631,18 @@ def trace_frame(
         for child_id in graph.children_of(parent.id)
     }
     nodes: list[dict[str, Any]] = []
+    named = frozenset(functions)
     for node in graph.nodes.values():
         color = color_for(node)
         role = node_role(node)
+        # A name the program writes equations for is a function, which is a
+        # thing it can DO rather than a thing it holds. Only a plain symbol is
+        # reclassified: an operator or a control form is already drawn as what
+        # it is, and the engine's own names do not become functions because a
+        # program happens to define one.
+        if role == "symbol" and node.name in named:
+            role = "function"
+            color = PALETTE["function"]
         style = ROLE_STYLES.get(role, ROLE_STYLES["symbol"])
         is_answer = node.id in answer_heads
         nodes.append(

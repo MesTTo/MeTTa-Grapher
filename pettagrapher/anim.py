@@ -729,7 +729,12 @@ function interpolateTrace(from, to, t, travel) {
     }
   }
   return {
-    nodes: nodes.filter((node) => node.op > 0.02),
+    // A drawing is a stack, and what is happening belongs on top of it: a node
+    // that is leaving is pushed last and was drawn over the call that is
+    // reducing. A stable sort, so everything keeps the order it was built in
+    // within its own layer.
+    nodes: nodes.filter((node) => node.op > 0.02)
+      .sort((left, right) => (left.active ? 1 : 0) - (right.active ? 1 : 0)),
     edges,
     viewport,
     // One size for the whole run, so it is carried rather than blended. The
@@ -3806,10 +3811,13 @@ def _acting(frame: dict[str, Any]) -> tuple[float, float, float, float] | None:
         ]
     for node in live:
         take(_extent(node))
-    # And the equation it is being matched against, which is the other half of
-    # what is being watched. Its box, not the space it sits in.
+    # And the equation THIS call is being matched against, which is the other
+    # half of what is being watched. Its own box, not the space it sits in, and
+    # not every rule box on the turn: a program matching two calls at once has
+    # two, and framing both is framing the picture again.
+    matching = {f"rule:{str(node.get('cell', ''))}" for node in live}
     for record in frame.get("regions") or ():
-        if not str(record.get("key", "")).startswith("rule:"):
+        if str(record.get("key", "")) not in matching:
             continue
         box = (
             float(record["x"]),
@@ -3939,6 +3947,41 @@ def _target_fills(frames: list[dict[str, Any]]) -> list[dict[str, str]]:
     return answers
 
 
+def _function_names(semantic_frames: Sequence[ReductionFrame]) -> set[str]:
+    """Every name the program writes an EQUATION for.
+
+    A function is a thing the program can DO, and that is what an equation
+    says. A type declaration is not one: `(: Atom Type)` says what `Atom` is,
+    not that it reduces, so a program that declares its types does not turn
+    every type into a function.
+
+    Read from what is on screen rather than asked of the engine, and that is a
+    decision rather than an oversight. `is-function` is a TYPE predicate --
+    `(is-function (-> Number Number))` is True and `(is-function fact)` is
+    False -- so it does not answer this. `(origin-of fact)` does, answering
+    `(equation <module>)` where `(origin-of the-answer)` answers nothing, but
+    only in a space that has `lib_reflect` in it, and importing a library into
+    the space being drawn puts the library's own atoms on the canvas beside the
+    program's [the mistake `analysis._register` documents]. The equations are
+    drawn, so reading them costs nothing and claims nothing the drawing does
+    not already show.
+    """
+    names: set[str] = set()
+    for semantic_frame in semantic_frames:
+        for atom in semantic_frame.frontier:
+            if not isinstance(atom, Expression):
+                continue
+            children = atom.children
+            if len(children) < 2 or str(children[0]) != "=":
+                continue
+            head = children[1]
+            if isinstance(head, Expression) and head.children:
+                head = head.children[0]
+            if not isinstance(head, Expression):
+                names.add(str(head))
+    return names
+
+
 def reduction_graph_frames(
     semantic_frames: Sequence[ReductionFrame],
     motion: SubstitutionMotion,
@@ -3962,6 +4005,8 @@ def reduction_graph_frames(
     # space the calls run in rather than as calls waiting their turn.
     fires = _firing_slots(semantic_frames)
 
+    functions = _function_names(semantic_frames)
+
     def built(reservations: list[dict[str, float] | None]) -> list[dict[str, Any]]:
         frames: list[dict[str, Any]] = []
         for semantic_frame, reserved in zip(
@@ -3975,6 +4020,7 @@ def reduction_graph_frames(
                 focus=semantic_frame.focus,
                 slots=semantic_frame.slots,
                 scales=_frame_scales(semantic_frame, fires),
+                functions=functions,
             )
             frames.append(frame)
         return frames

@@ -38,6 +38,7 @@ NodeRole = Literal[
     "spaceref",
     "at",
     "paren",
+    "function",
     "symbol",
 ]
 TokenSurface = Literal["graph", "blocks"]
@@ -247,6 +248,12 @@ ROLE_STYLES: dict[NodeRole, NodeStyle] = {
     "join": NodeStyle("#39c5cf", DARK, "#39c5cf", 0.3, "hexagon"),
     "async": NodeStyle("#d2a8ff", DARK, "#d2a8ff", 0.3, "pill"),
     "paren": NodeStyle("#7ee787", DARK, "#7ee787", 0.3, "hexagon"),
+    # A name the program writes equations for. It is a symbol in every other
+    # way and keeps a symbol's shape, so only the colour says that this one
+    # is a thing the program can DO rather than a thing it holds. Purple
+    # because the two purples already here, `at` and `async`, are both about
+    # reaching something rather than storing it.
+    "function": NodeStyle("#a371f7", DARK, "#a371f7", 0.3, "rounded"),
     "symbol": NodeStyle("#454c5a", "#e6edf3", "#454c5a", 0.3, "rounded"),
 }
 
