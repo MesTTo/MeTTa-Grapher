@@ -1190,6 +1190,12 @@ function blockMorphable(before,item){
   if(before.t==="text")return before.text===item.text;
   return true;
 }
+// How much of a step a block that is LEAVING gets, matching the graph lane's
+// DEPARTURE. A block going away used to fade across the whole transition, so a
+// container being removed was still half there while what replaced it was
+// arriving underneath.
+const BLOCK_DEPARTURE = 0.45;
+const blockLeaving = (amount) => Math.max(0, 1 - amount / BLOCK_DEPARTURE);
 function blockFaded(item,op){return item.t==="hit"?item:{...item,op};}
 function blockMorph(before,item,amount){
   if(item.t==="path")return{...item,d:blockLerpPath(before.d,item.d,amount),
@@ -1233,11 +1239,11 @@ function interpolateBlocks(previous,next,amount){
     if(before===undefined)output.push(blockFaded(item,amount));
     else if(blockMorphable(before,item))output.push(blockMorph(before,item,amount));
     else{output.push(blockFaded(item,amount));
-      output.push(blockFaded({...before,key:`${before.key}:x`},1-amount));}
+      output.push(blockFaded({...before,key:`${before.key}:x`},blockLeaving(amount)));}
   }
   for(const item of previous)
     if(item.t!=="hit"&&!nextKeys.has(nameOf(item))&&!glided.has(nameOf(item)))
-      output.push(blockFaded(item,1-amount));
+      output.push(blockFaded(item,blockLeaving(amount)));
   return output;
 }
 function paintBlocks(scene,primitives){const output=[];for(const item of primitives){if(item.t==="path")output.push(svgElement("path",{class:item.key==="sel"?"blk-sel":"blk-block",d:item.d,transform:`translate(${item.tx} ${item.ty})`,fill:item.fill,stroke:item.stroke,"stroke-width":item.strokeWidth??1,opacity:item.op,...(item.dataPath===undefined?{}:{"data-path":item.dataPath})}));else if(item.t==="text"){const text=svgElement("text",{class:item.weight?"blk-hole-text":"blk-glyph",x:item.x,y:item.y,"font-size":item.size,fill:item.fill,opacity:item.op});text.textContent=item.text;output.push(text);}else output.push(svgElement("rect",{class:"blk-hit","data-path":item.dataPath,x:item.x,y:item.y,width:item.w,height:item.h}));}scene.replaceChildren(...output);}

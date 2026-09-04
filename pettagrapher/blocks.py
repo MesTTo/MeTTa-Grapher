@@ -1566,6 +1566,27 @@ def _morphable(old: Primitive, new: Primitive) -> bool:
     return True
 
 
+#: How much of a step a block that is LEAVING gets, matching the graph lane's
+#: `frames._DEPARTURE`. A block going away used to fade across the whole
+#: transition, so a container being removed was still half there while what
+#: replaced it was arriving underneath [reported 2026-09-04].
+DEPARTURE = 0.45
+
+
+def leaving(amount: float) -> float:
+    """How present a block that is going still is, at this point in the step."""
+    return max(0.0, 1 - amount / DEPARTURE)
+
+
+def _named(primitive: Primitive) -> str:
+    """What a transition pairs a primitive ON: who it is, not where it sits.
+
+    A path is a position, and removing a wrapper renumbers everything under it,
+    so pairing on the key cross-faded a subtree that a rewrite had not touched.
+    """
+    return f"{primitive.kind}:{primitive.identity or primitive.key}"
+
+
 def _faded(primitive: Primitive, opacity: float) -> Primitive:
     return (
         primitive
@@ -1624,8 +1645,8 @@ def interpolate(
 
     [source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/block/animate.ts `interpolate`]
     """
-    previous_by_key = {primitive.key: primitive for primitive in previous}
-    following_keys = {primitive.key for primitive in following}
+    previous_by_key = {_named(primitive): primitive for primitive in previous}
+    following_keys = {_named(primitive) for primitive in following}
 
     exiting: dict[str, list[Primitive]] = {}
     entering: dict[str, list[Primitive]] = {}
@@ -1633,14 +1654,14 @@ def interpolate(
         if (
             primitive.kind == "text"
             and not primitive.weight
-            and primitive.key not in following_keys
+            and _named(primitive) not in following_keys
         ):
             exiting.setdefault(primitive.text, []).append(primitive)
     for primitive in following:
         if (
             primitive.kind == "text"
             and not primitive.weight
-            and primitive.key not in previous_by_key
+            and _named(primitive) not in previous_by_key
         ):
             entering.setdefault(primitive.text, []).append(primitive)
     glides: dict[str, Primitive] = {}
@@ -1648,14 +1669,14 @@ def interpolate(
     for text, arrivals in entering.items():
         departures = exiting.get(text)
         if len(arrivals) == 1 and departures is not None and len(departures) == 1:
-            glides[arrivals[0].key] = departures[0]
-            glided.add(departures[0].key)
+            glides[_named(arrivals[0])] = departures[0]
+            glided.add(_named(departures[0]))
 
     output: list[Primitive] = []
     for new in following:
         if new.kind == "hit":
             continue
-        old = previous_by_key.get(new.key) or glides.get(new.key)
+        old = previous_by_key.get(_named(new)) or glides.get(_named(new))
         if old is None:
             output.append(_faded(new, amount))
         elif _morphable(old, new):
@@ -1663,11 +1684,14 @@ def interpolate(
         else:
             output.append(_faded(new, amount))
             output.append(
-                _faded(Primitive(**{**old.__dict__, "key": f"{old.key}:x"}), 1 - amount)
+                _faded(
+                    Primitive(**{**old.__dict__, "key": f"{old.key}:x"}),
+                    leaving(amount),
+                )
             )
     for old in previous:
         if old.kind == "hit":
             continue
-        if old.key not in following_keys and old.key not in glided:
-            output.append(_faded(old, 1 - amount))
+        if _named(old) not in following_keys and _named(old) not in glided:
+            output.append(_faded(old, leaving(amount)))
     return output

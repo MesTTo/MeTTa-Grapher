@@ -813,7 +813,7 @@ def test_one_seat_holding_new_content_draws_both_while_they_cross():
         return Primitive("text", "t:[0]", x=10, y=5, text=body, fill="#79c0ff", size=17)
 
     seen = {}
-    for amount in (0.25, 0.5, 0.75):
+    for amount in (0.1, 0.25, 0.75):
         drawn = {
             item.text: item.opacity
             for item in interpolate_blocks([text("alpha")], [text("omega")], amount)
@@ -822,9 +822,21 @@ def test_one_seat_holding_new_content_draws_both_while_they_cross():
         assert set(drawn) == {"alpha", "omega"}, f"only one layer at {amount}"
         seen[amount] = drawn
 
-    # The old one gives way as the new one arrives, and they meet in the middle.
-    assert seen[0.5]["alpha"] == pytest.approx(seen[0.5]["omega"])
-    assert seen[0.25]["alpha"] > seen[0.75]["alpha"]
+    # The old one gives way as the new one arrives. They cross early rather than
+    # halfway, because what is leaving goes over the first `DEPARTURE` of the
+    # step instead of the whole of it: a block being replaced was still half
+    # there while its replacement was arriving underneath [reported 2026-09-04].
+    from pettagrapher.blocks import DEPARTURE
+
+    crossing = 1 / (1 + 1 / DEPARTURE)
+    assert crossing < 0.5
+    met = {
+        item.text: item.opacity
+        for item in interpolate_blocks([text("alpha")], [text("omega")], crossing)
+        if item.kind == "text"
+    }
+    assert met["alpha"] == pytest.approx(met["omega"])
+    assert seen[0.1]["alpha"] > seen[0.25]["alpha"]
     assert seen[0.25]["omega"] < seen[0.75]["omega"]
 
 
@@ -999,9 +1011,18 @@ def test_a_block_in_both_frames_morphs_and_one_in_only_one_fades():
     assert middle["b:[h0]"].tx == 10
     assert middle["b:[h0]"].ty == 3
     assert "20" in middle["b:[h0]"].path, "the path itself blended, not just its transform"
-    # In one: half faded, each way.
+    # In one: the arriving one is half in halfway through, and the leaving one
+    # is already gone, because what is going goes over the first `DEPARTURE` of
+    # the step rather than all of it.
+    from pettagrapher.blocks import DEPARTURE
+
     assert middle["t:[h0,2]"].opacity == 0.5
-    assert middle["t:[h0,1]"].opacity == 0.5
+    assert middle["t:[h0,1]"].opacity == 0.0
+    going = {
+        item.key: item
+        for item in interpolate_blocks([stays, leaves], [moved, arrives], DEPARTURE / 2)
+    }
+    assert going["t:[h0,1]"].opacity == pytest.approx(0.5)
 
 
 def test_a_glyph_that_moved_glides_from_where_it_was():
@@ -1037,15 +1058,26 @@ def test_two_glyphs_of_the_same_text_do_not_guess_which_went_where():
 def test_a_shape_that_cannot_blend_crosses_over_instead():
     """Two paths of different structure have no coordinates in common.
 
-    The new one fades in while the old fades out over the same span, so both
-    are half drawn in the middle rather than the box standing empty.
+    The new one fades in while the old fades out, so both are drawn rather than
+    the box standing empty. They cross before halfway, because what is going
+    goes over the first `DEPARTURE` of the step rather than all of it.
     """
+    from pettagrapher.blocks import DEPARTURE, leaving
+
     simple = _prim("path", "b:[h0]", path="M 0 0 C 0 0 10 0 10 10 Z", tx=0, ty=0)
     complicated = _prim(
         "path", "b:[h0]", path="M 0 0 C 0 0 10 0 10 10 C 10 10 0 10 0 0 Z", tx=0, ty=0
     )
 
-    middle = interpolate_blocks([simple], [complicated], 0.5)
+    # Read while the old one is still going, so both are on screen at once.
+    both = interpolate_blocks([simple], [complicated], DEPARTURE / 2)
 
-    assert {round(item.opacity, 3) for item in middle} == {0.5}
-    assert {item.key for item in middle} == {"b:[h0]", "b:[h0]:x"}
+    assert {item.key for item in both} == {"b:[h0]", "b:[h0]:x"}
+    arriving = next(item for item in both if item.key == "b:[h0]")
+    going = next(item for item in both if item.key == "b:[h0]:x")
+    assert round(arriving.opacity, 3) == round(DEPARTURE / 2, 3)
+    assert round(going.opacity, 3) == round(leaving(DEPARTURE / 2), 3) == 0.5
+
+    # And the one that is leaving is gone by the halfway point.
+    middle = interpolate_blocks([simple], [complicated], 0.5)
+    assert next(item for item in middle if item.key == "b:[h0]:x").opacity == 0.0

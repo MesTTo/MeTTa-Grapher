@@ -40,6 +40,19 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- What is leaving goes in the first part of a step rather than over the whole
+  of it, in both lanes. A node or a block being taken away faded straight down
+  across the entire transition, so a parent going away was still half there
+  while its replacement was arriving underneath it. It is gone by 45% of the
+  step now, and a node being absorbed arrives exactly as it vanishes instead of
+  sliding on after it can no longer be seen. This is a stated divergence from
+  the renderer this view was ported from, and the test that runs that
+  renderer's own `interpolate` pins both laws side by side.
+
+- The blocks lane pairs a primitive on WHO it is rather than where it sits, as
+  the browser already did. The two had drifted apart when block identity landed,
+  so a GIF could cross-fade a subtree that the page morphed.
+
 - A form is drawn where it was, when the rewrite did not move it. Every frame
   is laid out on its own and a tidy layout centres a node over its children, so
   rewriting one subtree slid its ancestors and everything under them: over

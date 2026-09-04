@@ -1177,7 +1177,8 @@ def test_the_block_transition_matches_between_python_and_the_editor():
     lifted = _lift_editor_declarations(
         _EDITOR_SCRIPT,
         ("trimBlock", "BLOCK_NUMBER", "blockNumbers", "blockLerpPath",
-         "blockMorphable", "blockFaded", "blockMorph", "interpolateBlocks"),
+         "blockMorphable", "BLOCK_DEPARTURE", "blockLeaving", "blockFaded",
+         "blockMorph", "interpolateBlocks"),
     )
     driver = "\n".join(
         [
@@ -1332,6 +1333,14 @@ def test_the_block_transition_matches_the_renderer_it_was_ported_from():
     glyph glides to a key it did not have, `f` crosses over into `g` at one
     key, a hole backing fades in, a glyph fades out, and hit targets are
     dropped for the duration.
+
+    ONE deliberate divergence, stated here and pinned below: what is leaving
+    goes over the first `blocks.DEPARTURE` of the step where the reference
+    fades it across the whole of it. A container being removed was still half
+    there while what replaced it was arriving underneath [reported
+    2026-09-04], and the graph lane was changed with it so one event does not
+    read two ways in two views. Everything else, including which primitives
+    exist and where they are, still matches the original exactly.
     """
     import json
     import subprocess
@@ -1438,7 +1447,32 @@ def test_the_block_transition_matches_the_renderer_it_was_ported_from():
                 frame.append(["hit", primitive.key])
         ours.append(frame)
 
-    assert ours == json.loads(ran.stdout)
+    theirs = json.loads(ran.stdout)
+
+    # `t:[h0,2]` is the glyph with nowhere to go, and `t:[h0,0]:x` is the half
+    # of the cross-over that is being left behind. They are the only two rows
+    # the divergence touches.
+    going = {"t:[h0,2]", "t:[h0,0]:x"}
+    without_fade = [
+        [row[:-1] + ["leaving"] if row[1] in going else row for row in frame]
+        for frame in ours
+    ]
+    assert without_fade == [
+        [row[:-1] + ["leaving"] if row[1] in going else row for row in frame]
+        for frame in theirs
+    ]
+
+    from pettagrapher.blocks import leaving as block_leaving
+
+    seen = 0
+    for amount, mine, reference_frame in zip(amounts, ours, theirs, strict=True):
+        for row, other in zip(mine, reference_frame, strict=True):
+            if row[1] not in going:
+                continue
+            seen += 1
+            assert other[-1] == round(max(0.0, 1 - amount), 6), "the reference law"
+            assert row[-1] == round(block_leaving(amount), 6), "and ours"
+    assert seen, "the case should exercise something leaving"
 
 
 def test_a_propagation_hop_bends_the_same_way_in_both_renderers():
