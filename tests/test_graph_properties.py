@@ -483,3 +483,62 @@ def test_an_answer_from_one_of_several_branches_claims_no_origin():
         10.0,
         20.0,
     )
+
+
+def test_hovering_a_state_cell_says_what_it_holds():
+    """A cell is drawn as its NAME whatever it holds.
+
+    Which makes it the one thing on screen whose value cannot be read off the
+    drawing. The value is taken from the RUN rather than asked of the engine:
+    asking answers what the cell holds at the END and would put that on every
+    frame, including the ones before it was written.
+    """
+    import re
+
+    from metta import Space
+
+    import pettagrapher as pg
+    from pettagrapher.anim import _state_values, program_reduction
+
+    source = (
+        "!(bind! state (new-state rest))\n"
+        "!(change-state! state active)\n"
+        "!(get-state state)"
+    )
+    raw, _queries, _skipped, _boundary = program_reduction(Space("&self"), source)
+    timeline = _state_values(raw)
+
+    # It holds what it was made with until the write is answered, and what the
+    # write said afterwards. Not `active` from the start.
+    assert timeline[0] == {"state": "rest"}
+    assert timeline[-1] == {"state": "active"}
+    assert [values.get("state") for values in timeline].count("rest") >= 2
+
+    frames, _durations, _width, _height, _synthetic = pg.reduction_svgs(
+        source, space=Space("&self"), view="graph", width=400, frames_per_step=1
+    )
+    told = [re.findall(r"<title>([^<]*)</title>", frame) for frame in frames]
+    assert any("holds rest" in one for frame in told for one in frame)
+    assert any("holds active" in one for frame in told for one in frame)
+    # And nothing says both at once.
+    for frame in told:
+        assert not ({"holds rest", "holds active"} <= set(frame))
+
+
+def test_a_shortened_label_can_be_read_in_full_on_hover():
+    """A node is never drawn wider than `MAX_TEXT`, so a long atom is cut."""
+    import re
+
+    from metta import Space
+
+    import pettagrapher as pg
+
+    message = '"' + "the atom is unbound, so no occurrence is named; " * 4 + '"'
+    frames, _durations, _width, _height, _synthetic = pg.reduction_svgs(
+        f"!(id {message})", space=Space("&self"), view="graph", width=400,
+        frames_per_step=1,
+    )
+    titles = [one for frame in frames for one in re.findall(r"<title>([^<]*)</title>", frame)]
+    assert any("the atom is unbound" in one and "…" not in one for one in titles), (
+        "the whole atom should be readable somewhere"
+    )

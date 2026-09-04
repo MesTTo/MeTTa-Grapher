@@ -89,6 +89,11 @@ def _single(slot: dict[str, Any], opacity: float) -> dict[str, Any]:
         "control": slot["control"],
         "label": slot["label"],
         "labelOpacity": opacity,
+        # What a reader cannot see by looking. A label is shortened to fit and
+        # a state cell is drawn as its name whatever it holds, so both travel
+        # with the node for the hover to say.
+        "name": slot.get("name", slot["text"]),
+        "state": slot.get("state"),
     }
 
 
@@ -220,6 +225,8 @@ def _morph(
         "control": first["control"] if amount < 0.5 else second["control"],
         "label": second["label"],
         "labelOpacity": amount if second["label"] else 0,
+        "name": second.get("name", second["text"]),
+        "state": second.get("state"),
     }
 
 
@@ -769,6 +776,24 @@ def _points(points: list[tuple[float, float]]) -> str:
 DEFAULT_STAGE = {"width": 800.0, "height": 440.0}
 
 
+def _telling(node: dict[str, Any]) -> str:
+    """What hovering this node says, or nothing when it says nothing new.
+
+    A label is shortened to fit its box, so a long atom is only readable here.
+    And a state cell is drawn as its NAME whatever it holds, which makes it the
+    one thing on screen whose value cannot be read off the drawing at all.
+    """
+    lines: list[str] = []
+    full = str(node.get("name") or "")
+    drawn = next((text["text"] for text in node.get("texts", ())), "")
+    if full and full != drawn:
+        lines.append(full)
+    held = node.get("state")
+    if held is not None:
+        lines.append(f"holds {held}")
+    return "\n".join(lines)
+
+
 def graph_frame_svg(
     frame: dict[str, Any],
     width: int,
@@ -833,6 +858,9 @@ def graph_frame_svg(
         output.append(
             f'<g class="mg-node mg-{node["role"]}" transform="translate({_number(node["x"])} {_number(node["y"])})" opacity="{_number(node["opacity"])}">'
         )
+        told = _telling(node)
+        if told:
+            output.append(f"<title>{html.escape(told)}</title>")
         output.append(
             f'<polygon points="{_points(node["points"])}" fill="{node["fill"]}" fill-opacity="{_number(node["fillOpacity"])}" stroke="{border}" stroke-opacity="{_number(border_opacity)}" stroke-width="{_number(border_width)}"/>'
         )

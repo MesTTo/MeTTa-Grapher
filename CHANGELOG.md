@@ -38,6 +38,17 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   atoms would be drawn as though the program had written them, without saying
   so.
 
+### Added
+
+- Hovering a node says what the drawing cannot. A state cell is drawn as its
+  NAME whatever it holds, which makes it the one thing on screen whose value
+  cannot be read off the picture, and a label is shortened to fit its box, so a
+  long atom is only readable here. The cell's value is taken from the run --
+  what it was made with, then what each `change-state!` wrote once the engine
+  answered it -- rather than asked of the engine, which would answer what it
+  holds at the END and put that on every frame including the ones before it was
+  written.
+
 ### Fixed
 
 - The call that is reducing is drawn on top. Nodes were emitted in the order

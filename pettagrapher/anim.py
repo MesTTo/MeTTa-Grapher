@@ -403,6 +403,8 @@ function morphPlacement(from, to, t, travel) {
     control: t < 0.5 ? from.control : to.control,
     label: to.label,
     labelOp: to.label ? t : 0,
+    name: to.name ?? to.text,
+    state: to.state,
   };
 }
 
@@ -424,6 +426,11 @@ function singlePlacement(slot, opacity) {
     control: slot.control,
     label: slot.label,
     labelOp: opacity,
+    // What a reader cannot see by looking. A label is shortened to fit and a
+    // state cell is drawn as its name whatever it holds, so both travel with
+    // the node for the hover to say.
+    name: slot.name ?? slot.text,
+    state: slot.state,
   };
 }
 
@@ -1068,6 +1075,23 @@ function render(frame) {
       transform: `translate(${placement.x} ${placement.y})`,
       opacity: placement.op,
     });
+    // What hovering says, and nothing when it says nothing new: a label is
+    // shortened to fit its box, and a state cell is drawn as its NAME whatever
+    // it holds, which makes it the one thing on screen whose value cannot be
+    // read off the drawing.
+    {
+      const lines = [];
+      const drawn = placement.texts?.[0]?.text ?? "";
+      if (placement.name && placement.name !== drawn) lines.push(placement.name);
+      if (placement.state !== undefined && placement.state !== null) {
+        lines.push(`holds ${placement.state}`);
+      }
+      if (lines.length) {
+        const told = element("title", {});
+        told.textContent = lines.join("\n");
+        group.appendChild(told);
+      }
+    }
     const bounds = shapeBounds(placement.points);
     {
       const glow = substitutionTargets.get(placement.key) || 0;
@@ -3947,6 +3971,79 @@ def _target_fills(frames: list[dict[str, Any]]) -> list[dict[str, str]]:
     return answers
 
 
+#: What a state cell is made with, named it with, and written with. A cell is
+#: a VALUE in this engine and `bind!` is what gives one a name, so a drawing
+#: that wants to say what a name holds has to read all three.
+_MAKES_STATE = "new-state"
+_NAMES_STATE = "bind!"
+_WRITES_STATE = "change-state!"
+
+
+def _state_values(
+    semantic_frames: Sequence[ReductionFrame],
+) -> list[dict[str, str]]:
+    """Per frame, what each named state cell holds.
+
+    A state cell is the one thing on screen whose value is not written on it:
+    `state` is drawn as the word `state` whatever it holds, and the only way to
+    know is to have watched the writes go by. So they are watched.
+
+    Read from the RUN and not asked of the engine. Asking would answer what the
+    cell holds now, at the end, and put that on every frame including the ones
+    before it was written; the frames say when each write happened, which is
+    the thing worth showing. A cell whose write is not on screen gets no value
+    rather than a guessed one.
+    """
+    values: dict[str, str] = {}
+    per_frame: list[dict[str, str]] = []
+    for index, semantic_frame in enumerate(semantic_frames):
+        forms = list(semantic_frame.frontier)
+        # A name for a cell, which is what makes it findable at all.
+        for atom in forms:
+            named = _binds_state(atom)
+            if named is not None and named[0] not in values:
+                values[named[0]] = named[1]
+        per_frame.append(dict(values))
+        # A write counts once it is GONE, because that is the frame in which
+        # the engine answered it and the cell holds what it wrote.
+        following = (
+            {str(atom) for atom in semantic_frames[index + 1].frontier}
+            if index + 1 < len(semantic_frames)
+            else set()
+        )
+        for atom in forms:
+            written = _writes_state(atom)
+            if written is not None and str(atom) not in following:
+                values[written[0]] = written[1]
+    return per_frame
+
+
+def _binds_state(atom: Atom) -> tuple[str, str] | None:
+    """`(bind! NAME (new-state VALUE))`, as the name and the value."""
+    if not isinstance(atom, Expression) or len(atom.children) != 3:
+        return None
+    head, name, made = atom.children
+    if str(head) != _NAMES_STATE or isinstance(name, Expression):
+        return None
+    if (
+        not isinstance(made, Expression)
+        or len(made.children) != 2
+        or str(made.children[0]) != _MAKES_STATE
+    ):
+        return None
+    return str(name), str(made.children[1])
+
+
+def _writes_state(atom: Atom) -> tuple[str, str] | None:
+    """`(change-state! NAME VALUE)`, as the name and the value."""
+    if not isinstance(atom, Expression) or len(atom.children) != 3:
+        return None
+    head, name, value = atom.children
+    if str(head) != _WRITES_STATE or isinstance(name, Expression):
+        return None
+    return str(name), str(value)
+
+
 def _function_names(semantic_frames: Sequence[ReductionFrame]) -> set[str]:
     """Every name the program writes an EQUATION for.
 
@@ -4032,6 +4129,16 @@ def reduction_graph_frames(
     reservations = _reserved_widths(frames)
     if any(reservation is not None for reservation in reservations):
         frames = built(reservations)
+    # What a state cell holds, on the node that names it. A cell is drawn as
+    # its name whatever it holds, so this is the one thing on screen a reader
+    # cannot see by looking at it.
+    for frame, values in zip(frames, _state_values(semantic_frames), strict=True):
+        if not values:
+            continue
+        for node in frame["nodes"]:
+            held = values.get(str(node.get("name", "")))
+            if held is not None:
+                node["state"] = held
     # While keys are still paths, because a path is what says which head a node
     # belongs to, and a head's slot has to be reserved before the camera is
     # fitted to what the frames will actually show.
