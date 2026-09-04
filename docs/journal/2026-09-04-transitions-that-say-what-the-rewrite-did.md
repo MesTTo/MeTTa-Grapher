@@ -87,3 +87,54 @@ children upward, a binding token drawn on top of the block it lands on, and the
 structural-change jump measured above. Payload size is the fifth: one
 `06-peano` frame holds 45,520 nodes and 54.8% of the node payload is repeated
 identity strings.
+
+## 2026-09-04 (blocks)
+
+The same report, one lane over: a container that vanishes when its contents
+reduce to a value, and a removed wrapper that drags its surviving children
+upward. Both are one missing thing -- a block was named by its POSITION, and
+`stage_program` had no notion of a block surviving a step.
+
+Tried: reading a block's identity off the graph lane, whose nodes already carry
+reconciled keys and whose paths correspond (block `(cell, i1..ik)` to graph
+`at=[i1..ik]`, with a block path ending in 0 being the head folded into its
+parent's label). -> Rejected for now: the correspondence held on the two terms
+it was checked against, but the head-folding rule differs between the lanes for
+an unheaded expression, and nothing pins it. Revisit if the two lanes ever need
+to agree on more than identity.
+Decided: lift `pair`, `shape`, `descendants` and `transplant` out of `anim.py`
+into `align.py` and have the blocks lane build its own `Tree` from the terms.
+The alignment was already generic over `Tree`; only `_tree`, which reads a
+graph frame, was not. 430 tests pass either side of the move, so it is
+behaviour-neutral.
+
+Tried: replacing a primitive's key with its identity. -> Broke three tests. The
+substitution lane parses a block key back into a path to find the destination's
+fill (`raster.destination_block_fill` walks `t:[a,b,c]` up its ancestors), and
+hit-testing and selection do the same.
+Decided: `key` stays the structural path and `identity` rides alongside; the
+transition pairs on identity, everything else keeps reading the path.
+
+Tried: keying the container on the identity of the node in it. -> Wrong answer
+for a whole call reducing to `finish`: `pair` correctly makes that `finish` the
+one that was inside the `if`, so the identity has never been an expression and
+the slot got no container.
+Decided: the container belongs to the SLOT, which is the identity of the block
+above it and which argument of that block it is; a form's own slot is its cell.
+That gives `(if (False) ...)` and a contained `finish` both.
+
+Tried: minting a fresh name for any node the alignment did not claim. ->
+Measured worse in places: over 40 corpus programs, +448 primitives rescued from
+a cross-fade but 65 transitions paired FEWER than naming by path did, because
+an arity change makes `pair` call a whole subtree new and its unchanged
+arguments then cross-faded.
+Decided: an unclaimed node keeps its own path, which is what naming by path did
+and is right wherever nothing was renumbered, with a mint only on collision.
+Net rescued goes 448 -> 696, improved transitions 147 -> 158. The 65 that still
+pair fewer are the alignment refusing a pair that position alone had invented.
+
+Measured: 19.3% of 761 transitions renumber blocks at all; on those the median
+rescue is 2 primitives and the largest is 50, a quarter of that frame.
+
+Open: a block that is `contained` is drawn at the expression's corner radius
+rather than as a pill, which is a guess at what the user drew as `( true )`.

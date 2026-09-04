@@ -39,7 +39,8 @@ from metta.errors import MettaError
 
 from .activation import ActivationGlow, require_activation_glow
 from .analysis import ANALYSIS_SPACE, generated as engine_generated
-from .blocks import Staging, stage_program, union
+from .align import Tree, descendants, pair, shape, transplant
+from .blocks import Staging, box_marks, stage_program, union
 from .canonical import canonical_atom
 from .color import (
     ANSWER_COLOR,
@@ -2201,6 +2202,7 @@ def block_stage(
     ):
         regions = list(placed.regions)
         by_cell = dict(zip(placed.cells, placed.boxes, strict=True))
+        identities, contained = box_marks(placed.boxes)
         records.append(
             {
                 "stage": {"width": staged.stage[2], "height": staged.stage[3]},
@@ -2213,6 +2215,11 @@ def block_stage(
                     for cell in cells
                 ],
                 "regions": [dict(record) for record in regions],
+                # What the browser cannot work out from one turn's terms: which
+                # block is which across a rewrite, and which slots keep the
+                # container the term in them had.
+                "identities": identities,
+                "contained": contained,
             }
         )
     return staged, records
@@ -2491,14 +2498,6 @@ def _reserved_widths(
     return reservations
 
 
-#: One frame read as a tree: what each node is, its children in order, and
-#: the nodes with no parent. Every one of these comes from what the frame
-#: STATES rather than from the shape of its keys, because a key is an
-#: identity that outlives a rewrite: once a lifted subtree keeps the keys it
-#: had, `h0.1.1` can be the child of `h0` and reading the dots says otherwise.
-Tree = tuple[dict[str, tuple[str, str]], dict[str, list[str]], list[str]]
-
-
 def _tree(frame: dict[str, Any]) -> Tree:
     marks = {
         node["key"]: (node["text"], node["role"]) for node in frame["nodes"]
@@ -2513,149 +2512,6 @@ def _tree(frame: dict[str, Any]) -> Tree:
     claimed = {child for group in children.values() for child in group}
     roots = [node["key"] for node in frame["nodes"] if node["key"] not in claimed]
     return marks, children, roots
-
-
-def _descendants(tree: Tree, key: str) -> list[str]:
-    """One subtree's keys, the root first, in child order."""
-    _marks, children, _roots = tree
-    collected = [key]
-    index = 0
-    while index < len(collected):
-        collected.extend(children.get(collected[index], ()))
-        index += 1
-    return collected
-
-
-def _shape(tree: Tree, key: str) -> tuple:
-    """One subtree as a value, so two subtrees compare by what they are.
-
-    A node is its text AND its role: the symbol `"42"` and the number 42 draw
-    the same glyph and are not the same atom, so text alone would carry one
-    onto the other and call a type change a survival.
-    """
-    marks, children, _roots = tree
-    built: dict[str, tuple] = {}
-    # Post-order over an explicit stack: a term is as deep as a program makes
-    # it, and a peano example builds 2,500 nested `S`, well past Python's own
-    # limit [measured 2026-09-03, ai-tmp/probe_depth_limit.py].
-    stack: list[tuple[str, bool]] = [(key, False)]
-    while stack:
-        current, expanded = stack.pop()
-        kids = children.get(current, ())
-        if not expanded and kids:
-            stack.append((current, True))
-            stack.extend((child, False) for child in reversed(kids))
-            continue
-        built[current] = (
-            marks[current],
-            tuple(built[child] for child in kids),
-        )
-    return built[key]
-
-
-def _pair(
-    before: Tree,
-    after: Tree,
-    before_key: str,
-    after_key: str,
-    found: dict[str, str],
-    emerged: dict[str, str],
-) -> None:
-    """Map each key of the AFTER subtree onto the BEFORE node it came from.
-
-    Three cases, and they are the three things a reduction step does to a
-    subtree. It leaves it alone, so the two are the same value and map across
-    one for one. It rewrites it in place, so the head and arity survive and
-    the children are paired off. Or it CONTRACTS it to one of its own
-    descendants, which is what `(if True X 1)` -> `X` does, and then the
-    descendant that survived is the one the whole after-subtree came from.
-    Anything else is a subtree with no predecessor.
-    """
-    before_marks, before_children, _before_roots = before
-    after_marks, after_children, _after_roots = after
-    if _shape(before, before_key) == _shape(after, after_key):
-        _transplant(before, after, before_key, after_key, found)
-        return
-    kids_before = before_children.get(before_key, [])
-    kids_after = after_children.get(after_key, [])
-    if not kids_before and not kids_after:
-        # A HOLE FILLED is the same node with new content. The `$a` in
-        # (fact $a) and the 3 that lands in it are one node, which is what
-        # makes the value arrive in the slot that was waiting rather than
-        # replace it, and it is why this is decided before the contraction
-        # search: a leaf did not contract to anything, it took a value.
-        found[after_key] = before_key
-        return
-    # A CONTRACTION is looked for BEFORE a head rewrite, because an exact
-    # match with a descendant is the stronger evidence: it says this whole
-    # subtree stood here a moment ago, where same-role-and-arity only says
-    # two nodes look alike. `(if False (+ nevercalled 42) (if (== 2 0) X
-    # finish))` selecting its else arm is both -- the two `if`s share a role
-    # and an arity -- and reading it as a head rewrite paired `False` with
-    # `==`, the `+` subtree with `f2` and the whole surviving `if` with
-    # `finish`, so the discarded arm flew across the picture onto the arm that
-    # survived and the edges between them stretched over everything in the way
-    # [reported 2026-09-03, ch05/06-specializecyclic.metta].
-    wanted = _shape(after, after_key)
-    inside = _descendants(before, before_key)
-    contracted = next(
-        (
-            candidate
-            for candidate in inside[1:]
-            if _shape(before, candidate) == wanted
-        ),
-        None,
-    )
-    if contracted is not None:
-        _transplant(before, after, contracted, after_key, found)
-        # What a contraction throws away is everything between the redex and
-        # the part of it that survived: `if`, its condition and its unused arm.
-        # They fade where they stand while the part that survived splits off
-        # and moves, which is the child coming OUT of the parent rather than
-        # the parent eating it.
-        return
-    same_role = before_marks[before_key][1] == after_marks[after_key][1]
-    if kids_before and same_role and len(kids_before) == len(kids_after):
-        # SAME ROLE AND SAME ARITY is the same node with its head rewritten,
-        # so the arguments underneath it are paired rather than thrown away:
-        # (f a b) -> (g a b) changes one glyph and keeps `a` and `b`. Only the
-        # head's text may differ here; a change of role is a change of what
-        # the node IS and falls through to the search below.
-        found[after_key] = before_key
-        for before_child, after_child in zip(kids_before, kids_after):
-            _pair(before, after, before_child, after_child, found, emerged)
-        return
-    # Nothing of this subtree survived. This is the whole of a rewrite span
-    # at one place: what stood here is L \\ K and goes, what stands here now is
-    # R \\ K and arrives, and the two are glued at this position. So the redex
-    # collapses into the term that replaced it AND that term is produced from
-    # where the redex was, rather than fading up already in place.
-    emerged.update({key: before_key for key in _descendants(after, after_key)})
-
-
-def _transplant(
-    before: Tree,
-    after: Tree,
-    before_key: str,
-    after_key: str,
-    found: dict[str, str],
-) -> None:
-    """Carry a whole surviving subtree's keys over, one node for one node.
-
-    Depth as DATA, for the reason `_shape` is: the tree is as deep as the term.
-    """
-    _before_marks, before_children, _br = before
-    _after_marks, after_children, _ar = after
-    pending = [(before_key, after_key)]
-    while pending:
-        before_at, after_at = pending.pop()
-        found[after_at] = before_at
-        pending.extend(
-            zip(
-                before_children.get(before_at, ()),
-                after_children.get(after_at, ()),
-            )
-        )
 
 
 def _at_position(
@@ -2715,8 +2571,8 @@ def _carry_values(
             # by two nodes at once, which would make one node the predecessor
             # of two and morph it into both.
             continue
-        _transplant(before, after, before_key, after_key, found)
-        for key in _descendants(after, after_key):
+        transplant(before, after, before_key, after_key, found)
+        for key in descendants(after, after_key):
             emerged.pop(key, None)
 
 
@@ -2784,7 +2640,7 @@ def _rekey(
                     continue
                 attempt_found: dict[str, str] = {}
                 attempt_emerged: dict[str, str] = {}
-                _pair(
+                pair(
                     previous,
                     current,
                     before_root,

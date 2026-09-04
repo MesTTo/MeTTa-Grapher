@@ -7,6 +7,23 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A block keeps one identity across a rewrite that renumbers it. A block was
+  named by its position, so `(if False A (if (== 2 0) B finish))` selecting its
+  else arm moved the surviving arm from `[c0,3]` to `[c0]` and made every block
+  under it a different block: the whole subtree cross-faded although nothing
+  had touched it. Two turns are now aligned by the same reader the graph lane
+  uses, so what survived a step is the same answer in both lanes. Over 40
+  corpus programs, 19.3% of transitions renumber blocks, and 696 primitives
+  that used to cross-fade now morph, up to 50 in one frame.
+
+- A slot keeps the container the term in it had. `(if (== 2 0) ...)` reducing
+  its condition drew `if False` with nothing round the `False`, so the outline
+  saying where the condition was disappeared the moment it held an answer, and
+  a whole call reducing to `finish` left `finish` as bare text on the canvas.
+  The container belongs to the position rather than to the term, so it stays
+  and the contents change inside it: the outline morphs, `< 2 0` fades out and
+  `False` fades in. An argument that was never anything but an atom stays bare.
+
 - A node the rewrite consumed now travels into the point where it was consumed,
   instead of fading where it stands. `(+ 40 2)` -> `42` draws `40` and `2`
   closing 93 units onto the node `42` is produced from, so the step reads as

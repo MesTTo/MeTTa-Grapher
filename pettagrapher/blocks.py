@@ -36,6 +36,7 @@ from typing import Any, Literal
 
 from metta import Atom, Expression, Variable
 
+from .align import Tree, pair
 from .color import atom_role, display_glyph
 from .field import (
     FORM_GAP,
@@ -157,6 +158,17 @@ class BlockBox:
     #: them -- so the corner radius and the type size are the only two things a
     #: scaled tree still has to be told.
     scale: float = 1.0
+    #: Who this block IS, as opposed to where it sits. A path is a position and
+    #: a position is not an identity: removing a wrapper renumbers everything
+    #: under it, and a transition keyed on the path then cross-fades a subtree
+    #: nothing touched. Empty outside a staged run, where there is no turn
+    #: before this one for anything to have survived from.
+    identity: str = ""
+    #: Whether this block keeps a container it is not itself an expression for.
+    #: A slot that held a term keeps the container that term had once it
+    #: reduces to a value, so `(if (== 2 0) ...)` becomes `(if (False) ...)`
+    #: rather than losing the outline that said where the condition was.
+    contained: bool = False
 
 
 @dataclass
@@ -178,6 +190,10 @@ class Primitive:
     w: float = 0
     h: float = 0
     data_path: str | None = None
+    #: The identity of the block this came from, which is what a transition
+    #: pairs on. `key` stays the structural path because hit-testing, selection
+    #: and the substitution lane all read a position back out of it.
+    identity: str = ""
 
 
 def settings(palette: str = "site") -> BlockSettings:
@@ -245,6 +261,7 @@ def _alone(
     path: tuple[int | str, ...],
     is_head: bool,
     s: BlockSettings,
+    contained: bool = False,
 ) -> BlockBox | None:
     """One atom that needs no child built first, or None if it has children.
 
@@ -272,17 +289,23 @@ def _alone(
         source = str(atom)
         text = shorten(display_glyph(source))
         role = atom_role(atom)
+        # A value standing where a term stood keeps that term's container, so
+        # it is drawn with the room a container needs rather than flush.
+        fill, outline = _block_colors(depth, s) if contained else ("", "")
         return BlockBox(
             "atom",
             path,
             0,
             0,
-            text_units(text) * unit,
+            text_units(text) * unit + (unit if contained else 0),
             s.unit_height,
             depth,
             text=text,
             color=_glyph_color(atom, is_head, s),
             role=role,
+            fill=fill,
+            outline=outline,
+            contained=contained,
         )
     items = atom.children
     fill, outline = _block_colors(depth, s)
@@ -381,12 +404,150 @@ def _assembled(
 
 
 
+def _mark(atom: Atom) -> tuple[str, str]:
+    """What a node IS, for two turns to be compared by.
+
+    The same pair the graph lane aligns on: what it says and what kind of
+    thing it is, so the symbol `"42"` and the number 42 are not read as one
+    node surviving into the other.
+    """
+    if isinstance(atom, Variable):
+        return str(atom), "hole"
+    if isinstance(atom, Expression):
+        return "", "expr"
+    return str(atom), "atom"
+
+
+def _term_tree(
+    turn: Sequence[tuple[str, Atom]],
+) -> tuple[Tree, dict[str, tuple[int | str, ...]]]:
+    """One turn's forms as the tree `align.pair` compares two of, and where
+    each of its nodes sits.
+
+    Keyed by structural path, which is what names a node WITHIN one turn. The
+    identity that survives BETWEEN turns is what `_identities` builds by
+    aligning consecutive trees; this is only the input to that. The paths come
+    back with it because a key is not parsed to recover one -- reading a
+    position back out of a name is what `_structural_path` does for the
+    renderer, and it does not answer for this spelling.
+
+    Depth as DATA, because a term is as deep as a program makes it and a peano
+    example builds 2,500 nested `S`.
+    """
+    marks: dict[str, tuple[str, str]] = {}
+    children: dict[str, list[str]] = {}
+    roots: list[str] = []
+    paths: dict[str, tuple[int | str, ...]] = {}
+    for cell, atom in turn:
+        roots.append(_path_key((cell,)))
+        stack: list[tuple[tuple[int | str, ...], Atom]] = [((cell,), atom)]
+        while stack:
+            path, node = stack.pop()
+            key = _path_key(path)
+            items = list(node.children) if isinstance(node, Expression) else []
+            marks[key] = _mark(node)
+            paths[key] = path
+            children[key] = [_path_key((*path, index)) for index in range(len(items))]
+            stack.extend(((*path, index), item) for index, item in enumerate(items))
+    return (marks, children, roots), paths
+
+
+def _identities(
+    turns: Sequence[Sequence[tuple[str, Atom]]],
+) -> tuple[list[dict[str, str]], frozenset[str]]:
+    """Name every block by something that survives a rewrite, and say which
+    of those names ever stood for a term.
+
+    A block was named by its POSITION. Removing a wrapper renumbers everything
+    under it, so `(if False A (if (== 2 0) B finish))` selecting its else arm
+    made every block of the surviving arm a different block, and the
+    transition cross-faded a subtree that nothing had touched
+    [reported 2026-09-04, ch05/06-specializecyclic.metta]. Two turns are
+    aligned by the same reader the graph lane uses, so the two lanes cannot
+    disagree about what survived a step.
+
+    The second answer is which SLOTS ever held an expression, which is what
+    lets one keep its container once the term in it reduces to a value. A slot
+    is where a term sits rather than what sits there -- the identity of the
+    block above it and which argument of that block it is -- because the
+    container belongs to the position: `(if (== 2 0) ...)` becoming
+    `(if (False) ...)` keeps the outline that said where the condition was,
+    and it is the same slot although `False` is a different node from
+    `(== 2 0)`. A form's own slot is its cell, so a whole call reducing to
+    `finish` still leaves `finish` in the container the call had.
+    """
+    walked = [_term_tree(turn) for turn in turns]
+    trees = [tree for tree, _paths in walked]
+    assigned: list[dict[str, str]] = []
+    held: set[str] = set()
+    carried: dict[str, str] = {}
+    minted = 0
+    for index, tree in enumerate(trees):
+        marks, _children, roots = tree
+        if index == 0:
+            names = {key: key for key in marks}
+        else:
+            before = trees[index - 1]
+            found: dict[str, str] = {}
+            for root in roots:
+                # Only within one cell. Two forms are independent, and pairing
+                # across them lets one form's body claim another's identities.
+                if root not in before[0]:
+                    continue
+                emerged: dict[str, str] = {}
+                pair(before, tree, root, root, found, emerged)
+            # What the alignment claimed, first and for every node, so what is
+            # left cannot take a name one of them is owed.
+            names = {}
+            spoken_for: set[str] = set()
+            for key in marks:
+                came_from = found.get(key)
+                inherited = carried.get(came_from) if came_from is not None else None
+                if inherited is not None and inherited not in spoken_for:
+                    spoken_for.add(inherited)
+                    names[key] = inherited
+            # A node the alignment did not reach keeps its own position, which
+            # is what naming every block by its path used to do and is right
+            # wherever nothing was renumbered. Minting instead lost pairs that
+            # positional naming had: an arity change makes `pair` call a whole
+            # subtree new, and its unchanged arguments then cross-faded.
+            for key in marks:
+                if key in names:
+                    continue
+                free = key
+                while free in spoken_for:
+                    minted += 1
+                    free = f"b{minted}"
+                spoken_for.add(free)
+                names[key] = free
+        assigned.append(names)
+        carried = names
+        paths = walked[index][1]
+        for key, mark in marks.items():
+            if mark[1] != "expr":
+                continue
+            path = paths[key]
+            held.add(
+                str(path[0])
+                if len(path) <= 1
+                else slot_key(names[_path_key(path[:-1])], path[-1])
+            )
+    return assigned, frozenset(held)
+
+
+def slot_key(parent: str, index: int | str) -> str:
+    """Name the position a block sits in: whose child it is, and which one."""
+    return f"{parent} {index}"
+
+
 def _build(
     atom: Atom,
     depth: int,
     path: tuple[int | str, ...],
     is_head: bool,
     s: BlockSettings,
+    names: Mapping[str, str] | None = None,
+    held: frozenset[str] = frozenset(),
 ) -> BlockBox:
     """One atom as a block, and everything under it, depth as DATA.
 
@@ -399,11 +560,23 @@ def _build(
     stack: list[tuple[Atom, int, tuple[int | str, ...], bool, bool]] = [
         (atom, depth, path, is_head, False)
     ]
+    def named(where: tuple[int | str, ...]) -> str:
+        key = _path_key(where)
+        return key if names is None else names.get(key, key)
+
+    def slot(where: tuple[int | str, ...]) -> str:
+        """The position this block sits in, which is what a container belongs
+        to. A form's own position is its cell."""
+        if len(where) <= 1:
+            return str(where[0]) if where else ""
+        return slot_key(named(where[:-1]), where[-1])
+
     while stack:
         current, at, where, heading, expanded = stack.pop()
         if not expanded:
-            leaf = _alone(current, at, where, heading, s)
+            leaf = _alone(current, at, where, heading, s, slot(where) in held)
             if leaf is not None:
+                leaf.identity = named(where)
                 built[where] = leaf
                 continue
             items = current.children
@@ -420,13 +593,15 @@ def _build(
                 for index, child in reversed(tuple(enumerate(items)))
             )
             continue
-        built[where] = _assembled(
+        assembled = _assembled(
             current,
             at,
             where,
             [built[(*where, index)] for index in range(len(current.children))],
             s,
         )
+        assembled.identity = named(where)
+        built[where] = assembled
     return built[path]
 
 
@@ -654,12 +829,18 @@ def stage_program(
     # area, because a row has to hold the widest AND the tallest the cell ever
     # is; reserving the biggest single frame lets a wider-but-shorter frame
     # hang out of the row.
+    # What survives each step, decided once for the whole run and used by both
+    # passes below, so the size a cell reserves is the size the cell is drawn
+    # at: a slot that keeps a container is wider than the bare value in it, and
+    # measuring without that reserved a row the drawing then overran.
+    names, held = _identities(turns)
+
     reserved: dict[str, tuple[float, float]] = {}
     first_seen: dict[str, int] = {}
-    for turn in turns:
+    for index, turn in enumerate(turns):
         for cell, atom in turn:
             first_seen.setdefault(cell, len(first_seen))
-            box = _build(atom, 0, (cell,), False, s)
+            box = _build(atom, 0, (cell,), False, s, names[index], held)
             was = reserved.get(cell)
             reserved[cell] = (
                 (box.w, box.h)
@@ -801,11 +982,11 @@ def stage_program(
     drawn = _resized(s, scale)
 
     staged: list[StagedFrame] = []
-    for turn, mapping in zip(turns, places, strict=True):
+    for index, (turn, mapping) in enumerate(zip(turns, places, strict=True)):
         shown = sorted(turn, key=lambda item: _slot_order(item[0], first_seen))
         boxes: list[BlockBox] = []
         for cell, atom in shown:
-            box = _build(atom, 0, (cell,), False, drawn)
+            box = _build(atom, 0, (cell,), False, drawn, names[index], held)
             _at_scale(box, scale)
             _place(
                 box,
@@ -1085,13 +1266,43 @@ def _unescaped(part: str) -> str:
     return part.replace("%2C", ",").replace("%25", "%")
 
 
+def box_marks(boxes: Sequence[BlockBox]) -> tuple[dict[str, str], list[str]]:
+    """What this turn decided that a renderer building its own boxes cannot.
+
+    Which block is which across a rewrite, and which slots keep a container,
+    are both read from the whole run; a renderer holding one turn's terms can
+    see neither. Only the DIFFERENCES travel: a block whose identity is its own
+    path says nothing, which is every block of every turn that did not change
+    shape.
+    """
+    names: dict[str, str] = {}
+    contained: list[str] = []
+    stack = list(boxes)
+    while stack:
+        box = stack.pop()
+        key = _path_key(box.path)
+        if box.identity and box.identity != key:
+            names[key] = box.identity
+        if box.contained:
+            contained.append(key)
+        stack.extend(box.children)
+    return names, sorted(contained)
+
+
 def boxes_to_primitives(
     boxes: list[BlockBox], s: BlockSettings = SITE_SETTINGS
 ) -> list[Primitive]:
     primitives: list[Primitive] = []
 
     def draw(box: BlockBox) -> None:
-        key = _path_key(box.path)
+        # WHERE it sits names the primitive, because hit-testing, selection and
+        # the substitution lane all read a structural path back out of that
+        # name. WHO it is rides alongside on `identity`, for the transition,
+        # which has to find the same block in the turn before even when a
+        # rewrite renumbered its path.
+        where = _path_key(box.path)
+        key = where
+        identity = box.identity or where
         radius = s.radius * box.scale
         font = s.font_size * box.scale
         if box.kind == "expr":
@@ -1109,7 +1320,8 @@ def boxes_to_primitives(
                     ty=box.y,
                     fill=box.fill,
                     stroke=box.outline,
-                    data_path=key,
+                    data_path=where,
+                    identity=identity,
                 )
             )
             if not box.children:
@@ -1122,6 +1334,7 @@ def boxes_to_primitives(
                         text="()",
                         fill=s.identifier_color,
                         size=font,
+                        identity=identity,
                     )
                 )
             for child in box.children:
@@ -1139,7 +1352,8 @@ def boxes_to_primitives(
                     ty=y,
                     fill=s.hole_fill,
                     stroke="none",
-                    data_path=key,
+                    data_path=where,
+                    identity=identity,
                 )
             )
             primitives.append(
@@ -1152,12 +1366,31 @@ def boxes_to_primitives(
                     fill=s.hole_text,
                     size=font,
                     weight=True,
+                    identity=identity,
                 )
             )
             return
+        if box.contained:
+            # The container the term that stood here had, kept so the slot
+            # does not lose its outline the moment it holds a value. Drawn
+            # before the hit rect and the glyph, so it backs them.
+            primitives.append(
+                Primitive(
+                    "path",
+                    f"b:{key}",
+                    path=rounded_rect_path(box.w, box.h, radius),
+                    tx=box.x,
+                    ty=box.y,
+                    fill=box.fill,
+                    stroke=box.outline,
+                    data_path=where,
+                    identity=identity,
+                )
+            )
         primitives.append(
             Primitive(
-                "hit", f"r:{key}", x=box.x, y=box.y, w=box.w, h=box.h, data_path=key
+                "hit", f"r:{key}", x=box.x, y=box.y, w=box.w, h=box.h, data_path=where,
+                identity=identity
             )
         )
         primitives.append(
@@ -1169,6 +1402,7 @@ def boxes_to_primitives(
                 text=box.text,
                 fill=box.color,
                 size=font,
+                identity=identity,
             )
         )
 

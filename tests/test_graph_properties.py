@@ -235,7 +235,8 @@ def test_a_branch_selection_keeps_the_arm_it_selected(metta):
     the arm after it. Everything then flew across the picture onto something
     it had nothing to do with, dragging its edges over what was in between.
     """
-    from pettagrapher.anim import _pair, _tree
+    from pettagrapher.align import pair
+    from pettagrapher.anim import _tree
 
     before = _tree(
         {
@@ -267,7 +268,7 @@ def test_a_branch_selection_keeps_the_arm_it_selected(metta):
     )
     found: dict[str, str] = {}
     emerged: dict[str, str] = {}
-    _pair(before, after, "r", "n", found, emerged)
+    pair(before, after, "r", "n", found, emerged)
 
     assert found == {"n": "e", "n0": "e0", "n1": "e1", "n2": "e2"}
     assert emerged == {}

@@ -1016,7 +1016,7 @@ function layoutBlockRow(boxes, start, unit) {
   for (const box of boxes) { box.x = x; box.y = 0; right = x + box.w; height = Math.max(height, box.h); x = right + unit; }
   return { right, height };
 }
-function buildBlock(atom, depth, path, head, settings) {
+function buildBlock(atom, depth, path, head, settings, marks) {
   const unit = settings.unit;
   if (atom.kind === "atom" && atom.text.startsWith("$")) {
     // Cut to the same limit as a graph node and measured in the same UTF-16
@@ -1028,8 +1028,14 @@ function buildBlock(atom, depth, path, head, settings) {
   }
   if (atom.kind === "atom") {
     const text = shorten(GLYPHS[atom.text] || atom.text);
-    return { kind: "atom", path, x: 0, y: 0, w: textUnits(text) * unit, h: settings.row,
-      depth, text, role: blockRole(atom), color: blockGlyphColor(atom, head, settings) };
+    // A value standing where a term stood keeps that term's container, and is
+    // drawn with the room a container needs rather than flush. Which slots
+    // those are is read from the whole run, so it travels with the placement.
+    const contained = marks !== null && marks !== undefined && marks.contained.has(blockKey(path));
+    const fill = contained ? (depth % 2 === 0 ? settings.block : settings.bkg) : "";
+    return { kind: "atom", path, x: 0, y: 0, w: textUnits(text) * unit + (contained ? unit : 0),
+      h: settings.row, depth, text, role: blockRole(atom), color: blockGlyphColor(atom, head, settings),
+      contained, fill, outline: contained ? settings.outline : "" };
   }
   const items = atom.children;
   const fill = depth % 2 === 0 ? settings.block : settings.bkg;
@@ -1038,7 +1044,7 @@ function buildBlock(atom, depth, path, head, settings) {
     right: [{ x: 3 * unit, h: settings.row }], left: [{ x: 0, h: settings.row }] };
   const headed = items.length >= 2 && headsExpression(items[0]);
   const children = items.map((child, index) => buildBlock(child, headed && index === 0 ? depth : depth + 1,
-    [...path, index], headed && index === 0, settings));
+    [...path, index], headed && index === 0, settings, marks));
   const cls = headed && children.length >= 2 ? blockClass(items[0].text, unit) : null;
   const stacks = cls !== null && children.reduce((sum, child) => sum + child.w, 0) / unit >= settings.cutoff
     && children.length > cls.count;
@@ -1060,7 +1066,7 @@ function buildBlock(atom, depth, path, head, settings) {
     depth, orient: "v", fill, outline: settings.outline, exception: cls.exception, children, right, left };
 }
 function placeBlock(box, ox, oy) { box.x += ox; box.y += oy; if (box.kind === "expr") for (const child of box.children) placeBlock(child, box.x, box.y); }
-function placeBlocks(atoms, settings, spots = null) {
+function placeBlocks(atoms, settings, spots = null, marks = null) {
   // Given a placement, the layout is Python's: each form is named by the
   // program slot it came from and sits where `blocks.stage_program` put it,
   // for the whole run. Without one -- the live editor, which has no run to
@@ -1070,7 +1076,7 @@ function placeBlocks(atoms, settings, spots = null) {
       throw new Error(`reduction placed ${spots.length} forms where ${atoms.length} are on screen`);
     }
     return atoms.map((atom, index) => {
-      const box = buildBlock(atom, 0, [spots[index].cell], false, settings);
+      const box = buildBlock(atom, 0, [spots[index].cell], false, settings, marks);
       placeBlock(box, spots[index].x, spots[index].y);
       return box;
     });
@@ -1129,17 +1135,23 @@ function blockPathParts(key){
   const body=key.startsWith("[")&&key.endsWith("]")?key.slice(1,-1):key;
   return body===""?[]:body.split(",").map(blockUnescape);
 }
-function blockPrimitives(boxes, settings, selectedPath) {
+function blockPrimitives(boxes, settings, selectedPath, marks) {
   const output=[];
-  const draw=(box)=>{const path=blockKey(box.path);
-    if(box.kind==="expr"){output.push({t:"path",key:`b:${path}`,d:box.orient==="h"?blockRectPath(box.w,box.h,settings.radius):blockBackingPath(box,settings.radius),tx:box.x,ty:box.y,fill:box.fill,stroke:box.outline,op:1,dataPath:path});
-      if(box.children.length===0)output.push({t:"text",key:`t:${path}`,x:box.x+box.w/2,y:box.y+box.h/2,text:"()",fill:settings.identifier,size:settings.font,weight:false,op:1});
+  // WHERE it sits names the primitive, because hit-testing, selection and the
+  // substitution lane all read a position back out of that name. WHO it is
+  // rides alongside for the transition, which has to find the same block in the
+  // turn before even when a rewrite renumbered its path.
+  const who=(path)=>marks?.identities?.[path]??path;
+  const draw=(box)=>{const path=blockKey(box.path);const identity=who(path);
+    if(box.kind==="expr"){output.push({t:"path",key:`b:${path}`,identity,d:box.orient==="h"?blockRectPath(box.w,box.h,settings.radius):blockBackingPath(box,settings.radius),tx:box.x,ty:box.y,fill:box.fill,stroke:box.outline,op:1,dataPath:path});
+      if(box.children.length===0)output.push({t:"text",key:`t:${path}`,identity,x:box.x+box.w/2,y:box.y+box.h/2,text:"()",fill:settings.identifier,size:settings.font,weight:false,op:1});
       for(const child of box.children)draw(child);return;}
     if(box.kind==="hole"){const height=settings.font+6*settings.scale,y=box.y+(box.h-height)/2;
-      output.push({t:"path",key:`b:${path}`,d:blockRectPath(box.w,height,height/2),tx:box.x,ty:y,fill:settings.hole,stroke:"none",op:1,dataPath:path});
-      output.push({t:"text",key:`t:${path}`,x:box.x+box.w/2,y:box.y+box.h/2,text:box.text,fill:settings.holeText,size:settings.font,weight:true,op:1});return;}
-    output.push({t:"hit",key:`r:${path}`,x:box.x,y:box.y,w:box.w,h:box.h,dataPath:path});
-    output.push({t:"text",key:`t:${path}`,x:box.x+box.w/2,y:box.y+box.h/2,text:box.text,fill:box.color,size:settings.font,weight:false,op:1});};
+      output.push({t:"path",key:`b:${path}`,identity,d:blockRectPath(box.w,height,height/2),tx:box.x,ty:y,fill:settings.hole,stroke:"none",op:1,dataPath:path});
+      output.push({t:"text",key:`t:${path}`,identity,x:box.x+box.w/2,y:box.y+box.h/2,text:box.text,fill:settings.holeText,size:settings.font,weight:true,op:1});return;}
+    if(box.contained)output.push({t:"path",key:`b:${path}`,identity,d:blockRectPath(box.w,box.h,settings.radius),tx:box.x,ty:box.y,fill:box.fill,stroke:box.outline,op:1,dataPath:path});
+    output.push({t:"hit",key:`r:${path}`,identity,x:box.x,y:box.y,w:box.w,h:box.h,dataPath:path});
+    output.push({t:"text",key:`t:${path}`,identity,x:box.x+box.w/2,y:box.y+box.h/2,text:box.text,fill:box.color,size:settings.font,weight:false,op:1});};
   for(const box of boxes)draw(box);
   if(selectedPath!==null){const stack=[...boxes];let selected=null;while(stack.length){const box=stack.pop();if(blockKey(box.path)===selectedPath){selected=box;break;}if(box.kind==="expr")stack.push(...box.children);}
     if(selected!==null){const d=selected.kind==="expr"?(selected.orient==="h"?blockRectPath(selected.w,selected.h,settings.radius):blockBackingPath(selected,settings.radius)):blockRectPath(selected.w,selected.h,selected.kind==="hole"?settings.radiusAdj:settings.radius);
@@ -1191,14 +1203,19 @@ function blockMorph(before,item,amount){
   return item;
 }
 function interpolateBlocks(previous,next,amount){
-  const previousMap=new Map(previous.map((item)=>[item.key,item]));
-  const nextKeys=new Set(next.map((item)=>item.key));
+  // Paired on WHO a block is, not where it sits. A path is a position, and
+  // removing a wrapper renumbers everything under it: keyed on the path, a
+  // subtree that a rewrite did not touch was a set of different blocks and the
+  // whole of it cross-faded [reported 2026-09-04].
+  const nameOf=(item)=>`${item.t}:${item.identity??item.key}`;
+  const previousMap=new Map(previous.map((item)=>[nameOf(item),item]));
+  const nextKeys=new Set(next.map(nameOf));
   const push=(map,key,value)=>map.set(key,[...(map.get(key)||[]),value]);
   const exiting=new Map(),entering=new Map();
   for(const item of previous)
-    if(item.t==="text"&&!item.weight&&!nextKeys.has(item.key))push(exiting,item.text,item);
+    if(item.t==="text"&&!item.weight&&!nextKeys.has(nameOf(item)))push(exiting,item.text,item);
   for(const item of next)
-    if(item.t==="text"&&!item.weight&&!previousMap.has(item.key))push(entering,item.text,item);
+    if(item.t==="text"&&!item.weight&&!previousMap.has(nameOf(item)))push(entering,item.text,item);
   // A glyph that persists but moved glides from where it was, matched only
   // when its text is unique on both sides so there is no question which went
   // where.
@@ -1206,20 +1223,20 @@ function interpolateBlocks(previous,next,amount){
   for(const[text,arrivals]of entering){
     const departures=exiting.get(text);
     if(arrivals.length===1&&departures!==undefined&&departures.length===1){
-      glide.set(arrivals[0].key,departures[0]);glided.add(departures[0].key);
+      glide.set(nameOf(arrivals[0]),departures[0]);glided.add(nameOf(departures[0]));
     }
   }
   const output=[];
   for(const item of next){
     if(item.t==="hit")continue;
-    const before=previousMap.get(item.key)??glide.get(item.key);
+    const before=previousMap.get(nameOf(item))??glide.get(nameOf(item));
     if(before===undefined)output.push(blockFaded(item,amount));
     else if(blockMorphable(before,item))output.push(blockMorph(before,item,amount));
     else{output.push(blockFaded(item,amount));
       output.push(blockFaded({...before,key:`${before.key}:x`},1-amount));}
   }
   for(const item of previous)
-    if(item.t!=="hit"&&!nextKeys.has(item.key)&&!glided.has(item.key))
+    if(item.t!=="hit"&&!nextKeys.has(nameOf(item))&&!glided.has(nameOf(item)))
       output.push(blockFaded(item,1-amount));
   return output;
 }
@@ -1433,8 +1450,9 @@ function blockPlacement(index) {
 function renderBlocks(animate=false) {
   const placement=state.trace===null?null:blockPlacement(state.trace.index);
   const settings=blockSettings(placement?.scale??1);
-  const boxes=placeBlocks(graphAtoms(activeGraph()),settings,placement?.spots??null);
-  const next=blockPrimitives(boxes,settings,state.trace===null?state.blockPath:null);
+  const marks=placement===null?null:{identities:placement.identities??{},contained:new Set(placement.contained??[])};
+  const boxes=placeBlocks(graphAtoms(activeGraph()),settings,placement?.spots??null,marks);
+  const next=blockPrimitives(boxes,settings,state.trace===null?state.blockPath:null,marks);
   const nextRect=placement===null?blockViewRect(boxes,settings):{
     x:placement.view.x,y:placement.view.y,w:placement.view.width,h:placement.view.height};
   const nextRegions=placement?.regions??[];

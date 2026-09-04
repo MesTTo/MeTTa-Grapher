@@ -502,3 +502,107 @@ def test_a_turn_is_framed_on_what_it_holds():
         for box in frame.boxes:
             assert view["x"] - 1e-6 <= box.x
             assert box.x + box.w <= view["x"] + view["width"] + 1e-6
+
+
+def _turns(sources: list[str]) -> list[list[tuple[str, object]]]:
+    """One cell holding one term per turn, which is what a call reducing is."""
+    def one(source: str):
+        read = parse(source)
+        return read[0] if isinstance(read, list) else read
+
+    return [[("c0", one(source))] for source in sources]
+
+
+REDUCING_IF = [
+    "(if (< 2 0) (+ nevercalled 42) (if (== 2 0) (f2 + (- 2 1)) finish))",
+    "(if False (+ nevercalled 42) (if (== 2 0) (f2 + (- 2 1)) finish))",
+    "(if (== 2 0) (f2 + (- 2 1)) finish)",
+    "finish",
+]
+
+
+def test_a_block_keeps_one_identity_across_a_rewrite_that_renumbers_it():
+    """Removing a wrapper must not make its contents different blocks.
+
+    `(if False A (if (== 2 0) B finish))` selecting its else arm moves the
+    surviving `if` from path `[c0,3]` to `[c0]` and everything under it with
+    it. Keyed on the path, none of that subtree paired with the turn before
+    and the whole of it cross-faded although nothing had touched it
+    [reported 2026-09-04, ch05/06-specializecyclic.metta].
+    """
+    from pettagrapher.blocks import _identities
+
+    names, _held = _identities(_turns(REDUCING_IF))
+
+    # The arm that survived carries its own name to the root it now occupies.
+    assert names[2]["[c0]"] == names[1]["[c0,3]"]
+    # And so does everything under it, one for one.
+    for path in ("[c0,0]", "[c0,1]", "[c0,2]", "[c0,3]"):
+        assert names[2][path] == names[1][f"[c0,3,{path[4:]}"], path
+    # The condition slot keeps its name through being rewritten, which is what
+    # lets its container stay put while its contents change inside it: the
+    # outline morphs, `< 2 0` fades out and `False` fades in, rather than the
+    # whole condition being replaced by a bare word.
+    assert names[1]["[c0,1]"] == names[0]["[c0,1]"]
+    # Its CONTENTS do not survive, because they are not what stands there now.
+    assert "[c0,1,0]" in names[0] and "[c0,1,0]" not in names[1]
+
+
+def test_a_slot_keeps_the_container_the_term_in_it_had():
+    """A value standing where a term stood is still in that term's container.
+
+    `(if (== 2 0) ...)` reducing its condition leaves `if False` with nothing
+    drawn round the `False`, so the outline that said where the condition was
+    disappears the moment it holds an answer; and a whole call reducing to
+    `finish` left `finish` as bare text on the canvas
+    [reported 2026-09-04].
+    """
+    from pettagrapher.blocks import SITE_SETTINGS, _build, _identities
+
+    turns = _turns(REDUCING_IF)
+    names, held = _identities(turns)
+
+    def built(index: int):
+        return _build(turns[index][0][1], 0, ("c0",), False, SITE_SETTINGS, names[index], held)
+
+    # The condition slot held `(< 2 0)`, so `False` standing in it keeps that
+    # container.
+    condition = built(1).children[1]
+    assert condition.text == "False"
+    assert condition.contained
+    assert condition.fill and condition.outline
+
+    # The form's own slot held a call, so the answer keeps the call's container.
+    answer = built(3)
+    assert answer.text == "finish"
+    assert answer.contained
+
+    # An argument that was never anything but an atom stays bare, which is what
+    # keeps every other block looking as it did.
+    bare = [child.text for child in built(1).children[2].children if not child.contained]
+    assert bare == ["+", "nevercalled", "42"]
+
+
+def test_a_kept_container_is_drawn_and_carries_its_identity():
+    """The container reaches the canvas, and the transition can find it."""
+    from pettagrapher.blocks import (
+        SITE_SETTINGS,
+        _build,
+        _identities,
+        box_marks,
+        boxes_to_primitives,
+    )
+
+    turns = _turns(REDUCING_IF)
+    names, held = _identities(turns)
+    box = _build(turns[3][0][1], 0, ("c0",), False, SITE_SETTINGS, names[3], held)
+
+    primitives = boxes_to_primitives([box], SITE_SETTINGS)
+    outlines = [item for item in primitives if item.kind == "path"]
+    assert len(outlines) == 1, "the lone answer should be drawn in a container"
+    assert outlines[0].identity == box.identity
+
+    # And what a renderer building its own boxes needs to draw the same thing.
+    marks, contained = box_marks([box])
+    assert contained == ["[c0]"]
+    assert marks["[c0]"] == box.identity
