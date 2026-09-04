@@ -667,6 +667,36 @@ and putting them back instead of opening a transaction.
 
 ---
 
+## 20. A trace stopped by the INFERENCE limit discards its events again
+
+**Severity: high, and it is a regression against the released 0.7.1.**
+
+0.7.0 made a trace that reaches its EVENT bound answer the prefix it recorded
+rather than raise. A trace stopped by an inference limit answered its prefix
+too, on the release. On the checkout's tip as of 2026-09-04 it raises and the
+events go.
+
+Measured with `examples/ch07-control-flow/07-05-recursion/06-peano.metta`'s own
+head, `(length (collapse (demo-peano 300)))`, at `max_events=10_000`:
+
+| engine | no limit | under `limits(inferences=2_000_000)` |
+| --- | --- | --- |
+| `v0.7.1` (98f67c55) | 1.9s, 10,000 events, `truncated=True` | 1.9s, **7,972 events, `truncated=True`** |
+| tip (cd2fbb82 + uncommitted) | 2.1s, 10,000 events, `truncated=True` | 0.5s, **`InferenceLimitError`** |
+
+Reproduction: `ai-tmp/probe_peano_trace.py`, which takes the engine to use in
+`PG_PETTA`.
+
+The event bound is unaffected on both -- a plain `max_events=10` truncates to
+10 events either way -- so it is the inference path alone.
+
+What it costs a consumer: pettagrapher draws that program with 302 frames on
+the release and 4 on the tip, because 298 of them come from the trace. The
+whole shape 0.7.0 removed for the event bound, paying for a bound and being
+told nothing, is back on the other one.
+
+---
+
 ## What worked well, for contrast
 
 These are worth recording because I checked them specifically and they held:
