@@ -5,6 +5,15 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- The pymetta floor is 0.7.2, not 0.7.0. `analysis.generated` keeps the
+  engine's own equations out of the picture by asking `(origin-of <name>)`,
+  which only began answering `(specialization ...)` in 0.7.2; on 0.7.0 or
+  0.7.1 it can answer nothing but "none", and 40 of `15-roman.metta`'s 85
+  atoms would be drawn as though the program had written them, without saying
+  so.
+
 ### Fixed
 
 - A form is drawn where it was, when the rewrite did not move it. Every frame
