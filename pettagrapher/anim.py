@@ -1700,6 +1700,39 @@ LIBRARY_SPACE = "&metta"
 FIELD_SPACES = 4
 
 
+def _defined_heads(space: Space, names: Sequence[str]) -> set[str]:
+    """Every name these spaces DEFINE, which is what can have been generated.
+
+    A generated equation is stored like any other, so the candidates are the
+    heads of the equations and declarations a space holds; nothing else can be
+    a specialization.
+    """
+    heads: set[str] = set()
+    for name in names:
+        try:
+            atoms = _held(space.metta.space(name))
+        except (MettaError, ValueError, TypeError):
+            continue
+        for atom in atoms:
+            defined = _defines(atom)
+            if defined is not None:
+                heads.add(defined)
+    return heads
+
+
+def _defines(atom: Atom) -> str | None:
+    """The name an equation or declaration DEFINES, if it defines one."""
+    if not isinstance(atom, Expression):
+        return None
+    children = atom.children
+    if len(children) < 2 or str(children[0]) not in ("=", ":"):
+        return None
+    defined = children[1]
+    if isinstance(defined, Expression) and defined.children:
+        defined = defined.children[0]
+    return None if isinstance(defined, Expression) else str(defined)
+
+
 def _engine_written(atom: Atom, generated: frozenset[str]) -> bool:
     """Whether this atom is one the ENGINE defined, rather than the program.
 
@@ -1709,15 +1742,10 @@ def _engine_written(atom: Atom, generated: frozenset[str]) -> bool:
     says why, and `(origin-of ...)` is the reflection that cannot tell one
     from the function it specializes.
     """
-    if not generated or not isinstance(atom, Expression):
+    if not generated:
         return False
-    children = atom.children
-    if len(children) < 2 or str(children[0]) not in ("=", ":"):
-        return False
-    defined = children[1]
-    if isinstance(defined, Expression) and defined.children:
-        defined = defined.children[0]
-    return str(defined) in generated
+    defined = _defines(atom)
+    return defined is not None and defined in generated
 
 
 def _field(space: Space, configuration: str = DIRECTIVE_SPACE) -> list[tuple[str, Atom, str]]:
@@ -1755,11 +1783,13 @@ def _field(space: Space, configuration: str = DIRECTIVE_SPACE) -> list[tuple[str
         names = [own]
     field: list[tuple[str, Atom, str]] = []
     seen: dict[str, int] = {}
-    # What the engine wrote for itself while the program ran. Asked once per
-    # field rather than per atom: it is one engine call and the answer covers
-    # every space.
-    generated = engine_generated(space)
-    for name in _shown_spaces(space, names):
+    shown = _shown_spaces(space, names)
+    # What the engine wrote for itself while the program ran, asked about the
+    # heads this field actually holds. `lib_reflect` answers per name, and a
+    # program defines few enough of them that one pass over the field costs
+    # less than a millisecond.
+    generated = engine_generated(space, _defined_heads(space, shown))
+    for name in shown:
         shown = "&self" if name == own else name
         try:
             atoms = _held(space.metta.space(name))

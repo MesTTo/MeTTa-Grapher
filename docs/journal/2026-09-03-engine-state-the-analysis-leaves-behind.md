@@ -622,3 +622,38 @@ Both changes together, against `v0.7.1`: 234 rendered / 19,241 frames / 4
 refused / 1,242 seconds becomes 234 / 19,257 / 4 / 1,242. The only program
 whose frames move is `ch22/01-measure.metta`, which calls `ws-sample!`.
 
+## 2026-09-04, seventeenth thread: up to pymetta 0.7.3
+
+Two releases on. Three of the four findings still open against 0.7.1 are fixed,
+and one of the fixes had to be adopted rather than just noted.
+
+`origin-of` names a generated equation since 0.7.2:
+`(origin-of twice_Spec_[inc])` answers `(specialization twice)` where it used
+to answer `(equation <module>)` exactly as the function it specializes did.
+That was item 14, and its changelog entry cites the measurement from here.
+Adopted: `analysis.generated` asks `lib_reflect` per name instead of reading
+`specializer:ho_specialization/3` through Prolog, which retires the one
+predicate in this repository that read an engine internal. It costs 20
+microseconds a name, the answer is the same asked from any space, and the
+drawing is unchanged -- 522, 303 and 1,208 frames on the three programs holding
+the most specializations, with no generated name in any payload.
+
+`limits(inferences=)` and `limits(timeout=)` bound a trace since 0.7.2, which
+was item 17. And a cross-thread wait inside a transaction refuses instead of
+hanging, which was item 19; the guard here stays, because a refusal still costs
+the head what the hang cost the program.
+
+Item 17's fix is what exposed item 20. The bound now reaches the trace, and a
+trace it stops answers NOTHING rather than the prefix it recorded -- the same
+shape 0.7.0 removed for the event bound, on the other bound. Measured on
+`06-peano.metta`'s own head: 7,972 events and `truncated=True` under a
+2,000,000-inference limit on `v0.7.1`, `InferenceLimitError` on 0.7.3.
+
+Decided: the trace is not read inside that limit any more. `max_events` bounds
+the RECORDING and answers what it recorded, which is the bound that behaves;
+the inference limit still holds every other channel. Corpus on 0.7.3: 234
+rendered / 18,245 frames / 4 refused / 981 seconds becomes 234 / 19,207 / 4 /
+1,071. Six programs gain and none loses -- `06-peano.metta` 4 frames to 302,
+`ch22/07-pln_tuffy.metta` and `ch22/09-nars_tuffy.metta` 9 to 305 each. The 90
+seconds is the trace running where it used to be cut off.
+

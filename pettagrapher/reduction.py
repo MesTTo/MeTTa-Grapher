@@ -2623,25 +2623,35 @@ def reduction_trace(
         # 2.3e8, and at 2e6 every one of them stopped being drawn at all
         # [measured 2026-09-03, ai-tmp/sweep_inferences.py]. Two derivations of
         # 1634 pass the same mark, and they cost detail rather than the call.
+        branches = _hyperpose_plan(scratch, query)
+        # The trace is bounded by `max_events` and NOT by the inference limit,
+        # which is a change pymetta 0.7.2 forced. Before it, the limit did not
+        # reach `trace` at all; now it does, and a trace it stops answers
+        # nothing rather than the prefix it had recorded, so the bound that
+        # protects the other channels destroys this one's evidence:
+        # `ch07/06-peano.metta` draws 4 frames with the trace inside the limit
+        # and 302 outside it, and faster, 33.2 seconds against 40
+        # [measured 2026-09-04, ai-tmp/probe_hang.py]. What bounds the trace is
+        # its own event count, which stops the RECORDING and answers what it
+        # recorded.
+        #
+        # BEFORE the derivation, and that order is load-bearing. Running
+        # `Space.derivation` first changes what a later `Space.trace` records:
+        # the same query traced 46,954 events on its own and ran past its bound
+        # after a derivation, so the trace refused and the drawing fell from
+        # 302 frames to 3 [measured 2026-09-03, ai-tmp/probe_trace_order.py].
+        # Reading the trace only when the proofs say it will be used is
+        # therefore not available: knowing that costs the proofs, and the
+        # proofs cost the trace.
+        trace_events = _evidence(
+            scratch,
+            "trace",
+            lambda reading: _traced(
+                reading, query, max_events, branches, spawns, missing
+            ),
+            missing,
+        )
         with space.limits(inferences=max_inferences):
-            branches = _hyperpose_plan(scratch, query)
-            # BEFORE the derivation, and that order is load-bearing. Running
-            # `Space.derivation` first changes what a later `Space.trace`
-            # records: the same query on `ch07/06-peano.metta` traced 46,954
-            # events on its own and ran past the 100,000 bound after a
-            # derivation, so the trace refused and the drawing fell from 302
-            # frames to 3 [measured 2026-09-03, ai-tmp/probe_trace_order.py].
-            # Reading the trace only when the proofs say it will be used is
-            # therefore not available: knowing that costs the proofs, and the
-            # proofs cost the trace.
-            trace_events = _evidence(
-                scratch,
-                "trace",
-                lambda reading: _traced(
-                    reading, query, max_events, branches, spawns, missing
-                ),
-                missing,
-            )
             return _reduction_trace(
                 scratch,
                 query,

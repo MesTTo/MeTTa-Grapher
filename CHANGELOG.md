@@ -7,6 +7,24 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The trace is no longer read inside the inference limit, and six programs draw
+  more. pymetta 0.7.2 made `limits(inferences=)` reach `trace`, which it never
+  had, and a trace that limit stops answers nothing rather than the prefix it
+  recorded -- so the bound protecting every other channel destroyed this one's
+  evidence. `ch07/06-peano.metta` drew 4 frames where it draws 302, and
+  `ch22/07-pln_tuffy.metta` and `ch22/09-nars_tuffy.metta` 9 where they draw
+  305. What bounds the trace is its own event count, which stops the recording
+  and answers what it recorded. Over the corpus: 18,245 frames becomes 19,207,
+  with nothing lost.
+
+- An engine-written equation is named by `lib_reflect` rather than by reading
+  the specializer's own table. pymetta 0.7.2 made `(origin-of twice_Spec_[inc])`
+  answer `(specialization twice)` where it used to answer the same thing as the
+  function it specializes, so the Prolog predicate that read
+  `specializer:ho_specialization/3` is gone -- it was the one place this
+  library reached past the surface llms.txt calls the whole permitted inward
+  one. The drawing is unchanged.
+
 - No box is drawn crossing another. An equation moved beside its call is drawn
   inside the space that call belongs to, and growing that space to hold it was
   bounded only by the stage, so one space could grow into the next --

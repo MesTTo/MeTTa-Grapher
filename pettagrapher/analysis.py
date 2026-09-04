@@ -36,7 +36,7 @@ Open Obligations:
 from __future__ import annotations
 
 import threading
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -71,9 +71,12 @@ _STEP = "pettagrapher-step"
 _ASK = "pettagrapher-fired"
 _SOURCE = Path(__file__).with_name("analysis.metta")
 
-#: The engine's generated-function table, asked for through the Prolog beside
-#: this file. `analysis.pl` says why it is Prolog and not MeTTa.
-_GENERATED = "pettagrapher_generated"
+#: What `lib_reflect` calls an equation the ENGINE wrote, as opposed to one
+#: the program did. `(origin-of twice_Spec_[inc])` answers
+#: `(specialization twice)` where `(origin-of twice)` answers
+#: `(equation <module>)`.
+_ORIGIN = "origin-of"
+_GENERATED_ORIGIN = "specialization"
 #: The engine's own reader token classes, asked for through the same file.
 _TOKENS = "pettagrapher_reader_tokens"
 #: The relative-path base an `import!` resolves against, pushed and popped
@@ -245,7 +248,7 @@ def _register(space: Space) -> Space:
             # the engine identifies a source by the hash of its content, so
             # registering the same file twice loads it once.
             analysis.register_prolog(
-                path=_GENERATED_SOURCE, names=[_GENERATED, _TOKENS, _PUSH_DIR, _POP_DIR]
+                path=_GENERATED_SOURCE, names=[_TOKENS, _PUSH_DIR, _POP_DIR]
             )
             # The analysis itself, in MeTTa. Loaded only when it is not
             # already there: registration is a process-level claim that
@@ -347,8 +350,8 @@ def reader_tokens(space: Space) -> tuple[tuple[str, str], ...]:
     return tuple(rows)
 
 
-def generated(space: Space) -> frozenset[str]:
-    """The names the ENGINE defined in this program's space, not the program.
+def generated(space: Space, names: Collection[str]) -> frozenset[str]:
+    """Which of these names the ENGINE defined, rather than the program.
 
     Evaluating a higher-order call makes the specializer compile a dedicated
     equation for it and store it under a generated name. It is real content --
@@ -357,23 +360,39 @@ def generated(space: Space) -> frozenset[str]:
     `04-specialize.metta` 17 of 36 [measured 2026-09-03,
     ai-tmp/probe_spec_corpus.py, 19 of the corpus's 238 programs].
 
-    Asked fresh each time rather than cached, because the table grows as the
-    program runs: the specialization for a call appears when that call is
-    first evaluated, which is exactly while the drawing is being made.
+    `lib_reflect` answers it since pymetta 0.7.2: `(origin-of <name>)` is
+    `(specialization <function>)` for one the engine wrote and
+    `(equation <module>)` for one the program wrote, where both used to answer
+    the same thing. Before that this read the specializer's own table through
+    Prolog, which was the one place this library reached past the surface
+    llms.txt calls "the whole permitted inward surface".
 
-    An engine that cannot answer has generated nothing as far as the drawing
-    is concerned, which is what pettagrapher assumed before it asked.
+    Asked in the analysis space rather than the program's: the answer is the
+    same from either, and this one already has `lib_reflect` in it. A name the
+    engine does not know answers nothing, which is not a specialization.
     """
     try:
         analysis = _register(space)
-        answers = analysis.eval(f"({_GENERATED})")
     except (ResourceLimitError, Interrupted):
         raise
-    except (MatcherUnavailable, EngineError, MettaError, ValueError, TypeError):
+    except MatcherUnavailable:
         return frozenset()
-    if not answers or not isinstance(answers[0], Expression):
-        return frozenset()
-    return frozenset(str(name) for name in answers[0].children)
+    made: set[str] = set()
+    for name in names:
+        try:
+            answers = analysis.eval(Expression((S[_ORIGIN], S[str(name)])))
+        except (ResourceLimitError, Interrupted):
+            raise
+        except (EngineError, MettaError, ValueError, TypeError):
+            continue
+        if any(
+            isinstance(answer, Expression)
+            and answer.children
+            and str(answer.children[0]) == _GENERATED_ORIGIN
+            for answer in answers
+        ):
+            made.add(str(name))
+    return frozenset(made)
 
 
 def _arm(index: int, call: Atom, lhs: Atom, rhs: Atom) -> Atom:

@@ -31,12 +31,19 @@ SPECIALIZING = """
 """
 
 
+def _heads(space):
+    """Every name the space defines, which is what can have been generated."""
+    from pettagrapher.anim import _defines
+
+    return {name for name in map(_defines, space.atoms()) if name is not None}
+
+
 def test_the_engine_names_what_it_generated(metta):
     """The specialization table is the engine's, and it answers the name."""
     with isolated(metta) as space, space.capture():
         space.run(SPECIALIZING)
 
-        minted = analysis.generated(space)
+        minted = analysis.generated(space, _heads(space))
 
     assert minted, "a higher-order call should have minted a specialization"
     assert all("_Spec_" in name or "metta_Spec_" in name for name in minted), minted
@@ -46,7 +53,7 @@ def test_a_generated_equation_is_not_drawn_as_the_program(metta):
     """The field is what the program says, not what the engine wrote for it."""
     with isolated(metta) as space, space.capture():
         space.run(SPECIALIZING)
-        minted = analysis.generated(space)
+        minted = analysis.generated(space, _heads(space))
         held = [str(atom) for atom in space.atoms()]
         drawn = [str(atom) for _key, atom, _where in _field(space)]
 

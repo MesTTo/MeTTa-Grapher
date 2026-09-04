@@ -28,10 +28,16 @@ notes. What each check did is in `ai-tmp/verify_findings.py`,
 | 13 rolled-back transaction leaves an evaluation worse than cold | FIXED, 8.9s either way where it was over 900s |
 | 15 trace refuses instead of truncating | FIXED in 0.7.0 |
 | 16 `max_events` bounds the count, nothing bounds the memory | FIXED in 0.7.0, a store-cell bound holds the worst head at 0.38 GB at any count |
-| 14 nothing published names a generated function | OPEN |
-| 17 `limits(inferences=)` does not bound `trace` | OPEN, 0.11s against 0.10s at a hundredfold tighter limit |
+| 14 nothing published names a generated function | FIXED in 0.7.2, `(origin-of twice_Spec_[inc])` answers `(specialization twice)` |
+| 17 `limits(inferences=)` does not bound `trace` | FIXED in 0.7.2, a 20,000 limit now stops it where 2,000,000 completes |
+| 19 a spawning call blocks inside a transaction | FIXED in 0.7.2, a cross-thread wait refuses instead of hanging |
 | 18 a derivation inside a `Space.copy` slows later derivations | OPEN, putting the copy back stops `11-strategy.metta` finishing in 150s where it draws in 2.1 |
-| 19 a spawning call blocks inside a transaction | OPEN, removing the guard stops `01-thread_lib.metta` finishing in 150s where it draws in 10.1 |
+| 20 a trace stopped by the INFERENCE limit discards its events | OPEN, and it is what fixing 17 exposed |
+
+Re-checked against `v0.7.3` on 2026-09-04. Item 14's fix retired the one
+predicate here that read an engine internal, and item 19's retired nothing
+because a refusal still costs the head what a hang cost the program, so the
+guard stays and now prevents a refusal rather than a hang.
 
 Not re-checked: 6, the maths surface, which is a survey rather than a defect;
 and 12, the segfault, which has not appeared in any of this session's corpus
