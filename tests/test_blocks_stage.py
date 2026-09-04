@@ -606,3 +606,51 @@ def test_a_kept_container_is_drawn_and_carries_its_identity():
     marks, contained = box_marks([box])
     assert contained == ["[c0]"]
     assert marks["[c0]"] == box.identity
+
+
+def test_a_block_being_read_lights_up_rather_than_wearing_a_pill(metta):
+    """Nothing is drawn twice at the point a value leaves.
+
+    The glyph used to fade out while a pill of the same value faded in over it,
+    so the middle of every transition drew both and a block read as having two
+    of everything [reported 2026-09-04]. A block cannot morph into the token
+    the way a graph node does, so it keeps its glyph and brightens.
+    """
+    import re
+
+    import pettagrapher as pg
+
+    with metta.metta.space() as space:
+        space.run("(= (pg-lit $a) (+ $a 1))")
+        frames = list(pg.reduction_trace(space, parse("(pg-lit 2)")).frames)
+
+    rendered, _durations, _width, _height = _block_animation(frames, _pacing(per_step=3))
+
+    token_at = re.compile(
+        r'<g class="mg-sub-token" transform="translate\(([-\d.]+) ([-\d.]+)\)"'
+    )
+    glyph_at = re.compile(
+        r'<text class="blk-glyph"[^>]*?x="([-\d.]+)" y="([-\d.]+)" font-size="([\d.]+)"'
+    )
+    doubled = []
+    for index, svg in enumerate(rendered):
+        glyphs = [
+            (float(x), float(y), float(size)) for x, y, size in glyph_at.findall(svg)
+        ]
+        if not glyphs:
+            continue
+        # A glyph GROWING into a hole is the arrival handoff and is drawn small
+        # on purpose, so only one at its settled size counts as the same thing
+        # being drawn twice.
+        settled = max(size for _x, _y, size in glyphs)
+        for tx, ty in (
+            (float(x), float(y)) for x, y in token_at.findall(svg)
+        ):
+            for gx, gy, size in glyphs:
+                if abs(tx - gx) < 1 and abs(ty - gy) < 1 and size >= settled - 0.5:
+                    doubled.append((index, tx, ty))
+    assert not doubled, f"a token is drawn over a settled glyph in frames {doubled}"
+
+    # And the moment is still SAID: a block being read is brightened toward the
+    # token colour, so leaving the pill off did not leave it unmarked.
+    assert any("#f2cc60" in svg for svg in rendered)

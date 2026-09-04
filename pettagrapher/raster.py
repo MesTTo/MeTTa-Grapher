@@ -575,13 +575,19 @@ def _block_animation(
         output = []
         for primitive in frame_primitives:
             if primitive.kind == "text" and primitive.key in source_ownership:
+                # A value being read out of a block LIGHTS THE BLOCK UP. The
+                # glyph used to fade out while a pill of the same value faded
+                # in at the same point, so the middle of every transition drew
+                # both and the block read as having two of everything
+                # [reported 2026-09-04]. A block cannot morph into the token
+                # the way a graph node does, so it keeps its own glyph and says
+                # the value is leaving by brightening.
                 source = source_ownership[primitive.key]
+                reading = source.token_opacity or 0.0
                 output.append(
                     replace(
                         primitive,
-                        x=source.origin_x,
-                        y=source.origin_y,
-                        opacity=primitive.opacity * (1 - (source.token_opacity or 0.0)),
+                        fill=lerp_color(primitive.fill, "#f2cc60", reading),
                     )
                 )
                 continue
@@ -677,7 +683,12 @@ def _block_animation(
             for primitive in frame_primitives
         ]
         overlay = substitution_overlay_svg(
-            placements,
+            tuple(
+                replace(placement, token_opacity=0.0)
+                if placement.phase == "source"
+                else placement
+                for placement in placements
+            ),
             font_size=SITE_SETTINGS.font_size,
             font_family=FONT,
             font_weight=400,

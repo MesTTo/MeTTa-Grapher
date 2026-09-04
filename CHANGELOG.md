@@ -7,6 +7,16 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A block being read lights up instead of wearing a copy of itself. The glyph
+  faded out while a pill of the same value faded in over it, so the middle of
+  every transition drew both and a block read as having two of everything; the
+  travelling token then sat on the glyph it came from for the whole first beat
+  of its journey, because it started at full brightness to stay continuous with
+  a source pill that the blocks lane no longer draws. The glyph now brightens
+  toward the token colour and keeps its own place, and a token fades in as it
+  leaves. The graph lane is unchanged, because there the source pill is the
+  node itself, morphed.
+
 - A trace weighs about half what it did. Every node of every frame carried four
   identity strings -- `key`, `cell`, `slot` and `parent` -- and each of them
   spelled a form out by its whole source text, 90 characters to say which

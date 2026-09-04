@@ -510,9 +510,17 @@ def interpolate_substitutions(
             route_opacity = (
                 1.0 if continuing else min(1.0, local / motion.enter_fraction)
             )
+            # Full brightness only where there is something for the token to
+            # be continuous WITH. A token already travelling is one. A token
+            # the source phase drew is one too, but only in a lane that drew
+            # the source AS a token: the blocks lane brightens the block
+            # instead, so a token there starting at full brightness sat on the
+            # glyph it came from for the whole first beat of its journey
+            # [reported 2026-09-04].
             token_opacity = (
                 1.0
-                if before_phase in ("source", "transfer")
+                if before_phase == "transfer"
+                or (morph_source and before_phase == "source")
                 else route_opacity
                 * (motion.source_opacity + (1 - motion.source_opacity) * progress)
             )
@@ -914,7 +922,11 @@ function interpolateSubstitutions(first, second, amount, motion, morphSource) {
     const local=began===undefined?amount:Math.min(1,Math.max(0,(amount-began)/span));
     if(rightPhase==="source"){progress=0;op=0;tokenOp=leftPhase==="source"?1:morphSource?0:amount;targetOp=0;}
     else if(rightPhase==="transfer"){const continuing=leftPhase==="transfer";progress=continuing?1:local;
-      op=continuing?1:Math.min(1,local/motion.enterFraction);tokenOp=["source","transfer"].includes(leftPhase)?1:
+      op=continuing?1:Math.min(1,local/motion.enterFraction);
+      // Full brightness only where there is something for the token to be
+      // continuous WITH: one already travelling, or one the source phase drew
+      // as a token, which only a lane that draws a source pill has.
+      tokenOp=(leftPhase==="transfer"||(morphSource&&leftPhase==="source"))?1:
         op*(motion.sourceOpacity+(1-motion.sourceOpacity)*progress);
       targetOp=Math.min(1,Math.max(0,progress-motion.targetGlowStart)/(1-motion.targetGlowStart));}
     else if(leftPhase==="transfer"){progress=1;op=Math.max(0,1-amount/motion.exitFraction);tokenOp=Math.max(0,1-amount);

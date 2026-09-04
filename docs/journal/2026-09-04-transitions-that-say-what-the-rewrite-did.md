@@ -172,3 +172,35 @@ Also: measuring this is what tripped earlyoom. A script that holds a peano
 payload and a `json.dumps` of it at once needs over a gigabyte, and repeating
 that took the machine down to its limit. Measure payload size on a small
 program, or on one frame, not on the worst case in the corpus.
+
+## 2026-09-04 (the token on the block)
+
+"they should not be overlapping each other, what you can do instead is light up
+or make it so that its glowing, like its a bit brighter".
+
+Tried: reading it as the arrow-suppression case, where origin and target are
+close enough that a route has nowhere to run. -> Wrong: measured on
+`(= (g $a $b) (+ $a $b))`, a source record's origin and target are 451 and 610
+units apart against a 55.8 limit, so distance never suppresses one.
+
+The doubling is at the ENDS of the journey, not the middle, and there were two
+of them. A source-phase token is drawn AT the origin, on the glyph it came
+from, and the blocks lane then faded the glyph out underneath it -- a cross-fade
+between two drawings of the same value in the same place. And a transfer whose
+previous phase was `source` starts at token opacity 1.0, so with `progress` at
+0 it sits on that same glyph at full brightness for a whole beat. The stagger
+added on 2026-09-04 made the second one worse, because a binding that waits its
+turn holds at progress 0 for longer.
+Decided: the glyph brightens toward the token colour instead of fading, the
+source pill is not drawn, and full starting brightness is kept only where there
+is something for the token to be continuous WITH -- a token already travelling,
+or a source pill, which only the graph lane draws (it morphs the node into it).
+
+Rejected: suppressing a token wherever it lands on a glyph. It would also
+suppress the arrival handoff, which draws the target glyph small and grows it
+under the fading token on purpose. Measured: at the two frames in question the
+glyph is 7.1 and 26.9 against a settled 34.0, so the test tells them apart by
+size rather than by position alone.
+
+The test was checked by reverting the condition and watching it fail, because a
+test for a drawing that passes either way is decoration.

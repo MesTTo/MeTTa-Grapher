@@ -1375,7 +1375,13 @@ function withoutOutgoingBlockHoles(primitives,previous,next,substitutions){
   const materialization=new Map(substitutions.filter((item)=>item.targetKey)
     .map((item)=>[item.targetKey,item]));
   const output=[];for(const item of primitives){const source=sources.get(item.key),sourceOpacity=source?.tokenOp??0;
-    if(sourceOpacity>0.02){output.push({...item,x:source.originX,y:source.originY,op:item.op*(1-sourceOpacity)});continue;}
+    // A value being read out of a block LIGHTS THE BLOCK UP. The glyph used to
+    // fade out while a pill of the same value faded in at the same point, so
+    // the middle of every transition drew both and the block read as having two
+    // of everything [reported 2026-09-04]. A block cannot morph into the token
+    // the way a graph node does, so it keeps its glyph and brightens instead.
+    if(sourceOpacity>0.02){output.push(item.t==="text"
+      ?{...item,fill:lerpColor(item.fill,"#f2cc60",sourceOpacity)}:item);continue;}
     if(targets.has(item.key.replace(/:x$/,"")))continue;
     const target=targetBlocks.get(item.key);
     if(target!==undefined){const glow=glows.get(item.key)||0;if(glow>0.02)output.push({...item,key:`${item.key}:glow`,
@@ -1419,7 +1425,8 @@ function paintBlockSubstitutions(svgBlock, substitutions, settings) {
       fill:"none",stroke:"#f2cc60","stroke-width":motion.strokeWidth,"stroke-linecap":"round",opacity:routeOpacity,
       pathLength:1,"stroke-dasharray":1,"stroke-dashoffset":1-item.progress}));
       output.push(svgElement("polygon",{points:`${endX},${endY} ${baseX+headPx},${baseY+headPy} ${baseX-headPx},${baseY-headPy}`,fill:"#f2cc60",opacity:arrowheadOpacity}));}
-    const width=Math.max(28,[...item.value].length*settings.unit+10);tokenItems.push({...item,x,y,width,opacity:item.tokenOp});
+    const width=Math.max(28,[...item.value].length*settings.unit+10);
+    tokenItems.push({...item,x,y,width,opacity:item.phase==="source"?0:item.tokenOp});
   }
   for(const item of fanoutTokens(tokenItems,motion)){
     const token=svgElement("g",{class:"mg-sub-token",transform:`translate(${item.x} ${item.y})`,opacity:item.opacity});
