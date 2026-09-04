@@ -51,6 +51,23 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- In the blocks lane, an equation's body RISES into the call it replaces. The
+  instance is drawn as `(= <call> <body>)` with its head identical to the call
+  and directly under it, so what replaces the call is the instance's child at
+  index 2 and nothing has to be guessed. Pairing them makes the body move up
+  into the call's place; without it the call cross-faded into a body that
+  looked unrelated to anything on screen. This is the one pairing allowed
+  across cells, and it is allowed because the two cells are one match.
+
+- A slot keeps its container for the turn its contents CHANGE and then lets it
+  go. The container is there to carry the eye across that moment; leaving one
+  behind afterwards drew a ring around every number a program had computed.
+
+- The camera holds its framing on a frame with nothing active. Pulling out is
+  what it does when a drawing outgrows the view, and doing that the moment a
+  call answers threw the picture away at exactly the moment there was something
+  to see.
+
 - A paused drawing stays where you put it. The camera returns to the playback
   framing so an animation is not watched through a view the last gesture left
   behind, but it did that while PAUSED too, 180 milliseconds after every zoom,

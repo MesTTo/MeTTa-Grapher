@@ -454,7 +454,7 @@ def _term_tree(
 
 def _identities(
     turns: Sequence[Sequence[tuple[str, Atom]]],
-) -> tuple[list[dict[str, str]], frozenset[str]]:
+) -> tuple[list[dict[str, str]], list[frozenset[str]]]:
     """Name every block by something that survives a rewrite, and say which
     of those names ever stood for a term.
 
@@ -466,20 +466,27 @@ def _identities(
     aligned by the same reader the graph lane uses, so the two lanes cannot
     disagree about what survived a step.
 
-    The second answer is which SLOTS ever held an expression, which is what
-    lets one keep its container once the term in it reduces to a value. A slot
-    is where a term sits rather than what sits there -- the identity of the
-    block above it and which argument of that block it is -- because the
-    container belongs to the position: `(if (== 2 0) ...)` becoming
-    `(if (False) ...)` keeps the outline that said where the condition was,
-    and it is the same slot although `False` is a different node from
-    `(== 2 0)`. A form's own slot is its cell, so a whole call reducing to
-    `finish` still leaves `finish` in the container the call had.
+    The second answer is which SLOTS keep a container on each turn, which is
+    what holds a silhouette across a change. A slot is where a term sits
+    rather than what sits there -- the identity of the block above it and
+    which argument of that block it is -- because the container belongs to the
+    position: `(if (== 2 0) ...)` becoming `(if (False) ...)` keeps the outline
+    that said where the condition was, and it is the same slot although `False`
+    is a different node from `(== 2 0)`.
+
+    Per TURN, and only the turn after the slot held a term. The container is
+    there to carry the eye across the moment the contents change; once the
+    value has settled a bare value needs no box, and leaving one there drew a
+    ring behind every number a program had ever computed
+    [reported 2026-09-05]. It fades on the turn after, like anything else that
+    leaves.
     """
     walked = [_term_tree(turn) for turn in turns]
     trees = [tree for tree, _paths in walked]
     assigned: list[dict[str, str]] = []
-    held: set[str] = set()
+    #: Per turn, the slots that held a term ON it. A slot keeps its container
+    #: on the turn AFTER, which is the turn its contents changed.
+    holding: list[set[str]] = []
     carried: dict[str, str] = {}
     minted = 0
     for index, tree in enumerate(trees):
@@ -491,12 +498,34 @@ def _identities(
             # Numbered once for this pair of turns, not once per form.
             numbers = numbering(before, tree)
             found: dict[str, str] = {}
+            # A call becoming the body of the equation it matched. The instance
+            # is drawn as `(= <call> <body>)` with its head IDENTICAL to the
+            # call, directly under it, so what replaces the call is the
+            # instance's child at index 2 and nothing has to be guessed.
+            # Pairing them lets the body RISE into the call's place, which is
+            # what a substitution is; without it the call cross-faded into a
+            # body that looked unrelated to anything on screen
+            # [reported 2026-09-05]. This is the one pairing allowed across
+            # cells, and it is allowed because the two cells are one match.
+            leaving = {
+                cell for cell, _atom in turns[index - 1]
+            } - {cell for cell, _atom in turns[index]}
+            bodies = {
+                _path_key((cell.split("~", 1)[0],)): _path_key((cell, 2))
+                for cell in leaving
+                if "~" in cell and _path_key((cell, 2)) in before[0]
+            }
             for root in roots:
-                # Only within one cell. Two forms are independent, and pairing
-                # across them lets one form's body claim another's identities.
+                emerged: dict[str, str] = {}
+                came = bodies.get(root)
+                if came is not None:
+                    pair(before, tree, came, root, found, emerged, numbers)
+                    continue
+                # Otherwise only within one cell. Two forms are independent,
+                # and pairing across them lets one form's body claim another's
+                # identities.
                 if root not in before[0]:
                     continue
-                emerged: dict[str, str] = {}
                 pair(before, tree, root, root, found, emerged, numbers)
             # What the alignment claimed, first and for every node, so what is
             # left cannot take a name one of them is owed.
@@ -525,16 +554,20 @@ def _identities(
         assigned.append(names)
         carried = names
         paths = walked[index][1]
+        mine: set[str] = set()
         for key, mark in marks.items():
             if mark[1] != "expr":
                 continue
             path = paths[key]
-            held.add(
+            mine.add(
                 str(path[0])
                 if len(path) <= 1
                 else slot_key(names[_path_key(path[:-1])], path[-1])
             )
-    return assigned, frozenset(held)
+        holding.append(mine)
+    # A slot keeps its container on the turn after it held a term, so the
+    # outline is there through the change and gone once the value has settled.
+    return assigned, [frozenset()] + [frozenset(one) for one in holding[:-1]]
 
 
 def slot_key(parent: str, index: int | str) -> str:
@@ -842,7 +875,7 @@ def stage_program(
     for index, turn in enumerate(turns):
         for cell, atom in turn:
             first_seen.setdefault(cell, len(first_seen))
-            box = _build(atom, 0, (cell,), False, s, names[index], held)
+            box = _build(atom, 0, (cell,), False, s, names[index], held[index])
             was = reserved.get(cell)
             reserved[cell] = (
                 (box.w, box.h)
@@ -988,7 +1021,7 @@ def stage_program(
         shown = sorted(turn, key=lambda item: _slot_order(item[0], first_seen))
         boxes: list[BlockBox] = []
         for cell, atom in shown:
-            box = _build(atom, 0, (cell,), False, drawn, names[index], held)
+            box = _build(atom, 0, (cell,), False, drawn, names[index], held[index])
             _at_scale(box, scale)
             _place(
                 box,

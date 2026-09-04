@@ -563,14 +563,21 @@ def test_a_slot_keeps_the_container_the_term_in_it_had():
     names, held = _identities(turns)
 
     def built(index: int):
-        return _build(turns[index][0][1], 0, ("c0",), False, SITE_SETTINGS, names[index], held)
+        return _build(
+            turns[index][0][1], 0, ("c0",), False, SITE_SETTINGS,
+            names[index], held[index],
+        )
 
-    # The condition slot held `(< 2 0)`, so `False` standing in it keeps that
-    # container.
+    # The condition slot held `(< 2 0)` on the turn before, so `False`
+    # standing in it keeps that container while the change is happening.
     condition = built(1).children[1]
     assert condition.text == "False"
     assert condition.contained
     assert condition.fill and condition.outline
+
+    # And lets it go once the value has settled, because a bare value needs no
+    # box and leaving one there rings every number a program computed.
+    assert not built(2).children[1].contained
 
     # The form's own slot held a call, so the answer keeps the call's container.
     answer = built(3)
@@ -595,7 +602,9 @@ def test_a_kept_container_is_drawn_and_carries_its_identity():
 
     turns = _turns(REDUCING_IF)
     names, held = _identities(turns)
-    box = _build(turns[3][0][1], 0, ("c0",), False, SITE_SETTINGS, names[3], held)
+    box = _build(
+        turns[3][0][1], 0, ("c0",), False, SITE_SETTINGS, names[3], held[3]
+    )
 
     primitives = boxes_to_primitives([box], SITE_SETTINGS)
     outlines = [item for item in primitives if item.kind == "path"]

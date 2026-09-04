@@ -3911,6 +3911,9 @@ def _fitted_cameras(
     usable = (max(1.0, stage[0]), max(1.0, stage[1] - inset))
     spans: list[tuple[float, float, float, float] | None] = []
     fits: list[float] = []
+    #: The last framing the action asked for, so a frame with nothing active
+    #: keeps it instead of showing the whole drawing again.
+    held: tuple[float, float, float, float] | None = None
     for frame in frames:
         span: list[float] = []
         for record in frame.get("regions") or ():
@@ -3940,14 +3943,21 @@ def _fitted_cameras(
             usable[1] / max(1e-6, span[3] - span[2]),
         )
         # Whole while it can still be read, and only otherwise on the action.
-        acting = _acting(frame) if whole < FOCUS_BELOW else None
-        if acting is not None:
-            span = list(acting)
-            whole = min(
-                MAX_ZOOM,
-                usable[0] / max(1e-6, span[1] - span[0]),
-                usable[1] / max(1e-6, span[3] - span[2]),
-            )
+        # A frame with nothing active -- an answer, a pause between calls --
+        # HOLDS the last framing rather than pulling all the way out: pulling
+        # out is what the camera does when a drawing outgrows the view, and
+        # doing it the moment a call answers threw the picture away at exactly
+        # the moment there was something to see [reported 2026-09-05].
+        if whole < FOCUS_BELOW:
+            acting = _acting(frame) or held
+            if acting is not None:
+                held = acting
+                span = list(acting)
+                whole = min(
+                    MAX_ZOOM,
+                    usable[0] / max(1e-6, span[1] - span[0]),
+                    usable[1] / max(1e-6, span[3] - span[2]),
+                )
         spans.append((span[0], span[1], span[2], span[3]))
         fits.append(whole)
     for frame, scale, span in zip(frames, released(fits, eased), spans, strict=True):
