@@ -40,6 +40,16 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A drawing too big to read whole is framed on the action instead. The camera
+  spanned every region on a turn, so one small box placed far away shrank
+  everything: `ch15/01-mutex_and_transaction.metta` puts a 45-unit `&temp` box
+  1,450 units past `&self`, and framing all 3,200 units of that drew the graph
+  at 0.25 -- a label three units high. The camera now holds the call that is
+  reducing and the equation it matched, and only when framing the whole drawing
+  would fall below 0.6. That program is drawn at 1.10 to 1.34 and `!(fact 3)`,
+  which always fitted, is unchanged. An atom off screen is not lost; it is not
+  what is being watched.
+
 - What is leaving goes in the first part of a step rather than over the whole
   of it, in both lanes. A node or a block being taken away faded straight down
   across the entire transition, so a parent going away was still half there

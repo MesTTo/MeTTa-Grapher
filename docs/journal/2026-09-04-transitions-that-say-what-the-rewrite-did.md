@@ -324,3 +324,33 @@ tested for at all -- lifting it needed the whole player script.
 Note for later, from the same conversation: CP-SAT is Python-only and stays
 that way, because the packing is computed once and travels with the trace; the
 browser never needs it.
+
+## 2026-09-04 (semantic focusing)
+
+"say it was soo big, you know what you do, semantic focusing, you essentially
+zoom in the camera to the action that is going on, not showing everything" --
+"meaning it doesnt have to show all the atoms" -- "but that is only if it
+reaches a threshold".
+
+Measured what was wrong first. `_fitted_cameras` spans every REGION on a turn
+and every node, so the camera always shows the whole drawing. On
+`ch15/01-mutex_and_transaction.metta` the `&temp` box is 45 units wide and sits
+at x=2935, 1,450 units past `&self`'s right edge, because room was reserved for
+five hyperpose branches that exist on one turn. The stage is 3200x1760 against
+a nominal 800x508 and the camera framed all of it: scale 0.25, so a 12-unit
+label is drawn three units high.
+
+Rejected: compacting the spaces so the gap closes. It is the obvious fix and it
+is the wrong one -- it rearranges a drawing whose whole discipline is that a
+form keeps its place, and it does nothing for a program that is genuinely large.
+Revisit if a drawing is still unreadable after focusing.
+
+Decided: frame the action. The call that is reducing and the equation it
+matched are the two halves of a substitution and are what the camera holds; the
+space around them is not, because a space is as wide as everything it ever
+stored. This is degree-of-interest framing [Furnas 1986, "Generalized Fisheye
+Views"], and the threshold is what keeps it from being a redesign: a drawing
+that still fits above 0.6 is framed whole, which is nearly every one.
+
+Measured: mutex 0.25 -> 1.10 through 1.34. `!(fact 3)`, which always fitted,
+is 1.29 either way.

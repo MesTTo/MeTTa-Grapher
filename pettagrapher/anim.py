@@ -3774,6 +3774,54 @@ def _within(
     )
 
 
+#: Below this, framing the whole drawing is not worth doing. A node is 22 units
+#: tall and its label 12, so at a quarter size the text is three units high and
+#: the picture says nothing: `ch15/01-mutex_and_transaction.metta` puts a
+#: 45-unit `&temp` box 1,450 units past `&self`, and framing all 3,200 units of
+#: that drew the graph at 0.25 [measured 2026-09-04]. A drawing that still fits
+#: above this is framed whole, which is nearly every one of them.
+FOCUS_BELOW = 0.6
+
+
+def _acting(frame: dict[str, Any]) -> tuple[float, float, float, float] | None:
+    """What the rewrite is happening TO, or None when nothing is reducing.
+
+    Semantic focusing: when a drawing is too big to read whole, what matters is
+    where the step is, and an atom off screen is not lost -- it is just not what
+    is being watched. The call that is reducing and the equation it matched are
+    the two halves of a substitution, so they are what the camera holds; the
+    space around them is not, because a space is as wide as everything it ever
+    stored [source: Furnas 1986, "Generalized Fisheye Views", which calls this
+    the degree of interest].
+    """
+    live = [node for node in frame["nodes"] if node.get("active")]
+    if not live:
+        return None
+    span: list[float] | None = None
+    def take(edges: tuple[float, float, float, float]) -> None:
+        nonlocal span
+        span = list(edges) if span is None else [
+            min(span[0], edges[0]), max(span[1], edges[1]),
+            min(span[2], edges[2]), max(span[3], edges[3]),
+        ]
+    for node in live:
+        take(_extent(node))
+    # And the equation it is being matched against, which is the other half of
+    # what is being watched. Its box, not the space it sits in.
+    for record in frame.get("regions") or ():
+        if not str(record.get("key", "")).startswith("rule:"):
+            continue
+        box = (
+            float(record["x"]),
+            float(record["x"]) + float(record["width"]),
+            float(record["y"]),
+            float(record["y"]) + float(record["height"]),
+        )
+        take(box)
+    assert span is not None
+    return (span[0], span[1], span[2], span[3])
+
+
 def _fitted_cameras(
     frames: Sequence[dict[str, Any]],
     stage: tuple[float, float],
@@ -3825,14 +3873,22 @@ def _fitted_cameras(
             spans.append(None)
             fits.append(MAX_ZOOM)
             continue
-        spans.append((span[0], span[1], span[2], span[3]))
-        fits.append(
-            min(
+        whole = min(
+            MAX_ZOOM,
+            usable[0] / max(1e-6, span[1] - span[0]),
+            usable[1] / max(1e-6, span[3] - span[2]),
+        )
+        # Whole while it can still be read, and only otherwise on the action.
+        acting = _acting(frame) if whole < FOCUS_BELOW else None
+        if acting is not None:
+            span = list(acting)
+            whole = min(
                 MAX_ZOOM,
                 usable[0] / max(1e-6, span[1] - span[0]),
                 usable[1] / max(1e-6, span[3] - span[2]),
             )
-        )
+        spans.append((span[0], span[1], span[2], span[3]))
+        fits.append(whole)
     for frame, scale, span in zip(frames, released(fits, eased), spans, strict=True):
         if span is None:
             frame["viewport"] = {"scale": 1.0, "panX": 0.0, "panY": 0.0}
