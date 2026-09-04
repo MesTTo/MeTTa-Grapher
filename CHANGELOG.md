@@ -51,6 +51,17 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A compound value travels as the subgraph it is. A token carrying `(S Z)` was
+  a pill with the text `(S Z)` written in it, and what landed was two nodes
+  joined by a line, so the thing that travelled was not the thing that arrived.
+  It is laid out by the same reader the drawing uses and scaled into the
+  token's own box. A single atom is still a pill, because a pill is what one
+  atom is.
+
+- A fanned-out copy of a value keeps the value's own shape. One value splitting
+  into several holes drew the shared token with the value's shape and every
+  copy after the split as a generic pill, so a `+` changed shape as it split.
+
 - The call that is reducing is drawn on top. Nodes were emitted in the order
   they were built and a node that is LEAVING is built last, so what the rewrite
   had thrown away was drawn over what it was doing.

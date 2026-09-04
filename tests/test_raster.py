@@ -1081,3 +1081,45 @@ def test_a_shape_that_cannot_blend_crosses_over_instead():
     # And the one that is leaving is gone by the halfway point.
     middle = interpolate_blocks([simple], [complicated], 0.5)
     assert next(item for item in middle if item.key == "b:[h0]:x").opacity == 0.0
+
+
+def test_a_compound_value_travels_as_the_graph_it_is(metta):
+    """What is in flight has to be what lands.
+
+    A token carrying `(S Z)` was a pill with the text `(S Z)` written in it,
+    and what arrived was two nodes joined by a line [reported 2026-09-04].
+    """
+    from pettagrapher.substitution import _miniature
+
+    from metta import parse as read
+
+    compound = read("(S Z)")
+    compound = compound[0] if isinstance(compound, list) else compound
+    shape = _miniature(compound)
+    assert shape is not None
+    assert [node["text"] for node in shape["nodes"]] == ["S", "Z"]
+    assert shape["edges"] == [[0, 1]]
+    # One above the other, which is what the drawing does with it.
+    assert shape["nodes"][0]["y"] < shape["nodes"][1]["y"]
+
+    # A single atom is a pill, because a pill is what one atom is.
+    single = read("Z")
+    single = single[0] if isinstance(single, list) else single
+    assert _miniature(single) is None
+
+    # And it reaches the canvas: the token draws the value's nodes, not its text.
+    with metta.metta.space() as space:
+        space.run("(= (pg-hold $x) (pg-kept $x))")
+        frames, _durations, _width, _height, _synthetic = pg.reduction_svgs(
+            "(= (pg-hold $x) (pg-kept $x))\n!(pg-hold (S Z))",
+            space=space, view="graph", width=420, frames_per_step=1,
+        )
+    tokens = [
+        frame for frame in frames
+        if 'class="mg-sub-token"' in frame
+    ]
+    assert tokens, "the value has to travel for this to be a test"
+    body = tokens[0][tokens[0].index('class="mg-sub-token"'):]
+    assert ">S</text>" in body and ">Z</text>" in body, (
+        "the token should carry the value's own nodes"
+    )

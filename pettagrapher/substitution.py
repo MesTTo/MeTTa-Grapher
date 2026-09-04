@@ -22,7 +22,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from metta import Atom
+from metta import Atom, Expression
 
 from .canonical import canonical_atom
 from .layout import shorten
@@ -283,6 +283,9 @@ class SubstitutionPlacement:
     role: str = "symbol"
     #: How large the trees this value is moving between are drawn.
     scale: float = 1.0
+    #: A compound value's own little graph, so what travels is what lands.
+    #: None for a single atom, which is drawn as a pill.
+    shape: dict[str, Any] | None = None
     #: The hops this value already made to reach the node it is leaving, most
     #: recent last. Empty for a value that was where it was found.
     trail: tuple[TrailHop, ...] = ()
@@ -301,6 +304,7 @@ class _TokenVisual:
     text_color: str
     role: str = "symbol"
     scale: float = 1.0
+    shape: dict[str, Any] | None = None
 
 
 def substitution_records(binding_set: BindingSet) -> list[dict[str, Any]]:
@@ -317,9 +321,80 @@ def substitution_records(binding_set: BindingSet) -> list[dict[str, Any]]:
             "value": shorten(str(canonical_atom(value))),
             "role": (role := atom_role(value)),
             "glyphColor": semantic_glyph_color(role),
+            # A compound value travels as the SUBGRAPH it is rather than as a
+            # pill with its source text in it, so what is in flight is what
+            # lands. Absent rather than None for a single atom, so a record
+            # says nothing where there is nothing to say.
+            **(
+                {"shape": shape}
+                if (shape := _miniature(canonical_atom(value))) is not None
+                else {}
+            ),
         }
         for name, value, path in binding_set
     ]
+
+
+#: How wide a travelling subgraph is drawn, against the pill a single value
+#: gets. Small enough to read as one thing moving, large enough that its own
+#: shape is legible: `(S Z)` is two nodes and a line, and at the pill's width
+#: they would be six units apart.
+_MINIATURE_WIDTH = 88.0
+#: And how deep, per level, in the same units.
+_MINIATURE_ROW = 26.0
+
+
+def _miniature(value: Atom) -> dict[str, Any] | None:
+    """A compound value as the little graph it is, or None if it is one atom.
+
+    A token carrying `(S Z)` was a pill with the text `(S Z)` written in it,
+    and what landed was two nodes joined by a line, so the thing that travelled
+    was not the thing that arrived [reported 2026-09-04]. It is laid out by the
+    same reader the drawing uses and then scaled into the token's own box, so
+    what is in flight IS the subgraph that lands.
+
+    Its own scale rather than the drawing's, because a token has to stay one
+    readable thing while it crosses a picture. Only the SHAPE is borrowed:
+    positions are centred on the token and levels are set a fixed step apart.
+    """
+    from .color import node_role
+    from .layout import ROW, display_text, layout, node_width
+    from .model import atom_to_graph
+
+    if not isinstance(value, Expression) or not value.children:
+        return None
+    graph = atom_to_graph([value])
+    layout(graph)
+    nodes = list(graph.nodes.values())
+    if len(nodes) < 2:
+        return None
+    left = min(node.x - node_width(node) / 2 for node in nodes)
+    right = max(node.x + node_width(node) / 2 for node in nodes)
+    across = _MINIATURE_WIDTH / max(1.0, right - left)
+    middle = (left + right) / 2
+    levels = [node.y for node in nodes]
+    deepest = (max(levels) - min(levels)) / ROW
+    top = min(levels)
+    index = {node.id: position for position, node in enumerate(nodes)}
+    return {
+        "nodes": [
+            {
+                "x": (node.x - middle) * across,
+                "y": ((node.y - top) / ROW - deepest / 2) * _MINIATURE_ROW,
+                "w": max(10.0, node_width(node) * across),
+                "text": display_text(node),
+                "role": node_role(node),
+            }
+            for node in nodes
+        ],
+        "edges": [
+            [index[node.id], index[child]]
+            for node in nodes
+            for child in graph.children_of(node.id)
+            if child in index
+        ],
+        "height": (deepest + 1) * _MINIATURE_ROW,
+    }
 
 
 def geometry_records(
@@ -438,6 +513,13 @@ def geometry_records(
                         "textColor": semantic_token_text_color(
                             binding["role"], token_surface
                         ),
+                        # What a compound value looks like, so what travels is
+                        # what lands. Absent for a single atom, which is a pill.
+                        **(
+                            {"shape": binding["shape"]}
+                            if binding.get("shape") is not None
+                            else {}
+                        ),
                     }
                 )
     return tuple(records)
@@ -545,6 +627,7 @@ def interpolate_substitutions(
             SubstitutionPlacement(
                 variable=record["variable"],
                 value=record["value"],
+                shape=record.get("shape"),
                 origin_x=float(record["originX"]),
                 origin_y=float(record["originY"]),
                 target_x=float(record["targetX"]),
@@ -639,6 +722,7 @@ def _fanout_tokens(
                     text_color=items[0].text_color,
                     role=items[0].role,
                     scale=items[0].scale,
+                    shape=items[0].shape,
                 )
             )
         output.extend(
@@ -650,7 +734,13 @@ def _fanout_tokens(
                 width=item.width,
                 opacity=item.opacity * split,
                 text_color=item.text_color,
+                # The value's own shape, and its own little graph where it has
+                # one. Dropping the role here drew a fanned-out copy as a
+                # generic pill while the shared token before it wore the
+                # value's shape, so one value changed shape as it split.
+                role=item.role,
                 scale=item.scale,
+                shape=item.shape,
             )
             for item in items
             if item.opacity * split > 0.02
@@ -685,6 +775,59 @@ def trail_arc(
         (hop.y + to_y) / 2 - (dx / distance) * bend,
         distance,
     )
+
+
+def _token_body(
+    token: _TokenVisual, font_size: float, font_family: str, font_weight: int
+) -> str:
+    """What a travelling value looks like: a pill, or the graph it is.
+
+    A compound value carried its SOURCE TEXT across the picture in a pill and
+    then landed as several nodes joined by lines, so the thing that travelled
+    was not the thing that arrived [reported 2026-09-04]. One atom is still a
+    pill, because one atom is what a pill is.
+    """
+    glyph = (
+        f'<text x="0" y="0" font-size="{font_size * token.scale:.3f}" '
+        f'fill="{html.escape(token.text_color, quote=True)}" '
+        'text-anchor="middle" dominant-baseline="central" '
+        f'font-family="{html.escape(font_family, quote=True)}" '
+        f'font-weight="{font_weight}">'
+        f"{html.escape(token.value)}</text>"
+    )
+    if not token.shape:
+        return (
+            f'<polygon points="'
+            f"{points_attr(sample_shape(token.role, token.width, _TOKEN_POINTS, token.scale))}\" "
+            f'fill="{html.escape(token.fill, quote=True)}" '
+            'stroke="#d29922" stroke-width="0.8"/>' + glyph
+        )
+    parts: list[str] = []
+    places = token.shape["nodes"]
+    scale = token.scale
+    # The lines first, so a node sits over the line reaching it.
+    for left, right in token.shape["edges"]:
+        start, end = places[left], places[right]
+        parts.append(
+            f'<line x1="{start["x"] * scale:.3f}" y1="{start["y"] * scale:.3f}" '
+            f'x2="{end["x"] * scale:.3f}" y2="{end["y"] * scale:.3f}" '
+            'stroke="#d29922" stroke-width="1" opacity="0.8"/>'
+        )
+    for place in places:
+        parts.append(
+            f'<g transform="translate({place["x"] * scale:.3f} {place["y"] * scale:.3f})">'
+            f'<polygon points="'
+            f"{points_attr(sample_shape(place['role'], place['w'], _TOKEN_POINTS, scale))}\" "
+            f'fill="{html.escape(token.fill, quote=True)}" '
+            'stroke="#d29922" stroke-width="0.8"/>'
+            f'<text x="0" y="0" font-size="{font_size * scale * 0.72:.3f}" '
+            f'fill="{html.escape(token.text_color, quote=True)}" '
+            'text-anchor="middle" dominant-baseline="central" '
+            f'font-family="{html.escape(font_family, quote=True)}" '
+            f'font-weight="{font_weight}">'
+            f"{html.escape(str(place['text']))}</text></g>"
+        )
+    return "".join(parts)
 
 
 def substitution_overlay_svg(
@@ -859,6 +1002,7 @@ def substitution_overlay_svg(
                 text_color=placement.text_color,
                 role=placement.role,
                 scale=placement.scale,
+                shape=placement.shape,
             )
         )
         token_groups.append(
@@ -874,16 +1018,8 @@ def substitution_overlay_svg(
         output.append(
             f'<g class="mg-sub-token" transform="translate({token.x:.3f} {token.y:.3f})" '
             f'opacity="{token.opacity:.3f}">'
-            f'<polygon points="'
-            f"{points_attr(sample_shape(token.role, token.width, _TOKEN_POINTS, token.scale))}\" "
-            f'fill="{html.escape(token.fill, quote=True)}" '
-            'stroke="#d29922" stroke-width="0.8"/>'
-            f'<text x="0" y="0" font-size="{font_size * token.scale:.3f}" '
-            f'fill="{html.escape(token.text_color, quote=True)}" '
-            'text-anchor="middle" dominant-baseline="central" '
-            f'font-family="{html.escape(font_family, quote=True)}" '
-            f'font-weight="{font_weight}">'
-            f"{html.escape(token.value)}</text></g>"
+            + _token_body(token, font_size, font_family, font_weight)
+            + "</g>"
         )
     output.append("</g>")
     return "".join(output)

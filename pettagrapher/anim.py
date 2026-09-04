@@ -937,6 +937,35 @@ function renderSubstitutions(substitutions) {
       class: "mg-sub-token", transform: `translate(${item.x} ${item.y})`, opacity: item.opacity,
     });
     const tokenScale = item.scale ?? 1;
+    if (item.shape) {
+      // A compound value travels as the SUBGRAPH it is. Carrying its source
+      // text across in a pill and landing as several nodes joined by lines
+      // meant the thing that travelled was not the thing that arrived.
+      const places = item.shape.nodes;
+      for (const [left, right] of item.shape.edges) {
+        token.appendChild(element("line", {
+          x1: places[left].x * tokenScale, y1: places[left].y * tokenScale,
+          x2: places[right].x * tokenScale, y2: places[right].y * tokenScale,
+          stroke: "#d29922", "stroke-width": 1, opacity: 0.8,
+        }));
+      }
+      for (const place of places) {
+        const one = element("g", {
+          transform: `translate(${place.x * tokenScale} ${place.y * tokenScale})`,
+        });
+        one.appendChild(element("polygon", {
+          points: pointsAttr(tokenPoints(place.role, place.w, SHAPE_N, tokenScale)),
+          fill: item.fill, stroke: "#d29922", "stroke-width": 0.8,
+        }));
+        const glyph = element("text", {
+          x: 0, y: 0, fill: item.textColor ?? roleTextColor(item.role),
+          "font-size": 12 * tokenScale * 0.72, "font-weight": 400,
+        }); glyph.textContent = place.text;
+        one.appendChild(glyph); token.appendChild(one);
+      }
+      output.push(token);
+      continue;
+    }
     token.appendChild(element("polygon", {
       points: pointsAttr(tokenPoints(item.role ?? "symbol", item.width, SHAPE_N, tokenScale)),
       fill: item.fill, stroke: "#d29922", "stroke-width": 0.8,
