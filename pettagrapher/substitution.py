@@ -83,6 +83,13 @@ class SubstitutionMotion:
     trail_ghost_opacity: float = 0.3
     enter_fraction: float = 0.5
     exit_fraction: float = 1 / 3
+    #: How long each binding waits behind the one before it, as a fraction of
+    #: the span one binding takes. A rule binds its variables in the order they
+    #: are read, so drawing them on one beat says they happened at once when
+    #: what happened was a sequence: `(f3 + 1)` fed four values into an
+    #: equation body on a single frame and read as one flash rather than as
+    #: anything propagating [reported 2026-09-04]. 0 restores the one beat.
+    arrival_stagger: float = 0.28
     path_samples: int = 12
 
     def __post_init__(self) -> None:
@@ -118,6 +125,7 @@ class SubstitutionMotion:
             "target_glow_start",
             "trail_opacity",
             "trail_ghost_opacity",
+            "arrival_stagger",
         ):
             value = getattr(self, name)
             if (
@@ -141,6 +149,7 @@ class SubstitutionMotion:
             "materialize_scale_start",
             "trail_opacity",
             "trail_ghost_opacity",
+            "arrival_stagger",
         ):
             if not 0 <= getattr(self, name) <= 1:
                 raise ValueError(f"{name} must be from 0 through 1")
@@ -193,6 +202,7 @@ class SubstitutionMotion:
             "trailGhostOpacity": self.trail_ghost_opacity,
             "enterFraction": self.enter_fraction,
             "exitFraction": self.exit_fraction,
+            "arrivalStagger": self.arrival_stagger,
             "pathSamples": self.path_samples,
         }
 
@@ -451,14 +461,42 @@ def interpolate_substitutions(
 
     first_by_id = {identity(record): record for record in first}
     second_by_id = {identity(record): record for record in second}
+    order = list(dict.fromkeys((*first_by_id, *second_by_id)))
+    # A record that is present but says nothing is a transfer, which is the
+    # reading the branches below take; only an absent one has no phase at all.
+    def phase_of(table: dict[Any, dict[str, Any]], rid: Any) -> str:
+        return str(table[rid].get("phase", "transfer")) if rid in table else ""
+
+    # The bindings starting their journey on this frame, in the order the rule
+    # reads them, so each can run behind the one before it. A binding already
+    # in flight is not part of the sequence: it has arrived and holds.
+    setting_out = [
+        record_id
+        for record_id in order
+        if phase_of(second_by_id, record_id) == "transfer"
+        and phase_of(first_by_id, record_id) != "transfer"
+    ]
+    span = 1.0 / (1.0 + max(0, len(setting_out) - 1) * motion.arrival_stagger)
+    starts = {
+        record_id: index * motion.arrival_stagger * span
+        for index, record_id in enumerate(setting_out)
+    }
     placements: list[SubstitutionPlacement] = []
-    for record_id in dict.fromkeys((*first_by_id, *second_by_id)):
+    for record_id in order:
         before = first_by_id.get(record_id)
         after = second_by_id.get(record_id)
         record = after or before
         assert record is not None
         before_phase = str(before.get("phase", "transfer")) if before else ""
         after_phase = str(after.get("phase", "transfer")) if after else ""
+        # This binding's own clock. One that waits its turn has not started
+        # when the frame does and has finished before the frame ends.
+        began = starts.get(record_id)
+        local = (
+            amount
+            if began is None
+            else min(1.0, max(0.0, (amount - began) / span))
+        )
         if after_phase == "source":
             progress = 0.0
             route_opacity = 0.0
@@ -468,9 +506,9 @@ def interpolate_substitutions(
             target_opacity = 0.0
         elif after_phase == "transfer":
             continuing = before_phase == "transfer"
-            progress = 1.0 if continuing else amount
+            progress = 1.0 if continuing else local
             route_opacity = (
-                1.0 if continuing else min(1.0, amount / motion.enter_fraction)
+                1.0 if continuing else min(1.0, local / motion.enter_fraction)
             )
             token_opacity = (
                 1.0
@@ -858,11 +896,25 @@ SUBSTITUTION_SCRIPT = r"""
 function interpolateSubstitutions(first, second, amount, motion, morphSource) {
   const identity=(item)=>[item.variable,item.value,item.sourceKey||"",item.targetKey||""].join("\u0000");
   const before=new Map(first.map((item)=>[identity(item),item])),after=new Map(second.map((item)=>[identity(item),item]));
-  const output=[];for(const key of new Set([...before.keys(),...after.keys()])){const left=before.get(key),right=after.get(key),item=right||left;
+  const order=[...new Set([...before.keys(),...after.keys()])];
+  // The bindings starting their journey on this frame, in the order the rule
+  // reads them, so each can run behind the one before it. A binding already in
+  // flight is not part of the sequence: it has arrived and holds.
+  // A record that is present but says nothing is a transfer, which is the
+  // reading the branches below take; only an absent one has no phase at all.
+  const phaseOf=(table,key)=>table.has(key)?(table.get(key).phase||"transfer"):"";
+  const settingOut=order.filter((key)=>phaseOf(after,key)==="transfer"&&phaseOf(before,key)!=="transfer");
+  const span=1/(1+Math.max(0,settingOut.length-1)*motion.arrivalStagger);
+  const starts=new Map(settingOut.map((key,index)=>[key,index*motion.arrivalStagger*span]));
+  const output=[];for(const key of order){const left=before.get(key),right=after.get(key),item=right||left;
     const leftPhase=left?.phase||"",rightPhase=right?.phase||"";let progress,op,tokenOp,targetOp;
+    // This binding's own clock. One that waits its turn has not started when
+    // the frame does and has finished before the frame ends.
+    const began=starts.get(key);
+    const local=began===undefined?amount:Math.min(1,Math.max(0,(amount-began)/span));
     if(rightPhase==="source"){progress=0;op=0;tokenOp=leftPhase==="source"?1:morphSource?0:amount;targetOp=0;}
-    else if(rightPhase==="transfer"){const continuing=leftPhase==="transfer";progress=continuing?1:amount;
-      op=continuing?1:Math.min(1,amount/motion.enterFraction);tokenOp=["source","transfer"].includes(leftPhase)?1:
+    else if(rightPhase==="transfer"){const continuing=leftPhase==="transfer";progress=continuing?1:local;
+      op=continuing?1:Math.min(1,local/motion.enterFraction);tokenOp=["source","transfer"].includes(leftPhase)?1:
         op*(motion.sourceOpacity+(1-motion.sourceOpacity)*progress);
       targetOp=Math.min(1,Math.max(0,progress-motion.targetGlowStart)/(1-motion.targetGlowStart));}
     else if(leftPhase==="transfer"){progress=1;op=Math.max(0,1-amount/motion.exitFraction);tokenOp=Math.max(0,1-amount);

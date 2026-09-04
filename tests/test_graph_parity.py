@@ -449,6 +449,212 @@ def test_emergence_matches_between_python_and_the_player():
         ], amount
 
 
+def test_absorption_matches_between_python_and_the_player():
+    """The consumed half of a rewrite moves the same in both renderers.
+
+    The mirror of the emergence test above, and it exists for the same reason:
+    a GIF is drawn by frames._absorb and the hosted player by the script's own
+    absorbPlacement, so the two have to be run against each other rather than
+    read side by side.
+    """
+    import json
+    import subprocess
+
+    from pettagrapher.anim import _TRACE_SCRIPT
+    from pettagrapher.frames import _absorb
+
+    lifted = _lift_player_functions(
+        _TRACE_SCRIPT,
+        (
+            "lerp",
+            "ABSORB_FLOOR",
+            "singlePlacement",
+            "departingPlacement",
+            "absorbPlacement",
+        ),
+    )
+    slot = {
+        "key": "k",
+        "x": 50.0,
+        "y": 96.0,
+        "text": "2",
+        "textColor": "#0d1117",
+        "fill": "#79c0ff",
+        "border": "#79c0ff",
+        "borderOpacity": 1.0,
+        "role": "value",
+        "hollow": False,
+        "active": False,
+        "control": False,
+        "label": "",
+        "points": [[12.0, 0.0], [0.0, 11.0], [-12.0, 0.0], [0.0, -11.0]],
+    }
+    anchor = {**slot, "key": "a", "x": 69.0, "y": 48.0}
+    amounts = [0.1, 0.3, 0.5, 0.7, 1.0]
+
+    driver = "\n".join(
+        [
+            *lifted,
+            f"const slot = {json.dumps(slot)};",
+            f"const anchor = {json.dumps(anchor)};",
+            f"const amounts = {json.dumps(amounts)};",
+            "console.log(JSON.stringify(amounts.map((t) => {",
+            "  const placed = absorbPlacement(slot, anchor, t, t);",
+            "  return [placed.x, placed.y, placed.points, placed.op];",
+            "})));",
+        ]
+    )
+    ran = subprocess.run(
+        ["node", "-e", driver], capture_output=True, text=True, check=False
+    )
+    assert ran.returncode == 0, ran.stderr
+
+    for (x, y, points, opacity), amount in zip(json.loads(ran.stdout), amounts):
+        placement = _absorb(slot, anchor, amount, amount)
+        assert round(x, 6) == round(placement["x"], 6), amount
+        assert round(y, 6) == round(placement["y"], 6), amount
+        assert round(opacity, 6) == round(placement["opacity"], 6), amount
+        assert [[round(a, 6), round(b, 6)] for a, b in points] == [
+            [round(a, 6), round(b, 6)] for a, b in placement["points"]
+        ], amount
+
+
+def test_a_node_goes_to_the_point_where_the_rewrite_consumed_it():
+    """`(+ 40 2)` -> `42` draws its arguments converging, not fading in place.
+
+    The argument that matters is not that something moved but WHERE it went:
+    both arguments have to end up at the node `42` is produced from, because
+    that is the one place the rewrite glued its replacement in. A form with
+    nothing surviving above it has no such place and still fades where it
+    stands, which is the other half of the rule.
+    """
+    import math
+
+    from metta import Space
+
+    from pettagrapher.anim import frames_payload, program_reduction
+    from pettagrapher.frames import interpolate, prepare_frame
+    from pettagrapher.settings import GrapherSettings
+
+    raw, _queries, _skipped, boundary = program_reduction(Space("&self"), "!(+ 40 2)")
+    frames = frames_payload(
+        raw, settings=GrapherSettings(), synthetic_boundary=boundary
+    )["frames"]
+
+    contraction = frames[0], frames[1]
+    before = {node["key"]: node for node in contraction[0]["nodes"]}
+    after = {node["key"]: node for node in contraction[1]["nodes"]}
+    leaving = before.keys() - after.keys()
+    assert sorted(before[key]["text"] for key in leaving) == ["+", "2", "40"]
+
+    produced_from = set((contraction[0].get("emerges") or {}).values())
+    assert len(produced_from) == 1
+    gluing = before[next(iter(produced_from))]
+
+    # Read just before the end, because a node that has finished absorbing is
+    # transparent and `interpolate` has already dropped it from the frame.
+    landed = {
+        node["key"]: node
+        for node in interpolate(
+            prepare_frame(contraction[0]), prepare_frame(contraction[1]), 0.9
+        )["nodes"]
+    }
+    prepared = {slot["key"]: slot for slot in prepare_frame(contraction[0])["slots"]}
+    radius = lambda points: max(math.hypot(x, y) for x, y in points)  # noqa: E731
+    for key in leaving:
+        placed, start = landed[key], before[key]
+        began = math.hypot(start["x"] - gluing["x"], start["y"] - gluing["y"])
+        left = math.hypot(placed["x"] - gluing["x"], placed["y"] - gluing["y"])
+        assert left <= 0.1 * began + 0.001, f"{start['text']} stopped short"
+        assert radius(placed["points"]) <= 0.2 * radius(
+            prepared[key]["points"]
+        ), f"{start['text']} arrived without closing"
+
+    # The last form has nothing above it, so there is nowhere for it to go.
+    final = frames[-2], frames[-1]
+    going = {node["key"] for node in final[0]["nodes"]} - {
+        node["key"] for node in final[1]["nodes"]
+    }
+    assert going, "the answer should leave the stage"
+    held = {
+        node["key"]: node
+        for node in interpolate(
+            prepare_frame(final[0]), prepare_frame(final[1]), 0.9
+        )["nodes"]
+    }
+    was = {node["key"]: node for node in final[0]["nodes"]}
+    for key in going:
+        assert math.isclose(held[key]["x"], was[key]["x"], abs_tol=0.001)
+        assert math.isclose(held[key]["y"], was[key]["y"], abs_tol=0.001)
+
+
+def test_the_binding_stagger_matches_between_python_and_the_player():
+    """Both renderers put the same binding on the same beat.
+
+    The stagger is policy a program can set, so it is carried in the payload
+    rather than written into either renderer, and the two readings of it have
+    to be run against each other for the GIF and the browser to agree on which
+    value is where partway through a frame.
+    """
+    import json
+    import subprocess
+
+    from pettagrapher.substitution import (
+        DEFAULT_SUBSTITUTION_MOTION,
+        SUBSTITUTION_SCRIPT,
+        interpolate_substitutions,
+    )
+
+    lifted = _lift_player_functions(SUBSTITUTION_SCRIPT, ("interpolateSubstitutions",))
+    records = [
+        {
+            "variable": name,
+            "value": value,
+            "originX": 0,
+            "originY": 0,
+            "targetX": 100,
+            "targetY": 40,
+            "targetKey": f"h{index}",
+            "originWidth": 28,
+            "targetWidth": 26,
+            "bend": 8,
+            "fill": "#79c0ff",
+            "phase": "transfer",
+        }
+        for index, (name, value) in enumerate(
+            (("$a", "1"), ("$b", "2"), ("$c", "3"), ("$d", "4"))
+        )
+    ]
+    amounts = [0.0, 0.15, 0.35, 0.55, 0.75, 1.0]
+
+    driver = "\n".join(
+        [
+            *lifted,
+            f"const records = {json.dumps(records)};",
+            f"const motion = {json.dumps(DEFAULT_SUBSTITUTION_MOTION.to_json())};",
+            f"const amounts = {json.dumps(amounts)};",
+            "console.log(JSON.stringify(amounts.map((t) =>",
+            "  interpolateSubstitutions([], records, t, motion, false)",
+            "    .map((item) => [item.variable, item.progress, item.op]))));",
+        ]
+    )
+    ran = subprocess.run(
+        ["node", "-e", driver], capture_output=True, text=True, check=False
+    )
+    assert ran.returncode == 0, ran.stderr
+
+    for played, amount in zip(json.loads(ran.stdout), amounts):
+        drawn = interpolate_substitutions(
+            (), tuple(records), amount, DEFAULT_SUBSTITUTION_MOTION
+        )
+        assert [name for name, _progress, _opacity in played] == [
+            placement.variable for placement in drawn
+        ], amount
+        for (_name, progress, opacity), placement in zip(played, drawn):
+            assert round(progress, 9) == round(placement.progress, 9), amount
+            assert round(opacity, 9) == round(placement.opacity, 9), amount
+
+
 def _role_styles() -> dict[str, dict[str, str]]:
     """The role shape table the page hands its own renderer."""
     from pettagrapher.color import ROLE_STYLES

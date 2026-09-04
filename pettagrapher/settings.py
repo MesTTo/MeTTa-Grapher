@@ -380,6 +380,7 @@ _SUBSTITUTION_SPECS: dict[str, tuple[str, Reader]] = {
     "trail-ghost-opacity": ("trail_ghost_opacity", _float),
     "enter-fraction": ("enter_fraction", _float),
     "exit-fraction": ("exit_fraction", _float),
+    "arrival-stagger": ("arrival_stagger", _float),
     "path-samples": ("path_samples", _int),
 }
 

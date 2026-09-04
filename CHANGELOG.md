@@ -7,6 +7,24 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A node the rewrite consumed now travels into the point where it was consumed,
+  instead of fading where it stands. `(+ 40 2)` -> `42` draws `40` and `2`
+  closing 93 units onto the node `42` is produced from, so the step reads as
+  three things becoming one. The point is the first node up the parent chain
+  that is still on screen -- one that survived, or one a new node was produced
+  from -- which distinguishes the two cases that were being drawn alike: a call
+  replaced by a value takes its arguments with it, while a call replaced by one
+  of its own children leaves the others to fade, because nothing above them
+  survived. Over four corpus programs this is 45% of 10,881 departing nodes,
+  every one of which used to fade in place.
+
+- Bindings are fed into an equation one behind another rather than all on one
+  beat. A rule binds its variables in the order it reads them, and drawing them
+  together said they happened at once: a call with four arguments read as a
+  single flash. Each now runs on its own clock, offset by `arrival-stagger`,
+  which a program can set like the rest of the substitution policy and which is
+  0 for the old single beat.
+
 - The trace is no longer read inside the inference limit, and six programs draw
   more. pymetta 0.7.2 made `limits(inferences=)` reach `trace`, which it never
   had, and a trace that limit stops answers nothing rather than the prefix it

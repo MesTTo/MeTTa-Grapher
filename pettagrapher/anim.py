@@ -482,12 +482,10 @@ function slotUnder(slot, rootKey, byKey) {
   return current === rootKey;
 }
 
-// A node the rewrite threw away, fading where it stands. What a contraction
-// throws away is everything between the redex and the part of it that
-// survived, and the part that survived SPLITS OFF and moves to where the redex
-// was. It used to be the other way round -- each discarded node travelled into
-// the survivor and its outline was blended into it -- which reads as the
-// parent eating its child rather than as the child coming out of the parent.
+// A node with nowhere to go, fading where it stands. Only for a node whose
+// whole form is leaving: when anything above a node survives the rewrite there
+// is a point the node belongs to and absorbPlacement takes it there, so this
+// is what is left when the walk up finds nothing.
 function departingPlacement(slot, t) {
   return {
     ...singlePlacement(slot, 1 - t),
@@ -497,6 +495,28 @@ function departingPlacement(slot, t) {
     label: "",
     labelOp: 0,
   };
+}
+
+// How small an absorbing node is by the time it lands. Not zero, because a
+// node that reaches nothing is gone a moment before it arrives and the eye
+// loses where it went; emergePlacement opens from the same size to match.
+const ABSORB_FLOOR = 0.06;
+
+// A node being taken back into the point where it stopped being: the mirror of
+// emergePlacement. What the rule adds is produced at the gluing point and opens
+// out of it, so what the rule consumes travels back into that same point and
+// closes. It shrinks on the way, because a node that only slides under its
+// parent at full size reads as passing behind it rather than being absorbed by
+// it. `anchor` is the anchor's LIVE placement, so a child follows a parent that
+// is itself still moving.
+function absorbPlacement(slot, anchor, t, travel) {
+  const placement = departingPlacement(slot, t);
+  const carried = Math.max(0, Math.min(1, travel));
+  const close = Math.max(ABSORB_FLOOR, 1 - t);
+  placement.x = lerp(slot.x, anchor.x, carried);
+  placement.y = lerp(slot.y, anchor.y, carried);
+  placement.points = slot.points.map(([x, y]) => [x * close, y * close]);
+  return placement;
 }
 
 // The other half of a rewrite span. What the rule deletes is consumed at the
@@ -600,17 +620,44 @@ function interpolateTrace(from, to, t, travel) {
     if (previous !== undefined) byFrom.set(previous.key, placement);
     nodes.push(placement);
   }
+  // Which node stands where a departing one used to. `emerges` is keyed by the
+  // arriving node and valued by the node it was produced from, so reversing it
+  // says, for a node that is going, what took its place.
+  const replacements = new Map();
+  for (const [arriving, origin] of Object.entries(from.emerges ?? {})) {
+    const placement = byTo.get(arriving);
+    if (placement !== undefined) replacements.set(origin, placement);
+  }
+  // The point a departing node belongs to, or undefined if it has none. A
+  // rewrite glues its replacement in at ONE place and everything the rewrite
+  // consumed belongs to that place, so a node that is leaving looks up its own
+  // parent chain for the first node still on screen. The walk starts at the
+  // node itself, because a redex root replaced in place is consumed at its own
+  // position. Nothing above it surviving means the whole form is being cut off,
+  // and then there is no point to travel to.
+  const anchorOf = (slot) => {
+    let current = slot;
+    let steps = 0;
+    while (current !== undefined && steps <= fromByKey.size) {
+      const replacement = replacements.get(current.key);
+      if (replacement !== undefined) return replacement;
+      if (used.has(current)) return byFrom.get(current.key);
+      const parentKey = current.parent;
+      current = parentKey === null || parentKey === undefined ? undefined : fromByKey.get(parentKey);
+      steps += 1;
+    }
+    return undefined;
+  };
   for (const slot of from.slots) {
     if (used.has(slot)) continue;
     const sourceHandoff=sourceHandoffs.get(slot.key);
     if(sourceHandoff?.value===slot.text){
       const placement=sourceHandoffPlacement(slot,sourceHandoff,t);byFrom.set(slot.key,placement);nodes.push(placement);continue;
     }
-    // Where a node goes when it leaves. The frame it is leaving says so: a
-    // redex that contracted records each discarded node against the one that
-    // replaced it, so `if` and its unused arm collapse DOWN into the branch
-    // that survived instead of fading where they stand.
-    const placement = departingPlacement(slot, t);
+    const target = anchorOf(slot);
+    const placement = target === undefined
+      ? departingPlacement(slot, t)
+      : absorbPlacement(slot, target, t, travel);
     byFrom.set(slot.key, placement);
     nodes.push(placement);
   }

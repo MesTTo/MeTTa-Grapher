@@ -7,6 +7,7 @@ Guarantees: tests decode the actual GIF rather than inspecting JavaScript.
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from io import BytesIO
 
 import pytest
@@ -517,6 +518,60 @@ def test_materialization_handoff_keeps_the_token_after_routes_have_faded():
     assert 'class="mg-sub-arrow"' not in source
     assert 'class="mg-sub-token"' in source
     assert 'class="mg-sub-token"' in source and 'opacity="0.500"' in source
+
+
+def _binding(variable: str, value: str) -> dict:
+    return {
+        "variable": variable,
+        "value": value,
+        "originX": 0,
+        "originY": 0,
+        "targetX": 100,
+        "targetY": 0,
+        "targetKey": f"h{variable}",
+        "originWidth": 28,
+        "targetWidth": 26,
+        "bend": 8,
+        "fill": "#79c0ff",
+    }
+
+
+def test_bindings_set_out_one_behind_another_rather_than_on_one_beat():
+    """A rule binds its variables in order, so the drawing propagates in order.
+
+    Feeding every binding in on the same beat says they happened at once, and
+    a call with four arguments then read as a single flash rather than as
+    anything travelling [reported 2026-09-04].
+    """
+    records = tuple(
+        _binding(name, value) for name, value in (("$a", "1"), ("$b", "2"), ("$c", "3"))
+    )
+
+    def progress_at(amount: float) -> list[float]:
+        placed = {
+            placement.variable: placement.progress
+            for placement in interpolate_substitutions((), records, amount)
+        }
+        return [placed.get(name, 0.0) for name in ("$a", "$b", "$c")]
+
+    # Each is strictly ahead of the one after it while any of them is moving.
+    for amount in (0.2, 0.4, 0.6, 0.8):
+        first, second, third = progress_at(amount)
+        assert first >= second >= third, amount
+        assert first > third, amount
+
+    # The first is well on its way before the last has set out at all, and
+    # every one of them still lands by the end of the frame.
+    first, _second, third = progress_at(0.3)
+    assert third == 0
+    assert first > 0.4
+    assert progress_at(1.0) == [1.0, 1.0, 1.0]
+
+    # A stagger of zero is the single beat, which is what the policy replaced.
+    together = interpolate_substitutions(
+        (), records, 0.5, replace(DEFAULT_SUBSTITUTION_MOTION, arrival_stagger=0)
+    )
+    assert len({placement.progress for placement in together}) == 1
 
 
 def test_target_glow_rises_only_on_arrival_then_decays_once():

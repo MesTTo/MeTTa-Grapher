@@ -150,6 +150,7 @@ def test_every_documented_equation_maps_to_the_typed_policy(metta):
             (= (setting substitution trail-ghost-opacity) 0.25)
             (= (setting substitution enter-fraction) 0.4)
             (= (setting substitution exit-fraction) 0.25)
+            (= (setting substitution arrival-stagger) 0.4)
             (= (setting substitution path-samples) 16)
             """
         )
@@ -212,6 +213,7 @@ def test_every_documented_equation_maps_to_the_typed_policy(metta):
             "trailGhostOpacity": 0.25,
             "enterFraction": 0.4,
             "exitFraction": 0.25,
+            "arrivalStagger": 0.4,
             "pathSamples": 16,
         },
     }

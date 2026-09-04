@@ -253,19 +253,50 @@ def _under(
 
 
 def _departing(slot: dict[str, Any], amount: float) -> dict[str, Any]:
-    """A node the rewrite threw away, fading where it stands.
+    """A node with nowhere to go, fading where it stands.
 
-    What a contraction throws away is everything between the redex and the part
-    of it that survived: `(test (len (1 2 3)) 3)` keeps `(len (1 2 3))` and
-    discards `test` and the `3`. The part that survived SPLITS OFF and moves to
-    where the redex was, and what is left fades in place.
-
-    It used to be the other way round -- each discarded node travelled into the
-    survivor and its outline was blended into it -- which reads as the parent
-    eating its child rather than as the child coming out of the parent
-    [reported 2026-09-02].
+    Only for a node whose whole form is leaving. When anything above a node
+    survives the rewrite there is a point the node belongs to and `_absorb`
+    takes it there; this is what is left when the walk up finds nothing,
+    which is the case of a form being cut off entirely.
     """
     placement = _single(slot, 1 - amount)
+    placement.update(active=False, control=slot["control"], label="", labelOpacity=0)
+    return placement
+
+
+#: How small an absorbing node is by the time it lands. Not zero, because a
+#: node that reaches nothing is gone a moment before it arrives and the eye
+#: loses where it went; `_emerge` opens from the same size for the same reason.
+_ABSORB_FLOOR = 0.06
+
+
+def _absorb(
+    slot: dict[str, Any],
+    anchor: dict[str, Any],
+    amount: float,
+    travel: float,
+) -> dict[str, Any]:
+    """A node being taken back into the point where it stopped being.
+
+    The mirror of `_emerge`, and the other half of a rewrite span: what the
+    rule adds is produced at the gluing point and opens out of it, so what the
+    rule consumes travels back into that same point and closes. `(+ 1 2)` ->
+    `3` draws `+`, `1` and `2` converging on the node `3` grows out of, rather
+    than three labels fading where they stand while a fourth fades up beside
+    them [reported 2026-09-04].
+
+    It shrinks on the way, because a node that only slides under its parent at
+    full size reads as passing behind it rather than as being absorbed by it.
+    `anchor` is the anchor's LIVE placement, so a child follows a parent that
+    is itself still moving.
+    """
+    placement = _single(slot, 1 - amount)
+    carried = max(0.0, min(1.0, travel))
+    close = max(_ABSORB_FLOOR, 1 - amount)
+    placement["x"] = _lerp(slot["x"], anchor["x"], carried)
+    placement["y"] = _lerp(slot["y"], anchor["y"], carried)
+    placement["points"] = [(x * close, y * close) for x, y in slot["points"]]
     placement.update(active=False, control=slot["control"], label="", labelOpacity=0)
     return placement
 
@@ -469,6 +500,42 @@ def interpolate(
         if previous is not None:
             by_first[previous["key"]] = placement
         nodes.append(placement)
+    # Which node stands where a departing one used to. `emerges` is keyed by
+    # the arriving node and valued by the node it was produced from, so
+    # reversing it says, for a node that is going, what took its place.
+    replacements = {
+        origin: by_second[arriving]
+        for arriving, origin in emerges.items()
+        if arriving in by_second
+    }
+
+    def anchor(slot: dict[str, Any]) -> dict[str, Any] | None:
+        """The point a departing node belongs to, or None if it has none.
+
+        A rewrite glues its replacement in at ONE place, and everything the
+        rewrite consumed belongs to that place. So a node that is leaving
+        looks up its own parent chain for the first node that is still on
+        screen -- one that survived into this frame, or one that a new node
+        was produced from -- and that is where it goes. The walk starts at the
+        node itself, because a redex root replaced in place is consumed at its
+        own position.
+
+        Nothing above it surviving means the whole form is being cut off, and
+        then there is no point to travel to and `_departing` fades it.
+        """
+        current: dict[str, Any] | None = slot
+        steps = 0
+        while current is not None and steps <= len(first_by_key):
+            replacement = replacements.get(current["key"])
+            if replacement is not None:
+                return replacement
+            if current["key"] in used:
+                return by_first.get(current["key"])
+            parent_key = current.get("parent")
+            current = None if parent_key is None else first_by_key.get(parent_key)
+            steps += 1
+        return None
+
     for slot in first["slots"]:
         if slot["key"] in used:
             continue
@@ -478,12 +545,12 @@ def interpolate(
             by_first[slot["key"]] = placement
             nodes.append(placement)
             continue
-        # Where a node goes when it leaves. The frame it is leaving says so:
-        # a redex that contracted records each discarded node against the one
-        # that replaced it, so `if` and its unused arm collapse DOWN into the
-        # branch that survived instead of fading where they stand. A node with
-        # no such record falls back to its nearest surviving ancestor.
-        placement = _departing(slot, amount)
+        target = anchor(slot)
+        placement = (
+            _departing(slot, amount)
+            if target is None
+            else _absorb(slot, target, amount, travel)
+        )
         by_first[slot["key"]] = placement
         nodes.append(placement)
     edges = []
