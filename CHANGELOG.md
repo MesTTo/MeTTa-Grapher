@@ -7,6 +7,15 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Pairing nodes between two frames is ranked once instead of rebuilt on every
+  pass. Deciding which node morphs into which took the closest pair, then built
+  the whole source-by-target product again to take the next, which is cubic in
+  the movable nodes: 50 of them cost 9 milliseconds, 100 cost 114, 400 cost
+  6.055 seconds. Ranking once and walking it takes the same pairs in the same
+  order, because the distances do not change as pairs are consumed, and 400
+  nodes now cost 0.060 seconds. Both renderers read the same function, and a
+  test runs the player's against the Python's.
+
 - Aligning two frames is linear where it was quadratic. Deciding whether a
   rewrite contracted a term to one of its own subterms compared subtrees by
   building each one as a value, and the search asks that of every descendant of

@@ -365,6 +365,59 @@ def _activation_redex(
     return {"opacity": opacity, "shapes": shapes}
 
 
+def ranked_pairs(
+    sources: Sequence[dict[str, Any]], targets: Sequence[dict[str, Any]]
+) -> list[tuple[str, str]]:
+    """Which node becomes which, closest pair first.
+
+    Two top-level forms are independent, so a node of one never becomes a node
+    of another however alike they look: matching on text and role alone let an
+    unrelated atom's `42` be claimed by a call's answer and flown across the
+    canvas. Within what may pair, the closest pair is taken, then the closest
+    of what is left. That is the rule this wants rather than a lowest-total
+    assignment, because a node should morph into its NEAREST twin instead of
+    being sent somewhere else to shorten another node's journey.
+
+    Ranked once and walked. Rebuilding the whole product on every pass to take
+    one pair out of it is cubic in the movable nodes, and 400 of them cost
+    6.055 seconds where they now cost 0.060 [measured 2026-09-04]. It takes the
+    same pairs in the same order, because the distances do not change as pairs
+    are consumed.
+
+    Its own function because both renderers have to agree about it exactly, and
+    tests/test_graph_parity.py runs the player's against this one.
+    """
+    groups: dict[tuple[Any, str, str], tuple[list[Any], list[Any]]] = {}
+    for slot in sources:
+        groups.setdefault(
+            (slot.get("slot"), slot["text"], slot["role"]), ([], [])
+        )[0].append(slot)
+    for slot in targets:
+        groups.setdefault(
+            (slot.get("slot"), slot["text"], slot["role"]), ([], [])
+        )[1].append(slot)
+    ranked = sorted(
+        (
+            math.hypot(source["x"] - target["x"], source["y"] - target["y"]),
+            source["key"],
+            target["key"],
+        )
+        for group_sources, group_targets in groups.values()
+        for source in group_sources
+        for target in group_targets
+    )
+    free_sources = {slot["key"] for slot in sources}
+    free_targets = {slot["key"] for slot in targets}
+    taken: list[tuple[str, str]] = []
+    for _distance, source_key, target_key in ranked:
+        if source_key not in free_sources or target_key not in free_targets:
+            continue
+        free_sources.discard(source_key)
+        free_targets.discard(target_key)
+        taken.append((source_key, target_key))
+    return taken
+
+
 def interpolate(
     first: dict[str, Any],
     second: dict[str, Any],
@@ -435,31 +488,10 @@ def interpolate(
     movable_sources = [
         slot for slot in first["slots"] if not slot["leaf"] and available(slot)
     ]
-    while movable_targets and movable_sources:
-        candidates = [
-            (
-                math.hypot(source["x"] - target["x"], source["y"] - target["y"]),
-                source["key"],
-                target["key"],
-                source,
-                target,
-            )
-            for source in movable_sources
-            for target in movable_targets
-            # Two top-level forms are independent, so a node of one never
-            # becomes a node of another however alike they look. Matching on
-            # text and role alone let an unrelated atom's `42` be claimed by a
-            # call's answer and flown across the canvas.
-            if source.get("slot") == target.get("slot")
-            and source["text"] == target["text"]
-            and source["role"] == target["role"]
-        ]
-        if not candidates:
-            break
-        _distance, _source_key, _target_key, source, target = min(candidates)
-        retain(target, source)
-        movable_sources.remove(source)
-        movable_targets.remove(target)
+    sources_by_key = {slot["key"]: slot for slot in movable_sources}
+    targets_by_key = {slot["key"]: slot for slot in movable_targets}
+    for source_key, target_key in ranked_pairs(movable_sources, movable_targets):
+        retain(targets_by_key[target_key], sources_by_key[source_key])
 
     for slot in second["slots"]:
         if slot["key"] in matches:

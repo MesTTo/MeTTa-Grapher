@@ -562,6 +562,39 @@ function findRedex(from, used, targets, t) {
   };
 }
 
+// Which node becomes which, closest pair first. Two top-level forms are
+// independent, so a node of one never becomes a node of another however alike
+// they look. Within what may pair, the closest pair is taken, then the closest
+// of what is left -- the rule this wants rather than a lowest-total assignment,
+// because a node should morph into its NEAREST twin instead of being sent
+// somewhere else to shorten another node's journey. Ranked once and walked,
+// because rebuilding the whole product on every pass to take one pair out of it
+// is cubic in the movable nodes. Its own function because both renderers have to
+// agree about it exactly, and tests/test_graph_parity.py runs this against the
+// Python.
+function rankedPairs(sources, targets) {
+  const groups=new Map();
+  const group=(slot,side)=>{const key=`${slot.slot}\u0000${slot.text}\u0000${slot.role}`;
+    let pair=groups.get(key);if(pair===undefined){pair=[[],[]];groups.set(key,pair);}pair[side].push(slot);};
+  for(const slot of sources)group(slot,0);
+  for(const slot of targets)group(slot,1);
+  const ranked=[];
+  for(const [groupSources,groupTargets] of groups.values())
+    for(const source of groupSources)for(const target of groupTargets)
+      ranked.push([Math.hypot(source.x-target.x,source.y-target.y),source.key,target.key]);
+  ranked.sort((left,right)=>left[0]-right[0]||(left[1]<right[1]?-1:left[1]>right[1]?1:0)
+    ||(left[2]<right[2]?-1:left[2]>right[2]?1:0));
+  const freeSources=new Set(sources.map((slot)=>slot.key));
+  const freeTargets=new Set(targets.map((slot)=>slot.key));
+  const taken=[];
+  for(const [,sourceKey,targetKey] of ranked){
+    if(!freeSources.has(sourceKey)||!freeTargets.has(targetKey))continue;
+    freeSources.delete(sourceKey);freeTargets.delete(targetKey);
+    taken.push([sourceKey,targetKey]);
+  }
+  return taken;
+}
+
 function interpolateTrace(from, to, t, travel) {
   // A settled frame and the GIF exporter have one clock, not two.
   if (travel === undefined) travel = t;
@@ -588,17 +621,10 @@ function interpolateTrace(from, to, t, travel) {
   }
   const movableTargets=to.slots.filter((slot)=>!matches.has(slot.key)&&!slot.leaf);
   const movableSources=from.slots.filter((slot)=>!slot.leaf&&available(slot));
-  while(movableTargets.length&&movableSources.length){let best=null;
-    for(const source of movableSources)for(const target of movableTargets){
-      // Two top-level forms are independent, so a node of one never becomes a
-      // node of another however alike they look.
-      if(source.slot!==target.slot||source.text!==target.text||source.role!==target.role)continue;
-      const candidate=[Math.hypot(source.x-target.x,source.y-target.y),source.key,target.key,source,target];
-      if(best===null||candidate[0]<best[0]||candidate[0]===best[0]&&
-        (candidate[1]<best[1]||candidate[1]===best[1]&&candidate[2]<best[2]))best=candidate;}
-    if(best===null)break;const source=best[3],target=best[4];retain(target,source);
-    movableSources.splice(movableSources.indexOf(source),1);movableTargets.splice(movableTargets.indexOf(target),1);
-  }
+  const sourceByKey=new Map(movableSources.map((slot)=>[slot.key,slot]));
+  const targetByKey=new Map(movableTargets.map((slot)=>[slot.key,slot]));
+  for(const [sourceKey,targetKey] of rankedPairs(movableSources,movableTargets))
+    retain(targetByKey.get(targetKey),sourceByKey.get(sourceKey));
   for(const slot of to.slots){if(matches.has(slot.key))continue;const previous=fromByKey.get(slot.key);
     if(previous!==undefined&&available(previous)&&!(previous.leaf&&!slot.leaf))retain(slot,previous);
   }

@@ -292,3 +292,35 @@ Worth saying: this is the poor version of what MORK's PathMap does by
 construction. A trie over serialised term paths shares structure and gives
 constant-time equality as a property of the representation, where this builds a
 table and throws it away after one alignment.
+
+## 2026-09-04 (the pairing)
+
+The second naive one, and worse than the alignment. Deciding which node morphs
+into which took the closest compatible pair, then rebuilt the whole
+source-by-target product to take the next. Cubic: 50 movable nodes 0.009s, 100
+0.114, 200 0.706, 400 6.055.
+
+Asked whether there is a library. There is, and it is worth naming:
+`scipy.optimize.linear_sum_assignment` and ortools' own -- and ortools is
+already a dependency here for the CP-SAT packer. On the browser side
+`linear-sum-assignment` (611k weekly) and `munkres-js` are mature.
+
+Rejected using one, for two reasons and neither is that they are unavailable.
+An optimal assignment minimises TOTAL distance and will send one node far to
+shorten another's journey, where what this wants is that a node morphs into its
+NEAREST twin -- greedy-closest-first is the rule, not a compromise. And the two
+renderers have to agree exactly; an optimal solver on one side and a port on
+the other differ wherever costs tie.
+
+So the algorithm is unchanged and only the implementation is: rank once, walk
+it, skip a pair whose ends are taken. Same pairs, same order. 400 nodes 6.055s
+-> 0.060s. It also groups by what may pair at all before building the product,
+so the product is the sum over groups rather than the whole square.
+
+Pulled out as `ranked_pairs` / `rankedPairs` so both renderers read one rule and
+a test can run them against each other, which the previous shape could not be
+tested for at all -- lifting it needed the whole player script.
+
+Note for later, from the same conversation: CP-SAT is Python-only and stays
+that way, because the packing is computed once and travels with the trace; the
+browser never needs it.

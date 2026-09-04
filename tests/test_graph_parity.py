@@ -1477,3 +1477,56 @@ def test_a_propagation_hop_bends_the_same_way_in_both_renderers():
         assert [round(value, 9) for value in answered] == [
             round(value, 9) for value in expected
         ], case
+
+
+def test_node_pairing_matches_between_python_and_the_player():
+    """Both renderers pair the same node with the same node.
+
+    The pairing decides which node morphs into which, so the two drifting apart
+    would send a node somewhere in the browser that it does not go in a GIF.
+    The product used to be rebuilt on every pass to take one pair out of it,
+    which is cubic in the movable nodes -- 400 of them cost 6.055 seconds where
+    they now cost 0.060 -- and ranking once has to take the same pairs in the
+    same order for that to be a speedup rather than a change.
+    """
+    import json
+    import subprocess
+
+    from pettagrapher.anim import _TRACE_SCRIPT
+    from pettagrapher.frames import ranked_pairs
+
+    lifted = _lift_player_functions(_TRACE_SCRIPT, ("rankedPairs",))
+
+    def side(count, shift, prefix):
+        return [
+            {
+                "key": f"{prefix}{index}",
+                "slot": "h0" if index % 4 else "h1",
+                "text": "f" if index % 2 else "g",
+                "role": "symbol",
+                "x": 17.0 * index + shift,
+                "y": 50.0 + (index % 3) * 9.0,
+            }
+            for index in range(count)
+        ]
+
+    sources, targets = side(14, 0.0, "a"), side(14, 23.0, "b")
+    driver = "\n".join(
+        [
+            *lifted,
+            f"const sources = {json.dumps(sources)};",
+            f"const targets = {json.dumps(targets)};",
+            "console.log(JSON.stringify(rankedPairs(sources, targets)));",
+        ]
+    )
+    ran = subprocess.run(
+        ["node", "-e", driver], capture_output=True, text=True, check=False
+    )
+    assert ran.returncode == 0, ran.stderr
+
+    played = [tuple(pair) for pair in json.loads(ran.stdout)]
+    assert played == ranked_pairs(sources, targets)
+    assert played, "the fixture should pair something"
+    # And nothing is claimed twice, on either side.
+    assert len({left for left, _right in played}) == len(played)
+    assert len({right for _left, right in played}) == len(played)
