@@ -138,3 +138,37 @@ rescue is 2 primitives and the largest is 50, a quarter of that frame.
 
 Open: a block that is `contained` is drawn at the expression's corner radius
 rather than as a pill, which is a guess at what the user drew as `( true )`.
+
+## 2026-09-04 (payload)
+
+Measured, before changing anything: over `04-specialize`, `key` is 14.7% of the
+node payload, `cell` 13.4%, `slot` 13.4% and `parent` 13.3% -- 54.8% between
+them -- because a form is named by its whole source text and every node carries
+four of those names. One `06-peano` frame holds 45,520 nodes and comes to 93 MB
+on its own.
+
+Tried: renumbering every identity to a short opaque name inside
+`frames_payload`. -> Broke three tests, and they were right to break. A
+substitution's target key carries the cell it lands in as its prefix and a test
+splits on it; another asserts a slot beginning `s` is a space where one
+beginning `h` is a call. The spelling is structural, not decoration.
+Decided: replace only the source text and keep the shape -- `s1:(= ...)`
+becomes `s4`, and `s1:(= ...).1.0` becomes `s4.1.0`. And do it on the way OUT,
+at the two wire boundaries, so what the Python surface answers still says what
+each form is.
+
+Measured: `06-peano` 346.55 MB -> 163.21 MB over the same 302 frames, 52.9%.
+
+A false alarm worth recording. A mid-run server answered peano with 4 frames
+instead of 302, which is exactly what the pymetta 0.7.2 inference-limit defect
+looked like. It was not a regression: a fresh server gives 302 with the change
+and 302 without, and the 4-frame answer came from a process that had already
+traced other programs. This is the engine-wide perturbation already known here
+-- running a derivation or a trace changes what a later trace records -- and it
+means a server that has been used is not a measuring instrument. Every payload
+number above was taken on a fresh process.
+
+Also: measuring this is what tripped earlyoom. A script that holds a peano
+payload and a `json.dumps` of it at once needs over a gigabyte, and repeating
+that took the machine down to its limit. Measure payload size on a small
+program, or on one frame, not on the worst case in the corpus.

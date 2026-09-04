@@ -38,7 +38,7 @@ from urllib.parse import urlsplit
 
 from metta import Atom, Expression, Space, Symbol, Undefined, V
 
-from .anim import frames_payload, program_reduction
+from .anim import compacted, frames_payload, program_reduction
 from .canonical import canonical_atom
 from .completions import known_symbols
 from .analysis import relative_to
@@ -260,8 +260,11 @@ def _trace(
             configuration=configuration,
         )
     return {
-        "trace": frames_payload(
-            frames, settings=settings(), synthetic_boundary=boundary
+        # Compacted on the way out: an identity is compared and never read, and
+        # spelling a form by its whole source text in every node of every frame
+        # was 54.8% of what a trace weighed.
+        "trace": compacted(
+            frames_payload(frames, settings=settings(), synthetic_boundary=boundary)
         ),
         "query": ", ".join(str(query) for query in queries),
         "skipped": skipped,

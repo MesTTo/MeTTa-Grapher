@@ -1429,6 +1429,84 @@ def trace_payload(
     )
 
 
+def compacted(payload: dict[str, Any]) -> dict[str, Any]:
+    """Shorten every identity in this payload, in place, keeping its shape.
+
+    A form is named by its whole source text, and every node of every frame
+    carries four of those names. Over `04-specialize` they were 54.8% of the
+    node payload -- `key` 14.7%, `cell` 13.4%, `slot` 13.4%, `parent` 13.3% --
+    and one `06-peano` frame holding 45,520 nodes came to 93 MB
+    [measured 2026-09-04].
+
+    Only the SOURCE TEXT goes. What is left says the same things about a name
+    that its spelling already did: the leading letter, because a slot beginning
+    `s` is a space where one beginning `h` is a call, and the dotted tail,
+    because a substitution's target names the cell it lands in as its prefix.
+    Both are read, here and by tests, so shortening a name to an opaque number
+    would take structure off the wire along with the weight.
+
+    Done on the way OUT rather than in `frames_payload`, so what the Python
+    surface answers still says what each form is.
+    """
+    frames = payload.get("frames") or []
+    cells: dict[str, str] = {}
+
+    def cell_name(value: str) -> str:
+        name = cells.get(value)
+        if name is None:
+            # The leading letter is kept and the rest replaced, so `s1:(= ...)`
+            # becomes `s4` and stays distinguishable from a call's `h0`.
+            head = value[:1] if value[:1].isalpha() else "c"
+            name = f"{head}{len(cells)}"
+            cells[value] = name
+        return name
+
+    keys: dict[str, str] = {}
+
+    def key_name(value: str | None, cell: str) -> str | None:
+        """A node key is its cell, then the path under it. Only the cell part
+        is replaced, so the tail a reader splits on is still there."""
+        if value is None:
+            return None
+        known = keys.get(value)
+        if known is not None:
+            return known
+        renamed = (
+            cell_name(cell) + value[len(cell) :]
+            if cell and value.startswith(cell)
+            else value
+        )
+        keys[value] = renamed
+        return renamed
+
+    for frame in frames:
+        for node in frame["nodes"]:
+            cell = str(node.get("cell", ""))
+            node["key"] = key_name(node["key"], cell)
+            node["parent"] = key_name(node.get("parent"), cell)
+            if "cell" in node:
+                node["cell"] = cell_name(cell)
+            if node.get("slot"):
+                node["slot"] = cell_name(str(node["slot"]))
+        for edge in frame["edges"]:
+            edge["a"] = keys.get(edge["a"], edge["a"])
+            edge["b"] = keys.get(edge["b"], edge["b"])
+            edge["key"] = f"{edge['a']}>{edge['b']}"
+        for record in frame.get("substitutions", ()):
+            for field in ("sourceKey", "targetKey"):
+                if record.get(field):
+                    record[field] = keys.get(record[field], record[field])
+            if record.get("cell"):
+                record["cell"] = cell_name(str(record["cell"]))
+        emerges = frame.get("emerges")
+        if emerges:
+            frame["emerges"] = {
+                keys.get(arriving, arriving): keys.get(origin, origin)
+                for arriving, origin in emerges.items()
+            }
+    return payload
+
+
 def _player_payload(
     events: list[dict[str, Any]],
     frames: list[dict[str, Any]],
@@ -3822,7 +3900,9 @@ def reduction_template(
 def reduction_document(payload: dict[str, Any], title: str = "reduction") -> str:
     """Put one validated trace payload into a self-contained player page."""
     template = reduction_template(title)
-    return template.replace(_TRACE_PAYLOAD_MARKER, _safe_json(payload), 1)
+    return template.replace(
+        _TRACE_PAYLOAD_MARKER, _safe_json(compacted(payload)), 1
+    )
 
 
 def reduction_page(

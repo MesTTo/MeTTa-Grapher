@@ -7,6 +7,16 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A trace weighs about half what it did. Every node of every frame carried four
+  identity strings -- `key`, `cell`, `slot` and `parent` -- and each of them
+  spelled a form out by its whole source text, 90 characters to say which
+  equation a node belongs to. Over `04-specialize` they were 54.8% of the node
+  payload. They are compared and never read, so they are shortened on the way
+  out: `ch07/06-peano.metta` goes from 346.55 MB to 163.21 MB over the same 302
+  frames, measured on a fresh server each side. Only the source text goes --
+  the leading letter still says whether a slot is a space or a call, and the
+  dotted tail still names the cell a binding lands in, because both are read.
+
 - A block keeps one identity across a rewrite that renumbers it. A block was
   named by its position, so `(if False A (if (== 2 0) B finish))` selecting its
   else arm moved the surviving arm from `[c0,3]` to `[c0]` and made every block
