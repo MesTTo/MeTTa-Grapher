@@ -346,9 +346,13 @@ def beside(
         for cell in regions
         if cell in sizes and cell in placed.centres
     }
+    rooms = {str(box["key"]): box for box in placed.boxes}
     wanted = {
         match: _roomiest_side(
-            placed.centres[call], drawn[call], drawn[match], placed.stage
+            placed.centres[call],
+            drawn[call],
+            drawn[match],
+            _room(rooms, regions.get(call), placed.stage),
         )
         for match, call in pairs.items()
         if match in drawn and call in drawn
@@ -375,17 +379,38 @@ def beside(
     _refit(placed, drawn, regions)
 
 
+def _room(
+    rooms: Mapping[str, dict[str, object]],
+    region: str | None,
+    stage: tuple[float, float],
+) -> tuple[float, float, float, float]:
+    """The box an equation beside this call has to stay inside.
+
+    Its call's SPACE, because that is the box the equation ends up drawn in
+    and the space is redrawn around it: a space grown past the room it was
+    allocated runs into the space next to it, which `ch08/15-roman.metta` did
+    not do before this pass existed and did afterwards, `&&&` over `&^&`
+    [measured 2026-09-04, ai-tmp/_overlap_one.py]. Rooms do not overlap, so
+    staying in one is what keeps the boxes apart.
+    """
+    box = rooms.get(str(region)) if region else None
+    if box is None:
+        return (0.0, 0.0, stage[0], stage[1])
+    left, top = float(box["x"]), float(box["y"])
+    return (left, top, left + float(box["width"]), top + float(box["height"]))
+
+
 def _roomiest_side(
     call: tuple[float, float],
     call_size: tuple[float, float],
     size: tuple[float, float],
-    stage: tuple[float, float],
+    room: tuple[float, float, float, float],
 ) -> tuple[float, float] | None:
-    """Beside this call, on the side with the most stage between it and the edge.
+    """Beside this call, on the side with the most room between it and the edge.
 
     Room is measured for the BOX, not just the cell: a box is its contents
     plus a pad on every side and a label strip on top, and a cell against the
-    stage edge puts that strip off it.
+    edge puts that strip outside.
     """
     step_x = call_size[0] / 2 + BESIDE_GAP + size[0] / 2
     step_y = call_size[1] / 2 + BESIDE_GAP + size[1] / 2
@@ -393,10 +418,10 @@ def _roomiest_side(
     top_edge = size[1] / 2 + REGION_PAD + REGION_LABEL
     bottom_edge = size[1] / 2 + REGION_PAD
     candidates = [
-        ((call[0] + step_x, call[1]), stage[0] - (call[0] + step_x) - edge_x),
-        ((call[0] - step_x, call[1]), (call[0] - step_x) - edge_x),
-        ((call[0], call[1] + step_y), stage[1] - (call[1] + step_y) - bottom_edge),
-        ((call[0], call[1] - step_y), (call[1] - step_y) - top_edge),
+        ((call[0] + step_x, call[1]), room[2] - (call[0] + step_x) - edge_x),
+        ((call[0] - step_x, call[1]), (call[0] - step_x) - room[0] - edge_x),
+        ((call[0], call[1] + step_y), room[3] - (call[1] + step_y) - bottom_edge),
+        ((call[0], call[1] - step_y), (call[1] - step_y) - room[1] - top_edge),
     ]
     fits = [(room, where) for where, room in candidates if room >= 0]
     if not fits:

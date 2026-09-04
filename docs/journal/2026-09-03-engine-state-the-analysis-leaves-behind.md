@@ -567,3 +567,58 @@ Open: `_translated` is now a workaround for a defect that is fixed. It costs
 the engine itself uses, so removing it is a question about the drawing rather
 than about the workaround. Not answered yet.
 
+## 2026-09-04, fifteenth thread: measure against the release, not the tree
+
+The engine this repository measures against is somebody's working checkout and
+it moves. Between one sweep and the next, `ch07/06-peano.metta` went from 302
+frames to 4, and the reflex was to blame the two changes in flight.
+
+It was neither. Same pettagrapher code against two engines: 302 frames on the
+released `v0.7.1` and 4 on the checkout's tip, where the trace raises
+`InferenceLimitError` instead of truncating at the event bound -- which undoes
+part of what 0.7.0 fixed. Three commits had landed there in half an hour, plus
+uncommitted work.
+
+Decided: measure against a pinned worktree of the release,
+`git worktree add --detach` at `98f67c55`, which leaves their checkout
+untouched. `ai-tmp/sweep_render.py` and `_render_pinned.py` take `PG_PETTA`.
+
+A mistake worth recording, because it nearly stuck: the interleaved A/B that
+retired `_translated` measured TIME and the shell only extracted the seconds,
+so frames were never compared; and once the function was deleted the probe that
+patched it silently became a no-op, so both arms of a later A/B ran the same
+code. Re-run against the pinned release, `_translated` changes neither frames
+nor seconds on `06-peano`, `07-pln_tuffy`, `09-nars_tuffy` or `04-nilbc`.
+
+## 2026-09-04, sixteenth thread: two changes, verified against v0.7.1
+
+Removed `_translated`. Every reason for it is gone on 0.7.1: the rolled-back
+transaction no longer poisons a later evaluation, the compiled-path difference
+it used to make is no longer there -- `ch20/06-translatorrule_fib.metta` draws
+104 frames either way where it was 128 against 104 -- and the corpus timing
+that seemed to favour it was load, not the workaround.
+
+Constrained the equation to the room of the space its call belongs to. Growing
+a space to hold an equation beside its call was bounded only by the STAGE, so
+one space could grow into the next: `ch08/15-roman.metta` had no overlapping
+boxes before that pass existed and had two spaces crossing afterwards, `&&&`
+over `&^&` [ai-tmp/_overlap_one.py]. Rooms do not overlap, so staying inside
+one is what keeps the boxes apart.
+
+Measured over the corpus, against the pinned release:
+
+| | boxes crossing | median gap | over a tenth away |
+| --- | --- | --- | --- |
+| before | 2 programs | 0.044 | 20% |
+| after | 0 programs | 0.008 | 10% |
+
+Zero is better than the 2 that predate the whole layout thread. The cost is one
+program: `15-roman.metta`'s worst placement goes from 0.338 to 0.725, because
+no side fits inside its space's room and the equation stays where the
+allocation put it. A distant box reads as distant; a box crossing another reads
+as broken.
+
+Both changes together, against `v0.7.1`: 234 rendered / 19,241 frames / 4
+refused / 1,242 seconds becomes 234 / 19,257 / 4 / 1,242. The only program
+whose frames move is `ch22/01-measure.metta`, which calls `ws-sample!`.
+

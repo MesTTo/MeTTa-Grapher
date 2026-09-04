@@ -7,6 +7,25 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- No box is drawn crossing another. An equation moved beside its call is drawn
+  inside the space that call belongs to, and growing that space to hold it was
+  bounded only by the stage, so one space could grow into the next --
+  `ch08/15-roman.metta` had no overlapping boxes before that placement existed
+  and two afterwards. The equation is now kept inside the room its call's space
+  was allocated, and rooms do not overlap. Over the corpus, programs drawing a
+  box that crosses another go from 2 to 0, which is fewer than before any of
+  this placement work; the equation's median distance from its call falls from
+  0.044 of the stage to 0.008 and the share more than a tenth away from 20% to
+  10%. One program pays: `15-roman.metta`'s worst placement goes from 0.338 to
+  0.725, because no side fits inside its space's room.
+
+- The translate-before-analysis pass is gone. It was added when a rolled-back
+  transaction left the next evaluation of any call in a program far worse than
+  cold; pymetta 0.7.1 fixes that, and the pass now changes neither what is
+  drawn nor how long it takes -- `ch20/06-translatorrule_fib.metta` draws 104
+  frames either way where the pass used to make the difference between 128 and
+  104.
+
 - A drawing says when its trace was cut short. pymetta 0.7.0 made a trace that
   reaches its bound answer the prefix it recorded, with `Trace.truncated` set,
   instead of raising and discarding it; this read `list(space.trace(...))`,

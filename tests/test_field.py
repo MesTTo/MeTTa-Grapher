@@ -724,7 +724,9 @@ def test_an_equation_is_moved_next_to_the_call_it_matches():
     placed = _arrangement(
         {"h1": (200.0, 300.0), "h1~m0": (900.0, 300.0)},
         [
-            {"key": "space:&self", "x": 0.0, "y": 0.0, "width": 400.0, "height": 600.0},
+            # Wide enough that the roomiest side is the right one, which is
+            # what this test is about; the room constraint has its own test.
+            {"key": "space:&self", "x": 0.0, "y": 0.0, "width": 960.0, "height": 600.0},
             {"key": "rule:h1", "x": 820.0, "y": 240.0, "width": 160.0, "height": 120.0},
         ],
     )
@@ -813,3 +815,26 @@ def test_a_space_grows_to_hold_the_equation_beside_its_call():
     assert space["y"] <= rule["y"]
     assert space["x"] + space["width"] >= rule["x"] + rule["width"]
     assert space["y"] + space["height"] >= rule["y"] + rule["height"]
+
+
+def test_the_equation_stays_inside_the_room_of_its_call_s_space():
+    """A space is redrawn around the equation beside its call, so an equation
+    outside the room that space was allocated grows it into the space next to
+    it. Rooms do not overlap; staying in one is what keeps the boxes apart.
+    """
+    placed = _arrangement(
+        {"h1": (200.0, 300.0), "h1~m0": (900.0, 300.0)},
+        [
+            # Too narrow for the equation to sit left or right of the call.
+            {"key": "space:&self", "x": 0.0, "y": 0.0, "width": 400.0, "height": 600.0},
+            {"key": "rule:h1", "x": 820.0, "y": 240.0, "width": 160.0, "height": 120.0},
+        ],
+    )
+    field.beside(
+        placed,
+        {"h1": (120.0, 80.0), "h1~m0": (100.0, 60.0)},
+        {"h1": "space:&self", "h1~m0": "rule:h1"},
+    )
+    rule = next(b for b in placed.boxes if b["key"] == "rule:h1")
+    assert 0.0 <= rule["x"]
+    assert rule["x"] + rule["width"] <= 400.0, "the equation left its space's room"
