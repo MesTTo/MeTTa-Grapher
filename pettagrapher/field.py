@@ -347,16 +347,30 @@ def beside(
         if cell in sizes and cell in placed.centres
     }
     rooms = {str(box["key"]): box for box in placed.boxes}
-    wanted = {
-        match: _roomiest_side(
+    wanted: dict[str, tuple[float, float] | None] = {}
+    for match, call in pairs.items():
+        if match not in drawn or call not in drawn:
+            continue
+        # Inside the call's own space first, because a space that does not have
+        # to grow leaves every other box where it was. Only when the equation
+        # cannot fit there at all is the space grown around it and the stage
+        # used as the bound -- `_refit` redraws the box and `_apart` moves the
+        # spaces that were in the way. A call as big as its space is the common
+        # case, not a rare one: `!(fact 3)` is a 332x362 call and a 274x262
+        # equation inside a 586x423 space, so every side came out negative and
+        # the equation stayed in a box 592 units away, which is how far the
+        # body then had to jump to replace the call [measured 2026-09-04].
+        wanted[match] = _roomiest_side(
             placed.centres[call],
             drawn[call],
             drawn[match],
             _room(rooms, regions.get(call), placed.stage),
+        ) or _roomiest_side(
+            placed.centres[call],
+            drawn[call],
+            drawn[match],
+            (0.0, 0.0, placed.stage[0], placed.stage[1]),
         )
-        for match, call in pairs.items()
-        if match in drawn and call in drawn
-    }
     moving = {match: where for match, where in wanted.items() if where is not None}
     if not moving:
         return

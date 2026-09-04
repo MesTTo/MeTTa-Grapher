@@ -657,3 +657,42 @@ rendered / 18,245 frames / 4 refused / 981 seconds becomes 234 / 19,207 / 4 /
 `ch22/07-pln_tuffy.metta` and `ch22/09-nars_tuffy.metta` 9 to 305 each. The 90
 seconds is the trace running where it used to be cut off.
 
+
+## 2026-09-04, twelfth thread: the equations that find no side at all
+
+The tenth thread said "none of them fail to find a side". That was true of the
+programs it looked at and is not true in general: `!(fact 3)` is a 332x362 call
+and a 274x262 equation inside a 586x423 space, so every one of the four
+candidate sides comes out negative and `_roomiest_side` answers None. The
+equation then stays where the allocation put it, which for that program is a
+column 548 units away, and the body has to cross all of it to replace the call.
+
+This is NOT the tenth thread's rejected refinement. That one narrowed the
+call's SIZE, which improved the median and lost the tail because the same
+narrowed size went to the overlap solve. This changes only the ROOM an equation
+is allowed to look in when nothing fits inside its call's space: the stage,
+with `_refit` growing the space around the result and the solver moving what
+was in the way.
+
+Measured A/B on the same 25 programs, 505 placements each arm, gap as a
+fraction of the stage [ai-tmp/gap_ab.sh, ai-tmp/_gap_one.py]:
+
+| | median | p90 | p99 | worst | over a tenth |
+|---|---|---|---|---|---|
+| as committed | 0.002 | 0.297 | 0.334 | 0.346 | 28% |
+| looking at the stage | 0.009 | 0.239 | 0.290 | 0.334 | 27% |
+
+Better on every tail measure, which is the one the tenth thread could not move,
+and the median cost is 7 thousandths of a stage. Per program 6 better, 1 worse
+(`04-thin_forms` 0.149 -> 0.154).
+
+Decided: keep it. The tenth thread's rejection stands for what it rejected.
+
+Open, and recorded so it is not tried again blind: this does not make the pair
+adjacent. `!(fact 3)` still places the equation beside a box the call has not
+grown into. The tenth thread already established that closing that needs the
+equation to follow the call per frame, which is movement the program did not
+make. What changed today is the camera: `_acting` frames the call and the
+equation it is matching when the whole drawing would be unreadable, so the
+distance costs less than it did. Framing them together whenever they are both
+on screen, not only below the threshold, is the next thing to try.
