@@ -252,6 +252,21 @@ def _under(
     return current == root_key
 
 
+#: How much of a step a node that is LEAVING gets. It used to get all of it,
+#: fading straight down across the whole transition, and a parent going away
+#: hung about at half strength while its replacement was already arriving
+#: underneath it [reported 2026-09-04]. Leaving inside the first part of the
+#: step reads as one thing happening and then the next, which is what the step
+#: IS: `_emerge` opens over the first 0.7, so the two overlap without the
+#: outgoing one shadowing the whole beat.
+_DEPARTURE = 0.45
+
+
+def _leaving(amount: float) -> float:
+    """How present a node that is going still is, at this point in the step."""
+    return max(0.0, 1 - amount / _DEPARTURE)
+
+
 def _departing(slot: dict[str, Any], amount: float) -> dict[str, Any]:
     """A node with nowhere to go, fading where it stands.
 
@@ -260,7 +275,7 @@ def _departing(slot: dict[str, Any], amount: float) -> dict[str, Any]:
     takes it there; this is what is left when the walk up finds nothing,
     which is the case of a form being cut off entirely.
     """
-    placement = _single(slot, 1 - amount)
+    placement = _single(slot, _leaving(amount))
     placement.update(active=False, control=slot["control"], label="", labelOpacity=0)
     return placement
 
@@ -291,9 +306,12 @@ def _absorb(
     `anchor` is the anchor's LIVE placement, so a child follows a parent that
     is itself still moving.
     """
-    placement = _single(slot, 1 - amount)
-    carried = max(0.0, min(1.0, travel))
-    close = max(_ABSORB_FLOOR, 1 - amount)
+    placement = _single(slot, _leaving(amount))
+    # It arrives exactly as it goes. Travelling on the whole step while fading
+    # on part of it left a node sliding on after it could no longer be seen,
+    # which is the same beat spent twice.
+    carried = max(0.0, min(1.0, travel / _DEPARTURE))
+    close = max(_ABSORB_FLOOR, _leaving(amount))
     placement["x"] = _lerp(slot["x"], anchor["x"], carried)
     placement["y"] = _lerp(slot["y"], anchor["y"], carried)
     placement["points"] = [(x * close, y * close) for x, y in slot["points"]]

@@ -488,9 +488,20 @@ function slotUnder(slot, rootKey, byKey) {
 // whole form is leaving: when anything above a node survives the rewrite there
 // is a point the node belongs to and absorbPlacement takes it there, so this
 // is what is left when the walk up finds nothing.
+// How much of a step a node that is LEAVING gets. It used to get all of it,
+// fading straight down across the whole transition, and a parent going away hung
+// about at half strength while its replacement was already arriving underneath
+// it. Leaving inside the first part of the step reads as one thing happening and
+// then the next, which is what the step IS: emergePlacement opens over the first
+// 0.7, so the two overlap without the outgoing one shadowing the whole beat.
+const DEPARTURE = 0.45;
+
+// How present a node that is going still is, at this point in the step.
+const leaving = (t) => Math.max(0, 1 - t / DEPARTURE);
+
 function departingPlacement(slot, t) {
   return {
-    ...singlePlacement(slot, 1 - t),
+    ...singlePlacement(slot, leaving(t)),
     texts: [{ text: slot.text, color: slot.textColor, op: 1 }],
     active: false,
     control: slot.control,
@@ -513,8 +524,10 @@ const ABSORB_FLOOR = 0.06;
 // is itself still moving.
 function absorbPlacement(slot, anchor, t, travel) {
   const placement = departingPlacement(slot, t);
-  const carried = Math.max(0, Math.min(1, travel));
-  const close = Math.max(ABSORB_FLOOR, 1 - t);
+  // It arrives exactly as it goes. Travelling on the whole step while fading on
+  // part of it left a node sliding on after it could no longer be seen.
+  const carried = Math.max(0, Math.min(1, travel / DEPARTURE));
+  const close = Math.max(ABSORB_FLOOR, leaving(t));
   placement.x = lerp(slot.x, anchor.x, carried);
   placement.y = lerp(slot.y, anchor.y, carried);
   placement.points = slot.points.map(([x, y]) => [x * close, y * close]);

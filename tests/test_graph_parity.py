@@ -468,6 +468,8 @@ def test_absorption_matches_between_python_and_the_player():
         (
             "lerp",
             "ABSORB_FLOOR",
+            "DEPARTURE",
+            "leaving",
             "singlePlacement",
             "departingPlacement",
             "absorbPlacement",
@@ -551,12 +553,13 @@ def test_a_node_goes_to_the_point_where_the_rewrite_consumed_it():
     assert len(produced_from) == 1
     gluing = before[next(iter(produced_from))]
 
-    # Read just before the end, because a node that has finished absorbing is
-    # transparent and `interpolate` has already dropped it from the frame.
+    # Read just before a leaving node is done, which is `_DEPARTURE` into the
+    # step and not the end of it: what is going goes in the first part, so the
+    # replacement is not arriving underneath something still half there.
     landed = {
         node["key"]: node
         for node in interpolate(
-            prepare_frame(contraction[0]), prepare_frame(contraction[1]), 0.9
+            prepare_frame(contraction[0]), prepare_frame(contraction[1]), 0.42
         )["nodes"]
     }
     prepared = {slot["key"]: slot for slot in prepare_frame(contraction[0])["slots"]}
@@ -579,7 +582,7 @@ def test_a_node_goes_to_the_point_where_the_rewrite_consumed_it():
     held = {
         node["key"]: node
         for node in interpolate(
-            prepare_frame(final[0]), prepare_frame(final[1]), 0.9
+            prepare_frame(final[0]), prepare_frame(final[1]), 0.42
         )["nodes"]
     }
     was = {node["key"]: node for node in final[0]["nodes"]}
