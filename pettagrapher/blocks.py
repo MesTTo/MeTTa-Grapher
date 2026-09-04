@@ -36,7 +36,7 @@ from typing import Any, Literal
 
 from metta import Atom, Expression, Variable
 
-from .align import Tree, pair
+from .align import Tree, numbering, pair
 from .color import atom_role, display_glyph
 from .field import (
     FORM_GAP,
@@ -488,6 +488,8 @@ def _identities(
             names = {key: key for key in marks}
         else:
             before = trees[index - 1]
+            # Numbered once for this pair of turns, not once per form.
+            numbers = numbering(before, tree)
             found: dict[str, str] = {}
             for root in roots:
                 # Only within one cell. Two forms are independent, and pairing
@@ -495,7 +497,7 @@ def _identities(
                 if root not in before[0]:
                     continue
                 emerged: dict[str, str] = {}
-                pair(before, tree, root, root, found, emerged)
+                pair(before, tree, root, root, found, emerged, numbers)
             # What the alignment claimed, first and for every node, so what is
             # left cannot take a name one of them is owed.
             names = {}

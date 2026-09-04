@@ -259,3 +259,36 @@ Decided: read the origin LAST, once every pass that moves a node has run, and
 find the call by its SLOT rather than by its key. `_rekey` renames keys and
 `_anchored` moves them; neither touches a slot, so the same search works
 wherever it runs. Both arrivals now start on the call as the frame draws it.
+
+## 2026-09-04 (the naive middle)
+
+Asked why the naive algorithm and not one of the efficient ones. Fair, and it
+was in the alignment.
+
+`pair` decides whether a rewrite contracted a term to one of its own subterms
+by asking whether the term that replaced the redex EQUALS any descendant of it,
+and `shape` answered that by building each subtree as a nested tuple. Every
+descendant, each a walk of its own subtree.
+Measured on a chain, which is the shape a peano term has: 200 nodes 0.008s,
+400 0.029, 800 0.098, 1,600 0.460 -- between quadratic and cubic. A `06-peano`
+frame holds 45,520 nodes.
+
+Decided: number every distinct subtree once, bottom up, and compare numbers.
+Rejected a digest (blake2b or Python's own `hash`): a collision would say two
+subtrees are the same subtree, which is exactly the claim the alignment is
+making, and there is no reason to accept a probabilistic answer when an exact
+one is the same cost. The table is keyed by the structure itself -- a mark and
+its children's numbers -- so equal numbers mean equal subtrees by construction.
+This is hash-consing [Filliatre and Conchon 2006].
+
+Measured after: 1,600 nodes 0.001s (was 0.460), 3,200 0.003, 6,400 0.006.
+Linear, and 460x at the size it was already measured at.
+
+The numbering is built once per pair of frames rather than inside the search,
+because `_rekey` tries every root against every root and each of those was
+paying for the whole tree.
+
+Worth saying: this is the poor version of what MORK's PathMap does by
+construction. A trie over serialised term paths shares structure and gives
+constant-time equality as a property of the representation, where this builds a
+table and throws it away after one alignment.

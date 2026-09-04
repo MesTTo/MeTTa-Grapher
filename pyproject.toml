@@ -1,5 +1,5 @@
 # Purpose: package pettagrapher against the private pymetta runtime and its raster dependencies.
-# Assumes: the unreleased MeTTa-Kernel main branch supplies pymetta>=0.7.0 before public installation.
+# Assumes: the unreleased MeTTa-Kernel main branch supplies pymetta>=0.7.2 before public installation.
 # Guarantees: dependency resolution names pymetta and never selects the unrelated metta package.
 # [tested: python -m build && clean-wheel install/import smoke; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
 [project]

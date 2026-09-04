@@ -40,7 +40,7 @@ from metta.errors import MettaError
 
 from .activation import ActivationGlow, require_activation_glow
 from .analysis import ANALYSIS_SPACE, generated as engine_generated
-from .align import Tree, descendants, pair, shape, transplant
+from .align import Tree, descendants, numbering, pair, transplant
 from .blocks import Staging, box_marks, stage_program, union
 from .canonical import canonical_atom
 from .color import (
@@ -2690,6 +2690,10 @@ def _rekey(
     semantics = list(semantic_frames or ())
     for index, frame in enumerate(frames[1:], start=1):
         current = _tree(frame)
+        # Numbered once for this pair of frames. Every root is tried against
+        # every root, so building it inside that search paid for the whole
+        # tree once per pair of roots.
+        numbers = numbering(previous, current)
         current_slots = {node["key"]: _cell_of(node) for node in frame["nodes"]}
         found: dict[str, str] = {}
         emerged: dict[str, str] = {}
@@ -2726,6 +2730,7 @@ def _rekey(
                     root,
                     attempt_found,
                     attempt_emerged,
+                    numbers,
                 )
                 if root in attempt_found:
                     found.update(attempt_found)
@@ -3606,16 +3611,20 @@ def _tray_origins(
             if item["key"] in was:
                 continue
             wanted = str(item["key"]).split("#")[0]
-            origin = next(
-                (
-                    node
-                    for node in frames[index - 1]["nodes"]
-                    if node.get("parent") is None and str(node.get("slot", "")) == wanted
-                ),
-                None,
-            )
-            if origin is None:
+            standing = [
+                node
+                for node in frames[index - 1]["nodes"]
+                if node.get("parent") is None and str(node.get("slot", "")) == wanted
+            ]
+            # Exactly one, or none at all. A hyperpose fans one call into
+            # several heads that SHARE its slot -- they are told apart by cell,
+            # which carries the branch, and an answer's key carries only the
+            # slot and its lane. So when more than one head answers to this
+            # name the drawing cannot say which of them the value came out of,
+            # and an arrow from the wrong branch is a claim the run never made.
+            if len(standing) != 1:
                 continue
+            origin = standing[0]
             item["originX"] = origin["x"]
             item["originY"] = origin["y"]
 

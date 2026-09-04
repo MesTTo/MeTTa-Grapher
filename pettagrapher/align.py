@@ -34,31 +34,51 @@ def descendants(tree: Tree, key: str) -> list[str]:
     return collected
 
 
-def shape(tree: Tree, key: str) -> tuple:
-    """One subtree as a value, so two subtrees compare by what they are.
+def numbering(*trees: Tree) -> list[dict[str, int]]:
+    """Give every DISTINCT subtree across these trees one number.
 
-    A node is its text AND its role: the symbol `"42"` and the number 42 draw
-    the same glyph and are not the same atom, so text alone would carry one
-    onto the other and call a type change a survival.
+    Two subtrees are the same subtree exactly when they get the same number, so
+    comparing them costs an integer test rather than a walk. The table is keyed
+    by the structure itself -- a node's mark and the numbers of its children --
+    so this is exact and not a digest: nothing collides, because nothing is
+    hashed down to a fixed width.
+
+    This is hash-consing, the sharing a term-rewriting system does to make
+    equal terms identical [source: Filliatre and Conchon, "Type-Safe Modular
+    Hash-Consing", 2006], and it is here because the search this file does for
+    a contracted subtree asks whether the term that replaced a redex equals any
+    of the redex's descendants. Building each of those subtrees as a value cost
+    a walk apiece, so one alignment grew quadratically: a 200-node chain took
+    8 milliseconds and a 1,600-node one took 460 [measured 2026-09-04]. Numbered
+    once, bottom up, the whole numbering is one pass and every comparison after
+    it is constant.
+
+    Depth as DATA, because a term is as deep as a program makes it and a peano
+    example builds 2,500 nested `S`.
     """
-    marks, children, _roots = tree
-    built: dict[str, tuple] = {}
-    # Post-order over an explicit stack: a term is as deep as a program makes
-    # it, and a peano example builds 2,500 nested `S`, well past Python's own
-    # limit [measured 2026-09-03, ai-tmp/probe_depth_limit.py].
-    stack: list[tuple[str, bool]] = [(key, False)]
-    while stack:
-        current, expanded = stack.pop()
-        kids = children.get(current, ())
-        if not expanded and kids:
-            stack.append((current, True))
-            stack.extend((child, False) for child in reversed(kids))
-            continue
-        built[current] = (
-            marks[current],
-            tuple(built[child] for child in kids),
-        )
-    return built[key]
+    table: dict[tuple, int] = {}
+    numbers: list[dict[str, int]] = []
+    for marks, children, roots in trees:
+        into: dict[str, int] = {}
+        for root in roots:
+            stack: list[tuple[str, bool]] = [(root, False)]
+            while stack:
+                key, expanded = stack.pop()
+                if not expanded:
+                    if key in into:
+                        continue
+                    kids = children.get(key, ())
+                    if kids:
+                        stack.append((key, True))
+                        stack.extend((child, False) for child in reversed(kids))
+                        continue
+                signature = (
+                    marks[key],
+                    tuple(into[child] for child in children.get(key, ())),
+                )
+                into[key] = table.setdefault(signature, len(table))
+        numbers.append(into)
+    return numbers
 
 
 def pair(
@@ -68,6 +88,7 @@ def pair(
     after_key: str,
     found: dict[str, str],
     emerged: dict[str, str],
+    numbers: list[dict[str, int]] | None = None,
 ) -> None:
     """Map each key of the AFTER subtree onto the BEFORE node it came from.
 
@@ -81,7 +102,13 @@ def pair(
     """
     before_marks, before_children, _before_roots = before
     after_marks, after_children, _after_roots = after
-    if shape(before, before_key) == shape(after, after_key):
+    # Numbered once for the whole pair of trees, then carried down: a caller
+    # aligning many roots against many roots should hand the same numbering to
+    # every one of them rather than pay for it again.
+    if numbers is None:
+        numbers = numbering(before, after)
+    was, now = numbers
+    if was[before_key] == now[after_key]:
         transplant(before, after, before_key, after_key, found)
         return
     kids_before = before_children.get(before_key, [])
@@ -104,14 +131,10 @@ def pair(
     # `finish`, so the discarded arm flew across the picture onto the arm that
     # survived and the edges between them stretched over everything in the way
     # [reported 2026-09-03, ch05/06-specializecyclic.metta].
-    wanted = shape(after, after_key)
+    wanted = now[after_key]
     inside = descendants(before, before_key)
     contracted = next(
-        (
-            candidate
-            for candidate in inside[1:]
-            if shape(before, candidate) == wanted
-        ),
+        (candidate for candidate in inside[1:] if was[candidate] == wanted),
         None,
     )
     if contracted is not None:
@@ -131,7 +154,9 @@ def pair(
         # the node IS and falls through to the search below.
         found[after_key] = before_key
         for before_child, after_child in zip(kids_before, kids_after):
-            pair(before, after, before_child, after_child, found, emerged)
+            pair(
+                before, after, before_child, after_child, found, emerged, numbers
+            )
         return
     # Nothing of this subtree survived. This is the whole of a rewrite span
     # at one place: what stood here is L \\ K and goes, what stands here now is

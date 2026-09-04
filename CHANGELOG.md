@@ -7,6 +7,21 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Aligning two frames is linear where it was quadratic. Deciding whether a
+  rewrite contracted a term to one of its own subterms compared subtrees by
+  building each one as a value, and the search asks that of every descendant of
+  the redex, so the cost grew with the square of the term: a 200-node chain
+  took 8 milliseconds and a 1,600-node one took 460. Every distinct subtree is
+  now numbered once, bottom up, so a comparison is an integer test. The same
+  1,600-node chain takes 1 millisecond, and 6,400 takes 6. This is exact rather
+  than a digest -- the table is keyed by the structure itself -- and it is the
+  sharing a term-rewriting system does under the name hash-consing.
+
+- An answer that could have come out of any of several parallel branches is
+  drawn without an origin, rather than with one guessed from the first branch
+  that answers to its name. A hyperpose fans one call into heads that share a
+  slot; the branch is in the cell and an answer's key carries only the slot.
+
 - The pymetta floor is 0.7.2, not 0.7.0. `analysis.generated` keeps the
   engine's own equations out of the picture by asking `(origin-of <name>)`,
   which only began answering `(specialization ...)` in 0.7.2; on 0.7.0 or

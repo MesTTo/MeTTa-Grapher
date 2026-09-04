@@ -444,3 +444,42 @@ def test_an_answer_leaving_a_call_starts_where_the_call_is_drawn():
     assert (item["originX"], item["originY"]) == (100.0, 50.0)
     # And that is where the call is actually drawn on that frame.
     assert (frames[1]["nodes"][0]["x"], frames[1]["nodes"][0]["y"]) == (100.0, 50.0)
+
+
+def test_an_answer_from_one_of_several_branches_claims_no_origin():
+    """A hyperpose fans one call into heads that share its slot.
+
+    They are told apart by cell, which carries the branch, and an answer's key
+    carries only the slot and its lane. So the drawing cannot say which head a
+    value came out of, and an arrow from the wrong branch is a claim the run
+    never made.
+    """
+    from pettagrapher.anim import _tray_origins
+
+    frames = [
+        {
+            "nodes": [
+                {"key": "a", "cell": "h0~b0", "slot": "h0", "parent": None,
+                 "x": 10.0, "y": 20.0, "width": 24.0},
+                {"key": "b", "cell": "h0~b1", "slot": "h0", "parent": None,
+                 "x": 90.0, "y": 20.0, "width": 24.0},
+            ],
+            "edges": [],
+            "regions": [],
+        },
+        {"nodes": [], "edges": [], "regions": []},
+    ]
+    trays = [None, {"items": [{"key": "h0#0"}]}]
+
+    _tray_origins(frames, trays)
+
+    assert "originX" not in trays[1]["items"][0]
+
+    # One head answering to that name is not ambiguous, and does get an origin.
+    frames[0]["nodes"] = frames[0]["nodes"][:1]
+    trays[1] = {"items": [{"key": "h0#0"}]}
+    _tray_origins(frames, trays)
+    assert (trays[1]["items"][0]["originX"], trays[1]["items"][0]["originY"]) == (
+        10.0,
+        20.0,
+    )
