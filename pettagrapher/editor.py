@@ -873,6 +873,13 @@ function schedulePlaybackCameraReturn(view) {
   const camera = playbackCamera(view);
   if (camera === null) return;
   cancelPlaybackCameraReturn(view);
+  // Only while it is RUNNING. The camera returns to the playback framing so an
+  // animation is not watched through a view the last gesture left behind, but a
+  // paused viewer is looking at something: pulling them back 180 milliseconds
+  // after every zoom made a paused drawing impossible to inspect
+  // [reported 2026-09-05]. Playing again returns it, because starting playback
+  // is what asks for the playback framing.
+  if (!state.trace?.playing) return;
   camera.returnTimer = window.setTimeout(() => { camera.returnTimer = 0; returnPlaybackCamera(view); }, 180);
 }
 
@@ -2088,6 +2095,13 @@ function toggleTracePlayback() {
   if (typeof worker?.togglePlayback !== "function") return;
   worker.togglePlayback();
   syncTraceWorker();
+  // Starting again is what asks for the playback framing, so a view the last
+  // gesture left behind is returned here rather than 180 milliseconds after
+  // that gesture. Pausing leaves the view where the viewer put it.
+  if (state.trace?.playing) {
+    returnPlaybackCamera("graph");
+    returnPlaybackCamera("blocks");
+  }
 }
 
 function syncTraceWorker() {

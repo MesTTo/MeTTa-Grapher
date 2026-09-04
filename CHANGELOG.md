@@ -51,6 +51,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A paused drawing stays where you put it. The camera returns to the playback
+  framing so an animation is not watched through a view the last gesture left
+  behind, but it did that while PAUSED too, 180 milliseconds after every zoom,
+  which made a paused drawing impossible to inspect. Starting playback again is
+  what asks for the playback framing, so that is where it returns.
+
 - A compound value travels as the subgraph it is. A token carrying `(S Z)` was
   a pill with the text `(S Z)` written in it, and what landed was two nodes
   joined by a line, so the thing that travelled was not the thing that arrived.

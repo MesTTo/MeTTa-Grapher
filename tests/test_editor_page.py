@@ -337,3 +337,31 @@ def test_editor_source_round_trips_style_blocks_without_drawing_them():
         "(size f 2)",
     ]
     assert "function parseEditorSource" in page
+
+
+def test_a_paused_drawing_stays_where_the_viewer_put_it():
+    """Zooming a paused drawing must not be undone a moment later.
+
+    The camera returns to the playback framing so an animation is not watched
+    through a view the last gesture left behind. While PAUSED there is no
+    animation to watch and the viewer is looking at something, so pulling them
+    back 180 milliseconds after every zoom made a paused drawing impossible to
+    inspect [reported 2026-09-05].
+    """
+    from pettagrapher.editor import _EDITOR_SCRIPT
+
+    scheduler = _EDITOR_SCRIPT[
+        _EDITOR_SCRIPT.index("function schedulePlaybackCameraReturn(") :
+    ].split("\nfunction ")[0]
+    assert "state.trace?.playing" in scheduler, (
+        "the return has to be conditional on playing"
+    )
+    assert scheduler.index("if (!state.trace?.playing) return;") < scheduler.index(
+        "setTimeout"
+    ), "and the guard has to come before the timer is armed"
+
+    # Starting again is what asks for the playback framing back.
+    toggle = _EDITOR_SCRIPT[
+        _EDITOR_SCRIPT.index("function toggleTracePlayback(") :
+    ].split("\nfunction ")[0]
+    assert "returnPlaybackCamera" in toggle
