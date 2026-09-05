@@ -12,7 +12,7 @@
  *   needed one. Ten modules ask for one, from the palette to the packer, and
  *   the alternative was `color.ts` importing the arrangement solver in order to
  *   quote a name in an error message.
- * [tested: build/test/python.test.js; commit=WORKTREE]
+ * [tested: build/test/python.test.js; commit=fedd0fbf382036ce46290d6a8a6becaa3a51806c]
  */
 
 /** JavaScript string ordering made explicit rather than locale dependent. */
@@ -48,7 +48,7 @@ export function compareText(left: string, right: string): number {
  * and every caller then rejects them as not finite, so refusing here reaches the
  * same answer by the same two steps.
  * [source: https://docs.python.org/3/reference/lexical_analysis.html#floating-point-literals
- *   and the `float()` constructor's own grammar; commit=WORKTREE]
+ *   and the `float()` constructor's own grammar; commit=fedd0fbf382036ce46290d6a8a6becaa3a51806c]
  */
 const PYTHON_FLOAT =
   /^[+-]?(?:\d(?:_?\d)*(?:\.(?:\d(?:_?\d)*)?)?|\.\d(?:_?\d)*)(?:[eE][+-]?\d(?:_?\d)*)?$/;
@@ -68,7 +68,7 @@ const PYTHON_FLOAT =
  * `Zp` or `Zs`, with the space itself the one exception. `\p{C}` and `\p{Z}`
  * are exactly those eight categories.
  * [source: CPython Objects/unicodeobject.c `unicode_repr`, and
- *   `Py_UNICODE_ISPRINTABLE`; commit=WORKTREE]
+ *   `Py_UNICODE_ISPRINTABLE`; commit=fedd0fbf382036ce46290d6a8a6becaa3a51806c]
  */
 const UNPRINTABLE = /[\p{C}\p{Z}]/u;
 
@@ -88,7 +88,7 @@ const UNPRINTABLE = /[\p{C}\p{Z}]/u;
  * specification, so the digits come from there and only the presentation is
  * rebuilt.
  * [source: CPython `float_repr_style` short repr, and ECMA-262
- *   Number.prototype.toExponential; commit=WORKTREE]
+ *   Number.prototype.toExponential; commit=fedd0fbf382036ce46290d6a8a6becaa3a51806c]
  */
 function pythonFloatText(value: number): string {
   if (Number.isNaN(value)) return "nan";
