@@ -4,6 +4,28 @@ One entry per defect met in passing, whether or not it was fixed here. Newest
 first. A fixed entry keeps its diagnosis, because the diagnosis is the part that
 is expensive to redo and the part a port has to carry across.
 
+## The engine knows eleven fewer heads under metta-node, all of them host bridges
+
+Status: settled, 2026-09-05. It changes what eleven names are DRAWN as.
+
+`analysis.engineHeads` asks `lib_reflect` what the engine calls every head it
+knows, and the drawing colours a name by the answer. pymetta reports 276 and
+metta-node 265. Every one of the eleven is a bridge to something the host has
+and the other does not, and metta-node reports nothing pymetta lacks:
+
+    py-atom  py-call  py-dict  py-dot  py-iter  py-iter-once  py-list  py-tuple
+    mork-add-atoms  mork-flush
+    mm2-exec
+
+The eight `py-` operations are the Python bridge, which a TypeScript host
+cannot have; the two `mork-` ones are the MORK connection; `mm2-exec` is the
+minimal-MeTTa executor. Under metta-node all eleven fall through to the
+ordinary head lookup and are drawn as plain symbols rather than as operations.
+
+That is arguably the honest drawing -- they are not operations THIS engine has
+-- but it is a difference from the Python's picture and it is what the ch11
+`python-as-a-notation` programs are made of.
+
 ## The two hosts' cosine differs in the last bit, and the two hypots by more
 
 Status: settled in the port, 2026-09-05.

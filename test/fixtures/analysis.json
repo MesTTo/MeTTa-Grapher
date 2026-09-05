@@ -1,0 +1,84 @@
+{
+ "sites": [
+  {
+   "name": "one hole",
+   "pattern": "(f $a)",
+   "filled": "(f 3)"
+  },
+  {
+   "name": "nested",
+   "pattern": "(len (cons $h $t))",
+   "filled": "(len (cons 7 ()))"
+  },
+  {
+   "name": "twice",
+   "pattern": "(pair $a $a)",
+   "filled": "(pair 1 2)"
+  },
+  {
+   "name": "shapes disagree",
+   "pattern": "(f $a $b)",
+   "filled": "(f 1)"
+  },
+  {
+   "name": "no variable",
+   "pattern": "(f 1)",
+   "filled": "(f 1)"
+  }
+ ],
+ "rewrites": [
+  {
+   "name": "one equation fires",
+   "call": "(fact 3)",
+   "equations": [
+    [
+     "(fact $n)",
+     "(* $n (fact (- $n 1)))"
+    ]
+   ]
+  },
+  {
+   "name": "one of three fires",
+   "call": "(coin)",
+   "equations": [
+    [
+     "(coin)",
+     "Heads"
+    ],
+    [
+     "(dice)",
+     "Six"
+    ],
+    [
+     "(coin)",
+     "Tails"
+    ]
+   ]
+  },
+  {
+   "name": "none fires",
+   "call": "(other 1)",
+   "equations": [
+    [
+     "(fact $n)",
+     "(* $n 1)"
+    ]
+   ]
+  },
+  {
+   "name": "a space handle is carried",
+   "call": "(children-of tom)",
+   "equations": [
+    [
+     "(children-of $p)",
+     "(match &self (parent $p $c) $c)"
+    ]
+   ]
+  },
+  {
+   "name": "no candidates",
+   "call": "(f 1)",
+   "equations": []
+  }
+ ]
+}
