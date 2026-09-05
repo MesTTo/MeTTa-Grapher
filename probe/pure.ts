@@ -1,7 +1,10 @@
 // Shapes and alignment, from the TypeScript, as the JSON `ai-tmp/port/pure_py.py`
 // prints from the Python. Nothing here touches the engine.
 import { sampleShape, pointsAttr } from "../src/shapes.js";
-import { ROLE_STYLES, lerpColor, heatColor, roleOf } from "../src/color.js";
+import {
+  ROLE_STYLES, lerpColor, heatColor, roleOf,
+  regionStyleRecords, roleStyleRecords,
+} from "../src/color.js";
 import { shorten, textUnits } from "../src/layout.js";
 import { numbering, pair, type Tree } from "../src/align.js";
 
@@ -9,6 +12,12 @@ import { numbering, pair, type Tree } from "../src/align.js";
 // two dumps can be compared line for line.
 const key = (value: number): string =>
   Number.isInteger(value) ? value.toFixed(1) : String(value);
+
+const out: Record<string, unknown> = {};
+// The palette itself, which nothing else compares.
+out["palette"] = roleStyleRecords();
+out["paletteAliases"] = roleStyleRecords(true);
+out["regions"] = regionStyleRecords();
 
 const shapes: Record<string, string> = {};
 for (const role of Object.keys(ROLE_STYLES).sort()) {
@@ -98,4 +107,4 @@ for (const [name, [before, after]] of Object.entries(CASES)) {
   };
 }
 
-console.log(JSON.stringify({ shapes, blend, heat, shorten: short, units, roles, align }));
+console.log(JSON.stringify({ ...out, shapes, blend, heat, shorten: short, units, roles, align }));

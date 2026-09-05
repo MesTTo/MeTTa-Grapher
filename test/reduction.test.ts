@@ -37,6 +37,7 @@ import { frame, type Reduction } from "../src/reduce-model.js";
 import { withinBudget } from "../src/reduce-trace.js";
 import {
   aliasedEquation,
+  atomKey,
   contractions,
   replaceAt,
   structuralBindings,
@@ -403,6 +404,151 @@ test("a nonlinear pattern cannot bind one variable to two unequal values", async
       contractions(engine, engine.self, engine.parse("(f (pair 1 2))")),
       [],
       "the visual walk must not fabricate the engine-rejected answer bad",
+    );
+  });
+});
+
+test("a call that removes its own equations leaves the engine's tracer usable", async () => {
+  await withEngine((engine) => {
+    engine.run("!(import! &self (library lib_spaces))");
+    engine.run("(= (double $x) (* 2 $x))");
+    engine.drainOutput();
+    engine.drainStderr();
+
+    reductionTrace(engine, engine.parse("(remove-all-atoms &self)"));
+    engine.drainOutput();
+    engine.drainStderr();
+
+    // The engine's own trace teardown unwraps every predicate it wrapped and
+    // then retracts its session, and the unwrap FAILS for a predicate the
+    // traced call abolished, so the session stays armed and every later trace
+    // in the process refuses. What is pinned here is that a later call still
+    // gets its trace, not the spelling of the refusal.
+    const later = reductionTrace(engine, engine.parse("(double 21)"));
+    assert.deepEqual(later.answers.map(text), ["42"]);
+    assert.deepEqual(
+      later.missing.filter((reason) => /No permission to trace/.test(reason)),
+      [],
+    );
+    assert.ok(
+      engine.trace("!(double 21)", { maxEvents: 100 }).length > 0,
+      "the caller's own trace door still records events",
+    );
+  });
+});
+
+test("an inherited space keeps its own front store and gains none of its parent's", async () => {
+  await withEngine((engine) => {
+    engine.run("!(add-atom &reduction-parent (edge a b))");
+    engine.run("!(new-space &reduction-child (inherits &reduction-parent))");
+    engine.run("!(add-atom &reduction-child (edge b c))");
+    engine.drainOutput();
+    engine.drainStderr();
+    const child = engine.space("&reduction-child");
+    assert.equal(child.size, 1, "the child owns one atom and reads the other");
+
+    const reduction = reductionTrace(
+      engine,
+      engine.parse("(match &reduction-child (edge $x $y) ($x $y))"),
+    );
+    assert.equal(reduction.answers.length, 2, "the match reads through the chain");
+    assert.equal(child.size, 1, "restoring the child must not give it its parent's rows");
+
+    // A write never reaches an ancestor, so draining what the space merely
+    // READS could never finish.
+    emptied(engine, child);
+    assert.equal(child.size, 0);
+    assert.equal(engine.space("&reduction-parent").size, 1);
+  });
+});
+
+test("the analysis inference budget is never charged to the restoration", async () => {
+  await withEngine((engine) => {
+    engine.run("(= (double $x) (* 2 $x))");
+    for (let index = 0; index < 40; index += 1) {
+      engine.run(`(fact ${String(index)})`);
+    }
+    engine.drainOutput();
+    engine.drainStderr();
+
+    // Clearing a space this size is engine work in its own right and costs
+    // more than the budget below, so a budget that reached the restoration
+    // would refuse it rather than the analysis.
+    const gauge = engine.space("&reduction-clear-cost");
+    gauge.add(...Array.from({ length: 40 }, (_, index) => engine.parse(`(fact ${String(index)})`)));
+    const scope = engine.limits({ inferences: 1_000 });
+    try {
+      assert.throws(() => { gauge.clear(); });
+    } finally {
+      scope.release();
+    }
+    gauge.clear();
+    gauge.release();
+
+    const reduction = reductionTrace(engine, engine.parse("(double 21)"), {
+      maxInferences: 1_000,
+    });
+    assert.deepEqual(reduction.answers.map(text), ["42"]);
+  });
+});
+
+test("a space whose name extends the scratch's keeps its name in every label", async () => {
+  await withEngine((engine) => {
+    engine.run("!(bind! &pettagrapher-scratch-1x (new-space))");
+    engine.drainOutput();
+    engine.drainStderr();
+
+    const reduction = reductionTrace(
+      engine,
+      engine.parse("(add-atom &pettagrapher-scratch-1x (a b))"),
+    );
+    const opening = reduction.frames[0];
+    assert.ok(opening !== undefined);
+    assert.equal(opening.kind, "query");
+    // The label names what the frontier holds. Renaming the scratch back to
+    // the caller's space by substring turned `&pettagrapher-scratch-1x` into
+    // `&selfx`, so the label named a space the program never had.
+    assert.equal(opening.label, `evaluate ${atomKey(opening.frontier[0] as Atom)}`);
+  });
+});
+
+test("a channel gives back an engine declaration and keeps a published fact", async () => {
+  await withEngine((engine) => {
+    // A DECLARATION. `(kind dispatch-policy symbol symbol term)` is in `&metta`,
+    // so the engine validates this row and refuses a second one. A channel that
+    // left its own copy behind broke the caller's own next run of the same call.
+    reductionTrace(
+      engine,
+      engine.parse("(add-atom &metta (dispatch-policy demo NoMatchEnum NoMatchFail))"),
+    );
+    engine.drainOutput();
+    engine.drainStderr();
+    engine.run("!(add-atom &metta (dispatch-policy demo NoMatchEnum NoMatchFail))");
+    engine.drainOutput();
+    engine.drainStderr();
+    assert.ok(
+      storedAtoms(engine, "&metta").map(text).includes("(dispatch-policy demo NoMatchEnum NoMatchFail)"),
+    );
+
+    // A published FACT. No kind row governs it and the engine publishes it once,
+    // so taking it back would lose it for the rest of the process.
+    engine.run("(: strength (-> Atom Atom %Undefined%))");
+    engine.run(
+      '(= (strength (dose $n) (unit mg)) (if (> $n 1000) (refuse "too strong") (noeval (mg $n))))',
+    );
+    engine.run("(= (strength (dose $n) (unit mg)) (noeval (grams (/ $n 1000))))");
+    engine.run("!(add-translator-rule! strength)");
+    engine.drainOutput();
+    engine.drainStderr();
+
+    reductionTrace(engine, engine.parse("(strength (dose 5000) (unit mg))"));
+    engine.drainOutput();
+    engine.drainStderr();
+    assert.ok(
+      storedAtoms(engine, "&metta")
+        .map(text)
+        .some((held) => held.startsWith("(translator-rule-refusal strength")),
+      "the refusal the run published is still readable from &metta",
     );
   });
 });

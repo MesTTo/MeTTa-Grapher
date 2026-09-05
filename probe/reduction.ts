@@ -122,8 +122,11 @@ async function corpusRecord(supplied: string): Promise<CorpusRecord> {
         try {
           discardProgramOutput(engine, () => engine.run(form.text));
         } catch (error) {
-          loadError = errorText(error);
-          break;
+          // Recorded and carried on, which is what `program_reduction` does: a
+          // form that refuses is answered beside the program rather than
+          // ending it, and a whole chapter of PeTTa's corpus is about
+          // refusals. Breaking here dropped every later call.
+          loadError = loadError ?? errorText(error);
         }
         continue;
       }
@@ -154,7 +157,10 @@ async function corpusRecord(supplied: string): Promise<CorpusRecord> {
         runError,
       });
       queryIndex += 1;
-      if (runError !== null) break;
+      // No break. A program whose third check deliberately fails is still a
+      // program whose eighth head is worth watching, and the Python keeps
+      // going: stopping here left 17 corpus programs with fewer calls than the
+      // oracle reports [measured 2026-09-05].
     }
   } finally {
     engine.dispose();

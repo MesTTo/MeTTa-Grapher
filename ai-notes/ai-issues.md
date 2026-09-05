@@ -571,3 +571,65 @@ recording, instead of running until the heap gives out.
 The source is also the deepest in the corpus at 16 levels of nesting, measured
 over every `.metta` file under `PeTTa/examples`; nothing else passes 10. The
 depth is not what defeats it, the search is.
+
+## A trace can leave the engine's tracer armed for the rest of the process
+
+Status: open upstream, worked around in the port, 2026-09-05.
+
+`tracer.pl`'s `metta_trace_end` unwraps each wrapped predicate and then retracts
+its session. `metta_trace_unwrap/1` catches an ERROR but not a FAILURE, and
+`unwrap_predicate/2` fails for a predicate the traced program abolished, so
+`maplist/2` stops at that one and the session flag is never retracted. Every
+later `trace` on that engine then refuses with `metta_trace_source/3: No
+permission to trace evaluation 'nested'`.
+
+Reproduced by tracing `!(remove-all-atoms &box)` in a space holding
+`lib_spaces`: afterwards the engine reports `session=yes wrapped=12`, where
+pymetta ends the same trace `session=no wrapped=0`
+(`ai-tmp/port/trace-leak8.mjs` against `ai-tmp/port/trace_leak_py2.py`).
+
+`traceSync` works around it by running the tracer's own teardown with a tolerant
+unwrap. It reached 10 calls across 7 corpus programs, each of which lost its
+whole trace channel.
+
+## One space with a bare name makes the whole registry unreadable
+
+Status: open upstream, degraded gracefully in the port, 2026-09-05.
+
+Any symbol is a legal space name to the engine, and `(= (space) my_space_name)`
+with a write through it is a corpus example. `engine.spaces()` then throws
+`WireError: the p tag carries an ampersand-prefixed space name, not
+"my_space_name"` and lists NOTHING, so nothing can be photographed or released
+and every call in that program is lost (`ai-tmp/port/barespace.mjs`).
+`engine.space("my_space_name")` is not a way round it: it answers a handle for
+`&my_space_name`, which is a different space.
+
+The port now degrades the way the Python's `_photograph` does and reports the
+reason in `Reduction.missing`, so one unreadable registry costs the isolation
+rather than the program.
+
+## There is no rolled-back host callback
+
+Status: open upstream, 2026-09-05. This is the effect-plan gap, measured.
+
+pymetta's `Space.transaction(callable)` plus a raise gives the Python oracle a
+complete rollback of memo tables, Prolog assertions, dual functions and compiled
+specialisations. metta-node has two scopes and neither is that one: `transaction`
+COMMITS when its goal answers, and `speculate` rolls back but runs its goal as
+`once`, so a nondeterministic command answers once inside it and a `collapse` is
+needed to see the rest (`ai-tmp/port/speculate.mjs`).
+
+Two of the 33 remaining corpus differences are exactly this: a built dual
+function and a memo table are not space atoms, so photograph-and-restore cannot
+undo them.
+
+## `MeTTa.self` is the engine root, and `MeTTa.run` takes no space
+
+Status: open upstream, 2026-09-05.
+
+pymetta gives each `MeTTa()` a private `&pyspace_N` and `Space.run` loads a
+program into it. metta-node's `MeTTa.self` IS the engine root, and `run` takes no
+space at all, so a program's own rows are visible twice while it is being copied
+into an analysis scratch. Two corpus programs differ only for this, and both
+become identical when the program is loaded into a NAMED space instead
+(`ai-tmp/port/reduction-named.mjs`).

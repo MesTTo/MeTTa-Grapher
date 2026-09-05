@@ -79,13 +79,14 @@ reduction is the semantic core and carries the effect-plan question.
 
 ## Open, found while porting
 
-`src/reduction.ts` and `src/reduce-walk.ts` cite MeTTaScript commit
-`a9a5e7f0c0db3da26af244ba8dcc4762bae8560a`, which does not exist: `git rev-parse`
-refuses it and the GitHub API answers 422. It is the only MeTTaScript hash cited
-anywhere and it came from the Python, which carries it in six modules. The real
-commits are recorded in `docs/journal/2026-09-05-porting-onto-metta-node.md`;
-`src/blocks.ts` uses them. The two reduction files are with a worker and are to
-be corrected once that lands.
+Every `[source: MeTTaScript ...]` tag in this repository cites commit
+`a9a5e7f0c0db3da26af244ba8dcc4762bae8560a` through a `github.com/.../blob/<sha>/`
+URL that cannot resolve. The commit exists -- it is the HEAD of
+`/home/user/Dev/MeTTaLingo` on the local branch `feat/one-substrate-symbols` --
+but no remote branch contains it, so nothing serves that URL. `src/blocks.ts`,
+`src/reduction.ts` and `src/reduce-walk.ts` now name the checkout, the commit and
+the blob instead. The six Python modules still carry the URL form, and go with
+the Python.
 
 ## What has no answer yet
 

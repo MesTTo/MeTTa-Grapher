@@ -18,6 +18,19 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   byte-identical SVG from either side, and the corpus index agrees on 242
   programs and 1,797 heads.
 
+- The reduction lane agrees with the Python on 187 of PeTTa's 241 example
+  programs, up from 152. Seven root causes, each measured: the engine's tracer
+  was left armed after a trace whose program had abolished a wrapped predicate,
+  so every later trace on that engine refused; restoring an isolated space was
+  charged to the analysis inference budget, so exceeding it lost the whole call
+  rather than one channel's detail; `(collapse (get-atoms &s))` reads a child's
+  whole inherit chain, so restoring that view made a child own its parent's rows
+  and draining it could never finish; `&metta` was left out of the photograph, so
+  a channel's own dispatch row survived into the caller's next run; one space
+  with a bare name made the whole registry unreadable and cost every call in that
+  program; and a scratch space name was renamed back by unrestricted substring,
+  so `&pettagrapher-scratch-1x` was drawn as `&selfx`.
+
 - The editor's transform and the variable nets, ported: world-to-screen, pan,
   cursor-centred zoom with its scale bounds, and the chain drawn through the
   repeated occurrences of one variable within one head. Proven against the

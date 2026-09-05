@@ -19,8 +19,13 @@
  *   because inventing either puts a form in a box it is not in.
  * Decides: a container is what it holds plus its padding, and its contents flow
  *   down as many columns as the stage's aspect wants.
- * [source: https://github.com/MesTTo/MeTTaScript/blob/67534fdf714ce2c481c76ae78b721c8123a49a47/packages/grapher/src/block/layout.ts;
- *   commit=adcaff1ed4915122b17ec6c2e219a72bfab64d80]
+ * [source: /home/user/Dev/MeTTaLingo (origin MesTTo/MeTTaScript) at unpublished
+ *   commit a9a5e7f0c0db3da26af244ba8dcc4762bae8560a, blob 83cb659175ae of
+ *   packages/grapher/src/block/layout.ts. Unpublished, so no URL serves it: no
+ *   remote branch contains that commit. The published
+ *   67534fdf714ce2c481c76ae78b721c8123a49a47 carries the same file with `\\` in
+ *   LAMBDA_LIKE where this port, and the Python it was proven against, have
+ *   `|->`; commit=adcaff1ed4915122b17ec6c2e219a72bfab64d80]
  * [source: https://github.com/MesTTo/MeTTaScript/blob/264b84125941f467b41b8d202703d2279b1dc182/packages/grapher/src/block/geometry.ts;
  *   commit=adcaff1ed4915122b17ec6c2e219a72bfab64d80]
  * [source: https://github.com/MesTTo/MeTTaScript/blob/93aa0404aa558c34e07c9e29e2c4871c068312a9/packages/grapher/src/block/animate.ts `interpolate`;

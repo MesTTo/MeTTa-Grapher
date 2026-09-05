@@ -280,3 +280,74 @@ Python's `__all__` names; `frames.Viewport`, which is the box a frame is drawn
 in, is `FrameViewport` on the public surface. The editor's zoom bounds are
 `VIEW_MIN_SCALE` and `VIEW_MAX_SCALE` beside `field.MIN_SCALE`, which is the
 node-size floor and a different quantity entirely.
+
+## 2026-09-05, later
+
+Corrected: the MeTTaScript commit `a9a5e7f0c0db3da26af244ba8dcc4762bae8560a` that
+six Python modules cite DOES exist. It is the HEAD of `/home/user/Dev/MeTTaLingo`
+on the local branch `feat/one-substrate-symbols`, whose origin is
+`MesTTo/MeTTaScript`; no remote branch contains it, which is why
+`gh api repos/MesTTo/MeTTaScript/commits/<sha>` answers 422 and why the
+`github.com/.../blob/<sha>/...` URL cannot resolve. The earlier entry today
+called it nonexistent, which was wrong: what is wrong with the citation is its
+URL form, not its commit.
+
+Measured, because repointing at a published commit is not free: at that commit
+`geometry.ts` and `animate.ts` are blob-identical to the published
+`264b8412...` and `93aa0404...`, so those two citations in `src/blocks.ts` are
+correct as they stand. `layout.ts` is NOT: the unpublished blob `83cb659175ae`
+has `|->` in `LAMBDA_LIKE` where the published `8d7567118f64` has `\`, and
+`|->` is what the Python and this port implement. That one citation now names
+the checkout, the commit and the blob, and says the commit is unpublished.
+
+The finding about `roundedRectPath` is unaffected and stands: the cited commit's
+own `roundedRectPoints` has `lpull: 0` at its first point, where the Python has
+the roundness constant, so that divergence is the Python's and the port keeps it
+because the Python is the oracle.
+
+## 2026-09-05, the reduction lane
+
+Measured over PeTTa's 241 example programs, `src/reduction.ts` against
+`pettagrapher/reduction.py`, by `./ai-tmp/port/reduction-sweep.sh` and
+`python3 ai-tmp/port/compare_reduction.py`:
+
+              identical   still differs   engines already differ   nothing
+    before          152              68                       20         1
+    after           187              33                       20         1
+
+Tried: attributing the gap to the port -> 20 of the 68 were the HARNESS. The
+Python probe stopped walking a program after a call whose real run refused, where
+`anim.program_reduction` carries on, so the oracle was reporting fewer calls than
+the library it stands for. Fixed in the probe.
+
+Found, and each is upstream: the tracer stays armed when a traced program
+abolished a wrapped predicate, because `metta_trace_unwrap/1` catches an error
+and not a failure; `engine.spaces()` throws on a space whose name has no
+ampersand and then lists nothing at all; `speculate` rolls back but runs its goal
+as `once`, so there is no rolled-back host callback and two corpus programs'
+dual functions and memo tables survive an analysis channel; and `MeTTa.self` is
+the engine root where pymetta gives each engine a private space. All four are in
+`ai-notes/ai-issues.md`.
+
+Found in the port itself: the isolation restore ran INSIDE `engine.limits`, so
+`Space.clear` on the scratch could exceed the analysis inference bound and the
+resulting `AggregateError` is not a `MettaError`, which turned one channel's
+refusal into the whole call's. 33 calls.
+
+Decided: one more host spelling is normalised, the sixth. The two bindings word
+the SAME 2,000,000-inference bound stopping the same walk differently. The bound
+itself is kept in the normalised form, so a different bound is still a
+difference. It accounted for 8 programs.
+
+Isolation fidelity, the same evidence read a different way -- a call the harness
+runs clean in the program's own space and the same side's isolation refuses:
+
+                     isolation refuses a clean call   programs
+    Python                                      100         21
+    TypeScript                                   37         14
+
+Two Python defects proved rather than reproduced: `isolated` copies base atoms
+with `Space.add`, so an equation body's `&self` resolves to the engine root and
+`(children-of tom)` answers in the base and not in the isolation; and
+`_bound_values` misses a hole that stayed a hole when the engine renamed it,
+carrying one binding into two positions.

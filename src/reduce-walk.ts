@@ -13,8 +13,16 @@
  *   expression. Ordinary engine refusal means no visual successor.
  * Decides: equation applicability comes from `analysis.rewrites`, never host
  *   matching. Host unification only aligns values and repairs equation names.
- * [source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/reduce.ts; commit=ddf32421b12b353b375265742044d656a455031f]
- * [source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/skeleton.ts; commit=ddf32421b12b353b375265742044d656a455031f]
+ * [source: MeTTaScript packages/grapher/src/reduce.ts, blob
+ *   94354cabf17867cb1ffb99929e285bd0de7305e2, at commit
+ *   a9a5e7f0c0db3da26af244ba8dcc4762bae8560a in /home/user/Dev/MeTTaLingo, whose origin
+ *   is MesTTo/MeTTaScript. That commit is local to `feat/one-substrate-symbols` and no
+ *   remote branch contains it, so a github.com permalink to it does not resolve;
+ *   commit=ddf32421b12b353b375265742044d656a455031f]
+ * [source: MeTTaScript packages/grapher/src/skeleton.ts, blob
+ *   44d35144c310c53cf8daeab1b77c75e319cffde0, at the same unpublished commit
+ *   a9a5e7f0c0db3da26af244ba8dcc4762bae8560a in /home/user/Dev/MeTTaLingo;
+ *   commit=ddf32421b12b353b375265742044d656a455031f]
  */
 
 import {
@@ -391,6 +399,9 @@ export function evalSuccessors(
     throw error;
   }
   return uniqueAtoms(
+    // `value` alone, unlike `reduction.answersOf`, and deliberately. This asks
+    // what a term reduces TO, and a `not-reducible` row is the term itself,
+    // which the caller drops as a self-successor in any case.
     rows.filter((row) => row.status === "value").map((row) => answerAtom(row.answer)),
   ).filter(
     (candidate) =>

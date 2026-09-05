@@ -15,7 +15,12 @@
  * Decides: all serial evidence channels use photograph-and-restore isolation.
  *   metta-node exposes neither Python's `effect_plan` bridge nor concurrency
  *   in this wasm build, so this module never guesses effects from syntax.
- * [source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/reduce.ts; commit=WORKTREE]
+ * [source: MeTTaScript packages/grapher/src/reduce.ts, blob
+ *   94354cabf17867cb1ffb99929e285bd0de7305e2, at commit
+ *   a9a5e7f0c0db3da26af244ba8dcc4762bae8560a in /home/user/Dev/MeTTaLingo, whose origin
+ *   is MesTTo/MeTTaScript. That commit is local to `feat/one-substrate-symbols` and no
+ *   remote branch contains it, so a github.com permalink to it does not resolve;
+ *   commit=WORKTREE]
  * [source: https://arxiv.org/abs/0903.2207 section 2; commit=WORKTREE]
  */
 
@@ -29,6 +34,7 @@ import {
   type TraceEvent,
 } from "metta-node";
 import {
+  bounded,
   deriveSync,
   emptied,
   isolated,
@@ -126,17 +132,50 @@ function optionsOf(engine: MeTTa, options: ReductionOptions): ResolvedOptions {
   return resolved;
 }
 
+/** Every engine refusal inside one thrown value, or null when it is not one. */
+function refusals(error: unknown): MettaError[] | null {
+  if (error instanceof MettaError) return [error];
+  // A channel that refuses AND leaves a space unrestored arrives as one
+  // AggregateError from `withCleanup`, and both halves are still engine
+  // refusals. Unwrapping them keeps the rule the same as Python's, where the
+  // restoration runs in a `finally` and its exception is classified on its own
+  // type: the channel's detail is lost and the call is not.
+  if (error instanceof AggregateError && error.errors.length > 0) {
+    const inner = error.errors.map((held: unknown) => refusals(held));
+    if (inner.every((held) => held !== null)) return inner.flat() as MettaError[];
+  }
+  return null;
+}
+
 /** Read a corroborating channel, recording a metta-node refusal as lost detail. */
 function evidence<T>(what: string, missing: string[], gather: () => T): T | null {
   try {
     return gather();
   } catch (error) {
-    if (!(error instanceof MettaError)) throw error;
-    missing.push(`${what}: ${error.name}: ${error.message}`);
+    const declined = refusals(error);
+    if (declined === null) throw error;
+    for (const held of declined) missing.push(`${what}: ${held.name}: ${held.message}`);
     return null;
   }
 }
 
+/**
+ * What pymetta's `eval` would answer, from metta-node's statuses.
+ *
+ * Everything but `empty`, and the `not-reducible` row is the reason. pymetta
+ * hands a term it cannot reduce back AS its own answer, so the two line up
+ * exactly [measured 2026-09-05]:
+ *
+ *     (f 1)        ['one']          value:one
+ *     (f 2)        []               empty:none
+ *     (+ 1 2)      ['3']            value:3
+ *     nosuchthing  ['nosuchthing']  not-reducible:nosuchthing
+ *     (empty)      []               empty:none
+ *
+ * `reduceWalk` filters to `value` alone, and that is not an inconsistency: it
+ * asks what a term reduces TO, and drops a successor equal to the term itself
+ * anyway, which is what a `not-reducible` row is.
+ */
 function answersOf(engine: MeTTa, space: Space, query: Atom): Atom[] {
   return engine
     .evalStatus(query, space)
@@ -173,10 +212,13 @@ function parallelPrunedIndices(
   engine: MeTTa,
   space: Space,
   branches: readonly Atom[],
+  maxInferences: number,
 ): ReadonlySet<number> {
   const pruned = new Set<number>();
   branches.forEach((branch, index) => {
-    const statuses = restored(engine, space, () => engine.evalStatus(branch, space));
+    const statuses = restored(engine, space, () =>
+      bounded(engine, maxInferences, () => engine.evalStatus(branch, space)),
+    );
     if (statuses.length > 0 && statuses.every((row) => row.status === "empty")) {
       pruned.add(index);
     }
@@ -201,8 +243,32 @@ function homeMatch(match: Match, scratch: Space, base: Space): Match {
   };
 }
 
+// What ends a MeTTa token, and therefore what a space name may sit against.
+// Anything else continues the name, so `&pettagrapher-scratch-1` inside
+// `&pettagrapher-scratch-1x` is not that space.
+const NAME_CHARACTER = "[^\\s()\\[\\]{}'\",;]";
+
+function quoted(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&");
+}
+
+/**
+ * Rename the scratch back to the caller's space, and rename nothing else.
+ *
+ * A label and a diagnostic are TEXT, and replacing every occurrence of the
+ * scratch's name in them renamed identifiers that merely start with it: a
+ * program holding `&pettagrapher-scratch-1x` was drawn with the frontier
+ * `(add-atom &pettagrapher-scratch-1x (a b))` under the label
+ * `evaluate (add-atom &selfx (a b))`, which names a space the program never had
+ * [measured 2026-09-05, ai-tmp/port/hometext.mjs]. The name is a whole token or
+ * it is somebody else's.
+ */
 function homeText(value: string, scratch: Space, base: Space): string {
-  return value.split(scratch.name).join(base.name);
+  const whole = new RegExp(
+    `(?<!${NAME_CHARACTER})${quoted(scratch.name)}(?!${NAME_CHARACTER})`,
+    "g",
+  );
+  return value.replace(whole, base.name);
 }
 
 function homeFrame(
@@ -233,6 +299,7 @@ interface AnalysisInput {
   readonly missing: string[];
   readonly maxSteps: number;
   readonly showPruned: boolean;
+  readonly maxInferences: number;
 }
 
 /** Reconstruct frames after the answer-producing run has completed. */
@@ -247,8 +314,15 @@ function analyse(input: AnalysisInput): Reduction {
     missing,
     maxSteps,
     showPruned,
+    maxInferences,
   } = input;
-  const collapsed = collapsePlan(engine, space, query);
+  // One channel, bounded, in a space put back afterwards. The bound is on the
+  // channel and NOT on the restoration; see `bounded`.
+  const channel = <T>(gather: () => T): T =>
+    restored(engine, space, () => bounded(engine, maxInferences, gather));
+  const collapsed = bounded(engine, maxInferences, () =>
+    collapsePlan(engine, space, query),
+  );
   const collapsedCompletions =
     collapsed !== null && answers.length === 1 && answers[0] instanceof Expression
       ? [...answers[0].items]
@@ -258,7 +332,7 @@ function analyse(input: AnalysisInput): Reduction {
   let includeSuccess = false;
   if (parallelBranches === null) {
     const derived = evidence("derivation", missing, () =>
-      restored(engine, space, () => deriveSync(engine, space, query)),
+      channel(() => deriveSync(engine, space, query)),
     );
     proofs = (derived ?? []).filter((proof) =>
       answers.some((answer) => sameAtom(proof.answer, answer)),
@@ -270,9 +344,7 @@ function analyse(input: AnalysisInput): Reduction {
   const paths: PathState[][] = [];
   for (const proof of proofs) {
     paths.push(
-      restored(engine, space, () =>
-        proofPath(engine, space, proof, maxSteps, pruned, missing),
-      ),
+      channel(() => proofPath(engine, space, proof, maxSteps, pruned, missing)),
     );
   }
 
@@ -282,16 +354,14 @@ function analyse(input: AnalysisInput): Reduction {
   for (const answer of uniqueAtoms(answers)) {
     if (represented.has(atomKey(answer))) continue;
     paths.push(
-      restored(engine, space, () =>
-        enginePath(engine, space, query, answer, maxSteps, pruned, missing),
-      ),
+      channel(() => enginePath(engine, space, query, answer, maxSteps, pruned, missing)),
     );
   }
 
   let frames = combinePaths(query, answers, uniquePaths(paths), maxSteps, missing);
   const prunedIndices =
     parallelBranches !== null && showPruned
-      ? parallelPrunedIndices(engine, space, parallelBranches)
+      ? parallelPrunedIndices(engine, space, parallelBranches, maxInferences)
       : new Set<number>();
   let supplemental: ReductionFrame[];
   try {
@@ -355,7 +425,7 @@ export function reductionTrace(
     throw new TypeError(`query must be a metta-node Atom, got ${typeof query}`);
   }
   const resolved = optionsOf(engine, options);
-  return isolated(engine, resolved.space, (scratch) => {
+  return isolated(engine, resolved.space, (scratch, unphotographed) => {
     const privateQuery = rehome(query, resolved.space, scratch);
 
     // Execution is deliberately first and unbounded. Every later channel
@@ -372,7 +442,7 @@ export function reductionTrace(
       throw new RangeError(`query does not reduce: ${atomKey(privateQuery)}`);
     }
 
-    const missing: string[] = [];
+    const missing: string[] = [...unphotographed];
     const branches = hyperposePlan(engine, scratch, privateQuery);
     // Trace precedes derivation. The Python oracle measured that reversing
     // these calls changes later trace detail for programs which write.
@@ -388,23 +458,18 @@ export function reductionTrace(
       );
     }
 
-    const limits = engine.limits({ inferences: resolved.maxInferences });
-    let reduction: Reduction;
-    try {
-      reduction = analyse({
-        engine,
-        space: scratch,
-        query: privateQuery,
-        answers,
-        parallelBranches: branches,
-        traceEvents: traced === null ? [] : [...traced],
-        missing,
-        maxSteps: resolved.maxSteps,
-        showPruned: resolved.showPruned,
-      });
-    } finally {
-      limits.release();
-    }
+    const reduction = analyse({
+      engine,
+      space: scratch,
+      query: privateQuery,
+      answers,
+      parallelBranches: branches,
+      traceEvents: traced === null ? [] : [...traced],
+      missing,
+      maxSteps: resolved.maxSteps,
+      showPruned: resolved.showPruned,
+      maxInferences: resolved.maxInferences,
+    });
     return {
       query,
       answers: reduction.answers.map((atom) =>
