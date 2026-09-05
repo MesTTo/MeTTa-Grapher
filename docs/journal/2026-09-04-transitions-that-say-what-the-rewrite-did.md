@@ -380,3 +380,46 @@ smaller wrong than identical things drawn differently. Revisit when the layout
 reserves the label strip at the stage's top edge, because then no box has to be
 cut there and the pure hug costs nothing -- that is the condition, and it is a
 change to the allocation rather than to the drawing.
+
+## 2026-09-05
+
+Reported: "even without semantic frames, why is it this far", then "sometimes
+the camera just makes things disappear", both on
+`13-patrick_iterate_quad.metta`.
+
+Tried: A/B of the anchoring pass on that program, one engine run and two layout
+runs over a deep copy of the trace -> anchoring off, 0 nodes outside a
+3,011-wide stage, furthest x=1,561; anchoring on, 3,467 nodes outside it,
+furthest x=12,418, and the camera down to 0.26. The pass added the day before
+is the whole of it.
+
+Decided: `_within` returns an offset of NOTHING when there is no box to hold the
+form in. It returned `wanted`, and the offset is SUBTRACTED from every node in
+the form, so the branch meant to leave a form alone was applying the largest
+move available and chaining it across 305 frames. The docstring said "left
+where the layout put it" and the code did the opposite.
+
+Tried: reading the bound off geometry, which is what the pass did -- the
+smallest region the form is seen to fit inside. -> 904 of 2,794 forms fit inside
+none of them, every one of which overlaps a region. A box is clipped to the room
+it was allocated (see 2026-09-04 above), so a form that overflows its container
+is inside no box by geometry while still plainly belonging to one.
+
+Decided: take the box from the step, not from the geometry. `_hugged` already
+computes which box each cell is in, from `form.cell` and `form.region`, and now
+returns that map beside the boxes; `_anchored` reads it off the frame and takes
+it away again, so it never reaches a payload. Every form has a bound and the
+unbounded path is gone.
+
+Decided: a form WIDER than its box is centred on it. The two clamp bounds cross
+over when the form does not fit, and the midpoint of that impossible interval is
+the box's centre, so an overflowing form overflows evenly instead of being
+jammed against whichever edge the `min`/`max` happened to pick.
+
+Measured, after: `13-patrick_iterate_quad`, 0 nodes off stage and 1,860
+surviving nodes moving where 2,691 move with no anchoring at all;
+`05-02/04-specialize`, 0 off stage and 861 against 1,458. The pass still does
+its job and can no longer run away.
+
+Open: the same program still draws forms outside their boxes, which is the
+allocation clamp from 2026-09-04 and not this.

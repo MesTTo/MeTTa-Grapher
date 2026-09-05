@@ -318,8 +318,15 @@ def test_the_equation_beside_a_call_is_not_the_call(metta):
             assert travel < 0.35 * stage, f"{key} flew {travel:.0f} at {index}"
 
 
-def _frame(nodes, regions=()):
-    """A frame with just what `_anchored` and `_tray_origins` read."""
+def _frame(nodes, room=(0.0, 0.0, 1000.0, 400.0)):
+    """A frame with just what `_anchored` and `_tray_origins` read.
+
+    Every cell is in ONE room, which is what the real pipeline gives them:
+    `_hugged` puts each form in the box its step says it is in and hands
+    `_anchored` that map, so a fixture without one would be testing a form
+    that belongs nowhere rather than the anchoring.
+    """
+    left, top, right, bottom = room
     return {
         "nodes": [
             {
@@ -334,8 +341,15 @@ def _frame(nodes, regions=()):
             for key, cell, x, y in nodes
         ],
         "regions": [
-            {"x": x, "y": y, "width": w, "height": h} for x, y, w, h in regions
+            {
+                "key": "room",
+                "x": left,
+                "y": top,
+                "width": right - left,
+                "height": bottom - top,
+            }
         ],
+        "__holders": {cell: "room" for _key, cell, _x, _y in nodes},
         "edges": [],
     }
 
@@ -404,10 +418,10 @@ def test_holding_a_form_still_never_takes_it_out_of_its_box():
     # A box that starts at 10, so going all the way back would cross its edge.
     box = (10.0, 0.0, 100.0, 200.0)
     frames = [
-        _frame([("a", "h0", 20.0, 100.0)], regions=(box,)),
+        _frame([("a", "h0", 20.0, 100.0)], room=box),
         # It would like to go back 40 left, which would put its left edge at 8
         # and outside the box it is in.
-        _frame([("a", "h0", 60.0, 100.0)], regions=(box,)),
+        _frame([("a", "h0", 60.0, 100.0)], room=box),
     ]
 
     _anchored(frames)

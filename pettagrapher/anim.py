@@ -3237,14 +3237,16 @@ def _apply(
             node["y"] = root_y + (node["y"] - root[1]) * zoom
             node["width"] *= zoom
             node["scale"] = node.get("scale", 1.0) * zoom
-        frame["regions"] = _hugged(placed.boxes, step, frame["nodes"])
+        frame["regions"], frame[_HOLDERS] = _hugged(
+            placed.boxes, step, frame["nodes"]
+        )
 
 
 def _hugged(
     boxes: Sequence[Mapping[str, Any]],
     step: Step,
     nodes: Sequence[Mapping[str, Any]],
-) -> list[dict[str, Any]]:
+) -> tuple[list[dict[str, Any]], dict[str, str]]:
     """Each box drawn round WHAT IT HOLDS this frame, inside the room it got.
 
     A container is its contents plus its padding, which is Fructure's idiom and
@@ -3257,10 +3259,17 @@ def _hugged(
     It is also what gives the camera something to frame. Boxes that fill the
     stage ARE the stage, so a frame holding one small form would be framed no
     tighter than a frame holding a whole equation beside its call.
+
+    Returns the boxes and which one each cell is in, because the cell-to-box
+    map is a FACT the step carries and nothing downstream can recover it: a box
+    is clipped to the room it was allocated, so a form that overflows its own
+    container is inside no box by geometry, and `_anchored` guessing by
+    containment would find nothing to hold 904 of 2,794 forms
+    [measured 2026-09-05, `13-patrick_iterate_quad.metta`].
     """
     records = [dict(record) for record in boxes]
     if not records:
-        return records
+        return records, {}
     where = {form.cell: form.region for form in step.forms}
     keys = {str(record["key"]) for record in records}
     # A split region draws one record per pane, keyed `region/cell`.
@@ -3333,7 +3342,14 @@ def _hugged(
         record["width"] = max(0.0, right - left)
         record["height"] = max(0.0, bottom - top)
         rooms[key] = (left, top, right, bottom)
-    return [record for record in records if str(record["key"]) not in empty]
+    return (
+        [record for record in records if str(record["key"]) not in empty],
+        {
+            cell: key
+            for cell, key in holder.items()
+            if key in keys and key not in empty
+        },
+    )
 
 
 def _cell_order(cell: str) -> tuple[int, int, str]:
@@ -3750,11 +3766,19 @@ def _anchored(frames: list[dict[str, Any]]) -> None:
     and staying inside your own space is not: chaining the offsets unbounded
     carried one form 1,528 units from where it started and took nodes outside
     every region from 100 to 1,665 of 59,770 [measured 2026-09-04].
+
+    The box is the one the step SAYS the form is in, taken from `_hugged`, not
+    the smallest box the form is seen to sit inside. A box is clipped to the
+    room it was allocated, so a form overflowing its container sits inside no
+    box at all, and reading the bound off geometry left 904 of 2,794 forms
+    unbounded and chained 3,467 nodes off a 3,011-wide stage, one of them to
+    x=12,418 [measured 2026-09-05, `13-patrick_iterate_quad.metta`].
     """
+    holders = [frame.pop(_HOLDERS, {}) for frame in frames]
     if len(frames) < 2:
         return
     previous = {node["key"]: (node["x"], node["y"]) for node in frames[0]["nodes"]}
-    for frame in frames[1:]:
+    for frame, holder in zip(frames[1:], holders[1:], strict=True):
         staying: dict[str, list[tuple[float, float]]] = {}
         extents: dict[str, list[float]] = {}
         for node in frame["nodes"]:
@@ -3775,22 +3799,24 @@ def _anchored(frames: list[dict[str, Any]]) -> None:
                 box[1] = min(box[1], edges[1])
                 box[2] = max(box[2], edges[2])
                 box[3] = max(box[3], edges[3])
-        regions = [
-            (
+        rooms = {
+            str(record["key"]): (
                 float(record["x"]),
                 float(record["y"]),
                 float(record["x"]) + float(record["width"]),
                 float(record["y"]) + float(record["height"]),
             )
             for record in frame.get("regions", ())
-        ]
+        }
         offsets: dict[str, tuple[float, float]] = {}
         for cell, moves in staying.items():
             wanted = (
                 statistics.median([dx for dx, _dy in moves]),
                 statistics.median([dy for _dx, dy in moves]),
             )
-            offsets[cell] = _within(wanted, extents.get(cell), regions)
+            offsets[cell] = _within(
+                wanted, extents.get(cell), rooms.get(holder.get(cell, ""))
+            )
         for node in frame["nodes"]:
             offset = offsets.get(str(node.get("cell", "")))
             if offset is None:
@@ -3803,33 +3829,50 @@ def _anchored(frames: list[dict[str, Any]]) -> None:
 #: Half the height a node occupies, for measuring what a form covers.
 _ROW_HALF = 11.0
 
+#: Where a frame carries which box each of its cells is in, between `_hugged`
+#: working it out and `_anchored` reading it. `_anchored` takes it off every
+#: frame it is given, so it never reaches a payload or a renderer.
+_HOLDERS = "__holders"
+
 
 def _within(
     wanted: tuple[float, float],
     extent: list[float] | None,
-    regions: list[tuple[float, float, float, float]],
+    box: tuple[float, float, float, float] | None,
 ) -> tuple[float, float]:
     """As much of ``wanted`` as leaves this form inside the box holding it.
 
-    The box is the smallest region the form already fits in. A form that fits
-    in none of them is left where the layout put it, because there is nothing
-    to keep it inside and guessing a bound would move it for no stated reason.
+    A form with no box to be held in is left where the layout put it, which is
+    an offset of NOTHING. Returning ``wanted`` there is what took a form off
+    the stage: the offset is subtracted from every node in the form, so handing
+    back the full offset is the largest move available, not the absence of one.
     """
-    if extent is None:
-        return wanted
-    holding = [
-        region
-        for region in regions
-        if region[0] <= extent[0] and region[1] <= extent[1]
-        and extent[2] <= region[2] and extent[3] <= region[3]
-    ]
-    if not holding:
-        return wanted
-    box = min(holding, key=lambda region: (region[2] - region[0]) * (region[3] - region[1]))
+    if extent is None or box is None:
+        return (0.0, 0.0)
     return (
-        min(max(wanted[0], extent[2] - box[2]), extent[0] - box[0]),
-        min(max(wanted[1], extent[3] - box[3]), extent[1] - box[1]),
+        _kept(wanted[0], extent[0], extent[2], box[0], box[2]),
+        _kept(wanted[1], extent[1], extent[3], box[1], box[3]),
     )
+
+
+def _kept(
+    wanted: float, near: float, far: float, low: float, high: float
+) -> float:
+    """``wanted`` on one axis, kept between the two edges of the box.
+
+    The offset is subtracted, so it may not exceed ``near - low`` without
+    pushing the near edge out of the box, nor fall below ``far - high`` without
+    pushing the far edge out.
+
+    A form WIDER than its box has those two the wrong way round: no offset
+    keeps both edges in. It is centred on the box instead, which is the
+    midpoint of the impossible interval, so a form that overflows its container
+    overflows it evenly rather than being jammed against one edge.
+    """
+    lowest, highest = far - high, near - low
+    if lowest > highest:
+        return (lowest + highest) / 2
+    return min(max(wanted, lowest), highest)
 
 
 #: Below this, framing the whole drawing is not worth doing. A node is 22 units
