@@ -32,7 +32,7 @@ import { CAMERA_RELEASE, MAX_ZOOM, STAGE_WIDTH, released } from "./field.js";
 import type { Frame, FrameEdge, Region, Viewport } from "./frames.js";
 import { traceFrame, type TraceFrame, type TraceNode } from "./graph.js";
 import type { ReductionFrame } from "./reduce-model.js";
-import { bindingGroups, cellsOf } from "./regions.js";
+import { bindingGroups, cellsOf, firings } from "./regions.js";
 import { cellOf, extentOf, firingSlots, frameScales, stage } from "./stage.js";
 import {
   geometryRecords,
@@ -1070,6 +1070,17 @@ export function reductionGraphFrames(
     trays = trays.map((tray) => (tray === null ? null : magnifiedTray(tray, growth)));
   }
   for (const frame of frames) frame.stage = { width: drawn[0], height: drawn[1] };
+  // Which firing each rule box is. A recursion matches its equation again at
+  // every level, and the box lands in the same place each time, so without the
+  // count the four firings of `!(fact 3)` are one event drawn four times.
+  firings(frames.map((frame) => frame.regions ?? [])).forEach((turn, index) => {
+    if (turn.size === 0) return;
+    const frame = frames[index] as WorkFrame;
+    frame.regions = (frame.regions ?? []).map((region) => {
+      const at = turn.get(region.key);
+      return at === undefined ? region : { ...region, label: `${region.label ?? ""} ${at}`.trim() };
+    });
+  });
   frames.forEach((frame, index) => {
     const tray = trays[index];
     if (tray !== undefined && tray !== null) frame.tray = tray as unknown as WorkTray;

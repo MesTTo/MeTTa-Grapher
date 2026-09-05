@@ -309,3 +309,44 @@ export function bindingGroups(semantic: ReductionFrame): BindingGroup[] {
   });
   return groups;
 }
+
+/**
+ * Which firing each box is, frame by frame, for boxes that fire more than once.
+ *
+ * A box present in a frame and absent in the one before has just begun, so
+ * counting those beginnings counts the firings. A recursion matches its
+ * equation again at every level and the box is drawn in the same place each
+ * time -- the side is chosen once per call, deliberately, because a box that
+ * moves between frames reads as motion the program did not make
+ * [docs/journal/2026-09-03] -- so the count is the only thing that can say a
+ * firing is the third rather than the first.
+ *
+ * A box that fires once is left out: a program matching one equation once has
+ * nothing to count and should not be made to look as though it has.
+ */
+export function firings(
+  perFrame: readonly (readonly { readonly key: string; readonly style: string }[])[],
+  style = "rule",
+): Map<string, number>[] {
+  const begun = new Map<string, number>();
+  let before = new Set<string>();
+  const turns: Map<string, number>[] = [];
+  for (const regions of perFrame) {
+    const present = new Set(
+      regions.filter((region) => region.style === style).map((region) => region.key),
+    );
+    const turn = new Map<string, number>();
+    for (const key of present) {
+      if (!before.has(key)) begun.set(key, (begun.get(key) ?? 0) + 1);
+      turn.set(key, begun.get(key) as number);
+    }
+    before = present;
+    turns.push(turn);
+  }
+  for (const turn of turns) {
+    for (const key of [...turn.keys()]) {
+      if ((begun.get(key) ?? 0) < 2) turn.delete(key);
+    }
+  }
+  return turns;
+}

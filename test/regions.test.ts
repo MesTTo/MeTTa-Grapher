@@ -15,7 +15,7 @@ import { after, before, describe, test } from "node:test";
 import type { Atom, MeTTa } from "metta-node";
 import { stageProgram, type Turn } from "../src/blocks.js";
 import { open } from "../src/engine.js";
-import { cellsOf, programRegions, regionsOf } from "../src/regions.js";
+import { cellsOf, firings, programRegions, regionsOf } from "../src/regions.js";
 import { CASES, EXPECTED, frameOf, regionAnswers, runAnswer } from "./regions-record.js";
 
 let engine: MeTTa;
@@ -107,5 +107,54 @@ describe("what the region layer promises the lanes that read it", () => {
       (typeof CASES.runs)[string][number],
     ];
     assert.deepEqual(cellsOf(frameOf(engine, record)), ["h0", "h1", "h2"]);
+  });
+});
+
+describe("which firing a box is", () => {
+  const rule = (key: string) => ({ key, style: "rule" });
+  const space = (key: string) => ({ key, style: "space" });
+
+  test("a box that comes and goes is counted each time it comes back", () => {
+    const counted = firings([
+      [space("s")],
+      [space("s"), rule("r")],
+      [space("s"), rule("r")],
+      [space("s")],
+      [space("s"), rule("r")],
+    ]);
+    assert.deepEqual(
+      counted.map((turn) => turn.get("r")),
+      [undefined, 1, 1, undefined, 2],
+    );
+  });
+
+  test("a box that fires once is not numbered at all", () => {
+    // A program matching one equation once has nothing to count, and saying
+    // `rule 1` on it would claim there is a second.
+    const counted = firings([[rule("r")], [rule("r")], []]);
+    assert.deepEqual(counted.map((turn) => turn.size), [0, 0, 0]);
+  });
+
+  test("two boxes are counted apart", () => {
+    const counted = firings([
+      [rule("a")],
+      [],
+      [rule("a"), rule("b")],
+      [],
+      [rule("b")],
+    ]);
+    assert.deepEqual(counted.map((turn) => [turn.get("a"), turn.get("b")]), [
+      [1, undefined],
+      [undefined, undefined],
+      // `b` is only appearing now, so this is its first firing, not `a`'s
+      // second by association.
+      [2, 1],
+      [undefined, undefined],
+      [undefined, 2],
+    ]);
+  });
+
+  test("only the style asked for is counted", () => {
+    assert.deepEqual(firings([[space("s")], [], [space("s")]]).map((t) => t.size), [0, 0, 0]);
   });
 });

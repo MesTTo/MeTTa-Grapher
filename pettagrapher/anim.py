@@ -2416,6 +2416,17 @@ def block_stage(
                 "contained": contained,
             }
         )
+    # The same count the graph lane says, so a reader switching lanes is told
+    # the same fact: which firing of the equation this box is.
+    for record, turn in zip(
+        records,
+        _firings([record["regions"] for record in records]),
+        strict=True,
+    ):
+        for region in record["regions"]:
+            at = turn.get(region["key"])
+            if at is not None:
+                region["label"] = f"{region.get('label', '')} {at}".strip()
     return staged, records
 
 
@@ -4179,6 +4190,43 @@ def _function_names(semantic_frames: Sequence[ReductionFrame]) -> set[str]:
     return names
 
 
+
+def _firings(
+    per_frame: Sequence[Sequence[Mapping[str, Any]]], style: str = "rule"
+) -> list[dict[str, int]]:
+    """Which firing each box is, frame by frame, for boxes that fire twice or more.
+
+    A box present in a frame and absent in the one before has just begun, so
+    counting those beginnings counts the firings. A recursion matches its
+    equation again at every level and the box is drawn in the same place each
+    time -- the side is chosen once per call, deliberately, because a box that
+    moves between frames reads as motion the program did not make
+    [docs/journal/2026-09-03] -- so the count is the only thing that can say a
+    firing is the third rather than the first.
+
+    A box that fires once is left out: a program matching one equation once has
+    nothing to count and should not be made to look as though it has.
+    """
+    begun: dict[str, int] = {}
+    before: set[str] = set()
+    turns: list[dict[str, int]] = []
+    for regions in per_frame:
+        present = {
+            region["key"] for region in regions if region.get("style") == style
+        }
+        turn: dict[str, int] = {}
+        for key in present:
+            if key not in before:
+                begun[key] = begun.get(key, 0) + 1
+            turn[key] = begun[key]
+        before = present
+        turns.append(turn)
+    for turn in turns:
+        for key in list(turn):
+            if begun.get(key, 0) < 2:
+                del turn[key]
+    return turns
+
 def reduction_graph_frames(
     semantic_frames: Sequence[ReductionFrame],
     motion: SubstitutionMotion,
@@ -4263,6 +4311,18 @@ def reduction_graph_frames(
                 _magnify_tray(tray, growth)
     for frame in frames:
         frame["stage"] = {"width": drawn[0], "height": drawn[1]}
+    # Which firing each rule box is. A recursion matches its equation again at
+    # every level, and the box lands in the same place each time, so without the
+    # count the four firings of `!(fact 3)` are one event drawn four times.
+    for frame, turn in zip(
+        frames, _firings([frame.get("regions") or [] for frame in frames]), strict=True
+    ):
+        if not turn:
+            continue
+        for region in frame.get("regions") or []:
+            at = turn.get(region["key"])
+            if at is not None:
+                region["label"] = f"{region.get('label', '')} {at}".strip()
     # Where each arriving answer comes FROM, read while keys are still the
     # program slots that say it. After _rekey a key is an identity minted for
     # the alignment, so a name like "h2" is no longer there to look up.

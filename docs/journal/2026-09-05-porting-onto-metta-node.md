@@ -1121,3 +1121,43 @@ they look like the same event four times. The depth is NOT recorded: `focus` is
 22, and `rekey` has renamed the paths that would have carried it, so the redex
 node is `h1.1` at three of the four. What IS exact is the ordinal of the firing:
 how many matches have been made in this cell at or before this step.
+
+## 2026-09-06, saying which firing a rule box is
+
+Goal: make the recursion read as a descent. The stack is real -- the term grows
+to `(* 3 (* 2 (* 1 (fact 0))))` and unwinds -- but the four firings looked like
+one event happening four times.
+
+Rejected: stepping the box down-right per level. 2026-09-03 already ruled on
+this from the other direction: the side an equation is placed on is chosen once
+per call rather than per frame, because "a cell that changes sides between
+frames reads as movement the program did not make". Moving it per firing is the
+same claim with a different name. Revisit only if a reader asks for the boxes to
+coexist, which would make position mean something.
+
+Found: the depth is not recorded. `focus` is `[1,2]` and `matches` is
+`{path: 0, call: 0}` at every one of steps 1, 8, 15 and 22, and `rekey` has
+renamed the paths that would have carried it -- the redex is `h1.1` at three of
+the four. What IS exact is how many times the box has BEGUN: a box present in a
+frame and absent in the one before is a new firing, and counting those over the
+run gives 1, 2, 3, 4 with no inference.
+
+Decided: say it in the label. `rule`, then `rule 2`, `rule 3`, `rule 4`. A box
+that fires once is left plain -- `!(twice 21)` still reads `rule` -- because
+numbering a single firing claims there is a second.
+
+Tried: counting in `field.ts`'s `arrange`, where the boxes are built -> wrong
+layer. `placed.keys()` there is the room ALLOCATION, which holds the rule key on
+every turn of the run, so the box "began" once and the count was dropped as a
+single firing. `hugged` is what drops a box holding nothing, and the drawn
+regions are the ones that come and go.
+Decided: count on the drawn regions, in the pass that already owns run-wide
+facts. `firings` in `regions.ts`, called from `reductionGraphFrames` for the
+graph lane and from the block plan for the block lane, so a reader switching
+lanes is told the same thing.
+
+Found, and self-inflicted: a gate run reported "the block animation, 13 runs,
+269 differences". Nothing was wrong -- the gate was comparing a port rebuilt
+mid-run against a Python that had not been changed yet, because the build was
+run while the gate was going. Re-run on a still tree: 0 differences. Do not
+build while the gate is running.

@@ -275,6 +275,16 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the two scales and splits the slack now, which lands within a hundredth of a
   unit of the node.
 
+- A rule box says which firing it is when a run fires the same one more than
+  once. A recursion matches its equation again at every level and the box lands
+  in the same place each time, so the four firings of `!(fact 3)` were one event
+  drawn four times; they read `rule 1` through `rule 4` now, and the call beside
+  them visibly deepens. A box that fires once stays plain. The count is exact
+  rather than inferred -- a box present in a frame and absent in the one before
+  has just begun -- because the recursion depth is not recorded anywhere: the
+  focus and the match are identical at all four firings. Both lanes say it, so
+  switching between graph and blocks tells the same story.
+
 - The line joining a call to its own argument blinked out for a frame. On the
   beat where a value is marked to be moved into an equation's variables, the
   node holding that value is excluded from pairing so it can be drawn turning

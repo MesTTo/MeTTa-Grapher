@@ -102,7 +102,7 @@ import { codePoints } from "./layout.js";
 import { pythonRepr } from "./python.js";
 import type { ProgressCurve, SettleCurve } from "./motion.js";
 import type { ReductionFrame } from "./reduce-model.js";
-import { bindingGroups, programRegions } from "./regions.js";
+import { bindingGroups, firings, programRegions } from "./regions.js";
 import { DEFAULT_GRAPHER_SETTINGS } from "./settings.js";
 import {
   geometryRecords,
@@ -607,7 +607,15 @@ export function blockPlan(
   const primitives = staged.frames.map((frame) =>
     boxesToPrimitives(frame.boxes, SITE_SETTINGS),
   );
-  const regions = records.map((record) => record.regions);
+  // The same count the graph lane says, so a reader switching lanes is told the
+  // same fact: which firing of the equation this box is.
+  const regions = records.map((record) => record.regions.map((one) => ({ ...one })));
+  firings(regions).forEach((turn, index) => {
+    for (const region of regions[index] ?? []) {
+      const at = turn.get(region.key);
+      if (at !== undefined) region.label = `${region.label} ${at}`.trim();
+    }
+  });
   const views = records.map(
     (record) =>
       [record.view.x, record.view.y, record.view.width, record.view.height] as const,
