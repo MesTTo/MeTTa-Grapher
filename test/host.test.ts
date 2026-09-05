@@ -14,7 +14,7 @@ import { ANALYSIS_SPACE, register, rewrites } from "../src/analysis.js";
 
 describe("what differs between Node and a browser", () => {
   test("the default host finds the engine's own tree", () => {
-    assert.match(engineRoot(), /^\//);
+    assert.match(engineRoot() ?? "", /^\//);
     assert.equal(typeof host().install, "function");
     // And it is this platform's own, reached without anything asking for it.
     assert.equal(host(), DEFAULT_HOST);
@@ -43,7 +43,10 @@ describe("what differs between Node and a browser", () => {
     // and nothing that writes bytes into the engine's filesystem from memory.
     // A browser therefore cannot hand the engine `analysis.pl` at all.
     assert.equal(installed.directory, null);
-    assert.equal(browser.DEFAULT_HOST.root(), "");
+    // Null rather than an empty string: metta-node reads the option as
+    // `root ?? <its own>`, and an empty string is not nullish, so a sentinel
+    // would be taken as a real path and boot would look under the cwd.
+    assert.equal(browser.DEFAULT_HOST.root(), null);
   });
 
   test("what a platform cannot install is absent rather than fatal", async () => {

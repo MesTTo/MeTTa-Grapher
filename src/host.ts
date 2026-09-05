@@ -45,8 +45,16 @@ export interface Installed {
  * filesystem directly, through the same interface the mount uses.
  */
 export interface Host {
-  /** The MeTTa Kernel checkout to boot the engine from. */
-  root(): string;
+  /**
+   * The MeTTa Kernel checkout to boot the engine from, or null to let
+   * metta-node use the tree it shipped with.
+   *
+   * Null rather than an empty string. metta-node reads its option as
+   * `options.root ?? <its own>`, and an empty string is not nullish, so a
+   * sentinel would be taken as a real path and boot would look for
+   * `engine/metta.pl` under the current directory.
+   */
+  root(): string | null;
   /** Put this package's engine sources where the engine can read them. */
   install(engine: MeTTa): Installed;
 }

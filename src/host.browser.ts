@@ -39,12 +39,14 @@ function browserInstall(): Installed {
 }
 
 /**
- * The engine's own tree, which metta-node mounts from its bundled `_runtime`.
+ * The engine's own tree, which metta-node carries in the image it ships.
  *
- * A browser has no checkout to point at, so this is the empty answer and
- * metta-node uses what it shipped with.
+ * A browser has no checkout to point at, so this answers NULL and the option is
+ * omitted rather than passed empty: metta-node reads it as
+ * `options.root ?? <its own>`, and an empty string is not nullish, so a
+ * sentinel would be taken as a real path.
  */
 export const DEFAULT_HOST: Host = {
-  root: () => "",
+  root: () => null,
   install: browserInstall,
 };

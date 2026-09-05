@@ -14,14 +14,24 @@
 import { Expression, Grounded, metta, type Atom, type MeTTa, type TraceEvent } from "metta-node";
 import { host } from "./host.js";
 
-/** The MeTTa Kernel checkout the engine is booted from. */
-export function engineRoot(): string {
+/**
+ * The MeTTa Kernel checkout the engine is booted from, or null where the host
+ * has none and metta-node uses the tree it shipped with.
+ */
+export function engineRoot(): string | null {
   return host().root();
 }
 
-/** A booted engine, on the checkout the host found. */
-export async function open(root: string = engineRoot()): Promise<MeTTa> {
-  return metta({ root });
+/**
+ * A booted engine, on the checkout the host found.
+ *
+ * A null root is OMITTED rather than passed. metta-node reads the option as
+ * `options.root ?? <its own>`, so handing it an empty string would be taken as
+ * a real path and boot would look for `engine/metta.pl` under the current
+ * directory.
+ */
+export async function open(root: string | null = engineRoot()): Promise<MeTTa> {
+  return root === null ? metta() : metta({ root });
 }
 
 /**

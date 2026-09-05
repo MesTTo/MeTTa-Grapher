@@ -27,7 +27,11 @@ async function traced<T>(read: (engine: Awaited<ReturnType<typeof open>>) => T):
 
 describe("the engine adapter", () => {
   test("finds a checkout with the engine in it", () => {
-    assert.match(engineRoot(), /^\//);
+    // Null where a host has none and metta-node uses the tree it shipped with;
+    // in Node there is always one.
+    const root = engineRoot();
+    assert.ok(root !== null);
+    assert.match(root, /^\//);
   });
 
   test("reads a recursion as one call per level, each answering in place", async () => {
