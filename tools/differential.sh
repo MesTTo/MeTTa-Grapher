@@ -65,6 +65,25 @@ recorded() {
   fi
 }
 
+# A source holding a NUL byte is BINARY to grep, to diff and to every reader
+# that stops at one, so searching it for a symbol answers nothing and reads
+# exactly like a symbol that is not there: `align.ts` hid `pair` that way, and
+# `substitution.ts` and `frames.ts` had the same byte.
+if ! "$PY" - <<'NULCHECK'
+import pathlib, subprocess, sys
+listed = subprocess.run(
+    ["git", "ls-files", "src", "probe", "test", "tools"],
+    capture_output=True, text=True, check=True,
+).stdout.split()
+holding = [name for name in listed if b"\x00" in pathlib.Path(name).read_bytes()]
+if holding:
+    print("a NUL byte makes these sources unsearchable:", *holding, sep="\n  ", file=sys.stderr)
+    sys.exit(1)
+NULCHECK
+then
+  exit 1
+fi
+
 if ! npm run build --silent; then
   echo "the build failed, so nothing below would be measuring this tree" >&2
   exit 1

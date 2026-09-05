@@ -118,3 +118,19 @@ Fixed along the way, in the port: a corpus index carried the engine's own
 variable numbering into the head text it displays, so the same program's head
 read `$_15` after scanning a hundred others and `$_8` after scanning ten.
 Canonicalised by first appearance, which is what the drawing already does.
+
+Tried: `grep -n 'pair' src/align.ts` while reading the alignment surface the
+block lane needs -> no output, and `pair` is defined at line 138. `align.ts` and
+`frames.ts` each hold a literal NUL byte as a key separator in a template
+string, so GNU grep answers `binary file matches` and the wrapper's `-I` skips
+them entirely. A search that finds nothing reads exactly like a symbol that is
+not there. Written as the escape `\u0000` instead, which is the same character
+at runtime and leaves the file text. `src/substitution.ts` had the same defect
+and was fixed the same way on 2026-09-04, so this is the second time; the
+differential gate now refuses a source file that is not text.
+
+Decided: the block lane is next, and it is the whole reason for the rewrite.
+`editor.py` carries a JavaScript re-implementation of `blocks._build`,
+`blocks._resized`, `blocks.interpolate`, `blocks._structural_path` and
+`blocks._path_key` -- the second renderer, in string literals -- and porting
+`blocks.py` is what deletes it rather than translating it twice.

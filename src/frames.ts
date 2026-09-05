@@ -529,7 +529,7 @@ export function rankedPairs(
 ): [string, string][] {
   const groups = new Map<string, { sources: Slot[]; targets: Slot[] }>();
   const nameOf = (slot: Slot): string =>
-    `${slot.slot ?? " "} ${slot.text} ${slot.role}`;
+    `${slot.slot ?? "\u0000"}\u0000${slot.text}\u0000${slot.role}`;
   for (const slot of sources) {
     const key = nameOf(slot);
     const held = groups.get(key);
@@ -662,7 +662,7 @@ export function interpolate(
   for (const slot of second.slots) {
     const previous = matches.get(slot.key);
     const origin =
-      previous !== undefined ? undefined : firstByKey.get(emerges[slot.key] ?? " ");
+      previous !== undefined ? undefined : firstByKey.get(emerges[slot.key] ?? "\u0000");
     const placement =
       previous !== undefined
         ? morph(previous, slot, amount, travel)
