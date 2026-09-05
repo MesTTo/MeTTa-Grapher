@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { open } from "../src/engine.js";
 import {
+  CURVE_SAMPLE_COUNT,
   DEFAULT_PROGRESS_CURVE,
   DEFAULT_SETTLE_CURVE,
   ProgressCurve,
@@ -14,6 +15,7 @@ import {
   SettleCurve,
   compileProgressCurve,
   compileSettleCurve,
+  dampedSpring,
 } from "../src/motion.js";
 
 describe("how a step is timed", () => {
@@ -21,6 +23,22 @@ describe("how a step is timed", () => {
     for (const curve of [DEFAULT_PROGRESS_CURVE, DEFAULT_SETTLE_CURVE]) {
       assert.equal(curve.at(0), 0);
       assert.equal(curve.at(1), 1);
+    }
+  });
+
+  test("the written settle samples are the law they say they are", () => {
+    // The samples are written out rather than derived, because `Math.exp` is not
+    // correctly rounded and CPython and V8 disagree by one unit in the last
+    // place at sample 4, which would put two different curves in two payloads of
+    // the same program. This holds the table to the law, so it cannot drift from
+    // what it claims to be; the tolerance is a few of those last places.
+    for (let index = 0; index < CURVE_SAMPLE_COUNT; index += 1) {
+      const amount = index / (CURVE_SAMPLE_COUNT - 1);
+      const written = DEFAULT_SETTLE_CURVE.samples[index] as number;
+      assert.ok(
+        Math.abs(written - dampedSpring(amount)) <= 8 * Number.EPSILON,
+        `sample ${index} is ${written}, and the law says ${dampedSpring(amount)}`,
+      );
     }
   });
 

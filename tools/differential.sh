@@ -142,6 +142,10 @@ say "arrangement, 78 fixtures" "$("$PY" ai-tmp/port/field_census.py 2>/dev/null 
 node build/probe/blocks.js 2>/dev/null | tail -1 > ai-tmp/port/blocks-ts.json
 count "blocks, 13 programs and 13 runs" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/blocks-py.json ai-tmp/port/blocks-ts.json | head -1)"
 
+"$PY" -u ai-tmp/port/settings_py.py 2>/dev/null | tail -1 > ai-tmp/port/settings-py.json
+node build/probe/settings.js 2>/dev/null | tail -1 > ai-tmp/port/settings-ts.json
+count "settings, 40 spaces of equations" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/settings-py.json ai-tmp/port/settings-ts.json | head -1)"
+
 echo
 echo "recorded corpus sweeps, each about ten minutes; --sweep re-runs them"
 # `recorded` is called in the parent shell, because a counter incremented inside

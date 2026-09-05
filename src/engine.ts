@@ -11,7 +11,15 @@
  * Owns resources: the `MeTTa` instance `open` returns. The caller disposes it.
  */
 
-import { Expression, Grounded, metta, type Atom, type MeTTa, type TraceEvent } from "metta-node";
+import {
+  Expression,
+  Grounded,
+  metta,
+  type Atom,
+  type MeTTa,
+  type Space,
+  type TraceEvent,
+} from "metta-node";
 import { host } from "./host.js";
 
 /**
@@ -101,6 +109,20 @@ export function text(atom: unknown): string {
 export function storedAtoms(engine: MeTTa, space: string): Atom[] {
   const collected = engine.runOne(engine.parse(`(collapse (get-atoms ${space}))`));
   return collected instanceof Expression ? [...collected.items] : [];
+}
+
+/**
+ * Every answer the engine gives for one term, in one space.
+ *
+ * An `empty` row is the engine saying there was NO answer, and it is dropped so
+ * that the count here is the count of answers. A `not-reducible` row is kept,
+ * because a term that does not reduce IS its own answer and pymetta returns it
+ * as one: `nosuchthing` answers `['nosuchthing']` there and
+ * `not-reducible:nosuchthing` here.
+ */
+export function answers(engine: MeTTa, term: Atom, space?: Space): Atom[] {
+  const rows = space === undefined ? engine.evalStatus(term) : engine.evalStatus(term, space);
+  return rows.filter((row) => row.status !== "empty").map((row) => row.answer);
 }
 
 /** One step the engine took: a call opening, or a call answering. */

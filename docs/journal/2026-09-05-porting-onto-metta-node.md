@@ -194,3 +194,38 @@ path rather than as one empty component; the two spell one key and nothing tells
 them apart. No cell is spelled that way and the Python does the same, so it is
 recorded on the function rather than changed, which would make the editor's own
 reader of that grammar a third spelling.
+
+Tried: `bind! &mettagrapher (new-space)` then `!(add-atom &mettagrapher ...)` to
+put settings equations in a named space -> `(get-atoms &mettagrapher)` answers
+`()` and `spaces()` does not list it. pymetta answers the same, so this is not a
+metta-node gap: the idiom is a space HANDLE, `engine.space(name)`, written to
+directly. metta-node's `Space` has `add(...atoms)`, `clear()`, `has`, `runOne`
+and the async ask doors, and no `run(source)` and no `drop()`; the Python's
+`configuration.run("...")` becomes `space.add(...forms.map(parse))` and
+`configuration.drop()` becomes `clear()`, since `release()` is not the same
+thing. `evalStatus(term, space)` evaluates in that space and answers
+`value:graph`, `value:320` for a computed one, and `empty:none` for a setting no
+equation defines, which is exactly what the exactly-one-answer rule needs.
+
+Tried: comparing the resolved settings against the Python -> 8 differences, all
+the same number: sample 4 of the DEFAULT settle curve,
+`0.0582565560515946` against `0.05825655605159471`. `Math.exp(-0.24375)` is
+`3fe913ef7bd2cd8f` under CPython's libm and `3fe913ef7bd2cd8e` under V8, one unit
+in the last place apart; `cos` and `sin` agree at all 65 samples and `exp` agrees
+at the other 64. The curve is a constant of the design rather than a
+computation, so it is written out as its samples and a test holds the table to
+the law it states. 0 differences after. This is the same move a compiler makes
+when it ships a table instead of calling libm: a value that must be identical
+everywhere cannot be derived from a function no two runtimes round the same way.
+
+Decided: an override that was not given is `undefined` and one that is `null` is
+a value, so `framesPerStep` can be set back to automatic. The Python dropped
+`None` along with "not given" and could not say it. `SettingsOverrides` spells
+each field as `T | undefined` rather than using `Partial`, because under
+`exactOptionalPropertyTypes` an omitted property and one written `undefined` are
+different types and a caller building overrides from flags has the second.
+
+Open: the Python names `&mettagrapher` in two refusals whatever space is being
+read, so reading `&pg-settings-7` reports "&mettagrapher settings must be
+equations". The port leaves the space out of those two rather than naming the
+wrong one.

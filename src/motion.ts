@@ -166,7 +166,8 @@ export const SETTLE_FREQUENCY = 4.559;
 export const SETTLE_PHASE = 0.8556;
 export const SETTLE_NORMAL = 1.0202083616529332;
 
-function dampedSpring(amount: number): number {
+/** The law the samples below were derived from, kept so they can be checked. */
+export function dampedSpring(amount: number): number {
   return (
     (1 -
       Math.exp(-SETTLE_DAMPED * amount) *
@@ -176,12 +177,44 @@ function dampedSpring(amount: number): number {
   );
 }
 
-/** The default travel law. */
-export const DEFAULT_SETTLE_CURVE = new SettleCurve(
-  Array.from({ length: CURVE_SAMPLE_COUNT }, (_unused, index) =>
-    dampedSpring(index / (CURVE_SAMPLE_COUNT - 1)),
-  ),
-);
+/**
+ * The default travel law, as its 65 samples rather than as the arithmetic.
+ *
+ * `Math.exp` is not required to be correctly rounded and no two runtimes agree
+ * on every argument: `exp(-0.24375)` is `3fe913ef7bd2cd8f` under CPython's libm
+ * and `3fe913ef7bd2cd8e` under V8, one unit in the last place apart, and that is
+ * sample 4 [measured 2026-09-05]. `cos` and `sin` agree at all 65. A curve
+ * derived at load time therefore differs between the two hosts in its last bits,
+ * and those samples travel in the editor payload, so a page drawn by one would
+ * not compare byte for byte against a page drawn by the other.
+ *
+ * A default law is a CONSTANT of the design rather than a computation, so it is
+ * written out. `dampedSpring` stays beside it and the test holds the two
+ * together, so the table cannot drift from the law it states. The values are the
+ * ones CPython gives, because that is what every fixture in this repository was
+ * recorded against.
+ */
+const SETTLE_SAMPLES: readonly number[] = [
+  0.0, 0.004124262386402407, 0.015844713954868986, 0.03419286441484003,
+  0.0582565560515946, 0.08718104112176751, 0.12016946100393869, 0.15648279178624086,
+  0.1954393179623642, 0.23641369273236315, 0.2788356401103728, 0.3221883506686897,
+  0.3660066193334866, 0.40987477022474783, 0.45342441013108536, 0.49633204885465415,
+  0.5383166213748657, 0.5791369435812398, 0.6185891302318696, 0.6565040008181943,
+  0.6927444961701273, 0.7272031259267956, 0.7597994644337772, 0.7904777102124152,
+  0.8192043218834054, 0.8459657413166664, 0.8707662128223872, 0.8936257053927256,
+  0.9145779433473998, 0.9336685492259862, 0.9509533014008258, 0.9664965076521642,
+  0.9803694948459911, 0.9926492138790759, 1.0034169581986199, 1.0127571934592021,
+  1.0207564952405506, 1.0275025912093083, 1.0330835036594874, 1.03758678800291,
+  1.0410988624958433, 1.043704424274624, 1.045485946624887, 1.0465232523197778,
+  1.0468931578262528, 1.0466691831894284, 1.0459213224574821, 1.0447158695985796,
+  1.0431152949818119, 1.0411781676415397, 1.0389591187145786, 1.0365088416282806,
+  1.0338741248211294, 1.0310979129925235, 1.028219393101914, 1.0252741015665505,
+  1.022294049339259, 1.0193078617806233, 1.0163409304716882, 1.0134155743420394,
+  1.0105512077123173, 1.007764513068541, 1.005069616596944, 1.0024782647113772,
+  1.0,
+];
+
+export const DEFAULT_SETTLE_CURVE = new SettleCurve(SETTLE_SAMPLES);
 
 /** Whether one stored atom is an equation defining the named law. */
 function progressHead(atom: Atom, name: string = ANIMATION_PROGRESS): boolean {

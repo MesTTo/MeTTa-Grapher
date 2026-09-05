@@ -18,6 +18,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   byte-identical SVG from either side, and the corpus index agrees on 242
   programs and 1,797 heads.
 
+- The settings layer, ported: a program states how it is drawn as ordinary
+  equations in a MeTTa space, and every one of them is resolved by asking the
+  engine rather than by reading the space through a host door, so a setting a
+  program COMPUTES is computed. Proven against the Python over 40 spaces of
+  equations, including every simple setting, computed ones, both timing laws,
+  the activation and substitution policies, and 30 that have to be refused,
+  with no differences.
+
 - The block lane, ported: the nested-block layout, the pulled-point geometry
   its backings are drawn with, the staging that lays a whole run out once, the
   identity a block keeps across a rewrite, and the four rules a transition
@@ -74,6 +82,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   form wider than its box is centred on it.
 
 ### Changed
+
+- The default settle law is written out as its 65 samples rather than derived
+  at load time. `Math.exp` is not correctly rounded and no two runtimes agree on
+  every argument: `exp(-0.24375)` differs by one unit in the last place between
+  CPython and V8, which is sample 4, so the same program's editor payload
+  carried two different curves depending on which host drew it. The law stays
+  beside the table and a test holds the two together. The values are CPython's,
+  which is what every fixture here was recorded against.
 
 - One XML character policy for every SVG this package writes. The graph writer
   replaced the characters XML 1.0 refuses with an escape and the frame and

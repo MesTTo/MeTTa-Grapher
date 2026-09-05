@@ -55,7 +55,9 @@ JSON `frames_payload` produces.
 8. **Rendering**: GIF through `@resvg/resvg-js` and `gifenc`. resvg rather than
    sharp, because the Python oracle rasterizes with resvg and a different
    rasterizer would put pixel differences in the way of real ones.
-9. **The application**: `server`, `editor`, `gallery`, `corpus`, the CLI. The
+9. **The application**: `server`, `editor`, `gallery`, `corpus`, the CLI.
+   `settings` is done: 40 spaces of equations resolve identically, refusals
+   included. The
    editor needs a process behind it, and that process is Node rather than
    Python, which is most of the win. It cannot yet run the engine client-side:
    metta-node names the Node build of swipl-wasm directly and has no browser

@@ -1,0 +1,100 @@
+{
+  "cases": {
+    "an empty space is the defaults": [],
+    "every simple setting a program can state": [
+      "(= (setting output view) side-by-side)",
+      "(= (setting output width) 900)",
+      "(= (setting output scale) 1.5)",
+      "(= (setting output max-frames) 120)",
+      "(= (setting output min-scale) 0.75)",
+      "(= (setting output max-stage-growth) 3)",
+      "(= (setting output pack-effort) 0)",
+      "(= (setting editor view) blocks)",
+      "(= (setting animation frames-per-step) 8)",
+      "(= (setting animation hold-ms) 400)",
+      "(= (setting animation step-ms) 33)",
+      "(= (setting animation morph-ms) 700)",
+      "(= (setting animation camera-release) 1.25)",
+      "(= (setting animation drift) 0)",
+      "(= (setting evaluation max-steps) 42)",
+      "(= (setting evaluation max-events) 5000)",
+      "(= (setting evaluation max-inferences) 250000)",
+      "(= (setting evaluation show-pruned) True)",
+      "(= (setting playback autoplay) False)",
+      "(= (setting playback loop) True)"
+    ],
+    "settings a program computes": [
+      "(= (twice $x) (* 2 $x))",
+      "(= (setting output width) (twice 160))",
+      "(= (setting output scale) (/ 3 2))",
+      "(= (setting evaluation max-steps) (+ 100 1))"
+    ],
+    "frames per step left automatic": [
+      "(= (setting animation frames-per-step) auto)"
+    ],
+    "the activation glow": [
+      "(= (setting activation expansion) 3.5)",
+      "(= (setting activation blur) 1.25)",
+      "(= (setting activation opacity) 0.4)"
+    ],
+    "how a substitution moves": [
+      "(= (setting substitution curve-distance-ratio) 0.3)",
+      "(= (setting substitution fan-spacing) 12)",
+      "(= (setting substitution arrival-stagger) 0.2)",
+      "(= (setting substitution path-samples) 24)",
+      "(= (setting substitution trail-opacity) 0.15)"
+    ],
+    "a program's own timing law": [
+      "(= (animation-progress $t) $t)"
+    ],
+    "a program's own motion law": [
+      "(= (animation-settle $t) $t)"
+    ],
+    "both laws and a setting together": [
+      "(= (animation-progress $t) (* $t $t))",
+      "(= (animation-settle $t) $t)",
+      "(= (setting output width) 640)"
+    ],
+    "equations that are not settings are left alone": [
+      "(= (helper $x) (+ $x 1))",
+      "(= (setting output width) 800)",
+      "(some stored fact)",
+      "(= (other head) 3)"
+    ],
+    "an unknown family": ["(= (setting rendering colour) blue)"],
+    "an unknown key in a known family": ["(= (setting output colour) blue)"],
+    "an unknown activation key": ["(= (setting activation wobble) 2)"],
+    "an unknown substitution key": ["(= (setting substitution swoosh) 2)"],
+    "a stored fact spelled like a setting": ["(setting output width 900)"],
+    "a head with the wrong arity": ["(= (setting output) 900)"],
+    "a head with four parts": ["(= (setting output width extra) 900)"],
+    "a head whose parts are not symbols": ["(= (setting output 42) 900)"],
+    "one setting stated twice": [
+      "(= (setting output width) 900)",
+      "(= (setting output width) 800)"
+    ],
+    "a setting with no answer at all": [
+      "(= (setting output width) (superpose ()))"
+    ],
+    "a view that is not one of the three": ["(= (setting output view) sideways)"],
+    "an editor view that is not one of the two": ["(= (setting editor view) tree)"],
+    "a width that is not a number": ["(= (setting output width) \"900\")"],
+    "a width that is not whole": ["(= (setting output width) 900.5)"],
+    "a width past the largest image": ["(= (setting output width) 9000)"],
+    "a width of zero": ["(= (setting output width) 0)"],
+    "a scale that is not positive": ["(= (setting output scale) 0)"],
+    "a scale that makes the image too wide": ["(= (setting output scale) 40)"],
+    "a floor above the zoom cap": ["(= (setting output min-scale) 5)"],
+    "a growth limit below one": ["(= (setting output max-stage-growth) 0.5)"],
+    "a growth limit past sixteen": ["(= (setting output max-stage-growth) 99)"],
+    "a drift outside zero to one": ["(= (setting animation drift) 2)"],
+    "a camera release below one": ["(= (setting animation camera-release) 0.5)"],
+    "a negative packing effort": ["(= (setting output pack-effort) -1)"],
+    "a step of no milliseconds": ["(= (setting animation step-ms) 0)"],
+    "a hold longer than a minute": ["(= (setting animation hold-ms) 90000)"],
+    "an autoplay that is not a boolean": ["(= (setting playback autoplay) 1)"],
+    "a max-steps that is not whole": ["(= (setting evaluation max-steps) 2.5)"],
+    "an activation opacity above one": ["(= (setting activation opacity) 1.5)"],
+    "an activation expansion of zero": ["(= (setting activation expansion) 0)"]
+  }
+}

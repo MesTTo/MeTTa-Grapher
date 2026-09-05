@@ -1,0 +1,156 @@
+/**
+ * Purpose: hold the settings layer to what the Python it was ported from
+ *   resolves, and to what it refuses.
+ * Assumes: `fixtures/settings-expected.json` was written by
+ *   `ai-tmp/port/settings_py.py` against `pettagrapher/settings.py`, and is the
+ *   record of it.
+ * Guarantees: every case is compared as stored atoms, as accepted or refused,
+ *   and as the whole resolved policy, so a drift anywhere in this module fails
+ *   here rather than in a picture.
+ */
+
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import type { MeTTa } from "metta-node";
+import { open } from "../src/engine.js";
+import {
+  type GrapherSettings,
+  DEFAULT_GRAPHER_SETTINGS,
+  DEFAULT_SETTINGS_SPACE,
+  grapherSettings,
+  overrideSettings,
+  settingsFromSpace,
+  settingsToJson,
+} from "../src/settings.js";
+import { CASES, EXPECTED, settingsAnswer } from "./settings-record.js";
+
+let engine: MeTTa;
+
+before(async () => {
+  engine = await open();
+});
+
+after(() => {
+  engine.dispose();
+});
+
+describe("what a program's own equations decide", () => {
+  Object.entries(CASES).forEach(([name, sources], index) => {
+    test(name, () => {
+      const [answer] = settingsAnswer(engine, `&pg-settings-${index}`, sources);
+      assert.deepEqual(answer, EXPECTED[name]);
+    });
+  });
+
+  test("a settings space has to be a space name", () => {
+    assert.throws(
+      () => settingsFromSpace(engine, "mettagrapher"),
+      /must be a MeTTa space name starting with &/,
+    );
+    // And the default is the one every renderer reads.
+    assert.equal(DEFAULT_SETTINGS_SPACE, "&mettagrapher");
+  });
+
+  test("a space no program ever wrote to resolves to the defaults themselves", () => {
+    assert.equal(
+      settingsFromSpace(engine, "&pg-settings-never-written"),
+      DEFAULT_GRAPHER_SETTINGS,
+    );
+  });
+});
+
+describe("the bounds a resolved policy has to fall inside", () => {
+  const refused: Record<string, unknown[]> = {
+    width: [0, -1, 4097, 1.5, Number.NaN, Number.POSITIVE_INFINITY],
+    scale: [0, -1, Number.NaN, Number.POSITIVE_INFINITY],
+    minScale: [-1, 5, Number.NaN, Number.POSITIVE_INFINITY],
+    maxStageGrowth: [0.5, 0, 99, Number.NaN],
+    framesPerStep: [0, 361, 1.5],
+    maxFrames: [0, 361],
+    maxSteps: [0, 10_001],
+    maxEvents: [0, 10_000_001],
+    maxInferences: [0, 1_000_000_001],
+    holdMs: [-1, 60_001, Number.NaN],
+    stepMs: [0, 60_001, Number.NaN],
+    morphMs: [-1, 60_001],
+    packEffort: [-1, Number.NaN, Number.POSITIVE_INFINITY],
+    drift: [-0.1, 1.1, Number.NaN],
+    cameraRelease: [0.5, 0, Number.NaN, Number.POSITIVE_INFINITY],
+  };
+  for (const [name, values] of Object.entries(refused)) {
+    test(`${name} is refused by name`, () => {
+      for (const value of values) {
+        assert.throws(
+          () => grapherSettings({ [name]: value } as Partial<GrapherSettings>),
+          new RegExp(name),
+          `${name}=${String(value)} was accepted`,
+        );
+      }
+    });
+  }
+
+  test("the ends of a range are accepted, so a floor can be turned off", () => {
+    assert.equal(grapherSettings({ minScale: 0 }).minScale, 0);
+    assert.equal(grapherSettings({ maxStageGrowth: 1 }).maxStageGrowth, 1);
+    assert.equal(grapherSettings({ holdMs: 0 }).holdMs, 0);
+    assert.equal(grapherSettings({ packEffort: 0 }).packEffort, 0);
+    assert.equal(grapherSettings({ drift: 0 }).drift, 0);
+    assert.equal(grapherSettings({ framesPerStep: null }).framesPerStep, null);
+  });
+
+  test("a width that fits until it is scaled is refused for the scaled width", () => {
+    assert.throws(() => grapherSettings({ width: 4000, scale: 2 }), /scaled width/);
+    assert.equal(grapherSettings({ width: 4000, scale: 1 }).width, 4000);
+  });
+
+  test("a view is one of the ones there is a renderer for", () => {
+    assert.throws(() => grapherSettings({ gifView: "sideways" as never }), /gifView/);
+    assert.throws(() => grapherSettings({ editorView: "tree" as never }), /editorView/);
+    for (const view of ["blocks", "graph", "side-by-side"] as const) {
+      assert.equal(grapherSettings({ gifView: view }).gifView, view);
+    }
+  });
+});
+
+describe("explicit values over resolved ones", () => {
+  test("nothing given changes nothing, and the same value comes back", () => {
+    assert.equal(overrideSettings(DEFAULT_GRAPHER_SETTINGS), DEFAULT_GRAPHER_SETTINGS);
+    assert.equal(
+      overrideSettings(DEFAULT_GRAPHER_SETTINGS, { width: undefined }),
+      DEFAULT_GRAPHER_SETTINGS,
+    );
+  });
+
+  test("an override is checked like anything else", () => {
+    assert.equal(overrideSettings(DEFAULT_GRAPHER_SETTINGS, { width: 900 }).width, 900);
+    assert.throws(
+      () => overrideSettings(DEFAULT_GRAPHER_SETTINGS, { width: 9000 }),
+      /width/,
+    );
+  });
+
+  test("null is a value here, which is how automatic is asked for", () => {
+    // The Python this came from dropped `None` along with "not given" and so
+    // could not say this at all.
+    const eight = grapherSettings({ framesPerStep: 8 });
+    assert.equal(overrideSettings(eight, { framesPerStep: null }).framesPerStep, null);
+  });
+});
+
+describe("what the browser is handed", () => {
+  test("the grouped names a program writes, and nothing else", () => {
+    const json = settingsToJson(DEFAULT_GRAPHER_SETTINGS);
+    assert.deepEqual(Object.keys(json).sort(), [
+      "activationGlow",
+      "animation",
+      "editor",
+      "evaluation",
+      "output",
+      "playback",
+      "substitutionMotion",
+    ].sort());
+    const animation = json["animation"] as Record<string, unknown>;
+    assert.equal((animation["progressCurve"] as number[]).length, 65);
+    assert.equal((animation["settleCurve"] as number[]).length, 65);
+  });
+});
