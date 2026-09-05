@@ -14,7 +14,7 @@ import { existsSync } from "node:fs";
 import { realpathSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { metta, type MeTTa, type TraceEvent } from "metta-node";
+import { Expression, Grounded, metta, type Atom, type MeTTa, type TraceEvent } from "metta-node";
 
 /** Where the engine's own Prolog lives inside a MeTTa Kernel checkout. */
 const ENGINE_MARKER = join("engine", "metta.pl");
@@ -72,17 +72,53 @@ export async function open(root: string = engineRoot()): Promise<MeTTa> {
 /**
  * An atom as MeTTa spells it.
  *
- * The engine answers `(== 1 1)` with a grounded HOST value, and each binding
- * prints its own language: pymetta writes `True`, metta-node writes `true`.
- * MeTTa's own spelling is `True` -- 335 uses against 78 across the example
- * corpus, 38 against 13 in the engine's own library -- so a drawing that reads
- * `true` is showing JavaScript rather than the program
+ * The engine reads and answers `True` as a grounded HOST value, and each
+ * binding prints its own language: pymetta writes `True`, metta-node writes
+ * `true`. MeTTa's own spelling is `True` -- 335 uses against 78 across the
+ * example corpus, 38 against 13 in the engine's own library -- so a drawing
+ * that reads `true` is showing JavaScript rather than the program
  * [measured 2026-09-05]. Everything drawn goes through here.
+ *
+ * Written out structurally rather than by fixing up `String(atom)`, because a
+ * boolean is usually INSIDE something: a program's own
+ * `(test (assertEqual (+ 40 2) 42) True)` came back spelled `true` while the
+ * whole string was left alone, since only the nested atom was a boolean.
+ *
+ * Depth as DATA, like every other walk over a term here.
  */
 export function text(atom: unknown): string {
   if (typeof atom === "boolean") return atom ? "True" : "False";
-  const written = String(atom);
-  return written === "true" ? "True" : written === "false" ? "False" : written;
+  if (atom instanceof Grounded && typeof atom.value === "boolean") {
+    return atom.value ? "True" : "False";
+  }
+  if (!(atom instanceof Expression)) return String(atom);
+  // A string on the stack is a literal to emit, an atom is one to render.
+  const out: string[] = [];
+  const work: (Atom | string)[] = [atom];
+  while (work.length > 0) {
+    const step = work.pop() as Atom | string;
+    if (typeof step === "string") {
+      out.push(step);
+      continue;
+    }
+    if (step instanceof Expression) {
+      out.push("(");
+      work.push(")");
+      for (let at = step.items.length - 1; at >= 0; at -= 1) {
+        work.push(step.items[at] as Atom);
+        if (at > 0) work.push(" ");
+      }
+      continue;
+    }
+    out.push(
+      step instanceof Grounded && typeof step.value === "boolean"
+        ? step.value
+          ? "True"
+          : "False"
+        : String(step),
+    );
+  }
+  return out.join("");
 }
 
 /** One step the engine took: a call opening, or a call answering. */

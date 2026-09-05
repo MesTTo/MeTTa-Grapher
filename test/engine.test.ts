@@ -91,4 +91,21 @@ describe("the engine adapter", () => {
     assert.equal(text(false), "False");
     assert.equal(text("(a b)"), "(a b)");
   });
+
+  test("spells a boolean nested inside a term, not just one standing alone", async () => {
+    // A boolean is usually INSIDE something. A program's own
+    // `(test (assertEqual (+ 40 2) 42) True)` came back spelled `true` while a
+    // check on the whole string left it alone, because only the nested atom was
+    // a boolean.
+    const written = await traced((engine) =>
+      engine.forms("(test (assertEqual (+ 40 2) 42) True)\n(holds False)").map((form) =>
+        text(form.atom),
+      ),
+    );
+
+    assert.deepEqual(written, [
+      "(test (assertEqual (+ 40 2) 42) True)",
+      "(holds False)",
+    ]);
+  });
 });
