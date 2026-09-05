@@ -77,6 +77,24 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   a program magnified onto an 1128-unit stage, a conditional, and a program whose
   belt is never drawn at all.
 
+- The ENGINE runs in a browser. `npm run workspace` writes a bundle that boots
+  metta-node over swipl-wasm's web build and evaluates client-side: `!(+ 1 2)`
+  answers `3`, the analysis channel registers `unify-mod` and reads the engine's
+  267 heads, and a later evaluation takes 4 ms. metta-node names the Node build
+  of swipl-wasm in one `require` and finds its engine tree with four `node:fs`
+  calls; `tools/bundle-engine.mjs` writes that tree as a 3.29 MB snapshot and
+  `tools/browser/` answers all five, so the boot runs unchanged. This was
+  recorded as an upstream blocker and it was not one.
+
+- A workspace: many programs on one gridded plane, each drawn where it was put,
+  each with its own transport. The sidebar lists them with a source editor, play
+  and step, a speed from 10% to 400%, a show/hide and a focus; the plane pans and
+  zooms, a program is dragged by its drawing rather than by a window around it,
+  and a run is computed the first time it is wanted rather than when it is added.
+  Stepping has two grains: by STEP, which is a settled state the reduction passed
+  through and the only thing that can be pointed at, and by FRAME, which includes
+  every drawing in flight between two of them.
+
 - The drawing runs in a browser. `npm run bundle` writes
   `build/browser/pettagrapher.js` and `pettagrapher.min.js`: 33 of the port's
   modules, from the palette to the block animation, as one file that defines the

@@ -1,0 +1,97 @@
+/**
+ * Purpose: put the programs where they can all be read, and keep a program
+ *   being dragged from landing on top of another.
+ * Assumes: each program reports the box its drawing occupies at REST.
+ * Guarantees: `organised` answers a position for every box it was given, in the
+ *   order it was given them, and never overlaps two boxes. `apart` moves boxes
+ *   the least distance that separates them, which is what keeps a nudge from
+ *   rearranging the canvas.
+ * Fails when: never. An empty workspace organises to an empty workspace.
+ * Decides: the box a program claims is the one its FIRST drawing needs, not the
+ *   one it needs right now. A program that is animating grows and shrinks, and
+ *   packing against what it happens to be doing this frame would shove its
+ *   neighbours around for the length of the run.
+ */
+
+import { removeOverlaps, type Rect } from "../vpsc.js";
+
+/** One thing to place: how big it is, and what it is. */
+export interface Boxed {
+  readonly id: string;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** Where one went, as the CENTRE of its box. */
+export interface Placed {
+  readonly id: string;
+  readonly x: number;
+  readonly y: number;
+}
+
+/** The gap left between two programs, so their boxes do not touch. */
+export const GAP = 48;
+
+/**
+ * Every program in rows, tallest first.
+ *
+ * Shelf packing: boxes go on a shelf until the next one would not fit the
+ * width, then a new shelf opens below at the height of the tallest so far.
+ * Sorting by height first is what keeps a shelf from being one tall box and a
+ * lot of air. It is the standard first-fit-decreasing-height shelf, and for a
+ * dozen programs on a canvas it is the right amount of machinery: the packer in
+ * `field.ts` searches, and there is nothing here worth searching for.
+ */
+export function organised(boxes: readonly Boxed[], width: number): Placed[] {
+  if (boxes.length === 0) return [];
+  const room = Math.max(width, Math.max(...boxes.map((box) => box.width)) + GAP);
+  const order = [...boxes].sort((left, right) => right.height - left.height);
+  const placed = new Map<string, Placed>();
+  let x = GAP;
+  let y = GAP;
+  let shelf = 0;
+  for (const box of order) {
+    if (x > GAP && x + box.width > room) {
+      x = GAP;
+      y += shelf + GAP;
+      shelf = 0;
+    }
+    placed.set(box.id, { id: box.id, x: x + box.width / 2, y: y + box.height / 2 });
+    x += box.width + GAP;
+    shelf = Math.max(shelf, box.height);
+  }
+  // Back into the order they arrived in, so a caller can zip them with its own
+  // list rather than looking each one up.
+  return boxes.map((box) => placed.get(box.id) as Placed);
+}
+
+/**
+ * The same programs, moved the least that stops them overlapping.
+ *
+ * This is what runs while a program is being dragged, so it has to be stable:
+ * the separation is computed from the boxes at rest and the dragged one is
+ * PINNED, so the canvas opens around it rather than pushing back against the
+ * cursor.
+ */
+export function apart(
+  boxes: readonly (Boxed & Placed)[],
+  pinned: string | null,
+): Placed[] {
+  if (boxes.length < 2) return boxes.map(({ id, x, y }) => ({ id, x, y }));
+  const rects: Rect[] = boxes.map((box) => ({
+    x: box.x - box.width / 2 - GAP / 2,
+    y: box.y - box.height / 2 - GAP / 2,
+    width: box.width + GAP,
+    height: box.height + GAP,
+  }));
+  removeOverlaps(rects);
+  return boxes.map((box, index) => {
+    if (box.id === pinned) return { id: box.id, x: box.x, y: box.y };
+    const rect = rects[index] as Rect;
+    return {
+      id: box.id,
+      x: rect.x + rect.width / 2,
+      y: rect.y + rect.height / 2,
+    };
+  });
+}

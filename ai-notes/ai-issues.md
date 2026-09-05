@@ -129,10 +129,12 @@ returned. They agree for a plain number and part company for one the engine
 spells differently. No differential reaches it, so it is written down rather than
 changed on a guess.
 
-## metta-node cannot boot in a browser, and one line is why
+## metta-node's Node build is named directly, and a browser bundle can answer it
 
-Status: open, 2026-09-05. This is THE blocker for the browser half of the
-rewrite, and it is upstream rather than here.
+Status: SOLVED here, 2026-09-05, without changing metta-node. Read the
+resolution at the end before the argument: what follows was written when this
+looked like an upstream blocker, and it is kept because the analysis of WHY is
+still what the solution rests on.
 
 The reason for moving off Python is that one implementation runs in Node and in
 the browser, because swipl-wasm is the same engine either side. metta-node does
@@ -167,8 +169,37 @@ What that means for the port, stated plainly rather than worked around:
   built now still needs a process behind it, and that process can be Node
   rather than Python, which is most of the win.
 
-Later the same day, measured rather than expected: the DRAWING does not need the
-engine, and it now runs in a browser. `tools/bundle-browser.mjs` builds
+### The resolution
+
+metta-node names the Node build in one `require`, and the bundler is this
+repository's. `tools/bundle-workspace.mjs` answers that `require` with
+swipl-wasm's own `dist/swipl/swipl-bundle.js` -- the same engine with its
+`.data` inlined, which is the build meant for a browser -- and answers the four
+Node modules the boot uses with `tools/browser/`:
+
+    node:module   the one require, pointed at the web build
+    node:fs       a snapshot of the MeTTa Kernel tree, 135 files and 3.29 MB,
+                  written by tools/bundle-engine.mjs
+    node:path     POSIX path, which is the only shape the virtual tree has
+    node:url      fileURLToPath over the virtual path import.meta.url is set to
+
+Nothing about the boot is special-cased. It walks the snapshot with
+`readdirSync` and `statSync` and writes every file into the wasm image with
+`readFileSync`, exactly as it does from a disk, because none of that was ever a
+Node requirement: it was a requirement for A filesystem.
+
+Measured in Chrome on 2026-09-05: the engine boots, `!(+ 1 2)` answers `3`
+through `evalStatus`, `analysis.ts` registers `unify-mod` and reads 267 engine
+heads, and a second evaluation takes 4 ms. The workspace bundle is 13.7 MB, of
+which 6.2 MB is the engine's wasm and 3.3 MB is its Prolog.
+
+What is still true from the analysis below: the `require` names the Node build,
+and there is no `browser` field or export condition to swap it. A consumer who
+bundles metta-node WITHOUT this repository's plugin still hits it. The upstream
+fix is the same one sentence it always was, and it would delete four files here.
+
+Before that, the same day, measured rather than expected: the DRAWING does not
+need the engine, and it runs in a browser on its own. `tools/bundle-browser.mjs` builds
 `src/browser.ts` -- 33 of the port's modules, everything from the palette to the
 block animation -- into one 150 KiB file that holds no `require`, no `node:`
 import and nothing of metta-node but its atom algebra, and a self-contained page

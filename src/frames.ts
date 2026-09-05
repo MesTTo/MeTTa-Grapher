@@ -881,7 +881,16 @@ function telling(node: Placement): string {
   return lines.join("\n");
 }
 
-/** One drawn frame, as an SVG. */
+/**
+ * One drawn frame, as an SVG.
+ *
+ * `idPrefix` names the one element this document defines, the activation glow
+ * filter. It is empty by default, which is the document the Python writes and
+ * what every comparison is against. A page holding MORE THAN ONE drawing needs
+ * them apart: an id is document-wide in HTML, so two drawings sharing one would
+ * both resolve to whichever was parsed first, and a program that asked for its
+ * own glow would silently get its neighbour's.
+ */
 export function graphFrameSvg(
   frame: DrawnFrame,
   width: number,
@@ -889,7 +898,9 @@ export function graphFrameSvg(
   background: string = CANVAS_BG,
   motion: SubstitutionMotion = DEFAULT_SUBSTITUTION_MOTION,
   activation: ActivationGlow = DEFAULT_ACTIVATION_GLOW,
+  idPrefix = "",
 ): string {
+  const glow = `${idPrefix}mg-activation-glow`;
   const viewport = frame.viewport;
   const transform =
     `translate(${number(viewport.panX)} ${number(viewport.panY)}) ` +
@@ -900,7 +911,7 @@ export function graphFrameSvg(
   const output: string[] = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" ` +
       `viewBox="0 0 ${number(stage.width)} ${number(stage.height)}">`,
-    '<defs><filter id="mg-activation-glow" x="-50%" y="-50%" ' +
+    `<defs><filter id="${glow}" x="-50%" y="-50%" ` +
       'width="200%" height="200%" color-interpolation-filters="sRGB">' +
       `<feMorphology in="SourceGraphic" operator="dilate" ` +
       `radius="${number(activation.expansion)}" result="expanded"/>` +
@@ -916,7 +927,7 @@ export function graphFrameSvg(
         `<polygon class="mg-activation-silhouette" points="${pointsAttr(shape.points)}" ` +
           `transform="translate(${number(shape.x)} ${number(shape.y)})" ` +
           `fill="${shape.color}" opacity="${number(frame.redex.opacity * activation.opacity)}" ` +
-          'filter="url(#mg-activation-glow)"/>',
+          `filter="url(#${glow})"/>`,
       );
     }
   }

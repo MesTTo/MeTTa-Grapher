@@ -1,0 +1,165 @@
+// The workspace, as one script a browser can run, engine and all.
+//
+// The drawing bundle next door deliberately holds no engine: it is what a page
+// embeds to PLAY a payload someone else computed. This one is the application,
+// and it evaluates. metta-node's boot needs a filesystem to find and mount the
+// engine tree from, and `require` to load swipl-wasm; neither is a Node
+// requirement, and `tools/browser/` answers both:
+//
+//   node:fs       a snapshot of the MeTTa Kernel tree, from bundle-engine.mjs
+//   node:module   the ONE require the boot makes, answered with swipl-wasm's
+//                 own web build, `dist/swipl/swipl-bundle.js`
+//   node:path     POSIX path, which is the only shape the virtual tree has
+//   node:url      fileURLToPath, over the virtual path import.meta.url is set to
+//   node:util     the one property metta-node's printer reads
+//
+// Assumes: `tsc` has emitted the tree, and `tools/bundle-engine.mjs` has
+//   written the snapshot beside it.
+// Guarantees: what goes in is this package, its two shim directories, the
+//   engine snapshot, metta-node and swipl-wasm, and nothing else. It refuses
+//   rather than writing a bundle that reached something unexpected.
+// Fails when: any of that, naming what it found.
+
+import * as esbuild from "esbuild";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = dirname(dirname(fileURLToPath(import.meta.url)));
+/**
+ * The arguments, with each flag's VALUE kept out of the positional one.
+ *
+ * `--entry <path>` puts a path in argv that is not the output directory, and
+ * taking the first non-flag word would have bundled into it.
+ */
+const words = process.argv.slice(2);
+const positional = [];
+for (let at = 0; at < words.length; at += 1) {
+  const word = words[at];
+  if (word.startsWith("--")) at += 1;
+  else positional.push(word);
+}
+const out = resolve(root, positional[0] ?? "build");
+const shims = join(root, "tools", "browser");
+/**
+ * What is being bundled, and under what name.
+ *
+ * The application's own entry by default. A DEVELOPMENT entry names itself, and
+ * its directory joins the allowed inputs -- explicitly, so a stray import from
+ * one can never reach the artifact the application is built from.
+ */
+const flag = (name) => {
+  const at = words.indexOf(`--${name}`);
+  return at < 0 ? null : words[at + 1] ?? null;
+};
+const entryFlag = flag("entry");
+const nameFlag = flag("name") ?? "workspace";
+const require_ = createRequire(join(root, "package.json"));
+const mettaNode = dirname(require_.resolve("metta-node/package.json"));
+const swipl = dirname(require_.resolve("swipl-wasm/package.json"));
+
+/** What each Node import means here. */
+const SHIMMED = {
+  fs: "node-fs.js",
+  path: "node-path.js",
+  url: "node-url.js",
+  module: "node-module.js",
+  util: "node-util.js",
+};
+
+const browserNode = {
+  name: "browser-node",
+  setup(build) {
+    build.onResolve({ filter: /^(node:)?(fs|path|url|module|util)$/ }, (args) => ({
+      path: join(shims, SHIMMED[args.path.replace(/^node:/, "")]),
+    }));
+    // Everything else Node offers is reached only down a branch a browser does
+    // not take -- an Emscripten environment check, a CLI, a server. An empty
+    // CommonJS module lets any named import bind and be undefined, which is
+    // what those branches then test for.
+    build.onResolve({ filter: /^node:/ }, () => ({ path: join(shims, "absent.cjs") }));
+    build.onResolve(
+      { filter: /^(crypto|http|https|os|tty|events|stream|buffer|assert|net|zlib|child_process|worker_threads|readline|process|perf_hooks|v8|vm|inspector)$/ },
+      () => ({ path: join(shims, "absent.cjs") }),
+    );
+  },
+};
+
+/** Every place a workspace bundle may legitimately come from. */
+function unexpected(inputs) {
+  const allowed = [
+    join(out, "src") + "/",
+    join(out, "browser") + "/",
+    shims + "/",
+    mettaNode + "/",
+    swipl + "/",
+    join(root, "node_modules", "acorn") + "/",
+  ];
+  if (entryFlag !== null) allowed.push(dirname(resolve(root, entryFlag)) + "/");
+  return inputs.filter((input) => {
+    const path = resolve(root, input);
+    return !allowed.some((each) => path.startsWith(each));
+  });
+}
+
+const built = await esbuild
+  .build({
+    entryPoints: [entryFlag === null ? join(out, "src", "workspace", "main.js") : resolve(root, entryFlag)],
+    bundle: true,
+    write: false,
+    metafile: true,
+    format: "iife",
+    globalName: "workspace",
+    platform: "browser",
+    target: ["es2023"],
+    legalComments: "none",
+    // The boot reads `import.meta.url` to find the package it is in. In a
+    // browser there is no file, so it is told where the snapshot put one.
+    define: {
+      "import.meta.url": JSON.stringify("file:///metta-node/dist/engine.js"),
+      process: "__browserProcess",
+    },
+    banner: {
+      js:
+        "var __browserProcess = { env: {}, argv: [], platform: \"browser\", " +
+        "version: \"v22.0.0\", versions: {}, cwd: function () { return \"/\"; }, " +
+        "exit: function () {}, on: function () {}, " +
+        "stdout: { write: function () {} }, stderr: { write: function () {} } };",
+    },
+    plugins: [browserNode],
+    logLevel: "silent",
+  })
+  .catch((error) => {
+    for (const each of error.errors ?? []) {
+      console.error(`${each.text} (${each.location?.file ?? "?"})`);
+    }
+    process.exit(1);
+  });
+
+const inputs = Object.keys(built.metafile.inputs).sort();
+const strays = unexpected(inputs);
+if (strays.length > 0) {
+  console.error("a workspace bundle must not hold these:", ...strays.map((one) => `\n  ${one}`));
+  process.exit(1);
+}
+
+const text = built.outputFiles[0].text;
+await mkdir(join(out, "browser"), { recursive: true });
+await writeFile(join(out, "browser", `${nameFlag}.js`), text);
+await writeFile(
+  join(out, "browser", `${nameFlag}.meta.json`),
+  JSON.stringify(
+    {
+      inputs: inputs.length,
+      ours: inputs.filter((one) => one.startsWith(relative(root, join(out, "src")))).length,
+      bytes: text.length,
+    },
+    null,
+    2,
+  ),
+);
+console.log(
+  `${join(out, "browser", `${nameFlag}.js`)}  ${inputs.length} inputs, ` +
+    `${(text.length / 1048576).toFixed(1)} MB`,
+);

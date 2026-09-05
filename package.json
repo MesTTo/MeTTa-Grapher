@@ -24,7 +24,9 @@
     "test": "npm run build --silent && node --test \"build/test/*.test.js\"",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "bundle": "node tools/bundle-browser.mjs",
-    "page": "node tools/browser-page.mjs"
+    "page": "node tools/browser-page.mjs",
+    "engine-tree": "node tools/bundle-engine.mjs",
+    "workspace": "node tools/bundle-engine.mjs && node tools/bundle-workspace.mjs && node tools/workspace-page.mjs"
   },
   "dependencies": {
     "@resvg/resvg-js": "^2.6.2",

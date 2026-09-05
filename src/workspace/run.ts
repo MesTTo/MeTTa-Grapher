@@ -1,0 +1,159 @@
+/**
+ * Purpose: turn a program's settled states into something a transport can play,
+ *   and draw one picture of it at a time.
+ * Assumes: the settled states came from the same reduction the Python's
+ *   `program_reduction` produces, and the settings are a whole
+ *   `GrapherSettings`.
+ * Guarantees: this is `raster._graph_animation`'s own arithmetic -- the same
+ *   pacing, the same stage growth, the same pixel budget -- so a program is
+ *   drawn on the canvas at the size its exported GIF is written at, and drawing
+ *   `n` here is drawing `n` there. A drawing is made when it is first asked for
+ *   and kept, because a run is hundreds of pictures and a canvas shows one.
+ * Fails when: there is no settled state to open on, which is a program that
+ *   reduced to nothing and has no animation to play.
+ * Decides: the frames are built ONCE for a run and the passes under them are
+ *   allowed to write into them, which is what `reductionGraphFrames` promises;
+ *   nothing here hands the same frames to two players.
+ */
+
+import { DEFAULT_ACTIVATION_GLOW, type ActivationGlow } from "../activation.js";
+import { transitionSamples } from "../animation.js";
+import { STAGE_WIDTH } from "../field.js";
+import {
+  graphFrameSvg,
+  interpolate,
+  prepareFrame,
+  type DrawnFrame,
+} from "../frames.js";
+import { framesPerStep } from "../gif.js";
+import { reductionGraphFrames } from "../graph-frames.js";
+import type { ProgressCurve, SettleCurve } from "../motion.js";
+import type { ReductionFrame } from "../reduce-model.js";
+import { DEFAULT_GRAPHER_SETTINGS, type GrapherSettings } from "../settings.js";
+import type { SubstitutionMotion } from "../substitution.js";
+import type { Run } from "./model.js";
+
+/** What a program is drawn at when its own settings say nothing else. */
+export const DEFAULT_WIDTH = 720;
+
+/**
+ * The pacing a run of this length asks for.
+ *
+ * The Python chooses `frames_per_step` from the number of transitions, so a
+ * long run is not drawn at hundreds of frames a step; the same choice is made
+ * here, from the same three settings.
+ */
+function pacingFor(transitions: number, settings: GrapherSettings): number {
+  const options: { explicit?: number; morphMs: number; stepMs: number; maxFrames: number } = {
+    morphMs: settings.morphMs,
+    stepMs: settings.stepMs,
+    maxFrames: settings.maxFrames,
+  };
+  if (settings.framesPerStep !== null) options.explicit = settings.framesPerStep;
+  return framesPerStep(transitions, options);
+}
+
+/** A run, built from the states a reduction settled through. */
+export function runOf(
+  semantic: readonly ReductionFrame[],
+  settings: GrapherSettings = DEFAULT_GRAPHER_SETTINGS,
+  width = DEFAULT_WIDTH,
+): Run {
+  if (semantic.length === 0) {
+    throw new RangeError("a program with no settled state has nothing to play");
+  }
+  const frames = reductionGraphFrames(semantic, settings.substitutionMotion, {
+    minScale: settings.minScale,
+    maxGrowth: settings.maxStageGrowth,
+    cameraRelease: settings.cameraRelease,
+    drift: settings.drift,
+    effort: settings.packEffort,
+  });
+  const prepared = frames.map((frame) => prepareFrame(frame));
+  const perStep = pacingFor(Math.max(0, frames.length - 1), settings);
+  // A drawing that had to be magnified to keep its nodes readable is laid out
+  // on a larger stage, and the picture grows with it: rendering the larger
+  // stage into the same pixels would put the nodes back where they were.
+  const stage = frames[0]?.stage;
+  const growth = stage === undefined ? 1 : stage.width / STAGE_WIDTH;
+  const drawnWidth = Math.max(1, Math.round(width * growth));
+  const drawnHeight = Math.max(1, Math.round(drawnWidth * 0.5));
+  const durations: number[] = [Math.round(settings.holdMs)];
+  for (const sample of transitionSamples(
+    prepared.length,
+    perStep,
+    settings.holdMs,
+    settings.morphMs,
+  )) {
+    durations.push(sample.duration);
+  }
+  return {
+    semantic,
+    frames,
+    prepared,
+    perStep,
+    durations,
+    count: durations.length,
+    width: drawnWidth,
+    height: drawnHeight,
+    drawings: Array.from({ length: durations.length }, () => null),
+  };
+}
+
+/** What the drawing at an index is interpolated from. */
+function between(
+  run: Run,
+  drawing: number,
+  motion: SubstitutionMotion,
+  progress: ProgressCurve,
+  settle: SettleCurve,
+): DrawnFrame {
+  if (drawing <= 0) {
+    const opening = run.prepared[0];
+    if (opening === undefined) throw new RangeError("a run with no opening frame");
+    return interpolate(opening, opening, 1, motion, 1);
+  }
+  // Which transition this drawing is inside, and how far through it. The
+  // opening drawing is index 0, so the samples start one later.
+  const step = Math.floor((drawing - 1) / run.perStep) + 1;
+  const within = ((drawing - 1) % run.perStep) + 1;
+  const amount = within / run.perStep;
+  const first = run.prepared[step - 1];
+  const second = run.prepared[step];
+  if (first === undefined || second === undefined) {
+    throw new RangeError(`drawing ${drawing} names a transition this run does not have`);
+  }
+  return interpolate(first, second, progress.at(amount), motion, settle.at(amount));
+}
+
+/** One drawing of a run, made if it has not been made before. */
+export function drawingOf(
+  run: Run,
+  drawing: number,
+  settings: GrapherSettings,
+  idPrefix: string,
+  activation: ActivationGlow = DEFAULT_ACTIVATION_GLOW,
+  background = "none",
+): string {
+  const at = Math.max(0, Math.min(drawing, run.count - 1));
+  const held = run.drawings[at];
+  if (held !== null && held !== undefined && background === "none") return held;
+  const frame = between(
+    run,
+    at,
+    settings.substitutionMotion,
+    settings.progressCurve,
+    settings.settleCurve,
+  );
+  const svg = graphFrameSvg(
+    frame,
+    run.width,
+    run.height,
+    background,
+    settings.substitutionMotion,
+    activation,
+    idPrefix,
+  );
+  if (background === "none") run.drawings[at] = svg;
+  return svg;
+}
