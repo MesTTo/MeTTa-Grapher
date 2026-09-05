@@ -488,24 +488,35 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
 
     const where = element("span", { class: "ws-where" }, [reads(one)]);
 
-    const saves = element("div", { class: "ws-saves" });
+    const menu = element("div", { class: "ws-menu" });
     for (const [kind, title] of [
-      ["picture", "Picture"],
-      ["gif", "GIF"],
-      ["video", "Video"],
+      ["picture", "Save picture"],
+      ["gif", "Save GIF"],
+      ["video", "Save video"],
     ] as const) {
-      const button = element("button", { type: "button", class: "ws-save" }, [title]);
-      button.addEventListener("click", () => {
+      const item = element("button", { type: "button", class: "ws-menu-item" }, [title]);
+      item.addEventListener("click", () => {
+        menu.classList.remove("ws-open-menu");
         void keep(id, kind);
       });
-      saves.append(button);
+      menu.append(item);
     }
+    const drop = element("button", { type: "button", class: "ws-menu-item ws-danger" }, [
+      "Remove",
+    ]);
+    drop.addEventListener("click", () => remove(id));
+    menu.append(drop);
+
+    const more = element("button", { type: "button", class: "ws-icon ws-more", title: "More" }, [
+      "\u22ef",
+    ]);
+    more.addEventListener("click", () => menu.classList.toggle("ws-open-menu"));
 
     return element("div", { class: "ws-transport" }, [
       element("div", { class: "ws-buttons" }, [back, play, forward, speed, reading]),
       element("div", { class: "ws-scrubline" }, [grains, scrub, where]),
-      element("div", { class: "ws-scrubline" }, [lanes]),
-      saves,
+      element("div", { class: "ws-scrubline" }, [lanes, more]),
+      menu,
     ]);
   }
 
@@ -572,6 +583,20 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     if (one.playing) wake();
     paintEntry(id);
     paintProgram(id);
+  }
+
+  /** Take a program off the plane and out of the sidebar. */
+  function remove(id: string): void {
+    const card = cards.get(id);
+    if (card === undefined) return;
+    card.node.remove();
+    card.entry.remove();
+    cards.delete(id);
+    workspace.programs = workspace.programs.filter((one) => one.id !== id);
+    if (workspace.selected === id) workspace.selected = null;
+    // The plane closes over the gap rather than leaving a hole where it was.
+    separate(null);
+    wake();
   }
 
   // ---------------------------------------------------------------- editing

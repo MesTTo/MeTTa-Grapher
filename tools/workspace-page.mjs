@@ -98,8 +98,11 @@ button.ws-on { background: #2d3a57; border-color: var(--live); color: #cfe0ff; }
 .ws-grain:first-child { border-radius: 6px 0 0 6px; }
 .ws-grain:last-child { border-radius: 0 6px 6px 0; border-left: none; }
 .ws-scrub { flex: 1 1 40px; min-width: 0; accent-color: var(--live); }
-.ws-saves { display: flex; gap: 6px; }
-.ws-save { flex: 1; padding: 4px 8px; font-size: 12px; }
+.ws-more { margin-left: auto; }
+.ws-menu { display: none; gap: 4px; flex-direction: column; margin-top: 4px; }
+.ws-menu.ws-open-menu { display: flex; }
+.ws-menu-item { text-align: left; padding: 5px 10px; font-size: 12px; }
+.ws-menu-item.ws-danger { color: var(--bad); border-color: #4a2226; }
 
 /* ------------------------------------------------------------------- canvas */
 .ws-canvas { position: relative; overflow: hidden; touch-action: none; cursor: grab; }

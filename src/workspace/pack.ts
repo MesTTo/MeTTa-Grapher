@@ -33,6 +33,14 @@ export interface Placed {
 export const GAP = 48;
 
 /**
+ * How hard the program under the cursor resists being moved.
+ *
+ * Not infinite: the solver divides by the total weight of a block, and a weight
+ * that swamps the arithmetic would leave everything else where it was.
+ */
+const PINNED = 10_000;
+
+/**
  * Every program in rows, tallest first.
  *
  * Shelf packing: boxes go on a shelf until the next one would not fit the
@@ -78,20 +86,21 @@ export function apart(
   pinned: string | null,
 ): Placed[] {
   if (boxes.length < 2) return boxes.map(({ id, x, y }) => ({ id, x, y }));
+  // A rectangle here is its CENTRE and its size, which is what a program's
+  // position already is, and the one being dragged is HEAVY rather than put
+  // back afterwards: the solver moves what it can move least, so telling it
+  // what may not move is what opens the canvas around the cursor instead of
+  // leaving an overlap behind.
   const rects: Rect[] = boxes.map((box) => ({
-    x: box.x - box.width / 2 - GAP / 2,
-    y: box.y - box.height / 2 - GAP / 2,
+    x: box.x,
+    y: box.y,
     width: box.width + GAP,
     height: box.height + GAP,
+    weight: box.id === pinned ? PINNED : 1,
   }));
-  removeOverlaps(rects);
+  const placed = removeOverlaps(rects);
   return boxes.map((box, index) => {
-    if (box.id === pinned) return { id: box.id, x: box.x, y: box.y };
-    const rect = rects[index] as Rect;
-    return {
-      id: box.id,
-      x: rect.x + rect.width / 2,
-      y: rect.y + rect.height / 2,
-    };
+    const at = placed[index] as [number, number];
+    return { id: box.id, x: at[0], y: at[1] };
   });
 }

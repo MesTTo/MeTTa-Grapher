@@ -90,6 +90,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   more finely -- at 24 frames a step the animation is 27.2 MB and the plan is
   still 2.6 MB.
 
+- A program can be removed, and the three exports moved behind a menu on its
+  card the way an algebra view puts them. The plane closes over the gap.
+
 - Block mode in the workspace. A program is drawn as a graph or as nested
   blocks and switched between them without re-running it: the block lane's plan
   is made the first time that lane is asked for, 23 ms for a thirty-turn run,
@@ -236,6 +239,15 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   which cells a frame shows. The copy that survived is the one that refuses a
   match pointing outside its own frame by name, rather than answering a group
   whose two ends are undefined.
+
+- The overlap separation moved the wrong thing and read the wrong answer. A
+  rectangle in the solver is its CENTRE and its size, and the answer is what it
+  returns rather than what it was handed; the workspace passed corners, read the
+  input back, and put the dragged program's position back afterwards, which left
+  the overlap it had just been asked to open. The program under the cursor is
+  heavy now, which is what the weights on that solver are for, and the canvas
+  opens around it: two programs 20 units apart separate by 248 while the held
+  one stays inside a tenth of a pixel of where it was.
 
 - A call's effects reach the calls after it, which they did not on the FIRST
   call of any program. The walk photographs every space before and after each
