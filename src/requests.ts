@@ -11,8 +11,8 @@
  * Decides: at most 64 mapper functions and 10,000 mapper nodes in one request,
  *   which is what stops a browser asking for a million engine evaluations.
  * [source: pettagrapher/server.py, the Python this was ported from;
- *   commit=WORKTREE]
- * [tested: build/test/requests.test.js; commit=WORKTREE]
+ *   commit=9158e4002e1c9ca5c397aa5633d484dafac3fcf6]
+ * [tested: build/test/requests.test.js; commit=9158e4002e1c9ca5c397aa5633d484dafac3fcf6]
  */
 
 import { Expression, Sym, type Atom, type MeTTa } from "metta-node";

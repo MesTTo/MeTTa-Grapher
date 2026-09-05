@@ -9,7 +9,7 @@
  *   because that is what a client is told; the exception class is not, since a
  *   `ValueError` in Python is a `RangeError` or a `SyntaxError` here.
  * [source: ai-tmp/port/requests_py.py, which writes the same document from
- *   `pettagrapher/server.py`; commit=WORKTREE]
+ *   `pettagrapher/server.py`; commit=9158e4002e1c9ca5c397aa5633d484dafac3fcf6]
  */
 
 import { readFileSync } from "node:fs";
