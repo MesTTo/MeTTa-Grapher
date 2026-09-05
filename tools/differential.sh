@@ -180,6 +180,10 @@ count "the view and the variable nets" "$("$PY" ai-tmp/port/compare_json.py ai-t
 node build/probe/stage.js 2>/dev/null | tail -1 > ai-tmp/port/stage-ts.json
 count "the stage pass, 7 runs" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/stage-py.json ai-tmp/port/stage-ts.json | head -1)"
 
+"$PY" -u ai-tmp/port/payload_py.py 2>/dev/null | tail -1 > ai-tmp/port/payload-py.json
+node build/probe/payload.js 2>/dev/null | tail -1 > ai-tmp/port/payload-ts.json
+count "the payload layer, 6 runs" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/payload-py.json ai-tmp/port/payload-ts.json | head -1)"
+
 echo
 echo "recorded corpus sweeps, each about ten minutes; --sweep re-runs them"
 # `recorded` is called in the parent shell, because a counter incremented inside

@@ -84,6 +84,19 @@ export {
   type GrapherSettings,
   type SettingsOverrides,
 } from "./settings.js";
+export {
+  bindingGroups,
+  compacted,
+  framesInProgram,
+  laneCount,
+  playerPayload,
+  propagationTrails,
+  requireTraceEvent,
+  safeJson,
+  type BindingGroup,
+  type PlayerPayload,
+  type TraceEvent,
+} from "./payload.js";
 export { escapeAttr, escapeText, xmlVisible } from "./svg.js";
 export {
   ACTIVE_PULL,

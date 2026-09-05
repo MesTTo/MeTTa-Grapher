@@ -387,3 +387,33 @@ now asserts what is true: the box a cell was put in is one that is drawn.
 Fixed along the way: `src/reduce-isolation.ts` and `src/reduce-walk.ts` each pin
 a source to a commit of the PeTTa engine repository without naming it, so neither
 resolves against this one. Both now say which checkout.
+
+## 2026-09-05, the payload layer
+
+Decided: the record freezes what each function DECIDED, not what it echoed.
+`propagationTrails` returns its input with trails added, `compacted` returns it
+with names replaced, and `playerPayload` returns its inputs inside a fixed
+envelope, so storing all three answers stores the same graph frames three times:
+4.5 MB where the decisions are 64 KB. The record holds the trails by where they
+were added, the two rename tables, and the envelope; and the test asserts the
+IDENTITIES that make that complete -- `playerPayload` returns the same objects it
+was handed, `compacted` changes names and no geometry, and adding a trail changes
+no other field of any record. That is the same idea `boxMarks` uses: only the
+differences travel.
+
+Found: `_safe_json` uses `ensure_ascii=True`, so `é` goes on the wire as
+`\u00e9` and an astral character as its two surrogates. `JSON.stringify` emits
+them raw. One difference in the comparison, and the reason it matters is that the
+payload is embedded in a `<script>` in a document that may be served in any
+encoding.
+
+The cases are captured by spying on `anim.frames_in_program`,
+`anim._propagation_trails`, `anim.compacted`, `anim._player_payload` and
+`anim._lane_count` while `frames_payload` runs, so they are what the real
+pipeline produces. `a value carried through two rewrites` is in the set on
+purpose: it is the one case with a propagation trail, and the test refuses to
+pass if no case in the record has one.
+
+Open: `framesPayload`, `tracePayload` and `reductionPayload` are the three
+entries that tie this to the two builders being ported in parallel --
+`reductionGraphFrames` and `blockStage` -- and land when those do.

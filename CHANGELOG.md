@@ -18,6 +18,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   byte-identical SVG from either side, and the corpus index agrees on 242
   programs and 1,797 heads.
 
+- The payload layer, ported: what each match on a frame bound and the two cells
+  it moves between, the link from a value the last rewrite carried on to the
+  binding that takes it, how many ways one call ran, each frame drawn as the
+  whole program with one call at its current step, the envelope a player reads,
+  and the shortening that takes source text off the wire. Proven against the
+  Python over 6 runs with no differences.
+
 - The graph lane's stage pass, ported: the frames grouped by which call they are
   about, each form measured at the biggest it gets during that call, the whole
   run arranged once, every form moved to where the arrangement put it, each box
