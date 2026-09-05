@@ -4,6 +4,53 @@ One entry per defect met in passing, whether or not it was fixed here. Newest
 first. A fixed entry keeps its diagnosis, because the diagnosis is the part that
 is expensive to redo and the part a port has to carry across.
 
+## The engine adapter is Node-only, and the point of the rewrite is the browser
+
+Status: open, 2026-09-05. Structural, and it wants deciding before the app layer.
+
+`src/engine.ts` reads `process.env.METTA_PATH`, calls `realpathSync` and
+`existsSync`, and resolves paths with `node:path` and `node:url`.
+`src/analysis.ts` reads `analysis.metta` off the filesystem and mounts a HOST
+DIRECTORY into the engine. None of that exists in a browser, and running the
+same code in Node and in the browser is the reason the rewrite is happening:
+swipl-wasm is the same engine either side.
+
+What each side needs is different in one place only, which is how the engine's
+own tree and this package's two engine sources REACH the wasm filesystem. In
+Node they are mounted from disk. In a browser they have to be fetched or
+bundled and written into the virtual filesystem directly, which swipl-wasm
+supports through the same `FS` the mount uses.
+
+So the shape is a small platform seam: one module that answers "give me the
+engine, with these sources in it", with a Node implementation and a browser
+one, and everything above it unchanged. Nothing else in the port touches a Node
+API. It is worth doing before `server` and `editor`, because the editor is
+exactly the thing that has to run in a browser without a Python process behind
+it.
+
+## Where metta-node has MORE than pymetta: the matching surface
+
+Status: noted, 2026-09-05. Not a gap, and worth knowing before writing around it.
+
+Every atom operation `reduction.py` reaches for exists in metta-node, and its
+`matching` module carries several pymetta has no host equivalent for:
+
+    unify(a, b)              matchTerms(pattern, subject)   unifies(a, b)
+    substitute(atom, binds)  alphaEqual(a, b)               alphaKey(atom)
+    alphaCanonical(atom)     renameVariables(atom, rename)  isGround(atom)
+    nameAnonymous(atom)
+
+`matchTerms` is the interesting one. pettagrapher registers PeTTa's `unify-mod`
+through Prolog precisely because pymetta's host `unify` is TWO-WAY and would
+bind the CALL's variables to force a match the engine would never have fired;
+metta-node ships a one-way matcher on the host side.
+
+The port does NOT use it for the analysis. The whole point of that channel is
+that the matching decision is the ENGINE's rather than a host's, and a host
+matcher answering the same way most of the time is exactly the kind of
+agreement that stops being true quietly. `alphaCanonical` and `alphaKey` are
+another matter and may well replace what `canonical.ts` does by hand.
+
 ## The engine knows eleven fewer heads under metta-node, all of them host bridges
 
 Status: settled, 2026-09-05. It changes what eleven names are DRAWN as.

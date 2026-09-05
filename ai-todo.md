@@ -32,24 +32,49 @@ against the Python before the next one starts. The oracle throughout is the
 payload: for a given program, the TypeScript pipeline must produce the same
 JSON `frames_payload` produces.
 
-1. **Engine parity over the corpus.** 241 programs traced under both engines,
-   one process per program, event streams compared. In progress.
-2. **Scaffold.** `package.json`, `tsconfig`, `node --test` with native type
-   stripping, `fast-check` for the property tests hypothesis covers today.
-3. **The pure layers**, which need no engine: `shapes`, `color`, `align`,
-   `layout`, `model`, `vpsc`. ~2,100 lines.
-4. **The drawing model**: `graph`, `substitution`, `frames`, `motion`, `field`,
-   `blocks`. ~6,300 lines, and where most of the animation behaviour lives.
-5. **The engine-facing layers**: `reduction`, `analysis`. ~3,350 lines.
-6. **The orchestrator**: `anim`, minus the 1,288 lines of JavaScript it holds,
+1. ~~**Engine parity over the corpus.**~~ Done. 241 programs traced under both,
+   one process per program: 219 identical, and the 22 that are not are
+   classified in `ai-notes/ai-issues.md`.
+2. ~~**Scaffold.**~~ Done. `tsc` then `node --test`, because this Node is not
+   built with TypeScript support. `fast-check` is installed for the property
+   tests hypothesis covers today, and is not used yet.
+3. ~~**The pure layers**~~ Done: `shapes`, `color`, `align`, `layout`, `model`,
+   `vpsc`, `canonical`, `motion`. Every one pinned against the Python's own
+   answers, kept as fixtures so the oracle survives the Python's removal.
+4. ~~**Reading and drawing**~~ Done: `serialize`, `graph`. All 241 corpus
+   programs draw byte-identical SVG.
+5. **The drawing model**, next: `frames`, `substitution`, `blocks`, `field`.
+   Where most of the animation behaviour lives. `field` is blocked on the
+   packing question below.
+6. **The engine-facing layers**: `reduction`, `analysis`. ~3,350 lines, and the
+   subtlest part: isolation, the analysis space, and the effect-plan gap.
+7. **The orchestrator**: `anim`, minus the 1,288 lines of JavaScript it holds,
    which become real modules rather than strings.
-7. **Rendering**: SVG, then GIF through `@resvg/resvg-js` and `gifenc`. resvg
-   rather than sharp, because the Python oracle rasterizes with resvg and a
-   different rasterizer would put pixel differences in the way of real ones.
-8. **The application**: `server`, `editor`, `gallery`, `corpus`, the CLI. The
+8. **Rendering**: GIF through `@resvg/resvg-js` and `gifenc`. resvg rather than
+   sharp, because the Python oracle rasterizes with resvg and a different
+   rasterizer would put pixel differences in the way of real ones.
+9. **The application**: `server`, `editor`, `gallery`, `corpus`, the CLI. The
    editor no longer needs a Python server to run the engine, because swipl-wasm
    runs in the browser.
-9. **Delete the Python** once the payload matches across the corpus.
+10. **Delete the Python** once the payload matches across the corpus.
+
+## Delegated, in flight
+
+`src/field.ts` and `src/reduction.ts` are with two Codex workers, each with the
+whole of what has been learned about metta-node and each owning only its own
+files. Field is the arrangement and carries the packing question below;
+reduction is the semantic core and carries the effect-plan question.
+
+## What has no answer yet
+
+`field.optimal_pack` states the arrangement as a constraint program and lets
+OR-Tools CP-SAT search it. There is no CP-SAT for JavaScript, and the LP and MIP
+solvers that exist have no `no_overlap_2d`. The greedy placement CP-SAT is
+hinted with is a complete answer on its own, so the port has a working
+arrangement either way; what is lost is the improvement, worth one program going
+from 0.351 to 0.463 of full size. `ai-notes/ai-issues.md` carries the reasoning
+and the intended answer, which is a deterministic local search over the greedy
+placement.
 
 ## Still open from the reports, and true of either language
 
