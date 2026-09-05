@@ -4,6 +4,26 @@ One entry per defect met in passing, whether or not it was fixed here. Newest
 first. A fixed entry keeps its diagnosis, because the diagnosis is the part that
 is expensive to redo and the part a port has to carry across.
 
+## `git add -A` swept another agent's in-flight file into a commit
+
+Status: accepted, 2026-09-05. Not repaired, deliberately.
+
+Two Codex workers were writing `src/field.ts` and `src/reduction.ts` in this
+same checkout while I worked on everything else. Staging with
+`git add -A src test tools ...` picked up whichever of their files existed at
+that moment: commit `e32053f` contains an intermediate `src/field.ts` of 1,888
+lines from a worker explicitly told not to commit.
+
+Nothing was lost. The live file is 1,879 lines and its later work is uncommitted
+and untouched, and the worker's probe, test and second fixture are still
+untracked. History is NOT being rewritten for it: the snapshot is an early draft
+of a file still being worked on, and rewriting to drop it would gain nothing and
+put the worker's tree at risk.
+
+The lesson is the staging, not the commit. In a checkout with concurrent
+writers, stage the exact paths you own. `git add -A` over a shared directory
+takes whatever is there, and what is there is not all yours.
+
 ## metta-node cannot boot in a browser, and one line is why
 
 Status: open, 2026-09-05. This is THE blocker for the browser half of the
