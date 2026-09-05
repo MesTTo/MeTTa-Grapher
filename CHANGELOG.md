@@ -18,6 +18,17 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   byte-identical SVG from either side, and the corpus index agrees on 242
   programs and 1,797 heads.
 
+- The answer belt, ported: what it shows at one frame, where it sits, how far
+  back its window reaches and what has scrolled off it, including the rule that
+  a wide parallel call squeezes its lanes before any lane is dropped. Proven
+  against the Python over 18 belts, three magnifications of each, every lane
+  count from 1 to 40 at five bands, and the item measurement, with no
+  differences.
+
+- The package's public surface now carries the block lane, the region layer, the
+  answer belt, the settings layer, the arrangement and the SVG escaper, which
+  were reachable only by deep import.
+
 - The region layer, ported: which box every form of a run belongs in. A space
   is a box, a hyperpose is a box INSIDE the space its call addresses, and the
   equation a call is matching is a box beside it. Both lanes ask this of one

@@ -53,8 +53,10 @@ JSON `frames_payload` produces.
 7. **The orchestrator**: `anim`, minus the 1,288 lines of JavaScript it holds,
    which become real modules rather than strings. Its REGION layer is done and
    is `src/regions.ts`: `program_regions` and everything it stands on, proven
-   over 14 runs, and it composes with `stageProgram` in the test. What is left
-   is the payload builders, the tray, the stage fitting and the drift pass.
+   over 14 runs, and it composes with `stageProgram` in the test. The ANSWER
+   BELT is done too and is `src/tray.ts`, proven over 18 belts. What is left is
+   the payload builders, the stage fitting, the drift pass and the 1,288 lines
+   of browser JavaScript.
 8. **Rendering**: GIF through `@resvg/resvg-js` and `gifenc`. resvg rather than
    sharp, because the Python oracle rasterizes with resvg and a different
    rasterizer would put pixel differences in the way of real ones.

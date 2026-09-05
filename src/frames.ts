@@ -23,6 +23,7 @@ import {
 import { DEFAULT_PROGRESS_CURVE } from "./motion.js";
 import { sampleShape, type Point } from "./shapes.js";
 import { escapeText } from "./svg.js";
+import type { Tray, TrayItem } from "./tray.js";
 import {
   DEFAULT_SUBSTITUTION_MOTION,
   interpolateSubstitutions,
@@ -104,32 +105,6 @@ export interface Region {
 }
 
 /** One answer on the belt. */
-export interface TrayItem {
-  readonly key: string;
-  readonly text: string;
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly originX?: number;
-  readonly originY?: number;
-  readonly opacity?: number;
-}
-
-/** The answer belt. */
-export interface Tray {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-  readonly lanes: number;
-  readonly laneHeight: number;
-  readonly itemHeight: number;
-  readonly hidden: number;
-  readonly note?: string;
-  readonly fontSize?: number;
-  readonly items: readonly TrayItem[];
-}
-
 /** One settled frame, before its outlines are sampled. */
 export interface Frame {
   readonly nodes: readonly FrameNode[];

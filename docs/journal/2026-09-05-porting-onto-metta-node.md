@@ -248,3 +248,22 @@ Tried: feeding `programRegions`'s answer straight into `stageProgram` for all 14
 cases -> accepted, every one. That is the composition `anim.block_stage` makes
 and the reason both lanes read one function; the test now makes it rather than
 assuming it.
+
+Decided: the answer belt is `src/tray.ts` and it owns the `Tray` and `TrayItem`
+types, which were declared in `frames.ts` beside the code that DRAWS them.
+`frames.ts` keeps `traySvg` and `interpolateTray` and imports the types. One
+module builds a thing and another draws it; the type belongs with the builder.
+
+Found while porting: `_tray_view` puts an answer on `rows[min(lane, lanes - 1)]`,
+and Python reads a negative index from the END, so an answer claiming lane -1
+quietly landed on the last track drawn. The port refuses a lane that is not a
+whole number of at least 0. Not reachable from a real trace, where a lane is an
+observed completion position, and refusing it is still right: there is no last
+track for an answer that says it came off track -1.
+
+Found while porting: `src/index.ts` had not been widened as modules landed, so
+`blocks`, `regions`, `settings`, `svg`, `field` and the belt were reachable only
+by deep import. Widened, with three names disambiguated: the block lane's
+`DEPARTURE` and `leaving` are `BLOCK_DEPARTURE` and `blockLeaving` beside the
+graph lane's, and `field.Region`, which is the box TREE, is `RegionNode` beside
+`frames.Region`, which is one drawn record.
