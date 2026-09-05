@@ -657,6 +657,21 @@ function interpolateTrace(from, to, t, travel) {
   const nodes = [];
   for (const slot of to.slots) {
     const previous = matches.get(slot.key);
+    // A node handing its value off is the SAME node either side of the beat and
+    // is drawn once, as itself turning into the token. Drawn twice -- the
+    // handoff at full strength and this arriving copy fading in from nothing --
+    // the edges follow the arriving key and fade in with the copy, so the line
+    // joining a call to its own argument vanishes for a frame.
+    const standing = previous === undefined ? fromByKey.get(slot.key) : undefined;
+    const handing = standing === undefined ? undefined : sourceHandoffs.get(standing.key);
+    if (handing !== undefined && handing.value === standing.text) {
+      const placement = sourceHandoffPlacement(standing, handing, t);
+      used.add(standing);
+      byTo.set(slot.key, placement);
+      byFrom.set(standing.key, placement);
+      nodes.push(placement);
+      continue;
+    }
     const origin = previous === undefined ? fromByKey.get(from.emerges?.[slot.key]) : undefined;
     const placement = previous !== undefined
       ? morphPlacement(previous, slot, t, travel)

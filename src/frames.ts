@@ -647,6 +647,24 @@ export function interpolate(
   const emerges = first.emerges ?? {};
   for (const slot of second.slots) {
     const previous = matches.get(slot.key);
+    // A node handing its value off is the SAME node either side of the beat,
+    // and is drawn once: as itself turning into the token. Without this it is
+    // drawn twice -- the handoff at full strength and this arriving copy fading
+    // in from nothing -- and the edges, which are looked up by the arriving
+    // key, fade in with the copy. The line joining a call to its own argument
+    // then vanishes for a frame and creeps back over the next several
+    // [reported 2026-09-06, `!(fact 3)`, drawing 1 of 342: 13 edges where the
+    // settled frame either side has 14].
+    const standing = previous === undefined ? firstByKey.get(slot.key) : undefined;
+    const handing = standing === undefined ? undefined : sourceHandoffs.get(standing.key);
+    if (standing !== undefined && handing !== undefined && handing.value === standing.text) {
+      const placement = sourceHandoff(standing, handing, amount);
+      used.add(standing.key);
+      bySecond.set(slot.key, placement);
+      byFirst.set(standing.key, placement);
+      nodes.push(placement);
+      continue;
+    }
     const origin =
       previous !== undefined ? undefined : firstByKey.get(emerges[slot.key] ?? "\u0000");
     const placement =

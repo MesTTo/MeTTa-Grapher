@@ -275,6 +275,19 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the two scales and splits the slack now, which lands within a hundredth of a
   unit of the node.
 
+- The line joining a call to its own argument blinked out for a frame. On the
+  beat where a value is marked to be moved into an equation's variables, the
+  node holding that value is excluded from pairing so it can be drawn turning
+  into the travelling token. It was then drawn a second time as well, as a fresh
+  arrival fading in from nothing -- and edges, which are looked up by the
+  arriving node's key, took the fading copy. `!(fact 3)` drew 13 edges on
+  drawing 1 where the settled frame either side draws 14, and the line crept
+  back over the next several drawings while both nodes it joins sat still at
+  full strength. A node handing its value off is placed once now, as the
+  handoff, so the edges attach to what is actually on screen. Two invariants
+  hold it over a whole run: no node is drawn twice in one frame, and a line both
+  settled frames draw is drawn all the way between them.
+
 - A reduction that fired an equation flung the equation's body across the
   picture. A call and the matched instance drawn beside it share a program SLOT
   while sitting in two different cells, and the pairing between two drawings

@@ -12,6 +12,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
+import { CASES as PLAYER_CASES } from "./player-record.js";
 import { fileURLToPath } from "node:url";
 import {
   DEPARTURE,
@@ -19,6 +20,7 @@ import {
   interpolate,
   leaving,
   prepareFrame,
+  type PreparedFrame,
   rankedPairs,
   type Frame,
 } from "../src/frames.js";
@@ -29,6 +31,8 @@ const read = (name: string): unknown =>
 const CASES = read("frames.json") as { name: string; first: Frame; second: Frame }[];
 const EXPECTED = read("frames-expected.json") as Record<string, { svg: string; nodes: unknown[] }>;
 const AMOUNTS = [0.0, 0.2, 0.45, 0.5, 0.8, 1.0];
+/** A whole reduction, for the invariants that need one. */
+const PLAYER = PLAYER_CASES as unknown as Record<string, { frames: readonly unknown[] }>;
 
 /**
  * Numbers within a tolerance, everything else exactly.
@@ -101,6 +105,68 @@ describe("the frames between two settled ones", () => {
         );
       }
     }
+  });
+
+  /**
+   * Both invariants over a REAL run rather than the two-frame fixtures.
+   *
+   * `frames.json` holds no transition where a node hands its value off, so a
+   * duplicate placement on that beat passes unnoticed there. The recursive call
+   * hands `3` off four times, which is where it was reported.
+   */
+  describe("over every transition of a real run", () => {
+    const played = PLAYER["a recursive call"] as { frames: readonly unknown[] };
+    const prepared = played.frames.map((frame) => prepareFrame(frame as Frame));
+    const AT = [0, 0.1, 0.25, 0.5, 0.75, 0.9, 1];
+
+    test("no node is drawn twice in the same frame", () => {
+      for (let step = 1; step < prepared.length; step += 1) {
+        for (const amount of AT) {
+          const frame = interpolate(
+            prepared[step - 1] as PreparedFrame,
+            prepared[step] as PreparedFrame,
+            amount,
+            undefined,
+            amount,
+          );
+          const seen = new Set<string>();
+          for (const node of frame.nodes) {
+            assert.equal(
+              seen.has(node.key),
+              false,
+              `step ${step}@${amount}: ${node.key} is placed twice`,
+            );
+            seen.add(node.key);
+          }
+        }
+      }
+    });
+
+    /**
+     * A line joining two nodes that both stay is drawn the whole way.
+     *
+     * It is what holds a form together: a call losing the line to its own
+     * argument for a frame reads as the argument coming loose, and nothing in
+     * the run said it did [reported 2026-09-06, drawing 1 of 342 drew 13 edges
+     * where the settled frame either side draws 14].
+     */
+    test("a line joining two nodes that stay never blinks out", () => {
+      for (let step = 1; step < prepared.length; step += 1) {
+        const before = prepared[step - 1] as PreparedFrame;
+        const after = prepared[step] as PreparedFrame;
+        const held = new Set(before.edges.map((edge) => edge.key));
+        const both = after.edges.filter((edge) => held.has(edge.key)).length;
+        if (both === 0) continue;
+        for (const amount of AT) {
+          const frame = interpolate(before, after, amount, undefined, amount);
+          assert.ok(
+            frame.edges.length >= both,
+            `step ${step}@${amount}: ${both} lines are in both settled frames ` +
+              `and only ${frame.edges.length} are drawn`,
+          );
+        }
+      }
+    });
   });
 
   test("a node with nowhere to go is gone before the step is", () => {

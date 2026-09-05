@@ -1075,3 +1075,49 @@ Measured, port against itself before and after: `a recursive call` 40 of 342
 drawings change, `an equation firing` 27 of 169, `two spaces` 0 of 225. Only
 the transitions where a call and its matched instance are both on screen move,
 which is what the change is about.
+
+## 2026-09-06, the line that blinked out
+
+Goal: a reader said the line from `fact` to `3` disappears on frame two of the
+recursive call.
+
+Found: drawing 1 draws 13 edges where the settled frame either side draws 14,
+and the missing one is exactly that line. From drawing 2 it comes back at 0.05
+and creeps up -- 0.13, 0.26, 0.42 -- while both nodes it joins sit still at full
+strength the whole time. Drawing 2 also holds TWO nodes keyed `h1.0`, one at
+0.05 and one at 1.00, at the same point.
+
+Cause: step 1 carries four substitution records in the `source` phase, all with
+`sourceKey: "h1.0"` and `value: "3"`, because the call's argument is about to be
+moved into the equation's variables. `available()` refuses to pair a node that is
+handing its value off, so step 1's `h1.0` never paired with step 0's. The old one
+was drawn by `sourceHandoff` -- itself turning into the token, at full strength,
+which is right -- and the new one by `single`, fading in from nothing. Edges are
+looked up by the arriving key, so they took the fading copy.
+
+This is half of a defect already reported on 2026-09-02 and half fixed. That fix
+narrowed the exclusion to "the transition it hands off IN", which cured the
+transfer beat; the source beat itself still drew the node twice.
+
+Decided: a node handing its value off is the same node either side of the beat
+and is placed ONCE, as the handoff. The arriving copy is skipped and the handoff
+placement answers for that key, so edges attach to the thing that is actually on
+screen. The renderer's own header already promises a surviving node is not drawn
+twice; this restores it.
+
+Tried: asserting the two invariants over `frames.json`, the two-frame fixtures ->
+they pass with the defect still in. That fixture holds no transition where a node
+hands its value off, so the assertions were vacuous.
+Decided: assert them over a real run instead. `player-cases.json` carries the
+recursive call, which hands `3` off four times. Removing the fix now fails with
+`step 1@0.1: h1.0 is placed twice` and `step 1@0: 14 lines are in both settled
+frames and only 13 are drawn`, which is the report in the reader's own terms.
+
+Open, and asked for next: the recursion does not read as a descent. The stack is
+real and is in the drawing -- `(* 3 (* 2 (* 1 (fact 0))))`, four deep, unwinding
+-- but the rule box lands at exactly `569,62 310x320` on all four firings, so
+they look like the same event four times. The depth is NOT recorded: `focus` is
+`[1,2]` and `matches` is `{path: 0, call: 0}` at every one of steps 1, 8, 15 and
+22, and `rekey` has renamed the paths that would have carried it, so the redex
+node is `h1.1` at three of the four. What IS exact is the ordinal of the firing:
+how many matches have been made in this cell at or before this step.

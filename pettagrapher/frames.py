@@ -545,6 +545,25 @@ def interpolate(
     emerges = first.get("emerges", {})
     for slot in second["slots"]:
         previous = matches.get(slot["key"])
+        # A node handing its value off is the SAME node either side of the beat,
+        # and is drawn once: as itself turning into the token. Without this it is
+        # drawn twice -- the handoff at full strength and this arriving copy
+        # fading in from nothing -- and the edges, which are looked up by the
+        # arriving key, fade in with the copy. The line joining a call to its own
+        # argument then vanishes for a frame and creeps back over the next
+        # several [reported 2026-09-06, `!(fact 3)`, drawing 1 of 342: 13 edges
+        # where the settled frame either side has 14].
+        standing = first_by_key.get(slot["key"]) if previous is None else None
+        handing = (
+            None if standing is None else source_handoffs.get(standing["key"])
+        )
+        if handing is not None and handing.get("value") == standing["text"]:
+            placement = _source_handoff(standing, handing, amount)
+            used.add(standing["key"])
+            by_second[slot["key"]] = placement
+            by_first[standing["key"]] = placement
+            nodes.append(placement)
+            continue
         origin = (
             None if previous is not None else first_by_key.get(emerges.get(slot["key"]))
         )
