@@ -15,7 +15,7 @@
  * [source: Wayfire's port of the Compiz wobbly plugin,
  *   plugins/wobbly/wobbly.c `springExertForces`, `modelStepObject` and
  *   `modelStep`, and plugins/wobbly/wobbly.h `WOBBLY_MASS`; the friction 3 and
- *   spring constant 8 are metadata/wobbly.xml's defaults; commit=WORKTREE]
+ *   spring constant 8 are metadata/wobbly.xml's defaults; commit=5c40a38494e025e7a0699413669e046421ed61c1]
  */
 
 import type { Frame } from "../frames.js";

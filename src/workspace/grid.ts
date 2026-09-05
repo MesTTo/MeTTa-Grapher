@@ -14,7 +14,7 @@
  * [source: d3-array/src/ticks.js `tickSpec`, whose factor is 10, 5, 2 or 1 by
  *   comparing the mantissa against sqrt(50), sqrt(10) and sqrt(2) -- the
  *   geometric midpoints, which is what makes the choice the nearest one in log
- *   space; commit=WORKTREE]
+ *   space; commit=5c40a38494e025e7a0699413669e046421ed61c1]
  */
 
 /** What the fine grid aims to measure on screen, in pixels. */

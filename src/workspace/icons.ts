@@ -12,7 +12,7 @@
  *   carries a colour of its own that ignores the button it is in.
  * [source: lucide-icons/lucide, icons/<name>.svg at commit
  *   94e4cb9d9db5907053ebf3636a97c45529cf776b, ISC licence; the stroke settings
- *   below are that project's own; commit=WORKTREE]
+ *   below are that project's own; commit=5c40a38494e025e7a0699413669e046421ed61c1]
  */
 
 import { svg } from "./dom.js";
