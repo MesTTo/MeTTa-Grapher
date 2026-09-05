@@ -12,7 +12,7 @@
  *   same graph frames three times: 4.5 MB where the decisions are 64 KB. What is
  *   echoed is asserted as an identity by the test instead.
  * [source: ai-tmp/port/payload_py.py, which writes the same document from
- *   `pettagrapher/anim.py`; commit=WORKTREE]
+ *   `pettagrapher/anim.py`; commit=b59670748a2369e6b80f120bcd1f6fe0fa35c061]
  */
 
 import { readFileSync } from "node:fs";

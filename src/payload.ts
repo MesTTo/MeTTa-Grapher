@@ -12,8 +12,8 @@
  * Fails when: a trace event is not a call or an exit, carries an answer on a
  *   call, or carries none on an exit. All three are refused rather than drawn.
  * [source: pettagrapher/anim.py, the Python this was ported from;
- *   commit=WORKTREE]
- * [tested: build/test/payload.test.js; commit=WORKTREE]
+ *   commit=b59670748a2369e6b80f120bcd1f6fe0fa35c061]
+ * [tested: build/test/payload.test.js; commit=b59670748a2369e6b80f120bcd1f6fe0fa35c061]
  */
 
 import {
