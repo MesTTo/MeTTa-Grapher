@@ -135,8 +135,62 @@ Decided: the block lane is next, and it is the whole reason for the rewrite.
 `blocks._path_key` -- the second renderer, in string literals -- and porting
 `blocks.py` is what deletes it rather than translating it twice.
 
+Tried: pinning the block lane's new header to the MeTTaScript commit the Python
+cites, `a9a5e7f0c0db3da26af244ba8dcc4762bae8560a` -> `git rev-parse` in the
+checkout says "Needed a single revision" and `gh api
+repos/MesTTo/MeTTaScript/commits/<it>` answers 422, "No commit found for SHA".
+It is the only MeTTaScript hash cited anywhere in this repository and it is in
+six Python modules and two TypeScript ones. The real commits are
+`67534fdf714ce2c481c76ae78b721c8123a49a47` for `block/layout.ts`,
+`264b84125941f467b41b8d202703d2279b1dc182` for `block/geometry.ts`,
+`93aa0404aa558c34e07c9e29e2c4871c068312a9` for `block/animate.ts` and
+`a4f547c614d90ce3afb3f2b91cc3ae6284ada0e4` for `render.ts`, each the last commit
+to touch that file. `src/blocks.ts` cites those; `src/reduction.ts` and
+`src/reduce-walk.ts` still carry the unverifiable one and are open.
+
+Tried: `Intl.NumberFormat` with `roundingMode: "halfEven"` for the two-decimal
+path numbers, because `graph.ts` already uses it for six places -> 5 of 130
+blended paths differed. It does not read the exact double: it rounds the
+shortest decimal that PRINTS the double, so it wrote 9.865 as 9.86 where Python
+writes 9.87, that double being 9.86500000000000021. `toFixed(2)` does read the
+exact value, and matches Python everywhere except a true tie, where the language
+specifies the larger candidate and Python rounds to even. A tie at two decimals
+is exactly an odd multiple of an eighth, because `odd/200` is a double only when
+25 divides the numerator; the port tests for that and picks the even hundredth
+itself. 0 differences after.
+
+Decided: the port keeps the Python's `rounded_rect_path` rather than upstream's.
+The first point's incoming pull is the roundness constant here and 0 upstream,
+which moves the last control point along a straight edge: `120x26 r12` ends
+`0 12.78 0 12 Z` one way and `0 12 0 12 Z` the other, and both draw the same
+line. The Python is the differential oracle and the gate compares bytes, so
+matching upstream would have separated every block drawing from its oracle for
+no change in what is drawn.
+
+Tried: running the built suite from a scratch output directory -> `host.test.ts`
+failed with ENOENT on `ai-tmp/src/host.browser.ts`. It reads that file as SOURCE
+through `../../`, which assumes the built test sits exactly two levels under the
+root. It now walks up to the directory holding `package.json`, which is what
+Node's own resolution and `pkg-dir` do.
+
+Fixed along the way, in the Python, both found by probing before porting rather
+than after: `boxes_to_primitives` recursed per level where `_build`, `_place`
+and `_at_scale` in the same file each carry a stack, and raised between depth
+500 and 1,000; and `_identities` built its cross-cell pairing from a dict
+comprehension over a SET, so two branch cells collecting on one turn gave the
+base an arbitrary one of them, and the same three turns named `[h0]` after
+`[h0~2,2]` under `PYTHONHASHSEED=0` and after `[h0~1,2]` under seed 2. An
+unstable oracle is not an oracle, so the second had to be fixed before the
+differential meant anything.
+
 Decided: one XML escaper for all four SVG writers. `graph.ts` filtered the
 characters XML 1.0 refuses, `frames.ts` and `substitution.ts` each had a copy
-that did not, and the block lane being ported would have been the fourth. `src/svg.ts` holds
+that did not, and the block lane would have been the fourth. `src/svg.ts` holds
 the one policy. No corpus program holds such a character, measured over all 241,
 so the frames and substitution fixtures are unchanged.
+
+Open: `structuralPath` drops an empty path component, so `[]` reads back as no
+path rather than as one empty component; the two spell one key and nothing tells
+them apart. No cell is spelled that way and the Python does the same, so it is
+recorded on the function rather than changed, which would make the editor's own
+reader of that grammar a third spelling.

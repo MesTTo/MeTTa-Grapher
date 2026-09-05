@@ -1,0 +1,249 @@
+/**
+ * Purpose: hold the block lane to what the Python it was ported from answers,
+ *   and to the four things this module's header promises.
+ * Assumes: `fixtures/blocks-expected.json` was written by
+ *   `ai-tmp/port/blocks_py.py` against `pettagrapher/blocks.py`, and is the
+ *   record of it.
+ * Guarantees: every box, every primitive, every SVG, every staged frame, every
+ *   name a rewrite carried and every blend between two turns is compared, so a
+ *   drift anywhere in the module fails here rather than in a picture.
+ */
+
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import type { MeTTa } from "metta-node";
+import {
+  boxesToPrimitives,
+  identities,
+  pathKey,
+  placeProgram,
+  stageProgram,
+  structuralPath,
+  type BlockBox,
+} from "../src/blocks.js";
+import {
+  CASES,
+  EXPECTED,
+  blockAnswers,
+  placesOf,
+  programAnswer,
+  regionOf,
+  runAnswer,
+  turnsOf,
+} from "./blocks-record.js";
+import { open } from "../src/engine.js";
+
+let engine: MeTTa;
+let answers: Record<string, unknown>;
+
+before(async () => {
+  engine = await open();
+  answers = blockAnswers(engine);
+});
+
+after(() => {
+  engine.dispose();
+});
+
+describe("the drawing the Python decided", () => {
+  test("both palettes, field by field", () => {
+    assert.deepEqual(answers["settings"], EXPECTED["settings"]);
+    assert.deepEqual(answers["settings refused"], EXPECTED["settings refused"]);
+  });
+
+  test("a rounded rectangle at fifteen sizes, radii on the half unit included", () => {
+    // Where the two languages part: the radius is `round(r)` and a block layout
+    // makes exact halves constantly, so `Math.round` and Python's round-to-even
+    // answer differently.
+    assert.deepEqual(answers["rects"], EXPECTED["rects"]);
+  });
+
+  for (const name of Object.keys(CASES.programs)) {
+    for (const palette of ["site", "teal"]) {
+      test(`${name} laid out and drawn, in ${palette}`, () => {
+        const key = `${name}@${palette}`;
+        const drawn = programAnswer(
+          CASES.programs[name]?.map((source) => engine.parse(source)) ?? [],
+          palette,
+        );
+        assert.deepEqual(
+          drawn,
+          (EXPECTED["programs"] as Record<string, unknown>)[key],
+        );
+      });
+    }
+  }
+
+  test("a program given the wrong number of keys is refused by count", () => {
+    assert.deepEqual(
+      answers["place_program refused"],
+      EXPECTED["place_program refused"],
+    );
+  });
+});
+
+describe("a whole run staged at once", () => {
+  for (const [name, each] of Object.entries(CASES.runs)) {
+    test(name, () => {
+      assert.deepEqual(
+        runAnswer(turnsOf(engine, each), each),
+        (EXPECTED["runs"] as Record<string, unknown>)[name],
+      );
+    });
+  }
+
+  test("what is refused, and what the refusal says", () => {
+    assert.deepEqual(answers["refusals"], EXPECTED["refusals"]);
+  });
+});
+
+describe("the rest of the surface", () => {
+  test("a block key read back as the path it names", () => {
+    assert.deepEqual(answers["keys"], EXPECTED["keys"]);
+  });
+
+  test("how present a block that is going still is", () => {
+    assert.deepEqual(answers["leaving"], EXPECTED["leaving"]);
+    assert.deepEqual(answers["departure"], EXPECTED["departure"]);
+  });
+
+  test("the type, the union of two boxes, and the box round nothing", () => {
+    assert.deepEqual(answers["font"], EXPECTED["font"]);
+    assert.deepEqual(answers["union"], EXPECTED["union"]);
+    assert.deepEqual(answers["empty bounds"], EXPECTED["empty bounds"]);
+  });
+});
+
+describe("what the module promises whatever it is given", () => {
+  test("a key survives a round trip for any component that is not empty", () => {
+    // The separator and the escape character themselves, because a stored atom
+    // names itself by its own text and MeTTa lets it hold both. An EMPTY
+    // component does not survive, and cannot: `[]` is both the empty path and
+    // the path of one empty component, which is why `structuralPath` drops the
+    // empty parts rather than answering one of the two. No cell is ever spelled
+    // that way -- a slot is `h<n>` or `s<n>:<its own text>` -- and the Python
+    // this is proven against answers the same.
+    for (const path of [
+      ["h0"],
+      ["s1:(f a, b)", 0, 2],
+      ["100%", 3],
+      ["a,b,c", "d%e"],
+      ["~"],
+    ] as const) {
+      const key = pathKey(path);
+      assert.deepEqual(
+        structuralPath(`b:${key}`),
+        path.map((part) => String(part)),
+        `${key} did not read back`,
+      );
+    }
+  });
+
+  test("two different paths never spell one key", () => {
+    // Which is the whole reason the components are percent-encoded: replacing
+    // the comma with a semicolon merged `(f a, b)` and `(f a; b)` into one block.
+    const spelled = new Map<string, string>();
+    for (const path of [
+      ["f a, b"],
+      ["f a; b"],
+      ["a", "b"],
+      ["a,b"],
+      ["100%", "2"],
+      ["100%2C2"],
+      ["%252C"],
+    ] as const) {
+      const key = pathKey(path);
+      const already = spelled.get(key);
+      assert.equal(already, undefined, `${JSON.stringify(path)} spells ${key} like ${already}`);
+      spelled.set(key, JSON.stringify(path));
+    }
+  });
+
+  test("a term as deep as a program makes it is laid out and drawn", () => {
+    // Every walk here carries its own stack. Recursing per level raised between
+    // depth 500 and 1,000 in the Python this came from, and that is what the
+    // whole file's shape is for.
+    const depth = 2500;
+    const atom = engine.parse(`${"(S ".repeat(depth)}Z${")".repeat(depth)}`);
+    const boxes = placeProgram([atom]);
+    const drawn = boxesToPrimitives(boxes);
+    assert.equal(drawn.length, 3 * depth + 2);
+    let walked: BlockBox = boxes[0] as BlockBox;
+    let levels = 0;
+    while (walked.children.length > 0) {
+      walked = walked.children[1] as BlockBox;
+      levels += 1;
+    }
+    assert.equal(levels, depth);
+  });
+
+  test("every form a turn shows is inside the region it names", () => {
+    for (const [name, each] of Object.entries(CASES.runs)) {
+      const turns = turnsOf(engine, each);
+      const places = placesOf(each);
+      const staged = stageProgram(turns, places, each.regions.map((one) => regionOf(one)), {
+        ...(each.width === undefined ? {} : { width: each.width }),
+        ...(each.height === undefined ? {} : { height: each.height }),
+        ...(each.minScale === undefined ? {} : { minScale: each.minScale }),
+        ...(each.maxGrowth === undefined ? {} : { maxGrowth: each.maxGrowth }),
+      });
+      staged.frames.forEach((frame, index) => {
+        const drawn = new Map(frame.regions.map((region) => [region.key, region]));
+        frame.cells.forEach((cell, at) => {
+          const box = frame.boxes[at] as BlockBox;
+          const region = drawn.get(places[index]?.get(cell) as string);
+          if (region === undefined) return;
+          const slack = 1e-9;
+          assert.ok(
+            box.x >= region.x - slack &&
+              box.y >= region.y - slack &&
+              box.x + box.w <= region.x + region.width + slack &&
+              box.y + box.h <= region.y + region.height + slack,
+            `${name} turn ${index}: ${cell} is outside ${region.key}`,
+          );
+        });
+      });
+    }
+  });
+
+  test("a cell keeps one place and one size for the whole run", () => {
+    // The reason the run is laid out once: a form no turn touched must neither
+    // move nor be redrawn when a neighbour appears or grows.
+    const each = CASES.runs["a stored atom joins between two calls"];
+    assert.ok(each !== undefined);
+    const turns = turnsOf(engine, each);
+    const staged = stageProgram(
+      turns,
+      placesOf(each),
+      each.regions.map((one) => regionOf(one)),
+    );
+    const seen = new Map<string, [number, number]>();
+    for (const frame of staged.frames) {
+      frame.cells.forEach((cell, at) => {
+        const box = frame.boxes[at] as BlockBox;
+        const was = seen.get(cell);
+        if (was === undefined) {
+          seen.set(cell, [box.x, box.y]);
+          return;
+        }
+        assert.deepEqual([box.x, box.y], was, `${cell} moved`);
+      });
+    }
+    assert.ok(seen.has("h1"));
+  });
+
+  test("a name is never given to two blocks of one turn", () => {
+    // What `spokenFor` is for: an inherited name is claimed once, and anything
+    // left over keeps its own position or is minted a fresh one.
+    for (const [name, each] of Object.entries(CASES.runs)) {
+      const [names] = identities(turnsOf(engine, each));
+      names.forEach((turn, index) => {
+        assert.equal(
+          new Set(turn.values()).size,
+          turn.size,
+          `${name} turn ${index} gave one name to two blocks`,
+        );
+      });
+    }
+  });
+});

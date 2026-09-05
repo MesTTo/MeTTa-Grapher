@@ -510,10 +510,28 @@ def _identities(
             leaving = {
                 cell for cell, _atom in turns[index - 1]
             } - {cell for cell, _atom in turns[index]}
+            # Only where ONE cell leaves under that base. A hyperpose fans one
+            # call into several branch cells and they all collect on the same
+            # turn, so the base has no single body to have become. Read out of
+            # a dict comprehension over a SET, whichever branch came last won,
+            # and Python's hash randomisation decides that: the same three
+            # turns named `[h0]` after `[h0~2,2]` under PYTHONHASHSEED 0 and
+            # after `[h0~1,2]` under seed 2, so one program animated two ways
+            # [measured 2026-09-05, ai-tmp/port/blocks_bodies.py].
+            candidates: dict[str, list[str]] = {}
+            for cell in leaving:
+                if "~" not in cell:
+                    continue
+                body = _path_key((cell, 2))
+                if body not in before[0]:
+                    continue
+                candidates.setdefault(
+                    _path_key((cell.split("~", 1)[0],)), []
+                ).append(body)
             bodies = {
-                _path_key((cell.split("~", 1)[0],)): _path_key((cell, 2))
-                for cell in leaving
-                if "~" in cell and _path_key((cell, 2)) in before[0]
+                base: found[0]
+                for base, found in candidates.items()
+                if len(found) == 1
             }
             for root in roots:
                 emerged: dict[str, str] = {}
@@ -1327,6 +1345,14 @@ def box_marks(boxes: Sequence[BlockBox]) -> tuple[dict[str, str], list[str]]:
 def boxes_to_primitives(
     boxes: list[BlockBox], s: BlockSettings = SITE_SETTINGS
 ) -> list[Primitive]:
+    """Every block flattened into what a renderer draws, depth as DATA.
+
+    Pre-order over an explicit stack, which is what `_build`, `_place` and
+    `_at_scale` in this file already do and for the same reason: a term is as
+    deep as a program makes it. Recursing per level raised `RecursionError`
+    between depth 500 and depth 1,000 and lost the whole drawing
+    [measured 2026-09-05, ai-tmp/port/blocks_depth.py].
+    """
     primitives: list[Primitive] = []
 
     def draw(box: BlockBox) -> None:
@@ -1372,8 +1398,6 @@ def boxes_to_primitives(
                         identity=identity,
                     )
                 )
-            for child in box.children:
-                draw(child)
             return
         if box.kind == "hole":
             height = font + 6 * box.scale
@@ -1441,8 +1465,12 @@ def boxes_to_primitives(
             )
         )
 
-    for root in boxes:
-        draw(root)
+    pending = list(reversed(boxes))
+    while pending:
+        box = pending.pop()
+        draw(box)
+        if box.kind == "expr":
+            pending.extend(reversed(box.children))
     return primitives
 
 

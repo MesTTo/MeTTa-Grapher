@@ -31,6 +31,17 @@ if ! "$PY" -c "import pettagrapher" >/dev/null 2>&1; then
   echo "set PY to an interpreter that can import pettagrapher and metta" >&2
   exit 1
 fi
+# The `ai-tmp/port/*_py.py` oracles below are NOT in the repository. `.gitignore`
+# keeps them out on purpose: what the repository keeps is the measurement they
+# recorded, under `test/fixtures`, which is what `npm test` reads and what
+# survives the Python's removal. Said here so a clean checkout learns why this
+# script cannot run rather than finding out through a comparison that fails.
+if [ ! -f ai-tmp/port/pure_py.py ]; then
+  echo "the oracle probes under ai-tmp/port are not here, and they are not part" >&2
+  echo "of the repository. This script compares the port against the Python;" >&2
+  echo "npm test checks the same ground against test/fixtures." >&2
+  exit 1
+fi
 
 failures=0
 say() {
@@ -126,6 +137,10 @@ count "corpus index" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/corpus-py.
 "$PY" -u ai-tmp/port/field_py.py > ai-tmp/port/field-py.json 2>/dev/null
 node build/probe/field.js > ai-tmp/port/field-ts.json 2>/dev/null
 say "arrangement, 78 fixtures" "$("$PY" ai-tmp/port/field_census.py 2>/dev/null || echo 'see ai-tmp/ai-field-notes.md')"
+
+"$PY" -u ai-tmp/port/blocks_py.py 2>/dev/null | tail -1 > ai-tmp/port/blocks-py.json
+node build/probe/blocks.js 2>/dev/null | tail -1 > ai-tmp/port/blocks-ts.json
+count "blocks, 13 programs and 13 runs" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/blocks-py.json ai-tmp/port/blocks-ts.json | head -1)"
 
 echo
 echo "recorded corpus sweeps, each about ten minutes; --sweep re-runs them"

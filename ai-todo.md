@@ -43,9 +43,11 @@ JSON `frames_payload` produces.
    answers, kept as fixtures so the oracle survives the Python's removal.
 4. ~~**Reading and drawing**~~ Done: `serialize`, `graph`. All 241 corpus
    programs draw byte-identical SVG.
-5. **The drawing model**, next: `frames`, `substitution`, `blocks`, `field`.
-   Where most of the animation behaviour lives. `field` is blocked on the
-   packing question below.
+5. ~~**The drawing model**~~ Done: `frames`, `substitution`, `field`, and now
+   `blocks`. Where most of the animation behaviour lives. The block lane is
+   proven over 13 programs at both palettes and 13 staged runs with no
+   differences, and it is the lane `editor.py` holds a second copy of in
+   JavaScript string literals.
 6. **The engine-facing layers**: `reduction`, `analysis`. ~3,350 lines, and the
    subtlest part: isolation, the analysis space, and the effect-plan gap.
 7. **The orchestrator**: `anim`, minus the 1,288 lines of JavaScript it holds,
@@ -67,6 +69,16 @@ JSON `frames_payload` produces.
 whole of what has been learned about metta-node and each owning only its own
 files. Field is the arrangement and carries the packing question below;
 reduction is the semantic core and carries the effect-plan question.
+
+## Open, found while porting
+
+`src/reduction.ts` and `src/reduce-walk.ts` cite MeTTaScript commit
+`a9a5e7f0c0db3da26af244ba8dcc4762bae8560a`, which does not exist: `git rev-parse`
+refuses it and the GitHub API answers 422. It is the only MeTTaScript hash cited
+anywhere and it came from the Python, which carries it in six modules. The real
+commits are recorded in `docs/journal/2026-09-05-porting-onto-metta-node.md`;
+`src/blocks.ts` uses them. The two reduction files are with a worker and are to
+be corrected once that lands.
 
 ## What has no answer yet
 

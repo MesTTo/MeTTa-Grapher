@@ -1,0 +1,852 @@
+{
+  "programs": {
+    "arithmetic": [
+      "(+ 2 (* 2 20))",
+      "(the-answer 42)"
+    ],
+    "equation": [
+      "(= (fact $n) (if (== $n 0) 1 (* $n (fact (- $n 1)))))"
+    ],
+    "stacked-if": [
+      "(if (and (> $x 10) (< $x 200)) (in-range $x) (out-of-range $x))"
+    ],
+    "collecting": [
+      "(case $shape ((circle round) (square boxy) (triangle pointy)))"
+    ],
+    "empty-and-hole": [
+      "(f () $g)",
+      "(match &self ($x $y) $x)"
+    ],
+    "strings": [
+      "(concat \"a,b\" \"c%d\" \"<tag> & 'quoted'\")"
+    ],
+    "wide-row": [
+      "(list 1 2 3 4 5 6 7 8 9 10 11 12)"
+    ],
+    "deep": [
+      "(S (S (S (S (S (S (S (S (S (S (S (S Z))))))))))))"
+    ],
+    "unicode": [
+      "(f \"πΔ𝔘\" λ)"
+    ],
+    "glyphs": [
+      "(and (or True False) (>= 1 2))"
+    ],
+    "parallel": [
+      "(hyperpose (f 1) (f 2) (f 3))"
+    ],
+    "long-atom": [
+      "(hold a-name-that-is-far-longer-than-the-forty-eight-unit-cut-off-for-one-label)"
+    ],
+    "nested-lambda": [
+      "(let* (($a (+ 1 2)) ($b (* $a 3))) (sealed ($a) (report $a $b)))"
+    ]
+  },
+  "rects": [
+    [
+      120,
+      26,
+      12
+    ],
+    [
+      40,
+      26,
+      12
+    ],
+    [
+      10,
+      26,
+      12
+    ],
+    [
+      25,
+      26,
+      12
+    ],
+    [
+      24,
+      26,
+      12
+    ],
+    [
+      200,
+      78,
+      12
+    ],
+    [
+      26,
+      26,
+      13
+    ],
+    [
+      7,
+      26,
+      12
+    ],
+    [
+      0,
+      26,
+      12
+    ],
+    [
+      33,
+      26,
+      12.5
+    ],
+    [
+      100,
+      50,
+      7.5
+    ],
+    [
+      100,
+      50,
+      8.5
+    ],
+    [
+      100,
+      50,
+      0.5
+    ],
+    [
+      3.5,
+      26,
+      12
+    ],
+    [
+      61.5,
+      26.5,
+      6.25
+    ]
+  ],
+  "runs": {
+    "one space, one form settling": {
+      "turns": [
+        [
+          [
+            "h0",
+            "(+ 2 (* 2 20))"
+          ]
+        ],
+        [
+          [
+            "h0",
+            "(+ 2 40)"
+          ]
+        ],
+        [
+          [
+            "h0",
+            "42"
+          ]
+        ]
+      ],
+      "places": [
+        {
+          "h0": "space:&self"
+        },
+        {
+          "h0": "space:&self"
+        },
+        {
+          "h0": "space:&self"
+        }
+      ],
+      "regions": [
+        {
+          "key": "space:&self",
+          "label": "&self",
+          "style": "space",
+          "split": false,
+          "children": []
+        }
+      ]
+    },
+    "a stored atom joins between two calls": {
+      "turns": [
+        [
+          [
+            "h0",
+            "(+ 2 (* 2 20))"
+          ],
+          [
+            "h1",
+            "(pick 5)"
+          ]
+        ],
+        [
+          [
+            "h0",
+            "(+ 2 40)"
+          ],
+          [
+            "h1",
+            "(pick 5)"
+          ],
+          [
+            "s1:(the-answer 42)",
+            "(the-answer 42)"
+          ]
+        ],
+        [
+          [
+            "h0",
+            "42"
+          ],
+          [
+            "h1",
+            "five"
+          ],
+          [
+            "s1:(the-answer 42)",
+            "(the-answer 42)"
+          ]
+        ]
+      ],
+      "places": [
+        {
+          "h0": "space:&self",
+          "h1": "space:&self"
+        },
+        {
+          "h0": "space:&self",
+          "h1": "space:&self",
+          "s1:(the-answer 42)": "space:&self"
+        },
+        {
+          "h0": "space:&self",
+          "h1": "space:&self",
+          "s1:(the-answer 42)": "space:&self"
+        }
+      ],
+      "regions": [
+        {
+          "key": "space:&self",
+          "label": "&self",
+          "style": "space",
+          "split": false,
+          "children": []
+        }
+      ]
+    },
+    "two spaces": {
+      "turns": [
+        [
+          [
+            "h0",
+            "(fetch &store key)"
+          ],
+          [
+            "s2:(kv key 7)",
+            "(kv key 7)"
+          ]
+        ],
+        [
+          [
+            "h0",
+            "7"
+          ],
+          [
+            "s2:(kv key 7)",
+            "(kv key 7)"
+          ]
+        ]
+      ],
+      "places": [
+        {
+          "h0": "space:&self",
+          "s2:(kv key 7)": "space:&store"
+        },
+        {
+          "h0": "space:&self",
+          "s2:(kv key 7)": "space:&store"
+        }
+      ],
+      "regions": [
+        {
+          "key": "space:&self",
+          "label": "&self",
+          "style": "space",
+          "split": false,
+          "children": []
+        },
+        {
+          "key": "space:&store",
+          "label": "&store",
+          "style": "space",
+          "split": false,
+          "children": []
+        }
+      ]
+    },
+    "a hyperpose fans and collects": {
+      "turns": [
+        [
+          [
+            "h0",
+            "(hyperpose (f 1) (f 2))"
+          ]
+        ],
+        [
+          [
+            "h0~1",
+            "(= (f 1) (g a))"
+          ],
+          [
+            "h0~2",
+            "(= (f 2) (g b))"
+          ]
+        ],
+        [
+          [
+            "h0",
+            "((g a) (g b))"
+          ]
+        ]
+      ],
+      "places": [
+        {
+          "h0": "space:&self"
+        },
+        {
+          "h0~1": "parallel:h0",
+          "h0~2": "parallel:h0"
+        },
+        {
+          "h0": "space:&self"
+        }
+      ],
+      "regions": [
+        {
+          "key": "space:&self",
+          "label": "&self",
+          "style": "space",
+          "split": false,
+          "children": [
+            {
+              "key": "parallel:h0",
+              "label": "hyperpose",
+              "style": "parallel",
+              "split": true,
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    "a call becomes the body it matched": {
+      "turns": [
+        [
+          [
+            "h0",
+            "(greet world)"
+          ]
+        ],
+        [
+          [
+            "h0~m",
+            "(= (greet world) (hello world))"
+          ]
+        ],
+        [
+          [
+            "h0",
+            "(hello world)"
+          ]
+        ]
+      ],
+      "places": [
+        {
+          "h0": "space:&self"
+        },
+        {
+          "h0~m": "parallel:h0"
+        },
+        {
+          "h0": "space:&self"
+        }
+      ],
+      "regions": [
+        {
+          "key": "space:&self",
+          "label": "&self",
+          "style": "space",
+          "split": false,
+          "children": [
+            {
+              "key": "parallel:h0",
+              "label": "match",
+              "style": "parallel",
+              "split": true,
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    "a slot keeps the container its term had": {
+      "turns": [
+        [
+          [
+            "h0",
+            "(if (== 2 0) yes no)"
+          ]
+        ],
+        [
+          [
+            "h0",
+            "(if False yes no)"
+          ]
+        ],
+        [
+          [
+            "h0",
+            "no"
+          ]
+        ]
+      ],
+      "places": [
+        {
+          "h0": "space:&self"
+        },
+        {
+          "h0": "space:&self"
+        },
+        {
+          "h0": "space:&self"
+        }
+      ],
+      "regions": [
+        {
+          "key": "space:&self",
+          "label": "&self",
+          "style": "space",
+          "split": false,
+          "children": []
+        }
+      ]
+    },
+    "a cell name holding the separators": {
+      "turns": [
+        [
+          [
+            "s1:(f a, b)",
+            "(f a b)"
+          ],
+          [
+            "s2:(g 100%)",
+            "(g done)"
+          ]
+        ],
+        [
+          [
+            "s1:(f a, b)",
+            "(f a b)"
+          ],
+          [
+            "s2:(g 100%)",
+            "(g done)"
+          ]
+        ]
+      ],
+      "places": [
+        {
+          "s1:(f a, b)": "space:&self",
+          "s2:(g 100%)": "space:&self"
+        },
+        {
+          "s1:(f a, b)": "space:&self",
+          "s2:(g 100%)": "space:&self"
+        }
+      ],
+      "regions": [
+        {
+          "key": "space:&self",
+          "label": "&self",
+          "style": "space",
+          "split": false,
+          "children": []
+        }
+      ]
+    },
+    "an arity change renumbers what did not move": {
+      "turns": [
+        [
+          [
+            "h0",
+            "(if False (+ nevercalled 42) (if (== 2 0) B finish))"
+          ]
+        ],
+        [
+          [
+            "h0",
+            "(if (== 2 0) B finish)"
+          ]
+        ],
+        [
+          [
+            "h0",
+            "finish"
+          ]
+        ]
+      ],
+      "places": [
+        {
+          "h0": "space:&self"
+        },
+        {
+          "h0": "space:&self"
+        },
+        {
+          "h0": "space:&self"
+        }
+      ],
+      "regions": [
+        {
+          "key": "space:&self",
+          "label": "&self",
+          "style": "space",
+          "split": false,
+          "children": []
+        }
+      ]
+    },
+    "many forms flow into columns": {
+      "turns": [
+        [
+          [
+            "h0",
+            "(alpha 1)"
+          ],
+          [
+            "h1",
+            "(beta 2)"
+          ],
+          [
+            "h2",
+            "(gamma 3)"
+          ],
+          [
+            "h3",
+            "(delta 4)"
+          ],
+          [
+            "h4",
+            "(epsilon 5)"
+          ],
+          [
+            "h5",
+            "(zeta 6)"
+          ],
+          [
+            "h6",
+            "(eta 7)"
+          ],
+          [
+            "h7",
+            "(theta 8)"
+          ],
+          [
+            "h8",
+            "(iota 9)"
+          ],
+          [
+            "h9",
+            "(kappa 10)"
+          ],
+          [
+            "h10",
+            "(lambda-form 11)"
+          ],
+          [
+            "h11",
+            "(mu 12)"
+          ]
+        ],
+        [
+          [
+            "h0",
+            "one"
+          ],
+          [
+            "h1",
+            "two"
+          ],
+          [
+            "h2",
+            "three"
+          ],
+          [
+            "h3",
+            "four"
+          ],
+          [
+            "h4",
+            "five"
+          ],
+          [
+            "h5",
+            "six"
+          ],
+          [
+            "h6",
+            "seven"
+          ],
+          [
+            "h7",
+            "eight"
+          ],
+          [
+            "h8",
+            "nine"
+          ],
+          [
+            "h9",
+            "ten"
+          ],
+          [
+            "h10",
+            "eleven"
+          ],
+          [
+            "h11",
+            "twelve"
+          ]
+        ]
+      ],
+      "places": [
+        {
+          "h0": "space:&self",
+          "h1": "space:&self",
+          "h2": "space:&self",
+          "h3": "space:&self",
+          "h4": "space:&self",
+          "h5": "space:&self",
+          "h6": "space:&self",
+          "h7": "space:&self",
+          "h8": "space:&self",
+          "h9": "space:&self",
+          "h10": "space:&self",
+          "h11": "space:&self"
+        },
+        {
+          "h0": "space:&self",
+          "h1": "space:&self",
+          "h2": "space:&self",
+          "h3": "space:&self",
+          "h4": "space:&self",
+          "h5": "space:&self",
+          "h6": "space:&self",
+          "h7": "space:&self",
+          "h8": "space:&self",
+          "h9": "space:&self",
+          "h10": "space:&self",
+          "h11": "space:&self"
+        }
+      ],
+      "regions": [
+        {
+          "key": "space:&self",
+          "label": "&self",
+          "style": "space",
+          "split": false,
+          "children": []
+        }
+      ]
+    },
+    "a declared region no turn ever uses": {
+      "turns": [
+        [
+          [
+            "h0",
+            "(quiet 1)"
+          ]
+        ],
+        [
+          [
+            "h0",
+            "1"
+          ]
+        ]
+      ],
+      "places": [
+        {
+          "h0": "space:&self"
+        },
+        {
+          "h0": "space:&self"
+        }
+      ],
+      "regions": [
+        {
+          "key": "space:&self",
+          "label": "&self",
+          "style": "space",
+          "split": false,
+          "children": []
+        },
+        {
+          "key": "space:&unused",
+          "label": "&unused",
+          "style": "space",
+          "split": false,
+          "children": []
+        }
+      ]
+    },
+    "nothing on screen at all": {
+      "turns": [
+        [],
+        []
+      ],
+      "places": [
+        {},
+        {}
+      ],
+      "regions": [
+        {
+          "key": "space:&self",
+          "label": "&self",
+          "style": "space",
+          "split": false,
+          "children": []
+        }
+      ]
+    },
+    "a small program magnified onto a larger stage": {
+      "turns": [
+        [
+          [
+            "h0",
+            "(a b)"
+          ]
+        ],
+        [
+          [
+            "h0",
+            "c"
+          ]
+        ]
+      ],
+      "places": [
+        {
+          "h0": "space:&self"
+        },
+        {
+          "h0": "space:&self"
+        }
+      ],
+      "regions": [
+        {
+          "key": "space:&self",
+          "label": "&self",
+          "style": "space",
+          "split": false,
+          "children": []
+        }
+      ],
+      "width": 240,
+      "height": 132,
+      "minScale": 1.4,
+      "maxGrowth": 3
+    }
+  },
+  "amounts": [
+    0.0,
+    0.2,
+    0.45,
+    0.5,
+    0.8,
+    1.0
+  ],
+  "keys": [
+    "b:[h0,1]",
+    "t:[s1:(f a%2C b),0,2]",
+    "r:[]",
+    "b:[h0,1]:x",
+    "x:[h0]",
+    "b:h0",
+    "b:[h0",
+    "b:[",
+    "b:[100%25,2]",
+    ""
+  ],
+  "refusals": {
+    "a form with no box to go in": {
+      "turns": [
+        [
+          [
+            "h0",
+            "(a b)"
+          ]
+        ]
+      ],
+      "places": [
+        {}
+      ],
+      "regions": [
+        {
+          "key": "space:&self",
+          "label": "&self",
+          "style": "space",
+          "split": false,
+          "children": []
+        }
+      ]
+    },
+    "a placement naming an undeclared region": {
+      "turns": [
+        [
+          [
+            "h0",
+            "(a b)"
+          ]
+        ]
+      ],
+      "places": [
+        {
+          "h0": "space:&nowhere"
+        }
+      ],
+      "regions": [
+        {
+          "key": "space:&self",
+          "label": "&self",
+          "style": "space",
+          "split": false,
+          "children": []
+        }
+      ]
+    },
+    "more turns than placements": {
+      "turns": [
+        [
+          [
+            "h0",
+            "(a b)"
+          ]
+        ],
+        [
+          [
+            "h0",
+            "c"
+          ]
+        ]
+      ],
+      "places": [
+        {
+          "h0": "space:&self"
+        }
+      ],
+      "regions": [
+        {
+          "key": "space:&self",
+          "label": "&self",
+          "style": "space",
+          "split": false,
+          "children": []
+        }
+      ]
+    }
+  }
+}

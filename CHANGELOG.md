@@ -18,6 +18,16 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   byte-identical SVG from either side, and the corpus index agrees on 242
   programs and 1,797 heads.
 
+- The block lane, ported: the nested-block layout, the pulled-point geometry
+  its backings are drawn with, the staging that lays a whole run out once, the
+  identity a block keeps across a rewrite, and the four rules a transition
+  follows. Proven against the Python it came from over 13 programs at both
+  palettes and 13 staged runs -- every box, every primitive, every SVG, every
+  region rectangle, every name a rewrite carried and every blend at six points
+  of a step -- with no differences. This is the lane `editor.py` holds a second
+  copy of in JavaScript string literals, and that copy goes when the editor is
+  ported onto this one.
+
 - `pettagrapher` as a command: `trace` prints what the engine did one line per
   step, `svg` and `page` draw a program, `index` lists every program under a
   directory with the heads it offers.
@@ -30,6 +40,22 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   swipl-wasm directly.
 
 ### Fixed
+
+- A collected hyperpose is no longer named after whichever of its branches
+  Python's hash randomisation happened to yield last. The rule that lets a call
+  inherit the identity of the equation body it became was read out of a
+  comprehension over a SET of the cells that left, so when several branch cells
+  collected on one turn the base took an arbitrary one of them: the same three
+  turns named `[h0]` after `[h0~2,2]` under one hash seed and after `[h0~1,2]`
+  under another, and those names decide what morphs and what crosses over, so
+  one program animated two ways. A base with more than one candidate now
+  inherits from none of them, because there is no single body it became.
+
+- Flattening a program into what a renderer draws no longer raises on a deep
+  term. `boxes_to_primitives` recursed once per level where `_build`, `_place`
+  and `_at_scale` in the same file each carry an explicit stack for exactly this
+  reason, and it raised `RecursionError` between depth 500 and depth 1,000.
+  2,500 nested `S` now draws all 7,502 of its primitives.
 
 - Composing a drawn graph back into an atom no longer raises on a deep term.
   It walked with host recursion where every other walk in the package carries

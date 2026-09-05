@@ -4,13 +4,34 @@
  */
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, test } from "node:test";
 import { engineRoot, open } from "../src/engine.js";
 import { host, useHost, type Host } from "../src/host.js";
 import { DEFAULT_HOST } from "../src/host.default.js";
 import { ANALYSIS_SPACE, register, rewrites } from "../src/analysis.js";
+
+/**
+ * The repository root, found the way every JavaScript tool finds it: walk up
+ * until a directory holds `package.json`.
+ *
+ * This test reads SOURCE, and how far the built file sits below the root is a
+ * property of the output directory rather than a fact about the repository.
+ * Counting `..` assumed `build/test`, so the suite could not be run from a build
+ * anywhere else.
+ * [source: the find-up rule Node's own module resolution and `pkg-dir` use]
+ */
+function repositoryRoot(): string {
+  let at = dirname(fileURLToPath(import.meta.url));
+  while (!existsSync(join(at, "package.json"))) {
+    const above = dirname(at);
+    if (above === at) throw new Error("no package.json above this test");
+    at = above;
+  }
+  return at;
+}
 
 describe("what differs between Node and a browser", () => {
   test("the default host finds the engine's own tree", () => {
@@ -26,7 +47,7 @@ describe("what differs between Node and a browser", () => {
     // a browser bundle.
     const browser = await import("../src/host.browser.js");
     const source = readFileSync(
-      fileURLToPath(new URL("../../src/host.browser.ts", import.meta.url)),
+      join(repositoryRoot(), "src", "host.browser.ts"),
       "utf8",
     );
 

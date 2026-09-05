@@ -1,0 +1,2129 @@
+/**
+ * Purpose: lay a MeTTa program out as nested blocks, stage a whole reduction on
+ *   them so every turn draws the same placement, and say what one turn looks
+ *   like on its way to the next.
+ * Assumes: each program atom becomes one top-level block named by the program
+ *   slot it came from; `stageProgram` is given every turn of a run at once, and
+ *   a region key for every form it shows; a slot is spelled `h<n>` with ASCII
+ *   digits, which is what the animation generates.
+ * Guarantees: block metrics, form stacking, colours, path geometry and
+ *   primitive ordering are what `pettagrapher/blocks.py` answers, and so is the
+ *   transition between two frames: morph what is in both, glide a glyph that
+ *   moved, fade what is in one, cross over what cannot flow. A cell keeps one
+ *   place and one size for the whole run, every form is inside the region it
+ *   names, a block key with no empty component survives a round trip through
+ *   `structuralPath`, and no walk here recurses, so a term is as deep as the
+ *   program makes it.
+ * Fails when: a turn shows a form no placement names, or a placement names a
+ *   region no region tree declares. Both are refused rather than guessed at,
+ *   because inventing either puts a form in a box it is not in.
+ * Decides: a container is what it holds plus its padding, and its contents flow
+ *   down as many columns as the stage's aspect wants.
+ * [source: https://github.com/MesTTo/MeTTaScript/blob/67534fdf714ce2c481c76ae78b721c8123a49a47/packages/grapher/src/block/layout.ts;
+ *   commit=WORKTREE]
+ * [source: https://github.com/MesTTo/MeTTaScript/blob/264b84125941f467b41b8d202703d2279b1dc182/packages/grapher/src/block/geometry.ts;
+ *   commit=WORKTREE]
+ * [source: https://github.com/MesTTo/MeTTaScript/blob/93aa0404aa558c34e07c9e29e2c4871c068312a9/packages/grapher/src/block/animate.ts `interpolate`;
+ *   commit=WORKTREE]
+ * [source: https://github.com/disconcision/fructure/blob/master/src/layout/draw-fruct.rkt `render-menu`,
+ *   which sizes a popout from the width and height of its laid-out contents; commit=WORKTREE]
+ * [source: https://www.w3.org/TR/css-multicol-1/#pseudo-algorithm; commit=WORKTREE]
+ * [measured: `roundedRectPath` differs from the upstream point list in one
+ *   field, the first point's incoming pull, which moves the last control point
+ *   along a straight edge and changes no drawing; the Python this is proven
+ *   against has the same field, so the port keeps it;
+ *   command=ai-tmp/port/blocks_questions.py; fixture=5 sizes; commit=WORKTREE]
+ * [tested: build/test/blocks.test.js; commit=WORKTREE]
+ */
+
+import { Expression, Var, type Atom } from "metta-node";
+import { numbering, pair, type Tree } from "./align.js";
+import { atomRole, displayGlyph } from "./color.js";
+import { text as atomText } from "./engine.js";
+import {
+  FORM_GAP,
+  MAX_ZOOM,
+  MIN_SCALE,
+  REGION_LABEL,
+  REGION_MIN,
+  REGION_PAD,
+  STAGE_HEIGHT,
+  STAGE_WIDTH,
+  box as regionBox,
+  compareText,
+  hugged,
+  magnified,
+  roundHalfEven,
+  type Bounds,
+  type Region,
+  type RegionBox,
+} from "./field.js";
+import { shorten, textUnits } from "./layout.js";
+import { heads } from "./model.js";
+import { escapeAttr } from "./svg.js";
+
+export const FONT = "Iosevka, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+
+/** Branching forms: head and first argument on line one, the rest indented. */
+const IF_LIKE: ReadonlySet<string> = new Set(["if", "and", "or"]);
+/** Binding and abstraction forms: head and first argument on line one. */
+const LAMBDA_LIKE: ReadonlySet<string> = new Set([
+  "=",
+  "let",
+  "let*",
+  "match",
+  "function",
+  "lambda",
+  "|->",
+  "sealed",
+  "chain",
+]);
+/** Collecting forms: head alone on line one, everything indented under it. */
+const COND_LIKE: ReadonlySet<string> = new Set([
+  "case",
+  "cond",
+  "superpose",
+  "hyperpose",
+  "collapse",
+  "unify",
+  "par-map",
+  "par-filter",
+  "par-forall",
+  "par-any",
+  "race",
+]);
+
+/**
+ * Every number in an SVG path string, for blending two paths that share their
+ * command structure.
+ *
+ * Only ever handed to `match` and `replace`, both of which reset a global
+ * pattern's cursor, so one shared pattern is safe.
+ */
+const PATH_NUMBER = /-?\d+(?:\.\d+)?/g;
+
+/** How far a corner's control points are pulled along their edge. */
+const PULL = 0.39;
+
+/** The shape the whole stage is flowed to fit. */
+const STAGE_ASPECT = STAGE_WIDTH / STAGE_HEIGHT;
+
+/** One palette, and every length the block layout is built from. */
+export interface BlockSettings {
+  readonly fontSize: number;
+  readonly unitWidth: number;
+  readonly unitHeight: number;
+  readonly radius: number;
+  readonly radiusAdj: number;
+  readonly cutoff: number;
+  readonly canvas: string;
+  readonly bkgColor: string;
+  readonly backgroundBlockColor: string;
+  readonly outlineBlockColor: string;
+  readonly formColor: string;
+  readonly identifierColor: string;
+  readonly literalColor: string;
+  readonly stringColor: string;
+  readonly operatorColor: string;
+  readonly spacerefColor: string;
+  readonly atColor: string;
+  readonly holeFill: string;
+  readonly holeText: string;
+  readonly selectedColor: string;
+  readonly selectedAtomColor: string;
+}
+
+export const SITE_SETTINGS: BlockSettings = {
+  fontSize: 17,
+  unitWidth: 10,
+  unitHeight: 26,
+  radius: 12,
+  radiusAdj: 9,
+  cutoff: 14,
+  canvas: "#1b1d23",
+  bkgColor: "#21262d",
+  backgroundBlockColor: "#2b313b",
+  outlineBlockColor: "#3d444d",
+  formColor: "#e6edf3",
+  identifierColor: "#e6edf3",
+  literalColor: "#79c0ff",
+  stringColor: "#a5d6ff",
+  operatorColor: "#ff7b72",
+  spacerefColor: "#ffa657",
+  atColor: "#d2a8ff",
+  holeFill: "#ffa657",
+  holeText: "#1b1d23",
+  selectedColor: "#f2cc60",
+  selectedAtomColor: "#1b1d23",
+};
+
+export const TEAL_SETTINGS: BlockSettings = {
+  ...SITE_SETTINGS,
+  canvas: "#002F36",
+  bkgColor: "#002F36",
+  backgroundBlockColor: "#003A42",
+  outlineBlockColor: "#005A65",
+  formColor: "#0082D6",
+  identifierColor: "#30A1B6",
+  literalColor: "#FFC732",
+  stringColor: "#79E7B0",
+  operatorColor: "#0082D6",
+  spacerefColor: "#30A1B6",
+  atColor: "#30A1B6",
+  holeFill: "#FCE13E",
+  holeText: "#002F36",
+  selectedColor: "#E60000",
+  selectedAtomColor: "#FFFFFF",
+};
+
+/** One row of a backing profile: its edge, and how tall the row is. */
+export interface ProfileRow {
+  readonly x: number;
+  readonly h: number;
+}
+
+/** One block: what it is, where it sits, and what it holds. */
+export interface BlockBox {
+  kind: "atom" | "hole" | "expr";
+  path: readonly (number | string)[];
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  depth: number;
+  text: string;
+  color: string;
+  orient: "h" | "v";
+  fill: string;
+  outline: string;
+  headerException: boolean;
+  children: BlockBox[];
+  rightProfile: ProfileRow[];
+  leftProfile: ProfileRow[];
+  role: string;
+  /**
+   * How far this block's geometry was scaled from the settings it is drawn
+   * with. The box tree is exactly similar under scaling, because every length
+   * in `build` comes from `unitWidth`, `unitHeight` or a profile made of them,
+   * so the corner radius and the type size are the only two things a scaled
+   * tree still has to be told.
+   */
+  scale: number;
+  /**
+   * Who this block IS, as opposed to where it sits. A path is a position and a
+   * position is not an identity: removing a wrapper renumbers everything under
+   * it, and a transition keyed on the path then cross-fades a subtree nothing
+   * touched. Empty outside a staged run, where there is no turn before this one
+   * for anything to have survived from.
+   */
+  identity: string;
+  /**
+   * Whether this block keeps a container it is not itself an expression for. A
+   * slot that held a term keeps the container that term had once it reduces to
+   * a value, so `(if (== 2 0) ...)` becomes `(if (False) ...)` rather than
+   * losing the outline that said where the condition was.
+   */
+  contained: boolean;
+}
+
+interface NewBox {
+  readonly kind: BlockBox["kind"];
+  readonly path: readonly (number | string)[];
+  readonly w: number;
+  readonly h: number;
+  readonly depth: number;
+  readonly text?: string;
+  readonly color?: string;
+  readonly orient?: BlockBox["orient"];
+  readonly fill?: string;
+  readonly outline?: string;
+  readonly headerException?: boolean;
+  readonly children?: BlockBox[];
+  readonly rightProfile?: ProfileRow[];
+  readonly leftProfile?: ProfileRow[];
+  readonly role?: string;
+  readonly contained?: boolean;
+}
+
+/** One block with everything the layout has not decided left at its default. */
+function makeBox(fields: NewBox): BlockBox {
+  return {
+    kind: fields.kind,
+    path: fields.path,
+    x: 0,
+    y: 0,
+    w: fields.w,
+    h: fields.h,
+    depth: fields.depth,
+    text: fields.text ?? "",
+    color: fields.color ?? "",
+    orient: fields.orient ?? "h",
+    fill: fields.fill ?? "",
+    outline: fields.outline ?? "",
+    headerException: fields.headerException ?? false,
+    children: fields.children ?? [],
+    rightProfile: fields.rightProfile ?? [],
+    leftProfile: fields.leftProfile ?? [],
+    role: fields.role ?? "",
+    scale: 1,
+    identity: "",
+    contained: fields.contained ?? false,
+  };
+}
+
+/** One thing a renderer draws. */
+export interface Primitive {
+  readonly kind: "path" | "text" | "hit";
+  readonly key: string;
+  readonly opacity: number;
+  readonly path: string;
+  readonly tx: number;
+  readonly ty: number;
+  readonly fill: string;
+  readonly stroke: string;
+  readonly strokeWidth: number;
+  readonly x: number;
+  readonly y: number;
+  readonly text: string;
+  readonly size: number;
+  readonly weight: boolean;
+  readonly w: number;
+  readonly h: number;
+  readonly dataPath: string | null;
+  /**
+   * The identity of the block this came from, which is what a transition pairs
+   * on. `key` stays the structural path, because hit-testing, selection and the
+   * substitution lane all read a position back out of it.
+   */
+  readonly identity: string;
+}
+
+type NewPrimitive = Partial<Primitive> &
+  Pick<Primitive, "kind" | "key">;
+
+function makePrimitive(fields: NewPrimitive): Primitive {
+  return {
+    opacity: 1,
+    path: "",
+    tx: 0,
+    ty: 0,
+    fill: "",
+    stroke: "",
+    strokeWidth: 1,
+    x: 0,
+    y: 0,
+    text: "",
+    size: 0,
+    weight: false,
+    w: 0,
+    h: 0,
+    dataPath: null,
+    identity: "",
+    ...fields,
+  };
+}
+
+/** One of the two palettes, by name. */
+export function settings(palette = "site"): BlockSettings {
+  if (palette === "site") return SITE_SETTINGS;
+  if (palette === "teal") return TEAL_SETTINGS;
+  throw new RangeError(`palette must be 'site' or 'teal', got '${palette}'`);
+}
+
+function glyphColor(atom: Atom, isHead: boolean, s: BlockSettings): string {
+  const role = atomRole(atom);
+  if (role === "number") return s.literalColor;
+  if (role === "string") return s.stringColor;
+  if (role === "operator" || role === "control") return s.operatorColor;
+  if (role === "parallel") return "#39c5cf";
+  if (role === "join") return "#39c5cf";
+  if (role === "async") return s.atColor;
+  if (role === "spaceref") return s.spacerefColor;
+  if (role === "at") return s.atColor;
+  return isHead ? s.formColor : s.identifierColor;
+}
+
+function blockColors(depth: number, s: BlockSettings): readonly [string, string] {
+  return [depth % 2 === 0 ? s.backgroundBlockColor : s.bkgColor, s.outlineBlockColor];
+}
+
+/** How many items stay on the head line, how far the body indents, and whether
+ *  the first row's outer corner stays convex. Null when the form never stacks. */
+function classify(
+  head: string,
+  unit: number,
+): readonly [number, number, boolean] | null {
+  if (IF_LIKE.has(head)) return [2, unit, false];
+  if (LAMBDA_LIKE.has(head)) return [2, unit, true];
+  if (COND_LIKE.has(head)) return [1, unit, false];
+  return null;
+}
+
+/** Lay boxes out in a row, one unit apart; the right extent and the row height. */
+function layoutRow(
+  boxes: readonly BlockBox[],
+  start: number,
+  unit: number,
+): readonly [number, number] {
+  let x = start;
+  let height = 0;
+  let right = start;
+  for (const box of boxes) {
+    box.x = x;
+    box.y = 0;
+    right = x + box.w;
+    height = Math.max(height, box.h);
+    x = right + unit;
+  }
+  return [right, height];
+}
+
+/**
+ * One atom that needs no child built first, or null if it has children.
+ *
+ * Split out of `build` so the walk over a term can carry its own stack: a term
+ * is as deep as a program makes it.
+ */
+function alone(
+  atom: Atom,
+  depth: number,
+  path: readonly (number | string)[],
+  isHead: boolean,
+  s: BlockSettings,
+  contained = false,
+): BlockBox | null {
+  const unit = s.unitWidth;
+  if (atom instanceof Var) {
+    // Cut to the same limit as a graph node, so a block is never wider than its
+    // text can be read at and the two views agree on what they show.
+    const text = shorten(atomText(atom));
+    return makeBox({
+      kind: "hole",
+      path,
+      w: textUnits(text) * unit + unit,
+      h: s.unitHeight,
+      depth,
+      text,
+    });
+  }
+  if (!(atom instanceof Expression)) {
+    const source = atomText(atom);
+    const text = shorten(displayGlyph(source));
+    // A value standing where a term stood keeps that term's container, so it is
+    // drawn with the room a container needs rather than flush.
+    const [fill, outline] = contained ? blockColors(depth, s) : ["", ""];
+    return makeBox({
+      kind: "atom",
+      path,
+      w: textUnits(text) * unit + (contained ? unit : 0),
+      h: s.unitHeight,
+      depth,
+      text,
+      color: glyphColor(atom, isHead, s),
+      role: atomRole(atom),
+      fill,
+      outline,
+      contained,
+    });
+  }
+  if (atom.items.length > 0) return null;
+  const [fill, outline] = blockColors(depth, s);
+  const width = 3 * unit;
+  return makeBox({
+    kind: "expr",
+    path,
+    w: width,
+    h: s.unitHeight,
+    depth,
+    fill,
+    outline,
+    rightProfile: [{ x: width, h: s.unitHeight }],
+    leftProfile: [{ x: 0, h: s.unitHeight }],
+  });
+}
+
+/** One expression, laid out once every child under it is built. */
+function assembled(
+  atom: Expression,
+  depth: number,
+  path: readonly (number | string)[],
+  children: BlockBox[],
+  s: BlockSettings,
+): BlockBox {
+  const unit = s.unitWidth;
+  const items = atom.items;
+  const [fill, outline] = blockColors(depth, s);
+  const headed = items.length >= 2 && heads(items[0] as Atom);
+  let totalWidth = 0;
+  for (const child of children) totalWidth += child.w;
+  const totalChars = totalWidth / unit;
+  const classification =
+    headed && children.length >= 2 ? classify(atomText(items[0] as Atom), unit) : null;
+  const stacks =
+    classification !== null &&
+    totalChars >= s.cutoff &&
+    children.length > classification[0];
+  if (!stacks) {
+    const [right, height] = layoutRow(children, unit, unit);
+    const last = children[children.length - 1] as BlockBox;
+    const width = right + (last.kind !== "expr" ? unit : 0);
+    return makeBox({
+      kind: "expr",
+      path,
+      w: width,
+      h: height,
+      depth,
+      fill,
+      outline,
+      children,
+      rightProfile: [{ x: width, h: height }],
+      leftProfile: [{ x: 0, h: height }],
+    });
+  }
+  const [headerItems, indent, headerException] = classification as readonly [
+    number,
+    number,
+    boolean,
+  ];
+  const header = children.slice(0, headerItems);
+  const body = children.slice(headerItems);
+  const [right, height] = layoutRow(header, unit, unit);
+  const lastHeader = header[header.length - 1] as BlockBox;
+  const rightProfile: ProfileRow[] = [
+    { x: right + (lastHeader.kind !== "expr" ? unit : 0), h: height },
+  ];
+  const leftProfile: ProfileRow[] = [{ x: 0, h: height }];
+  let cursor = height;
+  for (const child of body) {
+    child.x = indent;
+    child.y = cursor;
+    cursor += child.h;
+    rightProfile.push({
+      x: indent + child.w + (child.kind !== "expr" ? unit : 0),
+      h: child.h,
+    });
+    leftProfile.push({ x: 0, h: child.h });
+  }
+  let width = -Infinity;
+  for (const row of rightProfile) width = Math.max(width, row.x);
+  return makeBox({
+    kind: "expr",
+    path,
+    w: width,
+    h: cursor,
+    depth,
+    orient: "v",
+    fill,
+    outline,
+    headerException,
+    children,
+    rightProfile,
+    leftProfile,
+  });
+}
+
+/**
+ * What a node IS, for two turns to be compared by.
+ *
+ * The same pair the graph lane aligns on: what it says and what kind of thing
+ * it is, so the symbol `"42"` and the number 42 are not read as one node
+ * surviving into the other.
+ */
+function markOf(atom: Atom): readonly [string, string] {
+  if (atom instanceof Var) return [atomText(atom), "hole"];
+  if (atom instanceof Expression) return ["", "expr"];
+  return [atomText(atom), "atom"];
+}
+
+/** One turn as (cell, atom) pairs, which is what a turn is on screen. */
+export type Turn = readonly (readonly [string, Atom])[];
+
+/**
+ * One turn's forms as the tree `pair` compares two of, and where each of its
+ * nodes sits.
+ *
+ * Keyed by structural path, which is what names a node WITHIN one turn. The
+ * identity that survives BETWEEN turns is what `identities` builds by aligning
+ * consecutive trees; this is only the input to that. The paths come back with
+ * it because a key is not parsed to recover one: reading a position back out of
+ * a name is what `structuralPath` does for the renderer, and it does not answer
+ * for this spelling.
+ *
+ * Depth as DATA, because a term is as deep as a program makes it.
+ */
+export function termTree(
+  turn: Turn,
+): readonly [Tree, Map<string, readonly (number | string)[]>] {
+  const marks = new Map<string, readonly [string, string]>();
+  const children = new Map<string, readonly string[]>();
+  const roots: string[] = [];
+  const paths = new Map<string, readonly (number | string)[]>();
+  for (const [cell, atom] of turn) {
+    roots.push(pathKey([cell]));
+    const stack: [readonly (number | string)[], Atom][] = [[[cell], atom]];
+    while (stack.length > 0) {
+      const [path, node] = stack.pop() as [readonly (number | string)[], Atom];
+      const key = pathKey(path);
+      const items = node instanceof Expression ? node.items : [];
+      marks.set(key, markOf(node));
+      paths.set(key, path);
+      children.set(
+        key,
+        items.map((_item, index) => pathKey([...path, index])),
+      );
+      for (let index = 0; index < items.length; index += 1) {
+        stack.push([[...path, index], items[index] as Atom]);
+      }
+    }
+  }
+  return [{ marks, children, roots }, paths];
+}
+
+/** Name the position a block sits in: whose child it is, and which one. */
+export function slotKey(parent: string, index: number | string): string {
+  return `${parent} ${index}`;
+}
+
+/**
+ * Name every block by something that survives a rewrite, and say which of those
+ * names ever stood for a term.
+ *
+ * A block was named by its POSITION. Removing a wrapper renumbers everything
+ * under it, so `(if False A (if (== 2 0) B finish))` selecting its else arm made
+ * every block of the surviving arm a different block, and the transition
+ * cross-faded a subtree that nothing had touched. Two turns are aligned by the
+ * same reader the graph lane uses, so the two lanes cannot disagree about what
+ * survived a step.
+ *
+ * The second answer is which SLOTS keep a container on each turn, which is what
+ * holds a silhouette across a change. A slot is where a term sits rather than
+ * what sits there, because the container belongs to the position: `(if (== 2 0)
+ * ...)` becoming `(if (False) ...)` keeps the outline that said where the
+ * condition was, and it is the same slot although `False` is a different node
+ * from `(== 2 0)`. Per TURN, and only the turn after the slot held a term: once
+ * the value has settled a bare value needs no box, and leaving one there drew a
+ * ring behind every number a program had ever computed.
+ */
+export function identities(
+  turns: readonly Turn[],
+): readonly [Map<string, string>[], ReadonlySet<string>[]] {
+  const walked = turns.map((turn) => termTree(turn));
+  const trees = walked.map(([tree]) => tree);
+  const assigned: Map<string, string>[] = [];
+  /** Per turn, the slots that held a term ON it. */
+  const holding: Set<string>[] = [];
+  let carried = new Map<string, string>();
+  let minted = 0;
+  for (let index = 0; index < trees.length; index += 1) {
+    const tree = trees[index] as Tree;
+    const { marks, roots } = tree;
+    let names: Map<string, string>;
+    if (index === 0) {
+      names = new Map([...marks.keys()].map((key) => [key, key]));
+    } else {
+      const before = trees[index - 1] as Tree;
+      // Numbered once for this pair of turns, not once per form.
+      const numbers = numbering(before, tree);
+      const found = new Map<string, string>();
+      // A call becoming the body of the equation it matched. The instance is
+      // drawn as `(= <call> <body>)` with its head IDENTICAL to the call,
+      // directly under it, so what replaces the call is the instance's child at
+      // index 2 and nothing has to be guessed. Pairing them lets the body RISE
+      // into the call's place, which is what a substitution is. This is the one
+      // pairing allowed across cells, and it is allowed because the two cells
+      // are one match.
+      //
+      // Only where ONE cell leaves under that base: a hyperpose fans one call
+      // into several branch cells and they all collect on the same turn, so the
+      // base has no single body to have become.
+      const here = new Set((turns[index] as Turn).map(([cell]) => cell));
+      const candidates = new Map<string, string[]>();
+      for (const [cell] of turns[index - 1] as Turn) {
+        if (here.has(cell) || !cell.includes("~")) continue;
+        const body = pathKey([cell, 2]);
+        if (!before.marks.has(body)) continue;
+        const base = pathKey([cell.split("~")[0] as string]);
+        const found_ = candidates.get(base);
+        if (found_ === undefined) candidates.set(base, [body]);
+        else found_.push(body);
+      }
+      const bodies = new Map<string, string>();
+      for (const [base, only] of candidates) {
+        if (only.length === 1) bodies.set(base, only[0] as string);
+      }
+      for (const root of roots) {
+        const emerged = new Map<string, string>();
+        const came = bodies.get(root);
+        if (came !== undefined) {
+          pair(before, tree, came, root, found, emerged, numbers);
+          continue;
+        }
+        // Otherwise only within one cell. Two forms are independent, and pairing
+        // across them lets one form's body claim another's identities.
+        if (!before.marks.has(root)) continue;
+        pair(before, tree, root, root, found, emerged, numbers);
+      }
+      // What the alignment claimed, first and for every node, so what is left
+      // cannot take a name one of them is owed.
+      names = new Map<string, string>();
+      const spokenFor = new Set<string>();
+      for (const key of marks.keys()) {
+        const cameFrom = found.get(key);
+        const inherited = cameFrom === undefined ? undefined : carried.get(cameFrom);
+        if (inherited !== undefined && !spokenFor.has(inherited)) {
+          spokenFor.add(inherited);
+          names.set(key, inherited);
+        }
+      }
+      // A node the alignment did not reach keeps its own position, which is what
+      // naming every block by its path used to do and is right wherever nothing
+      // was renumbered. Minting instead lost pairs that positional naming had:
+      // an arity change makes `pair` call a whole subtree new, and its unchanged
+      // arguments then cross-faded.
+      for (const key of marks.keys()) {
+        if (names.has(key)) continue;
+        let free = key;
+        while (spokenFor.has(free)) {
+          minted += 1;
+          free = `b${minted}`;
+        }
+        spokenFor.add(free);
+        names.set(key, free);
+      }
+    }
+    assigned.push(names);
+    carried = names;
+    const paths = (walked[index] as readonly [Tree, Map<string, readonly (number | string)[]>])[1];
+    const mine = new Set<string>();
+    for (const [key, mark] of marks) {
+      if (mark[1] !== "expr") continue;
+      const path = paths.get(key) as readonly (number | string)[];
+      mine.add(
+        path.length <= 1
+          ? String(path[0])
+          : slotKey(
+              names.get(pathKey(path.slice(0, -1))) as string,
+              path[path.length - 1] as number | string,
+            ),
+      );
+    }
+    holding.push(mine);
+  }
+  // A slot keeps its container on the turn after it held a term, so the outline
+  // is there through the change and gone once the value has settled.
+  const kept: ReadonlySet<string>[] = [new Set<string>()];
+  for (let index = 0; index < holding.length - 1; index += 1) {
+    kept.push(holding[index] as Set<string>);
+  }
+  return [assigned, kept];
+}
+
+/**
+ * One atom as a block, and everything under it, depth as DATA.
+ *
+ * Post-order over an explicit stack: `alone` answers the atoms that need nothing
+ * built first, and `assembled` lays an expression out once its children are in
+ * hand.
+ */
+export function build(
+  atom: Atom,
+  depth: number,
+  path: readonly (number | string)[],
+  isHead: boolean,
+  s: BlockSettings,
+  names: ReadonlyMap<string, string> | null = null,
+  held: ReadonlySet<string> = new Set<string>(),
+): BlockBox {
+  const built = new Map<string, BlockBox>();
+  const named = (where: readonly (number | string)[]): string => {
+    const key = pathKey(where);
+    return names === null ? key : (names.get(key) ?? key);
+  };
+  /** The position this block sits in, which is what a container belongs to. A
+   *  form's own position is its cell. */
+  const slot = (where: readonly (number | string)[]): string => {
+    if (where.length === 0) return "";
+    if (where.length === 1) return String(where[0]);
+    return slotKey(named(where.slice(0, -1)), where[where.length - 1] as number | string);
+  };
+  /** atom, depth, path, whether it heads its parent, children already pushed */
+  const stack: [Atom, number, readonly (number | string)[], boolean, boolean][] = [
+    [atom, depth, path, isHead, false],
+  ];
+  while (stack.length > 0) {
+    const [current, at, where, heading, expanded] = stack.pop() as [
+      Atom,
+      number,
+      readonly (number | string)[],
+      boolean,
+      boolean,
+    ];
+    if (!expanded) {
+      const leaf = alone(current, at, where, heading, s, held.has(slot(where)));
+      if (leaf !== null) {
+        leaf.identity = named(where);
+        built.set(pathKey(where), leaf);
+        continue;
+      }
+      const items = (current as Expression).items;
+      const headed = items.length >= 2 && heads(items[0] as Atom);
+      stack.push([current, at, where, heading, true]);
+      for (let index = items.length - 1; index >= 0; index -= 1) {
+        const childHeads = headed && index === 0;
+        stack.push([
+          items[index] as Atom,
+          childHeads ? at : at + 1,
+          [...where, index],
+          childHeads,
+          false,
+        ]);
+      }
+      continue;
+    }
+    const items = (current as Expression).items;
+    const made = assembled(
+      current as Expression,
+      at,
+      where,
+      items.map((_item, index) => built.get(pathKey([...where, index])) as BlockBox),
+      s,
+    );
+    made.identity = named(where);
+    built.set(pathKey(where), made);
+  }
+  return built.get(pathKey(path)) as BlockBox;
+}
+
+/**
+ * Shift a whole box tree into place, depth as DATA.
+ *
+ * A term is as deep as a program makes it, and recursing per level loses the
+ * drawing on one that is deeper than the host's stack.
+ */
+export function place(box: BlockBox, originX: number, originY: number): void {
+  const pending: [BlockBox, number, number][] = [[box, originX, originY]];
+  while (pending.length > 0) {
+    const [current, atX, atY] = pending.pop() as [BlockBox, number, number];
+    current.x += atX;
+    current.y += atY;
+    if (current.kind === "expr") {
+      for (const child of current.children) pending.push([child, current.x, current.y]);
+    }
+  }
+}
+
+/**
+ * Lay a program out top to bottom, one block per form.
+ *
+ * `keys` names each form with something that survives the turn: the program slot
+ * the animation already uses. Without it a form is named by its POSITION, and a
+ * position is not an identity, so a program whose stored data comes and goes
+ * renumbers everything below it and a block that did not change is seen as a
+ * different block and crosses over to itself.
+ */
+export function placeProgram(
+  atoms: readonly Atom[],
+  s: BlockSettings = SITE_SETTINGS,
+  keys: readonly string[] | null = null,
+): BlockBox[] {
+  const boxes: BlockBox[] = [];
+  let cursor = 0;
+  if (keys !== null && keys.length !== atoms.length) {
+    // Falling back to positions here would put the identity defect back
+    // silently, on exactly the frames whose slots went missing.
+    throw new RangeError(
+      `placeProgram was given ${keys.length} keys for ${atoms.length} forms`,
+    );
+  }
+  for (let index = 0; index < atoms.length; index += 1) {
+    const box = build(
+      atoms[index] as Atom,
+      0,
+      [keys === null ? index : (keys[index] as string)],
+      false,
+      s,
+    );
+    place(box, 0, cursor);
+    boxes.push(box);
+    cursor += box.h + s.unitHeight;
+  }
+  return boxes;
+}
+
+/** One turn's blocks, and the boxes drawn round them. */
+export interface StagedFrame {
+  /** The top-level blocks on screen this turn, positioned and scaled. */
+  readonly boxes: BlockBox[];
+  /** The cell each of `boxes` is, in the same order. */
+  readonly cells: readonly string[];
+  /** Space and hyperpose rectangles, in the shape a renderer draws. */
+  readonly regions: RegionBox[];
+}
+
+/** A whole run's blocks, laid out once. */
+export interface Staging {
+  readonly frames: StagedFrame[];
+  /**
+   * The stage every frame is drawn on: x, y, width, height. Held for the whole
+   * run, so the picture neither swells nor shrinks as calls come and go, and the
+   * SAME stage the graph lane uses, so the furniture drawn on it stays the size
+   * it was designed at in both lanes.
+   */
+  readonly stage: readonly [number, number, number, number];
+  /** How far the drawing was scaled to fit that stage. */
+  readonly scale: number;
+}
+
+/**
+ * Offsets down a line of items, and the length the line takes.
+ *
+ * One function for both the measuring pass and the placing pass, because the two
+ * have to agree exactly: a sizing rule and a placing rule written apart drift by
+ * one gap and the last item hangs out of its box.
+ */
+function along(sizes: readonly number[], gap: number): readonly [number[], number] {
+  const offsets: number[] = [];
+  let cursor = 0;
+  for (const size of sizes) {
+    offsets.push(cursor);
+    cursor += size + gap;
+  }
+  return [offsets, Math.max(0, cursor - gap)];
+}
+
+/** The largest of a list, or `least` when it is empty. */
+function largest(values: readonly number[], least = 0): number {
+  let best = least;
+  for (const value of values) best = Math.max(best, value);
+  return best;
+}
+
+/**
+ * Flow items down columns, using as many columns as the shape wants.
+ *
+ * One column of forty forms is a strip forty rows tall, and fitting that to a
+ * canvas leaves the type too small to read. Newspapers, and CSS multi-column
+ * layout after them, answer this by flowing the same ordered content into as
+ * many columns as the space wants and filling each to a target height: reading
+ * order is preserved, down a column then on to the next, and the block of text
+ * comes out the shape of the page.
+ *
+ * The column count is chosen for the ASPECT the result comes out at, so the
+ * drawing matches the canvas it is drawn on rather than a fixed number of
+ * columns that is wrong for most programs.
+ */
+function flow(
+  items: readonly (readonly [number, number])[],
+  gap: number,
+  aspect: number,
+): readonly [[number, number][], number, number] {
+  if (items.length === 0) return [[], 0, 0];
+  let bestPenalty = Infinity;
+  let bestCount = 1;
+  let seen = false;
+  for (let count = 1; count <= items.length; count += 1) {
+    const [, width, height] = intoColumns(items, gap, count);
+    const penalty = height !== 0 ? Math.abs(Math.log(width / height / aspect)) : 0;
+    if (!seen || penalty < bestPenalty - 1e-9) {
+      seen = true;
+      bestPenalty = penalty;
+      bestCount = count;
+    }
+  }
+  return intoColumns(items, gap, bestCount);
+}
+
+/** Fill `count` columns in order, each to its share of the total height. */
+function intoColumns(
+  items: readonly (readonly [number, number])[],
+  gap: number,
+  count: number,
+): readonly [[number, number][], number, number] {
+  let total = gap * Math.max(0, items.length - 1);
+  for (const [, height] of items) total += height;
+  const target = total / count;
+  const spots: [number, number][] = [];
+  let column = 0;
+  let x = 0;
+  let y = 0;
+  let tallest = 0;
+  let widest = 0;
+  for (const [width, height] of items) {
+    if (y > 0 && y + height > target && column < count - 1) {
+      column += 1;
+      x += widest + gap;
+      widest = 0;
+      y = 0;
+    }
+    spots.push([x, y]);
+    widest = Math.max(widest, width);
+    y += height + gap;
+    tallest = Math.max(tallest, y - gap);
+  }
+  return [spots, x + widest, tallest];
+}
+
+/**
+ * The order forms are stacked in: the program's own order.
+ *
+ * A file is read top to bottom, and its stored atoms are the space its calls run
+ * in, so they come first and the calls follow in source order. `h<n>` is a call
+ * at source position n; everything else is a stored atom, ordered by when the
+ * run first showed it, which is the space's own order.
+ */
+function slotOrder(
+  cell: string,
+  firstSeen: ReadonlyMap<string, number>,
+): readonly [number, number, string] {
+  const at = cell.indexOf("~");
+  const slot = at < 0 ? cell : cell.slice(0, at);
+  const branch = at < 0 ? "" : cell.slice(at + 1);
+  if (slot.startsWith("h") && /^[0-9]+$/.test(slot.slice(1))) {
+    return [1, Number(slot.slice(1)), branch];
+  }
+  return [0, firstSeen.get(cell) ?? 0, cell];
+}
+
+function compareSlots(
+  left: readonly [number, number, string],
+  right: readonly [number, number, string],
+): number {
+  if (left[0] !== right[0]) return left[0] - right[0];
+  if (left[1] !== right[1]) return left[1] - right[1];
+  return compareText(left[2], right[2]);
+}
+
+/** How a whole run is staged. */
+export interface StageOptions {
+  readonly width?: number;
+  readonly height?: number;
+  readonly minScale?: number;
+  readonly maxGrowth?: number;
+  readonly settings?: BlockSettings;
+}
+
+interface Packed {
+  readonly slots: readonly (readonly [string | null, Region | null])[];
+  readonly offsets: readonly (readonly [number, number])[];
+  readonly across: number;
+  readonly down: number;
+}
+
+/** Everything under `roots`, every descendant before its own parent. */
+function deepestFirst(roots: readonly Region[]): Region[] {
+  const flat: Region[] = [];
+  for (const root of roots) for (const region of root.walk()) flat.push(region);
+  flat.reverse();
+  return flat;
+}
+
+/**
+ * Lay a whole run's blocks out ONCE, inside the boxes they belong to.
+ *
+ * Three things follow from doing it once rather than per turn, and all three are
+ * things a per-turn stacker gets wrong.
+ *
+ * A form keeps its place: every cell the run will ever show is given a row up
+ * front, at the largest that cell ever gets, so a form that was not touched does
+ * not move when one appears above it or a neighbour grows. This is the rule a
+ * side-by-side diff uses for exactly the same reason: pad the side that has
+ * nothing, so the lines that did not change stay level.
+ *
+ * A form keeps its SIZE: one scale is decided from the whole run, so the drawing
+ * does not swell and shrink as calls come and go.
+ *
+ * A space is a box, and a hyperpose is a box inside it. The boxes are
+ * content-sized, in Fructure's idiom: a container is what it holds plus its
+ * padding, rather than a share of the stage.
+ *
+ * `turns` is what is on screen each turn. `places` says which box each cell is
+ * in, and `regions` is the tree of those boxes; both come from the animation's
+ * region pass so that the two lanes cannot disagree about them.
+ */
+export function stageProgram(
+  turns: readonly Turn[],
+  places: readonly ReadonlyMap<string, string>[],
+  regions: readonly Region[],
+  options: StageOptions = {},
+): Staging {
+  const width = options.width ?? STAGE_WIDTH;
+  const height = options.height ?? STAGE_HEIGHT;
+  const s = options.settings ?? SITE_SETTINGS;
+  if (turns.length !== places.length) {
+    throw new RangeError(
+      `stageProgram was given ${turns.length} turns and ${places.length} placements`,
+    );
+  }
+  for (let index = 0; index < turns.length; index += 1) {
+    const mapping = places[index] as ReadonlyMap<string, string>;
+    // Every form on screen has to be in a box. A form whose placement went
+    // missing would otherwise be found by `spots` further down, and a bare
+    // lookup failure names the cell without saying what is wrong with it.
+    const homeless = (turns[index] as Turn)
+      .filter(([cell]) => !mapping.has(cell))
+      .map(([cell]) => `'${cell}'`);
+    if (homeless.length > 0) {
+      throw new RangeError(
+        `turn ${index} shows [${homeless.join(", ")}] with no region to draw them in`,
+      );
+    }
+  }
+
+  // What survives each step, decided once for the whole run and used by both
+  // passes below, so the size a cell reserves is the size the cell is drawn at:
+  // a slot that keeps a container is wider than the bare value in it, and
+  // measuring without that reserved a row the drawing then overran.
+  const [names, held] = identities(turns);
+
+  // Every cell at the largest it ever gets, per axis. Per axis rather than by
+  // area, because a row has to hold the widest AND the tallest the cell ever is.
+  const reserved = new Map<string, [number, number]>();
+  const firstSeen = new Map<string, number>();
+  for (let index = 0; index < turns.length; index += 1) {
+    for (const [cell, atom] of turns[index] as Turn) {
+      if (!firstSeen.has(cell)) firstSeen.set(cell, firstSeen.size);
+      const box = build(
+        atom,
+        0,
+        [cell],
+        false,
+        s,
+        names[index] as Map<string, string>,
+        held[index] as ReadonlySet<string>,
+      );
+      const was = reserved.get(cell);
+      reserved.set(
+        cell,
+        was === undefined ? [box.w, box.h] : [Math.max(was[0], box.w), Math.max(was[1], box.h)],
+      );
+    }
+  }
+
+  const known = new Map<string, Region>();
+  for (const root of regions) for (const region of root.walk()) known.set(region.key, region);
+  const members = new Map<string, string[]>();
+  for (const key of known.keys()) members.set(key, []);
+  // Driven by what is SHOWN rather than by the placement table, so a placement
+  // naming a cell no turn ever draws reserves no room and is not looked for
+  // among the measured forms.
+  for (let index = 0; index < turns.length; index += 1) {
+    const mapping = places[index] as ReadonlyMap<string, string>;
+    for (const [cell] of turns[index] as Turn) {
+      const region = mapping.get(cell) as string;
+      const cells = members.get(region);
+      if (cells === undefined) {
+        throw new RangeError(
+          `cell '${cell}' names region '${region}', which is not declared`,
+        );
+      }
+      if (!cells.includes(cell)) cells.push(cell);
+    }
+  }
+  for (const cells of members.values()) {
+    const keyed = new Map(cells.map((cell) => [cell, slotOrder(cell, firstSeen)]));
+    cells.sort((left, right) =>
+      compareSlots(
+        keyed.get(left) as readonly [number, number, string],
+        keyed.get(right) as readonly [number, number, string],
+      ),
+    );
+  }
+
+  const packed = new Map<string, Packed>();
+  /** The sizes one slot has to hold: a form, a box inside it, or both. */
+  const room = (
+    cell: string | null,
+    child: Region | null,
+  ): readonly (readonly [number, number])[] => {
+    const sizes: (readonly [number, number])[] = [];
+    if (cell !== null) {
+      const size = reserved.get(cell);
+      if (size === undefined) {
+        throw new RangeError(`cell '${cell}' was placed but never measured`);
+      }
+      sizes.push(size);
+    }
+    if (child !== null) {
+      const inner = packed.get(child.key) as Packed;
+      sizes.push([inner.across, inner.down]);
+    }
+    return sizes.length > 0 ? sizes : [[0, 0]];
+  };
+
+  // What each box holds, where each of them goes, and how big it is. A call and
+  // the branches it becomes SHARE one slot: they are the same thing at two
+  // moments, so giving the call a row and its fan another reserves the same
+  // content twice and the fan then opens somewhere the call never was. One pass
+  // answers both "how big" and "where", because a sizing rule and a placing rule
+  // written apart drift and the last item hangs out.
+  for (const region of deepestFirst(regions)) {
+    const byCall = new Map<string, Region>();
+    for (const child of region.children) {
+      const at = child.key.indexOf(":");
+      byCall.set(at < 0 ? "" : child.key.slice(at + 1), child);
+    }
+    const mine = members.get(region.key) as string[];
+    const taken = new Set<string>();
+    for (const cell of mine) {
+      const child = byCall.get(cell);
+      if (child !== undefined) taken.add(child.key);
+    }
+    const slots: (readonly [string | null, Region | null])[] = mine.map((cell) => [
+      cell,
+      byCall.get(cell) ?? null,
+    ]);
+    for (const child of region.children) {
+      if (!taken.has(child.key)) slots.push([null, child]);
+    }
+    const items: (readonly [number, number])[] = slots.map(([cell, child]) => {
+      const sizes = room(cell, child);
+      return [largest(sizes.map(([w]) => w)), largest(sizes.map(([, h]) => h))];
+    });
+    let offsets: (readonly [number, number])[];
+    let contentWidth: number;
+    let contentHeight: number;
+    if (region.split) {
+      // Branches run AT THE SAME TIME, so they are laid side by side in one row.
+      // A column would say they took turns, which is the one thing about a
+      // hyperpose a drawing has to get right.
+      const [places_, taken_] = along(
+        items.map(([w]) => w),
+        FORM_GAP,
+      );
+      offsets = places_.map((offset) => [offset, 0]);
+      contentWidth = taken_;
+      contentHeight = largest(items.map(([, h]) => h));
+    } else {
+      const [spread, across, down] = flow(items, FORM_GAP, STAGE_ASPECT);
+      offsets = spread;
+      contentWidth = across;
+      contentHeight = down;
+    }
+    packed.set(region.key, {
+      slots,
+      offsets,
+      across: Math.max(REGION_MIN, contentWidth + 2 * REGION_PAD),
+      down: Math.max(REGION_MIN, contentHeight + 2 * REGION_PAD + REGION_LABEL),
+    });
+  }
+
+  const live = regions.filter((root) =>
+    [...root.walk()].some((region) => (members.get(region.key) as string[]).length > 0),
+  );
+  if (live.length === 0) {
+    return {
+      frames: turns.map(() => ({ boxes: [], cells: [], regions: [] })),
+      stage: [0, 0, width, height],
+      scale: 1,
+    };
+  }
+
+  const spots = new Map<string, [number, number]>();
+  const rects = new Map<string, Bounds>();
+  // Spaces are peers, so they flow the same way their contents do rather than
+  // being forced into one line: three spaces side by side on a wide canvas is
+  // three narrow strips.
+  const [columns, stageWidth, stageHeight] = flow(
+    live.map((root) => {
+      const only = packed.get(root.key) as Packed;
+      return [only.across, only.down] as const;
+    }),
+    FORM_GAP,
+    STAGE_ASPECT,
+  );
+  const pending: [Region, number, number][] = [];
+  for (let index = live.length - 1; index >= 0; index -= 1) {
+    const [x, y] = columns[index] as [number, number];
+    pending.push([live[index] as Region, x, y]);
+  }
+  while (pending.length > 0) {
+    const [region, x, y] = pending.pop() as [Region, number, number];
+    const only = packed.get(region.key) as Packed;
+    rects.set(region.key, [x, y, x + only.across, y + only.down]);
+    const left = x + REGION_PAD;
+    const top = y + REGION_PAD + REGION_LABEL;
+    for (let index = 0; index < only.slots.length; index += 1) {
+      const [cell, child] = only.slots[index] as readonly [string | null, Region | null];
+      const [dx, dy] = only.offsets[index] as readonly [number, number];
+      if (cell !== null) spots.set(cell, [left + dx, top + dy]);
+      if (child !== null) pending.push([child, left + dx, top + dy]);
+    }
+  }
+
+  // The drawing is fitted to the stage, and if that would draw it under the
+  // floor the STAGE grows instead, which is what every graph editor does at its
+  // minimum zoom: the view is a window onto a drawing that may be larger than
+  // it. One scale for the whole run and the whole picture, so nothing resizes
+  // between turns and the two lanes' type stays in step.
+  const floor = options.minScale ?? MIN_SCALE;
+  const fit = Math.min(width / stageWidth, height / stageHeight);
+  const growth = magnified(new Map([["blocks", fit]]), options.minScale, options.maxGrowth);
+  // Never blown up past `MAX_ZOOM`, so a program of two short forms does not
+  // fill the canvas with them; the graph lane caps a form the same way. The cap
+  // can never sit under the floor, or asking for large type would ask for a
+  // larger stage and then refuse to use it.
+  const scale = Math.min(fit * growth, Math.max(MAX_ZOOM, floor));
+  const stage: [number, number, number, number] = [0, 0, width * growth, height * growth];
+  const originX = (stage[2] - stageWidth * scale) / 2;
+  const originY = (stage[3] - stageHeight * scale) / 2;
+  const drawn = resized(s, scale);
+
+  const staged: StagedFrame[] = [];
+  for (let index = 0; index < turns.length; index += 1) {
+    const turn = turns[index] as Turn;
+    const mapping = places[index] as ReadonlyMap<string, string>;
+    const keyed = new Map(turn.map(([cell]) => [cell, slotOrder(cell, firstSeen)]));
+    const shown = [...turn].sort((left, right) =>
+      compareSlots(
+        keyed.get(left[0]) as readonly [number, number, string],
+        keyed.get(right[0]) as readonly [number, number, string],
+      ),
+    );
+    const boxes: BlockBox[] = [];
+    for (const [cell, atom] of shown) {
+      const box = build(
+        atom,
+        0,
+        [cell],
+        false,
+        drawn,
+        names[index] as Map<string, string>,
+        held[index] as ReadonlySet<string>,
+      );
+      atScale(box, scale);
+      const [spotX, spotY] = spots.get(cell) as [number, number];
+      place(box, originX + spotX * scale, originY + spotY * scale);
+      boxes.push(box);
+    }
+    // A box is drawn only in the turns something is inside it. A hyperpose box
+    // therefore appears when the call fans and goes when it collects, which is
+    // what the renderer fades in and out.
+    const here = new Set<string>();
+    for (const [cell] of turn) {
+      const key = mapping.get(cell);
+      if (key !== undefined) here.add(key);
+    }
+    const shows = [...rects.keys()]
+      .sort(compareText)
+      .filter(
+        (key) =>
+          here.has(key) ||
+          [...(known.get(key) as Region).walk()].some((inner) => here.has(inner.key)),
+      );
+    // Every box drawn round what it HOLDS this turn, innermost first so a box
+    // that holds another holds it at the size it ended up rather than at the
+    // room it was allocated. The whole run is laid out once, so most turns use
+    // only part of the room, and a box drawn at its allocation is mostly empty.
+    // In DESIGN units, because `regionBox` insets a region's border by a fixed
+    // padding and `scaledBox` scales the result.
+    const rooms = new Map<string, Bounds>(shows.map((key) => [key, rects.get(key) as Bounds]));
+    const inside = new Map<string, Bounds[]>(shows.map((key) => [key, []]));
+    for (let at = 0; at < shown.length; at += 1) {
+      const cell = (shown[at] as readonly [string, Atom])[0];
+      const box = boxes[at] as BlockBox;
+      const key = mapping.get(cell);
+      const into = key === undefined ? undefined : inside.get(key);
+      if (into !== undefined) {
+        into.push([
+          (box.x - originX) / scale,
+          (box.y - originY) / scale,
+          (box.x + box.w - originX) / scale,
+          (box.y + box.h - originY) / scale,
+        ]);
+      }
+    }
+    const area = (key: string): number => {
+      const rect = rooms.get(key) as Bounds;
+      return (rect[2] - rect[0]) * (rect[3] - rect[1]);
+    };
+    const sized = new Map(shows.map((key) => [key, area(key)]));
+    for (const key of [...shows].sort(
+      (left, right) => (sized.get(left) as number) - (sized.get(right) as number),
+    )) {
+      const holds: Bounds[] = [...(inside.get(key) as Bounds[])];
+      for (const inner of (known.get(key) as Region).walk()) {
+        if (inner.key === key) continue;
+        const room_ = rooms.get(inner.key);
+        if (room_ !== undefined) holds.push(room_);
+      }
+      rooms.set(key, hugged(rooms.get(key) as Bounds, holds, REGION_PAD, REGION_LABEL));
+    }
+    staged.push({
+      boxes,
+      cells: shown.map(([cell]) => cell),
+      regions: shows.map((key) => {
+        const region = known.get(key) as Region;
+        return scaledBox(
+          regionBox(key, rooms.get(key) as Bounds, region.label, region.style),
+          scale,
+          originX,
+          originY,
+        );
+      }),
+    });
+  }
+  return { frames: staged, stage, scale };
+}
+
+/**
+ * One region record, moved onto the stage the drawing is scaled to.
+ *
+ * The whole layout is solved in design units and scaled at the end, so a
+ * region's border has to be scaled with it. Handing `regionBox` a rect that was
+ * already scaled insets the border by a FIXED half padding while the contents
+ * are inset by the padding times the scale, so below scale 0.5 the border passes
+ * inside its own contents.
+ */
+function scaledBox(
+  record: RegionBox,
+  scale: number,
+  originX: number,
+  originY: number,
+): RegionBox {
+  return {
+    ...record,
+    x: originX + record.x * scale,
+    y: originY + record.y * scale,
+    width: record.width * scale,
+    height: record.height * scale,
+  };
+}
+
+/**
+ * The same settings at another size.
+ *
+ * Every length `build` uses comes from `unitWidth`, `unitHeight` or a profile
+ * made of them, and `cutoff` counts characters rather than units, so scaling
+ * these five fields scales the whole box tree exactly and decides every stacking
+ * question the same way.
+ */
+function resized(s: BlockSettings, scale: number): BlockSettings {
+  return {
+    ...s,
+    unitWidth: s.unitWidth * scale,
+    unitHeight: s.unitHeight * scale,
+    fontSize: s.fontSize * scale,
+    radius: s.radius * scale,
+    radiusAdj: s.radiusAdj * scale,
+  };
+}
+
+/** Record the scale a whole box tree was built at, depth as DATA. */
+function atScale(box: BlockBox, scale: number): void {
+  const pending: BlockBox[] = [box];
+  while (pending.length > 0) {
+    const current = pending.pop() as BlockBox;
+    current.scale = scale;
+    for (const child of current.children) pending.push(child);
+  }
+}
+
+/**
+ * Two decimals, rounded the way Python rounds, written the shortest way.
+ *
+ * Python's `round(x, 2)` rounds the EXACT binary value and breaks a tie to even.
+ * `toFixed(2)` reads the exact value too, which covers everything but a tie,
+ * where the language specifies the larger candidate. `Intl.NumberFormat` does
+ * not read the exact value at all: it rounds the shortest decimal that prints
+ * the double, so `halfEven` writes 9.865 as 9.86 where Python writes 9.87,
+ * because that double is 9.86500000000000021 and not a tie
+ * [measured 2026-09-05, 6 numbers across 5 blended paths].
+ *
+ * A tie at two decimals is exactly an odd multiple of an eighth: `odd/200` is a
+ * double only when 25 divides the numerator, which leaves `odd/8`. A block
+ * layout is all dyadic rationals and a blend halfway through a step lands on the
+ * midpoint, so these are constant rather than rare.
+ */
+function fmt(value: number): string {
+  if (!Number.isFinite(value)) {
+    throw new RangeError(`a block coordinate must be finite, got ${value}`);
+  }
+  let rounded: number;
+  if (Number.isInteger(value * 8) && !Number.isInteger(value * 4)) {
+    // Both candidates are whole hundredths, and the even one wins. Scaling by
+    // 200 is exact here, because the value is an eighth.
+    const below = (value * 200 - 1) / 2;
+    rounded = (below % 2 === 0 ? below : below + 1) / 100;
+  } else {
+    rounded = Number(value.toFixed(2));
+  }
+  // A whole number is written whole, through `BigInt` because `String` writes a
+  // large one in exponential where Python writes its digits, and because it
+  // turns a negative zero back into the plain `0`.
+  return Number.isInteger(rounded) ? BigInt(rounded).toString() : String(rounded);
+}
+
+/** Rotate and scale a vector, which is a complex multiply by e^(i deg). */
+function rotate(x: number, y: number, degrees: number): readonly [number, number] {
+  const angle = (degrees * Math.PI) / 180;
+  const cosine = Math.cos(angle);
+  const sine = Math.sin(angle);
+  return [x * cosine - y * sine, x * sine + y * cosine];
+}
+
+/**
+ * One vertex of a pulled-point polygon: the point, plus the incoming and
+ * outgoing pulls and angles in degrees.
+ */
+type PulledPoint = readonly [number, number, number, number, number, number];
+
+/**
+ * A closed loop of pulled points as one SVG path.
+ *
+ * Every corner is a cubic Bezier whose control points are found by rotating and
+ * scaling the edge vector, so a run of rows becomes one smooth outline that
+ * curves outward where a row juts out and inward where it tucks in.
+ */
+function pathOf(points: readonly PulledPoint[]): string {
+  if (points.length === 0) return "";
+  const first = points[0] as PulledPoint;
+  let result = `M ${fmt(first[2])} ${fmt(first[3])}`;
+  for (let index = 0; index < points.length; index += 1) {
+    const previous = points[index] as PulledPoint;
+    const current = points[(index + 1) % points.length] as PulledPoint;
+    const vectorX = current[2] - previous[2];
+    const vectorY = current[3] - previous[3];
+    const [firstX, firstY] = rotate(vectorX, vectorY, previous[5]);
+    const [secondX, secondY] = rotate(-vectorX, -vectorY, current[1]);
+    result +=
+      ` C ${fmt(previous[2] + previous[4] * firstX)}` +
+      ` ${fmt(previous[3] + previous[4] * firstY)}` +
+      ` ${fmt(current[2] + current[0] * secondX)}` +
+      ` ${fmt(current[3] + current[0] * secondY)}` +
+      ` ${fmt(current[2])} ${fmt(current[3])}`;
+  }
+  return `${result} Z`;
+}
+
+/** A rounded rectangle, its radius clamped so a narrow box stays a stadium. */
+export function roundedRectPath(
+  width: number,
+  height: number,
+  initialRadius: number,
+): string {
+  const radius =
+    width < 2 * initialRadius ? Math.floor(width / 2) : roundHalfEven(initialRadius);
+  const straightX = Math.max(0, width - 2 * radius);
+  const straightY = Math.max(0, height - 2 * radius);
+  return pathOf([
+    [PULL, 0, 0, radius, PULL, -45],
+    [PULL, 45, radius, 0, 0, 0],
+    [0, 0, radius + straightX, 0, PULL, -45],
+    [PULL, 45, 2 * radius + straightX, radius, 0, 0],
+    [0, 0, 2 * radius + straightX, radius + straightY, PULL, -45],
+    [PULL, 45, radius + straightX, 2 * radius + straightY, 0, 0],
+    [0, 0, radius, 2 * radius + straightY, PULL, -45],
+    [PULL, 45, 0, radius + straightY, PULL, 0],
+  ]);
+}
+
+/** `polarity` if the first is larger, 0 if they are equal, else its negation. */
+function sign3(first: number, second: number, polarity: number): number {
+  if (first > second) return polarity;
+  if (first === second) return 0;
+  return -polarity;
+}
+
+/**
+ * Tag each row with whether it is longer than the row before and after it, so a
+ * corner knows to curve out or in. `initial` seeds the comparison at both ends.
+ */
+function augment(
+  polarity: number,
+  initial: number,
+  rows: readonly ProfileRow[],
+): [number, number, number, number][] {
+  const result: [number, number, number, number][] = [];
+  let previous = initial;
+  for (const row of rows) {
+    result.push([row.x, row.h, sign3(row.x, previous, polarity), 0]);
+    previous = row.x;
+  }
+  let following = initial;
+  for (let index = result.length - 1; index >= 0; index -= 1) {
+    const row = result[index] as [number, number, number, number];
+    row[3] = sign3(row[0], following, polarity);
+    following = row[0];
+  }
+  return result;
+}
+
+/** The four pulled points of one profile row: its two corners, each split. */
+function fourPoints(
+  polarity: number,
+  rowNumber: number,
+  offset: number,
+  longerPrevious: number,
+  longerNext: number,
+  initialHeight: number,
+  finalHeight: number,
+  radius: number,
+): PulledPoint[] {
+  const y1 = 2 * rowNumber * radius + initialHeight;
+  const y2 = y1 + polarity * radius;
+  const y3 = 2 * rowNumber * radius + polarity * radius + finalHeight;
+  const y4 = 2 * rowNumber * radius + polarity * 2 * radius + finalHeight;
+  const x1 = offset - polarity * longerPrevious * radius;
+  const x4 = offset - polarity * longerNext * radius;
+  return [
+    [PULL, 0, x1, y1, PULL, longerPrevious * -45],
+    [PULL, longerPrevious * 45, offset, y2, PULL, 0],
+    [PULL, 0, offset, y3, PULL, longerNext * -45],
+    [PULL, longerNext * 45, x4, y4, PULL, 0],
+  ];
+}
+
+/**
+ * A backing that follows a stack of rows: the right profile top down, then the
+ * left profile bottom up, closing into one outline.
+ *
+ * Each row's height is reduced by two radii first, because the corners add them
+ * back, so a row is exactly as tall as its content plus its rounding.
+ */
+export function roundedBackingPath(box: BlockBox, radius: number): string {
+  const rightRows = box.rightProfile.map((row) => ({ x: row.x, h: row.h - 2 * radius }));
+  const leftRows = box.leftProfile.map((row) => ({ x: row.x, h: row.h - 2 * radius }));
+  const points: PulledPoint[] = [];
+  let rowNumber = 0;
+  let totalHeight = 0;
+  const augmented = augment(1, 0, rightRows);
+  const firstRow = augmented[0];
+  if (box.headerException && firstRow !== undefined) firstRow[3] = Math.abs(firstRow[3]);
+  for (const [width, rowHeight, previous, following] of augmented) {
+    points.push(
+      ...fourPoints(
+        1,
+        rowNumber,
+        width,
+        previous,
+        following,
+        totalHeight,
+        totalHeight + rowHeight,
+        radius,
+      ),
+    );
+    rowNumber += 1;
+    totalHeight += rowHeight;
+  }
+  for (const [width, rowHeight, previous, following] of augment(
+    -1,
+    Infinity,
+    [...leftRows].reverse(),
+  )) {
+    points.push(
+      ...fourPoints(
+        -1,
+        rowNumber,
+        width,
+        previous,
+        following,
+        totalHeight,
+        totalHeight - rowHeight,
+        radius,
+      ),
+    );
+    rowNumber -= 1;
+    totalHeight -= rowHeight;
+  }
+  return pathOf(points);
+}
+
+/** A whole path as one key: its components, joined and escaped. */
+export function pathKey(path: readonly (number | string)[]): string {
+  return `[${path.map((item) => escapedPart(item)).join(",")}]`;
+}
+
+/**
+ * One path component, safe to join with commas.
+ *
+ * The root component names a program slot, and a slot names a stored atom by its
+ * own text, so `s1:(f a, b)` holds the separator the path is joined with.
+ * Replacing the comma with a semicolon is not injective, because `(f a, b)` and
+ * `(f a; b)` would become one key and therefore one block. Percent-encoding is,
+ * and it is the encoding every reader of these keys already knows.
+ */
+function escapedPart(part: number | string): string {
+  return String(part).replaceAll("%", "%25").replaceAll(",", "%2C");
+}
+
+/** The inverse of `escapedPart`. */
+function unescapedPart(part: string): string {
+  return part.replaceAll("%2C", ",").replaceAll("%25", "%");
+}
+
+/**
+ * What this turn decided that a renderer building its own boxes cannot.
+ *
+ * Which block is which across a rewrite, and which slots keep a container, are
+ * both read from the whole run; a renderer holding one turn's terms can see
+ * neither. Only the DIFFERENCES travel: a block whose identity is its own path
+ * says nothing, which is every block of every turn that did not change shape.
+ */
+export function boxMarks(
+  boxes: readonly BlockBox[],
+): readonly [Map<string, string>, string[]] {
+  const names = new Map<string, string>();
+  const contained: string[] = [];
+  const stack: BlockBox[] = [...boxes];
+  while (stack.length > 0) {
+    const box = stack.pop() as BlockBox;
+    const key = pathKey(box.path);
+    if (box.identity !== "" && box.identity !== key) names.set(key, box.identity);
+    if (box.contained) contained.push(key);
+    for (const child of box.children) stack.push(child);
+  }
+  contained.sort(compareText);
+  return [names, contained];
+}
+
+/**
+ * Every block flattened into what a renderer draws, depth as DATA.
+ *
+ * Pre-order over an explicit stack, which is what every other walk in this file
+ * does and for the same reason: a term is as deep as a program makes it.
+ */
+export function boxesToPrimitives(
+  boxes: readonly BlockBox[],
+  s: BlockSettings = SITE_SETTINGS,
+): Primitive[] {
+  const primitives: Primitive[] = [];
+  const pending: BlockBox[] = [];
+  for (let index = boxes.length - 1; index >= 0; index -= 1) {
+    pending.push(boxes[index] as BlockBox);
+  }
+  while (pending.length > 0) {
+    const box = pending.pop() as BlockBox;
+    // WHERE it sits names the primitive, because hit-testing, selection and the
+    // substitution lane all read a structural path back out of that name. WHO it
+    // is rides alongside on `identity`, for the transition, which has to find the
+    // same block in the turn before even when a rewrite renumbered its path.
+    const where = pathKey(box.path);
+    const key = where;
+    const identity = box.identity === "" ? where : box.identity;
+    const radius = s.radius * box.scale;
+    const font = s.fontSize * box.scale;
+    if (box.kind === "expr") {
+      primitives.push(
+        makePrimitive({
+          kind: "path",
+          key: `b:${key}`,
+          path:
+            box.orient === "h"
+              ? roundedRectPath(box.w, box.h, radius)
+              : roundedBackingPath(box, radius),
+          tx: box.x,
+          ty: box.y,
+          fill: box.fill,
+          stroke: box.outline,
+          dataPath: where,
+          identity,
+        }),
+      );
+      if (box.children.length === 0) {
+        primitives.push(
+          makePrimitive({
+            kind: "text",
+            key: `t:${key}`,
+            x: box.x + box.w / 2,
+            y: box.y + box.h / 2,
+            text: "()",
+            fill: s.identifierColor,
+            size: font,
+            identity,
+          }),
+        );
+      }
+      for (let index = box.children.length - 1; index >= 0; index -= 1) {
+        pending.push(box.children[index] as BlockBox);
+      }
+      continue;
+    }
+    if (box.kind === "hole") {
+      const height = font + 6 * box.scale;
+      const y = box.y + (box.h - height) / 2;
+      primitives.push(
+        makePrimitive({
+          kind: "path",
+          key: `b:${key}`,
+          path: roundedRectPath(box.w, height, height / 2),
+          tx: box.x,
+          ty: y,
+          fill: s.holeFill,
+          stroke: "none",
+          dataPath: where,
+          identity,
+        }),
+        makePrimitive({
+          kind: "text",
+          key: `t:${key}`,
+          x: box.x + box.w / 2,
+          y: box.y + box.h / 2,
+          text: box.text,
+          fill: s.holeText,
+          size: font,
+          weight: true,
+          identity,
+        }),
+      );
+      continue;
+    }
+    if (box.contained) {
+      // The container the term that stood here had, kept so the slot does not
+      // lose its outline the moment it holds a value. Drawn before the hit rect
+      // and the glyph, so it backs them.
+      primitives.push(
+        makePrimitive({
+          kind: "path",
+          key: `b:${key}`,
+          path: roundedRectPath(box.w, box.h, radius),
+          tx: box.x,
+          ty: box.y,
+          fill: box.fill,
+          stroke: box.outline,
+          dataPath: where,
+          identity,
+        }),
+      );
+    }
+    primitives.push(
+      makePrimitive({
+        kind: "hit",
+        key: `r:${key}`,
+        x: box.x,
+        y: box.y,
+        w: box.w,
+        h: box.h,
+        dataPath: where,
+        identity,
+      }),
+      makePrimitive({
+        kind: "text",
+        key: `t:${key}`,
+        x: box.x + box.w / 2,
+        y: box.y + box.h / 2,
+        text: box.text,
+        fill: box.color,
+        size: font,
+        identity,
+      }),
+    );
+  }
+  return primitives;
+}
+
+/** x, y, width and height: where a drawing is, and how big. */
+export type ViewBox = readonly [number, number, number, number];
+
+/** Everything these boxes cover, with one line of padding round it. */
+export function bounds(
+  boxes: readonly BlockBox[],
+  s: BlockSettings = SITE_SETTINGS,
+): ViewBox {
+  if (boxes.length === 0) return [0, 0, 1, 1];
+  let minimumX = Infinity;
+  let minimumY = Infinity;
+  let maximumX = -Infinity;
+  let maximumY = -Infinity;
+  for (const box of boxes) {
+    minimumX = Math.min(minimumX, box.x);
+    minimumY = Math.min(minimumY, box.y);
+    maximumX = Math.max(maximumX, box.x + box.w);
+    maximumY = Math.max(maximumY, box.y + box.h);
+  }
+  const padding = s.unitHeight;
+  return [
+    minimumX - padding,
+    minimumY - padding,
+    maximumX - minimumX + 2 * padding,
+    maximumY - minimumY + 2 * padding,
+  ];
+}
+
+/** The smallest box holding both of these. */
+export function union(first: ViewBox, second: ViewBox): ViewBox {
+  const x = Math.min(first[0], second[0]);
+  const y = Math.min(first[1], second[1]);
+  return [
+    x,
+    y,
+    Math.max(first[0] + first[2], second[0] + second[2]) - x,
+    Math.max(first[1] + first[3], second[1] + second[3]) - y,
+  ];
+}
+
+function primitiveSvg(primitives: readonly Primitive[]): string {
+  const output: string[] = [];
+  for (const primitive of primitives) {
+    if (primitive.kind === "path") {
+      const data =
+        primitive.dataPath !== null && primitive.dataPath !== ""
+          ? ` data-path="${escapeAttr(primitive.dataPath)}"`
+          : "";
+      output.push(
+        `<path class="blk-block" d="${primitive.path}" ` +
+          `transform="translate(${fmt(primitive.tx)} ${fmt(primitive.ty)})" ` +
+          `fill="${primitive.fill}" stroke="${primitive.stroke}" ` +
+          `stroke-width="${fmt(primitive.strokeWidth)}" ` +
+          `opacity="${fmt(primitive.opacity)}"${data}/>`,
+      );
+    } else if (primitive.kind === "text") {
+      const weight = primitive.weight ? ' font-weight="600"' : "";
+      output.push(
+        `<text class="${primitive.weight ? "blk-hole-text" : "blk-glyph"}" ` +
+          `x="${fmt(primitive.x)}" y="${fmt(primitive.y)}" ` +
+          `font-size="${fmt(primitive.size)}" fill="${primitive.fill}" ` +
+          `opacity="${fmt(primitive.opacity)}" text-anchor="middle" ` +
+          `dominant-baseline="central" font-family="${FONT}"${weight}>` +
+          `${escapeAttr(primitive.text)}</text>`,
+      );
+    }
+  }
+  return output.join("");
+}
+
+/** What is drawn round a frame, and the camera it is seen through. */
+export interface FrameOptions {
+  readonly underlay?: string;
+  readonly overlay?: string;
+  readonly furniture?: string;
+  readonly camera?: readonly [number, number, number] | null;
+}
+
+/**
+ * One frame, optionally seen through a camera.
+ *
+ * `camera` is (scale, panX, panY) and frames the boxes, their containers and the
+ * transfer tokens together, because those are the drawing. Anything passed as
+ * `furniture` is drawn OUTSIDE it and holds still, the way a status bar does;
+ * the answer belt is the only thing that is.
+ */
+export function frameSvg(
+  primitives: readonly Primitive[],
+  viewbox: ViewBox,
+  width: number,
+  height: number,
+  background: string,
+  options: FrameOptions = {},
+): string {
+  const [x, y, viewWidth, viewHeight] = viewbox;
+  const camera = options.camera ?? null;
+  let scene = `${options.underlay ?? ""}${primitiveSvg(primitives)}${options.overlay ?? ""}`;
+  if (camera !== null) {
+    const [scale, panX, panY] = camera;
+    scene =
+      `<g transform="translate(${fmt(panX)} ${fmt(panY)}) ` +
+      `scale(${fmt(scale)})">${scene}</g>`;
+  }
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" ` +
+    `viewBox="${fmt(x)} ${fmt(y)} ${fmt(viewWidth)} ${fmt(viewHeight)}">` +
+    `<rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(viewWidth)}" ` +
+    `height="${fmt(viewHeight)}" fill="${background}"/>` +
+    `${scene}${options.furniture ?? ""}</svg>`
+  );
+}
+
+/** A whole program drawn as blocks, at its own size. */
+export function blockSvg(atoms: readonly Atom[], options: { palette?: string } = {}): string {
+  const chosen = settings(options.palette ?? "site");
+  const boxes = placeProgram(atoms, chosen);
+  const viewbox = bounds(boxes, chosen);
+  return frameSvg(
+    boxesToPrimitives(boxes, chosen),
+    viewbox,
+    Math.max(1, roundHalfEven(viewbox[2])),
+    Math.max(1, roundHalfEven(viewbox[3])),
+    chosen.canvas,
+  );
+}
+
+function lerp(first: number, second: number, amount: number): number {
+  return first + (second - first) * amount;
+}
+
+/**
+ * The path a block key names, component by component.
+ *
+ * Components are kept as WRITTEN. The root one names a program slot rather than
+ * a position in a list, so it is not a number, and the path is only ever
+ * compared and re-joined rather than counted.
+ *
+ * Known issue: an EMPTY component is dropped, so `[]` reads back as no path at
+ * all rather than as one empty component. The two spell the same key and there
+ * is nothing to tell them apart. No cell is spelled that way -- a slot is `h<n>`
+ * or `s<n>:<its own text>` -- and the Python this was ported from does the same,
+ * so this is left as it stands rather than made a third spelling the editor's
+ * reader would also have to learn.
+ */
+export function structuralPath(key: string): string[] | null {
+  if (key.length < 4 || !"btr".includes(key[0] as string) || !key.startsWith(":[", 1)) {
+    return null;
+  }
+  const end = key.indexOf("]", 3);
+  if (end < 0) return null;
+  return key
+    .slice(3, end)
+    .split(",")
+    .filter((part) => part !== "")
+    .map((part) => unescapedPart(part));
+}
+
+/** Every number in a path string, in the order it is written. */
+function numbersIn(path: string): string[] {
+  return path.match(PATH_NUMBER) ?? [];
+}
+
+/**
+ * Blend two paths that share their command structure.
+ *
+ * Number by number, in written order, which is what makes this work at all: two
+ * block backings with the same number of coordinates describe the same sequence
+ * of curves at different sizes, so the numbers correspond one to one. Paths that
+ * do not correspond are cross-faded instead of being resampled into each other.
+ */
+function lerpPath(first: string, second: string, amount: number): string {
+  const before = numbersIn(first);
+  const after = numbersIn(second);
+  if (before.length !== after.length) return second;
+  let at = 0;
+  return second.replace(PATH_NUMBER, () => {
+    const blended = fmt(
+      lerp(Number(before[at] as string), Number(after[at] as string), amount),
+    );
+    at += 1;
+    return blended;
+  });
+}
+
+/** Whether these two can flow into each other, or have to cross over. */
+function morphable(old: Primitive, fresh: Primitive): boolean {
+  if (old.kind !== fresh.kind) return false;
+  if (old.kind === "path") return numbersIn(old.path).length === numbersIn(fresh.path).length;
+  if (old.kind === "text") return old.text === fresh.text;
+  return true;
+}
+
+/**
+ * How much of a step a block that is LEAVING gets, matching the graph lane.
+ *
+ * A block going away used to fade across the whole transition, so a container
+ * being removed was still half there while what replaced it was arriving
+ * underneath.
+ */
+export const DEPARTURE = 0.45;
+
+/** How present a block that is going still is, at this point in the step. */
+export function leaving(amount: number): number {
+  return Math.max(0, 1 - amount / DEPARTURE);
+}
+
+/**
+ * What a transition pairs a primitive ON: who it is, not where it sits.
+ *
+ * A path is a position, and removing a wrapper renumbers everything under it, so
+ * pairing on the key cross-faded a subtree that a rewrite had not touched.
+ */
+function named(primitive: Primitive): string {
+  return `${primitive.kind}:${primitive.identity === "" ? primitive.key : primitive.identity}`;
+}
+
+function faded(primitive: Primitive, opacity: number): Primitive {
+  return primitive.kind === "hit" ? primitive : { ...primitive, opacity };
+}
+
+/** One primitive on its way to another. */
+function morphed(old: Primitive, fresh: Primitive, amount: number): Primitive {
+  if (fresh.kind === "path") {
+    return {
+      ...fresh,
+      path: lerpPath(old.path, fresh.path, amount),
+      tx: lerp(old.tx, fresh.tx, amount),
+      ty: lerp(old.ty, fresh.ty, amount),
+      opacity: lerp(old.opacity, fresh.opacity, amount),
+    };
+  }
+  if (fresh.kind === "text") {
+    // Straight into place. A glyph in a nested box reads best moving directly to
+    // its slot; an arc bows a short horizontal move sideways and looks like a hop
+    // rather than settling in.
+    return {
+      ...fresh,
+      x: lerp(old.x, fresh.x, amount),
+      y: lerp(old.y, fresh.y, amount),
+      size: lerp(old.size, fresh.size, amount),
+      opacity: lerp(old.opacity, fresh.opacity, amount),
+    };
+  }
+  return fresh;
+}
+
+/**
+ * The frame between two block drawings, at an already-eased `amount`.
+ *
+ * Four rules, and no more, ported from the renderer this view comes from.
+ *
+ * A primitive in both frames MORPHS: its backing blends coordinate by coordinate
+ * and its glyph slides straight to its new slot. A glyph that persists but MOVED
+ * -- its path, and so its key, changed -- glides from where it was, the way a
+ * matching part of an equation travels to its new position, and is matched only
+ * when the text is unique on both sides so there is no question which went
+ * where. A primitive in only one frame fades, in over `amount` or out over what
+ * is left of it. A pair that cannot flow into each other CROSSES OVER: the new
+ * one fades in while the old one fades out over the same span.
+ */
+export function interpolate(
+  previous: readonly Primitive[],
+  following: readonly Primitive[],
+  amount: number,
+): Primitive[] {
+  const previousByKey = new Map<string, Primitive>();
+  for (const primitive of previous) previousByKey.set(named(primitive), primitive);
+  const followingKeys = new Set(following.map((primitive) => named(primitive)));
+
+  const exiting = new Map<string, Primitive[]>();
+  const entering = new Map<string, Primitive[]>();
+  for (const primitive of previous) {
+    if (primitive.kind !== "text" || primitive.weight) continue;
+    if (followingKeys.has(named(primitive))) continue;
+    const group = exiting.get(primitive.text);
+    if (group === undefined) exiting.set(primitive.text, [primitive]);
+    else group.push(primitive);
+  }
+  for (const primitive of following) {
+    if (primitive.kind !== "text" || primitive.weight) continue;
+    if (previousByKey.has(named(primitive))) continue;
+    const group = entering.get(primitive.text);
+    if (group === undefined) entering.set(primitive.text, [primitive]);
+    else group.push(primitive);
+  }
+  const glides = new Map<string, Primitive>();
+  const glided = new Set<string>();
+  for (const [text, arrivals] of entering) {
+    const departures = exiting.get(text);
+    if (arrivals.length === 1 && departures !== undefined && departures.length === 1) {
+      glides.set(named(arrivals[0] as Primitive), departures[0] as Primitive);
+      glided.add(named(departures[0] as Primitive));
+    }
+  }
+
+  const output: Primitive[] = [];
+  for (const fresh of following) {
+    if (fresh.kind === "hit") continue;
+    const old = previousByKey.get(named(fresh)) ?? glides.get(named(fresh));
+    if (old === undefined) {
+      output.push(faded(fresh, amount));
+    } else if (morphable(old, fresh)) {
+      output.push(morphed(old, fresh, amount));
+    } else {
+      output.push(faded(fresh, amount));
+      output.push(faded({ ...old, key: `${old.key}:x` }, leaving(amount)));
+    }
+  }
+  for (const old of previous) {
+    if (old.kind === "hit") continue;
+    if (!followingKeys.has(named(old)) && !glided.has(named(old))) {
+      output.push(faded(old, leaving(amount)));
+    }
+  }
+  return output;
+}

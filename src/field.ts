@@ -89,7 +89,14 @@ export const LABEL_SHARE = 0.16;
 const PACK_STEPS_PER_EFFORT = 4096;
 
 /** JavaScript string ordering made explicit rather than locale dependent. */
-function compareText(left: string, right: string): number {
+/**
+ * Two strings by CODE POINT, which is the order Python sorts them in.
+ *
+ * JavaScript's default sort compares UTF-16 code units, so an astral character
+ * sorts before one in the basic plane and the two languages disagree about the
+ * order of a list of names.
+ */
+export function compareText(left: string, right: string): number {
   if (left === right) return 0;
   const a = [...left];
   const b = [...right];
@@ -138,10 +145,16 @@ function *walkRegionTree(roots: readonly Region[]): IterableIterator<Region> {
   }
 }
 
-/** Python's `round`, including ties to even, for the CP-SAT integer model. */
-function roundHalfEven(value: number): number {
+/**
+ * Python's `round`, including ties to even.
+ *
+ * Shared with the block lane, whose corner radius is `round(radius)` on a
+ * scaled float: `Math.round` breaks a tie upward and Python breaks it to even,
+ * so 12.5 rounds to 13 one way and 12 the other.
+ */
+export function roundHalfEven(value: number): number {
   if (!Number.isFinite(value)) {
-    throw new RangeError(`packing dimensions must be finite, got ${value}`);
+    throw new RangeError(`a rounded value must be finite, got ${value}`);
   }
   const below = Math.floor(value);
   const fraction = value - below;
