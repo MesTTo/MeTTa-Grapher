@@ -16,7 +16,7 @@
 // Fails when: the checkout is not there, which throws rather than writing a
 //   snapshot that would fail at boot in a browser with no way to say why.
 
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
@@ -25,7 +25,10 @@ import { fileURLToPath } from "node:url";
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const out = resolve(root, process.argv.slice(2).find((one) => !one.startsWith("--")) ?? "build");
 const require_ = createRequire(join(root, "package.json"));
-const packageRoot = dirname(require_.resolve("metta-node/package.json"));
+// Through the REAL path: metta-node installed from a checkout is a symlink, so
+// the engine tree two levels above the link is this repository rather than the
+// checkout, which is the same trap `src/host.default.ts` names.
+const packageRoot = realpathSync(dirname(require_.resolve("metta-node/package.json")));
 
 /** The checkout, the way `src/host.default.ts` finds it. */
 function kernelRoot() {

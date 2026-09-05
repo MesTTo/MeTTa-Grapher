@@ -26,7 +26,8 @@
     "bundle": "node tools/bundle-browser.mjs",
     "page": "node tools/browser-page.mjs",
     "engine-tree": "node tools/bundle-engine.mjs",
-    "workspace": "node tools/bundle-engine.mjs && node tools/bundle-workspace.mjs && node tools/workspace-page.mjs"
+    "workspace": "node tools/bundle-engine.mjs && node tools/bundle-workspace.mjs && node tools/workspace-page.mjs",
+    "serve": "python3 -m http.server 8733 --bind 127.0.0.1 --directory build/browser"
   },
   "dependencies": {
     "@resvg/resvg-js": "^2.6.2",

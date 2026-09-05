@@ -17,37 +17,69 @@ that speak it.
 
 The package below is the Python one, and it works. Beside it, in `src/`, is a
 port onto [`metta-node`](https://github.com/MesTTo/MeTTa-Kernel), which is MeTTa
-on swipl-wasm. The point of the move is one language and one drawing: today the
-project draws every frame twice, once in Python and once in JavaScript kept
-inside Python string literals, and the parity tests exist only to hold the two
-copies together.
+on swipl-wasm. The point of the move is one language and one drawing: the Python
+draws every frame twice, once in Python and once in JavaScript kept inside
+Python string literals, and its parity tests exist only to hold the two copies
+together.
 
-What is ported so far, each of it proven against the Python it came from:
+Every layer is compared against the Python it came from until the comparison
+reports no differences, and the comparison is then frozen under `test/fixtures/`
+so it survives the Python's removal.
 
-    npm install && npm test          164 tests
+    npm install && npm test          549 tests
     tools/differential.sh            every layer, compared against the Python
 
+    answering as CPython, 778 cases    0 differences
     graphs, all 241 example programs   241 identical
     SVG, all 241 example programs      241 identical
-    the corpus index                   242 programs, 1,797 heads, identical
-    frames between two settled ones    30 of 30 draw the same SVG
+    the program walk, 15 programs      0 differences
+    the block animation, 13 runs       0 differences, compared as whole strings
+    the player, 736 drawings           0 differences
+    the browser bundle                 745 of 745 drawings, over file:// in Chrome
 
-And from a terminal:
+The last line is the point of the whole exercise: the drawing runs in a browser.
 
-    pettagrapher trace program.metta      what the engine did, one line per step
-    pettagrapher svg program.metta out.svg
-    pettagrapher index examples/          every program, and the heads it offers
+### The workspace
 
-Two things the port cannot do yet, both upstream and both written down in
-`ai-notes/ai-issues.md`. metta-node names the Node build of swipl-wasm directly
-and has no browser entry, so the editor cannot yet run the engine in a page
-even though swipl-wasm ships the web build. And the arrangement's packing states
-itself as a constraint program for OR-Tools CP-SAT, which has no JavaScript
-equivalent; the greedy placement it is hinted with is a complete answer, so what
-is at stake is how large a drawing can be made rather than whether it is drawn.
+    export METTA_PATH=/path/to/MeTTa-Kernel      the tree the engine lives in
+    npm run build && npm run workspace && npm run serve
+    http://127.0.0.1:8733/workspace.html
+
+A plane of MeTTa programs, each drawn where it was put, each with its own
+transport. The engine runs in the page -- metta-node over swipl-wasm's web
+build, with the MeTTa Kernel tree carried as a snapshot -- so nothing is
+evaluated anywhere else.
+
+  - **Two grains.** A *step* is a settled state the reduction passed through:
+    its nodes are where they came to rest, so they can be pointed at. A *frame*
+    is one of the drawings between two settled states, where everything is in
+    flight; it is what catches a wrong move, and nothing in it is clickable.
+  - **Structural editing.** Click a node at a settled state and change it. At
+    the opening state that rewrites the program; at any later one, the states up
+    to there are kept and the edited one is reduced onward.
+  - **Two lanes.** A program is drawn as a graph or as nested blocks, switched
+    without running it again.
+  - **Out.** A picture, a GIF, or a video, written by the same encoder the
+    command line uses.
+  - Show or hide a program, focus the camera on one, organise the plane, import
+    a `.metta` file, and drag a drawing about with the lag that says it has
+    weight.
+
+Nothing is reduced until it is wanted, and the loop stops when nothing moves.
+
+    npm run bundle                   the drawing alone, 151 KiB, no engine
+    npm run page                     one self-contained file that plays a run
+
+### What the port cannot do
+
+The arrangement's packing states itself as a constraint program for OR-Tools
+CP-SAT, which has no JavaScript equivalent. The greedy placement it is hinted
+with is a complete answer, so what is at stake is how large a drawing can be
+made rather than whether it is drawn.
 
 `docs/journal/2026-09-05-porting-onto-metta-node.md` is the account of what was
-tried and what it measured.
+tried and what it measured, and `ai-notes/ai-issues.md` is what was found along
+the way.
 
 ## Install against PeTTa
 
