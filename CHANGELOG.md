@@ -18,6 +18,17 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   byte-identical SVG from either side, and the corpus index agrees on 242
   programs and 1,797 heads.
 
+- The graph lane's stage pass, ported: the frames grouped by which call they are
+  about, each form measured at the biggest it gets during that call, the whole
+  run arranged once, every form moved to where the arrangement put it, each box
+  drawn round what it holds, and everything that is not the call being reduced
+  sunk toward the canvas. At packing effort ZERO, where neither packer searches,
+  it is identical to the Python over 7 runs and 65 frames: every node position,
+  every colour, every border opacity and every hugged box. At the default effort
+  the two packers search differently -- there is no CP-SAT for JavaScript -- and
+  which box each form is in and which boxes are drawn still agree exactly, with
+  the stage the port needs held to a bound against the one the Python needed.
+
 - The reduction lane agrees with the Python on 187 of PeTTa's 241 example
   programs, up from 152. Seven root causes, each measured: the engine's tracer
   was left armed after a trace whose program had abolished a wrapped predicate,

@@ -664,7 +664,9 @@ export function deriveSync(
 // engine's own `metta_trace_end` leaves the state to the engine and only adds
 // the tolerance; it is idempotent and costs one crossing on a clean engine
 // [measured 2026-09-05, ai-tmp/port/disarm.mjs].
-// [source: PeTTa engine/tracer.pl:108 metta_trace_unwrap/1 and :275 metta_trace_end_unlocked/0; commit=8f853f992a4c732eca39de34ff0a3dfe161508dd]
+// [source: engine/tracer.pl:108 metta_trace_unwrap/1 and :275
+// metta_trace_end_unlocked/0, in the PeTTa checkout at METTA_PATH;
+// commit=8f853f992a4c732eca39de34ff0a3dfe161508dd of that repository]
 const TRACER_TEARDOWN =
   "ignore(( forall(catch(tracer:metta_trace_wrapped(T), _, fail), " +
   "ignore(catch(unwrap_predicate(T, metta_tracer), _, true))), " +

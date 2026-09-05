@@ -732,7 +732,8 @@ export function boundValues(
  * equations for which every applicable equation remains a genuine alternative
  * [measured 2026-09-03, ai-tmp/probe_contraction_agreement.py].
  * The outer-step behavior is documented by PeTTa's evaluator
- * [source: PeTTa llms.txt:387; commit=91438b46c0bdc761f4b12d0e62167d09ba17cc34].
+ * [source: llms.txt:387, in the PeTTa checkout at METTA_PATH;
+ * commit=91438b46c0bdc761f4b12d0e62167d09ba17cc34 of that repository].
  *
  * Applicability comes first from `analysis.rewrites`, through the engine's
  * one-way `unify-mod`. Symmetric host unification would bind variables in the

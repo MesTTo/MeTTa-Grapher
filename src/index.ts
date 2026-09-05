@@ -85,6 +85,28 @@ export {
   type SettingsOverrides,
 } from "./settings.js";
 export { escapeAttr, escapeText, xmlVisible } from "./svg.js";
+export {
+  ACTIVE_PULL,
+  CALL_SCALE,
+  PENDING_DIM,
+  PENDING_PULL,
+  PENDING_STEP,
+  STATIC_DIM,
+  STATIC_PULL,
+  STATIC_SCALE,
+  cellOf,
+  extentOf,
+  firingSlots,
+  frameScales,
+  hugged as huggedFrame,
+  measure,
+  pullsFor,
+  receded,
+  segments,
+  stage,
+  type StagedRun,
+  type StageOptions as StagePassOptions,
+} from "./stage.js";
 export { variableLinks } from "./variables.js";
 export {
   MAX_SCALE as VIEW_MAX_SCALE,

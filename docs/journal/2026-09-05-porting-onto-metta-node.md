@@ -351,3 +351,39 @@ with `Space.add`, so an equation body's `&self` resolves to the engine root and
 `(children-of tom)` answers in the base and not in the isolation; and
 `_bound_values` misses a hole that stayed a hole when the engine renamed it,
 carrying one binding into two positions.
+
+## 2026-09-05, the stage pass
+
+Tried: comparing `src/stage.ts` against `anim._stage` at the default packing
+effort -> 8,986 differences. Two causes, and only one of them was a defect.
+
+`_fade` scales `borderOpacity` as well as the three colours, on the line after
+the three; the port had the colours and not the opacity, so every receded node
+kept a full-strength outline. Fixed.
+
+The rest was the PACKER, and the measurement that settled it is worth keeping:
+at `effort: 0` the two sides agree to the last digit -- every centre, every zoom,
+the stage -- and at the default effort they place five sibling space regions
+differently. That is the divergence `ai-tmp/ai-field-notes.md` already records:
+there is no CP-SAT for JavaScript, and the sequence-pair local search that
+replaces it searches differently. It is not a defect in this port, and the
+instrumentation says so: identical steps, identical boxes, identical anchors,
+identical regions in, different centres out.
+
+Decided: the differential compares at BOTH efforts and asks different things of
+each. At effort zero, everything, exactly; that is what says the port is right.
+At the default effort, which box each form is in and which boxes are drawn --
+both of which agree on all 7 runs -- and the stage size as a BOUND rather than an
+equality, because a smaller stage draws the program larger and the port must be
+no worse. It is within 0.02% on two runs and 12% better on one.
+
+Tried: asserting that every node sits inside the box its cell was put in -> it
+does not, and `_hugged`'s own comment says why: a box is clipped to the room it
+was allocated, so a form that overflows its container is inside no box by
+GEOMETRY, and guessing the holder by containment finds nothing to hold 904 of
+2,794 forms. That is exactly why the holder map travels with the frame. The test
+now asserts what is true: the box a cell was put in is one that is drawn.
+
+Fixed along the way: `src/reduce-isolation.ts` and `src/reduce-walk.ts` each pin
+a source to a commit of the PeTTa engine repository without naming it, so neither
+resolves against this one. Both now say which checkout.
