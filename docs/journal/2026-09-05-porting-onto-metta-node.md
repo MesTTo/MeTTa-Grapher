@@ -229,3 +229,22 @@ Open: the Python names `&mettagrapher` in two refusals whatever space is being
 read, so reading `&pg-settings-7` reports "&mettagrapher settings must be
 equations". The port leaves the space out of those two rather than naming the
 wrong one.
+
+Decided: the region layer comes out of `anim.py` as `src/regions.ts` rather than
+waiting for the rest of the orchestrator. It is pure over `ReductionFrame`, it
+is what `stageProgram` was written to be fed, and both lanes have to get the
+same answer from it, so it is a boundary rather than a slice. `programRegions`,
+`regionsOf`, `regionOf`, `fannedCells`, `fanFrames`, `cellsOf`, `focusSlots`,
+`activeSlots` and `cellOrder` moved together; the payload builders, the tray,
+the stage fitting and the drift pass stay in `anim` and still need porting.
+
+Checked before porting: `_regions` iterates a SET of keys, and its `inner` and
+`seen` lists are built in that order, so the Python's hash randomisation could
+have decided the answer the way it decided `_identities`. It does not: every
+list is sorted before it is used, and `parents` is built from an ordered walk.
+Deterministic as written.
+
+Tried: feeding `programRegions`'s answer straight into `stageProgram` for all 14
+cases -> accepted, every one. That is the composition `anim.block_stage` makes
+and the reason both lanes read one function; the test now makes it rather than
+assuming it.

@@ -260,6 +260,47 @@ outline point to two, so all 30 of those frames produce the SAME SVG, character
 for character. The frames differential therefore compares the drawn SVG exactly
 and the raw outlines to within a tolerance, and says which is which.
 
+`Math.exp` is the third, and it DOES reach something. The default settle law is
+a damped spring sampled at 65 points, and `exp(-0.24375)` is `3fe913ef7bd2cd8f`
+under CPython's libm and `3fe913ef7bd2cd8e` under V8, one unit in the last place
+apart. That is sample 4; `exp` agrees at the other 64 and `cos` and `sin` agree
+at all 65. Unlike the outlines, these samples are not rounded before they are
+written: they travel whole in the editor payload, so the same program carried
+two different curves depending on which host drew it.
+
+A default law is a CONSTANT of the design rather than a computation, so the port
+writes the 65 values out and keeps `dampedSpring` beside them, with a test
+holding the table to the law. This is what a compiler does when it ships a table
+rather than calling libm: a value that has to be identical everywhere cannot be
+derived from a function no two runtimes round the same way. The values are
+CPython's, because that is what every fixture in this repository was recorded
+against.
+
+## metta-node's Space cannot be handed a source, or dropped
+
+Status: open upstream, worked around, 2026-09-05. Small.
+
+pymetta's `Space` has `run(source)`, which loads a whole source text into that
+named space, and `drop()`, which clears it and releases its name. metta-node's
+`Space` has neither. What it has is `add(...atoms)`, `clear()`, `delete(atom)`,
+`has(pattern)`, `runOne(term)`, `release()`, and the async ask doors `atoms`,
+`match`, `eval`, `solve`, `derivation`, `watch`, `doc`.
+
+So loading a configuration space is `space.add(...forms.map((form) =>
+engine.parse(form)))` rather than `space.run(source)`, and clearing one is
+`clear()` rather than `drop()`. `release()` is documented as "mark this space
+releasable, and release it", which is not the same thing as pymetta's `drop`:
+that one also unregisters a provider and cancels the space's subscriptions.
+
+Neither costs anything the settings layer needs. Both are worth knowing before
+reaching for the Python's spelling.
+
+Not a gap, and worth writing down because it cost an hour: `!(bind! &name
+(new-space))` followed by `!(add-atom &name ...)` leaves `(get-atoms &name)`
+answering `()` and the name absent from `spaces()`. BOTH bindings do this. The
+idiom is the space HANDLE, `engine.space(name)` or `m.space(name)`, written to
+directly.
+
 ## OR-Tools CP-SAT has no TypeScript equivalent, and the arrangement uses it
 
 Status: open, 2026-09-05. Blocks `field.ts`, and only the part of it that packs.

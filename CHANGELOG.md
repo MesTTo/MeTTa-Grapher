@@ -18,6 +18,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   byte-identical SVG from either side, and the corpus index agrees on 242
   programs and 1,797 heads.
 
+- The region layer, ported: which box every form of a run belongs in. A space
+  is a box, a hyperpose is a box INSIDE the space its call addresses, and the
+  equation a call is matching is a box beside it. Both lanes ask this of one
+  function, so neither can be handed a placement the other made. Proven against
+  the Python over 14 runs and 9 key sets with no differences, and the placement
+  it answers is fed straight into the block lane's staging in the test, which is
+  the composition the animation is built on.
+
 - The settings layer, ported: a program states how it is drawn as ordinary
   equations in a MeTTa space, and every one of them is resolved by asking the
   engine rather than by reading the space through a host door, so a setting a

@@ -1,0 +1,252 @@
+/**
+ * Purpose: say which box every form of a run belongs in, so both lanes draw the
+ *   same containment from the same frames.
+ * Assumes: a frame names its heads through `slots`, or has them numbered `h0`,
+ *   `h1` here; a cell's branch is written after a `~` and a matched equation's
+ *   mark begins with `m`.
+ * Guarantees: a space is a box, a hyperpose is a box INSIDE the space its call
+ *   addresses, and a rule being matched is a box beside the call. The answer is
+ *   the same whatever order the keys arrive in, and a box whose space is not
+ *   known stands on the stage rather than being dropped, so a branch is never
+ *   placed into a box that does not exist.
+ * Decides: a call and the branches it becomes SHARE one box, because they are
+ *   the same thing at two moments and giving each its own reserves the same
+ *   content twice.
+ * [source: pettagrapher/anim.py `program_regions`, the Python this was ported
+ *   from; commit=WORKTREE]
+ * [tested: build/test/regions.test.js; commit=WORKTREE]
+ */
+
+import { compareText, Region } from "./field.js";
+import type { ReductionFrame } from "./reduce-model.js";
+
+/**
+ * What every head on screen is called, one name per frontier head.
+ *
+ * A frame that names no slots is numbered here rather than by each caller, so
+ * the fallback naming is in one place and every reader of a frame agrees on
+ * what its heads are called.
+ */
+export function cellsOf(semantic: ReductionFrame): readonly string[] {
+  return (
+    semantic.slots ?? semantic.frontier.map((_atom, position) => `h${position}`)
+  );
+}
+
+/**
+ * The slots the call being reduced occupies in one frame.
+ *
+ * A branch suffix is stripped, because a branch of a hyperpose call IS that
+ * call.
+ */
+export function activeSlots(semantic: ReductionFrame): Set<string> {
+  const slots = semantic.slots;
+  if (semantic.focus === null || slots === null) {
+    return new Set((slots ?? []).map((slot) => slot.split("~")[0] as string));
+  }
+  const [offset, count] = semantic.focus;
+  return new Set(
+    slots.slice(offset, offset + count).map((slot) => slot.split("~")[0] as string),
+  );
+}
+
+/**
+ * The cells the call this frame is about occupies, keeping branch names.
+ *
+ * `activeSlots` strips a branch suffix; the barrier is drawn across the actual
+ * heads, so it needs the names as they are.
+ */
+export function focusSlots(semantic: ReductionFrame): Set<string> {
+  const cells = cellsOf(semantic);
+  if (semantic.focus === null) return new Set(cells);
+  const [offset, count] = semantic.focus;
+  return new Set(cells.slice(offset, offset + count));
+}
+
+/**
+ * Calls in source order, then everything else by name.
+ *
+ * A stable order is what makes the arrangement reproducible; a call's number is
+ * what makes it read in the order the program is written in.
+ */
+export function cellOrder(cell: string): readonly [number, number, string] {
+  const at = cell.indexOf("~");
+  const slot = at < 0 ? cell : cell.slice(0, at);
+  const branch = at < 0 ? "" : cell.slice(at + 1);
+  const digits = slot.startsWith("h") ? slot.slice(1) : "";
+  if (digits !== "" && /^[0-9]+$/.test(digits)) return [0, Number(digits), branch];
+  return [1, 0, cell];
+}
+
+/** `cellOrder` as a comparison, in Python's tuple order. */
+export function compareCells(left: string, right: string): number {
+  const a = cellOrder(left);
+  const b = cellOrder(right);
+  if (a[0] !== b[0]) return a[0] - b[0];
+  if (a[1] !== b[1]) return a[1] - b[1];
+  return compareText(a[2], b[2]);
+}
+
+/**
+ * Which box a form belongs in.
+ *
+ * A branch of a hyperpose call is in that call's own box, because the branches
+ * run at the same time and the box drawn round them is what says so. The
+ * equation a call is MATCHING gets a box of its own, because it is the one thing
+ * on screen that is not part of the program: it is the rule firing, drawn beside
+ * the call the way a graph-rewriting tool draws a rule beside the graph it
+ * rewrites. Everything else is in the box of the space it lives in.
+ */
+export function regionOf(
+  cell: string,
+  spaces: ReadonlyMap<string, string>,
+  fan: ReadonlySet<string>,
+): string {
+  const at = cell.indexOf("~");
+  const slot = at < 0 ? cell : cell.slice(0, at);
+  const mark = at < 0 ? "" : cell.slice(at + 1);
+  if (fan.has(cell)) return `parallel:${slot}`;
+  if (mark.startsWith("m")) return `rule:${slot}`;
+  return `space:${spaces.get(slot) ?? "&self"}`;
+}
+
+/**
+ * Which frames show a call's BRANCHES, as opposed to its answers.
+ *
+ * The reduction writes one frame holding the branches and then one frame per
+ * completion observed, each holding the answers so far. Only the first is a fan.
+ * The completions are a growing list, and drawing a pane per entry says six
+ * things ran when what is on screen is two answers; it also puts a branch and an
+ * answer in one placement cell, whose sizes then fight and collapse the scale.
+ */
+export function fanFrames(frames: readonly ReductionFrame[]): Set<number> {
+  const fanned = new Set<number>();
+  frames.forEach((semantic, index) => {
+    if (semantic.kind !== "parallel") return;
+    if (index > 0 && (frames[index - 1] as ReductionFrame).kind === "parallel") return;
+    fanned.add(index);
+  });
+  return fanned;
+}
+
+/**
+ * Every cell that belongs to a hyperpose box, over the whole run.
+ *
+ * A call and the branches it becomes are the same thing at two moments, so they
+ * share one box and one allocation of room. Giving the space room for the call
+ * AND the fan room for its branches reserves the same content twice.
+ */
+export function fannedCells(frames: readonly ReductionFrame[]): Set<string> {
+  const cells = new Set<string>();
+  for (const index of fanFrames(frames)) {
+    const semantic = frames[index] as ReductionFrame;
+    if (semantic.focus === null || semantic.slots === null) continue;
+    const [offset, count] = semantic.focus;
+    if (count < 2) continue;
+    for (const cell of semantic.slots.slice(offset, offset + count)) cells.add(cell);
+  }
+  return cells;
+}
+
+/** One box that lives inside a space: a hyperpose fan, or a rule. */
+function innerRegion(key: string): Region {
+  if (key.startsWith("rule:")) return new Region(key, "rule", "rule");
+  return new Region(key, "hyperpose", "parallel", true);
+}
+
+/**
+ * The tree of boxes these region keys name.
+ *
+ * Takes the KEYS rather than the forms, because both lanes ask this same
+ * question and only one of them has forms to ask it with.
+ */
+export function regionsOf(
+  keys: Iterable<string>,
+  spaces: ReadonlyMap<string, string> = new Map(),
+): Region[] {
+  /** The boxes that live inside another box, by the box they live in. */
+  const inner = new Map<string, string[]>();
+  const seen: string[] = [];
+  for (const key of keys) {
+    const at = key.indexOf(":");
+    const kind = at < 0 ? key : key.slice(0, at);
+    if (kind === "parallel" || kind === "rule") {
+      const parent = spaces.get(key) ?? "";
+      const held = inner.get(parent);
+      if (held === undefined) inner.set(parent, [key]);
+      else held.push(key);
+    } else if (!seen.includes(key)) {
+      seen.push(key);
+    }
+  }
+  for (const parent of inner.keys()) {
+    if (parent !== "" && !seen.includes(parent)) seen.push(parent);
+  }
+  const made: Region[] = [];
+  for (const key of [...seen].sort(compareText)) {
+    const at = key.indexOf(":");
+    const name = at < 0 ? "" : key.slice(at + 1);
+    made.push(
+      new Region(
+        key,
+        name,
+        "space",
+        false,
+        [...new Set(inner.get(key) ?? [])]
+          .sort(compareText)
+          .map((child) => innerRegion(child)),
+      ),
+    );
+  }
+  // A box whose space is not known stands on the stage rather than being
+  // dropped, so a branch is never placed into a box that does not exist.
+  for (const orphan of [...new Set(inner.get("") ?? [])].sort(compareText)) {
+    made.push(innerRegion(orphan));
+  }
+  return made;
+}
+
+/** The boxes, the box each cell is in per frame, and the cell names used. */
+export interface ProgramRegions {
+  readonly regions: Region[];
+  readonly places: Map<string, string>[];
+  readonly cells: (readonly string[])[];
+}
+
+/**
+ * The boxes a run's forms live in, the box each cell is in per frame, and the
+ * cell names used.
+ *
+ * Both lanes ask this of the same frames and must get the same answer: a space
+ * is a box, and a hyperpose is a box inside the space its call belongs to.
+ * Deriving it separately in each lane is what let the graph lane draw a fan as
+ * panes while the block lane drew the same fan as a stack, and what let the
+ * block lane look a branch cell `h3~b0` up in a table keyed `h3`, put every
+ * branch of every fan in `&self`, and draw one box where there were two.
+ */
+export function programRegions(frames: readonly ReductionFrame[]): ProgramRegions {
+  const fan = fannedCells(frames);
+  const named = frames.map((semantic) => cellsOf(semantic));
+  const places = frames.map((semantic, index) => {
+    const spaces = new Map(semantic.spaces);
+    const mapping = new Map<string, string>();
+    for (const cell of named[index] as readonly string[]) {
+      mapping.set(cell, regionOf(cell, spaces, fan));
+    }
+    return mapping;
+  });
+  // A fan's box, and a rule's, belong INSIDE the box of the space the call
+  // addresses: that is where the fan is running, and where the rule is stored.
+  const parents = new Map<string, string>();
+  frames.forEach((semantic, index) => {
+    const spaces = new Map(semantic.spaces);
+    for (const [cell, region] of places[index] as Map<string, string>) {
+      if (!region.startsWith("parallel:") && !region.startsWith("rule:")) continue;
+      const slot = cell.split("~")[0] as string;
+      parents.set(region, `space:${spaces.get(slot) ?? "&self"}`);
+    }
+  });
+  const keys = new Set<string>();
+  for (const mapping of places) for (const region of mapping.values()) keys.add(region);
+  return { regions: regionsOf(keys, parents), places, cells: named };
+}

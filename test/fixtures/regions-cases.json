@@ -1,0 +1,220 @@
+{
+  "runs": {
+    "one call in the home space": [
+      {
+        "frontier": ["(+ 2 (* 2 20))"],
+        "kind": "query",
+        "label": "query",
+        "focus": [0, 1],
+        "slots": ["h0"],
+        "spaces": [["h0", "&self"]]
+      },
+      {
+        "frontier": ["42"],
+        "kind": "answer",
+        "label": "answer",
+        "focus": [0, 1],
+        "slots": ["h0"],
+        "spaces": [["h0", "&self"]]
+      }
+    ],
+    "two calls addressing two spaces": [
+      {
+        "frontier": ["(fetch &store key)", "(+ 1 1)"],
+        "kind": "query",
+        "label": "query",
+        "focus": [0, 1],
+        "slots": ["h0", "h1"],
+        "spaces": [["h0", "&store"], ["h1", "&self"]]
+      },
+      {
+        "frontier": ["7", "2"],
+        "kind": "answer",
+        "label": "answer",
+        "focus": [0, 2],
+        "slots": ["h0", "h1"],
+        "spaces": [["h0", "&store"], ["h1", "&self"]]
+      }
+    ],
+    "a hyperpose fans then collects": [
+      {
+        "frontier": ["(hyperpose (f 1) (f 2))"],
+        "kind": "query",
+        "label": "query",
+        "focus": [0, 1],
+        "slots": ["h0"],
+        "spaces": [["h0", "&self"]]
+      },
+      {
+        "frontier": ["(f 1)", "(f 2)"],
+        "kind": "parallel",
+        "label": "fan",
+        "focus": [0, 2],
+        "slots": ["h0~1", "h0~2"],
+        "spaces": [["h0", "&self"]]
+      },
+      {
+        "frontier": ["one", "(f 2)"],
+        "kind": "parallel",
+        "label": "one answered",
+        "focus": [0, 2],
+        "slots": ["h0~1", "h0~2"],
+        "spaces": [["h0", "&self"]]
+      },
+      {
+        "frontier": ["(one two)"],
+        "kind": "answer",
+        "label": "answer",
+        "focus": [0, 1],
+        "slots": ["h0"],
+        "spaces": [["h0", "&self"]]
+      }
+    ],
+    "a fan inside a space that is not the home one": [
+      {
+        "frontier": ["(f 1)", "(f 2)"],
+        "kind": "parallel",
+        "label": "fan",
+        "focus": [0, 2],
+        "slots": ["h3~a", "h3~b"],
+        "spaces": [["h3", "&workers"]]
+      }
+    ],
+    "a rule drawn beside the call it matches": [
+      {
+        "frontier": ["(greet world)", "(= (greet world) (hello world))"],
+        "kind": "rule",
+        "label": "rule",
+        "focus": [0, 1],
+        "slots": ["h0", "h0~m0"],
+        "spaces": [["h0", "&self"]]
+      }
+    ],
+    "a rule inside a named space": [
+      {
+        "frontier": ["(lookup a)", "(= (lookup a) 1)"],
+        "kind": "rule",
+        "label": "rule",
+        "focus": [0, 1],
+        "slots": ["h2", "h2~m0"],
+        "spaces": [["h2", "&library"]]
+      }
+    ],
+    "a frame that names no slots at all": [
+      {
+        "frontier": ["(a 1)", "(b 2)", "(c 3)"],
+        "kind": "query",
+        "label": "query",
+        "focus": null,
+        "slots": null,
+        "spaces": []
+      }
+    ],
+    "a parallel frame focused on one branch is not a fan": [
+      {
+        "frontier": ["(f 1)"],
+        "kind": "parallel",
+        "label": "one branch",
+        "focus": [0, 1],
+        "slots": ["h0~1"],
+        "spaces": [["h0", "&self"]]
+      }
+    ],
+    "a parallel frame with no focus at all": [
+      {
+        "frontier": ["(f 1)", "(f 2)"],
+        "kind": "parallel",
+        "label": "no focus",
+        "focus": null,
+        "slots": ["h0~1", "h0~2"],
+        "spaces": [["h0", "&self"]]
+      }
+    ],
+    "three fans in three spaces at once": [
+      {
+        "frontier": ["(f 1)", "(f 2)", "(g 1)", "(g 2)", "(h 1)", "(h 2)"],
+        "kind": "parallel",
+        "label": "three fans",
+        "focus": [0, 6],
+        "slots": ["h0~1", "h0~2", "h1~1", "h1~2", "h2~1", "h2~2"],
+        "spaces": [["h0", "&self"], ["h1", "&beta"], ["h2", "&alpha"]]
+      }
+    ],
+    "stored atoms alongside calls": [
+      {
+        "frontier": ["(+ 1 1)", "(the-answer 42)", "(fact 3)"],
+        "kind": "query",
+        "label": "query",
+        "focus": [0, 1],
+        "slots": ["h0", "s1:(the-answer 42)", "h4"],
+        "spaces": [["h0", "&self"], ["s1:(the-answer 42)", "&self"], ["h4", "&self"]]
+      }
+    ],
+    "a slot with no space entry falls to the home space": [
+      {
+        "frontier": ["(orphan 1)"],
+        "kind": "query",
+        "label": "query",
+        "focus": [0, 1],
+        "slots": ["h9"],
+        "spaces": []
+      }
+    ],
+    "a fan and a rule under one call": [
+      {
+        "frontier": ["(f 1)", "(f 2)"],
+        "kind": "parallel",
+        "label": "fan",
+        "focus": [0, 2],
+        "slots": ["h0~1", "h0~2"],
+        "spaces": [["h0", "&self"]]
+      },
+      {
+        "frontier": ["(f 1)", "(= (f 1) one)"],
+        "kind": "rule",
+        "label": "rule",
+        "focus": [0, 1],
+        "slots": ["h0", "h0~m0"],
+        "spaces": [["h0", "&self"]]
+      }
+    ],
+    "an empty run": []
+  },
+  "keySets": {
+    "one space": [["space:&self"], []],
+    "two spaces sorted by name": [["space:&zeta", "space:&alpha"], []],
+    "a fan whose space is known": [
+      ["space:&self", "parallel:h0"],
+      [["parallel:h0", "space:&self"]]
+    ],
+    "a fan whose space is NOT known stands on the stage": [
+      ["space:&self", "parallel:h0"],
+      []
+    ],
+    "a rule whose space is not known": [["rule:h1"], []],
+    "a fan under a space nothing else names": [
+      ["parallel:h0"],
+      [["parallel:h0", "space:&hidden"]]
+    ],
+    "two fans in one space": [
+      ["space:&self", "parallel:h2", "parallel:h0"],
+      [["parallel:h2", "space:&self"], ["parallel:h0", "space:&self"]]
+    ],
+    "a key with no colon at all": [["bare"], []],
+    "nothing": [[], []]
+  },
+  "cells": [
+    "h0",
+    "h10",
+    "h2",
+    "h0~1",
+    "h0~m0",
+    "h0~b12",
+    "s1:(the-answer 42)",
+    "s2:(f a, b)",
+    "hx",
+    "h",
+    "h007",
+    "zzz"
+  ]
+}

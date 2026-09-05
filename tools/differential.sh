@@ -146,6 +146,10 @@ count "blocks, 13 programs and 13 runs" "$("$PY" ai-tmp/port/compare_json.py ai-
 node build/probe/settings.js 2>/dev/null | tail -1 > ai-tmp/port/settings-ts.json
 count "settings, 40 spaces of equations" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/settings-py.json ai-tmp/port/settings-ts.json | head -1)"
 
+"$PY" -u ai-tmp/port/regions_py.py 2>/dev/null | tail -1 > ai-tmp/port/regions-py.json
+node build/probe/regions.js 2>/dev/null | tail -1 > ai-tmp/port/regions-ts.json
+count "regions, 14 runs and 9 key sets" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/regions-py.json ai-tmp/port/regions-ts.json | head -1)"
+
 echo
 echo "recorded corpus sweeps, each about ten minutes; --sweep re-runs them"
 # `recorded` is called in the parent shell, because a counter incremented inside

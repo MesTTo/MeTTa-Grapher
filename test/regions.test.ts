@@ -1,0 +1,111 @@
+/**
+ * Purpose: hold the region layer to what the Python it was ported from answers,
+ *   and prove that what it says composes with what the block lane asks for.
+ * Assumes: `fixtures/regions-expected.json` was written by
+ *   `ai-tmp/port/regions_py.py` against `pettagrapher/anim.py`, and is the
+ *   record of it.
+ * Guarantees: every box tree, every per-frame placement, every cell name and
+ *   every ordering is compared; and the placement handed to `stageProgram` is
+ *   one it accepts, which is the whole reason both lanes ask this of one
+ *   function.
+ */
+
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import type { Atom, MeTTa } from "metta-node";
+import { stageProgram, type Turn } from "../src/blocks.js";
+import { open } from "../src/engine.js";
+import { cellsOf, programRegions, regionsOf } from "../src/regions.js";
+import { CASES, EXPECTED, frameOf, regionAnswers, runAnswer } from "./regions-record.js";
+
+let engine: MeTTa;
+let answers: Record<string, unknown>;
+
+before(async () => {
+  engine = await open();
+  answers = regionAnswers(engine);
+});
+
+after(() => {
+  engine.dispose();
+});
+
+describe("which box every form belongs in", () => {
+  for (const [name, records] of Object.entries(CASES.runs)) {
+    test(name, () => {
+      assert.deepEqual(
+        runAnswer(records.map((record) => frameOf(engine, record))),
+        (EXPECTED["runs"] as Record<string, unknown>)[name],
+      );
+    });
+  }
+
+  test("the tree these keys name, spaces known and unknown", () => {
+    assert.deepEqual(answers["keySets"], EXPECTED["keySets"]);
+  });
+
+  test("calls in source order, then everything else by name", () => {
+    assert.deepEqual(answers["cellOrder"], EXPECTED["cellOrder"]);
+    assert.deepEqual(answers["cellsSorted"], EXPECTED["cellsSorted"]);
+  });
+});
+
+describe("what the region layer promises the lanes that read it", () => {
+  test("every cell a frame shows has a box, and the box is declared", () => {
+    // Which is exactly what `stageProgram` refuses on. Both lanes ask this of
+    // one function so that neither can be handed a placement the other made.
+    for (const [name, records] of Object.entries(CASES.runs)) {
+      const frames = records.map((record) => frameOf(engine, record));
+      const { regions, places, cells } = programRegions(frames);
+      const declared = new Set<string>();
+      for (const root of regions) for (const region of root.walk()) declared.add(region.key);
+      places.forEach((mapping, index) => {
+        for (const cell of cells[index] as readonly string[]) {
+          const region = mapping.get(cell);
+          assert.ok(region !== undefined, `${name} frame ${index}: ${cell} has no box`);
+          assert.ok(
+            declared.has(region),
+            `${name} frame ${index}: ${cell} names ${region}, which is not declared`,
+          );
+        }
+      });
+    }
+  });
+
+  test("what it says is a placement the block lane accepts", () => {
+    for (const [name, records] of Object.entries(CASES.runs)) {
+      const frames = records.map((record) => frameOf(engine, record));
+      const { regions, places, cells } = programRegions(frames);
+      const turns: Turn[] = frames.map((one, index) =>
+        (cells[index] as readonly string[]).map(
+          (cell, at) => [cell, one.frontier[at] as Atom] as readonly [string, Atom],
+        ),
+      );
+      const staged = stageProgram(turns, places, regions);
+      assert.equal(staged.frames.length, frames.length, name);
+      // And a fan really is drawn as one split box rather than as a stack.
+      if (name === "a hyperpose fans then collects") {
+        const fan = staged.frames[1]?.regions.find((region) =>
+          region.key.startsWith("parallel:"),
+        );
+        assert.ok(fan !== undefined, "the fan's box was not drawn on the fan's turn");
+      }
+    }
+  });
+
+  test("a box whose space is unknown stands on the stage rather than vanishing", () => {
+    // A branch placed into a box that does not exist is the one thing this
+    // cannot do, because `stageProgram` would refuse the whole run for it.
+    const made = regionsOf(new Set(["parallel:h0", "space:&self"]), new Map());
+    const keys = made.flatMap((region) => [...region.walk()].map((one) => one.key));
+    assert.ok(keys.includes("parallel:h0"), "the fan's box was dropped");
+    assert.ok(keys.includes("space:&self"));
+  });
+
+  test("a frame that names no slots numbers its heads once, here", () => {
+    const [record] = CASES.runs["a frame that names no slots at all"] as [
+      (typeof CASES.runs)[string][number],
+    ];
+    assert.deepEqual(cellsOf(frameOf(engine, record)), ["h0", "h1", "h2"]);
+  });
+});
