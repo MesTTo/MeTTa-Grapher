@@ -16,10 +16,10 @@
  * Decides: that the package surface is this plus the engine-side modules, so
  *   there is one list of exports and `index.js` re-exports it whole. A name
  *   here is a name there.
- * [tested: build/test/browser.test.js; commit=WORKTREE]
+ * [tested: build/test/browser.test.js; commit=150ad661e0b813b7bbd253806d41b782b31f806d]
  * [measured: 33 modules of this package, 3 of metta-node and 2 shims, 150 KiB
  *   minified; command=`node tools/bundle-browser.mjs`;
- *   fixture=build/browser/pettagrapher.meta.json; commit=WORKTREE]
+ *   fixture=build/browser/pettagrapher.meta.json; commit=150ad661e0b813b7bbd253806d41b782b31f806d]
  */
 
 export { activationGlow, DEFAULT_ACTIVATION_GLOW, type ActivationGlow } from "./activation.js";

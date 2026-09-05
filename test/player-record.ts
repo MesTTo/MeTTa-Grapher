@@ -13,7 +13,7 @@
  * Decides: the drawing functions arrive as an argument rather than by import,
  *   because the point of the exercise is to run the ones inside the bundle.
  * [source: pettagrapher/raster.py `_graph_animation`, lines 821-851;
- *   commit=WORKTREE]
+ *   commit=150ad661e0b813b7bbd253806d41b782b31f806d]
  */
 
 import { readFileSync } from "node:fs";
