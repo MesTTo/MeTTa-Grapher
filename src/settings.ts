@@ -13,8 +13,8 @@
  * Decides: the bounds a resolved setting must fall inside, which are what stops
  *   a program asking for an image nobody can look at.
  * [source: pettagrapher/settings.py, the Python this was ported from;
- *   commit=WORKTREE]
- * [tested: build/test/settings.test.js; commit=WORKTREE]
+ *   commit=228de8d576428e0ced7e0086d4a2b7e8ca69c522]
+ * [tested: build/test/settings.test.js; commit=228de8d576428e0ced7e0086d4a2b7e8ca69c522]
  */
 
 import { Expression, Grounded, Sym, type Atom, type MeTTa, type Space } from "metta-node";

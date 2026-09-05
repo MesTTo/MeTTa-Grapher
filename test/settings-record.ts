@@ -9,7 +9,7 @@
  *   the two languages word a refusal differently on purpose, and what is
  *   compared is that the same equations are refused.
  * [source: ai-tmp/port/settings_py.py, which writes the same document from
- *   `pettagrapher/settings.py`; commit=WORKTREE]
+ *   `pettagrapher/settings.py`; commit=228de8d576428e0ced7e0086d4a2b7e8ca69c522]
  */
 
 import { readFileSync } from "node:fs";
