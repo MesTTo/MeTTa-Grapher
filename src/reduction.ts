@@ -1,0 +1,422 @@
+/**
+ * Purpose: run one PeTTa query to completion, then reconstruct the truthful
+ *   sequence of semantic frames which explains its authoritative answers.
+ * Assumes: `evalStatus` is the synchronous answer authority; derivation and
+ *   trace are corroborating channels which may refuse without changing those
+ *   answers; `reduce-isolation` restores every program-owned engine space.
+ * Guarantees: evaluation finishes before analysis starts; empty, declined,
+ *   and reduced statuses remain distinct; every final frontier equals the
+ *   engine's answers including duplicate occurrences; all returned atoms are
+ *   rehomed from the private execution space to the caller's program space.
+ * Fails when: the authoritative evaluation refuses, the query is unreduced
+ *   and is not already a value, or a resource bound stops the semantic run.
+ * Owns resources: one borrowed reduction scratch for the duration of the
+ *   call. `isolated` clears it and restores all caller-owned spaces on exit.
+ * Decides: all serial evidence channels use photograph-and-restore isolation.
+ *   metta-node exposes neither Python's `effect_plan` bridge nor concurrency
+ *   in this wasm build, so this module never guesses effects from syntax.
+ * [source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/reduce.ts; commit=WORKTREE]
+ * [source: https://arxiv.org/abs/0903.2207 section 2; commit=WORKTREE]
+ */
+
+import {
+  Atom,
+  Expression,
+  MettaError,
+  Space,
+  type Derivation,
+  type MeTTa,
+  type TraceEvent,
+} from "metta-node";
+import {
+  deriveSync,
+  emptied,
+  isolated,
+  rehome,
+  restored,
+  traceSync,
+} from "./reduce-isolation.js";
+import type {
+  Collected,
+  Match,
+  PathState,
+  Reduction,
+  ReductionFrame,
+} from "./reduce-model.js";
+import {
+  failedTraceCalls,
+  hasNestedSteps,
+  includeCollapseFrames,
+  includePrunedFrames,
+  includeTraceFrames,
+  parallelTraceFrames,
+  TraceStructureError,
+  traceFrames,
+} from "./reduce-trace.js";
+import {
+  atomKey,
+  collapsePlan,
+  combinePaths,
+  enginePath,
+  hyperposePlan,
+  isValue,
+  proofPath,
+  sameAtom,
+  uniqueAtoms,
+  validateReductionOptions,
+  type PrunedCalls,
+} from "./reduce-walk.js";
+import type { Binding } from "./substitution.js";
+
+export {
+  emptied,
+  isolated,
+  type Collected,
+  type Match,
+  type Reduction,
+  type ReductionFrame,
+};
+
+/** The engine's measured public-trace detail bound. */
+export const DEFAULT_MAX_EVENTS = 10_000;
+
+/** Controls for completed-run analysis. The answer-producing run is unbounded. */
+export interface ReductionOptions {
+  /** Program context. The engine root is used when this is absent. */
+  readonly space?: Space;
+  /** Explanatory frames before the authoritative final answer. */
+  readonly maxSteps?: number;
+  /** Whether confirmed empty branches should be drawn. */
+  readonly showPruned?: boolean;
+  /** Maximum public trace events retained for corroborating detail. */
+  readonly maxEvents?: number;
+  /** Engine inferences available to derivation and visual path analysis. */
+  readonly maxInferences?: number;
+}
+
+interface ResolvedOptions {
+  readonly space: Space;
+  readonly maxSteps: number;
+  readonly showPruned: boolean;
+  readonly maxEvents: number;
+  readonly maxInferences: number;
+}
+
+function optionsOf(engine: MeTTa, options: ReductionOptions): ResolvedOptions {
+  const resolved: ResolvedOptions = {
+    space: options.space ?? engine.self,
+    maxSteps: options.maxSteps ?? 300,
+    showPruned: options.showPruned ?? false,
+    maxEvents: options.maxEvents ?? DEFAULT_MAX_EVENTS,
+    maxInferences: options.maxInferences ?? 2_000_000,
+  };
+  if (!(resolved.space instanceof Space)) {
+    throw new TypeError(`space must be a metta-node Space, got ${typeof resolved.space}`);
+  }
+  validateReductionOptions(
+    resolved.maxSteps,
+    resolved.showPruned,
+    resolved.maxEvents,
+  );
+  if (!Number.isInteger(resolved.maxInferences) || resolved.maxInferences < 1) {
+    throw new RangeError(
+      `maxInferences must be a positive integer, got ${String(resolved.maxInferences)}`,
+    );
+  }
+  return resolved;
+}
+
+/** Read a corroborating channel, recording a metta-node refusal as lost detail. */
+function evidence<T>(what: string, missing: string[], gather: () => T): T | null {
+  try {
+    return gather();
+  } catch (error) {
+    if (!(error instanceof MettaError)) throw error;
+    missing.push(`${what}: ${error.name}: ${error.message}`);
+    return null;
+  }
+}
+
+function answersOf(engine: MeTTa, space: Space, query: Atom): Atom[] {
+  return engine
+    .evalStatus(query, space)
+    .filter((row) => row.status !== "empty")
+    .map((row) => row.answer);
+}
+
+function pathSignature(path: readonly PathState[]): string {
+  return path
+    .map(
+      (state) =>
+        `${atomKey(state.atom)}|` +
+        state.bindings
+          .map((binding) => `${binding.name}=${atomKey(binding.value)}`)
+          .join(";"),
+    )
+    .join("\n");
+}
+
+function uniquePaths(paths: readonly (readonly PathState[])[]): PathState[][] {
+  const seen = new Set<string>();
+  const result: PathState[][] = [];
+  for (const path of paths) {
+    const signature = pathSignature(path);
+    if (seen.has(signature)) continue;
+    seen.add(signature);
+    result.push([...path]);
+  }
+  return result;
+}
+
+/** Confirm empty parallel lanes through isolated status probes. */
+function parallelPrunedIndices(
+  engine: MeTTa,
+  space: Space,
+  branches: readonly Atom[],
+): ReadonlySet<number> {
+  const pruned = new Set<number>();
+  branches.forEach((branch, index) => {
+    const statuses = restored(engine, space, () => engine.evalStatus(branch, space));
+    if (statuses.length > 0 && statuses.every((row) => row.status === "empty")) {
+      pruned.add(index);
+    }
+  });
+  return pruned;
+}
+
+function homeBinding(binding: Binding, scratch: Space, base: Space): Binding {
+  return { ...binding, value: rehome(binding.value, scratch, base) };
+}
+
+function homeCollected(item: Collected, scratch: Space, base: Space): Collected {
+  return { ...item, atom: rehome(item.atom, scratch, base) };
+}
+
+function homeMatch(match: Match, scratch: Space, base: Space): Match {
+  return {
+    ...match,
+    atom: rehome(match.atom, scratch, base),
+    bindings: match.bindings.map((binding) => homeBinding(binding, scratch, base)),
+    carried: match.carried.map((binding) => homeBinding(binding, scratch, base)),
+  };
+}
+
+function homeText(value: string, scratch: Space, base: Space): string {
+  return value.split(scratch.name).join(base.name);
+}
+
+function homeFrame(
+  source: ReductionFrame,
+  scratch: Space,
+  base: Space,
+): ReductionFrame {
+  return {
+    ...source,
+    frontier: source.frontier.map((atom) => rehome(atom, scratch, base)),
+    label: homeText(source.label, scratch, base),
+    collected: source.collected.map((item) => homeCollected(item, scratch, base)),
+    spaces: source.spaces.map(([key, name]) => [
+      key,
+      name === scratch.name ? base.name : name,
+    ]),
+    matches: source.matches.map((match) => homeMatch(match, scratch, base)),
+  };
+}
+
+interface AnalysisInput {
+  readonly engine: MeTTa;
+  readonly space: Space;
+  readonly query: Atom;
+  readonly answers: readonly Atom[];
+  readonly parallelBranches: readonly Atom[] | null;
+  readonly traceEvents: readonly TraceEvent[];
+  readonly missing: string[];
+  readonly maxSteps: number;
+  readonly showPruned: boolean;
+}
+
+/** Reconstruct frames after the answer-producing run has completed. */
+function analyse(input: AnalysisInput): Reduction {
+  const {
+    engine,
+    space,
+    query,
+    answers,
+    parallelBranches,
+    traceEvents,
+    missing,
+    maxSteps,
+    showPruned,
+  } = input;
+  const collapsed = collapsePlan(engine, space, query);
+  const collapsedCompletions =
+    collapsed !== null && answers.length === 1 && answers[0] instanceof Expression
+      ? [...answers[0].items]
+      : [];
+
+  let proofs: Derivation[] = [];
+  let includeSuccess = false;
+  if (parallelBranches === null) {
+    const derived = evidence("derivation", missing, () =>
+      restored(engine, space, () => deriveSync(engine, space, query)),
+    );
+    proofs = (derived ?? []).filter((proof) =>
+      answers.some((answer) => sameAtom(proof.answer, answer)),
+    );
+    includeSuccess = !hasNestedSteps(proofs);
+  }
+
+  const pruned: PrunedCalls | null = showPruned ? new Map<string, Atom>() : null;
+  const paths: PathState[][] = [];
+  for (const proof of proofs) {
+    paths.push(
+      restored(engine, space, () =>
+        proofPath(engine, space, proof, maxSteps, pruned, missing),
+      ),
+    );
+  }
+
+  const tracedFailures =
+    showPruned && parallelBranches === null ? failedTraceCalls(traceEvents) : [];
+  const represented = new Set(paths.map((path) => atomKey(path.at(-1)?.atom ?? query)));
+  for (const answer of uniqueAtoms(answers)) {
+    if (represented.has(atomKey(answer))) continue;
+    paths.push(
+      restored(engine, space, () =>
+        enginePath(engine, space, query, answer, maxSteps, pruned, missing),
+      ),
+    );
+  }
+
+  let frames = combinePaths(query, answers, uniquePaths(paths), maxSteps, missing);
+  const prunedIndices =
+    parallelBranches !== null && showPruned
+      ? parallelPrunedIndices(engine, space, parallelBranches)
+      : new Set<number>();
+  let supplemental: ReductionFrame[];
+  try {
+    supplemental =
+      parallelBranches === null
+        ? traceFrames(traceEvents, {
+            includeSuccess,
+            includeFailed: showPruned,
+          })
+        : parallelTraceFrames(traceEvents, parallelBranches, {
+            showPruned,
+            prunedIndices,
+            collapsedCompletions,
+          });
+  } catch (error) {
+    if (
+      !(
+        error instanceof TypeError ||
+        error instanceof RangeError ||
+        error instanceof TraceStructureError
+      )
+    ) {
+      throw error;
+    }
+    supplemental = [];
+    missing.push(`trace: ${error.message}`);
+  }
+  frames = includeTraceFrames(frames, supplemental, maxSteps, missing);
+  if (collapsed !== null) {
+    if (answers.length !== 1) {
+      throw new Error("PeTTa collapse produced more than one collection boundary answer");
+    }
+    frames = includeCollapseFrames(frames, answers[0] as Atom, maxSteps, missing);
+  }
+  if (showPruned) {
+    const tracedKeys = new Set(tracedFailures.map(atomKey));
+    const structural = [...(pruned?.values() ?? [])].filter(
+      (call) => !tracedKeys.has(atomKey(call)),
+    );
+    frames = includePrunedFrames(frames, structural, maxSteps, missing);
+  }
+  return {
+    query,
+    answers,
+    frames,
+    boundaryOnly: frames.length <= 2,
+    missing,
+  };
+}
+
+/**
+ * Run `query` fully, then infer substitution, branch, trace, and collection
+ * frames without leaving any evaluation or analysis writes in the engine.
+ */
+export function reductionTrace(
+  engine: MeTTa,
+  query: Atom,
+  options: ReductionOptions = {},
+): Reduction {
+  if (!(query instanceof Atom)) {
+    throw new TypeError(`query must be a metta-node Atom, got ${typeof query}`);
+  }
+  const resolved = optionsOf(engine, options);
+  return isolated(engine, resolved.space, (scratch) => {
+    const privateQuery = rehome(query, resolved.space, scratch);
+
+    // Execution is deliberately first and unbounded. Every later channel
+    // interprets a completed answer and cannot change it.
+    const answers = restored(engine, scratch, () =>
+      answersOf(engine, scratch, privateQuery),
+    );
+    if (
+      answers.length > 0 &&
+      uniqueAtoms(answers).length === 1 &&
+      sameAtom(privateQuery, answers[0] as Atom) &&
+      !isValue(privateQuery)
+    ) {
+      throw new RangeError(`query does not reduce: ${atomKey(privateQuery)}`);
+    }
+
+    const missing: string[] = [];
+    const branches = hyperposePlan(engine, scratch, privateQuery);
+    // Trace precedes derivation. The Python oracle measured that reversing
+    // these calls changes later trace detail for programs which write.
+    const traced = evidence("trace", missing, () =>
+      restored(engine, scratch, () =>
+        traceSync(engine, scratch, privateQuery, resolved.maxEvents),
+      ),
+    );
+    if (traced?.truncated) {
+      missing.push(
+        `trace: stopped at the ${resolved.maxEvents.toLocaleString("en-US")}-event ` +
+          "bound, so what is drawn from it is a prefix",
+      );
+    }
+
+    const limits = engine.limits({ inferences: resolved.maxInferences });
+    let reduction: Reduction;
+    try {
+      reduction = analyse({
+        engine,
+        space: scratch,
+        query: privateQuery,
+        answers,
+        parallelBranches: branches,
+        traceEvents: traced === null ? [] : [...traced],
+        missing,
+        maxSteps: resolved.maxSteps,
+        showPruned: resolved.showPruned,
+      });
+    } finally {
+      limits.release();
+    }
+    return {
+      query,
+      answers: reduction.answers.map((atom) =>
+        rehome(atom, scratch, resolved.space),
+      ),
+      frames: reduction.frames.map((item) =>
+        homeFrame(item, scratch, resolved.space),
+      ),
+      boundaryOnly: reduction.boundaryOnly,
+      missing: reduction.missing.map((item) =>
+        homeText(item, scratch, resolved.space),
+      ),
+    };
+  });
+}

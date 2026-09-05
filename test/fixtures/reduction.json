@@ -1,0 +1,125 @@
+{
+  "cases": [
+    {
+      "name": "builtin",
+      "program": "",
+      "query": "(+ 1 2)",
+      "options": {
+        "maxSteps": 300,
+        "showPruned": false,
+        "maxEvents": 10000,
+        "maxInferences": 2000000
+      }
+    },
+    {
+      "name": "factorial",
+      "program": "(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))",
+      "query": "(fact 3)",
+      "options": {
+        "maxSteps": 300,
+        "showPruned": false,
+        "maxEvents": 10000,
+        "maxInferences": 2000000
+      }
+    },
+    {
+      "name": "two-matching-equations",
+      "program": "(= (coin) Heads)\n(= (coin) Tails)",
+      "query": "(coin)",
+      "options": {
+        "maxSteps": 300,
+        "showPruned": false,
+        "maxEvents": 10000,
+        "maxInferences": 2000000
+      }
+    },
+    {
+      "name": "branch-before-nested-rule",
+      "program": "(= (choose $x) (superpose ($x (next $x))))\n(= (next a) b)",
+      "query": "(choose a)",
+      "options": {
+        "maxSteps": 300,
+        "showPruned": false,
+        "maxEvents": 10000,
+        "maxInferences": 2000000
+      }
+    },
+    {
+      "name": "collapse-join",
+      "program": "",
+      "query": "(collapse (superpose (a b c)))",
+      "options": {
+        "maxSteps": 300,
+        "showPruned": false,
+        "maxEvents": 10000,
+        "maxInferences": 2000000
+      }
+    },
+    {
+      "name": "pruned-hidden",
+      "program": "(= (choose) (superpose ((dead) live)))\n(= (dead) (empty))",
+      "query": "(choose)",
+      "options": {
+        "maxSteps": 300,
+        "showPruned": false,
+        "maxEvents": 10000,
+        "maxInferences": 2000000
+      }
+    },
+    {
+      "name": "pruned-shown",
+      "program": "(= (choose) (superpose ((dead) live)))\n(= (dead) (empty))",
+      "query": "(choose)",
+      "options": {
+        "maxSteps": 300,
+        "showPruned": true,
+        "maxEvents": 10000,
+        "maxInferences": 2000000
+      }
+    },
+    {
+      "name": "empty-answer",
+      "program": "(parent tom bob)",
+      "query": "(match &self (uncle $x) $x)",
+      "options": {
+        "maxSteps": 300,
+        "showPruned": false,
+        "maxEvents": 10000,
+        "maxInferences": 2000000
+      }
+    },
+    {
+      "name": "structural-let",
+      "program": "",
+      "query": "(let (pair $a $b) (pair 1 2) ($b $a))",
+      "options": {
+        "maxSteps": 300,
+        "showPruned": false,
+        "maxEvents": 10000,
+        "maxInferences": 2000000
+      }
+    },
+    {
+      "name": "duplicate-answers",
+      "program": "",
+      "query": "(let $x (superpose (a b)) 2)",
+      "options": {
+        "maxSteps": 300,
+        "showPruned": false,
+        "maxEvents": 10000,
+        "maxInferences": 2000000
+      }
+    },
+    {
+      "name": "step-bound",
+      "program": "(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))",
+      "query": "(fact 3)",
+      "options": {
+        "maxSteps": 3,
+        "showPruned": false,
+        "maxEvents": 10000,
+        "maxInferences": 2000000
+      }
+    }
+  ]
+}

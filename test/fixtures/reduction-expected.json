@@ -1,0 +1,1956 @@
+{
+  "branch-before-nested-rule": {
+    "answers": [
+      "a",
+      "b"
+    ],
+    "boundaryOnly": false,
+    "frames": [
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(choose a)"
+        ],
+        "kind": "query",
+        "label": "evaluate (choose a)",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(choose a)",
+          "(= (choose $a) (superpose ($a (next $a))))"
+        ],
+        "kind": "rule",
+        "label": "match against (= (choose $a) (superpose ($a (next $a))))",
+        "matches": [
+          {
+            "atom": "(= (choose $a) (superpose ($a (next $a))))",
+            "bindings": [],
+            "call": 0,
+            "carried": [],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(choose a)",
+          "(= (choose $a) (superpose ($a (next $a))))"
+        ],
+        "kind": "substitute",
+        "label": "move the call's values into the equation's variables",
+        "matches": [
+          {
+            "atom": "(= (choose $a) (superpose ($a (next $a))))",
+            "bindings": [
+              {
+                "name": "a",
+                "path": [
+                  1
+                ],
+                "value": "a"
+              }
+            ],
+            "call": 0,
+            "carried": [
+              {
+                "name": "a",
+                "path": [
+                  1,
+                  0
+                ],
+                "value": "a"
+              },
+              {
+                "name": "a",
+                "path": [
+                  1,
+                  1,
+                  1
+                ],
+                "value": "a"
+              }
+            ],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(choose a)",
+          "(= (choose a) (superpose (a (next a))))"
+        ],
+        "kind": "bind",
+        "label": "materialize the bound equation",
+        "matches": [
+          {
+            "atom": "(= (choose a) (superpose (a (next a))))",
+            "bindings": [],
+            "call": 0,
+            "carried": [],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(superpose (a (next a)))"
+        ],
+        "kind": "rule",
+        "label": "reduce the bound equation to its body",
+        "matches": [],
+        "moves": [
+          [
+            0,
+            [
+              1
+            ],
+            [
+              1,
+              0
+            ]
+          ],
+          [
+            0,
+            [
+              1
+            ],
+            [
+              1,
+              1,
+              1
+            ]
+          ],
+          [
+            0,
+            [
+              1
+            ],
+            [
+              1,
+              0
+            ]
+          ],
+          [
+            0,
+            [
+              1
+            ],
+            [
+              1,
+              1,
+              1
+            ]
+          ]
+        ],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "a",
+          "(next a)"
+        ],
+        "kind": "branch",
+        "label": "branch into 2 alternatives",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "a",
+          "(next a)",
+          "(= (next a) b)"
+        ],
+        "kind": "rule",
+        "label": "match against (= (next a) b)",
+        "matches": [
+          {
+            "atom": "(= (next a) b)",
+            "bindings": [],
+            "call": 1,
+            "carried": [],
+            "path": 1
+          }
+        ],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "a",
+          "b"
+        ],
+        "kind": "answer",
+        "label": "completed PeTTa answer frontier",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      }
+    ],
+    "missing": [],
+    "query": "(choose a)"
+  },
+  "builtin": {
+    "answers": [
+      "3"
+    ],
+    "boundaryOnly": true,
+    "frames": [
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(+ 1 2)"
+        ],
+        "kind": "query",
+        "label": "evaluate (+ 1 2)",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "3"
+        ],
+        "kind": "answer",
+        "label": "completed PeTTa answer frontier",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      }
+    ],
+    "missing": [],
+    "query": "(+ 1 2)"
+  },
+  "collapse-join": {
+    "answers": [
+      "(a b c)"
+    ],
+    "boundaryOnly": false,
+    "frames": [
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(collapse (superpose (a b c)))"
+        ],
+        "kind": "query",
+        "label": "evaluate (collapse (superpose (a b c)))",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "a",
+          "b",
+          "c"
+        ],
+        "kind": "join-wait",
+        "label": "3 alternatives, each still its own term",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(a b c)"
+        ],
+        "kind": "join-pass",
+        "label": "collected into one term of 3",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(a b c)"
+        ],
+        "kind": "answer",
+        "label": "completed PeTTa answer frontier",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      }
+    ],
+    "missing": [],
+    "query": "(collapse (superpose (a b c)))"
+  },
+  "duplicate-answers": {
+    "answers": [
+      "2",
+      "2"
+    ],
+    "boundaryOnly": false,
+    "frames": [
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(let $x (superpose (a b)) 2)"
+        ],
+        "kind": "query",
+        "label": "evaluate (let $x (superpose (a b)) 2)",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(let $x a 2)"
+        ],
+        "kind": "reduce",
+        "label": "select the active branch",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(let $x a 2)",
+          "$x"
+        ],
+        "kind": "rule",
+        "label": "match against $x",
+        "matches": [
+          {
+            "atom": "$x",
+            "bindings": [],
+            "call": 0,
+            "carried": [],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(let $x a 2)",
+          "$x"
+        ],
+        "kind": "substitute",
+        "label": "move the call's values into the pattern's variables",
+        "matches": [
+          {
+            "atom": "$x",
+            "bindings": [
+              {
+                "name": "x",
+                "path": [
+                  2
+                ],
+                "value": "a"
+              }
+            ],
+            "call": 0,
+            "carried": [],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(let $x a 2)",
+          "a"
+        ],
+        "kind": "bind",
+        "label": "materialize the bound pattern",
+        "matches": [
+          {
+            "atom": "a",
+            "bindings": [],
+            "call": 0,
+            "carried": [],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "2"
+        ],
+        "kind": "answer",
+        "label": "completed PeTTa answer frontier",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "2",
+          "2"
+        ],
+        "kind": "answer",
+        "label": "completed PeTTa answer frontier",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      }
+    ],
+    "missing": [],
+    "query": "(let $x (superpose (a b)) 2)"
+  },
+  "empty-answer": {
+    "answers": [],
+    "boundaryOnly": true,
+    "frames": [
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(match &self (uncle $x) $x)"
+        ],
+        "kind": "query",
+        "label": "evaluate (match &self (uncle $x) $x)",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [],
+        "kind": "answer",
+        "label": "completed with no answers",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      }
+    ],
+    "missing": [],
+    "query": "(match &self (uncle $x) $x)"
+  },
+  "factorial": {
+    "answers": [
+      "6"
+    ],
+    "boundaryOnly": false,
+    "frames": [
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(fact 3)"
+        ],
+        "kind": "query",
+        "label": "evaluate (fact 3)",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(fact 3)",
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
+        ],
+        "kind": "rule",
+        "label": "match against (= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+        "matches": [
+          {
+            "atom": "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "bindings": [],
+            "call": 0,
+            "carried": [],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(fact 3)",
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
+        ],
+        "kind": "substitute",
+        "label": "move the call's values into the equation's variables",
+        "matches": [
+          {
+            "atom": "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "bindings": [
+              {
+                "name": "a",
+                "path": [
+                  1
+                ],
+                "value": "3"
+              }
+            ],
+            "call": 0,
+            "carried": [
+              {
+                "name": "a",
+                "path": [
+                  1,
+                  1
+                ],
+                "value": "3"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  1
+                ],
+                "value": "3"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  1,
+                  1
+                ],
+                "value": "3"
+              }
+            ],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(fact 3)",
+          "(= (fact 3) (if (> 3 0) (* 3 (fact (- 3 1))) 1))"
+        ],
+        "kind": "bind",
+        "label": "materialize the bound equation",
+        "matches": [
+          {
+            "atom": "(= (fact 3) (if (> 3 0) (* 3 (fact (- 3 1))) 1))",
+            "bindings": [],
+            "call": 0,
+            "carried": [],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(if (> 3 0) (* 3 (fact (- 3 1))) 1)"
+        ],
+        "kind": "rule",
+        "label": "reduce the bound equation to its body",
+        "matches": [],
+        "moves": [
+          [
+            0,
+            [
+              1
+            ],
+            [
+              1,
+              1
+            ]
+          ],
+          [
+            0,
+            [
+              1
+            ],
+            [
+              2,
+              1
+            ]
+          ],
+          [
+            0,
+            [
+              1
+            ],
+            [
+              2,
+              2,
+              1,
+              1
+            ]
+          ]
+        ],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(if True (* 3 (fact (- 3 1))) 1)"
+        ],
+        "kind": "reduce",
+        "label": "reduce the active expression",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(* 3 (fact (- 3 1)))"
+        ],
+        "kind": "reduce",
+        "label": "select the active branch",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(* 3 (fact 2))"
+        ],
+        "kind": "reduce",
+        "label": "reduce the active expression",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(* 3 (fact 2))",
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
+        ],
+        "kind": "rule",
+        "label": "match against (= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+        "matches": [
+          {
+            "atom": "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "bindings": [],
+            "call": 0,
+            "carried": [],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(* 3 (fact 2))",
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
+        ],
+        "kind": "substitute",
+        "label": "move the call's values into the equation's variables",
+        "matches": [
+          {
+            "atom": "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "bindings": [
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  1
+                ],
+                "value": "2"
+              }
+            ],
+            "call": 0,
+            "carried": [
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  1,
+                  1
+                ],
+                "value": "2"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  1
+                ],
+                "value": "2"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  2,
+                  1,
+                  1
+                ],
+                "value": "2"
+              }
+            ],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(* 3 (fact 2))",
+          "(= (fact 2) (if (> 2 0) (* 2 (fact (- 2 1))) 1))"
+        ],
+        "kind": "bind",
+        "label": "materialize the bound equation",
+        "matches": [
+          {
+            "atom": "(= (fact 2) (if (> 2 0) (* 2 (fact (- 2 1))) 1))",
+            "bindings": [],
+            "call": 0,
+            "carried": [],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(* 3 (if (> 2 0) (* 2 (fact (- 2 1))) 1))"
+        ],
+        "kind": "rule",
+        "label": "reduce the bound equation to its body",
+        "matches": [],
+        "moves": [
+          [
+            0,
+            [
+              2,
+              1
+            ],
+            [
+              2,
+              1,
+              1
+            ]
+          ],
+          [
+            0,
+            [
+              2,
+              1
+            ],
+            [
+              2,
+              2,
+              1
+            ]
+          ],
+          [
+            0,
+            [
+              2,
+              1
+            ],
+            [
+              2,
+              2,
+              2,
+              1,
+              1
+            ]
+          ]
+        ],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(* 3 (if True (* 2 (fact (- 2 1))) 1))"
+        ],
+        "kind": "reduce",
+        "label": "reduce the active expression",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(* 3 (* 2 (fact (- 2 1))))"
+        ],
+        "kind": "reduce",
+        "label": "select the active branch",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(* 3 (* 2 (fact 1)))"
+        ],
+        "kind": "reduce",
+        "label": "reduce the active expression",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(* 3 (* 2 (fact 1)))",
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
+        ],
+        "kind": "rule",
+        "label": "match against (= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+        "matches": [
+          {
+            "atom": "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "bindings": [],
+            "call": 0,
+            "carried": [],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(* 3 (* 2 (fact 1)))",
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
+        ],
+        "kind": "substitute",
+        "label": "move the call's values into the equation's variables",
+        "matches": [
+          {
+            "atom": "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "bindings": [
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  1
+                ],
+                "value": "1"
+              }
+            ],
+            "call": 0,
+            "carried": [
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  1,
+                  1
+                ],
+                "value": "1"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  2,
+                  1
+                ],
+                "value": "1"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  2,
+                  2,
+                  1,
+                  1
+                ],
+                "value": "1"
+              }
+            ],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(* 3 (* 2 (fact 1)))",
+          "(= (fact 1) (if (> 1 0) (* 1 (fact (- 1 1))) 1))"
+        ],
+        "kind": "bind",
+        "label": "materialize the bound equation",
+        "matches": [
+          {
+            "atom": "(= (fact 1) (if (> 1 0) (* 1 (fact (- 1 1))) 1))",
+            "bindings": [],
+            "call": 0,
+            "carried": [],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(* 3 (* 2 (if (> 1 0) (* 1 (fact (- 1 1))) 1)))"
+        ],
+        "kind": "rule",
+        "label": "reduce the bound equation to its body",
+        "matches": [],
+        "moves": [
+          [
+            0,
+            [
+              2,
+              2,
+              1
+            ],
+            [
+              2,
+              2,
+              1,
+              1
+            ]
+          ],
+          [
+            0,
+            [
+              2,
+              2,
+              1
+            ],
+            [
+              2,
+              2,
+              2,
+              1
+            ]
+          ],
+          [
+            0,
+            [
+              2,
+              2,
+              1
+            ],
+            [
+              2,
+              2,
+              2,
+              2,
+              1,
+              1
+            ]
+          ]
+        ],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(* 3 (* 2 (if True (* 1 (fact (- 1 1))) 1)))"
+        ],
+        "kind": "reduce",
+        "label": "reduce the active expression",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(* 3 (* 2 (* 1 (fact (- 1 1)))))"
+        ],
+        "kind": "reduce",
+        "label": "select the active branch",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(* 3 (* 2 (* 1 (fact 0))))"
+        ],
+        "kind": "reduce",
+        "label": "reduce the active expression",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(* 3 (* 2 (* 1 (fact 0))))",
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
+        ],
+        "kind": "rule",
+        "label": "match against (= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+        "matches": [
+          {
+            "atom": "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "bindings": [],
+            "call": 0,
+            "carried": [],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(* 3 (* 2 (* 1 (fact 0))))",
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
+        ],
+        "kind": "substitute",
+        "label": "move the call's values into the equation's variables",
+        "matches": [
+          {
+            "atom": "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "bindings": [
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  2,
+                  1
+                ],
+                "value": "0"
+              }
+            ],
+            "call": 0,
+            "carried": [
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  2,
+                  1,
+                  1
+                ],
+                "value": "0"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  2,
+                  2,
+                  1
+                ],
+                "value": "0"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  2,
+                  2,
+                  2,
+                  1,
+                  1
+                ],
+                "value": "0"
+              }
+            ],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(* 3 (* 2 (* 1 (fact 0))))",
+          "(= (fact 0) (if (> 0 0) (* 0 (fact (- 0 1))) 1))"
+        ],
+        "kind": "bind",
+        "label": "materialize the bound equation",
+        "matches": [
+          {
+            "atom": "(= (fact 0) (if (> 0 0) (* 0 (fact (- 0 1))) 1))",
+            "bindings": [],
+            "call": 0,
+            "carried": [],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(* 3 (* 2 (* 1 (if (> 0 0) (* 0 (fact (- 0 1))) 1))))"
+        ],
+        "kind": "rule",
+        "label": "reduce the bound equation to its body",
+        "matches": [],
+        "moves": [
+          [
+            0,
+            [
+              2,
+              2,
+              2,
+              1
+            ],
+            [
+              2,
+              2,
+              2,
+              1,
+              1
+            ]
+          ],
+          [
+            0,
+            [
+              2,
+              2,
+              2,
+              1
+            ],
+            [
+              2,
+              2,
+              2,
+              2,
+              1
+            ]
+          ],
+          [
+            0,
+            [
+              2,
+              2,
+              2,
+              1
+            ],
+            [
+              2,
+              2,
+              2,
+              2,
+              2,
+              1,
+              1
+            ]
+          ]
+        ],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(* 3 (* 2 (* 1 (if False (* 0 (fact (- 0 1))) 1))))"
+        ],
+        "kind": "reduce",
+        "label": "reduce the active expression",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(* 3 (* 2 (* 1 1)))"
+        ],
+        "kind": "reduce",
+        "label": "select the active branch",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(* 3 (* 2 1))"
+        ],
+        "kind": "reduce",
+        "label": "reduce the active expression",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(* 3 2)"
+        ],
+        "kind": "reduce",
+        "label": "reduce the active expression",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "6"
+        ],
+        "kind": "answer",
+        "label": "completed PeTTa answer frontier",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      }
+    ],
+    "missing": [],
+    "query": "(fact 3)"
+  },
+  "pruned-hidden": {
+    "answers": [
+      "live"
+    ],
+    "boundaryOnly": false,
+    "frames": [
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(choose)"
+        ],
+        "kind": "query",
+        "label": "evaluate (choose)",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(choose)",
+          "(= (choose) (superpose ((dead) live)))"
+        ],
+        "kind": "rule",
+        "label": "match against (= (choose) (superpose ((dead) live)))",
+        "matches": [
+          {
+            "atom": "(= (choose) (superpose ((dead) live)))",
+            "bindings": [],
+            "call": 0,
+            "carried": [],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(superpose ((dead) live))"
+        ],
+        "kind": "rule",
+        "label": "reduce the bound equation to its body",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "live"
+        ],
+        "kind": "answer",
+        "label": "completed PeTTa answer frontier",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      }
+    ],
+    "missing": [],
+    "query": "(choose)"
+  },
+  "pruned-shown": {
+    "answers": [
+      "live"
+    ],
+    "boundaryOnly": false,
+    "frames": [
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(choose)"
+        ],
+        "kind": "query",
+        "label": "evaluate (choose)",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(choose)",
+          "(= (choose) (superpose ((dead) live)))"
+        ],
+        "kind": "rule",
+        "label": "match against (= (choose) (superpose ((dead) live)))",
+        "matches": [
+          {
+            "atom": "(= (choose) (superpose ((dead) live)))",
+            "bindings": [],
+            "call": 0,
+            "carried": [],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(superpose ((dead) live))"
+        ],
+        "kind": "rule",
+        "label": "reduce the bound equation to its body",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(dead)"
+        ],
+        "kind": "query",
+        "label": "call depth 1: (dead)",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(pruned (dead))"
+        ],
+        "kind": "prune",
+        "label": "pruned branch (dead) produced no answer",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "live"
+        ],
+        "kind": "answer",
+        "label": "completed PeTTa answer frontier",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      }
+    ],
+    "missing": [],
+    "query": "(choose)"
+  },
+  "step-bound": {
+    "answers": [
+      "6"
+    ],
+    "boundaryOnly": false,
+    "frames": [
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(fact 3)"
+        ],
+        "kind": "query",
+        "label": "evaluate (fact 3)",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(fact 3)",
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
+        ],
+        "kind": "rule",
+        "label": "match against (= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+        "matches": [
+          {
+            "atom": "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "bindings": [],
+            "call": 0,
+            "carried": [],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(fact 3)",
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
+        ],
+        "kind": "substitute",
+        "label": "move the call's values into the equation's variables",
+        "matches": [
+          {
+            "atom": "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "bindings": [
+              {
+                "name": "a",
+                "path": [
+                  1
+                ],
+                "value": "3"
+              }
+            ],
+            "call": 0,
+            "carried": [
+              {
+                "name": "a",
+                "path": [
+                  1,
+                  1
+                ],
+                "value": "3"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  1
+                ],
+                "value": "3"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  1,
+                  1
+                ],
+                "value": "3"
+              }
+            ],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(fact 3)",
+          "(= (fact 3) (if (> 3 0) (* 3 (fact (- 3 1))) 1))"
+        ],
+        "kind": "bind",
+        "label": "materialize the bound equation",
+        "matches": [
+          {
+            "atom": "(= (fact 3) (if (> 3 0) (* 3 (fact (- 3 1))) 1))",
+            "bindings": [],
+            "call": 0,
+            "carried": [],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "6"
+        ],
+        "kind": "answer",
+        "label": "completed PeTTa answer frontier",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      }
+    ],
+    "missing": [
+      "steps: the visual reduction was cut at max_steps=3"
+    ],
+    "query": "(fact 3)"
+  },
+  "structural-let": {
+    "answers": [
+      "(2 1)"
+    ],
+    "boundaryOnly": false,
+    "frames": [
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(let (pair $a $b) (pair 1 2) ($b $a))"
+        ],
+        "kind": "query",
+        "label": "evaluate (let (pair $a $b) (pair 1 2) ($b $a))",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(let (pair $a $b) (pair 1 2) ($b $a))",
+          "(pair $a $b)"
+        ],
+        "kind": "rule",
+        "label": "match against (pair $a $b)",
+        "matches": [
+          {
+            "atom": "(pair $a $b)",
+            "bindings": [],
+            "call": 0,
+            "carried": [],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(let (pair $a $b) (pair 1 2) ($b $a))",
+          "(pair $a $b)"
+        ],
+        "kind": "substitute",
+        "label": "move the call's values into the pattern's variables",
+        "matches": [
+          {
+            "atom": "(pair $a $b)",
+            "bindings": [
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  1
+                ],
+                "value": "1"
+              },
+              {
+                "name": "b",
+                "path": [
+                  2,
+                  2
+                ],
+                "value": "2"
+              }
+            ],
+            "call": 0,
+            "carried": [
+              {
+                "name": "b",
+                "path": [
+                  0
+                ],
+                "value": "2"
+              },
+              {
+                "name": "a",
+                "path": [
+                  1
+                ],
+                "value": "1"
+              }
+            ],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(let (pair $a $b) (pair 1 2) ($b $a))",
+          "(pair 1 2)"
+        ],
+        "kind": "bind",
+        "label": "materialize the bound pattern",
+        "matches": [
+          {
+            "atom": "(pair 1 2)",
+            "bindings": [],
+            "call": 0,
+            "carried": [],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(2 1)"
+        ],
+        "kind": "answer",
+        "label": "completed PeTTa answer frontier",
+        "matches": [],
+        "moves": [
+          [
+            0,
+            [
+              2,
+              1
+            ],
+            [
+              1
+            ]
+          ],
+          [
+            0,
+            [
+              2,
+              2
+            ],
+            [
+              0
+            ]
+          ]
+        ],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      }
+    ],
+    "missing": [],
+    "query": "(let (pair $a $b) (pair 1 2) ($b $a))"
+  },
+  "two-matching-equations": {
+    "answers": [
+      "Heads",
+      "Tails"
+    ],
+    "boundaryOnly": false,
+    "frames": [
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(coin)"
+        ],
+        "kind": "query",
+        "label": "evaluate (coin)",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(coin)",
+          "(= (coin) Heads)",
+          "(= (coin) Tails)"
+        ],
+        "kind": "rule",
+        "label": "match against (= (coin) Heads)",
+        "matches": [
+          {
+            "atom": "(= (coin) Heads)",
+            "bindings": [],
+            "call": 0,
+            "carried": [],
+            "path": 0
+          },
+          {
+            "atom": "(= (coin) Tails)",
+            "bindings": [],
+            "call": 0,
+            "carried": [],
+            "path": 1
+          }
+        ],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "Heads",
+          "Tails"
+        ],
+        "kind": "answer",
+        "label": "completed PeTTa answer frontier",
+        "matches": [],
+        "moves": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      }
+    ],
+    "missing": [],
+    "query": "(coin)"
+  }
+}
+

@@ -1,0 +1,166 @@
+/**
+ * Purpose: describe one completed PeTTa reduction and every visual state used
+ *   to explain it.
+ * Assumes: atoms and bindings are immutable values, and `Match.call` indexes
+ *   only the call heads which precede equation instances in a frontier.
+ * Guarantees: answers remain authoritative; equation matches keep stable path
+ *   identities and their own bindings; every optional Python dataclass field
+ *   has one concrete TypeScript default through `frame` and `pathState`.
+ * Fails when: a caller constructs a record directly and violates the frontier,
+ *   match-index, or path-position relationships documented below.
+ * Decides: records are readonly interfaces built as object literals. A missing
+ *   Python value is `null`; an empty collection is an empty readonly array.
+ */
+
+import type { Atom } from "metta-node";
+import type { Binding } from "./substitution.js";
+
+/** What one visual state says happened. */
+export type FrameKind =
+  | "query"
+  | "rule"
+  | "substitute"
+  | "bind"
+  | "reduce"
+  | "branch"
+  | "parallel"
+  | "join-wait"
+  | "join-pass"
+  | "prune"
+  | "answer";
+
+/** A child-index path from the root of one atom. */
+export type AtomPath = readonly number[];
+
+/** One rewrite-local movement, before a frontier-head index is attached. */
+export type LocalMove = readonly [from: AtomPath, to: AtomPath];
+
+/** One value movement in a complete frontier. */
+export type Move = readonly [head: number, from: AtomPath, to: AtomPath];
+
+/**
+ * One settled answer, on the belt it came off.
+ *
+ * `lane` is the observed completion position within a parallel call, and
+ * `lanes` is how many ways that call ran. PeTTa's public trace carries no
+ * branch identity, so a lane is observation order, not a claim about which
+ * source branch produced it.
+ */
+export interface Collected {
+  readonly key: string;
+  readonly atom: Atom;
+  readonly lane: number;
+  readonly lanes: number;
+}
+
+/**
+ * One equation being applied, drawn beside the call it is matching.
+ *
+ * A binding is a relation between two terms: the value sat in the call and
+ * the variable sits in the equation. Drawing the equation in the call's own
+ * place left the call off screen for exactly the frames whose whole subject
+ * is where its values went, so every arrow then started at a coordinate
+ * holding nothing: 582 of the corpus's 720 arrows, present in neither the
+ * frame that drew them nor the frame before
+ * [measured 2026-09-02, ai-tmp/sweep_gone.py]. A goal and the clause heads it
+ * calls are aligned the same way in Logichart's Prolog diagrams, for the same
+ * reason [source: https://arxiv.org/abs/0903.2207 section 2].
+ */
+export interface Match {
+  /** Stable identity of the reduction path using this equation instance. */
+  readonly path: number;
+  /** Position of the call head this instance matches. */
+  readonly call: number;
+  /** Readable equation before binding, or the filled instance afterwards. */
+  readonly atom: Atom;
+  /** What this particular equation instance bound. */
+  readonly bindings: readonly Binding[];
+  /** Where those values stand in the term produced by the rewrite. */
+  readonly carried: readonly Binding[];
+}
+
+/** One simultaneously visible set of terms after completed-run analysis. */
+export interface ReductionFrame {
+  readonly frontier: readonly Atom[];
+  readonly kind: FrameKind;
+  readonly label: string;
+  /** The call heads this frame concerns, as `[offset, count]`. */
+  readonly focus: readonly [number, number] | null;
+  /** Stable program-slot identity for each frontier head. */
+  readonly slots: readonly string[] | null;
+  /** Every answer produced up to and including this frame. */
+  readonly collected: readonly Collected[];
+  /** Per slot, how many calls away its turn is. */
+  readonly turns: readonly (readonly [string, number])[];
+  /** Per slot, the atomspace it belongs to. */
+  readonly spaces: readonly (readonly [string, string])[];
+  /** Equations drawn after the call heads in `frontier`. */
+  readonly matches: readonly Match[];
+  /** Where the rewrite which produced this frame moved held values. */
+  readonly moves: readonly Move[];
+}
+
+/** Build a frame with the same defaults as Python's frozen dataclass. */
+export function frame(
+  frontier: readonly Atom[],
+  kind: FrameKind,
+  label: string,
+  options: Partial<Omit<ReductionFrame, "frontier" | "kind" | "label">> = {},
+): ReductionFrame {
+  return {
+    frontier,
+    kind,
+    label,
+    focus: null,
+    slots: null,
+    collected: [],
+    turns: [],
+    spaces: [],
+    matches: [],
+    moves: [],
+    ...options,
+  };
+}
+
+/** PeTTa's completed answers and the visual explanation inferred from them. */
+export interface Reduction {
+  readonly query: Atom;
+  readonly answers: readonly Atom[];
+  readonly frames: readonly ReductionFrame[];
+  readonly boundaryOnly: boolean;
+  /** Corroborating evidence channels which refused, and why. */
+  readonly missing: readonly string[];
+}
+
+/** One state along one answer's reduction path. */
+export interface PathState {
+  readonly atom: Atom;
+  readonly kind: FrameKind;
+  readonly label: string;
+  readonly bindings: readonly Binding[];
+  /** The equation instance drawn beside `atom`, when one is matching it. */
+  readonly match: Atom | null;
+  /** Where this state's bound values stand after the rewrite. */
+  readonly carried: readonly Binding[];
+  /** Movements local to this state's atom. */
+  readonly moves: readonly LocalMove[];
+}
+
+/** Build a path state with the same defaults as Python's frozen dataclass. */
+export function pathState(
+  atom: Atom,
+  kind: FrameKind,
+  label: string,
+  options: Partial<Omit<PathState, "atom" | "kind" | "label">> = {},
+): PathState {
+  return {
+    atom,
+    kind,
+    label,
+    bindings: [],
+    match: null,
+    carried: [],
+    moves: [],
+    ...options,
+  };
+}
