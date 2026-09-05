@@ -308,7 +308,21 @@ def _block_animation(
     # moves nor is redrawn, and it says which box each form is in so the two
     # lanes cannot draw the same space or the same hyperpose differently.
     staged, records = block_stage(
-        semantic_frames, min_scale=min_scale, max_growth=max_growth
+        semantic_frames,
+        min_scale=min_scale,
+        max_growth=max_growth,
+        # The camera release is a SETTING, and this lane used to leave it at
+        # the default: `block_stage` takes it, `_graph_animation` passes it,
+        # and nothing passed it here, so a program asking for a different
+        # release got one lane that obeyed and one that did not. Across twelve
+        # captured runs that is 1254 of their 1941 frames framed by a camera
+        # the settings did not ask for
+        # [measured 2026-09-05, ai-tmp/port/animation_py.py --camera-release 1.5].
+        #
+        # `anim.frames_payload` has the same omission and is NOT repaired here,
+        # so the hosted player still ignores the setting; see
+        # ai-tmp/ai-animation-notes.md.
+        camera_release=pacing.camera_release,
     )
     boxes = [frame.boxes for frame in staged.frames]
     primitives = [

@@ -192,6 +192,11 @@ count "the frame builder, 10 runs" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/p
 node build/probe/requests.js 2>/dev/null | tail -1 > ai-tmp/port/requests-ts.json
 count "what the editor may ask for" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/requests-py.json ai-tmp/port/requests-ts.json | head -1)"
 
+"$PY" -u ai-tmp/port/animation_py.py 2>/dev/null | tail -1 > ai-tmp/port/animation-py.json
+node tools/copy-fixtures.mjs
+node build/probe/animation.js 2>/dev/null | tail -1 > ai-tmp/port/animation-ts.json
+count "the block animation, 13 runs" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/animation-py.json ai-tmp/port/animation-ts.json | head -1)"
+
 echo
 echo "recorded corpus sweeps, each about ten minutes; --sweep re-runs them"
 # `recorded` is called in the parent shell, because a counter incremented inside

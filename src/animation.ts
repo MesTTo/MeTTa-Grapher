@@ -1,0 +1,976 @@
+/**
+ * Purpose: draw a run's blocks as an animation -- lay every form out once, fit a
+ *   camera to what each turn holds, and answer the SVG of every frame between
+ *   the settled ones together with how long each is shown.
+ * Assumes: the frames are a whole run in order, each naming its heads through
+ *   `slots` (or being numbered `h<n>` when it names none), and each frame's
+ *   `slots` is exactly as long as its `frontier`.
+ * Guarantees: the placement is the one `blockStage` decides, which is the same
+ *   one the hosted player is given, so the two renderers cannot draw the same
+ *   space or the same hyperpose differently. Nothing here writes into what it
+ *   was given: every belt, primitive and placement it changes is rebuilt.
+ * Fails when: a frame names a different number of heads from the terms it holds,
+ *   or a match names a head the frame does not have. Both mean the frames and
+ *   what they mean have come apart, and drawing them anyway puts a form in
+ *   another form's box. An empty run is refused too: an animation opens on a
+ *   settled frame, so there has to be one.
+ * Decides: the image is `width` scaled by how far the stage had to be magnified,
+ *   and both axes come down by the square root of any overshoot of the hundred
+ *   million pixel budget rather than the render being refused.
+ * [source: pettagrapher/raster.py `_block_animation`, `Pacing`,
+ *   `_transition_samples`, `_within_budget`, `_positive_integer`,
+ *   `_milliseconds`, `_scale`, and pettagrapher/anim.py `block_stage`,
+ *   `binding_groups`; commit=WORKTREE]
+ * [tested: build/test/animation.test.js; commit=WORKTREE]
+ * [measured: 1282 of 2026 frames are framed differently at a camera release of
+ *   1.5 rather than the shipped 1.06, which the block lane used to ignore
+ *   because nothing passed `pacing.camera_release` to `block_stage`;
+ *   command=`ai-tmp/port/animation_py.py --camera-release 1.5` against
+ *   `probe/animation.ts --camera-release 1.5`;
+ *   fixture=test/fixtures/animation-cases.json; commit=WORKTREE]
+ * [measured: 0 of 2026 frames differ at packing effort 0 against the shipped
+ *   effort 2, on either side, because this lane has no packer to search;
+ *   command=`ai-tmp/port/animation_py.py --pack-effort 0` against
+ *   `probe/animation.ts --pack-effort 0`;
+ *   fixture=test/fixtures/animation-cases.json; commit=WORKTREE]
+ * [measured: `tokenWidth` counts code points, and the run
+ *   `(= (hold $x) (kept $x))` `!(hold <three astral glyphs>)` compares at 0
+ *   differences with that count -- but only once the five UTF-16 measurements
+ *   at `src/substitution.ts` 464, 466, 858 and 892 and `src/frames.ts` 232 are
+ *   corrected, which is why no astral case is in the fixture. Without the
+ *   correction that one run differs on 50 of its 141 frames, all of them the
+ *   travelling pill's own width;
+ *   command=`ai-tmp/port/animation_py.py --capture` with the case named in its
+ *   `SOURCES` comment; fixture=that run; commit=WORKTREE]
+ */
+
+import type { ActivationGlow } from "./activation.js";
+import {
+  FONT,
+  SITE_SETTINGS,
+  boxMarks,
+  boxesToPrimitives,
+  interpolate as interpolateBlocks,
+  frameSvg as blockFrameSvg,
+  stageProgram,
+  structuralPath,
+  union,
+  type BlockBox,
+  type Primitive,
+  type Staging,
+  type Turn,
+  type ViewBox,
+} from "./blocks.js";
+import { lerpColor } from "./color.js";
+import {
+  CAMERA_RELEASE,
+  MAX_ZOOM,
+  STAGE_WIDTH,
+  released,
+  roundHalfEven,
+  type RegionBox,
+} from "./field.js";
+import {
+  interpolateRegions,
+  interpolateTray,
+  regionsSvg,
+  traySvg,
+  type Region,
+} from "./frames.js";
+import type { ProgressCurve, SettleCurve } from "./motion.js";
+import type { ReductionFrame } from "./reduce-model.js";
+import { cellsOf, programRegions } from "./regions.js";
+import { DEFAULT_GRAPHER_SETTINGS } from "./settings.js";
+import {
+  geometryRecords,
+  interpolateSubstitutions,
+  outgoingSubstitutionTargets,
+  substitutionOverlaySvg,
+  substitutionRecords,
+  type BindingRecord,
+  type DrawnNode,
+  type RouteRecord,
+  type SubstitutionMotion,
+  type SubstitutionPlacement,
+} from "./substitution.js";
+import { TRAY_MARGIN, TRAY_PADDING, trayView, type Tray } from "./tray.js";
+
+/** The colour a block, a hole and a travelling value are all lit up in. */
+const HIGHLIGHT = "#f2cc60";
+
+/**
+ * The most pixels one animation may decode to.
+ *
+ * It is about MEMORY rather than about file size: every frame is decoded to
+ * RGB before the GIF is assembled, so it is the total across the whole
+ * animation that has to come down.
+ */
+export const MAX_TOTAL_PIXELS = 100_000_000;
+
+/** One match, what it bound, and the two cells the values move between. */
+export interface BindingGroup {
+  readonly from: string;
+  readonly into: string;
+  readonly bindings: readonly BindingRecord[];
+  /**
+   * What this rewrite leaves standing in the term it produces. Not geometry: it
+   * is the reason a binding two frames later is the SAME value carried on
+   * rather than a value that happens to be spelled the same.
+   */
+  readonly carried: readonly BindingRecord[];
+}
+
+/**
+ * What each match on this frame bound, and the two cells it moves between.
+ *
+ * One group per match that bound something, naming the cell holding the call
+ * the values came out of and the cell holding the equation instance they go
+ * into. Both ends are named per match rather than once for the frame: `(coin)`
+ * matches `(= (coin) Heads)` and `(= (coin) Tails)` at the same time, and a
+ * context belongs to one of them.
+ *
+ * The instances are the last cells inside the focus, in `matches` order, which
+ * is the order a program's frames name them in.
+ */
+export function bindingGroups(semantic: ReductionFrame): BindingGroup[] {
+  if (semantic.matches.length === 0) return [];
+  const cells = cellsOf(semantic);
+  const [offset, count] = semantic.focus ?? [0, cells.length];
+  const first = offset + count - semantic.matches.length;
+  const named = (at: number): string => {
+    const cell = cells[at];
+    if (cell === undefined) {
+      throw new RangeError(
+        `a match names head ${at}, and this frame has ${cells.length}`,
+      );
+    }
+    return cell;
+  };
+  const groups: BindingGroup[] = [];
+  semantic.matches.forEach((match, position) => {
+    if (match.bindings.length === 0) return;
+    groups.push({
+      from: named(offset + match.call),
+      into: named(first + position),
+      bindings: substitutionRecords(match.bindings),
+      carried: substitutionRecords(match.carried),
+    });
+  });
+  return groups;
+}
+
+/** The room one turn asks the camera for. */
+export interface BlockView {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** Where one form was put, named by its cell. */
+export interface BlockSpot {
+  readonly cell: string;
+  readonly x: number;
+  readonly y: number;
+}
+
+/** One turn, in the shape a renderer can draw without laying anything out. */
+export interface BlockRecord {
+  readonly stage: { readonly width: number; readonly height: number };
+  readonly view: BlockView;
+  readonly scale: number;
+  /** In FRONTIER order, so a renderer holding the frame's terms can pair them
+   *  off by position without knowing the staging order. */
+  readonly spots: readonly BlockSpot[];
+  readonly regions: readonly RegionBox[];
+  /** Which block is which across a rewrite: only the ones that MOVED. */
+  readonly identities: Record<string, string>;
+  /** The slots keeping the container the term in them had. */
+  readonly contained: readonly string[];
+}
+
+/** A whole run's blocks, and what each turn asks a renderer to draw. */
+export interface BlockStaging {
+  readonly staged: Staging;
+  readonly records: readonly BlockRecord[];
+}
+
+/** How a run's blocks are laid out. */
+export interface BlockStageOptions {
+  readonly minScale?: number | null;
+  readonly maxGrowth?: number | null;
+  readonly cameraRelease?: number;
+}
+
+/**
+ * Lay a run's blocks out, and say it in the shape a renderer can draw.
+ *
+ * The browser used to decide this itself, and deciding it twice is what let the
+ * two renderers disagree: one named a block by the program slot it came from
+ * while the other named it by its POSITION in the frontier, so a stored atom
+ * joining the program renumbered every block below it and the browser
+ * cross-faded forms that nothing had touched. The browser also had no idea a
+ * space or a hyperpose was a box at all.
+ *
+ * So the placement is computed once, here, and travels with the trace. What is
+ * left in the browser is drawing one block from one atom, which is a pure
+ * function of that atom.
+ */
+export function blockStage(
+  frames: readonly ReductionFrame[],
+  options: BlockStageOptions = {},
+): BlockStaging {
+  const { regions: tree, places, cells: named } = programRegions(frames);
+  const turns: Turn[] = frames.map((frame, index) => {
+    const cells = named[index] as readonly string[];
+    if (cells.length !== frame.frontier.length) {
+      throw new RangeError(
+        `frame ${index} names ${cells.length} heads and holds ` +
+          `${frame.frontier.length} terms`,
+      );
+    }
+    return cells.map((cell, at) => [cell, frame.frontier[at]] as const) as Turn;
+  });
+  const minScale = options.minScale ?? null;
+  const maxGrowth = options.maxGrowth ?? null;
+  const staged = stageProgram(turns, places, tree, {
+    ...(minScale === null ? {} : { minScale }),
+    ...(maxGrowth === null ? {} : { maxGrowth }),
+  });
+
+  // What each turn HOLDS, which is what the camera frames. The staging lays the
+  // whole run out once so a form keeps its place, and most turns use only part
+  // of it; framing the stage instead drew every turn at the size the busiest one
+  // needed. A turn holding nothing at all keeps the whole stage, because there
+  // is nothing to frame more tightly than that.
+  const held: ViewBox[] = staged.frames.map((placed) => {
+    let span: ViewBox = staged.stage;
+    let first = true;
+    for (const record of placed.regions) {
+      const edges: ViewBox = [
+        record.x - 1,
+        record.y - 1,
+        record.width + 2,
+        record.height + 2,
+      ];
+      span = first ? edges : union(span, edges);
+      first = false;
+    }
+    for (const box of placed.boxes) {
+      const edges: ViewBox = [box.x, box.y, box.w, box.h];
+      span = first ? edges : union(span, edges);
+      first = false;
+    }
+    return span;
+  });
+  // One aspect for the whole run, because the picture is one canvas; only how
+  // much of the stage it shows may change.
+  const aspect = staged.stage[2] / Math.max(1e-6, staged.stage[3]);
+  const fits = held.map((span) =>
+    Math.min(
+      MAX_ZOOM,
+      staged.stage[2] / Math.max(1e-6, Math.max(span[2], span[3] * aspect)),
+    ),
+  );
+  const eased = released(fits, options.cameraRelease ?? CAMERA_RELEASE);
+  const views: BlockView[] = held.map((span, index) => {
+    const width = staged.stage[2] / Math.max(1e-6, eased[index] as number);
+    const height = width / Math.max(1e-6, aspect);
+    return {
+      x: span[0] + span[2] / 2 - width / 2,
+      y: span[1] + span[3] / 2 - height / 2,
+      width,
+      height,
+    };
+  });
+
+  const records: BlockRecord[] = staged.frames.map((placed, index) => {
+    const cells = named[index] as readonly string[];
+    if (placed.cells.length !== placed.boxes.length) {
+      throw new RangeError(
+        `turn ${index} laid out ${placed.cells.length} cells as ` +
+          `${placed.boxes.length} blocks`,
+      );
+    }
+    const byCell = new Map<string, BlockBox>();
+    placed.cells.forEach((cell, at) => byCell.set(cell, placed.boxes[at] as BlockBox));
+    const [identities, contained] = boxMarks(placed.boxes);
+    return {
+      stage: { width: staged.stage[2], height: staged.stage[3] },
+      view: views[index] as BlockView,
+      scale: staged.scale,
+      spots: cells.map((cell) => {
+        const box = byCell.get(cell);
+        if (box === undefined) {
+          throw new RangeError(`turn ${index} shows '${cell}', which was not laid out`);
+        }
+        return { cell, x: box.x, y: box.y };
+      }),
+      regions: placed.regions.map((record) => ({ ...record })),
+      // What the browser cannot work out from one turn's terms: which block is
+      // which across a rewrite, and which slots keep the container the term in
+      // them had.
+      identities: Object.fromEntries(identities),
+      contained,
+    };
+  });
+  return { staged, records };
+}
+
+/** The fields a pacing may be given; the rest take the shipped policy. */
+export interface PacingFields {
+  /** The NOMINAL stage width in pixels. A drawing magnified to keep its blocks
+   *  readable is rendered larger than this. */
+  readonly width: number;
+  /** Morph frames per reduction step. */
+  readonly perStep: number;
+  readonly holdMs: number;
+  readonly morphMs: number;
+  readonly motion: SubstitutionMotion;
+  readonly activation: ActivationGlow;
+  /** How the transition is timed, and how a form TRAVELS inside it, which is
+   *  allowed to overshoot where `progressCurve` is not. */
+  readonly progressCurve: ProgressCurve;
+  readonly settleCurve: SettleCurve;
+  /** How much the camera may zoom back IN from one turn to the next. */
+  readonly cameraRelease?: number;
+  readonly minScale?: number | null;
+  readonly maxGrowth?: number | null;
+  /** How much a form that is not the call being reduced drifts once a
+   *  neighbour arrives or leaves. */
+  readonly drift?: number;
+  /** How long the packer may search, in deterministic time. */
+  readonly packEffort?: number;
+}
+
+/**
+ * Everything a GIF lane needs beyond the frames themselves.
+ *
+ * One record rather than eleven parameters written out at three definitions and
+ * three call sites: adding a policy field meant editing six places, and the
+ * three signatures were identical enough that a clone detector read them as one.
+ * A lane that does not use a field ignores it, which is cheaper than three
+ * signatures that drift.
+ */
+export interface Pacing {
+  readonly width: number;
+  readonly perStep: number;
+  readonly holdMs: number;
+  readonly morphMs: number;
+  readonly motion: SubstitutionMotion;
+  readonly activation: ActivationGlow;
+  readonly progressCurve: ProgressCurve;
+  readonly settleCurve: SettleCurve;
+  readonly cameraRelease: number;
+  readonly minScale: number | null;
+  readonly maxGrowth: number | null;
+  readonly drift: number;
+  readonly packEffort: number;
+}
+
+/** A pacing with everything unsaid at the shipped policy. */
+export function pacing(fields: PacingFields): Pacing {
+  return {
+    width: fields.width,
+    perStep: fields.perStep,
+    holdMs: fields.holdMs,
+    morphMs: fields.morphMs,
+    motion: fields.motion,
+    activation: fields.activation,
+    progressCurve: fields.progressCurve,
+    settleCurve: fields.settleCurve,
+    cameraRelease: fields.cameraRelease ?? CAMERA_RELEASE,
+    minScale: fields.minScale ?? null,
+    maxGrowth: fields.maxGrowth ?? null,
+    drift: fields.drift ?? DEFAULT_GRAPHER_SETTINGS.drift,
+    packEffort: fields.packEffort ?? DEFAULT_GRAPHER_SETTINGS.packEffort,
+  };
+}
+
+/**
+ * A rejected value, spelled so the refusal names what was actually handed in.
+ *
+ * A string is quoted, so `"720"` cannot be read as the number it looks like.
+ * Everything else is spelled the way JavaScript spells it, which keeps `NaN`
+ * saying `NaN` where `JSON.stringify` would say `null`.
+ */
+function shown(value: unknown): string {
+  return typeof value === "string" ? JSON.stringify(value) : String(value);
+}
+
+/** A whole number from 1 to `maximum`, or a refusal naming it. */
+export function positiveInteger(name: string, value: unknown, maximum: number): number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > maximum) {
+    throw new RangeError(
+      `${name} must be an integer from 1 to ${maximum}, got ${shown(value)}`,
+    );
+  }
+  return value;
+}
+
+/** A duration a renderer can hold a frame for, in milliseconds. */
+export function milliseconds(
+  name: string,
+  value: unknown,
+  options: { readonly positive?: boolean } = {},
+): number {
+  const lower = options.positive === true ? 1 : 0;
+  if (
+    typeof value !== "number" ||
+    !Number.isFinite(value) ||
+    value < lower ||
+    value > 60_000
+  ) {
+    throw new RangeError(
+      `${name} must be a finite number from ${lower} to 60000, got ${shown(value)}`,
+    );
+  }
+  return value;
+}
+
+/** How much larger than its nominal width an image is asked to be. */
+export function renderScale(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
+    throw new RangeError(
+      `scale must be a finite number greater than 0, got ${shown(value)}`,
+    );
+  }
+  return value;
+}
+
+/** One sample of a transition: which step it is inside, how far, how long. */
+export interface TransitionSample {
+  readonly index: number;
+  readonly amount: number;
+  readonly duration: number;
+}
+
+/**
+ * Every frame a run is drawn on beyond its first settled one.
+ *
+ * The last frame of a step is the settled state, so it is held for `holdMs`
+ * while the frames before it share the step's morph between them.
+ */
+export function* transitionSamples(
+  frameCount: number,
+  perStep: number,
+  holdMs: number,
+  morphMs: number,
+): Generator<TransitionSample> {
+  const transitionMs = morphMs / Math.max(1, perStep - 1);
+  for (let index = 1; index < frameCount; index += 1) {
+    for (let step = 1; step <= perStep; step += 1) {
+      yield {
+        index,
+        amount: step / perStep,
+        duration: roundHalfEven(step === perStep ? holdMs : transitionMs),
+      };
+    }
+  }
+}
+
+/**
+ * The largest image of `count` frames that fits the pixel budget.
+ *
+ * Refusing is what this used to do, and it refuses real programs: two of PeTTa's
+ * own examples ask for 254 and 426 million pixels at the shipped settings. A
+ * drawing too large for the budget is drawn smaller, which is what a rasteriser
+ * does with one; losing the picture entirely is not an improvement on losing
+ * some of its pixels.
+ *
+ * Both axes shrink by the square root of the overshoot, so the aspect holds.
+ */
+export function withinPixelBudget(
+  width: number,
+  height: number,
+  count: number,
+): readonly [number, number] {
+  const total = Math.max(1, width) * Math.max(1, height) * Math.max(1, count);
+  if (total <= MAX_TOTAL_PIXELS) return [width, height];
+  const shrink = Math.sqrt(MAX_TOTAL_PIXELS / total);
+  return [
+    Math.max(1, Math.trunc(width * shrink)),
+    Math.max(1, Math.trunc(height * shrink)),
+  ];
+}
+
+/** The frames a lane drew, how long each is shown, and the size of each. */
+export interface BlockAnimation {
+  readonly frames: string[];
+  /** Milliseconds, one per frame. */
+  readonly durations: number[];
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * How wide the pill a value travels in is drawn.
+ *
+ * Measured at the design size and scaled as a whole, the way a token's own pill
+ * is, so a binding travelling into a block drawn at a third of its design size
+ * arrives the size of the hole it lands in.
+ *
+ * Counted in CODE POINTS, which is what the Python this reproduces counts and
+ * is deliberately not `textUnits`: that counts the UTF-16 units a block's own
+ * width formula uses, and the two differ for an astral character. `\u{1d518}`
+ * is one code point and two UTF-16 units, so measuring it the other way draws
+ * the pill at 70 units where the run drew it at 40.
+ */
+export function tokenWidth(text: string, scale: number): number {
+  return scale * Math.max(26, [...text].length * SITE_SETTINGS.unitWidth + 10);
+}
+
+/**
+ * Every component of a block key that names a position in a term.
+ *
+ * ASCII digits only. The Python this reproduces asks `str.isdigit()`, which is
+ * also true of a Devanagari or a superscript digit, but a block path is built by
+ * the layout out of list indices and one cell name, so only ASCII digits ever
+ * appear past the root and the two answers are the same.
+ */
+function atomPath(parts: readonly string[]): number[] {
+  const at: number[] = [];
+  for (const part of parts) {
+    if (/^[0-9]+$/.test(part)) at.push(Number(part));
+  }
+  return at;
+}
+
+/**
+ * The block lane's whole animation: the frames between two settled ones, the
+ * camera, the answer belt, and the SVG each frame draws.
+ *
+ * The stage is one canvas and the belt sits below it and holds still; what
+ * changes between turns is how much of the drawing is shown, which is the
+ * camera each turn asks for. The belt is drawn OUTSIDE that camera, the way a
+ * status bar is, so it neither pans nor scales with the program above it.
+ */
+export function blockAnimation(
+  semanticFrames: readonly ReductionFrame[],
+  paced: Pacing,
+): BlockAnimation {
+  const { perStep, holdMs, morphMs, motion, progressCurve, settleCurve } = paced;
+  if (semanticFrames.length === 0) {
+    // An animation opens on a settled frame, so there has to be one. The Python
+    // this was ported from reaches the same wall as `IndexError: list index out
+    // of range` from inside the render, which names nothing.
+    throw new RangeError("an animation needs at least one frame to open on");
+  }
+  // The SAME placement the hosted player is given. `blockStage` reserves every
+  // form's room over the whole run, so a form nothing touched neither moves nor
+  // is redrawn, and it says which box each form is in so the two lanes cannot
+  // draw the same space or the same hyperpose differently.
+  const { staged, records } = blockStage(semanticFrames, {
+    minScale: paced.minScale,
+    maxGrowth: paced.maxGrowth,
+    cameraRelease: paced.cameraRelease,
+  });
+  const boxes = staged.frames.map((frame) => frame.boxes);
+  const primitives = staged.frames.map((frame) =>
+    boxesToPrimitives(frame.boxes, SITE_SETTINGS),
+  );
+  const regions = records.map((record) => record.regions);
+  const views = records.map(
+    (record) =>
+      [record.view.x, record.view.y, record.view.width, record.view.height] as const,
+  );
+  let viewbox: ViewBox = staged.stage;
+
+  // The belt is measured twice: once to learn how tall and how wide it wants to
+  // be, and again once the stage has been widened to hold it. A belt item wider
+  // than the drawing above it would otherwise hang off the canvas.
+  const sampleTrays = semanticFrames.map((frame) => trayView(frame.collected));
+  let widestItem = 0;
+  let tallestTray = 0;
+  let anyBelt = false;
+  for (const tray of sampleTrays) {
+    if (tray === null) continue;
+    anyBelt = true;
+    tallestTray = Math.max(tallestTray, tray.height);
+    for (const item of tray.items) widestItem = Math.max(widestItem, item.width);
+  }
+  let trays: (Tray | null)[];
+  if (anyBelt) {
+    const stageWidth = Math.max(
+      viewbox[2],
+      widestItem + 2 * TRAY_PADDING + 2 * TRAY_MARGIN,
+    );
+    const stageX = viewbox[0] - (stageWidth - viewbox[2]) / 2;
+    const trayBottom = viewbox[1] + viewbox[3] + TRAY_MARGIN + tallestTray;
+    const trayWidth = stageWidth - 2 * TRAY_MARGIN;
+    trays = semanticFrames.map((frame) =>
+      trayView(frame.collected, {
+        x: stageX + TRAY_MARGIN,
+        bottom: trayBottom,
+        width: trayWidth,
+      }),
+    );
+    viewbox = [stageX, viewbox[1], stageWidth, trayBottom + TRAY_MARGIN - viewbox[1]];
+  } else {
+    trays = semanticFrames.map(() => null);
+  }
+
+  // An answer that is new on this turn comes from where its call last stood, so
+  // it travels down into the belt rather than appearing in it. The origin is
+  // read from the turn BEFORE, which is the last one that drew the call.
+  const belts: (Tray | null)[] = trays.map((tray, index) => {
+    if (tray === null || index === 0) return tray;
+    const previous = trays[index - 1] as Tray | null;
+    const settled = new Set((previous?.items ?? []).map((item) => item.key));
+    const laid = staged.frames[index - 1]?.cells ?? [];
+    const drawn = boxes[index - 1] ?? [];
+    if (laid.length !== drawn.length) {
+      throw new RangeError(
+        `turn ${index - 1} laid out ${laid.length} cells as ${drawn.length} blocks`,
+      );
+    }
+    const bySlot = new Map<string, BlockBox>();
+    laid.forEach((cell, at) => bySlot.set(cell, drawn[at] as BlockBox));
+    return {
+      ...tray,
+      items: tray.items.map((item) => {
+        if (settled.has(item.key)) return item;
+        const origin = bySlot.get(item.key.split("#")[0] as string);
+        if (origin === undefined) return item;
+        return {
+          ...item,
+          originX: origin.x + origin.w / 2,
+          originY: origin.y + origin.h / 2,
+        };
+      }),
+    };
+  });
+
+  // A settle law may carry the BELT past both endpoint rectangles, and the belt
+  // is drawn outside the camera, so its travel is the one thing the root SVG has
+  // to reserve room for. The boxes and their containers are framed by the camera
+  // instead.
+  const travelExtremes = [
+    Math.min(...settleCurve.samples),
+    Math.max(...settleCurve.samples),
+  ];
+  for (let index = 1; index < semanticFrames.length; index += 1) {
+    for (const travel of travelExtremes) {
+      const travelling = interpolateTray(
+        belts[index - 1] ?? null,
+        belts[index] ?? null,
+        0.5,
+        travel,
+      );
+      if (travelling === null) continue;
+      const itemHeight = travelling.itemHeight;
+      for (const item of travelling.items) {
+        viewbox = union(viewbox, [
+          item.x - item.width / 2 - 1,
+          item.y - itemHeight / 2 - 1,
+          item.width + 2,
+          itemHeight + 2,
+        ]);
+      }
+    }
+  }
+  // The root SVG's own box, settled: everything after this is drawn inside it.
+  const canvas: ViewBox = viewbox;
+
+  // A drawing magnified to keep its type readable is drawn on a larger stage,
+  // and the image grows with it, exactly as the graph lane does: the requested
+  // width is the width of the NOMINAL stage.
+  const asked = Math.max(1, roundHalfEven((paced.width * staged.stage[2]) / STAGE_WIDTH));
+  const [width, height] = withinPixelBudget(
+    asked,
+    Math.max(1, roundHalfEven((asked * canvas[3]) / canvas[2])),
+    1 + (semanticFrames.length - 1) * perStep,
+  );
+
+  /**
+   * The colour a value LANDS on, which is the fill of the block it is filling a
+   * hole in, taken from the turn it lands on rather than the one it leaves.
+   *
+   * The backing fills are gathered once per turn rather than once per hole: the
+   * table depends only on the turn's primitives, and rebuilding it per hole made
+   * the pass quadratic in a frame's blocks.
+   */
+  const destinationFill = (targetKey: string, backings: ReadonlyMap<string, string>): string => {
+    if (!targetKey.startsWith("t:[") || !targetKey.endsWith("]")) {
+      return SITE_SETTINGS.backgroundBlockColor;
+    }
+    const body = targetKey.slice(3, -1);
+    // Components are kept as written. The root one names a program slot rather
+    // than a position, so it is not a number.
+    const path = body === "" ? [] : body.split(",");
+    for (let length = path.length - 1; length >= 0; length -= 1) {
+      const fill = backings.get(`b:[${path.slice(0, length).join(",")}]`);
+      if (fill !== undefined) return fill;
+    }
+    return SITE_SETTINGS.backgroundBlockColor;
+  };
+
+  const substitutions: RouteRecord[][] = semanticFrames.map((semantic, index) => {
+    const framePrimitives = primitives[index] as Primitive[];
+    const currentNodes: DrawnNode[] = [];
+    for (const primitive of framePrimitives) {
+      if (primitive.kind !== "text") continue;
+      const parts = structuralPath(primitive.key);
+      const named = parts === null || parts.length === 0 ? [""] : parts;
+      currentNodes.push({
+        text: primitive.text,
+        key: primitive.key,
+        x: primitive.x,
+        y: primitive.y,
+        fill: primitive.fill,
+        width: tokenWidth(primitive.text, staged.scale),
+        scale: staged.scale,
+        // The cell this glyph belongs to, which a block key names in its first
+        // component, and where its atom sits inside that form, which is the rest
+        // of the key. A block draws the head as its own child, so the key path
+        // IS the atom path.
+        cell: named[0] as string,
+        at: atomPath(named.slice(1)),
+      });
+    }
+    const future = primitives[Math.min(index + 1, primitives.length - 1)] as Primitive[];
+    const backings = new Map<string, string>();
+    for (const primitive of future) {
+      if (primitive.kind === "path") backings.set(primitive.key, primitive.fill);
+    }
+    const targetFills = new Map<string, string>();
+    for (const node of currentNodes) {
+      const key = node.key as string;
+      targetFills.set(key, destinationFill(key, backings));
+    }
+    return geometryRecords(bindingGroups(semantic), currentNodes, {
+      motion,
+      targetFills,
+      tokenSurface: "blocks",
+    });
+  });
+  // A value is drawn twice: once on the turn it is READ, where the block it
+  // leaves brightens, and once on the turn it ARRIVES, where it travels. The
+  // source copy is appended to the turn before, so the two beats belong to the
+  // frames that show them.
+  const routed: RouteRecord[][] = substitutions.map((each) =>
+    each.map((record) => ({ ...record, phase: "transfer" })),
+  );
+  substitutions.forEach((each, index) => {
+    if (index === 0 || each.length === 0) return;
+    (routed[index - 1] as RouteRecord[]).push(
+      ...each.map((record) => ({ ...record, phase: "source" })),
+    );
+  });
+
+  /**
+   * A value materializing into a keyed atom is carried to where the atom will
+   * be, so it lands on the glyph rather than beside it.
+   */
+  const alignMaterializing = (
+    framePrimitives: readonly Primitive[],
+    previous: readonly RouteRecord[],
+    following: readonly RouteRecord[],
+    placements: readonly SubstitutionPlacement[],
+  ): SubstitutionPlacement[] => {
+    const targets = outgoingSubstitutionTargets(previous, following);
+    if (targets.size === 0) return [...placements];
+    const byKey = new Map<string, Primitive>();
+    for (const primitive of framePrimitives) {
+      if (primitive.kind === "text") byKey.set(primitive.key, primitive);
+    }
+    return placements.map((placement) => {
+      const primitive = byKey.get(placement.targetKey);
+      if (primitive === undefined || !targets.has(placement.targetKey)) return placement;
+      const progress = Math.max(0, 1 - (placement.tokenOpacity ?? 0));
+      const linear = Math.min(
+        1,
+        Math.max(
+          0,
+          (progress - motion.materializeMoveStart) / (1 - motion.materializeMoveStart),
+        ),
+      );
+      const move = linear * linear * (3 - 2 * linear);
+      return {
+        ...placement,
+        targetX: placement.targetX + (primitive.x - placement.targetX) * move,
+        targetY: placement.targetY + (primitive.y - placement.targetY) * move,
+      };
+    });
+  };
+
+  /**
+   * The frame with the holes a value has already left taken out of it.
+   *
+   * A value being read out of a block LIGHTS THE BLOCK UP. The glyph used to
+   * fade out while a pill of the same value faded in at the same point, so the
+   * middle of every transition drew both and the block read as having two of
+   * everything. A block cannot morph into the token the way a graph node does,
+   * so it keeps its own glyph and says the value is leaving by brightening.
+   */
+  const withoutOutgoingHoles = (
+    framePrimitives: readonly Primitive[],
+    previous: readonly RouteRecord[],
+    following: readonly RouteRecord[],
+    placements: readonly SubstitutionPlacement[],
+  ): Primitive[] => {
+    const targets = outgoingSubstitutionTargets(previous, following);
+    const departed = new Set<string>();
+    const backing = new Set<string>();
+    for (const target of targets.keys()) {
+      departed.add(`${target}:x`);
+      backing.add(target.replace("t:", "b:"));
+    }
+    const glows = new Map<string, number>();
+    const materialization = new Map<string, SubstitutionPlacement>();
+    const sourceOwnership = new Map<string, SubstitutionPlacement>();
+    for (const placement of placements) {
+      if (placement.targetKey.startsWith("t:")) {
+        glows.set(placement.targetKey.replace("t:", "b:"), placement.targetOpacity);
+      }
+      if (placement.targetKey !== "") materialization.set(placement.targetKey, placement);
+      if (placement.phase === "source" && placement.sourceKey !== "") {
+        sourceOwnership.set(placement.sourceKey, placement);
+      }
+    }
+    const output: Primitive[] = [];
+    for (const primitive of framePrimitives) {
+      const source = sourceOwnership.get(primitive.key);
+      if (primitive.kind === "text" && source !== undefined) {
+        output.push({
+          ...primitive,
+          fill: lerpColor(primitive.fill, HIGHLIGHT, source.tokenOpacity ?? 0),
+        });
+        continue;
+      }
+      if (departed.has(primitive.key)) continue;
+      if (backing.has(primitive.key)) {
+        const glow = glows.get(primitive.key) ?? 0;
+        if (glow > 0.02) {
+          output.push({
+            ...primitive,
+            key: `${primitive.key}:glow`,
+            fill: "none",
+            stroke: HIGHLIGHT,
+            strokeWidth: motion.targetStrokeWidth * glow,
+            dataPath: null,
+          });
+        }
+        continue;
+      }
+      if (primitive.kind === "text" && targets.has(primitive.key)) {
+        const placement = materialization.get(primitive.key);
+        const progress =
+          placement === undefined ? 1 : Math.max(0, 1 - (placement.tokenOpacity ?? 0));
+        const scale =
+          motion.materializeScaleStart + (1 - motion.materializeScaleStart) * progress;
+        output.push({
+          ...primitive,
+          x: placement === undefined ? primitive.x : placement.targetX,
+          y: placement === undefined ? primitive.y : placement.targetY,
+          size: primitive.size * scale,
+        });
+        continue;
+      }
+      output.push(primitive);
+    }
+    return output;
+  };
+
+  /** Map the room a turn asks for onto the stage. */
+  const cameraFor = (
+    view: readonly [number, number, number, number],
+  ): readonly [number, number, number] => {
+    const scale = staged.stage[2] / Math.max(1e-6, view[2]);
+    return [scale, -view[0] * scale, -view[1] * scale];
+  };
+
+  const renderFrame = (
+    framePrimitives: readonly Primitive[],
+    placements: readonly SubstitutionPlacement[],
+    frameRegions: readonly Region[],
+    tray: Tray | null,
+    view: readonly [number, number, number, number],
+  ): string => {
+    const targetPaths = new Map<string, number>();
+    for (const placement of placements) {
+      if (!placement.targetKey.startsWith("t:")) continue;
+      const path = placement.targetKey.replace("t:", "b:");
+      targetPaths.set(path, Math.max(targetPaths.get(path) ?? 0, placement.targetOpacity));
+    }
+    const highlighted = framePrimitives.map((primitive) => {
+      const glow = targetPaths.get(primitive.key);
+      if (glow === undefined) return primitive;
+      const bare = primitive.stroke === "" || primitive.stroke === "none";
+      const base = bare ? 0 : primitive.strokeWidth;
+      return {
+        ...primitive,
+        stroke: bare ? HIGHLIGHT : lerpColor(primitive.stroke, HIGHLIGHT, glow),
+        strokeWidth: base + (motion.targetStrokeWidth - base) * glow,
+      };
+    });
+    const overlay = substitutionOverlaySvg(
+      // The source beat brightens the block instead of drawing a pill on top of
+      // the glyph it is leaving, so its token is not drawn at all.
+      placements.map((placement) =>
+        placement.phase === "source" ? { ...placement, tokenOpacity: 0 } : placement,
+      ),
+      { fontSize: SITE_SETTINGS.fontSize, fontFamily: FONT, fontWeight: 400, motion },
+    );
+    return blockFrameSvg(highlighted, canvas, width, height, SITE_SETTINGS.canvas, {
+      underlay: regionsSvg(frameRegions),
+      overlay,
+      furniture: traySvg(tray, SITE_SETTINGS.canvas),
+      camera: cameraFor(view),
+    });
+  };
+
+  const first = routed[0] as RouteRecord[];
+  const drawn: string[] = [
+    renderFrame(
+      primitives[0] as Primitive[],
+      interpolateSubstitutions(first, first, 1, motion),
+      interpolateRegions(regions[0], regions[0], 1),
+      interpolateTray(belts[0] ?? null, belts[0] ?? null, 1),
+      views[0] as readonly [number, number, number, number],
+    ),
+  ];
+  const durations: number[] = [roundHalfEven(holdMs)];
+  for (const { index, amount, duration } of transitionSamples(
+    primitives.length,
+    perStep,
+    holdMs,
+    morphMs,
+  )) {
+    const progress = progressCurve.at(amount);
+    const travel = settleCurve.at(amount);
+    const before = routed[index - 1] as RouteRecord[];
+    const after = routed[index] as RouteRecord[];
+    const interpolated = interpolateBlocks(
+      primitives[index - 1] as Primitive[],
+      primitives[index] as Primitive[],
+      progress,
+    );
+    const placements = alignMaterializing(
+      interpolated,
+      before,
+      after,
+      interpolateSubstitutions(before, after, progress, motion),
+    );
+    const wasView = views[index - 1] as readonly [number, number, number, number];
+    const isView = views[index] as readonly [number, number, number, number];
+    drawn.push(
+      renderFrame(
+        withoutOutgoingHoles(interpolated, before, after, placements),
+        placements,
+        interpolateRegions(regions[index - 1], regions[index], progress, travel),
+        interpolateTray(belts[index - 1] ?? null, belts[index] ?? null, progress, travel),
+        // The camera travels with the drawing, on the same law the boxes move
+        // under.
+        [
+          wasView[0] + (isView[0] - wasView[0]) * travel,
+          wasView[1] + (isView[1] - wasView[1]) * travel,
+          wasView[2] + (isView[2] - wasView[2]) * travel,
+          wasView[3] + (isView[3] - wasView[3]) * travel,
+        ],
+      ),
+    );
+    durations.push(duration);
+  }
+  return { frames: drawn, durations, width, height };
+}

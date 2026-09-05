@@ -495,3 +495,55 @@ Open: `bindingGroups`, `BindingGroup` and `propagationTrails` now exist in
 `src/graph-frames.ts`, `src/payload.ts` and `src/animation.ts`, because all three
 builders need them. The dependency runs one way -- `framesPayload` calls
 `reductionGraphFrames` -- so the copy in `graph-frames.ts` is the one to keep.
+
+## 2026-09-05, the block lane's animation
+
+Found: `_block_animation` never passed `pacing.camera_release` to `block_stage`,
+so the block lane's camera ignored a setting the graph lane obeys. The parameter
+exists on `block_stage` and both callers leave it at its default. Fixed in the
+GIF lane. `frames_payload` has the same omission and is left for the payload
+track, so the player and the GIF now disagree at a non-default release; at the
+shipped 1.06 they agree because every captured pacing carries exactly that.
+1,282 of 2,026 frames move at 1.5.
+
+Decided: the oracle REPLAYS a frozen capture rather than re-capturing every run.
+`hyperpose` is real concurrency, so two captures of
+`!(collapse (hyperpose ((+ 1 2) (+ 3 4) (* 2 5))))` gave 253 frames and then 225:
+the branches answer in whatever order their threads finish. Re-capturing per run
+would compare the port against a Python that had drawn a different program.
+`--capture` re-captures deliberately; three consecutive replays are identical.
+
+Tried: replaying the frames without teaching the palette -> 311 of 2,026 frames
+differ, all of them `bind!`, `add-atom` and `superpose` drawn as plain symbols.
+`analysis.prepare` reads the engine's head surface once per runtime before
+anything is drawn, and the port has no `prepare` yet, so the record module does
+`learnHeads(engineHeads(engine))` and `learnTokens(readerTokens(engine))` itself.
+Both hosts classify every head these programs use identically, so the eleven-head
+difference the analysis line records does not reach this layer.
+
+Found: five expressions measure a travelling value in UTF-16 units where the
+Python counts code points -- `src/substitution.ts` 464, 466, 858, 892 and
+`src/frames.ts` 232. `(= (hold $x) (kept $x))` `!(hold <three astral glyphs>)`
+draws the pill 40.80 units wide in the Python and 69.08 in the port, and 50 of
+that run's 141 frames differ. Correcting all five leaves the whole suite green,
+483 of 483 when it was measured. Not corrected in that change, because neither
+file belonged to it; the astral case is out of the fixture until they are, and
+`ai-tmp/port/animation_py.py` carries the entry to add back.
+
+Tried: `!(superpose (a-longer-answer-name-one ... -eight))` as the run whose belt
+has to hide answers -> it hides nothing. The stage grows to 2136 units to hold
+the widest answer, the belt window grows with the stage, and eight answers then
+fit with room to spare. Twenty-six one-letter answers came within 8 units of
+overrunning and hid two in isolation but none inside the capture, where earlier
+programs leave the engine wider. What overruns reliably is a NARROW call with
+many answers: thirty stored `(item x<n>)` atoms matched by
+`!(match &self (item $x) $x)` draws `+8 earlier`. The long-answer program is kept
+under its own name, because growing the stage to 2136 and then coming back down
+to 1723 for the pixel budget is worth a case of its own.
+
+Decided: this layer reports no arrangement difference, unlike the stage pass.
+There is no packer in this lane -- neither `blocks.py` nor `blocks.ts` imports
+one, and `stageProgram` flows its rows deterministically -- so effort 0 and the
+shipped effort 2 draw the same 2,026 frames on both sides. Recorded as four
+byte-identical documents rather than as an argument, through
+`--pack-effort 0` on each probe.

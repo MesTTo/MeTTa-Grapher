@@ -29,6 +29,27 @@ export {
   type Tree,
 } from "./align.js";
 export {
+  MAX_TOTAL_PIXELS,
+  blockAnimation,
+  blockStage,
+  milliseconds,
+  pacing,
+  positiveInteger,
+  renderScale,
+  tokenWidth,
+  transitionSamples,
+  withinPixelBudget,
+  type BlockAnimation,
+  type BlockRecord,
+  type BlockSpot,
+  type BlockStageOptions,
+  type BlockStaging,
+  type BlockView,
+  type Pacing,
+  type PacingFields,
+  type TransitionSample,
+} from "./animation.js";
+export {
   DEPARTURE as BLOCK_DEPARTURE,
   FONT,
   SITE_SETTINGS,

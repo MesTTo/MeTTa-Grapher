@@ -64,6 +64,19 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   of the drawing changes either way, because a stored form is identical in every
   frame that draws it.
 
+- The block lane's animation, ported: a run's blocks laid out once, a camera
+  fitted to what each turn holds, the answer belt travelling into place under the
+  settle law, the values read out of one block and materialized into another, and
+  the SVG of every frame between two settled ones. Proven against the Python over
+  13 runs and 2,026 frames, each frame compared as the whole string it draws
+  rather than as geometry, with no differences: one call, several calls beside a
+  stored fact, an equation firing, a recursive call, a hyperpose that fans and
+  collects, a fan whose three branches each answer on their own belt lane, two
+  spaces, a belt filled with nine answers, a belt that overruns its window and
+  says `+8 earlier`, answers so long the stage grows to 2136 units to hold them,
+  a program magnified onto an 1128-unit stage, a conditional, and a program whose
+  belt is never drawn at all.
+
 - The reduction lane agrees with the Python on 187 of PeTTa's 241 example
   programs, up from 152. Seven root causes, each measured: the engine's tracer
   was left armed after a trace whose program had abolished a wrapped predicate,
@@ -134,6 +147,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   swipl-wasm directly.
 
 ### Fixed
+
+- The GIF's block lane ignored `camera-release`. `block_stage` takes it and the
+  graph lane passes it, but nothing passed it here, so a program asking for a
+  different release got one lane that obeyed and one that did not: 1,282 of
+  2,026 frames across thirteen runs are framed differently at 1.5 rather than at
+  the shipped 1.06. The hosted player's block lane still ignores it; that call
+  is in `anim.frames_payload` and is not repaired yet.
 
 - A collected hyperpose is no longer named after whichever of its branches
   Python's hash randomisation happened to yield last. The rule that lets a call
