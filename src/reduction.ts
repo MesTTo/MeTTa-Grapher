@@ -20,8 +20,8 @@
  *   a9a5e7f0c0db3da26af244ba8dcc4762bae8560a in /home/user/Dev/MeTTaLingo, whose origin
  *   is MesTTo/MeTTaScript. That commit is local to `feat/one-substrate-symbols` and no
  *   remote branch contains it, so a github.com permalink to it does not resolve;
- *   commit=WORKTREE]
- * [source: https://arxiv.org/abs/0903.2207 section 2; commit=WORKTREE]
+ *   commit=6faa5aab47a65a3673fab6f483c80d4b89e9015e]
+ * [source: https://arxiv.org/abs/0903.2207 section 2; commit=6faa5aab47a65a3673fab6f483c80d4b89e9015e]
  */
 
 import {
