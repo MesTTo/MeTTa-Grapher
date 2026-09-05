@@ -1539,6 +1539,10 @@ def test_node_pairing_matches_between_python_and_the_player():
             {
                 "key": f"{prefix}{index}",
                 "slot": "h0" if index % 4 else "h1",
+                # Two cells inside one slot, which is a call and the equation
+                # instance drawn beside it: the pair that must never cross.
+                "cell": ("h0" if index % 4 else "h1")
+                + ("~m0" if index % 3 == 0 else ""),
                 "text": "f" if index % 2 else "g",
                 "role": "symbol",
                 "x": 17.0 * index + shift,

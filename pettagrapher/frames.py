@@ -395,10 +395,17 @@ def ranked_pairs(
 ) -> list[tuple[str, str]]:
     """Which node becomes which, closest pair first.
 
-    Two top-level forms are independent, so a node of one never becomes a node
-    of another however alike they look: matching on text and role alone let an
-    unrelated atom's `42` be claimed by a call's answer and flown across the
-    canvas. Within what may pair, the closest pair is taken, then the closest
+    Two CELLS are independent, so a node of one never becomes a node of another
+    however alike they look: matching on text and role alone let an unrelated
+    atom's `42` be claimed by a call's answer and flown across the canvas. The
+    cell rather than the program slot, because a call and the equation instance
+    drawn beside it share a slot and are two separate things in two separate
+    boxes -- the same boundary `rekey` refuses to align across. Grouping by the
+    slot let the instance's `if`, `>`, `*` and `-` be claimed by the reduced
+    body six hundred units away, and every leaf that could not pair then
+    absorbed into its parent's new position, so a swarm of values flew across
+    the picture and piled up four to a node [reported 2026-09-05,
+    `(= (fact $n) ...)` `!(fact 3)`, drawings 34-39]. Within what may pair, the closest pair is taken, then the closest
     of what is left. That is the rule this wants rather than a lowest-total
     assignment, because a node should morph into its NEAREST twin instead of
     being sent somewhere else to shorten another node's journey.
@@ -415,11 +422,11 @@ def ranked_pairs(
     groups: dict[tuple[Any, str, str], tuple[list[Any], list[Any]]] = {}
     for slot in sources:
         groups.setdefault(
-            (slot.get("slot"), slot["text"], slot["role"]), ([], [])
+            (slot.get("cell"), slot["text"], slot["role"]), ([], [])
         )[0].append(slot)
     for slot in targets:
         groups.setdefault(
-            (slot.get("slot"), slot["text"], slot["role"]), ([], [])
+            (slot.get("cell"), slot["text"], slot["role"]), ([], [])
         )[1].append(slot)
     ranked = sorted(
         (

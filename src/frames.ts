@@ -494,6 +494,15 @@ function activationRedex(
  * assignment, because a node should morph into its NEAREST twin instead of
  * being sent somewhere else to shorten another node's journey.
  *
+ * What may pair is decided by the CELL, not by the program slot. A call and the
+ * equation instance drawn beside it share a slot and are two separate things in
+ * two separate boxes, which is the same boundary `rekey` refuses to align
+ * across. Grouping by the slot let the instance's `if`, `>`, `*` and `-` be
+ * claimed by the reduced body six hundred units away, and every leaf that could
+ * not pair then absorbed into its parent's new position, so a swarm of values
+ * flew across the picture and piled up four to a node
+ * [reported 2026-09-05, `(= (fact $n) ...)` `!(fact 3)`, drawings 34-39].
+ *
  * Ranked once and walked. Rebuilding the whole product on every pass to take
  * one pair out of it is cubic in the movable nodes, and 400 of them cost 6.055
  * seconds where they now cost 0.060 [measured 2026-09-04]. It takes the same
@@ -506,7 +515,7 @@ export function rankedPairs(
 ): [string, string][] {
   const groups = new Map<string, { sources: Slot[]; targets: Slot[] }>();
   const nameOf = (slot: Slot): string =>
-    `${slot.slot ?? "\u0000"}\u0000${slot.text}\u0000${slot.role}`;
+    `${slot.cell ?? "\u0000"}\u0000${slot.text}\u0000${slot.role}`;
   for (const slot of sources) {
     const key = nameOf(slot);
     const held = groups.get(key);

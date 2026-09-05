@@ -1030,3 +1030,48 @@ gives canvas 1280 and list 0.
 Found: `paintEntry` bound `select` to the row on every repaint. It replaces the
 row's children, not the row, so a listener stacked up per repaint. Bound once,
 where the row is made.
+
+## 2026-09-05, the pairing that crossed a box
+
+Goal: a reader watching the recursive call said frames 32 to 42 were "out of
+wack". Constraint: the port is held to the Python character for character, so
+whatever is wrong has to be wrong in both and fixed in both.
+
+Found, by rendering the window rather than reading it: at drawing 36 the
+instance's leaves are stacked two to a node on top of the reduced body's nodes
+-- `h1~m0.1.0.0` "3" and `h1~m0.1.0.1` "0" both at 326,94, `h1~m0.1.1.0` "3"
+and `h1~m0.1.1.1` "fact" both at 413,94, `h1~m0.1.1.1.0.0` "3" and
+`h1~m0.1.1.1.0.1` "1" both at 442,190. Between drawings 35 and 38 they cross
+the picture at up to 220 units a frame, dragging their edges with them.
+
+Cause: `rankedPairs` groups what may pair by `slot`, and a call and the equation
+instance drawn beside it SHARE a slot -- `h1` -- while sitting in different
+cells, `h1` and `h1~m0`. So the instance's `if`, `>`, `*` and `-` paired with
+the reduced body's six hundred units away and travelled there. Their leaves are
+excluded from ranked pairing, so each one then took the anchor rule's answer --
+the first node up its parent chain still on screen -- which was its parent's new
+placement on the far side.
+
+This is the same motion `rekey` already refuses: "a call and the equation drawn
+beside it share a slot and are two separate things in two separate boxes, so
+pairing across them let the equation's body claim the instance's keys and fly 21
+nodes two thousand units out of the rule box into the call's" [2026-09-03,
+ch05/06-specializecyclic.metta]. `rekey` guards the boundary when it assigns
+keys; the player did not guard it when it paired frames, so the flight came back
+one layer down.
+
+Decided: group by `cell`. Both docstrings already claimed the rule -- "two
+top-level forms are independent, so a node of one never becomes a node of
+another" -- and named the wrong field to enforce it. Changed in
+`src/frames.ts` and `pettagrapher/frames.py` together, so parity is kept rather
+than traded.
+
+Rejected: widening the ranked pairing to include leaves. It would pair values by
+nearest twin across the whole frame, which is a guess about which `3` is which,
+and the reader has asked for no heuristics. The leaves need no rule of their own
+once their parents stop crossing the box.
+
+Measured, port against itself before and after: `a recursive call` 40 of 342
+drawings change, `an equation firing` 27 of 169, `two spaces` 0 of 225. Only
+the transitions where a call and its matched instance are both on screen move,
+which is what the change is about.

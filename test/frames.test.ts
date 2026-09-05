@@ -140,20 +140,24 @@ describe("the frames between two settled ones", () => {
     assert.equal(closed, 2, "the arguments did not travel into the answer");
   });
 
-  test("a node never pairs with a node of another form", () => {
+  test("a node never pairs with a node of another box", () => {
     // Matching on text and role alone let an unrelated atom's `42` be claimed
-    // by a call's answer and flown across the canvas.
+    // by a call's answer and flown across the canvas. The boundary is the CELL:
+    // a call and the equation instance drawn beside it share a SLOT and are two
+    // separate boxes, and pairing across them flew the instance's body six
+    // hundred units into the call's place, stranding its leaves.
     const shape = { role: "number", width: 24, fill: "", border: "", borderOpacity: 0.3,
       textColor: "", hollow: false, active: false, control: false, label: "", leaf: false,
       points: [], radius: 0 } as const;
-    const sources = [{ ...shape, key: "s", text: "42", x: 0, y: 0, slot: "h0" }];
-    const targets = [{ ...shape, key: "t", text: "42", x: 5, y: 0, slot: "h1" }];
+    const call = { ...shape, key: "s", text: "42", x: 0, y: 0, slot: "h1", cell: "h1" };
+    const instance = { ...shape, key: "t", text: "42", x: 5, y: 0, slot: "h1", cell: "h1~m0" };
 
-    assert.deepEqual(rankedPairs(sources, targets), []);
-    assert.deepEqual(
-      rankedPairs(sources, [{ ...targets[0], slot: "h0" } as (typeof targets)[number]]),
-      [["s", "t"]],
-    );
+    // Same slot, different cells: the case that was flying across the picture.
+    assert.deepEqual(rankedPairs([call], [instance]), []);
+    // Different slots as well, which was the case this always caught.
+    assert.deepEqual(rankedPairs([call], [{ ...instance, slot: "h2", cell: "h2" }]), []);
+    // The same box, which is the only thing that may pair.
+    assert.deepEqual(rankedPairs([call], [{ ...instance, cell: "h1" }]), [["s", "t"]]);
   });
 
   test("what is happening is drawn over what is not", () => {

@@ -587,14 +587,17 @@ function findRedex(from, used, targets, t) {
 // they look. Within what may pair, the closest pair is taken, then the closest
 // of what is left -- the rule this wants rather than a lowest-total assignment,
 // because a node should morph into its NEAREST twin instead of being sent
-// somewhere else to shorten another node's journey. Ranked once and walked,
+// somewhere else to shorten another node's journey. By CELL, not by the program
+// slot: a call and the equation instance beside it share a slot and are two
+// separate boxes, and pairing across them flew the instance's body into the
+// call's place. Ranked once and walked,
 // because rebuilding the whole product on every pass to take one pair out of it
 // is cubic in the movable nodes. Its own function because both renderers have to
 // agree about it exactly, and tests/test_graph_parity.py runs this against the
 // Python.
 function rankedPairs(sources, targets) {
   const groups=new Map();
-  const group=(slot,side)=>{const key=`${slot.slot}\u0000${slot.text}\u0000${slot.role}`;
+  const group=(slot,side)=>{const key=`${slot.cell}\u0000${slot.text}\u0000${slot.role}`;
     let pair=groups.get(key);if(pair===undefined){pair=[[],[]];groups.set(key,pair);}pair[side].push(slot);};
   for(const slot of sources)group(slot,0);
   for(const slot of targets)group(slot,1);

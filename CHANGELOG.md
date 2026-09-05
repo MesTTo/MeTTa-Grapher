@@ -275,6 +275,22 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the two scales and splits the slack now, which lands within a hundredth of a
   unit of the node.
 
+- A reduction that fired an equation flung the equation's body across the
+  picture. A call and the matched instance drawn beside it share a program SLOT
+  while sitting in two different cells, and the pairing between two drawings
+  grouped by the slot, so the instance's `if`, `>`, `*` and `-` were claimed by
+  the reduced body six hundred units away and travelled there. Their leaves are
+  not paired at all, so each then took the rule for a node with nowhere to go --
+  travel to the first thing still on screen above you -- and landed on its
+  parent's new position, stacking two and three deep on top of unrelated nodes.
+  Pairing is by CELL now, which is the boundary the key assignment already
+  refused to cross for the same reason. The instance fades out inside its own
+  box and the reduced body grows where the call was. Both renderers and the
+  standalone page's embedded player are changed together, so the two
+  implementations still draw the same picture character for character: of the
+  player's three programs, 40 of 342 drawings change, 27 of 169, and 0 of 225
+  for the one with no equation to fire.
+
 - Zooming stretched the plane instead of moving over it. The grid's pattern was
   scaled with the zoom, so a square grew without bound and the reader was moving
   the squares rather than passing them. The pattern is sized in screen pixels
