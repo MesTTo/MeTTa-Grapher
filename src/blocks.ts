@@ -2111,6 +2111,12 @@ export function interpolate(
   }
 
   const output: Primitive[] = [];
+  /** Which of them are on their way out, which decides what covers what. */
+  const going = new Set<Primitive>();
+  const leave = (primitive: Primitive): void => {
+    going.add(primitive);
+    output.push(primitive);
+  };
   for (const fresh of following) {
     if (fresh.kind === "hit") continue;
     const old = previousByKey.get(named(fresh)) ?? glides.get(named(fresh));
@@ -2120,14 +2126,41 @@ export function interpolate(
       output.push(morphed(old, fresh, amount));
     } else {
       output.push(faded(fresh, amount));
-      output.push(faded({ ...old, key: `${old.key}:x` }, leaving(amount)));
+      leave(faded({ ...old, key: `${old.key}:x` }, leaving(amount)));
     }
   }
   for (const old of previous) {
     if (old.kind === "hit") continue;
     if (!followingKeys.has(named(old)) && !glided.has(named(old))) {
-      output.push(faded(old, leaving(amount)));
+      leave(faded(old, leaving(amount)));
     }
   }
-  return output;
+  // A drawing is a stack of NESTED boxes, and the deeper a box is the later it
+  // is painted, because a container's fill covers everything inside it. A block
+  // that is leaving was appended after all of them, so a container being
+  // removed was painted over the body that had arrived inside it: on the first
+  // drawing of the step it is still at 0.99 and hides it completely [reported
+  // 2026-09-06, `!(fact 3)` drawing 34, the 251x131 equation block over the
+  // body at 221,296].
+  //
+  // By DEPTH rather than by whether a block is going. Putting every departing
+  // block first instead would bury a leaving CHILD under its own parent's fill,
+  // and it would vanish rather than fade.
+  // A key's components are its cell and then its path inside that cell, so the
+  // number of them is the nesting depth and one, and comparing counts compares
+  // nesting.
+  return output
+    .map((primitive, index) => [primitive, index] as const)
+    .sort((left, right) => {
+      const under = (structuralPath(left[0].key) ?? []).length;
+      const over = (structuralPath(right[0].key) ?? []).length;
+      if (under !== over) return under - over;
+      // At the same depth, what is LEAVING goes underneath what is staying, so
+      // a container being removed does not paint over the body that replaced
+      // it. Deeper still wins over both, because a box's fill covers whatever
+      // is inside it and a leaving child must not be buried by its own parent.
+      const off = Number(going.has(right[0])) - Number(going.has(left[0]));
+      return off !== 0 ? off : left[1] - right[1];
+    })
+    .map(([primitive]) => primitive);
 }

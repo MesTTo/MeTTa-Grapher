@@ -1178,7 +1178,7 @@ def test_the_block_transition_matches_between_python_and_the_editor():
         _EDITOR_SCRIPT,
         ("trimBlock", "BLOCK_NUMBER", "blockNumbers", "blockLerpPath",
          "blockMorphable", "BLOCK_DEPARTURE", "blockLeaving", "blockFaded",
-         "blockMorph", "interpolateBlocks"),
+         "blockMorph", "blockDepth", "interpolateBlocks"),
     )
     driver = "\n".join(
         [
@@ -1334,13 +1334,25 @@ def test_the_block_transition_matches_the_renderer_it_was_ported_from():
     key, a hole backing fades in, a glyph fades out, and hit targets are
     dropped for the duration.
 
-    ONE deliberate divergence, stated here and pinned below: what is leaving
-    goes over the first `blocks.DEPARTURE` of the step where the reference
-    fades it across the whole of it. A container being removed was still half
-    there while what replaced it was arriving underneath [reported
-    2026-09-04], and the graph lane was changed with it so one event does not
-    read two ways in two views. Everything else, including which primitives
-    exist and where they are, still matches the original exactly.
+    TWO deliberate divergences, stated here and pinned below.
+
+    What is leaving goes over the first `blocks.DEPARTURE` of the step where
+    the reference fades it across the whole of it. A container being removed
+    was still half there while what replaced it was arriving underneath
+    [reported 2026-09-04], and the graph lane was changed with it so one event
+    does not read two ways in two views.
+
+    And a container is painted before what is inside it, with what is leaving
+    underneath at its own depth, where the reference paints in the order it
+    built and puts everything leaving last. That order drew a removed container
+    OVER the body that had replaced it -- on the first drawing of a step the
+    departing block is still at 0.99 and hid it completely [reported
+    2026-09-06, `!(fact 3)` drawing 34]. The graph lane already had the rule,
+    as "the call that is reducing is drawn on top"; the block lane did not.
+
+    Everything else, including which primitives exist and where they are, still
+    matches the original exactly, which is why the rows below are compared by
+    key rather than in the order they are painted.
     """
     import json
     import subprocess
@@ -1453,26 +1465,88 @@ def test_the_block_transition_matches_the_renderer_it_was_ported_from():
     # of the cross-over that is being left behind. They are the only two rows
     # the divergence touches.
     going = {"t:[h0,2]", "t:[h0,0]:x"}
-    without_fade = [
-        [row[:-1] + ["leaving"] if row[1] in going else row for row in frame]
-        for frame in ours
-    ]
-    assert without_fade == [
-        [row[:-1] + ["leaving"] if row[1] in going else row for row in frame]
-        for frame in theirs
-    ]
+
+    def rows(frame):
+        """Every row, its departure opacity masked, in a fixed order."""
+        return sorted(
+            row[:-1] + ["leaving"] if row[1] in going else row for row in frame
+        )
+
+    assert [rows(frame) for frame in ours] == [rows(frame) for frame in theirs]
+
+    # The second divergence: the order the rows are painted in. Ours is by
+    # nesting depth, so a container is drawn before what is inside it; the
+    # reference's is the order it built, which puts a departing container last
+    # and over the body that replaced it.
+    from pettagrapher.blocks import _structural_path
+
+    def depths(frame):
+        return [len(_structural_path(row[1]) or ()) for row in frame]
+
+    for frame in ours:
+        assert depths(frame) == sorted(depths(frame)), "ours paints outermost first"
+    # This case is one level deep on both sides, so the two orders coincide
+    # here. `test_a_removed_container_is_painted_under_what_replaced_it` is the
+    # one that separates them.
 
     from pettagrapher.blocks import leaving as block_leaving
 
     seen = 0
     for amount, mine, reference_frame in zip(amounts, ours, theirs, strict=True):
-        for row, other in zip(mine, reference_frame, strict=True):
+        # By KEY, not by position: the second divergence is the order, so row i
+        # of ours is not row i of the reference's.
+        reference_rows = {row[1]: row for row in reference_frame}
+        for row in mine:
             if row[1] not in going:
                 continue
             seen += 1
+            other = reference_rows[row[1]]
             assert other[-1] == round(max(0.0, 1 - amount), 6), "the reference law"
             assert row[-1] == round(block_leaving(amount), 6), "and ours"
     assert seen, "the case should exercise something leaving"
+
+
+
+def test_a_removed_container_is_painted_under_what_replaced_it():
+    """The painting-order divergence, on a case that actually nests.
+
+    A container is taken away and another arrives with children inside it. The
+    reference appends everything leaving last, so the removed container is
+    painted over those children -- on the first drawing of a step it is still
+    at 0.99 and hides them completely [reported 2026-09-06, `!(fact 3)` drawing
+    34]. Ours paints by nesting depth, so the container goes underneath.
+
+    The graph lane already had this rule, recorded as "the call that is
+    reducing is drawn on top"; the block lane never got it.
+    """
+    from pettagrapher.blocks import Primitive, _structural_path, interpolate
+
+    def block(key, tx):
+        return Primitive(
+            kind="path", key=key, path="M 0 0 L 40 0 L 40 20 L 0 20 Z",
+            tx=tx, ty=0, fill="#2b313b", stroke="#3d444d", opacity=1.0,
+        )
+
+    # The container that goes, with nothing of it in the next frame.
+    previous = [block("b:[h0]", 0), block("b:[h0,0]", 5)]
+    # The one that arrives, with a child inside it.
+    following = [block("b:[h1]", 0), block("b:[h1,0]", 5), block("b:[h1,0,0]", 8)]
+
+    drawn = interpolate(previous, following, 0.1)
+    order = [primitive.key for primitive in drawn]
+    depths = [len(_structural_path(key) or ()) for key in order]
+
+    assert depths == sorted(depths), f"painted out of depth order: {order}"
+    # The container that is going is at depth 1 and is painted before the
+    # arriving child at depth 2, which is the whole point.
+    assert order.index("b:[h0]") < order.index("b:[h1,0]")
+    assert order.index("b:[h0]") < order.index("b:[h1,0,0]")
+    # At one depth, what is leaving goes under what is staying.
+    assert order.index("b:[h0]") < order.index("b:[h1]")
+    # And everything is still drawn: nothing is dropped by the reordering.
+    assert sorted(order) == sorted(
+        ["b:[h0]", "b:[h0,0]", "b:[h1]", "b:[h1,0]", "b:[h1,0,0]"]
+    )
 
 
 def test_a_propagation_hop_bends_the_same_way_in_both_renderers():

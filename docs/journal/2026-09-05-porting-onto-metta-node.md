@@ -1161,3 +1161,50 @@ Found, and self-inflicted: a gate run reported "the block animation, 13 runs,
 mid-run against a Python that had not been changed yet, because the build was
 run while the gate was going. Re-run on a still tree: 0 differences. Do not
 build while the gate is running.
+
+## 2026-09-06, what covers what in the block lane
+
+Goal: a reader on block frame 35 saw a large empty box over the content, with
+`(> 3 0)` and `(* 3 (fact (- 3 1)))` faintly visible underneath, and read the
+cause off the picture: "its because its up higher in the z index... it should
+not be on top".
+
+Found: at drawing 34 the departing equation block -- 251x131 at translate(208.91
+264), opacity 0.99 -- is the LAST shape emitted, and the arriving body sits at
+translate(221 296), inside it. The progress curve starts slowly, so at the first
+drawing of the step a block that is leaving is still at 0.99 and covers what
+replaced it completely.
+
+`interpolate` appends everything leaving after everything else. The graph lane
+had the same defect and it was fixed: "The call that is reducing is drawn on
+top. Nodes were emitted in the order they were built and a node that is LEAVING
+is built last, so what the rewrite had thrown away was drawn over what it was
+doing" [CHANGELOG]. The block lane never got that rule.
+
+Tried: putting every departing block first -> wrong for a different case. Blocks
+NEST and a container's fill covers what is inside it, so a leaving CHILD would
+be buried by the parent it sits in and vanish rather than fade.
+Decided: order by nesting depth, and at one depth put what is leaving
+underneath. A key's components are its cell and then its path inside that cell,
+so counting them compares nesting.
+
+Found: this is pinned to the renderer it was ported from.
+`test_the_block_transition_matches_the_renderer_it_was_ported_from` runs
+MeTTaScript's own `interpolate` and compares frame for frame, and
+`test_the_block_transition_matches_between_python_and_the_editor` runs the
+editor's copy against the Python's. Both failed.
+Decided: change the editor's copy too -- it is in this repository,
+`pettagrapher/editor.py` -- so Python and the editor still agree, and declare
+the divergence from the upstream renderer the way the DEPARTURE one already is.
+That test now compares the rows BY KEY rather than in painting order, because
+the order is the divergence, and asserts each law separately. Its departure
+check paired rows positionally and had to be paired by key for the same reason.
+
+Found: the reference's order coincides with ours on that test's fixture, which
+is one level deep, so the divergence is not exercised there. Pinned instead by
+`test_a_removed_container_is_painted_under_what_replaced_it`, which nests.
+
+Open, reported and not yet done: a block whose text changes cross-fades rather
+than changing its text and reshaping; a value pulsating at frame 79; a
+substituted value moving at a different pace from the blob it is part of; and
+the transition at 111 to 122.

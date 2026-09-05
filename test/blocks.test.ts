@@ -18,7 +18,9 @@ import {
   pathKey,
   placeProgram,
   stageProgram,
+  interpolate,
   structuralPath,
+  type Primitive,
   type BlockBox,
 } from "../src/blocks.js";
 import {
@@ -245,5 +247,61 @@ describe("what the module promises whatever it is given", () => {
         );
       });
     }
+  });
+});
+
+describe("what covers what", () => {
+  /** One backing block at a structural key, enough of a primitive to order. */
+  const block = (key: string): Primitive => ({
+    kind: "path", key, identity: "", opacity: 1,
+    path: "M 0 0 L 40 0 L 40 20 L 0 20 Z", tx: 0, ty: 0,
+    fill: "#2b313b", stroke: "#3d444d", strokeWidth: 1,
+    x: 0, y: 0, text: "", size: 0, weight: false, w: 0, h: 0, dataPath: null,
+  });
+
+  /**
+   * A container being removed was painted OVER the body that replaced it.
+   *
+   * Blocks that are leaving were appended after everything else, and on the
+   * first drawing of a step one is still at 0.99, so it hid what had arrived
+   * inside it completely [reported 2026-09-06, `!(fact 3)` drawing 34]. The
+   * graph lane already had this rule as "the call that is reducing is drawn on
+   * top"; this lane did not.
+   */
+  test("a container is painted before what is inside it", () => {
+    const drawn = interpolate(
+      [block("b:[h0]"), block("b:[h0,0]")],
+      [block("b:[h1]"), block("b:[h1,0]"), block("b:[h1,0,0]")],
+      0.1,
+    );
+    const order = drawn.map((primitive) => primitive.key);
+    const deep = order.map((key) => (structuralPath(key) ?? []).length);
+
+    assert.deepEqual(deep, [...deep].sort((a, b) => a - b), `out of order: ${order}`);
+    assert.ok(order.indexOf("b:[h0]") < order.indexOf("b:[h1,0]"), "over an arriving child");
+    assert.ok(order.indexOf("b:[h0]") < order.indexOf("b:[h1,0,0]"), "over a deeper one");
+    // At one depth, what is leaving goes under what is staying.
+    assert.ok(order.indexOf("b:[h0]") < order.indexOf("b:[h1]"), "over its replacement");
+    // And nothing is dropped by the reordering.
+    assert.deepEqual([...order].sort(), [
+      "b:[h0,0]", "b:[h0]", "b:[h1,0,0]", "b:[h1,0]", "b:[h1]",
+    ]);
+  });
+
+  /**
+   * A block on its way out that sits INSIDE one that stays is not buried.
+   *
+   * Putting every departing block first instead of ordering by depth would
+   * paint a leaving child under its own parent's fill, and it would vanish
+   * rather than fade.
+   */
+  test("a leaving child is not buried by the parent it is inside", () => {
+    const drawn = interpolate(
+      [block("b:[h0]"), block("b:[h0,0]"), block("b:[h0,1]")],
+      [block("b:[h0]"), block("b:[h0,0]")],
+      0.1,
+    );
+    const order = drawn.map((primitive) => primitive.key);
+    assert.ok(order.indexOf("b:[h0]") < order.indexOf("b:[h0,1]"), "under its parent");
   });
 });

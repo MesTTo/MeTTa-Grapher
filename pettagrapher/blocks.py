@@ -1734,6 +1734,13 @@ def interpolate(
             glided.add(_named(departures[0]))
 
     output: list[Primitive] = []
+    # Which of them are on their way out, which decides what covers what.
+    going: set[int] = set()
+
+    def leave(primitive: Primitive) -> None:
+        going.add(len(output))
+        output.append(primitive)
+
     for new in following:
         if new.kind == "hit":
             continue
@@ -1744,7 +1751,7 @@ def interpolate(
             output.append(_morphed(old, new, amount))
         else:
             output.append(_faded(new, amount))
-            output.append(
+            leave(
                 _faded(
                     Primitive(**{**old.__dict__, "key": f"{old.key}:x"}),
                     leaving(amount),
@@ -1754,5 +1761,28 @@ def interpolate(
         if old.kind == "hit":
             continue
         if _named(old) not in following_keys and _named(old) not in glided:
-            output.append(_faded(old, leaving(amount)))
-    return output
+            leave(_faded(old, leaving(amount)))
+    # A drawing is a stack of NESTED boxes, and the deeper a box is the later it
+    # is painted, because a container's fill covers everything inside it. A
+    # block that is leaving was appended after all of them, so a container being
+    # removed was painted over the body that had arrived inside it: on the first
+    # drawing of the step it is still at 0.99 and hides it completely [reported
+    # 2026-09-06, `!(fact 3)` drawing 34]. This is the same defect the graph
+    # lane fixed when it put the call that is reducing on top.
+    #
+    # By DEPTH first rather than by whether a block is going: every departing
+    # block first instead would bury a leaving CHILD under its own parent's
+    # fill, and it would vanish rather than fade. At one depth, what is leaving
+    # goes underneath.
+    # A key's components are its cell and then its path inside that cell, so
+    # the number of them is the nesting depth and one, and comparing counts
+    # compares nesting.
+    def stacked(pair: tuple[int, Primitive]) -> tuple[int, int, int]:
+        index, primitive = pair
+        return (
+            len(_structural_path(primitive.key) or ()),
+            0 if index in going else 1,
+            index,
+        )
+
+    return [primitive for _, primitive in sorted(enumerate(output), key=stacked)]

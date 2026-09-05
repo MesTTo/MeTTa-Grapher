@@ -1239,19 +1239,39 @@ function interpolateBlocks(previous,next,amount){
       glide.set(nameOf(arrivals[0]),departures[0]);glided.add(nameOf(departures[0]));
     }
   }
-  const output=[];
+  const output=[],going=new Set();
+  const leave=(item)=>{going.add(item);output.push(item);};
   for(const item of next){
     if(item.t==="hit")continue;
     const before=previousMap.get(nameOf(item))??glide.get(nameOf(item));
     if(before===undefined)output.push(blockFaded(item,amount));
     else if(blockMorphable(before,item))output.push(blockMorph(before,item,amount));
     else{output.push(blockFaded(item,amount));
-      output.push(blockFaded({...before,key:`${before.key}:x`},blockLeaving(amount)));}
+      leave(blockFaded({...before,key:`${before.key}:x`},blockLeaving(amount)));}
   }
   for(const item of previous)
     if(item.t!=="hit"&&!nextKeys.has(nameOf(item))&&!glided.has(nameOf(item)))
-      output.push(blockFaded(item,blockLeaving(amount)));
-  return output;
+      leave(blockFaded(item,blockLeaving(amount)));
+  // A drawing is a stack of NESTED boxes and the deeper one is painted later,
+  // because a container's fill covers what is inside it. A block that is
+  // leaving was appended after all of them, so a container being removed was
+  // painted over the body that had arrived inside it. By depth first: every
+  // departing block first instead would bury a leaving CHILD under its own
+  // parent's fill and it would vanish rather than fade.
+  return output.map((item,index)=>[item,index]).sort((left,right)=>{
+    const under=blockDepth(left[0].key),over=blockDepth(right[0].key);
+    if(under!==over)return under-over;
+    const off=Number(going.has(right[0]))-Number(going.has(left[0]));
+    return off!==0?off:left[1]-right[1];
+  }).map(([item])=>item);
+}
+// How deeply nested a block is, read off its structural key the way
+// `blocks.structural_path` does.
+function blockDepth(key){
+  if(key.length<4||!"btr".includes(key[0])||key.slice(1,3)!==":[")return 0;
+  const end=key.indexOf("]",3);
+  if(end<0)return 0;
+  return key.slice(3,end).split(",").filter((part)=>part!=="").length;
 }
 function paintBlocks(scene,primitives){const output=[];for(const item of primitives){if(item.t==="path")output.push(svgElement("path",{class:item.key==="sel"?"blk-sel":"blk-block",d:item.d,transform:`translate(${item.tx} ${item.ty})`,fill:item.fill,stroke:item.stroke,"stroke-width":item.strokeWidth??1,opacity:item.op,...(item.dataPath===undefined?{}:{"data-path":item.dataPath})}));else if(item.t==="text"){const text=svgElement("text",{class:item.weight?"blk-hole-text":"blk-glyph",x:item.x,y:item.y,"font-size":item.size,fill:item.fill,opacity:item.op});text.textContent=item.text;output.push(text);}else output.push(svgElement("rect",{class:"blk-hit","data-path":item.dataPath,x:item.x,y:item.y,width:item.w,height:item.h}));}scene.replaceChildren(...output);}
 function blockViewRect(boxes,settings){const maxWidth=Math.max(1,...boxes.map((box)=>box.x+box.w));const maxHeight=Math.max(1,...boxes.map((box)=>box.y+box.h));return{x:-settings.row,y:-settings.row,w:maxWidth+2*settings.row,h:maxHeight+2*settings.row};}

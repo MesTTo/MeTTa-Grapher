@@ -275,6 +275,18 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the two scales and splits the slack now, which lands within a hundredth of a
   unit of the node.
 
+- A container being removed in the block lane was painted over the body that
+  replaced it. Blocks that are leaving were emitted after everything else, and
+  the progress curve starts slowly, so on the first drawing of a step a
+  departing block is still at 0.99 and hid what had arrived inside it: a large
+  empty box with the content faintly visible underneath. Blocks are painted by
+  nesting depth now, with what is leaving underneath at its own depth, which is
+  the rule the graph lane already had as "the call that is reducing is drawn on
+  top". Ordering every departing block first instead would bury a leaving CHILD
+  under its own parent's fill. The editor's copy of the transition is changed
+  with it so the two still agree; this is a second stated divergence from the
+  renderer the lane was ported from, pinned beside the first.
+
 - A rule box says which firing it is when a run fires the same one more than
   once. A recursion matches its equation again at every level and the box lands
   in the same place each time, so the four firings of `!(fact 3)` were one event
