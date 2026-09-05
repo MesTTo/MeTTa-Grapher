@@ -126,6 +126,25 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `tools/browser/` answers all five, so the boot runs unchanged. This was
   recorded as an upstream blocker and it was not one.
 
+- The workspace's plane and list are laid out the way a graphing calculator's
+  are. Zoom in, zoom out, organise and frame-everything are four square buttons
+  in two joined columns at the top right of the plane, and the list is a column
+  of ROWS rather than a stack of cards: a numbered gutter that is also the
+  show/hide, the program's name, and one line of its source, with its editor,
+  transport, grains and lanes appearing only on the row being read. The list
+  can be put away for the whole width of the plane and brought back.
+
+- Every mark in the chrome is drawn geometry rather than a character.
+  `src/workspace/icons.ts` carries Lucide's paths for the twenty marks the
+  application uses and builds them through `createElementNS`, so no part of the
+  interface depends on which font a reader's system reaches for. A test walks
+  every name, and a second refuses any pictographic or geometric-shape
+  character anywhere in the workspace's sources or its page.
+
+- The chrome takes its palette from the drawings. Every node and region is
+  already drawn in GitHub's dark set, so the panel's surfaces, rules, text and
+  its one accent come from the same set rather than a second palette beside it.
+
 - A workspace: many programs on one gridded plane, each drawn where it was put,
   each with its own transport. The sidebar lists them with a source editor, play
   and step, a speed from 10% to 400%, a show/hide and a focus; the plane pans and
@@ -255,6 +274,50 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   what is left over. The hit test took the width alone. It takes the smaller of
   the two scales and splits the slack now, which lands within a hundredth of a
   unit of the node.
+
+- Zooming stretched the plane instead of moving over it. The grid's pattern was
+  scaled with the zoom, so a square grew without bound and the reader was moving
+  the squares rather than passing them. The pattern is sized in screen pixels
+  and only translated now, and what a square MEASURES steps through the 1, 2, 5
+  ladder every plotting library rounds ticks with. Over the whole zoom range the
+  fine spacing stays between 16.6 and 40 pixels, and it fades out before the
+  ladder replaces it rather than jumping.
+
+- A picked-up node moved on its own while its neighbours drifted after it. The
+  whole component now comes: every node of it is a mass, every edge a spring
+  restoring the offset the layout gave it, and the grabbed node is anchored to
+  the pointer, which is Compiz's wobbly-window model with the graph in place of
+  its lattice. Because a spring restores the offset VECTOR, a connected
+  component has one shape and one free motion, so the only place it can settle
+  is that shape moved by the same amount. Measured while dragging `if` out of a
+  `fact` equation: the grabbed node leads at +288.7 while nodes further along
+  trail at +254.3, and on release all fourteen settle within 0.4 of +288.6,
+  while the separate `(fact 3)` call stays where it was.
+
+- The application was only as tall as its text. `.ws` asked for `height: 100%`
+  of an element that had no height, and a percentage against an auto height is
+  auto.
+
+- Pressing one of the plane's own controls opened a pan gesture underneath it,
+  so a click that moved by a pixel slid the canvas, and it marked the plane as
+  moved by hand, after which it stopped re-framing itself. The plane also had no
+  resize hook at all: `refresh()` existed for one and nothing ever called it. A
+  `ResizeObserver` on the canvas re-frames until the reader pans, and pressing a
+  control is no longer a press on the plane.
+
+- Putting the list away collapsed the canvas instead. `display: none` takes the
+  list out of the grid, so the canvas became the first item and took the zero
+  track.
+
+- The list bound its selection handler on every repaint. A repaint replaces a
+  row's children rather than the row, so the handlers stacked up.
+
+- `tools/bundle-engine.mjs` would snapshot a MeTTa Kernel checkout that was in
+  the middle of a merge. `<<<<<<< HEAD` reached the browser as the second line
+  of `engine/spaces/foreign.pl`, and the boot answered with fifteen Prolog
+  syntax errors naming five other files, at lines that read as comments on disk.
+  A file with a conflict marker in it is refused now, naming the file and the
+  checkout.
 
 - `npm run workspace` bundles from `build/`, and did not compile first. A source
   change was bundled from the previous emit and the page ran the code from

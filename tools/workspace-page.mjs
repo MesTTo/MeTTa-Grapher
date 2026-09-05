@@ -35,84 +35,163 @@ try {
 }
 
 const STYLE = `
+/*
+ * The palette is the drawings' own.
+ *
+ * Every node, edge and region in this tool is already drawn in GitHub's dark
+ * palette -- #79c0ff for a number, #7ee787 for a form, #f85149 for an answer --
+ * so the chrome takes its surfaces, rules and text from the same set rather
+ * than introducing a second one for the panel to be in.
+ */
 :root {
   color-scheme: dark;
-  --ink: #e6e9ef;
-  --dim: #97a1b0;
-  --edge: #2a313c;
-  --panel: #1a1f27;
-  --sunk: #14181f;
-  --live: #7c9cf5;
-  --bad: #fca5a5;
+  --canvas: #0d1117;
+  --inset: #010409;
+  --raised: #161b22;
+  --line: #21262d;
+  --edge: #30363d;
+  --lift: #1f2632;
+  --ink: #e6edf3;
+  --muted: #8b949e;
+  --faint: #6e7681;
+  --accent: #2f81f7;
+  --bad: #f85149;
+  --plane: #1b1d23;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }
 * { box-sizing: border-box; }
-html, body { height: 100%; margin: 0; }
+/*
+ * The height has to be said at every step down to the shell. A percentage
+ * resolves against a parent that HAS a height, and a div with none gives its
+ * child none, which leaves the whole application as tall as its text.
+ */
+html, body, #root { height: 100%; margin: 0; }
 body {
-  background: var(--sunk); color: var(--ink); overflow: hidden;
-  font: 14px/1.5 ui-sans-serif, system-ui, sans-serif;
+  background: var(--plane); color: var(--ink); overflow: hidden;
+  font: 13px/1.5 var(--mono);
 }
-.ws { display: grid; grid-template-columns: 340px 1fr; height: 100%; }
+.ws { display: grid; grid-template-columns: 300px 1fr; height: 100%; }
+/*
+ * Collapsed to a zero track, NOT taken out of the flow: display:none on the
+ * list removes it as a grid item, and the canvas then takes the zero column
+ * and disappears instead.
+ */
+.ws.ws-shelved { grid-template-columns: 0 1fr; }
+.ws.ws-shelved .ws-side { border-right-width: 0; }
 
-/* ------------------------------------------------------------------ sidebar */
+/* --------------------------------------------------------------- the marks */
+/*
+ * One rule for every control in the chrome. They differ by what they are next
+ * to, not by having a style each.
+ */
+.ws-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; padding: 0; flex: none;
+  background: none; border: 0; border-radius: 4px;
+  color: var(--muted); cursor: pointer;
+}
+.ws-icon:hover { background: var(--line); color: var(--ink); }
+.ws-icon:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+.ws-icon.ws-on { color: var(--accent); }
+.ws-open { display: none; }
+
+/* ------------------------------------------------------------------ the list */
 .ws-side {
-  background: var(--panel); border-right: 1px solid var(--edge);
+  background: var(--canvas); border-right: 1px solid var(--line);
   display: flex; flex-direction: column; min-height: 0; overflow: hidden;
 }
-.ws-head { padding: 14px 14px 10px; border-bottom: 1px solid var(--edge); }
-.ws-head h1 { font-size: 15px; margin: 0 0 10px; font-weight: 600; letter-spacing: .01em; }
-.ws-head-actions { display: flex; gap: 8px; }
-button, .ws-open-label {
-  background: #232a34; color: var(--ink); border: 1px solid #333c49;
-  border-radius: 7px; padding: 6px 11px; font: inherit; cursor: pointer;
+.ws-head {
+  display: flex; align-items: center; gap: 2px; height: 38px; flex: none;
+  padding: 0 6px; border-bottom: 1px solid var(--line);
 }
-button:hover, .ws-open-label:hover { background: #2b3440; }
-button.ws-on { background: #2d3a57; border-color: var(--live); color: #cfe0ff; }
-.ws-open { display: none; }
-.ws-list { list-style: none; margin: 0; padding: 8px; overflow-y: auto; flex: 1; min-height: 0; }
-.ws-card {
-  border: 1px solid var(--edge); border-radius: 10px; padding: 10px;
-  margin-bottom: 8px; background: #1d232c;
+.ws-shelve { margin-left: auto; }
+.ws-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; min-height: 0; }
+/*
+ * A program is a ROW: the mark saying which one it is and whether it shows,
+ * then what it is called and what it says. No plate, no corner, no shadow --
+ * a list of twenty programs should read as twenty names.
+ */
+.ws-card { display: grid; grid-template-columns: 34px 1fr; border-bottom: 1px solid var(--line); }
+.ws-card.ws-selected { background: var(--raised); }
+.ws-card.ws-failed { animation: ws-flash 1.1s ease-out 3; }
+@keyframes ws-flash { 0%, 100% { background: none; } 40% { background: #3a1618; } }
+.ws-card.ws-selected.ws-failed { animation-name: ws-flash-open; }
+@keyframes ws-flash-open { 0%, 100% { background: var(--raised); } 40% { background: #3a1618; } }
+
+/*
+ * The gutter is the visibility control, which is where a graphing calculator
+ * puts it: the mark beside a thing is what turns that thing on.
+ */
+.ws-gutter {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 9px 0 0; background: none; border: 0; border-right: 1px solid var(--line);
+  border-radius: 0; color: var(--faint); cursor: pointer;
 }
-.ws-card.ws-selected { border-color: var(--live); box-shadow: 0 0 0 1px #2d3a57 inset; }
-.ws-card.ws-failed { border-color: #6b2b2f; animation: ws-flash 1.1s ease-out 3; }
-@keyframes ws-flash {
-  0%, 100% { background: #1d232c; }
-  40% { background: #3a1618; }
-}
-.ws-card-head { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
-.ws-icon { padding: 4px 8px; line-height: 1; }
+.ws-gutter:hover { background: var(--lift); color: var(--muted); }
+.ws-index { font-size: 10px; line-height: 1; font-variant-numeric: tabular-nums; }
+.ws-selected .ws-gutter { box-shadow: inset 2px 0 0 var(--accent); color: var(--accent); }
+.ws-failed .ws-gutter { box-shadow: inset 2px 0 0 var(--bad); color: var(--bad); }
+.ws-hidden-program .ws-body { opacity: .45; }
+
+.ws-body { min-width: 0; padding: 7px 8px 9px 9px; display: grid; gap: 6px; }
+.ws-line { display: flex; align-items: center; gap: 4px; min-width: 0; }
+/* A name reads as a name until it is being changed, then it reads as a field. */
 .ws-name {
-  flex: 1; min-width: 0; background: #161b22; color: var(--ink);
-  border: 1px solid #2c343f; border-radius: 6px; padding: 5px 8px; font: inherit;
+  flex: 1; min-width: 0; background: none; border: 0; padding: 2px 0;
+  color: var(--ink); font: 13px/1.35 var(--mono);
+}
+.ws-name:focus { outline: 0; box-shadow: inset 0 -1px 0 var(--accent); }
+.ws-peek {
+  font-size: 12px; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .ws-source {
-  width: 100%; min-height: 74px; resize: vertical; background: #12161c;
-  color: #cbd3de; border: 1px solid #2c343f; border-radius: 6px; padding: 7px 9px;
-  font: 12.5px/1.5 ui-monospace, monospace;
+  width: 100%; min-height: 66px; resize: vertical;
+  background: var(--inset); color: #cbd3de; border: 1px solid var(--line);
+  border-radius: 4px; padding: 6px 8px; font: 12.5px/1.55 var(--mono);
 }
-.ws-transport { margin-top: 8px; display: grid; gap: 6px; }
-.ws-buttons, .ws-scrubline { display: flex; gap: 6px; align-items: center; }
-.ws-play { min-width: 62px; }
-.ws-step { padding: 5px 9px; }
-.ws-speed { flex: 1 1 40px; min-width: 0; accent-color: var(--live); }
+.ws-source:focus { outline: 0; border-color: var(--accent); }
+
+.ws-transport { display: grid; gap: 5px; }
+.ws-buttons, .ws-scrubline { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.ws-play { color: var(--ink); }
+.ws-speed, .ws-scrub { flex: 1 1 40px; min-width: 0; height: 14px; accent-color: var(--accent); }
 .ws-reading, .ws-where {
-  color: var(--dim); font-variant-numeric: tabular-nums; font-size: 12px;
+  color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums;
   white-space: nowrap; flex: none;
 }
-.ws-buttons, .ws-scrubline { min-width: 0; }
-.ws-grains { display: flex; }
-.ws-grain { padding: 4px 8px; font-size: 12px; border-radius: 0; }
-.ws-grain:first-child { border-radius: 6px 0 0 6px; }
-.ws-grain:last-child { border-radius: 0 6px 6px 0; border-left: none; }
-.ws-scrub { flex: 1 1 40px; min-width: 0; accent-color: var(--live); }
-.ws-more { margin-left: auto; }
-.ws-menu { display: none; gap: 4px; flex-direction: column; margin-top: 4px; }
-.ws-menu.ws-open-menu { display: flex; }
-.ws-menu-item { text-align: left; padding: 5px 10px; font-size: 12px; }
-.ws-menu-item.ws-danger { color: var(--bad); border-color: #4a2226; }
+/* Two words, one of which is true. A segmented control, not two buttons. */
+.ws-grains {
+  display: flex; flex: none; border: 1px solid var(--edge);
+  border-radius: 4px; overflow: hidden;
+}
+.ws-grain {
+  background: none; border: 0; border-radius: 0; color: var(--muted);
+  padding: 3px 8px; font: 11px var(--mono); cursor: pointer;
+}
+.ws-grain + .ws-grain { border-left: 1px solid var(--edge); }
+.ws-grain:hover { color: var(--ink); }
+.ws-grain.ws-on { background: var(--line); color: var(--ink); }
 
-/* ------------------------------------------------------------------- canvas */
-.ws-canvas { position: relative; overflow: hidden; touch-action: none; cursor: grab; }
+.ws-more { margin-left: auto; }
+.ws-menu { display: none; }
+.ws-menu.ws-open-menu {
+  display: grid; gap: 1px; background: var(--edge);
+  border: 1px solid var(--edge); border-radius: 5px; overflow: hidden;
+}
+.ws-menu-item {
+  display: flex; align-items: center; gap: 7px; text-align: left;
+  padding: 6px 9px; background: var(--raised); border: 0; border-radius: 0;
+  color: var(--ink); font: 12px var(--mono); cursor: pointer;
+}
+.ws-menu-item:hover { background: var(--lift); }
+.ws-menu-item.ws-danger { color: var(--bad); }
+
+/* ----------------------------------------------------------------- the plane */
+.ws-canvas {
+  position: relative; overflow: hidden; touch-action: none;
+  cursor: grab; background: var(--plane);
+}
 .ws-canvas:active { cursor: grabbing; }
 .ws-grid { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .ws-world { position: absolute; inset: 0; transform-origin: 0 0; }
@@ -128,7 +207,12 @@ button.ws-on { background: #2d3a57; border-color: var(--live); color: #cfe0ff; }
  * plane of large drawings then costs a layer each for nothing.
  */
 .ws-graph.ws-moving { will-change: transform; }
-.ws-graph > svg { display: block; }
+/*
+ * Nothing is clipped to the frame it was laid out in. A node pulled out of the
+ * drawing has left that box, and an outermost SVG hides what leaves it unless
+ * it is told otherwise.
+ */
+.ws-graph > svg { display: block; overflow: visible; }
 /*
  * Only what is PAINTED is grabbable. A drawing has no plate, so the air inside
  * its box belongs to the plane: dragging there pans the canvas, the way
@@ -137,7 +221,13 @@ button.ws-on { background: #2d3a57; border-color: var(--live); color: #cfe0ff; }
 .ws-graph, .ws-graph svg { pointer-events: none; }
 .ws-graph svg * { pointer-events: auto; }
 .ws-graph.ws-hidden { display: none; }
-.ws-graph.ws-locked { filter: drop-shadow(0 0 12px #7c9cf555); }
+/*
+ * Following one program is said by the others STEPPING BACK, not by lighting
+ * the followed one up. A glow around the thing being watched is a decoration;
+ * everything else receding is the same statement made by the picture.
+ */
+.ws-graph { transition: opacity .28s ease; }
+.ws-graph.ws-aside { opacity: .28; }
 /*
  * A program that is playing is not something to aim at: the drawing is moving
  * under the cursor. Its neighbours stay live, which is the point of a plane
@@ -145,22 +235,41 @@ button.ws-on { background: #2d3a57; border-color: var(--live); color: #cfe0ff; }
  */
 .ws-graph.ws-live, .ws-graph.ws-live svg * { pointer-events: none; }
 .ws-graph.ws-editable { cursor: crosshair; }
-.ws-placeholder { padding: 30px 24px; color: var(--dim); font: 13px ui-monospace, monospace; }
+.ws-placeholder { padding: 26px 22px; color: var(--muted); font-size: 12.5px; }
+
+/*
+ * Where a graphing calculator keeps them: joined columns of square buttons at
+ * the top right, the view's own controls above and the zoom below.
+ */
+.ws-tools { position: absolute; top: 12px; right: 12px; display: grid; gap: 8px; justify-items: end; }
+.ws-stack {
+  display: grid; background: var(--raised);
+  border: 1px solid var(--edge); border-radius: 6px; overflow: hidden;
+}
+.ws-stack .ws-icon { width: 30px; height: 30px; border-radius: 0; }
+.ws-stack .ws-icon + .ws-icon { border-top: 1px solid var(--edge); }
+.ws-stack .ws-icon:hover { background: var(--lift); }
+.ws-unshelve {
+  display: none; position: absolute; top: 12px; left: 12px;
+  width: 30px; height: 30px; background: var(--raised); border: 1px solid var(--edge);
+}
+.ws-shelved .ws-unshelve { display: inline-flex; }
+
 .ws-node-editor {
   position: absolute; transform: translate(-50%, -50%); z-index: 5;
-  background: #12161c; color: var(--ink); border: 1px solid var(--live);
-  border-radius: 6px; padding: 4px 8px; font: 13px ui-monospace, monospace;
+  background: var(--inset); color: var(--ink); border: 1px solid var(--accent);
+  border-radius: 4px; padding: 4px 8px; font: 13px var(--mono);
   min-width: 7ch; text-align: center;
 }
-.ws-boot-failed { padding: 40px; color: var(--bad); font: 14px ui-monospace, monospace; }
-.ws-tools { position: absolute; right: 14px; bottom: 14px; display: flex; gap: 8px; }
-.ws-notices { position: absolute; left: 14px; bottom: 14px; display: grid; gap: 8px; max-width: 46ch; }
+.ws-boot-failed { padding: 40px; color: var(--bad); font-size: 13px; }
+
+.ws-notices { position: absolute; left: 12px; bottom: 12px; display: grid; gap: 6px; max-width: 46ch; }
 .ws-notice {
-  padding: 9px 13px; border-radius: 8px; font-size: 13px;
-  background: #22262e; color: var(--ink); box-shadow: 0 6px 20px #0007;
+  padding: 8px 12px; border-radius: 5px; font-size: 12px;
+  background: var(--raised); border: 1px solid var(--edge); color: var(--ink);
   transition: opacity .35s ease, transform .35s ease;
 }
-.ws-notice.ws-error { background: #3a1618; color: var(--bad); }
+.ws-notice.ws-error { background: #2d1618; border-color: #6b2b2f; color: #ffb3ae; }
 .ws-notice.ws-leaving { opacity: 0; transform: translateY(6px); }
 `;
 

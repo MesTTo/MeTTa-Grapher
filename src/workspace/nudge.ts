@@ -1,6 +1,5 @@
 /**
- * Purpose: hold a node where a reader put it, and let the nodes around it
- *   follow.
+ * Purpose: hold every node where a reader put it, whatever frame is drawn.
  * Assumes: a drawn frame's edge endpoints sit exactly on the nodes they join,
  *   which is how they are built.
  * Guarantees: a nudge moves a node, the text and outline that belong to it, and
@@ -14,7 +13,7 @@
  *   it back on the next frame.
  */
 
-import type { DrawnEdge, DrawnFrame, Frame } from "../frames.js";
+import type { DrawnEdge, DrawnFrame } from "../frames.js";
 
 /** How far a node has been moved from where the layout put it. */
 export interface Nudge {
@@ -54,19 +53,4 @@ export function nudged(
     return { ...edge, x1, y1, x2, y2 };
   });
   return { ...frame, nodes, edges };
-}
-
-/**
- * The nodes an edge joins to this one.
- *
- * Read off the SETTLED frame rather than the drawing, because an edge in a
- * drawing is two points and a settled frame's edge says which two nodes it is.
- */
-export function neighbours(frame: Frame, key: string): string[] {
-  const found: string[] = [];
-  for (const edge of frame.edges) {
-    if (edge.a === key) found.push(edge.b);
-    else if (edge.b === key) found.push(edge.a);
-  }
-  return found;
 }

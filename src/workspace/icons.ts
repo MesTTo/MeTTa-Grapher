@@ -1,0 +1,131 @@
+/**
+ * Purpose: every mark the workspace's chrome is drawn with, as geometry.
+ * Assumes: a DOM that can make SVG elements.
+ * Guarantees: an icon is built from shape data, never from parsed markup, and
+ *   every one is drawn on the same 24-unit grid with the same stroke, so they
+ *   sit together at any size. Colour is inherited, so a button says what colour
+ *   its icon is.
+ * Fails when: never. Every name in `IconName` has shapes, which a test holds.
+ * Decides: Lucide's geometry rather than a glyph from a font or a character
+ *   from the emoji block. An emoji is drawn by whichever font the reader's
+ *   system reaches for, at a size and weight this file does not choose, and it
+ *   carries a colour of its own that ignores the button it is in.
+ * [source: lucide-icons/lucide, icons/<name>.svg at commit
+ *   94e4cb9d9db5907053ebf3636a97c45529cf776b, ISC licence; the stroke settings
+ *   below are that project's own; commit=WORKTREE]
+ */
+
+import { svg } from "./dom.js";
+
+/** One shape of an icon: its tag and its attributes. */
+export type Shape = readonly [keyof SVGElementTagNameMap, Record<string, string>];
+
+const path = (d: string): Shape => ["path", { d }];
+const circle = (cx: number, cy: number, r: number): Shape => [
+  "circle",
+  { cx: String(cx), cy: String(cy), r: String(r) },
+];
+const box = (x: number, y: number, width: number, height: number, rx = 2): Shape => [
+  "rect",
+  { x: String(x), y: String(y), width: String(width), height: String(height), rx: String(rx) },
+];
+
+export const ICON_SHAPES = {
+  eye: [
+    path(
+      "M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0",
+    ),
+    circle(12, 12, 3),
+  ],
+  "eye-off": [
+    path("M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"),
+    path("M14.084 14.158a3 3 0 0 1-4.242-4.242"),
+    path("M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"),
+    path("m2 2 20 20"),
+  ],
+  lock: [box(3, 11, 18, 11), path("M7 11V7a5 5 0 0 1 10 0v4")],
+  "lock-open": [box(3, 11, 18, 11), path("M7 11V7a5 5 0 0 1 9.9-1")],
+  play: [path("M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z")],
+  pause: [box(14, 3, 5, 18, 1), box(5, 3, 5, 18, 1)],
+  "step-back": [
+    path("M13.971 4.285A2 2 0 0 1 17 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z"),
+    path("M21 20V4"),
+  ],
+  "step-forward": [
+    path("M10.029 4.285A2 2 0 0 0 7 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"),
+    path("M3 4v16"),
+  ],
+  plus: [path("M5 12h14"), path("M12 5v14")],
+  minus: [path("M5 12h14")],
+  ellipsis: [circle(12, 12, 1), circle(19, 12, 1), circle(5, 12, 1)],
+  trash: [
+    path("M10 11v6"),
+    path("M14 11v6"),
+    path("M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"),
+    path("M3 6h18"),
+    path("M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"),
+  ],
+  image: [box(3, 3, 18, 18), circle(9, 9, 2), path("m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21")],
+  film: [
+    box(3, 3, 18, 18),
+    path("M7 3v18"),
+    path("M3 7.5h4"),
+    path("M3 12h18"),
+    path("M3 16.5h4"),
+    path("M17 3v18"),
+    path("M17 7.5h4"),
+    path("M17 16.5h4"),
+  ],
+  video: [
+    path("m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"),
+    box(2, 6, 14, 12),
+  ],
+  "layout-grid": [box(3, 3, 7, 7, 1), box(14, 3, 7, 7, 1), box(14, 14, 7, 7, 1), box(3, 14, 7, 7, 1)],
+  maximize: [
+    path("M8 3H5a2 2 0 0 0-2 2v3"),
+    path("M21 8V5a2 2 0 0 0-2-2h-3"),
+    path("M3 16v3a2 2 0 0 0 2 2h3"),
+    path("M16 21h3a2 2 0 0 0 2-2v-3"),
+  ],
+  "panel-left-close": [box(3, 3, 18, 18), path("M9 3v18"), path("m16 15-3-3 3-3")],
+  "panel-left-open": [box(3, 3, 18, 18), path("M9 3v18"), path("m14 9 3 3-3 3")],
+  "file-plus": [
+    path("M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"),
+    path("M14 2v5a1 1 0 0 0 1 1h5"),
+    path("M9 15h6"),
+    path("M12 18v-6"),
+  ],
+} as const satisfies Record<string, readonly Shape[]>;
+
+export type IconName = keyof typeof ICON_SHAPES;
+
+/** Every name there is, which is what a test walks. */
+export const ICON_NAMES = Object.keys(ICON_SHAPES) as readonly IconName[];
+
+/** How heavy every icon's line is on screen, in pixels, at any size. */
+const WEIGHT = 1.35;
+
+/**
+ * One icon, at the size asked for.
+ *
+ * The stroke does not scale with the box: a 16-pixel icon and a 20-pixel one
+ * are drawn with the same weight of line, which is what keeps a row of them
+ * from looking like two different sets. That means dividing the weight back out
+ * of the size, because a stroke is in the viewBox's units.
+ */
+export function icon(name: IconName, size = 16): SVGSVGElement {
+  const made = svg("svg", {
+    width: String(size),
+    height: String(size),
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    "stroke-width": ((WEIGHT * 24) / size).toFixed(3),
+    "stroke-linecap": "round",
+    "stroke-linejoin": "round",
+    "aria-hidden": "true",
+    focusable: "false",
+  });
+  for (const [tag, attributes] of ICON_SHAPES[name]) made.append(svg(tag, attributes));
+  return made;
+}

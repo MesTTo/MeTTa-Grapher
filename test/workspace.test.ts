@@ -22,6 +22,10 @@ import {
   type Program,
   type Run,
 } from "../src/workspace/model.js";
+import { gridOf, niceStep } from "../src/workspace/grid.js";
+import { component, aim, meshOf, offsetsOf, stepMesh } from "../src/workspace/mesh.js";
+import type { Frame } from "../src/frames.js";
+import type { Nudge } from "../src/workspace/nudge.js";
 import { GAP, apart, organised, type Boxed } from "../src/workspace/pack.js";
 import { CARD_LAW, follow, follows, spring, wobble } from "../src/workspace/spring.js";
 
@@ -200,5 +204,162 @@ describe("putting programs where they can be read", () => {
     assert.deepEqual(organised([], 800), []);
     const one = organised([{ id: "only", width: 400, height: 200 }], 800);
     assert.deepEqual(one, [{ id: "only", x: GAP + 200, y: GAP + 100 }]);
+  });
+});
+
+/** A frame of nothing but keys, positions and the edges between them. */
+function joined(
+  nodes: readonly (readonly [string, number, number])[],
+  edges: readonly (readonly [string, string])[],
+): Frame {
+  return {
+    nodes: nodes.map(([key, x, y]) => ({ key, x, y })),
+    edges: edges.map(([a, b], at) => ({ key: `e${at}`, a, b })),
+  } as unknown as Frame;
+}
+
+/** Step until nothing is moving, and answer how long that took. */
+function settle(mesh: ReturnType<typeof meshOf>, limitMs = 30_000): number {
+  let spent = 0;
+  while (spent < limitMs && stepMesh(mesh, 16)) spent += 16;
+  return spent;
+}
+
+describe("the plane's ruling", () => {
+  test("a step is one, two or five times a power of ten", () => {
+    fc.assert(
+      fc.property(fc.double({ min: 1e-6, max: 1e6, noNaN: true }), (wanted) => {
+        const step = niceStep(wanted);
+        const power = Math.round(Math.log10(step / 5) * 0 + Math.floor(Math.log10(step)));
+        const mantissa = step / Math.pow(10, power);
+        assert.ok(
+          [1, 2, 5, 10].some((one) => Math.abs(mantissa - one) < 1e-9),
+          `${wanted} gave ${step}, whose mantissa is ${mantissa}`,
+        );
+      }),
+      { numRuns: 400, seed: 0x5eed },
+    );
+  });
+
+  test("nothing sensible comes back for a step that is not a length", () => {
+    for (const bad of [0, -3, Number.NaN, Number.POSITIVE_INFINITY]) {
+      assert.equal(niceStep(bad), 1);
+    }
+  });
+
+  /**
+   * What the reader was complaining about. Zooming used to scale the squares,
+   * so the plane grew under them instead of passing by; the ladder holds the
+   * squares at a constant size on screen and changes what they MEASURE.
+   */
+  test("a square stays the same size on screen across six decades of zoom", () => {
+    let least = Infinity;
+    let most = 0;
+    for (let power = -3; power <= 3; power += 0.001) {
+      const ruled = gridOf(Math.pow(10, power));
+      least = Math.min(least, ruled.finePixels);
+      most = Math.max(most, ruled.finePixels);
+      assert.ok(ruled.fineOpacity >= 0 && ruled.fineOpacity <= 1, `opacity ${ruled.fineOpacity}`);
+      assert.ok(Math.abs(ruled.majorPixels - ruled.finePixels * 5) < 1e-9);
+      assert.ok(Math.abs(ruled.major - ruled.fine * 5) < 1e-9);
+    }
+    assert.ok(least > 12, `squares got down to ${least.toFixed(1)} pixels`);
+    assert.ok(most < 60, `squares got up to ${most.toFixed(1)} pixels`);
+  });
+
+  test("the fine grid is gone by the time the ladder replaces it", () => {
+    // Sweeping down through a step change, the opacity has to reach nothing
+    // before the spacing jumps, or the reader sees the lines swap.
+    let sawFaded = false;
+    for (let power = -1; power <= 1; power += 0.0005) {
+      const ruled = gridOf(Math.pow(10, power));
+      if (ruled.fineOpacity < 0.02) sawFaded = true;
+    }
+    assert.ok(sawFaded, "the fine grid never faded out");
+  });
+});
+
+describe("picking a node up", () => {
+  const tree = joined(
+    [
+      ["root", 0, 0],
+      ["left", -40, 60],
+      ["right", 40, 60],
+      ["leaf", 40, 120],
+      ["apart", 500, 500],
+    ],
+    [
+      ["root", "left"],
+      ["root", "right"],
+      ["right", "leaf"],
+    ],
+  );
+
+  test("what comes with a node is what it is joined to, and nothing else", () => {
+    assert.deepEqual([...component(tree, "root")].sort(), ["leaf", "left", "right", "root"]);
+    assert.deepEqual([...component(tree, "leaf")].sort(), ["leaf", "left", "right", "root"]);
+    assert.deepEqual([...component(tree, "apart")], ["apart"]);
+  });
+
+  /**
+   * The whole point of the sheet. A spring restores the OFFSET between its
+   * ends, not their distance, so a connected component has exactly one shape
+   * and one free motion: sliding. Pinning the grabbed node takes that away, so
+   * the only place the rest can settle is the same shape, moved by the same
+   * amount.
+   */
+  test("the thing keeps its shape and arrives where it was put", () => {
+    const mesh = meshOf(tree, "root", new Map());
+    aim(mesh, 200, -150);
+    const spent = settle(mesh);
+    assert.ok(spent < 30_000, "the sheet never stopped moving");
+    const moved = new Map<string, Nudge>();
+    offsetsOf(mesh, moved);
+    for (const key of ["root", "left", "right", "leaf"]) {
+      const one = moved.get(key);
+      assert.ok(one !== undefined, `${key} did not come`);
+      assert.ok(Math.abs(one.dx - 200) < 0.5, `${key} settled at dx ${one.dx}`);
+      assert.ok(Math.abs(one.dy + 150) < 0.5, `${key} settled at dy ${one.dy}`);
+    }
+    assert.equal(moved.has("apart"), false, "a node joined to nothing came along");
+  });
+
+  test("a second drag carries on from where the first left off", () => {
+    const first = new Map<string, Nudge>([["root", { dx: 30, dy: 10 }]]);
+    const mesh = meshOf(tree, "root", first);
+    // Aiming at where it already is asks for no motion at all.
+    aim(mesh, 30, 10);
+    settle(mesh);
+    const moved = new Map<string, Nudge>();
+    offsetsOf(mesh, moved);
+    const root = moved.get("root") as Nudge;
+    assert.ok(Math.abs(root.dx - 30) < 1e-9 && Math.abs(root.dy - 10) < 1e-9);
+  });
+
+  test("it always comes to rest, wherever it is thrown", () => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: -4000, max: 4000, noNaN: true }),
+        fc.double({ min: -4000, max: 4000, noNaN: true }),
+        (x, y) => {
+          const mesh = meshOf(tree, "leaf", new Map());
+          aim(mesh, x, y);
+          const spent = settle(mesh, 60_000);
+          assert.ok(spent < 60_000, `${x},${y} was still going after a minute`);
+          const moved = new Map<string, Nudge>();
+          offsetsOf(mesh, moved);
+          for (const [, one] of moved) {
+            assert.ok(Number.isFinite(one.dx) && Number.isFinite(one.dy), "a node went to nowhere");
+          }
+        },
+      ),
+      { numRuns: 60, seed: 0x5eed },
+    );
+  });
+
+  test("a node the frame does not draw picks nothing up", () => {
+    const mesh = meshOf(tree, "absent", new Map());
+    assert.equal(mesh.masses.length, 0);
+    assert.equal(stepMesh(mesh, 16), false);
   });
 });

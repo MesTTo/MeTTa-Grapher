@@ -32,9 +32,6 @@ export interface Law {
 /** What a dragged program card follows. Loose enough to see, tight enough to aim. */
 export const CARD_LAW: Law = { stiffness: 190, friction: 19 };
 
-/** What a node inside a drawing follows, which is lighter and settles sooner. */
-export const NODE_LAW: Law = { stiffness: 320, friction: 26 };
-
 /** The integration step, in seconds. Small enough that stiff laws stay stable. */
 const STEP = 1 / 240;
 /** Past this the spring is at rest and is snapped, so it stops asking to redraw. */

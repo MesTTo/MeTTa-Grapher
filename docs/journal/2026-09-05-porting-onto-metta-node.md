@@ -923,3 +923,110 @@ within a frame of the cursor stopping.
 Tried: `will-change: transform` on every program -> a compositing layer each,
 whether or not it is going anywhere. It is set while a program is moving and
 taken off when it stops.
+
+## 2026-09-05, the chrome, the plane and the sheet
+
+Goal: a reader looked at the workspace and named five things: organise and fit
+belong at the top, the zoom needs symbols, do not use emoji, the sidebar reads
+as generated, and dragging a node should bring what it is joined to.
+Constraint: whatever replaces them has to be an existing design, not one
+invented here.
+
+Tried: reading Desmos's own page rather than recalling it -> its zoom is a
+JOINED COLUMN of square buttons at the top right of the graph, and its
+expression list has no card at all: a 34-pixel numbered gutter, hairline rows,
+one accent, and every option only on the focused row. Both are adopted whole.
+
+Decided: the chrome's palette is the DRAWINGS' palette. `src/color.ts` is
+GitHub's dark set already -- `#79c0ff` for a number, `#7ee787` for a form,
+`#f85149` for an answer -- so the panel takes its surfaces, rules and text from
+the same set instead of a second palette beside it. The accent moves from
+`#7c9cf5`, which is the periwinkle every generated interface reaches for, to
+Primer's own `#2f81f7`.
+
+Tried: auditing the old sidebar against the published lists of what marks an
+interface as generated -> it had six of them. Emoji as buttons; cards nested
+four deep, each with its own radius, border and background; one radius
+everywhere; a coloured glow around the focused item; a generic title with two
+wide word-buttons under it; and every control shown on every row at equal
+weight. Each is now: Lucide geometry, one flat row per program, radius only
+where something is actually a box, the OTHERS fading instead of the focused one
+glowing, an icon-only toolbar, and options only on the open row.
+[source: developersdigest.tech/blog/ai-design-slop-and-how-to-spot-it, sixteen
+patterns; world.hey.com/kostac "Spot the Slop", seven defaults]
+
+Decided: icons are shape DATA, not markup and not characters. An emoji is drawn
+by whichever font the reader's system reaches for, at a weight this page does
+not choose, carrying a colour that ignores the button it sits in. `icons.ts`
+holds Lucide's geometry as `path`/`rect`/`circle` tuples built through
+`createElementNS`, so `dom.ts`'s rule that only `draw` parses markup still
+holds. A test walks every name, and a second scans `src/workspace/*.ts` and the
+page for `\p{So}` or `\p{Extended_Pictographic}` so a character cannot come
+back as a button.
+
+Found: the application was as tall as its text. `.ws` asked for `height: 100%`
+of `#root`, which had no height, and a percentage against an auto height is
+auto. Saying it on `#root` too was the whole fix.
+
+Tried: the grid scaling with the zoom, which is what it did -> the reader said
+it felt like moving the squares rather than passing over them, and they were
+right: `patternTransform` carried `scale(scale)`, so a square grew with the
+plane without bound. Rejected.
+Decided: size the pattern in SCREEN pixels and only translate it, and step what
+a square MEASURES through the 1, 2, 5 ladder -- d3's `tickSpec`, whose factor
+comes from comparing the mantissa against sqrt(50), sqrt(10) and sqrt(2), the
+geometric midpoints, so the choice is the nearest one in log space.
+Measured in the page over 24 presses of the zoom buttons across the whole
+range: the fine spacing stays between 16.6 and 40 pixels and never leaves it.
+The fine grid fades to 0.015 at 16.6 pixels and comes back at 31.9, which is
+the ladder stepping as a crossfade rather than a jump.
+[source: d3-array/src/ticks.js `tickSpec`]
+
+Tried: a picked-up node moving on its own with its immediate neighbours
+following at a third of its travel -> the reader wanted the whole thing it is
+joined to, deforming. Rejected: a per-node lag toward a fraction of one other
+node's offset has no shape to restore, so a tree pulled by its root arrives
+bent.
+Decided: Compiz's wobbly-window model with its 4x4 lattice replaced by the
+graph the frame already is. `springExertForces` pushes both ends of every edge
+by half the error in their offset; `modelStepObject` damps by friction and
+integrates one step per 15 milliseconds; the grabbed node is `immobile` and
+placed at the pointer. Its constants are that plugin's own: mass 15, friction
+3, spring 8.
+[source: WayfireWM/wayfire plugins/wobbly/wobbly.c and wobbly.h; friction and
+spring_k defaults from metadata/wobbly.xml]
+
+Why an offset spring rather than a distance one: the constraint is the offset
+VECTOR, so a connected component has exactly one shape and exactly one free
+motion, sliding. Pinning the grabbed node removes it, and the only place the
+rest can settle is the same shape moved by the same amount. That is a testable
+claim rather than a feel, and the test asserts it.
+
+Measured in the page, dragging `if` out of `(= (fact $a) (if (> $a 0) ...))`:
+mid-drag the grabbed node is at +288.7 while nodes further down the tree trail
+at +257.5 and +254.3, a 34-unit spread. On release all fourteen settle to
++288.6 within 0.4 of each other, and `(fact 3)`, which is a component of its
+own, stays at 0.
+
+Open: a region box does not follow a component dragged out of it. A region is
+the boundary of a SPACE, and moving a form by hand is the reader rearranging
+the picture rather than moving the atom into another space, so the box staying
+is arguably right -- but it has not been put to a reader.
+
+Found, costing an hour in the wrong place: the browser answered with fifteen
+Prolog syntax errors naming five files, at lines that read as comments on disk.
+The bundle had `<<<<<<< HEAD` as the second line of `engine/spaces/foreign.pl`.
+`tools/bundle-engine.mjs` snapshots somebody else's working tree, and it had
+caught that tree mid-merge.
+Decided: refuse a file with a conflict marker rather than shipping it. The
+snapshot is a build artifact of a checkout that can be in any state, and a
+half-merged engine reaching a browser is a defect with no way to say so.
+
+Found: `display: none` on the collapsed list takes it out of the grid, so the
+canvas becomes the first item and takes the zero track. Measured: the canvas
+went to 0 and the list stayed at 300. A zero track with the list still in flow
+gives canvas 1280 and list 0.
+
+Found: `paintEntry` bound `select` to the row on every repaint. It replaces the
+row's children, not the row, so a listener stacked up per repaint. Bound once,
+where the row is made.

@@ -13,8 +13,9 @@
 // Assumes: METTA_PATH names a MeTTa Kernel checkout.
 // Guarantees: every file the boot opens is here, and nothing else. `.qlf`
 //   artifacts are left out, which is what the boot's own filter does.
-// Fails when: the checkout is not there, which throws rather than writing a
-//   snapshot that would fail at boot in a browser with no way to say why.
+// Fails when: the checkout is not there, or is mid-merge. Both throw rather
+//   than writing a snapshot that would fail at boot in a browser with no way to
+//   say why.
 
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -50,6 +51,19 @@ const ENGINE_DIRS = ["engine", "lib"];
 const kernel = kernelRoot();
 const files = {};
 
+/**
+ * A file caught in the middle of a merge.
+ *
+ * The kernel is somebody else's working tree, and a snapshot of it is taken
+ * whenever this runs -- including while a merge is half done. A conflict marker
+ * reaches the browser as a Prolog syntax error at a line that reads as a
+ * comment on disk, which is an hour of looking for a bug in the wrong place
+ * [seen 2026-09-05: engine/spaces/foreign.pl went into the bundle with
+ * `<<<<<<< HEAD` as its second line and the boot answered with fifteen errors
+ * naming five other files].
+ */
+const CONFLICTED = /^(?:<{7}|>{7}) /m;
+
 function walk(from, into) {
   for (const name of readdirSync(from).sort()) {
     const host = join(from, name);
@@ -57,9 +71,21 @@ function walk(from, into) {
     // The boot's own filter: a `.qlf` is the native install's compiled
     // artifact and this host boots from source.
     else if (!name.endsWith(".qlf") && name !== ".qlf-stamp") {
-      files[`${into}/${name}`] = readFileSync(host, "utf8");
+      files[`${into}/${name}`] = keep(host, `${into}/${name}`);
     }
   }
+}
+
+/** One file of the kernel, refused rather than snapshotted mid-merge. */
+function keep(host, virtual) {
+  const text = readFileSync(host, "utf8");
+  if (CONFLICTED.test(text)) {
+    throw new Error(
+      `${host} still has a merge conflict in it, so ${virtual} would reach the ` +
+        `browser unparseable. Finish the merge in ${kernel} and build again.`,
+    );
+  }
+  return text;
 }
 
 for (const directory of ENGINE_DIRS) {
@@ -72,19 +98,21 @@ if (existsSync(seats)) {
   for (const seat of readdirSync(seats).sort()) {
     const control = join(seats, seat, "extension.pl");
     if (existsSync(control)) {
-      files[`${VIRTUAL_PACKAGE}/_runtime/extensions/${seat}/extension.pl`] =
-        readFileSync(control, "utf8");
+      files[`${VIRTUAL_PACKAGE}/_runtime/extensions/${seat}/extension.pl`] = keep(
+        control,
+        `${VIRTUAL_PACKAGE}/_runtime/extensions/${seat}/extension.pl`,
+      );
     }
   }
 }
-files[`${VIRTUAL_PACKAGE}/bridge.pl`] = readFileSync(join(packageRoot, "bridge.pl"), "utf8");
+files[`${VIRTUAL_PACKAGE}/bridge.pl`] = keep(join(packageRoot, "bridge.pl"), "bridge.pl");
 files[`${VIRTUAL_PACKAGE}/package.json`] = readFileSync(join(packageRoot, "package.json"), "utf8");
 
 // This package's own two engine sources, at the path the Node host mounts them
 // from, so the browser host can mount them exactly as Node does rather than
 // answering that it cannot.
 for (const name of ["analysis.pl", "analysis.metta"]) {
-  files[`${VIRTUAL_PACKAGE}/pettagrapher/${name}`] = readFileSync(join(root, "src", name), "utf8");
+  files[`${VIRTUAL_PACKAGE}/pettagrapher/${name}`] = keep(join(root, "src", name), name);
 }
 
 const bytes = Object.values(files).reduce((sum, text) => sum + text.length, 0);
