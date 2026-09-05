@@ -164,3 +164,17 @@ export function pathState(
     ...options,
   };
 }
+
+/**
+ * The engine's measured public-trace detail bound.
+ *
+ * Here rather than in `reduction.ts`, which is where it was and where the
+ * Python keeps it, because `settings.ts` reads it for the default of its
+ * `maxEvents` field and that one import was the whole of what put the reducer
+ * -- and with it metta-node's engine, `acorn` and five Node builtins -- inside
+ * the import graph of the drawing. Moving it moved `settings`, `stage`,
+ * `payload`, `animation` and `graph-frames` from unreachable to reachable in a
+ * browser bundle, measured at 26 modules against 31
+ * [measured 2026-09-05, tools/bundle-browser.mjs].
+ */
+export const DEFAULT_MAX_EVENTS = 10_000;

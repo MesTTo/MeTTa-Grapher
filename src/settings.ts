@@ -35,7 +35,7 @@ import {
   compileProgressCurve,
   compileSettleCurve,
 } from "./motion.js";
-import { DEFAULT_MAX_EVENTS } from "./reduction.js";
+import { DEFAULT_MAX_EVENTS } from "./reduce-model.js";
 import { DEFAULT_SUBSTITUTION_MOTION, type SubstitutionMotion } from "./substitution.js";
 
 export const DEFAULT_SETTINGS_SPACE = "&mettagrapher";

@@ -13,12 +13,18 @@
     ".": {
       "types": "./build/src/index.d.ts",
       "default": "./build/src/index.js"
+    },
+    "./browser": {
+      "types": "./build/src/browser.d.ts",
+      "default": "./build/src/browser.js"
     }
   },
   "scripts": {
-    "build": "node tools/bundle-sources.mjs && tsc -p tsconfig.json && node tools/copy-fixtures.mjs",
+    "build": "node tools/bundle-sources.mjs && tsc -p tsconfig.json && node tools/copy-fixtures.mjs && node tools/bundle-browser.mjs",
     "test": "npm run build --silent && node --test \"build/test/*.test.js\"",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "bundle": "node tools/bundle-browser.mjs",
+    "page": "node tools/browser-page.mjs"
   },
   "dependencies": {
     "@resvg/resvg-js": "^2.6.2",
@@ -27,6 +33,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.3.0",
+    "esbuild": "0.28.2",
     "fast-check": "^4.9.0",
     "typescript": "^6.0.3"
   },

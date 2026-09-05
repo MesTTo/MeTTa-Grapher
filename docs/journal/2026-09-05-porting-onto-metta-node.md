@@ -574,3 +574,111 @@ comparison is pinned to.
 Open: no other `.length` in a width formula was checked against its Python
 counterpart line by line. The five were found by running a program that binds an
 astral value, which is the only input that tells the two counts apart.
+
+## 2026-09-05, the drawing in a browser
+
+Goal: one file a `file://` document can run, because `editor_page` answers a
+self-contained page and a `file://` document cannot load ES modules. That is the
+whole reason the Python keeps a second renderer as 2,570 lines of JavaScript in
+a string.
+
+Decided: `esbuild` 0.28.2, pinned exactly, as a devDependency. It compiles
+TypeScript, it tree-shakes, it emits an IIFE with a global name, and it reports
+a `metafile` naming every input, which is what lets the boundary be CHECKED
+rather than described. The pattern of asserting over `metafile.inputs` was taken
+from a bundle-boundaries contract test in the wild
+(github.com/shlokkhemani/rabbithole, `test/contracts/ui-bundle-boundaries.test.mjs`).
+
+Tried: bundling `src/index.ts` for the browser -> 15 resolution errors. The
+corpus reader wants `node:fs`, the rasterizer wants `@resvg/resvg-js` and a
+`.node` binary, and `metta-node` wants `node:fs`, `node:module`, `node:path`,
+`node:url` and `node:util`.
+
+Found: the last of those is not tree-shakeable, because esbuild resolves every
+import of every REACHABLE module before it shakes anything. So a module that
+merely imports one atom class drags metta-node's whole graph in.
+
+Found: `metta-node` re-exports its atom classes from its main entry only, and
+that entry reaches 48 modules including `dist/engine.js`, whose
+`require("swipl-wasm/dist/swipl-node")` is the browser blocker already recorded.
+`dist/atom.js` -- where the classes live -- reaches three modules and one Node
+import, `node:util`, used once for `inspect.custom`. There is no `./atom` in the
+package's `exports`. Two shims under `tools/browser/` stand in for the two
+upstream changes that would remove them, each naming the change that deletes it.
+They are the only reaches past a package boundary in the port.
+
+Tried: bundling each module on its own to see which ones a browser can hold ->
+26 of 38. The five that mattered -- `settings`, `stage`, `payload`, `animation`,
+`graph-frames`, which is the drawing pipeline -- were held out by ONE import of
+ONE constant: `settings.ts` read `DEFAULT_MAX_EVENTS` from `reduction.ts`, and
+that pulled the reducer, the engine, `acorn` and five Node builtins behind it.
+Moving the constant down to `reduce-model.ts`, which both sides already import,
+took it to 31 of 38. The four still out are the corpus reader, the request
+checks, the rasterizer and the barrel, and they are out for reasons of their own.
+
+Decided: `src/browser.ts` holds the export list and `src/index.ts` is
+`export * from "./browser.js"` plus the six modules a browser cannot hold. One
+list rather than two, and a name on one surface is the same name on the other.
+`export *` was only possible because `browser.ts` resolves the renames first;
+star-exporting the modules directly would have dropped every colliding name
+silently, which is what ESM does with an ambiguous star export.
+
+Found: `package.json`'s `browser` field fires for the package's OWN files, which
+is what `src/host.ts` claimed and nothing had tested. `host.browser.js` is in the
+bundle and `host.default.js` is not. The bundler re-roots the map against the
+tree being bundled, because esbuild matches the key against the path under the
+package root and a build to a scratch directory would otherwise miss it.
+
+Found: esbuild already writes `</script>` as `<\/script` in a string literal --
+but only under `platform: "browser"`; `node` and `neutral` turn it off [esbuild
+CHANGELOG 0.12.5, and the 2022 note adding `--supported:inline-script=false`].
+It does NOT touch `<!--`, which opens a comment in a script and cannot be
+rewritten blindly. So the bundler refuses a bundle carrying either: the first
+check says the platform is still browser, the second is the one that does work.
+Proved by putting each into a reachable string -> the build failed and named the
+position and the surrounding text.
+
+Tried: breaking each check. Adding a module that reaches the reducer -> esbuild
+refuses by name. Removing the `browser` field -> refused, host.default.js would
+be bundled. Pointing the field at itself -> refused on `node:fs`. A `<!--` in a
+drawn string -> refused, in both the readable and the minified output.
+
+Verified: the page opened as a FILE by Chrome redraws all 30 frames of
+`test/fixtures/frames.json` exactly as the Python drew them.
+`node tools/browser-page.mjs --check` is that run, and it fails rather than
+skipping when no browser is found. Breaking `graphFrameSvg` by one unit of
+height gives 0 of 30; restoring gives 30 of 30. `npm test` makes the same
+comparison with the bundle loaded in a `node:vm` context where `require`,
+`process`, `module`, `Buffer` and `__dirname` are all undefined.
+
+Open: `editorPage` will want the same inlining, and the escape it needs lives in
+`tools/browser-page.mjs` today. One home when the editor lands.
+
+## 2026-09-05, what the page was playing
+
+Found: the first version of the browser page played `test/fixtures/frames.json`,
+which is the INTERPOLATION layer's own case set -- two or three nodes and one
+step, drawn in the top-left corner of an 800x440 canvas. It is the right fixture
+for testing `interpolate`, and as an animation it is two dots fading. The page
+described itself as redrawing "every frame of the reference fixture", which was
+true and told the reader nothing about what they were looking at.
+
+Decided: the page plays what the tool actually draws. `reduction_graph_frames`
+needs atoms, so it stays on the Node side and its frames are captured; the page
+does what a player does with them -- prepare each frame, walk the transition
+samples, interpolate on the progress and settle laws, draw the SVG -- which is
+`raster._graph_animation`'s loop after the frames are built. Three programs, 48
+frames, 736 drawings.
+
+Tried: embedding the drawings to compare against -> 25.7 MB. The page carries one
+digest per drawing instead, FNV-1a over the UTF-8 BYTES with the byte length in
+front, and three whole drawings per run as exact anchors. Bytes rather than
+characters because Python counts code points and JavaScript counts UTF-16 units,
+which is the same distinction `codePoints` exists for. The gate still compares
+all 736 as whole strings, because it has the Python beside it and nothing has to
+fit in a file.
+
+Verified: 745 of 745 over `file://` in Chrome, and the same comparison in a
+`node:vm` context with no `require`, `process` or `module`. Capturing the three
+runs twice gives byte-identical fixtures; none of them uses a hyperpose, which
+is the form that does not reduce the same way twice.

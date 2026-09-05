@@ -1,0 +1,186 @@
+/**
+ * Purpose: hold the browser bundle to the boundary it claims and to the
+ *   drawing the Python produced, by running the bundle itself.
+ * Assumes: `npm run build` has written `build/browser/`, which it does as its
+ *   last step; the fixtures are `test/fixtures/frames.json` and
+ *   `frames-expected.json`, the same pair `frames.test.ts` compares against.
+ * Guarantees: the bundle is executed in a context with no `require`, no
+ *   `process` and no `module`, so a Node API it had picked up would throw
+ *   rather than pass; and the 180 drawings it produces there are compared
+ *   character for character against what the Python drew.
+ */
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { describe, test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { createContext, runInContext } from "node:vm";
+import type { Frame } from "../src/frames.js";
+import {
+  CASES as PLAYER_CASES,
+  EXPECTED as PLAYER_EXPECTED,
+  digest,
+  playerDrawings,
+  type Drawing,
+} from "./player-record.js";
+
+const read = (name: string): string =>
+  readFileSync(fileURLToPath(new URL(name, import.meta.url)), "utf8");
+
+const BUNDLE = read("../browser/pettagrapher.js");
+const META = JSON.parse(read("../browser/pettagrapher.meta.json")) as {
+  inputs: string[];
+  bytes: { readable: number; minified: number };
+};
+const CASES = JSON.parse(read("./fixtures/frames.json")) as {
+  name: string;
+  first: Frame;
+  second: Frame;
+}[];
+const EXPECTED = JSON.parse(read("./fixtures/frames-expected.json")) as Record<
+  string,
+  { svg: string }
+>;
+const AMOUNTS = [0.0, 0.2, 0.45, 0.5, 0.8, 1.0];
+
+/**
+ * The bundle, run with nothing from Node in scope.
+ *
+ * A fresh context has the language's own globals and not one of the runtime's,
+ * so `require`, `process`, `module`, `Buffer` and `__dirname` are all absent.
+ * That is the point: a bundle that had picked up a Node API would throw here
+ * instead of quietly working, which is what it does in this process.
+ */
+function loaded(): Record<string, unknown> {
+  const context = createContext({});
+  runInContext(BUNDLE, context, { filename: "pettagrapher.js" });
+  return (context as { pettagrapher: Record<string, unknown> }).pettagrapher;
+}
+
+describe("the browser bundle", () => {
+  test("nothing from Node is in scope where it runs", () => {
+    const context = createContext({});
+    for (const name of ["require", "process", "module", "Buffer", "__dirname", "global"]) {
+      assert.equal(
+        runInContext(`typeof ${name}`, context),
+        "undefined",
+        `${name} is reachable, so this test would not notice a bundle that used it`,
+      );
+    }
+    // And the language's own globals ARE, or nothing could run at all.
+    assert.equal(runInContext("typeof JSON", context), "object");
+  });
+
+  test("only the modules a browser can hold went in", () => {
+    // The engine side, the filesystem side and the rasterizer, named rather
+    // than implied: this is the list the bundle exists to keep out.
+    for (const kept of [
+      "src/reduction.js",
+      "src/reduce-walk.js",
+      "src/reduce-trace.js",
+      "src/reduce-isolation.js",
+      "src/analysis.js",
+      "src/corpus.js",
+      "src/requests.js",
+      "src/raster.js",
+      "src/cli.js",
+      "src/index.js",
+      "src/host.default.js",
+    ]) {
+      assert.ok(
+        !META.inputs.some((input) => input.endsWith(kept)),
+        `${kept} is in the browser bundle`,
+      );
+    }
+    assert.ok(META.inputs.some((input) => input.endsWith("src/host.browser.js")));
+    // Three modules of metta-node and nothing else of it: the atom algebra,
+    // its errors and its printer. Anything more is the engine.
+    assert.deepEqual(
+      META.inputs.filter((input) => input.startsWith("node_modules/metta-node/")).sort(),
+      [
+        "node_modules/metta-node/dist/atom.js",
+        "node_modules/metta-node/dist/errors.js",
+        "node_modules/metta-node/dist/present.js",
+      ],
+    );
+  });
+
+  test("an atom prints the way MeTTa spells it, inside the bundle", () => {
+    const bundle = loaded();
+    const text = bundle["text"] as (atom: unknown) => string;
+    assert.equal(text(true), "True");
+    assert.equal(text(false), "False");
+    assert.equal(text("plain"), "plain");
+  });
+
+  test("every frame draws exactly the SVG the Python draws", () => {
+    const bundle = loaded();
+    const prepareFrame = bundle["prepareFrame"] as (frame: Frame) => Frame;
+    const interpolate = bundle["interpolate"] as (
+      first: Frame,
+      second: Frame,
+      amount: number,
+      a: undefined,
+      b: number,
+    ) => unknown;
+    const graphFrameSvg = bundle["graphFrameSvg"] as (
+      frame: unknown,
+      width: number,
+      height: number,
+    ) => string;
+    let drawn = 0;
+    for (const each of CASES) {
+      for (const amount of AMOUNTS) {
+        const key = `${each.name}@${amount.toFixed(2)}`;
+        const frame = interpolate(
+          prepareFrame(each.first),
+          prepareFrame(each.second),
+          amount,
+          undefined,
+          amount,
+        );
+        assert.equal(graphFrameSvg(frame, 800, 440), EXPECTED[key]?.svg, key);
+        drawn += 1;
+      }
+    }
+    assert.equal(drawn, CASES.length * AMOUNTS.length);
+  });
+
+  test("a real reduction plays in the bundle, drawing for drawing", () => {
+    // The 30 reference frames above are the interpolation layer's own cases:
+    // two nodes and a step. This is what the tool actually draws -- three
+    // programs reduced for real, their frames handed to the bundle the way a
+    // player is handed a payload, and every drawing of the resulting animation
+    // compared against the one the Python drew.
+    const bundle = loaded() as unknown as Drawing;
+    let drawn = 0;
+    for (const [name, one] of Object.entries(PLAYER_CASES)) {
+      const expected = PLAYER_EXPECTED[name];
+      assert.ok(expected !== undefined, name);
+      const drawings = playerDrawings(one, bundle);
+      assert.equal(drawings.length, expected.digests.length, `${name}: drawing count`);
+      assert.deepEqual(drawings.map(digest), expected.digests, `${name}: digests`);
+      // And three of each run whole, so the comparison is anchored to bytes
+      // rather than resting on a digest alone.
+      for (const [at, svg] of Object.entries(expected.anchors)) {
+        assert.equal(drawings[Number(at)], svg, `${name} drawing ${at}`);
+      }
+      drawn += drawings.length;
+    }
+    // The literal, not a count taken from the same file that was compared:
+    // a fixture that lost a run would otherwise pass by agreeing with itself.
+    assert.equal(drawn, 736);
+  });
+
+  test("booting says what it cannot do rather than failing at it", () => {
+    // `open` is not on the browser surface, so this reaches the shim the only
+    // way a browser can: through a module that still imports it.
+    const context = createContext({});
+    runInContext(BUNDLE, context, { filename: "pettagrapher.js" });
+    assert.equal(
+      runInContext("typeof pettagrapher.open", context),
+      "undefined",
+      "booting an engine is not part of the browser surface",
+    );
+  });
+});

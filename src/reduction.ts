@@ -42,12 +42,13 @@ import {
   restored,
   traceSync,
 } from "./reduce-isolation.js";
-import type {
-  Collected,
-  Match,
-  PathState,
-  Reduction,
-  ReductionFrame,
+import {
+  DEFAULT_MAX_EVENTS,
+  type Collected,
+  type Match,
+  type PathState,
+  type Reduction,
+  type ReductionFrame,
 } from "./reduce-model.js";
 import {
   failedTraceCalls,
@@ -75,6 +76,7 @@ import {
 import type { Binding } from "./substitution.js";
 
 export {
+  DEFAULT_MAX_EVENTS,
   emptied,
   isolated,
   type Collected,
@@ -82,9 +84,6 @@ export {
   type Reduction,
   type ReductionFrame,
 };
-
-/** The engine's measured public-trace detail bound. */
-export const DEFAULT_MAX_EVENTS = 10_000;
 
 /** Controls for completed-run analysis. The answer-producing run is unbounded. */
 export interface ReductionOptions {

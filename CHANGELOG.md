@@ -77,6 +77,28 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   a program magnified onto an 1128-unit stage, a conditional, and a program whose
   belt is never drawn at all.
 
+- The drawing runs in a browser. `npm run bundle` writes
+  `build/browser/pettagrapher.js` and `pettagrapher.min.js`: 33 of the port's
+  modules, from the palette to the block animation, as one file that defines the
+  global `pettagrapher` and holds no `require`, no `node:` import and nothing of
+  `metta-node` but its atom algebra. The bundler refuses to WRITE a bundle that
+  reaches the reducer, the corpus reader, the rasterizer or the request checks,
+  so the boundary is enforced rather than described. `npm run page` writes a
+  self-contained HTML document that inlines it and PLAYS a real reduction:
+  three programs reduced by PeTTa, their frames handed to the page the way a
+  player is handed a payload, and every frame between two settled ones
+  interpolated and drawn in the browser on the run's own pacing. Opened over
+  `file://` in Chrome, all 736 drawings are what the Python drew, nine of them
+  compared as whole strings and the rest by digest; `npm test` makes the same
+  comparison with the bundle loaded in a context that has no `require`, no
+  `process` and no `module`, and the gate compares all 736 as whole strings
+  against the Python.
+
+- `pettagrapher/browser` is a second entry point beside the package's own: the
+  surface a browser can hold. The package surface is now that plus the modules
+  that need an engine, a filesystem or the native rasterizer, so there is one
+  list of exports rather than two.
+
 - The reduction lane agrees with the Python on 187 of PeTTa's 241 example
   programs, up from 152. Seven root causes, each measured: the engine's tracer
   was left armed after a trace whose program had abolished a wrapped predicate,

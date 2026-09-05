@@ -121,18 +121,17 @@ the Python.
 Written down because each is something this port COULD do and does not, rather
 than something it got wrong. They are ordered by what they would buy.
 
-**A self-contained editor page needs a bundler, and there is none.** `editor.py`
-is 2,570 lines of browser JavaScript inside a Python string, and it is the second
-renderer this whole rewrite exists to delete: it re-implements the block layout,
-the frame interpolation and the substitution motion that `src/blocks.ts`,
-`src/frames.ts` and `src/substitution.ts` already are. Replacing it means the
-browser IMPORTING those modules. `editor_page` answers one self-contained HTML
-document, which the gallery writes to disk and a reader opens over `file://`, and
-a `file://` document cannot load ES modules. So the script has to be one file,
-and making one file out of a module graph is what a bundler does. `esbuild` is
-the obvious choice and is not yet a dependency; the alternative is a hand-written
-concatenating bundler, which is reinventing it. Nothing else in the port is
-blocked on this, and the editor is the largest thing that is.
+**The editor page's second renderer is still there, and now only the editor is
+left of it.** `editor.py` holds 2,570 lines of browser JavaScript inside a Python
+string, re-implementing the block layout, the frame interpolation and the
+substitution motion that `src/blocks.ts`, `src/frames.ts` and
+`src/substitution.ts` already are. The bundler that was missing is here:
+`npm run bundle` writes `build/browser/pettagrapher.js`, 33 modules and no engine,
+and `npm run page` writes a self-contained document that plays a real reduction
+over `file://` -- the player's whole job, drawing for drawing as the Python draws
+it. What remains is the editor itself -- the page shell, its state, its event
+handling and its own `ProgramReader` -- and the two payload entries the player
+needs. Nothing else is blocked on it.
 
 **`fast-check` is a dependency and one test file uses it.** Property-based
 testing is what would catch the class of defect this port keeps finding by

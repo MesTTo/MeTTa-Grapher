@@ -197,6 +197,32 @@ node tools/copy-fixtures.mjs
 node build/probe/animation.js 2>/dev/null | tail -1 > ai-tmp/port/animation-ts.json
 count "the block animation, 13 runs" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/animation-py.json ai-tmp/port/animation-ts.json | head -1)"
 
+# What a PLAYER does: the frames of a real reduction, prepared, interpolated on
+# the run's own pacing and drawn, every drawing compared as the whole string.
+# The oracle rewrites both player fixtures, so the copy the node probe reads is
+# remade between the two.
+"$PY" -u ai-tmp/port/player_py.py 2>/dev/null | tail -1 > ai-tmp/port/player-py.json
+node tools/copy-fixtures.mjs
+node build/probe/player.js 2>/dev/null | tail -1 > ai-tmp/port/player-ts.json
+count "the player, 736 drawings" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/player-py.json ai-tmp/port/player-ts.json | head -1)"
+
+# The browser bundle, opened as a FILE by a real browser, which is what a reader
+# of a gallery page does. `--check` FAILS when it cannot find one rather than
+# passing quietly; set PETTAGRAPHER_CHROME to a Chrome or Chromium executable.
+# The bundle's own boundary is enforced a step earlier, by `npm run build`:
+# tools/bundle-browser.mjs refuses to write a bundle holding a module a browser
+# cannot run, so a violation never reaches this line.
+node tools/browser-page.mjs --check > ai-tmp/port/browser-check.txt 2>&1
+browser=$?
+printf '%-34s %s\n' "the browser bundle" \
+  "$("$PY" -c "
+import json
+meta = json.load(open('build/browser/pettagrapher.meta.json'))
+said = open('ai-tmp/port/browser-check.txt').read().strip().splitlines()[-1]
+print(f\"{len(meta['inputs'])} modules, {meta['bytes']['minified'] // 1024} KiB minified, {said}\")
+")"
+if [ "$browser" -ne 0 ]; then failures=$((failures + 1)); fi
+
 echo
 echo "recorded corpus sweeps, each about ten minutes; --sweep re-runs them"
 # `recorded` is called in the parent shell, because a counter incremented inside

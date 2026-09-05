@@ -121,6 +121,63 @@ What that means for the port, stated plainly rather than worked around:
   built now still needs a process behind it, and that process can be Node
   rather than Python, which is most of the win.
 
+Later the same day, measured rather than expected: the DRAWING does not need the
+engine, and it now runs in a browser. `tools/bundle-browser.mjs` builds
+`src/browser.ts` -- 33 of the port's modules, everything from the palette to the
+block animation -- into one 150 KiB file that holds no `require`, no `node:`
+import and nothing of metta-node but its atom algebra, and a self-contained page
+inlining it redraws all 30 frames of `test/fixtures/frames.json` over `file://`
+in Chrome, character for character as the Python drew them. What is still
+blocked is EVALUATING a program client-side, which is what this section is
+about. An editor can now draw a payload in the browser and ask a Node process to
+run the program.
+
+## metta-node's atom algebra has no browser-reachable door
+
+Status: open, 2026-09-05. Two small upstream changes would close it, and neither
+is something this repository may make.
+
+Drawing needs the atom CLASSES and nothing else of the engine: `Expression`,
+`Var`, `Sym`, `Grounded`, `exprOf` and `variable`, almost all of them for an
+`instanceof`. 71 references across the port's drawing modules, against 383 in
+the reduction lane. There is no way to ask metta-node for them on their own.
+
+Measured over the installed package on 2026-09-05, following each `exports`
+subpath through its own imports:
+
+| door | modules reached | reaches `dist/engine.js` | bare imports |
+| --- | ---: | --- | --- |
+| `.` (the only one that re-exports the atoms) | 48 | yes | `acorn`, `node:fs`, `node:module`, `node:path`, `node:url`, `node:util` |
+| `dist/atom.js`, which is where they live | 3 | no | `node:util` |
+
+So the atom classes are re-exported from the main entry only, and that entry
+reaches `dist/engine.js`, the module whose `require("swipl-wasm/dist/swipl-node")`
+is the subject of the section above. esbuild resolves every import of every
+reachable module before it shakes anything, so importing one class pulls the
+whole graph in and the bundle fails on five Node builtins. `dist/atom.js` itself
+is two modules away from clean.
+
+The one thing between it and a browser is `dist/present.js:24`:
+
+    import { inspect } from "node:util";
+
+used once, for `Object.defineProperty(prototype, inspect.custom, ...)`, so that
+`console.log` prints an atom the way MeTTa spells it. One property name.
+
+Two changes upstream would open the door:
+
+- an `./atom` entry in `exports` pointing at `dist/atom.js`, so the algebra can
+  be asked for without the engine;
+- a `browser` field mapping `node:util` to a stub, or reading `inspect.custom`
+  lazily rather than at module scope.
+
+Until then, `tools/browser/metta-node.js` and `tools/browser/node-util.js` stand
+in for both, each naming the change that deletes it. They are the only two
+places the port reaches past a package boundary, `tools/bundle-browser.mjs` is
+the only thing that resolves them, and the bundle refuses to be written if
+anything else of metta-node gets in: the check names `dist/atom.js`,
+`dist/errors.js` and `dist/present.js` and rejects the rest.
+
 ## metta-node cannot be handed a file from memory, so a browser loses analysis.pl
 
 Status: open, 2026-09-05. Costs two things in a browser and nothing in Node.
