@@ -134,3 +134,9 @@ Decided: the block lane is next, and it is the whole reason for the rewrite.
 `blocks._resized`, `blocks.interpolate`, `blocks._structural_path` and
 `blocks._path_key` -- the second renderer, in string literals -- and porting
 `blocks.py` is what deletes it rather than translating it twice.
+
+Decided: one XML escaper for all four SVG writers. `graph.ts` filtered the
+characters XML 1.0 refuses, `frames.ts` and `substitution.ts` each had a copy
+that did not, and the block lane being ported would have been the fourth. `src/svg.ts` holds
+the one policy. No corpus program holds such a character, measured over all 241,
+so the frames and substitution fixtures are unchanged.

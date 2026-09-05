@@ -49,6 +49,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- One XML character policy for every SVG this package writes. The graph writer
+  replaced the characters XML 1.0 refuses with an escape and the frame and
+  substitution writers did not, so engine text holding a control character
+  produced a document that would not parse. All four writers, the new block lane
+  included, now share one escaper. No corpus program holds such a character, so
+  nothing drawn changes.
+
 - Pairing nodes between two frames is ranked once instead of rebuilt on every
   pass. Deciding which node morphs into which took the closest pair, then built
   the whole source-by-target product again to take the next, which is cubic in

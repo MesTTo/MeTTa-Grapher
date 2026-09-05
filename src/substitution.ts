@@ -30,6 +30,7 @@ import {
 import { ROW, displayText, layout, nodeWidth, shorten } from "./layout.js";
 import { atomToGraph } from "./model.js";
 import { pointsAttr, sampleShape } from "./shapes.js";
+import { escapeAttr, escapeText } from "./svg.js";
 
 /**
  * One matched variable: its readable name, the value it took, and WHERE that
@@ -710,12 +711,6 @@ export function trailArc(
     distance,
   ];
 }
-
-const escapeText = (value: string): string =>
-  value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-
-const escapeAttr = (value: string): string =>
-  escapeText(value).replaceAll('"', "&quot;").replaceAll("'", "&#x27;");
 
 /**
  * What a travelling value looks like: a pill, or the graph it is.

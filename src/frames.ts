@@ -22,6 +22,7 @@ import {
 } from "./color.js";
 import { DEFAULT_PROGRESS_CURVE } from "./motion.js";
 import { sampleShape, type Point } from "./shapes.js";
+import { escapeText } from "./svg.js";
 import {
   DEFAULT_SUBSTITUTION_MOTION,
   interpolateSubstitutions,
@@ -887,9 +888,6 @@ function pointsAttr(points: readonly Point[]): string {
  * disagree about it.
  */
 export const DEFAULT_STAGE = { width: 800, height: 440 };
-
-const escapeText = (value: string): string =>
-  value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
 /**
  * What hovering this node says, or nothing when it says nothing new.

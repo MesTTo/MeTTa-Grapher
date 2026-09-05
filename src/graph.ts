@@ -21,6 +21,7 @@ import { text as atomText } from "./engine.js";
 import { NODE_H, displayText, layout, nodeWidth } from "./layout.js";
 import { Graph, atomToGraph, type GraphNode } from "./model.js";
 import { composeAtom } from "./serialize.js";
+import { escapeAttr, escapeText } from "./svg.js";
 
 const GRAPH_STYLE = `
 .mg-svg { display: block; overflow: hidden; user-select: none;
@@ -85,41 +86,6 @@ export interface StaticState {
   readonly selection: ReadonlySet<string>;
   readonly primary: string | null;
   readonly labels: ReadonlyMap<string, readonly [string, boolean]>;
-}
-
-/**
- * A character XML can carry, or an escape for one it cannot.
- *
- * An engine answer can hold any byte a program put in it, and a lone control
- * character makes the whole document unparseable rather than ugly.
- */
-function xmlVisible(value: string): string {
-  let out = "";
-  for (const character of value) {
-    const point = character.codePointAt(0) as number;
-    const valid =
-      character === "\t" ||
-      character === "\n" ||
-      character === "\r" ||
-      (point >= 0x20 && point <= 0xd7ff) ||
-      (point >= 0xe000 && point <= 0xfffd) ||
-      (point >= 0x10000 && point <= 0x10ffff);
-    out += valid ? character : `\\u${point.toString(16).padStart(4, "0")}`;
-  }
-  return out;
-}
-
-/** Text content, escaped. */
-function escapeText(value: string): string {
-  return xmlVisible(value)
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
-}
-
-/** An attribute value, escaped. */
-function escapeAttr(value: string): string {
-  return escapeText(value).replaceAll('"', "&quot;").replaceAll("'", "&#x27;");
 }
 
 /**
