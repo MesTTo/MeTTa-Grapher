@@ -1296,6 +1296,11 @@ export function walk(
               [...occurrence, ...from],
               [...occurrence, ...to],
             ]),
+            // Where the rewrite happened, said in the enclosing term's own
+            // coordinates. Every other path on this state is prefixed the same
+            // way, and leaving this one out made a step inside a subterm
+            // record no redex at all.
+            redex: childState.redex === null ? null : [...occurrence, ...childState.redex],
             // An equation instance is drawn beside the enclosing term, so it
             // travels up unchanged rather than being substituted inside it.
             match: childState.match,

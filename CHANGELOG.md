@@ -275,6 +275,22 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the two scales and splits the slack now, which lands within a hundredth of a
   unit of the node.
 
+- A form's answer no longer slides one of that form's own children into its
+  place. `(* 1 1)` reducing to `1` looks structurally like a contraction onto a
+  surviving descendant, so the answer inherited a child's identity and the
+  drawing moved that child up instead of both children merging into the answer.
+  The run records where each step rewrote, and the node produced at that
+  position may not take the identity of a node strictly inside the form it
+  replaced -- it may keep the form's own identity, which is what a rewrite in
+  place is.
+
+- What a departing node travels into no longer depends on map order. A whole
+  arriving subtree names the same origin, and the node that stood there was
+  chosen by whichever came last; that order is not preserved, because the same
+  map read back from a recorded run has been sorted. The two renderers absorbed
+  a departing node into different nodes and drew it in different places. The
+  root of what replaced it wins now, by its own depth.
+
 - Dragging inside a drawing moves what is under the pointer rather than the
   whole program. A press ON a node pulls that node and drags on what it is
   joined to, less and less the further away: pulling the `if` of a stored

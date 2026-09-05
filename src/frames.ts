@@ -22,6 +22,7 @@ import {
 } from "./color.js";
 import { DEFAULT_PROGRESS_CURVE } from "./motion.js";
 import { sampleShape, type Point } from "./shapes.js";
+import { compareText } from "./python.js";
 import { codePoints } from "./layout.js";
 import { escapeText } from "./svg.js";
 import type { Tray, TrayItem } from "./tray.js";
@@ -63,6 +64,24 @@ export interface FrameNode {
   readonly control: boolean;
   readonly label: string;
   readonly leaf: boolean;
+  /**
+   * This node's own path inside its term, in the ATOM's numbering.
+   *
+   * Carried from the import, which sets it as it walks the term. It is what a
+   * recorded redex is stated in, and what says how deep a node sits.
+   */
+  readonly at?: readonly number[];
+  /**
+   * Whether the rewrite into the next frame CONSUMED this node, or PRODUCED it.
+   *
+   * Read off the run's own record of where each step rewrote, so a drawing does
+   * not have to align two trees to work out which nodes went and which arrived.
+   * A node that was consumed is not the same thing as a node that arrived,
+   * however alike they look, and pairing them made a discarded child slide into
+   * the place of the value its own parent reduced to.
+   */
+  readonly consumed?: boolean;
+  readonly produced?: boolean;
   readonly scale?: number;
   readonly parent?: string | null;
   readonly slot?: string;
@@ -685,9 +704,29 @@ export function interpolate(
   // arriving node and valued by the node it was produced from, so reversing it
   // says, for a node that is going, what took its place.
   const replacements = new Map<string, Placement>();
+  // A whole subtree can name the same origin, and only one of them can stand
+  // where it stood. The ROOT of what replaced it does -- a rewrite glues its
+  // replacement in at one place -- so the shallowest arrival wins, by its own
+  // path inside its term. Keeping whichever came last instead made the answer
+  // depend on the order the map happened to be in, and that order is not
+  // preserved: the same map read back from a recorded run is sorted, so the two
+  // renderers absorbed a departing node into different nodes and drew it in
+  // different places [reported 2026-09-06, frames 297 to 304].
+  const depth = (key: string): number => secondByKey.get(key)?.at?.length ?? Infinity;
+  const shallowest = new Map<string, string>();
   for (const [arriving, origin] of Object.entries(emerges)) {
-    const placement = bySecond.get(arriving);
-    if (placement !== undefined) replacements.set(origin, placement);
+    if (!bySecond.has(arriving)) continue;
+    const standing = shallowest.get(origin);
+    if (
+      standing === undefined ||
+      depth(arriving) < depth(standing) ||
+      (depth(arriving) === depth(standing) && compareText(arriving, standing) < 0)
+    ) {
+      shallowest.set(origin, arriving);
+    }
+  }
+  for (const [origin, arriving] of shallowest) {
+    replacements.set(origin, bySecond.get(arriving) as Placement);
   }
 
   /**

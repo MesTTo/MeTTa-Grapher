@@ -2780,6 +2780,54 @@ def _carry_values(
         for key in descendants(after, after_key):
             emerged.pop(key, None)
 
+def _mark_rewrites(
+    frames: list[dict[str, Any]], semantic_frames: Sequence[ReductionFrame]
+) -> None:
+    """Say which nodes a step consumed and which it produced.
+
+    The run records where each rewrite happened -- ``redexes``, a path per
+    advancing call, read with the same ``focus[0]`` offset a move's head is.
+    What stood at that path went; what stands there now arrived.
+
+    Matched on a node's own ``at``, which is its path inside its term in the
+    ATOM's numbering, the same numbering the run records a redex in. Matching
+    on the key instead would mean reconstructing how the graph numbers
+    children, which folds a head into its parent and so does not agree with the
+    atom's indices.
+    """
+
+    def under(node: dict[str, Any], path: Sequence[int]) -> bool:
+        at = node.get("at")
+        if at is None or len(at) < len(path):
+            return False
+        return all(at[depth] == step for depth, step in enumerate(path))
+
+    for index in range(1, len(frames)):
+        semantic = semantic_frames[index] if index < len(semantic_frames) else None
+        if semantic is None or not semantic.redexes:
+            continue
+        cells = _cells(semantic)
+        offset = 0 if semantic.focus is None else semantic.focus[0]
+        for head, path in semantic.redexes:
+            if offset + head >= len(cells):
+                continue
+            cell = cells[offset + head]
+            # STRICTLY inside what was rewritten, on the way out: a node at the
+            # redex's own position is the form being rewritten, and the thing
+            # that replaces it may keep its identity, which is what a rewrite in
+            # place is. What it may not do is take the identity of one of the
+            # form's children.
+            for node in frames[index - 1]["nodes"]:
+                at = node.get("at") or ()
+                if _cell_of(node) == cell and under(node, path) and len(at) > len(path):
+                    node["consumed"] = True
+            # And only the ROOT of what arrived, for the same reason.
+            for node in frames[index]["nodes"]:
+                at = node.get("at") or ()
+                if _cell_of(node) == cell and under(node, path) and len(at) == len(path):
+                    node["produced"] = True
+
+
 
 def _rekey(
     frames: list[dict[str, Any]],
@@ -2876,6 +2924,31 @@ def _rekey(
                 consumed.add(replacement[0])
                 found.update(replacement[1])
                 emerged.update(replacement[2])
+        # What the run says the step CONSUMED cannot be what something
+        # arriving is, and what it PRODUCED cannot be something that was already
+        # here. `_pair` cannot tell: `(* 1 1)` -> `1` looks like a contraction
+        # onto a surviving child, so the result took one child's identity and
+        # the drawing slid that child up into the answer's place instead of both
+        # children merging into it [reported 2026-09-06, frames 297 to 304]. The
+        # redex says the whole form was rewritten, so neither half of that
+        # pairing stands.
+        #
+        # BEFORE `_carry_values`, not after: a value the rewrite carried lands
+        # inside what was produced, and the run names it in `moves`. Dropping the
+        # general pairing first and letting the specific fact put it back is what
+        # keeps a carried value's trail; the other way round took it away again.
+        gone_before = {
+            node["key"]
+            for node in frames[index - 1]["nodes"]
+            if node.get("consumed")
+        }
+        made_here = {
+            node["key"] for node in frame["nodes"] if node.get("produced")
+        }
+        if gone_before or made_here:
+            for arriving, origin in list(found.items()):
+                if arriving in made_here and origin in gone_before:
+                    del found[arriving]
         if index < len(semantics) and semantics[index].moves:
             _carry_values(
                 frames[index - 1],
@@ -4331,6 +4404,9 @@ def reduction_graph_frames(
             frame["tray"] = tray
     # Before anything below reads a key: the passes that follow pair frames by
     # key, and a path is only a key while the shape holds still.
+    # While a key is still a PATH, which is the only window where the run's
+    # record of where it rewrote can be matched against one.
+    _mark_rewrites(frames, semantic_frames)
     _rekey(frames, semantic_frames)
     _anchored(frames)
     # Where each arriving answer comes FROM, read once every pass that moves a

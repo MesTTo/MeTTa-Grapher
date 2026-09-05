@@ -1291,3 +1291,39 @@ Found: `formAt` was a second copy of the conversion from a page point to the
 drawing's own coordinates, which is exactly the conversion that missed by three
 nodes on 2026-09-05 when it only divided by the width. One `atFrame` now, so
 that defect cannot be fixed in one copy and left in the other.
+
+## 2026-09-06, the answer is not one of its own children
+
+Goal: frames 297 to 304, "the left side doesnt get merged upwards, but rather,
+it gets reused as the right one".
+
+Found: `(* 1 1)` -> `1`. `pair`'s third case is a CONTRACTION to a descendant --
+what `(if True X 1)` -> `X` does -- and structurally `(* 1 1)` -> `1` looks
+exactly like it, so the answer inherited a child's identity and the drawing slid
+that child up into the answer's place. The run knows better: `redexes` says the
+whole form at that path was rewritten.
+
+Decided, after two wrong shapes:
+1. Marking every node under the redex as consumed and every node under it in the
+   next frame as produced, and dropping any pairing touching either -> too
+   blunt. A node inside a redex CAN survive, by being written into the body, and
+   that is exactly what `_propagation_trails` reads. It took every propagation
+   trail in the corpus away.
+2. The same, applied before `carryValues` so the carried values are put back ->
+   still wrong, because a trail can be carried by a rewrite whose `moves` is
+   empty.
+3. The narrow claim, which is all the report needs: the node a rewrite PRODUCES,
+   at the redex's own position, may not take the identity of a node STRICTLY
+   inside the form it replaced. A rewrite in place may keep the redex root's
+   identity; it may not keep a child's.
+
+Found on the way, and the reason the two implementations disagreed on 20 of 736
+drawings: `replacements` -- which says, for a node that is going, what took its
+place -- was built by iterating `emerges` and keeping whichever came LAST. A
+whole subtree names the same origin, so the winner was decided by map order, and
+map order is not preserved: the port reads that map back from a recorded run,
+where it has been sorted, while the Python has it in insertion order. The two
+absorbed a departing node into different nodes.
+Decided: the ROOT of what replaced it wins, by its own path length, ties by
+name. A rewrite glues its replacement in at one place, so that is the place,
+and the answer no longer depends on an order nothing preserves.

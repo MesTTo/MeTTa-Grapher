@@ -1309,6 +1309,15 @@ def _walk(
                             ((*occurrence, *origin), (*occurrence, *landing))
                             for origin, landing in child_state.moves
                         ),
+                        # Where the rewrite happened, said in the enclosing
+                        # term's own coordinates. Every other path on this state
+                        # is prefixed the same way, and leaving this one out
+                        # made a step inside a subterm record no redex at all.
+                        redex=(
+                            None
+                            if child_state.redex is None
+                            else (*occurrence, *child_state.redex)
+                        ),
                         # The instance travels up unchanged. It is drawn BESIDE
                         # the term rather than inside it, so there is nothing
                         # to substitute it into, and dropping it here left a

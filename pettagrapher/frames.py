@@ -586,10 +586,35 @@ def interpolate(
     # Which node stands where a departing one used to. `emerges` is keyed by
     # the arriving node and valued by the node it was produced from, so
     # reversing it says, for a node that is going, what took its place.
+    # A whole subtree can name the same origin, and only one of them can stand
+    # where it stood. The ROOT of what replaced it does -- a rewrite glues its
+    # replacement in at one place -- so the shallowest arrival wins, by its own
+    # path inside its term. Keeping whichever came last instead made the answer
+    # depend on the order the map happened to be in, and that order is not
+    # preserved: the same map read back from a recorded run is sorted, so the
+    # two renderers absorbed a departing node into different nodes and drew it
+    # in different places [reported 2026-09-06, frames 297 to 304].
+    def _depth(key: str) -> float:
+        node = second_by_key.get(key)
+        at = None if node is None else node.get("at")
+        return float("inf") if at is None else len(at)
+
+    shallowest: dict[str, str] = {}
+    for arriving, origin in emerges.items():
+        if arriving not in by_second:
+            continue
+        standing = shallowest.get(origin)
+        if (
+            standing is None
+            or _depth(arriving) < _depth(standing)
+            or (
+                _depth(arriving) == _depth(standing)
+                and arriving < standing
+            )
+        ):
+            shallowest[origin] = arriving
     replacements = {
-        origin: by_second[arriving]
-        for arriving, origin in emerges.items()
-        if arriving in by_second
+        origin: by_second[arriving] for origin, arriving in shallowest.items()
     }
 
     def anchor(slot: dict[str, Any]) -> dict[str, Any] | None:

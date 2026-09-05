@@ -315,6 +315,28 @@ export function rekey(
         absorb(emerged, replacement[2]);
       }
     }
+    // What the run says the step CONSUMED cannot be what something arriving is,
+    // and what it PRODUCED cannot be something that was already here. `pair`
+    // cannot tell: `(* 1 1)` -> `1` looks like a contraction onto a surviving
+    // child, so the result took one child's identity and the drawing slid that
+    // child up into the answer's place instead of both children merging into it
+    // [reported 2026-09-06, frames 297 to 304]. The redex says the whole form
+    // was rewritten, so neither half of that pairing stands.
+    const goneBefore = new Set(
+      (working[index - 1] as WorkFrame).nodes
+        .filter((node) => (node as { consumed?: boolean }).consumed === true)
+        .map((node) => node.key),
+    );
+    const madeHere = new Set(
+      frame.nodes
+        .filter((node) => (node as { produced?: boolean }).produced === true)
+        .map((node) => node.key),
+    );
+    if (goneBefore.size > 0 || madeHere.size > 0) {
+      for (const [arriving, origin] of [...found]) {
+        if (madeHere.has(arriving) && goneBefore.has(origin)) found.delete(arriving);
+      }
+    }
     const semantic = semanticFrames[index];
     if (semantic !== undefined && semantic.moves.length > 0) {
       carryValues(
@@ -992,6 +1014,71 @@ export interface GraphFramesOptions {
   readonly effort?: number;
 }
 
+
+/**
+ * Say which nodes a step consumed and which it produced.
+ *
+ * The run records where each rewrite happened -- `redexes`, a path per
+ * advancing call, read with the same `focus[0]` offset a move's head is. What
+ * stood at that path went; what stands there now arrived. Marking them is what
+ * lets the drawing stop treating a discarded node as a candidate for the value
+ * its own parent reduced to: they look alike, they are in the same cell, and
+ * the nearest-twin rule then slid the left `1` of `(* 1 1)` into the place of
+ * the `1` the whole form became, instead of both children merging upward into
+ * it [reported 2026-09-06, `!(fact 3)`, frames 297 to 304].
+ *
+ * Called while a key is still a path, which is the only time a recorded path
+ * can be matched against one.
+ */
+function markRewrites(
+  frames: readonly WorkFrame[],
+  semanticFrames: readonly ReductionFrame[],
+): void {
+  const under = (node: WorkNode, path: readonly number[]): boolean => {
+    const at = node.at;
+    if (at === undefined || at.length < path.length) return false;
+    return path.every((step, depth) => at[depth] === step);
+  };
+  for (let index = 1; index < frames.length; index += 1) {
+    const semantic = semanticFrames[index];
+    if (semantic === undefined || semantic.redexes.length === 0) continue;
+    const cells = cellsOf(semantic);
+    const offset = semantic.focus === null ? 0 : semantic.focus[0];
+    for (const [head, path] of semantic.redexes) {
+      const cell = cells[offset + head];
+      if (cell === undefined) continue;
+      // `node.at` is the node's own path inside its term, in the ATOM's
+      // numbering -- the same numbering the run records a redex in. Matching on
+      // it rather than on the key avoids reconstructing how the graph numbers
+      // children, which folds a head into its parent and so does not agree with
+      // the atom's indices.
+      // STRICTLY inside what was rewritten, on the way out: a node at the
+      // redex's own position is the form being rewritten, and the thing that
+      // replaces it may keep its identity, which is what a rewrite in place is.
+      // What it may not do is take the identity of one of the form's children.
+      for (const node of (frames[index - 1] as WorkFrame).nodes) {
+        if (
+          cellOf(node) === cell &&
+          under(node, path) &&
+          (node.at?.length ?? 0) > path.length
+        ) {
+          (node as { consumed?: boolean }).consumed = true;
+        }
+      }
+      // And only the ROOT of what arrived, for the same reason.
+      for (const node of (frames[index] as WorkFrame).nodes) {
+        if (
+          cellOf(node) === cell &&
+          under(node, path) &&
+          (node.at?.length ?? 0) === path.length
+        ) {
+          (node as { produced?: boolean }).produced = true;
+        }
+      }
+    }
+  }
+}
+
 /**
  * Build a run's graph frames with value origins and variable-hole destinations.
  *
@@ -1086,6 +1173,10 @@ export function reductionGraphFrames(
     if (tray !== undefined && tray !== null) frame.tray = tray as unknown as WorkTray;
   });
 
+  // While a key is still a PATH, which is the only window where the run's record
+  // of where it rewrote can be matched against one: `stage` hands back frames of
+  // its own, and `rekey` below turns every key into a minted identity.
+  markRewrites(frames, semanticFrames);
   // Before anything below reads a key: the passes that follow pair frames by key,
   // and a path is only a key while the shape holds still.
   rekey(frames as unknown as TraceFrame[], semanticFrames);

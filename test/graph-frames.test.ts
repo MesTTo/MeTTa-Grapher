@@ -19,6 +19,7 @@ import { after, before, describe, test } from "node:test";
 import fc from "fast-check";
 import type { MeTTa } from "metta-node";
 import { canonicalAtom } from "../src/canonical.js";
+import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
 import { open, text } from "../src/engine.js";
 import type { Frame, FrameEdge } from "../src/frames.js";
 import {
@@ -515,5 +516,58 @@ describe("what is refused rather than left dangling", () => {
       () => propagationTrails([], [synthetic(["h0"], ["a"])]),
       /1 frames and 0 of what they mean/,
     );
+  });
+});
+
+describe("what a rewrite may hand on", () => {
+  /**
+   * The answer of a form is not one of that form's own children.
+   *
+   * `pair` reads `(* 1 1)` -> `1` as a contraction onto a surviving descendant,
+   * because structurally that is what it looks like, and handed the answer the
+   * identity of one of the children. The drawing then slid that child up into
+   * the answer's place instead of both of them merging into it [reported
+   * 2026-09-06, `!(fact 3)`, frames 297 to 304]. The run records where it
+   * rewrote, and that says the whole form went.
+   */
+  test("the node a rewrite produces does not take a child's identity", async () => {
+    const { programReduction } = await import("../src/program.js");
+    const { reductionGraphFrames } = await import("../src/graph-frames.js");
+    const space = engine.space("&pg-produced");
+    space.clear();
+    const walked = programReduction(
+      engine,
+      space,
+      "(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n!(fact 3)",
+    );
+    const frames = reductionGraphFrames(walked.frames, DEFAULT_GRAPHER_SETTINGS.substitutionMotion);
+
+    let checked = 0;
+    for (let index = 1; index < frames.length; index += 1) {
+      const semantic = walked.frames[index] as (typeof walked.frames)[number];
+      if (semantic.redexes.length === 0) continue;
+      const before = frames[index - 1] as Frame;
+      const now = frames[index] as Frame;
+      for (const [, path] of semantic.redexes) {
+        const inside = new Set(
+          before.nodes
+            .filter((node) => (node.at?.length ?? 0) > path.length)
+            .filter((node) => path.every((step, deep) => node.at?.[deep] === step))
+            .map((node) => node.key),
+        );
+        if (inside.size === 0) continue;
+        for (const node of now.nodes) {
+          if ((node.at?.length ?? -1) !== path.length) continue;
+          if (!path.every((step, deep) => node.at?.[deep] === step)) continue;
+          checked += 1;
+          assert.equal(
+            inside.has(node.key),
+            false,
+            `step ${index}: the answer ${node.text} took the identity of a node inside the form it replaced`,
+          );
+        }
+      }
+    }
+    assert.ok(checked > 0, "the run should have produced something to check");
   });
 });
