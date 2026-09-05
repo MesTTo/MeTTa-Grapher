@@ -4,6 +4,24 @@ One entry per defect met in passing, whether or not it was fixed here. Newest
 first. A fixed entry keeps its diagnosis, because the diagnosis is the part that
 is expensive to redo and the part a port has to carry across.
 
+## Composing a graph back to an atom recursed, and broke at depth 1,000
+
+Status: fixed in the Python, 2026-09-05, and the port carries the stack version.
+
+`serialize._compose` walked the tree with Python recursion where every other
+walk in the package carries its own stack and says why: a term is as deep as a
+program makes it, and `ch12` builds 2,500 nested `S`.
+
+    depth  100: composed, 401 characters
+    depth 1000: RecursionError: maximum recursion depth exceeded
+    depth 2500: RecursionError: maximum recursion depth exceeded
+
+It is not a corner: `compose_atom` is what `graph_to_atoms` uses to write a
+graph back to source, so the editor could not save a deep program, and what
+`graph._matches` uses to resolve a directive's target, so no directive could be
+drawn over one either. Post-order over an explicit stack now, round trip holding
+at 2,500, and the 444 Python tests still pass.
+
 ## What metta-node cannot do that pymetta can, found while porting
 
 Status: open, 2026-09-05. Found by tracing all 241 example programs under both.

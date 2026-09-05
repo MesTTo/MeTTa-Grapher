@@ -434,25 +434,47 @@ def parse_leaf(source: str) -> Atom | None:
 
 
 def _compose(graph: Graph, node: GraphNode) -> Atom | None:
-    children = [
-        atom
-        for child in graph.sorted_children(node.id)
-        if (atom := _compose(graph, child)) is not None
-    ]
-    if node.kind == "list":
-        return Expression(children)
-    if node.kind == "dot":
-        if not children:
-            return None
-        return children[0] if len(children) == 1 else Expression(children)
-    leaf = (
-        node.atom
-        if node.atom is not None and str(node.atom) == node.name
-        else parse_leaf(node.name)
-    )
-    if leaf is None:
-        leaf = Symbol(node.name)
-    return Expression([leaf, *children]) if children else leaf
+    """The atom one node and everything under it spells, depth as DATA.
+
+    Post-order over an explicit stack, for the reason every other walk here is:
+    a term is as deep as a program makes it, and `ch12` builds 2,500 nested
+    `S`. Recursing per level raised `RecursionError` at about 1,000, which took
+    out `graph_to_atoms` and so the editor writing a deep program back to
+    source, and `graph._matches` and so every directive drawn over one
+    [measured 2026-09-05].
+    """
+    #: The node, and whether its children have already been pushed.
+    stack: list[tuple[GraphNode, bool]] = [(node, False)]
+    composed: dict[str, Atom | None] = {}
+    while stack:
+        current, expanded = stack.pop()
+        kids = graph.sorted_children(current.id)
+        if not expanded and kids:
+            stack.append((current, True))
+            stack.extend((child, False) for child in reversed(kids))
+            continue
+        children = [
+            atom for child in kids if (atom := composed[child.id]) is not None
+        ]
+        if current.kind == "list":
+            composed[current.id] = Expression(children)
+            continue
+        if current.kind == "dot":
+            composed[current.id] = (
+                None
+                if not children
+                else children[0] if len(children) == 1 else Expression(children)
+            )
+            continue
+        leaf = (
+            current.atom
+            if current.atom is not None and str(current.atom) == current.name
+            else parse_leaf(current.name)
+        )
+        if leaf is None:
+            leaf = Symbol(current.name)
+        composed[current.id] = Expression([leaf, *children]) if children else leaf
+    return composed[node.id]
 
 
 def compose_atom(graph: Graph, node_id: str) -> Atom | None:
