@@ -129,10 +129,8 @@ export {
   STAGE_WIDTH,
   arrange,
   box as regionBox,
-  compareText,
   hugged,
   magnified,
-  roundHalfEven,
   Arrangement,
   Form,
   Region as RegionNode,
@@ -247,6 +245,12 @@ export {
   type PlayerPayload,
   type TraceEvent,
 } from "./payload.js";
+export {
+  compareText,
+  pythonFloat,
+  pythonRepr,
+  roundHalfEven,
+} from "./python.js";
 export {
   activeSlots,
   cellOrder,

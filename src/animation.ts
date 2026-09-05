@@ -67,9 +67,9 @@ import {
   MAX_ZOOM,
   STAGE_WIDTH,
   released,
-  roundHalfEven,
   type RegionBox,
 } from "./field.js";
+import { roundHalfEven } from "./python.js";
 import {
   interpolateRegions,
   interpolateTray,
@@ -78,6 +78,7 @@ import {
   type Region,
 } from "./frames.js";
 import { codePoints } from "./layout.js";
+import { pythonRepr } from "./python.js";
 import type { ProgressCurve, SettleCurve } from "./motion.js";
 import type { ReductionFrame } from "./reduce-model.js";
 import { cellsOf, programRegions } from "./regions.js";
@@ -388,22 +389,11 @@ export function pacing(fields: PacingFields): Pacing {
   };
 }
 
-/**
- * A rejected value, spelled so the refusal names what was actually handed in.
- *
- * A string is quoted, so `"720"` cannot be read as the number it looks like.
- * Everything else is spelled the way JavaScript spells it, which keeps `NaN`
- * saying `NaN` where `JSON.stringify` would say `null`.
- */
-function shown(value: unknown): string {
-  return typeof value === "string" ? JSON.stringify(value) : String(value);
-}
-
 /** A whole number from 1 to `maximum`, or a refusal naming it. */
 export function positiveInteger(name: string, value: unknown, maximum: number): number {
   if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > maximum) {
     throw new RangeError(
-      `${name} must be an integer from 1 to ${maximum}, got ${shown(value)}`,
+      `${name} must be an integer from 1 to ${maximum}, got ${pythonRepr(value)}`,
     );
   }
   return value;
@@ -423,7 +413,7 @@ export function milliseconds(
     value > 60_000
   ) {
     throw new RangeError(
-      `${name} must be a finite number from ${lower} to 60000, got ${shown(value)}`,
+      `${name} must be a finite number from ${lower} to 60000, got ${pythonRepr(value)}`,
     );
   }
   return value;
@@ -433,7 +423,7 @@ export function milliseconds(
 export function renderScale(value: unknown): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
     throw new RangeError(
-      `scale must be a finite number greater than 0, got ${shown(value)}`,
+      `scale must be a finite number greater than 0, got ${pythonRepr(value)}`,
     );
   }
   return value;

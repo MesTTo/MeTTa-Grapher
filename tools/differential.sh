@@ -114,6 +114,14 @@ if ! npm run build --silent; then
   exit 1
 fi
 
+# The four questions this port has to answer the way CPython answers them:
+# ordering by code point, rounding half to even, reading a number with `float`'s
+# grammar, and naming a value in a refusal with `repr`. Nothing here boots an
+# engine, so it runs first and fast.
+"$PY" -u ai-tmp/port/python_py.py 2>/dev/null | tail -1 > ai-tmp/port/python-py.json
+node build/probe/python.js 2>/dev/null | tail -1 > ai-tmp/port/python-ts.json
+count "answering as CPython, 778 cases" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/python-py.json ai-tmp/port/python-ts.json | head -1)"
+
 "$PY" -u ai-tmp/port/pure_py.py 2>/dev/null | tail -1 > ai-tmp/port/pure-py.json
 node build/probe/pure.js 2>/dev/null | tail -1 > ai-tmp/port/pure-ts.json
 count "palette, outlines, alignment" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/pure-py.json ai-tmp/port/pure-ts.json | head -1)"
@@ -187,6 +195,13 @@ count "the payload layer, 6 runs" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/po
 "$PY" -u ai-tmp/port/graphframes_py.py 2>/dev/null | tail -1 > ai-tmp/port/graphframes-py.json
 node build/probe/graph-frames.js 2>/dev/null | tail -1 > ai-tmp/port/graphframes-ts.json
 count "the frame builder, 10 runs" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/graphframes-py.json ai-tmp/port/graphframes-ts.json | head -1)"
+
+# Every visual directive drawn, or refused with the message the Python gives.
+# The 241-program sweep says nothing about a directive VALUE, and reading one is
+# where `float` and `Number` disagree.
+"$PY" -u ai-tmp/port/directives_py.py 2>/dev/null | tail -1 > ai-tmp/port/directives-py.json
+node build/probe/directives.js 2>/dev/null | tail -1 > ai-tmp/port/directives-ts.json
+count "visual directives, 40 of them" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/directives-py.json ai-tmp/port/directives-ts.json | head -1)"
 
 "$PY" -u ai-tmp/port/requests_py.py 2>/dev/null | tail -1 > ai-tmp/port/requests-py.json
 node build/probe/requests.js 2>/dev/null | tail -1 > ai-tmp/port/requests-ts.json

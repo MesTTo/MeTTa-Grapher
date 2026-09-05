@@ -249,16 +249,15 @@ describe("the bounds a rendering has to fall inside", () => {
     }
   });
 
-  test("a refusal names what it was actually handed", () => {
-    // `NaN` says `NaN` rather than `null`, and a string keeps its quotes so it
-    // cannot be read as the number it looks like.
-    assert.throws(
-      () => positiveInteger("width", Number.NaN, 4096),
-      /got NaN$/,
-    );
-    assert.throws(() => positiveInteger("width", "720", 4096), /got "720"$/);
-    assert.throws(() => milliseconds("hold_ms", Number.NaN), /got NaN$/);
-    assert.throws(() => renderScale(Number.NaN), /got NaN$/);
+  test("a refusal names what it was actually handed, the way Python names it", () => {
+    // Named through `pythonRepr`, because the Python this reproduces writes
+    // `{value!r}` and a refusal is compared by its message: not-a-number is
+    // `nan` rather than `NaN`, and a string keeps quotes -- single ones -- so
+    // it cannot be read as the number it looks like.
+    assert.throws(() => positiveInteger("width", Number.NaN, 4096), /got nan$/);
+    assert.throws(() => positiveInteger("width", "720", 4096), /got '720'$/);
+    assert.throws(() => milliseconds("hold_ms", Number.NaN), /got nan$/);
+    assert.throws(() => renderScale(Number.NaN), /got nan$/);
   });
 
   test("a scale greater than zero", () => {

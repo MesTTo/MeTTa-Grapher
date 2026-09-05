@@ -21,6 +21,7 @@
  */
 
 import { DEFAULT_SETTLE_CURVE } from "./motion.js";
+import { compareText, pythonRepr, roundHalfEven } from "./python.js";
 import { removeOverlaps, type Rect } from "./vpsc.js";
 
 export type Point = [number, number];
@@ -88,26 +89,6 @@ export const LABEL_SHARE = 0.16;
 /** Fixed work per unit of `PACK_EFFORT`, independent of processor speed. */
 const PACK_STEPS_PER_EFFORT = 4096;
 
-/** JavaScript string ordering made explicit rather than locale dependent. */
-/**
- * Two strings by CODE POINT, which is the order Python sorts them in.
- *
- * JavaScript's default sort compares UTF-16 code units, so an astral character
- * sorts before one in the basic plane and the two languages disagree about the
- * order of a list of names.
- */
-export function compareText(left: string, right: string): number {
-  if (left === right) return 0;
-  const a = [...left];
-  const b = [...right];
-  const length = Math.min(a.length, b.length);
-  for (let index = 0; index < length; index += 1) {
-    const ac = (a[index] as string).codePointAt(0) as number;
-    const bc = (b[index] as string).codePointAt(0) as number;
-    if (ac !== bc) return ac - bc;
-  }
-  return a.length - b.length;
-}
 
 function required<K, V>(values: ReadonlyMap<K, V>, key: K, description: string): V {
   const value = values.get(key);
@@ -146,23 +127,18 @@ function *walkRegionTree(roots: readonly Region[]): IterableIterator<Region> {
 }
 
 /**
- * Python's `round`, including ties to even.
+ * A number read the way Python's `float` reads one, or null where it refuses.
  *
- * Shared with the block lane, whose corner radius is `round(radius)` on a
- * scaled float: `Math.round` breaks a tie upward and Python breaks it to even,
- * so 12.5 rounds to 13 one way and 12 the other.
- */
-export function roundHalfEven(value: number): number {
-  if (!Number.isFinite(value)) {
-    throw new RangeError(`a rounded value must be finite, got ${value}`);
-  }
-  const below = Math.floor(value);
-  const fraction = value - below;
-  if (fraction < 0.5) return below;
-  if (fraction > 0.5) return below + 1;
-  return below % 2 === 0 ? below : below + 1;
-}
-
+ * `Number` is not that function. It reads `0x10` as 16, `0b101` as 5, `0o17` as
+ * 15, `""` as 0 and `null` as 0, all of which `float` refuses; and it refuses
+ * `1_000`, which `float` reads as 1000 because Python allows one underscore
+ * between digits. Every one of those can arrive here: a visual directive names
+ * a size as an ATOM, and a mapper answers with one.
+ *
+ * `inf` and `nan` are left unmatched rather than spelled out. Python reads them
+ * and every caller then rejects them as not finite, so refusing here reaches the
+ * same answer by the same two steps.
+ * [source: https://docs.python.org/3/reference/lexical_analysis.html#floating-point-literals
 /** One box drawn tightly around the things it holds. */
 export function hugged(
   room: Bounds,
@@ -1781,7 +1757,10 @@ export function arrange(
   for (const step of steps) {
     for (const form of step.forms) {
       if (!known.has(form.region)) {
-        throw new RangeError(`form ${JSON.stringify(form.cell)} names region ${JSON.stringify(form.region)}, which is not declared`);
+        throw new RangeError(
+          `form ${pythonRepr(form.cell)} names region ${pythonRepr(form.region)}, ` +
+            `which is not declared`,
+        );
       }
       const prior = sizes.get(form.cell);
       if (prior === undefined) {

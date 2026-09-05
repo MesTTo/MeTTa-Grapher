@@ -20,7 +20,14 @@
 import { Expression, Grounded, Sym, type Atom, type MeTTa, type Space } from "metta-node";
 import { DEFAULT_ACTIVATION_GLOW, activationGlow, type ActivationGlow } from "./activation.js";
 import { answers, storedAtoms, text } from "./engine.js";
-import { compareText, MAX_STAGE_GROWTH, MAX_ZOOM, MIN_SCALE, PACK_EFFORT, CAMERA_RELEASE } from "./field.js";
+import {
+  MAX_STAGE_GROWTH,
+  MAX_ZOOM,
+  MIN_SCALE,
+  PACK_EFFORT,
+  CAMERA_RELEASE,
+} from "./field.js";
+import { compareText, pythonRepr } from "./python.js";
 import {
   DEFAULT_HOLD_MS,
   DEFAULT_MAX_FRAMES,
@@ -146,7 +153,8 @@ function milliseconds(name: string, value: number, positive = false): void {
   const lower = positive ? 1 : 0;
   if (!Number.isFinite(value) || value < lower || value > MAX_MILLISECONDS) {
     throw new RangeError(
-      `${name} must be a finite number from ${lower} to ${MAX_MILLISECONDS}, got ${value}`,
+      `${name} must be a finite number from ${lower} to ${MAX_MILLISECONDS}, ` +
+        `got ${pythonRepr(value)}`,
     );
   }
 }
@@ -175,7 +183,9 @@ export function grapherSettings(fields: Partial<GrapherSettings> = {}): GrapherS
   }
   wholeNumber("width", settings.width, MAX_DIMENSION);
   if (!Number.isFinite(settings.scale) || settings.scale <= 0) {
-    throw new RangeError(`scale must be a finite number greater than 0, got ${settings.scale}`);
+    throw new RangeError(
+      `scale must be a finite number greater than 0, got ${pythonRepr(settings.scale)}`,
+    );
   }
   wholeNumber("scaled width", Math.round(settings.width * settings.scale), MAX_DIMENSION);
   // A floor above the zoom cap can never be reached, and a growth limit below 1

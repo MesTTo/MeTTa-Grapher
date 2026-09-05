@@ -28,6 +28,7 @@ import {
   type TokenSurface,
 } from "./color.js";
 import { ROW, codePoints, displayText, layout, nodeWidth, shorten } from "./layout.js";
+import { pythonRepr } from "./python.js";
 import { atomToGraph } from "./model.js";
 import { pointsAttr, sampleShape } from "./shapes.js";
 import { escapeAttr, escapeText } from "./svg.js";
@@ -416,7 +417,7 @@ export function geometryRecords(
   const motion = options.motion ?? DEFAULT_SUBSTITUTION_MOTION;
   const tokenSurface = options.tokenSurface ?? "graph";
   if (tokenSurface !== "graph" && tokenSurface !== "blocks") {
-    throw new RangeError(`unknown token surface ${String(tokenSurface)}`);
+    throw new RangeError(`unknown token surface ${pythonRepr(tokenSurface)}`);
   }
   const records: RouteRecord[] = [];
   for (const group of groups) {

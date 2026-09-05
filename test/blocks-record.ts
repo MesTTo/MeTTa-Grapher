@@ -36,7 +36,10 @@ import {
   type Turn,
   type ViewBox,
 } from "../src/blocks.js";
-import { Region, compareText } from "../src/field.js";
+import {
+  Region,
+} from "../src/field.js";
+import { compareText } from "../src/python.js";
 
 export interface RegionRecord {
   readonly key: string;

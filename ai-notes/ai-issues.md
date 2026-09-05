@@ -83,6 +83,52 @@ The 46 are the work. `ai-tmp/port/red-drawn-differs.txt` lists them with the
 fields each differs in. Several differ in the NUMBER of calls or frames, which
 is the kind that changes what a viewer sees rather than what a log says.
 
+## A refusal that names a value has to name it the way Python does
+
+Status: found and fixed for 22 sites, 2026-09-05; one site left, named below.
+
+A refusal is compared by its MESSAGE. The exception class cannot be compared --
+a `ValueError` in Python is a `RangeError` or a `TypeError` here -- and the
+message is what a client is told. So every `{value!r}` in the Python is a
+contract about the message, and the port interpolated the bare value.
+
+Found by building a differential for visual directives, which nothing covered:
+the 241-program corpus sweep draws each program with the directives it writes,
+and no corpus program writes a directive VALUE that tells the two readers apart.
+Four of the forty cases differed, all of them refusals, all of them the quoting.
+
+The audit that followed is worth repeating on any later port. Normalise every
+message on both sides by replacing its slots with one marker, then pair them:
+
+    201 of the Python's 389 messages have a port message of the same shape
+     36 of those pairs quote in Python and do not in the port (20 distinct sites)
+      2 more say MORE than the Python says
+
+The 20 now go through `pythonRepr`. The 2 were brought back into line: an
+activation glow named the value where `activation.py` names none, and node
+coordinates were refused one axis at a time where `model.py` refuses the pair and
+names neither.
+
+`repr` is not `JSON.stringify` and not `String`. A string is quoted with SINGLE
+quotes unless it holds one and no double quote; a float is spelled Python's way,
+which goes exponential outside `-4 <= exp <= 15` where JavaScript goes outside
+`-6 <= exp <= 20`, writes at least two exponent digits, always leaves a
+fractional digit, and spells the three non-finite values `inf`, `-inf` and `nan`.
+`src/python.ts` does all of that and is compared against CPython over 778 cases.
+
+One thing it cannot do, stated rather than hidden: JavaScript has one number
+type, so a value Python holds as the float `4.0` and writes as `4.0` is written
+here as `4`. Where the Python converts before it reports -- a curve sample is
+`float(value)` before its bound is checked -- the caller says so and the two
+agree. Where it reports the value it was HANDED, an integral float is the one
+shape this cannot reproduce.
+
+**Still open:** `src/motion.ts` names the value a progress policy answered by the
+ATOM's text, where `motion.py` names it with `repr` of the host value the engine
+returned. They agree for a plain number and part company for one the engine
+spells differently. No differential reaches it, so it is written down rather than
+changed on a guess.
+
 ## metta-node cannot boot in a browser, and one line is why
 
 Status: open, 2026-09-05. This is THE blocker for the browser half of the

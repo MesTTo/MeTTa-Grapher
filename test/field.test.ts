@@ -503,7 +503,8 @@ describe("input boundaries", () => {
       ),
       {
         name: "RangeError",
-        message: 'form "orphan" names region "missing", which is not declared',
+        // Single quotes, which is what the Python's `{form.cell!r}` writes.
+        message: "form 'orphan' names region 'missing', which is not declared",
       },
     );
   });

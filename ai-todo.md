@@ -81,11 +81,13 @@ JSON `frames_payload` produces.
 ## Where the gate stands
 
 `PY=/home/user/Dev/.venv-pypetta/bin/python ./tools/differential.sh` exits 0.
-Fourteen comparison lines, twelve of them at no differences; the two that are not
-are both recorded: the analysis channel's head surface (265 heads under
+Twenty-two comparison lines, twenty of them at no differences; the two that are
+not are both recorded: the analysis channel's head surface (265 heads under
 metta-node against 276 under pymetta, all eleven of them host bridges) and the
-arrangement's packing distribution (no CP-SAT for JavaScript). Four recorded
-corpus sweeps, and `# tests 379 # pass 379 # fail 0`.
+arrangement's packing distribution (no CP-SAT for JavaScript). The last line
+opens the browser bundle as a FILE in Chrome and redraws three real reductions,
+745 of 745 drawings as the Python drew them. Four recorded corpus sweeps, and
+`# tests 504 # pass 504 # fail 0`.
 
 ## Delegated, in flight
 

@@ -18,7 +18,7 @@ import { readFileSync } from "node:fs";
 import type { Atom, MeTTa } from "metta-node";
 import { engineHeads, readerTokens } from "../src/analysis.js";
 import { learnHeads, learnTokens } from "../src/color.js";
-import { compareText } from "../src/field.js";
+import { compareText } from "../src/python.js";
 import type { Frame, Region } from "../src/frames.js";
 import { anchored, fittedCameras, reductionGraphFrames } from "../src/graph-frames.js";
 import type { TraceFrame, TraceNode } from "../src/graph.js";

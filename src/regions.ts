@@ -17,7 +17,10 @@
  * [tested: build/test/regions.test.js; commit=a77a364a3d166c1c81dee28e930b798516a7c1ea]
  */
 
-import { compareText, Region } from "./field.js";
+import {
+  Region,
+} from "./field.js";
+import { compareText } from "./python.js";
 import type { ReductionFrame } from "./reduce-model.js";
 
 /**

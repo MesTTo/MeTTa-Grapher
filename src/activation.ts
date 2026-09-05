@@ -25,7 +25,7 @@ export function activationGlow(
     ["opacity", opacity],
   ] as const) {
     if (!Number.isFinite(value)) {
-      throw new RangeError(`${name} must be a finite number, got ${value}`);
+      throw new RangeError(`${name} must be a finite number`);
     }
   }
   if (expansion <= 0) throw new RangeError("expansion must be greater than 0");

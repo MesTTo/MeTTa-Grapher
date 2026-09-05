@@ -99,6 +99,19 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   that need an engine, a filesystem or the native rasterizer, so there is one
   list of exports rather than two.
 
+- `src/python.ts` holds the four questions this port has to answer the way
+  CPython answers them: ordering by code point, rounding half to even, reading a
+  number out of text with `float`'s grammar, and naming a value in a refusal
+  with `repr`. Compared against CPython over 778 cases -- 65 orderings, 15
+  roundings, 35 readings, 473 strings quoted and 185 floats spelled -- with no
+  differences. They were spread across the packer and the request checks before,
+  which meant a module importing the arrangement solver in order to quote a name
+  in an error message.
+
+- Every visual directive is drawn or refused in a comparison of its own, 40 of
+  them against the Python. The 241-program sweep says nothing about a directive
+  VALUE, and reading one is exactly where the two languages disagree.
+
 - The reduction lane agrees with the Python on 187 of PeTTa's 241 example
   programs, up from 152. Seven root causes, each measured: the engine's tracer
   was left armed after a trace whose program had abolished a wrapped predicate,
@@ -169,6 +182,25 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   swipl-wasm directly.
 
 ### Fixed
+
+- A visual directive's number was read with JavaScript's `Number` where the
+  Python reads it with `float`. They disagree on five shapes: `Number` takes
+  `0x10` as 16, `0b101` as 5, `0o17` as 15 and `""` as 0, all of which `float`
+  refuses, and refuses `1_000` and `١٢٣`, which `float` reads as 1000 and
+  123. `(size heat 0x10)` therefore drew a node at 16 where the Python refused
+  the program, and `(size heat 1_000)` was refused where the Python drew it.
+  Both `graph.ts` and the mapper answers in `requests.ts` now read through one
+  `pythonFloat`, which follows `float`'s own grammar over any decimal digit.
+
+- Twenty refusals named a value without quoting it, where the Python writes
+  `{value!r}`: `unknown token surface graph` for `unknown token surface 'graph'`,
+  `got NaN` for `got nan`, `got 4` for `got 4.0`. A refusal is compared by its
+  MESSAGE, because the exception class differs between the two languages, so
+  these were differences a client could see. They now go through one
+  `pythonRepr`. Two messages that said more than the Python's said were brought
+  back into line: an activation glow named the value the Python does not name,
+  and node coordinates were refused one axis at a time where the Python refuses
+  the pair.
 
 - A value travelling between blocks was measured in UTF-16 units where the
   Python counts code points, in five expressions across `src/substitution.ts`

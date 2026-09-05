@@ -15,7 +15,7 @@ import { readFileSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { join, posix, relative, sep } from "node:path";
 import type { MeTTa } from "metta-node";
-import { compareText } from "./field.js";
+import { compareText, pythonRepr } from "./python.js";
 import { canonicalAtom } from "./canonical.js";
 import { text } from "./engine.js";
 import { parseProgramTops, queryIndexes, tracedClaim, type TopForm } from "./serialize.js";
@@ -127,6 +127,8 @@ export async function scan(engine: MeTTa, root: string): Promise<Example[]> {
 /** The one example a browser asked for, by the id the index gave it. */
 export function bySlug(examples: readonly Example[], slug: string): Example {
   const found = examples.find((example) => example.slug === slug);
-  if (found === undefined) throw new RangeError(`no example named ${slug} in this corpus`);
+  if (found === undefined) {
+    throw new RangeError(`no example named ${pythonRepr(slug)} in this corpus`);
+  }
   return found;
 }

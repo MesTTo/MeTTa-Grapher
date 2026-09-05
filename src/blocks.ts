@@ -55,14 +55,13 @@ import {
   STAGE_HEIGHT,
   STAGE_WIDTH,
   box as regionBox,
-  compareText,
   hugged,
   magnified,
-  roundHalfEven,
   type Bounds,
   type Region,
   type RegionBox,
 } from "./field.js";
+import { compareText, roundHalfEven } from "./python.js";
 import { shorten, textUnits } from "./layout.js";
 import { heads } from "./model.js";
 import { escapeAttr } from "./svg.js";

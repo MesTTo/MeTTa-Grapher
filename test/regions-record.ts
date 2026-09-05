@@ -24,7 +24,7 @@ import {
   programRegions,
   regionsOf,
 } from "../src/regions.js";
-import { compareText } from "../src/field.js";
+import { compareText } from "../src/python.js";
 
 export interface FrameRecord {
   readonly frontier: readonly string[];

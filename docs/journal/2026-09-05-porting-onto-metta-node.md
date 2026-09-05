@@ -682,3 +682,62 @@ Verified: 745 of 745 over `file://` in Chrome, and the same comparison in a
 `node:vm` context with no `require`, `process` or `module`. Capturing the three
 runs twice gives byte-identical fixtures; none of them uses a hyperpose, which
 is the form that does not reduce the same way twice.
+
+## 2026-09-05, answering the way Python answers
+
+Found: `graph.ts` read a visual directive's number with `Number`, the same
+defect the mapper answers had. Reading it the JavaScript way takes `0x10` as 16,
+`0b101` as 5, `0o17` as 15 and `""` as 0, all of which `float` refuses, and
+refuses `1_000` and `\u0661\u0662\u0663`, which `float` reads as 1000 and 123.
+`(size heat 0x10)` drew a node at 16 where the Python refused the program.
+
+Decided: one `pythonFloat` below both callers rather than the grammar twice.
+`graph.ts` cannot import `requests.ts` -- that would pull the corpus reader and
+its `node:fs` into the browser bundle -- so it had to live lower down, and that
+is what made a home for the cross-language answers worth having.
+
+Tried: matching Python's `float` exactly -> it accepts ANY decimal digit, not
+just `0` to `9`, so `\u0661\u0662\u0663` is 123 and mixed sets are fine.
+JavaScript exposes `\p{Nd}` as a predicate and not as a value. Checked over all
+1,114,112 code points with `unicodedata`: 71 maximal runs of `Nd`, every length a
+multiple of ten, every digit equal to its distance from the run's start modulo
+ten, longest run 50. Five digit sets are immediately adjacent to another --
+`1d7ce`, `1d7d8`, `1d7e2`, `1d7ec` and `116d0` -- so walking down to the first
+non-digit and subtracting is wrong on its own and the modulo is what makes it
+right. Derived from the runtime's own tables rather than tabulated, so it stays
+true as Unicode grows.
+
+Found, by building a differential for visual directives: four refusals differed
+only in how they NAME the value. The Python writes `{name!r}` and the port
+interpolated the bare text, so `unsupported visualization directive size-by`
+against `... 'size-by'`. A refusal is compared by its message -- the exception
+class differs between the languages -- so that is a difference a client sees.
+
+Tried: auditing the whole port for it. Normalising every message on both sides
+by replacing its slots with a marker pairs 201 of the Python's 389 messages with
+a port message of the same shape; 36 of those pairs quote in Python and not in
+the port, which is 20 distinct sites. Two more say MORE than the Python: an
+activation glow names the value where the Python names none, and node
+coordinates were refused one axis at a time where the Python refuses the pair
+and names neither.
+
+Decided: one `pythonRepr` for all of them, with an optional `float` for the
+sites where the Python has already converted. `repr` of a string is quoted --
+single quotes unless the string holds one and no double quote -- and `repr` of a
+float is not JavaScript's spelling: Python goes exponential outside
+`-4 <= exp <= 15` where JavaScript goes outside `-6 <= exp <= 20`, writes at
+least two exponent digits, always leaves a fractional digit, and spells the
+three non-finite values `inf`, `-inf` and `nan`. Verified against CPython over
+473 strings, including 450 random ones across the BMP and the astral planes, and
+185 floats: no differences.
+
+Open: `motion.ts` names the value a progress policy answered by the ATOM's text
+where the Python names it with `repr` of the host value it got back. The two
+agree for a plain number and part company for one the engine spells differently;
+no differential reaches it, so it is left as it is and written down here rather
+than changed on a guess.
+
+Decided: `src/python.ts`, not `field.ts`. `compareText` and `roundHalfEven` were
+in the packer because the packer needed them first, and ten modules now ask for
+one of these four. The alternative was `color.ts` importing the arrangement
+solver in order to quote a name in an error message.

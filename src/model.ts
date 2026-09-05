@@ -11,6 +11,7 @@
 
 import { Expression, Grounded, type Atom } from "metta-node";
 import { text } from "./engine.js";
+import { pythonRepr } from "./python.js";
 
 /** What a node stands for: an atom, a bare list, or a pair's dot. */
 export type NodeKind = "symbol" | "list" | "dot";
@@ -48,11 +49,17 @@ export interface GraphNode {
   at: readonly number[];
 }
 
-function coordinate(value: number, axis: string): number {
-  if (!Number.isFinite(value)) {
-    throw new TypeError(`node ${axis} must be a finite number, got ${value}`);
+/**
+ * Two finite graph coordinates, refused TOGETHER.
+ *
+ * The Python checks both and names neither, which is the message a caller sees,
+ * so this does the same rather than saying more.
+ */
+function coordinates(x: number, y: number): [number, number] {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    throw new TypeError("node coordinates must be finite numbers");
   }
-  return value;
+  return [x, y];
 }
 
 /** How a node is made. Everything but the name has a default. */
@@ -76,7 +83,9 @@ export class Graph {
   add(name: string, options: AddOptions = {}): GraphNode {
     const kind = options.kind ?? "symbol";
     if (!KINDS.has(kind)) {
-      throw new RangeError(`node kind must be symbol, list, or dot, got ${kind}`);
+      throw new RangeError(
+        `node kind must be symbol, list, or dot, got ${pythonRepr(kind)}`,
+      );
     }
     const atom = options.atom ?? null;
     if (atom !== null) {
@@ -85,19 +94,22 @@ export class Graph {
       }
       if (text(atom) !== name) {
         throw new RangeError(
-          `node name ${name} does not display retained atom ${text(atom)}`,
+          `node name ${pythonRepr(name)} does not display retained atom ${text(atom)}`,
         );
       }
     }
     const id = options.id ?? this.#fresh();
     if (id === "") throw new RangeError("node id must be a non-empty string");
-    if (this.nodes.has(id)) throw new RangeError(`node id ${id} already exists`);
+    if (this.nodes.has(id)) {
+      throw new RangeError(`node id ${pythonRepr(id)} already exists`);
+    }
+    const [x, y] = coordinates(options.x ?? 0, options.y ?? 0);
     const node: GraphNode = {
       id,
       name,
       kind,
-      x: coordinate(options.x ?? 0, "x"),
-      y: coordinate(options.y ?? 0, "y"),
+      x,
+      y,
       atom,
       bang: options.bang ?? false,
       at: [],
@@ -120,9 +132,8 @@ export class Graph {
   /** Move one known node to finite graph coordinates. */
   move(id: string, x: number, y: number): void {
     const node = this.nodes.get(id);
-    if (node === undefined) throw new RangeError(`graph has no node ${id}`);
-    node.x = coordinate(x, "x");
-    node.y = coordinate(y, "y");
+    if (node === undefined) throw new RangeError(`graph has no node ${pythonRepr(id)}`);
+    [node.x, node.y] = coordinates(x, y);
   }
 
   #fresh(): string {
@@ -229,14 +240,16 @@ export class Graph {
    * Post-order over an explicit stack, so the depth of the term is data.
    */
   composedText(id: string): string {
-    if (!this.nodes.has(id)) throw new RangeError(`graph has no node ${id}`);
+    if (!this.nodes.has(id)) throw new RangeError(`graph has no node ${pythonRepr(id)}`);
     const rendered = new Map<string, string>();
     // The node, and whether its children are already on the stack.
     const stack: [string, boolean][] = [[id, false]];
     while (stack.length > 0) {
       const [current, expanded] = stack.pop() as [string, boolean];
       const node = this.nodes.get(current);
-      if (node === undefined) throw new RangeError(`graph has no node ${current}`);
+      if (node === undefined) {
+        throw new RangeError(`graph has no node ${pythonRepr(current)}`);
+      }
       const children = this.sortedChildren(current);
       if (!expanded && children.length > 0) {
         stack.push([current, true]);
@@ -321,7 +334,9 @@ export class Graph {
     for (const [parent, children] of this.#children) {
       for (const child of children) {
         if (!copied.connect(parent, child)) {
-          throw new Error(`failed to clone graph edge ${parent} -> ${child}`);
+          throw new Error(
+            `failed to clone graph edge ${pythonRepr(parent)} -> ${pythonRepr(child)}`,
+          );
         }
       }
     }
