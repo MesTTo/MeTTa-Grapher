@@ -7,7 +7,7 @@
  * Guarantees: the shape here is the shape of `fixtures/regions-expected.json`,
  *   which is what the Python answered.
  * [source: ai-tmp/port/regions_py.py, which writes the same document from
- *   `pettagrapher/anim.py`; commit=WORKTREE]
+ *   `pettagrapher/anim.py`; commit=a77a364a3d166c1c81dee28e930b798516a7c1ea]
  */
 
 import { readFileSync } from "node:fs";

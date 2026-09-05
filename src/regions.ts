@@ -13,8 +13,8 @@
  *   the same thing at two moments and giving each its own reserves the same
  *   content twice.
  * [source: pettagrapher/anim.py `program_regions`, the Python this was ported
- *   from; commit=WORKTREE]
- * [tested: build/test/regions.test.js; commit=WORKTREE]
+ *   from; commit=a77a364a3d166c1c81dee28e930b798516a7c1ea]
+ * [tested: build/test/regions.test.js; commit=a77a364a3d166c1c81dee28e930b798516a7c1ea]
  */
 
 import { compareText, Region } from "./field.js";
