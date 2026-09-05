@@ -25,10 +25,9 @@
  *   would never have fired.
  */
 
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { Expression, Var, exprOf, type Atom, type MeTTa } from "metta-node";
 import { text } from "./engine.js";
+import { host } from "./host.js";
 
 /** The space the matcher and the question are loaded into. */
 export const ANALYSIS_SPACE = "&pettagrapher-analysis";
@@ -43,9 +42,6 @@ const GENERATED_ORIGIN = "specialization";
 const TOKENS = "pettagrapher_reader_tokens";
 const PUSH_DIR = "pettagrapher_push_working_dir";
 const POP_DIR = "pettagrapher_pop_working_dir";
-
-/** Where `analysis.metta` and `analysis.pl` sit, which is beside this module. */
-const HERE = fileURLToPath(new URL(".", import.meta.url));
 
 /** The matcher could not be registered, so nothing may be said about a step. */
 export class MatcherUnavailable extends Error {
@@ -181,11 +177,10 @@ const ready = new WeakSet<MeTTa>();
 export function register(engine: MeTTa): void {
   if (ready.has(engine)) return;
   try {
-    engine.engine.mount(
-      HERE,
-      HERE,
-      (name) => name.endsWith(".pl") || name.endsWith(".metta"),
-    );
+    // The one call that knows what platform this is. In Node it mounts this
+    // package's directory; in a browser it writes the two sources into the
+    // wasm filesystem. Either way the engine can then read them.
+    const installed = host().install(engine);
     const run = (source: string): void => {
       answers(engine, engine.parse(source), ANALYSIS_SPACE);
     };
@@ -198,13 +193,14 @@ export function register(engine: MeTTa): void {
       `(import_prolog_functions_from_file (library ${MATCHER_LIBRARY}) (${MATCHER}))`,
     );
     run(
-      `(import_prolog_functions_from_file ${HERE}analysis.pl ` +
+      `(import_prolog_functions_from_file ${installed.directory}analysis.pl ` +
         `(${TOKENS} ${PUSH_DIR} ${POP_DIR}))`,
     );
     // Added rather than run: `analysis.metta` carries no `&self`, so there is
     // no equation whose home has to be the space it fires in.
-    const source = readFileSync(new URL("./analysis.metta", import.meta.url), "utf8");
-    engine.space(ANALYSIS_SPACE).add(...engine.forms(source).map((form) => form.atom));
+    engine
+      .space(ANALYSIS_SPACE)
+      .add(...engine.forms(installed.question).map((form) => form.atom));
   } catch (error) {
     throw new MatcherUnavailable(
       `pettagrapher reads a rewrite with ${MATCHER} from PeTTa's ` +

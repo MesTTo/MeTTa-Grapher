@@ -1,7 +1,8 @@
 /**
  * Purpose: boot metta-node and read a program's reduction out of it.
- * Assumes: a MeTTa Kernel checkout is reachable, either through `METTA_PATH` or
- *   beside the installed `metta-node` package.
+ * Assumes: `host` knows where the engine's tree is. Nothing here reads a file,
+ *   a path or an environment variable, so this module is the same in Node and
+ *   in a browser.
  * Guarantees: `text` renders an atom the way MeTTa spells it rather than the
  *   way JavaScript does; `open` resolves the engine root explicitly; a booted
  *   engine is disposed by `using` or by the caller.
@@ -10,61 +11,15 @@
  * Owns resources: the `MeTTa` instance `open` returns. The caller disposes it.
  */
 
-import { existsSync } from "node:fs";
-import { realpathSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { Expression, Grounded, metta, type Atom, type MeTTa, type TraceEvent } from "metta-node";
+import { host } from "./host.js";
 
-/** Where the engine's own Prolog lives inside a MeTTa Kernel checkout. */
-const ENGINE_MARKER = join("engine", "metta.pl");
-
-/**
- * The checkout the engine lives in.
- *
- * Resolved here rather than left to the package, because metta-node installed
- * as a `file:` dependency is a SYMLINK, so its `prepack` never runs, the
- * bundled `_runtime/` is never written, and its fallback search resolves
- * against the consumer's root: booting from this package reported
- * `/home/user/Dev/pettagrapher is not a MeTTa Kernel checkout`
- * [2026-09-05, ai-notes/ai-issues.md].
- *
- * `METTA_PATH` first, because that is the variable the engine and the Python
- * package already read and a checkout named there is the one the caller means.
- */
+/** The MeTTa Kernel checkout the engine is booted from. */
 export function engineRoot(): string {
-  const named = process.env["METTA_PATH"];
-  if (named !== undefined && named !== "") {
-    const root = resolve(named);
-    if (!existsSync(join(root, ENGINE_MARKER))) {
-      throw new Error(
-        `METTA_PATH names ${root}, which has no ${ENGINE_MARKER}. It has to be ` +
-          `a MeTTa Kernel checkout, because that is where the engine and the ` +
-          `library a program is written against both live.`,
-      );
-    }
-    return root;
-  }
-  // `extensions/node` inside the checkout, so the checkout is two above it.
-  // Through the real path, since the package is reached by a symlink.
-  const installed = realpathSync(
-    dirname(fileURLToPath(import.meta.resolve("metta-node"))),
-  );
-  for (const candidate of [
-    join(installed, "..", "..", ".."),
-    join(installed, "..", ".."),
-    join(installed, ".."),
-  ]) {
-    const root = resolve(candidate);
-    if (existsSync(join(root, ENGINE_MARKER))) return root;
-  }
-  throw new Error(
-    `no MeTTa Kernel checkout above ${installed}. Set METTA_PATH to the one ` +
-      `holding ${ENGINE_MARKER}.`,
-  );
+  return host().root();
 }
 
-/** A booted engine, on the checkout `engineRoot` found. */
+/** A booted engine, on the checkout the host found. */
 export async function open(root: string = engineRoot()): Promise<MeTTa> {
   return metta({ root });
 }
