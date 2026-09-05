@@ -7,12 +7,13 @@
  * Fails when: no MeTTa Kernel checkout can be found, which throws rather than
  *   booting an engine whose library is not the one the program was written
  *   against.
- * Decides: that the seam is a module-level default rather than an argument
+ * Decides: that the seam is a module-level installation rather than an argument
  *   threaded through every call, because every caller wants the same host and
- *   a browser build replaces it once at startup.
+ *   a program installs one once at startup.
  */
 
 import type { MeTTa } from "metta-node";
+import { DEFAULT_HOST } from "./host.default.js";
 
 /** Where this package's own engine sources ended up, and what they say. */
 export interface Installed {
@@ -51,94 +52,15 @@ export function useHost(host: Host): void {
   current = host;
 }
 
-/** The host in use, which is the Node one unless something said otherwise. */
+/**
+ * The host in use, which is this platform's own unless something said otherwise.
+ *
+ * `./host.default.js` is the Node one, and `package.json`'s `browser` field
+ * points a bundler at `./host.browser.js` instead, so the `node:` imports never
+ * enter a browser bundle. That is what makes this a build-time seam rather than
+ * only a run-time one.
+ */
 export function host(): Host {
-  if (current === null) current = nodeHost();
+  if (current === null) current = DEFAULT_HOST;
   return current;
-}
-
-/**
- * The Node host.
- *
- * Built on demand rather than at import, so a browser bundle that calls
- * `useHost` first never reaches the `node:` imports at all.
- */
-function nodeHost(): Host {
-  return {
-    root: () => nodeRoot(),
-    install: (engine) => nodeInstall(engine),
-  };
-}
-
-// The Node implementation. Everything below this line is the only code in the
-// package that touches a filesystem, a path or an environment variable.
-
-import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { dirname, join, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
-
-/** Where the engine's own Prolog lives inside a MeTTa Kernel checkout. */
-const ENGINE_MARKER = join("engine", "metta.pl");
-
-/**
- * The checkout the engine lives in.
- *
- * Resolved here rather than left to the package, because metta-node installed
- * as a `file:` dependency is a SYMLINK, so its `prepack` never runs, the bundled
- * `_runtime/` is never written, and its fallback search resolves against the
- * consumer's root: booting from this package reported
- * `/home/user/Dev/pettagrapher is not a MeTTa Kernel checkout` [2026-09-05].
- *
- * `METTA_PATH` first, because that is the variable the engine and the Python
- * package already read and a checkout named there is the one the caller means.
- */
-function nodeRoot(): string {
-  const named = process.env["METTA_PATH"];
-  if (named !== undefined && named !== "") {
-    const root = resolve(named);
-    if (!existsSync(join(root, ENGINE_MARKER))) {
-      throw new Error(
-        `METTA_PATH names ${root}, which has no ${ENGINE_MARKER}. It has to be ` +
-          `a MeTTa Kernel checkout, because that is where the engine and the ` +
-          `library a program is written against both live.`,
-      );
-    }
-    return root;
-  }
-  // `extensions/node` inside the checkout, so the checkout is two above it.
-  // Through the real path, since the package is reached by a symlink.
-  const installed = realpathSync(
-    dirname(fileURLToPath(import.meta.resolve("metta-node"))),
-  );
-  for (const candidate of [
-    join(installed, "..", "..", ".."),
-    join(installed, "..", ".."),
-    join(installed, ".."),
-  ]) {
-    const root = resolve(candidate);
-    if (existsSync(join(root, ENGINE_MARKER))) return root;
-  }
-  throw new Error(
-    `no MeTTa Kernel checkout above ${installed}. Set METTA_PATH to the one ` +
-      `holding ${ENGINE_MARKER}.`,
-  );
-}
-
-/**
- * Mount this package's own directory into the engine's filesystem.
- *
- * At the same absolute path, which is what `loadFile` already does for a
- * library, so an import written with that path reaches the file.
- */
-function nodeInstall(engine: MeTTa): Installed {
-  const here = fileURLToPath(new URL(".", import.meta.url));
-  engine.engine.mount(
-    here,
-    here,
-    (name) => name.endsWith(".pl") || name.endsWith(".metta"),
-  );
-  return {
-    directory: here.endsWith(sep) ? here : `${here}${sep}`,
-    question: readFileSync(join(here, "analysis.metta"), "utf8"),
-  };
 }

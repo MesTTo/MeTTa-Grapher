@@ -4,15 +4,34 @@
  */
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, test } from "node:test";
 import { engineRoot, open } from "../src/engine.js";
 import { host, useHost, type Host } from "../src/host.js";
+import { DEFAULT_HOST } from "../src/host.default.js";
 import { ANALYSIS_SPACE, register, rewrites } from "../src/analysis.js";
 
 describe("what differs between Node and a browser", () => {
   test("the default host finds the engine's own tree", () => {
     assert.match(engineRoot(), /^\//);
     assert.equal(typeof host().install, "function");
+    // And it is this platform's own, reached without anything asking for it.
+    assert.equal(host(), DEFAULT_HOST);
+  });
+
+  test("the browser host reads no file and no environment", async () => {
+    // Which is the whole point: `package.json`'s `browser` field points a
+    // bundler at it instead of the Node one, so the `node:` imports never enter
+    // a browser bundle.
+    const browser = await import("../src/host.browser.js");
+    const source = readFileSync(
+      fileURLToPath(new URL("../../src/host.browser.ts", import.meta.url)),
+      "utf8",
+    );
+
+    assert.equal(typeof browser.DEFAULT_HOST.install, "function");
+    assert.doesNotMatch(source, /node:|process\./);
   });
 
   test("a host that installs the sources itself is enough", async () => {

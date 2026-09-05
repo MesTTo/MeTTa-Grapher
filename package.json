@@ -16,16 +16,21 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && node tools/copy-fixtures.mjs",
+    "build": "node tools/bundle-sources.mjs && tsc -p tsconfig.json && node tools/copy-fixtures.mjs",
     "test": "npm run build --silent && node --test \"build/test/*.test.js\"",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "gifenc": "^1.0.3",
     "metta-node": "file:../PyPeTTa1/PeTTa/extensions/node"
   },
   "devDependencies": {
     "@types/node": "^26.3.0",
     "fast-check": "^4.9.0",
     "typescript": "^6.0.3"
+  },
+  "browser": {
+    "./build/src/host.default.js": "./build/src/host.browser.js"
   }
 }
