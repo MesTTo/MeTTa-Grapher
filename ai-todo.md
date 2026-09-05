@@ -48,27 +48,44 @@ JSON `frames_payload` produces.
    proven over 13 programs at both palettes and 13 staged runs with no
    differences, and it is the lane `editor.py` holds a second copy of in
    JavaScript string literals.
-6. **The engine-facing layers**: `reduction`, `analysis`. ~3,350 lines, and the
-   subtlest part: isolation, the analysis space, and the effect-plan gap.
+6. **The engine-facing layers**: `reduction`, `analysis`. `analysis` is done.
+   `reduction` agrees with the Python on 187 of the 241 corpus programs, up from
+   152; of the 33 that remain, 12 are the oracle refusing a call its own run
+   accepts, 17 are host gaps, and 4 are the port's own and need a rollback door
+   metta-node does not have. See `ai-notes/ai-issues.md` and
+   `ai-tmp/ai-reduction-notes.md`.
 7. **The orchestrator**: `anim`, minus the 1,288 lines of JavaScript it holds,
    which become real modules rather than strings. Its REGION layer is done and
    is `src/regions.ts`: `program_regions` and everything it stands on, proven
    over 14 runs, and it composes with `stageProgram` in the test. The ANSWER
-   BELT is done too and is `src/tray.ts`, proven over 18 belts. What is left is
-   the payload builders, the stage fitting, the drift pass and the 1,288 lines
-   of browser JavaScript.
+   BELT is done too and is `src/tray.ts`, proven over 18 belts, and so is the
+   STAGE PASS, `src/stage.ts`, which is identical to the Python at packing
+   effort zero over 7 runs and structurally identical at the default effort.
+   What is left is `trace_payload`, `compacted`, `_player_payload`,
+   `program_reduction`, `frames_in_program`, `frames_payload`, `block_stage`,
+   `reduction_payload`, `_reserved_widths`, `_rekey`, `binding_groups`,
+   `_propagation_trails`, and the 1,288 lines of browser JavaScript.
 8. **Rendering**: GIF through `@resvg/resvg-js` and `gifenc`. resvg rather than
    sharp, because the Python oracle rasterizes with resvg and a different
    rasterizer would put pixel differences in the way of real ones.
-9. **The application**: `server`, `editor`, `gallery`, `corpus`, the CLI.
-   `settings` is done: 40 spaces of equations resolve identically, refusals
-   included. The
+9. **The application**: `server`, `editor`, `gallery`, the CLI. `settings`,
+   `corpus`, `viewport` and `variables` are done; settings resolves 40 spaces of
+   equations identically, refusals included. The
    editor needs a process behind it, and that process is Node rather than
    Python, which is most of the win. It cannot yet run the engine client-side:
    metta-node names the Node build of swipl-wasm directly and has no browser
    entry, though swipl-wasm ships the web build beside it. See
    `ai-notes/ai-issues.md`.
 10. **Delete the Python** once the payload matches across the corpus.
+
+## Where the gate stands
+
+`PY=/home/user/Dev/.venv-pypetta/bin/python ./tools/differential.sh` exits 0.
+Fourteen comparison lines, twelve of them at no differences; the two that are not
+are both recorded: the analysis channel's head surface (265 heads under
+metta-node against 276 under pymetta, all eleven of them host bridges) and the
+arrangement's packing distribution (no CP-SAT for JavaScript). Four recorded
+corpus sweeps, and `# tests 379 # pass 379 # fail 0`.
 
 ## Delegated, in flight
 
