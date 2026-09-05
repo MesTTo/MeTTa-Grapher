@@ -157,6 +157,13 @@
     "rect": [-12.5, 8.25, 444.75, 289.5]
   },
   {
+    "name": "pack-corpus-thin-string",
+    "kind": "pack",
+    "mode": "exact",
+    "forms": [["head", "r", 200, 120, 1], ["string", "r", 292, 22, 0.12], ["mark", "r", 20, 62, 0.05], ["tree", "r", 245, 161, 0.2]],
+    "rect": [0, 0, 800, 372]
+  },
+  {
     "name": "pack-unicode-codepoints",
     "kind": "pack",
     "mode": "exact",
@@ -389,6 +396,100 @@
     "regions": [["a", "space:r"], ["a~eq", "rule:a"], ["b", "space:r"], ["b~eq", "rule:b"]]
   },
   {
+    "name": "region-walk-nested",
+    "kind": "regionWalk",
+    "mode": "exact",
+    "regions": [{"key": "space:&self", "label": "self", "children": [{"key": "rule:h0", "label": "rule"}, {"key": "parallel:h1", "label": "fan", "style": "parallel", "split": true, "children": [{"key": "rule:h1~0", "label": "inner"}]}]}]
+  },
+  {
+    "name": "settle-overshoot",
+    "kind": "settleOvershoot",
+    "mode": "exact"
+  },
+  {
+    "name": "beyond-edge",
+    "kind": "beyond",
+    "mode": "exact",
+    "spot": [10, 20],
+    "size": [20, 40],
+    "bounds": [0, 0, 200, 200]
+  },
+  {
+    "name": "beyond-outside",
+    "kind": "beyond",
+    "mode": "exact",
+    "spot": [9, 20],
+    "size": [20, 40],
+    "bounds": [0, 0, 200, 200]
+  },
+  {
+    "name": "reach-moving",
+    "kind": "reach",
+    "mode": "exact",
+    "laid": [["R", [["a", [0, 0]]]], ["R", [["a", [200, 0]]]]],
+    "region": "R",
+    "sizes": [["a", [100, 50]]],
+    "cells": ["a"]
+  },
+  {
+    "name": "reach-still",
+    "kind": "reach",
+    "mode": "exact",
+    "laid": [["R", [["a", [0, 0]]]], ["R", [["a", [0, 0]]]]],
+    "region": "R",
+    "sizes": [["a", [100, 50]]],
+    "cells": ["a"]
+  },
+  {
+    "name": "packed-cells-empty",
+    "kind": "packedCells",
+    "mode": "exact",
+    "items": [],
+    "rect": [0, 0, 800, 344],
+    "effort": 0
+  },
+  {
+    "name": "packed-cells-big-small",
+    "kind": "packedCells",
+    "mode": "exact",
+    "items": [["big", 400, 300], ["small", 40, 30]],
+    "rect": [0, 0, 800, 344],
+    "effort": 0
+  },
+  {
+    "name": "magnified-empty",
+    "kind": "magnified",
+    "mode": "exact",
+    "zooms": [],
+    "minScale": 1,
+    "maxGrowth": 4
+  },
+  {
+    "name": "magnified-double",
+    "kind": "magnified",
+    "mode": "exact",
+    "zooms": [["a", 0.5], ["b", 1.5]],
+    "minScale": 1,
+    "maxGrowth": 4
+  },
+  {
+    "name": "magnified-capped",
+    "kind": "magnified",
+    "mode": "exact",
+    "zooms": [["a", 0.1]],
+    "minScale": 1,
+    "maxGrowth": 4
+  },
+  {
+    "name": "box-minimum",
+    "kind": "box",
+    "mode": "exact",
+    "key": "tiny",
+    "rect": [10, 20, 30, 40],
+    "boxLabel": "T",
+    "style": "space"
+  },
+  {
     "name": "defect-active-negligible",
     "kind": "settle",
     "mode": "python-defect",
@@ -540,7 +641,7 @@
     "kind": "optimalPack",
     "mode": "packing",
     "forms": [["a", "r", 100.5, 70.5, 1], ["b", "r", 80.5, 120.5, 0.3], ["c", "r", 55.5, 62.5, 0.2], ["d", "r", 90.25, 44.75, 0.2]],
-    "rect": [0, 0, 800.5, 371.5],
+    "rect": [-12.5, 8.25, 788, 379.75],
     "active": ["a"],
     "effort": 2
   }

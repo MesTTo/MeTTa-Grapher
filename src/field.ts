@@ -8,8 +8,9 @@
  *   deterministic step budget, and no path depends on wall-clock time or
  *   ambient randomness. The local-search packer retains the greedy placement
  *   and therefore never returns an arrangement that draws smaller than it.
- * Fails when: the stage is non-positive, a form names an undeclared region, or
- *   region objects do not form a tree.
+ * Fails when: the stage is non-positive, packing effort is not a finite
+ *   non-negative step budget, a form names an undeclared region, or region
+ *   objects do not form a tree.
  * Decides: regions ask for the room their contents pack into; split regions
  *   divide that room into equal panes; the active form has first claim on the
  *   middle; later turns stay within the opening packing when feasible.
@@ -71,7 +72,7 @@ export const BESIDE_GAP = FORM_GAP + REGION_PAD;
 export const PACK_EFFORT = 2;
 /** Packing may use this multiple of the target room on either axis. */
 export const PACK_SPREAD = 3;
-/** One unit of packed extent dominates every active-centering penalty. */
+/** The Python oracle's extent weight when active centering is present. */
 export const CENTRE_WEIGHT = 4096;
 
 /** The active form's weight in the overlap-removal quadratic program. */
@@ -118,6 +119,23 @@ function sortedForms(forms: readonly Form[]): Form[] {
     const area = right.width * right.height - left.width * left.height;
     return area !== 0 ? area : compareText(left.cell, right.cell);
   });
+}
+
+/** Ordered tree walk shared by public iteration and whole-forest consumers. */
+function *walkRegionTree(roots: readonly Region[]): IterableIterator<Region> {
+  const stack = [...roots].reverse();
+  const seen = new Set<Region>();
+  while (stack.length > 0) {
+    const region = stack.pop() as Region;
+    if (seen.has(region)) {
+      throw new TypeError(`region ${region.key} is repeated; regions must form a tree`);
+    }
+    seen.add(region);
+    yield region;
+    for (let index = region.children.length - 1; index >= 0; index -= 1) {
+      stack.push(region.children[index] as Region);
+    }
+  }
 }
 
 /** Python's `round`, including ties to even, for the CP-SAT integer model. */
@@ -211,19 +229,7 @@ export class Region {
 
   /** This region and its descendants, outermost first, without recursion. */
   *walk(): IterableIterator<Region> {
-    const stack: Region[] = [this];
-    const seen = new Set<Region>();
-    while (stack.length > 0) {
-      const region = stack.pop() as Region;
-      if (seen.has(region)) {
-        throw new TypeError(`region ${region.key} is repeated; regions must form a tree`);
-      }
-      seen.add(region);
-      yield region;
-      for (let index = region.children.length - 1; index >= 0; index -= 1) {
-        stack.push(region.children[index] as Region);
-      }
-    }
+    yield* walkRegionTree([this]);
   }
 }
 
@@ -644,6 +650,34 @@ interface PackingEvaluation {
   readonly placement: Placement;
 }
 
+function feasibleCoordinates(
+  lefts: readonly number[],
+  tops: readonly number[],
+  widths: readonly number[],
+  heights: readonly number[],
+  limitX: number,
+  limitY: number,
+): boolean {
+  for (let index = 0; index < lefts.length; index += 1) {
+    const left = lefts[index] as number;
+    const top = tops[index] as number;
+    if (
+      left < 0
+      || top < 0
+      || left + (widths[index] as number) > limitX
+      || top + (heights[index] as number) > limitY
+    ) return false;
+    for (let other = 0; other < index; other += 1) {
+      const apartX = left + (widths[index] as number) <= (lefts[other] as number)
+        || (lefts[other] as number) + (widths[other] as number) <= left;
+      const apartY = top + (heights[index] as number) <= (tops[other] as number)
+        || (tops[other] as number) + (heights[other] as number) <= top;
+      if (!apartX && !apartY) return false;
+    }
+  }
+  return true;
+}
+
 function packingSeed(forms: readonly Form[], widths: readonly number[], heights: readonly number[]): number {
   let hash = 0x811c9dc5;
   const feed = (value: number): void => {
@@ -721,6 +755,55 @@ function centredAxis(
   return { offset, used, penalty };
 }
 
+/** Score and centre one feasible set of integer interval starts. */
+function evaluateCoordinates(
+  lefts: readonly number[],
+  tops: readonly number[],
+  forms: readonly Form[],
+  widths: readonly number[],
+  heights: readonly number[],
+  roomX: number,
+  roomY: number,
+  limitX: number,
+  limitY: number,
+  active: ReadonlySet<string>,
+  x0: number,
+  y0: number,
+): PackingEvaluation | null {
+  const count = forms.length;
+  let extentX = 1;
+  let extentY = 1;
+  for (let index = 0; index < count; index += 1) {
+    extentX = Math.max(extentX, (lefts[index] as number) + (widths[index] as number));
+    extentY = Math.max(extentY, (tops[index] as number) + (heights[index] as number));
+  }
+  if (extentX > limitX || extentY > limitY) return null;
+  const worst = Math.max(extentX * roomY, extentY * roomX);
+  const maximumX = Math.min(limitX, Math.floor(worst / roomY));
+  const maximumY = Math.min(limitY, Math.floor(worst / roomX));
+  const activeX: number[] = [];
+  const activeY: number[] = [];
+  forms.forEach((form, index) => {
+    if (!active.has(form.cell)) return;
+    activeX.push(2 * (lefts[index] as number) + (widths[index] as number));
+    activeY.push(2 * (tops[index] as number) + (heights[index] as number));
+  });
+  const horizontal = centredAxis(activeX, extentX, maximumX);
+  const vertical = centredAxis(activeY, extentY, maximumY);
+  const placement = new Map<string, Point>();
+  forms.forEach((form, index) => {
+    placement.set(form.cell, [
+      x0 + (lefts[index] as number) + horizontal.offset + (widths[index] as number) / 2,
+      y0 + (tops[index] as number) + vertical.offset + (heights[index] as number) / 2,
+    ]);
+  });
+  const penalty = horizontal.penalty + vertical.penalty;
+  return {
+    score: activeX.length === 0 ? worst : worst * CENTRE_WEIGHT + penalty,
+    placement,
+  };
+}
+
 /**
  * Decode one sequence pair with the standard horizontal and vertical
  * constraint DAGs. The direct O(n^2) longest-path pass is preferable here to
@@ -758,36 +841,62 @@ function evaluatePair(
       }
     }
   }
-  let extentX = 1;
-  let extentY = 1;
-  for (let index = 0; index < count; index += 1) {
-    extentX = Math.max(extentX, (lefts[index] as number) + (widths[index] as number));
-    extentY = Math.max(extentY, (tops[index] as number) + (heights[index] as number));
-  }
-  if (extentX > limitX || extentY > limitY) return null;
-  const worst = Math.max(extentX * roomY, extentY * roomX);
-  const maximumX = Math.min(limitX, Math.floor(worst / roomY));
-  const maximumY = Math.min(limitY, Math.floor(worst / roomX));
-  const activeX: number[] = [];
-  const activeY: number[] = [];
-  forms.forEach((form, index) => {
-    if (!active.has(form.cell)) return;
-    activeX.push(2 * (lefts[index] as number) + (widths[index] as number));
-    activeY.push(2 * (tops[index] as number) + (heights[index] as number));
-  });
-  const horizontal = centredAxis(activeX, extentX, maximumX);
-  const vertical = centredAxis(activeY, extentY, maximumY);
-  const placement = new Map<string, Point>();
-  forms.forEach((form, index) => {
-    placement.set(form.cell, [
-      x0 + (lefts[index] as number) + horizontal.offset + (widths[index] as number) / 2,
-      y0 + (tops[index] as number) + vertical.offset + (heights[index] as number) / 2,
-    ]);
-  });
-  return {
-    score: worst * CENTRE_WEIGHT + horizontal.penalty + vertical.penalty,
-    placement,
-  };
+  return evaluateCoordinates(
+    lefts,
+    tops,
+    forms,
+    widths,
+    heights,
+    roomX,
+    roomY,
+    limitX,
+    limitY,
+    active,
+    x0,
+    y0,
+  );
+}
+
+/** Score the exact integer hint that the Python model derives from greedy. */
+function evaluateGreedyHint(
+  forms: readonly Form[],
+  seed: ReadonlyMap<string, Point>,
+  widths: readonly number[],
+  heights: readonly number[],
+  roomX: number,
+  roomY: number,
+  limitX: number,
+  limitY: number,
+  active: ReadonlySet<string>,
+  x0: number,
+  y0: number,
+): PackingEvaluation | null {
+  const rawLefts = forms.map((form) => required(seed, form.cell, `greedy seed for ${form.cell}`)[0] - form.width / 2);
+  const rawTops = forms.map((form) => required(seed, form.cell, `greedy seed for ${form.cell}`)[1] - form.height / 2);
+  const leastX = Math.min(...rawLefts);
+  const leastY = Math.min(...rawTops);
+  const lefts = rawLefts.map((left, index) => (
+    Math.max(0, Math.min(limitX - (widths[index] as number), roundHalfEven(left - leastX)))
+  ));
+  const tops = rawTops.map((top, index) => (
+    Math.max(0, Math.min(limitY - (heights[index] as number), roundHalfEven(top - leastY)))
+  ));
+  if (!feasibleCoordinates(lefts, tops, widths, heights, limitX, limitY)) return null;
+  const evaluated = evaluateCoordinates(
+    lefts,
+    tops,
+    forms,
+    widths,
+    heights,
+    roomX,
+    roomY,
+    limitX,
+    limitY,
+    active,
+    x0,
+    y0,
+  );
+  return evaluated === null ? null : { score: evaluated.score, placement: new Map(seed) };
 }
 
 function initialPair(
@@ -823,10 +932,13 @@ function initialPair(
  * the best topology, and retains the best placement seen. A larger effort is
  * therefore a strict prefix extension of a smaller effort.
  *
- * The objective is the Python CP-SAT objective exactly: minimise the larger of
- * usedWidth*roomHeight and usedHeight*roomWidth, then centre active forms
- * without paying one unit of primary extent. The returned answer is guarded by
- * the actual drawn fit, so search can never regress from its greedy incumbent.
+ * The objective is the Python CP-SAT scalar exactly: the larger of
+ * usedWidth*roomHeight and usedHeight*roomWidth alone when no form is active;
+ * otherwise that value is weighted by `CENTRE_WEIGHT` and the active forms'
+ * distance from the packed centre is added. The raw greedy hint is a scored
+ * incumbent whenever its rounded model coordinates are feasible. A separate
+ * drawn-fit guard prevents rounding from returning a picture that scales
+ * smaller than that incumbent.
  */
 export function optimalPack(
   forms: readonly Form[],
@@ -834,8 +946,16 @@ export function optimalPack(
   activeCells: Iterable<string> = [],
   effort = PACK_EFFORT,
 ): Placement {
+  if (!Number.isFinite(effort) || effort < 0) {
+    throw new RangeError(`packing effort must be finite and non-negative, got ${effort}`);
+  }
+  const requestedSteps = effort * PACK_STEPS_PER_EFFORT;
+  if (!Number.isFinite(requestedSteps) || requestedSteps > Number.MAX_SAFE_INTEGER) {
+    throw new RangeError(`packing effort exceeds the deterministic step range, got ${effort}`);
+  }
+  const steps = Math.floor(requestedSteps);
   const seed = pack(forms, rect);
-  if (forms.length < 2 || !(effort > 0)) return seed;
+  if (forms.length < 2 || steps <= 0) return seed;
   const roomX = Math.max(1, roundHalfEven(rect[2] - rect[0]));
   const roomY = Math.max(1, roundHalfEven(rect[3] - rect[1]));
   const widths = forms.map((form) => roundHalfEven(form.width + FORM_GAP));
@@ -843,6 +963,29 @@ export function optimalPack(
   const limitX = Math.max(roomX * PACK_SPREAD, Math.max(...widths) + 1);
   const limitY = Math.max(roomY * PACK_SPREAD, Math.max(...heights) + 1);
   const active = new Set(activeCells);
+  const greedyFit = fitting(forms, forms.map((form) => required(seed, form.cell, `seed for ${form.cell}`)), rect);
+  let retained = evaluateGreedyHint(
+    forms,
+    seed,
+    widths,
+    heights,
+    roomX,
+    roomY,
+    limitX,
+    limitY,
+    active,
+    rect[0],
+    rect[1],
+  );
+  const retain = (candidate: PackingEvaluation | null): void => {
+    if (candidate === null || (retained !== null && candidate.score >= retained.score)) return;
+    const fit = fitting(
+      forms,
+      forms.map((form) => required(candidate.placement, form.cell, `candidate for ${form.cell}`)),
+      rect,
+    );
+    if (fit <= greedyFit + 1e-12) retained = candidate;
+  };
   let currentPair = initialPair(forms, seed, rect);
   let current = evaluatePair(
     currentPair,
@@ -859,8 +1002,8 @@ export function optimalPack(
   );
   let bestPair = current === null ? null : currentPair;
   let best = current;
+  retain(current);
   const random = new SeededRandom(packingSeed(forms, widths, heights));
-  const steps = Math.floor(effort * PACK_STEPS_PER_EFFORT);
   const epoch = Math.max(256, 16 * forms.length * forms.length);
   for (let step = 0; step < steps; step += 1) {
     if (step > 0 && step % epoch === 0 && bestPair !== null) {
@@ -881,6 +1024,7 @@ export function optimalPack(
       rect[0],
       rect[1],
     );
+    retain(candidate);
     if (candidate === null) {
       if (current === null) currentPair = candidatePair;
       continue;
@@ -902,14 +1046,7 @@ export function optimalPack(
       current = candidate;
     }
   }
-  if (best === null) return seed;
-  const greedyFit = fitting(forms, forms.map((form) => required(seed, form.cell, `seed for ${form.cell}`)), rect);
-  const candidateFit = fitting(
-    forms,
-    forms.map((form) => required(best.placement, form.cell, `candidate for ${form.cell}`)),
-    rect,
-  );
-  return candidateFit <= greedyFit + 1e-12 ? best.placement : seed;
+  return retained?.placement ?? seed;
 }
 
 function panes(forms: readonly Form[], rect: Bounds): [Placement, PaneMap] {
@@ -1019,7 +1156,7 @@ function distance(left: Point, right: Point): number {
   return Math.sqrt((left[0] - right[0]) ** 2 + (left[1] - right[1]) ** 2);
 }
 
-function worthMoving(
+export function worthMoving(
   order: readonly Form[],
   before: ReadonlyMap<string, Point>,
   after: readonly Point[],
@@ -1244,21 +1381,7 @@ export function reach(
 }
 
 function flattenRegions(roots: readonly Region[]): Region[] {
-  const result: Region[] = [];
-  const stack = [...roots].reverse();
-  const seen = new Set<Region>();
-  while (stack.length > 0) {
-    const region = stack.pop() as Region;
-    if (seen.has(region)) {
-      throw new TypeError(`region ${region.key} is repeated; regions must form a tree`);
-    }
-    seen.add(region);
-    result.push(region);
-    for (let index = region.children.length - 1; index >= 0; index -= 1) {
-      stack.push(region.children[index] as Region);
-    }
-  }
-  return result;
+  return [...walkRegionTree(roots)];
 }
 
 function area(rect: Bounds): number {
