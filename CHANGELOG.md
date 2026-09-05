@@ -41,6 +41,29 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   which box each form is in and which boxes are drawn still agree exactly, with
   the stage the port needs held to a bound against the one the Python needed.
 
+- The graph lane's frame builder, ported: one reduction frontier flattened to
+  keyed graph slots, a width reserved for every frame of a run that shares a
+  shape, what each state cell holds on the node that names it, the belt grown
+  with the stage, the identities two frames are reconciled under and the values a
+  rewrite carried across them, each form held still where the rewrite did not
+  move it, where each arriving answer came from, the camera fitted to each turn,
+  and every bound value routed from where it sat into the holes it fills. At
+  packing effort ZERO, where neither packer searches, it is identical to the
+  Python over 10 runs, 103 frames and 1,747 nodes: every coordinate, colour,
+  camera, belt item and routed value. At the effort the pipeline asks for, where
+  the two packers search differently, the keys, the parents, the edges, the
+  emergences, the boxes, the belt and each routed value's two ends are identical.
+  Two frame sets written by hand cover the camera framing the action when the
+  whole drawing cannot be read, and a form wider than the box holding it.
+
+- An edge's two ends are read off the edge rather than out of its composed key.
+  The Python split `edge["key"]` at its first `>`, and a stored form's slot is
+  named for the form, so `(= (fact $a) (if (> $a 0) ...))` put a `>` inside every
+  key of that form and the edge was dropped: 4,097 edges over eight of thirty
+  sampled corpus programs, and every node of those forms read as a root. No value
+  of the drawing changes either way, because a stored form is identical in every
+  frame that draws it.
+
 - The reduction lane agrees with the Python on 187 of PeTTa's 241 example
   programs, up from 152. Seven root causes, each measured: the engine's tracer
   was left armed after a trace whose program had abolished a wrapped predicate,

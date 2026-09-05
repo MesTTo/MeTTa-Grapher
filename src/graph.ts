@@ -1,15 +1,24 @@
 /**
- * Purpose: draw atoms as the connected node graph, as one SVG.
+ * Purpose: draw atoms as the connected node graph, as one SVG, and flatten one
+ *   reduction frontier to the keyed graph slots the animated lane draws.
  * Assumes: the graph has already been laid out, or is laid out again here when
- *   a directive changes a node's size.
+ *   a directive or a reserved width changes a node's size.
  * Guarantees: every coordinate written is finite; every label is escaped and
  *   XML-safe; the shape drawn for a role is the shape `shapes` samples for it.
+ *   `traceFrame` builds a new frame each call and writes into nothing it was
+ *   given.
  * Decides: the drawing's own stylesheet, and the padding around what it frames.
+ * [source: pettagrapher/graph.py `trace_frame` and `_fit_viewport`, the Python
+ *   `traceFrame` was ported from; commit=WORKTREE]
+ * [tested: build/test/graph-frames.test.js; commit=WORKTREE]
  */
 
 import { Expression, Grounded, type Atom } from "metta-node";
 import {
+  ANSWER_COLOR,
   CANVAS_BG,
+  DARK,
+  PALETTE,
   ROLE_STYLES,
   colorFor,
   heatColor,
@@ -18,8 +27,9 @@ import {
   type NodeRole,
 } from "./color.js";
 import { text as atomText } from "./engine.js";
+import type { Frame, FrameEdge, FrameNode, Viewport } from "./frames.js";
 import { NODE_H, displayText, layout, nodeWidth } from "./layout.js";
-import { Graph, atomToGraph, type GraphNode } from "./model.js";
+import { Graph, atomToGraph, type GraphNode, type NodeKind } from "./model.js";
 import { composeAtom } from "./serialize.js";
 import { escapeAttr, escapeText } from "./svg.js";
 
@@ -488,4 +498,238 @@ export function graphPage(
     `<h1>${escapeText(title)}</h1>\n<div class="mg-frame">${svg}</div>\n` +
     "</body>\n</html>\n"
   );
+}
+
+/**
+ * One node as a trace frame states it.
+ *
+ * A `FrameNode` plus the two things only the frame builder reads: where the
+ * node's atom sits inside its own form, which is what a binding's recorded
+ * position is compared against, and what kind of graph node it is.
+ */
+export interface TraceNode extends FrameNode {
+  readonly at: readonly number[];
+  readonly kind: NodeKind;
+}
+
+/** One frontier flattened to keyed graph slots, before any pass moves it. */
+export interface TraceFrame extends Frame {
+  readonly nodes: readonly TraceNode[];
+}
+
+/** How one frontier is measured, named, and marked. */
+export interface TraceFrameOptions {
+  /** Whether the heads in focus have settled, so they are drawn as the answer. */
+  readonly answer: boolean;
+  /** Whether the heads in focus are the call that is reducing. */
+  readonly active: boolean;
+  /**
+   * A width per path key to lay the frame out with instead of the node's own
+   * measured width, so a frame whose neighbour differs only in a leaf's text
+   * places every node where that neighbour will place it.
+   */
+  readonly reserved?: ReadonlyMap<string, number> | null;
+  /**
+   * The heads this frame is ABOUT, as `[offset, count]`, and only those are
+   * drawn as active or as the answer. A frame that holds a whole program holds
+   * calls that are not reducing, and labelling all of them "answer" said three
+   * unrelated calls had just answered. Omitting it means every head is the
+   * call, which is what a bare term is.
+   */
+  readonly focus?: readonly [number, number] | null;
+  /**
+   * A name per head instead of a number by position, so a call that finishes
+   * and leaves the program does not rename the calls after it.
+   */
+  readonly slots?: readonly string[] | null;
+  /**
+   * A size per head. A form is laid out AT its size rather than laid out full
+   * size and shrunk, because shrinking a layout shrinks the gaps in it too: at
+   * 0.45 two labels sat six pixels apart and read as one word. The nodes get
+   * smaller and the spacing between them does not.
+   */
+  readonly scales?: ReadonlyMap<string, number> | null;
+  /** Every name the program writes an equation for, drawn as a function. */
+  readonly functions?: Iterable<string>;
+}
+
+/** An Atom states its own `kind`; a list of them does not. */
+function isAtom(value: unknown): value is Atom {
+  return typeof (value as { kind?: unknown } | null | undefined)?.kind === "string";
+}
+
+/**
+ * The camera that frames the whole drawing, in the stage's own coordinates.
+ *
+ * Measured at each node's OWN width rather than at the width it is drawn with,
+ * which is what the Python this came from does.
+ */
+function fitViewport(graph: Graph): Viewport {
+  if (graph.nodes.size === 0) return { scale: 1, panX: 400, panY: 220 };
+  let minimumX = Infinity;
+  let maximumX = -Infinity;
+  let minimumY = Infinity;
+  let maximumY = -Infinity;
+  for (const node of graph.nodes.values()) {
+    const half = nodeWidth(node) / 2;
+    minimumX = Math.min(minimumX, node.x - half);
+    maximumX = Math.max(maximumX, node.x + half);
+    minimumY = Math.min(minimumY, node.y - NODE_H / 2);
+    maximumY = Math.max(maximumY, node.y + NODE_H / 2);
+  }
+  const scale = Math.min(
+    1.5,
+    704 / (maximumX - minimumX),
+    344 / (maximumY - minimumY),
+  );
+  return {
+    scale,
+    panX: (800 - (minimumX + maximumX) * scale) / 2,
+    panY: (440 - (minimumY + maximumY) * scale) / 2,
+  };
+}
+
+/**
+ * Flatten one reduction frontier to keyed graph slots.
+ *
+ * Every node states the top-level form it belongs to, so no pass downstream may
+ * pair a node of one form with a node of another however alike they look, and
+ * states its parent rather than leaving it to be read off the key: a key is an
+ * identity that survives a rewrite, so it stops describing where the node sits
+ * the moment a subtree is lifted out of another.
+ */
+export function traceFrame(
+  frontier: Atom | Iterable<Atom>,
+  options: TraceFrameOptions,
+): TraceFrame {
+  const atoms = isAtom(frontier) ? [frontier] : [...frontier];
+  for (const atom of atoms) {
+    if (!isAtom(atom)) throw new TypeError("trace frontier must contain metta Atoms");
+  }
+  if (atoms.length === 0) {
+    // A program whose every call has come off the line. There is nothing left to
+    // draw above the belt, and saying so is the point of the frame.
+    return { nodes: [], edges: [], viewport: { scale: 1, panX: 0, panY: 0 } };
+  }
+  const graph = atomToGraph(atoms);
+  const keys = graph.pathKeys(options.slots ?? undefined);
+  const keyOf = (id: string): string => keys.get(id) as string;
+  const headOf = new Map<string, string>();
+  for (const head of graph.heads()) {
+    // Depth as DATA: a term is as deep as the program makes it.
+    const pending = [head.id];
+    while (pending.length > 0) {
+      const nodeId = pending.pop() as string;
+      headOf.set(nodeId, head.id);
+      pending.push(...graph.childrenOf(nodeId));
+    }
+  }
+  const scales = options.scales ?? null;
+  const scaleOf = new Map<string, number>();
+  for (const [nodeId, head] of headOf) {
+    scaleOf.set(
+      nodeId,
+      scales === null ? 1 : (scales.get(keyOf(head).split("~")[0] as string) ?? 1),
+    );
+  }
+  const reserved = options.reserved ?? null;
+  const widths = new Map<string, number>();
+  for (const node of graph.nodes.values()) {
+    const own = nodeWidth(node);
+    widths.set(
+      node.id,
+      (scaleOf.get(node.id) as number) *
+        (reserved === null ? own : (reserved.get(keyOf(node.id)) ?? own)),
+    );
+  }
+  if (reserved !== null || scales !== null) {
+    // `layout` spends a width only on a leaf, and `scaleOf` is where a width
+    // that is not the node's own already enters it, so the reserved slot rides
+    // the same hook the size directive does.
+    layout(graph, { scaleOf: (node) => (widths.get(node.id) as number) / nodeWidth(node) });
+  }
+  let heads = graph.heads();
+  const focus = options.focus ?? null;
+  if (focus !== null) {
+    const [offset, count] = focus;
+    if (offset < 0 || offset > heads.length || count < 0 || count > heads.length - offset) {
+      throw new RangeError(
+        `focus (${offset}, ${count}) does not name heads of a ${heads.length}-head frontier`,
+      );
+    }
+    heads = heads.slice(offset, offset + count);
+  }
+  const marked = new Set(heads.map((head) => head.id));
+  const answerHeads = options.answer ? marked : new Set<string>();
+  const activeHeads = options.active ? marked : new Set<string>();
+  const parents = new Map<string, string>();
+  for (const parent of graph.nodes.values()) {
+    for (const childId of graph.childrenOf(parent.id)) parents.set(childId, keyOf(parent.id));
+  }
+  const named = new Set(options.functions ?? []);
+  const nodes: TraceNode[] = [];
+  for (const node of graph.nodes.values()) {
+    let color = colorFor(node);
+    let role = nodeRole(node);
+    // A name the program writes equations for is a function, which is a thing it
+    // can DO rather than a thing it holds. Only a plain symbol is reclassified:
+    // an operator or a control form is already drawn as what it is, and the
+    // engine's own names do not become functions because a program happens to
+    // define one.
+    if (role === "symbol" && named.has(node.name)) {
+      role = "function";
+      color = PALETTE.function;
+    }
+    const style = ROLE_STYLES[role as NodeRole] ?? ROLE_STYLES.symbol;
+    const isAnswer = answerHeads.has(node.id);
+    const cell = keyOf(headOf.get(node.id) as string).split(".")[0] as string;
+    nodes.push({
+      key: keyOf(node.id),
+      // Which top-level form this node belongs to. Two forms of a program are
+      // independent, so nothing downstream may pair a node of one with a node of
+      // another, whatever they look like.
+      slot: cell.split("~")[0] as string,
+      // Which HEAD it belongs to, which is finer: one hyperpose call fans into
+      // several heads that share its slot, and they are placed separately
+      // because they are separate things on screen. For everything else this is
+      // the slot.
+      cell,
+      parent: parents.get(node.id) ?? null,
+      at: [...node.at],
+      scale: scaleOf.get(node.id) as number,
+      leaf: graph.childrenOf(node.id).length === 0,
+      x: node.x,
+      y: node.y,
+      name: node.name,
+      kind: node.kind,
+      role,
+      width: widths.get(node.id) as number,
+      text: displayText(node),
+      fill: isAnswer ? ANSWER_COLOR : color.fill,
+      textColor: isAnswer ? DARK : color.text,
+      border: isAnswer ? ANSWER_COLOR : style.border,
+      borderOpacity: style.borderOpacity,
+      hollow: role === "variable",
+      active: activeHeads.has(node.id),
+      control: role === "control" || role === "parallel" || role === "async",
+      label: isAnswer ? "answer" : "",
+    });
+  }
+  const edges: FrameEdge[] = [];
+  for (const parent of graph.nodes.values()) {
+    const parentKey = keyOf(parent.id);
+    const parentColor = colorFor(parent).fill;
+    for (const childId of graph.childrenOf(parent.id)) {
+      const child = graph.nodes.get(childId) as GraphNode;
+      const childKey = keyOf(child.id);
+      edges.push({
+        key: `${parentKey}>${childKey}`,
+        a: parentKey,
+        b: childKey,
+        colorA: parentColor,
+        colorB: colorFor(child).fill,
+      });
+    }
+  }
+  return { nodes, edges, viewport: fitViewport(graph) };
 }

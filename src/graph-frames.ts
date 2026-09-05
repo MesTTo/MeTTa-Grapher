@@ -1,0 +1,1171 @@
+/**
+ * Purpose: build a whole run's graph frames from what its reduction meant --
+ *   the nodes, the boxes, the belt, the camera, the identities two frames are
+ *   paired under, and where each bound value travels.
+ * Assumes: `semanticFrames` are the frames `reduction` inferred, in order, and
+ *   each states the slots of its own heads.
+ * Guarantees: `reductionGraphFrames` answers frames it built itself and writes
+ *   into nothing it was given, so the same run may be drawn twice. Every pass
+ *   below it takes frames from that build and writes into them.
+ * Fails when: an edge names a node its own frame does not draw, which is
+ *   refused rather than left dangling. A key holding a `>` is read correctly,
+ *   where the Python read it as a composed pair and lost the edge; see `treeOf`.
+ * Decides: `FOCUS_BELOW`, the size at which framing the whole drawing stops
+ *   being worth doing, and `ROW_HALF`, the half-height a form is measured by.
+ * [measured: 0 values differ between reading an edge's own ends and splitting its
+ *   key, over 30 corpus programs and the 10 captured runs;
+ *   command=ai-tmp/port/graphframes_treefix_corpus.py and ai-tmp/port/graphframes_treefix_all.py;
+ *   fixture=PeTTa examples, test/fixtures/graph-frames-cases.json; commit=WORKTREE]
+ * [source: pettagrapher/anim.py `reduction_graph_frames`, `_reserved_widths`,
+ *   `_tree`, `_at_position`, `_carry_values`, `_rekey`, `_function_names`,
+ *   `_state_values`, `binding_groups`, `_propagation_trails`, `_anchored`,
+ *   `_within`, `_kept`, `_acting`, `_fitted_cameras` and `_target_fills`, the
+ *   Python this was ported from; commit=WORKTREE]
+ * [tested: build/test/graph-frames.test.js; commit=WORKTREE]
+ */
+
+import { Expression, type Atom } from "metta-node";
+import { descendants, numbering, pair, transplant, type Tree } from "./align.js";
+import { canonicalAtom } from "./canonical.js";
+import { text } from "./engine.js";
+import { CAMERA_RELEASE, MAX_ZOOM, STAGE_WIDTH, released } from "./field.js";
+import type { Frame, FrameEdge, Region, Viewport } from "./frames.js";
+import { traceFrame, type TraceFrame, type TraceNode } from "./graph.js";
+import type { ReductionFrame } from "./reduce-model.js";
+import { cellsOf } from "./regions.js";
+import { cellOf, extentOf, firingSlots, frameScales, stage } from "./stage.js";
+import {
+  geometryRecords,
+  substitutionRecords,
+  type BindingRecord,
+  type RouteRecord,
+  type SubstitutionMotion,
+  type TrailHop,
+} from "./substitution.js";
+import { TRAY_MARGIN, magnifiedTray, trayView, type Tray, type TrayItem } from "./tray.js";
+
+/** Every readonly modifier dropped, one level deep. */
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+
+/** One node while the passes below are still writing into it. */
+type WorkNode = Mutable<TraceNode>;
+
+/** One belt item while the passes below are still writing into it. */
+type WorkTrayItem = Mutable<TrayItem>;
+
+/** One belt while the passes below are still writing into it. */
+type WorkTray = Mutable<Omit<Tray, "items">> & { items: WorkTrayItem[] };
+
+/**
+ * One frame while the passes below are still writing into it.
+ *
+ * Every one of these is built here, by `traceFrame`, so a pass that writes into
+ * one is writing into this module's own workings and never into a caller's
+ * data. `reductionGraphFrames` is what promises that; the passes themselves
+ * mutate, exactly as the Python they were ported from does, because half of
+ * them exist to correct a position another pass decided.
+ */
+interface WorkFrame {
+  nodes: WorkNode[];
+  edges: Mutable<FrameEdge>[];
+  viewport: Viewport;
+  stage?: { width: number; height: number };
+  regions?: readonly Region[];
+  tray?: WorkTray;
+  substitutions?: RouteRecord[];
+  substitutionSources?: RouteRecord[];
+  emerges?: Record<string, string>;
+}
+
+/**
+ * One width per key for each run of frames that share a shape.
+ *
+ * A frame that differs from its neighbour only in a leaf's TEXT must not move
+ * anything: the slot a value lands in is the size of that value before it
+ * arrives, so the binding materializes in place instead of the graph settling
+ * around it. Widths come from a fixed-width formula with a 24 pixel floor, so
+ * `(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))` packs each `$a` two
+ * pixels wider than the 3 that replaces it, and every node in the equation
+ * drifted left as the binding landed [measured 2026-08-31, in the Python: 14 of
+ * 14 nodes moved, the furthest by 8 pixels].
+ *
+ * A run is consecutive frames carrying the same keys, which is exactly when one
+ * frame's nodes are the next frame's nodes; a frame whose shape differs from
+ * both neighbours reserves nothing and is laid out as it measures.
+ *
+ * The width reserved is the width BEFORE the form's own scale, because
+ * `traceFrame` multiplies a reserved width by that scale again. Reserving the
+ * drawn width applied it twice: at 0.62 a `descendants-of` box came out 42.3
+ * wide instead of 68.2 while its label was still drawn at font-size 12 x 0.62
+ * and measured 62.5, so the text hung ten pixels past each end of its own box
+ * [measured 2026-09-01, in the Python: 8 of 1167 adjacent same-row pairs
+ * overlapped].
+ */
+export function reservedWidths(
+  frames: readonly Frame[],
+): (ReadonlyMap<string, number> | null)[] {
+  const runs: [Set<string>, number[]][] = [];
+  frames.forEach((frame, index) => {
+    const keys = new Set(frame.nodes.map((node) => node.key));
+    const last = runs[runs.length - 1];
+    if (last !== undefined && sameKeys(last[0], keys)) last[1].push(index);
+    else runs.push([keys, [index]]);
+  });
+  const reservations: (ReadonlyMap<string, number> | null)[] = frames.map(() => null);
+  for (const [, indexes] of runs) {
+    if (indexes.length < 2) continue;
+    const reserved = new Map<string, number>();
+    for (const index of indexes) {
+      for (const node of (frames[index] as Frame).nodes) {
+        const unscaled = node.width / Math.max(1e-9, node.scale ?? 1);
+        reserved.set(node.key, Math.max(reserved.get(node.key) ?? 0, unscaled));
+      }
+    }
+    for (const index of indexes) reservations[index] = reserved;
+  }
+  return reservations;
+}
+
+function sameKeys(left: ReadonlySet<string>, right: ReadonlySet<string>): boolean {
+  if (left.size !== right.size) return false;
+  for (const key of left) if (!right.has(key)) return false;
+  return true;
+}
+
+/**
+ * One frame read as a tree of keys.
+ *
+ * Child ORDER is the edge order, which is the order the graph connected them, so
+ * a subtree compares against another one argument by argument.
+ *
+ * Each edge's two ENDS are read off the edge. The Python this came from split
+ * `edge.key` at its first `>` instead, and a key can hold one: a stored form's
+ * slot is named for the form, so `(= (fact $a) (if (> $a 0) ...))` puts a `>`
+ * inside every key of that form and neither half of the split then names a node.
+ * The edge is dropped and every node of the form is read as a root -- 4,097 edges
+ * over eight of thirty sampled corpus programs. It changes nothing, because a
+ * stored form is the same in every frame that draws it and pairing its nodes one
+ * at a time reaches the same assignment as pairing the tree whole: the drawing is
+ * identical either way over those thirty programs and over all ten captured runs
+ * [measured 2026-09-05, ai-tmp/port/graphframes_treefix_corpus.py and graphframes_treefix_all.py:
+ * 0 of the values differ]. Read off the edge regardless, because the frame states
+ * both ends and a composed key is an identity rather than a pair.
+ */
+export function treeOf(frame: Frame): Tree {
+  const marks = new Map<string, readonly [string, string]>();
+  for (const node of frame.nodes) marks.set(node.key, [node.text, node.role]);
+  const children = new Map<string, string[]>();
+  for (const key of marks.keys()) children.set(key, []);
+  for (const edge of frame.edges) {
+    const held = children.get(edge.a);
+    if (held !== undefined && marks.has(edge.b)) held.push(edge.b);
+  }
+  const claimed = new Set<string>();
+  for (const group of children.values()) for (const child of group) claimed.add(child);
+  const roots = frame.nodes
+    .filter((node) => !claimed.has(node.key))
+    .map((node) => node.key);
+  return { marks, children, roots };
+}
+
+/** The key of the node standing at one position of one cell, or null. */
+export function atPosition(
+  frame: TraceFrame,
+  cell: string,
+  path: readonly number[],
+): string | null {
+  const wanted = path.join(",");
+  for (const node of frame.nodes) {
+    if (cellOf(node) === cell && node.at.join(",") === wanted) return node.key;
+  }
+  return null;
+}
+
+/**
+ * Carry the values a rewrite HELD across the step that moved them.
+ *
+ * An equation firing replaces a term with a body of a different shape, so
+ * nothing in `pair`'s three cases applies to it and every node of the body
+ * arrives as new. That is wrong about the values: `(f3 + 1)` matching
+ * `(= (f3 $f $n) (if (== $n 0) finish (f4 $f $n)))` writes the SAME `+` into the
+ * body, and drawing it as a new node says a `+` appeared out of the rewrite
+ * while the one that was there was thrown away.
+ *
+ * The move is not guessed from the two pictures. `Match.carried` reads it off
+ * the equation's own body: the value bound from one position is written at these
+ * positions, so the node at the first is the node at the second.
+ *
+ * Only a node the pairing left with NO predecessor is claimed, so this adds what
+ * `pair` could not find and never overrides what it did.
+ */
+function carryValues(
+  beforeFrame: TraceFrame,
+  afterFrame: TraceFrame,
+  before: Tree,
+  after: Tree,
+  semantic: ReductionFrame,
+  found: Map<string, string>,
+  emerged: Map<string, string>,
+): void {
+  const cells = cellsOf(semantic);
+  // A move names a head of the CALLS, and the calls are the focus of the frame
+  // rather than the whole of it: a program frame holds its stored equations
+  // first, so counting from zero landed on an atomspace form. `bindingGroups`
+  // reads a match's own head the same way.
+  const offset = semantic.focus === null ? 0 : semantic.focus[0];
+  for (const [head, origin, landing] of semantic.moves) {
+    const cell = cells[offset + head];
+    if (cell === undefined) continue;
+    const beforeKey = atPosition(beforeFrame, cell, origin);
+    const afterKey = atPosition(afterFrame, cell, landing);
+    if (beforeKey === null || afterKey === null || found.has(afterKey)) continue;
+    // The pairing already gave this node a successor. A value written twice
+    // keeps the first place it landed rather than being claimed by two nodes at
+    // once, which would make one node the predecessor of two and morph it into
+    // both.
+    let claimed = false;
+    for (const value of found.values()) {
+      if (value === beforeKey) {
+        claimed = true;
+        break;
+      }
+    }
+    if (claimed) continue;
+    transplant(before, after, beforeKey, afterKey, found);
+    for (const key of descendants(after, afterKey)) emerged.delete(key);
+  }
+}
+
+/**
+ * Give every frame the keys of the frame before it, where a node survives.
+ *
+ * A key started as a node's PATH, so a step that lifts a subtree renamed every
+ * node inside it: `(if True (* 3 ...) 1)` -> `(* 3 ...)` moved the branch from
+ * h0.1 to h0, and the player, which pairs frames by key, then morphed `if` into
+ * `*`, `True` into `3` and `*` into `fact`. The middle of that transition drew
+ * `True` hanging off `*` and the 3 adrift, because the pairs were between nodes
+ * with nothing to do with each other.
+ *
+ * Each frame is therefore aligned to the one before it and keeps ITS keys for
+ * the nodes that survived, so a lifted subtree stays one subtree and the
+ * discarded `if`, `True` and `1` leave together. A node with no predecessor
+ * takes a key that is free, and every node states its parent, so nothing
+ * downstream has to read a hierarchy out of the spelling.
+ */
+export function rekey(
+  frames: readonly TraceFrame[],
+  semanticFrames: readonly ReductionFrame[] = [],
+): void {
+  const working = frames as unknown as WorkFrame[];
+  if (working.length === 0) return;
+  // Which CELL each node belongs to, carried by key so it survives the renaming
+  // this function does. The cell rather than the program slot: a call and the
+  // equation drawn beside it share a slot and are two separate things in two
+  // separate boxes, so pairing across them let the equation's body claim the
+  // instance's keys and fly 21 nodes two thousand units out of the rule box into
+  // the call's, dragging every edge between them across the picture
+  // [reported 2026-09-03, ch05/06-specializecyclic.metta].
+  let previousSlots = cellsByKey(working[0] as WorkFrame);
+  let previous = treeOf(working[0] as WorkFrame);
+  const emergences: Map<string, string>[] = [];
+  let minted = 0;
+  for (let index = 1; index < working.length; index += 1) {
+    const frame = working[index] as WorkFrame;
+    const current = treeOf(frame);
+    // Numbered once for this pair of frames. Every root is tried against every
+    // root, so building it inside that search paid for the whole tree once per
+    // pair of roots.
+    const numbers = numbering(previous, current);
+    const currentSlots = cellsByKey(frame);
+    const found = new Map<string, string>();
+    const emerged = new Map<string, string>();
+    // A root is spent once something has claimed it, by a match or by the
+    // replacement fallback below. Without this, a frontier of several heads with
+    // nothing in common let every new head claim the FIRST old one, so one tree
+    // was collapsed into repeatedly and the rest were left with nowhere to go.
+    const consumed = new Set<string>();
+    for (const root of current.roots) {
+      // Each candidate root is tried on its OWN maps and only a match is kept.
+      // Sharing them let a candidate that did not align still record its whole
+      // tree as merging into this root, and a later candidate that did align
+      // then left those claims standing over nodes that had in fact survived.
+      let replacement: [string, Map<string, string>, Map<string, string>] | null = null;
+      for (const beforeRoot of previous.roots) {
+        if (consumed.has(beforeRoot)) continue;
+        // Two cells are independent. Pairing across them made a call's answer
+        // `42` claim the key of the unrelated atom `(the-answer 42)`, so the
+        // answer flew out of that atom and the atom faded in beside it as
+        // something new.
+        if (previousSlots.get(beforeRoot) !== currentSlots.get(root)) continue;
+        const attemptFound = new Map<string, string>();
+        const attemptEmerged = new Map<string, string>();
+        pair(previous, current, beforeRoot, root, attemptFound, attemptEmerged, numbers);
+        if (attemptFound.has(root)) {
+          absorb(found, attemptFound);
+          absorb(emerged, attemptEmerged);
+          consumed.add(beforeRoot);
+          replacement = null;
+          break;
+        }
+        if (replacement === null) replacement = [beforeRoot, attemptFound, attemptEmerged];
+      }
+      if (replacement !== null) {
+        // Nothing aligned, so this is one tree replaced by another. The first
+        // candidate's reading is kept.
+        consumed.add(replacement[0]);
+        absorb(found, replacement[1]);
+        absorb(emerged, replacement[2]);
+      }
+    }
+    const semantic = semanticFrames[index];
+    if (semantic !== undefined && semantic.moves.length > 0) {
+      carryValues(
+        working[index - 1] as unknown as TraceFrame,
+        frame as unknown as TraceFrame,
+        previous,
+        current,
+        semantic,
+        found,
+        emerged,
+      );
+    }
+    // Every key the frame before used is spoken for, not just the ones a node was
+    // matched through. A key that meant `fact` a moment ago must not be handed to
+    // a `*` that has just entered, or the player pairs the two and morphs one
+    // into the other.
+    const taken = new Set<string>(previous.marks.keys());
+    for (const value of found.values()) taken.add(value);
+    const assigned = new Map<string, string>();
+    for (const node of frame.nodes) {
+      const already = found.get(node.key);
+      if (already !== undefined) {
+        assigned.set(node.key, already);
+        continue;
+      }
+      let fresh = node.key;
+      while (taken.has(fresh)) {
+        minted += 1;
+        fresh = `new${minted}`;
+      }
+      taken.add(fresh);
+      assigned.set(node.key, fresh);
+    }
+    for (const node of frame.nodes) {
+      node.parent = node.parent == null ? null : (assigned.get(node.parent) ?? null);
+      node.key = assigned.get(node.key) as string;
+    }
+    for (const edge of frame.edges) {
+      // BOTH endpoints, not just the composed key. The renderer looks a placement
+      // up by `a` and `b` and drops the edge when either misses, so rewriting the
+      // key alone unhooked every edge whose endpoint had been renamed and left
+      // the nodes floating unattached.
+      const a = assigned.get(edge.a);
+      const b = assigned.get(edge.b);
+      if (a === undefined || b === undefined) {
+        throw new Error(`edge ${edge.key} names a node its own frame does not draw`);
+      }
+      edge.a = a;
+      edge.b = b;
+      edge.key = `${a}>${b}`;
+    }
+    const emerging = new Map<string, string>();
+    for (const [key, value] of emerged) {
+      const renamed = assigned.get(key);
+      if (renamed === undefined) {
+        throw new Error(`${key} emerged from ${value} but is not a node of its frame`);
+      }
+      emerging.set(renamed, value);
+    }
+    emergences.push(emerging);
+    previous = treeOf(frame);
+    previousSlots = cellsByKey(frame);
+  }
+  // One map per TRANSITION, held by the frame it leaves: aligning frame i+1
+  // against frame i is what discovers which of frame i's nodes are going. Keyed
+  // by the ARRIVING node and valued by the node it is produced from, both read
+  // while standing on the frame being left, which is the only frame that still
+  // holds the departing node's position.
+  emergences.forEach((emerging, index) => {
+    (working[index] as WorkFrame).emerges = Object.fromEntries(emerging);
+  });
+  (working[working.length - 1] as WorkFrame).emerges = {};
+}
+
+function cellsByKey(frame: WorkFrame): Map<string, string> {
+  const cells = new Map<string, string>();
+  for (const node of frame.nodes) cells.set(node.key, cellOf(node));
+  return cells;
+}
+
+function absorb(into: Map<string, string>, from: ReadonlyMap<string, string>): void {
+  for (const [key, value] of from) into.set(key, value);
+}
+
+/**
+ * Every name the program writes an EQUATION for.
+ *
+ * A function is a thing the program can DO, and that is what an equation says. A
+ * type declaration is not one: `(: Atom Type)` says what `Atom` is, not that it
+ * reduces, so a program that declares its types does not turn every type into a
+ * function.
+ *
+ * Read from what is on screen rather than asked of the engine, and that is a
+ * decision rather than an oversight. `is-function` is a TYPE predicate --
+ * `(is-function (-> Number Number))` is True and `(is-function fact)` is False --
+ * so it does not answer this. `(origin-of fact)` does, but only in a space that
+ * has `lib_reflect` in it, and importing a library into the space being drawn
+ * puts the library's own atoms on the canvas beside the program's. The equations
+ * are drawn, so reading them costs nothing and claims nothing the drawing does
+ * not already show.
+ */
+export function functionNames(semanticFrames: readonly ReductionFrame[]): Set<string> {
+  const names = new Set<string>();
+  for (const semantic of semanticFrames) {
+    for (const atom of semantic.frontier) {
+      if (!(atom instanceof Expression)) continue;
+      const items = atom.items;
+      if (items.length < 2 || text(items[0] as Atom) !== "=") continue;
+      let head = items[1] as Atom;
+      if (head instanceof Expression && head.items.length > 0) head = head.items[0] as Atom;
+      if (!(head instanceof Expression)) names.add(text(head));
+    }
+  }
+  return names;
+}
+
+/**
+ * What a state cell is made with, named with, and written with. A cell is a
+ * VALUE in this engine and `bind!` is what gives one a name, so a drawing that
+ * wants to say what a name holds has to read all three.
+ */
+const MAKES_STATE = "new-state";
+const NAMES_STATE = "bind!";
+const WRITES_STATE = "change-state!";
+
+/** `(bind! NAME (new-state VALUE))`, as the name and the value. */
+function bindsState(atom: Atom): readonly [string, string] | null {
+  if (!(atom instanceof Expression) || atom.items.length !== 3) return null;
+  const head = atom.items[0] as Atom;
+  const name = atom.items[1] as Atom;
+  const made = atom.items[2] as Atom;
+  if (text(head) !== NAMES_STATE || name instanceof Expression) return null;
+  if (
+    !(made instanceof Expression) ||
+    made.items.length !== 2 ||
+    text(made.items[0] as Atom) !== MAKES_STATE
+  ) {
+    return null;
+  }
+  return [text(name), text(made.items[1] as Atom)];
+}
+
+/** `(change-state! NAME VALUE)`, as the name and the value. */
+function writesState(atom: Atom): readonly [string, string] | null {
+  if (!(atom instanceof Expression) || atom.items.length !== 3) return null;
+  const head = atom.items[0] as Atom;
+  const name = atom.items[1] as Atom;
+  if (text(head) !== WRITES_STATE || name instanceof Expression) return null;
+  return [text(name), text(atom.items[2] as Atom)];
+}
+
+/**
+ * Per frame, what each named state cell holds.
+ *
+ * A state cell is the one thing on screen whose value is not written on it:
+ * `state` is drawn as the word `state` whatever it holds, and the only way to
+ * know is to have watched the writes go by. So they are watched.
+ *
+ * Read from the RUN and not asked of the engine. Asking would answer what the
+ * cell holds now, at the end, and put that on every frame including the ones
+ * before it was written; the frames say when each write happened, which is the
+ * thing worth showing. A cell whose write is not on screen gets no value rather
+ * than a guessed one.
+ */
+export function stateValues(
+  semanticFrames: readonly ReductionFrame[],
+): Map<string, string>[] {
+  const values = new Map<string, string>();
+  const perFrame: Map<string, string>[] = [];
+  semanticFrames.forEach((semanticFrame, index) => {
+    const forms = semanticFrame.frontier;
+    // A name for a cell, which is what makes it findable at all.
+    for (const atom of forms) {
+      const named = bindsState(atom);
+      if (named !== null && !values.has(named[0])) values.set(named[0], named[1]);
+    }
+    perFrame.push(new Map(values));
+    // A write counts once it is GONE, because that is the frame in which the
+    // engine answered it and the cell holds what it wrote.
+    const following = new Set<string>();
+    const next = semanticFrames[index + 1];
+    if (next !== undefined) for (const atom of next.frontier) following.add(text(atom));
+    for (const atom of forms) {
+      const written = writesState(atom);
+      if (written !== null && !following.has(text(atom))) values.set(written[0], written[1]);
+    }
+  });
+  return perFrame;
+}
+
+/**
+ * One match's bindings, and the two cells they move between.
+ *
+ * One group per match that bound something, naming the cell holding the call the
+ * values came out of and the cell holding the equation instance they go into.
+ * Both ends are named per match rather than once for the frame: `(coin)` matches
+ * `(= (coin) Heads)` and `(= (coin) Tails)` at the same time, and a context
+ * belongs to one of them.
+ */
+export interface BindingGroup {
+  readonly from: string;
+  readonly into: string;
+  readonly bindings: readonly BindingRecord[];
+  /**
+   * What this rewrite leaves standing in the term it produces. Not geometry: it
+   * is the reason a binding two frames later is the SAME value carried on rather
+   * than a value that happens to be spelled the same.
+   */
+  readonly carried: readonly BindingRecord[];
+}
+
+/**
+ * What each match on this frame bound, and the two cells it moves between.
+ *
+ * The instances are the last cells inside the focus, in `matches` order, which
+ * is the order `framesInProgram` names them in.
+ */
+export function bindingGroups(semantic: ReductionFrame): BindingGroup[] {
+  if (semantic.matches.length === 0) return [];
+  const cells = cellsOf(semantic);
+  const [offset, count] = semantic.focus ?? [0, cells.length];
+  const first = offset + count - semantic.matches.length;
+  // Named rather than indexed, so a match that points outside its own frame is a
+  // hard error rather than a group whose two ends are `undefined` and whose
+  // values are then routed nowhere.
+  const named = (at: number): string => {
+    const cell = cells[at];
+    if (cell === undefined) {
+      throw new RangeError(`a match names head ${at}, and this frame has ${cells.length}`);
+    }
+    return cell;
+  };
+  const groups: BindingGroup[] = [];
+  semantic.matches.forEach((match, position) => {
+    if (match.bindings.length === 0) return;
+    groups.push({
+      from: named(offset + match.call),
+      into: named(first + position),
+      bindings: substitutionRecords(match.bindings),
+      carried: substitutionRecords(match.carried),
+    });
+  });
+  return groups;
+}
+
+/**
+ * Link a value the last rewrite CARRIED ON to the binding that takes it.
+ *
+ * A binding is not always the first thing that happened to its value. An
+ * equation's body can leave a value standing inside the next call --
+ * `(= (f3 $f $n) (if (== $n 0) finish (f4 $f $n)))` puts `$f`'s value in the
+ * `f4` call before that call is matched at all -- and the step after binds it
+ * from there. Drawn as two unrelated transfers that reads as the value appearing
+ * twice; drawn as a hop and then another hop, it reads as the propagation it is.
+ *
+ * Two separate claims have to hold, and the link is only drawn when both do. The
+ * earlier rewrite must have CARRIED the value on, which is read off the
+ * equation's own body rather than searched for. And the node the later binding
+ * leaves must be the node the earlier one left, which is the key the frames were
+ * reconciled under. Together those say the value reached here by being carried:
+ * a node inside a redex survives the rewrite only by being written into the body,
+ * and one that did not survive gets a new key and no hop.
+ *
+ * The node's POSITION is deliberately not the link. Between the two rewrites the
+ * term reduces around the value -- the `if` above collapses to its branch -- so
+ * `$f` moves from `[3,1]` of the body to `[1]` of the whole term while remaining
+ * the same value, put there by the same rewrite. Keying on the path found two of
+ * these in the whole corpus; keying on the identity the animation already
+ * maintains finds them where they are [measured 2026-09-03, in the Python].
+ *
+ * One hop back, not the whole history. A value threaded through a fold
+ * propagates at every step, and a frame carrying thirty ghosts says less than a
+ * frame carrying one. Each frame shows the hop it just made, so following the
+ * animation still follows the whole chain.
+ */
+export function propagationTrails(
+  semanticFrames: readonly ReductionFrame[],
+  frames: readonly Frame[],
+): void {
+  if (semanticFrames.length !== frames.length) {
+    throw new RangeError(
+      `propagationTrails was given ${frames.length} frames and ` +
+        `${semanticFrames.length} of what they mean`,
+    );
+  }
+  const working = frames as unknown as WorkFrame[];
+  let carriedOn = new Map<string, TrailHop>();
+  working.forEach((frame, index) => {
+    const semantic = semanticFrames[index] as ReductionFrame;
+    const drawn = new Set(frame.nodes.map((node) => node.key));
+    // A node the frame stopped drawing ends its chain. Keeping the entry would
+    // let a key minted again later inherit a hop from a node that is not the one
+    // it names.
+    carriedOn = new Map([...carriedOn].filter(([key]) => drawn.has(key)));
+    const transfers: RouteRecord[] = [];
+    frame.substitutions = (frame.substitutions ?? []).map((record) => {
+      if ((record.phase ?? "transfer") !== "transfer") return record;
+      const hop = carriedOn.get(record.sourceKey);
+      const made =
+        hop !== undefined && hop.value === record.value ? { ...record, trail: [hop] } : record;
+      transfers.push(made);
+      return made;
+    });
+    if (transfers.length === 0) return;
+    // What this frame's rewrites carry on, held at the ORIGIN of the same match:
+    // the ghost is drawn where the value was picked up, which is the place it
+    // will have left by the time the next hop is drawn.
+    // Keyed by cell and THEN by variable rather than by the two spelled into one
+    // string. A cell is named for the form it holds, so it can hold anything a
+    // program can write, and no separator is safe against that.
+    const origins = new Map<string, Map<string, RouteRecord>>();
+    for (const record of transfers) {
+      const held = origins.get(record.cell);
+      if (held === undefined) origins.set(record.cell, new Map([[record.variable, record]]));
+      else held.set(record.variable, record);
+    }
+    const next = new Map(carriedOn);
+    for (const group of bindingGroups(semantic)) {
+      for (const entry of group.carried) {
+        const record = origins.get(group.from)?.get(entry.variable);
+        if (record === undefined || record.sourceKey === "") continue;
+        next.set(record.sourceKey, {
+          x: record.originX,
+          y: record.originY,
+          value: record.value,
+          role: record.role,
+          width: record.originWidth,
+          scale: record.scale,
+        });
+      }
+    }
+    carriedOn = next;
+  });
+}
+
+/** Half the height a node occupies, for measuring what a form covers. */
+const ROW_HALF = 11;
+
+/** Python's `statistics.median`: the middle, or the mean of the two middles. */
+function median(values: readonly number[]): number {
+  const sorted = [...values].sort((left, right) => left - right);
+  const middle = Math.floor(sorted.length / 2);
+  if (sorted.length % 2 === 1) return sorted[middle] as number;
+  return ((sorted[middle - 1] as number) + (sorted[middle] as number)) / 2;
+}
+
+/**
+ * `wanted` on one axis, kept between the two edges of the box.
+ *
+ * The offset is subtracted, so it may not exceed `near - low` without pushing the
+ * near edge out of the box, nor fall below `far - high` without pushing the far
+ * edge out.
+ *
+ * A form WIDER than its box has those two the wrong way round: no offset keeps
+ * both edges in. It is centred on the box instead, which is the midpoint of the
+ * impossible interval, so a form that overflows its container overflows it evenly
+ * rather than being jammed against one edge.
+ */
+function kept(wanted: number, near: number, far: number, low: number, high: number): number {
+  const lowest = far - high;
+  const highest = near - low;
+  if (lowest > highest) return (lowest + highest) / 2;
+  return Math.min(Math.max(wanted, lowest), highest);
+}
+
+/**
+ * As much of `wanted` as leaves this form inside the box holding it.
+ *
+ * A form with no box to be held in is left where the layout put it, which is an
+ * offset of NOTHING. Answering `wanted` there is what took a form off the stage:
+ * the offset is subtracted from every node in the form, so handing back the full
+ * offset is the largest move available, not the absence of one.
+ */
+function within(
+  wanted: readonly [number, number],
+  extent: readonly number[] | undefined,
+  box: readonly number[] | undefined,
+): [number, number] {
+  if (extent === undefined || box === undefined) return [0, 0];
+  return [
+    kept(wanted[0], extent[0] as number, extent[2] as number, box[0] as number, box[2] as number),
+    kept(wanted[1], extent[1] as number, extent[3] as number, box[1] as number, box[3] as number),
+  ];
+}
+
+/**
+ * Hold a form still where the rewrite did not move it.
+ *
+ * Every frame is laid out on its own, and a tidy layout centres a node over its
+ * children, so rewriting one subtree moves its ancestors and everything under
+ * them with it. Over `ch05/04-specialize.metta`, 2,928 surviving nodes moved on
+ * the 243 transitions that change structure, a median of 55 pixels and up to 428
+ * -- and almost all of that is the whole form sliding rather than anything inside
+ * it rearranging. Each form is therefore put back where its surviving nodes were,
+ * and what still moves is what the rewrite really did move
+ * [measured 2026-09-04, in the Python].
+ *
+ * The MEDIAN offset, not the mean: a form where half the nodes were replaced
+ * should follow the half that stayed rather than being dragged halfway toward
+ * the ones that arrived.
+ *
+ * Each frame is anchored to the frame before it AFTER that one was anchored, so
+ * the whole run holds one thread rather than each step correcting against a
+ * position the drawing never showed.
+ *
+ * Bounded by the box the form is in, because holding still is a preference and
+ * staying inside your own space is not: chaining the offsets unbounded carried
+ * one form 1,528 units from where it started and took nodes outside every region
+ * from 100 to 1,665 of 59,770 [measured 2026-09-04, in the Python].
+ *
+ * The box is the one the step SAYS the form is in, which is what `stage` answers
+ * as `holders`, not the smallest box the form is seen to sit inside. A box is
+ * clipped to the room it was allocated, so a form overflowing its container sits
+ * inside no box at all, and reading the bound off geometry left 904 of 2,794
+ * forms unbounded and chained 3,467 nodes off a 3,011-wide stage, one of them to
+ * x=12,418 [measured 2026-09-05, in the Python, `13-patrick_iterate_quad.metta`].
+ */
+export function anchored(
+  frames: readonly Frame[],
+  holders: readonly ReadonlyMap<string, string>[],
+): void {
+  const working = frames as unknown as WorkFrame[];
+  if (working.length < 2) return;
+  let previous = positionsByKey(working[0] as WorkFrame);
+  for (let index = 1; index < working.length; index += 1) {
+    const frame = working[index] as WorkFrame;
+    const holder = holders[index] ?? new Map<string, string>();
+    const staying = new Map<string, [number, number][]>();
+    const extents = new Map<string, [number, number, number, number]>();
+    for (const node of frame.nodes) {
+      const cell = node.cell ?? "";
+      const was = previous.get(node.key);
+      if (was !== undefined) {
+        const move: [number, number] = [node.x - was[0], node.y - was[1]];
+        const moves = staying.get(cell);
+        if (moves === undefined) staying.set(cell, [move]);
+        else moves.push(move);
+      }
+      const half = node.width / 2;
+      const edges: [number, number, number, number] = [
+        node.x - half,
+        node.y - ROW_HALF,
+        node.x + half,
+        node.y + ROW_HALF,
+      ];
+      const box = extents.get(cell);
+      if (box === undefined) {
+        extents.set(cell, edges);
+      } else {
+        box[0] = Math.min(box[0], edges[0]);
+        box[1] = Math.min(box[1], edges[1]);
+        box[2] = Math.max(box[2], edges[2]);
+        box[3] = Math.max(box[3], edges[3]);
+      }
+    }
+    const rooms = new Map<string, [number, number, number, number]>();
+    for (const record of frame.regions ?? []) {
+      rooms.set(record.key, [
+        record.x,
+        record.y,
+        record.x + record.width,
+        record.y + record.height,
+      ]);
+    }
+    const offsets = new Map<string, [number, number]>();
+    for (const [cell, moves] of staying) {
+      const wanted: [number, number] = [
+        median(moves.map(([dx]) => dx)),
+        median(moves.map(([, dy]) => dy)),
+      ];
+      offsets.set(
+        cell,
+        within(wanted, extents.get(cell), rooms.get(holder.get(cell) ?? "")),
+      );
+    }
+    for (const node of frame.nodes) {
+      const offset = offsets.get(node.cell ?? "");
+      if (offset === undefined) continue;
+      node.x -= offset[0];
+      node.y -= offset[1];
+    }
+    previous = positionsByKey(frame);
+  }
+}
+
+function positionsByKey(frame: WorkFrame): Map<string, [number, number]> {
+  const positions = new Map<string, [number, number]>();
+  for (const node of frame.nodes) positions.set(node.key, [node.x, node.y]);
+  return positions;
+}
+
+/**
+ * Note where each newly arriving answer was standing a frame ago.
+ *
+ * An answer comes off the line: it travels from the call it came out of down into
+ * the belt. The call is the head whose SLOT the item is named for, which is why
+ * the search is by slot and not by key: a key is renamed by `rekey` and moved by
+ * `anchored`, and a slot is neither, so this reads the same call whenever it
+ * runs. It runs last, once positions are final, because an origin read before
+ * those passes names a point the drawing never shows.
+ */
+export function trayOrigins(
+  frames: readonly Frame[],
+  trays: readonly (Tray | null)[],
+): void {
+  const working = frames as unknown as WorkFrame[];
+  const belts = trays as unknown as (WorkTray | null)[];
+  belts.forEach((tray, index) => {
+    if (tray === null || index === 0) return;
+    const before = belts[index - 1];
+    const was = new Set((before ?? { items: [] }).items.map((item) => item.key));
+    for (const item of tray.items) {
+      if (was.has(item.key)) continue;
+      const wanted = item.key.split("#")[0] as string;
+      const standing = (working[index - 1] as WorkFrame).nodes.filter(
+        (node) => (node.parent ?? null) === null && (node.slot ?? "") === wanted,
+      );
+      // Exactly one, or none at all. A hyperpose fans one call into several heads
+      // that SHARE its slot -- they are told apart by cell, which carries the
+      // branch, and an answer's key carries only the slot and its lane. So when
+      // more than one head answers to this name the drawing cannot say which of
+      // them the value came out of, and an arrow from the wrong branch is a claim
+      // the run never made.
+      if (standing.length !== 1) continue;
+      const origin = standing[0] as WorkNode;
+      item.originX = origin.x;
+      item.originY = origin.y;
+    }
+  });
+}
+
+/**
+ * One span grown to hold another box, or that box when there is no span yet.
+ *
+ * As `left, right, top, bottom`, which is the order `extentOf` answers in.
+ */
+function widened(
+  span: readonly [number, number, number, number] | null,
+  edges: readonly [number, number, number, number],
+): [number, number, number, number] {
+  if (span === null) return [edges[0], edges[1], edges[2], edges[3]];
+  return [
+    Math.min(span[0], edges[0]),
+    Math.max(span[1], edges[1]),
+    Math.min(span[2], edges[2]),
+    Math.max(span[3], edges[3]),
+  ];
+}
+
+/**
+ * Below this, framing the whole drawing is not worth doing. A node is 22 units
+ * tall and its label 12, so at a quarter size the text is three units high and
+ * the picture says nothing: `ch15/01-mutex_and_transaction.metta` puts a 45-unit
+ * `&temp` box 1,450 units past `&self`, and framing all 3,200 units of that drew
+ * the graph at 0.25 [measured 2026-09-04, in the Python]. A drawing that still
+ * fits above this is framed whole, which is nearly every one of them.
+ */
+export const FOCUS_BELOW = 0.6;
+
+/**
+ * What the rewrite is happening TO, or null when nothing is reducing.
+ *
+ * Semantic focusing: when a drawing is too big to read whole, what matters is
+ * where the step is, and an atom off screen is not lost -- it is just not what is
+ * being watched. The call that is reducing and the equation it matched are the
+ * two halves of a substitution, so they are what the camera holds; the space
+ * around them is not, because a space is as wide as everything it ever stored
+ * [source: Furnas 1986, "Generalized Fisheye Views", which calls this the degree
+ * of interest].
+ */
+function acting(frame: WorkFrame): [number, number, number, number] | null {
+  const live = frame.nodes.filter((node) => node.active);
+  if (live.length === 0) return null;
+  let span: [number, number, number, number] | null = null;
+  for (const node of live) span = widened(span, extentOf(node));
+  // And the equation THIS call is being matched against, which is the other half
+  // of what is being watched. Its own box, not the space it sits in, and not
+  // every rule box on the turn: a program matching two calls at once has two, and
+  // framing both is framing the picture again.
+  const matching = new Set(live.map((node) => `rule:${node.cell ?? ""}`));
+  for (const record of frame.regions ?? []) {
+    if (!matching.has(record.key)) continue;
+    span = widened(span, [
+      record.x,
+      record.x + record.width,
+      record.y,
+      record.y + record.height,
+    ]);
+  }
+  return span;
+}
+
+/**
+ * Frame each turn on what it holds, pulling out at once and easing in.
+ *
+ * The arrangement is ONE drawing for the whole run -- the boxes divide the stage
+ * once and a form keeps its place -- so this is a camera over it rather than a
+ * second layout. Everything it does is a similarity: nothing moves relative to
+ * anything else, the picture is simply framed closer or wider.
+ *
+ * Fitting every frame exactly is what jitters. `!(fact 4)` needs 894 units of
+ * width for the fifteen frames that show the matched equation beside the call and
+ * about 400 for the other twenty-five, and it crosses between them five times
+ * [measured 2026-09-02, in the Python]; snapping each way is five twitches.
+ * Easing only the way IN turns that into one pull-back as the term grows and one
+ * push-in as it collapses, and the pull-out stays instant because a camera that
+ * eased outward would crop.
+ *
+ * The belt owns the bottom of the stage and is drawn outside the camera, so the
+ * room to frame in is the stage less its band.
+ */
+export function fittedCameras(
+  frames: readonly Frame[],
+  size: readonly [number, number],
+  inset: number,
+  release?: number | null,
+): void {
+  const working = frames as unknown as WorkFrame[];
+  const eased = release === undefined || release === null ? CAMERA_RELEASE : release;
+  const usable: [number, number] = [Math.max(1, size[0]), Math.max(1, size[1] - inset)];
+  const fitting = (span: readonly [number, number, number, number]): number =>
+    Math.min(
+      MAX_ZOOM,
+      usable[0] / Math.max(1e-6, span[1] - span[0]),
+      usable[1] / Math.max(1e-6, span[3] - span[2]),
+    );
+  const spans: ([number, number, number, number] | null)[] = [];
+  const fits: number[] = [];
+  // The last framing the action asked for, so a frame with nothing active keeps
+  // it instead of showing the whole drawing again.
+  let held: [number, number, number, number] | null = null;
+  for (const frame of working) {
+    let span: [number, number, number, number] | null = null;
+    for (const record of frame.regions ?? []) {
+      span = widened(span, [
+        record.x,
+        record.x + record.width,
+        record.y,
+        record.y + record.height,
+      ]);
+    }
+    for (const node of frame.nodes) span = widened(span, extentOf(node));
+    if (span === null) {
+      spans.push(null);
+      fits.push(MAX_ZOOM);
+      continue;
+    }
+    let whole = fitting(span);
+    // Whole while it can still be read, and only otherwise on the action. A frame
+    // with nothing active -- an answer, a pause between calls -- HOLDS the last
+    // framing rather than pulling all the way out: pulling out is what the camera
+    // does when a drawing outgrows the view, and doing it the moment a call
+    // answers threw the picture away at exactly the moment there was something to
+    // see [reported 2026-09-05].
+    if (whole < FOCUS_BELOW) {
+      const wanted: [number, number, number, number] | null = acting(frame) ?? held;
+      if (wanted !== null) {
+        held = wanted;
+        span = [wanted[0], wanted[1], wanted[2], wanted[3]];
+        whole = fitting(span);
+      }
+    }
+    spans.push(span);
+    fits.push(whole);
+  }
+  const scales = released(fits, eased);
+  working.forEach((frame, index) => {
+    const span = spans[index] as [number, number, number, number] | null;
+    if (span === null) {
+      frame.viewport = { scale: 1, panX: 0, panY: 0 };
+      return;
+    }
+    const [left, right, top, bottom] = span;
+    const scale = scales[index] as number;
+    frame.viewport = {
+      scale,
+      panX: (usable[0] - (right - left) * scale) / 2 - left * scale,
+      panY: (usable[1] - (bottom - top) * scale) / 2 - top * scale,
+    };
+  });
+}
+
+/**
+ * Per frame and key, the colour that key's node is on its way to.
+ *
+ * The next frame in which the key is drawn with DIFFERENT text, which is where a
+ * value that is moving lands. Read in ONE backward pass rather than by searching
+ * every later frame for every node: the search was frames squared times nodes
+ * squared, 4.4 million generator steps and 35 of a 43-second drawing on
+ * `ch22/05-fibadd.metta`, which the small-step walk took from 10 frames to 305
+ * [measured 2026-09-03, in the Python].
+ *
+ * Going backwards, a key's answer is the nearest later frame's fill when the text
+ * there differs, and otherwise the answer that later frame already got, because a
+ * run of frames holding the same text all land in the same place.
+ */
+export function targetFills(frames: readonly Frame[]): Map<string, string>[] {
+  const answers = frames.map(() => new Map<string, string>());
+  const pending = new Map<string, string | undefined>();
+  const seen = new Map<string, string>();
+  const later = new Map<string, string>();
+  for (let index = frames.length - 1; index >= 0; index -= 1) {
+    const drawn = new Map<string, { text: string; fill: string }>();
+    for (const node of (frames[index] as Frame).nodes) {
+      if (!drawn.has(node.key)) drawn.set(node.key, { text: node.text, fill: node.fill });
+    }
+    const target = answers[index] as Map<string, string>;
+    for (const [key, node] of drawn) {
+      const was = seen.get(key);
+      const landing = was !== undefined && was !== node.text ? later.get(key) : pending.get(key);
+      if (landing !== undefined) target.set(key, landing);
+    }
+    for (const [key, node] of drawn) {
+      pending.set(key, target.get(key));
+      seen.set(key, node.text);
+      later.set(key, node.fill);
+    }
+  }
+  return answers;
+}
+
+/** What the pipeline asks of the arrangement and the camera. */
+export interface GraphFramesOptions {
+  readonly minScale?: number;
+  readonly maxGrowth?: number;
+  readonly cameraRelease?: number;
+  readonly drift?: number;
+  readonly effort?: number;
+}
+
+/**
+ * Build a run's graph frames with value origins and variable-hole destinations.
+ *
+ * Takes the FRAMES rather than the reduction, because the direct GIF path
+ * animates a list of frames and used to carry its own copy of this whole body.
+ * The copy drifted the moment either side changed: widths were reserved, keys
+ * became identities and a rewrite grew its added half in one renderer while the
+ * other still morphed by path.
+ */
+export function reductionGraphFrames(
+  semanticFrames: readonly ReductionFrame[],
+  motion: SubstitutionMotion,
+  options: GraphFramesOptions = {},
+): Frame[] {
+  // Which forms ever fire, so the ones that never do can be laid out as the space
+  // the calls run in rather than as calls waiting their turn.
+  const fires = firingSlots(semanticFrames);
+  const functions = functionNames(semanticFrames);
+
+  const built = (
+    reservations: readonly (ReadonlyMap<string, number> | null)[],
+  ): WorkFrame[] =>
+    semanticFrames.map(
+      (semantic, index) =>
+        traceFrame(semantic.frontier.map(canonicalAtom), {
+          answer: semantic.kind === "answer",
+          active: semantic.kind !== "query" && semantic.kind !== "answer",
+          reserved: reservations[index] ?? null,
+          focus: semantic.focus,
+          slots: semantic.slots,
+          scales: frameScales(semantic, fires),
+          functions,
+        }) as unknown as WorkFrame,
+    );
+
+  // Measured first, then laid out again against the widths that measurement
+  // found, because a slot's width is only knowable once every frame sharing its
+  // shape has been measured.
+  let frames = built(semanticFrames.map(() => null));
+  const reservations = reservedWidths(frames);
+  if (reservations.some((reservation) => reservation !== null)) frames = built(reservations);
+
+  // What a state cell holds, on the node that names it. A cell is drawn as its
+  // name whatever it holds, so this is the one thing on screen a reader cannot
+  // see by looking at it.
+  stateValues(semanticFrames).forEach((values, index) => {
+    if (values.size === 0) return;
+    for (const node of (frames[index] as WorkFrame).nodes) {
+      const held = values.get(node.name ?? "");
+      if (held !== undefined) node.state = held;
+    }
+  });
+
+  // The belt is drawn outside the camera and owns the bottom of the stage, so the
+  // program above it is packed and then fitted into what is left rather than
+  // behind it.
+  let trays = semanticFrames.map((semantic) => trayView(semantic.collected));
+  let band = 0;
+  for (const tray of trays) if (tray !== null) band = Math.max(band, tray.height);
+  const inset = band === 0 ? 0 : band + 2 * TRAY_MARGIN;
+
+  // While keys are still paths, because a path is what says which head a node
+  // belongs to, and a head's slot has to be reserved before the camera is fitted
+  // to what the frames will actually show.
+  const staged = stage(frames, semanticFrames, {
+    bottomInset: inset,
+    ...(options.minScale === undefined ? {} : { minScale: options.minScale }),
+    ...(options.maxGrowth === undefined ? {} : { maxGrowth: options.maxGrowth }),
+    ...(options.drift === undefined ? {} : { drift: options.drift }),
+    ...(options.effort === undefined ? {} : { effort: options.effort }),
+  });
+  frames = staged.frames as unknown as WorkFrame[];
+  const drawn = staged.stage;
+  const growth = drawn[0] / STAGE_WIDTH;
+  if (growth > 1) {
+    trays = trays.map((tray) => (tray === null ? null : magnifiedTray(tray, growth)));
+  }
+  for (const frame of frames) frame.stage = { width: drawn[0], height: drawn[1] };
+  frames.forEach((frame, index) => {
+    const tray = trays[index];
+    if (tray !== undefined && tray !== null) frame.tray = tray as unknown as WorkTray;
+  });
+
+  // Before anything below reads a key: the passes that follow pair frames by key,
+  // and a path is only a key while the shape holds still.
+  rekey(frames as unknown as TraceFrame[], semanticFrames);
+  anchored(frames, staged.holders);
+  // Where each arriving answer comes FROM, read once every pass that moves a node
+  // has run, so the belt points at the call as the frame draws it.
+  trayOrigins(frames, trays);
+  fittedCameras(frames, drawn, inset, options.cameraRelease);
+  // The belt lives in stage coordinates, so an arrival's origin is converted once
+  // the camera that will actually be shown is known.
+  for (const frame of frames) {
+    const tray = frame.tray;
+    if (tray === undefined) continue;
+    const viewport = frame.viewport;
+    for (const item of tray.items) {
+      if (item.originX === undefined) continue;
+      item.originX = viewport.panX + viewport.scale * item.originX;
+      item.originY = viewport.panY + viewport.scale * (item.originY as number);
+    }
+  }
+
+  const fills = targetFills(frames);
+  frames.forEach((frame, index) => {
+    frame.substitutions = geometryRecords(
+      bindingGroups(semanticFrames[index] as ReductionFrame),
+      frame.nodes,
+      { motion, targetFills: fills[index] as Map<string, string> },
+    );
+  });
+  propagationTrails(semanticFrames, frames);
+  frames.forEach((frame, index) => {
+    const records = frame.substitutions;
+    if (index === 0 || records === undefined || records.length === 0) return;
+    const before = frames[index - 1] as WorkFrame;
+    if (before.substitutionSources === undefined) before.substitutionSources = [];
+    before.substitutionSources.push(...records);
+  });
+  return frames as unknown as Frame[];
+}

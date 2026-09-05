@@ -184,6 +184,10 @@ count "the stage pass, 7 runs" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/
 node build/probe/payload.js 2>/dev/null | tail -1 > ai-tmp/port/payload-ts.json
 count "the payload layer, 6 runs" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/payload-py.json ai-tmp/port/payload-ts.json | head -1)"
 
+"$PY" -u ai-tmp/port/graphframes_py.py 2>/dev/null | tail -1 > ai-tmp/port/graphframes-py.json
+node build/probe/graph-frames.js 2>/dev/null | tail -1 > ai-tmp/port/graphframes-ts.json
+count "the frame builder, 10 runs" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/graphframes-py.json ai-tmp/port/graphframes-ts.json | head -1)"
+
 "$PY" -u ai-tmp/port/requests_py.py 2>/dev/null | tail -1 > ai-tmp/port/requests-py.json
 node build/probe/requests.js 2>/dev/null | tail -1 > ai-tmp/port/requests-ts.json
 count "what the editor may ask for" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/requests-py.json ai-tmp/port/requests-ts.json | head -1)"

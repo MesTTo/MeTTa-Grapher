@@ -434,3 +434,64 @@ Tried: refusing a body that is not an object with its own message, before
 checking its fields -> two differences. `_empty_request` and `_example_request`
 each refuse BOTH with one message, because both are a client that did not send
 this request at all, and that is what a client is told. Matched.
+
+## 2026-09-05, the graph lane's frame builder
+
+Decided: the comparison is against the Python with ONE line of `field.py`
+recompiled -- `settle`'s separation constraints, which drop an active form below
+the settling floor and which `src/field.ts:1284` already repairs. A hyperpose fan
+has five active forms below that floor and the unrepaired Python stacks all five
+at the middle of the box, so 46 values of that run differ for a reason that
+belongs to the layer below this one. The probe applies the repair in the module's
+own namespace, touches nothing on disk, and reports what it moved, so the one
+deviation from the stock Python is measured rather than described.
+
+Tried: comparing the ten runs against the unrepaired Python -> 46 differences, all
+of them coordinates, all of them in the one hyperpose run. Repairing that line and
+rebuilding -> 0.
+
+Found: `_tree` recovers an edge's two ends by splitting `edge["key"]` at its first
+`>`, and a key can hold one. A stored form's slot is named for the form, so
+`(= (fact $a) (if (> $a 0) ...))` puts a `>` in every key of that form: the split
+names no node, the edge is dropped, and every node reads as a root. 4,097 edges
+over eight of thirty sampled corpus programs; 416 of 765 on `!(fact 3)` alone.
+Nothing changes because a stored form is identical in every frame that draws it,
+and two leaves always pair, so pairing its nodes one at a time reaches the same
+assignment as pairing the tree whole -- 0 values differ over those thirty programs
+and over all ten captured runs. The port reads `edge.a` and `edge.b`, which the
+frame already states and which `_rekey` already maintains for the renderer;
+`anim.py` is left alone because the Python is being deleted.
+
+Tried: capturing `!(collapse (hyperpose ((+ 1 1) (+ 2 2))))` twice -> 8 frames and
+then 9. The branches run concurrently and the answers arrive in completion order,
+which the form's own contract allows. A capture that moves is not an oracle, and
+the copy of the fixture the TypeScript reads is made before the probe runs, so a
+rewritten record is compared against a stale one. The probe now replays a record
+already in the fixture, takes `--recapture` to replace it, and still runs the
+pipeline every time so it can say when a fresh capture no longer matches.
+
+Found: a case replayed from a record has not been through `program_reduction`, and
+that is where the Python asks the engine what it calls each head it knows. Without
+it `add-atom` is a plain symbol rather than a control form: 192 differences, every
+one of them a role and its three colours. The record file teaches the engine once
+before the first build.
+
+Decided: the passes below the builder write into the frames they are given, the
+way the Python's do, and the builder is what promises it answers frames it made
+itself. Half of them exist to correct a position another pass decided, so copying
+at each step would be five copies of every frame for no gain. The test holds the
+promise that matters: the semantic frames come back unchanged, the same run built
+twice gives equal frames, and not one frame or node object is shared between them.
+
+Found: no corpus program at packing effort zero makes the camera focus. The stage
+is magnified until the drawing fits, so the whole-drawing fit never falls below
+`FOCUS_BELOW` and `_acting`, the framing a frame with nothing active holds, and
+the centring `_kept` does for a form wider than its box are all unreached by the
+captured runs. Two frame sets written by hand cover them, run through `_anchored`
+and `_fitted_cameras` in both languages. Line coverage of `src/graph-frames.ts`
+went from 95.66% to 99.71% with 100% of its functions.
+
+Open: `bindingGroups`, `BindingGroup` and `propagationTrails` now exist in
+`src/graph-frames.ts`, `src/payload.ts` and `src/animation.ts`, because all three
+builders need them. The dependency runs one way -- `framesPayload` calls
+`reductionGraphFrames` -- so the copy in `graph-frames.ts` is the one to keep.

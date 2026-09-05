@@ -235,7 +235,32 @@ export {
   type Bounds,
   type RegionBox,
 } from "./field.js";
-export { graphPage, graphSvg, number, PLAIN, type StaticState } from "./graph.js";
+export {
+  FOCUS_BELOW,
+  anchored,
+  atPosition,
+  fittedCameras,
+  functionNames,
+  reductionGraphFrames,
+  rekey,
+  reservedWidths,
+  stateValues,
+  targetFills,
+  trayOrigins,
+  treeOf,
+  type GraphFramesOptions,
+} from "./graph-frames.js";
+export {
+  PLAIN,
+  graphPage,
+  graphSvg,
+  number,
+  traceFrame,
+  type StaticState,
+  type TraceFrame,
+  type TraceFrameOptions,
+  type TraceNode,
+} from "./graph.js";
 export { useHost, type Host, type Installed } from "./host.js";
 export {
   CHAR_W,
