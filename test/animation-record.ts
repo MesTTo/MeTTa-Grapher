@@ -12,7 +12,7 @@
  *   does not assert; the digest of a frame is the SHA-256 of its SVG in UTF-8,
  *   which is the same bytes the Python hashed.
  * [source: ai-tmp/port/animation_py.py, which spies on `raster._block_animation`
- *   to capture both sides of the same call; commit=WORKTREE]
+ *   to capture both sides of the same call; commit=d894278515bae60adeaf3f8d4b373fb5b60f06ba]
  */
 
 import { createHash } from "node:crypto";

@@ -20,19 +20,19 @@
  * [source: pettagrapher/raster.py `_block_animation`, `Pacing`,
  *   `_transition_samples`, `_within_budget`, `_positive_integer`,
  *   `_milliseconds`, `_scale`, and pettagrapher/anim.py `block_stage`,
- *   `binding_groups`; commit=WORKTREE]
- * [tested: build/test/animation.test.js; commit=WORKTREE]
+ *   `binding_groups`; commit=d894278515bae60adeaf3f8d4b373fb5b60f06ba]
+ * [tested: build/test/animation.test.js; commit=d894278515bae60adeaf3f8d4b373fb5b60f06ba]
  * [measured: 1282 of 2026 frames are framed differently at a camera release of
  *   1.5 rather than the shipped 1.06, which the block lane used to ignore
  *   because nothing passed `pacing.camera_release` to `block_stage`;
  *   command=`ai-tmp/port/animation_py.py --camera-release 1.5` against
  *   `probe/animation.ts --camera-release 1.5`;
- *   fixture=test/fixtures/animation-cases.json; commit=WORKTREE]
+ *   fixture=test/fixtures/animation-cases.json; commit=d894278515bae60adeaf3f8d4b373fb5b60f06ba]
  * [measured: 0 of 2026 frames differ at packing effort 0 against the shipped
  *   effort 2, on either side, because this lane has no packer to search;
  *   command=`ai-tmp/port/animation_py.py --pack-effort 0` against
  *   `probe/animation.ts --pack-effort 0`;
- *   fixture=test/fixtures/animation-cases.json; commit=WORKTREE]
+ *   fixture=test/fixtures/animation-cases.json; commit=d894278515bae60adeaf3f8d4b373fb5b60f06ba]
  * [measured: `tokenWidth` counts code points, and the run
  *   `(= (hold $x) (kept $x))` `!(hold <three astral glyphs>)` compares at 0
  *   differences with that count -- but only once the five UTF-16 measurements
@@ -41,7 +41,7 @@
  *   correction that one run differs on 50 of its 141 frames, all of them the
  *   travelling pill's own width;
  *   command=`ai-tmp/port/animation_py.py --capture` with the case named in its
- *   `SOURCES` comment; fixture=that run; commit=WORKTREE]
+ *   `SOURCES` comment; fixture=that run; commit=d894278515bae60adeaf3f8d4b373fb5b60f06ba]
  */
 
 import type { ActivationGlow } from "./activation.js";
