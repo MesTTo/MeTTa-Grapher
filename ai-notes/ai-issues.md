@@ -4,6 +4,31 @@ One entry per defect met in passing, whether or not it was fixed here. Newest
 first. A fixed entry keeps its diagnosis, because the diagnosis is the part that
 is expensive to redo and the part a port has to carry across.
 
+## The two hosts' cosine differs in the last bit, and the two hypots by more
+
+Status: settled in the port, 2026-09-05.
+
+Two floating-point differences turned up between Python and V8, and they need
+different answers.
+
+`Math.hypot` in V8 scales its arguments to avoid overflow and loses bits doing
+it: at (90, 30) it answers 94.86832980505139 where the plain square root and
+Python's correctly rounded `math.hypot` both answer 94.86832980505137. Screen
+coordinates are bounded by the stage, so there is nothing to overflow. Every
+distance in the port goes through one helper that spells it
+`Math.sqrt(dx * dx + dy * dy)`, and that agrees with Python exactly.
+
+`Math.cos` and `Math.sin` are the harder one: V8 has its own implementation and
+Python calls the platform's libm, and they disagree in the last bit for some
+angles. There is nothing to spell differently. It reaches the sampled node
+outlines, where 287 of the coordinates across 30 interpolated frames differ in
+the 16th significant digit.
+
+It never reaches a drawing. A coordinate is written to three decimals and an
+outline point to two, so all 30 of those frames produce the SAME SVG, character
+for character. The frames differential therefore compares the drawn SVG exactly
+and the raw outlines to within a tolerance, and says which is which.
+
 ## OR-Tools CP-SAT has no TypeScript equivalent, and the arrangement uses it
 
 Status: open, 2026-09-05. Blocks `field.ts`, and only the part of it that packs.

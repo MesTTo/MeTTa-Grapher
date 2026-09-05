@@ -1,0 +1,1095 @@
+/**
+ * Purpose: turn two settled frames into every frame between them, and draw one.
+ * Assumes: a frame states its nodes with keys that outlive a rewrite, its
+ *   edges, its camera, and which of its nodes each arriving node was produced
+ *   from.
+ * Guarantees: a node that survives a rewrite morphs into itself rather than
+ *   being drawn twice; a node the rewrite consumed travels into the point where
+ *   it stopped being; a node the rewrite produced grows out of that same point.
+ *   Nothing crosses the picture to a node it has no relation to.
+ * Decides: `DEPARTURE`, how much of a step a node that is leaving gets.
+ * [source: MeTTaScript packages/grapher/src/render.ts]
+ */
+
+import { DEFAULT_ACTIVATION_GLOW, type ActivationGlow } from "./activation.js";
+import {
+  ANSWER_COLOR,
+  CANVAS_BG,
+  REGION_STYLES,
+  TRAY_BORDER,
+  lerpColor,
+  semanticGlyphColor,
+} from "./color.js";
+import { DEFAULT_PROGRESS_CURVE } from "./motion.js";
+import { sampleShape, type Point } from "./shapes.js";
+import {
+  DEFAULT_SUBSTITUTION_MOTION,
+  interpolateSubstitutions,
+  outgoingSubstitutionTargets,
+  substitutionOverlaySvg,
+  type RouteRecord,
+  type SubstitutionMotion,
+  type SubstitutionPlacement,
+} from "./substitution.js";
+
+/** How finely a node's outline is sampled, so two outlines morph point for point. */
+const SHAPE_POINTS = 40;
+
+const lerp = (first: number, second: number, amount: number): number =>
+  first + (second - first) * amount;
+
+/** How far through a step the drawing is, under the default law. */
+export function ease(amount: number): number {
+  return DEFAULT_PROGRESS_CURVE.at(amount);
+}
+
+/** One node as a frame states it. */
+export interface FrameNode {
+  readonly key: string;
+  readonly text: string;
+  readonly role: string;
+  readonly width: number;
+  readonly x: number;
+  readonly y: number;
+  readonly fill: string;
+  readonly border: string;
+  readonly borderOpacity: number;
+  readonly textColor: string;
+  readonly hollow: boolean;
+  readonly active: boolean;
+  readonly control: boolean;
+  readonly label: string;
+  readonly leaf: boolean;
+  readonly scale?: number;
+  readonly parent?: string | null;
+  readonly slot?: string;
+  readonly cell?: string;
+  readonly name?: string;
+  readonly state?: string | null;
+}
+
+/** One node, with its outline sampled and its reach measured. */
+interface Slot extends FrameNode {
+  readonly points: readonly Point[];
+  readonly radius: number;
+}
+
+/** One edge as a frame states it. */
+export interface FrameEdge {
+  readonly key: string;
+  readonly a: string;
+  readonly b: string;
+  readonly colorA: string;
+  readonly colorB: string;
+}
+
+/** The camera the frame is seen through. */
+export interface Viewport {
+  readonly panX: number;
+  readonly panY: number;
+  readonly scale: number;
+}
+
+/** One box drawn behind the forms that belong to it. */
+export interface Region {
+  readonly key: string;
+  readonly style: string;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly label?: string;
+  readonly opacity?: number;
+}
+
+/** One answer on the belt. */
+export interface TrayItem {
+  readonly key: string;
+  readonly text: string;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly originX?: number;
+  readonly originY?: number;
+  readonly opacity?: number;
+}
+
+/** The answer belt. */
+export interface Tray {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly lanes: number;
+  readonly laneHeight: number;
+  readonly itemHeight: number;
+  readonly hidden: number;
+  readonly note?: string;
+  readonly fontSize?: number;
+  readonly items: readonly TrayItem[];
+}
+
+/** One settled frame, before its outlines are sampled. */
+export interface Frame {
+  readonly nodes: readonly FrameNode[];
+  readonly edges: readonly FrameEdge[];
+  readonly viewport: Viewport;
+  readonly stage?: { width: number; height: number };
+  readonly regions?: readonly Region[];
+  readonly tray?: Tray | null;
+  readonly substitutions?: readonly RouteRecord[];
+  readonly substitutionSources?: readonly RouteRecord[];
+  /** For each arriving node, the node it was produced from. */
+  readonly emerges?: Readonly<Record<string, string>>;
+}
+
+/** One settled frame with its outlines sampled and its substitutions phased. */
+export interface PreparedFrame extends Omit<Frame, "substitutions"> {
+  readonly slots: readonly Slot[];
+  readonly substitutions: readonly RouteRecord[];
+}
+
+/** One node as it is drawn part way through a step. */
+export interface Placement {
+  key: string;
+  x: number;
+  y: number;
+  opacity: number;
+  points: readonly Point[];
+  scale: number;
+  fill: string;
+  fillOpacity: number;
+  border: string;
+  borderOpacity: number;
+  role: string;
+  texts: { text: string; color: string; opacity: number }[];
+  active: boolean;
+  control: boolean;
+  label: string;
+  labelOpacity: number;
+  name?: string;
+  state?: string | null;
+}
+
+/** One edge as it is drawn part way through a step. */
+export interface DrawnEdge {
+  readonly colorA: string;
+  readonly colorB: string;
+  readonly x1: number;
+  readonly y1: number;
+  readonly x2: number;
+  readonly y2: number;
+  readonly opacity: number;
+}
+
+/** A frame part way between two settled ones. */
+export interface DrawnFrame {
+  readonly nodes: readonly Placement[];
+  readonly edges: readonly DrawnEdge[];
+  readonly viewport: Viewport;
+  readonly stage: { width: number; height: number };
+  readonly substitutions: readonly SubstitutionPlacement[];
+  readonly redex: { opacity: number; shapes: readonly { x: number; y: number; points: readonly Point[]; color: string }[] } | null;
+  readonly tray: Tray | null;
+  readonly regions: readonly Region[];
+}
+
+/** Sample every node's outline, and phase the substitutions the frame carries. */
+export function prepareFrame(frame: Frame): PreparedFrame {
+  const slots: Slot[] = frame.nodes.map((node) => {
+    const points = sampleShape(node.role, node.width, SHAPE_POINTS, node.scale ?? 1);
+    return {
+      ...node,
+      points,
+      radius: Math.max(...points.map(([x, y]) => Math.sqrt(x * x + y * y))),
+    };
+  });
+  return {
+    ...frame,
+    substitutions: [
+      ...(frame.substitutionSources ?? []).map((record) => ({ ...record, phase: "source" })),
+      ...(frame.substitutions ?? []).map((record) => ({ ...record, phase: "transfer" })),
+    ],
+    slots,
+  };
+}
+
+function single(slot: Slot, opacity: number): Placement {
+  return {
+    key: slot.key,
+    x: slot.x,
+    y: slot.y,
+    opacity,
+    points: slot.points,
+    scale: slot.scale ?? 1,
+    fill: slot.fill,
+    fillOpacity: slot.hollow ? 0 : 1,
+    border: slot.border,
+    borderOpacity: slot.borderOpacity,
+    role: slot.role,
+    texts: [{ text: slot.text, color: slot.textColor, opacity: 1 }],
+    active: slot.active,
+    control: slot.control,
+    label: slot.label,
+    labelOpacity: opacity,
+    // What a reader cannot see by looking. A label is shortened to fit and a
+    // state cell is drawn as its name whatever it holds, so both travel with
+    // the node for the hover to say.
+    name: slot.name ?? slot.text,
+    state: slot.state ?? null,
+  };
+}
+
+/**
+ * Morph one keyed source node into the value it is handing over.
+ *
+ * The token wears the VALUE'S OWN shape. Every token used to be one rounded
+ * pill, so a `+` left an operator diamond, crossed the picture as a pill and
+ * landed back in a diamond: the frame after the transfer then had nothing to
+ * say but the shape coming back, which reads as the same binding being
+ * substituted twice [reported 2026-09-03]. With the value's own shape at both
+ * ends and in between, the handoff and the arrival are shape no-ops and only
+ * the colour and the position travel.
+ */
+function sourceHandoff(slot: Slot, record: RouteRecord, amount: number): Placement {
+  const scale = slot.scale ?? 1;
+  const width = scale * Math.max(28, record.value.length * 7.44 + 14);
+  const tokenPoints = sampleShape(record.role ?? "symbol", width, SHAPE_POINTS, scale);
+  return {
+    key: slot.key,
+    x: slot.x,
+    y: slot.y,
+    opacity: 1,
+    // The size the token's label is drawn at, which is the size the node it
+    // came out of was drawn at.
+    scale: slot.scale ?? 1,
+    // Over the TOKEN's points, taking the source's where it has one. Zipping
+    // the two instead silently truncates to whichever is shorter: a node
+    // sampled at fewer points than the token morphed into a fragment of it.
+    points: tokenPoints.map((target, index) => {
+      const from = slot.points[index] ?? target;
+      return [lerp(from[0], target[0], amount), lerp(from[1], target[1], amount)] as const;
+    }),
+    fill: lerpColor(slot.fill, record.fill, amount),
+    fillOpacity: lerp(slot.hollow ? 0 : 1, 1, amount),
+    border: lerpColor(slot.border, "#d29922", amount),
+    borderOpacity: lerp(slot.borderOpacity, 1, amount),
+    // The value's own role the whole way, so the border and the text keep the
+    // treatment the value has at both ends of the journey.
+    role: record.role ?? slot.role,
+    texts: [
+      {
+        text: slot.text,
+        color: lerpColor(
+          slot.textColor,
+          record.textColor ?? semanticGlyphColor("symbol"),
+          amount,
+        ),
+        opacity: 1,
+      },
+    ],
+    active: false,
+    control: slot.control,
+    label: "",
+    labelOpacity: 0,
+  };
+}
+
+/** A node's path between two frames, bowed so two nodes never slide through each other. */
+function arc(first: Slot, second: Slot, amount: number): [number, number] {
+  const x = lerp(first.x, second.x, amount);
+  const y = lerp(first.y, second.y, amount);
+  const dx = second.x - first.x;
+  const dy = second.y - first.y;
+  const distance = Math.sqrt(dx * dx + dy * dy);
+  if (distance < 1) return [x, y];
+  const offset = Math.sin(Math.PI * amount) * Math.min(distance * 0.16, 36);
+  return [x + (-dy / distance) * offset, y + (dx / distance) * offset];
+}
+
+/** One node becoming another: its outline, its colour, its text and its place. */
+function morph(first: Slot, second: Slot, amount: number, travel: number): Placement {
+  const [x, y] = arc(first, second, travel);
+  const points = first.points.map((source, index) => {
+    const target = second.points[index] ?? source;
+    return [lerp(source[0], target[0], amount), lerp(source[1], target[1], amount)] as const;
+  });
+  const texts =
+    first.text === second.text
+      ? [
+          {
+            text: second.text,
+            color: lerpColor(first.textColor, second.textColor, amount),
+            opacity: 1,
+          },
+        ]
+      : [
+          { text: first.text, color: first.textColor, opacity: 1 - amount },
+          { text: second.text, color: second.textColor, opacity: amount },
+        ];
+  return {
+    key: second.key,
+    x,
+    y,
+    opacity: 1,
+    points,
+    scale: lerp(first.scale ?? 1, second.scale ?? 1, amount),
+    fill: lerpColor(first.fill, second.fill, amount),
+    fillOpacity: lerp(first.hollow ? 0 : 1, second.hollow ? 0 : 1, amount),
+    border: lerpColor(first.border, second.border, amount),
+    borderOpacity: lerp(first.borderOpacity, second.borderOpacity, amount),
+    role: amount < 0.5 ? first.role : second.role,
+    texts,
+    active: amount < 0.5 ? first.active : second.active,
+    control: amount < 0.5 ? first.control : second.control,
+    label: second.label,
+    labelOpacity: second.label !== "" ? amount : 0,
+    name: second.name ?? second.text,
+    state: second.state ?? null,
+  };
+}
+
+/**
+ * How deep a slot sits, counted along its parents.
+ *
+ * Not the number of dots in its key. A key is an identity that outlives a
+ * rewrite, so once a lifted subtree keeps the key it had, the key says who the
+ * node is and the parent link says where it sits.
+ */
+function slotDepth(slot: Slot, byKey: ReadonlyMap<string, Slot>): number {
+  let depth = 0;
+  let current = slot.parent ?? null;
+  while (current !== null && depth <= byKey.size) {
+    depth += 1;
+    current = byKey.get(current)?.parent ?? null;
+  }
+  return depth;
+}
+
+/** Whether a slot is the root or sits somewhere beneath it. */
+function under(slot: Slot, rootKey: string, byKey: ReadonlyMap<string, Slot>): boolean {
+  let current: string | null = slot.key;
+  let steps = 0;
+  while (current !== null && current !== rootKey && steps <= byKey.size) {
+    steps += 1;
+    current = byKey.get(current)?.parent ?? null;
+  }
+  return current === rootKey;
+}
+
+/**
+ * How much of a step a node that is LEAVING gets.
+ *
+ * It used to get all of it, fading straight down across the whole transition,
+ * and a parent going away hung about at half strength while its replacement was
+ * already arriving underneath it [reported 2026-09-04]. Leaving inside the
+ * first part of the step reads as one thing happening and then the next, which
+ * is what the step IS: `emerge` opens over the first 0.7, so the two overlap
+ * without the outgoing one shadowing the whole beat.
+ */
+export const DEPARTURE = 0.45;
+
+/** How present a node that is going still is, at this point in the step. */
+export function leaving(amount: number): number {
+  return Math.max(0, 1 - amount / DEPARTURE);
+}
+
+/**
+ * A node with nowhere to go, fading where it stands.
+ *
+ * Only for a node whose whole form is leaving. When anything above a node
+ * survives the rewrite there is a point the node belongs to and `absorb` takes
+ * it there; this is what is left when the walk up finds nothing, which is the
+ * case of a form being cut off entirely.
+ */
+function departing(slot: Slot, amount: number): Placement {
+  return {
+    ...single(slot, leaving(amount)),
+    active: false,
+    control: slot.control,
+    label: "",
+    labelOpacity: 0,
+  };
+}
+
+/**
+ * How small an absorbing node is by the time it lands. Not zero, because a node
+ * that reaches nothing is gone a moment before it arrives and the eye loses
+ * where it went; `emerge` opens from the same size for the same reason.
+ */
+const ABSORB_FLOOR = 0.06;
+
+/**
+ * A node being taken back into the point where it stopped being.
+ *
+ * The mirror of `emerge`, and the other half of a rewrite span: what the rule
+ * adds is produced at the gluing point and opens out of it, so what the rule
+ * consumes travels back into that same point and closes. `(+ 1 2)` -> `3` draws
+ * `+`, `1` and `2` converging on the node `3` grows out of, rather than three
+ * labels fading where they stand while a fourth fades up beside them
+ * [reported 2026-09-04].
+ *
+ * It shrinks on the way, because a node that only slides under its parent at
+ * full size reads as passing behind it rather than as being absorbed by it.
+ * `anchor` is the anchor's LIVE placement, so a child follows a parent that is
+ * itself still moving.
+ */
+function absorb(slot: Slot, anchor: Placement, amount: number, travel: number): Placement {
+  const placement = single(slot, leaving(amount));
+  // It arrives exactly as it goes. Travelling on the whole step while fading on
+  // part of it left a node sliding on after it could no longer be seen, which
+  // is the same beat spent twice.
+  const carried = Math.max(0, Math.min(1, travel / DEPARTURE));
+  const close = Math.max(ABSORB_FLOOR, leaving(amount));
+  placement.x = lerp(slot.x, anchor.x, carried);
+  placement.y = lerp(slot.y, anchor.y, carried);
+  placement.points = slot.points.map(([x, y]) => [x * close, y * close] as const);
+  placement.active = false;
+  placement.control = slot.control;
+  placement.label = "";
+  placement.labelOpacity = 0;
+  return placement;
+}
+
+/**
+ * Grow one arriving node out of the node whose place it took.
+ *
+ * The mirror of `departing`, and the other half of a rewrite span: what the
+ * rule deletes is consumed at the gluing point and what it adds is produced
+ * from it. Fading a new node up where it will end leaves the step reading as a
+ * cross-fade between two pictures rather than as a replacement.
+ */
+function emerge(slot: Slot, origin: Slot, amount: number, travel: number): Placement {
+  const placement = single(slot, Math.min(1, amount * 1.4));
+  const spread = Math.max(0, Math.min(1, amount / 0.7));
+  const carried = Math.max(0, Math.min(1, travel / 0.7));
+  placement.x = lerp(origin.x, slot.x, carried);
+  placement.y = lerp(origin.y, slot.y, carried);
+  // It GROWS, always, and not only when it has somewhere to travel. A term
+  // replaced in place lands within a node's width of the one it replaced, so a
+  // version that moved but did not grow was a cross-fade between two pictures
+  // wherever it mattered most. Opening from a point at the redex is what makes
+  // it read as produced there.
+  const grow = Math.max(0.06, spread);
+  placement.points = slot.points.map(([x, y]) => [x * grow, y * grow] as const);
+  return placement;
+}
+
+/** The changing expression, as its actual node silhouettes. */
+function activationRedex(
+  first: PreparedFrame,
+  used: ReadonlySet<string>,
+  targets: ReadonlyMap<string, Slot>,
+  amount: number,
+): DrawnFrame["redex"] {
+  const opacity = Math.max(0, 1 - amount * 1.7);
+  if (opacity <= 0.01) return null;
+  const byKey = new Map(first.slots.map((slot) => [slot.key, slot]));
+  let root: Slot | null = null;
+  let depth = Infinity;
+  for (const slot of first.slots) {
+    const target = targets.get(slot.key);
+    const changed = !used.has(slot.key) || (target !== undefined && target.text !== slot.text);
+    const candidate = slotDepth(slot, byKey);
+    if (changed && candidate < depth) {
+      depth = candidate;
+      root = slot;
+    }
+  }
+  if (root === null) return null;
+  const rootKey = root.key;
+  return {
+    opacity,
+    shapes: first.slots
+      .filter((slot) => under(slot, rootKey, byKey))
+      .map((slot) => ({ x: slot.x, y: slot.y, points: slot.points, color: slot.fill })),
+  };
+}
+
+/**
+ * Which node becomes which, closest pair first.
+ *
+ * Two top-level forms are independent, so a node of one never becomes a node of
+ * another however alike they look: matching on text and role alone let an
+ * unrelated atom's `42` be claimed by a call's answer and flown across the
+ * canvas. Within what may pair, the closest pair is taken, then the closest of
+ * what is left. That is the rule this wants rather than a lowest-total
+ * assignment, because a node should morph into its NEAREST twin instead of
+ * being sent somewhere else to shorten another node's journey.
+ *
+ * Ranked once and walked. Rebuilding the whole product on every pass to take
+ * one pair out of it is cubic in the movable nodes, and 400 of them cost 6.055
+ * seconds where they now cost 0.060 [measured 2026-09-04]. It takes the same
+ * pairs in the same order, because the distances do not change as pairs are
+ * consumed.
+ */
+export function rankedPairs(
+  sources: readonly Slot[],
+  targets: readonly Slot[],
+): [string, string][] {
+  const groups = new Map<string, { sources: Slot[]; targets: Slot[] }>();
+  const nameOf = (slot: Slot): string =>
+    `${slot.slot ?? " "} ${slot.text} ${slot.role}`;
+  for (const slot of sources) {
+    const key = nameOf(slot);
+    const held = groups.get(key);
+    if (held === undefined) groups.set(key, { sources: [slot], targets: [] });
+    else held.sources.push(slot);
+  }
+  for (const slot of targets) {
+    const key = nameOf(slot);
+    const held = groups.get(key);
+    if (held === undefined) groups.set(key, { sources: [], targets: [slot] });
+    else held.targets.push(slot);
+  }
+  const ranked: [number, string, string][] = [];
+  for (const { sources: from, targets: into } of groups.values()) {
+    for (const source of from) {
+      for (const target of into) {
+        const dx = source.x - target.x;
+        const dy = source.y - target.y;
+        ranked.push([Math.sqrt(dx * dx + dy * dy), source.key, target.key]);
+      }
+    }
+  }
+  ranked.sort((left, right) =>
+    left[0] !== right[0]
+      ? left[0] - right[0]
+      : left[1] !== right[1]
+        ? left[1] < right[1]
+          ? -1
+          : 1
+        : left[2] < right[2]
+          ? -1
+          : left[2] > right[2]
+            ? 1
+            : 0,
+  );
+  const freeSources = new Set(sources.map((slot) => slot.key));
+  const freeTargets = new Set(targets.map((slot) => slot.key));
+  const taken: [string, string][] = [];
+  for (const [, sourceKey, targetKey] of ranked) {
+    if (!freeSources.has(sourceKey) || !freeTargets.has(targetKey)) continue;
+    freeSources.delete(sourceKey);
+    freeTargets.delete(targetKey);
+    taken.push([sourceKey, targetKey]);
+  }
+  return taken;
+}
+
+/**
+ * Every frame between two settled ones.
+ *
+ * `travel` is how far a form has MOVED, which is a separate law. It may
+ * overshoot and come back, so a form arrives with give in it rather than
+ * stopping dead. Everything else here -- opacity, colour, how far one outline
+ * has become another -- keeps `amount`, because overshooting any of those means
+ * nothing. Defaulting to `amount` keeps a caller that has only one clock
+ * working exactly as before.
+ */
+export function interpolate(
+  first: PreparedFrame,
+  second: PreparedFrame,
+  amount: number,
+  motion: SubstitutionMotion = DEFAULT_SUBSTITUTION_MOTION,
+  travel: number = amount,
+): DrawnFrame {
+  const viewport: Viewport = {
+    panX: lerp(first.viewport.panX, second.viewport.panX, amount),
+    panY: lerp(first.viewport.panY, second.viewport.panY, amount),
+    scale: lerp(first.viewport.scale, second.viewport.scale, amount),
+  };
+  const firstByKey = new Map(first.slots.map((slot) => [slot.key, slot]));
+  const secondByKey = new Map(second.slots.map((slot) => [slot.key, slot]));
+  const used = new Set<string>();
+  const matches = new Map<string, Slot>();
+  const sourceHandoffs = new Map<string, RouteRecord>();
+  for (const record of second.substitutions) {
+    if (record.phase === "source" && record.sourceKey !== "") {
+      sourceHandoffs.set(record.sourceKey, record);
+    }
+  }
+  /**
+   * Whether this node may be paired, or is busy being a token.
+   *
+   * Only for the transition it hands off IN. A node that handed off in the
+   * PREVIOUS transition has done so: the token is away travelling and the node
+   * is a node again. Excluding it here as well made a call's own argument enter
+   * from nothing on the transfer beat, and the edges holding it fade with it
+   * [reported 2026-09-02].
+   */
+  const available = (previous: Slot): boolean =>
+    !used.has(previous.key) && sourceHandoffs.get(previous.key)?.value !== previous.text;
+  const retain = (slot: Slot, previous: Slot): void => {
+    matches.set(slot.key, previous);
+    used.add(previous.key);
+  };
+
+  for (const slot of second.slots) {
+    const previous = firstByKey.get(slot.key);
+    if (
+      previous !== undefined &&
+      available(previous) &&
+      previous.text === slot.text &&
+      previous.role === slot.role &&
+      previous.leaf === slot.leaf
+    ) {
+      retain(slot, previous);
+    }
+  }
+
+  const movableTargets = second.slots.filter((slot) => !matches.has(slot.key) && !slot.leaf);
+  const movableSources = first.slots.filter((slot) => !slot.leaf && available(slot));
+  const sourcesByKey = new Map(movableSources.map((slot) => [slot.key, slot]));
+  const targetsByKey = new Map(movableTargets.map((slot) => [slot.key, slot]));
+  for (const [sourceKey, targetKey] of rankedPairs(movableSources, movableTargets)) {
+    retain(targetsByKey.get(targetKey) as Slot, sourcesByKey.get(sourceKey) as Slot);
+  }
+
+  for (const slot of second.slots) {
+    if (matches.has(slot.key)) continue;
+    const previous = firstByKey.get(slot.key);
+    if (previous !== undefined && available(previous) && !(previous.leaf && !slot.leaf)) {
+      retain(slot, previous);
+    }
+  }
+
+  const bySecond = new Map<string, Placement>();
+  const byFirst = new Map<string, Placement>();
+  const handoffs = outgoingSubstitutionTargets(first.substitutions, second.substitutions);
+  const nodes: Placement[] = [];
+  const emerges = first.emerges ?? {};
+  for (const slot of second.slots) {
+    const previous = matches.get(slot.key);
+    const origin =
+      previous !== undefined ? undefined : firstByKey.get(emerges[slot.key] ?? " ");
+    const placement =
+      previous !== undefined
+        ? morph(previous, slot, amount, travel)
+        : origin !== undefined
+          ? emerge(slot, origin, amount, travel)
+          : single(slot, amount);
+    const obsolete = handoffs.get(slot.key);
+    if (previous !== undefined && previous.text === obsolete) {
+      placement.texts = placement.texts.filter((text) => text.text !== obsolete);
+    }
+    bySecond.set(slot.key, placement);
+    if (previous !== undefined) byFirst.set(previous.key, placement);
+    nodes.push(placement);
+  }
+  // Which node stands where a departing one used to. `emerges` is keyed by the
+  // arriving node and valued by the node it was produced from, so reversing it
+  // says, for a node that is going, what took its place.
+  const replacements = new Map<string, Placement>();
+  for (const [arriving, origin] of Object.entries(emerges)) {
+    const placement = bySecond.get(arriving);
+    if (placement !== undefined) replacements.set(origin, placement);
+  }
+
+  /**
+   * The point a departing node belongs to, or null if it has none.
+   *
+   * A rewrite glues its replacement in at ONE place, and everything the rewrite
+   * consumed belongs to that place. So a node that is leaving looks up its own
+   * parent chain for the first node that is still on screen -- one that
+   * survived into this frame, or one that a new node was produced from -- and
+   * that is where it goes. The walk starts at the node itself, because a redex
+   * root replaced in place is consumed at its own position.
+   *
+   * Nothing above it surviving means the whole form is being cut off, and then
+   * there is no point to travel to and `departing` fades it.
+   */
+  const anchor = (slot: Slot): Placement | null => {
+    let current: Slot | undefined = slot;
+    let steps = 0;
+    while (current !== undefined && steps <= firstByKey.size) {
+      const replacement = replacements.get(current.key);
+      if (replacement !== undefined) return replacement;
+      if (used.has(current.key)) return byFirst.get(current.key) ?? null;
+      const parentKey: string | null = current.parent ?? null;
+      current = parentKey === null ? undefined : firstByKey.get(parentKey);
+      steps += 1;
+    }
+    return null;
+  };
+
+  for (const slot of first.slots) {
+    if (used.has(slot.key)) continue;
+    const handoff = sourceHandoffs.get(slot.key);
+    if (handoff !== undefined && handoff.value === slot.text) {
+      const placement = sourceHandoff(slot, handoff, amount);
+      byFirst.set(slot.key, placement);
+      nodes.push(placement);
+      continue;
+    }
+    const target = anchor(slot);
+    const placement =
+      target === null ? departing(slot, amount) : absorb(slot, target, amount, travel);
+    byFirst.set(slot.key, placement);
+    nodes.push(placement);
+  }
+
+  const edges: DrawnEdge[] = [];
+  const firstEdges = new Set(first.edges.map((edge) => edge.key));
+  const secondEdges = new Set(second.edges.map((edge) => edge.key));
+  const push = (
+    edge: FrameEdge,
+    a: Placement | undefined,
+    b: Placement | undefined,
+    presence: number,
+  ): void => {
+    if (a === undefined || b === undefined) return;
+    const opacity = Math.min(a.opacity, b.opacity, presence);
+    if (opacity > 0.02) {
+      edges.push({
+        colorA: edge.colorA,
+        colorB: edge.colorB,
+        x1: a.x,
+        y1: a.y,
+        x2: b.x,
+        y2: b.y,
+        opacity,
+      });
+    }
+  };
+  for (const edge of second.edges) {
+    push(edge, bySecond.get(edge.a), bySecond.get(edge.b), firstEdges.has(edge.key) ? 1 : amount);
+  }
+  for (const edge of first.edges) {
+    if (!secondEdges.has(edge.key)) {
+      push(edge, byFirst.get(edge.a), byFirst.get(edge.b), 1 - amount);
+    }
+  }
+  return {
+    // A drawing is a stack, and what is happening belongs on top of it: a node
+    // that is leaving is appended last and was drawn over the call that is
+    // reducing. Sorted rather than reordered, so everything keeps the order it
+    // was built in within its own layer.
+    nodes: nodes
+      .filter((node) => node.opacity > 0.02)
+      .map((node, index) => [node, index] as const)
+      .sort((left, right) =>
+        Number(left[0].active) !== Number(right[0].active)
+          ? Number(left[0].active) - Number(right[0].active)
+          : left[1] - right[1],
+      )
+      .map(([node]) => node),
+    edges,
+    viewport,
+    // One size for the whole run, so it is carried rather than blended.
+    stage: first.stage ?? second.stage ?? DEFAULT_STAGE,
+    substitutions: interpolateSubstitutions(
+      first.substitutions,
+      second.substitutions,
+      amount,
+      motion,
+      true,
+    ),
+    redex: activationRedex(first, used, secondByKey, amount),
+    tray: interpolateTray(first.tray ?? null, second.tray ?? null, amount, travel),
+    regions: interpolateRegions(first.regions, second.regions, amount, travel),
+  };
+}
+
+/**
+ * The boxes the forms live in, between two frames.
+ *
+ * A box is keyed by what it IS, one atomspace or one hyperpose call, so a space
+ * that survives a recomposition glides to its new size rather than being torn
+ * down and drawn again somewhere else. A box only one side has fades, because a
+ * space a program has just bound did not exist a frame ago.
+ */
+export function interpolateRegions(
+  first: readonly Region[] | undefined,
+  second: readonly Region[] | undefined,
+  amount: number,
+  travel: number = amount,
+): Region[] {
+  const previous = new Map((first ?? []).map((region) => [region.key, region]));
+  const following = new Set((second ?? []).map((region) => region.key));
+  const output: Region[] = [];
+  for (const region of second ?? []) {
+    const was = previous.get(region.key);
+    if (was === undefined) {
+      output.push({ ...region, opacity: amount });
+      continue;
+    }
+    output.push({
+      ...region,
+      x: lerp(was.x, region.x, travel),
+      y: lerp(was.y, region.y, travel),
+      width: lerp(was.width, region.width, travel),
+      height: lerp(was.height, region.height, travel),
+      opacity: 1,
+    });
+  }
+  for (const region of first ?? []) {
+    if (!following.has(region.key)) output.push({ ...region, opacity: 1 - amount });
+  }
+  return output;
+}
+
+/**
+ * The answer belt between two frames.
+ *
+ * An item that is new in this frame ARRIVES: it travels from where its call
+ * last stood on screen down into its slot, which is what makes the belt read as
+ * a conveyor rather than a list that grew. Everything already on the belt
+ * slides to its new slot, because the belt scrolls as one belt.
+ */
+export function interpolateTray(
+  first: Tray | null,
+  second: Tray | null,
+  amount: number,
+  travel: number = amount,
+): Tray | null {
+  if (second === null) return null;
+  const settled = amount >= 0.999;
+  const previous = new Map((first?.items ?? []).map((item) => [item.key, item]));
+  const items: TrayItem[] = [];
+  for (const item of second.items) {
+    const was = previous.get(item.key);
+    if (was !== undefined) {
+      items.push({
+        ...item,
+        x: lerp(was.x, item.x, travel),
+        y: lerp(was.y, item.y, travel),
+        opacity: 1,
+      });
+      continue;
+    }
+    if (settled || item.originX === undefined) {
+      items.push({ ...item, opacity: settled ? 1 : amount });
+      continue;
+    }
+    items.push({
+      ...item,
+      x: lerp(item.originX, item.x, travel),
+      y: lerp(item.originY as number, item.y, travel),
+      opacity: Math.min(1, amount * 1.6),
+    });
+  }
+  return { ...second, items };
+}
+
+function number(value: number): string {
+  const rounded = Math.round(value * 1000) / 1000;
+  return Number.isInteger(rounded) ? String(rounded) : String(rounded);
+}
+
+function pointsAttr(points: readonly Point[]): string {
+  return points.map(([x, y]) => `${number(x)},${number(y)}`).join(" ");
+}
+
+/**
+ * The stage a frame is drawn on when it does not say otherwise. The same
+ * 800x440 the layout uses, named so the renderers and the layout cannot
+ * disagree about it.
+ */
+export const DEFAULT_STAGE = { width: 800, height: 440 };
+
+const escapeText = (value: string): string =>
+  value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+
+/**
+ * What hovering this node says, or nothing when it says nothing new.
+ *
+ * A label is shortened to fit its box, so a long atom is only readable here. And
+ * a state cell is drawn as its NAME whatever it holds, which makes it the one
+ * thing on screen whose value cannot be read off the drawing at all.
+ */
+function telling(node: Placement): string {
+  const lines: string[] = [];
+  const full = node.name ?? "";
+  const drawn = node.texts[0]?.text ?? "";
+  if (full !== "" && full !== drawn) lines.push(full);
+  if (node.state !== null && node.state !== undefined) lines.push(`holds ${node.state}`);
+  return lines.join("\n");
+}
+
+/** One drawn frame, as an SVG. */
+export function graphFrameSvg(
+  frame: DrawnFrame,
+  width: number,
+  height: number,
+  background: string = CANVAS_BG,
+  motion: SubstitutionMotion = DEFAULT_SUBSTITUTION_MOTION,
+  activation: ActivationGlow = DEFAULT_ACTIVATION_GLOW,
+): string {
+  const viewport = frame.viewport;
+  const transform =
+    `translate(${number(viewport.panX)} ${number(viewport.panY)}) ` +
+    `scale(${number(viewport.scale)})`;
+  // The stage the frame was laid out on, which is larger than the nominal one
+  // when the drawing had to be magnified to keep a node readable.
+  const stage = frame.stage ?? DEFAULT_STAGE;
+  const output: string[] = [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" ` +
+      `viewBox="0 0 ${number(stage.width)} ${number(stage.height)}">`,
+    '<defs><filter id="mg-activation-glow" x="-50%" y="-50%" ' +
+      'width="200%" height="200%" color-interpolation-filters="sRGB">' +
+      `<feMorphology in="SourceGraphic" operator="dilate" ` +
+      `radius="${number(activation.expansion)}" result="expanded"/>` +
+      `<feGaussianBlur in="expanded" stdDeviation="${number(activation.blur)}"/>` +
+      "</filter></defs>",
+    `<rect width="${number(stage.width)}" height="${number(stage.height)}" fill="${background}"/>`,
+    `<g transform="${transform}">`,
+  ];
+  output.push(regionsSvg(frame.regions));
+  if (frame.redex !== null) {
+    for (const shape of frame.redex.shapes) {
+      output.push(
+        `<polygon class="mg-activation-silhouette" points="${pointsAttr(shape.points)}" ` +
+          `transform="translate(${number(shape.x)} ${number(shape.y)})" ` +
+          `fill="${shape.color}" opacity="${number(frame.redex.opacity * activation.opacity)}" ` +
+          'filter="url(#mg-activation-glow)"/>',
+      );
+    }
+  }
+  for (const edge of frame.edges) {
+    if (edge.colorA === "") continue;
+    for (let index = 0; index < 8; index += 1) {
+      const start = index / 8;
+      const end = (index + 1) / 8;
+      output.push(
+        `<line x1="${number(lerp(edge.x1, edge.x2, start))}" ` +
+          `y1="${number(lerp(edge.y1, edge.y2, start))}" ` +
+          `x2="${number(lerp(edge.x1, edge.x2, end))}" ` +
+          `y2="${number(lerp(edge.y1, edge.y2, end))}" ` +
+          `stroke="${lerpColor(edge.colorA, edge.colorB, (index + 0.5) / 8)}" ` +
+          `stroke-width="1.6" opacity="${number(edge.opacity)}"/>`,
+      );
+    }
+  }
+  const substitutionTargets = new Map<string, number>();
+  for (const placement of frame.substitutions) {
+    if (placement.targetKey !== "") {
+      substitutionTargets.set(
+        placement.targetKey,
+        Math.max(substitutionTargets.get(placement.targetKey) ?? 0, placement.targetOpacity),
+      );
+    }
+  }
+  for (const node of frame.nodes) {
+    const glow = substitutionTargets.get(node.key) ?? 0;
+    const border = lerpColor(node.border, "#f2cc60", glow);
+    const borderOpacity = lerp(node.borderOpacity, 1, glow);
+    const borderWidth = lerp(1.6, motion.targetStrokeWidth, glow);
+    output.push(
+      `<g class="mg-node mg-${node.role}" ` +
+        `transform="translate(${number(node.x)} ${number(node.y)})" ` +
+        `opacity="${number(node.opacity)}">`,
+    );
+    const told = telling(node);
+    if (told !== "") output.push(`<title>${escapeText(told)}</title>`);
+    output.push(
+      `<polygon points="${pointsAttr(node.points)}" fill="${node.fill}" ` +
+        `fill-opacity="${number(node.fillOpacity)}" stroke="${border}" ` +
+        `stroke-opacity="${number(borderOpacity)}" stroke-width="${number(borderWidth)}"/>`,
+    );
+    for (const text of node.texts) {
+      output.push(
+        `<text x="0" y="0" font-size="${number(12 * node.scale)}" fill="${text.color}" ` +
+          `opacity="${number(text.opacity)}" text-anchor="middle" ` +
+          'dominant-baseline="central" font-family="ui-monospace,monospace">' +
+          `${escapeText(text.text)}</text>`,
+      );
+    }
+    // The answer caption, sized with its node. The hosted player has always
+    // drawn this and the GIF never did, so a reduction exported to a GIF was
+    // missing the one word that says a term has finished.
+    if (node.label !== "" && node.labelOpacity > 0.02) {
+      const size = node.scale;
+      const bottom = Math.max(...node.points.map(([, y]) => y));
+      output.push(
+        '<text class="mg-answer-label" x="0" ' +
+          `y="${number(bottom + 14 * size)}" ` +
+          `font-size="${number(11 * size)}" fill="#f87171" ` +
+          `opacity="${number(node.labelOpacity)}" text-anchor="middle" ` +
+          'dominant-baseline="central" ' +
+          'font-family="ui-monospace,monospace">' +
+          `${escapeText(node.label)}</text>`,
+      );
+    }
+    output.push("</g>");
+  }
+  output.push(substitutionOverlaySvg(frame.substitutions, { motion }));
+  // The belt closes the camera group first: it is drawn in stage coordinates so
+  // it holds still while the program above it is panned and scaled.
+  output.push("</g>");
+  output.push(traySvg(frame.tray, background));
+  output.push("</svg>");
+  return output.join("");
+}
+
+/** The boxes the forms live in, drawn behind them inside the camera. */
+export function regionsSvg(regions: readonly Region[] | undefined): string {
+  const output: string[] = [];
+  for (const region of regions ?? []) {
+    const opacity = region.opacity ?? 1;
+    if (opacity <= 0.02) continue;
+    const style = REGION_STYLES[region.style] ?? REGION_STYLES["space"];
+    if (style === undefined) continue;
+    output.push(
+      `<rect x="${number(region.x)}" y="${number(region.y)}" ` +
+        `width="${number(region.width)}" height="${number(region.height)}" ` +
+        `rx="${number(style.radius)}" fill="none" stroke="${style.stroke}" ` +
+        `stroke-width="1.25" stroke-dasharray="${style.dash}" ` +
+        `stroke-opacity="${number(style.opacity * opacity)}"/>`,
+    );
+    if (region.label === undefined || region.label === "") continue;
+    output.push(
+      `<text x="${number(region.x + 12)}" y="${number(region.y + 12)}" ` +
+        `font-size="11" fill="${style.label}" text-anchor="start" ` +
+        'dominant-baseline="central" font-family="ui-monospace,monospace" ' +
+        `opacity="${number(style.labelOpacity * opacity)}">` +
+        `${escapeText(region.label)}</text>`,
+    );
+  }
+  return output.join("");
+}
+
+/** The answer belt, in stage coordinates, outside the camera. */
+export function traySvg(tray: Tray | null, background: string): string {
+  if (tray === null) return "";
+  const output: string[] = [
+    `<rect x="${number(tray.x)}" y="${number(tray.y)}" ` +
+      `width="${number(tray.width)}" height="${number(tray.height)}" ` +
+      `rx="9" fill="${background}" fill-opacity="0.86" ` +
+      `stroke="${TRAY_BORDER}" stroke-width="1"/>`,
+  ];
+  for (let lane = 1; lane < Math.trunc(tray.lanes); lane += 1) {
+    const y = tray.y + 7 + lane * tray.laneHeight;
+    output.push(
+      `<line x1="${number(tray.x + 7)}" x2="${number(tray.x + tray.width - 7)}" ` +
+        `y1="${number(y)}" y2="${number(y)}" stroke="${TRAY_BORDER}" ` +
+        'stroke-width="1" stroke-opacity="0.45" stroke-dasharray="3 4"/>',
+    );
+  }
+  const note = tray.note ?? (tray.hidden > 0 ? `+${tray.hidden} earlier` : "");
+  if (note !== "") {
+    output.push(
+      `<text x="${number(tray.x + 5)}" y="${number(tray.y - 4)}" ` +
+        `font-size="9" fill="${TRAY_BORDER}" text-anchor="start" ` +
+        `font-family="ui-monospace,monospace">${escapeText(note)}</text>`,
+    );
+  }
+  const height = tray.itemHeight;
+  for (const item of tray.items) {
+    const opacity = item.opacity ?? 1;
+    if (opacity <= 0.02) continue;
+    output.push(
+      `<g opacity="${number(opacity)}">` +
+        `<rect x="${number(item.x - item.width / 2)}" ` +
+        `y="${number(item.y - height / 2)}" width="${number(item.width)}" ` +
+        `height="${number(height)}" rx="${number(height / 2)}" ` +
+        `fill="${ANSWER_COLOR}" stroke="${ANSWER_COLOR}"/>` +
+        `<text x="${number(item.x)}" y="${number(item.y)}" ` +
+        `font-size="${number(tray.fontSize ?? 12)}" ` +
+        `fill="${background}" text-anchor="middle" dominant-baseline="central" ` +
+        `font-family="ui-monospace,monospace">${escapeText(item.text)}</text>` +
+        "</g>",
+    );
+  }
+  return output.join("");
+}

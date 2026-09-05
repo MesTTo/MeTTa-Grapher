@@ -240,6 +240,53 @@ export function roleStyleRecords(editorAliases = false): Record<string, RoleReco
   return styles;
 }
 
+/**
+ * How one enclosure around a group of forms is drawn.
+ *
+ * A region is not an atom. It is the boundary of something a form BELONGS to,
+ * the space it lives in or the parallel call it is a branch of, so it is drawn
+ * as an outline behind the forms rather than as a shape among them.
+ */
+export interface RegionStyle {
+  readonly stroke: string;
+  /**
+   * Dash pattern, empty for a solid line. A space is dashed because its
+   * boundary is a membership, not an edge of the drawing.
+   */
+  readonly dash: string;
+  /** How far the outline is drawn, against a canvas-coloured background. */
+  readonly opacity: number;
+  readonly label: string;
+  readonly labelOpacity: number;
+  /** Corner radius, and 0 for a region drawn as a single horizontal line. */
+  readonly radius: number;
+}
+
+export const REGION_STYLES: Readonly<Record<string, RegionStyle>> = {
+  // An atomspace. Everything inside it is stored in, or addressed to, that one
+  // space, and a program that binds a second space gets a second box.
+  space: { stroke: "#6e7681", dash: "6 5", opacity: 0.55, label: "#8b949e", labelOpacity: 0.85, radius: 12 },
+  // One hyperpose call's branches, which run at the same time and are drawn as
+  // one line across the box for exactly that reason.
+  parallel: { stroke: "#39c5cf", dash: "4 4", opacity: 0.6, label: "#39c5cf", labelOpacity: 0.9, radius: 12 },
+  // The equation being applied to the call beside it. SOLID, where the other
+  // two are dashed: a space and a fan are memberships, and this is the one
+  // thing on screen that is not part of the program's own data, it is the rule
+  // firing. A rule drawn in its own frame beside the graph it rewrites is how
+  // graph-rewriting tools draw one.
+  // [source: Ehrig, Ermel, Golas and Hermann, "Graph and Model
+  //  Transformation", Springer 2015, chapter 2: a rule is drawn as its own
+  //  framed diagram beside the host graph it is matched into]
+  rule: { stroke: "#7ee787", dash: "", opacity: 0.7, label: "#7ee787", labelOpacity: 0.9, radius: 10 },
+};
+
+/** The region contract, for a renderer that is handed it rather than importing it. */
+export function regionStyleRecords(): Record<string, RegionStyle> {
+  return Object.fromEntries(
+    Object.entries(REGION_STYLES).map(([name, style]) => [name, { ...style }]),
+  );
+}
+
 /** An operator's name replaced with the glyph it is drawn as. */
 export function displayGlyph(name: string): string {
   return GLYPHS.get(name) ?? name;
