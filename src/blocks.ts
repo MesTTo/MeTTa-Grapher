@@ -20,20 +20,20 @@
  * Decides: a container is what it holds plus its padding, and its contents flow
  *   down as many columns as the stage's aspect wants.
  * [source: https://github.com/MesTTo/MeTTaScript/blob/67534fdf714ce2c481c76ae78b721c8123a49a47/packages/grapher/src/block/layout.ts;
- *   commit=WORKTREE]
+ *   commit=adcaff1ed4915122b17ec6c2e219a72bfab64d80]
  * [source: https://github.com/MesTTo/MeTTaScript/blob/264b84125941f467b41b8d202703d2279b1dc182/packages/grapher/src/block/geometry.ts;
- *   commit=WORKTREE]
+ *   commit=adcaff1ed4915122b17ec6c2e219a72bfab64d80]
  * [source: https://github.com/MesTTo/MeTTaScript/blob/93aa0404aa558c34e07c9e29e2c4871c068312a9/packages/grapher/src/block/animate.ts `interpolate`;
- *   commit=WORKTREE]
+ *   commit=adcaff1ed4915122b17ec6c2e219a72bfab64d80]
  * [source: https://github.com/disconcision/fructure/blob/master/src/layout/draw-fruct.rkt `render-menu`,
- *   which sizes a popout from the width and height of its laid-out contents; commit=WORKTREE]
- * [source: https://www.w3.org/TR/css-multicol-1/#pseudo-algorithm; commit=WORKTREE]
+ *   which sizes a popout from the width and height of its laid-out contents; commit=adcaff1ed4915122b17ec6c2e219a72bfab64d80]
+ * [source: https://www.w3.org/TR/css-multicol-1/#pseudo-algorithm; commit=adcaff1ed4915122b17ec6c2e219a72bfab64d80]
  * [measured: `roundedRectPath` differs from the upstream point list in one
  *   field, the first point's incoming pull, which moves the last control point
  *   along a straight edge and changes no drawing; the Python this is proven
  *   against has the same field, so the port keeps it;
- *   command=ai-tmp/port/blocks_questions.py; fixture=5 sizes; commit=WORKTREE]
- * [tested: build/test/blocks.test.js; commit=WORKTREE]
+ *   command=ai-tmp/port/blocks_questions.py; fixture=5 sizes; commit=adcaff1ed4915122b17ec6c2e219a72bfab64d80]
+ * [tested: build/test/blocks.test.js; commit=adcaff1ed4915122b17ec6c2e219a72bfab64d80]
  */
 
 import { Expression, Var, type Atom } from "metta-node";

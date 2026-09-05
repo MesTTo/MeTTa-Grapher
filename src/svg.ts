@@ -8,7 +8,7 @@
  * Decides: a character XML cannot carry is WRITTEN as `\uXXXX` rather than
  *   dropped, so a label says what was in it instead of losing it silently.
  * [source: https://www.w3.org/TR/xml/#charsets, the `Char` production;
- *   commit=WORKTREE]
+ *   commit=2615e97487e8bc368d713084d67ae7ad9d065254]
  */
 
 /**

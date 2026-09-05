@@ -9,7 +9,7 @@
  *   would read as a difference in what was drawn, so the Python probe writes
  *   these names too.
  * [source: ai-tmp/port/blocks_py.py, which writes the same document from
- *   `pettagrapher/blocks.py`; commit=WORKTREE]
+ *   `pettagrapher/blocks.py`; commit=adcaff1ed4915122b17ec6c2e219a72bfab64d80]
  */
 
 import { readFileSync } from "node:fs";
