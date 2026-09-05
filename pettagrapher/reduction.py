@@ -177,6 +177,12 @@ class ReductionFrame:
     #: thing. Read off the equation's own body by `analysis.Rewrite.carried`,
     #: never from matching text.
     moves: tuple[tuple[int, tuple[int, ...], tuple[int, ...]], ...] = ()
+    #: Per advancing call, where inside it the rewrite happened. The same
+    #: subterm position in the frame before and in this one: what stood there
+    #: became what stands there. The walk works this out while it looks for the
+    #: successor and used to drop it, leaving a renderer to align two trees and
+    #: guess. A head is read the way a move's is, offset by ``focus[0]``.
+    redexes: tuple[tuple[int, tuple[int, ...]], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -210,6 +216,8 @@ class _PathState:
     #: For the state a rewrite PRODUCES: where each value it was holding stood
     #: before and stands now. See `ReductionFrame.moves`.
     moves: tuple[tuple[tuple[int, ...], tuple[int, ...]], ...] = ()
+    #: Where inside ``atom`` the rewrite that produced this state happened.
+    redex: tuple[int, ...] | None = None
 
 
 def _is_value(atom: Atom) -> bool:
@@ -1187,6 +1195,10 @@ def _rewrite_states(
                 for held, _held_value, landing in successor.carried
                 if held == name
             ),
+            # Where the walk found the rewrite, prefixed by `_inside` on the way
+            # back up. Recording it is the difference between a drawing knowing
+            # which subterm became which and having to align two trees to guess.
+            redex=successor.at,
         ),
     )
 
@@ -1590,9 +1602,22 @@ def _combine_paths(
             for origin, landing in state.moves
             if _atom_key(state.atom) in positions_of
         )
+        # Where each advancing head was rewritten, which the walk knew and used
+        # to throw away. It is what says which subterm became which without
+        # anything downstream aligning two trees to work it out.
+        redexes = tuple(
+            (positions_of[_atom_key(state.atom)], state.redex)
+            for state in advanced
+            if state.redex is not None and _atom_key(state.atom) in positions_of
+        )
         frames.append(
             ReductionFrame(
-                frontier, kind, label, matches=tuple(matches), moves=moves
+                frontier,
+                kind,
+                label,
+                matches=tuple(matches),
+                moves=moves,
+                redexes=redexes,
             )
         )
     else:

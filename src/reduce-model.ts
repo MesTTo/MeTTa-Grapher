@@ -98,6 +98,16 @@ export interface ReductionFrame {
   readonly matches: readonly Match[];
   /** Where the rewrite which produced this frame moved held values. */
   readonly moves: readonly Move[];
+  /**
+   * Per advancing frontier head, where inside it the rewrite happened.
+   *
+   * The same subterm position in the frame before and in this one: what stood
+   * there became what stands there. It is the run saying which term became
+   * which, rather than a renderer aligning two trees to work it out. Per head
+   * rather than one path, because a frame can advance several calls at once and
+   * then there is no single redex to name.
+   */
+  readonly redexes: readonly (readonly [number, AtomPath])[];
 }
 
 /** Build a frame with the same defaults as Python's frozen dataclass. */
@@ -118,6 +128,7 @@ export function frame(
     spaces: [],
     matches: [],
     moves: [],
+    redexes: [],
     ...options,
   };
 }
@@ -144,6 +155,15 @@ export interface PathState {
   readonly carried: readonly Binding[];
   /** Movements local to this state's atom. */
   readonly moves: readonly LocalMove[];
+  /**
+   * Where inside `atom` the rewrite that produced this state happened.
+   *
+   * The walk works this out while it looks for the successor -- `inside`
+   * prefixes the index as it comes back up the term -- and it used to be
+   * dropped here. It is the run's own account of WHICH subterm became which,
+   * so a drawing does not have to align two trees and guess.
+   */
+  readonly redex: AtomPath | null;
 }
 
 /** Build a path state with the same defaults as Python's frozen dataclass. */
@@ -161,6 +181,7 @@ export function pathState(
     match: null,
     carried: [],
     moves: [],
+    redex: null,
     ...options,
   };
 }

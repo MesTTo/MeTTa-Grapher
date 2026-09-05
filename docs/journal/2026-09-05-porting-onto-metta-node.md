@@ -1208,3 +1208,45 @@ Open, reported and not yet done: a block whose text changes cross-fades rather
 than changing its text and reshaping; a value pulsating at frame 79; a
 substituted value moving at a different pace from the blob it is part of; and
 the transition at 111 to 122.
+
+## 2026-09-06, asking the run which subterm became which
+
+Goal: a reader named four more things in the block lane and, more importantly,
+the method: "you literally have metta to analyse the program for you, you can
+figure out exactly which is which", then "do not use host analysis with
+heuristics", then "no honest analysis or heuristics".
+
+Tried: `pair()`'s `emerged`, which `identities` computes and throws away ->
+rejected on the reader's instruction. It is a structural alignment of two trees
+on the host. It is what the whole block identity model already runs on, but that
+is not a reason to build more on it.
+
+Tried: asking the engine. `engine/ext_points.pl` publishes fourteen events --
+function, cache, compile and atom events -- and none of them is a per-rewrite
+event naming the redex. `metta_host_dispatch_proof_step/6` is a `host_service`,
+contributed BY an extension rather than a door to read, and the seam beside it
+says a host may not answer these by re-walking the term. `m.trace` gives call
+and exit events, which name a call and its answer but not where it sat.
+So the ENGINE does not publish it.
+
+Found: the WALK already computes it. `Successor.at` is "where inside the term
+the rewrite happened", built by `visualSuccessors` and prefixed by `inside` as
+the successor comes back up the term -- and `rewriteStates` dropped it, because
+`PathState` had nowhere to put it. The reader was right that the information
+exists; it was being discarded one layer below where it was wanted.
+
+Decided: record it. `PathState.redex` and `ReductionFrame.redexes`, the latter
+per advancing head the way `moves` already is, read with the same
+`focus[0]` offset that `carryValues` documents. Verified on `!(fact 3)`: step 5
+answers `[[0,[1]]]`, which is `(> 3 0)` inside `(if (> 3 0) ...)`, and step 7
+answers `[[0,[2,1]]]`, which is `(- 3 1)` inside `(* 3 (fact (- 3 1)))`. Both
+are exactly the subterm that reduced.
+
+This is the foundation the remaining reports need: what stood at that path
+became what stands there, stated by the run, so neither lane has to align two
+trees to find it.
+
+Open: the consumers. A block whose text changes still cross-fades rather than
+reshaping; a container blinks off on an unrelated step; a substituted value
+moves on a different clock from the blob it is part of; and a substitution reads
+as a fade rather than a container opening to admit what is being put in it.

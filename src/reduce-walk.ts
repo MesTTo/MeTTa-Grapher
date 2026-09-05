@@ -1172,7 +1172,10 @@ export function rewriteStates(
       found.atom,
       found.instance === null ? "reduce" : "rule",
       found.label,
-      { moves },
+      // `at` is where the walk found the rewrite, prefixed by `inside` on the
+      // way back up. Recording it is the difference between a drawing knowing
+      // which subterm became which and having to align two trees to guess.
+      { moves, redex: found.at },
     ),
   );
 }
@@ -1578,12 +1581,17 @@ export function combinePaths(
     // frontier head without branching the computation.
     const [kind, label] = frameLabel(advanced, calls.length > previousCalls, final);
     const moves: (readonly [number, AtomPath, AtomPath])[] = [];
+    // Where each advancing head was rewritten, which the walk knew and used to
+    // throw away. It is what says which subterm became which without anything
+    // downstream aligning two trees to work it out.
+    const redexes: (readonly [number, AtomPath])[] = [];
     for (const state of advanced) {
       const head = positionsOf.get(atomKey(state.atom));
       if (head === undefined) continue;
       for (const [from, to] of state.moves) moves.push([head, from, to]);
+      if (state.redex !== null) redexes.push([head, state.redex]);
     }
-    frames.push(frame(frontier, kind, label, { matches, moves }));
+    frames.push(frame(frontier, kind, label, { matches, moves, redexes }));
   }
 
   if (exhausted && missing !== null) {
