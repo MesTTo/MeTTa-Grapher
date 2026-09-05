@@ -417,3 +417,20 @@ pass if no case in the record has one.
 Open: `framesPayload`, `tracePayload` and `reductionPayload` are the three
 entries that tie this to the two builders being ported in parallel --
 `reductionGraphFrames` and `blockStage` -- and land when those do.
+
+## 2026-09-05, the request checks
+
+Found: `JSON.parse` cannot refuse a repeated field. Python's `json.loads` takes an
+`object_pairs_hook` that is handed every key as it is read, which is how
+`server._strict_json` refuses a body naming one field twice; `JSON.parse`'s
+reviver runs after each object is built, with the duplicate already collapsed to
+its last value. `src/requests.ts` reads the duplicate off the TEXT instead,
+tracking brace depth and treating a string as a field when the next non-space
+character is a colon. The test covers what that reading has to get right: a colon
+inside a string, a brace inside a string, an escaped backslash before a quote,
+and an escape that spells the same key two ways.
+
+Tried: refusing a body that is not an object with its own message, before
+checking its fields -> two differences. `_empty_request` and `_example_request`
+each refuse BOTH with one message, because both are a client that did not send
+this request at all, and that is what a client is told. Matched.

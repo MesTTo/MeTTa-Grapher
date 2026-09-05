@@ -18,6 +18,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   byte-identical SVG from either side, and the corpus index agrees on 242
   programs and 1,797 heads.
 
+- The editor's request checks, ported: what may be asked for, and what is
+  refused. Proven against the Python over 75 requests across eight kinds, each
+  compared by what it answered or by the message it was refused with, with no
+  differences.
+
 - The payload layer, ported: what each match on a frame bound and the two cells
   it moves between, the link from a value the last rewrite carried on to the
   binding that takes it, how many ways one call ran, each frame drawn as the

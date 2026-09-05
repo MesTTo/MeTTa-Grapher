@@ -97,6 +97,22 @@ export {
   type PlayerPayload,
   type TraceEvent,
 } from "./payload.js";
+export {
+  MAX_MAPPER_FUNCTIONS,
+  MAX_MAPPER_NODES,
+  directiveSources,
+  emptyRequest,
+  exampleDirectory,
+  exampleRequest,
+  firstFiniteNumber,
+  mapperRequest,
+  singleAtom,
+  sourceRequest,
+  strictJson,
+  traceRequest,
+  type MapperRequest,
+  type TraceRequest,
+} from "./requests.js";
 export { escapeAttr, escapeText, xmlVisible } from "./svg.js";
 export {
   ACTIVE_PULL,
