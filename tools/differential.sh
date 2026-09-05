@@ -50,6 +50,20 @@ say() {
     *DIFFERS*|*"did not"*) failures=$((failures + 1)) ;;
   esac
 }
+# A line that has to SAY something in particular, checked positively rather than
+# by looking for the word DIFFERS. A check that fails only on a phrase it
+# recognises passes on every phrase it does not, which is how the arrangement
+# line passed while reporting nothing but the name of a notes file.
+shaped() {
+  local label=$1 answer=$2 wanted=$3
+  printf '%-34s %s\n' "$label" "$answer"
+  # shellcheck disable=SC2254 -- the pattern is a glob on purpose
+  case "$answer" in
+    $wanted) ;;
+    *) printf '%-34s %s\n' "" "^ expected something matching: $wanted" >&2
+       failures=$((failures + 1)) ;;
+  esac
+}
 # A comparison line whose count is anything but zero is a failure.
 count() {
   local label=$1 answer=$2
@@ -136,7 +150,11 @@ count "corpus index" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/corpus-py.
 
 "$PY" -u ai-tmp/port/field_py.py > ai-tmp/port/field-py.json 2>/dev/null
 node build/probe/field.js > ai-tmp/port/field-ts.json 2>/dev/null
-say "arrangement, 78 fixtures" "$("$PY" ai-tmp/port/field_census.py 2>/dev/null || echo 'see ai-tmp/ai-field-notes.md')"
+# The arrangement reports a DISTRIBUTION rather than a count, because there is no
+# CP-SAT for JavaScript and the packing is compared by how large it draws. So it
+# is checked by shape: if the census cannot run, the line says so and fails.
+census=$("$PY" ai-tmp/port/field_census.py 2>/dev/null) || census="the census did not run"
+shaped "arrangement, 78 fixtures" "$census" "*identical,*repaired,*packed*"
 
 "$PY" -u ai-tmp/port/blocks_py.py 2>/dev/null | tail -1 > ai-tmp/port/blocks-py.json
 node build/probe/blocks.js 2>/dev/null | tail -1 > ai-tmp/port/blocks-ts.json
@@ -166,18 +184,30 @@ echo
 echo "recorded corpus sweeps, each about ten minutes; --sweep re-runs them"
 # `recorded` is called in the parent shell, because a counter incremented inside
 # a command substitution is incremented in a subshell and thrown away.
+# A recorded sweep has to say what it found as well as when it was written. A
+# record that is present but empty, or truncated, otherwise printed a blank line
+# and passed.
 sweep() {
   recorded "$2"
   printf '%-34s %-46s %s\n' "$1" "$3" "$WHEN"
+  case "$3" in
+    $4) ;;
+    *) printf '%-34s %s\n' "" "^ expected something matching: $4" >&2
+       failures=$((failures + 1)) ;;
+  esac
 }
 sweep "graphs, all 241 programs" ai-tmp/port/graph-compare2.txt \
-  "$(tail -1 ai-tmp/port/graph-compare2.txt 2>/dev/null)"
+  "$(tail -1 ai-tmp/port/graph-compare2.txt 2>/dev/null)" \
+  "*of 241*identical*"
 sweep "SVG, all 241 programs" ai-tmp/port/svg-compare2.txt \
-  "$(sed -n '2p' ai-tmp/port/svg-compare2.txt 2>/dev/null | sed 's/^ *//')"
+  "$(sed -n '2p' ai-tmp/port/svg-compare2.txt 2>/dev/null | sed 's/^ *//')" \
+  "*identical*"
 sweep "traces, all 241 programs" ai-tmp/port/pairs.tsv \
-  "$(awk -F'\t' '$2==$3{s++} END {print s" of "NR" identical"}' ai-tmp/port/pairs.tsv 2>/dev/null)"
+  "$(awk -F'\t' '$2==$3{s++} END {print s" of "NR" identical"}' ai-tmp/port/pairs.tsv 2>/dev/null)" \
+  "*of 241 identical*"
 sweep "forms, all 241 programs" ai-tmp/port/forms-compare4.txt \
-  "$(sed -n '2,3p' ai-tmp/port/forms-compare4.txt 2>/dev/null | tr -d '\n' | sed 's/^ *//; s/  */ /g')"
+  "$(sed -n '2,3p' ai-tmp/port/forms-compare4.txt 2>/dev/null | tr -d '\n' | sed 's/^ *//; s/  */ /g')" \
+  "*identical*"
 if [ "$1" = "--sweep" ]; then
   echo "re-running the corpus sweeps"
   ./ai-tmp/port/sweep.sh && ./ai-tmp/port/recheck.sh || failures=$((failures + 1))
