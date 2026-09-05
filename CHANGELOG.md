@@ -18,6 +18,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   byte-identical SVG from either side, and the corpus index agrees on 242
   programs and 1,797 heads.
 
+- The editor's transform and the variable nets, ported: world-to-screen, pan,
+  cursor-centred zoom with its scale bounds, and the chain drawn through the
+  repeated occurrences of one variable within one head. Proven against the
+  Python over 5 views, 5 points, 4 pans, 8 zooms, 7 refusals and 7 programs with
+  no differences, and the two laws a view lives by -- that world and screen are
+  inverses, and that zooming keeps the world point under the cursor fixed -- are
+  checked over every case rather than assumed.
+
 - The answer belt, ported: what it shows at one frame, where it sits, how far
   back its window reaches and what has scrolled off it, including the rule that
   a wide parallel call squeezes its lanes before any lane is dropped. Proven

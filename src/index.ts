@@ -85,6 +85,18 @@ export {
   type SettingsOverrides,
 } from "./settings.js";
 export { escapeAttr, escapeText, xmlVisible } from "./svg.js";
+export { variableLinks } from "./variables.js";
+export {
+  MAX_SCALE as VIEW_MAX_SCALE,
+  MIN_SCALE as VIEW_MIN_SCALE,
+  initialViewport,
+  pan as panViewport,
+  toScreen,
+  toWorld,
+  viewport,
+  zoomAt,
+  type Viewport,
+} from "./viewport.js";
 export {
   TRAY_BUDGET,
   TRAY_GAP,
@@ -230,7 +242,7 @@ export {
   type FrameNode,
   type Placement,
   type Region,
-  type Viewport,
+  type Viewport as FrameViewport,
 } from "./frames.js";
 export {
   encodeGif,

@@ -267,3 +267,16 @@ by deep import. Widened, with three names disambiguated: the block lane's
 `DEPARTURE` and `leaving` are `BLOCK_DEPARTURE` and `blockLeaving` beside the
 graph lane's, and `field.Region`, which is the box TREE, is `RegionNode` beside
 `frames.Region`, which is one drawn record.
+
+Found while porting `variables.py`: writing `${head.id} ${node.name}` as the
+group key came out of the editor with a literal NUL where the space was, which
+is the third time that byte has appeared in a template literal in this port. The
+gate added this morning caught it. Replaced with `JSON.stringify([id, name])`,
+which is injective for any pair of strings where joining on a separator is only
+injective while no id can hold the separator, so this is the better key anyway.
+
+Decided: the package names the EDITOR's `Viewport`, because that is what the
+Python's `__all__` names; `frames.Viewport`, which is the box a frame is drawn
+in, is `FrameViewport` on the public surface. The editor's zoom bounds are
+`VIEW_MIN_SCALE` and `VIEW_MAX_SCALE` beside `field.MIN_SCALE`, which is the
+node-size floor and a different quantity entirely.
