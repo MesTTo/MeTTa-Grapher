@@ -79,6 +79,13 @@ const browserNode = {
     // CommonJS module lets any named import bind and be undefined, which is
     // what those branches then test for.
     build.onResolve({ filter: /^node:/ }, () => ({ path: join(shims, "absent.cjs") }));
+    // The NODE rasterizer, which only `nodeSvgRasterizer` reaches and a browser
+    // never calls: it draws into a canvas instead. Left out rather than
+    // bundled, because it is a native binding and there is nothing here to load
+    // it with.
+    build.onResolve({ filter: /^@resvg\/resvg-js$/ }, () => ({
+      path: join(shims, "absent.cjs"),
+    }));
     build.onResolve(
       { filter: /^(crypto|http|https|os|tty|events|stream|buffer|assert|net|zlib|child_process|worker_threads|readline|process|perf_hooks|v8|vm|inspector)$/ },
       () => ({ path: join(shims, "absent.cjs") }),
@@ -95,6 +102,9 @@ function unexpected(inputs) {
     mettaNode + "/",
     swipl + "/",
     join(root, "node_modules", "acorn") + "/",
+    // The GIF encoder, which is the same one the command line writes with: only
+    // the RASTERIZER differs between the two sides, and a browser's is a canvas.
+    join(root, "node_modules", "gifenc") + "/",
   ];
   if (entryFlag !== null) allowed.push(dirname(resolve(root, entryFlag)) + "/");
   return inputs.filter((input) => {

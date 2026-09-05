@@ -33,6 +33,8 @@ import {
   type Workspace,
 } from "./model.js";
 import { GAP, apart, organised, type Boxed } from "./pack.js";
+import { CANVAS_BG } from "../color.js";
+import { fileName, gifOf, pictureOf, save, videoOf } from "./export.js";
 import { drawingOf, runOf } from "./run.js";
 import { CARD_LAW, centred, follows, leaning, wobble, type Wobble } from "./spring.js";
 
@@ -446,9 +448,24 @@ export function start(root: HTMLElement, reduce: Reducer, settings?: GrapherSett
     });
 
     const where = element("span", { class: "ws-where" }, [reads(one)]);
+
+    const saves = element("div", { class: "ws-saves" });
+    for (const [kind, title] of [
+      ["picture", "Picture"],
+      ["gif", "GIF"],
+      ["video", "Video"],
+    ] as const) {
+      const button = element("button", { type: "button", class: "ws-save" }, [title]);
+      button.addEventListener("click", () => {
+        void keep(id, kind);
+      });
+      saves.append(button);
+    }
+
     return element("div", { class: "ws-transport" }, [
       element("div", { class: "ws-buttons" }, [back, play, forward, speed, reading]),
       element("div", { class: "ws-scrubline" }, [grains, scrub, where]),
+      saves,
     ]);
   }
 
@@ -515,6 +532,49 @@ export function start(root: HTMLElement, reduce: Reducer, settings?: GrapherSett
     if (one.playing) wake();
     paintEntry(id);
     paintProgram(id);
+  }
+
+  // ----------------------------------------------------------------- saving
+
+  /**
+   * A program, taken off the canvas.
+   *
+   * The drawings are made again with the canvas BACKGROUND rather than the
+   * transparent one the plane shows, because a file has nothing behind it. They
+   * are made at the size the run was laid out at, so a saved picture does not
+   * change with the zoom.
+   */
+  async function keep(id: string, kind: "picture" | "gif" | "video"): Promise<void> {
+    const one = find(id).program;
+    const run = one.run;
+    if (run === null) {
+      notice(`${one.name} has nothing to save yet`, "error");
+      return;
+    }
+    try {
+      if (kind === "picture") {
+        const svg = drawingOf(run, one.cursor, law, `${id}-`, undefined, CANVAS_BG);
+        save(await pictureOf(svg, run.width, run.height), fileName(one.name, "png"));
+        return;
+      }
+      const animation = {
+        frames: Array.from({ length: run.count }, (_unused, at) => ({
+          svg: drawingOf(run, at, law, `${id}-`, undefined, CANVAS_BG),
+          delay: run.durations[at] ?? 40,
+        })),
+        width: run.width,
+        height: run.height,
+        background: CANVAS_BG,
+      };
+      notice(`${one.name}: writing ${run.count} frames`, "word");
+      if (kind === "gif") {
+        save(await gifOf(animation), fileName(one.name, "gif"));
+      } else {
+        save(await videoOf(animation), fileName(one.name, "webm"));
+      }
+    } catch (error) {
+      notice(`${one.name}: ${(error as Error).message}`, "error");
+    }
   }
 
   // ---------------------------------------------------------------- canvas
@@ -705,6 +765,10 @@ export function start(root: HTMLElement, reduce: Reducer, settings?: GrapherSett
         }
         paintProgram(one.id);
         paintWhere(one.id);
+        // Semantic focus: the canvas follows the one program that asked for it,
+        // so a run that grows past the edge stays in view. Only one can, which
+        // is why the lock is exclusive.
+        if (one.locked) centre(one.id);
       }
       if (place(card, seconds)) busy = true;
     }

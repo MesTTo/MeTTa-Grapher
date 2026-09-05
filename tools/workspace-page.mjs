@@ -98,6 +98,8 @@ button.ws-on { background: #2d3a57; border-color: var(--live); color: #cfe0ff; }
 .ws-grain:first-child { border-radius: 6px 0 0 6px; }
 .ws-grain:last-child { border-radius: 0 6px 6px 0; border-left: none; }
 .ws-scrub { flex: 1 1 40px; min-width: 0; accent-color: var(--live); }
+.ws-saves { display: flex; gap: 6px; }
+.ws-save { flex: 1; padding: 4px 8px; font-size: 12px; }
 
 /* ------------------------------------------------------------------- canvas */
 .ws-canvas { position: relative; overflow: hidden; touch-action: none; cursor: grab; }
@@ -120,6 +122,12 @@ button.ws-on { background: #2d3a57; border-color: var(--live); color: #cfe0ff; }
 .ws-graph svg * { pointer-events: auto; }
 .ws-graph.ws-hidden { display: none; }
 .ws-graph.ws-locked { filter: drop-shadow(0 0 12px #7c9cf555); }
+/*
+ * A program that is playing is not something to aim at: the drawing is moving
+ * under the cursor. Its neighbours stay live, which is the point of a plane
+ * with more than one program on it.
+ */
+.ws-graph.ws-live, .ws-graph.ws-live svg * { pointer-events: none; }
 .ws-graph.ws-editable { cursor: crosshair; }
 .ws-placeholder { padding: 30px 24px; color: var(--dim); font: 13px ui-monospace, monospace; }
 .ws-tools { position: absolute; right: 14px; bottom: 14px; display: flex; gap: 8px; }
