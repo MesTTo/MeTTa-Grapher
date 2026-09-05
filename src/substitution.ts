@@ -1,0 +1,945 @@
+/**
+ * Purpose: turn a match's bindings into the motion that carries each value out
+ *   of the call and into the equation's holes.
+ * Assumes: every binding carries the POSITION its value occupied in the call,
+ *   every drawn node states its own cell and the position of its atom, and the
+ *   caller names the cell holding the call and the cell holding the equation
+ *   instance, both drawn in the same frame.
+ * Guarantees: a value travels FROM the node at the position the match bound it
+ *   from, INTO the matching hollow variables of that same equation instance,
+ *   and keeps one visual identity the whole way. Both ends belong to the frame
+ *   being drawn, so nothing is read out of an earlier camera or arrangement.
+ * Fails when: a binding's argument is not drawn. Then there is no record at
+ *   all, because an arrow from an invented point claims a propagation the run
+ *   never performed.
+ *
+ * The Python this was ported from carried a second copy of `interpolate` and
+ * `fanout` as a JavaScript string, because the browser could not import Python.
+ * There is one copy here, and both the browser and the GIF call it.
+ */
+
+import { Expression, type Atom } from "metta-node";
+import { canonicalAtom } from "./canonical.js";
+import {
+  atomRole,
+  semanticGlyphColor,
+  semanticTokenTextColor,
+  type NodeRole,
+  type TokenSurface,
+} from "./color.js";
+import { ROW, displayText, layout, nodeWidth, shorten } from "./layout.js";
+import { atomToGraph } from "./model.js";
+import { pointsAttr, sampleShape } from "./shapes.js";
+
+/**
+ * One matched variable: its readable name, the value it took, and WHERE that
+ * value sat in the call, as the chain of child indices from the call's root.
+ *
+ * The position is what makes a binding's origin a fact rather than a search:
+ * unification is positional, so the variable at path `p` in an equation's head
+ * took the value at path `p` in the call, whatever that value is spelled.
+ */
+export interface Binding {
+  readonly name: string;
+  readonly value: Atom;
+  readonly path: readonly number[];
+}
+
+/**
+ * How finely a travelling token's outline is sampled. The same count the frame
+ * renderers sample a node at, so a handoff morphs point for point.
+ */
+const TOKEN_POINTS = 40;
+
+/** The geometry and timing every renderer of this motion shares. */
+export interface SubstitutionMotion {
+  readonly curveDistanceRatio: number;
+  readonly curveMinBend: number;
+  readonly curveMaxBend: number;
+  readonly fanSpacing: number;
+  readonly overlapPadding: number;
+  readonly strokeWidth: number;
+  readonly targetStrokeWidth: number;
+  readonly targetGlowStart: number;
+  readonly targetGlowExitFraction: number;
+  readonly routeOpacity: number;
+  readonly sourceOpacity: number;
+  readonly sourceAnchorRatio: number;
+  readonly materializeScaleStart: number;
+  readonly materializeMoveStart: number;
+  readonly fanoutSplitStartRatio: number;
+  readonly fanoutSplitEndRatio: number;
+  readonly arrowLengthRatio: number;
+  readonly arrowMinLength: number;
+  readonly arrowMaxLength: number;
+  readonly arrowWidthRatio: number;
+  readonly arrowRevealStart: number;
+  /**
+   * How strongly the hop a value ALREADY made is drawn beside the hop it is
+   * making now. History, so it is dimmer than the live route and is drawn whole
+   * rather than running: what it says is where the value came in from, not that
+   * anything is happening there again.
+   */
+  readonly trailOpacity: number;
+  /**
+   * How strongly the value is drawn where it stood before this frame. The hop's
+   * own origin has to be ON SCREEN, because an arrow reaching in from a point
+   * holding nothing reads as coming from nowhere.
+   */
+  readonly trailGhostOpacity: number;
+  readonly enterFraction: number;
+  readonly exitFraction: number;
+  /**
+   * How long each binding waits behind the one before it, as a fraction of the
+   * span one binding takes. A rule binds its variables in the order they are
+   * read, so drawing them on one beat says they happened at once when what
+   * happened was a sequence: `(f3 + 1)` fed four values into an equation body
+   * on a single frame and read as one flash rather than as anything
+   * propagating [reported 2026-09-04]. 0 restores the one beat.
+   */
+  readonly arrivalStagger: number;
+  readonly pathSamples: number;
+}
+
+/** The motion every drawing uses unless a program states its own. */
+export const DEFAULT_SUBSTITUTION_MOTION: SubstitutionMotion = {
+  curveDistanceRatio: 0.06,
+  curveMinBend: 6,
+  curveMaxBend: 18,
+  fanSpacing: 1.5,
+  overlapPadding: 6,
+  strokeWidth: 1.35,
+  targetStrokeWidth: 2.2,
+  targetGlowStart: 0.72,
+  targetGlowExitFraction: 1 / 3,
+  routeOpacity: 0.68,
+  sourceOpacity: 0.82,
+  sourceAnchorRatio: 0,
+  materializeScaleStart: 0,
+  materializeMoveStart: 0.55,
+  fanoutSplitStartRatio: 0.12,
+  fanoutSplitEndRatio: 0.65,
+  arrowLengthRatio: 0.06,
+  arrowMinLength: 4,
+  arrowMaxLength: 8.5,
+  arrowWidthRatio: 0.52,
+  arrowRevealStart: 0.72,
+  trailOpacity: 0.42,
+  trailGhostOpacity: 0.3,
+  enterFraction: 0.5,
+  exitFraction: 1 / 3,
+  arrivalStagger: 0.28,
+  pathSamples: 12,
+};
+
+/**
+ * Where a value stood before the rewrite that put it where it is now.
+ *
+ * A binding is not always the first thing that happened to its value. An
+ * equation's body can leave a value standing inside the next call, and the step
+ * after takes it from there, so two frames apart the same value moves twice.
+ * Drawing only the second move says the value appeared where it was found;
+ * drawing this hop beside it says it was carried, which is what a propagation
+ * is.
+ *
+ * The point is a position in the frame the earlier hop was DRAWN in, and it is
+ * carried here only so the value can be drawn there again, faded.
+ *
+ * Limitation: only the graph lane fills this. Deciding that two drawings of a
+ * value are one value needs frame-to-frame reconciliation, which the blocks
+ * lane does not have. Tracking the position semantically instead was measured
+ * and does not replace the reconciliation: over the 238-program corpus it
+ * recovered 22 of the 305 links, because most steps move a value without a rule
+ * saying so [measured 2026-09-03].
+ */
+export interface TrailHop {
+  readonly x: number;
+  readonly y: number;
+  readonly value: string;
+  readonly role: string;
+  readonly width: number;
+  readonly scale: number;
+}
+
+/** A compound value's own little graph, laid out and scaled into a token. */
+export interface Miniature {
+  readonly nodes: readonly {
+    readonly x: number;
+    readonly y: number;
+    readonly w: number;
+    readonly text: string;
+    readonly role: string;
+  }[];
+  readonly edges: readonly (readonly [number, number])[];
+  readonly height: number;
+}
+
+/** One value travelling from its observed origin to one variable hole. */
+export interface SubstitutionPlacement {
+  readonly variable: string;
+  readonly value: string;
+  readonly originX: number;
+  readonly originY: number;
+  readonly targetX: number;
+  readonly targetY: number;
+  readonly targetKey: string;
+  readonly originWidth: number;
+  readonly targetWidth: number;
+  readonly bend: number;
+  readonly fill: string;
+  readonly progress: number;
+  readonly opacity: number;
+  readonly tokenOpacity: number | null;
+  readonly targetOpacity: number;
+  readonly sourceKey: string;
+  readonly phase: string;
+  readonly textColor: string;
+  /**
+   * The value's own semantic role, which is the shape it wears while it
+   * travels. A token drawn as one shape for every value made a `+` cross the
+   * picture as a pill and land back in the diamond it left.
+   */
+  readonly role: string;
+  /** How large the trees this value is moving between are drawn. */
+  readonly scale: number;
+  /** A compound value's own little graph, so what travels is what lands. */
+  readonly shape: Miniature | null;
+  /**
+   * The hops this value already made to reach the node it is leaving, most
+   * recent last. Empty for a value that was where it was found.
+   */
+  readonly trail: readonly TrailHop[];
+}
+
+/** One rendered token after keyed source copies have visibly separated. */
+interface TokenVisual {
+  readonly value: string;
+  readonly fill: string;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly opacity: number;
+  readonly textColor: string;
+  readonly role: string;
+  readonly scale: number;
+  readonly shape: Miniature | null;
+}
+
+/**
+ * How wide a travelling subgraph is drawn, against the pill a single value
+ * gets. Small enough to read as one thing moving, large enough that its own
+ * shape is legible: `(S Z)` is two nodes and a line, and at the pill's width
+ * they would be six units apart.
+ */
+const MINIATURE_WIDTH = 88;
+/** And how deep, per level, in the same units. */
+const MINIATURE_ROW = 26;
+
+/**
+ * A compound value as the little graph it is, or null if it is one atom.
+ *
+ * A token carrying `(S Z)` was a pill with the text `(S Z)` written in it, and
+ * what landed was two nodes joined by a line, so the thing that travelled was
+ * not the thing that arrived [reported 2026-09-04]. It is laid out by the same
+ * reader the drawing uses and then scaled into the token's own box, so what is
+ * in flight IS the subgraph that lands.
+ *
+ * Its own scale rather than the drawing's, because a token has to stay one
+ * readable thing while it crosses a picture. Only the SHAPE is borrowed:
+ * positions are centred on the token and levels are set a fixed step apart.
+ */
+export function miniature(value: Atom): Miniature | null {
+  if (!(value instanceof Expression) || value.items.length === 0) return null;
+  const graph = atomToGraph([value]);
+  layout(graph);
+  const nodes = [...graph.nodes.values()];
+  if (nodes.length < 2) return null;
+  const left = Math.min(...nodes.map((node) => node.x - nodeWidth(node) / 2));
+  const right = Math.max(...nodes.map((node) => node.x + nodeWidth(node) / 2));
+  const across = MINIATURE_WIDTH / Math.max(1, right - left);
+  const middle = (left + right) / 2;
+  const levels = nodes.map((node) => node.y);
+  const top = Math.min(...levels);
+  const deepest = (Math.max(...levels) - top) / ROW;
+  const index = new Map(nodes.map((node, position) => [node.id, position]));
+  const edges: [number, number][] = [];
+  for (const node of nodes) {
+    for (const child of graph.childrenOf(node.id)) {
+      const at = index.get(child);
+      if (at !== undefined) edges.push([index.get(node.id) as number, at]);
+    }
+  }
+  return {
+    nodes: nodes.map((node) => ({
+      x: (node.x - middle) * across,
+      y: ((node.y - top) / ROW - deepest / 2) * MINIATURE_ROW,
+      w: Math.max(10, nodeWidth(node) * across),
+      text: displayText(node),
+      role: String(nodeRoleOf(node)),
+    })),
+    edges,
+    height: (deepest + 1) * MINIATURE_ROW,
+  };
+}
+
+// Imported through a local name because `color.nodeRole` takes a GraphNode and
+// this is the only place in this module that asks it.
+import { nodeRole as nodeRoleOf } from "./color.js";
+
+/**
+ * The distance between two points.
+ *
+ * `Math.sqrt(dx * dx + dy * dy)` rather than `Math.hypot`, because V8's
+ * `Math.hypot` scales its arguments to avoid overflow and loses the last bits
+ * doing it: at (90, 30) it answers 94.86832980505139 where the plain square
+ * root and Python's correctly rounded `math.hypot` both answer
+ * 94.86832980505137 [measured 2026-09-05]. Screen coordinates are bounded by
+ * the stage, so there is nothing to overflow, and the drawing has to agree with
+ * the Python it was ported from to the bit.
+ */
+function distanceBetween(dx: number, dy: number): number {
+  return Math.sqrt(dx * dx + dy * dy);
+}
+
+/** One binding as a record a renderer can read, without captions. */
+export interface BindingRecord {
+  readonly variable: string;
+  /**
+   * Where the value sat in the call, so a renderer can find the node it came
+   * from instead of looking for one that happens to carry the same text.
+   */
+  readonly path: readonly number[];
+  readonly value: string;
+  readonly role: NodeRole;
+  readonly glyphColor: string;
+  readonly shape?: Miniature;
+}
+
+/** One match's bindings, ready to be drawn. */
+export function substitutionRecords(bindings: readonly Binding[]): BindingRecord[] {
+  return bindings.map((binding) => {
+    const canonical = canonicalAtom(binding.value);
+    const role = atomRole(binding.value);
+    const record: BindingRecord = {
+      variable: `$${binding.name}`,
+      path: [...binding.path],
+      // Shortened the same way the node that carries it is, so the token and
+      // the node it leaves read the same.
+      value: shorten(canonicalText(canonical)),
+      role,
+      glyphColor: semanticGlyphColor(role),
+    };
+    // A compound value travels as the SUBGRAPH it is rather than as a pill with
+    // its source text in it, so what is in flight is what lands. Absent rather
+    // than null for a single atom, so a record says nothing where there is
+    // nothing to say.
+    const shape = miniature(canonical);
+    return shape === null ? record : { ...record, shape };
+  });
+}
+
+// The atom's own spelling, through the one function that spells MeTTa's way.
+import { text as canonicalText } from "./engine.js";
+
+/** One drawn node, as much of it as this module reads. */
+export interface DrawnNode {
+  readonly text?: string;
+  readonly cell?: string;
+  readonly at?: readonly number[];
+  readonly key?: string;
+  readonly x: number;
+  readonly y: number;
+  readonly width?: number;
+  readonly scale?: number;
+  readonly fill?: string;
+}
+
+/** One match: the cell the call is in, the cell the equation instance is in. */
+export interface MatchGroup {
+  readonly from: string;
+  readonly into: string;
+  readonly bindings: readonly BindingRecord[];
+}
+
+/** One routed value, ready to be interpolated between two frames. */
+export interface RouteRecord extends BindingRecord {
+  readonly cell: string;
+  readonly originX: number;
+  readonly originY: number;
+  readonly targetX: number;
+  readonly targetY: number;
+  readonly targetKey: string;
+  readonly sourceKey: string;
+  readonly scale: number;
+  readonly originWidth: number;
+  readonly targetWidth: number;
+  readonly bend: number;
+  readonly fill: string;
+  readonly textColor: string;
+  readonly phase?: string;
+  readonly trail?: readonly TrailHop[];
+}
+
+/**
+ * Route each value from where it sat in the call into the equation's holes.
+ *
+ * A group is one match: `from` names the cell holding the call it read, and
+ * `into` the cell holding the equation instance it is filling. Both are cells
+ * of THIS frame, which is what makes the arrow readable: the call and the
+ * equation are drawn side by side, so a viewer can see the value leave a form
+ * that is there. Reading the origin out of an earlier frame put every token at
+ * a coordinate that by then held nothing.
+ *
+ * The two ends are named separately because a position means something
+ * different in each: at `[1]` the call `(f 1)` has the `1` and the instance
+ * `(= (f $a) (* $a $a))` has `(f $a)`. And they are named per group rather than
+ * once for the frame, because `(coin)` matches `(= (coin) Heads)` and
+ * `(= (coin) Tails)` at the same time and each context belongs to one of them.
+ *
+ * A hole outside the group's own cell is not a destination however it is
+ * spelled. Without that, every node whose text matched the variable was a
+ * target, and a program whose equations share variable names fired a token into
+ * each of them: on `ch05/06-specializecyclic.metta`, whose five equations all
+ * bind `$a` and `$b`, 79 of 100 tokens flew into stored equations that are
+ * drawn receded precisely because they are not what is happening.
+ */
+export function geometryRecords(
+  groups: readonly MatchGroup[],
+  currentNodes: readonly DrawnNode[],
+  options: {
+    motion?: SubstitutionMotion;
+    targetFills?: ReadonlyMap<string, string>;
+    tokenSurface?: TokenSurface;
+  } = {},
+): RouteRecord[] {
+  const motion = options.motion ?? DEFAULT_SUBSTITUTION_MOTION;
+  const tokenSurface = options.tokenSurface ?? "graph";
+  if (tokenSurface !== "graph" && tokenSurface !== "blocks") {
+    throw new RangeError(`unknown token surface ${String(tokenSurface)}`);
+  }
+  const records: RouteRecord[] = [];
+  for (const group of groups) {
+    for (const binding of group.bindings) {
+      const targets = currentNodes.filter(
+        (node) => node.text === binding.variable && (node.cell ?? "") === group.into,
+      );
+      // A value comes from WHERE IT SAT in the call. Unification is positional,
+      // so the binding carries that position and the node is looked up rather
+      // than searched for: a node that merely carries the same text is a
+      // different value spelled the same way, and an invented point is not a
+      // place in the program at all. Both drew an arrow claiming a propagation
+      // the run never performed.
+      const wanted = binding.path.join(",");
+      const origin = currentNodes.find(
+        (node) =>
+          (node.cell ?? "") === group.from && (node.at ?? []).join(",") === wanted,
+      );
+      if (origin === undefined) continue;
+      targets.forEach((target, targetIndex) => {
+        const targetKey = target.key ?? "";
+        const distance = distanceBetween(target.x - origin.x, target.y - origin.y);
+        const direction = target.x < origin.x ? -1 : 1;
+        const spread = (targetIndex - (targets.length - 1) / 2) * motion.fanSpacing;
+        const fill =
+          options.targetFills?.get(targetKey) ?? origin.fill ?? "#58a6ff";
+        const routed: RouteRecord = {
+          ...binding,
+          // The cell the value came OUT of, which is what says two bindings in
+          // different frames are about the same call rather than about two
+          // heads that share a name.
+          cell: group.from,
+          originX: origin.x,
+          originY: origin.y,
+          targetX: target.x,
+          targetY: target.y,
+          targetKey,
+          sourceKey: origin.key ?? "",
+          // The token is drawn at the size of the trees it moves between.
+          // Without this it was drawn at full size while the graph around it
+          // was scaled to fit its box, so on a program drawn at 0.35 a binding
+          // was nearly three times the height of the nodes it was travelling
+          // between.
+          scale: target.scale ?? origin.scale ?? 1,
+          originWidth: origin.width ?? Math.max(28, binding.value.length * 7.44 + 14),
+          targetWidth:
+            target.width ?? Math.max(26, binding.variable.length * 10 + 10),
+          bend:
+            direction *
+              Math.min(
+                motion.curveMaxBend,
+                motion.curveMinBend + distance * motion.curveDistanceRatio,
+              ) +
+            spread,
+          fill,
+          textColor: semanticTokenTextColor(binding.role, tokenSurface),
+        };
+        records.push(routed);
+      });
+    }
+  }
+  return records;
+}
+
+/** What tells two routed values apart, across frames. */
+function identity(record: RouteRecord): string {
+  return [record.variable, record.value, record.sourceKey, record.targetKey].join("\u0000");
+}
+
+/** Move values into holes, then hand tokens to materialized keyed atoms. */
+export function interpolateSubstitutions(
+  first: readonly RouteRecord[],
+  second: readonly RouteRecord[],
+  amount: number,
+  motion: SubstitutionMotion = DEFAULT_SUBSTITUTION_MOTION,
+  morphSource = false,
+): SubstitutionPlacement[] {
+  const firstById = new Map(first.map((record) => [identity(record), record]));
+  const secondById = new Map(second.map((record) => [identity(record), record]));
+  const order = [...new Set([...firstById.keys(), ...secondById.keys()])];
+  // A record that is present but says nothing is a transfer, which is the
+  // reading the branches below take; only an absent one has no phase at all.
+  const phaseOf = (table: Map<string, RouteRecord>, id: string): string => {
+    const held = table.get(id);
+    return held === undefined ? "" : (held.phase ?? "transfer");
+  };
+  // The bindings starting their journey on this frame, in the order the rule
+  // reads them, so each can run behind the one before it. A binding already in
+  // flight is not part of the sequence: it has arrived and holds.
+  const settingOut = order.filter(
+    (id) => phaseOf(secondById, id) === "transfer" && phaseOf(firstById, id) !== "transfer",
+  );
+  const span = 1 / (1 + Math.max(0, settingOut.length - 1) * motion.arrivalStagger);
+  const starts = new Map(
+    settingOut.map((id, index) => [id, index * motion.arrivalStagger * span]),
+  );
+  const placements: SubstitutionPlacement[] = [];
+  for (const id of order) {
+    const before = firstById.get(id);
+    const after = secondById.get(id);
+    const record = after ?? (before as RouteRecord);
+    const beforePhase = before === undefined ? "" : (before.phase ?? "transfer");
+    const afterPhase = after === undefined ? "" : (after.phase ?? "transfer");
+    // This binding's own clock. One that waits its turn has not started when
+    // the frame does and has finished before the frame ends.
+    const began = starts.get(id);
+    const local =
+      began === undefined ? amount : Math.min(1, Math.max(0, (amount - began) / span));
+    let progress: number;
+    let routeOpacity: number;
+    let tokenOpacity: number;
+    let targetOpacity: number;
+    if (afterPhase === "source") {
+      progress = 0;
+      routeOpacity = 0;
+      tokenOpacity = beforePhase === "source" ? 1 : morphSource ? 0 : amount;
+      targetOpacity = 0;
+    } else if (afterPhase === "transfer") {
+      const continuing = beforePhase === "transfer";
+      progress = continuing ? 1 : local;
+      routeOpacity = continuing ? 1 : Math.min(1, local / motion.enterFraction);
+      // Full brightness only where there is something for the token to be
+      // continuous WITH. A token already travelling is one. A token the source
+      // phase drew is one too, but only in a lane that drew the source AS a
+      // token: the blocks lane brightens the block instead, so a token there
+      // starting at full brightness sat on the glyph it came from for the whole
+      // first beat of its journey [reported 2026-09-04].
+      tokenOpacity =
+        beforePhase === "transfer" || (morphSource && beforePhase === "source")
+          ? 1
+          : routeOpacity *
+            (motion.sourceOpacity + (1 - motion.sourceOpacity) * progress);
+      targetOpacity = Math.min(
+        1,
+        Math.max(0, progress - motion.targetGlowStart) / (1 - motion.targetGlowStart),
+      );
+    } else if (beforePhase === "transfer") {
+      progress = 1;
+      routeOpacity = Math.max(0, 1 - amount / motion.exitFraction);
+      tokenOpacity = Math.max(0, 1 - amount);
+      targetOpacity = Math.max(0, 1 - amount / motion.targetGlowExitFraction);
+    } else {
+      progress = 0;
+      routeOpacity = 0;
+      tokenOpacity = Math.max(0, 1 - amount);
+      targetOpacity = 0;
+    }
+    if (Math.max(routeOpacity, tokenOpacity, targetOpacity) <= 0.02) continue;
+    placements.push({
+      variable: record.variable,
+      value: record.value,
+      shape: record.shape ?? null,
+      originX: record.originX,
+      originY: record.originY,
+      targetX: record.targetX,
+      targetY: record.targetY,
+      scale: record.scale || 1,
+      targetKey: record.targetKey,
+      originWidth: record.originWidth,
+      targetWidth: record.targetWidth,
+      bend: record.bend,
+      fill: record.fill,
+      progress,
+      opacity: routeOpacity,
+      tokenOpacity,
+      targetOpacity,
+      sourceKey: record.sourceKey,
+      phase: afterPhase || beforePhase || "transfer",
+      textColor: record.textColor,
+      role: record.role,
+      trail: (record.trail ?? []).map((hop) => ({
+        x: hop.x,
+        y: hop.y,
+        value: hop.value,
+        role: hop.role,
+        width: hop.width,
+        scale: hop.scale || 1,
+      })),
+    });
+  }
+  return placements;
+}
+
+/** Target keys mapped to obsolete variable labels during materialization. */
+export function outgoingSubstitutionTargets(
+  first: readonly RouteRecord[],
+  second: readonly RouteRecord[],
+): Map<string, string> {
+  if (second.length > 0) return new Map();
+  return new Map(
+    first
+      .filter((record) => record.targetKey !== "")
+      .map((record) => [record.targetKey, record.variable]),
+  );
+}
+
+/** How strongly one travelling value is drawn. */
+export function tokenOpacityOf(placement: SubstitutionPlacement): number {
+  return placement.tokenOpacity ?? placement.opacity;
+}
+
+/** Keep one source token until destination paths visibly fan apart. */
+export function fanoutTokens(
+  placements: readonly TokenVisual[],
+  sourceGroups: readonly (readonly [string, number, number, string])[],
+  motion: SubstitutionMotion,
+): TokenVisual[] {
+  const grouped = new Map<string, { key: readonly [string, number, number, string]; items: TokenVisual[] }>();
+  placements.forEach((placement, index) => {
+    const group = sourceGroups[index] as readonly [string, number, number, string];
+    const key = group.join("\u0000");
+    const held = grouped.get(key);
+    if (held === undefined) grouped.set(key, { key: group, items: [placement] });
+    else held.items.push(placement);
+  });
+  const output: TokenVisual[] = [];
+  for (const { key: group, items } of grouped.values()) {
+    if (items.length === 1) {
+      const only = items[0] as TokenVisual;
+      if (only.opacity > 0.02) output.push(only);
+      continue;
+    }
+    let separation = 0;
+    for (let index = 0; index < items.length; index += 1) {
+      for (let other = index + 1; other < items.length; other += 1) {
+        const left = items[index] as TokenVisual;
+        const right = items[other] as TokenVisual;
+        separation = Math.max(separation, distanceBetween(left.x - right.x, left.y - right.y));
+      }
+    }
+    const tokenWidth = Math.max(...items.map((item) => item.width));
+    const separationRatio = separation / Math.max(1, tokenWidth);
+    const linear = Math.min(
+      1,
+      Math.max(
+        0,
+        (separationRatio - motion.fanoutSplitStartRatio) /
+          (motion.fanoutSplitEndRatio - motion.fanoutSplitStartRatio),
+      ),
+    );
+    const split = linear * linear * (3 - 2 * linear);
+    const shared = Math.max(...items.map((item) => item.opacity)) * (1 - split);
+    const leader = items[0] as TokenVisual;
+    if (shared > 0.02) {
+      output.push({
+        value: leader.value,
+        fill: leader.fill,
+        x: group[1],
+        y: group[2],
+        width: tokenWidth,
+        opacity: shared,
+        textColor: leader.textColor,
+        role: leader.role,
+        scale: leader.scale,
+        shape: leader.shape,
+      });
+    }
+    for (const item of items) {
+      if (item.opacity * split <= 0.02) continue;
+      output.push({
+        ...item,
+        opacity: item.opacity * split,
+        // The value's own shape, and its own little graph where it has one.
+        // Dropping the role here drew a fanned-out copy as a generic pill while
+        // the shared token before it wore the value's shape, so one value
+        // changed shape as it split.
+      });
+    }
+  }
+  return output;
+}
+
+/**
+ * The control point of one already-made hop, and its length.
+ *
+ * Bent AGAINST the live route, so the two arcs read as one path that changes
+ * direction rather than two parallel strokes: the value came in along the first
+ * and leaves along the second, which is the bounce the pair is drawn to show.
+ */
+export function trailArc(
+  hop: TrailHop,
+  toX: number,
+  toY: number,
+  bend: number,
+): [number, number, number] {
+  const dx = toX - hop.x;
+  const dy = toY - hop.y;
+  const distance = Math.max(1, distanceBetween(dx, dy));
+  return [
+    (hop.x + toX) / 2 - (-dy / distance) * bend,
+    (hop.y + toY) / 2 - (dx / distance) * bend,
+    distance,
+  ];
+}
+
+const escapeText = (value: string): string =>
+  value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+
+const escapeAttr = (value: string): string =>
+  escapeText(value).replaceAll('"', "&quot;").replaceAll("'", "&#x27;");
+
+/**
+ * What a travelling value looks like: a pill, or the graph it is.
+ *
+ * A compound value carried its SOURCE TEXT across the picture in a pill and
+ * then landed as several nodes joined by lines, so the thing that travelled was
+ * not the thing that arrived [reported 2026-09-04]. One atom is still a pill,
+ * because one atom is what a pill is.
+ */
+function tokenBody(
+  token: TokenVisual,
+  fontSize: number,
+  fontFamily: string,
+  fontWeight: number,
+): string {
+  const glyph =
+    `<text x="0" y="0" font-size="${(fontSize * token.scale).toFixed(3)}" ` +
+    `fill="${escapeAttr(token.textColor)}" ` +
+    'text-anchor="middle" dominant-baseline="central" ' +
+    `font-family="${escapeAttr(fontFamily)}" ` +
+    `font-weight="${fontWeight}">` +
+    `${escapeText(token.value)}</text>`;
+  if (token.shape === null) {
+    return (
+      `<polygon points="` +
+      `${pointsAttr(sampleShape(token.role, token.width, TOKEN_POINTS, token.scale))}" ` +
+      `fill="${escapeAttr(token.fill)}" ` +
+      'stroke="#d29922" stroke-width="0.8"/>' +
+      glyph
+    );
+  }
+  const parts: string[] = [];
+  const places = token.shape.nodes;
+  const scale = token.scale;
+  // The lines first, so a node sits over the line reaching it.
+  for (const [left, right] of token.shape.edges) {
+    const start = places[left] as (typeof places)[number];
+    const end = places[right] as (typeof places)[number];
+    parts.push(
+      `<line x1="${(start.x * scale).toFixed(3)}" y1="${(start.y * scale).toFixed(3)}" ` +
+        `x2="${(end.x * scale).toFixed(3)}" y2="${(end.y * scale).toFixed(3)}" ` +
+        'stroke="#d29922" stroke-width="1" opacity="0.8"/>',
+    );
+  }
+  for (const place of places) {
+    parts.push(
+      `<g transform="translate(${(place.x * scale).toFixed(3)} ${(place.y * scale).toFixed(3)})">` +
+        `<polygon points="` +
+        `${pointsAttr(sampleShape(place.role, place.w, TOKEN_POINTS, scale))}" ` +
+        `fill="${escapeAttr(token.fill)}" ` +
+        'stroke="#d29922" stroke-width="0.8"/>' +
+        `<text x="0" y="0" font-size="${(fontSize * scale * 0.72).toFixed(3)}" ` +
+        `fill="${escapeAttr(token.textColor)}" ` +
+        'text-anchor="middle" dominant-baseline="central" ' +
+        `font-family="${escapeAttr(fontFamily)}" ` +
+        `font-weight="${fontWeight}">` +
+        `${escapeText(place.text)}</text></g>`,
+    );
+  }
+  return parts.join("");
+}
+
+/** Draw boundary-clipped curved routes and one moving value per target. */
+export function substitutionOverlaySvg(
+  placements: readonly SubstitutionPlacement[],
+  options: {
+    fontSize?: number;
+    fontFamily?: string;
+    fontWeight?: number;
+    motion?: SubstitutionMotion;
+  } = {},
+): string {
+  if (placements.length === 0) return "";
+  const fontSize = options.fontSize ?? 12;
+  const fontFamily = options.fontFamily ?? "ui-monospace,monospace";
+  const fontWeight = options.fontWeight ?? 650;
+  const motion = options.motion ?? DEFAULT_SUBSTITUTION_MOTION;
+  const output = ['<g class="mg-substitutions" aria-label="substitution motion">'];
+  const ghosts: TokenVisual[] = [];
+  const tokens: TokenVisual[] = [];
+  const groups: (readonly [string, number, number, string])[] = [];
+  for (const placement of placements) {
+    const dx = placement.targetX - placement.originX;
+    const dy = placement.targetY - placement.originY;
+    const distance = Math.max(1, distanceBetween(dx, dy));
+    const overlapLimit =
+      Math.max(placement.originWidth / 2, 11) +
+      Math.max(placement.targetWidth / 2, 11) +
+      motion.overlapPadding;
+    const perpendicularX = -dy / distance;
+    const perpendicularY = dx / distance;
+    const controlX = (placement.originX + placement.targetX) / 2 + perpendicularX * placement.bend;
+    const controlY = (placement.originY + placement.targetY) / 2 + perpendicularY * placement.bend;
+    const startDx = controlX - placement.originX;
+    const startDy = controlY - placement.originY;
+    const startLength = Math.max(1, distanceBetween(startDx, startDy));
+    const endDx = placement.targetX - controlX;
+    const endDy = placement.targetY - controlY;
+    const endLength = Math.max(1, distanceBetween(endDx, endDy));
+    const startUnitX = startDx / startLength;
+    const startUnitY = startDy / startLength;
+    const endUnitX = endDx / endLength;
+    const endUnitY = endDy / endLength;
+    const sourceRx = Math.max(14, placement.originWidth / 2);
+    const sourceRadius = 1 / Math.sqrt((startUnitX / sourceRx) ** 2 + (startUnitY / 11) ** 2);
+    const startX = placement.originX + startUnitX * sourceRadius * motion.sourceAnchorRatio;
+    const startY = placement.originY + startUnitY * sourceRadius * motion.sourceAnchorRatio;
+    const targetRx = Math.max(13, placement.targetWidth / 2);
+    const targetRadius = 1 / Math.sqrt((endUnitX / targetRx) ** 2 + (endUnitY / 11) ** 2);
+    const endX = placement.targetX - endUnitX * targetRadius;
+    const endY = placement.targetY - endUnitY * targetRadius;
+    let routeLength = 0;
+    let previousX = startX;
+    let previousY = startY;
+    for (let sample = 1; sample <= motion.pathSamples; sample += 1) {
+      const at = sample / motion.pathSamples;
+      const inverse = 1 - at;
+      const routeX = inverse * inverse * startX + 2 * inverse * at * controlX + at * at * endX;
+      const routeY = inverse * inverse * startY + 2 * inverse * at * controlY + at * at * endY;
+      routeLength += distanceBetween(routeX - previousX, routeY - previousY);
+      previousX = routeX;
+      previousY = routeY;
+    }
+    const headSize = Math.min(
+      motion.arrowMaxLength,
+      Math.max(motion.arrowMinLength, routeLength * motion.arrowLengthRatio),
+    );
+    const headHalfWidth = headSize * motion.arrowWidthRatio;
+    const headBaseX = endX - endUnitX * headSize;
+    const headBaseY = endY - endUnitY * headSize;
+    const headPerpendicularX = -endUnitY * headHalfWidth;
+    const headPerpendicularY = endUnitX * headHalfWidth;
+    const progress = placement.progress;
+    const inverse = 1 - progress;
+    const x =
+      inverse * inverse * placement.originX +
+      2 * inverse * progress * controlX +
+      progress * progress * placement.targetX;
+    const y =
+      inverse * inverse * placement.originY +
+      2 * inverse * progress * controlY +
+      progress * progress * placement.targetY;
+    // Measured unscaled and then scaled as a whole, so the pill, its text and
+    // its padding stay in the proportions they were designed in.
+    const width = placement.scale * Math.max(28, placement.value.length * fontSize * 0.62 + 14);
+    const routeOpacity = placement.opacity * motion.routeOpacity;
+    const arrowheadOpacity =
+      routeOpacity *
+      Math.min(
+        1,
+        Math.max(0, (progress - motion.arrowRevealStart) / Math.max(1e-9, 1 - motion.arrowRevealStart)),
+      );
+    output.push("<g>");
+    // The hops before this one, drawn first so the live route sits over them.
+    // Each is complete rather than running: it happened in an earlier frame and
+    // is here to say where the value came in from.
+    const trailOpacity = routeOpacity * motion.trailOpacity;
+    for (const hop of placement.trail) {
+      const [hopControlX, hopControlY, hopDistance] = trailArc(
+        hop,
+        placement.originX,
+        placement.originY,
+        placement.bend,
+      );
+      if (hopDistance <= overlapLimit || trailOpacity <= 0.02) continue;
+      output.push(
+        `<path class="mg-sub-trail" d="M ${hop.x.toFixed(3)} ${hop.y.toFixed(3)} Q ` +
+          `${hopControlX.toFixed(3)} ${hopControlY.toFixed(3)} ` +
+          `${placement.originX.toFixed(3)} ${placement.originY.toFixed(3)}" fill="none" ` +
+          `stroke="#f2cc60" stroke-width="${motion.strokeWidth.toFixed(3)}" ` +
+          'stroke-linecap="round" stroke-dasharray="3 2.5" ' +
+          `opacity="${trailOpacity.toFixed(3)}"/>`,
+      );
+      ghosts.push({
+        value: hop.value,
+        fill: placement.fill,
+        x: hop.x,
+        y: hop.y,
+        width: hop.scale * Math.max(28, hop.value.length * fontSize * 0.62 + 14),
+        opacity: tokenOpacityOf(placement) * motion.trailGhostOpacity,
+        textColor: placement.textColor,
+        role: hop.role,
+        scale: hop.scale,
+        shape: null,
+      });
+    }
+    if (distance > overlapLimit && routeOpacity > 0.02) {
+      output.push(
+        `<path class="mg-sub-arrow" d="M ${startX.toFixed(3)} ${startY.toFixed(3)} Q ` +
+          `${controlX.toFixed(3)} ${controlY.toFixed(3)} ${endX.toFixed(3)} ${endY.toFixed(3)}" ` +
+          `fill="none" stroke="#f2cc60" stroke-width="${motion.strokeWidth.toFixed(3)}" ` +
+          `stroke-linecap="round" opacity="${routeOpacity.toFixed(3)}" pathLength="1" ` +
+          `stroke-dasharray="1" stroke-dashoffset="${(1 - progress).toFixed(3)}"/>` +
+          `<polygon class="mg-sub-arrowhead" points="${endX.toFixed(3)},${endY.toFixed(3)} ` +
+          `${(headBaseX + headPerpendicularX).toFixed(3)},` +
+          `${(headBaseY + headPerpendicularY).toFixed(3)} ` +
+          `${(headBaseX - headPerpendicularX).toFixed(3)},` +
+          `${(headBaseY - headPerpendicularY).toFixed(3)}" fill="#f2cc60" ` +
+          `opacity="${arrowheadOpacity.toFixed(3)}"/>`,
+      );
+    }
+    tokens.push({
+      value: placement.value,
+      fill: placement.fill,
+      x,
+      y,
+      width,
+      opacity: tokenOpacityOf(placement),
+      textColor: placement.textColor,
+      role: placement.role,
+      scale: placement.scale,
+      shape: placement.shape,
+    });
+    groups.push([placement.sourceKey, placement.originX, placement.originY, placement.value]);
+    output.push("</g>");
+  }
+  for (const token of [...ghosts, ...fanoutTokens(tokens, groups, motion)]) {
+    output.push(
+      `<g class="mg-sub-token" transform="translate(${token.x.toFixed(3)} ${token.y.toFixed(3)})" ` +
+        `opacity="${token.opacity.toFixed(3)}">` +
+        tokenBody(token, fontSize, fontFamily, fontWeight) +
+        "</g>",
+    );
+  }
+  output.push("</g>");
+  return output.join("");
+}

@@ -23,7 +23,9 @@ for (const path of process.argv.slice(2)) {
     explicit,
     claims: indexes.map((at) => text(canonicalAtom(tracedClaim((content[at] as TopForm).atom)))),
     head: indexes.length > 0 ? headIndex(content).index : null,
-    roundTrip: canonicalText(toSource(graph, leafOf)),
+    // Per FORM, because each equation numbers its own variables and
+    // renumbering the whole program conflates two equations' $_0.
+    roundTrip: toSource(graph, leafOf).split("\n").map(canonicalText).join("\n"),
     composed: graphToAtoms(graph, leafOf).map((a) => text(canonicalAtom(a))),
   }));
 }

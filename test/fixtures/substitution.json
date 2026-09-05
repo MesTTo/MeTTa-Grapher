@@ -1,0 +1,293 @@
+{
+ "miniatures": [
+  "(S Z)",
+  "Z",
+  "42",
+  "(f (g 1) 2)",
+  "(Cons 1 (Cons 2 Nil))"
+ ],
+ "bindings": [
+  {
+   "name": "one atom",
+   "bindings": [
+    {
+     "name": "a",
+     "value": "3",
+     "path": [
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "name": "compound",
+   "bindings": [
+    {
+     "name": "n",
+     "value": "(S Z)",
+     "path": [
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "name": "several",
+   "bindings": [
+    {
+     "name": "a",
+     "value": "1",
+     "path": [
+      1
+     ]
+    },
+    {
+     "name": "b",
+     "value": "\"text\"",
+     "path": [
+      2
+     ]
+    },
+    {
+     "name": "c",
+     "value": "True",
+     "path": [
+      3
+     ]
+    }
+   ]
+  }
+ ],
+ "routes": [
+  {
+   "name": "one hop",
+   "surface": "graph",
+   "groups": [
+    {
+     "from": "h0",
+     "into": "h0~m0",
+     "bindings": [
+      {
+       "name": "a",
+       "value": "3",
+       "path": [
+        1
+       ]
+      }
+     ]
+    }
+   ],
+   "nodes": [
+    {
+     "key": "h0",
+     "cell": "h0",
+     "at": [],
+     "text": "fact",
+     "x": 100.0,
+     "y": 50.0,
+     "width": 48.0,
+     "fill": "#454c5a"
+    },
+    {
+     "key": "h0.0",
+     "cell": "h0",
+     "at": [
+      1
+     ],
+     "text": "3",
+     "x": 100.0,
+     "y": 98.0,
+     "width": 24.0,
+     "scale": 1.0,
+     "fill": "#79c0ff"
+    },
+    {
+     "key": "m.a",
+     "cell": "h0~m0",
+     "at": [
+      1,
+      1
+     ],
+     "text": "$a",
+     "x": 300.0,
+     "y": 98.0,
+     "width": 26.0,
+     "scale": 1.0
+    }
+   ]
+  },
+  {
+   "name": "fanned out",
+   "surface": "graph",
+   "groups": [
+    {
+     "from": "h0",
+     "into": "h0~m0",
+     "bindings": [
+      {
+       "name": "a",
+       "value": "3",
+       "path": [
+        1
+       ]
+      }
+     ]
+    }
+   ],
+   "nodes": [
+    {
+     "key": "h0.0",
+     "cell": "h0",
+     "at": [
+      1
+     ],
+     "text": "3",
+     "x": 100.0,
+     "y": 98.0,
+     "width": 24.0,
+     "fill": "#79c0ff"
+    },
+    {
+     "key": "m.a1",
+     "cell": "h0~m0",
+     "at": [
+      1,
+      1
+     ],
+     "text": "$a",
+     "x": 300.0,
+     "y": 60.0,
+     "width": 26.0
+    },
+    {
+     "key": "m.a2",
+     "cell": "h0~m0",
+     "at": [
+      2,
+      1
+     ],
+     "text": "$a",
+     "x": 300.0,
+     "y": 140.0,
+     "width": 26.0
+    },
+    {
+     "key": "m.a3",
+     "cell": "h0~m0",
+     "at": [
+      2,
+      2
+     ],
+     "text": "$a",
+     "x": 320.0,
+     "y": 200.0,
+     "width": 26.0
+    }
+   ]
+  },
+  {
+   "name": "blocks surface",
+   "surface": "blocks",
+   "groups": [
+    {
+     "from": "h1",
+     "into": "h1~m0",
+     "bindings": [
+      {
+       "name": "n",
+       "value": "(S Z)",
+       "path": [
+        1
+       ]
+      }
+     ]
+    }
+   ],
+   "nodes": [
+    {
+     "key": "h1.0",
+     "cell": "h1",
+     "at": [
+      1
+     ],
+     "text": "(S Z)",
+     "x": 60.0,
+     "y": 40.0,
+     "width": 60.0,
+     "scale": 0.6,
+     "fill": "#7ee787"
+    },
+    {
+     "key": "n1",
+     "cell": "h1~m0",
+     "at": [
+      1,
+      1
+     ],
+     "text": "$n",
+     "x": 240.0,
+     "y": 40.0,
+     "width": 26.0,
+     "scale": 0.6
+    }
+   ]
+  },
+  {
+   "name": "origin not drawn",
+   "surface": "graph",
+   "groups": [
+    {
+     "from": "h0",
+     "into": "h0~m0",
+     "bindings": [
+      {
+       "name": "a",
+       "value": "3",
+       "path": [
+        9
+       ]
+      }
+     ]
+    }
+   ],
+   "nodes": [
+    {
+     "key": "m.a",
+     "cell": "h0~m0",
+     "at": [
+      1,
+      1
+     ],
+     "text": "$a",
+     "x": 300.0,
+     "y": 98.0,
+     "width": 26.0
+    }
+   ]
+  }
+ ],
+ "hops": [
+  {
+   "x": 10.0,
+   "y": 20.0,
+   "value": "3",
+   "role": "number",
+   "width": 28.0,
+   "scale": 1.0,
+   "toX": 100.0,
+   "toY": 50.0,
+   "bend": 12.0
+  },
+  {
+   "x": 200.0,
+   "y": 20.0,
+   "value": "(S Z)",
+   "role": "paren",
+   "width": 60.0,
+   "scale": 0.6,
+   "toX": 100.0,
+   "toY": 50.0,
+   "bend": -8.0
+  }
+ ]
+}
