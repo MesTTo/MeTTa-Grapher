@@ -8,7 +8,7 @@
  * Guarantees: the shape here is the shape of `fixtures/stage-expected.json`,
  *   which is what the Python answered.
  * [source: ai-tmp/port/stage_py.py, which spies on `anim._stage` to capture both
- *   sides of the same call; commit=WORKTREE]
+ *   sides of the same call; commit=c338a8c0bee4e88392d52a39892e88f0134e5331]
  */
 
 import { readFileSync } from "node:fs";

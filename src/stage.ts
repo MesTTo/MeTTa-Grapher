@@ -13,8 +13,8 @@
  *   is what holds still inside that, because a term grows out of its root and
  *   pinning anything else slides the whole form sideways as leaves appear.
  * [source: pettagrapher/anim.py `_stage`, the Python this was ported from;
- *   commit=WORKTREE]
- * [tested: build/test/stage.test.js; commit=WORKTREE]
+ *   commit=c338a8c0bee4e88392d52a39892e88f0134e5331]
+ * [tested: build/test/stage.test.js; commit=c338a8c0bee4e88392d52a39892e88f0134e5331]
  */
 
 import { CANVAS_BG, lerpColor } from "./color.js";
