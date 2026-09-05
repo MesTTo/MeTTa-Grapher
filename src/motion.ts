@@ -1,0 +1,276 @@
+/**
+ * Purpose: compile a program's own animation timing into a curve the drawing
+ *   can read without the engine.
+ * Assumes: `animation-progress` and `animation-settle` are pure and answer one
+ *   finite number for each input from 0 through 1.
+ * Guarantees: a compiled curve starts at exactly 0, ends at exactly 1, and is
+ *   read by the same piecewise-linear interpolation wherever it is read.
+ * Fails when: a program's law answers more than once, answers something that is
+ *   not a number, or does not start and end where a timing law has to.
+ * Decides: `SETTLE_OVERSHOOT`, how far past its destination a form may travel.
+ * [source: https://www.w3.org/TR/2024/WD-css-easing-2-20240829/#linear-easing-function-output]
+ */
+
+import { Expression, Sym, type Atom, type MeTTa } from "metta-node";
+import { storedAtoms, text } from "./engine.js";
+
+/** The law that times a step: how far through it the drawing is. */
+export const ANIMATION_PROGRESS = "animation-progress";
+
+/**
+ * The second law: how a form TRAVELS, as opposed to how everything else about a
+ * step is timed. It is separate because it is allowed to overshoot, and
+ * overshooting a colour or an opacity is meaningless where overshooting a
+ * position is the whole point of it.
+ */
+export const ANIMATION_SETTLE = "animation-settle";
+
+/** How many points a law is compiled to. */
+export const CURVE_SAMPLE_COUNT = 65;
+
+const ENDPOINT_TOLERANCE = 1e-9;
+
+/**
+ * How far past its destination a form may travel before coming back. Enough to
+ * read as give, little enough that nothing looks thrown: the default law
+ * overshoots by 4.7%.
+ */
+export const SETTLE_OVERSHOOT = 0.35;
+
+/** The checks both laws share: finite, bounded, and pinned at each end. */
+function validated(
+  samples: readonly number[],
+  name: string,
+  low: number,
+  high: number,
+): number[] {
+  if (samples.length < 2) {
+    throw new TypeError("samples must hold at least two numbers");
+  }
+  const normalized = samples.map((value, index) => {
+    if (!Number.isFinite(value)) {
+      throw new TypeError(`${name} sample ${index} must be a finite number, got ${value}`);
+    }
+    if (value < low - ENDPOINT_TOLERANCE || value > high + ENDPOINT_TOLERANCE) {
+      throw new RangeError(
+        `${name} sample ${index} must be from ${low} to ${high}, got ${value}`,
+      );
+    }
+    return Math.min(high, Math.max(low, value));
+  });
+  const first = normalized[0] as number;
+  const last = normalized[normalized.length - 1] as number;
+  if (Math.abs(first) > ENDPOINT_TOLERANCE) {
+    throw new RangeError(`the first ${name} sample must be 0, got ${first}`);
+  }
+  if (Math.abs(last - 1) > ENDPOINT_TOLERANCE) {
+    throw new RangeError(`the last ${name} sample must be 1, got ${last}`);
+  }
+  normalized[0] = 0;
+  normalized[normalized.length - 1] = 1;
+  return normalized;
+}
+
+/**
+ * A timing law compiled to samples and read by linear interpolation.
+ *
+ * Both laws are READ the same way and differ only in what they are allowed to
+ * be, so the reading is here and the validation is in each. They stay separate
+ * types because a settle law may go past 1 and a progress law may not, and
+ * nothing that takes one should accept the other.
+ */
+abstract class SampledCurve {
+  readonly samples: readonly number[];
+
+  protected constructor(samples: readonly number[]) {
+    this.samples = samples;
+  }
+
+  /** The law's value at one bounded clock reading. */
+  at(amount: number): number {
+    if (!Number.isFinite(amount)) {
+      throw new TypeError(`amount must be a finite number, got ${amount}`);
+    }
+    const bounded = Math.min(1, Math.max(0, amount));
+    const position = bounded * (this.samples.length - 1);
+    const left = Math.min(this.samples.length - 2, Math.floor(position));
+    const fraction = position - left;
+    const before = this.samples[left] as number;
+    const after = this.samples[left + 1] as number;
+    return before + (after - before) * fraction;
+  }
+
+  /** The compact form a renderer is handed. */
+  toJSON(): number[] {
+    return [...this.samples];
+  }
+}
+
+/** A bounded monotone timing law. */
+export class ProgressCurve extends SampledCurve {
+  constructor(samples: readonly number[]) {
+    const normalized = validated(samples, "progress", 0, 1);
+    for (let index = 1; index < normalized.length; index += 1) {
+      const previous = normalized[index - 1] as number;
+      const current = normalized[index] as number;
+      if (current + ENDPOINT_TOLERANCE < previous) {
+        throw new RangeError(
+          `progress samples must not move backwards; sample ${index - 1} is ` +
+            `${previous} and sample ${index} is ${current}`,
+        );
+      }
+    }
+    super(normalized);
+  }
+}
+
+/**
+ * How a form TRAVELS between two frames, overshoot allowed.
+ *
+ * The same shape as a progress curve and deliberately not the same type: a
+ * settle law may go past 1 and come back, and everything a progress curve times
+ * -- an opacity, a colour blend, how far one outline has become another -- is
+ * meaningless past its end. So position gets this and the rest keeps the
+ * monotone law.
+ */
+export class SettleCurve extends SampledCurve {
+  constructor(samples: readonly number[]) {
+    super(validated(samples, "settle", -SETTLE_OVERSHOOT, 1 + SETTLE_OVERSHOOT));
+  }
+}
+
+const smootherstep = (amount: number): number =>
+  amount * amount * amount * (amount * (amount * 6 - 15) + 10);
+
+/** The default step timing. */
+export const DEFAULT_PROGRESS_CURVE = new ProgressCurve(
+  Array.from({ length: CURVE_SAMPLE_COUNT }, (_unused, index) =>
+    smootherstep(index / (CURVE_SAMPLE_COUNT - 1)),
+  ),
+);
+
+/**
+ * The default settle law: the step response of a damped spring, normalised to
+ * start at 0 and end at 1.
+ *
+ * Damping 0.65 of critical and a frequency that puts the single overshoot at
+ * 4.7% two thirds of the way through, so a form that moves arrives with give in
+ * it rather than stopping dead, and settles well inside the step rather than
+ * still wobbling when the next one starts.
+ *
+ * Plain arithmetic, because there is no program in it. Stating a policy in the
+ * language is worth an engine crossing; computing a constant is not.
+ */
+export const SETTLE_DAMPED = 3.9;
+export const SETTLE_FREQUENCY = 4.559;
+export const SETTLE_PHASE = 0.8556;
+export const SETTLE_NORMAL = 1.0202083616529332;
+
+function dampedSpring(amount: number): number {
+  return (
+    (1 -
+      Math.exp(-SETTLE_DAMPED * amount) *
+        (Math.cos(SETTLE_FREQUENCY * amount) +
+          SETTLE_PHASE * Math.sin(SETTLE_FREQUENCY * amount))) /
+    SETTLE_NORMAL
+  );
+}
+
+/** The default travel law. */
+export const DEFAULT_SETTLE_CURVE = new SettleCurve(
+  Array.from({ length: CURVE_SAMPLE_COUNT }, (_unused, index) =>
+    dampedSpring(index / (CURVE_SAMPLE_COUNT - 1)),
+  ),
+);
+
+/** Whether one stored atom is an equation defining the named law. */
+function progressHead(atom: Atom, name: string = ANIMATION_PROGRESS): boolean {
+  if (!(atom instanceof Expression) || atom.items.length === 0) return false;
+  const first = atom.items[0] as Atom;
+  if (first instanceof Sym && text(first) === name) {
+    throw new RangeError(`${name} must be an equation, got stored fact ${text(atom)}`);
+  }
+  if (!(atom.items.length === 3 && first instanceof Sym && text(first) === "=")) {
+    return false;
+  }
+  const head = atom.items[1] as Atom;
+  if (
+    !(
+      head instanceof Expression &&
+      head.items.length > 0 &&
+      head.items[0] instanceof Sym &&
+      text(head.items[0] as Atom) === name
+    )
+  ) {
+    return false;
+  }
+  if (head.items.length !== 2) {
+    throw new RangeError(`${name} must take one progress argument, got ${text(head)}`);
+  }
+  return true;
+}
+
+/** The program's own law, evaluated once per sample. */
+function sampleCurve<C extends SampledCurve>(
+  engine: MeTTa,
+  policy: string,
+  name: string,
+  build: new (samples: readonly number[]) => C,
+): C {
+  const samples: number[] = [];
+  for (let index = 0; index < CURVE_SAMPLE_COUNT; index += 1) {
+    const amount = index / (CURVE_SAMPLE_COUNT - 1);
+    let answered: Atom;
+    try {
+      // `runOne` is the synchronous door AND the one that insists on exactly
+      // one answer, which is what a timing law has to give.
+      answered = engine.runOne(
+        engine.parse(`(${name} ${amount})`),
+        engine.space(policy),
+      );
+    } catch (error) {
+      throw new RangeError(
+        `${policy} (${name} ${amount}) must answer exactly once: ` +
+          `${(error as Error).message}`,
+      );
+    }
+    const value = Number(text(answered));
+    if (!Number.isFinite(value)) {
+      throw new TypeError(
+        `${policy} (${name} ${amount}) must answer a finite number, ` +
+          `got ${text(answered)}`,
+      );
+    }
+    samples.push(value);
+  }
+  try {
+    return new build(samples);
+  } catch (error) {
+    (error as Error).message = `${policy} ${name}: ${(error as Error).message}`;
+    throw error;
+  }
+}
+
+/**
+ * The program's own timing law, or the default one.
+ *
+ * A program that writes `(= (animation-progress $t) ...)` is stating policy,
+ * and reading it means evaluating it, so that path goes through the engine. The
+ * DEFAULT is arithmetic with no program in it, so it is arithmetic here.
+ */
+export function compileProgressCurve(engine: MeTTa, configuration: string): ProgressCurve {
+  const stated = storedAtoms(engine, configuration).some((atom) => progressHead(atom));
+  return stated
+    ? sampleCurve(engine, configuration, ANIMATION_PROGRESS, ProgressCurve)
+    : DEFAULT_PROGRESS_CURVE;
+}
+
+/** The program's own motion law, or the default one. */
+export function compileSettleCurve(engine: MeTTa, configuration: string): SettleCurve {
+  const stated = storedAtoms(engine, configuration).some((atom) =>
+    progressHead(atom, ANIMATION_SETTLE),
+  );
+  return stated
+    ? sampleCurve(engine, configuration, ANIMATION_SETTLE, SettleCurve)
+    : DEFAULT_SETTLE_CURVE;
+}

@@ -123,6 +123,23 @@ function escapeAttr(value: string): string {
 }
 
 /**
+ * Six decimals, rounded HALF TO EVEN.
+ *
+ * `toFixed` rounds half away from zero, and a tidy layout produces exact
+ * halfway values constantly, because every coordinate is a dyadic rational: a
+ * node centre of 1493.5390625 is written `1493.539063` by `toFixed` and
+ * `1493.539062` by everything that rounds to even, which is what the Python
+ * this was ported from does and what IEEE rounding does. It separated 104 of
+ * 241 corpus programs' drawings [measured 2026-09-05].
+ */
+const SIX_PLACES = new Intl.NumberFormat("en-US", {
+  minimumFractionDigits: 6,
+  maximumFractionDigits: 6,
+  roundingMode: "halfEven",
+  useGrouping: false,
+});
+
+/**
  * A coordinate, written the shortest way that still says where it is.
  *
  * Whole numbers are written whole so the common case reads plainly, and
@@ -133,7 +150,7 @@ export function number(value: number): string {
     throw new RangeError(`SVG coordinate must be finite, got ${value}`);
   }
   if (Math.abs(value - Math.round(value)) < 1e-9) return String(Math.round(value));
-  return value.toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
+  return SIX_PLACES.format(value).replace(/0+$/, "").replace(/\.$/, "");
 }
 
 function atomValueText(atom: Atom): string {

@@ -1,7 +1,7 @@
 // Every corpus program's forms, queries and round trip, from the TypeScript.
 import { readFileSync } from "node:fs";
 import { open, text } from "../src/engine.js";
-import { canonicalAtom } from "../src/canonical.js";
+import { canonicalAtom, canonicalText } from "../src/canonical.js";
 import {
   parseProgramTops, programForms, queryIndexes, tracedClaim,
   headIndex, fromSource, toSource, graphToAtoms, parseLeaf,
@@ -23,8 +23,8 @@ for (const path of process.argv.slice(2)) {
     explicit,
     claims: indexes.map((at) => text(canonicalAtom(tracedClaim((content[at] as TopForm).atom)))),
     head: indexes.length > 0 ? headIndex(content).index : null,
-    roundTrip: toSource(graph, leafOf),
-    composed: graphToAtoms(graph, leafOf).map((a) => text(a)),
+    roundTrip: canonicalText(toSource(graph, leafOf)),
+    composed: graphToAtoms(graph, leafOf).map((a) => text(canonicalAtom(a))),
   }));
 }
 engine.dispose();

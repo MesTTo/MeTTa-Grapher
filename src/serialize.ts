@@ -222,7 +222,11 @@ export function parseLeaf(engine: MeTTa, source: string): Atom | null {
   let forms;
   try {
     forms = engine.forms(source);
-  } catch {
+  } catch (error) {
+    // Only a source the reader could not read. Anything else is this package
+    // being wrong, and swallowing it here would draw the node as a plain symbol
+    // and say nothing.
+    if ((error as { code?: string }).code !== "ERR_METTA_ENGINE") throw error;
     return null;
   }
   const only = forms[0];

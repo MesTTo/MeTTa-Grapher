@@ -4,6 +4,42 @@ One entry per defect met in passing, whether or not it was fixed here. Newest
 first. A fixed entry keeps its diagnosis, because the diagnosis is the part that
 is expensive to redo and the part a port has to carry across.
 
+## OR-Tools CP-SAT has no TypeScript equivalent, and the arrangement uses it
+
+Status: open, 2026-09-05. Blocks `field.ts`, and only the part of it that packs.
+
+`field.optimal_pack` states the arrangement as a constraint program -- one
+interval variable per form per axis, one `no_overlap_2d`, an objective
+minimising the bounding box against the box's own aspect -- and lets CP-SAT
+search it under a DETERMINISTIC time budget, so the same program packs the same
+way on a fast machine and a slow one. Two-dimensional packing is NP-hard and
+this is what constraint solvers are good at.
+
+Searched for a JavaScript or WebAssembly CP-SAT and found none. What exists is
+`glpk.js` 5.0.0 and `javascript-lp-solver` 1.0.3, which are LP/MIP and have no
+`no_overlap_2d`: encoding 2D non-overlap as a MIP needs four big-M binaries per
+PAIR of forms, and the Python already records that 30 forms defeated CP-SAT
+itself until it was hinted. `potpack` and `maxrects-packer` are heuristic bin
+packers with a different objective -- they fill a strip, they do not minimise a
+bounding box against an aspect ratio. `highs-js`, `ortools-wasm` and
+`@google/ortools` do not exist on the registry.
+
+It is not fatal, because the greedy contact-point placement is a complete
+answer on its own: CP-SAT is hinted WITH it, and the Python says outright that
+"even a budget of zero returns that". What is lost is the improvement, and the
+improvement is measurable -- one program's drawing went from 0.351 to 0.463 of
+full size [measured 2026-09-02, in the Python].
+
+The intended answer is to keep the greedy placement as the starting point and
+improve it with a deterministic local search, which is what CP-SAT is doing
+anyway: start from the hint, improve the bounding box, stop on a budget, and
+return the best answer held. Floorplanning has the prior art for the
+representation -- sequence pairs [Murata, Fujiyoshi, Nakatake, Kajitani, 1996],
+B*-trees, O-trees -- and annealing over one of those is the standard method.
+Whatever is written has to be measured against the Python's CP-SAT arrangement
+over the corpus, by the scale each program is drawn at, before it can replace
+it.
+
 ## Composing a graph back to an atom recursed, and broke at depth 1,000
 
 Status: fixed in the Python, 2026-09-05, and the port carries the stack version.

@@ -121,6 +121,23 @@ export function text(atom: unknown): string {
   return out.join("");
 }
 
+/**
+ * Every atom a space is holding, synchronously.
+ *
+ * metta-node's ask doors -- `eval`, `match`, `atoms`, `ask` -- are ASYNC, and
+ * its own documentation says the fence outright: iterating one synchronously
+ * walks the yield protocol rather than the answers, so `[...space.atoms()]`
+ * hands back request objects. Its `run`, `runOne`, `forms` and `trace` doors
+ * are synchronous, and this pipeline is a batch: it reads a program, traces it,
+ * lays it out and draws it, and never streams. So the port asks through the
+ * synchronous doors and stays synchronous, rather than colouring every layer
+ * from the drawing down to the palette with `await`.
+ */
+export function storedAtoms(engine: MeTTa, space: string): Atom[] {
+  const collected = engine.runOne(engine.parse(`(collapse (get-atoms ${space}))`));
+  return collected instanceof Expression ? [...collected.items] : [];
+}
+
 /** One step the engine took: a call opening, or a call answering. */
 export interface Step {
   readonly depth: number;
