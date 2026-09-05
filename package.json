@@ -32,5 +32,8 @@
   },
   "browser": {
     "./build/src/host.default.js": "./build/src/host.browser.js"
+  },
+  "bin": {
+    "pettagrapher": "./build/src/cli.js"
   }
 }
