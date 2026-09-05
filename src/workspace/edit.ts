@@ -25,19 +25,33 @@ import type { Program, Run } from "./model.js";
 /**
  * Where a point on screen falls in a drawing's own stage coordinates.
  *
- * The element carries the world's zoom and the drawing is written at its own
- * width against its own stage, so those two together are the whole of the scale
- * between a point on screen and a point in the picture.
+ * The drawing is written with a `viewBox` and a width and height whose aspects
+ * do NOT agree: the height is half the width by construction, and the stage is
+ * whatever the layout needed. So the browser fits the viewBox inside the box
+ * and centres what is left over, which is what `xMidYMid meet` means, and a
+ * mapping that took the width alone was out by half the letterbox -- 38 pixels
+ * on a 853-wide drawing, which is three nodes.
+ *
+ * One scale, the smaller of the two, and the slack split evenly. That is the
+ * whole of the rule.
  */
 export function inDrawing(
-  stage: { readonly width: number },
+  stage: { readonly width: number; readonly height: number },
   rect: DOMRect,
   clientX: number,
   clientY: number,
 ): { x: number; y: number } | null {
-  const perUnit = rect.width / stage.width;
-  if (!(perUnit > 0)) return null;
-  return { x: (clientX - rect.left) / perUnit, y: (clientY - rect.top) / perUnit };
+  if (!(stage.width > 0) || !(stage.height > 0) || !(rect.width > 0) || !(rect.height > 0)) {
+    return null;
+  }
+  const scale = Math.min(rect.width / stage.width, rect.height / stage.height);
+  if (!(scale > 0)) return null;
+  const slackX = (rect.width - stage.width * scale) / 2;
+  const slackY = (rect.height - stage.height * scale) / 2;
+  return {
+    x: (clientX - rect.left - slackX) / scale,
+    y: (clientY - rect.top - slackY) / scale,
+  };
 }
 
 /**

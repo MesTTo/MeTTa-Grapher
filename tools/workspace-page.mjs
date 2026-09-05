@@ -19,6 +19,13 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const named = process.argv.slice(2).find((one) => !one.startsWith("--"));
 const out = resolve(root, named ?? "build");
 const script = process.argv.includes("--dev") ? "workspace-dev.js" : "workspace.js";
+/**
+ * What this build is, in the script's URL.
+ *
+ * The bundle is fourteen megabytes and a browser holds on to it: without this,
+ * a rebuild is served from the cache and the page runs the code from before it.
+ */
+const stamp = Date.now().toString(36);
 
 try {
   await access(join(out, "browser", script));
@@ -167,7 +174,7 @@ const page = `<!doctype html>
 </head>
 <body>
 <div id="root"></div>
-<script src="${script}"></script>
+<script src="${script}?v=${stamp}"></script>
 </body>
 </html>
 `;

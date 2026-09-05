@@ -36,9 +36,10 @@ import {
 import { GAP, apart, organised, type Boxed } from "./pack.js";
 import { CANVAS_BG } from "../color.js";
 import { fileName, gifOf, pictureOf, save, videoOf } from "./export.js";
-import { edited, nodeAt } from "./edit.js";
+import { edited, inDrawing, nodeAt } from "./edit.js";
+import { neighbours, type Nudge } from "./nudge.js";
 import { blockAt, drawingOf, runOf } from "./run.js";
-import { CARD_LAW, centred, follows, leaning, wobble, type Wobble } from "./spring.js";
+import { CARD_LAW, NODE_LAW, centred, follows, leaning, wobble, type Wobble } from "./spring.js";
 
 /**
  * The plane the programs sit on.
@@ -115,10 +116,16 @@ interface Card {
   shown: number;
   /** The lane and index on screen, which is what a redraw is decided by. */
   drawn: string;
+  /** Bumped whenever a node moves, so the drawing is remade. */
+  moved: number;
   /** How long the current drawing has been up, in milliseconds. */
   held: number;
   /** Whether it is being dragged right now. */
   dragging: boolean;
+  /** Where this program's reader has put each node, by key. */
+  readonly nudges: Map<string, Nudge>;
+  /** The nodes following the one being held, each with its own lag. */
+  readonly following: Map<string, Wobble>;
 }
 
 export interface App {
@@ -225,8 +232,11 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       lag: wobble(at.x, at.y),
       shown: -1,
       drawn: "",
+      moved: 0,
       held: 0,
       dragging: false,
+      nudges: new Map(),
+      following: new Map(),
     });
     paintEntry(id);
     void ensureRun(id);
@@ -300,13 +310,13 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       }
       return;
     }
-    const wanted = `${one.view}:${one.cursor}`;
+    const wanted = `${one.view}:${one.cursor}:${card.moved}`;
     if (card.drawn === wanted) return;
     draw(
       card.node,
       one.view === "blocks"
         ? blockAt(run, one.cursor, law)
-        : drawingOf(run, one.cursor, law, `${id}-`),
+        : drawingOf(run, one.cursor, law, `${id}-`, undefined, "none", card.nudges),
     );
     card.drawn = wanted;
     card.shown = one.cursor;
@@ -599,6 +609,43 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     wake();
   }
 
+  /**
+   * The held node under the cursor, and its neighbours coming after it.
+   *
+   * The node itself goes exactly where the pointer is, in the drawing's own
+   * coordinates. Everything joined to it takes up a share of that travel with
+   * a lag of its own, which is the string: the further from the hand, the later
+   * it arrives, and it is still catching up when the hand stops.
+   */
+  function pickUp(held: NonNullable<typeof holding>, clientX: number, clientY: number): void {
+    const card = find(held.id);
+    const run = card.program.run;
+    if (run === null) return;
+    const frame = run.frames[held.step];
+    if (frame === undefined) return;
+    const stage = frame.stage ?? { width: 800, height: 440 };
+    const from = inDrawing(stage, held.stage, held.from.x, held.from.y);
+    const to = inDrawing(stage, held.stage, clientX, clientY);
+    if (from === null || to === null) return;
+    // Out of stage units and into the frame's own, which is what a node's
+    // position is in.
+    const scale = Math.max(1e-6, frame.viewport.scale);
+    const dx = (to.x - from.x) / scale;
+    const dy = (to.y - from.y) / scale;
+    card.nudges.set(held.key, { dx, dy });
+    for (const near of neighbours(frame, held.key)) {
+      if (near === held.key) continue;
+      let lag = card.following.get(near);
+      if (lag === undefined) {
+        lag = wobble(card.nudges.get(near)?.dx ?? 0, card.nudges.get(near)?.dy ?? 0);
+        card.following.set(near, lag);
+      }
+    }
+    card.moved += 1;
+    wake();
+    paintProgram(held.id);
+  }
+
   // ---------------------------------------------------------------- editing
 
   let editor: HTMLInputElement | null = null;
@@ -780,6 +827,42 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
 
   let panning: { x: number; y: number } | null = null;
   let dragging: { id: string; dx: number; dy: number } | null = null;
+  /**
+   * A node under the pointer, which is not yet a drag.
+   *
+   * Pressing on a node means one of two things and only moving tells them
+   * apart: a press that goes nowhere opens the editor, and one that travels
+   * picks the node up.
+   */
+  let holding: {
+    id: string;
+    key: string;
+    node: Parameters<typeof edited>[3];
+    from: { x: number; y: number };
+    stage: DOMRect;
+    step: number;
+    moved: boolean;
+  } | null = null;
+  /** How far the pointer travels before a press becomes a drag. */
+  const PICKED_UP = 4;
+  /** How much of the held node's travel its neighbours take up. */
+  const PULL = 0.34;
+
+  /**
+   * Keep the pointer aimed at the canvas for the rest of the gesture.
+   *
+   * Best effort. A pointer the browser does not have an active record of --
+   * a synthetic one, or an input it does not track -- refuses to be captured,
+   * and losing the capture costs events outside the canvas rather than the
+   * whole drag. It is not worth ending a gesture over.
+   */
+  function capture(event: PointerEvent): void {
+    try {
+      canvas.setPointerCapture(event.pointerId);
+    } catch {
+      // The gesture goes on without it.
+    }
+  }
 
   canvas.addEventListener("pointerdown", (event) => {
     const target = event.target as HTMLElement;
@@ -800,7 +883,16 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
           event.clientY,
         );
         if (node !== null) {
-          openEditor(id, node, event.clientX, event.clientY);
+          holding = {
+            id,
+            key: node.key,
+            node,
+            from: { x: event.clientX, y: event.clientY },
+            stage: holder.getBoundingClientRect(),
+            step: drawingStep(one.run, one.cursor),
+            moved: false,
+          };
+          capture(event);
           return;
         }
       }
@@ -812,15 +904,22 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       find(id).dragging = true;
       touched = true;
       wake();
-      canvas.setPointerCapture(event.pointerId);
+      capture(event);
       return;
     }
     touched = true;
     panning = { x: event.clientX - workspace.pan.x, y: event.clientY - workspace.pan.y };
-    canvas.setPointerCapture(event.pointerId);
+    capture(event);
   });
 
   canvas.addEventListener("pointermove", (event) => {
+    if (holding !== null) {
+      const away = Math.hypot(event.clientX - holding.from.x, event.clientY - holding.from.y);
+      if (!holding.moved && away < PICKED_UP) return;
+      holding.moved = true;
+      pickUp(holding, event.clientX, event.clientY);
+      return;
+    }
     if (dragging !== null) {
       const one = find(dragging.id).program;
       one.at = {
@@ -837,6 +936,17 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   });
 
   function release(): void {
+    if (holding !== null) {
+      // A press that went nowhere is a reader pointing at a node, not moving
+      // one, so it opens the editor.
+      if (!holding.moved) {
+        openEditor(holding.id, holding.node, holding.from.x, holding.from.y);
+      } else {
+        find(holding.id).following.clear();
+      }
+      holding = null;
+      return;
+    }
     if (dragging !== null) {
       const id = dragging.id;
       find(id).dragging = false;
@@ -928,6 +1038,27 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         if (one.locked) centre(one.id);
       }
       if (place(card, seconds)) busy = true;
+      // The nodes coming after the one being held, each arriving late.
+      if (card.following.size > 0) {
+        const lead = holding !== null && holding.id === one.id
+          ? card.nudges.get(holding.key)
+          : undefined;
+        const wantX = (lead?.dx ?? 0) * PULL;
+        const wantY = (lead?.dy ?? 0) * PULL;
+        let stirring = false;
+        for (const [key, lag] of card.following) {
+          if (follows(lag, wantX, wantY, seconds, NODE_LAW)) stirring = true;
+          card.nudges.set(key, { dx: lag.x.value, dy: lag.y.value });
+        }
+        if (stirring) {
+          card.moved += 1;
+          paintProgram(one.id);
+          busy = true;
+        } else if (holding === null || holding.id !== one.id) {
+          // The hand is gone and they have caught up: stop asking.
+          card.following.clear();
+        }
+      }
     }
     running = busy;
     if (busy) requestAnimationFrame(tick);

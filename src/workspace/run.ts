@@ -32,6 +32,7 @@ import type { ReductionFrame } from "../reduce-model.js";
 import { DEFAULT_GRAPHER_SETTINGS, type GrapherSettings } from "../settings.js";
 import type { SubstitutionMotion } from "../substitution.js";
 import type { Run } from "./model.js";
+import { nudged, type Nudge } from "./nudge.js";
 
 /** What a program is drawn at when its own settings say nothing else. */
 export const DEFAULT_WIDTH = 720;
@@ -135,10 +136,15 @@ export function drawingOf(
   idPrefix: string,
   activation: ActivationGlow = DEFAULT_ACTIVATION_GLOW,
   background = "none",
+  nudges: ReadonlyMap<string, Nudge> = new Map(),
 ): string {
   const at = Math.max(0, Math.min(drawing, run.count - 1));
   const held = run.drawings[at];
-  if (held !== null && held !== undefined && background === "none") return held;
+  // A drawing is kept only in the shape everything else asks for: the plane's
+  // background, and no node moved. A program someone is dragging a node in is
+  // drawn afresh, which is what the drag needs anyway.
+  const plain = background === "none" && nudges.size === 0;
+  if (held !== null && held !== undefined && plain) return held;
   const frame = between(
     run,
     at,
@@ -147,7 +153,7 @@ export function drawingOf(
     settings.settleCurve,
   );
   const svg = graphFrameSvg(
-    frame,
+    nudged(frame, nudges),
     run.width,
     run.height,
     background,
@@ -155,7 +161,7 @@ export function drawingOf(
     activation,
     idPrefix,
   );
-  if (background === "none") run.drawings[at] = svg;
+  if (plain) run.drawings[at] = svg;
   return svg;
 }
 

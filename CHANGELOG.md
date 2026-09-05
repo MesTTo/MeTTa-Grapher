@@ -90,6 +90,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   more finely -- at 24 frames a step the animation is 27.2 MB and the plan is
   still 2.6 MB.
 
+- A node is picked up rather than only pointed at. Pressing one and moving takes
+  it, and every node joined to it takes up a share of that travel with a lag of
+  its own, so the graph comes after the hand like something on a string. A press
+  that goes nowhere still opens the editor: only moving tells the two apart.
+  Where a reader puts a node is kept against the node's key and applied to every
+  frame that draws it, so the animation carries the change rather than putting it
+  back on the next step.
+
 - A program can be removed, and the three exports moved behind a menu on its
   card the way an algebra view puts them. The plane closes over the gap.
 
@@ -239,6 +247,19 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   which cells a frame shows. The copy that survived is the one that refuses a
   match pointing outside its own frame by name, rather than answering a group
   whose two ends are undefined.
+
+- Pointing at a node missed by 38 pixels on a wide drawing, which is three
+  nodes. A drawing's `viewBox` and its width and height do not share an aspect --
+  the height is half the width by construction and the stage is whatever the
+  layout needed -- so the browser fits the box inside the element and centres
+  what is left over. The hit test took the width alone. It takes the smaller of
+  the two scales and splits the slack now, which lands within a hundredth of a
+  unit of the node.
+
+- `npm run workspace` bundles from `build/`, and did not compile first. A source
+  change was bundled from the previous emit and the page ran the code from
+  before it, which is a very quiet way to be wrong. The bundle's URL also
+  carries the build, because a browser holds on to fourteen megabytes.
 
 - The overlap separation moved the wrong thing and read the wrong answer. A
   rectangle in the solver is its CENTRE and its size, and the answer is what it
