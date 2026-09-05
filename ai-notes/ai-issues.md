@@ -542,3 +542,32 @@ earlier flake check, and `ai-tmp/test_diag_order.py` imports from it. A bare
 
 It also means a stray `sys.path` order can import the frozen copy instead of the
 working tree. Delete both when the scratch directory is next cleaned.
+
+## One corpus program's reduction cannot be recorded by either binding
+
+Status: understood and bounded, 2026-09-05. Not a port defect.
+
+`ch22-a-reasoner-you-can-serve/22-03-search/06-greedy_chess.metta` is 2,821
+lines with exactly ONE runnable form, `!(main_loop)`, and that call plays a whole
+game of chess. Its reduction trace is the search, and neither binding finishes
+recording it:
+
+*   Under pymetta, `reduction_py.py` ran for 100 minutes and wrote a 4.2 GB JSON
+    file without terminating, on a disk that was already at 92%. It was killed.
+    Every sweep since bounds each program with `timeout 300`.
+*   Under metta-node, `node build/probe/reduction.js` on the same program ends
+    `Aborted (core dumped)`, which is V8 exhausting its heap. Reproduced twice,
+    in two separate sweeps.
+
+So the corpus sweeps are 240 of 241 on both sides, and greedy_chess is the one.
+That is the right answer rather than a gap to close: a drawing of a whole chess
+search is not a drawing anyone can look at, and the bounds a program can set --
+`(setting evaluation max-steps)`, `max-events` and `max-inferences` -- are the
+mechanism for exactly this. What is worth doing is making the refusal say so
+rather than dying: the TypeScript probe should hit `maxEvents` and record a
+bounded prefix, the way `Trace.stopped` already names the bound that cut a
+recording, instead of running until the heap gives out.
+
+The source is also the deepest in the corpus at 16 levels of nesting, measured
+over every `.metta` file under `PeTTa/examples`; nothing else passes 10. The
+depth is not what defeats it, the search is.
