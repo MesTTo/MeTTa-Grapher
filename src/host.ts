@@ -17,8 +17,20 @@ import { DEFAULT_HOST } from "./host.default.js";
 
 /** Where this package's own engine sources ended up, and what they say. */
 export interface Installed {
-  /** The directory the engine can import `analysis.pl` from, ending in a separator. */
-  readonly directory: string;
+  /**
+   * The directory the engine can import `analysis.pl` from, ending in a
+   * separator, or null when this platform cannot put a FILE where the engine
+   * can read it.
+   *
+   * Null is not a failure and not a shrug. metta-node's `Engine` exposes
+   * `mount`, which reads a host directory, and nothing that writes bytes into
+   * the engine's filesystem from memory [checked 2026-09-05 against its
+   * `engine.d.ts`; `writeFile` and `mkdirTree` are on a private interface].
+   * A browser therefore has no way to hand the engine a Prolog file, and the
+   * three predicates in `analysis.pl` are unavailable there. Everything else
+   * works, because `analysis.metta` is ADDED as atoms rather than imported.
+   */
+  readonly directory: string | null;
   /** The text of `analysis.metta`, which is added rather than imported. */
   readonly question: string;
 }

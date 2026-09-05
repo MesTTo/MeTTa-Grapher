@@ -30,8 +30,39 @@ describe("what differs between Node and a browser", () => {
       "utf8",
     );
 
-    assert.equal(typeof browser.DEFAULT_HOST.install, "function");
     assert.doesNotMatch(source, /node:|process\./);
+    // And it is CALLED here, not merely imported: a host that only looked right
+    // was reaching into metta-node's private `#swipl` and would have thrown the
+    // first time anything asked it.
+    const installed = browser.DEFAULT_HOST.install(
+      undefined as unknown as Parameters<typeof browser.DEFAULT_HOST.install>[0],
+    );
+
+    assert.match(installed.question, /pettagrapher-fired/);
+    // Null, because metta-node exposes `mount`, which reads a host directory,
+    // and nothing that writes bytes into the engine's filesystem from memory.
+    // A browser therefore cannot hand the engine `analysis.pl` at all.
+    assert.equal(installed.directory, null);
+    assert.equal(browser.DEFAULT_HOST.root(), "");
+  });
+
+  test("what a platform cannot install is absent rather than fatal", async () => {
+    // The three predicates `analysis.pl` defines are the engine's reader token
+    // classes and the relative-import base. Without them a literal reads as the
+    // drawing's own fallback makes it and an import resolves where it did
+    // before, which is a smaller drawing rather than no drawing.
+    const real = host();
+    const engine = await open();
+    useHost({ root: real.root, install: () => ({ directory: null, question: "" }) });
+    try {
+      const { readerTokens, relativeTo } = await import("../src/analysis.js");
+
+      assert.deepEqual(readerTokens(engine), []);
+      assert.equal(relativeTo(engine, "/somewhere", () => "ran"), "ran");
+    } finally {
+      useHost(real);
+      engine.dispose();
+    }
   });
 
   test("a host that installs the sources itself is enough", async () => {

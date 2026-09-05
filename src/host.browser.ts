@@ -1,40 +1,41 @@
 /**
  * Purpose: the host for a browser, where there is no filesystem to mount from.
- * Assumes: the engine's own tree is already inside the wasm image metta-node
- *   ships, and this package's two engine sources are bundled as text.
- * Guarantees: nothing here touches a Node API, so this is what a bundler
- *   resolves `./host.default.js` to through `package.json`'s `browser` field.
- * Fails when: nothing yet. The sources are written straight into the engine's
- *   own filesystem, which is where a mount puts them too.
+ * Assumes: the engine's own tree is inside the wasm image metta-node ships, so
+ *   there is no checkout to point at.
+ * Guarantees: nothing here touches a Node API, which is what makes it what a
+ *   bundler resolves `./host.default.js` to through `package.json`'s `browser`
+ *   field.
+ * Fails when: nothing. It says what it cannot do rather than failing at it.
+ * Decides: that `analysis.pl` is UNAVAILABLE in a browser, and says so by
+ *   answering a null directory, rather than pretending to install it.
  */
 
-import type { MeTTa } from "metta-node";
 import type { Host, Installed } from "./host.js";
-import { ANALYSIS_PL, ANALYSIS_METTA } from "./sources.js";
-
-/** Where the sources are written inside the engine's filesystem. */
-const DIRECTORY = "/pettagrapher/";
+import { ANALYSIS_METTA } from "./sources.js";
 
 /**
- * Write this package's engine sources into the engine's own filesystem.
+ * The question, handed over directly; the Prolog, admitted as out of reach.
  *
- * The same filesystem a mount writes into, reached the same way: swipl-wasm's
- * `FS` is what `Engine.mount` uses, and a browser simply has the bytes already
- * rather than reading them off a disk.
+ * `analysis.metta` is ADDED to the analysis space as atoms, so a browser needs
+ * no file for it and the matcher works exactly as it does in Node.
+ *
+ * `analysis.pl` is a different matter. `import_prolog_functions_from_file`
+ * takes a PATH, and metta-node's `Engine` exposes `mount`, which reads a host
+ * directory, and nothing that writes bytes into the engine's filesystem from
+ * memory: `writeFile` and `mkdirTree` are members of a private interface
+ * [checked 2026-09-05 against its `engine.d.ts`]. `Engine.register` takes a
+ * host OPERATION rather than a file, and the three predicates in `analysis.pl`
+ * read Prolog-level surfaces a TypeScript function cannot reach, so they cannot
+ * be rewritten as host operations either.
+ *
+ * What is lost in a browser, and only in a browser: the engine's own reader
+ * token classes, so a literal is classified by the drawing's own fallback
+ * rather than by the reader; and the relative-import base, so a program that
+ * imports a sibling by a bare name resolves it wherever the page is served
+ * from. Both degrade rather than break, and both are reported.
  */
-function browserInstall(engine: MeTTa): Installed {
-  const fs = (engine.engine as unknown as { swipl: { FS: {
-    mkdir(path: string): void;
-    writeFile(path: string, data: string): void;
-  } } }).swipl.FS;
-  try {
-    fs.mkdir(DIRECTORY.slice(0, -1));
-  } catch {
-    // Already there, which is what a second call looks like.
-  }
-  fs.writeFile(`${DIRECTORY}analysis.pl`, ANALYSIS_PL);
-  fs.writeFile(`${DIRECTORY}analysis.metta`, ANALYSIS_METTA);
-  return { directory: DIRECTORY, question: ANALYSIS_METTA };
+function browserInstall(): Installed {
+  return { directory: null, question: ANALYSIS_METTA };
 }
 
 /**

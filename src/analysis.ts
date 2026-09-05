@@ -192,10 +192,15 @@ export function register(engine: MeTTa): void {
     run(
       `(import_prolog_functions_from_file (library ${MATCHER_LIBRARY}) (${MATCHER}))`,
     );
-    run(
-      `(import_prolog_functions_from_file ${installed.directory}analysis.pl ` +
-        `(${TOKENS} ${PUSH_DIR} ${POP_DIR}))`,
-    );
+    // Only where a platform can hand the engine a FILE. A browser cannot, and
+    // says so with a null directory; the three predicates below are then simply
+    // absent, which `readerTokens` and `relativeTo` both allow for.
+    if (installed.directory !== null) {
+      run(
+        `(import_prolog_functions_from_file ${installed.directory}analysis.pl ` +
+          `(${TOKENS} ${PUSH_DIR} ${POP_DIR}))`,
+      );
+    }
     // Added rather than run: `analysis.metta` carries no `&self`, so there is
     // no equation whose home has to be the space it fires in.
     engine
@@ -260,6 +265,10 @@ export function engineHeads(engine: MeTTa): Map<string, string> {
  */
 export function readerTokens(engine: MeTTa): [string, string][] {
   register(engine);
+  // Absent rather than broken where the platform could not install the Prolog.
+  // A literal then reads as whatever the drawing's own fallback makes of it,
+  // which is what it read as before the engine was asked at all.
+  if (host().install(engine).directory === null) return [];
   let first: Atom | undefined;
   try {
     first = answers(engine, engine.parse(`(${TOKENS})`), ANALYSIS_SPACE)[0];
@@ -341,6 +350,10 @@ export function relativeTo<T>(engine: MeTTa, directory: string | null, body: () 
   if (directory === null) return body();
   try {
     register(engine);
+    // The base is set by a predicate `analysis.pl` defines, so a platform that
+    // could not install it resolves relative imports where it resolved them
+    // before this existed.
+    if (host().install(engine).directory === null) return body();
     answers(engine, engine.parse(`(${PUSH_DIR} "${directory}")`), ANALYSIS_SPACE);
   } catch {
     // The base could not be set, so relative imports resolve where they

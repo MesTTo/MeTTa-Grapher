@@ -4,9 +4,54 @@ One entry per defect met in passing, whether or not it was fixed here. Newest
 first. A fixed entry keeps its diagnosis, because the diagnosis is the part that
 is expensive to redo and the part a port has to carry across.
 
+## metta-node cannot be handed a file from memory, so a browser loses analysis.pl
+
+Status: open, 2026-09-05. Costs two things in a browser and nothing in Node.
+
+The port's browser host has to put this package's two engine sources where the
+engine can read them, because swipl-wasm's filesystem is virtual. One of them is
+fine: `analysis.metta` is ADDED to the analysis space as atoms, so it needs no
+file and the matcher works in a browser exactly as it does in Node.
+
+`analysis.pl` cannot be. `import_prolog_functions_from_file` takes a PATH, and
+metta-node's `Engine` exposes `mount(hostDir, virtualDir, keep?)`, which READS A
+HOST DIRECTORY, and nothing that writes bytes into the engine's filesystem from
+memory. `writeFile` and `mkdirTree` exist but are members of a private
+`EmscriptenFS` interface, not of `Engine`; the full public member list is
+`callingSpace capabilities closed decodeAtom decodeEvent dispose drainOutput
+drainStderr encodeAtom encodeValue engineCounters hostValues journals
+knownSpaces mount nextWatchId once operation operations provide rawResume
+rawStep rawStop read refusals register roundTrip scopes start text unregister`
+[checked 2026-09-05 against `dist/engine.d.ts`].
+
+`Engine.register` is not the way round it: it takes a host OPERATION, a
+TypeScript function callable from MeTTa, and the three predicates in
+`analysis.pl` each read a Prolog-level surface that a TypeScript function cannot
+reach.
+
+So in a browser, and only in a browser, two things are lost. The engine's own
+reader token classes, so a literal is classified by the drawing's own fallback
+rather than by the reader that read it. And the relative-import base, so a
+program importing a sibling by a bare name resolves it wherever the page is
+served from. `host.browser.ts` answers a NULL directory to say so, and
+`analysis.register`, `readerTokens` and `relativeTo` each allow for it; nothing
+pretends.
+
+A public `Engine.writeFile` in metta-node would close it entirely. Until then
+the browser drawing is the same drawing with two fewer facts in it.
+
+The first version of this host reached into metta-node's private `#swipl.FS`
+and would have thrown the first time anything called it. Its test only imported
+the module. The test now CALLS `install`, which is the difference between a
+host that looks right and one that is.
+
 ## The engine adapter is Node-only, and the point of the rewrite is the browser
 
-Status: open, 2026-09-05. Structural, and it wants deciding before the app layer.
+Status: fixed, 2026-09-05, in `a090c81` and `e32053f`. `src/host.default.ts` is
+the only module in the package that touches a filesystem, a path or an
+environment variable, and `package.json`'s `browser` field points a bundler at
+`host.browser.ts` instead, so the `node:` imports are never resolved rather than
+being shimmed. The account below is why.
 
 `src/engine.ts` reads `process.env.METTA_PATH`, calls `realpathSync` and
 `existsSync`, and resolves paths with `node:path` and `node:url`.
