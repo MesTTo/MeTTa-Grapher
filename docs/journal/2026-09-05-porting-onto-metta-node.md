@@ -1,0 +1,120 @@
+# Porting onto metta-node
+Goal: one language and one renderer. The project draws every frame twice, once
+in Python and once in JavaScript kept inside Python string literals, and the
+parity tests exist only to hold the two copies together. In TypeScript over
+`metta-node` there is one drawing of each thing, and the same code can run in
+Node and in a browser because swipl-wasm is the same engine either side.
+Constraint: the Python is the oracle. Every layer has to be proven against it
+before the next one starts, and the proof has to survive the Python's removal.
+
+## 2026-09-05
+
+Decided: the oracle is the payload, compared per layer, and frozen as fixtures
+rather than re-derived by running the Python. The Python is being deleted; its
+answers are the record.
+
+Tried: tracing all 241 example programs under both bindings, one process per
+program -> 219 identical event for event. The 22 that are not are classified in
+`ai-notes/ai-issues.md`: the Python bridge, the missing concurrency and
+deadline capabilities of the wasm build, three that are nondeterministic, and
+seven that hit a metta-node wire encoder with no tag for a partially applied
+function. `!(* 2)` answers `(partial * (2))` under pymetta and throws under
+metta-node, which loses the whole trace.
+
+Tried: comparing the two engines' traces as text -> 52 of 241 differed for two
+host reasons and no engine reason. Each binding prints the grounded boolean in
+its own language, `True` against `true`, and swipl-wasm mounts the checkout at
+`/metta` where the native build shows the host path. MeTTa's own spelling is
+`True`: 335 uses against 78 across the corpus and 38 against 13 in the engine's
+library, so `engine.text` renders it structurally rather than passing
+`String(atom)` through. A check on the whole string was not enough, because a
+boolean is usually INSIDE something: `(test (assertEqual (+ 40 2) 42) True)`
+came back spelled `true` while the outer string was left alone.
+
+Measured: 241 of 241 programs import to a byte-identical graph, and 241 of 241
+draw byte-identical SVG.
+
+Tried: `toFixed(6)` for a coordinate -> 104 of the 241 drawings differed in the
+last written digit. A tidy layout produces exact halfway values constantly,
+because every coordinate is a dyadic rational, and `toFixed` rounds half away
+from zero where Python rounds to even. `Intl.NumberFormat` with
+`roundingMode: "halfEven"` agrees on every case tried.
+
+Tried: `Math.hypot` -> V8 scales its arguments to avoid overflow and loses the
+last bits doing it. At (90, 30) it answers 94.86832980505139 where the plain
+square root and Python's correctly rounded `math.hypot` both answer
+94.86832980505137. Screen coordinates are bounded by the stage, so every
+distance goes through one helper spelling it `Math.sqrt(dx * dx + dy * dy)`.
+
+Open, and not fixable by spelling: `Math.cos` and `Math.sin` disagree with the
+platform's libm in the last bit for some angles. It moves 287 sampled outline
+coordinates across 30 interpolated frames and reaches no drawing, because a
+coordinate is written to three decimals and an outline point to two. All 30 of
+those frames draw the same SVG character for character.
+
+Decided: the port is SYNCHRONOUS. metta-node's ask doors are async and its own
+documentation states the fence, that iterating one synchronously walks the yield
+protocol rather than the answers; `run`, `runOne`, `evalStatus`, `forms` and
+`trace` are not. This pipeline is a batch that never streams, so making it async
+would colour every layer from the drawing down to the palette for nothing.
+`evalStatus` is better than what the Python has, too: the engine says whether an
+answer is a `value`, an `empty` from a declined candidate, or a `not-reducible`
+term handed back, where the Python has to tell the last two apart by shape.
+
+Rejected: metta-node's `matchTerms` for the analysis channel, though it is a
+host-side one-way matcher and pymetta has none. That channel exists so the
+matching decision is the ENGINE's rather than a host's, and a host matcher
+agreeing most of the time is exactly the kind of agreement that stops being true
+quietly. Revisit only if the engine channel becomes unavailable.
+
+Tried: mounting this package's `analysis.pl` by host path -> nothing happened
+and nothing was reported. The engine's filesystem is VIRTUAL under swipl-wasm.
+`engine.mount(here, here, ...)` puts the directory in, which is what `loadFile`
+already does for a library. metta-node has no `registerProlog`; the MeTTa-level
+`import_prolog_functions_from_file` is the door both bindings share.
+
+Decided: everything that knows what platform this is lives in one module.
+`host.default.ts` is the Node one and holds every filesystem, path and
+environment call in the package; `package.json`'s `browser` field points a
+bundler at `host.browser.ts`, so the `node:` imports are never resolved rather
+than being shimmed. The first version was a run-time seam only and said so
+wrongly in its own comment.
+
+Tried: a browser host that writes the two sources through `engine.engine.swipl`
+-> that is metta-node's private `#swipl`, and the host would have thrown the
+first time anything called it. Its test only imported the module. `Engine`
+exposes `mount`, which reads a host DIRECTORY, and nothing that writes bytes
+from memory: `writeFile` and `mkdirTree` are members of a private interface.
+`Engine.register` takes a host operation, and the three predicates in
+`analysis.pl` each read a Prolog surface a TypeScript function cannot reach.
+So the browser host answers a null directory and says what that costs: the
+engine's own reader token classes, and the relative-import base. Half the
+analysis is unaffected, because `analysis.metta` is added as atoms.
+
+Open, and upstream: metta-node cannot boot in a browser at all.
+`extensions/node/src/engine.ts:1122` requires `swipl-wasm/dist/swipl-node` by
+name and the package has no `browser` field, though swipl-wasm ships
+`swipl-web.js`, `.wasm` and `.data` beside it. One conditional import would
+close it, and this repository may not make it. The seam here means nothing above
+the engine changes when it arrives.
+
+Open, and the largest remaining question: `field.optimal_pack` states the
+arrangement as a constraint program and lets OR-Tools CP-SAT search it under a
+deterministic budget. There is no CP-SAT for JavaScript. `glpk.js` and
+`javascript-lp-solver` are LP and MIP with no `no_overlap_2d`; `potpack` and
+`maxrects-packer` are strip packers with a different objective; `highs-js`,
+`ortools-wasm` and `@google/ortools` do not exist on the registry. The greedy
+contact-point placement CP-SAT is hinted with is a complete answer on its own,
+so what is at stake is the improvement, worth one program going from 0.351 to
+0.463 of full size.
+
+Fixed along the way, in the Python: `serialize._compose` walked a graph back to
+an atom with host recursion where every other walk in the package carries its
+own stack, and raised at depth 1,000. It is what the editor uses to SAVE, and
+what resolves a directive's target, so neither worked on a deep program. Round
+trip holds at 2,500 nested `S` now.
+
+Fixed along the way, in the port: a corpus index carried the engine's own
+variable numbering into the head text it displays, so the same program's head
+read `$_15` after scanning a hundred others and `$_8` after scanning ten.
+Canonicalised by first appearance, which is what the drawing already does.

@@ -5,6 +5,48 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- A TypeScript port of the package, running on `metta-node` over swipl-wasm
+  instead of on pymetta. Sixteen modules so far, each proven against the Python
+  it came from: the engine adapter, the graph model, the tidy layout, the
+  palette, the node outlines, the frame alignment, the variable canonicaliser,
+  the timing laws, the activation policy, the GIF pacing, the reader, the SVG
+  drawing, the overlap solver, the substitution motion, the frames between two
+  settled ones, and the analysis channel that asks the engine what one rewrite
+  did. All 241 example programs import to a byte-identical graph and draw a
+  byte-identical SVG from either side, and the corpus index agrees on 242
+  programs and 1,797 heads.
+
+- `pettagrapher` as a command: `trace` prints what the engine did one line per
+  step, `svg` and `page` draw a program, `index` lists every program under a
+  directory with the heads it offers.
+
+- A platform seam. One module knows what platform this is, and
+  `package.json`'s `browser` field points a bundler at the browser
+  implementation, so the `node:` imports are never resolved rather than being
+  shimmed. Nothing above the engine will change when metta-node grows a browser
+  entry; it cannot boot in one yet, because it names the Node build of
+  swipl-wasm directly.
+
+### Fixed
+
+- Composing a drawn graph back into an atom no longer raises on a deep term.
+  It walked with host recursion where every other walk in the package carries
+  its own stack, and raised `RecursionError` at about depth 1,000. That is what
+  the editor uses to save a program back to source and what resolves a
+  directive's target, so neither worked on a program `ch12` builds. The round
+  trip now holds at 2,500 nested `S`.
+
+- Holding a form still no longer carries it off the stage. The bound on how far
+  a form may be held returned the FULL offset when no box contained it, and the
+  offset is subtracted from every node in the form, so the branch meant to leave
+  a form alone applied the largest move available and chained it. On
+  `13-patrick_iterate_quad.metta` that put 3,467 nodes outside a 3,011-wide
+  stage, one of them at x=12,418, and pulled the camera down to 0.26. The box is
+  now the one the step names rather than the one the geometry falls in, and a
+  form wider than its box is centred on it.
+
 ### Changed
 
 - Pairing nodes between two frames is ranked once instead of rebuilt on every
