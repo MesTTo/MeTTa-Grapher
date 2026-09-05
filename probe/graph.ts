@@ -1,6 +1,18 @@
 // Every corpus program's imported graph, as JSON, from the TypeScript.
 import { readFileSync } from "node:fs";
 import type { Atom } from "metta-node";
+
+// The exact double, so a comparison cannot be decided by how each side rounds.
+function hex(value: number): string {
+  const view = new DataView(new ArrayBuffer(8));
+  view.setFloat64(0, value);
+  const bits = view.getBigUint64(0);
+  if (value === 0) return "0x0.0p+0";
+  const sign = value < 0 ? "-" : "";
+  const exponent = Number((bits >> 52n) & 0x7ffn) - 1023;
+  const mantissa = (bits & 0xfffffffffffffn).toString(16).padStart(13, "0");
+  return `${sign}0x1.${mantissa}p${exponent >= 0 ? "+" : ""}${exponent}`;
+}
 import { open } from "../src/engine.js";
 import { atomToGraph } from "../src/model.js";
 import { nodeRole } from "../src/color.js";
@@ -14,7 +26,7 @@ for (const path of process.argv.slice(2)) {
   });
   const nodes = [...graph.nodes.values()].map((n) => ({
     id: n.id, name: n.name, kind: n.kind,
-    x: Math.round(n.x * 1e6) / 1e6, y: Math.round(n.y * 1e6) / 1e6,
+    x: hex(n.x), y: hex(n.y),
     at: [...n.at], bang: n.bang,
     role: nodeRole(n), text: displayText(n), width: nodeWidth(n),
   }));

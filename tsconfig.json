@@ -6,6 +6,7 @@
     "moduleResolution": "nodenext",
     "rootDir": ".",
     "outDir": "build",
+    "resolveJsonModule": true,
     "declaration": true,
     "declarationMap": true,
     "sourceMap": true,

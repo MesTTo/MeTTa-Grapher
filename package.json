@@ -16,7 +16,7 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node tools/copy-fixtures.mjs",
     "test": "npm run build --silent && node --test \"build/test/*.test.js\"",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
