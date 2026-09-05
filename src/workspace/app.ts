@@ -37,7 +37,7 @@ import { GAP, apart, organised, type Boxed } from "./pack.js";
 import { CANVAS_BG } from "../color.js";
 import { fileName, gifOf, pictureOf, save, videoOf } from "./export.js";
 import { edited, nodeAt } from "./edit.js";
-import { drawingOf, runOf } from "./run.js";
+import { blockAt, drawingOf, runOf } from "./run.js";
 import { CARD_LAW, centred, follows, leaning, wobble, type Wobble } from "./spring.js";
 
 /**
@@ -113,6 +113,8 @@ interface Card {
   readonly lag: Wobble;
   /** Which drawing is on screen, so an unchanged one is not rewritten. */
   shown: number;
+  /** The lane and index on screen, which is what a redraw is decided by. */
+  drawn: string;
   /** How long the current drawing has been up, in milliseconds. */
   held: number;
   /** Whether it is being dragged right now. */
@@ -222,6 +224,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       entry,
       lag: wobble(at.x, at.y),
       shown: -1,
+      drawn: "",
       held: 0,
       dragging: false,
     });
@@ -263,6 +266,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       one.stale = false;
       one.cursor = Math.min(one.cursor, one.run.count - 1);
       card.shown = -1;
+      card.drawn = "";
     } catch (error) {
       one.run = null;
       one.error = (error as Error).message;
@@ -296,8 +300,15 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       }
       return;
     }
-    if (card.shown === one.cursor) return;
-    draw(card.node, drawingOf(run, one.cursor, law, `${id}-`));
+    const wanted = `${one.view}:${one.cursor}`;
+    if (card.drawn === wanted) return;
+    draw(
+      card.node,
+      one.view === "blocks"
+        ? blockAt(run, one.cursor, law)
+        : drawingOf(run, one.cursor, law, `${id}-`),
+    );
+    card.drawn = wanted;
     card.shown = one.cursor;
   }
 
@@ -305,6 +316,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     const one = card.program;
     const target = one.at;
     const moving = follows(card.lag, target.x, target.y, seconds, CARD_LAW);
+    card.node.classList.toggle("ws-moving", moving || card.dragging);
     card.node.style.transform = card.dragging
       ? leaning(card.lag, target.x, target.y)
       : centred(card.lag.x.value, card.lag.y.value);
@@ -409,6 +421,25 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       reading.replaceChildren(`${Math.round(one.speed * 100)}%`);
     });
 
+    const lanes = element("div", { class: "ws-grains" });
+    for (const lane of ["graph", "blocks"] as const) {
+      const button = element(
+        "button",
+        {
+          type: "button",
+          class: `ws-grain${one.view === lane ? " ws-on" : ""}`,
+          title: lane === "graph" ? "Draw it as a graph" : "Draw it as nested blocks",
+        },
+        [lane === "graph" ? "Graph" : "Blocks"],
+      );
+      button.addEventListener("click", () => {
+        one.view = lane;
+        paintEntry(id);
+        paintProgram(id);
+      });
+      lanes.append(button);
+    }
+
     const grains = element("div", { class: "ws-grains" });
     for (const grain of ["step", "frame"] as const) {
       const button = element(
@@ -473,6 +504,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     return element("div", { class: "ws-transport" }, [
       element("div", { class: "ws-buttons" }, [back, play, forward, speed, reading]),
       element("div", { class: "ws-scrubline" }, [grains, scrub, where]),
+      element("div", { class: "ws-scrubline" }, [lanes]),
       saves,
     ]);
   }
@@ -606,6 +638,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       }
       one.error = null;
       card.shown = -1;
+      card.drawn = "";
     } catch (error) {
       one.error = (error as Error).message;
       notice(`${one.name}: ${one.error}`, "error");
@@ -632,14 +665,17 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       return;
     }
     try {
+      const plate = (at: number): string =>
+        one.view === "blocks"
+          ? blockAt(run, at, law, CANVAS_BG)
+          : drawingOf(run, at, law, `${id}-`, undefined, CANVAS_BG);
       if (kind === "picture") {
-        const svg = drawingOf(run, one.cursor, law, `${id}-`, undefined, CANVAS_BG);
-        save(await pictureOf(svg, run.width, run.height), fileName(one.name, "png"));
+        save(await pictureOf(plate(one.cursor), run.width, run.height), fileName(one.name, "png"));
         return;
       }
       const animation = {
         frames: Array.from({ length: run.count }, (_unused, at) => ({
-          svg: drawingOf(run, at, law, `${id}-`, undefined, CANVAS_BG),
+          svg: plate(at),
           delay: run.durations[at] ?? 40,
         })),
         width: run.width,

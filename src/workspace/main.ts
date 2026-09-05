@@ -60,6 +60,13 @@ if (root === null) throw new Error("the workspace page has no #root to start in"
 try {
   const app = start(root, bench);
   (globalThis as { workspaceApp?: unknown }).workspaceApp = app;
+  // One program to open on, so the plane is not blank the first time. A
+  // recursive call is the smallest program that shows what the workspace is
+  // for: it fires an equation, it grows, and it collects one answer.
+  app.add(
+    "a recursive call",
+    "(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n!(fact 3)",
+  );
 } catch (error) {
   root.append(
     element("div", { class: "ws-boot-failed" }, [

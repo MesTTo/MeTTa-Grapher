@@ -5,9 +5,11 @@
  *   `ai-tmp/port/animation_py.py --capture` spying on `raster._block_animation`,
  *   so the frames and the pacing are the ones the real pipeline produces;
  *   `fixtures/animation-expected.json` is what the Python drew from them.
- * Guarantees: every one of the 2,026 frames across the thirteen cases is compared
+ * Guarantees: every one of the 2,167 frames across the fourteen cases is compared
  *   by SHA-256 of its SVG, so a frame differing by one character fails, and
- *   three whole frames per case are compared as text so a failure can be read.
+ *   three whole frames per case are compared as text so a failure can be read;
+ *   and every one of them is compared again as the drawing `blockDrawing`
+ *   answers for the same index, so the two doors onto the lane cannot part.
  */
 
 import assert from "node:assert/strict";
@@ -17,13 +19,17 @@ import type { MeTTa } from "metta-node";
 import {
   MAX_TOTAL_PIXELS,
   blockAnimation,
+  blockDrawing,
+  blockPlan,
   blockStage,
   milliseconds,
+  pacing,
   positiveInteger,
   renderScale,
   tokenWidth,
   transitionSamples,
   withinPixelBudget,
+  type BlockPlan,
 } from "../src/animation.js";
 import { bindingGroups } from "../src/regions.js";
 import { CAMERA_RELEASE } from "../src/field.js";
@@ -37,6 +43,7 @@ import {
   frameOf,
   pacingOf,
   teachPalette,
+  type AnimationCase,
 } from "./animation-record.js";
 
 let engine: MeTTa;
@@ -49,6 +56,22 @@ before(async () => {
 after(() => {
   engine.dispose();
 });
+
+/** A case's plan, with the palette taught the way `animate` teaches it. */
+function planOf(each: AnimationCase): BlockPlan {
+  teachPalette(engine);
+  return blockPlan(
+    each.frames.map((record) => frameOf(engine, record)),
+    pacingOf(each.pacing),
+  );
+}
+
+/** The case under a name, refused rather than skipped if it is not there. */
+function named(name: string): AnimationCase {
+  const each = CASES[name];
+  if (each === undefined) throw new Error(`the record has no case named '${name}'`);
+  return each;
+}
 
 describe("what the block lane draws", () => {
   for (const [name, each] of Object.entries(CASES)) {
@@ -217,6 +240,102 @@ describe("what the animation promises whatever it is given", () => {
       bindingGroups(frame([engine.parse("(f 1)")], "reduce", "one", { slots: ["h0"] })),
       [],
     );
+  });
+});
+
+describe("one drawing at a time", () => {
+  test("every drawing of a plan is the frame the whole animation drew", () => {
+    // The two doors onto this lane, over every case: `blockAnimation` for a GIF,
+    // which wants all of them at once, and `blockPlan` then `blockDrawing` for a
+    // workspace, which wants one. Every frame of all fourteen runs is compared as
+    // the whole string it draws, because that is what the differential against
+    // the Python compares and it is the only thing that says the split is free.
+    for (const [name, each] of Object.entries(CASES)) {
+      const drawn = animate(engine, each);
+      const plan = planOf(each);
+      assert.equal(plan.count, drawn.frames.length, `${name}: drawing count`);
+      assert.deepEqual([...plan.durations], drawn.durations, `${name}: durations`);
+      assert.equal(plan.width, drawn.width, `${name}: width`);
+      assert.equal(plan.height, drawn.height, `${name}: height`);
+      assert.equal(
+        plan.count,
+        1 + (each.frames.length - 1) * each.pacing.perStep,
+        `${name}: one drawing settled and perStep for every step after it`,
+      );
+      for (let index = 0; index < plan.count; index += 1) {
+        assert.equal(
+          blockDrawing(plan, index),
+          drawn.frames[index],
+          `${name}: drawing ${index} is not the frame the animation drew`,
+        );
+      }
+    }
+  });
+
+  test("a drawing is the same asked for out of order, and asked for twice", () => {
+    // What a workspace does: it scrubs backwards, it jumps, and it redraws the
+    // frame it is already on. The reference is a whole animation, which has its
+    // own plan and drew in order, so a plan written into by drawing from it
+    // cannot agree with itself and pass.
+    const each = named("a recursive call");
+    const forwards = animate(engine, each).frames;
+    const plan = planOf(each);
+    assert.equal(plan.count, forwards.length);
+
+    // Seven before three, which is the whole of the request.
+    assert.equal(blockDrawing(plan, 7), forwards[7], "drawing 7 asked for first");
+    assert.equal(blockDrawing(plan, 3), forwards[3], "drawing 3 asked for after 7");
+    assert.equal(blockDrawing(plan, 7), forwards[7], "drawing 7 asked for again");
+
+    // And the whole run backwards, each drawing twice.
+    for (let index = plan.count - 1; index >= 0; index -= 1) {
+      assert.equal(blockDrawing(plan, index), forwards[index], `backwards at ${index}`);
+      assert.equal(blockDrawing(plan, index), forwards[index], `twice at ${index}`);
+    }
+
+    // And in whatever order this asks for them, from that same worn plan.
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: plan.count - 1 }), (index) => {
+        assert.equal(blockDrawing(plan, index), forwards[index], `at ${index}`);
+      }),
+      { numRuns: 200 },
+    );
+  });
+
+  test("a drawing the plan has not got is refused", () => {
+    // Rather than clamped. A workspace holds a cursor per program, and answering
+    // the last drawing for an index the run does not have would show a picture of
+    // something the caller did not ask about.
+    const plan = planOf(named("one call"));
+    for (const bad of [-1, plan.count, plan.count + 1, 1.5, Number.NaN]) {
+      assert.throws(
+        () => blockDrawing(plan, bad),
+        new RegExp(`of a run that has ${plan.count}, numbered 0 to ${plan.count - 1}`),
+        `${String(bad)} was accepted`,
+      );
+    }
+    assert.equal(typeof blockDrawing(plan, plan.count - 1), "string");
+  });
+
+  test("a plan holds no drawings, and does not grow with how finely it is sampled", () => {
+    // The whole point of the split. `!(fact 3)` is 342 drawings and 6.3 million
+    // characters of SVG at the pacing the record captured, and a workspace shows
+    // one of them: nothing on the plan may be a drawing, and asking for ten times
+    // as many drawings must not make the plan ten times the size.
+    const each = named("a recursive call");
+    const plan = planOf(each);
+    const held = JSON.stringify(plan);
+    assert.ok(!held.includes("<svg "), "a drawing is being kept on the plan");
+
+    const finer = blockPlan(
+      each.frames.map((record) => frameOf(engine, record)),
+      pacing({ ...pacingOf(each.pacing), perStep: each.pacing.perStep * 10 }),
+    );
+    assert.equal(finer.count, 1 + (each.frames.length - 1) * each.pacing.perStep * 10);
+    const grown = (JSON.stringify(finer).length - held.length) / (finer.count - plan.count);
+    // A duration and one sample each, which measured 54.5 characters against the
+    // 18,524 characters of SVG a drawing is.
+    assert.ok(grown < 100, `the plan grew ${grown.toFixed(1)} characters a drawing`);
   });
 });
 

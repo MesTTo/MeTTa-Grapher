@@ -807,3 +807,119 @@ Tried: comparing the walk against the Python over 15 programs -> 0 differences,
 case uses `hyperpose`: it is real concurrency, and a walk cannot be replayed from
 a frozen capture the way the block lane's animation is, because running the
 program IS what is being compared.
+
+## 2026-09-05, one drawing of the block lane at a time
+
+Decided: `blockPlan` and `blockDrawing`, with `blockAnimation` as the two
+together. The seam is what depends on the run against what depends on the index,
+and the old loop already respected it: it read `primitives`, `regions`, `belts`,
+`views` and `routed` at `n` and `n - 1` and never read back what it had drawn.
+`src/workspace/run.ts` had already made this cut for the graph lane, so
+`BlockPlan` takes `Run`'s four fields and their wording -- `count`, `durations`,
+`width`, `height` -- and the workspace addresses either lane the same way.
+
+Rejected: a store of drawings on the plan, which is what `Run.drawings` is. For
+`!(fact 3)` the drawings are 12.5 MB against the plan's 2.5 MB, and holding them
+is the cost the split exists to avoid; how many to keep and when to drop them is
+a policy, and it belongs to whoever is showing them. Revisit if a caller turns
+out to redraw the same index in a loop, where the eviction rule would be the
+lane's business after all.
+
+Rejected: clamping an out-of-range index the way `drawingOf` does. This module
+refuses an empty run, a frame whose heads and terms disagree, and a match naming
+a head the frame has not got; answering the nearest drawing to one the plan has
+not got is the same kind of fallback. The workspace clamps its cursor before it
+draws, so the refusal is only ever reached by a defect.
+
+Decided: hold `transitionSamples` on the plan rather than work the addressing out
+again from the index. The graph lane spells the same arithmetic a second time in
+`between`; holding the samples keeps one spelling of when a drawing happens, and
+it costs 54 characters of JSON a drawing against a drawing's 18,524 characters of
+SVG.
+
+Measured, `!(fact 3)` at the record's pacing, 32 turns as 342 drawings of
+678x430: the plan 23 ms and 2.5 MB, one drawing 0.40 ms at the median over three
+processes and 1,026 draws each (0.374 ms forwards against 0.355 ms backwards in
+one of them), the whole animation 181 ms and 12.5 MB. The plan does not multiply
+by `perStep`: at 1, 4, 11 and 24 frames a step it is 2.52, 2.53, 2.76 and
+2.58 MB while the animation is 1.2, 4.6, 12.5 and 27.2 MB. On the record's
+largest run, 123 turns, the plan is 13.0 to 14.7 MB and the animation runs from
+6.6 MB to 159.7 MB. A plan costs what a run's geometry costs and finer sampling
+is free, which at `perStep` 1 or 2 leaves the plan the larger of the two; what
+holds at every pacing is that a whole animation exists all at once and a drawing
+does not.
+
+Tried: breaking it two ways to see what catches. Shifting the sample addressing
+by one fails the fourteen frozen per-case digests and NOT the new
+plan-against-animation test, which is right -- both doors share the code, so that
+test can only catch the two parting company, and the Python's frozen answers
+catch the shared path. Making a drawing depend on the one before it
+(`travel * (lastDrawn === index - 1 ? 1 : 0.999)`) fails the out-of-order test,
+which is the one thing only it can see.
+
+Found: three `[measured: ...]` tags on `src/animation.ts` still named 2,026
+frames across thirteen runs, and one of them said no astral case was in the
+fixture. `4e614f7` added that case and changed `tokenWidth` without re-deriving
+them. Re-derived: 1366 of 2167 frames move at a camera release of 1.5 rather
+than the shipped 1.06 (the same 1366 on both sides), 0 of 2167 differ at packing
+effort 0, and the astral run compares at 0 differences.
+```
+```markdown
+`src/animation.ts`: the block lane's whole animation path, which is
+`anim.block_stage` and `raster._block_animation` with the pacing and the bounds a
+rendering falls inside. Split so a workspace can draw ONE frame: `blockPlan` does
+the per-run work and `blockDrawing` answers one drawing of it by index, in any
+order, and `blockAnimation` is the two together and byte-identical to what it
+answered before.
+
+## 2026-09-05, the workspace
+
+Goal: a plane with many programs on it, each animating where it was put, each
+editable, in a browser.
+
+Found: metta-node runs in a browser. It names the Node build of swipl-wasm in
+one `require` and finds its engine tree with four `node:fs` calls, and neither is
+a Node requirement -- one is a module and the other is a filesystem, and a
+bundler decides what both mean. `tools/bundle-engine.mjs` writes the MeTTa
+Kernel tree as a 3.29 MB snapshot in the shape a published package has, which is
+the branch `findEngineRoot` prefers, so the boot runs unchanged. Measured in
+Chrome: `!(+ 1 2)` answers `3`, `analysis.ts` registers `unify-mod` and reads
+267 heads, 4 ms per later evaluation. This was recorded here as an upstream
+blocker; that note is corrected rather than deleted, because the analysis of WHY
+is what the solution rests on.
+
+Tried: drawing each program inside a bordered card, the way a window manager
+does -> wrong. A program is a drawing on the plane, the way a curve is: no
+frame, no plate, and the air inside its box belongs to the plane, so dragging
+there pans rather than moving the program. `pointer-events` is what does it,
+since an SVG shape is only hit where it is painted and a `fill="none"` plate is
+never painted.
+
+Decided: two grains, and the distinction is what the rest turns on. A STEP is a
+settled state the reduction passed through, so its nodes are where they came to
+rest and are the only thing that can be pointed at; a FRAME is one of the
+drawings between two settled states, where everything is in flight. `editable`
+is false for every frame that is not settled, which is what a reader asked for
+after catching a wrong move by stepping through frames.
+
+Decided: an edit is expressed as SOURCE and reduced again rather than patched
+into the frames. At the opening state the frontier IS the program, so the edit
+rewrites the source; at a later settled state everything up to there happened,
+so those states are kept and the edited one is reduced onward. Editing `21` at
+step 2 kept two states and turned 6 steps into 8.
+
+Found: a frontier at a later state holds two kinds of thing, and only one of
+them is a question. Asking an equation INSTANCE is asking the engine to run an
+equation, and `(= (twice $a) (* 2 $a))` as a call answers with a refusal about
+running `*` backwards. They are the last cells inside the focus, in `matches`
+order, which is how `binding_groups` names them.
+
+Decided: the drag lags rather than tracks, on the mass-spring model Compiz's
+wobbly windows use. An easing curve cannot overshoot on release or carry
+momentum through a direction change, and both are what the effect is. Measured
+in the page: the card leans to 8 degrees and stretches 6% at speed, and settles
+within a frame of the cursor stopping.
+
+Tried: `will-change: transform` on every program -> a compositing layer each,
+whether or not it is going anywhere. It is set while a program is moving and
+taken off when it stops.

@@ -54,6 +54,15 @@ export interface Run {
   readonly height: number;
   /** Every drawing, made when first asked for and kept. */
   readonly drawings: (string | null)[];
+  /**
+   * The block lane's plan, made the first time that lane is shown.
+   *
+   * Held rather than made per drawing: the plan is a run's whole per-frame
+   * layout and it costs 23 ms for a thirty-turn run, where one drawing off it
+   * costs 0.4 ms. Held as `unknown` so this module keeps no opinion about the
+   * block lane, which `run.ts` owns.
+   */
+  blocks: unknown;
 }
 
 /** One program in the workspace. */

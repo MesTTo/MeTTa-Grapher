@@ -77,6 +77,26 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   a program magnified onto an 1128-unit stage, a conditional, and a program whose
   belt is never drawn at all.
 
+- The block lane draws one frame at a time. `blockPlan` does a run's per-frame
+  work once -- the layout, the camera each turn asks for, the answer belt, the
+  values travelling between blocks and the size the image comes out at -- and
+  `blockDrawing` answers one drawing of it by index, in any order and as often
+  as asked. `blockAnimation` is the two together and answers exactly what it
+  answered before, to the character, over all 2,167 frames of the record's
+  fourteen runs. `!(fact 3)` is 342 drawings and 6.3 million characters of SVG,
+  of which a workspace shows one: its plan takes 23 ms and retains 2.5 MB
+  against the whole animation's 12.5 MB, one drawing takes 0.4 ms whichever
+  direction it is asked for, and the plan does not grow when a run is sampled
+  more finely -- at 24 frames a step the animation is 27.2 MB and the plan is
+  still 2.6 MB.
+
+- Block mode in the workspace. A program is drawn as a graph or as nested
+  blocks and switched between them without re-running it: the block lane's plan
+  is made the first time that lane is asked for, 23 ms for a thirty-turn run,
+  and one drawing off it costs 0.4 ms. Both lanes draw on the plane with no
+  plate, so the grid shows through and a program's own region boxes are its only
+  outline; an export asks for the plate, because a file has nothing behind it.
+
 - The program walk, ported: a whole program reduced one `!` call after another
   in source order, each call seeing what the calls before it left behind, every
   frame drawn as the WHOLE program so the calls that have not run yet stay on

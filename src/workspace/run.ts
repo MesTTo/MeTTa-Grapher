@@ -17,7 +17,7 @@
  */
 
 import { DEFAULT_ACTIVATION_GLOW, type ActivationGlow } from "../activation.js";
-import { transitionSamples } from "../animation.js";
+import { blockDrawing, blockPlan, pacing, transitionSamples, type BlockPlan } from "../animation.js";
 import { STAGE_WIDTH } from "../field.js";
 import {
   graphFrameSvg,
@@ -97,6 +97,7 @@ export function runOf(
     width: drawnWidth,
     height: drawnHeight,
     drawings: Array.from({ length: durations.length }, () => null),
+    blocks: null,
   };
 }
 
@@ -156,4 +157,53 @@ export function drawingOf(
   );
   if (background === "none") run.drawings[at] = svg;
   return svg;
+}
+
+/**
+ * The same run, as blocks.
+ *
+ * The block lane lays a whole run out at once and then draws one frame off that
+ * layout, so the plan is made the first time this lane is shown and kept. It is
+ * paced from the same settings as the graph lane, so a drawing index means the
+ * same picture in either.
+ */
+export function blocksOf(run: Run, settings: GrapherSettings, width = DEFAULT_WIDTH): BlockPlan {
+  if (run.blocks !== null) return run.blocks as BlockPlan;
+  const plan = blockPlan(
+    run.semantic,
+    pacing({
+      width,
+      perStep: run.perStep,
+      holdMs: settings.holdMs,
+      morphMs: settings.morphMs,
+      motion: settings.substitutionMotion,
+      activation: settings.activationGlow,
+      progressCurve: settings.progressCurve,
+      settleCurve: settings.settleCurve,
+      cameraRelease: settings.cameraRelease,
+      minScale: settings.minScale,
+      maxGrowth: settings.maxStageGrowth,
+      drift: settings.drift,
+      packEffort: settings.packEffort,
+    }),
+  );
+  run.blocks = plan;
+  return plan;
+}
+
+/**
+ * One drawing of the block lane, by the same index the graph lane uses.
+ *
+ * With no plate by default, the way the graph lane draws on the plane: the grid
+ * shows through and the region boxes are the only outline. An export asks for
+ * the canvas colour instead, because a file has nothing behind it.
+ */
+export function blockAt(
+  run: Run,
+  drawing: number,
+  settings: GrapherSettings,
+  background = "none",
+): string {
+  const plan = blocksOf(run, settings);
+  return blockDrawing(plan, Math.max(0, Math.min(drawing, plan.count - 1)), background);
 }

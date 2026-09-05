@@ -111,7 +111,13 @@ button.ws-on { background: #2d3a57; border-color: var(--live); color: #cfe0ff; }
  * nothing between the grid and the graph. Its own region boxes are the only
  * outline it has, which is the program saying where its spaces are.
  */
-.ws-graph { position: absolute; left: 0; top: 0; will-change: transform; transform-origin: 50% 50%; }
+.ws-graph { position: absolute; left: 0; top: 0; transform-origin: 50% 50%; }
+/*
+ * A compositing layer only while it is moving. Asking for one per program
+ * keeps every drawing on the GPU whether or not it is going anywhere, and a
+ * plane of large drawings then costs a layer each for nothing.
+ */
+.ws-graph.ws-moving { will-change: transform; }
 .ws-graph > svg { display: block; }
 /*
  * Only what is PAINTED is grabbable. A drawing has no plate, so the air inside

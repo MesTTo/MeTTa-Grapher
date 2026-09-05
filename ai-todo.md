@@ -123,8 +123,17 @@ the Python.
 Written down because each is something this port COULD do and does not, rather
 than something it got wrong. They are ordered by what they would buy.
 
-**The editor page's second renderer is still there, and now only the editor is
-left of it.** `editor.py` holds 2,570 lines of browser JavaScript inside a Python
+**The workspace is the editor, and the Python's second renderer is what it
+replaces.** `editor.py` holds 2,570 lines of browser JavaScript inside a Python
+string, re-implementing the block layout, the frame interpolation and the
+substitution motion. `src/workspace/` now does that from the ported modules, in
+a browser, with the engine in the page: many programs on one gridded plane, each
+with its own transport at two grains, structural editing at a settled state, a
+continuation from a pause, and export as a picture, a GIF or a video. What is
+left of `editor.py` is its completions, its directive panel and its examples
+sidebar, and the decision of whether the served editor page stays at all.
+
+**The old note, kept because it is what the bundler was built for.** `editor.py` holds 2,570 lines of browser JavaScript inside a Python
 string, re-implementing the block layout, the frame interpolation and the
 substitution motion that `src/blocks.ts`, `src/frames.ts` and
 `src/substitution.ts` already are. The bundler that was missing is here:

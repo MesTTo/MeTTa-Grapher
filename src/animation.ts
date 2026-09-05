@@ -1,47 +1,68 @@
 /**
  * Purpose: draw a run's blocks as an animation -- lay every form out once, fit a
  *   camera to what each turn holds, and answer the SVG of every frame between
- *   the settled ones together with how long each is shown.
+ *   the settled ones together with how long each is shown. `blockPlan` does the
+ *   per-run work, `blockDrawing` answers one frame of it, and `blockAnimation`
+ *   is the two together for a lane that wants every frame at once.
  * Assumes: the frames are a whole run in order, each naming its heads through
  *   `slots` (or being numbered `h<n>` when it names none), and each frame's
  *   `slots` is exactly as long as its `frontier`.
  * Guarantees: the placement is the one `blockStage` decides, which is the same
  *   one the hosted player is given, so the two renderers cannot draw the same
  *   space or the same hyperpose differently. Nothing here writes into what it
- *   was given: every belt, primitive and placement it changes is rebuilt.
+ *   was given: every belt, primitive and placement it changes is rebuilt, and
+ *   that covers the plan too, so `blockDrawing` is a pure function of the plan
+ *   and the index. A caller may ask for drawings in any order and as often as it
+ *   likes and get the same string every time, and the drawing at index `n` is
+ *   the frame `blockAnimation` puts at `n`.
  * Fails when: a frame names a different number of heads from the terms it holds,
  *   or a match names a head the frame does not have. Both mean the frames and
  *   what they mean have come apart, and drawing them anyway puts a form in
  *   another form's box. An empty run is refused too: an animation opens on a
- *   settled frame, so there has to be one.
+ *   settled frame, so there has to be one. So is a drawing the plan has not got,
+ *   rather than the nearest one it has.
  * Decides: the image is `width` scaled by how far the stage had to be magnified,
  *   and both axes come down by the square root of any overshoot of the hundred
- *   million pixel budget rather than the render being refused.
+ *   million pixel budget rather than the render being refused. A plan keeps no
+ *   drawing that has been made from it: holding every drawing is the cost the
+ *   split exists to avoid, and which few to keep is the caller's to decide.
  * [source: pettagrapher/raster.py `_block_animation`, `Pacing`,
  *   `_transition_samples`, `_within_budget`, `_positive_integer`,
  *   `_milliseconds`, `_scale`, and pettagrapher/anim.py `block_stage`,
  *   `binding_groups`; commit=d894278515bae60adeaf3f8d4b373fb5b60f06ba]
- * [tested: build/test/animation.test.js; commit=d894278515bae60adeaf3f8d4b373fb5b60f06ba]
- * [measured: 1282 of 2026 frames are framed differently at a camera release of
- *   1.5 rather than the shipped 1.06, which the block lane used to ignore
- *   because nothing passed `pacing.camera_release` to `block_stage`;
+ * [tested: build/test/animation.test.js, whose "every drawing of a plan is the
+ *   frame the whole animation drew" compares all 2,167 drawings of the record's
+ *   fourteen runs through both doors, and whose "a drawing is the same asked for
+ *   out of order, and asked for twice" draws `!(fact 3)` backwards, twice over,
+ *   and in 200 orders `fast-check` picks; commit=WORKTREE]
+ * [measured: `blockPlan` takes 23 ms and one `blockDrawing` 0.4 ms at the median
+ *   for `!(fact 3)`, which is 32 turns drawn as 342 drawings of 678x430, so a
+ *   whole animation is 181 ms; the plan retains 2.5 MB where the animation
+ *   retains 12.5 MB, and the plan grows by 54 characters of JSON per drawing
+ *   where a drawing is 18,524 characters of SVG;
+ *   command=`node ai-tmp/an-timing.mjs` and `node --expose-gc ai-tmp/an-memory.mjs`;
+ *   fixture=test/fixtures/animation-cases.json `a recursive call`; commit=WORKTREE]
+ * [measured: 1366 of the 2167 frames are framed differently at a camera release
+ *   of 1.5 rather than the shipped 1.06, which the block lane used to ignore
+ *   because nothing passed `pacing.camera_release` to `block_stage`, and the two
+ *   languages agree on all 2167 at either setting;
  *   command=`ai-tmp/port/animation_py.py --camera-release 1.5` against
  *   `probe/animation.ts --camera-release 1.5`;
- *   fixture=test/fixtures/animation-cases.json; commit=d894278515bae60adeaf3f8d4b373fb5b60f06ba]
- * [measured: 0 of 2026 frames differ at packing effort 0 against the shipped
+ *   fixture=test/fixtures/animation-cases.json; commit=WORKTREE]
+ * [measured: 0 of 2167 frames differ at packing effort 0 against the shipped
  *   effort 2, on either side, because this lane has no packer to search;
  *   command=`ai-tmp/port/animation_py.py --pack-effort 0` against
  *   `probe/animation.ts --pack-effort 0`;
- *   fixture=test/fixtures/animation-cases.json; commit=d894278515bae60adeaf3f8d4b373fb5b60f06ba]
+ *   fixture=test/fixtures/animation-cases.json; commit=WORKTREE]
  * [measured: `tokenWidth` counts code points, and the run
- *   `(= (hold $x) (kept $x))` `!(hold <three astral glyphs>)` compares at 0
- *   differences with that count -- but only once the five UTF-16 measurements
- *   at `src/substitution.ts` 464, 466, 858 and 892 and `src/frames.ts` 232 are
- *   corrected, which is why no astral case is in the fixture. Without the
- *   correction that one run differs on 50 of its 141 frames, all of them the
- *   travelling pill's own width;
- *   command=`ai-tmp/port/animation_py.py --capture` with the case named in its
- *   `SOURCES` comment; fixture=that run; commit=d894278515bae60adeaf3f8d4b373fb5b60f06ba]
+ *   `(= (hold $a) (kept $a))` `!(hold <three astral glyphs>)` compares at 0
+ *   differences with that count. It is the record's fourteenth case since the
+ *   five UTF-16 measurements at `src/substitution.ts` 464, 466, 858 and 892 and
+ *   `src/frames.ts` 232 were corrected to `codePoints`; before that it differed
+ *   on 50 of its 141 frames, all of them the travelling pill's own width;
+ *   command=`ai-tmp/port/animation_py.py` against `probe/animation.ts`;
+ *   fixture=test/fixtures/animation-cases.json `an astral symbol bound into an
+ *   equation`; commit=WORKTREE]
  */
 
 import type { ActivationGlow } from "./activation.js";
@@ -476,18 +497,96 @@ function atomPath(parts: readonly string[]): number[] {
 }
 
 /**
- * The block lane's whole animation: the frames between two settled ones, the
- * camera, the answer belt, and the SVG each frame draws.
+ * The colour a value LANDS on, which is the fill of the block it is filling a
+ * hole in, taken from the turn it lands on rather than the one it leaves.
+ *
+ * The backing fills are gathered once per turn rather than once per hole: the
+ * table depends only on the turn's primitives, and rebuilding it per hole made
+ * the pass quadratic in a frame's blocks.
+ */
+function destinationFill(
+  targetKey: string,
+  backings: ReadonlyMap<string, string>,
+): string {
+  if (!targetKey.startsWith("t:[") || !targetKey.endsWith("]")) {
+    return SITE_SETTINGS.backgroundBlockColor;
+  }
+  const body = targetKey.slice(3, -1);
+  // Components are kept as written. The root one names a program slot rather
+  // than a position, so it is not a number.
+  const path = body === "" ? [] : body.split(",");
+  for (let length = path.length - 1; length >= 0; length -= 1) {
+    const fill = backings.get(`b:[${path.slice(0, length).join(",")}]`);
+    if (fill !== undefined) return fill;
+  }
+  return SITE_SETTINGS.backgroundBlockColor;
+}
+
+/**
+ * Everything a run's drawings are made from, computed once.
+ *
+ * A run is hundreds of drawings and a workspace shows one of them at a time:
+ * `!(fact 3)` alone is 342 drawings and 6.3 million characters of SVG, which
+ * retain 12.5 MB. So the per-run work -- the layout, the camera each turn asks
+ * for, the answer belt, the values travelling between blocks, and the size the
+ * image comes out at -- is done once here, and `blockDrawing` answers one
+ * drawing from it.
+ *
+ * There is deliberately no store of drawings that have been made, the way the
+ * graph lane's `Run` keeps one: holding every drawing is the cost this exists
+ * to avoid, and a caller that wants the last few kept can keep them itself.
+ */
+export interface BlockPlan {
+  /** How many drawings there are in all. */
+  readonly count: number;
+  /** How long each is held, in milliseconds. */
+  readonly durations: readonly number[];
+  readonly width: number;
+  readonly height: number;
+  /** How many drawings one transition is drawn with. */
+  readonly perStep: number;
+  /**
+   * Which transition each drawing AFTER the opening one is inside, and how far
+   * through it: `samples[n - 1]` belongs to drawing `n`. Held rather than
+   * worked out again from the index, so the addressing and `transitionSamples`
+   * cannot come apart on a rounding.
+   */
+  readonly samples: readonly TransitionSample[];
+  readonly motion: SubstitutionMotion;
+  readonly progressCurve: ProgressCurve;
+  readonly settleCurve: SettleCurve;
+  /** The root SVG's own box: everything is drawn inside it. */
+  readonly canvas: ViewBox;
+  /** The stage the camera maps a turn's view onto. */
+  readonly stageWidth: number;
+  /** One turn's blocks, in the shape a transition interpolates. */
+  readonly primitives: readonly (readonly Primitive[])[];
+  /** The space and hyperpose outlines each turn draws under its blocks. */
+  readonly regions: readonly (readonly RegionBox[])[];
+  /** Each turn's answer belt, or null on a run that collects nothing. */
+  readonly belts: readonly (Tray | null)[];
+  /** The room each turn asks the camera for. */
+  readonly views: readonly ViewBox[];
+  /**
+   * The values travelling on each turn. A value is drawn twice: once on the
+   * turn it is READ, where the block it leaves brightens, and once on the turn
+   * it ARRIVES, where it travels.
+   */
+  readonly routed: readonly (readonly RouteRecord[])[];
+}
+
+/**
+ * The plan a run is drawn from, which is the work `blockAnimation` does once.
  *
  * The stage is one canvas and the belt sits below it and holds still; what
  * changes between turns is how much of the drawing is shown, which is the
  * camera each turn asks for. The belt is drawn OUTSIDE that camera, the way a
  * status bar is, so it neither pans nor scales with the program above it.
  */
-export function blockAnimation(
+export function blockPlan(
   semanticFrames: readonly ReductionFrame[],
   paced: Pacing,
-): BlockAnimation {
+): BlockPlan {
   const { perStep, holdMs, morphMs, motion, progressCurve, settleCurve } = paced;
   if (semanticFrames.length === 0) {
     // An animation opens on a settled frame, so there has to be one. The Python
@@ -621,29 +720,6 @@ export function blockAnimation(
     1 + (semanticFrames.length - 1) * perStep,
   );
 
-  /**
-   * The colour a value LANDS on, which is the fill of the block it is filling a
-   * hole in, taken from the turn it lands on rather than the one it leaves.
-   *
-   * The backing fills are gathered once per turn rather than once per hole: the
-   * table depends only on the turn's primitives, and rebuilding it per hole made
-   * the pass quadratic in a frame's blocks.
-   */
-  const destinationFill = (targetKey: string, backings: ReadonlyMap<string, string>): string => {
-    if (!targetKey.startsWith("t:[") || !targetKey.endsWith("]")) {
-      return SITE_SETTINGS.backgroundBlockColor;
-    }
-    const body = targetKey.slice(3, -1);
-    // Components are kept as written. The root one names a program slot rather
-    // than a position, so it is not a number.
-    const path = body === "" ? [] : body.split(",");
-    for (let length = path.length - 1; length >= 0; length -= 1) {
-      const fill = backings.get(`b:[${path.slice(0, length).join(",")}]`);
-      if (fill !== undefined) return fill;
-    }
-    return SITE_SETTINGS.backgroundBlockColor;
-  };
-
   const substitutions: RouteRecord[][] = semanticFrames.map((semantic, index) => {
     const framePrimitives = primitives[index] as Primitive[];
     const currentNodes: DrawnNode[] = [];
@@ -697,219 +773,295 @@ export function blockAnimation(
     );
   });
 
-  /**
-   * A value materializing into a keyed atom is carried to where the atom will
-   * be, so it lands on the glyph rather than beside it.
-   */
-  const alignMaterializing = (
-    framePrimitives: readonly Primitive[],
-    previous: readonly RouteRecord[],
-    following: readonly RouteRecord[],
-    placements: readonly SubstitutionPlacement[],
-  ): SubstitutionPlacement[] => {
-    const targets = outgoingSubstitutionTargets(previous, following);
-    if (targets.size === 0) return [...placements];
-    const byKey = new Map<string, Primitive>();
-    for (const primitive of framePrimitives) {
-      if (primitive.kind === "text") byKey.set(primitive.key, primitive);
-    }
-    return placements.map((placement) => {
-      const primitive = byKey.get(placement.targetKey);
-      if (primitive === undefined || !targets.has(placement.targetKey)) return placement;
-      const progress = Math.max(0, 1 - (placement.tokenOpacity ?? 0));
-      const linear = Math.min(
-        1,
-        Math.max(
-          0,
-          (progress - motion.materializeMoveStart) / (1 - motion.materializeMoveStart),
-        ),
-      );
-      const move = linear * linear * (3 - 2 * linear);
-      return {
-        ...placement,
-        targetX: placement.targetX + (primitive.x - placement.targetX) * move,
-        targetY: placement.targetY + (primitive.y - placement.targetY) * move,
-      };
-    });
+  const samples = [...transitionSamples(primitives.length, perStep, holdMs, morphMs)];
+  return {
+    count: 1 + samples.length,
+    durations: [roundHalfEven(holdMs), ...samples.map((sample) => sample.duration)],
+    width,
+    height,
+    perStep,
+    samples,
+    motion,
+    progressCurve,
+    settleCurve,
+    canvas,
+    stageWidth: staged.stage[2],
+    primitives,
+    regions,
+    belts,
+    views,
+    routed,
   };
+}
 
-  /**
-   * The frame with the holes a value has already left taken out of it.
-   *
-   * A value being read out of a block LIGHTS THE BLOCK UP. The glyph used to
-   * fade out while a pill of the same value faded in at the same point, so the
-   * middle of every transition drew both and the block read as having two of
-   * everything. A block cannot morph into the token the way a graph node does,
-   * so it keeps its own glyph and says the value is leaving by brightening.
-   */
-  const withoutOutgoingHoles = (
-    framePrimitives: readonly Primitive[],
-    previous: readonly RouteRecord[],
-    following: readonly RouteRecord[],
-    placements: readonly SubstitutionPlacement[],
-  ): Primitive[] => {
-    const targets = outgoingSubstitutionTargets(previous, following);
-    const departed = new Set<string>();
-    const backing = new Set<string>();
-    for (const target of targets.keys()) {
-      departed.add(`${target}:x`);
-      backing.add(target.replace("t:", "b:"));
-    }
-    const glows = new Map<string, number>();
-    const materialization = new Map<string, SubstitutionPlacement>();
-    const sourceOwnership = new Map<string, SubstitutionPlacement>();
-    for (const placement of placements) {
-      if (placement.targetKey.startsWith("t:")) {
-        glows.set(placement.targetKey.replace("t:", "b:"), placement.targetOpacity);
-      }
-      if (placement.targetKey !== "") materialization.set(placement.targetKey, placement);
-      if (placement.phase === "source" && placement.sourceKey !== "") {
-        sourceOwnership.set(placement.sourceKey, placement);
-      }
-    }
-    const output: Primitive[] = [];
-    for (const primitive of framePrimitives) {
-      const source = sourceOwnership.get(primitive.key);
-      if (primitive.kind === "text" && source !== undefined) {
-        output.push({
-          ...primitive,
-          fill: lerpColor(primitive.fill, HIGHLIGHT, source.tokenOpacity ?? 0),
-        });
-        continue;
-      }
-      if (departed.has(primitive.key)) continue;
-      if (backing.has(primitive.key)) {
-        const glow = glows.get(primitive.key) ?? 0;
-        if (glow > 0.02) {
-          output.push({
-            ...primitive,
-            key: `${primitive.key}:glow`,
-            fill: "none",
-            stroke: HIGHLIGHT,
-            strokeWidth: motion.targetStrokeWidth * glow,
-            dataPath: null,
-          });
-        }
-        continue;
-      }
-      if (primitive.kind === "text" && targets.has(primitive.key)) {
-        const placement = materialization.get(primitive.key);
-        const progress =
-          placement === undefined ? 1 : Math.max(0, 1 - (placement.tokenOpacity ?? 0));
-        const scale =
-          motion.materializeScaleStart + (1 - motion.materializeScaleStart) * progress;
-        output.push({
-          ...primitive,
-          x: placement === undefined ? primitive.x : placement.targetX,
-          y: placement === undefined ? primitive.y : placement.targetY,
-          size: primitive.size * scale,
-        });
-        continue;
-      }
-      output.push(primitive);
-    }
-    return output;
-  };
-
-  /** Map the room a turn asks for onto the stage. */
-  const cameraFor = (
-    view: readonly [number, number, number, number],
-  ): readonly [number, number, number] => {
-    const scale = staged.stage[2] / Math.max(1e-6, view[2]);
-    return [scale, -view[0] * scale, -view[1] * scale];
-  };
-
-  const renderFrame = (
-    framePrimitives: readonly Primitive[],
-    placements: readonly SubstitutionPlacement[],
-    frameRegions: readonly Region[],
-    tray: Tray | null,
-    view: readonly [number, number, number, number],
-  ): string => {
-    const targetPaths = new Map<string, number>();
-    for (const placement of placements) {
-      if (!placement.targetKey.startsWith("t:")) continue;
-      const path = placement.targetKey.replace("t:", "b:");
-      targetPaths.set(path, Math.max(targetPaths.get(path) ?? 0, placement.targetOpacity));
-    }
-    const highlighted = framePrimitives.map((primitive) => {
-      const glow = targetPaths.get(primitive.key);
-      if (glow === undefined) return primitive;
-      const bare = primitive.stroke === "" || primitive.stroke === "none";
-      const base = bare ? 0 : primitive.strokeWidth;
-      return {
-        ...primitive,
-        stroke: bare ? HIGHLIGHT : lerpColor(primitive.stroke, HIGHLIGHT, glow),
-        strokeWidth: base + (motion.targetStrokeWidth - base) * glow,
-      };
-    });
-    const overlay = substitutionOverlaySvg(
-      // The source beat brightens the block instead of drawing a pill on top of
-      // the glyph it is leaving, so its token is not drawn at all.
-      placements.map((placement) =>
-        placement.phase === "source" ? { ...placement, tokenOpacity: 0 } : placement,
+/**
+ * A value materializing into a keyed atom is carried to where the atom will be,
+ * so it lands on the glyph rather than beside it.
+ */
+function alignMaterializing(
+  motion: SubstitutionMotion,
+  framePrimitives: readonly Primitive[],
+  previous: readonly RouteRecord[],
+  following: readonly RouteRecord[],
+  placements: readonly SubstitutionPlacement[],
+): SubstitutionPlacement[] {
+  const targets = outgoingSubstitutionTargets(previous, following);
+  if (targets.size === 0) return [...placements];
+  const byKey = new Map<string, Primitive>();
+  for (const primitive of framePrimitives) {
+    if (primitive.kind === "text") byKey.set(primitive.key, primitive);
+  }
+  return placements.map((placement) => {
+    const primitive = byKey.get(placement.targetKey);
+    if (primitive === undefined || !targets.has(placement.targetKey)) return placement;
+    const progress = Math.max(0, 1 - (placement.tokenOpacity ?? 0));
+    const linear = Math.min(
+      1,
+      Math.max(
+        0,
+        (progress - motion.materializeMoveStart) / (1 - motion.materializeMoveStart),
       ),
-      { fontSize: SITE_SETTINGS.fontSize, fontFamily: FONT, fontWeight: 400, motion },
     );
-    return blockFrameSvg(highlighted, canvas, width, height, SITE_SETTINGS.canvas, {
+    const move = linear * linear * (3 - 2 * linear);
+    return {
+      ...placement,
+      targetX: placement.targetX + (primitive.x - placement.targetX) * move,
+      targetY: placement.targetY + (primitive.y - placement.targetY) * move,
+    };
+  });
+}
+
+/**
+ * The frame with the holes a value has already left taken out of it.
+ *
+ * A value being read out of a block LIGHTS THE BLOCK UP. The glyph used to fade
+ * out while a pill of the same value faded in at the same point, so the middle
+ * of every transition drew both and the block read as having two of everything.
+ * A block cannot morph into the token the way a graph node does, so it keeps its
+ * own glyph and says the value is leaving by brightening.
+ */
+function withoutOutgoingHoles(
+  motion: SubstitutionMotion,
+  framePrimitives: readonly Primitive[],
+  previous: readonly RouteRecord[],
+  following: readonly RouteRecord[],
+  placements: readonly SubstitutionPlacement[],
+): Primitive[] {
+  const targets = outgoingSubstitutionTargets(previous, following);
+  const departed = new Set<string>();
+  const backing = new Set<string>();
+  for (const target of targets.keys()) {
+    departed.add(`${target}:x`);
+    backing.add(target.replace("t:", "b:"));
+  }
+  const glows = new Map<string, number>();
+  const materialization = new Map<string, SubstitutionPlacement>();
+  const sourceOwnership = new Map<string, SubstitutionPlacement>();
+  for (const placement of placements) {
+    if (placement.targetKey.startsWith("t:")) {
+      glows.set(placement.targetKey.replace("t:", "b:"), placement.targetOpacity);
+    }
+    if (placement.targetKey !== "") materialization.set(placement.targetKey, placement);
+    if (placement.phase === "source" && placement.sourceKey !== "") {
+      sourceOwnership.set(placement.sourceKey, placement);
+    }
+  }
+  const output: Primitive[] = [];
+  for (const primitive of framePrimitives) {
+    const source = sourceOwnership.get(primitive.key);
+    if (primitive.kind === "text" && source !== undefined) {
+      output.push({
+        ...primitive,
+        fill: lerpColor(primitive.fill, HIGHLIGHT, source.tokenOpacity ?? 0),
+      });
+      continue;
+    }
+    if (departed.has(primitive.key)) continue;
+    if (backing.has(primitive.key)) {
+      const glow = glows.get(primitive.key) ?? 0;
+      if (glow > 0.02) {
+        output.push({
+          ...primitive,
+          key: `${primitive.key}:glow`,
+          fill: "none",
+          stroke: HIGHLIGHT,
+          strokeWidth: motion.targetStrokeWidth * glow,
+          dataPath: null,
+        });
+      }
+      continue;
+    }
+    if (primitive.kind === "text" && targets.has(primitive.key)) {
+      const placement = materialization.get(primitive.key);
+      const progress =
+        placement === undefined ? 1 : Math.max(0, 1 - (placement.tokenOpacity ?? 0));
+      const scale =
+        motion.materializeScaleStart + (1 - motion.materializeScaleStart) * progress;
+      output.push({
+        ...primitive,
+        x: placement === undefined ? primitive.x : placement.targetX,
+        y: placement === undefined ? primitive.y : placement.targetY,
+        size: primitive.size * scale,
+      });
+      continue;
+    }
+    output.push(primitive);
+  }
+  return output;
+}
+
+/** Map the room a turn asks for onto the stage. */
+function cameraFor(
+  stageWidth: number,
+  view: ViewBox,
+): readonly [number, number, number] {
+  const scale = stageWidth / Math.max(1e-6, view[2]);
+  return [scale, -view[0] * scale, -view[1] * scale];
+}
+
+/** One drawing, from everything that goes on it. */
+function renderFrame(
+  plan: BlockPlan,
+  framePrimitives: readonly Primitive[],
+  placements: readonly SubstitutionPlacement[],
+  frameRegions: readonly Region[],
+  tray: Tray | null,
+  view: ViewBox,
+  // The plate the drawing sits on. `SITE_SETTINGS.canvas` is what a GIF and a
+  // page want; a workspace draws on a plane it has already painted and asks for
+  // none, so the grid shows through.
+  background: string = SITE_SETTINGS.canvas,
+): string {
+  const motion = plan.motion;
+  const targetPaths = new Map<string, number>();
+  for (const placement of placements) {
+    if (!placement.targetKey.startsWith("t:")) continue;
+    const path = placement.targetKey.replace("t:", "b:");
+    targetPaths.set(path, Math.max(targetPaths.get(path) ?? 0, placement.targetOpacity));
+  }
+  const highlighted = framePrimitives.map((primitive) => {
+    const glow = targetPaths.get(primitive.key);
+    if (glow === undefined) return primitive;
+    const bare = primitive.stroke === "" || primitive.stroke === "none";
+    const base = bare ? 0 : primitive.strokeWidth;
+    return {
+      ...primitive,
+      stroke: bare ? HIGHLIGHT : lerpColor(primitive.stroke, HIGHLIGHT, glow),
+      strokeWidth: base + (motion.targetStrokeWidth - base) * glow,
+    };
+  });
+  const overlay = substitutionOverlaySvg(
+    // The source beat brightens the block instead of drawing a pill on top of
+    // the glyph it is leaving, so its token is not drawn at all.
+    placements.map((placement) =>
+      placement.phase === "source" ? { ...placement, tokenOpacity: 0 } : placement,
+    ),
+    { fontSize: SITE_SETTINGS.fontSize, fontFamily: FONT, fontWeight: 400, motion },
+  );
+  return blockFrameSvg(
+    highlighted,
+    plan.canvas,
+    plan.width,
+    plan.height,
+    background,
+    {
       underlay: regionsSvg(frameRegions),
       overlay,
       furniture: traySvg(tray, SITE_SETTINGS.canvas),
-      camera: cameraFor(view),
-    });
-  };
+      camera: cameraFor(plan.stageWidth, view),
+    },
+  );
+}
 
-  const first = routed[0] as RouteRecord[];
-  const drawn: string[] = [
-    renderFrame(
-      primitives[0] as Primitive[],
-      interpolateSubstitutions(first, first, 1, motion),
-      interpolateRegions(regions[0], regions[0], 1),
-      interpolateTray(belts[0] ?? null, belts[0] ?? null, 1),
-      views[0] as readonly [number, number, number, number],
-    ),
-  ];
-  const durations: number[] = [roundHalfEven(holdMs)];
-  for (const { index, amount, duration } of transitionSamples(
-    primitives.length,
-    perStep,
-    holdMs,
-    morphMs,
-  )) {
-    const progress = progressCurve.at(amount);
-    const travel = settleCurve.at(amount);
-    const before = routed[index - 1] as RouteRecord[];
-    const after = routed[index] as RouteRecord[];
-    const interpolated = interpolateBlocks(
-      primitives[index - 1] as Primitive[],
-      primitives[index] as Primitive[],
-      progress,
+/**
+ * One drawing of a planned run, by index.
+ *
+ * Drawing 0 is the opening turn settled against itself, and every transition
+ * after it contributes `plan.perStep` drawings whose last one is the next
+ * settled turn.
+ *
+ * It reads the plan and the index and nothing else, and writes into neither, so
+ * a workspace scrubbing backwards may ask for them in any order and as often as
+ * it likes: drawing `n` does not depend on `n - 1` having been drawn.
+ */
+export function blockDrawing(plan: BlockPlan, index: number, background?: string): string {
+  if (!Number.isInteger(index) || index < 0 || index >= plan.count) {
+    throw new RangeError(
+      `drawing ${pythonRepr(index)} of a run that has ${plan.count}, ` +
+        `numbered 0 to ${plan.count - 1}`,
     );
-    const placements = alignMaterializing(
-      interpolated,
-      before,
-      after,
-      interpolateSubstitutions(before, after, progress, motion),
-    );
-    const wasView = views[index - 1] as readonly [number, number, number, number];
-    const isView = views[index] as readonly [number, number, number, number];
-    drawn.push(
-      renderFrame(
-        withoutOutgoingHoles(interpolated, before, after, placements),
-        placements,
-        interpolateRegions(regions[index - 1], regions[index], progress, travel),
-        interpolateTray(belts[index - 1] ?? null, belts[index] ?? null, progress, travel),
-        // The camera travels with the drawing, on the same law the boxes move
-        // under.
-        [
-          wasView[0] + (isView[0] - wasView[0]) * travel,
-          wasView[1] + (isView[1] - wasView[1]) * travel,
-          wasView[2] + (isView[2] - wasView[2]) * travel,
-          wasView[3] + (isView[3] - wasView[3]) * travel,
-        ],
-      ),
-    );
-    durations.push(duration);
   }
-  return { frames: drawn, durations, width, height };
+  if (index === 0) {
+    const opening = plan.routed[0] as readonly RouteRecord[];
+    const belt = plan.belts[0] ?? null;
+    return renderFrame(
+      plan,
+      plan.primitives[0] as readonly Primitive[],
+      interpolateSubstitutions(opening, opening, 1, plan.motion),
+      interpolateRegions(plan.regions[0], plan.regions[0], 1),
+      interpolateTray(belt, belt, 1),
+      plan.views[0] as ViewBox,
+      background,
+    );
+  }
+  const { index: turn, amount } = plan.samples[index - 1] as TransitionSample;
+  const progress = plan.progressCurve.at(amount);
+  const travel = plan.settleCurve.at(amount);
+  const before = plan.routed[turn - 1] as readonly RouteRecord[];
+  const after = plan.routed[turn] as readonly RouteRecord[];
+  const interpolated = interpolateBlocks(
+    plan.primitives[turn - 1] as readonly Primitive[],
+    plan.primitives[turn] as readonly Primitive[],
+    progress,
+  );
+  const placements = alignMaterializing(
+    plan.motion,
+    interpolated,
+    before,
+    after,
+    interpolateSubstitutions(before, after, progress, plan.motion),
+  );
+  const wasView = plan.views[turn - 1] as ViewBox;
+  const isView = plan.views[turn] as ViewBox;
+  return renderFrame(
+    plan,
+    withoutOutgoingHoles(plan.motion, interpolated, before, after, placements),
+    placements,
+    interpolateRegions(plan.regions[turn - 1], plan.regions[turn], progress, travel),
+    interpolateTray(
+      plan.belts[turn - 1] ?? null,
+      plan.belts[turn] ?? null,
+      progress,
+      travel,
+    ),
+    // The camera travels with the drawing, on the same law the boxes move under.
+    [
+      wasView[0] + (isView[0] - wasView[0]) * travel,
+      wasView[1] + (isView[1] - wasView[1]) * travel,
+      wasView[2] + (isView[2] - wasView[2]) * travel,
+      wasView[3] + (isView[3] - wasView[3]) * travel,
+    ],
+    background,
+  );
+}
+
+/**
+ * The block lane's whole animation: the frames between two settled ones, the
+ * camera, the answer belt, and the SVG each frame draws.
+ *
+ * This is the GIF lane's shape, where every frame is wanted at once and is
+ * about to be handed to an encoder. A caller that shows one drawing at a time
+ * takes `blockPlan` and asks `blockDrawing` for the one it needs.
+ */
+export function blockAnimation(
+  semanticFrames: readonly ReductionFrame[],
+  paced: Pacing,
+): BlockAnimation {
+  const plan = blockPlan(semanticFrames, paced);
+  return {
+    frames: Array.from({ length: plan.count }, (_, index) => blockDrawing(plan, index)),
+    durations: [...plan.durations],
+    width: plan.width,
+    height: plan.height,
+  };
 }

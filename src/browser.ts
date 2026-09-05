@@ -33,6 +33,8 @@ export {
 export {
   MAX_TOTAL_PIXELS,
   blockAnimation,
+  blockDrawing,
+  blockPlan,
   blockStage,
   milliseconds,
   pacing,
@@ -42,6 +44,7 @@ export {
   transitionSamples,
   withinPixelBudget,
   type BlockAnimation,
+  type BlockPlan,
   type BlockRecord,
   type BlockSpot,
   type BlockStageOptions,
