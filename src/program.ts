@@ -22,8 +22,8 @@
  *   `_collected_label`, `_held`, `_shown_spaces`, `_call_space`,
  *   `_defined_heads`, `_defines`, `_engine_written`, and
  *   pettagrapher/serialize.py `store_forms`, the Python this was ported from;
- *   commit=WORKTREE]
- * [tested: build/test/program.test.js; commit=WORKTREE]
+ *   commit=b3a16c331043c09c2d490155a1191abe49699ae5]
+ * [tested: build/test/program.test.js; commit=b3a16c331043c09c2d490155a1191abe49699ae5]
  */
 
 import { Expression, MettaError, type Atom, type MeTTa, type Space } from "metta-node";
@@ -89,11 +89,11 @@ type Standing = readonly [key: string, atom: Atom];
  * is the door that rewrites `&self` to the named space, where handing the same
  * atom to `evalStatus` leaves it naming the engine root
  * [source: src/reduce-isolation.ts `rehome`, which states the same fence and
- *   names the probe that measured it; commit=WORKTREE]
+ *   names the probe that measured it; commit=b3a16c331043c09c2d490155a1191abe49699ae5]
  * [measured: `(= (children-of $p) (match &self (parent $p $c) $c))` run into
  *   `&pg-program` this way answers `value:bob` there;
  *   command=`node ai-tmp/program/probe1.mjs`; fixture=a bare engine with
- *   `(parent tom bob)` beside it; commit=WORKTREE].
+ *   `(parent tom bob)` beside it; commit=b3a16c331043c09c2d490155a1191abe49699ae5].
  *
  * A `!`-marked form here is a call being stored as DATA rather than run, so it
  * is added: running it would perform the very call this is not performing.

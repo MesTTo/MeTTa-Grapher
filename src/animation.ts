@@ -34,26 +34,26 @@
  *   frame the whole animation drew" compares all 2,167 drawings of the record's
  *   fourteen runs through both doors, and whose "a drawing is the same asked for
  *   out of order, and asked for twice" draws `!(fact 3)` backwards, twice over,
- *   and in 200 orders `fast-check` picks; commit=WORKTREE]
+ *   and in 200 orders `fast-check` picks; commit=b3a16c331043c09c2d490155a1191abe49699ae5]
  * [measured: `blockPlan` takes 23 ms and one `blockDrawing` 0.4 ms at the median
  *   for `!(fact 3)`, which is 32 turns drawn as 342 drawings of 678x430, so a
  *   whole animation is 181 ms; the plan retains 2.5 MB where the animation
  *   retains 12.5 MB, and the plan grows by 54 characters of JSON per drawing
  *   where a drawing is 18,524 characters of SVG;
  *   command=`node ai-tmp/an-timing.mjs` and `node --expose-gc ai-tmp/an-memory.mjs`;
- *   fixture=test/fixtures/animation-cases.json `a recursive call`; commit=WORKTREE]
+ *   fixture=test/fixtures/animation-cases.json `a recursive call`; commit=b3a16c331043c09c2d490155a1191abe49699ae5]
  * [measured: 1366 of the 2167 frames are framed differently at a camera release
  *   of 1.5 rather than the shipped 1.06, which the block lane used to ignore
  *   because nothing passed `pacing.camera_release` to `block_stage`, and the two
  *   languages agree on all 2167 at either setting;
  *   command=`ai-tmp/port/animation_py.py --camera-release 1.5` against
  *   `probe/animation.ts --camera-release 1.5`;
- *   fixture=test/fixtures/animation-cases.json; commit=WORKTREE]
+ *   fixture=test/fixtures/animation-cases.json; commit=b3a16c331043c09c2d490155a1191abe49699ae5]
  * [measured: 0 of 2167 frames differ at packing effort 0 against the shipped
  *   effort 2, on either side, because this lane has no packer to search;
  *   command=`ai-tmp/port/animation_py.py --pack-effort 0` against
  *   `probe/animation.ts --pack-effort 0`;
- *   fixture=test/fixtures/animation-cases.json; commit=WORKTREE]
+ *   fixture=test/fixtures/animation-cases.json; commit=b3a16c331043c09c2d490155a1191abe49699ae5]
  * [measured: `tokenWidth` counts code points, and the run
  *   `(= (hold $a) (kept $a))` `!(hold <three astral glyphs>)` compares at 0
  *   differences with that count. It is the record's fourteenth case since the
@@ -62,7 +62,7 @@
  *   on 50 of its 141 frames, all of them the travelling pill's own width;
  *   command=`ai-tmp/port/animation_py.py` against `probe/animation.ts`;
  *   fixture=test/fixtures/animation-cases.json `an astral symbol bound into an
- *   equation`; commit=WORKTREE]
+ *   equation`; commit=b3a16c331043c09c2d490155a1191abe49699ae5]
  */
 
 import type { ActivationGlow } from "./activation.js";

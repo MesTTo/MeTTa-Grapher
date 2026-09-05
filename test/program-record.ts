@@ -9,7 +9,7 @@
  *   which is what the Python answered for the same programs.
  * Owns resources: one engine per case, disposed however the case ends.
  * [source: ai-tmp/port/program_py.py, which writes the same document from
- *   `pettagrapher/anim.py`; commit=WORKTREE]
+ *   `pettagrapher/anim.py`; commit=b3a16c331043c09c2d490155a1191abe49699ae5]
  */
 
 import { readFileSync } from "node:fs";
