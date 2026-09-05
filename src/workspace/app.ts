@@ -38,7 +38,7 @@ import {
 import { GAP, apart, organised, type Boxed } from "./pack.js";
 import { CANVAS_BG } from "../color.js";
 import { fileName, gifOf, pictureOf, save, videoOf } from "./export.js";
-import { edited, inDrawing, nodeAt } from "./edit.js";
+import { edited, formAt, inDrawing, nodeAt } from "./edit.js";
 import { aim, meshOf, offsetsOf, stepMesh, type Mesh } from "./mesh.js";
 import type { Nudge } from "./nudge.js";
 import { blockAt, drawingOf, runOf } from "./run.js";
@@ -749,7 +749,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     // position is in.
     const scale = Math.max(1e-6, frame.viewport.scale);
     if (card.sheet === null) {
-      const sheet = meshOf(frame, held.key, card.nudges);
+      const sheet = meshOf(frame, held.key, card.nudges, held.deform);
       const laid = sheet.rest.get(held.key);
       if (laid === undefined) return;
       // Where the grabbed node was when the hand closed on it. Read before the
@@ -989,9 +989,19 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     moved: boolean;
     /** Where the grabbed node sat when the press began, in the frame's units. */
     start: { x: number; y: number } | null;
+    /**
+     * Whether the pull dies away with distance.
+     *
+     * A press ON a node moves that node and drags on what it is joined to. A
+     * press anywhere else on a form moves the FORM, all of it, because that is
+     * the thing being picked up.
+     */
+    deform: boolean;
   } | null = null;
   /** How far the pointer travels before a press becomes a drag. */
   const PICKED_UP = 4;
+  /** How near a node a press has to be to be a press ON it, in frame units. */
+  const ON_A_NODE = 26;
 
   /**
    * Keep the pointer aimed at the canvas for the rest of the gesture.
@@ -1035,16 +1045,30 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
           event.clientX,
           event.clientY,
         );
-        if (node !== null) {
+        // A press ON a node pulls that node; a press anywhere else over a form
+        // carries the whole form. Only a press over NEITHER falls through to
+        // the program itself, which is what a reader means by moving a graph
+        // rather than moving everything drawn beside it.
+        const step = drawingStep(one.run, one.cursor);
+        const rect = holder.getBoundingClientRect();
+        // `nodeAt` wants the point INSIDE the node's own box, which is what
+        // pointing at one to edit it means. Aiming to pull one is looser: a
+        // node group carries its label below the shape, so the middle of what a
+        // reader sees is not always inside the shape itself.
+        const on =
+          node ?? formAt(one.run, step, rect, event.clientX, event.clientY, ON_A_NODE);
+        const over = on ?? formAt(one.run, step, rect, event.clientX, event.clientY);
+        if (over !== null) {
           holding = {
             id,
-            key: node.key,
-            node,
+            key: over.key,
+            node: over,
             from: { x: event.clientX, y: event.clientY },
-            stage: holder.getBoundingClientRect(),
-            step: drawingStep(one.run, one.cursor),
+            stage: rect,
+            step,
             moved: false,
             start: null,
+            deform: on !== null,
           };
           capture(event);
           return;
@@ -1093,7 +1117,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     if (holding !== null) {
       // A press that went nowhere is a reader pointing at a node, not moving
       // one, so it opens the editor.
-      if (!holding.moved) {
+      if (!holding.moved && holding.deform) {
         openEditor(holding.id, holding.node, holding.from.x, holding.from.y);
       }
       // The sheet is left in place either way. It keeps stepping until it has

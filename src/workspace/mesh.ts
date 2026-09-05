@@ -26,6 +26,9 @@ interface Mass {
   readonly key: string;
   x: number;
   y: number;
+  /** Where this node belongs, which it is also held to. */
+  readonly homeX: number;
+  readonly homeY: number;
   vx: number;
   vy: number;
   fx: number;
@@ -58,12 +61,36 @@ export interface Mesh {
   readonly held: number;
   /** Milliseconds not yet spent, so a step is the same length at any framerate. */
   carry: number;
+  /**
+   * Whether the pull dies away with distance.
+   *
+   * Picking a NODE up deforms the form: the node goes where the hand is, what
+   * it is joined to comes most of the way, and the far side barely stirs.
+   * Picking the FORM up carries the whole of it, because that is the thing
+   * being moved rather than something inside it.
+   */
+  readonly deform: boolean;
 }
 
 /** What the plugin's own defaults are. */
 const MASS = 15;
 const FRICTION = 3;
 const SPRING_K = 8;
+/**
+ * How firmly a node is held to where it belongs, against the edges pulling it.
+ *
+ * Without it the only thing resisting a pull is the edges, and a connected
+ * component has no shape it prefers over any other placement of itself: the
+ * springs are satisfied by ANY rigid translation, so dragging one node ends
+ * with the whole thing moved the same distance. That is moving the picture, not
+ * moving what is in it.
+ *
+ * With it the pull dies away with distance. On a chain the displacement falls
+ * by a factor L per hop where L + 1/L - 2 = HOME_K / SPRING_K, so 0.7 against 8
+ * is about three quarters a hop: the node goes where the hand is, what it is
+ * joined to comes most of the way, and the far side of the form barely stirs.
+ */
+const HOME_K = 0.7;
 /** One integration step per this many milliseconds of real time. */
 const PER_STEP = 15;
 /**
@@ -112,6 +139,7 @@ export function meshOf(
   frame: Frame,
   grabbed: string,
   nudges: ReadonlyMap<string, Nudge>,
+  deform = true,
 ): Mesh {
   const inside = component(frame, grabbed);
   const at = new Map<string, number>();
@@ -125,6 +153,8 @@ export function meshOf(
       key: node.key,
       x: node.x + (nudge?.dx ?? 0),
       y: node.y + (nudge?.dy ?? 0),
+      homeX: node.x + (nudge?.dx ?? 0),
+      homeY: node.y + (nudge?.dy ?? 0),
       vx: 0,
       vy: 0,
       fx: 0,
@@ -142,7 +172,7 @@ export function meshOf(
     const to = rest.get(edge.b) as { x: number; y: number };
     links.push({ a, b, ox: to.x - from.x, oy: to.y - from.y });
   }
-  return { masses, links, rest, held: at.get(grabbed) ?? -1, carry: 0 };
+  return { masses, links, rest, held: at.get(grabbed) ?? -1, carry: 0, deform };
 }
 
 /** Put the grabbed node here. Everything joined to it comes after. */
@@ -191,6 +221,14 @@ export function stepMesh(mesh: Mesh, ms: number): boolean {
         one.fx = 0;
         one.fy = 0;
         continue;
+      }
+      // Held to where it belongs as well as to its neighbours. This is the
+      // whole of why picking a NODE up deforms the form instead of carrying it
+      // off; picking the form up leaves it out, and the springs are then
+      // satisfied by any rigid placement, so the whole of it comes.
+      if (mesh.deform) {
+        one.fx += HOME_K * (one.homeX - one.x);
+        one.fy += HOME_K * (one.homeY - one.y);
       }
       one.fx -= FRICTION * one.vx;
       one.fy -= FRICTION * one.vy;

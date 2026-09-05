@@ -275,6 +275,17 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the two scales and splits the slack now, which lands within a hundredth of a
   unit of the node.
 
+- Dragging inside a drawing moves what is under the pointer rather than the
+  whole program. A press ON a node pulls that node and drags on what it is
+  joined to, less and less the further away: pulling the `if` of a stored
+  equation 306 units moves its neighbours 208 and 185, the next 124, the far
+  edge 71, and a form it is not joined to not at all. A press anywhere else over
+  a form carries that form, all of it, with its shape. Only a press over neither
+  moves the program. Every node is held to where it belongs as well as to its
+  neighbours, which is what makes the first of those a deformation: without it
+  the springs are satisfied by any rigid placement and a node drag carried the
+  whole picture off.
+
 - A container being removed in the block lane was painted over the body that
   replaced it. Blocks that are leaving were emitted after everything else, and
   the progress curve starts slowly, so on the first drawing of a step a

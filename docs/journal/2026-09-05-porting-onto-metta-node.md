@@ -1250,3 +1250,44 @@ Open: the consumers. A block whose text changes still cross-fades rather than
 reshaping; a container blinks off on an unrelated step; a substituted value
 moves on a different clock from the blob it is part of; and a substitution reads
 as a fade rather than a container opening to admit what is being put in it.
+
+## 2026-09-06, dragging a form and dragging a node are two gestures
+
+Goal: a reader on the node drag: "i am trying to move a person, but then it
+moves the whole picture", and then "i am dragging your arm, and then it pulls
+the rest of the body, whereas before, you would drag my arm, and it would just
+stretch my arm, and my body wouldnt move". And separately: "i didnt say to drag
+the whole window, i meant to drag the actual graphs, individual graphs".
+
+So three behaviours were on the table and two were wrong. Before 5c40a38 a node
+moved alone and its form stayed. After it the whole connected component
+translated, because the springs constrain only the offsets BETWEEN nodes and
+every rigid placement satisfies them equally -- the shape is restored, and the
+shape is restored anywhere. That is the "whole picture" the reader saw. This
+supersedes the 2026-09-05 entry above, which recorded the rigid translation as
+the wanted answer; the condition that changed is that a reader watched it.
+
+Decided: hold every node to where it BELONGS as well as to its neighbours.
+`HOME_K` against `SPRING_K` sets how fast the pull dies away: on a chain the
+displacement falls by L a hop where L + 1/L - 2 = HOME_K / SPRING_K, and 0.7
+against 8 is about three quarters. Measured in the page, pulling the `if` of a
+stored equation 306 units: `if` +306, its neighbours +208 and +185, the next
++124, the far `-` and its arguments +71 to +84, and the separate `(fact 3)` call
++0. The arm goes where the hand is, the body comes along less and less, and
+what it is not joined to does not move.
+
+Decided: two gestures, not one. A press ON a node deforms its form; a press
+anywhere else over a form CARRIES that form, all of it, springs and shape
+intact, which is the rigid behaviour with the home term left out. Only a press
+over neither reaches the program itself. That is what "individual graphs" asks
+for: the thing being moved is the form, not everything drawn beside it.
+
+Found: `nodeAt` wants the point INSIDE a node's own box, which is right for
+opening its editor and too strict for aiming at one -- a node group carries its
+label below the shape, so the middle of what a reader sees is not always inside
+it. Aiming uses a 26-unit reach; editing still uses the box.
+
+Found: `formAt` was a second copy of the conversion from a page point to the
+drawing's own coordinates, which is exactly the conversion that missed by three
+nodes on 2026-09-05 when it only divided by the width. One `atFrame` now, so
+that defect cannot be fixed in one copy and left in the other.

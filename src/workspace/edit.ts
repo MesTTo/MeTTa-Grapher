@@ -55,6 +55,36 @@ export function inDrawing(
 }
 
 /**
+ * A point on the page, in the drawing's own coordinates.
+ *
+ * One place, because it is the conversion that made the hit test miss by three
+ * nodes: a drawing's `viewBox` and its width and height do not share an aspect,
+ * so the browser fits the box and centres the slack, and `inDrawing` is what
+ * accounts for that. A copy of it is a copy of that defect waiting to be fixed
+ * once.
+ */
+function atFrame(
+  run: Run,
+  step: number,
+  rect: DOMRect,
+  clientX: number,
+  clientY: number,
+): { at: { x: number; y: number }; frame: Run["frames"][number] } | null {
+  const frame = run.frames[step];
+  if (frame === undefined) return null;
+  const stage = inDrawing(frame.stage ?? DEFAULT_STAGE, rect, clientX, clientY);
+  if (stage === null) return null;
+  const viewport = frame.viewport;
+  return {
+    frame,
+    at: {
+      x: (stage.x - viewport.panX) / Math.max(1e-6, viewport.scale),
+      y: (stage.y - viewport.panY) / Math.max(1e-6, viewport.scale),
+    },
+  };
+}
+
+/**
  * The node under a point, or null.
  *
  * The drawing's own camera is undone first: a frame is drawn inside a group
@@ -68,15 +98,9 @@ export function nodeAt(
   clientX: number,
   clientY: number,
 ): TraceNode | null {
-  const frame = run.frames[step];
-  if (frame === undefined) return null;
-  const stage = inDrawing(frame.stage ?? DEFAULT_STAGE, rect, clientX, clientY);
-  if (stage === null) return null;
-  const viewport = frame.viewport;
-  const at = {
-    x: (stage.x - viewport.panX) / Math.max(1e-6, viewport.scale),
-    y: (stage.y - viewport.panY) / Math.max(1e-6, viewport.scale),
-  };
+  const found = atFrame(run, step, rect, clientX, clientY);
+  if (found === null) return null;
+  const { at, frame } = found;
   let best: TraceNode | null = null;
   let nearest = Infinity;
   for (const node of frame.nodes as readonly TraceNode[]) {
@@ -89,6 +113,39 @@ export function nodeAt(
     const distance = dx + dy;
     if (distance < nearest) {
       nearest = distance;
+      best = node;
+    }
+  }
+  return best;
+}
+
+/**
+ * The nearest node to a point, however far away it is.
+ *
+ * `nodeAt` answers only when the point is INSIDE a node, which is what pointing
+ * at one means. This answers which FORM the pointer is over: pressing on an
+ * edge, or in the space a form occupies, is pressing on that form, and the
+ * nearest node names its component. Bounded so a press in the empty half of a
+ * drawing is not claimed by a form on the other side of it.
+ */
+export function formAt(
+  run: Run,
+  step: number,
+  rect: DOMRect,
+  clientX: number,
+  clientY: number,
+  reach = 90,
+): TraceNode | null {
+  const found = atFrame(run, step, rect, clientX, clientY);
+  if (found === null) return null;
+  const { at, frame } = found;
+  let best: TraceNode | null = null;
+  let nearest = reach;
+  for (const node of frame.nodes as readonly TraceNode[]) {
+    if (node.at === undefined) continue;
+    const away = Math.hypot(at.x - node.x, at.y - node.y);
+    if (away < nearest) {
+      nearest = away;
       best = node;
     }
   }

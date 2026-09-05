@@ -302,14 +302,44 @@ describe("picking a node up", () => {
   });
 
   /**
-   * The whole point of the sheet. A spring restores the OFFSET between its
-   * ends, not their distance, so a connected component has exactly one shape
-   * and one free motion: sliding. Pinning the grabbed node takes that away, so
-   * the only place the rest can settle is the same shape, moved by the same
+   * Picking a NODE up drags on what it is joined to, and the pull dies away.
+   *
+   * Every node is held to where it belongs as well as to its neighbours, so
+   * there is no rigid placement the springs are equally happy with: the node
+   * goes where the hand is, its neighbours come most of the way, and the far
+   * side of the form barely stirs. Without that term the only thing resisting
+   * is the edges, the springs are satisfied by ANY translation of the whole
+   * component, and dragging one node carries the entire picture off with it
+   * [reported 2026-09-06: "i am trying to move a person, but then it moves the
+   * whole picture"].
+   */
+  test("dragging a node pulls what it is joined to, less the further away", () => {
+    const mesh = meshOf(tree, "root", new Map());
+    aim(mesh, 200, 0);
+    settle(mesh);
+    const moved = new Map<string, Nudge>();
+    offsetsOf(mesh, moved);
+    const at = (key: string): number => (moved.get(key) as Nudge).dx;
+
+    assert.ok(Math.abs(at("root") - 200) < 0.5, `the hand is at ${at("root")}`);
+    // One hop, then two: each comes less far than the one before it.
+    assert.ok(at("right") < at("root"), "a neighbour trails the node");
+    assert.ok(at("leaf") < at("right"), "and what is past it trails further");
+    assert.ok(at("leaf") > 1, "but it is pulled, rather than left standing");
+    assert.equal(moved.has("apart"), false, "a node joined to nothing came along");
+  });
+
+  /**
+   * Picking the FORM up carries the whole of it, shape and all.
+   *
+   * A spring restores the offset VECTOR between its ends, so with nothing
+   * holding the nodes to where they belong a connected component has one shape
+   * and one free motion, sliding. Pinning the grabbed node takes that away, and
+   * the only place the rest can settle is the same shape moved by the same
    * amount.
    */
-  test("the thing keeps its shape and arrives where it was put", () => {
-    const mesh = meshOf(tree, "root", new Map());
+  test("dragging a form carries all of it, keeping its shape", () => {
+    const mesh = meshOf(tree, "root", new Map(), false);
     aim(mesh, 200, -150);
     const spent = settle(mesh);
     assert.ok(spent < 30_000, "the sheet never stopped moving");
