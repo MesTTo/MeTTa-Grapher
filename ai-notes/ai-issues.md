@@ -4,6 +4,44 @@ One entry per defect met in passing, whether or not it was fixed here. Newest
 first. A fixed entry keeps its diagnosis, because the diagnosis is the part that
 is expensive to redo and the part a port has to carry across.
 
+## metta-node cannot boot in a browser, and one line is why
+
+Status: open, 2026-09-05. This is THE blocker for the browser half of the
+rewrite, and it is upstream rather than here.
+
+The reason for moving off Python is that one implementation runs in Node and in
+the browser, because swipl-wasm is the same engine either side. metta-node does
+not currently reach the browser side at all.
+
+`extensions/node/src/engine.ts:1122` is the whole of it:
+
+    const initSWIPL = require("swipl-wasm/dist/swipl-node") as (...)
+
+That is the NODE build of swipl-wasm, named directly, through CommonJS
+`require`. metta-node's `package.json` has no `browser` field and its only
+export condition is `default`, so a bundler has nothing to swap.
+
+swipl-wasm itself already ships what is needed. Beside `dist/swipl-node.js`
+there are `dist/swipl/swipl-web.js`, `dist/swipl/swipl-web.wasm`,
+`dist/swipl/swipl-web.data` and `dist/swipl/swipl-bundle.js`
+[checked 2026-09-05 in the installed 8.0.6]. What is missing is metta-node
+choosing between them.
+
+So the browser needs one conditional import in metta-node, or a `browser` field
+mapping the module that holds it. Neither is something this repository may do:
+the standing rule is to build only in pettagrapher and never edit PyPeTTa1.
+
+What that means for the port, stated plainly rather than worked around:
+
+- Everything ported so far runs in Node and is proven there.
+- `src/host.ts` and `package.json`'s `browser` field mean nothing ABOVE the
+  engine will have to change when metta-node grows a browser entry. That was
+  worth doing whether or not it comes.
+- Until it does, the editor cannot run the engine client-side, and the plan's
+  "the editor no longer needs a Python server" does not hold yet. An editor
+  built now still needs a process behind it, and that process can be Node
+  rather than Python, which is most of the win.
+
 ## metta-node cannot be handed a file from memory, so a browser loses analysis.pl
 
 Status: open, 2026-09-05. Costs two things in a browser and nothing in Node.

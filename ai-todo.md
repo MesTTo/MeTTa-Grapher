@@ -54,8 +54,11 @@ JSON `frames_payload` produces.
    sharp, because the Python oracle rasterizes with resvg and a different
    rasterizer would put pixel differences in the way of real ones.
 9. **The application**: `server`, `editor`, `gallery`, `corpus`, the CLI. The
-   editor no longer needs a Python server to run the engine, because swipl-wasm
-   runs in the browser.
+   editor needs a process behind it, and that process is Node rather than
+   Python, which is most of the win. It cannot yet run the engine client-side:
+   metta-node names the Node build of swipl-wasm directly and has no browser
+   entry, though swipl-wasm ships the web build beside it. See
+   `ai-notes/ai-issues.md`.
 10. **Delete the Python** once the payload matches across the corpus.
 
 ## Delegated, in flight
@@ -66,6 +69,13 @@ files. Field is the arrangement and carries the packing question below;
 reduction is the semantic core and carries the effect-plan question.
 
 ## What has no answer yet
+
+metta-node cannot boot in a browser. `engine.ts:1122` requires
+`swipl-wasm/dist/swipl-node` by name and the package has no `browser` field,
+though swipl-wasm ships `swipl-web.js`, `.wasm` and `.data` beside it. That is
+one conditional import upstream, and this repository may not make it. The port's
+own platform seam is done and nothing above the engine will have to change when
+it arrives.
 
 `field.optimal_pack` states the arrangement as a constraint program and lets
 OR-Tools CP-SAT search it. There is no CP-SAT for JavaScript, and the LP and MIP
