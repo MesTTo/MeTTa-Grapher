@@ -11,7 +11,7 @@
  *   everything a placement does not decide is compared.
  * [source: ai-tmp/port/graphframes_py.py, which spies on
  *   `anim.reduction_graph_frames` to capture both sides of the same call;
- *   commit=WORKTREE]
+ *   commit=6d247bbc0974c2164cb4686734c2b57e0809898b]
  */
 
 import assert from "node:assert/strict";

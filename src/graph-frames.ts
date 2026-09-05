@@ -15,13 +15,13 @@
  * [measured: 0 values differ between reading an edge's own ends and splitting its
  *   key, over 30 corpus programs and the 10 captured runs;
  *   command=ai-tmp/port/graphframes_treefix_corpus.py and ai-tmp/port/graphframes_treefix_all.py;
- *   fixture=PeTTa examples, test/fixtures/graph-frames-cases.json; commit=WORKTREE]
+ *   fixture=PeTTa examples, test/fixtures/graph-frames-cases.json; commit=6d247bbc0974c2164cb4686734c2b57e0809898b]
  * [source: pettagrapher/anim.py `reduction_graph_frames`, `_reserved_widths`,
  *   `_tree`, `_at_position`, `_carry_values`, `_rekey`, `_function_names`,
  *   `_state_values`, `binding_groups`, `_propagation_trails`, `_anchored`,
  *   `_within`, `_kept`, `_acting`, `_fitted_cameras` and `_target_fills`, the
- *   Python this was ported from; commit=WORKTREE]
- * [tested: build/test/graph-frames.test.js; commit=WORKTREE]
+ *   Python this was ported from; commit=6d247bbc0974c2164cb4686734c2b57e0809898b]
+ * [tested: build/test/graph-frames.test.js; commit=6d247bbc0974c2164cb4686734c2b57e0809898b]
  */
 
 import { Expression, type Atom } from "metta-node";

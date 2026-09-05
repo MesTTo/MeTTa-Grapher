@@ -9,8 +9,8 @@
  *   given.
  * Decides: the drawing's own stylesheet, and the padding around what it frames.
  * [source: pettagrapher/graph.py `trace_frame` and `_fit_viewport`, the Python
- *   `traceFrame` was ported from; commit=WORKTREE]
- * [tested: build/test/graph-frames.test.js; commit=WORKTREE]
+ *   `traceFrame` was ported from; commit=6d247bbc0974c2164cb4686734c2b57e0809898b]
+ * [tested: build/test/graph-frames.test.js; commit=6d247bbc0974c2164cb4686734c2b57e0809898b]
  */
 
 import { Expression, Grounded, type Atom } from "metta-node";
