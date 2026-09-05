@@ -265,6 +265,24 @@ export function mapperRequest(engine: MeTTa, value: unknown): MapperRequest {
 }
 
 /**
+ * Python's own float grammar, which is not JavaScript's.
+ *
+ * `Number` reads `0x10` as 16, `0b101` as 5, `0o17` as 15 and the empty string
+ * as 0, all of which `float()` refuses; and it refuses `1_000`, which `float()`
+ * reads as 1000 because Python allows one underscore between digits. An answer
+ * here is an ATOM's text and may be any of those, so reading it JavaScript's way
+ * would give a node a size the program never asked for.
+ *
+ * `inf` and `nan` are left unmatched rather than spelled out: Python reads them
+ * and then rejects them as not finite, so both languages skip the answer either
+ * way.
+ * [source: https://docs.python.org/3/reference/lexical_analysis.html#floating-point-literals
+ *   and the `float()` constructor's own grammar; commit=WORKTREE]
+ */
+const PYTHON_FLOAT =
+  /^[+-]?(?:\d(?:_?\d)*(?:\.(?:\d(?:_?\d)*)?)?|\.\d(?:_?\d)*)(?:[eE][+-]?\d(?:_?\d)*)?$/;
+
+/**
  * The first numeric answer, which is the mapper rule.
  *
  * A visual mapper asks the program a question per node and takes the first
@@ -274,7 +292,9 @@ export function mapperRequest(engine: MeTTa, value: unknown): MapperRequest {
  */
 export function firstFiniteNumber(answers: readonly Atom[]): number | null {
   for (const answer of answers) {
-    const value = Number(text(answer));
+    const said = text(answer).trim();
+    if (!PYTHON_FLOAT.test(said)) continue;
+    const value = Number(said.replaceAll("_", ""));
     if (Number.isFinite(value)) return value;
   }
   return null;

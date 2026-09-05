@@ -17,72 +17,296 @@
     "{\"n\": 1.5e10}"
   ],
   "source": [
-    {"source": "x"},
-    {"source": 1},
-    {"source": "x", "extra": 1},
+    {
+      "source": "x"
+    },
+    {
+      "source": 1
+    },
+    {
+      "source": "x",
+      "extra": 1
+    },
     {},
-    [1, 2],
+    [
+      1,
+      2
+    ],
     "text"
   ],
   "trace": [
-    {"source": "x"},
-    {"source": "x", "head": 2},
-    {"source": "x", "head": null},
-    {"source": "x", "slug": "a/b"},
-    {"source": "x", "head": 0, "slug": "a/b"},
-    {"source": "x", "head": 1.5},
-    {"source": "x", "head": true},
-    {"source": "x", "slug": 7},
-    {"head": 1},
-    {"source": "x", "other": 1},
+    {
+      "source": "x"
+    },
+    {
+      "source": "x",
+      "head": 2
+    },
+    {
+      "source": "x",
+      "head": null
+    },
+    {
+      "source": "x",
+      "slug": "a/b"
+    },
+    {
+      "source": "x",
+      "head": 0,
+      "slug": "a/b"
+    },
+    {
+      "source": "x",
+      "head": 1.5
+    },
+    {
+      "source": "x",
+      "head": true
+    },
+    {
+      "source": "x",
+      "slug": 7
+    },
+    {
+      "head": 1
+    },
+    {
+      "source": "x",
+      "other": 1
+    },
     "text"
   ],
   "example": [
-    {"slug": "a/b"},
-    {"slug": 1},
+    {
+      "slug": "a/b"
+    },
+    {
+      "slug": 1
+    },
     {},
-    {"slug": "a", "extra": 1}
+    {
+      "slug": "a",
+      "extra": 1
+    }
   ],
-  "empty": [{}, {"a": 1}, [], "text"],
+  "empty": [
+    {},
+    {
+      "a": 1
+    },
+    [],
+    "text"
+  ],
   "mapper": [
-    {"source": "(= (heat $x) 1)", "functions": ["heat"], "nodes": ["a", "b"]},
-    {"source": "(= (heat $x) 1)", "functions": ["heat"], "nodes": []},
-    {"source": "x", "functions": [], "nodes": []},
-    {"source": "x", "functions": ["a"], "nodes": "b"},
-    {"source": 1, "functions": ["a"], "nodes": []},
-    {"source": "x", "functions": ["a"]},
-    {"source": "x", "functions": ["a"], "nodes": [], "extra": 1},
-    {"source": "x", "functions": ["!(a)"], "nodes": []},
-    {"source": "x", "functions": ["a b"], "nodes": []},
-    {"source": "x", "functions": [1], "nodes": []},
-    {"source": "x", "functions": ["(f $x)"], "nodes": ["(g 1)"]}
+    {
+      "source": "(= (heat $x) 1)",
+      "functions": [
+        "heat"
+      ],
+      "nodes": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "source": "(= (heat $x) 1)",
+      "functions": [
+        "heat"
+      ],
+      "nodes": []
+    },
+    {
+      "source": "x",
+      "functions": [],
+      "nodes": []
+    },
+    {
+      "source": "x",
+      "functions": [
+        "a"
+      ],
+      "nodes": "b"
+    },
+    {
+      "source": 1,
+      "functions": [
+        "a"
+      ],
+      "nodes": []
+    },
+    {
+      "source": "x",
+      "functions": [
+        "a"
+      ]
+    },
+    {
+      "source": "x",
+      "functions": [
+        "a"
+      ],
+      "nodes": [],
+      "extra": 1
+    },
+    {
+      "source": "x",
+      "functions": [
+        "!(a)"
+      ],
+      "nodes": []
+    },
+    {
+      "source": "x",
+      "functions": [
+        "a b"
+      ],
+      "nodes": []
+    },
+    {
+      "source": "x",
+      "functions": [
+        1
+      ],
+      "nodes": []
+    },
+    {
+      "source": "x",
+      "functions": [
+        "(f $x)"
+      ],
+      "nodes": [
+        "(g 1)"
+      ]
+    }
   ],
   "numbers": [
-    ["1", "2"],
-    ["a", "2"],
-    ["a", "b"],
+    [
+      "1",
+      "2"
+    ],
+    [
+      "a",
+      "2"
+    ],
+    [
+      "a",
+      "b"
+    ],
     [],
-    ["1.5"],
-    ["-3"],
-    ["1e3"],
-    ["nan"],
-    ["inf"],
-    ["(f 1)", "7"]
+    [
+      "1.5"
+    ],
+    [
+      "-3"
+    ],
+    [
+      "1e3"
+    ],
+    [
+      "nan"
+    ],
+    [
+      "inf"
+    ],
+    [
+      "(f 1)",
+      "7"
+    ],
+    [
+      "0x10"
+    ],
+    [
+      "0b101"
+    ],
+    [
+      "0o17"
+    ],
+    [
+      "1_000"
+    ],
+    [
+      "1_0.5"
+    ],
+    [
+      "  7  "
+    ],
+    [
+      "+3"
+    ],
+    [
+      ".5"
+    ],
+    [
+      "5."
+    ],
+    [
+      "1__0"
+    ],
+    [
+      "_1"
+    ],
+    [
+      "1_"
+    ],
+    [
+      "Infinity"
+    ],
+    [
+      "-inf"
+    ],
+    [
+      "0x10",
+      "3"
+    ]
   ],
   "directives": [
-    ["(color node red)", "(size node 2)"],
-    ["(background dark)"],
-    ["(= (helper $x) 1)", "(color node red)"],
-    ["(: helper Type)", "(focus node)"],
-    ["(size node 2.5)", "(shade node 0.5)"],
-    ["(size node notanumber)"],
-    ["(shade node inf)"],
-    ["(unknown node)"],
-    ["(color node)"],
-    ["(color node red extra)"],
-    ["bare"],
-    ["()"],
-    ["(shade-by heat)", "(size-by mass)"],
-    ["(label node \"a\")", "(highlight node)"]
+    [
+      "(color node red)",
+      "(size node 2)"
+    ],
+    [
+      "(background dark)"
+    ],
+    [
+      "(= (helper $x) 1)",
+      "(color node red)"
+    ],
+    [
+      "(: helper Type)",
+      "(focus node)"
+    ],
+    [
+      "(size node 2.5)",
+      "(shade node 0.5)"
+    ],
+    [
+      "(size node notanumber)"
+    ],
+    [
+      "(shade node inf)"
+    ],
+    [
+      "(unknown node)"
+    ],
+    [
+      "(color node)"
+    ],
+    [
+      "(color node red extra)"
+    ],
+    [
+      "bare"
+    ],
+    [
+      "()"
+    ],
+    [
+      "(shade-by heat)",
+      "(size-by mass)"
+    ],
+    [
+      "(label node \"a\")",
+      "(highlight node)"
+    ]
   ]
 }
