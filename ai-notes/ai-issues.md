@@ -633,3 +633,37 @@ space at all, so a program's own rows are visible twice while it is being copied
 into an analysis scratch. Two corpus programs differ only for this, and both
 become identical when the program is loaded into a NAMED space instead
 (`ai-tmp/port/reduction-named.mjs`).
+
+## Three more places the two languages do not answer the same question
+
+Status: settled in the port, 2026-09-05. Recorded because each was found by a
+comparison rather than by reading, and the next one will be too.
+
+**`JSON.parse` cannot see a repeated field.** Python's `json.loads` takes an
+`object_pairs_hook` that is handed every key as it is read, which is how
+`server._strict_json` refuses a body that names one field twice. `JSON.parse`'s
+reviver is called AFTER each object is built, with the duplicate already
+collapsed to its last value, so it cannot see one. `src/requests.ts` reads the
+duplicate off the TEXT instead, tracking brace depth and treating a string as a
+field when the next non-space character is a colon. A client that sent two meant
+one of them and which one is not knowable, so the request is refused rather than
+half-honoured.
+
+**`Intl.NumberFormat` does not read a double's exact value.** It rounds the
+shortest decimal that PRINTS the double, so `roundingMode: "halfEven"` writes
+9.865 as 9.86 where Python's `round(x, 2)` writes 9.87, that double being
+9.86500000000000021. `Number.prototype.toFixed` does read the exact value and
+agrees with Python everywhere except a true tie, where the language specifies the
+larger candidate and Python rounds to even. A tie at two decimals is exactly an
+odd multiple of an eighth, because `odd/200` is a double only when 25 divides the
+numerator. `src/blocks.ts` tests for that case and picks the even hundredth
+itself. This is recorded here as well as in the journal because
+`Intl.NumberFormat` is the obvious tool and it is the wrong one.
+
+**The default sort is by UTF-16 code unit and Python's is by code point.** They
+differ for astral characters: `"\u{1d518}"` sorts before `"\uffff"` in Python and
+after it in JavaScript. `field.compareText` is the shared comparator and every
+list the Python sorts now goes through it. The last place that did not was
+`corpus.scan`, which sorts the `.metta` paths it found; no corpus path holds an
+astral character, which is why 241 programs compared identical while the sort was
+still the wrong one.

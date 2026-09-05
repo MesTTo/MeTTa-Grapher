@@ -89,10 +89,21 @@ corpus sweeps, and `# tests 379 # pass 379 # fail 0`.
 
 ## Delegated, in flight
 
-`src/field.ts` and `src/reduction.ts` are with two Codex workers, each with the
-whole of what has been learned about metta-node and each owning only its own
-files. Field is the arrangement and carries the packing question below;
-reduction is the semantic core and carries the effect-plan question.
+Two workers, each owning only its own files, with the shared surfaces --
+`src/index.ts`, `tools/differential.sh`, `CHANGELOG.md`, the journal, this file
+-- left to whoever integrates, so three tracks can run without a conflict.
+
+`src/graph.ts`'s `traceFrame` and a new `src/graph-frames.ts`: the graph FRAME
+BUILDER, which is `anim.reduction_graph_frames` and the width reservation, the
+rekeying and the value carrying it stands on.
+
+`src/animation.ts`: the block lane's whole animation path, which is
+`anim.block_stage` and `raster._block_animation` with the pacing and the bounds a
+rendering falls inside.
+
+Both are compared against the Python the way every landed layer was, and both
+report what they would want added to the shared surfaces rather than editing
+them.
 
 ## Open, found while porting
 
@@ -104,6 +115,53 @@ but no remote branch contains it, so nothing serves that URL. `src/blocks.ts`,
 `src/reduction.ts` and `src/reduce-walk.ts` now name the checkout, the commit and
 the blob instead. The six Python modules still carry the URL form, and go with
 the Python.
+
+## Opportunities not taken yet
+
+Written down because each is something this port COULD do and does not, rather
+than something it got wrong. They are ordered by what they would buy.
+
+**A self-contained editor page needs a bundler, and there is none.** `editor.py`
+is 2,570 lines of browser JavaScript inside a Python string, and it is the second
+renderer this whole rewrite exists to delete: it re-implements the block layout,
+the frame interpolation and the substitution motion that `src/blocks.ts`,
+`src/frames.ts` and `src/substitution.ts` already are. Replacing it means the
+browser IMPORTING those modules. `editor_page` answers one self-contained HTML
+document, which the gallery writes to disk and a reader opens over `file://`, and
+a `file://` document cannot load ES modules. So the script has to be one file,
+and making one file out of a module graph is what a bundler does. `esbuild` is
+the obvious choice and is not yet a dependency; the alternative is a hand-written
+concatenating bundler, which is reinventing it. Nothing else in the port is
+blocked on this, and the editor is the largest thing that is.
+
+**`fast-check` is a dependency and one test file uses it.** Property-based
+testing is what would catch the class of defect this port keeps finding by
+comparison: a rounding rule, an ordering rule, an escape rule. `test/blocks.test.ts`,
+`test/tray.test.ts` and `test/stage.test.ts` each assert their module's stated
+properties by hand over the fixture's cases; generated cases would say the same
+things over inputs nobody thought of.
+
+**The four corpus sweeps are RECORDED rather than run.** `tools/differential.sh`
+prints when each record was written and now refuses a record that says nothing,
+but the normal path does not re-derive them, because each takes about ten
+minutes. `--sweep` does. What that costs is that a change can pass the gate and
+break a corpus claim until someone sweeps.
+
+**The gate needs files that are not in the repository.** `ai-tmp/` is
+deliberately ignored, and the `*_py.py` oracles the gate runs live there, so a
+clean checkout cannot run `tools/differential.sh`. The gate now says so and
+exits. What a clean checkout CAN run is `npm test`, which reads the frozen
+fixtures and covers the same ground; that is the design, and it is what will be
+left when the Python goes.
+
+**33 of the reduction lane's 241 programs still differ**, in three classes: 12
+where the oracle refuses a call its own run accepts, 17 that are host gaps, and 4
+that are the port's own and need a rollback door metta-node does not have. The
+last four are the only ones this repository can close on its own, and they cannot
+be closed here at all.
+
+**metta-node still cannot boot in a browser**, which is the headline promise of
+the rewrite and the one thing outside this repository. See `ai-notes/ai-issues.md`.
 
 ## What has no answer yet
 
