@@ -22,6 +22,7 @@ import {
 } from "./color.js";
 import { DEFAULT_PROGRESS_CURVE } from "./motion.js";
 import { sampleShape, type Point } from "./shapes.js";
+import { codePoints } from "./layout.js";
 import { escapeText } from "./svg.js";
 import type { Tray, TrayItem } from "./tray.js";
 import {
@@ -229,7 +230,7 @@ function single(slot: Slot, opacity: number): Placement {
  */
 function sourceHandoff(slot: Slot, record: RouteRecord, amount: number): Placement {
   const scale = slot.scale ?? 1;
-  const width = scale * Math.max(28, record.value.length * 7.44 + 14);
+  const width = scale * Math.max(28, codePoints(record.value) * 7.44 + 14);
   const tokenPoints = sampleShape(record.role ?? "symbol", width, SHAPE_POINTS, scale);
   return {
     key: slot.key,

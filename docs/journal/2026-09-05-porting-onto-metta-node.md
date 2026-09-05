@@ -547,3 +547,30 @@ one, and `stageProgram` flows its rows deterministically -- so effort 0 and the
 shipped effort 2 draw the same 2,026 frames on both sides. Recorded as four
 byte-identical documents rather than as an argument, through
 `--pack-effort 0` on each probe.
+
+## 2026-09-05, code points against UTF-16 units
+
+Found: five expressions measured a travelling value with `String.length` where
+their Python counterparts use a bare `len` -- `src/substitution.ts` 464, 466,
+858, 892 and `src/frames.ts` 232. The block lane's own width formula is
+different and deliberately so: `layout.text_units` encodes to UTF-16 on the
+Python side precisely to match `String.length`, so every `.length` in a width
+formula has to correspond to a `text_units` and these five corresponded to a
+`len`.
+
+Decided: one named function rather than `[...text].length` at five call sites.
+`codePoints` sits beside `textUnits` in `layout.ts`, so the two counts are one
+decision in one place and the comment that tells them apart has one home.
+`animation.tokenWidth` had already spelled the spread inline and now calls the
+same function.
+
+Tried: adding a run that binds three astral glyphs to the animation record ->
+0 differences with the correction, 50 of that run's 141 frames different with
+one of the five put back. The record's other thirteen runs are unchanged, which
+is what `--capture-only` is for: a full re-capture rewrites every case and
+`hyperpose` is real concurrency, so it would move a record the rest of the
+comparison is pinned to.
+
+Open: no other `.length` in a width formula was checked against its Python
+counterpart line by line. The five were found by running a program that binds an
+astral value, which is the only input that tells the two counts apart.

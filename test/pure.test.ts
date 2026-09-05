@@ -21,7 +21,7 @@ import {
   roleOf,
   roleStyleRecords,
 } from "../src/color.js";
-import { shorten, textUnits } from "../src/layout.js";
+import { codePoints, shorten, textUnits } from "../src/layout.js";
 import { pointsAttr, sampleShape } from "../src/shapes.js";
 
 /**
@@ -130,6 +130,17 @@ describe("the drawing the Python decided", () => {
     const drawn: Record<string, number> = {};
     for (const text of ["abc", "π", "𝔘", "a𝔘b"]) drawn[text] = textUnits(text);
     assert.deepEqual(drawn, EXPECTED.units);
+  });
+
+  test("a travelling value is measured in code points, which is a different count", () => {
+    // A block's own width comes from `textUnits`, because the Python encodes to
+    // UTF-16 to compute it. A value TRAVELLING between blocks is measured with a
+    // bare `len` on that side, which counts code points, and the two numbers
+    // part company at an astral character: measuring a travelling value the
+    // block's way drew its pill 69.08 units wide where the run drew it 40.80.
+    const texts = ["abc", "π", "𝔘", "a𝔘b", "𝔘𝔘𝔘"];
+    assert.deepEqual(texts.map(codePoints), [3, 1, 1, 3, 3]);
+    assert.deepEqual(texts.map(textUnits), [3, 1, 2, 4, 6]);
   });
 
   test("what each name is", () => {

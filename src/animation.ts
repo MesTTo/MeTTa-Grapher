@@ -77,6 +77,7 @@ import {
   traySvg,
   type Region,
 } from "./frames.js";
+import { codePoints } from "./layout.js";
 import type { ProgressCurve, SettleCurve } from "./motion.js";
 import type { ReductionFrame } from "./reduce-model.js";
 import { cellsOf, programRegions } from "./regions.js";
@@ -517,7 +518,7 @@ export interface BlockAnimation {
  * the pill at 70 units where the run drew it at 40.
  */
 export function tokenWidth(text: string, scale: number): number {
-  return scale * Math.max(26, [...text].length * SITE_SETTINGS.unitWidth + 10);
+  return scale * Math.max(26, codePoints(text) * SITE_SETTINGS.unitWidth + 10);
 }
 
 /**

@@ -148,6 +148,16 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A value travelling between blocks was measured in UTF-16 units where the
+  Python counts code points, in five expressions across `src/substitution.ts`
+  and `src/frames.ts`. They now call `codePoints`, which sits beside `textUnits`
+  so the pair is one decision in one place: a block's own width is UTF-16,
+  because the Python encodes to UTF-16 to compute it, and a travelling value is
+  code points, because the Python measures that with a bare `len`. Binding
+  `𝔘𝔘𝔘` into an equation drew the pill 69.08 units wide where the run draws
+  it 40.80, and 50 of that run's 141 frames differed. The animation record now
+  carries that run, so the two counts cannot drift apart again unnoticed.
+
 - The GIF's block lane ignored `camera-release`. `block_stage` takes it and the
   graph lane passes it, but nothing passed it here, so a program asking for a
   different release got one lane that obeyed and one that did not: 1,282 of
