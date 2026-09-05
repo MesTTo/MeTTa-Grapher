@@ -277,7 +277,7 @@ export function mapperRequest(engine: MeTTa, value: unknown): MapperRequest {
  * and then rejects them as not finite, so both languages skip the answer either
  * way.
  * [source: https://docs.python.org/3/reference/lexical_analysis.html#floating-point-literals
- *   and the `float()` constructor's own grammar; commit=WORKTREE]
+ *   and the `float()` constructor's own grammar; commit=05f99224d374b9fbce799ce7b30fd59b147d63d2]
  */
 const PYTHON_FLOAT =
   /^[+-]?(?:\d(?:_?\d)*(?:\.(?:\d(?:_?\d)*)?)?|\.\d(?:_?\d)*)(?:[eE][+-]?\d(?:_?\d)*)?$/;
