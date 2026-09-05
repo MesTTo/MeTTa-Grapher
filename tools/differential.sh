@@ -5,11 +5,23 @@
 # the Python's removal and the test suite reads them. This is the thing that
 # regenerates them and re-checks the corpus-wide claims while the Python is
 # still here.
-cd /home/user/Dev/pettagrapher
-export PYTHONPATH=/home/user/Dev/PyPeTTa1/PeTTa/extensions/python:.
-export METTA_PATH=/home/user/Dev/PyPeTTa1/PeTTa
-PY=/home/user/Dev/.venv-pypetta/bin/python
+# Everything is derived from where this script sits, or overridden by the
+# environment, so it runs from a clone rather than from one machine's layout.
+HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+cd "$HERE" || exit 1
+: "${METTA_PATH:=$(cd "$HERE/../PyPeTTa1/PeTTa" 2>/dev/null && pwd)}"
+: "${PY:=$(command -v python3)}"
+if [ -z "$METTA_PATH" ] || [ ! -f "$METTA_PATH/engine/metta.pl" ]; then
+  echo "set METTA_PATH to a MeTTa Kernel checkout (no engine/metta.pl found)" >&2
+  exit 1
+fi
+export METTA_PATH
+export PYTHONPATH="$METTA_PATH/extensions/python:."
 R=$METTA_PATH/examples
+if ! "$PY" -c "import pettagrapher" >/dev/null 2>&1; then
+  echo "set PY to an interpreter that can import pettagrapher and metta" >&2
+  exit 1
+fi
 
 say() { printf '%-34s %s\n' "$1" "$2"; }
 
