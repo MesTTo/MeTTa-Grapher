@@ -37,7 +37,7 @@ import {
 } from "./substitution.js";
 
 /** How finely a node's outline is sampled, so two outlines morph point for point. */
-const SHAPE_POINTS = 40;
+export const SHAPE_POINTS = 40;
 
 const lerp = (first: number, second: number, amount: number): number =>
   first + (second - first) * amount;

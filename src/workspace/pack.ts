@@ -50,6 +50,45 @@ const PINNED = 10_000;
  * dozen programs on a canvas it is the right amount of machinery: the packer in
  * `field.ts` searches, and there is nothing here worth searching for.
  */
+/**
+ * How wide to fill a row so the block of programs ends up the shape of the
+ * canvas it has to be read on.
+ *
+ * `n` boxes of `w` by `h` in `c` columns make a block `c*w` wide and
+ * `ceil(n/c)*h` tall. Every `c` from one to `n` is tried and the one whose
+ * block is nearest the canvas in LOG aspect wins, which is the measure that
+ * treats twice too wide and twice too tall as the same mistake. Solving it in
+ * closed form means dropping the ceiling, and the ceiling is most of the answer
+ * at small counts: five programs on a canvas slightly taller than wide came out
+ * in one column of five rather than two of three, a block two and a half times
+ * further from the canvas's shape.
+ *
+ * Without any of this the row was a fixed 1200 units, which fits ONE drawing of
+ * the default width: a dozen programs came out in a column a dozen tall, and
+ * framing them all drew every one at an eighth of its size
+ * [reported 2026-09-06].
+ */
+export function rowWidth(
+  count: number,
+  box: { readonly width: number; readonly height: number },
+  aspect: number,
+): number {
+  const row = box.width + GAP;
+  if (count <= 1 || !(box.width > 0) || !(box.height > 0) || !(aspect > 0)) return row;
+  let best = 1;
+  let nearest = Infinity;
+  for (let columns = 1; columns <= count; columns += 1) {
+    const wide = columns * box.width;
+    const tall = Math.ceil(count / columns) * box.height;
+    const miss = Math.abs(Math.log(wide / tall / aspect));
+    if (miss < nearest) {
+      nearest = miss;
+      best = columns;
+    }
+  }
+  return best * row;
+}
+
 export function organised(boxes: readonly Boxed[], width: number): Placed[] {
   if (boxes.length === 0) return [];
   const room = Math.max(width, Math.max(...boxes.map((box) => box.width)) + GAP);

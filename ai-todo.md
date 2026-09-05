@@ -36,6 +36,23 @@ METTA_PATH=/home/user/Dev/PyPeTTa1/PeTTa bash tools/differential.sh`.
 
 ## Graph lane
 
+- [ ] **The rule box is a SECOND copy of an equation already on screen.**
+  Reported on `fact` at rule 4. The equation `(= (fact $a) (if (> $a 0) ...))`
+  is an atom of the program and is drawn faint in the graph. When it fires, a
+  bright copy of it fades in inside a green `rule 4` box beside the call, so the
+  same equation is on screen twice and the reader has to align them by eye.
+  What it should do:
+  - The box stays. It is what says which equation fired and which firing it is.
+  - The equation is NOT drawn twice. The faint atom already in the background
+    MOVES into the box and becomes its contents, so the reader watches the
+    equation they can see get picked up and applied.
+  - The firing itself is shown as a PULSE on that atom. Just a pulse; nothing
+    else moves because of it.
+  Elegant and parametrised, and decided by asking MeTTa which equation fired
+  rather than by host analysis. The mechanism is node identity: the background
+  atom's nodes and the instance's nodes have to share keys, and the tweening
+  already moves anything that does.
+
 - [ ] The colour blend along an edge does not show for purple. Reported as not
   generalised or parametrised: seen on `fact`.
 - [ ] The node editor is a floating bar. It should be typed in place, on the

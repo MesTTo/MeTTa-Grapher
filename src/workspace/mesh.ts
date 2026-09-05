@@ -140,6 +140,7 @@ export function meshOf(
   grabbed: string,
   nudges: ReadonlyMap<string, Nudge>,
   deform = true,
+  shown: ReadonlyMap<string, { readonly x: number; readonly y: number }> | null = null,
 ): Mesh {
   const inside = component(frame, grabbed);
   const at = new Map<string, number>();
@@ -148,20 +149,25 @@ export function meshOf(
   for (const node of frame.nodes) {
     if (!inside.has(node.key) || at.has(node.key)) continue;
     const nudge = nudges.get(node.key);
+    // Where the node is DRAWN, which part way through a step is not where the
+    // layout puts it. A nudge is an offset from the drawing, so the sheet has
+    // to rest on the drawing or letting go moves the node by however far the
+    // step still had to travel.
+    const home = shown?.get(node.key) ?? node;
     at.set(node.key, masses.length);
     masses.push({
       key: node.key,
-      x: node.x + (nudge?.dx ?? 0),
-      y: node.y + (nudge?.dy ?? 0),
-      homeX: node.x + (nudge?.dx ?? 0),
-      homeY: node.y + (nudge?.dy ?? 0),
+      x: home.x + (nudge?.dx ?? 0),
+      y: home.y + (nudge?.dy ?? 0),
+      homeX: home.x + (nudge?.dx ?? 0),
+      homeY: home.y + (nudge?.dy ?? 0),
       vx: 0,
       vy: 0,
       fx: 0,
       fy: 0,
       immobile: node.key === grabbed,
     });
-    rest.set(node.key, { x: node.x, y: node.y });
+    rest.set(node.key, { x: home.x, y: home.y });
   }
   const links: Link[] = [];
   for (const edge of frame.edges) {

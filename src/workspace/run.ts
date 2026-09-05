@@ -128,6 +128,25 @@ function between(
   return interpolate(first, second, progress.at(amount), motion, settle.at(amount));
 }
 
+/**
+ * The frame a drawing SHOWS.
+ *
+ * A drawing between two settled states is interpolated, and its camera and its
+ * node positions are both part way between. Anything asking where a node is on
+ * screen right now -- a pointer over it, a sheet of springs picking it up --
+ * has to ask this rather than the settled state it is heading for, or it aims
+ * at where the node will be when the step finishes.
+ */
+export function frameAt(run: Run, drawing: number, settings: GrapherSettings): DrawnFrame {
+  return between(
+    run,
+    Math.max(0, Math.min(drawing, run.count - 1)),
+    settings.substitutionMotion,
+    settings.progressCurve,
+    settings.settleCurve,
+  );
+}
+
 /** One drawing of a run, made if it has not been made before. */
 export function drawingOf(
   run: Run,
@@ -145,13 +164,7 @@ export function drawingOf(
   // drawn afresh, which is what the drag needs anyway.
   const plain = background === "none" && nudges.size === 0;
   if (held !== null && held !== undefined && plain) return held;
-  const frame = between(
-    run,
-    at,
-    settings.substitutionMotion,
-    settings.progressCurve,
-    settings.settleCurve,
-  );
+  const frame = frameAt(run, at, settings);
   const svg = graphFrameSvg(
     nudged(frame, nudges),
     run.width,

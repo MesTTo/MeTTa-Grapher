@@ -7,6 +7,20 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The workspace opens with a shelf of twelve programs rather than one, each
+  showing a different thing the drawing does -- a rule firing, a recursion, a
+  run cut short, a fan and its collapse, a space written and then read, a call
+  that refuses while its neighbours carry on. Every one is a program the test
+  corpus already reduces.
+
+- `App.step(ms)` and `App.costs`, so the plane's frame time can be measured
+  rather than guessed at. The animation loop is driven by
+  `requestAnimationFrame`, which is the right clock for a reader and the wrong
+  one for a measurement: a headless page with no compositor hands it out once a
+  second whatever the page is doing. Driven directly, twelve programs playing at
+  once cost 3.87 ms a turn, of which 0.197 ms is building each drawing and
+  0.378 ms is writing it to the page.
+
 - A TypeScript port of the package, running on `metta-node` over swipl-wasm
   instead of on pymetta. Sixteen modules so far, each proven against the Python
   it came from: the engine adapter, the graph model, the tidy layout, the
@@ -259,6 +273,42 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   swipl-wasm directly.
 
 ### Fixed
+
+- The node editor was a floating bar, and it opened about a sidebar's width to
+  the right of the node it belonged to: it was placed at a PAGE coordinate
+  inside a canvas that begins after the program list. It is now the node. The
+  outline comes from `sampleShape`, the same function the drawing samples, and
+  it is resampled on every keystroke, so a `+` typed over a number turns from a
+  pill into a diamond while the reader watches. What the typed text IS comes
+  from parsing it with the engine and asking `atomRole`, which is the question
+  the commit is about to ask and the answer the drawing already uses; `roleOf`
+  reads the engine's reader classes and a browser page has none to read, so a
+  `42` came out the grey of a plain symbol beside a blue `3`.
+
+- A program that was PLAYING could not be pointed at, so a press on one of its
+  nodes dragged the whole card instead: the hand was on a node and the thing
+  that moved was everything. Pointing is now allowed at any drawing of a run
+  except in frame grain, and a press on a node stops the film so the drawing
+  holds still to be pulled about. Pressing play carries on from where it was.
+
+- The hit test read the settled state a drawing is heading FOR rather than the
+  drawing itself, so a press part way through a step aimed at where each node
+  will be when the step finishes. It now reads both: position from the frame on
+  screen, identity and path from the settled state, which are two different
+  things and both needed. The sheet of springs rests on the drawn positions for
+  the same reason -- letting go of a node grabbed mid-step used to move it by
+  however far the step still had to travel.
+
+- A node that had been dragged went on answering presses at the position the
+  layout gave it, so once moved it could not be picked up again or edited.
+
+- A dozen programs opened in a column a dozen tall, and framing them drew each
+  at an eighth of its size. New programs now fill rows, and the row is as wide
+  as makes the block of them the shape of the canvas it has to be read on --
+  chosen by trying every column count, because the closed form drops a ceiling
+  that is most of the answer at small counts. The plane also re-organises as
+  each run arrives rather than once before any of them have, for as long as the
+  reader has not moved anything.
 
 - `bindingGroups` existed three times, in the graph lane, the block lane and the
   payload, because all three builders need what each match bound and the two

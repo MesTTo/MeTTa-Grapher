@@ -16,14 +16,50 @@
 
 import type { Atom, MeTTa } from "metta-node";
 import { text } from "../engine.js";
-import { DEFAULT_STAGE } from "../frames.js";
+import { DEFAULT_STAGE, type DrawnFrame } from "../frames.js";
 import type { TraceNode } from "../graph.js";
 import { replaceAt } from "../reduce-walk.js";
 import { parseProgramTops } from "../serialize.js";
+import type { Nudge } from "./nudge.js";
 import type { Program, Run } from "./model.js";
 
 /**
- * Where a point on screen falls in a drawing's own stage coordinates.
+ * A drawing on screen: what is drawn, what it means, where it sits, and where
+ * the reader has put its nodes.
+ *
+ * `shown` and `run[step]` are two different things and both are needed. The
+ * drawing between two settled states is INTERPOLATED -- its camera and every
+ * node position are part way through the step -- so a pointer is over `shown`.
+ * What a node under that pointer MEANS, its path inside its term and the cell
+ * it belongs to, only the settled state says. Asking the settled state where a
+ * node is aims at where it will be when the step finishes rather than where it
+ * is; asking the drawing what a node is gets nothing, because a drawn placement
+ * carries no path.
+ *
+ * The nudges are here because leaving them out was the defect: a node dragged
+ * somewhere else went on answering presses at the position the layout had given
+ * it, so it could not be picked up again or edited once moved.
+ */
+export interface Drawn {
+  readonly run: Run;
+  /** The settled state this drawing is at, or is heading for. */
+  readonly step: number;
+  /** The drawing actually on screen. */
+  readonly shown: DrawnFrame;
+  readonly rect: DOMRect;
+  readonly nudges: ReadonlyMap<string, Nudge>;
+}
+
+/** How a drawing's own box is fitted into the box on screen. */
+interface Fitting {
+  /** Screen pixels to one stage unit. */
+  readonly fit: number;
+  readonly slackX: number;
+  readonly slackY: number;
+}
+
+/**
+ * The letterbox a drawing is shown in.
  *
  * The drawing is written with a `viewBox` and a width and height whose aspects
  * do NOT agree: the height is half the width by construction, and the stage is
@@ -33,55 +69,125 @@ import type { Program, Run } from "./model.js";
  * on a 853-wide drawing, which is three nodes.
  *
  * One scale, the smaller of the two, and the slack split evenly. That is the
- * whole of the rule.
+ * whole of the rule, and it is written once so that reading a point off the
+ * screen and putting something back onto it cannot disagree about it.
  */
+function fitting(
+  stage: { readonly width: number; readonly height: number },
+  rect: { readonly width: number; readonly height: number },
+): Fitting | null {
+  if (!(stage.width > 0) || !(stage.height > 0) || !(rect.width > 0) || !(rect.height > 0)) {
+    return null;
+  }
+  const fit = Math.min(rect.width / stage.width, rect.height / stage.height);
+  if (!(fit > 0)) return null;
+  return {
+    fit,
+    slackX: (rect.width - stage.width * fit) / 2,
+    slackY: (rect.height - stage.height * fit) / 2,
+  };
+}
+
+/** Where a point on screen falls in a drawing's own stage coordinates. */
 export function inDrawing(
   stage: { readonly width: number; readonly height: number },
   rect: DOMRect,
   clientX: number,
   clientY: number,
 ): { x: number; y: number } | null {
-  if (!(stage.width > 0) || !(stage.height > 0) || !(rect.width > 0) || !(rect.height > 0)) {
-    return null;
-  }
-  const scale = Math.min(rect.width / stage.width, rect.height / stage.height);
-  if (!(scale > 0)) return null;
-  const slackX = (rect.width - stage.width * scale) / 2;
-  const slackY = (rect.height - stage.height * scale) / 2;
+  const fitted = fitting(stage, rect);
+  if (fitted === null) return null;
   return {
-    x: (clientX - rect.left - slackX) / scale,
-    y: (clientY - rect.top - slackY) / scale,
+    x: (clientX - rect.left - fitted.slackX) / fitted.fit,
+    y: (clientY - rect.top - fitted.slackY) / fitted.fit,
+  };
+}
+
+/** A point on the page, in the drawing's own coordinates. */
+function atFrame(drawn: Drawn, clientX: number, clientY: number): { x: number; y: number } | null {
+  const stage = inDrawing(drawn.shown.stage ?? DEFAULT_STAGE, drawn.rect, clientX, clientY);
+  if (stage === null) return null;
+  const viewport = drawn.shown.viewport;
+  return {
+    x: (stage.x - viewport.panX) / Math.max(1e-6, viewport.scale),
+    y: (stage.y - viewport.panY) / Math.max(1e-6, viewport.scale),
+  };
+}
+
+/** Where a point in a frame's own coordinates lands on the page, and at what size. */
+export interface OnScreen {
+  /** In client coordinates, the same ones a pointer event reports. */
+  readonly x: number;
+  readonly y: number;
+  /**
+   * Screen pixels to one frame unit.
+   *
+   * Both the drawing's camera and the letterbox, so something drawn beside a
+   * node at this scale is the size that node is on screen at this zoom.
+   */
+  readonly scale: number;
+}
+
+/**
+ * The inverse of `atFrame`: a node's own position, back on the page.
+ *
+ * What an editor placed ON a node needs. It reads the same letterbox and the
+ * same camera as the hit test, in the other direction, so the two cannot land
+ * in different places.
+ */
+export function onScreen(
+  drawn: Drawn,
+  at: { readonly x: number; readonly y: number },
+): OnScreen | null {
+  const fitted = fitting(drawn.shown.stage ?? DEFAULT_STAGE, drawn.rect);
+  if (fitted === null) return null;
+  const viewport = drawn.shown.viewport;
+  const zoom = Math.max(1e-6, viewport.scale);
+  return {
+    x: drawn.rect.left + fitted.slackX + (at.x * zoom + viewport.panX) * fitted.fit,
+    y: drawn.rect.top + fitted.slackY + (at.y * zoom + viewport.panY) * fitted.fit,
+    scale: fitted.fit * zoom,
   };
 }
 
 /**
- * A point on the page, in the drawing's own coordinates.
- *
- * One place, because it is the conversion that made the hit test miss by three
- * nodes: a drawing's `viewBox` and its width and height do not share an aspect,
- * so the browser fits the box and centres the slack, and `inDrawing` is what
- * accounts for that. A copy of it is a copy of that defect waiting to be fixed
- * once.
+ * Where a node is DRAWN: where this drawing puts it, plus where the reader
+ * moved it to. `nudged` applies the same offset when the frame is painted.
  */
-function atFrame(
-  run: Run,
-  step: number,
-  rect: DOMRect,
-  clientX: number,
-  clientY: number,
-): { at: { x: number; y: number }; frame: Run["frames"][number] } | null {
-  const frame = run.frames[step];
-  if (frame === undefined) return null;
-  const stage = inDrawing(frame.stage ?? DEFAULT_STAGE, rect, clientX, clientY);
-  if (stage === null) return null;
-  const viewport = frame.viewport;
-  return {
-    frame,
-    at: {
-      x: (stage.x - viewport.panX) / Math.max(1e-6, viewport.scale),
-      y: (stage.y - viewport.panY) / Math.max(1e-6, viewport.scale),
-    },
-  };
+export function drawnAt(node: { readonly key: string }, drawn: Drawn): { x: number; y: number } | null {
+  const placed = drawn.shown.nodes.find((one) => one.key === node.key);
+  if (placed === undefined) return null;
+  const nudge = drawn.nudges.get(node.key);
+  if (nudge === undefined) return { x: placed.x, y: placed.y };
+  return { x: placed.x + nudge.dx, y: placed.y + nudge.dy };
+}
+
+/**
+ * Every node of the settled state, at the place the drawing puts it.
+ *
+ * The pair is what a hit test needs: identity and path from the settled state,
+ * position from the drawing. A node the drawing does not show -- one that has
+ * already left -- is not something to point at.
+ */
+function pointable(
+  drawn: Drawn,
+): { node: TraceNode; x: number; y: number }[] {
+  const frame = drawn.run.frames[drawn.step];
+  if (frame === undefined) return [];
+  const where = new Map(drawn.shown.nodes.map((one) => [one.key, one] as const));
+  const found: { node: TraceNode; x: number; y: number }[] = [];
+  for (const node of frame.nodes as readonly TraceNode[]) {
+    if (node.at === undefined) continue;
+    const placed = where.get(node.key);
+    if (placed === undefined) continue;
+    const nudge = drawn.nudges.get(node.key);
+    found.push({
+      node,
+      x: placed.x + (nudge?.dx ?? 0),
+      y: placed.y + (nudge?.dy ?? 0),
+    });
+  }
+  return found;
 }
 
 /**
@@ -91,24 +197,16 @@ function atFrame(
  * that pans and scales, so a point on screen is in stage units and a node is in
  * frame units.
  */
-export function nodeAt(
-  run: Run,
-  step: number,
-  rect: DOMRect,
-  clientX: number,
-  clientY: number,
-): TraceNode | null {
-  const found = atFrame(run, step, rect, clientX, clientY);
-  if (found === null) return null;
-  const { at, frame } = found;
+export function nodeAt(drawn: Drawn, clientX: number, clientY: number): TraceNode | null {
+  const at = atFrame(drawn, clientX, clientY);
+  if (at === null) return null;
   let best: TraceNode | null = null;
   let nearest = Infinity;
-  for (const node of frame.nodes as readonly TraceNode[]) {
-    if (node.at === undefined) continue;
+  for (const { node, x, y } of pointable(drawn)) {
     const half = Math.max(11, node.width / 2) * (node.scale ?? 1);
     const tall = 11 * (node.scale ?? 1);
-    const dx = Math.abs(at.x - node.x);
-    const dy = Math.abs(at.y - node.y);
+    const dx = Math.abs(at.x - x);
+    const dy = Math.abs(at.y - y);
     if (dx > half || dy > tall) continue;
     const distance = dx + dy;
     if (distance < nearest) {
@@ -129,21 +227,17 @@ export function nodeAt(
  * drawing is not claimed by a form on the other side of it.
  */
 export function formAt(
-  run: Run,
-  step: number,
-  rect: DOMRect,
+  drawn: Drawn,
   clientX: number,
   clientY: number,
   reach = 90,
 ): TraceNode | null {
-  const found = atFrame(run, step, rect, clientX, clientY);
-  if (found === null) return null;
-  const { at, frame } = found;
+  const at = atFrame(drawn, clientX, clientY);
+  if (at === null) return null;
   let best: TraceNode | null = null;
   let nearest = reach;
-  for (const node of frame.nodes as readonly TraceNode[]) {
-    if (node.at === undefined) continue;
-    const away = Math.hypot(at.x - node.x, at.y - node.y);
+  for (const { node, x, y } of pointable(drawn)) {
+    const away = Math.hypot(at.x - x, at.y - y);
     if (away < nearest) {
       nearest = away;
       best = node;

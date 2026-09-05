@@ -5,8 +5,7 @@
  *   them out: one settled opening drawing, then `perStep` samples per
  *   transition.
  * Guarantees: `stepDrawing` and `drawingStep` are inverses on settled indices,
- *   so stepping by step and stepping by frame address the same pictures; and
- *   `editable` is false for every frame that is not a settled one.
+ *   so stepping by step and stepping by frame address the same pictures.
  * Fails when: never. Every function here is total over the state it is given.
  * Decides: a program's `at` is the CENTRE of its drawing rather than a corner,
  *   because moving a program is meant to say where it happens, and a drawing
@@ -22,11 +21,10 @@ export type View = "graph" | "blocks";
 /**
  * What one press of the transport moves.
  *
- * A STEP is a settled state the reduction actually passed through: its nodes
- * are where they came to rest, so they can be pointed at and edited. A FRAME is
- * one of the pictures between two settled states, where everything is in
- * flight; it is what catches a wrong move, and there is nothing stable in it to
- * click.
+ * A STEP is a settled state the reduction actually passed through, and stepping
+ * by them is stepping through what the program DID. A FRAME is one of the
+ * pictures between two settled states, and stepping by them is stepping through
+ * the motion, which is what catches a wrong move.
  */
 export type Grain = "frame" | "step";
 
@@ -124,15 +122,20 @@ export function settled(run: Run, drawing: number): boolean {
 /**
  * Whether a program can be pointed at and changed right now.
  *
- * Three things have to hold. It cannot be playing, because a drawing that is
- * moving under the cursor is not something to aim at. The grain has to be
- * steps, because a frame between two settled states is mid-flight and its nodes
- * are not where anything is. And there has to be a run to point at.
+ * There has to be a run to point at, and the grain has to be steps. Nothing
+ * else: a program that is PLAYING can be pointed at, because the hit test asks
+ * the drawing on screen where its nodes are rather than the settled state it is
+ * heading for, and a hand closing on a node stops the film. Refusing while it
+ * played meant a reader watching a run had to stop it, find the node again and
+ * start over to change anything [reported 2026-09-06].
+ *
+ * Frame grain is the exception, and it is the reader's own choice: asking for
+ * the in-between drawings one at a time is asking to watch the motion, and an
+ * edit made there is still attributed to the step the motion is heading for,
+ * which is not what pointing at a frame means.
  */
 export function editable(program: Program): boolean {
-  if (program.playing || program.run === null) return false;
-  if (program.grain !== "step") return false;
-  return settled(program.run, program.cursor);
+  return program.run !== null && program.grain === "step";
 }
 
 /** How long the drawing at an index is held, at this program's speed. */

@@ -23,10 +23,11 @@ import {
   type Run,
 } from "../src/workspace/model.js";
 import { gridOf, niceStep } from "../src/workspace/grid.js";
+import { drawnAt, formAt, nodeAt, onScreen, type Drawn } from "../src/workspace/edit.js";
 import { component, aim, meshOf, offsetsOf, stepMesh } from "../src/workspace/mesh.js";
 import type { Frame } from "../src/frames.js";
 import type { Nudge } from "../src/workspace/nudge.js";
-import { GAP, apart, organised, type Boxed } from "../src/workspace/pack.js";
+import { GAP, apart, organised, rowWidth, type Boxed } from "../src/workspace/pack.js";
 import { CARD_LAW, follow, follows, spring, wobble } from "../src/workspace/spring.js";
 
 /** A run of `steps` settled states drawn at `perStep` frames a step. */
@@ -82,23 +83,32 @@ describe("the two grains address the same pictures", () => {
 });
 
 describe("what can be pointed at", () => {
-  test("a frame in flight is never editable, whatever the grain", () => {
+  /**
+   * Every drawing of a run can be pointed at, in flight or settled.
+   *
+   * The hit test asks the drawing on screen where its nodes are, so a drawing
+   * part way through a step is as pointable as one at rest. Refusing the ones
+   * in flight meant a reader had to stop a run, wait for it to settle and find
+   * the node again before anything could be changed [reported 2026-09-06].
+   */
+  test("any drawing of a run can be pointed at, by step", () => {
     const one = run(5, 8);
     for (let drawing = 0; drawing < one.count; drawing += 1) {
-      const stepping = paused(one, drawing);
-      assert.equal(
-        editable(stepping),
-        drawing % 8 === 0,
-        `drawing ${drawing} by step`,
-      );
-      // By frame nothing is, because the reader is looking at motion.
-      assert.equal(editable({ ...stepping, grain: "frame" }), false, `drawing ${drawing} by frame`);
+      assert.equal(editable(paused(one, drawing)), true, `drawing ${drawing}`);
     }
   });
 
-  test("a program that is playing or has not run is never editable", () => {
+  test("stepping by frame is watching the motion, and is not pointed at", () => {
+    const one = run(5, 8);
+    for (let drawing = 0; drawing < one.count; drawing += 1) {
+      const watching = { ...paused(one, drawing), grain: "frame" as const };
+      assert.equal(editable(watching), false, `drawing ${drawing} by frame`);
+    }
+  });
+
+  test("a program that is playing can still be pointed at; one with no run cannot", () => {
     const one = run(4, 6);
-    assert.equal(editable({ ...paused(one, 0), playing: true }), false);
+    assert.equal(editable({ ...paused(one, 3), playing: true }), true);
     assert.equal(editable({ ...paused(one, 0), run: null }), false);
   });
 
@@ -224,6 +234,67 @@ function settle(mesh: ReturnType<typeof meshOf>, limitMs = 30_000): number {
   while (spent < limitMs && stepMesh(mesh, 16)) spent += 16;
   return spent;
 }
+
+/**
+ * How wide a row of programs is.
+ *
+ * A fixed row wide enough for one drawing put a dozen programs in a column a
+ * dozen tall, and framing that drew every one at an eighth of its size
+ * [reported 2026-09-06]. The row is chosen so the block of them comes out the
+ * shape of the canvas it has to be read on.
+ */
+describe("the shape of a shelf", () => {
+  const drawing = { width: 720, height: 360 };
+
+  test("a dozen programs on a wide canvas go three across, not one", () => {
+    const columns = rowWidth(12, drawing, 852 / 688) / (drawing.width + GAP);
+    assert.equal(columns, 3);
+  });
+
+  test("one program is one column, whatever the canvas", () => {
+    for (const aspect of [0.4, 1, 2.6]) {
+      assert.equal(rowWidth(1, drawing, aspect), drawing.width + GAP);
+    }
+  });
+
+  test("the block it makes is nearer the canvas's shape than any other row", () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 2, max: 60 }),
+        fc.double({ min: 0.3, max: 3.5, noNaN: true }),
+        (count, aspect) => {
+          const chosen = Math.round(rowWidth(count, drawing, aspect) / (drawing.width + GAP));
+          const missBy = (columns: number): number => {
+            const wide = columns * drawing.width;
+            const tall = Math.ceil(count / columns) * drawing.height;
+            return Math.abs(Math.log(wide / tall / aspect));
+          };
+          for (let columns = 1; columns <= count; columns += 1) {
+            assert.ok(
+              missBy(chosen) <= missBy(columns) + 1e-12,
+              `${count} at aspect ${aspect}: ${chosen} columns misses by ` +
+                `${missBy(chosen).toFixed(4)}, ${columns} by ${missBy(columns).toFixed(4)}`,
+            );
+          }
+        },
+      ),
+      { numRuns: 300, seed: 0x5eed },
+    );
+  });
+
+  test("a row never comes out narrower than one program", () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 200 }),
+        fc.double({ min: 0.05, max: 20, noNaN: true }),
+        (count, aspect) => {
+          assert.ok(rowWidth(count, drawing, aspect) >= drawing.width + GAP);
+        },
+      ),
+      { numRuns: 200, seed: 0x5eed },
+    );
+  });
+});
 
 describe("the plane's ruling", () => {
   test("a step is one, two or five times a power of ten", () => {
@@ -391,5 +462,118 @@ describe("picking a node up", () => {
     const mesh = meshOf(tree, "absent", new Map());
     assert.equal(mesh.masses.length, 0);
     assert.equal(stepMesh(mesh, 16), false);
+  });
+});
+
+/**
+ * Where the editor goes.
+ *
+ * A node is pointed at in client coordinates and the editor has to be put back
+ * on that same node, so the two mappings are inverses or the editor opens
+ * somewhere the reader was not pointing. It opened about a sidebar's width to
+ * the right, because it was placed at a PAGE position inside a canvas that
+ * begins after the program list [reported 2026-09-06].
+ */
+describe("putting the editor on the node", () => {
+  const rect = (left: number, top: number, width: number, height: number): DOMRect =>
+    ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top }) as DOMRect;
+
+  const laid = [
+    { key: "a", at: [], x: 120, y: 90, width: 46, scale: 1, text: "fact" },
+    { key: "b", at: [0], x: 260, y: 200, width: 30, scale: 1, text: "3" },
+  ];
+
+  /**
+   * One drawing, with a camera and a letterbox that both bite.
+   *
+   * `shown` carries where the nodes are RIGHT NOW and the settled frame carries
+   * what they are; `moving` puts them in different places, which is what a
+   * drawing part way through a step looks like.
+   */
+  const drawing = (
+    nudges = new Map<string, Nudge>(),
+    moving: Record<string, { x: number; y: number }> = {},
+  ): Drawn => ({
+    run: { frames: [{ nodes: laid, edges: [] }] } as never,
+    step: 0,
+    shown: {
+      stage: { width: 800, height: 440 },
+      viewport: { panX: 40, panY: -15, scale: 1.4 },
+      nodes: laid.map((one) => ({ ...one, ...(moving[one.key] ?? {}) })),
+      edges: [],
+    } as never,
+    // Not the stage's aspect, so the letterbox is real: 900x300 fits 800x440 at
+    // 0.68 with 227 pixels of slack either side.
+    rect: rect(300, 60, 900, 300),
+    nudges,
+  });
+
+  const spot = (view: Drawn, key: string): { x: number; y: number } => {
+    const found = drawnAt({ key }, view);
+    assert.ok(found !== null, `${key} is not drawn`);
+    return found;
+  };
+
+  test("a node's own place on screen is where pointing at it lands", () => {
+    const view = drawing();
+    for (const key of ["a", "b"]) {
+      const where = onScreen(view, spot(view, key));
+      assert.ok(where !== null, `${key} is nowhere`);
+      assert.equal(nodeAt(view, where.x, where.y)?.key, key);
+    }
+  });
+
+  test("the scale it answers is the one the node is drawn at", () => {
+    const view = drawing();
+    const where = onScreen(view, { x: 0, y: 0 }) as NonNullable<ReturnType<typeof onScreen>>;
+    const along = onScreen(view, { x: 100, y: 0 }) as NonNullable<ReturnType<typeof onScreen>>;
+    assert.ok(Math.abs((along.x - where.x) / 100 - where.scale) < 1e-9);
+    // 300 wide over a 440-tall stage is the tighter fit, so height decides it.
+    assert.ok(Math.abs(where.scale - (300 / 440) * 1.4) < 1e-9, `scale ${where.scale}`);
+  });
+
+  /**
+   * A node that has been dragged answers where it IS.
+   *
+   * `nudged` moves a node when the frame is painted, and the hit test read the
+   * frame instead, so a node that had been dragged went on answering presses at
+   * the place the layout had given it: it could not be picked up again, and
+   * clicking where it now was opened nothing.
+   */
+  test("a node that has been moved is found where it was moved to", () => {
+    const moved = new Map<string, Nudge>([["a", { dx: 90, dy: 40 }]]);
+    const view = drawing(moved);
+    assert.deepEqual(spot(view, "a"), { x: 210, y: 130 });
+
+    const now = onScreen(view, spot(view, "a")) as NonNullable<ReturnType<typeof onScreen>>;
+    assert.equal(nodeAt(view, now.x, now.y)?.key, "a", "not found where it was put");
+
+    // And no longer where the layout had put it.
+    const wasThere = onScreen(view, { x: 120, y: 90 }) as NonNullable<ReturnType<typeof onScreen>>;
+    assert.notEqual(nodeAt(view, wasThere.x, wasThere.y)?.key, "a");
+  });
+
+  /**
+   * A drawing part way through a step is pointed at WHERE IT IS.
+   *
+   * The nodes of a frame in flight are between the two settled states, and the
+   * camera is too. Asking the settled state aims at where the node will be when
+   * the step finishes, which during a long step is somewhere else entirely, so
+   * a program playing could not be pointed at at all.
+   */
+  test("a node in flight is found part way, not at where it will settle", () => {
+    const view = drawing(new Map(), { a: { x: 300, y: 260 } });
+    const flying = onScreen(view, spot(view, "a")) as NonNullable<ReturnType<typeof onScreen>>;
+    assert.equal(nodeAt(view, flying.x, flying.y)?.key, "a");
+    const settled = onScreen(view, { x: 120, y: 90 }) as NonNullable<ReturnType<typeof onScreen>>;
+    assert.equal(nodeAt(view, settled.x, settled.y), null, "found at where it is going");
+  });
+
+  test("a press over nothing at all is over the nearest form, within reach", () => {
+    const view = drawing();
+    const far = onScreen(view, { x: 2000, y: 2000 }) as NonNullable<ReturnType<typeof onScreen>>;
+    assert.equal(formAt(view, far.x, far.y), null, "a press miles away claimed a form");
+    const near = onScreen(view, { x: 140, y: 110 }) as NonNullable<ReturnType<typeof onScreen>>;
+    assert.equal(formAt(view, near.x, near.y)?.key, "a");
   });
 });

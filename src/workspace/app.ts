@@ -16,7 +16,7 @@
  *   has nothing moving in it.
  */
 
-import type { MeTTa } from "metta-node";
+import type { Atom, MeTTa } from "metta-node";
 import type { ReductionFrame } from "../reduce-model.js";
 import { DEFAULT_GRAPHER_SETTINGS, type GrapherSettings } from "../settings.js";
 import { draw, element, only, svg } from "./dom.js";
@@ -35,14 +35,22 @@ import {
   type Program,
   type Workspace,
 } from "./model.js";
-import { GAP, apart, organised, type Boxed } from "./pack.js";
-import { CANVAS_BG } from "../color.js";
+import { GAP, apart, organised, rowWidth, type Boxed } from "./pack.js";
+import { CANVAS_BG, ROLE_STYLES, atomRole, type NodeRole } from "../color.js";
+import { SHAPE_POINTS } from "../frames.js";
+import { functionNames } from "../graph-frames.js";
+import { parseProgramTops } from "../serialize.js";
+import { text } from "../engine.js";
+import { CHAR_W, MIN_W, NODE_H, PAD_X, textUnits } from "../layout.js";
+import { pointsAttr, sampleShape } from "../shapes.js";
+import type { TraceNode } from "../graph.js";
 import { fileName, gifOf, pictureOf, save, videoOf } from "./export.js";
-import { edited, formAt, inDrawing, nodeAt } from "./edit.js";
+import { drawnAt, edited, formAt, inDrawing, nodeAt, onScreen, type Drawn } from "./edit.js";
 import { aim, meshOf, offsetsOf, stepMesh, type Mesh } from "./mesh.js";
 import type { Nudge } from "./nudge.js";
-import { blockAt, drawingOf, runOf } from "./run.js";
+import { DEFAULT_WIDTH, blockAt, drawingOf, frameAt, runOf } from "./run.js";
 import { CARD_LAW, centred, follows, leaning, wobble, type Wobble } from "./spring.js";
+import { charge, clearCosts, costs, type Costs } from "./cost.js";
 
 /** The two greys MeTTaLingo's structural editor rules its plane with. */
 const GRID_FINE = "#242a33";
@@ -149,12 +157,45 @@ export interface App {
   add(name: string, source: string): string;
   /** The workspace, for a test or an export to read. */
   readonly workspace: Workspace;
+  /**
+   * Where the frame time is going, live.
+   *
+   * A plane with a shelf of programs playing at once is the case that has to
+   * stay smooth, and the only way to keep it smooth is to be able to see which
+   * of the three phases is eating the frame. Reading it costs nothing and does
+   * not disturb it.
+   */
+  readonly costs: Costs;
+  /** Those counters back at zero, so a measurement covers a known stretch. */
+  clearCosts(): void;
+  /**
+   * Where this program's reader has put each of its nodes, by node key.
+   *
+   * The reader's own arrangement, which is theirs rather than the run's: it is
+   * what a saved workspace has to carry to open the way it was left, and what
+   * anything checking that a node went where it was put has to read.
+   */
+  moved(id: string): ReadonlyMap<string, Nudge>;
+  /**
+   * Advance everything by `ms`, exactly as a frame of the loop would.
+   *
+   * The loop is driven by `requestAnimationFrame`, which is the right clock for
+   * a reader and the wrong one for anything measuring: a headless browser with
+   * no compositor hands it out once a SECOND, so timing the animation through
+   * it measures the browser rather than the workspace. This is the same turn
+   * with the elapsed time supplied, so a test or a measurement can run a
+   * thousand of them back to back and read `costs` afterwards.
+   *
+   * Answers whether anything is still moving.
+   */
+  step(ms: number): boolean;
 }
 
 export function start(root: HTMLElement, bench: Bench, settings?: GrapherSettings): App {
   const law = settings ?? DEFAULT_GRAPHER_SETTINGS;
   const workspace: Workspace = { programs: [], pan: { x: 0, y: 0 }, scale: 1, selected: null };
   const cards = new Map<string, Card>();
+  const spent = costs();
   let minted = 0;
   /**
    * Whether the reader has moved the canvas.
@@ -326,25 +367,58 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     return id;
   }
 
-  /** Somewhere nothing else is, which is below everything placed so far. */
+  /** Where the first program goes, as the top left of its box. */
+  const START = { x: 100, y: 80 };
+
+  /**
+   * Somewhere nothing else is: along the row being filled, or on a new row.
+   *
+   * A COLUMN is what this used to answer, and a dozen programs down a column is
+   * a canvas one program wide and a dozen tall: framing all of it put every
+   * drawing at an eighth of its size, which is a shelf of programs nobody can
+   * read [reported 2026-09-06]. Rows are what a shelf wants, filled to the width
+   * of the canvas the reader actually has.
+   *
+   * Only the new program is placed. Everything already on the plane stays where
+   * it is, because some of it is where the reader put it.
+   */
   function free(): Placement {
-    if (workspace.programs.length === 0) return { x: 460, y: 260 };
-    const lowest = Math.max(...workspace.programs.map((one) => one.at.y + boxOf(one).height / 2));
-    return { x: 460, y: lowest + GAP + 200 };
+    const box = boxOf(null);
+    const placed = workspace.programs.map((one) => ({ at: one.at, ...boxOf(one) }));
+    if (placed.length === 0) {
+      return { x: START.x + box.width / 2, y: START.y + box.height / 2 };
+    }
+    const room = rowRoom(placed.length + 1);
+    const bottom = Math.max(...placed.map((one) => one.at.y + one.height / 2));
+    // The row being filled is everything reaching down to the lowest edge.
+    const row = placed.filter((one) => one.at.y + one.height / 2 > bottom - 1);
+    const top = Math.min(...row.map((one) => one.at.y - one.height / 2));
+    const right = Math.max(...row.map((one) => one.at.x + one.width / 2));
+    if (right + GAP + box.width <= START.x + room) {
+      return { x: right + GAP + box.width / 2, y: top + box.height / 2 };
+    }
+    return { x: START.x + box.width / 2, y: bottom + GAP + box.height / 2 };
   }
 
-  /** The room a program claims, which is what its FIRST drawing needs. */
-  function boxOf(one: Program): { width: number; height: number } {
-    const run = one.run;
-    if (run === null) return { width: 720, height: 360 };
+  /**
+   * The room a program claims, which is what its FIRST drawing needs.
+   *
+   * A program with no run yet claims the room a drawing of the default width
+   * takes, which is also what `null` answers: something about to be added has
+   * to be given somewhere to go before it has been reduced.
+   */
+  function boxOf(one: Program | null): { width: number; height: number } {
+    const run = one?.run ?? null;
+    if (run === null) return { width: DEFAULT_WIDTH, height: DEFAULT_WIDTH / 2 };
     return { width: run.width, height: run.height };
   }
 
   /**
-   * The program's run, built the first time anything needs it.
+   * The program's run, built when it arrives and again whenever its source has
+   * moved on from what is loaded.
    *
-   * Nothing is reduced when a program is added, only when its drawing is wanted.
-   * A workspace of twenty programs opens as fast as one.
+   * A program on the plane showing nothing is a program nobody can tell apart
+   * from a broken one, so this runs on `add` rather than waiting to be asked.
    */
   async function ensureRun(id: string): Promise<void> {
     const card = cards.get(id);
@@ -367,7 +441,11 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     }
     paintEntry(id);
     paintProgram(id);
-    if (!touched) fit();
+    // A program only knows how much room it needs once it has run, and a shelf
+    // is packed from those sizes. Until the reader has moved something, the
+    // plane arranges itself around what has arrived; after that it never moves
+    // under them again.
+    if (!touched) organise();
   }
 
   // ------------------------------------------------------------------ drawing
@@ -397,13 +475,16 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       return;
     }
     const wanted = `${one.view}:${one.cursor}:${card.moved}`;
-    if (card.drawn === wanted) return;
-    draw(
-      card.node,
+    if (card.drawn === wanted) {
+      spent.reused.count += 1;
+      return;
+    }
+    const markup = charge(spent.built, () =>
       one.view === "blocks"
         ? blockAt(run, one.cursor, law)
         : drawingOf(run, one.cursor, law, `${id}-`, undefined, "none", card.nudges),
     );
+    charge(spent.painted, () => draw(card.node, markup));
     card.drawn = wanted;
     card.shown = one.cursor;
   }
@@ -739,17 +820,23 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     const card = find(held.id);
     const run = card.program.run;
     if (run === null) return;
-    const frame = run.frames[held.step];
+    const view = viewOf(held.id, held.rect);
+    if (view === null) return;
+    const frame = run.frames[view.step];
     if (frame === undefined) return;
-    const stage = frame.stage ?? { width: 800, height: 440 };
-    const from = inDrawing(stage, held.stage, held.from.x, held.from.y);
-    const to = inDrawing(stage, held.stage, clientX, clientY);
+    const stage = view.shown.stage ?? { width: 800, height: 440 };
+    const from = inDrawing(stage, held.rect, held.from.x, held.from.y);
+    const to = inDrawing(stage, held.rect, clientX, clientY);
     if (from === null || to === null) return;
     // Out of stage units and into the frame's own, which is what a node's
     // position is in.
-    const scale = Math.max(1e-6, frame.viewport.scale);
+    const scale = Math.max(1e-6, view.shown.viewport.scale);
     if (card.sheet === null) {
-      const sheet = meshOf(frame, held.key, card.nudges, held.deform);
+      // The sheet holds the shape that is ON SCREEN, not the one the step will
+      // settle into: its springs rest at the drawn offsets and its nudges are
+      // measured from the drawn positions, so a node grabbed part way through a
+      // step does not jump the rest of the way the moment it is touched.
+      const sheet = meshOf(frame, held.key, card.nudges, held.deform, drawnPositions(view));
       const laid = sheet.rest.get(held.key);
       if (laid === undefined) return;
       // Where the grabbed node was when the hand closed on it. Read before the
@@ -767,7 +854,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
 
   // ---------------------------------------------------------------- editing
 
-  let editor: HTMLInputElement | null = null;
+  let editor: HTMLElement | null = null;
 
   function closeEditor(): void {
     const open = editor;
@@ -778,22 +865,111 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     open?.remove();
   }
 
-  /** An input over the node that was pointed at, holding what it says now. */
-  function openEditor(id: string, node: { text: string; cell?: string }, x: number, y: number): void {
+  /**
+   * What the drawing will call this text, asked of the ENGINE that will parse it.
+   *
+   * Not a pattern kept here. `roleOf` reads the engine's own reader classes and
+   * this page has none to read -- `readerTokens` answers nothing without a
+   * kernel checkout on disk -- so a `42` typed into a node came out the grey of
+   * a plain symbol while the `3` beside it was drawn blue. Parsing the token is
+   * the same question the commit is about to ask, and `atomRole` is the same
+   * answer the drawing uses, so what is being typed looks like what it will
+   * become.
+   *
+   * A name this program writes equations for is a function, which `graph.ts`
+   * decides the same way for the same reason.
+   */
+  function typedRole(
+    engine: MeTTa | null,
+    said: string,
+    functions: ReadonlySet<string>,
+  ): NodeRole | null {
+    if (engine === null || said === "") return null;
+    let atom: Atom | undefined;
+    try {
+      atom = parseProgramTops(engine, said)[0]?.atom;
+    } catch {
+      // Half-typed. The last role it had stands until it parses again.
+      return null;
+    }
+    if (atom === undefined) return null;
+    const role = atomRole(atom);
+    return role === "symbol" && functions.has(text(atom)) ? "function" : role;
+  }
+
+  /**
+   * The editor IS the node.
+   *
+   * Not a bar floating over the drawing. A node of the same outline, colour and
+   * size, in the node's own place, with the caret inside it. The outline comes
+   * from `sampleShape`, the same function the drawing samples, so what is typed
+   * into is what was pointed at -- and because the outline is resampled on every
+   * keystroke, a `+` typed over a number turns from a pill into a diamond while
+   * the reader watches, which is what a role IS.
+   */
+  function openEditor(id: string, view: Drawn, node: TraceNode): void {
     closeEditor();
-    const input = element("input", { class: "ws-node-editor", value: node.text });
-    input.style.left = `${x}px`;
-    input.style.top = `${y}px`;
-    canvas.append(input);
-    editor = input;
+    const at = drawnAt(node, view);
+    const where = at === null ? null : onScreen(view, at);
+    if (where === null) return;
+    const functions = functionNames(view.run.semantic);
+    let asking: MeTTa | null = null;
+    let role: NodeRole = (node.role as NodeRole | undefined) ?? "symbol";
+    // Client coordinates into the canvas's own: the editor is a child of the
+    // canvas, which begins after the program list, so a page position put it a
+    // sidebar's width to the right of the node it belongs to.
+    const room = canvas.getBoundingClientRect();
+    const scale = where.scale * (node.scale ?? 1);
+    const outline = svg("polygon", { "stroke-width": "1.6" });
+    const sheet = svg("svg", { class: "ws-node-shape", preserveAspectRatio: "none" }, [outline]);
+    const input = element("input", {
+      class: "ws-node-input",
+      value: node.text,
+      spellcheck: "false",
+    });
+    const box = element("div", { class: "ws-node-editor" }, [sheet, input]);
+    box.style.left = `${where.x - room.left}px`;
+    box.style.top = `${where.y - room.top}px`;
+
+    /** Draw the editor as the node its text would be drawn as, right now. */
+    const dress = (): void => {
+      const said = input.value;
+      role = typedRole(asking, said, functions) ?? role;
+      const style = ROLE_STYLES[role];
+      // `layout.nodeWidth` measures the SHORTENED label, because a drawn node
+      // is not allowed to grow without bound. An editor is: it is holding the
+      // whole text, and it has to be wide enough to show what is being typed.
+      const width = Math.max(MIN_W, textUnits(said) * CHAR_W + PAD_X);
+      box.style.width = `${width * scale}px`;
+      box.style.height = `${NODE_H * scale}px`;
+      sheet.setAttribute("viewBox", `${-width / 2} ${-NODE_H / 2} ${width} ${NODE_H}`);
+      outline.setAttribute("points", pointsAttr(sampleShape(role, width, SHAPE_POINTS)));
+      outline.setAttribute("fill", style.fill);
+      outline.setAttribute("stroke", style.border);
+      outline.setAttribute("stroke-opacity", String(style.borderOpacity));
+      input.style.color = style.text;
+      input.style.fontSize = `${12 * scale}px`;
+    };
+    dress();
+    canvas.append(box);
+    editor = box;
     input.focus();
     input.select();
+    // As it is typed, not after it is committed.
+    input.addEventListener("input", dress);
+    // And once the engine is at hand, which it already is by the time anyone
+    // has a drawing to point at.
+    void bench.engine().then((one) => {
+      if (editor !== box) return;
+      asking = one;
+      dress();
+    });
     input.addEventListener("keydown", (event) => {
       if (event.key === "Escape") closeEditor();
       if (event.key === "Enter") {
         // Read before closing: the input is gone by the time the commit runs.
         const said = input.value;
-        void commit(id, node as never, said);
+        void commit(id, node, said);
       }
     });
     input.addEventListener("blur", () => closeEditor());
@@ -942,10 +1118,16 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     paintWorld();
   }
 
+  /** How wide a row of programs is, for a plane holding this many. */
+  function rowRoom(count: number): number {
+    const rect = canvas.getBoundingClientRect();
+    const aspect = rect.height > 0 ? rect.width / rect.height : 16 / 9;
+    return rowWidth(count, boxOf(null), aspect);
+  }
+
   function organise(): void {
     const boxes: Boxed[] = workspace.programs.map((one) => ({ id: one.id, ...boxOf(one) }));
-    const rect = canvas.getBoundingClientRect();
-    const room = Math.max(rect.width / workspace.scale, 1200);
+    const room = rowRoom(boxes.length);
     for (const placed of organised(boxes, room)) {
       const one = workspace.programs.find((each) => each.id === placed.id);
       if (one !== undefined) one.at = { x: placed.x, y: placed.y };
@@ -982,10 +1164,10 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   let holding: {
     id: string;
     key: string;
-    node: Parameters<typeof edited>[3];
+    node: TraceNode;
     from: { x: number; y: number };
-    stage: DOMRect;
-    step: number;
+    /** The box the drawing is shown in, which is what a page point is measured against. */
+    rect: DOMRect;
     moved: boolean;
     /** Where the grabbed node sat when the press began, in the frame's units. */
     start: { x: number; y: number } | null;
@@ -1002,6 +1184,31 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   const PICKED_UP = 4;
   /** How near a node a press has to be to be a press ON it, in frame units. */
   const ON_A_NODE = 26;
+
+  /**
+   * What a pointer over this program is pointing at.
+   *
+   * Built fresh each time rather than kept on the gesture: while a program
+   * plays, the drawing under the hand changes every frame, and a conversion
+   * held from the press aims at a camera that has since moved.
+   */
+  /** Where each node of a drawing sits right now, by key. */
+  function drawnPositions(view: Drawn): Map<string, { x: number; y: number }> {
+    return new Map(view.shown.nodes.map((one) => [one.key, { x: one.x, y: one.y }] as const));
+  }
+
+  function viewOf(id: string, rect: DOMRect): Drawn | null {
+    const card = find(id);
+    const one = card.program;
+    if (one.run === null) return null;
+    return {
+      run: one.run,
+      step: drawingStep(one.run, one.cursor),
+      shown: frameAt(one.run, one.cursor, law),
+      rect,
+      nudges: card.nudges,
+    };
+  }
 
   /**
    * Keep the pointer aimed at the canvas for the rest of the gesture.
@@ -1037,35 +1244,35 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       // A settled drawing is pointed at rather than dragged: the node under
       // the cursor is what the reader means, and it is found by geometry so
       // nothing has to be written into the drawing to make it clickable.
-      if (editable(one) && one.run !== null) {
-        const node = nodeAt(
-          one.run,
-          drawingStep(one.run, one.cursor),
-          holder.getBoundingClientRect(),
-          event.clientX,
-          event.clientY,
-        );
+      const view = editable(one) ? viewOf(id, holder.getBoundingClientRect()) : null;
+      if (view !== null) {
         // A press ON a node pulls that node; a press anywhere else over a form
         // carries the whole form. Only a press over NEITHER falls through to
         // the program itself, which is what a reader means by moving a graph
         // rather than moving everything drawn beside it.
-        const step = drawingStep(one.run, one.cursor);
-        const rect = holder.getBoundingClientRect();
+        //
         // `nodeAt` wants the point INSIDE the node's own box, which is what
         // pointing at one to edit it means. Aiming to pull one is looser: a
         // node group carries its label below the shape, so the middle of what a
         // reader sees is not always inside the shape itself.
         const on =
-          node ?? formAt(one.run, step, rect, event.clientX, event.clientY, ON_A_NODE);
-        const over = on ?? formAt(one.run, step, rect, event.clientX, event.clientY);
+          nodeAt(view, event.clientX, event.clientY) ??
+          formAt(view, event.clientX, event.clientY, ON_A_NODE);
+        const over = on ?? formAt(view, event.clientX, event.clientY);
         if (over !== null) {
+          // A hand on a node stops the film. The drawing has to hold still to
+          // be pulled about, and letting go and pressing play carries on from
+          // where it was: that is what makes editing mid-run mean anything.
+          if (one.playing) {
+            one.playing = false;
+            paintEntry(id);
+          }
           holding = {
             id,
             key: over.key,
             node: over,
             from: { x: event.clientX, y: event.clientY },
-            stage: rect,
-            step,
+            rect: view.rect,
             moved: false,
             start: null,
             deform: on !== null,
@@ -1118,7 +1325,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       // A press that went nowhere is a reader pointing at a node, not moving
       // one, so it opens the editor.
       if (!holding.moved && holding.deform) {
-        openEditor(holding.id, holding.node, holding.from.x, holding.from.y);
+        const view = viewOf(holding.id, holding.rect);
+        if (view !== null) openEditor(holding.id, view, holding.node);
       }
       // The sheet is left in place either way. It keeps stepping until it has
       // settled around where the node was put, and the loop drops it then.
@@ -1184,6 +1392,10 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   }
 
   function tick(now: number): void {
+    charge(spent.stepped, () => turn(now));
+  }
+
+  function turn(now: number): boolean {
     const seconds = Math.min(0.25, (now - last) / 1000);
     const elapsed = now - last;
     last = now;
@@ -1229,10 +1441,18 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     }
     running = busy;
     if (busy) requestAnimationFrame(tick);
+    return busy;
   }
   paintWorld();
 
-  const api: App = { add, workspace };
+  const api: App = {
+    add,
+    workspace,
+    costs: spent,
+    clearCosts: () => clearCosts(spent),
+    step: (ms) => charge(spent.stepped, () => turn(last + Math.max(0, ms))),
+    moved: (id) => find(id).nudges,
+  };
   return api;
 }
 

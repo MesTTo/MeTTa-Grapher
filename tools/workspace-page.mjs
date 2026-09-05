@@ -255,11 +255,17 @@ body {
 }
 .ws-shelved .ws-unshelve { display: inline-flex; }
 
-.ws-node-editor {
-  position: absolute; transform: translate(-50%, -50%); z-index: 5;
-  background: var(--inset); color: var(--ink); border: 1px solid var(--accent);
-  border-radius: 4px; padding: 4px 8px; font: 13px var(--mono);
-  min-width: 7ch; text-align: center;
+/*
+ * The editor IS the node: the outline is the node's own polygon, drawn at the
+ * node's own size, with the caret inside it. Nothing is boxed round it, because
+ * a box round a node is a second thing on screen.
+ */
+.ws-node-editor { position: absolute; transform: translate(-50%, -50%); z-index: 5; }
+.ws-node-shape { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.ws-node-input {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  background: none; border: 0; padding: 0; outline: none;
+  font-family: var(--mono); text-align: center; caret-color: currentColor;
 }
 .ws-boot-failed { padding: 40px; color: var(--bad); font-size: 13px; }
 

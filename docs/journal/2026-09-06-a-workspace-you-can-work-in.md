@@ -1,0 +1,92 @@
+# A workspace you can work in
+Goal: a plane holding many programs at once, each of which can be played,
+pointed at and changed while it runs.
+Constraint: the graph lane's drawing is a string built per frame and handed to
+`innerHTML`; nothing about that may be given up to make the plane responsive,
+because the same string is what the GIF and the hosted player are written from.
+
+## 2026-09-06
+
+Reported: "when i drag a graph and then press play then it snaps back to
+normal smoothly", and "im playing a lot of the animations, dragging has stopped
+working properly, i can barely drag, i only move a tiny bit".
+
+Tried: timing the animation loop through `requestAnimationFrame` in a headless
+browser -> 1017 ms a frame, p50 = p90 = worst, with seven programs playing.
+Rejected as a measurement: a headless page with no compositor hands rAF out
+once a second whatever the page is doing, and a spin loop measured the same
+1 fps with the workspace idle. Nothing about the workspace was in that number.
+
+Decided: give the workspace a clock of its own. `App.step(ms)` runs one turn of
+the loop with the elapsed time supplied, and `App.costs` counts the three phases
+a turn can spend time in. Six hundred turns back to back, all twelve programs
+playing:
+
+    msPerTurn 3.87   built 0.197 ms each   painted 0.378 ms each   258 fps of headroom
+
+and with seven, 2.05 ms a turn. The cost is linear in the programs playing and
+the plane is nowhere near the frame budget. The reported slowness was not the
+workspace.
+
+Tried: dragging a node with the drawing paused, driven through `step` -> the
+node tracks the pointer exactly, 140 by 100 asked and 140 by 100 got, through
+every sample of the gesture. Dragging the card the same way keeps its position
+through release and through playback. Neither reproduced the report.
+
+Found: `editable` refused while a program was playing, so a press on a node of a
+running program fell through to dragging the whole card. That is the report:
+the hand was on a node and the thing that moved was everything.
+
+Decided: `editable` is now a run and step grain, nothing else. A press on a node
+stops the film, because a drawing has to hold still to be pulled about, and
+pressing play carries on from where it was.
+
+That needs the hit test to work on a drawing in flight, which it could not: it
+read `run.frames[step]`, the settled state the drawing is heading FOR, so it
+aimed at where each node will be when the step finishes. `Drawn` now carries
+both -- `shown`, the interpolated frame actually on screen, and `run[step]`,
+which is the only thing that knows a node's path inside its term. Position from
+the first, identity from the second. `meshOf` takes the drawn positions too, or
+letting go of a node grabbed mid-step moved it by however far the step still had
+to travel.
+
+Reported: a dozen programs open in a column a dozen tall. `free` placed each new
+program below the lowest, and `organise` filled rows to
+`max(canvasWidth / scale, 1200)` -- 1200 units, which fits one drawing of the
+default width. Framing all twelve drew each at 0.125 of its size.
+
+Tried: choosing the columns in closed form. `n` boxes of `w` by `h` in `c`
+columns make a block `c*w` by `ceil(n/c)*h`, and dropping the ceiling gives
+`c = sqrt(A*n*h/w)`. Rejected: the ceiling is most of the answer at small
+counts. Five boxes at aspect 0.874 gives `c = 1.48`, rounds to one column, and
+one column of five misses the canvas's shape by 0.78 in log aspect where two
+columns of three miss by 0.42.
+
+Decided: try every `c` from one to `n` and keep the nearest in log aspect. `n`
+is a dozen and the loop is free. A property test over 300 random counts and
+aspects asserts no other column count is nearer. Twelve programs now open three
+across at 0.205 rather than 0.125.
+
+Found while fixing it: `organise` ran before the runs it packs had arrived.
+`add` starts an asynchronous `ensureRun` and returns, so a batch added at boot
+was packed from 720 by 360 placeholders. The plane now re-organises as each run
+lands, for as long as the reader has not moved anything -- the same condition
+`fit` already used.
+
+Reported: "why even show the bar at all? just let me type in this. and then as i
+type it naturally changes its shape". The editor was an `<input>` positioned at
+a PAGE coordinate inside a canvas that begins after the program list, so it
+opened about a sidebar's width to the right of the node it belonged to.
+
+Decided: the editor IS the node. `onScreen` is written as the exact inverse of
+the hit test -- same letterbox, same camera, other direction -- so what is typed
+into is what was pointed at, and the outline is `sampleShape`, the function the
+drawing itself samples. Every keystroke resamples it, so a `+` typed over a
+number turns from a pill into a diamond while the reader watches.
+
+Tried: `roleOf` for what the typed text is -> `42` came out the grey of a plain
+symbol beside a blue `3`. `roleOf` reads the engine's own reader classes and a
+browser has none to read: `readerTokens` answers nothing without a kernel
+checkout on disk. Decided: parse the token with the engine and ask `atomRole`,
+which is the same question the commit is about to ask and the same answer the
+drawing uses.

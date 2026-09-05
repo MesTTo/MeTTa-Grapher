@@ -54,19 +54,72 @@ const bench: Bench = {
   engine: ready,
 };
 
+/**
+ * What the plane opens with.
+ *
+ * A workspace with one program in it is a demonstration; a shelf of them is
+ * somewhere to work. Each of these shows a different thing the drawing does --
+ * a rule firing, a recursion, a run cut short, a fan and its collapse, a space
+ * written and then read, a call that refuses while its neighbours carry on --
+ * and every one is a program the test corpus already reduces, so the plane
+ * cannot open on something that does not run
+ * [source: test/fixtures/program-cases.json].
+ */
+const OPENING: readonly (readonly [string, string])[] = [
+  [
+    "a recursive call",
+    "(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n!(fact 3)",
+  ],
+  ["an equation firing", "(= (twice $x) (* 2 $x))\n!(twice 21)"],
+  ["arithmetic", "!(+ 2 (* 2 20))"],
+  [
+    "a stored fact, then asked about",
+    "(the-answer 42)\n!(match &self (the-answer $v) $v)",
+  ],
+  [
+    "a fan and its collapse",
+    "(= (colour red) warm)\n(= (colour blue) cool)\n" +
+      "!(collapse (superpose ((colour red) (colour blue))))",
+  ],
+  [
+    "one call writing for the next",
+    "(base 1)\n!(add-atom &self (learned 7))\n!(match &self (learned $v) $v)",
+  ],
+  [
+    "two spaces",
+    "!(bind! &store (new-space))\n!(add-atom &store (kv key 7))\n" +
+      "!(match &store (kv key $v) $v)",
+  ],
+  [
+    "three calls in a row",
+    "(the-answer 42)\n!(+ 1 2)\n!(+ 2 (* 2 20))\n!(match &self (the-answer $v) $v)",
+  ],
+  [
+    "a branch that dies",
+    "(= (choose) (superpose ((dead) live)))\n(= (dead) (empty))\n!(choose)",
+  ],
+  [
+    "a call that refuses, and the rest carries on",
+    "(the-answer 42)\n!(pick 5)\n!(+ 2 (* 2 20))",
+  ],
+  [
+    "a longer recursion",
+    "(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n!(fact 5)",
+  ],
+  [
+    "a program that sets its own bounds",
+    "(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n!(fact 3)\n" +
+      "!(add-atom &pg-directives (= (setting evaluation max-steps) 3))\n!(fact 2)",
+  ],
+];
+
 const root = document.getElementById("root");
 if (root === null) throw new Error("the workspace page has no #root to start in");
 
 try {
   const app = start(root, bench);
   (globalThis as { workspaceApp?: unknown }).workspaceApp = app;
-  // One program to open on, so the plane is not blank the first time. A
-  // recursive call is the smallest program that shows what the workspace is
-  // for: it fires an equation, it grows, and it collects one answer.
-  app.add(
-    "a recursive call",
-    "(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n!(fact 3)",
-  );
+  for (const [name, source] of OPENING) app.add(name, source);
 } catch (error) {
   root.append(
     element("div", { class: "ws-boot-failed" }, [
