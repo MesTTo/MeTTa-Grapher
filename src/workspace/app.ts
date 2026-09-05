@@ -16,6 +16,7 @@
  *   has nothing moving in it.
  */
 
+import type { MeTTa } from "metta-node";
 import type { ReductionFrame } from "../reduce-model.js";
 import { DEFAULT_GRAPHER_SETTINGS, type GrapherSettings } from "../settings.js";
 import { draw, element, only } from "./dom.js";
@@ -35,6 +36,7 @@ import {
 import { GAP, apart, organised, type Boxed } from "./pack.js";
 import { CANVAS_BG } from "../color.js";
 import { fileName, gifOf, pictureOf, save, videoOf } from "./export.js";
+import { edited, nodeAt } from "./edit.js";
 import { drawingOf, runOf } from "./run.js";
 import { CARD_LAW, centred, follows, leaning, wobble, type Wobble } from "./spring.js";
 
@@ -80,9 +82,15 @@ function gridding(): { grid: SVGSVGElement; gridPatterns: SVGPatternElement[] } 
   return { grid, gridPatterns: [fine, major] };
 }
 
-/** What turns a program's source into the states its reduction settles through. */
-export interface Reducer {
-  (source: string): Promise<readonly ReductionFrame[]>;
+/** What the workspace asks the engine for. */
+export interface Bench {
+  /** The states a program's reduction settles through. */
+  reduce(source: string): Promise<readonly ReductionFrame[]>;
+  /**
+   * The engine itself, which editing a node needs: an edit is expressed as
+   * source and has to be read back as an atom before it can replace one.
+   */
+  engine(): Promise<MeTTa>;
 }
 
 /** How far a workspace may be zoomed, either way. */
@@ -120,7 +128,7 @@ export interface App {
   refresh(): void;
 }
 
-export function start(root: HTMLElement, reduce: Reducer, settings?: GrapherSettings): App {
+export function start(root: HTMLElement, bench: Bench, settings?: GrapherSettings): App {
   const law = settings ?? DEFAULT_GRAPHER_SETTINGS;
   const workspace: Workspace = { programs: [], pan: { x: 0, y: 0 }, scale: 1, selected: null };
   const cards = new Map<string, Card>();
@@ -250,7 +258,7 @@ export function start(root: HTMLElement, reduce: Reducer, settings?: GrapherSett
     one.error = null;
     paintEntry(id);
     try {
-      const semantic = await reduce(one.source);
+      const semantic = await bench.reduce(one.source);
       one.run = runOf(semantic, law);
       one.stale = false;
       one.cursor = Math.min(one.cursor, one.run.count - 1);
@@ -534,6 +542,78 @@ export function start(root: HTMLElement, reduce: Reducer, settings?: GrapherSett
     paintProgram(id);
   }
 
+  // ---------------------------------------------------------------- editing
+
+  let editor: HTMLInputElement | null = null;
+
+  function closeEditor(): void {
+    const open = editor;
+    // Cleared FIRST: removing the input blurs it, and the blur handler comes
+    // back here. Without this the second pass would try to remove a node that
+    // is no longer anyone's child, and the commit it interrupted never runs.
+    editor = null;
+    open?.remove();
+  }
+
+  /** An input over the node that was pointed at, holding what it says now. */
+  function openEditor(id: string, node: { text: string; cell?: string }, x: number, y: number): void {
+    closeEditor();
+    const input = element("input", { class: "ws-node-editor", value: node.text });
+    input.style.left = `${x}px`;
+    input.style.top = `${y}px`;
+    canvas.append(input);
+    editor = input;
+    input.focus();
+    input.select();
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeEditor();
+      if (event.key === "Enter") {
+        // Read before closing: the input is gone by the time the commit runs.
+        const said = input.value;
+        void commit(id, node as never, said);
+      }
+    });
+    input.addEventListener("blur", () => closeEditor());
+  }
+
+  /**
+   * What a changed node does to the run.
+   *
+   * At the opening state the frontier IS the program, so the edit rewrites the
+   * source and it runs again from the start. At any later settled state the
+   * reduction had already reached something, and everything up to there
+   * happened: those states are kept and the edited one is reduced onward, which
+   * is what "carry on from here" means.
+   */
+  async function commit(id: string, node: Parameters<typeof edited>[3], said: string): Promise<void> {
+    const card = find(id);
+    const one = card.program;
+    closeEditor();
+    if (one.run === null) return;
+    const step = drawingStep(one.run, one.cursor);
+    try {
+      const engine = await bench.engine();
+      const change = edited(engine, one, step, node, said);
+      const semantic = await bench.reduce(change.source);
+      if (change.whole) {
+        one.source = change.source;
+        one.run = runOf(semantic, law);
+        one.cursor = 0;
+      } else {
+        const kept = one.run.semantic.slice(0, change.keep);
+        one.run = runOf([...kept, ...semantic], law);
+        one.cursor = stepDrawing(one.run, change.keep);
+      }
+      one.error = null;
+      card.shown = -1;
+    } catch (error) {
+      one.error = (error as Error).message;
+      notice(`${one.name}: ${one.error}`, "error");
+    }
+    paintEntry(id);
+    paintProgram(id);
+  }
+
   // ----------------------------------------------------------------- saving
 
   /**
@@ -647,6 +727,22 @@ export function start(root: HTMLElement, reduce: Reducer, settings?: GrapherSett
       const id = holder.dataset["id"] as string;
       select(id);
       const one = find(id).program;
+      // A settled drawing is pointed at rather than dragged: the node under
+      // the cursor is what the reader means, and it is found by geometry so
+      // nothing has to be written into the drawing to make it clickable.
+      if (editable(one) && one.run !== null) {
+        const node = nodeAt(
+          one.run,
+          drawingStep(one.run, one.cursor),
+          holder.getBoundingClientRect(),
+          event.clientX,
+          event.clientY,
+        );
+        if (node !== null) {
+          openEditor(id, node, event.clientX, event.clientY);
+          return;
+        }
+      }
       dragging = {
         id,
         dx: one.at.x - event.clientX / workspace.scale,

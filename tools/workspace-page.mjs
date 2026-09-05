@@ -130,6 +130,12 @@ button.ws-on { background: #2d3a57; border-color: var(--live); color: #cfe0ff; }
 .ws-graph.ws-live, .ws-graph.ws-live svg * { pointer-events: none; }
 .ws-graph.ws-editable { cursor: crosshair; }
 .ws-placeholder { padding: 30px 24px; color: var(--dim); font: 13px ui-monospace, monospace; }
+.ws-node-editor {
+  position: absolute; transform: translate(-50%, -50%); z-index: 5;
+  background: #12161c; color: var(--ink); border: 1px solid var(--live);
+  border-radius: 6px; padding: 4px 8px; font: 13px ui-monospace, monospace;
+  min-width: 7ch; text-align: center;
+}
 .ws-tools { position: absolute; right: 14px; bottom: 14px; display: flex; gap: 8px; }
 .ws-notices { position: absolute; left: 14px; bottom: 14px; display: grid; gap: 8px; max-width: 46ch; }
 .ws-notice {
