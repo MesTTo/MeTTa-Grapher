@@ -4,6 +4,125 @@ One entry per defect met in passing, whether or not it was fixed here. Newest
 first. A fixed entry keeps its diagnosis, because the diagnosis is the part that
 is expensive to redo and the part a port has to carry across.
 
+## What metta-node cannot do that pymetta can, found while porting
+
+Status: open, 2026-09-05. Found by tracing all 241 example programs under both.
+219 trace identically; these are the 22 that do not, by cause.
+
+**A partially applied function cannot cross the wire.** Seven programs, and it
+throws rather than degrading, so the whole trace is lost.
+
+    !(* 2)     pymetta -> (partial * (2))
+               metta-node -> EngineError: metta_node_encode/2: Unknown error
+               term: metta_node_untaggable(partial(*,[2]))
+    !(* 2 3)   both -> 6
+
+Two token shapes have no wire tag: `partial(F, Args)` from a partial
+application, and an open list `[42,10|_8538]`. `04-specialize.metta` and
+`04-partialdef.metta` are both in this set, and `04-specialize` is the program
+the anchoring work was measured on, so the port cannot use it as a fixture until
+this is answered.
+
+**The wasm build has no concurrency and no deadlines.** Six programs.
+`(hyperpose ...)` and `(timeout N Expr)` are refused with `CapabilityError: this
+build does not have the concurrency capability` / `the deadlines capability`,
+and `lib_thread` will not load. Not a bug: swipl-wasm is single-threaded.
+Anything the drawing says about parallel branches has to come from somewhere
+else, or those programs draw as refusals.
+
+**No Python host.** Five programs in `ch11-python-as-a-notation` call into
+Python objects. A TypeScript host cannot answer them, and nothing in the port
+changes that.
+
+**Three are nondeterministic** by nature: `01-measure`, `02-math_exp_random`,
+`07-datetime`. A differential over them needs a fixed clock and seed, not a
+fix.
+
+**No `registerProlog`.** pymetta's `Space.register_prolog(path=, names=)` is how
+`analysis.prepare` installs pettagrapher's own `analysis.pl` and gets
+`pettagrapher_reader_tokens` as a MeTTa operation. metta-node has no equivalent
+method. The MeTTa-level `import_prolog_functions_from_file` is reachable from
+both, so the route exists; it is the method that is missing.
+
+**The engine's filesystem is virtual.** Under swipl-wasm the checkout is mounted
+at `/metta`, and a host path is not visible to the engine at all: importing
+`/home/user/Dev/pettagrapher/pettagrapher/analysis.pl` did nothing and reported
+no error. `m.engine.mount(hostDir, virtualDir, keep)` is the way in, and
+`loadFile` already uses it to mount a file's own directory at the same absolute
+path. The port has to mount its own `.pl` and `.metta` before importing them.
+
+**`Space.eval` and `MeTTa.eval` return different shapes.** `m.eval(term)` yields
+atoms; `space.eval(term)` yields rows keyed by variable, so `[...space.eval(x)]`
+gives `{answers: ...}` objects rather than atoms. Not a gap, a difference that
+reads as one until it is written down.
+
+## The two host bindings spell the boolean differently
+
+Status: settled in the port, 2026-09-05.
+
+The engine answers `!(== 1 1)` with a GROUNDED host value, and each binding
+prints its own language's spelling: pymetta gives `True`, metta-node gives
+`true`. On a text comparison of traces that alone separates 52 of 241 corpus
+programs, every one of which has an identical event count and identical
+structure.
+
+MeTTa's own spelling is `True`: 335 uses against 78 in the example corpus, and
+38 against 13 in the engine's own library. So a drawing that reads `true` is
+showing JavaScript, not MeTTa. The port's engine adapter renders grounded
+booleans as `True` and `False` rather than passing `String(atom)` through.
+
+## metta-node cannot answer the effect-plan question
+
+Status: open, 2026-09-05. Blocks `reduction.ts`, not the layers under it.
+
+`reduction._spawns` asks `space.effect_plan(query)` whether a call reaches
+`thread_spawn` or `thread_await`, and picks the isolation strategy on the
+answer. The engine predicate is `metta_host_goal_effect_plan/4` in
+`engine/metta/effects.pl`, and the Python extension reaches it through its own
+bridge predicate `metta_py_world_effect_plan`. metta-node's bridge has
+`metta_node_declare_effect` and nothing that reaches the plan.
+
+It is not reachable at the MeTTa level either: `!(effect-plan (thread_spawn
+(+ 1 2)))` comes back as `(effect-plan (thread_spawn 3))`, unevaluated, so it is
+not a symbol the engine knows. `m.effectOf(name)` answers per operation, not per
+target, and answers `unknown` for both thread words while `+` answers
+`pureStructural`.
+
+A bridge predicate in `extensions/node/extension.pl` mirroring the Python one
+would be the direct fix, but the standing rule is to build only in pettagrapher
+and never edit PyPeTTa1, so it has to be answered from this side. Walking the
+query for the two words would lose the nested compiled calls the engine's own
+plan follows, and would be a silent fidelity loss in exactly the concurrency
+programs the check exists for; whatever is done instead has to say plainly what
+it does not know.
+
+## metta-node installed as a file: dependency looks for the engine in the wrong tree
+
+Status: worked around, 2026-09-05.
+
+`npm install file:../PyPeTTa1/PeTTa/extensions/node` symlinks the package, which
+never runs its `prepack`, so `tools/bundle-runtime.mjs` never copies `engine/`
+and `lib/` into `_runtime/`. Booting then falls back to searching for a checkout
+and resolves against the CONSUMER's root:
+
+    SourceNotFoundError: /home/user/Dev/pettagrapher is not a MeTTa Kernel
+    checkout: /home/user/Dev/pettagrapher/engine/metta.pl is not there.
+
+`metta({ root: "/home/user/Dev/PyPeTTa1/PeTTa" })` boots. The engine root has to
+be resolved explicitly rather than left to the package, and the fallback search
+should arguably start from the package's own real path rather than the
+consumer's.
+
+## This Node is not built with TypeScript support
+
+Status: settled, 2026-09-05.
+
+`node file.ts` fails with a parse error and `node --experimental-strip-types`
+fails with `ERR_NO_TYPESCRIPT` on Node v22.22.1 here, so this build has no
+Amaro. Tests compile through `tsc` first and run as `node --test build/test/*.
+test.js`, which is what metta-node's own `test` script does; its `test:source`
+script, which runs `.ts` directly, cannot work in this environment.
+
 ## A private helper silently shadowed another one 1,900 lines away
 
 Status: fixed, 2026-09-05.

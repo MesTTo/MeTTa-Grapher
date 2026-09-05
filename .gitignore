@@ -12,3 +12,7 @@ ai-tmp/
 .playwright-mcp/
 # Checkouts read as prior art, not vendored.
 repos/
+
+# TypeScript port
+node_modules/
+build/

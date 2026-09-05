@@ -1,0 +1,31 @@
+{
+  "name": "pettagrapher",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Draw what a MeTTa program did: reduction traces as animated graphs and nested blocks, in the browser and on the command line",
+  "license": "MIT",
+  "author": "MesTTo",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "exports": {
+    ".": {
+      "types": "./build/src/index.d.ts",
+      "default": "./build/src/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build --silent && node --test \"build/test/*.test.js\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "metta-node": "file:../PyPeTTa1/PeTTa/extensions/node"
+  },
+  "devDependencies": {
+    "@types/node": "^26.3.0",
+    "fast-check": "^4.9.0",
+    "typescript": "^6.0.3"
+  }
+}

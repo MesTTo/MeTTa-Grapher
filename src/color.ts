@@ -1,0 +1,389 @@
+/**
+ * Purpose: say what each atom IS, give every role its drawing, and blend two
+ *   colours perceptually.
+ * Assumes: what a bare token is comes from the ENGINE's own reader classes,
+ *   taught here by `learnTokens`, rather than from a pattern kept in this file.
+ * Guarantees: one role-style table supplies fill, text, border, opacity and
+ *   shape to every renderer, so a node cannot be drawn two ways.
+ * Decides: the palette, and which names are drawn as operators, control,
+ *   parallel, join and async.
+ */
+
+import { Expression, Grounded, Var, type Atom } from "metta-node";
+import { text as atomText } from "./engine.js";
+import type { GraphNode } from "./model.js";
+
+/** What a node is, for drawing. */
+export type NodeRole =
+  | "variable"
+  | "number"
+  | "string"
+  | "boolean"
+  | "operator"
+  | "control"
+  | "parallel"
+  | "join"
+  | "async"
+  | "spaceref"
+  | "at"
+  | "paren"
+  | "function"
+  | "symbol";
+
+/** Which of the two lanes a token is being drawn in. */
+export type TokenSurface = "graph" | "blocks";
+
+export const DARK = "#0d1117";
+export const CANVAS_BG = "#1b1d23";
+export const RUNNING_BG = "#141a2e";
+export const ANSWER_COLOR = "#f85149";
+/** The answer belt's well, drawn behind the answers a program has produced. */
+export const TRAY_BORDER = "#3d444d";
+
+/** An operator's name, and the glyph it is drawn as. */
+export const GLYPHS: ReadonlyMap<string, string> = new Map([
+  ["*", "×"],
+  ["-", "−"],
+  ["/", "÷"],
+  ["%", "mod"],
+  [">=", "≥"],
+  ["<=", "≤"],
+  ["!=", "≠"],
+  ["->", "→"],
+  ["=", "≡"],
+  ["and", "∧"],
+  ["or", "∨"],
+  ["not", "¬"],
+  ["xor", "⊕"],
+  ["superpose", "∪"],
+  ["hyperpose", "∥"],
+]);
+
+const OPERATORS: ReadonlySet<string> = new Set([
+  "=", ":", "->", "==", "!=", "!", "+", "-", "*", "/", "%", "<", ">", ">=",
+  "<=", "and", "or", "not", "xor",
+]);
+
+const CONTROL: ReadonlySet<string> = new Set([
+  "if", "case", "cond", "match", "switch", "unify", "let", "let*", "empty",
+  "quote", "sealed", "once", "cut", "prog1", "progn", "transaction",
+  "atomically", "with-lock", "with_mutex", "timeout",
+]);
+
+const PARALLEL: ReadonlySet<string> = new Set([
+  "hyperpose", "par-map", "par-filter", "par-forall", "par-any", "race",
+]);
+
+const JOIN: ReadonlySet<string> = new Set(["collapse"]);
+
+const ASYNC: ReadonlySet<string> = new Set([
+  "spawn", "after", "await", "cancel", "settled?", "channel", "send", "recv",
+  "pool", "submit",
+]);
+
+const BOOLEANS: ReadonlySet<string> = new Set(["True", "False"]);
+
+/**
+ * What the engine's own READER calls a literal, filled by `learnTokens` and
+ * empty until something teaches it.
+ *
+ * pettagrapher kept its own number pattern and it was wrong in both directions:
+ * it read `1.0e-9` and `1.0e-12` as symbols where the engine reads numbers, and
+ * `42.` as a number where the engine reads a symbol, over 13 of the corpus's
+ * 8,624 distinct tokens [measured 2026-09-03]. The engine's rows also carry
+ * whatever a program taught the reader with `register-token!`.
+ */
+let engineTokens: readonly (readonly [RegExp, NodeRole])[] = [];
+
+/**
+ * What each reader constructor is drawn as. A class there is no colour for
+ * falls through to the ordinary head lookup, because a literal a program
+ * invented is not a number and not a string.
+ */
+const TOKEN_ROLES: ReadonlyMap<string, NodeRole> = new Map([
+  ["number", "number"],
+  ["string", "string"],
+] as const);
+
+/**
+ * What the ENGINE calls each head it knows, filled by `learnHeads` and empty
+ * until something teaches it.
+ *
+ * The sets above are a VISUAL taxonomy finer than the engine's -- `collapse` is
+ * a join and `hyperpose` is parallel where the engine says only that both are
+ * special forms -- so they are consulted first and this catches what they do
+ * not name. Without it 41 of the engine's 59 special forms were drawn as plain
+ * symbols, `superpose` and `eval` and `catch` among them [measured 2026-09-03].
+ */
+const engineRoles = new Map<string, NodeRole>();
+
+/**
+ * Take the engine's own reader classes for what a literal looks like.
+ *
+ * A class is a FULL-TOKEN pattern, so it is matched whole. One the host's
+ * regular expressions cannot compile is dropped rather than guessed at: the
+ * token then reads as the symbol it would have read as anyway.
+ */
+export function learnTokens(classes: Iterable<readonly [string, string]>): void {
+  const compiled: (readonly [RegExp, NodeRole])[] = [];
+  for (const [pattern, constructor] of classes) {
+    const role = TOKEN_ROLES.get(constructor);
+    if (role === undefined) continue;
+    try {
+      compiled.push([new RegExp(`^(?:${pattern})$`, "u"), role] as const);
+    } catch {
+      continue;
+    }
+  }
+  engineTokens = compiled;
+}
+
+/** Take the engine's own answer for what each head it knows is. */
+export function learnHeads(heads: Iterable<readonly [string, string]>): void {
+  engineRoles.clear();
+  for (const [name, role] of heads) {
+    if (Object.hasOwn(ROLE_STYLES, role)) engineRoles.set(name, role as NodeRole);
+  }
+}
+
+/** A node's fill and text colours. */
+export interface NodeColor {
+  readonly fill: string;
+  readonly text: string;
+}
+
+/** Every visual decision attached to one role. */
+export interface NodeStyle extends NodeColor {
+  readonly border: string;
+  readonly borderOpacity: number;
+  readonly shape: string;
+}
+
+function style(
+  fill: string,
+  text: string,
+  border: string,
+  borderOpacity: number,
+  shape: string,
+): NodeStyle {
+  return { fill, text, border, borderOpacity, shape };
+}
+
+export const ROLE_STYLES: Readonly<Record<NodeRole, NodeStyle>> = {
+  variable: style("#ffa657", "#ffa657", "#ffa657", 1, "ellipse"),
+  spaceref: style("#ffa657", DARK, "#ffa657", 0.3, "rounded"),
+  at: style("#d2a8ff", DARK, "#d2a8ff", 0.3, "rounded"),
+  number: style("#79c0ff", DARK, "#79c0ff", 0.3, "pill"),
+  string: style("#a5d6ff", DARK, "#a5d6ff", 0.3, "pill"),
+  boolean: style("#39c5cf", DARK, "#39c5cf", 0.3, "rounded-tight"),
+  operator: style("#ff7b72", DARK, "#ff7b72", 0.3, "diamond"),
+  control: style("#f2cc60", DARK, "#f2cc60", 0.3, "diamond"),
+  parallel: style("#39c5cf", DARK, "#39c5cf", 0.3, "hexagon"),
+  // `collapse` gathers what `hyperpose` fans out, so the two are drawn as the
+  // pair they are. A `bar` used to be its shape, which is a shape with no room
+  // for a label: `collapse` was drawn 8 units tall with its name at font-size 9
+  // spilling out of both ends.
+  join: style("#39c5cf", DARK, "#39c5cf", 0.3, "hexagon"),
+  async: style("#d2a8ff", DARK, "#d2a8ff", 0.3, "pill"),
+  paren: style("#7ee787", DARK, "#7ee787", 0.3, "hexagon"),
+  // A name the program writes equations for. It is a symbol in every other way
+  // and keeps a symbol's shape, so only the colour says that this one is a
+  // thing the program can DO rather than a thing it holds. Purple because the
+  // two purples already here, `at` and `async`, are both about reaching
+  // something rather than storing it.
+  function: style("#a371f7", DARK, "#a371f7", 0.3, "rounded"),
+  symbol: style("#454c5a", "#e6edf3", "#454c5a", 0.3, "rounded"),
+};
+
+export const PALETTE: Readonly<Record<NodeRole, NodeColor>> = Object.fromEntries(
+  Object.entries(ROLE_STYLES).map(([role, each]) => [
+    role,
+    { fill: each.fill, text: each.text },
+  ]),
+) as Record<NodeRole, NodeColor>;
+
+/** The palette foreground used when a role is drawn on a block. */
+export function semanticGlyphColor(role: NodeRole): string {
+  const each = ROLE_STYLES[role];
+  return role === "symbol" ? each.text : each.fill;
+}
+
+/** One role's text treatment, for a graph node or a block glyph. */
+export function semanticTokenTextColor(role: NodeRole, surface: TokenSurface): string {
+  if (surface === "graph") return ROLE_STYLES[role].text;
+  if (surface === "blocks") return semanticGlyphColor(role);
+  throw new RangeError(`unknown token surface ${surface}`);
+}
+
+/** One role's whole drawing, as a record a renderer can read. */
+export interface RoleRecord extends NodeStyle {
+  readonly glyphColor: string;
+}
+
+/** The role contract, for a renderer that is handed it rather than importing it. */
+export function roleStyleRecords(editorAliases = false): Record<string, RoleRecord> {
+  const styles: Record<string, RoleRecord> = {};
+  for (const [role, each] of Object.entries(ROLE_STYLES)) {
+    styles[role] = { ...each, glyphColor: semanticGlyphColor(role as NodeRole) };
+  }
+  if (editorAliases) {
+    styles["list"] = { ...(styles["paren"] as RoleRecord) };
+    styles["dot"] = {
+      fill: "#6e7681",
+      text: "#e6edf3",
+      border: "#6e7681",
+      borderOpacity: 0.3,
+      shape: "rounded",
+      glyphColor: (styles["symbol"] as RoleRecord).glyphColor,
+    };
+  }
+  return styles;
+}
+
+/** An operator's name replaced with the glyph it is drawn as. */
+export function displayGlyph(name: string): string {
+  return GLYPHS.get(name) ?? name;
+}
+
+/** Classify a source-rendered atom by its text. */
+export function roleOf(name: string): NodeRole {
+  if (name.startsWith("$")) return "variable";
+  if (name.startsWith("&")) return "spaceref";
+  if (name.startsWith("@")) return "at";
+  for (const [pattern, role] of engineTokens) {
+    if (pattern.test(name)) return role;
+  }
+  if (BOOLEANS.has(name)) return "boolean";
+  if (OPERATORS.has(name)) return "operator";
+  if (CONTROL.has(name)) return "control";
+  if (PARALLEL.has(name)) return "parallel";
+  if (JOIN.has(name)) return "join";
+  if (ASYNC.has(name)) return "async";
+  return engineRoles.get(name) ?? "symbol";
+}
+
+/** Classify an atom by the type the engine retained for it. */
+export function atomRole(atom: Atom): NodeRole {
+  if (atom instanceof Var) return "variable";
+  if (atom instanceof Expression) return "paren";
+  if (atom.kind === "space") return roleOf(atomText(atom));
+  if (atom instanceof Grounded) {
+    const value = atom.value;
+    if (typeof value === "boolean") return "boolean";
+    if (typeof value === "string") return "string";
+    if (typeof value === "number" || typeof value === "bigint") return "number";
+    return "symbol";
+  }
+  if (atom.kind === "symbol") {
+    const textual = roleOf(atomText(atom));
+    return textual === "number" || textual === "string" || textual === "boolean"
+      ? "symbol"
+      : textual;
+  }
+  return "symbol";
+}
+
+/**
+ * The roles that make an atom a VALUE rather than a name for something.
+ * `model.heads` decides the same question from the atom's own type.
+ */
+export const LITERAL_ROLES: ReadonlySet<NodeRole> = new Set<NodeRole>([
+  "number",
+  "string",
+  "boolean",
+]);
+
+/** The shape role of one graph node. */
+export function nodeRole(node: GraphNode): string {
+  if (node.kind !== "symbol") return node.kind;
+  const atom =
+    node.atom !== null && atomText(node.atom) === node.name ? node.atom : null;
+  return atom !== null ? atomRole(atom) : roleOf(node.name);
+}
+
+/** The fill and text colours for one graph node. */
+export function colorFor(node: GraphNode): NodeColor {
+  if (node.kind === "list") return PALETTE.paren;
+  if (node.kind === "dot") return { fill: "#6e7681", text: "#e6edf3" };
+  return PALETTE[nodeRole(node) as NodeRole];
+}
+
+function srgbToLinear(channel: number): number {
+  return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+}
+
+function linearToSrgb(channel: number): number {
+  return channel <= 0.0031308
+    ? 12.92 * channel
+    : 1.055 * channel ** (1 / 2.4) - 0.055;
+}
+
+function cubeRoot(value: number): number {
+  return Math.sign(value) * Math.abs(value) ** (1 / 3);
+}
+
+const HEX = /^#([0-9a-fA-F]{6})$/;
+
+function hexToOklab(value: string): [number, number, number] | null {
+  const match = HEX.exec(value);
+  if (match === null) return null;
+  const packed = Number.parseInt(match[1] as string, 16);
+  const red = srgbToLinear(((packed >> 16) & 255) / 255);
+  const green = srgbToLinear(((packed >> 8) & 255) / 255);
+  const blue = srgbToLinear((packed & 255) / 255);
+  const light = cubeRoot(0.4122214708 * red + 0.5363325363 * green + 0.0514459929 * blue);
+  const medium = cubeRoot(0.2119034982 * red + 0.6806995451 * green + 0.1073969566 * blue);
+  const short = cubeRoot(0.0883024619 * red + 0.2817188376 * green + 0.6299787005 * blue);
+  return [
+    0.2104542553 * light + 0.793617785 * medium - 0.0040720468 * short,
+    1.9779984951 * light - 2.428592205 * medium + 0.4505937099 * short,
+    0.0259040371 * light + 0.7827717662 * medium - 0.808675766 * short,
+  ];
+}
+
+function oklabToHex(color: readonly [number, number, number]): string {
+  const [lightness, aAxis, bAxis] = color;
+  const light = (lightness + 0.3963377774 * aAxis + 0.2158037573 * bAxis) ** 3;
+  const medium = (lightness - 0.1055613458 * aAxis - 0.0638541728 * bAxis) ** 3;
+  const short = (lightness - 0.0894841775 * aAxis - 1.291485548 * bAxis) ** 3;
+  const channels = [
+    linearToSrgb(4.0767416621 * light - 3.3077115913 * medium + 0.2309699292 * short),
+    linearToSrgb(-1.2684380046 * light + 2.6097574011 * medium - 0.3413193965 * short),
+    linearToSrgb(-0.0041960863 * light - 0.7034186147 * medium + 1.707614701 * short),
+  ];
+  return `#${channels
+    .map((value) =>
+      Math.max(0, Math.min(255, Math.floor(value * 255 + 0.5)))
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
+}
+
+/** Blend two six-digit hex colours at an amount, in OKLab. */
+export function lerpColor(first: string, second: string, amount: number): string {
+  if (!Number.isFinite(amount)) {
+    throw new RangeError("lerpColor amount must be a finite number");
+  }
+  const left = hexToOklab(first);
+  const right = hexToOklab(second);
+  if (left === null || right === null) {
+    throw new RangeError("lerpColor colours must use #rrggbb syntax");
+  }
+  return oklabToHex([
+    left[0] + (right[0] - left[0]) * amount,
+    left[1] + (right[1] - left[1]) * amount,
+    left[2] + (right[2] - left[2]) * amount,
+  ]);
+}
+
+/** A number on the green-yellow-red ramp. */
+export function heatColor(amount: number): string {
+  if (!Number.isFinite(amount)) {
+    throw new RangeError("heatColor amount must be a finite number");
+  }
+  const value = Math.max(0, Math.min(1, amount));
+  return value < 0.5
+    ? lerpColor("#3fb950", "#f2cc60", value * 2)
+    : lerpColor("#f2cc60", "#f85149", (value - 0.5) * 2);
+}
