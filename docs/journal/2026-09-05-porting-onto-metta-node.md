@@ -741,3 +741,20 @@ Decided: `src/python.ts`, not `field.ts`. `compareText` and `roundHalfEven` were
 in the packer because the packer needed them first, and ten modules now ask for
 one of these four. The alternative was `color.ts` importing the arrangement
 solver in order to quote a name in an error message.
+
+## 2026-09-05, one bindingGroups
+
+Decided: `regions.ts`, not `graph-frames.ts`. Three tracks ported the same
+function within a day of each other because all three builders need it, and the
+two recommendations that came back pointed at different lanes. Neither lane is
+right: `animation.ts` importing `graph-frames.ts` would pull the whole graph lane
+into the block lane, and the reverse is a cycle. `regions.ts` is below all three
+and already answers the neighbouring question -- which cells a frame shows -- so
+this one, which two cells a match moves between, belongs beside it.
+
+Kept the copy that guards. Two of the three name the cell at an index and refuse
+by name when a match points outside its own frame; the third indexed straight in
+and would have answered a group whose two ends are `undefined` and whose values
+were then routed nowhere. Removing the other two also made four imports dead in
+each of the three files, which is the sign that they were only ever there for the
+copy.

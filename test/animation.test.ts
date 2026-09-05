@@ -16,7 +16,6 @@ import fc from "fast-check";
 import type { MeTTa } from "metta-node";
 import {
   MAX_TOTAL_PIXELS,
-  bindingGroups,
   blockAnimation,
   blockStage,
   milliseconds,
@@ -26,6 +25,7 @@ import {
   transitionSamples,
   withinPixelBudget,
 } from "../src/animation.js";
+import { bindingGroups } from "../src/regions.js";
 import { CAMERA_RELEASE } from "../src/field.js";
 import { open } from "../src/engine.js";
 import { frame } from "../src/reduce-model.js";

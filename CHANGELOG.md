@@ -183,6 +183,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `bindingGroups` existed three times, in the graph lane, the block lane and the
+  payload, because all three builders need what each match bound and the two
+  cells it moves between. It has one home now, `regions.ts`, which already says
+  which cells a frame shows. The copy that survived is the one that refuses a
+  match pointing outside its own frame by name, rather than answering a group
+  whose two ends are undefined.
+
 - A visual directive's number was read with JavaScript's `Number` where the
   Python reads it with `float`. They disagree on five shapes: `Number` takes
   `0x10` as 16, `0b101` as 5, `0o17` as 15 and `""` as 0, all of which `float`

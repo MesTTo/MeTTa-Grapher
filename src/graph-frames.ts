@@ -32,12 +32,10 @@ import { CAMERA_RELEASE, MAX_ZOOM, STAGE_WIDTH, released } from "./field.js";
 import type { Frame, FrameEdge, Region, Viewport } from "./frames.js";
 import { traceFrame, type TraceFrame, type TraceNode } from "./graph.js";
 import type { ReductionFrame } from "./reduce-model.js";
-import { cellsOf } from "./regions.js";
+import { bindingGroups, cellsOf } from "./regions.js";
 import { cellOf, extentOf, firingSlots, frameScales, stage } from "./stage.js";
 import {
   geometryRecords,
-  substitutionRecords,
-  type BindingRecord,
   type RouteRecord,
   type SubstitutionMotion,
   type TrailHop,
@@ -507,60 +505,7 @@ export function stateValues(
   return perFrame;
 }
 
-/**
- * One match's bindings, and the two cells they move between.
- *
- * One group per match that bound something, naming the cell holding the call the
- * values came out of and the cell holding the equation instance they go into.
- * Both ends are named per match rather than once for the frame: `(coin)` matches
- * `(= (coin) Heads)` and `(= (coin) Tails)` at the same time, and a context
- * belongs to one of them.
- */
-export interface BindingGroup {
-  readonly from: string;
-  readonly into: string;
-  readonly bindings: readonly BindingRecord[];
-  /**
-   * What this rewrite leaves standing in the term it produces. Not geometry: it
-   * is the reason a binding two frames later is the SAME value carried on rather
-   * than a value that happens to be spelled the same.
-   */
-  readonly carried: readonly BindingRecord[];
-}
 
-/**
- * What each match on this frame bound, and the two cells it moves between.
- *
- * The instances are the last cells inside the focus, in `matches` order, which
- * is the order `framesInProgram` names them in.
- */
-export function bindingGroups(semantic: ReductionFrame): BindingGroup[] {
-  if (semantic.matches.length === 0) return [];
-  const cells = cellsOf(semantic);
-  const [offset, count] = semantic.focus ?? [0, cells.length];
-  const first = offset + count - semantic.matches.length;
-  // Named rather than indexed, so a match that points outside its own frame is a
-  // hard error rather than a group whose two ends are `undefined` and whose
-  // values are then routed nowhere.
-  const named = (at: number): string => {
-    const cell = cells[at];
-    if (cell === undefined) {
-      throw new RangeError(`a match names head ${at}, and this frame has ${cells.length}`);
-    }
-    return cell;
-  };
-  const groups: BindingGroup[] = [];
-  semantic.matches.forEach((match, position) => {
-    if (match.bindings.length === 0) return;
-    groups.push({
-      from: named(offset + match.call),
-      into: named(first + position),
-      bindings: substitutionRecords(match.bindings),
-      carried: substitutionRecords(match.carried),
-    });
-  });
-  return groups;
-}
 
 /**
  * Link a value the last rewrite CARRIED ON to the binding that takes it.

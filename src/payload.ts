@@ -30,7 +30,7 @@ import {
 } from "./field.js";
 import { compareText, roundHalfEven } from "./python.js";
 import type { Frame } from "./frames.js";
-import { cellsOf } from "./regions.js";
+import { bindingGroups } from "./regions.js";
 import type { Collected, ReductionFrame } from "./reduce-model.js";
 import {
   DEFAULT_GRAPHER_SETTINGS,
@@ -38,8 +38,6 @@ import {
   type GrapherSettings,
 } from "./settings.js";
 import {
-  substitutionRecords,
-  type BindingRecord,
   type RouteRecord,
   type TrailHop,
 } from "./substitution.js";
@@ -66,47 +64,6 @@ export function safeJson(value: unknown): string {
     .replaceAll("&", "\\u0026")
     .replaceAll("<", "\\u003c")
     .replaceAll(">", "\\u003e");
-}
-
-/**
- * What each match on this frame bound, and the two cells it moves between.
- *
- * One group per match that bound something, naming the cell holding the call the
- * values came out of and the cell holding the equation instance they go into.
- * Both ends are named per MATCH rather than once for the frame: `(coin)` matches
- * `(= (coin) Heads)` and `(= (coin) Tails)` at the same time, and a context
- * belongs to one of them.
- */
-export interface BindingGroup {
-  readonly from: string;
-  readonly into: string;
-  readonly bindings: readonly BindingRecord[];
-  /**
-   * What this rewrite leaves standing in the term it produces. Not geometry: it
-   * is the reason a binding two frames later is the SAME value carried on rather
-   * than a value that happens to be spelled the same.
-   */
-  readonly carried: readonly BindingRecord[];
-}
-
-export function bindingGroups(semantic: ReductionFrame): BindingGroup[] {
-  if (semantic.matches.length === 0) return [];
-  const cells = cellsOf(semantic);
-  const [offset, count] = semantic.focus ?? [0, cells.length];
-  // The instances are the last cells inside the focus, in `matches` order, which
-  // is the order `framesInProgram` names them in.
-  const first = offset + count - semantic.matches.length;
-  const groups: BindingGroup[] = [];
-  semantic.matches.forEach((match, position) => {
-    if (match.bindings.length === 0) return;
-    groups.push({
-      from: cells[offset + match.call] as string,
-      into: cells[first + position] as string,
-      bindings: substitutionRecords(match.bindings),
-      carried: substitutionRecords(match.carried),
-    });
-  });
-  return groups;
 }
 
 /**

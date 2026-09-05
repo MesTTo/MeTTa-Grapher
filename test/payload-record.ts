@@ -19,7 +19,6 @@ import { readFileSync } from "node:fs";
 import type { Atom, MeTTa } from "metta-node";
 import type { Frame } from "../src/frames.js";
 import {
-  bindingGroups,
   compacted,
   framesInProgram,
   laneCount,
@@ -28,6 +27,7 @@ import {
   safeJson,
   type PlayerPayload,
 } from "../src/payload.js";
+import { bindingGroups } from "../src/regions.js";
 import { frame, type FrameKind, type Match, type ReductionFrame } from "../src/reduce-model.js";
 import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
 

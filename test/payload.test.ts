@@ -15,7 +15,6 @@ import type { MeTTa } from "metta-node";
 import { open, text } from "../src/engine.js";
 import type { Frame } from "../src/frames.js";
 import {
-  bindingGroups,
   compacted,
   framesInProgram,
   laneCount,
@@ -25,6 +24,7 @@ import {
   safeJson,
   type TraceEvent,
 } from "../src/payload.js";
+import { bindingGroups } from "../src/regions.js";
 import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
 import { CASES, EXPECTED, payloadAnswer, semanticOf } from "./payload-record.js";
 

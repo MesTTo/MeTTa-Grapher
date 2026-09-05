@@ -22,6 +22,7 @@ import {
 } from "./field.js";
 import { compareText } from "./python.js";
 import type { ReductionFrame } from "./reduce-model.js";
+import { substitutionRecords, type BindingRecord } from "./substitution.js";
 
 /**
  * What every head on screen is called, one name per frontier head.
@@ -252,4 +253,59 @@ export function programRegions(frames: readonly ReductionFrame[]): ProgramRegion
   const keys = new Set<string>();
   for (const mapping of places) for (const region of mapping.values()) keys.add(region);
   return { regions: regionsOf(keys, parents), places, cells: named };
+}
+
+/**
+ * One match's bindings, and the two cells they move between.
+ *
+ * One group per match that bound something, naming the cell holding the call the
+ * values came out of and the cell holding the equation instance they go into.
+ * Both ends are named per match rather than once for the frame: `(coin)` matches
+ * `(= (coin) Heads)` and `(= (coin) Tails)` at the same time, and a context
+ * belongs to one of them.
+ */
+export interface BindingGroup {
+  readonly from: string;
+  readonly into: string;
+  readonly bindings: readonly BindingRecord[];
+  /**
+   * What this rewrite leaves standing in the term it produces. Not geometry: it
+   * is the reason a binding two frames later is the SAME value carried on rather
+   * than a value that happens to be spelled the same.
+   */
+  readonly carried: readonly BindingRecord[];
+}
+
+/**
+ * What each match on this frame bound, and the two cells it moves between.
+ *
+ * The instances are the last cells inside the focus, in `matches` order, which
+ * is the order `framesInProgram` names them in.
+ */
+export function bindingGroups(semantic: ReductionFrame): BindingGroup[] {
+  if (semantic.matches.length === 0) return [];
+  const cells = cellsOf(semantic);
+  const [offset, count] = semantic.focus ?? [0, cells.length];
+  const first = offset + count - semantic.matches.length;
+  // Named rather than indexed, so a match that points outside its own frame is a
+  // hard error rather than a group whose two ends are `undefined` and whose
+  // values are then routed nowhere.
+  const named = (at: number): string => {
+    const cell = cells[at];
+    if (cell === undefined) {
+      throw new RangeError(`a match names head ${at}, and this frame has ${cells.length}`);
+    }
+    return cell;
+  };
+  const groups: BindingGroup[] = [];
+  semantic.matches.forEach((match, position) => {
+    if (match.bindings.length === 0) return;
+    groups.push({
+      from: named(offset + match.call),
+      into: named(first + position),
+      bindings: substitutionRecords(match.bindings),
+      carried: substitutionRecords(match.carried),
+    });
+  });
+  return groups;
 }

@@ -81,15 +81,13 @@ import { codePoints } from "./layout.js";
 import { pythonRepr } from "./python.js";
 import type { ProgressCurve, SettleCurve } from "./motion.js";
 import type { ReductionFrame } from "./reduce-model.js";
-import { cellsOf, programRegions } from "./regions.js";
+import { bindingGroups, programRegions } from "./regions.js";
 import { DEFAULT_GRAPHER_SETTINGS } from "./settings.js";
 import {
   geometryRecords,
   interpolateSubstitutions,
   outgoingSubstitutionTargets,
   substitutionOverlaySvg,
-  substitutionRecords,
-  type BindingRecord,
   type DrawnNode,
   type RouteRecord,
   type SubstitutionMotion,
@@ -110,56 +108,6 @@ const HIGHLIGHT = "#f2cc60";
 export const MAX_TOTAL_PIXELS = 100_000_000;
 
 /** One match, what it bound, and the two cells the values move between. */
-export interface BindingGroup {
-  readonly from: string;
-  readonly into: string;
-  readonly bindings: readonly BindingRecord[];
-  /**
-   * What this rewrite leaves standing in the term it produces. Not geometry: it
-   * is the reason a binding two frames later is the SAME value carried on
-   * rather than a value that happens to be spelled the same.
-   */
-  readonly carried: readonly BindingRecord[];
-}
-
-/**
- * What each match on this frame bound, and the two cells it moves between.
- *
- * One group per match that bound something, naming the cell holding the call
- * the values came out of and the cell holding the equation instance they go
- * into. Both ends are named per match rather than once for the frame: `(coin)`
- * matches `(= (coin) Heads)` and `(= (coin) Tails)` at the same time, and a
- * context belongs to one of them.
- *
- * The instances are the last cells inside the focus, in `matches` order, which
- * is the order a program's frames name them in.
- */
-export function bindingGroups(semantic: ReductionFrame): BindingGroup[] {
-  if (semantic.matches.length === 0) return [];
-  const cells = cellsOf(semantic);
-  const [offset, count] = semantic.focus ?? [0, cells.length];
-  const first = offset + count - semantic.matches.length;
-  const named = (at: number): string => {
-    const cell = cells[at];
-    if (cell === undefined) {
-      throw new RangeError(
-        `a match names head ${at}, and this frame has ${cells.length}`,
-      );
-    }
-    return cell;
-  };
-  const groups: BindingGroup[] = [];
-  semantic.matches.forEach((match, position) => {
-    if (match.bindings.length === 0) return;
-    groups.push({
-      from: named(offset + match.call),
-      into: named(first + position),
-      bindings: substitutionRecords(match.bindings),
-      carried: substitutionRecords(match.carried),
-    });
-  });
-  return groups;
-}
 
 /** The room one turn asks the camera for. */
 export interface BlockView {

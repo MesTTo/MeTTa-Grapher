@@ -233,7 +233,6 @@ export {
   compileSettleCurve,
 } from "./motion.js";
 export {
-  bindingGroups,
   compacted,
   framesInProgram,
   laneCount,
@@ -241,7 +240,6 @@ export {
   propagationTrails,
   requireTraceEvent,
   safeJson,
-  type BindingGroup,
   type PlayerPayload,
   type TraceEvent,
 } from "./payload.js";
@@ -253,6 +251,7 @@ export {
 } from "./python.js";
 export {
   activeSlots,
+  bindingGroups,
   cellOrder,
   cellsOf,
   compareCells,
@@ -262,6 +261,7 @@ export {
   programRegions,
   regionOf,
   regionsOf,
+  type BindingGroup,
   type ProgramRegions,
 } from "./regions.js";
 export {
