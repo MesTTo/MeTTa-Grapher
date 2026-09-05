@@ -9,7 +9,7 @@
  *   `ValueError` in Python is a `RangeError` here, and that is a language
  *   spelling rather than a difference in what was refused.
  * [source: ai-tmp/port/viewport_py.py, which writes the same document from
- *   `pettagrapher/viewport.py` and `pettagrapher/variables.py`; commit=WORKTREE]
+ *   `pettagrapher/viewport.py` and `pettagrapher/variables.py`; commit=65a9fc32472b90a44867369a7cb0d0f704604f61]
  */
 
 import { readFileSync } from "node:fs";

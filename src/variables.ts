@@ -9,8 +9,8 @@
  * Decides: occurrences are grouped by head as well as by name, because two heads
  *   that both write `$x` are writing two different variables.
  * [source: pettagrapher/variables.py, the Python this was ported from;
- *   commit=WORKTREE]
- * [tested: build/test/viewport.test.js; commit=WORKTREE]
+ *   commit=65a9fc32472b90a44867369a7cb0d0f704604f61]
+ * [tested: build/test/viewport.test.js; commit=65a9fc32472b90a44867369a7cb0d0f704604f61]
  */
 
 import type { Graph, GraphNode } from "./model.js";

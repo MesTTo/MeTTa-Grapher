@@ -9,8 +9,8 @@
  * Fails when: a viewport or a zoom factor is not a positive finite number, which
  *   is refused rather than clamped, because a scale of zero is not a view.
  * [source: pettagrapher/viewport.py, the Python this was ported from;
- *   commit=WORKTREE]
- * [tested: build/test/viewport.test.js; commit=WORKTREE]
+ *   commit=65a9fc32472b90a44867369a7cb0d0f704604f61]
+ * [tested: build/test/viewport.test.js; commit=65a9fc32472b90a44867369a7cb0d0f704604f61]
  */
 
 export const MIN_SCALE = 0.1;
