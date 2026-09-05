@@ -7,7 +7,7 @@
  * Guarantees: the shape here is the shape of `fixtures/tray-expected.json`,
  *   which is what the Python answered.
  * [source: ai-tmp/port/tray_py.py, which writes the same document from
- *   `pettagrapher/anim.py`; commit=WORKTREE]
+ *   `pettagrapher/anim.py`; commit=c568b7aab1052238009960a966be6b62a57d97bf]
  */
 
 import { readFileSync } from "node:fs";

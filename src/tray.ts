@@ -13,8 +13,8 @@
  * Decides: the belt's share of the stage, and that a lane is SQUEEZED before any
  *   lane is dropped, because a shorter lane says the same thing in smaller type.
  * [source: pettagrapher/anim.py `_tray_view`, the Python this was ported from;
- *   commit=WORKTREE]
- * [tested: build/test/tray.test.js; commit=WORKTREE]
+ *   commit=c568b7aab1052238009960a966be6b62a57d97bf]
+ * [tested: build/test/tray.test.js; commit=c568b7aab1052238009960a966be6b62a57d97bf]
  */
 
 import { canonicalAtom } from "./canonical.js";
