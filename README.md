@@ -13,6 +13,42 @@ Every page is one self-contained HTML file. There are no scripts, fonts,
 images, or stylesheets to fetch. `dot()` exports Graphviz source for tools
 that speak it.
 
+## Being rewritten in TypeScript, on metta-node
+
+The package below is the Python one, and it works. Beside it, in `src/`, is a
+port onto [`metta-node`](https://github.com/MesTTo/MeTTa-Kernel), which is MeTTa
+on swipl-wasm. The point of the move is one language and one drawing: today the
+project draws every frame twice, once in Python and once in JavaScript kept
+inside Python string literals, and the parity tests exist only to hold the two
+copies together.
+
+What is ported so far, each of it proven against the Python it came from:
+
+    npm install && npm test          164 tests
+    tools/differential.sh            every layer, compared against the Python
+
+    graphs, all 241 example programs   241 identical
+    SVG, all 241 example programs      241 identical
+    the corpus index                   242 programs, 1,797 heads, identical
+    frames between two settled ones    30 of 30 draw the same SVG
+
+And from a terminal:
+
+    pettagrapher trace program.metta      what the engine did, one line per step
+    pettagrapher svg program.metta out.svg
+    pettagrapher index examples/          every program, and the heads it offers
+
+Two things the port cannot do yet, both upstream and both written down in
+`ai-notes/ai-issues.md`. metta-node names the Node build of swipl-wasm directly
+and has no browser entry, so the editor cannot yet run the engine in a page
+even though swipl-wasm ships the web build. And the arrangement's packing states
+itself as a constraint program for OR-Tools CP-SAT, which has no JavaScript
+equivalent; the greedy placement it is hinted with is a complete answer, so what
+is at stake is how large a drawing can be made rather than whether it is drawn.
+
+`docs/journal/2026-09-05-porting-onto-metta-node.md` is the account of what was
+tried and what it measured.
+
 ## Install against PeTTa
 
 Version 0.4 uses the Python API on the local PeTTa `petta` branch and declares
