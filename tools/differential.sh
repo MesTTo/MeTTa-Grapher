@@ -254,6 +254,12 @@ echo "recorded corpus sweeps, each about ten minutes; --sweep re-runs them"
 # A recorded sweep has to say what it found as well as when it was written. A
 # record that is present but empty, or truncated, otherwise printed a blank line
 # and passed.
+# The buckets every one of these comparisons counts when it does NOT agree.
+# Matching the shape of the summary line is not enough on its own: "226 of 241
+# identical" matches the same pattern "241 of 241 identical" does, so a real
+# regression reads as a pass. A record that mentions any of these has something
+# in it that did not agree, whatever its first line says.
+DISAGREED='different|drew nothing|timed out|refused on one side|missing'
 sweep() {
   recorded "$2"
   printf '%-34s %-46s %s\n' "$1" "$3" "$WHEN"
@@ -262,7 +268,53 @@ sweep() {
     *) printf '%-34s %s\n' "" "^ expected something matching: $4" >&2
        failures=$((failures + 1)) ;;
   esac
+  # The traces lane is the one that legitimately differs -- two engines, and the
+  # record says how many -- so it states its own count above and is not held to
+  # this.
+  case "$2" in
+    *pairs.tsv) return ;;
+  esac
+  if grep -Eq "$DISAGREED" "$2" 2>/dev/null; then
+    printf '%-34s %s\n' "" "^ and the record counts: $(grep -Eo "$DISAGREED" "$2" | sort -u | tr '\n' ' ')" >&2
+    failures=$((failures + 1))
+  fi
 }
+# The re-run comes BEFORE the four lines that read the records, so a sweep
+# that comes back with differences is judged by the same invocation that
+# produced it. The other way round, the lines report the record from before
+# the re-run and a fresh regression passes.
+if [ "$1" = "--sweep" ]; then
+  # Each of the four, into the record the line above reads, so a re-run
+  # actually replaces what is being reported rather than sitting beside it.
+  # `ai-tmp/port/sweep.sh` used to stand here: nothing read its output, and its
+  # Python lane had been failing to import `pettagrapher` for long enough that
+  # every one of its 241 files was a traceback while it reported "py done: 241
+  # files" by counting files rather than successes.
+  echo "re-running the corpus sweeps"
+  again() {
+    local label=$1 record=$2
+    shift 2
+    printf '  %s ' "$label"
+    # Into a temporary and moved only on success, so a sweep that dies part way
+    # leaves the record it could not replace rather than truncating it to a
+    # blank line that the reader above would print as a passing result.
+    if "$@" > "$record.tmp" 2>ai-tmp/port/sweep.err; then
+      mv "$record.tmp" "$record"
+      printf 'done\n'
+    else
+      rm -f "$record.tmp"
+      printf 'FAILED: %s\n' "$(tail -1 ai-tmp/port/sweep.err)" >&2
+      failures=$((failures + 1))
+    fi
+  }
+  again graphs ai-tmp/port/graph-compare2.txt \
+    "$PY" -u ai-tmp/port/compare_graphs.py
+  again SVG ai-tmp/port/svg-compare2.txt \
+    "$PY" -u ai-tmp/port/compare_svg.py
+  again forms ai-tmp/port/forms-compare4.txt \
+    "$PY" -u ai-tmp/port/compare_forms.py
+  ./ai-tmp/port/recheck.sh || failures=$((failures + 1))
+fi
 sweep "graphs, all 241 programs" ai-tmp/port/graph-compare2.txt \
   "$(tail -1 ai-tmp/port/graph-compare2.txt 2>/dev/null)" \
   "*of 241*identical*"
@@ -275,10 +327,6 @@ sweep "traces, all 241 programs" ai-tmp/port/pairs.tsv \
 sweep "forms, all 241 programs" ai-tmp/port/forms-compare4.txt \
   "$(sed -n '2,3p' ai-tmp/port/forms-compare4.txt 2>/dev/null | tr -d '\n' | sed 's/^ *//; s/  */ /g')" \
   "*identical*"
-if [ "$1" = "--sweep" ]; then
-  echo "re-running the corpus sweeps"
-  ./ai-tmp/port/sweep.sh && ./ai-tmp/port/recheck.sh || failures=$((failures + 1))
-fi
 
 echo
 if ! METTA_PATH="$METTA_PATH" node --test "build/test/*.test.js" > ai-tmp/port/tests.log 2>&1; then
