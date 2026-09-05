@@ -88,8 +88,15 @@ function isScratch(name: string): boolean {
   return name.startsWith(SCRATCH_PREFIX);
 }
 
-/** Whether a space belongs to the engine or this module rather than a program. */
-function isInfrastructure(name: string): boolean {
+/**
+ * Whether a space belongs to the engine or this module rather than a program.
+ *
+ * Exported because a program WALK has to hide exactly this set twice: from the
+ * drawing, where a box round `&metta` is a box round the language, and from the
+ * check that asks whether a call's effects already happened, where a scratch
+ * this module minted mid-call would read as the program having written.
+ */
+export function isInfrastructure(name: string): boolean {
   return name === BUILTIN_SPACE || name === ANALYSIS_SPACE || isScratch(name);
 }
 

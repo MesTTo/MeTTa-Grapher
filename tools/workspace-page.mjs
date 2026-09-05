@@ -136,6 +136,7 @@ button.ws-on { background: #2d3a57; border-color: var(--live); color: #cfe0ff; }
   border-radius: 6px; padding: 4px 8px; font: 13px ui-monospace, monospace;
   min-width: 7ch; text-align: center;
 }
+.ws-boot-failed { padding: 40px; color: var(--bad); font: 14px ui-monospace, monospace; }
 .ws-tools { position: absolute; right: 14px; bottom: 14px; display: flex; gap: 8px; }
 .ws-notices { position: absolute; left: 14px; bottom: 14px; display: grid; gap: 8px; max-width: 46ch; }
 .ws-notice {

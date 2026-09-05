@@ -15,7 +15,7 @@
 import type { Atom } from "metta-node";
 import { canonicalAtom, canonicalText } from "./canonical.js";
 import { text } from "./engine.js";
-import type { FrameKind, Reduction } from "./reduce-model.js";
+import type { FrameKind, Reduction, ReductionFrame } from "./reduce-model.js";
 import type { Binding } from "./substitution.js";
 
 /** Controls stored with one cross-runtime oracle fixture. */
@@ -93,6 +93,44 @@ function bindingRecord(binding: Binding): ReductionBindingRecord {
   };
 }
 
+/**
+ * One frame in the Python oracle's JSON shape.
+ *
+ * Its own function because the frame is what the layers ABOVE a reduction hand
+ * around: a program walk answers frames without a `Reduction` around them, and
+ * projecting them through a synthetic one to reach this shape would be a second
+ * copy of every field.
+ */
+export function reductionFrameRecord(current: ReductionFrame): ReductionFrameRecord {
+  return {
+    frontier: current.frontier.map(reductionAtomText),
+    kind: current.kind,
+    label: canonicalText(current.label),
+    focus: current.focus === null ? null : [current.focus[0], current.focus[1]],
+    slots: current.slots === null ? null : [...current.slots],
+    collected: current.collected.map((item) => ({
+      key: item.key,
+      atom: reductionAtomText(item.atom),
+      lane: item.lane,
+      lanes: item.lanes,
+    })),
+    turns: current.turns.map(([slot, distance]) => [slot, distance]),
+    spaces: current.spaces.map(([slot, name]) => [slot, name]),
+    matches: current.matches.map((match) => ({
+      path: match.path,
+      call: match.call,
+      atom: reductionAtomText(match.atom),
+      bindings: match.bindings.map(bindingRecord),
+      carried: match.carried.map(bindingRecord),
+    })),
+    moves: current.moves.map(([head, origin, landing]) => [
+      head,
+      [...origin],
+      [...landing],
+    ]),
+  };
+}
+
 /** The complete public reduction value in the Python oracle's JSON shape. */
 export function reductionRecord(reduction: Reduction): ReductionRecord {
   return {
@@ -100,35 +138,6 @@ export function reductionRecord(reduction: Reduction): ReductionRecord {
     answers: reduction.answers.map(reductionAtomText),
     boundaryOnly: reduction.boundaryOnly,
     missing: reduction.missing.map(canonicalText),
-    frames: reduction.frames.map((current) => ({
-      frontier: current.frontier.map(reductionAtomText),
-      kind: current.kind,
-      label: canonicalText(current.label),
-      focus:
-        current.focus === null
-          ? null
-          : [current.focus[0], current.focus[1]],
-      slots: current.slots === null ? null : [...current.slots],
-      collected: current.collected.map((item) => ({
-        key: item.key,
-        atom: reductionAtomText(item.atom),
-        lane: item.lane,
-        lanes: item.lanes,
-      })),
-      turns: current.turns.map(([slot, distance]) => [slot, distance]),
-      spaces: current.spaces.map(([slot, name]) => [slot, name]),
-      matches: current.matches.map((match) => ({
-        path: match.path,
-        call: match.call,
-        atom: reductionAtomText(match.atom),
-        bindings: match.bindings.map(bindingRecord),
-        carried: match.carried.map(bindingRecord),
-      })),
-      moves: current.moves.map(([head, origin, landing]) => [
-        head,
-        [...origin],
-        [...landing],
-      ]),
-    })),
+    frames: reduction.frames.map(reductionFrameRecord),
   };
 }

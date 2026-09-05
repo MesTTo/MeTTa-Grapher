@@ -45,6 +45,16 @@ export { bySlug, read, scan, summary, type Example } from "./corpus.js";
 export { engineRoot, open, storedAtoms, trace, type Step, type Trace } from "./engine.js";
 export { useHost, type Host, type Installed } from "./host.js";
 export {
+  FIELD_LIMIT,
+  FIELD_SPACES,
+  LIBRARY_SPACE,
+  programReduction,
+  storeForms,
+  type ProgramBounds,
+  type ProgramOptions,
+  type ProgramRun,
+} from "./program.js";
+export {
   encodeGif,
   encodeSvgAnimation,
   gifEncoder,

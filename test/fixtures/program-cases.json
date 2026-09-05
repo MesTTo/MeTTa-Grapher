@@ -1,0 +1,53 @@
+{
+ "a branch pruned and shown": {
+  "showPruned": true,
+  "source": "(= (choose) (superpose ((dead) live)))\n(= (dead) (empty))\n!(choose)"
+ },
+ "a call cut at max-steps": {
+  "maxSteps": 4,
+  "source": "(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n!(fact 5)"
+ },
+ "a call that refuses, and the program carries on": {
+  "source": "(the-answer 42)\n!(pick 5)\n!(+ 2 (* 2 20))"
+ },
+ "a call the head skipped refuses on its own": {
+  "head": 1,
+  "source": "(the-answer 42)\n!(assertEqual 1 2)\n!(+ 2 (* 2 20))"
+ },
+ "a later call sees what an earlier one stored": {
+  "source": "(base 1)\n!(add-atom &self (learned 7))\n!(match &self (learned $v) $v)"
+ },
+ "a program that configures its own bounds": {
+  "bounds": true,
+  "configuration": "&pg-directives",
+  "source": "(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n!(fact 3)\n!(add-atom &pg-directives (= (setting evaluation max-steps) 3))\n!(fact 2)"
+ },
+ "a program whose only call refuses": {
+  "source": "!(pick 5)"
+ },
+ "a program with no call at all": {
+  "source": "(= (f $x) $x)\n(: f (-> Number Number))"
+ },
+ "a recursive call": {
+  "source": "(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n!(fact 3)"
+ },
+ "a superpose that fans and collects": {
+  "source": "(= (colour red) warm)\n(= (colour blue) cool)\n!(collapse (superpose ((colour red) (colour blue))))"
+ },
+ "an equation firing with bindings": {
+  "source": "(= (twice $x) (* 2 $x))\n!(twice 21)"
+ },
+ "every call of three": {
+  "source": "(the-answer 42)\n!(+ 1 2)\n!(+ 2 (* 2 20))\n!(match &self (the-answer $v) $v)"
+ },
+ "one call": {
+  "source": "!(+ 2 (* 2 20))"
+ },
+ "one head of three": {
+  "head": 1,
+  "source": "(the-answer 42)\n!(+ 1 2)\n!(+ 2 (* 2 20))\n!(match &self (the-answer $v) $v)"
+ },
+ "two spaces": {
+  "source": "!(bind! &store (new-space))\n!(add-atom &store (kv key 7))\n!(match &store (kv key $v) $v)"
+ }
+}

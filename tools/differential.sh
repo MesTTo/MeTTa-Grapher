@@ -196,6 +196,15 @@ count "the payload layer, 6 runs" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/po
 node build/probe/graph-frames.js 2>/dev/null | tail -1 > ai-tmp/port/graphframes-ts.json
 count "the frame builder, 10 runs" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/graphframes-py.json ai-tmp/port/graphframes-ts.json | head -1)"
 
+# A whole PROGRAM: one `!` call after another in source order, each call seeing
+# what the calls before it left behind, with the calls that have not run yet
+# still on screen. The oracle rewrites both program fixtures, so the copy the
+# node probe reads is remade between the two.
+"$PY" -u ai-tmp/port/program_py.py 2>/dev/null | tail -1 > ai-tmp/port/program-py.json
+node tools/copy-fixtures.mjs
+node build/probe/program.js 2>/dev/null | tail -1 > ai-tmp/port/program-ts.json
+count "the program walk, 15 programs" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/program-py.json ai-tmp/port/program-ts.json | head -1)"
+
 # Every visual directive drawn, or refused with the message the Python gives.
 # The 241-program sweep says nothing about a directive VALUE, and reading one is
 # where `float` and `Number` disagree.

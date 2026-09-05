@@ -77,6 +77,15 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   a program magnified onto an 1128-unit stage, a conditional, and a program whose
   belt is never drawn at all.
 
+- The program walk, ported: a whole program reduced one `!` call after another
+  in source order, each call seeing what the calls before it left behind, every
+  frame drawn as the WHOLE program so the calls that have not run yet stay on
+  screen, each call's answers landing on the belt as it comes off the line, and
+  the atomspaces the program can reach drawn behind it. A call that refuses
+  costs that call and not the program, and its reason travels with the run.
+  Proven against the Python over 15 programs -- 13 that walk and 2 that are
+  refused, 137 frames and 19 answers between them -- with no differences.
+
 - The ENGINE runs in a browser. `npm run workspace` writes a bundle that boots
   metta-node over swipl-wasm's web build and evaluates client-side: `!(+ 1 2)`
   answers `3`, the analysis channel registers `unify-mod` and reads the engine's
@@ -207,6 +216,21 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   which cells a frame shows. The copy that survived is the one that refuses a
   match pointing outside its own frame by name, rather than answering a group
   whose two ends are undefined.
+
+- A call's effects reach the calls after it, which they did not on the FIRST
+  call of any program. The walk photographs every space before and after each
+  call to decide whether the analysis already applied that call's writes, and
+  the Python counted its own reduction scratch among them; the scratch is minted
+  during the first call, so the two photographs always differed and the first
+  call's writes were dropped. `!(add-atom &self (learned 7))` followed by
+  `!(match &self (learned $v) $v)` now answers `True` and `7` where it answered
+  `True` alone, and the atom is on screen in the frame that answers.
+
+- A reduction names the space the program wrote. A call reduced in a caller's
+  own space was drawn addressing that space by name for exactly the frames in
+  which it was running, while the same call waiting its turn beside it still
+  said `&self`. The scratch a run happens in now comes back as `&self`, which is
+  what the program wrote and what the space box around it is labelled.
 
 - A visual directive's number was read with JavaScript's `Number` where the
   Python reads it with `float`. They disagree on five shapes: `Number` takes

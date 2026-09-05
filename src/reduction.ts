@@ -469,18 +469,26 @@ export function reductionTrace(
       showPruned: resolved.showPruned,
       maxInferences: resolved.maxInferences,
     });
+    // The scratch comes back as `&self` rather than as the caller's own space
+    // name. `rehome` made the two the same thing on the way IN -- a program's
+    // `&self` and the space it was handed both became the scratch -- so the
+    // inverse has to choose one, and `&self` is what the program wrote and what
+    // the drawing's own space box is labelled. Naming the caller's space
+    // instead drew `!(add-atom &self (learned 7))` as
+    // `(add-atom &pg-program (learned 7))` for exactly the frames in which it
+    // was running, while the same call waiting its turn beside it still said
+    // `&self`: one call, two spellings, and neither of them the program's
+    // [measured 2026-09-05, ai-tmp/port/program_py.py against
+    // build/probe/program.js: 6 differences across two of its fifteen programs,
+    // and 0 with this]. It is the identity for a caller that passes no space,
+    // which is every reduction the corpus sweep and the fixtures record.
+    const home = engine.self;
     return {
       query,
-      answers: reduction.answers.map((atom) =>
-        rehome(atom, scratch, resolved.space),
-      ),
-      frames: reduction.frames.map((item) =>
-        homeFrame(item, scratch, resolved.space),
-      ),
+      answers: reduction.answers.map((atom) => rehome(atom, scratch, home)),
+      frames: reduction.frames.map((item) => homeFrame(item, scratch, home)),
       boundaryOnly: reduction.boundaryOnly,
-      missing: reduction.missing.map((item) =>
-        homeText(item, scratch, resolved.space),
-      ),
+      missing: reduction.missing.map((item) => homeText(item, scratch, home)),
     };
   });
 }

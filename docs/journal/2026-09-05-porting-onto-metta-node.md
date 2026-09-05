@@ -758,3 +758,52 @@ and would have answered a group whose two ends are `undefined` and whose values
 were then routed nowhere. Removing the other two also made four imports dead in
 each of the three files, which is the sign that they were only ever there for the
 copy.
+
+## 2026-09-05, the program walk
+
+Decided: `program_reduction` becomes `src/program.ts` with the private helpers
+it stands on -- the field, the space each slot belongs to, the belt's status
+line, the per-space read cache, and which spaces get a box -- and `store_forms`
+beside them rather than in `serialize.ts`, so the change stays inside the files
+this track owns while `src/workspace/` is being written. It moves back when
+`prepareSourceQuery` lands.
+
+Found, in the Python: `program_reduction`'s `stored()` counts this library's own
+reduction scratch among the spaces it photographs before and after a call, and
+`reduction.isolated` mints that scratch DURING the first call. So the two
+photographs always differ on the first call of every program, `ran(form)` is
+skipped, and that call's writes never happen: `!(add-atom &self (learned 7))`
+followed by `!(match &self (learned $v) $v)` answered `True` and then nothing,
+where the function's own docstring says running the call is what puts the atom
+in the field. The port excludes every space the engine or this port owns; the
+oracle applies the same one-line repair in its own namespace, the way the frame
+builder's oracle repairs `field.settle`, and reports what it moves: 23 values of
+one program and inert on the other fourteen.
+
+Found, in the port: `reductionTrace` mapped the reduction scratch back to the
+CALLER's space name. `rehome` had made `&self` and the caller's space the same
+thing on the way in, so the inverse has to choose, and the caller's name is the
+wrong choice: a program run in `&pg-program` was drawn calling
+`(add-atom &pg-program (learned 7))` for exactly the frames in which that call
+was running, while the same call waiting its turn beside it still said `&self`.
+It maps back to `&self` now. 6 differences over two of fifteen programs before,
+0 after, and the identity for a caller that passes no space, which is every
+reduction the corpus sweep and the reduction fixtures record.
+
+Decided: `bounds` is folded into the options as one callback rather than left
+out. Both Python callers pass it and both pass the same thing -- their own
+settings resolver, run again between calls -- so a program that writes
+`(= (setting evaluation max-steps) 3)` configures the calls that follow the line
+that wrote it. A case proves it end to end: the call before the directive draws
+32 frames and the call after it draws 6.
+
+Decided: the answer carries what reaches the TRAY rather than the Python's list
+of queries. The queries are three lines of already-exported surface --
+`queryIndexes`, `tracedClaim`, `headIndex` -- and the tray is recoverable only
+from the last frame's belt.
+
+Tried: comparing the walk against the Python over 15 programs -> 0 differences,
+137 frames and 19 answers, with both sides pinned to the same engine commit. No
+case uses `hyperpose`: it is real concurrency, and a walk cannot be replayed from
+a frozen capture the way the block lane's animation is, because running the
+program IS what is being compared.
