@@ -24,6 +24,65 @@ The lesson is the staging, not the commit. In a checkout with concurrent
 writers, stage the exact paths you own. `git add -A` over a shared directory
 takes whatever is there, and what is there is not all yours.
 
+## The verification gate reported green whatever happened
+
+Status: fixed, 2026-09-05, and each fix proved by breaking something.
+
+`tools/differential.sh` had four fail-open paths, and a gate that reports a
+green line whatever happened is worse than no gate:
+
+- `npm run build --silent >/dev/null 2>&1` swallowed a build failure, so every
+  line below it measured the LAST build rather than this tree.
+- The test line ran through `grep`, whose status is the grep's, so a failing
+  suite exited zero.
+- The four corpus lines read files from earlier sweeps and printed them as if
+  fresh.
+- A MISSING corpus record printed `never run` and did not fail, so the command
+  could pass having looked at no corpus evidence at all.
+
+All four are closed, and each was proved by breaking it: a bad outline exits 1
+naming two lines, a missing trace record exits 1 saying NEVER RUN, and a whole
+tree exits 0. Each recorded sweep now prints when it was recorded.
+
+Trying to break it found a fifth thing, which is the point of trying. Changing
+the `variable` role's fill from `#ffa657` to `#ff0000` did NOT fail the gate:
+nothing compared the palette's colours. The comparison covered every role's
+OUTLINE and every blend between literal hex values, and never the table those
+values come from. `roleStyleRecords`, its editor aliases and `regionStyleRecords`
+are in the fixture now, and the same edit fails with `4 differences`.
+
+The counter is a bash lesson too. `WHEN=$(recorded "$file")` increments the
+failure counter inside a SUBSHELL, so the first version of the missing-record
+check printed NEVER RUN and still exited zero. It sets a variable in the parent
+shell instead.
+
+## The reduction port agrees on the drawing for 174 of 241 programs
+
+Status: open, 2026-09-05. This is the measurement, not a claim that it is done.
+
+`reduction` is the semantic core, and it was ported by a worker whose own notes
+end "final build, fixture, property, and corpus verification results are filled
+after implementation". That verification was never run. This is it, over all 241
+example programs, one process per program on each side:
+
+     12  identical
+    162  identical but for a diagnostic's wording
+     19  the engine itself already differs here
+     46  the DRAWING differs
+      2  one side answered nothing
+
+The 162 are the same frames with one word different in a `missing` string:
+pymetta raises `AssertionFailure` where metta-node raises `EngineError`, and the
+message body is identical. That is an exception taxonomy, not a reduction.
+
+The 19 are programs whose ENGINE traces already differ, from the earlier sweep:
+the Python bridge, the missing concurrency and deadline capabilities, the
+untaggable partial application, and the nondeterministic three.
+
+The 46 are the work. `ai-tmp/port/red-drawn-differs.txt` lists them with the
+fields each differs in. Several differ in the NUMBER of calls or frames, which
+is the kind that changes what a viewer sees rather than what a log says.
+
 ## metta-node cannot boot in a browser, and one line is why
 
 Status: open, 2026-09-05. This is THE blocker for the browser half of the

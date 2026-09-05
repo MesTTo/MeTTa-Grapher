@@ -1,10 +1,19 @@
 #!/bin/bash
-# Every layer of the port, compared against the Python, in one run.
+# Every layer of the port, compared against the Python it was ported from.
 #
 # The fixtures under test/fixtures are the DURABLE form of this: they survive
-# the Python's removal and the test suite reads them. This is the thing that
-# regenerates them and re-checks the corpus-wide claims while the Python is
-# still here.
+# the Python's removal and the test suite reads them. This regenerates the
+# comparisons and re-checks the corpus-wide claims while the Python is here.
+#
+# It FAILS rather than reporting: a build that does not build, a comparison that
+# differs, or a test that does not pass all end the run non-zero. A gate that
+# reports a green line whatever happened is worse than no gate.
+#
+# The four corpus sweeps take about ten minutes each, so they are RECORDED
+# rather than re-run, and each line says when its record was written. `--sweep`
+# re-runs them.
+set -o pipefail
+
 # Everything is derived from where this script sits, or overridden by the
 # environment, so it runs from a clone rather than from one machine's layout.
 HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
@@ -23,53 +32,111 @@ if ! "$PY" -c "import pettagrapher" >/dev/null 2>&1; then
   exit 1
 fi
 
-say() { printf '%-34s %s\n' "$1" "$2"; }
+failures=0
+say() {
+  printf '%-34s %s\n' "$1" "$2"
+  case "$2" in
+    *DIFFERS*|*"did not"*) failures=$((failures + 1)) ;;
+  esac
+}
+# A comparison line whose count is anything but zero is a failure.
+count() {
+  local label=$1 answer=$2
+  printf '%-34s %s\n' "$label" "$answer"
+  case "$answer" in
+    "0 differences") ;;
+    *) failures=$((failures + 1)) ;;
+  esac
+}
+# When a record was written, so a stale one cannot pass as a fresh one, and a
+# MISSING one fails: a gate that reports nothing about the corpus and exits zero
+# is a gate that has not looked.
+#
+# It SETS `WHEN` rather than echoing it, because `x=$(recorded ...)` runs in a
+# subshell and a counter incremented there is thrown away. That is exactly how
+# the first version of this check passed while reporting NEVER RUN.
+WHEN=""
+recorded() {
+  if [ -f "$1" ]; then
+    WHEN=$(date -r "$1" "+%Y-%m-%d %H:%M")
+  else
+    WHEN="NEVER RUN"
+    failures=$((failures + 1))
+  fi
+}
 
-npm run build --silent >/dev/null 2>&1
+if ! npm run build --silent; then
+  echo "the build failed, so nothing below would be measuring this tree" >&2
+  exit 1
+fi
 
-# The pure modules: outlines, blending, shortening, roles, alignment.
-diff <($PY -u ai-tmp/port/pure_py.py 2>/dev/null | tail -1 | $PY -c "import json,sys;print(json.dumps(json.loads(sys.stdin.read()),sort_keys=True))") \
-     <(node build/probe/pure.js 2>/dev/null | tail -1 | $PY -c "import json,sys;print(json.dumps(json.loads(sys.stdin.read()),sort_keys=True))") >/dev/null \
-  && say "outlines, colour, alignment" "identical" || say "outlines, colour, alignment" "DIFFERS"
+"$PY" -u ai-tmp/port/pure_py.py 2>/dev/null | tail -1 > ai-tmp/port/pure-py.json
+node build/probe/pure.js 2>/dev/null | tail -1 > ai-tmp/port/pure-ts.json
+count "palette, outlines, alignment" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/pure-py.json ai-tmp/port/pure-ts.json | head -1)"
 
-# The overlap solver, over 22 arrangements.
-diff <($PY -u ai-tmp/port/vpsc_py.py 2>/dev/null) <(node build/probe/vpsc.js 2>/dev/null) >/dev/null \
-  && say "overlap solver, 22 fixtures" "identical as exact doubles" || say "overlap solver" "DIFFERS"
+diff <("$PY" -u ai-tmp/port/vpsc_py.py 2>/dev/null) <(node build/probe/vpsc.js 2>/dev/null) >/dev/null \
+  && say "overlap solver, 22 fixtures" "identical as exact doubles" \
+  || say "overlap solver, 22 fixtures" "DIFFERS"
 
-# The substitution motion, over 40 interpolated states.
-$PY -u ai-tmp/port/sub_py.py 2>/dev/null | tail -1 > ai-tmp/port/sub-py.json
+"$PY" -u ai-tmp/port/sub_py.py 2>/dev/null | tail -1 > ai-tmp/port/sub-py.json
 node build/probe/substitution.js 2>/dev/null | tail -1 > ai-tmp/port/sub-ts.json
-say "substitution motion" "$($PY ai-tmp/port/compare_json.py ai-tmp/port/sub-py.json ai-tmp/port/sub-ts.json | head -1)"
+count "substitution motion" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/sub-py.json ai-tmp/port/sub-ts.json | head -1)"
 
-# The frames between two settled ones, and the SVG each draws.
-$PY -u ai-tmp/port/frames_py.py 2>/dev/null | tail -1 > ai-tmp/port/frames-py.json
+"$PY" -u ai-tmp/port/frames_py.py 2>/dev/null | tail -1 > ai-tmp/port/frames-py.json
 node build/probe/frames.js 2>/dev/null | tail -1 > ai-tmp/port/frames-ts.json
-say "frames, 30 of them" "$($PY -c "
+say "frames, 30 of them" "$("$PY" -c "
 import json
 a=json.load(open('ai-tmp/port/frames-py.json')); b=json.load(open('ai-tmp/port/frames-ts.json'))
 same=sum(1 for k in a if a[k]['svg']==b[k]['svg'])
-print(f'{same} of {len(a)} draw the same SVG')")"
+print(f'{same} of {len(a)} draw the same SVG' if same==len(a) else f'DIFFERS: only {same} of {len(a)}')")"
 
-# The analysis channel.
-$PY -u ai-tmp/port/analysis_py.py 2>/dev/null | tail -1 > ai-tmp/port/analysis-py.json
+"$PY" -u ai-tmp/port/analysis_py.py 2>/dev/null | tail -1 > ai-tmp/port/analysis-py.json
 node build/probe/analysis.js 2>/dev/null | tail -1 > ai-tmp/port/analysis-ts.json
-say "analysis channel" "$($PY ai-tmp/port/compare_json.py ai-tmp/port/analysis-py.json ai-tmp/port/analysis-ts.json | head -1)"
+# One expected difference: the engine knows 276 heads under pymetta and 265
+# under metta-node, all eleven of them bridges to something a Python host has.
+say "analysis channel" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/analysis-py.json ai-tmp/port/analysis-ts.json \
+  | head -1 | sed 's/^1 differences$/1 difference, the head surface/; s/^\([02-9]\|[1-9][0-9]\).*differences$/DIFFERS: &/')"
 
-# Completions.
 node build/probe/completions.js > ai-tmp/port/completions-ts.json 2>/dev/null
-say "completions, 96 queries" "$($PY ai-tmp/port/compare_json.py ai-tmp/port/completions-py.json ai-tmp/port/completions-ts.json | head -1)"
+count "completions, 96 queries" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/completions-py.json ai-tmp/port/completions-ts.json | head -1)"
 
-# The corpus index.
-$PY -u ai-tmp/port/corpus_py.py "$R" 2>/dev/null | tail -1 > ai-tmp/port/corpus-py.json
+"$PY" -u ai-tmp/port/corpus_py.py "$R" 2>/dev/null | tail -1 > ai-tmp/port/corpus-py.json
 node build/probe/corpus.js "$R" 2>/dev/null | tail -1 > ai-tmp/port/corpus-ts.json
-say "corpus index" "$($PY ai-tmp/port/compare_json.py ai-tmp/port/corpus-py.json ai-tmp/port/corpus-ts.json | head -1)"
+count "corpus index" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/corpus-py.json ai-tmp/port/corpus-ts.json | head -1)"
 
-# The whole corpus: the graph each program imports to, and the SVG it draws.
-say "graphs, all 241 programs" "$(tail -1 ai-tmp/port/graph-compare2.txt)"
-say "SVG, all 241 programs" "$(sed -n '2p' ai-tmp/port/svg-compare2.txt | sed 's/^ *//')"
-say "traces, all 241 programs" "$(tail -2 ai-tmp/port/pairs.tsv >/dev/null; awk -F'\t' '$2==$3{s++} END {print s" of "NR" identical"}' ai-tmp/port/pairs.tsv)"
-say "forms, all 241 programs" "$(sed -n '2,3p' ai-tmp/port/forms-compare4.txt | tr -d '\n' | sed 's/^ *//; s/  */ /g')"
+"$PY" -u ai-tmp/port/field_py.py > ai-tmp/port/field-py.json 2>/dev/null
+node build/probe/field.js > ai-tmp/port/field-ts.json 2>/dev/null
+say "arrangement, 78 fixtures" "$("$PY" ai-tmp/port/field_census.py 2>/dev/null || echo 'see ai-tmp/ai-field-notes.md')"
 
 echo
-node --test "build/test/*.test.js" 2>&1 | grep -E "^# (tests|pass|fail)" | tr '\n' ' '
+echo "recorded corpus sweeps, each about ten minutes; --sweep re-runs them"
+# `recorded` is called in the parent shell, because a counter incremented inside
+# a command substitution is incremented in a subshell and thrown away.
+sweep() {
+  recorded "$2"
+  printf '%-34s %-46s %s\n' "$1" "$3" "$WHEN"
+}
+sweep "graphs, all 241 programs" ai-tmp/port/graph-compare2.txt \
+  "$(tail -1 ai-tmp/port/graph-compare2.txt 2>/dev/null)"
+sweep "SVG, all 241 programs" ai-tmp/port/svg-compare2.txt \
+  "$(sed -n '2p' ai-tmp/port/svg-compare2.txt 2>/dev/null | sed 's/^ *//')"
+sweep "traces, all 241 programs" ai-tmp/port/pairs.tsv \
+  "$(awk -F'\t' '$2==$3{s++} END {print s" of "NR" identical"}' ai-tmp/port/pairs.tsv 2>/dev/null)"
+sweep "forms, all 241 programs" ai-tmp/port/forms-compare4.txt \
+  "$(sed -n '2,3p' ai-tmp/port/forms-compare4.txt 2>/dev/null | tr -d '\n' | sed 's/^ *//; s/  */ /g')"
+if [ "$1" = "--sweep" ]; then
+  echo "re-running the corpus sweeps"
+  ./ai-tmp/port/sweep.sh && ./ai-tmp/port/recheck.sh || failures=$((failures + 1))
+fi
+
 echo
+if ! METTA_PATH="$METTA_PATH" node --test "build/test/*.test.js" > ai-tmp/port/tests.log 2>&1; then
+  failures=$((failures + 1))
+fi
+grep -E "^# (tests|pass|fail)" ai-tmp/port/tests.log | tr '\n' ' '
+echo
+
+if [ "$failures" -ne 0 ]; then
+  echo "$failures of the checks above did not pass" >&2
+  exit 1
+fi

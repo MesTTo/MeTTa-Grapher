@@ -13,7 +13,14 @@ import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { numbering, pair, type Tree } from "../src/align.js";
-import { ROLE_STYLES, heatColor, lerpColor, roleOf } from "../src/color.js";
+import {
+  ROLE_STYLES,
+  heatColor,
+  lerpColor,
+  regionStyleRecords,
+  roleOf,
+  roleStyleRecords,
+} from "../src/color.js";
 import { shorten, textUnits } from "../src/layout.js";
 import { pointsAttr, sampleShape } from "../src/shapes.js";
 
@@ -31,6 +38,9 @@ const EXPECTED = JSON.parse(
     "utf8",
   ),
 ) as {
+  palette: Record<string, unknown>;
+  paletteAliases: Record<string, unknown>;
+  regions: Record<string, unknown>;
   shapes: Record<string, string>;
   blend: Record<string, string>;
   heat: Record<string, string>;
@@ -52,6 +62,17 @@ const key = (value: number): string =>
   Number.isInteger(value) ? value.toFixed(1) : String(value);
 
 describe("the drawing the Python decided", () => {
+  test("the palette itself: every role's fill, border, opacity and shape", () => {
+    // Nothing else compared these. Breaking a fill to check that the gate
+    // catches it found that the gate did not look at the colours at all.
+    assert.deepEqual(JSON.parse(JSON.stringify(roleStyleRecords())), EXPECTED.palette);
+    assert.deepEqual(
+      JSON.parse(JSON.stringify(roleStyleRecords(true))),
+      EXPECTED.paletteAliases,
+    );
+    assert.deepEqual(JSON.parse(JSON.stringify(regionStyleRecords())), EXPECTED.regions);
+  });
+
   test("every role's outline, at four widths and two sizes", () => {
     const drawn: Record<string, string> = {};
     for (const role of Object.keys(ROLE_STYLES).sort()) {

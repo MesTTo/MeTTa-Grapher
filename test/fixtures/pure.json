@@ -144,6 +144,276 @@
   "0.9": "#f96f4e",
   "1.0": "#f85149"
  },
+ "palette": {
+  "async": {
+   "border": "#d2a8ff",
+   "borderOpacity": 0.3,
+   "fill": "#d2a8ff",
+   "glyphColor": "#d2a8ff",
+   "shape": "pill",
+   "text": "#0d1117"
+  },
+  "at": {
+   "border": "#d2a8ff",
+   "borderOpacity": 0.3,
+   "fill": "#d2a8ff",
+   "glyphColor": "#d2a8ff",
+   "shape": "rounded",
+   "text": "#0d1117"
+  },
+  "boolean": {
+   "border": "#39c5cf",
+   "borderOpacity": 0.3,
+   "fill": "#39c5cf",
+   "glyphColor": "#39c5cf",
+   "shape": "rounded-tight",
+   "text": "#0d1117"
+  },
+  "control": {
+   "border": "#f2cc60",
+   "borderOpacity": 0.3,
+   "fill": "#f2cc60",
+   "glyphColor": "#f2cc60",
+   "shape": "diamond",
+   "text": "#0d1117"
+  },
+  "function": {
+   "border": "#a371f7",
+   "borderOpacity": 0.3,
+   "fill": "#a371f7",
+   "glyphColor": "#a371f7",
+   "shape": "rounded",
+   "text": "#0d1117"
+  },
+  "join": {
+   "border": "#39c5cf",
+   "borderOpacity": 0.3,
+   "fill": "#39c5cf",
+   "glyphColor": "#39c5cf",
+   "shape": "hexagon",
+   "text": "#0d1117"
+  },
+  "number": {
+   "border": "#79c0ff",
+   "borderOpacity": 0.3,
+   "fill": "#79c0ff",
+   "glyphColor": "#79c0ff",
+   "shape": "pill",
+   "text": "#0d1117"
+  },
+  "operator": {
+   "border": "#ff7b72",
+   "borderOpacity": 0.3,
+   "fill": "#ff7b72",
+   "glyphColor": "#ff7b72",
+   "shape": "diamond",
+   "text": "#0d1117"
+  },
+  "parallel": {
+   "border": "#39c5cf",
+   "borderOpacity": 0.3,
+   "fill": "#39c5cf",
+   "glyphColor": "#39c5cf",
+   "shape": "hexagon",
+   "text": "#0d1117"
+  },
+  "paren": {
+   "border": "#7ee787",
+   "borderOpacity": 0.3,
+   "fill": "#7ee787",
+   "glyphColor": "#7ee787",
+   "shape": "hexagon",
+   "text": "#0d1117"
+  },
+  "spaceref": {
+   "border": "#ffa657",
+   "borderOpacity": 0.3,
+   "fill": "#ffa657",
+   "glyphColor": "#ffa657",
+   "shape": "rounded",
+   "text": "#0d1117"
+  },
+  "string": {
+   "border": "#a5d6ff",
+   "borderOpacity": 0.3,
+   "fill": "#a5d6ff",
+   "glyphColor": "#a5d6ff",
+   "shape": "pill",
+   "text": "#0d1117"
+  },
+  "symbol": {
+   "border": "#454c5a",
+   "borderOpacity": 0.3,
+   "fill": "#454c5a",
+   "glyphColor": "#e6edf3",
+   "shape": "rounded",
+   "text": "#e6edf3"
+  },
+  "variable": {
+   "border": "#ffa657",
+   "borderOpacity": 1,
+   "fill": "#ffa657",
+   "glyphColor": "#ffa657",
+   "shape": "ellipse",
+   "text": "#ffa657"
+  }
+ },
+ "paletteAliases": {
+  "async": {
+   "border": "#d2a8ff",
+   "borderOpacity": 0.3,
+   "fill": "#d2a8ff",
+   "glyphColor": "#d2a8ff",
+   "shape": "pill",
+   "text": "#0d1117"
+  },
+  "at": {
+   "border": "#d2a8ff",
+   "borderOpacity": 0.3,
+   "fill": "#d2a8ff",
+   "glyphColor": "#d2a8ff",
+   "shape": "rounded",
+   "text": "#0d1117"
+  },
+  "boolean": {
+   "border": "#39c5cf",
+   "borderOpacity": 0.3,
+   "fill": "#39c5cf",
+   "glyphColor": "#39c5cf",
+   "shape": "rounded-tight",
+   "text": "#0d1117"
+  },
+  "control": {
+   "border": "#f2cc60",
+   "borderOpacity": 0.3,
+   "fill": "#f2cc60",
+   "glyphColor": "#f2cc60",
+   "shape": "diamond",
+   "text": "#0d1117"
+  },
+  "dot": {
+   "border": "#6e7681",
+   "borderOpacity": 0.3,
+   "fill": "#6e7681",
+   "glyphColor": "#e6edf3",
+   "shape": "rounded",
+   "text": "#e6edf3"
+  },
+  "function": {
+   "border": "#a371f7",
+   "borderOpacity": 0.3,
+   "fill": "#a371f7",
+   "glyphColor": "#a371f7",
+   "shape": "rounded",
+   "text": "#0d1117"
+  },
+  "join": {
+   "border": "#39c5cf",
+   "borderOpacity": 0.3,
+   "fill": "#39c5cf",
+   "glyphColor": "#39c5cf",
+   "shape": "hexagon",
+   "text": "#0d1117"
+  },
+  "list": {
+   "border": "#7ee787",
+   "borderOpacity": 0.3,
+   "fill": "#7ee787",
+   "glyphColor": "#7ee787",
+   "shape": "hexagon",
+   "text": "#0d1117"
+  },
+  "number": {
+   "border": "#79c0ff",
+   "borderOpacity": 0.3,
+   "fill": "#79c0ff",
+   "glyphColor": "#79c0ff",
+   "shape": "pill",
+   "text": "#0d1117"
+  },
+  "operator": {
+   "border": "#ff7b72",
+   "borderOpacity": 0.3,
+   "fill": "#ff7b72",
+   "glyphColor": "#ff7b72",
+   "shape": "diamond",
+   "text": "#0d1117"
+  },
+  "parallel": {
+   "border": "#39c5cf",
+   "borderOpacity": 0.3,
+   "fill": "#39c5cf",
+   "glyphColor": "#39c5cf",
+   "shape": "hexagon",
+   "text": "#0d1117"
+  },
+  "paren": {
+   "border": "#7ee787",
+   "borderOpacity": 0.3,
+   "fill": "#7ee787",
+   "glyphColor": "#7ee787",
+   "shape": "hexagon",
+   "text": "#0d1117"
+  },
+  "spaceref": {
+   "border": "#ffa657",
+   "borderOpacity": 0.3,
+   "fill": "#ffa657",
+   "glyphColor": "#ffa657",
+   "shape": "rounded",
+   "text": "#0d1117"
+  },
+  "string": {
+   "border": "#a5d6ff",
+   "borderOpacity": 0.3,
+   "fill": "#a5d6ff",
+   "glyphColor": "#a5d6ff",
+   "shape": "pill",
+   "text": "#0d1117"
+  },
+  "symbol": {
+   "border": "#454c5a",
+   "borderOpacity": 0.3,
+   "fill": "#454c5a",
+   "glyphColor": "#e6edf3",
+   "shape": "rounded",
+   "text": "#e6edf3"
+  },
+  "variable": {
+   "border": "#ffa657",
+   "borderOpacity": 1,
+   "fill": "#ffa657",
+   "glyphColor": "#ffa657",
+   "shape": "ellipse",
+   "text": "#ffa657"
+  }
+ },
+ "regions": {
+  "parallel": {
+   "dash": "4 4",
+   "label": "#39c5cf",
+   "labelOpacity": 0.9,
+   "opacity": 0.6,
+   "radius": 12.0,
+   "stroke": "#39c5cf"
+  },
+  "rule": {
+   "dash": "",
+   "label": "#7ee787",
+   "labelOpacity": 0.9,
+   "opacity": 0.7,
+   "radius": 10.0,
+   "stroke": "#7ee787"
+  },
+  "space": {
+   "dash": "6 5",
+   "label": "#8b949e",
+   "labelOpacity": 0.85,
+   "opacity": 0.55,
+   "radius": 12.0,
+   "stroke": "#6e7681"
+  }
+ },
  "roles": {
   "$x": "variable",
   "&self": "spaceref",
