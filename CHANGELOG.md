@@ -60,6 +60,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `App.costs` charges two more phases: `booted`, the wait for the engine, which
+  the first program on the plane pays for and the rest find ready; and
+  `reduced`, each program reduced and made into a run. A cold load can now be
+  split into boot, reduction and drawing from the page itself.
+
 - Brackets are coloured by how deeply they nest, cycling five colours, with a
   closing bracket the colour of the one it closes. Matching a `)` to its `(` by
   counting is the one thing reading nested source is bad at.

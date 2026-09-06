@@ -61,7 +61,7 @@ import { nudged, type Nudge } from "./nudge.js";
 import { DEFAULT_WIDTH, blockAt, drawingOf, frameAt, runOf } from "./run.js";
 import { CARD_LAW, centred, follows, leaning, wobble, type Wobble } from "./spring.js";
 import { pieces } from "./syntax.js";
-import { charge, clearCosts, costs, type Costs } from "./cost.js";
+import { awaited, charge, clearCosts, costs, type Costs } from "./cost.js";
 
 /** The two greys MeTTaLingo's structural editor rules its plane with. */
 const GRID_FINE = "#242a33";
@@ -118,13 +118,20 @@ function gridding(): {
 
 /** What the workspace asks the engine for. */
 export interface Bench {
-  /** The states a program's reduction settles through. */
-  reduce(source: string): Promise<readonly ReductionFrame[]>;
   /**
-   * The engine itself, which editing a node needs: an edit is expressed as
-   * source and has to be read back as an atom before it can replace one.
+   * The engine, booted once and shared. Editing a node needs it too: an edit
+   * is expressed as source and has to be read back as an atom before it can
+   * replace one.
    */
   engine(): Promise<MeTTa>;
+  /**
+   * The states a program's reduction settles through, on that engine.
+   *
+   * Synchronous on purpose: the only wait in reducing a program is the boot,
+   * and keeping it out here is what lets the reduction's own cost be charged
+   * as its own rather than as everything that ran while it waited.
+   */
+  reduce(engine: MeTTa, source: string): readonly ReductionFrame[];
 }
 
 /** How far a workspace may be zoomed, either way. */
@@ -207,6 +214,22 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   const workspace: Workspace = { programs: [], pan: { x: 0, y: 0 }, scale: 1, selected: null };
   const cards = new Map<string, Card>();
   const spent = costs();
+  /**
+   * The engine, with its boot charged once.
+   *
+   * The bench memoizes the boot itself; this memoizes the WAIT, because every
+   * program on the plane asks in the same tick and each wait would otherwise
+   * be charged in full. Forgotten on failure for the same reason the bench
+   * forgets: a remembered rejection would answer every later program.
+   */
+  let booting: Promise<MeTTa> | null = null;
+  function engineReady(): Promise<MeTTa> {
+    booting ??= awaited(spent.booted, () => bench.engine()).catch((failure: unknown) => {
+      booting = null;
+      throw failure;
+    });
+    return booting;
+  }
   let minted = 0;
   /**
    * Whether the reader has moved the canvas.
@@ -564,7 +587,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     one.error = null;
     paintEntry(id);
     try {
-      const semantic = await bench.reduce(one.source);
+      const engine = await engineReady();
+      const semantic = charge(spent.reduced, () => bench.reduce(engine, one.source));
       one.run = runOf(semantic, law);
       one.stale = false;
       one.cursor = Math.min(one.cursor, one.run.count - 1);
@@ -1304,9 +1328,9 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     if (one.run === null) return;
     const step = drawingStep(one.run, one.cursor);
     try {
-      const engine = await bench.engine();
+      const engine = await engineReady();
       const change = edited(engine, one, step, node, said);
-      const semantic = await bench.reduce(change.source);
+      const semantic = charge(spent.reduced, () => bench.reduce(engine, change.source));
       if (change.whole) {
         one.source = change.source;
         one.run = runOf(semantic, law);

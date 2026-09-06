@@ -52,8 +52,7 @@ function ready(): Promise<Awaited<ReturnType<typeof open>>> {
 }
 
 const bench: Bench = {
-  async reduce(source) {
-    const one = await ready();
+  reduce(one, source) {
     minted += 1;
     // A space of its own per RUN, not per program: a program that is edited and
     // run again starts from what it says now rather than from what the last run

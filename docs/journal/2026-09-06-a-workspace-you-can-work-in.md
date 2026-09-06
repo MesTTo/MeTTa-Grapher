@@ -550,3 +550,31 @@ on nothing; the box a press lands in does not decide it; of two nodes within
 reach the nearer wins, by a pixel either way; and the reach is the same bound
 `formAt` answers to.
 
+## 2026-09-06, where a cold load goes
+
+`App.costs` charges two more phases, `booted` and `reduced`, so the page can
+say where its own load goes. The first version charged every program's wait for
+the engine and every program's wait for its reduction, and both were wrong in
+the same way: twelve programs ask in one tick, every wait overlaps the one
+boot, and the twelve reductions run back to back as microtasks, so the k-th
+program's wait was the sum of the first k reductions -- 10.7 seconds of boot
+and 38.7 of reduction for a page that was drawn in 4.7. Decided: the boot's
+wait is charged once, memoized in the app the way the bench memoizes the boot,
+and `Bench.reduce` takes the engine and is synchronous, so a reduction is
+charged with `charge` as its own time.
+
+Measured, headless Chrome over `build/browser`, twelve programs, three runs
+[command=`node ai-tmp/ai-costs-probe.mjs`]:
+
+    all drawn at         4,979  4,972  5,209 ms
+    booted, once           846  1,193  1,092
+    reduced, twelve      3,544  3,248  3,527
+    built + painted         29     30     29
+
+So the boot is a second, the drawing thirty milliseconds, and twelve
+reductions are three and a half seconds -- 270 to 300 ms each -- on one
+synchronous stretch of the main thread during which nothing paints: the first
+program appears when the twelfth is done. Open: yield between reductions so the
+first drawing is up after the boot and one reduction, and reduce the programs
+in view first, the way drawing already stops for the ones out of it.
+

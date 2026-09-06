@@ -28,6 +28,14 @@ export interface Costs {
   readonly painted: Phase;
   /** Turns of the animation loop, without the two phases above. */
   readonly stepped: Phase;
+  /**
+   * Waiting for the engine: wall time from the first request to its arrival,
+   * charged once. Every program on the plane asks in the same tick and every
+   * wait overlaps the one boot, so charging each would count it twelve times.
+   */
+  readonly booted: Phase;
+  /** A program reduced, traced and made into a run, its own time and nothing else's. */
+  readonly reduced: Phase;
 }
 
 export function costs(): Costs {
@@ -36,6 +44,8 @@ export function costs(): Costs {
     reused: { count: 0, ms: 0 },
     painted: { count: 0, ms: 0 },
     stepped: { count: 0, ms: 0 },
+    booted: { count: 0, ms: 0 },
+    reduced: { count: 0, ms: 0 },
   };
 }
 
@@ -62,9 +72,28 @@ export function charge<T>(phase: Phase, run: () => T): T {
   }
 }
 
+/**
+ * Run something asynchronous and charge the wait to a phase.
+ *
+ * Not `charge`: that subtracts nested phases through one module-level `spent`,
+ * which only means something while the stack is the same, and an `await`
+ * gives the stack up. The wait is charged whole, including whatever else ran
+ * in the meantime, because the wait is what is being asked about -- so it is
+ * for a wait nothing else overlaps, and overlapping waits are charged once.
+ */
+export async function awaited<T>(phase: Phase, run: () => Promise<T>): Promise<T> {
+  const at = performance.now();
+  try {
+    return await run();
+  } finally {
+    phase.count += 1;
+    phase.ms += performance.now() - at;
+  }
+}
+
 /** The counters back at zero, so a measurement covers a known stretch. */
 export function clearCosts(all: Costs): void {
-  for (const phase of [all.built, all.reused, all.painted, all.stepped]) {
+  for (const phase of [all.built, all.reused, all.painted, all.stepped, all.booted, all.reduced]) {
     phase.count = 0;
     phase.ms = 0;
   }
