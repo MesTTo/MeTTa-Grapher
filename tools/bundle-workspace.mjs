@@ -23,6 +23,7 @@
 // Fails when: any of that, naming what it found.
 
 import * as esbuild from "esbuild";
+import { realpathSync } from "node:fs";
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
@@ -82,21 +83,38 @@ const browserNode = {
   },
 };
 
+/**
+ * Where a directory REALLY is.
+ *
+ * esbuild reports every input at its real path, so an allowed place named
+ * through a symlink never matches one. A git worktree's `node_modules` is a
+ * link to the checkout's, and this guard then rejected `gifenc` -- a legitimate
+ * input -- as a stray. A path that does not exist is left as it was written.
+ */
+function where(path) {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
+}
+
 /** Every place a workspace bundle may legitimately come from. */
 function unexpected(inputs) {
   const allowed = [
-    join(out, "src") + "/",
-    shims + "/",
-    mettaNode + "/",
-    join(root, "node_modules", "acorn") + "/",
+    join(out, "src"),
+    shims,
+    mettaNode,
+    join(root, "node_modules", "acorn"),
     // The GIF encoder, which is the same one the command line writes with: only
     // the RASTERIZER differs between the two sides, and a browser's is a canvas.
-    join(root, "node_modules", "gifenc") + "/",
+    join(root, "node_modules", "gifenc"),
   ];
-  if (entryFlag !== null) allowed.push(dirname(resolve(root, entryFlag)) + "/");
+  if (entryFlag !== null) allowed.push(dirname(resolve(root, entryFlag)));
+  const places = allowed.map((each) => where(each) + "/");
   return inputs.filter((input) => {
     const path = resolve(root, input);
-    return !allowed.some((each) => path.startsWith(each));
+    return !places.some((each) => path.startsWith(each));
   });
 }
 

@@ -98,12 +98,16 @@ describe("the browser bundle", () => {
     // ENTRY it came in through and that nothing arrived from anywhere else in
     // the package: `metta-node/atom` reaches five files and 24 KB, where the
     // engine's own entry is 300 KB in one chunk.
-    const fromPackage = META.inputs
-      .filter((input) => input.startsWith("node_modules/metta-node/"))
-      .sort();
-    assert.ok(fromPackage.includes("node_modules/metta-node/browser/atom.js"));
+    // Matched wherever the path REACHES the package rather than from the front
+    // of it: esbuild reports every input at its real path, and a checkout whose
+    // `node_modules` is a link to another one -- a git worktree's is -- has
+    // them all under `../../`.
+    const inside = (input: string, part: string): boolean =>
+      input === `node_modules/${part}` || input.includes(`/node_modules/${part}`);
+    const fromPackage = META.inputs.filter((input) => inside(input, "metta-node/")).sort();
+    assert.ok(fromPackage.some((input) => input.endsWith("node_modules/metta-node/browser/atom.js")));
     assert.deepEqual(
-      fromPackage.filter((input) => !input.startsWith("node_modules/metta-node/browser/")),
+      fromPackage.filter((input) => !inside(input, "metta-node/browser/")),
       [],
     );
     assert.ok(fromPackage.length <= 8, `${String(fromPackage.length)} files of metta-node`);

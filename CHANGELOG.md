@@ -52,6 +52,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   reader's input between, and the ones in view first: the first drawing is up
   at 1.5 seconds where it was at 5.0, and the twelfth at 5.3.
 
+- `npm run workspace` refused to bundle in a checkout whose `node_modules` is a
+  symbolic link to another one, which a git worktree's is: the guard that keeps
+  strays out of the workspace bundle named its allowed places through the link
+  and esbuild reports every input at its real path, so `gifenc` -- a legitimate
+  input -- was read as a stray. The guard resolves both sides now, and the test
+  that holds the drawing bundle to metta-node's atom entry matches a path
+  wherever it reaches `node_modules` rather than only at the front of it.
+
 - Dragging the grid dragged a graph. A press was routed to the drawing with
   the nearest node at ANY distance, within two hundred pixels of its box, so a
   press on the grid beside a card picked the card up instead of panning. A
