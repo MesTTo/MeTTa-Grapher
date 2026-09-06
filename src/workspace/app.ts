@@ -47,14 +47,14 @@ import { pointsAttr, sampleShape } from "../shapes.js";
 import type { TraceNode } from "../graph.js";
 import { fileName, gifOf, pictureOf, save, videoOf } from "./export.js";
 import {
+  type Drawn,
   drawnAt,
   edited,
   formAt,
   inDrawing,
-  nearestForm,
   nodeAt,
   onScreen,
-  type Drawn,
+  pressedAmong,
 } from "./edit.js";
 import { aim, meshOf, offsetsOf, stepMesh, type Mesh } from "./mesh.js";
 import { nudged, type Nudge } from "./nudge.js";
@@ -1543,42 +1543,41 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   const CHROME = ".ws-tools, .ws-unshelve, .ws-notices, .ws-node-editor";
 
   /**
-   * Which program a press is on.
+   * Which program a press is on, or null for the plane.
    *
    * Not the topmost element under the pointer. A drawing paints OUTSIDE its own
    * box -- the SVG is `overflow: visible`, which is what lets a form spill past
    * the card holding it -- so a program's faint edge lies over its neighbour
    * and took the press: a reader aiming at one graph picked up another
-   * [reported 2026-09-06]. Every drawing the point falls in or near is asked
-   * how far its nearest node is, and the nearest wins, which is the same
-   * question `formAt` answers inside one drawing.
+   * [reported 2026-09-06]. Every visible drawing is asked how far its nearest
+   * node is and `pressedAmong` decides, within the reach `formAt` uses inside
+   * one drawing: the first version of this asked at ANY distance, so a press
+   * on the grid near a card dragged the card instead of panning [reported
+   * 2026-09-06]. A program with nothing drawn yet is its card, and its card is
+   * what a press inside it is on.
    */
   function pressedOn(clientX: number, clientY: number): HTMLElement | null {
-    let best: HTMLElement | null = null;
-    let nearest = Infinity;
+    const drawn: { id: HTMLElement; view: Drawn }[] = [];
+    let blank: HTMLElement | null = null;
     for (const holder of world.querySelectorAll<HTMLElement>(".ws-graph")) {
-      const rect = holder.getBoundingClientRect();
-      if (
-        clientX < rect.left - NEARBY ||
-        clientX > rect.right + NEARBY ||
-        clientY < rect.top - NEARBY ||
-        clientY > rect.bottom + NEARBY
-      ) {
-        continue;
-      }
       const id = holder.dataset["id"];
-      if (id === undefined || !cards.has(id)) continue;
+      const card = id === undefined ? undefined : cards.get(id);
+      if (id === undefined || card === undefined || !card.program.visible) continue;
+      const rect = holder.getBoundingClientRect();
       const view = viewOf(id, rect);
-      // A program with no run to point at is still a program: it is claimed
-      // only when nothing that HAS one is nearer.
-      const found = view === null ? null : nearestForm(view, clientX, clientY, Infinity);
-      const away = found?.away ?? Infinity;
-      if (away < nearest || (best === null && away === Infinity)) {
-        nearest = away;
-        best = holder;
+      if (view !== null) {
+        drawn.push({ id: holder, view });
+      } else if (
+        blank === null &&
+        clientX >= rect.left &&
+        clientX <= rect.right &&
+        clientY >= rect.top &&
+        clientY <= rect.bottom
+      ) {
+        blank = holder;
       }
     }
-    return best;
+    return pressedAmong(drawn, clientX, clientY) ?? blank;
   }
 
   canvas.addEventListener("pointerdown", (event) => {

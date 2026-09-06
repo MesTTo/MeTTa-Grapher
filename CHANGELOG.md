@@ -45,6 +45,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Dragging the grid dragged a graph. A press was routed to the drawing with
+  the nearest node at ANY distance, within two hundred pixels of its box, so a
+  press on the grid beside a card picked the card up instead of panning. A
+  press now goes to the drawing whose nearest node is within the same reach
+  that says a press inside one drawing is over a form at all, and to the plane
+  when none is.
+
 - The workspace booted an engine for every program on the plane. Twelve cards
   ask for it in the same tick, and a `null` check does not survive the `await`
   between them, so twelve wasm instances were made and eleven left

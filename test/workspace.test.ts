@@ -24,7 +24,7 @@ import {
 } from "../src/workspace/model.js";
 import { gridOf, niceStep } from "../src/workspace/grid.js";
 import { pieces } from "../src/workspace/syntax.js";
-import { drawnAt, formAt, nodeAt, onScreen, type Drawn } from "../src/workspace/edit.js";
+import { drawnAt, formAt, nodeAt, onScreen, pressedAmong, type Drawn } from "../src/workspace/edit.js";
 import { component, aim, meshOf, offsetsOf, stepMesh } from "../src/workspace/mesh.js";
 import type { Frame } from "../src/frames.js";
 import type { Nudge } from "../src/workspace/nudge.js";
@@ -466,6 +466,46 @@ describe("picking a node up", () => {
   });
 });
 
+const rect = (left: number, top: number, width: number, height: number): DOMRect =>
+  ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top }) as DOMRect;
+
+const laid = [
+  { key: "a", at: [], x: 120, y: 90, width: 46, scale: 1, text: "fact" },
+  { key: "b", at: [0], x: 260, y: 200, width: 30, scale: 1, text: "3" },
+];
+
+/**
+ * One drawing, with a camera and a letterbox that both bite.
+ *
+ * `shown` carries where the nodes are RIGHT NOW and the settled frame carries
+ * what they are; `moving` puts them in different places, which is what a
+ * drawing part way through a step looks like.
+ */
+const drawing = (
+  nudges = new Map<string, Nudge>(),
+  moving: Record<string, { x: number; y: number }> = {},
+  box: DOMRect = rect(300, 60, 900, 300),
+): Drawn => ({
+  run: { frames: [{ nodes: laid, edges: [] }] } as never,
+  step: 0,
+  shown: {
+    stage: { width: 800, height: 440 },
+    viewport: { panX: 40, panY: -15, scale: 1.4 },
+    nodes: laid.map((one) => ({ ...one, ...(moving[one.key] ?? {}) })),
+    edges: [],
+  } as never,
+  // Not the stage's aspect, so the letterbox is real: 900x300 fits 800x440 at
+  // 0.68 with 227 pixels of slack either side.
+  rect: box,
+  nudges,
+});
+
+const spot = (view: Drawn, key: string): { x: number; y: number } => {
+  const found = drawnAt({ key }, view);
+  assert.ok(found !== null, `${key} is not drawn`);
+  return found;
+};
+
 /**
  * Where the editor goes.
  *
@@ -476,45 +516,6 @@ describe("picking a node up", () => {
  * begins after the program list [reported 2026-09-06].
  */
 describe("putting the editor on the node", () => {
-  const rect = (left: number, top: number, width: number, height: number): DOMRect =>
-    ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top }) as DOMRect;
-
-  const laid = [
-    { key: "a", at: [], x: 120, y: 90, width: 46, scale: 1, text: "fact" },
-    { key: "b", at: [0], x: 260, y: 200, width: 30, scale: 1, text: "3" },
-  ];
-
-  /**
-   * One drawing, with a camera and a letterbox that both bite.
-   *
-   * `shown` carries where the nodes are RIGHT NOW and the settled frame carries
-   * what they are; `moving` puts them in different places, which is what a
-   * drawing part way through a step looks like.
-   */
-  const drawing = (
-    nudges = new Map<string, Nudge>(),
-    moving: Record<string, { x: number; y: number }> = {},
-  ): Drawn => ({
-    run: { frames: [{ nodes: laid, edges: [] }] } as never,
-    step: 0,
-    shown: {
-      stage: { width: 800, height: 440 },
-      viewport: { panX: 40, panY: -15, scale: 1.4 },
-      nodes: laid.map((one) => ({ ...one, ...(moving[one.key] ?? {}) })),
-      edges: [],
-    } as never,
-    // Not the stage's aspect, so the letterbox is real: 900x300 fits 800x440 at
-    // 0.68 with 227 pixels of slack either side.
-    rect: rect(300, 60, 900, 300),
-    nudges,
-  });
-
-  const spot = (view: Drawn, key: string): { x: number; y: number } => {
-    const found = drawnAt({ key }, view);
-    assert.ok(found !== null, `${key} is not drawn`);
-    return found;
-  };
-
   test("a node's own place on screen is where pointing at it lands", () => {
     const view = drawing();
     for (const key of ["a", "b"]) {
@@ -576,6 +577,70 @@ describe("putting the editor on the node", () => {
     assert.equal(formAt(view, far.x, far.y), null, "a press miles away claimed a form");
     const near = onScreen(view, { x: 140, y: 110 }) as NonNullable<ReturnType<typeof onScreen>>;
     assert.equal(formAt(view, near.x, near.y)?.key, "a");
+  });
+});
+
+/**
+ * Which drawing a press is on.
+ *
+ * Drawings paint outside their boxes and over each other, so a press is routed
+ * by the nearest node within reach rather than by the box it lands in, and a
+ * press within reach of nothing is on the plane. The first routing asked at
+ * any distance and picked up a card when the reader was aiming at the grid
+ * beside it [reported 2026-09-06: "i am actively dragging, just not the graph,
+ * but the background, like the grid"].
+ */
+describe("which drawing a press is on", () => {
+  // Two drawings of the same nodes, the second a hundred and fifty pixels to
+  // the right, so its nodes fall inside the first one's box.
+  const first = drawing();
+  const second = drawing(new Map(), {}, rect(450, 60, 900, 300));
+  const both = [
+    { id: "first", view: first },
+    { id: "second", view: second },
+  ];
+  const at = (view: Drawn, key: string): { x: number; y: number } => {
+    const where = onScreen(view, spot(view, key));
+    assert.ok(where !== null, `${key} is nowhere`);
+    return where;
+  };
+  // Screen pixels to one frame unit: the letterbox fit times the camera.
+  const perUnit = (at(first, "a").x - (onScreen(first, { x: 0, y: 90 }) as { x: number }).x) / 120;
+
+  test("a press on the grid is on nothing", () => {
+    const far = onScreen(first, { x: 2000, y: 2000 }) as { x: number; y: number };
+    assert.equal(pressedAmong(both, far.x, far.y), null);
+  });
+
+  test("a press on a node is on that node's drawing", () => {
+    assert.equal(pressedAmong(both, at(first, "a").x, at(first, "a").y), "first");
+    assert.equal(pressedAmong(both, at(second, "b").x, at(second, "b").y), "second");
+  });
+
+  test("the box a press lands in does not decide it", () => {
+    // The second drawing's `a` sits inside the first drawing's box, and a press
+    // on it is a press on the second drawing.
+    const press = at(second, "a");
+    assert.ok(press.x > first.rect.left && press.x < first.rect.right, "not inside the first box");
+    assert.equal(pressedAmong(both, press.x, press.y), "second");
+  });
+
+  test("of two nodes within reach, the nearer wins", () => {
+    const left = at(first, "a");
+    const right = at(second, "a");
+    const middle = (left.x + right.x) / 2;
+    assert.ok((right.x - middle) / perUnit < 90, "the fixture's nodes are out of each other's reach");
+    assert.equal(pressedAmong(both, middle - 1, left.y), "first");
+    assert.equal(pressedAmong(both, middle + 1, left.y), "second");
+  });
+
+  test("reach is the same bound a press inside one drawing has", () => {
+    const from = at(first, "a");
+    // Just past the reach along a line away from every other node.
+    assert.equal(pressedAmong([{ id: "first", view: first }], from.x - 95 * perUnit, from.y), null);
+    assert.equal(pressedAmong([{ id: "first", view: first }], from.x - 85 * perUnit, from.y), "first");
+    assert.equal(formAt(first, from.x - 95 * perUnit, from.y), null);
+    assert.notEqual(formAt(first, from.x - 85 * perUnit, from.y), null);
   });
 });
 

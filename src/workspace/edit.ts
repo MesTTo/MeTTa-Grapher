@@ -235,6 +235,37 @@ export function formAt(
   return nearestForm(drawn, clientX, clientY, reach)?.node ?? null;
 }
 
+/**
+ * Which of several drawings a press is on, or null for the plane.
+ *
+ * The drawing whose nearest node is nearest, within the reach that says a press
+ * inside ONE drawing is over a form at all -- so a press the same distance from
+ * everything is a press on the grid. Drawings paint outside their own boxes and
+ * over each other, so the box a point falls in says nothing about what the
+ * reader is aiming at: routing by the topmost box picked up the neighbour, and
+ * routing by the nearest node at any distance picked up a drawing when the
+ * reader was aiming at the grid two hundred pixels from it [both reported
+ * 2026-09-06].
+ */
+export function pressedAmong<T>(
+  drawings: readonly { readonly id: T; readonly view: Drawn }[],
+  clientX: number,
+  clientY: number,
+  reach = 90,
+): T | null {
+  let best: T | null = null;
+  let nearest = reach;
+  for (const { id, view } of drawings) {
+    // Bounded by the best so far, so only a strictly nearer node takes over.
+    const found = nearestForm(view, clientX, clientY, nearest);
+    if (found !== null) {
+      nearest = found.away;
+      best = id;
+    }
+  }
+  return best;
+}
+
 /** That node, and how far away it is, for a caller choosing between drawings. */
 export function nearestForm(
   drawn: Drawn,

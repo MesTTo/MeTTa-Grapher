@@ -524,3 +524,29 @@ fresh copy of the tree with no `repos/`, no `node_modules` and no checkout
 beside it: `pin-engine` took the clone path from GitHub, the tarball it packed
 had the integrity the lockfile records, and 594 tests passed with no
 environment set [ai-tmp/fresh-clone.log, 2026-09-06].
+
+## 2026-09-06, a press on the grid
+
+Reported: "even when I am not dragging a graph, it is still thinking I'm
+dragging a graph and moving it"; then, asked: "I am actively dragging, just not
+the graph, but the background, like the grid".
+
+The routing added the same day for the neighbour-picking report asked every
+drawing within `NEARBY` of the press -- 200 pixels, the culling margin, borrowed
+for a job it was never for -- how far its nearest node was, at ANY distance,
+and gave the press to the nearest. So a press on the grid 150 pixels from a
+card, and nowhere near a node, dragged the card. Before the routing, the topmost
+box decided, and a press outside every box panned; the routing fixed the
+overlap and broke the grid.
+
+Decided: `pressedAmong`, a pure rule in `edit.ts`. A drawing is a candidate
+only when its nearest node is within the reach `formAt` already uses to say a
+press inside one drawing is over a form at all, 90 frame units, and the
+nearest candidate wins; none is the plane. A program with nothing drawn yet is
+its card, and a press inside the card is on it. The box is not consulted for a
+drawn program at all. Five tests pin it, on two drawings of the same nodes 150
+pixels apart so one's nodes sit inside the other's box: a press on the grid is
+on nothing; the box a press lands in does not decide it; of two nodes within
+reach the nearer wins, by a pixel either way; and the reach is the same bound
+`formAt` answers to.
+
