@@ -622,6 +622,29 @@ consumer's.
 Status: open upstream, 2026-09-06. None of these is a change this repository
 may make; each is what a consumer measured, written down so it can be raised.
 
+- A space named by a BARE symbol poisons every later program on the same
+  engine. `examples/ch04-.../07-add_atom_fun_space.metta` writes through
+  `(= (space) my_space_name)`, which the catalogue creates on purpose
+  [source: engine/spaces/catalog.pl:79]. Afterwards, any later program walked
+  on that engine dies with
+
+      EngineError: metta_node_decode/2: Unknown error term:
+      metta_node_undecodable([e,2,s,collapse,e,2,s,'get-atoms',p,my_space_name])
+      (not a wire atom the Node binding writes)
+
+  so an error term carrying a bare-named space cannot be decoded, and what
+  reaches the reader is the decoder's complaint rather than the engine's own
+  reason. Deterministic: `08-spacefunction.metta` alone gives 27 frames; after
+  `07`, it throws; so does `09-selfprog`, `10-subtract_atom` and
+  `04-02/01-matchsingle` [ai-tmp/ai-leak-probe.mjs, 2026-09-06]. Narrower
+  probes do NOT reproduce it -- `engine.spaces()`, `storedAtoms` by name, and
+  the `atoms` command over `space.reference` all answer for `my_space_name` on
+  a fresh engine [ai-tmp/ai-barespace-repro{,2,3}.mjs] -- so the trigger needs
+  the program walk's context and is not reduced further yet. What it costs a
+  consumer: the workspace boots ONE engine and gives each program its own
+  space, so one corpus program takes the rest of the plane down with it; 4 of
+  24 corpus programs added to the plane drew nothing for this reason.
+
 - `prepareRuntime` fetches and validates the whole runtime manifest on every
   boot, with no memo per root. Twelve boots were twelve fetches and twelve
   validations of a 3.3 MB document. A consumer that boots once does not care;
