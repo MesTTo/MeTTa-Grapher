@@ -239,6 +239,7 @@ function homeMatch(match: Match, scratch: Space, base: Space): Match {
     atom: rehome(match.atom, scratch, base),
     bindings: match.bindings.map((binding) => homeBinding(binding, scratch, base)),
     carried: match.carried.map((binding) => homeBinding(binding, scratch, base)),
+    holes: match.holes.map((binding) => homeBinding(binding, scratch, base)),
   };
 }
 

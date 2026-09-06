@@ -307,3 +307,56 @@ The two Python tests that guard the container had to be given the run's account
 too, and their fixture now carries it. That is the change in a sentence: the
 container was a consequence of the shapes, and it is a consequence of what
 happened.
+
+## 2026-09-06, how a binding propagates
+
+Reported: "the 2 is not transitioning at the same pace that the 1 is, it should
+feel like it is a part of the blob"; then, asked whether the arrival stagger
+should go, "it is not just in any order, it is like propagating down: it gets
+substituted, and then arrows come out of it to then substitute it further
+down"; then "even the factorial substitution isn't correct, it needs to start
+from the top and then it substitutes downwards"; and "you'll have to use metta
+to analyse this properly, to figure out how bindings propagate".
+
+Measured first. On `!(fact 3)` the four bound values land five drawings apart --
+one settles at drawing 17, the next at 18, the next at 19, the last at 22 --
+which is `arrival-stagger` at 0.28 spreading them over 84% of the step. Every
+block glyph of the same step is exactly half way at half the step, so the pace
+difference is entirely between the travelling values and not inside the blob.
+
+The order was the wrong thing to argue about. `geometryRecords` found a value's
+destinations by matching a node's TEXT against the variable's name, and kept
+them in the order the nodes were painted in. So the order was the layout's, and
+every arrow came from one point: the value in the call, fanned out.
+
+The engine already answers this. `analysis.sites(pattern, filled)` walks a term
+against its own filled copy and reports every variable occurrence in DOCUMENT
+ORDER -- the order the equation is written, which is the order it is read. It is
+what `bindings` and `carried` are already built from; the third question, where
+the holes are in the equation drawn beside the call, was never asked. It is now:
+`Match.holes`, from `sites(instance, bound)`, both of which `rewriteStates`
+already has in hand.
+
+Decided: the value fills the first hole from the call, and each hole after that
+from the hole before it. Measured on `!(fact 3)`:
+
+    3   at [1]        -> $a at [1,1]
+    $a  at [1,1]      -> $a at [2,1,1]
+    $a  at [2,1,1]    -> $a at [2,2,1]
+    $a  at [2,2,1]    -> $a at [2,2,2,1,1]
+
+which is the head's `$a` first, then the test's, then the multiplication's, then
+the one inside the recursive call. The stagger then stops being an arbitrary
+delay: each hop starts where the last one landed.
+
+Two things fell out. The fan spacing goes -- each hop has its own two ends now,
+and the spread existed to keep several arrows from one point readable. And the
+ghost a carried value leaves has to be taken from the FIRST hop of the chain,
+not the last: the last hop's source is a hole, and a ghost left there points at
+the wrong thing. Three renderers keep that map and all three had to change.
+
+Two tests said "the node an arrow leaves holds the value". Under propagation
+only the first hop does; the rest leave the hole the hop before them filled,
+which is drawn as the variable it still is -- the instance is unbound until the
+bind step -- with the value that just landed sitting on it. The tests say that
+now.

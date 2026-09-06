@@ -36,6 +36,7 @@
             "bindings": [],
             "call": 0,
             "carried": [],
+            "holes": [],
             "path": 0
           }
         ],
@@ -86,6 +87,35 @@
                 "value": "a"
               }
             ],
+            "holes": [
+              {
+                "name": "a",
+                "path": [
+                  1,
+                  1
+                ],
+                "value": "a"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  1,
+                  0
+                ],
+                "value": "a"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  1,
+                  1,
+                  1
+                ],
+                "value": "a"
+              }
+            ],
             "path": 0
           }
         ],
@@ -110,6 +140,7 @@
             "bindings": [],
             "call": 0,
             "carried": [],
+            "holes": [],
             "path": 0
           }
         ],
@@ -237,6 +268,7 @@
             "bindings": [],
             "call": 1,
             "carried": [],
+            "holes": [],
             "path": 1
           }
         ],
@@ -477,6 +509,7 @@
             "bindings": [],
             "call": 0,
             "carried": [],
+            "holes": [],
             "path": 0
           }
         ],
@@ -509,6 +542,13 @@
             ],
             "call": 0,
             "carried": [],
+            "holes": [
+              {
+                "name": "x",
+                "path": [],
+                "value": "a"
+              }
+            ],
             "path": 0
           }
         ],
@@ -533,6 +573,7 @@
             "bindings": [],
             "call": 0,
             "carried": [],
+            "holes": [],
             "path": 0
           }
         ],
@@ -655,6 +696,7 @@
             "bindings": [],
             "call": 0,
             "carried": [],
+            "holes": [],
             "path": 0
           }
         ],
@@ -714,6 +756,45 @@
                 "value": "3"
               }
             ],
+            "holes": [
+              {
+                "name": "a",
+                "path": [
+                  1,
+                  1
+                ],
+                "value": "3"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  1,
+                  1
+                ],
+                "value": "3"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  1
+                ],
+                "value": "3"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  2,
+                  1,
+                  1
+                ],
+                "value": "3"
+              }
+            ],
             "path": 0
           }
         ],
@@ -738,6 +819,7 @@
             "bindings": [],
             "call": 0,
             "carried": [],
+            "holes": [],
             "path": 0
           }
         ],
@@ -886,6 +968,7 @@
             "bindings": [],
             "call": 0,
             "carried": [],
+            "holes": [],
             "path": 0
           }
         ],
@@ -949,6 +1032,45 @@
                 "value": "2"
               }
             ],
+            "holes": [
+              {
+                "name": "a",
+                "path": [
+                  1,
+                  1
+                ],
+                "value": "2"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  1,
+                  1
+                ],
+                "value": "2"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  1
+                ],
+                "value": "2"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  2,
+                  1,
+                  1
+                ],
+                "value": "2"
+              }
+            ],
             "path": 0
           }
         ],
@@ -973,6 +1095,7 @@
             "bindings": [],
             "call": 0,
             "carried": [],
+            "holes": [],
             "path": 0
           }
         ],
@@ -1134,6 +1257,7 @@
             "bindings": [],
             "call": 0,
             "carried": [],
+            "holes": [],
             "path": 0
           }
         ],
@@ -1201,6 +1325,45 @@
                 "value": "1"
               }
             ],
+            "holes": [
+              {
+                "name": "a",
+                "path": [
+                  1,
+                  1
+                ],
+                "value": "1"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  1,
+                  1
+                ],
+                "value": "1"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  1
+                ],
+                "value": "1"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  2,
+                  1,
+                  1
+                ],
+                "value": "1"
+              }
+            ],
             "path": 0
           }
         ],
@@ -1225,6 +1388,7 @@
             "bindings": [],
             "call": 0,
             "carried": [],
+            "holes": [],
             "path": 0
           }
         ],
@@ -1397,6 +1561,7 @@
             "bindings": [],
             "call": 0,
             "carried": [],
+            "holes": [],
             "path": 0
           }
         ],
@@ -1468,6 +1633,45 @@
                 "value": "0"
               }
             ],
+            "holes": [
+              {
+                "name": "a",
+                "path": [
+                  1,
+                  1
+                ],
+                "value": "0"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  1,
+                  1
+                ],
+                "value": "0"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  1
+                ],
+                "value": "0"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  2,
+                  1,
+                  1
+                ],
+                "value": "0"
+              }
+            ],
             "path": 0
           }
         ],
@@ -1492,6 +1696,7 @@
             "bindings": [],
             "call": 0,
             "carried": [],
+            "holes": [],
             "path": 0
           }
         ],
@@ -1741,6 +1946,7 @@
             "bindings": [],
             "call": 0,
             "carried": [],
+            "holes": [],
             "path": 0
           }
         ],
@@ -1835,6 +2041,7 @@
             "bindings": [],
             "call": 0,
             "carried": [],
+            "holes": [],
             "path": 0
           }
         ],
@@ -1959,6 +2166,7 @@
             "bindings": [],
             "call": 0,
             "carried": [],
+            "holes": [],
             "path": 0
           }
         ],
@@ -2018,6 +2226,45 @@
                 "value": "3"
               }
             ],
+            "holes": [
+              {
+                "name": "a",
+                "path": [
+                  1,
+                  1
+                ],
+                "value": "3"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  1,
+                  1
+                ],
+                "value": "3"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  1
+                ],
+                "value": "3"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  2,
+                  1,
+                  1
+                ],
+                "value": "3"
+              }
+            ],
             "path": 0
           }
         ],
@@ -2042,6 +2289,7 @@
             "bindings": [],
             "call": 0,
             "carried": [],
+            "holes": [],
             "path": 0
           }
         ],
@@ -2108,6 +2356,7 @@
             "bindings": [],
             "call": 0,
             "carried": [],
+            "holes": [],
             "path": 0
           }
         ],
@@ -2164,6 +2413,22 @@
                 "value": "1"
               }
             ],
+            "holes": [
+              {
+                "name": "a",
+                "path": [
+                  1
+                ],
+                "value": "1"
+              },
+              {
+                "name": "b",
+                "path": [
+                  2
+                ],
+                "value": "2"
+              }
+            ],
             "path": 0
           }
         ],
@@ -2188,6 +2453,7 @@
             "bindings": [],
             "call": 0,
             "carried": [],
+            "holes": [],
             "path": 0
           }
         ],
@@ -2281,6 +2547,7 @@
             "bindings": [],
             "call": 0,
             "carried": [],
+            "holes": [],
             "path": 0
           },
           {
@@ -2288,6 +2555,7 @@
             "bindings": [],
             "call": 0,
             "carried": [],
+            "holes": [],
             "path": 1
           }
         ],

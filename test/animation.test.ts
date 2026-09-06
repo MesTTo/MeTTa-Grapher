@@ -208,6 +208,7 @@ describe("what the animation promises whatever it is given", () => {
                 atom: engine.parse("(= (f $a) $a)"),
                 bindings: [{ name: "a", value: engine.parse("1"), path: [1] }],
                 carried: [],
+                holes: [],
               },
             ],
           }),

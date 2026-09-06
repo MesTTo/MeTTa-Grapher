@@ -130,6 +130,19 @@ class Match:
     #: step that binds the same value from there can be drawn as the
     #: continuation it is rather than as an unrelated transfer.
     carried: BindingSet = ()
+    #: Every hole of the instance this match fills, in DOCUMENT ORDER.
+    #: `bindings` says where a value came from in the call and `carried` where
+    #: it stands in the term the rewrite produces. Neither says where the holes
+    #: are in the equation drawn beside the call, which is what a value travels
+    #: INTO, and a drawing that looked for them by matching a node's text
+    #: against the variable's name was reading the picture rather than the run:
+    #: it found them in painting order, so a value filled the holes of
+    #: ``(= (fact $a) (if (> $a 0) ...))`` in whatever order the boxes happened
+    #: to be laid out in rather than from the top down. `analysis.sites` walks
+    #: the equation against its own filled copy and reports every occurrence in
+    #: the order it is written, which is the order a reader reads it, which is
+    #: the order the value propagates down the term.
+    holes: BindingSet = ()
 
 
 @dataclass(frozen=True)
@@ -225,6 +238,8 @@ class _PathState:
     moves: tuple[tuple[tuple[int, ...], tuple[int, ...]], ...] = ()
     #: Where inside ``atom`` the rewrite that produced this state happened.
     redex: tuple[int, ...] | None = None
+    #: Every hole of the instance this rewrite fills, in document order.
+    holes: BindingSet = ()
     #: Where what replaced the redex stood in it, when a subterm was promoted
     #: rather than a value computed. See `_Successor.promoted`.
     promoted: tuple[int, ...] | None = None
@@ -1172,6 +1187,18 @@ def _rewrite_states(
     channel emits this one sequence, so a step the engine walk found is drawn
     exactly like a step the derivation proved.
     """
+    # Every hole of the equation this rewrite fills, in the order it is written.
+    # The equation and its filled copy are the same term, so walking one against
+    # the other says where each value LANDS -- which the drawing used to look
+    # for by matching a node's text against the variable's name, and so found in
+    # painting order rather than from the top down.
+    holes = (
+        ()
+        if successor.instance is None or successor.bound is None
+        else _bound_values(
+            analysis.sites(successor.instance, successor.bound), {}, False
+        )
+    )
     if successor.instance is not None:
         _append(
             states,
@@ -1192,6 +1219,7 @@ def _rewrite_states(
                     successor.bindings,
                     match=successor.instance,
                     carried=successor.carried,
+                    holes=holes,
                 ),
             )
         if successor.bound is not None:
@@ -1333,6 +1361,10 @@ def _walk(
                             (name, value, (*occurrence, *path))
                             for name, value, path in child_state.carried
                         ),
+                        # The holes are positions in the equation drawn BESIDE
+                        # the term, which travels up unchanged, so they are not
+                        # prefixed.
+                        holes=child_state.holes,
                         moves=tuple(
                             ((*occurrence, *origin), (*occurrence, *landing))
                             for origin, landing in child_state.moves
@@ -1627,6 +1659,7 @@ def _combine_paths(
                     atom=_readable(state.match),
                     bindings=state.bindings,
                     carried=state.carried,
+                    holes=state.holes,
                 )
             )
         # The instances are part of the frontier, at the end of it, because

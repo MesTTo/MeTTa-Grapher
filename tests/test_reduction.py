@@ -239,6 +239,41 @@ def test_substitutions_are_branch_grouped_motion_metadata(metta):
                     "glyphColor": "#e6edf3",
                 },
             ],
+            # And every hole of the equation each value fills, in the order the
+            # equation is WRITTEN. That order is the order the value propagates
+            # down the term, and a drawing that looked for the holes by matching
+            # a node's text against the variable's name found them in painting
+            # order instead [reported 2026-09-06].
+            "holes": [
+                {
+                    "variable": "$a",
+                    "path": [1, 1],
+                    "value": "alpha",
+                    "role": "symbol",
+                    "glyphColor": "#e6edf3",
+                },
+                {
+                    "variable": "$b",
+                    "path": [1, 2],
+                    "value": "beta",
+                    "role": "symbol",
+                    "glyphColor": "#e6edf3",
+                },
+                {
+                    "variable": "$a",
+                    "path": [2, 1],
+                    "value": "alpha",
+                    "role": "symbol",
+                    "glyphColor": "#e6edf3",
+                },
+                {
+                    "variable": "$b",
+                    "path": [2, 2],
+                    "value": "beta",
+                    "role": "symbol",
+                    "glyphColor": "#e6edf3",
+                },
+            ],
         }
     ]
     substitution_frame = next(
@@ -265,7 +300,11 @@ def test_substitutions_are_branch_grouped_motion_metadata(metta):
         assert records
         for item in records:
             origin = nodes[item["sourceKey"]]
-            assert origin["text"] == item["value"]
+            # The FIRST hop of a value leaves the node in the call that holds
+            # it; every hop after that leaves the hole the hop before it filled,
+            # which is drawn as the variable it still is. See
+            # `test_the_call_stays_on_screen_while_its_values_move`.
+            assert origin["text"] in (item["value"], item["variable"])
             assert (origin["x"], origin["y"]) == (item["originX"], item["originY"])
             assert nodes[item["targetKey"]]["text"] == item["variable"]
 
@@ -1707,7 +1746,14 @@ def test_the_call_stays_on_screen_while_its_values_move(metta):
                     f"not drawn in {when}"
                 )
                 assert (node["x"], node["y"]) == where
-                assert node["text"] == record["value"]
+                # The FIRST hop of a value leaves the node in the call that
+                # holds it. Every hop after that leaves the hole the hop before
+                # it filled, which is drawn as the variable it still is -- the
+                # instance is unbound until the bind step -- with the value that
+                # just landed sitting on it. That is what makes the value read
+                # as propagating down the equation rather than appearing in
+                # every hole at once [reported 2026-09-06].
+                assert node["text"] in (record["value"], record["variable"])
     assert carried, "this program has to carry bindings to be a test"
 
 

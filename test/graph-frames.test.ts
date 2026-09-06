@@ -99,6 +99,9 @@ function recordOf(semantic: ReductionFrame): SemanticRecord {
       carried: match.carried.map(
         (binding) => [binding.name, text(binding.value), binding.path] as const,
       ),
+      holes: match.holes.map(
+        (binding) => [binding.name, text(binding.value), binding.path] as const,
+      ),
     })),
     moves: semantic.moves,
     redexes: semantic.redexes,

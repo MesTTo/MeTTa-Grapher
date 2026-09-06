@@ -6,8 +6,6 @@ METTA_PATH=/home/user/Dev/PyPeTTa1/PeTTa bash tools/differential.sh`.
 
 ## Block lane
 
-- [ ] A substituted value moves at a different pace from the blob it is part of.
-  It should feel like part of the blob.
 - [ ] 111→122 and frame 110: the rule step reads as a fade rather than as the
   body being substituted in.
 - [ ] 264→277: the glyphs lag their containers, and a container fades in where
@@ -35,6 +33,9 @@ METTA_PATH=/home/user/Dev/PyPeTTa1/PeTTa bash tools/differential.sh`.
 - [x] Blocks are painted by nesting depth, so a removed container no longer
       covers the body that replaced it.
 - [x] Dragging a node deforms its form; dragging a form carries it.
+- [x] A bound value propagates down the equation from the top, each hop leaving
+      where the last one landed, in the order the engine says the holes are
+      written.
 - [x] A container is kept on the step that changed the slot, so it no longer
       blinks on over a step that touched nothing.
 - [x] A block rewritten in place keeps its identity, so it changes its text and

@@ -361,6 +361,12 @@ export interface MatchGroup {
   readonly from: string;
   readonly into: string;
   readonly bindings: readonly BindingRecord[];
+  /**
+   * Every hole of the instance this match fills, in the order the equation is
+   * written. Absent on a group built by hand, where the holes are then found
+   * the old way, by the variable's own name.
+   */
+  readonly holes?: readonly BindingRecord[];
 }
 
 /** One routed value, ready to be interpolated between two frames. */
@@ -405,6 +411,40 @@ export interface RouteRecord extends BindingRecord {
  * bind `$a` and `$b`, 79 of 100 tokens flew into stored equations that are
  * drawn receded precisely because they are not what is happening.
  */
+/**
+ * Where one value lands, in the order it lands.
+ *
+ * The run says it: every occurrence of the variable in the equation drawn
+ * beside the call, in document order. A group with no such account -- one built
+ * by hand, or a record made before the run carried them -- falls back to the
+ * nodes whose text is the variable's name, which is what this did before and is
+ * right wherever nothing renamed anything.
+ */
+function holesOf(
+  group: MatchGroup,
+  binding: BindingRecord,
+  currentNodes: readonly DrawnNode[],
+): DrawnNode[] {
+  const told = group.holes;
+  if (told === undefined) {
+    return currentNodes.filter(
+      (node) => node.text === binding.variable && (node.cell ?? "") === group.into,
+    );
+  }
+  const inside = new Map(
+    currentNodes
+      .filter((node) => (node.cell ?? "") === group.into)
+      .map((node) => [(node.at ?? []).join(","), node] as const),
+  );
+  const found: DrawnNode[] = [];
+  for (const hole of told) {
+    if (hole.variable !== binding.variable) continue;
+    const node = inside.get(hole.path.join(","));
+    if (node !== undefined) found.push(node);
+  }
+  return found;
+}
+
 export function geometryRecords(
   groups: readonly MatchGroup[],
   currentNodes: readonly DrawnNode[],
@@ -422,9 +462,14 @@ export function geometryRecords(
   const records: RouteRecord[] = [];
   for (const group of groups) {
     for (const binding of group.bindings) {
-      const targets = currentNodes.filter(
-        (node) => node.text === binding.variable && (node.cell ?? "") === group.into,
-      );
+      // Where this value LANDS, said by the run: `holes` is every occurrence of
+      // the variable in the equation, in the order the equation is written.
+      // Looked up by POSITION, the way the origin below is, rather than found
+      // by matching a node's text against the variable's name -- which read the
+      // picture instead of the run and returned the holes in painting order, so
+      // a value filled them in whatever order the boxes happened to be laid out
+      // in rather than from the top down [reported 2026-09-06].
+      const targets = holesOf(group, binding, currentNodes);
       // A value comes from WHERE IT SAT in the call. Unification is positional,
       // so the binding carries that position and the node is looked up rather
       // than searched for: a node that merely carries the same text is a
@@ -438,31 +483,41 @@ export function geometryRecords(
       );
       if (origin === undefined) continue;
       targets.forEach((target, targetIndex) => {
+        // The value PROPAGATES: it fills the first hole from the call, and each
+        // hole after that from the hole before it, so an arrow comes out of the
+        // place the value has just landed and carries it further down. Drawn as
+        // a fan from the call instead, every occurrence was fed from one point
+        // at once, which says the value appeared everywhere rather than
+        // spreading [reported 2026-09-06, "it needs to start from the top and
+        // then it substitutes downwards"].
+        const from = targetIndex === 0 ? origin : (targets[targetIndex - 1] as DrawnNode);
         const targetKey = target.key ?? "";
-        const distance = distanceBetween(target.x - origin.x, target.y - origin.y);
-        const direction = target.x < origin.x ? -1 : 1;
-        const spread = (targetIndex - (targets.length - 1) / 2) * motion.fanSpacing;
+        const distance = distanceBetween(target.x - from.x, target.y - from.y);
+        const direction = target.x < from.x ? -1 : 1;
+        // No fan. Each hop has its own two ends now, and spreading them apart
+        // was what kept several arrows from one point readable.
+        const spread = 0;
         const fill =
-          options.targetFills?.get(targetKey) ?? origin.fill ?? "#58a6ff";
+          options.targetFills?.get(targetKey) ?? from.fill ?? origin.fill ?? "#58a6ff";
         const routed: RouteRecord = {
           ...binding,
           // The cell the value came OUT of, which is what says two bindings in
           // different frames are about the same call rather than about two
           // heads that share a name.
           cell: group.from,
-          originX: origin.x,
-          originY: origin.y,
+          originX: from.x,
+          originY: from.y,
           targetX: target.x,
           targetY: target.y,
           targetKey,
-          sourceKey: origin.key ?? "",
+          sourceKey: from.key ?? "",
           // The token is drawn at the size of the trees it moves between.
           // Without this it was drawn at full size while the graph around it
           // was scaled to fit its box, so on a program drawn at 0.35 a binding
           // was nearly three times the height of the nodes it was travelling
           // between.
-          scale: target.scale ?? origin.scale ?? 1,
-          originWidth: origin.width ?? Math.max(28, codePoints(binding.value) * 7.44 + 14),
+          scale: target.scale ?? from.scale ?? 1,
+          originWidth: from.width ?? Math.max(28, codePoints(binding.value) * 7.44 + 14),
           targetWidth:
             target.width ?? Math.max(26, codePoints(binding.variable) * 10 + 10),
           bend:

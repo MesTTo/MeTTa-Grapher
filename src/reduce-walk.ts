@@ -1149,6 +1149,15 @@ export function rewriteStates(
   current: Atom,
   found: Successor,
 ): void {
+  // Every hole of the equation this rewrite fills, in the order it is written.
+  // The equation and its filled copy are the same term, so walking one against
+  // the other says where each value LANDS -- which the drawing used to look for
+  // by matching a node's text against the variable's name, and so found in
+  // painting order rather than from the top down.
+  const holes =
+    found.instance === null || found.bound === null
+      ? []
+      : boundValues(analysis.sites(found.instance, found.bound), new Map(), false);
   if (found.instance !== null) {
     appendState(
       states,
@@ -1167,6 +1176,7 @@ export function rewriteStates(
             bindings: found.bindings,
             match: found.instance,
             carried: found.carried,
+            holes,
           },
         ),
       );
@@ -1312,6 +1322,9 @@ export function walk(
               ...binding,
               path: [...occurrence, ...binding.path],
             })),
+            // The holes are positions in the equation drawn BESIDE the term,
+            // which travels up unchanged, so they are not prefixed.
+            holes: childState.holes,
             moves: childState.moves.map(([from, to]) => [
               [...occurrence, ...from],
               [...occurrence, ...to],
@@ -1598,6 +1611,7 @@ export function combinePaths(
         atom: readable(state.match),
         bindings: state.bindings,
         carried: state.carried,
+        holes: state.holes,
       });
     }
 

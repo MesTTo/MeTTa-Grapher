@@ -53,6 +53,7 @@ export interface SemanticRecord {
     readonly atom: string;
     readonly bindings: readonly BindingRecord[];
     readonly carried: readonly BindingRecord[];
+    readonly holes: readonly BindingRecord[];
   }[];
   readonly moves: readonly (readonly [number, readonly number[], readonly number[]])[];
   readonly redexes: readonly (readonly [number, readonly number[], readonly number[] | null])[];
@@ -111,6 +112,7 @@ export function semanticOf(engine: MeTTa, record: SemanticRecord): ReductionFram
         atom: engine.parse(match.atom) as Atom,
         bindings: bindingsOf(engine, match.bindings),
         carried: bindingsOf(engine, match.carried),
+        holes: bindingsOf(engine, match.holes),
       })),
       moves: record.moves.map(([head, origin, landing]) => [head, origin, landing] as const),
       // Where each advancing head was rewritten, which the record carries so

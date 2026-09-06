@@ -153,6 +153,43 @@ def test_reduction_page_embeds_substitution_motion_and_nested_reductions(metta):
                     "glyphColor": "#79c0ff",
                 },
             ],
+            # And the holes of the EQUATION the value fills, in the order it is
+            # written: the head's `$a` first, then the test's, then the
+            # multiplication's, then the one inside the recursive call. That is
+            # the order the value propagates down the term, and the arrows are
+            # drawn as a chain along it rather than as a fan from the call
+            # [reported 2026-09-06, "it needs to start from the top and then it
+            # substitutes downwards"].
+            "holes": [
+                {
+                    "variable": "$a",
+                    "path": [1, 1],
+                    "value": "3",
+                    "role": "number",
+                    "glyphColor": "#79c0ff",
+                },
+                {
+                    "variable": "$a",
+                    "path": [2, 1, 1],
+                    "value": "3",
+                    "role": "number",
+                    "glyphColor": "#79c0ff",
+                },
+                {
+                    "variable": "$a",
+                    "path": [2, 2, 1],
+                    "value": "3",
+                    "role": "number",
+                    "glyphColor": "#79c0ff",
+                },
+                {
+                    "variable": "$a",
+                    "path": [2, 2, 2, 1, 1],
+                    "value": "3",
+                    "role": "number",
+                    "glyphColor": "#79c0ff",
+                },
+            ],
         }
     ]
     assert data["events"][3]["substitutions"] == []

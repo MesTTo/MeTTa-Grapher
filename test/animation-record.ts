@@ -49,6 +49,7 @@ export interface MatchRecord {
   readonly atom: string;
   readonly bindings: readonly BindingRecord[];
   readonly carried: readonly BindingRecord[];
+  readonly holes: readonly BindingRecord[];
 }
 
 export interface FrameRecord {
@@ -105,6 +106,7 @@ function matchOf(engine: MeTTa, record: MatchRecord): Match {
     atom: engine.parse(record.atom),
     bindings: record.bindings.map((one) => bindingOf(engine, one)),
     carried: record.carried.map((one) => bindingOf(engine, one)),
+    holes: record.holes.map((one) => bindingOf(engine, one)),
   };
 }
 

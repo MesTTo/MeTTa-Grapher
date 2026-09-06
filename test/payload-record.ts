@@ -43,6 +43,7 @@ export interface MatchCase {
   readonly atom: string;
   readonly bindings: readonly BindingRecordCase[];
   readonly carried: readonly BindingRecordCase[];
+  readonly holes: readonly BindingRecordCase[];
 }
 
 export interface SemanticCase {
@@ -110,6 +111,7 @@ function matchOf(engine: MeTTa, record: MatchCase): Match {
     atom: engine.parse(record.atom),
     bindings: record.bindings.map((one) => binding(one)),
     carried: record.carried.map((one) => binding(one)),
+    holes: record.holes.map((one) => binding(one)),
   };
 }
 
@@ -161,6 +163,11 @@ function semanticRecord(one: ReductionFrame, text: (atom: Atom) => string): Sema
         path: [...each.path],
       })),
       carried: match.carried.map((each) => ({
+        name: each.name,
+        value: text(each.value),
+        path: [...each.path],
+      })),
+      holes: match.holes.map((each) => ({
         name: each.name,
         value: text(each.value),
         path: [...each.path],

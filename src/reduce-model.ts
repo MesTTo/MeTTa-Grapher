@@ -77,6 +77,23 @@ export interface Match {
   readonly bindings: readonly Binding[];
   /** Where those values stand in the term produced by the rewrite. */
   readonly carried: readonly Binding[];
+  /**
+   * Every hole of the instance this rewrite fills, in DOCUMENT ORDER.
+   *
+   * `bindings` says where a value came from in the call and `carried` where it
+   * stands in the term the rewrite produces. Neither says where the holes are
+   * in the equation drawn beside the call, which is what a value travels INTO,
+   * and a drawing that looked for them by matching a node's text against the
+   * variable's name was reading the picture rather than the run: it found them
+   * in painting order, so a value filled the holes of `(= (fact $a) (if (> $a
+   * 0) ...))` in whatever order the boxes happened to be laid out in rather
+   * than from the top down.
+   *
+   * `analysis.sites` walks the equation against its own filled copy and reports
+   * every occurrence in the order it is written, which is the order a reader
+   * reads it, which is the order the value propagates down the term.
+   */
+  readonly holes: readonly Binding[];
 }
 
 /** One simultaneously visible set of terms after completed-run analysis. */
@@ -160,6 +177,8 @@ export interface PathState {
   readonly match: Atom | null;
   /** Where this state's bound values stand after the rewrite. */
   readonly carried: readonly Binding[];
+  /** Every hole of the instance this rewrite fills, in document order. */
+  readonly holes: readonly Binding[];
   /** Movements local to this state's atom. */
   readonly moves: readonly LocalMove[];
   /** Where what replaced the redex stood in it, when a subterm was promoted. */
@@ -189,6 +208,7 @@ export function pathState(
     bindings: [],
     match: null,
     carried: [],
+    holes: [],
     moves: [],
     redex: null,
     promoted: null,

@@ -275,6 +275,15 @@ export interface BindingGroup {
    * than a value that happens to be spelled the same.
    */
   readonly carried: readonly BindingRecord[];
+  /**
+   * Every hole of the instance this match fills, in DOCUMENT ORDER.
+   *
+   * Where a value goes, said by the run rather than found by matching a node's
+   * text against the variable's name. The order is the order the equation is
+   * written, which is the order a reader reads it, which is the order the value
+   * propagates down the term.
+   */
+  readonly holes: readonly BindingRecord[];
 }
 
 /**
@@ -306,6 +315,7 @@ export function bindingGroups(semantic: ReductionFrame): BindingGroup[] {
       into: named(first + position),
       bindings: substitutionRecords(match.bindings),
       carried: substitutionRecords(match.carried),
+      holes: substitutionRecords(match.holes),
     });
   });
   return groups;

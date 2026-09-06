@@ -397,6 +397,43 @@ def _miniature(value: Atom) -> dict[str, Any] | None:
     }
 
 
+def _holes_of(
+    group: Mapping[str, Any],
+    binding: Mapping[str, Any],
+    current_nodes: Sequence[Mapping[str, Any]],
+    target_cell: str,
+) -> list[Mapping[str, Any]]:
+    """Where one value lands, in the order it lands.
+
+    The run says it: every occurrence of the variable in the equation drawn
+    beside the call, in document order. A group with no such account -- one
+    built by hand, or a record made before the run carried them -- falls back to
+    the nodes whose text is the variable's name, which is what this did before
+    and is right wherever nothing renamed anything.
+    """
+    told = group.get("holes")
+    if told is None:
+        return [
+            node
+            for node in current_nodes
+            if node.get("text") == binding["variable"]
+            and str(node.get("cell") or "") == target_cell
+        ]
+    inside = {
+        tuple(node.get("at") or ()): node
+        for node in current_nodes
+        if str(node.get("cell") or "") == target_cell
+    }
+    found: list[Mapping[str, Any]] = []
+    for hole in told:
+        if hole["variable"] != binding["variable"]:
+            continue
+        node = inside.get(tuple(hole["path"]))
+        if node is not None:
+            found.append(node)
+    return found
+
+
 def geometry_records(
     groups: Sequence[Mapping[str, Any]],
     current_nodes: list[dict[str, Any]],
@@ -436,12 +473,15 @@ def geometry_records(
         origin_cell = str(group["from"])
         target_cell = str(group["into"])
         for binding in group["bindings"]:
-            targets = [
-                node
-                for node in current_nodes
-                if node.get("text") == binding["variable"]
-                and str(node.get("cell") or "") == target_cell
-            ]
+            # Where this value LANDS, said by the run: `holes` is every
+            # occurrence of the variable in the equation, in the order the
+            # equation is written. Looked up by POSITION, the way the origin
+            # below is, rather than found by matching a node's text against the
+            # variable's name -- which read the picture instead of the run and
+            # returned the holes in painting order, so a value filled them in
+            # whatever order the boxes happened to be laid out in rather than
+            # from the top down [reported 2026-09-06].
+            targets = _holes_of(group, binding, current_nodes, target_cell)
             # A value comes from WHERE IT SAT in the call. Unification is
             # positional, so the binding carries that position and the node is
             # looked up rather than searched for: a node that merely carries
@@ -461,14 +501,25 @@ def geometry_records(
             if origin is None:
                 continue
             for target_index, target in enumerate(targets):
+                # The value PROPAGATES: it fills the first hole from the call,
+                # and each hole after that from the hole before it, so an arrow
+                # comes out of the place the value has just landed and carries
+                # it further down. Drawn as a fan from the call instead, every
+                # occurrence was fed from one point at once, which says the
+                # value appeared everywhere rather than spreading
+                # [reported 2026-09-06, "it needs to start from the top and then
+                # it substitutes downwards"].
+                came = origin if target_index == 0 else targets[target_index - 1]
                 target_key = str(target.get("key", ""))
-                origin_x = origin["x"]
-                origin_y = origin["y"]
+                origin_x = came["x"]
+                origin_y = came["y"]
                 target_x = target["x"]
                 target_y = target["y"]
                 distance = math.hypot(target_x - origin_x, target_y - origin_y)
                 direction = -1 if target_x < origin_x else 1
-                spread = (target_index - (len(targets) - 1) / 2) * motion.fan_spacing
+                # No fan. Each hop has its own two ends now, and spreading them
+                # apart was what kept several arrows from one point readable.
+                spread = 0.0
                 records.append(
                     {
                         **binding,
@@ -481,15 +532,15 @@ def geometry_records(
                         "targetX": target_x,
                         "targetY": target_y,
                         "targetKey": target_key,
-                        "sourceKey": str(origin.get("key", "")),
+                        "sourceKey": str(came.get("key", "")),
                         # The token is drawn at the size of the trees it moves
                         # between. Without this it was drawn at full size while
                         # the graph around it was scaled to fit its box, so on a
                         # program drawn at 0.35 a binding was nearly three times
                         # the height of the nodes it was travelling between.
-                        "scale": float(target.get("scale", origin.get("scale", 1.0))),
+                        "scale": float(target.get("scale", came.get("scale", 1.0))),
                         "originWidth": float(
-                            origin.get(
+                            came.get(
                                 "width", max(28, len(binding["value"]) * 7.44 + 14)
                             )
                         ),
@@ -508,7 +559,7 @@ def geometry_records(
                         "fill": (
                             target_fills.get(target_key)
                             if target_fills is not None and target_key in target_fills
-                            else origin.get("fill", "#58a6ff")
+                            else came.get("fill", origin.get("fill", "#58a6ff"))
                         ),
                         "textColor": semantic_token_text_color(
                             binding["role"], token_surface

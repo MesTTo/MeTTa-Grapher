@@ -287,6 +287,16 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A bound value appeared in every hole of an equation at once, fed from one
+  point, in whatever order the boxes happened to be painted in. The drawing
+  found a value's destinations by matching a node's TEXT against the variable's
+  name, so the order was the layout's rather than the term's. The engine already
+  answers this: `analysis.sites` walks a term against its own filled copy and
+  reports every occurrence in the order it is WRITTEN. The run records those
+  holes now, and the value fills the first from the call and each one after it
+  from the hole before it, so an arrow comes out of the place the value has just
+  landed and carries it further down.
+
 - A container blinked on over a step that touched nothing. A slot keeps a
   container so a value arriving where a term stood is drawn inside the outline
   that said where the term was, and the rule was "on the turn AFTER the slot

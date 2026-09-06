@@ -3759,6 +3759,9 @@ def binding_groups(semantic: ReductionFrame) -> tuple[dict[str, Any], ...]:
             # SAME value carried on rather than a value that happens to be
             # spelled the same.
             "carried": substitution_records(match.carried),
+            # Where this value LANDS, in the order the equation is written,
+            # which is the order it propagates down the term.
+            "holes": substitution_records(match.holes),
         }
         for position, match in enumerate(semantic.matches)
         if match.bindings
@@ -3934,10 +3937,18 @@ def _propagation_trails(
         # What this frame's rewrites carry on, held at the ORIGIN of the same
         # match: the ghost is drawn where the value was picked up, which is
         # the place it will have left by the time the next hop is drawn.
-        origins = {
-            (str(record.get("cell", "")), str(record.get("variable", ""))): record
-            for record in records
-        }
+        # The FIRST hop of each value, which is the one whose source names the
+        # node in the call it was picked up from. A value now fills the
+        # equation's holes one after another, each hop leaving the hole the one
+        # before it filled, so the last hop's source is a hole rather than the
+        # place the value came from and a ghost left there points at the wrong
+        # thing. A dict comprehension keeps the LAST, so this is built the other
+        # way round.
+        origins: dict[tuple[str, str], dict[str, Any]] = {}
+        for record in records:
+            origins.setdefault(
+                (str(record.get("cell", "")), str(record.get("variable", ""))), record
+            )
         carried_on = dict(carried_on)
         for group in binding_groups(semantic):
             for entry in group["carried"]:

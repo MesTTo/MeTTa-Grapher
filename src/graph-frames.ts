@@ -654,10 +654,15 @@ export function propagationTrails(
     // string. A cell is named for the form it holds, so it can hold anything a
     // program can write, and no separator is safe against that.
     const origins = new Map<string, Map<string, RouteRecord>>();
+    // The FIRST hop of each value, which is the one whose source names the node
+    // in the call it was picked up from. A value now fills the equation's holes
+    // one after another, each hop leaving the hole the one before it filled, so
+    // the last hop's source is a hole rather than the place the value came from
+    // and a ghost left there points at the wrong thing.
     for (const record of transfers) {
       const held = origins.get(record.cell);
       if (held === undefined) origins.set(record.cell, new Map([[record.variable, record]]));
-      else held.set(record.variable, record);
+      else if (!held.has(record.variable)) held.set(record.variable, record);
     }
     const next = new Map(carriedOn);
     for (const group of bindingGroups(semantic)) {

@@ -57,6 +57,7 @@ export interface ReductionMatchRecord {
   readonly atom: string;
   readonly bindings: readonly ReductionBindingRecord[];
   readonly carried: readonly ReductionBindingRecord[];
+  readonly holes: readonly ReductionBindingRecord[];
 }
 
 export interface ReductionFrameRecord {
@@ -129,6 +130,7 @@ export function reductionFrameRecord(current: ReductionFrame): ReductionFrameRec
       atom: reductionAtomText(match.atom),
       bindings: match.bindings.map(bindingRecord),
       carried: match.carried.map(bindingRecord),
+      holes: match.holes.map(bindingRecord),
     })),
     moves: current.moves.map(([head, origin, landing]) => [
       head,
