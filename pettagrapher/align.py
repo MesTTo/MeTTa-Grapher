@@ -10,7 +10,7 @@ Python recursion except across a head rewrite.
 Fails when: two trees share no root, in which case nothing is paired and every
 node of the second is new.
 [source: pettagrapher/anim.py `_rekey`, the graph lane this was lifted out of; commit=70e35571bd50b0e204fbafc9e398ce9e908ef661]
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=512901b98486a71ca701087f09d487e7dc479746]
 """
 
 from __future__ import annotations

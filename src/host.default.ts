@@ -42,7 +42,7 @@ const ENGINE_MARKER = join("engine", "metta.pl");
  *   `examples/` and `README.md`; packing the same tree gave 299 files with
  *   `browser/` and `_runtime/`; command=`npm install` against
  *   `file:repos/petta-v0.8.0/extensions/node`, then `npm pack --ignore-scripts
- *   --dry-run` in that directory; commit=WORKTREE]
+ *   --dry-run` in that directory; commit=91d86ea6215b911aa9f5f755f4a8cc818110464c]
  */
 export function nodeRoot(): string {
   const named = process.env["METTA_PATH"];
