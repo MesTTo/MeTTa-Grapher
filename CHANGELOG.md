@@ -281,6 +281,16 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A block rewritten in place faded out and another faded in, where it should
+  have changed its text and reshaped. `(if (> 3 0) X 1)` becoming
+  `(if True X 1)` rewrites the condition, and the block lane names blocks by
+  aligning two term trees, which pairs no three-child expression with the leaf
+  that replaced it: the condition took a fresh name and nothing joined the two.
+  The run says where it rewrote, and that fills the pairing in wherever the
+  alignment finds nothing -- filled in rather than imposed, because where the
+  alignment DID pair something it is at least as specific, and imposing the
+  redex over it cost an equation's body its rise into the call's place.
+
 - A quoted string was a `string` in one language and a `symbol` in the other.
   The engine's reader writes its classes as Prolog regular expressions and its
   string class opens with `(?s)`, an inline flag JavaScript takes only as a flag

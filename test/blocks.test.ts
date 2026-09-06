@@ -97,6 +97,65 @@ describe("a whole run staged at once", () => {
   test("what is refused, and what the refusal says", () => {
     assert.deepEqual(answers["refusals"], EXPECTED["refusals"]);
   });
+
+  /**
+   * A block that was rewritten in place keeps its identity.
+   *
+   * `(if (> 3 0) X 1)` becoming `(if True X 1)` rewrites the condition, and no
+   * alignment pairs a three-child expression with the leaf that replaced it: the
+   * condition took a fresh identity and the whole blob cross-faded where it
+   * should have changed its text and reshaped [reported 2026-09-06]. The run
+   * says where it rewrote, and that is what fills the pairing in.
+   */
+  test("a block rewritten in place keeps the identity it had", () => {
+    const each = CASES.runs["a condition settling, then its branch rising"];
+    assert.ok(each !== undefined, "the case went missing");
+    const turns = turnsOf(engine, each);
+    const rewrites = (each.rewrites ?? []).map((turn) =>
+      turn.map(([after, before]) => [after, before] as const),
+    );
+
+    // Turn 1 is the equation's body in the call's place; turn 2 is that body
+    // with its condition rewritten, which is the step under test.
+    const [told] = identities(turns, rewrites);
+    const condition = "[h0,1]";
+    assert.equal(
+      (told[2] as Map<string, string>).get(condition),
+      (told[1] as Map<string, string>).get(condition),
+      "the condition did not carry its identity across its own rewrite",
+    );
+
+    // And that it is the RUN saying so: without its account the alignment
+    // cannot pair them, which is the state that was reported.
+    const [guessed] = identities(turns);
+    assert.notEqual(
+      (guessed[2] as Map<string, string>).get(condition),
+      (guessed[1] as Map<string, string>).get(condition),
+      "the alignment paired them on its own, so this case proves nothing",
+    );
+  });
+
+  /**
+   * And a branch that was PROMOTED keeps its identity as it rises.
+   *
+   * `(if True X 1)` becoming `X` puts the branch where the whole form stood.
+   * The alignment reaches this one on its own; the run agrees with it, which is
+   * what says the two accounts do not fight.
+   */
+  test("a promoted branch keeps its identity as it rises", () => {
+    const each = CASES.runs["a condition settling, then its branch rising"];
+    assert.ok(each !== undefined);
+    const turns = turnsOf(engine, each);
+    const rewrites = (each.rewrites ?? []).map((turn) =>
+      turn.map(([after, before]) => [after, before] as const),
+    );
+    const [told] = identities(turns, rewrites);
+    assert.equal(
+      (told[3] as Map<string, string>).get("[h0]"),
+      (told[2] as Map<string, string>).get("[h0,2]"),
+      "the branch did not rise into the place the form held",
+    );
+  });
 });
 
 describe("the rest of the surface", () => {

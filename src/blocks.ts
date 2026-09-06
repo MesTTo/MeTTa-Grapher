@@ -608,8 +608,18 @@ export function slotKey(parent: string, index: number | string): string {
  * the value has settled a bare value needs no box, and leaving one there drew a
  * ring behind every number a program had ever computed.
  */
+/**
+ * What the RUN says one turn did to the turn before it, as block positions.
+ *
+ * One pair per rewrite: the block that stands at the rewritten position now,
+ * and the block whose place it took. `blockStage` reads it off `redexes`, which
+ * the walk recorded while it looked for the successor.
+ */
+export type Rewrites = readonly (readonly [after: string, before: string])[];
+
 export function identities(
   turns: readonly Turn[],
+  rewrites: readonly Rewrites[] = [],
 ): readonly [Map<string, string>[], ReadonlySet<string>[]] {
   const walked = turns.map((turn) => termTree(turn));
   const trees = walked.map(([tree]) => tree);
@@ -666,6 +676,22 @@ export function identities(
         // across them lets one form's body claim another's identities.
         if (!before.marks.has(root)) continue;
         pair(before, tree, root, root, found, emerged, numbers);
+      }
+      // What the RUN says happened, wherever the alignment found nothing.
+      // `(if (> 3 0) X 1)` becoming `(if True X 1)` rewrites the block at
+      // position 1, and an alignment cannot pair a three-child expression with
+      // the leaf that replaced it, so the condition took a fresh identity and
+      // the whole blob cross-faded where it should have changed its text and
+      // reshaped [reported 2026-09-06, `(> 3 0)` to `True`].
+      //
+      // Filled in rather than imposed. Where the alignment DID pair something
+      // it is at least as specific: a call becoming the body of the equation it
+      // matched is paired across two cells, and the redex can only say that the
+      // whole head was rewritten, which is the same fact with the cell left
+      // out. Imposing it there cost the body its rise into the call's place.
+      for (const [after, from] of rewrites[index] ?? []) {
+        if (found.has(after) || !marks.has(after) || !before.marks.has(from)) continue;
+        found.set(after, from);
       }
       // What the alignment claimed, first and for every node, so what is left
       // cannot take a name one of them is owed.
@@ -1049,6 +1075,7 @@ export function stageProgram(
   places: readonly ReadonlyMap<string, string>[],
   regions: readonly Region[],
   options: StageOptions = {},
+  rewrites: readonly Rewrites[] = [],
 ): Staging {
   const width = options.width ?? STAGE_WIDTH;
   const height = options.height ?? STAGE_HEIGHT;
@@ -1077,7 +1104,7 @@ export function stageProgram(
   // passes below, so the size a cell reserves is the size the cell is drawn at:
   // a slot that keeps a container is wider than the bare value in it, and
   // measuring without that reserved a row the drawing then overran.
-  const [names, held] = identities(turns);
+  const [names, held] = identities(turns, rewrites);
 
   // Every cell at the largest it ever gets, per axis. Per axis rather than by
   // area, because a row has to hold the widest AND the tallest the cell ever is.

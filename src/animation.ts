@@ -73,11 +73,13 @@ import {
   boxesToPrimitives,
   interpolate as interpolateBlocks,
   frameSvg as blockFrameSvg,
+  pathKey,
   stageProgram,
   structuralPath,
   union,
   type BlockBox,
   type Primitive,
+  type Rewrites,
   type Staging,
   type Turn,
   type ViewBox,
@@ -202,12 +204,33 @@ export function blockStage(
     }
     return cells.map((cell, at) => [cell, frame.frontier[at]] as const) as Turn;
   });
+  // What each turn DID to the one before it, as block positions: the block at
+  // the rewritten place now, and the block whose place it took. Read off the
+  // run's own `redexes` rather than left to the alignment, which cannot pair a
+  // three-child expression with the leaf that replaced it.
+  const rewrites: Rewrites[] = frames.map((frame, index) => {
+    const cells = named[index] as readonly string[];
+    const offset = frame.focus === null ? 0 : frame.focus[0];
+    const pairs: (readonly [string, string])[] = [];
+    for (const [head, at, promoted] of frame.redexes) {
+      const cell = cells[offset + head];
+      if (cell === undefined) continue;
+      pairs.push([pathKey([cell, ...at]), pathKey([cell, ...(promoted ?? at)])]);
+    }
+    return pairs;
+  });
   const minScale = options.minScale ?? null;
   const maxGrowth = options.maxGrowth ?? null;
-  const staged = stageProgram(turns, places, tree, {
-    ...(minScale === null ? {} : { minScale }),
-    ...(maxGrowth === null ? {} : { maxGrowth }),
-  });
+  const staged = stageProgram(
+    turns,
+    places,
+    tree,
+    {
+      ...(minScale === null ? {} : { minScale }),
+      ...(maxGrowth === null ? {} : { maxGrowth }),
+    },
+    rewrites,
+  );
 
   // What each turn HOLDS, which is what the camera frames. The staging lays the
   // whole run out once so a form keeps its place, and most turns use only part

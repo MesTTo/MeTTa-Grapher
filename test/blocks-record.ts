@@ -57,6 +57,8 @@ export interface RunCase {
   readonly height?: number;
   readonly minScale?: number;
   readonly maxGrowth?: number;
+  /** What the run said each turn did, as `[after, before]` block positions. */
+  readonly rewrites?: readonly (readonly (readonly [string, string])[])[];
 }
 
 export interface Cases {
@@ -163,13 +165,25 @@ export function programAnswer(atoms: readonly Atom[], palette: string): unknown 
 
 /** One run staged, named, and every step of it blended. */
 export function runAnswer(turns: readonly Turn[], each: RunCase): unknown {
-  const staged = stageProgram(turns, placesOf(each), each.regions.map((one) => regionOf(one)), {
-    ...(each.width === undefined ? {} : { width: each.width }),
-    ...(each.height === undefined ? {} : { height: each.height }),
-    ...(each.minScale === undefined ? {} : { minScale: each.minScale }),
-    ...(each.maxGrowth === undefined ? {} : { maxGrowth: each.maxGrowth }),
-  });
-  const [names, held] = identities(turns);
+  // What the run said each turn did, which is what the identities are filled in
+  // from where the alignment finds nothing. Passed here as well as at runtime,
+  // or the comparison covers a path neither side ever takes.
+  const rewrites = (each.rewrites ?? []).map(
+    (turn) => turn.map(([after, before]) => [after, before] as const),
+  );
+  const staged = stageProgram(
+    turns,
+    placesOf(each),
+    each.regions.map((one) => regionOf(one)),
+    {
+      ...(each.width === undefined ? {} : { width: each.width }),
+      ...(each.height === undefined ? {} : { height: each.height }),
+      ...(each.minScale === undefined ? {} : { minScale: each.minScale }),
+      ...(each.maxGrowth === undefined ? {} : { maxGrowth: each.maxGrowth }),
+    },
+    rewrites,
+  );
+  const [names, held] = identities(turns, rewrites);
   const drawings = staged.frames.map((frame) => boxesToPrimitives(frame.boxes));
   const tweens: Record<string, unknown> = {};
   for (let index = 0; index < drawings.length - 1; index += 1) {

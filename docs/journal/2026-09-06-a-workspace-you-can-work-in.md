@@ -241,3 +241,44 @@ that lane now teach themselves the engine's four classes first and answer for
 `"hi"`, `""`, `"a b"`, `-3`, `1.5`, `1.0e-9`, `42.` and `0x10`. The flag is
 translated rather than dropped, and a flag with no equivalent here is still
 refused rather than guessed at.
+
+## 2026-09-06, the block that fell out of its own rewrite
+
+Reported: "at `(> 3 0)` and then it is `True`, the blob segment behind it is
+still grey, so why does it have to fade out just to fade back in? It should just
+change it to True and reshape the blob if it needs to be longer".
+
+Measured on `!(fact 3)`: at turn 4 the condition block at position `[h1,1]`
+carries the identity `[h1~m0,2,1]`, inherited from the equation instance whose
+body rose into the call. At turn 5, where `(> 3 0)` has become `True`, it
+carries `[h1,1]` -- a fresh name. Nothing pairs the two, so the whole blob fades
+out and another fades in.
+
+The block lane names blocks by aligning the two term trees, and no alignment
+pairs a three-child expression with the leaf that replaced it. The run does:
+turn 5's redex is `[[0,[1],null]]`, the rewrite happened at position 1.
+
+Tried: imposing the run's account over the alignment -> the call's own block
+lost `[h1~m0,2]` and took `[h1]`. The rule step's redex is `[]`, the whole head,
+and the alignment had paired that head with the equation instance's body ACROSS
+two cells. The redex says the same thing with the cell left out, so imposing it
+cost the body its rise into the call's place.
+
+Decided: fill in, do not impose. The run's pairing applies where the alignment
+found nothing. Measured after: `[h1] -> [h1~m0,2]` and `[h1,1] -> [h1~m0,2,1]`
+on both sides of the step, and one primitive gained continuity across it --
+`path:[h1~m0,2,1]`, the condition's own outline -- with none lost. The blob
+reshapes; the glyphs `>`, `3` and `0` still leave and `True` still arrives,
+because the text really did change.
+
+The first version of the regression case proved nothing: a condition written
+straight into turn 0 is named by its own position, and the positional fallback
+at turn 1 gives the same name, so the two agree without anyone pairing them. The
+case is now shaped the way a real run reaches it -- the bound equation beside
+the call, the body rising into it, then the condition rewriting inside that body
+-- and the test asserts BOTH that the run's account pairs them and that the
+alignment alone does not.
+
+`test/blocks-record.ts` and the Python oracle both had to be given the pairs as
+well, or the comparison would have covered a path neither side takes: the
+fixture's run cases carry `rewrites` now.

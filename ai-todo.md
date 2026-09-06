@@ -6,9 +6,6 @@ METTA_PATH=/home/user/Dev/PyPeTTa1/PeTTa bash tools/differential.sh`.
 
 ## Block lane
 
-- [ ] `(> 3 0)` -> `True` cross-fades the whole blob instead of changing the
-  text and reshaping the container. The two blocks share a key and differ in
-  identity, so nothing pairs them. Now answerable from `redexes`.
 - [ ] A container blinks off on an unrelated step. A slot keeps its container
   for exactly one turn after it held a term, so the drop lands on whatever step
   comes next. Persistent containers were tried and rejected in `bc9288f` for
@@ -27,8 +24,6 @@ METTA_PATH=/home/user/Dev/PyPeTTa1/PeTTa bash tools/differential.sh`.
 
 ## Workspace
 
-- [ ] Syntax colouring, ported from `dev/mettalsp`'s TypeScript colourer onto
-  metta-node.
 - [ ] Atom dragging was reported as choppy. Measured: twelve programs playing
   cost 3.87 ms a turn, about 258 fps of headroom, so the plane is not the
   bottleneck. The report was a running program refusing to be pointed at, which
@@ -45,6 +40,11 @@ METTA_PATH=/home/user/Dev/PyPeTTa1/PeTTa bash tools/differential.sh`.
 - [x] Blocks are painted by nesting depth, so a removed container no longer
       covers the body that replaced it.
 - [x] Dragging a node deforms its form; dragging a form carries it.
+- [x] A block rewritten in place keeps its identity, so it changes its text and
+      reshapes instead of fading out and back in.
+- [x] A program's source is coloured as it is typed, with the drawing's own
+      palette; and a literal gets the class the engine gave it in a browser and
+      in both languages, which it did not.
 - [x] The line's colour blend takes the colour the node is drawn, so a function
       and an answer are not invisible in it.
 - [x] The sidebar can be dragged wider, and its rows dragged into another order.

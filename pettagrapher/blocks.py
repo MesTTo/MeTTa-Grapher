@@ -452,8 +452,16 @@ def _term_tree(
     return (marks, children, roots), paths
 
 
+#: What the RUN says one turn did to the turn before it, as block positions:
+#: the block that stands at the rewritten place now, and the block whose place
+#: it took. `block_stage` reads it off `redexes`, which the walk recorded while
+#: it looked for the successor.
+Rewrites = Sequence[tuple[str, str]]
+
+
 def _identities(
     turns: Sequence[Sequence[tuple[str, Atom]]],
+    rewrites: Sequence[Rewrites] = (),
 ) -> tuple[list[dict[str, str]], list[frozenset[str]]]:
     """Name every block by something that survives a rewrite, and say which
     of those names ever stood for a term.
@@ -545,6 +553,26 @@ def _identities(
                 if root not in before[0]:
                     continue
                 pair(before, tree, root, root, found, emerged, numbers)
+            # What the RUN says happened, wherever the alignment found
+            # nothing. `(if (> 3 0) X 1)` becoming `(if True X 1)` rewrites the
+            # block at position 1, and an alignment cannot pair a three-child
+            # expression with the leaf that replaced it, so the condition took a
+            # fresh identity and the whole blob cross-faded where it should have
+            # changed its text and reshaped
+            # [reported 2026-09-06, `(> 3 0)` to `True`].
+            #
+            # Filled in rather than imposed. Where the alignment DID pair
+            # something it is at least as specific: a call becoming the body of
+            # the equation it matched is paired across two cells, and the redex
+            # can only say that the whole head was rewritten, which is the same
+            # fact with the cell left out. Imposing it there cost the body its
+            # rise into the call's place.
+            for after, came in (
+                rewrites[index] if index < len(rewrites) else ()
+            ):
+                if after in found or after not in marks or came not in before[0]:
+                    continue
+                found[after] = came
             # What the alignment claimed, first and for every node, so what is
             # left cannot take a name one of them is owed.
             names = {}
@@ -835,6 +863,7 @@ def stage_program(
     min_scale: float | None = None,
     max_growth: float | None = None,
     s: BlockSettings = SITE_SETTINGS,
+    rewrites: Sequence[Rewrites] = (),
 ) -> Staging:
     """Lay a whole run's blocks out ONCE, inside the boxes they belong to.
 
@@ -886,7 +915,7 @@ def stage_program(
     # passes below, so the size a cell reserves is the size the cell is drawn
     # at: a slot that keeps a container is wider than the bare value in it, and
     # measuring without that reserved a row the drawing then overran.
-    names, held = _identities(turns)
+    names, held = _identities(turns, rewrites)
 
     reserved: dict[str, tuple[float, float]] = {}
     first_seen: dict[str, int] = {}
