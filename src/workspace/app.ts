@@ -192,6 +192,11 @@ export interface App {
    * The reader's own arrangement, which is theirs rather than the run's: it is
    * what a saved workspace has to carry to open the way it was left, and what
    * anything checking that a node went where it was put has to read.
+   *
+   * Only a form the reader CARRIED is in here once everything has come to
+   * rest. Pulling a node is a deformation the drawing eases out of, the way a
+   * force graph releases a node it was dragged by, so the map empties itself
+   * as the picture comes home [src/workspace/mesh.ts `offsetsOf`].
    */
   moved(id: string): ReadonlyMap<string, Nudge>;
   /**
