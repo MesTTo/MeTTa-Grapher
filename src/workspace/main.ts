@@ -19,19 +19,36 @@ import { programReduction } from "../program.js";
 import { start, type Bench } from "./app.js";
 import { element } from "./dom.js";
 
-let engine: Awaited<ReturnType<typeof open>> | null = null;
+/**
+ * The one engine, as the PROMISE of it.
+ *
+ * Every program on the plane asks for the engine in the same tick, and a
+ * `null` check around an `await` does not survive one: all twelve saw null,
+ * all twelve booted, and eleven wasm instances were left unreferenced with the
+ * last one winning. Caching the promise is what makes the boot happen once,
+ * which is what every once-per-process helper does -- memoize on the CALL
+ * rather than on the completion.
+ */
+let booting: Promise<Awaited<ReturnType<typeof open>>> | null = null;
 let minted = 0;
 
-async function ready(): Promise<NonNullable<typeof engine>> {
-  if (engine === null) {
-    const booted = await open();
-    // Once per runtime, before a program is drawn: this is what tells the
-    // drawing that `add-atom` is a control form rather than a name.
-    learnHeads(engineHeads(booted));
-    learnTokens(readerTokens(booted));
-    engine = booted;
-  }
-  return engine;
+function ready(): Promise<Awaited<ReturnType<typeof open>>> {
+  booting ??= open()
+    .then((booted) => {
+      // Once per runtime, before a program is drawn: this is what tells the
+      // drawing that `add-atom` is a control form rather than a name.
+      learnHeads(engineHeads(booted));
+      learnTokens(readerTokens(booted));
+      return booted;
+    })
+    .catch((failure: unknown) => {
+      // A remembered REJECTION would answer every later program with the first
+      // failure, so a boot that could now succeed never would. Forgetting it
+      // costs nothing here and is what makes a retry mean anything.
+      booting = null;
+      throw failure;
+    });
+  return booting;
 }
 
 const bench: Bench = {

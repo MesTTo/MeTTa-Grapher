@@ -1,17 +1,42 @@
 /**
  * Purpose: the corpus index names every program and every head it offers, and
  *   names them the same way twice.
- * Assumes: PeTTa's examples are at the path `METTA_PATH` names.
+ * Assumes: PeTTa's examples are in the checkout `METTA_PATH` names, or in the
+ *   release `package.json` pins, which `npm run pin-engine` puts on disk.
  */
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { after, before, describe, test } from "node:test";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { bySlug, read, scan, summary, type Example } from "../src/corpus.js";
 import { completionsFor, knownSymbols, STDLIB } from "../src/completions.js";
-import { engineRoot, open } from "../src/engine.js";
+import { open } from "../src/engine.js";
+
+/**
+ * The kernel checkout whose `examples/` this corpus is.
+ *
+ * Not `engineRoot()`, which since metta-node 0.8.0 answers the `_runtime/`
+ * INSIDE the installed package: that carries the engine and the library, which
+ * is everything needed to boot, and no example programs at all. The programs
+ * live in a checkout, so this asks for one -- `METTA_PATH` when it is set, and
+ * otherwise the release `package.json` pins.
+ */
+function corpusRoot(): string {
+  const named = process.env["METTA_PATH"];
+  if (named !== undefined && named !== "") return named;
+  // Up to the directory holding `package.json`, which is where Node's own
+  // resolution stops too, so this works from `build/test` and from `test`.
+  let here = dirname(fileURLToPath(import.meta.url));
+  while (!existsSync(join(here, "package.json"))) {
+    const up = dirname(here);
+    if (up === here) throw new Error("no package.json above the corpus test");
+    here = up;
+  }
+  const pin = JSON.parse(readFileSync(join(here, "package.json"), "utf8")).mettaKernel;
+  return join(here, pin.checkout);
+}
 
 describe("indexing a directory of programs", () => {
   let engine: Awaited<ReturnType<typeof open>>;
@@ -19,7 +44,7 @@ describe("indexing a directory of programs", () => {
 
   before(async () => {
     engine = await open();
-    examples = await scan(engine, join(engineRoot() as string, "examples"));
+    examples = await scan(engine, join(corpusRoot(), "examples"));
   });
 
   after(() => {
@@ -44,7 +69,7 @@ describe("indexing a directory of programs", () => {
     // A variable the ENGINE named is numbered by how much work the process has
     // done, so an index that carried those numbers would depend on how many
     // programs were scanned before this one.
-    const again = await scan(engine, join(engineRoot() as string, "examples"));
+    const again = await scan(engine, join(corpusRoot(), "examples"));
     assert.deepEqual(again.map((each) => each.heads), examples.map((each) => each.heads));
   });
 

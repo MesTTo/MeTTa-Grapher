@@ -1,17 +1,24 @@
 // The workspace, as a page.
 //
-// Not one self-contained file, and deliberately: this bundle carries the engine
-// and its whole Prolog tree, and a document that has to hold ten megabytes
-// inline is a document nothing can open twice. The player next door is the
-// single-file artifact; this is the application, and it is served.
+// Not one self-contained file, and deliberately: the engine is here, and it
+// reads its whole Prolog tree from `_runtime/` beside this page. The player
+// next door is the single-file artifact; this is the application, and it is
+// served.
 //
-// Assumes: `tools/bundle-workspace.mjs` has written `workspace.js` beside where
-//   this writes.
+// Assumes: `tools/bundle-workspace.mjs` has written `workspace.js` and copied
+//   `_runtime/` beside where this writes.
 // Guarantees: the page has no reference to anything outside its own directory.
+//   With `--check`, that a real browser boots the engine in it and draws every
+//   program the plane opens with.
 // Fails when: the bundle is not there, which says so rather than writing a page
-//   that would fail with a blank screen.
+//   that would fail with a blank screen; or `--check` finds a browser that
+//   drew fewer programs than the page holds.
 
-import { access, mkdir, writeFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
+import { access, mkdir, readFile, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { promisify } from "node:util";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -22,8 +29,8 @@ const script = process.argv.includes("--dev") ? "workspace-dev.js" : "workspace.
 /**
  * What this build is, in the script's URL.
  *
- * The bundle is fourteen megabytes and a browser holds on to it: without this,
- * a rebuild is served from the cache and the page runs the code from before it.
+ * A browser holds on to the bundle: without this, a rebuild is served from the
+ * cache and the page runs the code from before it.
  */
 const stamp = Date.now().toString(36);
 
@@ -334,3 +341,131 @@ await mkdir(join(out, "browser"), { recursive: true });
 const written = join(out, "browser", process.argv.includes("--dev") ? "workspace-dev.html" : "workspace.html");
 await writeFile(written, page);
 console.log(`${written}  ${(page.length / 1024).toFixed(0)} KiB`);
+
+if (!process.argv.includes("--check")) process.exit(0);
+
+/**
+ * The page, opened by a real browser, over HTTP.
+ *
+ * Over HTTP because the engine FETCHES the runtime beside it, which `file://`
+ * refuses. What is checked is what no test above the bundler can see: that
+ * metta-node boots in the page, ONCE, and every program on the plane is reduced
+ * and drawn. The upgrade to metta-node 0.8.0 broke exactly this and nothing
+ * caught it -- a bundler's `browser` condition quietly selected a different
+ * build of the package, and the bundle still built. And before that, twelve
+ * engines booted for twelve programs, which nothing counted either.
+ *
+ * `--dump-dom` runs the document and prints the DOM it ended up with, and
+ * `--virtual-time-budget` runs its timers as fast as they will go, which is the
+ * same pair `tools/browser-page.mjs` checks the drawing bundle with. The budget
+ * is small on purpose: virtual time does not pass while the page is busy, and
+ * booting the engine and reducing twelve programs is one busy stretch, so the
+ * budget is spent afterwards by the animation loop and buys nothing. Measured,
+ * twelve programs, all twelve drawn at every budget: 500 and 2,000 answer in
+ * 5.5 seconds, 20,000 in 7.6, and the 120,000 the drawing page uses had not
+ * answered after thirty minutes [2026-09-06].
+ */
+const chrome =
+  process.env["PETTAGRAPHER_CHROME"] ??
+  ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"].find((path) =>
+    existsSync(path),
+  );
+if (chrome === undefined) {
+  console.error(
+    "--check needs a browser and found none. Set PETTAGRAPHER_CHROME to a " +
+      "Chrome or Chromium executable.",
+  );
+  process.exit(1);
+}
+
+const TYPES = {
+  ".html": "text/html",
+  ".js": "text/javascript",
+  ".json": "application/json",
+  ".wasm": "application/wasm",
+  ".data": "application/octet-stream",
+  ".pl": "text/plain",
+  ".metta": "text/plain",
+};
+const served = join(out, "browser");
+// How many times the engine's manifest was asked for, which is how many times
+// an engine booted: the boot fetches it, and `no-store` below is what keeps
+// the browser from answering a second boot out of its cache.
+let boots = 0;
+const server = createServer((request, response) => {
+  const path = new URL(request.url ?? "/", "http://127.0.0.1").pathname;
+  const file = resolve(served, `.${path}`);
+  // Under the directory being served and nowhere else, so a page that asked for
+  // `../..` gets a refusal rather than this repository.
+  if (!file.startsWith(served + "/")) {
+    response.writeHead(403).end();
+    return;
+  }
+  if (path.endsWith("/runtime.json")) boots += 1;
+  readFile(file).then(
+    (bytes) => {
+      const dot = file.lastIndexOf(".");
+      response.writeHead(200, {
+        "content-type": TYPES[file.slice(dot)] ?? "application/octet-stream",
+        "cache-control": "no-store",
+      });
+      response.end(bytes);
+    },
+    () => response.writeHead(404).end(),
+  );
+});
+await new Promise((ready) => server.listen(0, "127.0.0.1", ready));
+const origin = `http://127.0.0.1:${server.address().port}`;
+let dom;
+try {
+  // Asynchronously, and this is not a style choice: the server above lives in
+  // THIS process, and a synchronous wait for the browser would block the event
+  // loop that answers it. The browser then waits for `workspace.html` for as
+  // long as it is allowed to, which under a virtual-time budget is forever --
+  // the first version of this check ran for thirty minutes and served nothing.
+  // The real-time limit is a watchdog for exactly that shape of failure, at
+  // twenty times the 5.5 seconds a run takes, so a stuck browser fails the
+  // gate rather than holding it.
+  ({ stdout: dom } = await promisify(execFile)(
+    chrome,
+    [
+      "--headless",
+      "--disable-gpu",
+      "--no-sandbox",
+      "--virtual-time-budget=2000",
+      "--dump-dom",
+      `${origin}/${written.slice(written.lastIndexOf("/") + 1)}`,
+    ],
+    { encoding: "utf8", maxBuffer: 1 << 28, timeout: 120_000, killSignal: "SIGKILL" },
+  ));
+} catch (error) {
+  console.error(
+    `the browser did not finish: ${error instanceof Error ? error.message : String(error)}`,
+  );
+  process.exit(1);
+} finally {
+  server.close();
+}
+
+// One `ws-graph` per program on the plane, one `ws-card` per program in the
+// shelf. The cards are written before anything is evaluated and the graphs only
+// once a reduction has been drawn, so comparing them is the difference between
+// a page that loaded and a page that RAN. A class is matched wherever it sits
+// in the attribute, since the DOM is serialized in whatever order the app set
+// them.
+const cards = dom.match(/class="[^"]*\bws-card\b/g)?.length ?? 0;
+const drawn = dom
+  .split(/class="[^"]*\bws-graph\b/)
+  .slice(1)
+  .filter((chunk) => chunk.includes("<svg")).length;
+if (cards === 0 || drawn < cards) {
+  console.error(`in a browser, ${drawn} of ${cards} programs were drawn`);
+  process.exit(1);
+}
+if (boots !== 1) {
+  console.error(`in a browser, the engine booted ${boots} times for ${cards} programs`);
+  process.exit(1);
+}
+console.log(
+  `in a browser over HTTP, one engine booted and drew ${drawn} of ${cards} programs`,
+);

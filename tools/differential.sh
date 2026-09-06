@@ -18,14 +18,21 @@ set -o pipefail
 # environment, so it runs from a clone rather than from one machine's layout.
 HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$HERE" || exit 1
-: "${METTA_PATH:=$(cd "$HERE/../PyPeTTa1/PeTTa" 2>/dev/null && pwd)}"
+: "${METTA_PATH:=$(cd "$HERE/$(node -p 'require("./package.json").mettaKernel.checkout')" 2>/dev/null && pwd)}"
 : "${PY:=$(command -v python3)}"
 if [ -z "$METTA_PATH" ] || [ ! -f "$METTA_PATH/engine/metta.pl" ]; then
-  echo "set METTA_PATH to a MeTTa Kernel checkout (no engine/metta.pl found)" >&2
+  echo "no MeTTa Kernel checkout: run npm run pin-engine, or set METTA_PATH" >&2
   exit 1
 fi
 export METTA_PATH
-export PYTHONPATH="$METTA_PATH/extensions/python:."
+# The library and the engine have to come from the SAME tree. `conftest.py`
+# resolves the library itself and inserts it at the front of `sys.path`, so
+# PYTHONPATH alone did not decide it: with the engine pinned to a release and
+# the library left on a checkout beside it, SWI-Prolog refused to load
+# `json_codec` twice from two paths and six tests failed on a clash that said
+# nothing about either tree [2026-09-06].
+export METTA_PYTHON="$METTA_PATH/extensions/python"
+export PYTHONPATH="$METTA_PYTHON:."
 R=$METTA_PATH/examples
 if ! "$PY" -c "import pettagrapher" >/dev/null 2>&1; then
   echo "set PY to an interpreter that can import pettagrapher and metta" >&2
@@ -255,6 +262,16 @@ said = open('ai-tmp/port/browser-check.txt').read().strip().splitlines()[-1]
 print(f\"{len(meta['inputs'])} modules, {meta['bytes']['minified'] // 1024} KiB minified, {said}\")
 ")"
 if [ "$browser" -ne 0 ]; then failures=$((failures + 1)); fi
+
+# The WORKSPACE in a browser: the engine booting in the page, once, and drawing
+# every program the plane opens with. Nothing above the bundler can see this,
+# and the move to metta-node 0.8.0 broke it without failing a single test.
+node tools/bundle-workspace.mjs > ai-tmp/port/workspace-bundle.txt 2>&1 \
+  && node tools/workspace-page.mjs --check > ai-tmp/port/workspace-check.txt 2>&1
+workspace=$?
+printf '%-34s %s\n' "the workspace in a browser" \
+  "$(tail -1 ai-tmp/port/workspace-check.txt 2>/dev/null)"
+if [ "$workspace" -ne 0 ]; then failures=$((failures + 1)); fi
 
 echo
 echo "recorded corpus sweeps, each about ten minutes; --sweep re-runs them"

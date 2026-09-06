@@ -131,10 +131,18 @@ changed on a guess.
 
 ## metta-node's Node build is named directly, and a browser bundle can answer it
 
-Status: SOLVED here, 2026-09-05, without changing metta-node. Read the
-resolution at the end before the argument: what follows was written when this
-looked like an upstream blocker, and it is kept because the analysis of WHY is
-still what the solution rests on.
+Status: CLOSED upstream, 2026-09-06. metta-node 0.8.0 has a `browser` export
+condition and a browser build of its own: `src/platform-browser.ts` fetches the
+runtime it was packed with and hands swipl-wasm's web loader the wasm and the
+data, and `tools/build-browser.mjs` stubs the Node branches swipl-wasm keeps.
+The five shims this section describes are deleted, and so is the 3.4 MB
+JavaScript snapshot `tools/bundle-engine.mjs` wrote; `tools/bundle-workspace.mjs`
+copies the package's `_runtime/` beside the page instead. Measured on the twelve
+programs the plane opens with, from navigation to the last drawing: 14.56
+seconds on the snapshot, 7.20 on the release [min of 4, 2026-09-06].
+
+What follows was written when this looked like an upstream blocker, and is kept
+because it is the analysis the upstream fix confirms.
 
 The reason for moving off Python is that one implementation runs in Node and in
 the browser, because swipl-wasm is the same engine either side. metta-node does
@@ -211,8 +219,12 @@ run the program.
 
 ## metta-node's atom algebra has no browser-reachable door
 
-Status: open, 2026-09-05. Two small upstream changes would close it, and neither
-is something this repository may make.
+Status: CLOSED upstream, 2026-09-06. metta-node 0.8.0 exports `./atom`, and its
+browser build has no `node:util` import to shim. `tools/browser/metta-node.js`
+now re-exports `metta-node/atom` -- the package's own name for the algebra, five
+files and 24 KB against the 35 KB of the deep path it used to reach for -- and
+`tools/browser/node-util.js` is deleted. What is below is what was measured when
+neither existed.
 
 Drawing needs the atom CLASSES and nothing else of the engine: `Expression`,
 `Var`, `Sym`, `Grounded`, `exprOf` and `variable`, almost all of them for an
@@ -583,7 +595,14 @@ it does not know.
 
 ## metta-node installed as a file: dependency looks for the engine in the wrong tree
 
-Status: worked around, 2026-09-05.
+Status: CLOSED, 2026-09-06, by installing the PACKED release rather than the
+directory. `npm run pin-engine` builds the pinned checkout and packs it, and
+`package.json` depends on the tarball, so `_runtime/` is in the installed
+package and the boot finds the engine inside itself. npm's directory fetcher is
+what loses it: `browser/` and `_runtime/` are both gitignored, and it drops
+them where `npm pack` keeps them. `npm test` needs no environment now.
+
+What follows is what was measured when the dependency was a directory.
 
 `npm install file:../PyPeTTa1/PeTTa/extensions/node` symlinks the package, which
 never runs its `prepack`, so `tools/bundle-runtime.mjs` never copies `engine/`
@@ -597,6 +616,31 @@ and resolves against the CONSUMER's root:
 be resolved explicitly rather than left to the package, and the fallback search
 should arguably start from the package's own real path rather than the
 consumer's.
+
+## Leads for MeTTa-Kernel, found while moving onto 0.8.0
+
+Status: open upstream, 2026-09-06. None of these is a change this repository
+may make; each is what a consumer measured, written down so it can be raised.
+
+- `prepareRuntime` fetches and validates the whole runtime manifest on every
+  boot, with no memo per root. Twelve boots were twelve fetches and twelve
+  validations of a 3.3 MB document. A consumer that boots once does not care;
+  one that boots per document or per worker will. [measured: twelve
+  `runtime.json` requests in the network panel before the workspace memoized
+  its boot, one after; 2026-09-06]
+- The boot hands swipl-wasm the module as `wasmBinary`, an ArrayBuffer. V8
+  code-caches a module compiled through `WebAssembly.compileStreaming` or
+  `instantiateStreaming` from a fetch response, keyed by URL, and has no key for
+  bytes handed over in memory, so every page load compiles 2.1 MB of wasm from
+  scratch. [assumed: from V8's published description of its wasm code cache;
+  not measured here, and the streaming path has its own `Content-Type`
+  requirement to check]
+- `npm install` of the package DIRECTORY drops `browser/` and `_runtime/`,
+  which `files` lists and `.gitignore` ignores; `npm pack` keeps them. Their
+  `dist-consumer.mjs` lane consumes a directory and may never see the packed
+  shape. [measured: `npm install --install-links` of the checkout gave `dist/`,
+  `bridge.pl`, `examples/`, `README.md`; `npm pack --ignore-scripts` of the
+  same tree lists 299 files including both; 2026-09-06]
 
 ## This Node is not built with TypeScript support
 

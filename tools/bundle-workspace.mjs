@@ -2,26 +2,28 @@
 //
 // The drawing bundle next door deliberately holds no engine: it is what a page
 // embeds to PLAY a payload someone else computed. This one is the application,
-// and it evaluates. metta-node's boot needs a filesystem to find and mount the
-// engine tree from, and `require` to load swipl-wasm; neither is a Node
-// requirement, and `tools/browser/` answers both:
+// and it evaluates.
 //
-//   node:fs       a snapshot of the MeTTa Kernel tree, from bundle-engine.mjs
-//   node:module   the ONE require the boot makes, answered with swipl-wasm's
-//                 own web build, `dist/swipl/swipl-bundle.js`
-//   node:path     POSIX path, which is the only shape the virtual tree has
-//   node:url      fileURLToPath, over the virtual path import.meta.url is set to
-//   node:util     the one property metta-node's printer reads
+// metta-node 0.8.0 boots in a browser itself. Its `browser` export condition
+// selects a build whose platform module FETCHES the runtime it was packed with
+// -- `runtime.json`, `wasm/swipl-web.wasm` and `wasm/swipl-web.data` -- from a
+// directory the caller names, so `_runtime/` is copied beside the page here and
+// `src/host.browser.ts` names it. What this replaced was five shims standing in
+// for `node:fs`, `node:module`, `node:path`, `node:url` and `node:util`, over a
+// 3.4 MB JavaScript snapshot of the kernel tree that `tools/bundle-engine.mjs`
+// wrote: all of it a browser port of a boot the package now ships and tests
+// itself [ai-notes/ai-issues.md predicted the deletion].
 //
-// Assumes: `tsc` has emitted the tree, and `tools/bundle-engine.mjs` has
-//   written the snapshot beside it.
-// Guarantees: what goes in is this package, its two shim directories, the
-//   engine snapshot, metta-node and swipl-wasm, and nothing else. It refuses
-//   rather than writing a bundle that reached something unexpected.
+// Assumes: `tsc` has emitted the tree, and metta-node is installed with its
+//   `_runtime/` -- which is to say from the tarball `npm run pin-engine` packs.
+// Guarantees: what goes in is this package, its shim directory, metta-node's
+//   browser build and nothing else. It refuses rather than writing a bundle
+//   that reached something unexpected, and the runtime the page fetches is
+//   copied from the same installed package the bundle was built against.
 // Fails when: any of that, naming what it found.
 
 import * as esbuild from "esbuild";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -57,27 +59,14 @@ const entryFlag = flag("entry");
 const nameFlag = flag("name") ?? "workspace";
 const require_ = createRequire(join(root, "package.json"));
 const mettaNode = dirname(require_.resolve("metta-node/package.json"));
-const swipl = dirname(require_.resolve("swipl-wasm/package.json"));
-
-/** What each Node import means here. */
-const SHIMMED = {
-  fs: "node-fs.js",
-  path: "node-path.js",
-  url: "node-url.js",
-  module: "node-module.js",
-  util: "node-util.js",
-};
 
 const browserNode = {
   name: "browser-node",
   setup(build) {
-    build.onResolve({ filter: /^(node:)?(fs|path|url|module|util)$/ }, (args) => ({
-      path: join(shims, SHIMMED[args.path.replace(/^node:/, "")]),
-    }));
-    // Everything else Node offers is reached only down a branch a browser does
-    // not take -- an Emscripten environment check, a CLI, a server. An empty
-    // CommonJS module lets any named import bind and be undefined, which is
-    // what those branches then test for.
+    // What Node offers is reached only down a branch a browser does not take --
+    // an Emscripten environment check, a CLI, a server. An empty CommonJS
+    // module lets any named import bind and be undefined, which is what those
+    // branches then test for.
     build.onResolve({ filter: /^node:/ }, () => ({ path: join(shims, "absent.cjs") }));
     // The NODE rasterizer, which only `nodeSvgRasterizer` reaches and a browser
     // never calls: it draws into a canvas instead. Left out rather than
@@ -97,10 +86,8 @@ const browserNode = {
 function unexpected(inputs) {
   const allowed = [
     join(out, "src") + "/",
-    join(out, "browser") + "/",
     shims + "/",
     mettaNode + "/",
-    swipl + "/",
     join(root, "node_modules", "acorn") + "/",
     // The GIF encoder, which is the same one the command line writes with: only
     // the RASTERIZER differs between the two sides, and a browser's is a canvas.
@@ -124,10 +111,12 @@ const built = await esbuild
     platform: "browser",
     target: ["es2023"],
     legalComments: "none",
-    // The boot reads `import.meta.url` to find the package it is in. In a
-    // browser there is no file, so it is told where the snapshot put one.
+    // metta-node's browser platform builds two module-scope URLs out of
+    // `import.meta.url`, and an IIFE has none. The page's own address makes
+    // both of them valid; NEITHER is used, because `src/host.browser.ts` names
+    // the runtime directory and `metta({ root })` takes an absolute URL.
     define: {
-      "import.meta.url": JSON.stringify("file:///metta-node/dist/engine.js"),
+      "import.meta.url": "document.baseURI",
       process: "__browserProcess",
     },
     banner: {
@@ -169,7 +158,10 @@ await writeFile(
     2,
   ),
 );
+// The runtime the boot fetches, from the same installed package the bundle was
+// built against, so the engine in the page is the engine the tarball carries.
+await cp(join(mettaNode, "_runtime"), join(out, "browser", "_runtime"), { recursive: true });
 console.log(
   `${join(out, "browser", `${nameFlag}.js`)}  ${inputs.length} inputs, ` +
-    `${(text.length / 1048576).toFixed(1)} MB`,
+    `${(text.length / 1048576).toFixed(1)} MB, and _runtime/ beside it`,
 );

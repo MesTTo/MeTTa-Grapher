@@ -39,14 +39,22 @@ function browserInstall(): Installed {
 }
 
 /**
- * The engine's own tree, which metta-node carries in the image it ships.
+ * The engine's own tree, fetched from beside the page.
  *
- * A browser has no checkout to point at, so this answers NULL and the option is
- * omitted rather than passed empty: metta-node reads it as
- * `options.root ?? <its own>`, and an empty string is not nullish, so a
- * sentinel would be taken as a real path.
+ * metta-node 0.8.0 boots in a browser by FETCHING the runtime it was packed
+ * with -- `runtime.json`, and `wasm/swipl-web.wasm` and `.data` beside it --
+ * from a directory the caller names. `tools/bundle-workspace.mjs` copies that
+ * directory to `_runtime/` next to the page, so this is where it is.
+ *
+ * Absolute, through the document's own base, for two reasons: a relative root
+ * is resolved against a default the package builds out of `import.meta.url`,
+ * which an IIFE does not have; and it is the shape metta-node's own browser
+ * test passes.
+ * [source: repos/petta-v0.8.0/extensions/node/src/platform-browser.ts
+ *   `prepareRuntime`, and tools/browser.test.mjs `probe(root)`;
+ *   commit=749f5864a9cd84863fb177e0c1e985b14ab3772e, the v0.8.0 tag]
  */
 export const DEFAULT_HOST: Host = {
-  root: () => null,
+  root: () => new URL("_runtime/", document.baseURI).href,
   install: browserInstall,
 };

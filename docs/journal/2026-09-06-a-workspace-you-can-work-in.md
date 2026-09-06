@@ -396,3 +396,131 @@ writes their new positions. Matched by ORDER, because nothing in the markup
 carries a key and adding one would change a drawing compared byte for byte
 against the Python; a count that does not line up falls back to drawing the
 frame properly.
+
+## 2026-09-06, the engine as a release rather than a checkout
+
+The dependency was `file:../PyPeTTa1/PeTTa/extensions/node`, somebody's working
+checkout, and the installed copy was a day behind it. Asked for the latest
+release: metta-node is not on any registry -- `private: true`, with a
+`refuse-early-publish` guard -- so the release is the tag, `v0.8.0`, the commit
+that is also `Release pymetta 0.8.0`.
+
+Decided: a detached worktree at the tag, `repos/petta-v0.8.0`, which is the
+ruling this journal already made for the Python engine on 2026-09-04 and applied
+to nothing else. `tools/pin-engine.mjs` provisions it -- a worktree from a
+checkout beside this one when there is one, a shallow clone of the public
+repository when there is not -- builds `extensions/node`, and packs it.
+
+Tried: depending on the worktree DIRECTORY, `file:repos/petta-v0.8.0/extensions/node`
+-> the installed copy had `dist/` and `bridge.pl` and neither `browser/` nor
+`_runtime/`, though the package lists both in `files`. npm's directory fetcher
+applies the package's `.gitignore` inside the directories `files` names, and
+both are gitignored there; `npm pack` on the same directory keeps them, 299
+files and 12.9 MB. Decided: depend on the TARBALL. The lockfile then records an
+integrity hash, which a directory dependency has none of, and `_runtime/` is in
+the installed package.
+
+That last part is what made `npm install && npm test` true for the first time.
+`_runtime/` is the engine the release carries, so `host.default.ts` finds it
+beside the package and `METTA_PATH` is no longer needed to run the suite: 594
+tests with no environment set, where every engine-touching one failed before.
+
+Two seams had to name the same tree. Pointing `METTA_PATH` at the release while
+`conftest.py` still defaulted to the sibling checkout put two kernel trees in one
+process, and SWI-Prolog refused: `No permission to redefine module json_codec
+(Already loaded from .../PeTTa/engine/json_codec.pl)`, six tests failing on a
+clash that said nothing about either tree. The release is named once, in
+`package.json`'s `mettaKernel`, and the conftest, the gate and the corpus test
+read it.
+
+Also separated: the ENGINE root and the CORPUS root, which `engineRoot()` used
+to answer together. The packed `_runtime/` boots an engine and holds no example
+programs, so `test/corpus.test.ts` asks for a checkout of its own.
+
+## 2026-09-06, deleting the browser port we had written
+
+metta-node 0.8.0 ships what `ai-notes/ai-issues.md` had been asking for since
+the port began: an `./atom` subpath, a `browser` export condition, and a browser
+build whose platform module fetches the runtime and hands swipl-wasm's web
+loader the wasm and the data.
+
+The upgrade broke the workspace first, and quietly. esbuild resolves with the
+`browser` condition under `platform: "browser"`, so the bare `metta-node` in the
+workspace bundle stopped meaning `dist/index.js` and started meaning
+`browser/index.js` -- the page loaded, then twelve `Not allowed to load local
+resource: file:///metta-node/_runtime/runtime.json`, because the bundler defines
+`import.meta.url` as a fake file URL and the new platform builds its fetch base
+out of it.
+
+Decided: stop porting the boot. `tools/browser/node-fs.js`, `node-module.js`,
+`node-path.js`, `node-url.js` and `node-util.js` are deleted, and so is
+`tools/bundle-engine.mjs`, which wrote a 3.4 MB JavaScript snapshot of the
+kernel tree for `node-fs.js` to walk. The bundler copies the package's own
+`_runtime/` beside the page, `src/host.browser.ts` names that directory, and
+`metta({ root })` takes it -- the shape metta-node's own Chromium test passes.
+Nothing was lost by it: `workspace-page.mjs` has always written a page that
+loads its script from beside itself rather than one self-contained file.
+
+Measured, twelve programs on the plane, navigation to the last drawing, same
+browser and same method:
+
+    the snapshot bundle, 13.4 MB, pre-0.8.0     14.56 s   min of 4
+    the release's browser build, 1.2 MB          9.45 s   min of 2
+    ... and booting the engine once              7.20 s   min of 4
+
+The last line is a defect the measurement found rather than anything about the
+release. `ready()` in `src/workspace/main.ts` was
+
+    if (engine === null) { const booted = await open(); ... engine = booted; }
+
+and twelve cards ask for the engine in the same tick. A null check does not
+survive an `await`: all twelve booted, eleven wasm instances were left
+unreferenced, and the last assignment won. It was invisible while the sources
+came from an object in memory; twelve fetches of `runtime.json` in the network
+panel are what showed it. Caching the PROMISE is the fix, and forgetting it on
+rejection is what keeps a retry meaningful.
+
+The drawing bundle went the same way for its own reason: it used to reach past
+the package's `exports` for `metta-node/dist/atom.js` because there was no
+subpath to ask for. `metta-node/atom` is that subpath. Five files and 24 KB of
+the package's browser build against the 35 KB deep path, 156 KiB minified either
+way, and the test that pinned three module NAMES now pins the entry and refuses
+anything from outside `browser/`, because chunk names are content hashes and
+would change with every release.
+
+## 2026-09-06, opening the workspace in a browser, from the gate
+
+The upgrade broke the workspace without failing a test, so the gate now opens
+it: `tools/workspace-page.mjs --check` serves `build/browser` from its own
+process, drives headless Chrome over it with `--dump-dom`, and refuses unless
+every `ws-card` has a `ws-graph` with a drawing in it and `runtime.json` was
+asked for exactly once, which is how many engines booted. `Cache-Control:
+no-store` on what it serves is what makes the count mean that: a second boot
+cannot be answered from the browser's cache.
+
+Tried: `execFileSync` around the browser, the way `browser-page.mjs --check`
+waits -> the check ran for thirty minutes and served nothing. The server lives
+in the same process, and a synchronous wait blocks the event loop that answers
+it; the browser waited for `workspace.html` for as long as virtual time let it,
+which is forever. A throwaway copy of the server with a request log showed zero
+requests. Decided: `execFile`, awaited, with a two-minute watchdog at twenty
+times the run's length, so a browser that stalls fails the gate instead of
+holding it.
+
+Tried: `--virtual-time-budget=120000`, the drawing page's value -> not answered
+after thirty minutes either, and for a different reason: virtual time does not
+pass while the page is busy, and boot plus twelve reductions is one busy
+stretch, so the budget is spent afterwards by the animation loop. Measured,
+twelve of twelve drawn at every budget: 500 and 2,000 in 5.5 seconds, 20,000 in
+7.6 seconds, 120,000 not within thirty minutes. Decided: 2,000.
+
+The check discriminates, checked by mutation: with the boot memo taken out it
+refuses with `the engine booted 12 times for 12 programs`; with `_runtime/`
+renamed away it refuses with `1 of 12 programs were drawn`; the real page
+passes, `one engine booted and drew 12 of 12 programs`, in six seconds.
+
+And the README's `npm run pin-engine; npm install && npm test` was proven on a
+fresh copy of the tree with no `repos/`, no `node_modules` and no checkout
+beside it: `pin-engine` took the clone path from GitHub, the tarball it packed
+had the integrity the lockfile records, and 594 tests passed with no
+environment set [ai-tmp/fresh-clone.log, 2026-09-06].

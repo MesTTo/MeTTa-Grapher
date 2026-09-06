@@ -1,8 +1,9 @@
 # Open work
 
 Every reported item, with what is known about each. Struck through when done and
-verified. The gate is `PY=/home/user/Dev/.venv-pypetta/bin/python
-METTA_PATH=/home/user/Dev/PyPeTTa1/PeTTa bash tools/differential.sh`.
+verified. The gate is `PY=/home/user/Dev/.venv-pypetta/bin/python bash
+tools/differential.sh`; the engine is the release `package.json` pins, put on
+disk by `npm run pin-engine`, and nothing needs `METTA_PATH` any more.
 
 ## Block lane
 
@@ -17,8 +18,28 @@ METTA_PATH=/home/user/Dev/PyPeTTa1/PeTTa bash tools/differential.sh`.
 
 ## Workspace
 
+- [ ] Dragging does not feel like a force graph. Reported 2026-09-06: "the
+  graphs are still not fluent and smooth like 3d graphs ... like the graph
+  when I drag it ... it should be like a force graph." The drag is a Compiz
+  wobbly-window spring sheet over the grabbed component; the reference is
+  d3-force as force-graph and 3d-force-graph run it: velocity decay, link
+  springs, repulsion, alpha reheated on press and cooled on release. Being
+  measured and designed first (ai-tmp/ai-drag-feel.md), then built.
 - [ ] More examples on the plane. A dozen are there; the reader has asked for
   more.
+- [ ] A cold load draws twelve programs in 7.2 seconds (min of 4, navigation to
+  the last drawing) on metta-node 0.8.0's browser build, down from 14.56 on the
+  snapshot bundle. The engine boots on the main thread and every reduction runs
+  there too, so the page is frozen for that stretch. Two things to measure
+  before doing anything: how the time splits between boot, reductions and
+  drawing; and whether reducing only the programs in view, the way drawing
+  already does, is the whole answer. A worker for the engine is the other
+  shape, and metta-node 0.8.0 tests worker boot itself.
+- [ ] Upstream, for MeTTa-Kernel: `prepareRuntime` fetches and validates the
+  runtime on every boot with no memo; and the boot hands swipl-wasm the module
+  as `wasmBinary`, which V8 cannot code-cache the way it caches
+  `instantiateStreaming` from a fetch. Both are leads to verify there, not
+  changes to make here.
 
 ## Done and verified
 
@@ -34,6 +55,14 @@ METTA_PATH=/home/user/Dev/PyPeTTa1/PeTTa bash tools/differential.sh`.
 - [x] A bound value propagates down the equation from the top, each hop leaving
       where the last one landed, in the order the engine says the holes are
       written.
+- [x] The engine is metta-node 0.8.0, a release, pinned in `package.json` and
+      installed as a packed tarball with an integrity hash; `npm test` and the
+      Python suite run with no environment, against the same tree; the
+      workspace runs the package's own browser build, the five shims and the
+      snapshot bundler are gone, and the gate opens the workspace in a browser
+      and refuses unless one engine booted and drew every program.
+- [x] The workspace booted an engine per program (twelve for twelve); the boot
+      promise is memoized now.
 - [x] An off-screen program keeps its clock and stops redrawing; a press goes to
       the drawing it is nearest; a drag moves what is drawn instead of redrawing
       it.

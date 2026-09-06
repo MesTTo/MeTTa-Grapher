@@ -5,6 +5,52 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- The engine is metta-node 0.8.0, a RELEASE rather than whichever commit a
+  checkout beside this one happened to be on. `npm run pin-engine` puts that
+  release on disk -- a worktree of a checkout that already has the tag, or a
+  shallow clone of the public repository -- builds it and packs it, and the
+  dependency is that tarball, so the lockfile carries an integrity hash. The
+  release is named once, in `package.json`'s `mettaKernel`, and the Python
+  suite, the differential gate and the corpus test all read it from there: two
+  kernel trees in one process is SWI-Prolog refusing to load `json_codec`
+  twice, which is what naming it in two places produced.
+
+- `npm install && npm test` needs no environment. A packed metta-node carries
+  the engine it mounts in `_runtime/`, so the boot finds it inside the installed
+  package rather than searching for a checkout, and 594 tests run where every
+  engine-touching one used to fail without `METTA_PATH`. The corpus test asks
+  for a checkout of its own, because example programs are not part of any
+  package.
+
+- The workspace runs metta-node's own browser build. Five shims standing in for
+  `node:fs`, `node:module`, `node:path`, `node:url` and `node:util`, and the
+  3.4 MB JavaScript snapshot of the kernel tree they walked, are deleted: the
+  release fetches its runtime from `_runtime/` beside the page, which is what
+  the bundler copies there. Twelve programs on the plane, from navigation to
+  the last drawing: 14.56 seconds on the snapshot, 7.20 on the release.
+
+- The drawing bundle asks for `metta-node/atom`, the package's own engine-free
+  entry, instead of reaching past its `exports` for `dist/atom.js`. Five files
+  and 24 KB of metta-node against three files and 35 KB; 156 KiB minified
+  either way.
+
+- The gate opens the workspace in a browser: `tools/workspace-page.mjs --check`
+  serves the page and its runtime, drives headless Chrome over it, and refuses
+  unless the engine booted exactly once and every program on the plane was
+  drawn. It fails a page that boots per program (`the engine booted 12 times
+  for 12 programs`) and a page with nothing to boot from (`1 of 12 programs
+  were drawn`), and passes the real one in six seconds.
+
+### Fixed
+
+- The workspace booted an engine for every program on the plane. Twelve cards
+  ask for it in the same tick, and a `null` check does not survive the `await`
+  between them, so twelve wasm instances were made and eleven left
+  unreferenced. The promise is cached now, not the engine, and a failed boot is
+  forgotten so a retry can mean something.
+
 ### Added
 
 - Brackets are coloured by how deeply they nest, cycling five colours, with a

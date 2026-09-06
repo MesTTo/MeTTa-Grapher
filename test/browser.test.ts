@@ -93,16 +93,20 @@ describe("the browser bundle", () => {
       );
     }
     assert.ok(META.inputs.some((input) => input.endsWith("src/host.browser.js")));
-    // Three modules of metta-node and nothing else of it: the atom algebra,
-    // its errors and its printer. Anything more is the engine.
+    // The atom algebra of metta-node and nothing else of it. Its browser build
+    // is code-split with content-hashed chunk names, so what is checked is the
+    // ENTRY it came in through and that nothing arrived from anywhere else in
+    // the package: `metta-node/atom` reaches five files and 24 KB, where the
+    // engine's own entry is 300 KB in one chunk.
+    const fromPackage = META.inputs
+      .filter((input) => input.startsWith("node_modules/metta-node/"))
+      .sort();
+    assert.ok(fromPackage.includes("node_modules/metta-node/browser/atom.js"));
     assert.deepEqual(
-      META.inputs.filter((input) => input.startsWith("node_modules/metta-node/")).sort(),
-      [
-        "node_modules/metta-node/dist/atom.js",
-        "node_modules/metta-node/dist/errors.js",
-        "node_modules/metta-node/dist/present.js",
-      ],
+      fromPackage.filter((input) => !input.startsWith("node_modules/metta-node/browser/")),
+      [],
     );
+    assert.ok(fromPackage.length <= 8, `${String(fromPackage.length)} files of metta-node`);
   });
 
   test("an atom prints the way MeTTa spells it, inside the bundle", () => {

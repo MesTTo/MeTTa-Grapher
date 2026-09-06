@@ -64,10 +64,25 @@ describe("what differs between Node and a browser", () => {
     // and nothing that writes bytes into the engine's filesystem from memory.
     // A browser therefore cannot hand the engine `analysis.pl` at all.
     assert.equal(installed.directory, null);
-    // Null rather than an empty string: metta-node reads the option as
-    // `root ?? <its own>`, and an empty string is not nullish, so a sentinel
-    // would be taken as a real path and boot would look under the cwd.
-    assert.equal(browser.DEFAULT_HOST.root(), null);
+    // The engine's own tree, beside the page. metta-node 0.8.0 FETCHES the
+    // runtime it was packed with from a directory the caller names, and
+    // `tools/bundle-workspace.mjs` copies that directory to `_runtime/` next to
+    // the page. Absolute, because a relative root is resolved against a default
+    // the package builds out of `import.meta.url`, which an IIFE has none of.
+    const had = Object.getOwnPropertyDescriptor(globalThis, "document");
+    Object.defineProperty(globalThis, "document", {
+      value: { baseURI: "https://example.test/where/page.html" },
+      configurable: true,
+    });
+    try {
+      assert.equal(
+        browser.DEFAULT_HOST.root(),
+        "https://example.test/where/_runtime/",
+      );
+    } finally {
+      if (had === undefined) delete (globalThis as { document?: unknown }).document;
+      else Object.defineProperty(globalThis, "document", had);
+    }
   });
 
   test("what a platform cannot install is absent rather than fatal", async () => {

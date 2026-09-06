@@ -2,8 +2,8 @@
 library and the PeTTa runtime in the workspace checkout (or through the
 METTA_PYTHON and METTA_PATH environment variables) and provides the same
 `metta` fixture the library's own suite uses.
-Assumes: the workspace checkout sits at <siblings>/PyPeTTa1/PeTTa unless
-METTA_PYTHON names the directory holding the `metta` package.
+Assumes: the release named by `package.json`'s `mettaKernel.checkout` is on
+disk unless METTA_PYTHON names the directory holding the `metta` package.
 Guarantees: discovery either yields that one checkout or raises naming every
 path it checked. It never selects a second tree, and it never lets an
 already-imported `metta` from elsewhere stand in for the one it found.
@@ -14,6 +14,7 @@ Open Obligations:
   Future Enhancements: None
 """
 
+import json
 import os
 import sys
 from pathlib import Path
@@ -22,12 +23,23 @@ import pytest
 
 HERE = Path(__file__).resolve().parents[1]
 
+def _pinned_checkout() -> Path:
+    """The release `package.json` pins, which `npm run pin-engine` puts there.
+
+    Read rather than spelled out, so the release is named in ONE place and the
+    Python, the TypeScript and the gate cannot disagree about which engine they
+    are testing.
+    """
+    with open(HERE / "package.json") as handle:
+        return HERE / json.load(handle)["mettaKernel"]["checkout"]
+
+
 #: The one checkout tested against when METTA_PYTHON says nothing. There is
 #: deliberately no second candidate. The list that used to sit here fell
 #: through to an unrelated checkout whose `metta` package had a different
 #: shape, and the ImportError that produced named a missing symbol rather
 #: than the wrong tree it came from.
-WORKSPACE_PYTHON = HERE.parent / "PyPeTTa1" / "PeTTa" / "extensions" / "python"
+WORKSPACE_PYTHON = _pinned_checkout() / "extensions" / "python"
 
 #: The library package, relative to the directory METTA_PYTHON names.
 PACKAGE_MARKER = Path("metta") / "__init__.py"

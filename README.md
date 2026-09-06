@@ -26,7 +26,8 @@ Every layer is compared against the Python it came from until the comparison
 reports no differences, and the comparison is then frozen under `test/fixtures/`
 so it survives the Python's removal.
 
-    npm install && npm test          549 tests
+    npm run pin-engine               the MeTTa Kernel release, built and packed
+    npm install && npm test          594 tests, and no environment to set
     tools/differential.sh            every layer, compared against the Python
 
     answering as CPython, 778 cases    0 differences
@@ -41,14 +42,13 @@ The last line is the point of the whole exercise: the drawing runs in a browser.
 
 ### The workspace
 
-    export METTA_PATH=/path/to/MeTTa-Kernel      the tree the engine lives in
-    npm run build && npm run workspace && npm run serve
+    npm run workspace && npm run serve
     http://127.0.0.1:8733/workspace.html
 
 A plane of MeTTa programs, each drawn where it was put, each with its own
-transport. The engine runs in the page -- metta-node over swipl-wasm's web
-build, with the MeTTa Kernel tree carried as a snapshot -- so nothing is
-evaluated anywhere else.
+transport. The engine runs in the page -- metta-node's browser build over
+swipl-wasm's web build, reading the kernel out of the `_runtime/` directory the
+bundler copies beside the page -- so nothing is evaluated anywhere else.
 
   - **Two grains.** A *step* is a settled state the reduction passed through:
     its nodes are where they came to rest, so they can be pointed at. A *frame*
@@ -1076,11 +1076,13 @@ document locator retains top-level `!` markers for the editor and verifies its
 form slices against PeTTa before returning them. It does not evaluate or
 reimplement matching, reduction, or stored-space semantics.
 
-The suite finds the PeTTa workspace checkout at `../PyPeTTa1/PeTTa`, or
-wherever `METTA_PYTHON` names the `extensions/python` directory. It sets
-`METTA_PATH` for that checkout. There is no second candidate: discovery
-refuses with the paths it checked rather than selecting a checkout of a
-different shape.
+The suite finds the PeTTa checkout at the release `package.json` pins under
+`mettaKernel.checkout`, which `npm run pin-engine` puts on disk, or wherever
+`METTA_PYTHON` names the `extensions/python` directory. It sets `METTA_PATH`
+for that checkout. There is no second candidate: discovery refuses with the
+paths it checked rather than selecting a checkout of a different shape. The
+library and the engine have to come from the same tree -- two trees in one
+process is SWI-Prolog refusing to load `json_codec` twice.
 
 Version 0.4 targets the Python surface on PeTTa's `petta` branch and requires
 Python 3.12 or later. The branch currently reports the same `pymetta` package

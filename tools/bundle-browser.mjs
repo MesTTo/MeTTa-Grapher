@@ -65,15 +65,12 @@ const browserView = {
       const target = substituted.get(resolve(args.resolveDir, args.path));
       return target === undefined ? null : { path: target };
     });
-    // The two reaches past a package boundary, both explained in the files they
-    // resolve to and both with a stated end.
+    // The bare specifier means the atom algebra here, and the shim it resolves
+    // to says why. Everything else the package offers is asked for by its own
+    // subpath and resolves through the package's `exports`.
     build.onResolve({ filter: /^metta-node$/ }, () => ({
       path: join(shims, "metta-node.js"),
     }));
-    build.onResolve({ filter: /^metta-node\/dist\/atom\.js$/ }, () => ({
-      path: join(mettaNode, "dist", "atom.js"),
-    }));
-    build.onResolve({ filter: /^node:util$/ }, () => ({ path: join(shims, "node-util.js") }));
   },
 };
 
@@ -82,9 +79,12 @@ function unexpected(inputs) {
   const allowed = [
     join(out, "src") + "/",
     shims + "/",
-    join(mettaNode, "dist", "atom.js"),
-    join(mettaNode, "dist", "errors.js"),
-    join(mettaNode, "dist", "present.js"),
+    // The package's own browser build, of which this takes one entry,
+    // `metta-node/atom`. Its chunks are named by content hash, so naming them
+    // here would be a lockfile in the wrong place -- what says the engine did
+    // not come with them is `FORBIDDEN` below, which refuses the text `swipl`,
+    // and the module count and size this prints on every run.
+    join(mettaNode, "browser") + "/",
   ];
   return inputs.filter((input) => {
     const path = resolve(root, input);

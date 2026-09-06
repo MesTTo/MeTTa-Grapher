@@ -26,14 +26,23 @@ const ENGINE_MARKER = join("engine", "metta.pl");
 /**
  * The checkout the engine lives in.
  *
- * Resolved here rather than left to the package, because metta-node installed
- * as a `file:` dependency is a SYMLINK, so its `prepack` never runs, the bundled
- * `_runtime/` is never written, and its fallback search resolves against the
- * consumer's root: booting from this package reported
- * `/home/user/Dev/pettagrapher is not a MeTTa Kernel checkout` [2026-09-05].
- *
  * `METTA_PATH` first, because that is the variable the engine and the Python
  * package already read and a checkout named there is the one the caller means.
+ *
+ * Then `_runtime/` beside the installed package, which is the layout a PACKED
+ * metta-node has and the branch its own `findEngineRoot` prefers: the release
+ * carries the engine it mounts, so an install needs no checkout beside it and
+ * `npm test` runs without an environment. Installing the package from a
+ * DIRECTORY instead loses that -- the two directories the package lists in
+ * `files` are gitignored, and npm's directory fetcher drops them where `npm
+ * pack` keeps them -- which is why the dependency is a tarball [2026-09-06].
+ *
+ * The walk up is last, and is what a checkout-shaped install answers to.
+ * [measured: installing the checkout directory gave `dist/`, `bridge.pl`,
+ *   `examples/` and `README.md`; packing the same tree gave 299 files with
+ *   `browser/` and `_runtime/`; command=`npm install` against
+ *   `file:repos/petta-v0.8.0/extensions/node`, then `npm pack --ignore-scripts
+ *   --dry-run` in that directory; commit=WORKTREE]
  */
 export function nodeRoot(): string {
   const named = process.env["METTA_PATH"];
@@ -54,6 +63,7 @@ export function nodeRoot(): string {
     dirname(fileURLToPath(import.meta.resolve("metta-node"))),
   );
   for (const candidate of [
+    join(installed, "..", "_runtime"),
     join(installed, "..", "..", ".."),
     join(installed, "..", ".."),
     join(installed, ".."),

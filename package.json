@@ -25,14 +25,20 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "bundle": "node tools/bundle-browser.mjs",
     "page": "node tools/browser-page.mjs",
-    "engine-tree": "node tools/bundle-engine.mjs",
-    "workspace": "npm run build --silent && node tools/bundle-engine.mjs && node tools/bundle-workspace.mjs && node tools/workspace-page.mjs",
+    "pin-engine": "node tools/pin-engine.mjs",
+    "workspace": "npm run build --silent && node tools/bundle-workspace.mjs && node tools/workspace-page.mjs",
     "serve": "python3 -m http.server 8733 --bind 127.0.0.1 --directory build/browser"
+  },
+  "mettaKernel": {
+    "release": "v0.8.0",
+    "repository": "https://github.com/MesTTo/MeTTa-Kernel.git",
+    "checkout": "repos/petta-v0.8.0",
+    "package": "repos/metta-node-v0.8.0.tgz"
   },
   "dependencies": {
     "@resvg/resvg-js": "^2.6.2",
     "gifenc": "^1.0.3",
-    "metta-node": "file:../PyPeTTa1/PeTTa/extensions/node"
+    "metta-node": "file:repos/metta-node-v0.8.0.tgz"
   },
   "devDependencies": {
     "@types/node": "^26.3.0",
