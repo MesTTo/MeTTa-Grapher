@@ -55,6 +55,7 @@ export interface SemanticRecord {
     readonly carried: readonly BindingRecord[];
   }[];
   readonly moves: readonly (readonly [number, readonly number[], readonly number[]])[];
+  readonly redexes: readonly (readonly [number, readonly number[]])[];
 }
 
 /** One captured run: what it meant, how it moves, and what it asked the packer. */
@@ -112,6 +113,12 @@ export function semanticOf(engine: MeTTa, record: SemanticRecord): ReductionFram
         carried: bindingsOf(engine, match.carried),
       })),
       moves: record.moves.map(([head, origin, landing]) => [head, origin, landing] as const),
+      // Where each advancing head was rewritten, which the record carries so
+      // both languages start from the same account of it. Required rather than
+      // defaulted: a record that predates the field would otherwise pass with
+      // an invented empty answer, and the whole point of it is that nothing was
+      // comparing redexes.
+      redexes: record.redexes.map(([head, path]) => [head, path] as const),
     },
   );
 }

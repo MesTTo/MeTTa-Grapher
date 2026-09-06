@@ -29,10 +29,10 @@ import { descendants, numbering, pair, transplant, type Tree } from "./align.js"
 import { canonicalAtom } from "./canonical.js";
 import { text } from "./engine.js";
 import { CAMERA_RELEASE, MAX_ZOOM, STAGE_WIDTH, released } from "./field.js";
-import type { Frame, FrameEdge, Region, Viewport } from "./frames.js";
+import type { Frame, FrameEdge, FrameNode, Region, Viewport } from "./frames.js";
 import { traceFrame, type TraceFrame, type TraceNode } from "./graph.js";
 import type { ReductionFrame } from "./reduce-model.js";
-import { bindingGroups, cellsOf, firings } from "./regions.js";
+import { bindingGroups, cellsOf, firings, instancesOf } from "./regions.js";
 import { cellOf, extentOf, firingSlots, frameScales, stage } from "./stage.js";
 import {
   geometryRecords,
@@ -409,6 +409,65 @@ export function rekey(
     (working[index] as WorkFrame).emerges = Object.fromEntries(emerging);
   });
   (working[working.length - 1] as WorkFrame).emerges = {};
+}
+
+/**
+ * Grow each arriving equation instance out of the atom it is an instance OF,
+ * and pulse that atom to say it fired.
+ *
+ * The equation is already on screen -- it is an atom of the program, drawn in
+ * the box of the space it lives in -- and the instance beside the call is that
+ * same atom being applied. Drawn as two independent things, the reader sees one
+ * equation twice and a second copy fading in beside the first, with nothing
+ * saying they are the same [reported 2026-09-06, `fact` at rule 4]. Named as a
+ * birth rather than as one identity, because both are on screen at once and a
+ * frame cannot hold one node twice: `emerges` opens the instance from a point
+ * at the equation and carries it to its own place, which is what a shared
+ * element transition does when the element it comes from stays where it is.
+ *
+ * The pulse is a beat on the equation's own nodes, peaking in the middle of the
+ * step and gone by the end of it, so a settled drawing is untouched and the
+ * only thing the firing does is happen.
+ *
+ * Runs after `rekey`, on final keys, because `emerges` is read by them. Nodes
+ * are paired between the two by their path inside the term: the instance and
+ * the equation are the same term, so the paths correspond exactly.
+ */
+function grownFromEquations(
+  frames: readonly WorkFrame[],
+  semanticFrames: readonly ReductionFrame[],
+): void {
+  const pathOf = (node: FrameNode): string => (node.at ?? []).join(".");
+  for (let index = 1; index < frames.length; index += 1) {
+    const semantic = semanticFrames[index];
+    if (semantic === undefined) continue;
+    const pairs = instancesOf(semantic);
+    if (pairs.length === 0) continue;
+    const frame = frames[index] as WorkFrame;
+    const before = frames[index - 1] as WorkFrame;
+    const standing = new Set(before.nodes.map((node) => node.key));
+    const emerges = { ...(before.emerges ?? {}) };
+    let grew = false;
+    for (const [instance, stored] of pairs) {
+      const arriving = frame.nodes.filter((node) => node.cell === instance);
+      // Only an instance that is ARRIVING has anywhere to come from. One already
+      // on screen is the same instance a step later, and it stays where it is.
+      if (arriving.length === 0 || arriving.some((node) => standing.has(node.key))) continue;
+      const equation = before.nodes.filter((node) => node.cell === stored);
+      if (equation.length === 0) continue;
+      const from = new Map(equation.map((node) => [pathOf(node), node.key] as const));
+      for (const node of arriving) {
+        const origin = from.get(pathOf(node));
+        if (origin === undefined) continue;
+        emerges[node.key] = origin;
+        grew = true;
+      }
+      for (const node of frame.nodes) {
+        if (node.cell === stored) node.firing = true;
+      }
+    }
+    if (grew) before.emerges = emerges;
+  }
 }
 
 function cellsByKey(frame: WorkFrame): Map<string, string> {
@@ -1180,6 +1239,9 @@ export function reductionGraphFrames(
   // Before anything below reads a key: the passes that follow pair frames by key,
   // and a path is only a key while the shape holds still.
   rekey(frames as unknown as TraceFrame[], semanticFrames);
+  // After it, because this adds to what `rekey` wrote and has to speak in the
+  // identities `rekey` minted.
+  grownFromEquations(frames, semanticFrames);
   anchored(frames, staged.holders);
   // Where each arriving answer comes FROM, read once every pass that moves a node
   // has run, so the belt points at the call as the frame draws it.

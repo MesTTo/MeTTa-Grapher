@@ -326,6 +326,34 @@ def _absorb(
     return placement
 
 
+#: How far a firing equation swells at the peak of its pulse. Small on
+#: purpose: the equation is not what the step is about -- the call is -- and a
+#: beat big enough to pull the eye off the rewrite would be saying the wrong
+#: thing. An eighth is the smallest that reads as deliberate at the sizes a
+#: stored atom is drawn.
+_PULSE = 0.12
+
+
+def _pulse_at(amount: float) -> float:
+    """Where the pulse is, this far through a step.
+
+    Nothing at either end, all of it in the middle: a settled drawing is
+    exactly what it was before anything pulsed, so the firing is something that
+    HAPPENS rather than a state the equation is left in.
+    """
+    return math.sin(math.pi * max(0.0, min(1.0, amount)))
+
+
+def _pulsed(placement: dict[str, Any], amount: float) -> None:
+    """One node beating, because the equation it belongs to is being applied."""
+    beat = _pulse_at(amount)
+    if beat <= 0:
+        return
+    swell = 1 + _PULSE * beat
+    placement["points"] = [(x * swell, y * swell) for x, y in placement["points"]]
+    placement["borderOpacity"] = _lerp(placement["borderOpacity"], 1, beat)
+
+
 def _emerge(
     slot: dict[str, Any], origin: dict[str, Any], amount: float, travel: float
 ) -> dict[str, Any]:
@@ -579,6 +607,8 @@ def interpolate(
             placement["texts"] = [
                 text for text in placement["texts"] if text["text"] != obsolete_label
             ]
+        if slot.get("firing") is True:
+            _pulsed(placement, amount)
         by_second[slot["key"]] = placement
         if previous is not None:
             by_first[previous["key"]] = placement

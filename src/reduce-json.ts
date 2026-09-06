@@ -70,6 +70,13 @@ export interface ReductionFrameRecord {
   readonly spaces: readonly (readonly [string, string])[];
   readonly matches: readonly ReductionMatchRecord[];
   readonly moves: readonly (readonly [number, readonly number[], readonly number[]])[];
+  /**
+   * Per advancing head, where inside it the rewrite happened.
+   *
+   * Recorded because it is what the drawing pairs frames by, and a record that
+   * leaves it out compares two languages that were both handed nothing.
+   */
+  readonly redexes: readonly (readonly [number, readonly number[]])[];
 }
 
 export interface ReductionRecord {
@@ -128,6 +135,7 @@ export function reductionFrameRecord(current: ReductionFrame): ReductionFrameRec
       [...origin],
       [...landing],
     ]),
+    redexes: current.redexes.map(([head, path]) => [head, [...path]]),
   };
 }
 

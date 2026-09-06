@@ -342,9 +342,12 @@ function analyse(input: AnalysisInput): Reduction {
   const pruned: PrunedCalls | null = showPruned ? new Map<string, Atom>() : null;
   const paths: PathState[][] = [];
   for (const proof of proofs) {
-    paths.push(
-      channel(() => proofPath(engine, space, proof, maxSteps, pruned, missing)),
+    const explained = channel(() =>
+      proofPath(engine, space, proof, maxSteps, pruned, missing),
     );
+    // Null is a proof that carries no step for its own call. The walk below is
+    // given that answer instead, because it can say how rather than only that.
+    if (explained !== null) paths.push(explained);
   }
 
   const tracedFailures =

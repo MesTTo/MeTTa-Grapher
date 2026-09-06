@@ -48,7 +48,7 @@ import {
   type Step as DerivationStep,
 } from "metta-node";
 import * as analysis from "./analysis.js";
-import { canonicalAtom } from "./canonical.js";
+import { atomKey, canonicalAtom } from "./canonical.js";
 import { text } from "./engine.js";
 import { heads } from "./model.js";
 import {
@@ -127,10 +127,7 @@ export function validateReductionOptions(
   }
 }
 
-/** One canonical, alpha-stable key for an atom. */
-export function atomKey(atom: Atom): string {
-  return text(canonicalAtom(atom));
-}
+export { atomKey } from "./canonical.js";
 
 /** Whether two atoms are equal after engine-variable canonicalisation. */
 export function sameAtom(first: Atom, second: Atom): boolean {
@@ -1449,7 +1446,7 @@ export function proofPath(
   maxSteps: number,
   pruned: PrunedCalls | null = null,
   missing: string[] | null = null,
-): PathState[] {
+): PathState[] | null {
   const boundary = [
     pathState(proof.call, "query", `evaluate ${atomKey(proof.call)}`),
     pathState(proof.answer, "answer", `answer ${atomKey(proof.answer)}`),
@@ -1458,7 +1455,15 @@ export function proofPath(
     (child): child is DerivationStep =>
       child.kind === "step" && sameAtom(child.call, proof.call),
   );
-  if (root === undefined) return boundary;
+  // A proof with no step for its own call explains NOTHING: it says the answer
+  // is so and not how, which is the query and the answer with nothing between
+  // them. Answering null rather than that pair lets the caller walk instead,
+  // and the walk knows where the rewrite happened. metta-node's derivation
+  // hands back exactly this for `(match &self (the-answer $v) $v)` -- one child
+  // of kind `fact` -- where PyPeTTa's hands back no proof at all and the walk
+  // ran; the two then disagreed about the redex of every such call, and nothing
+  // compared redexes until now [measured 2026-09-06].
+  if (root === undefined) return null;
   try {
     return stepStates(engine, space, root, maxSteps, { pruned });
   } catch (error) {

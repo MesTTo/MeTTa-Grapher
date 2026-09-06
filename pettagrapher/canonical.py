@@ -78,3 +78,14 @@ def canonical_text(text: str) -> str:
         return names.setdefault(original, f"$_{len(names)}")
 
     return _ENGINE_VARIABLE_TEXT.sub(replace, text)
+
+
+def atom_key(atom: Atom) -> str:
+    """One atom's stable text, with the engine's own variable numbering off.
+
+    The identity two terms are compared by everywhere: ``$_123`` and ``$_456``
+    are the same variable written twice, so a term holding one has to render
+    the same way in one process as in another before anything can ask whether
+    two terms are the same term.
+    """
+    return str(canonical_atom(atom))

@@ -90,3 +90,70 @@ browser has none to read: `readerTokens` answers nothing without a kernel
 checkout on disk. Decided: parse the token with the engine and ask `atomRole`,
 which is the same question the commit is about to ask and the same answer the
 drawing uses.
+
+## 2026-09-06, the equation drawn twice
+
+Reported, on `fact` at rule 4: "why even have this rule thing show up at all",
+then "it still keeps the rule thing, but it just pulses, AND it doesn't spawn a
+new one, but rather the one from the background should move and be it".
+
+The equation `(= (fact $a) ...)` is an atom of the program and is drawn in the
+box of the space it lives in. When it fires, a second copy of it appears in the
+green rule box beside the call. Two pictures of one thing, and the reader has to
+align them by eye to see that they are the same.
+
+Tried: recording the stored equation on the match, as `Match.equation`, so the
+instance could name the atom it came from. Rejected: the frame already says it.
+The instance's own atom IS the stored atom while the instance is unbound, so
+`instancesOf` reads the pair off the frontier by atom identity, and stops
+answering the moment the variables are filled -- which is exactly the window
+where the instance is arriving and a birth has somewhere to come from. That
+dropped a field from two data models, a JSON record, four test loaders and the
+nested-state prefixing the field would have needed.
+
+Rejected: giving the instance the equation's node keys, so the two would be one
+node moving. Both are on screen at the same time and a frame cannot hold one
+node twice, which is the rule the Web's view transitions enforce by name. The
+relation is a BIRTH, not an identity: `emerges` opens the instance from a point
+at the equation and carries it to its own place, which is what a shared element
+transition does when the element it came from stays where it is. It also holds
+when two calls match the same equation at once, where a shared identity cannot.
+
+Decided: `grownFromEquations` runs after `rekey`, on final keys, pairing the
+instance's nodes to the equation's by their path inside the term -- the two are
+the same term, so the paths correspond exactly. On `!(fact 3)` all fourteen
+nodes of `h1~m0` grow out of the fourteen of `s1:(= (fact $a) ...)`, four times,
+once per level of the recursion.
+
+The pulse is `sin(pi * amount)` on the equation's own nodes, twelve per cent of
+swell at the peak and nothing at either end, so a settled drawing is exactly
+what it was and the firing is something that happens rather than a state the
+equation is left in.
+
+### What the missing field was hiding
+
+`redexes` was added to the model on 2026-09-06 and never added to the capture
+record, so `graph-frames-cases.json` rebuilt frames with none. The generator
+says so and nobody was reading it: `3 of 10 records rebuild the frames the run
+produced`, against `10 of 10` before. Both languages were being handed nothing,
+so the pairing it drives was never compared.
+
+With the record carrying it, one disagreement fell out at once. On
+`!(match &self (the-answer $v) $v)` the Python answered `redexes ((0, ()),)` and
+the TypeScript `()`. Traced with a spy on `combinePaths`: the Python walked the
+call and found the rewrite, the TypeScript did not walk it at all.
+
+metta-node's derivation hands back a proof for that call whose only child is a
+`fact`, with no step for the call itself. `proofPath` found no root, returned the
+query and the answer with nothing between them, and that counted as the answer
+being represented -- so `enginePath` never ran. PyPeTTa's derivation hands back
+no proof at all for the same call, so it fell through to the walk.
+
+Decided: a proof with no step for its own call explains nothing, and answering
+that pair is worse than not answering. `proofPath` answers null there, in both
+languages, and the walk is given the answer instead. The two now agree.
+
+Also found: the hosted player in `anim.py` never got the shallowest-arrival rule
+that `frames.ts` and `frames.py` got on 2026-09-06, so a departing node was
+absorbed into whichever arrival the map happened to end with. Four renderers,
+two of them fixed.

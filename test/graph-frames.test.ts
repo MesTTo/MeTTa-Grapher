@@ -101,6 +101,7 @@ function recordOf(semantic: ReductionFrame): SemanticRecord {
       ),
     })),
     moves: semantic.moves,
+    redexes: semantic.redexes,
   };
 }
 

@@ -169,7 +169,12 @@ describe("the browser bundle", () => {
     }
     // The literal, not a count taken from the same file that was compared:
     // a fixture that lost a run would otherwise pass by agreeing with itself.
-    assert.equal(drawn, 736);
+    // It was 736 until `proofPath` stopped accepting a proof that carries no
+    // step for its own call: `two spaces` ends on `(match &store (kv key $v) $v)`,
+    // which metta-node's derivation explains only as a `fact`, so the call
+    // jumped from itself to its answer with no step between. Walking it draws
+    // that step, and the run grew from 225 drawings to 253 [2026-09-06].
+    assert.equal(drawn, 764);
   });
 
   test("booting says what it cannot do rather than failing at it", () => {

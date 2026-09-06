@@ -57,7 +57,7 @@ from metta.derivation import Derivation, Step
 from metta.errors import EngineError, Interrupted, MettaError, ResourceLimitError
 
 from . import analysis
-from .canonical import canonical_atom
+from .canonical import atom_key, canonical_atom
 from .model import heads
 from .substitution import BindingSet
 
@@ -255,12 +255,8 @@ def _validate_reduction_options(
         raise ValueError(f"max_events must be a positive integer, got {max_events!r}")
 
 
-def _atom_key(atom: Atom) -> str:
-    return str(canonical_atom(atom))
-
-
 def _same(first: Atom, second: Atom) -> bool:
-    return _atom_key(first) == _atom_key(second)
+    return atom_key(first) == atom_key(second)
 
 
 def _answer_atom(answer: Atom | Undefined) -> Atom:
@@ -274,7 +270,7 @@ def _unique(atoms: list[Atom] | tuple[Atom, ...]) -> tuple[Atom, ...]:
     seen: set[str] = set()
     result: list[Atom] = []
     for atom in atoms:
-        key = _atom_key(atom)
+        key = atom_key(atom)
         if key not in seen:
             seen.add(key)
             result.append(atom)
@@ -558,7 +554,7 @@ def _lazy_positions(
     head: Atom,
     cache: dict[str, frozenset[int]],
 ) -> frozenset[int]:
-    key = _atom_key(head)
+    key = atom_key(head)
     if key in cache:
         return cache[key]
     positions: set[int] = set()
@@ -1223,7 +1219,7 @@ def _note_pruned_branches(
         statuses = space.eval_status(branch)
         if statuses and all(status == "empty" for status, _answer in statuses):
             pruned.setdefault(
-                f"{key}:{iterations}:{branch_index}:{_atom_key(branch)}", branch
+                f"{key}:{iterations}:{branch_index}:{atom_key(branch)}", branch
             )
 
 
@@ -1366,7 +1362,7 @@ def _engine_path(
             space,
             max_steps,
             remaining=[],
-            key=_atom_key(query),
+            key=atom_key(query),
             pruned=pruned,
         )
     except ResourceLimitError as error:
@@ -1384,7 +1380,7 @@ def _step_states(
     stack: tuple[str, ...] = (),
     pruned: dict[str, Atom] | None = None,
 ) -> list[_PathState]:
-    call_key = _atom_key(step.call)
+    call_key = atom_key(step.call)
     if call_key in stack:
         return [
             _PathState(step.call, "reduce", f"evaluate {canonical_atom(step.call)}"),
@@ -1477,7 +1473,7 @@ def _proof_path(
     max_steps: int,
     pruned: dict[str, Atom] | None = None,
     missing: list[str] | None = None,
-) -> list[_PathState]:
+) -> list[_PathState] | None:
     boundary = [
         _PathState(proof.call, "query", f"evaluate {canonical_atom(proof.call)}"),
         _PathState(proof.answer, "answer", f"answer {canonical_atom(proof.answer)}"),
@@ -1491,7 +1487,16 @@ def _proof_path(
         None,
     )
     if root is None:
-        return boundary
+        # A proof with no step for its own call explains NOTHING: it says the
+        # answer is so and not how, which is the query and the answer with
+        # nothing between them. Answering None rather than that pair lets the
+        # caller walk instead, and the walk knows where the rewrite happened.
+        # metta-node's derivation hands back exactly this for
+        # `(match &self (the-answer $v) $v)` -- one child of kind `fact` --
+        # where this engine hands back no proof at all and the walk ran; the two
+        # then disagreed about the redex of every such call, and nothing
+        # compared redexes until now [measured 2026-09-06].
+        return None
     try:
         return _step_states(root, space, max_steps, pruned=pruned)
     except ResourceLimitError as error:
@@ -1560,7 +1565,7 @@ def _combine_paths(
                 positions[index] += 1
             advanced.append(path[positions[index]])
         calls = _unique([_readable(state.atom) for state in advanced])
-        positions_of = {_atom_key(atom): index for index, atom in enumerate(calls)}
+        positions_of = {atom_key(atom): index for index, atom in enumerate(calls)}
         # One instance per (call, equation) pair, named after the lowest
         # numbered path using it. Two paths matching one call against two
         # equations really are two instances -- `(= (coin) Heads)` and
@@ -1574,14 +1579,14 @@ def _combine_paths(
         for index, state in enumerate(advanced):
             if state.match is None:
                 continue
-            key = (_atom_key(state.atom), _atom_key(state.match))
+            key = (atom_key(state.atom), atom_key(state.match))
             if key in instances:
                 continue
             instances[key] = len(matches)
             matches.append(
                 Match(
                     path=index,
-                    call=positions_of[_atom_key(state.atom)],
+                    call=positions_of[atom_key(state.atom)],
                     atom=_readable(state.match),
                     bindings=state.bindings,
                     carried=state.carried,
@@ -1591,8 +1596,8 @@ def _combine_paths(
         # they are on screen. Handing them to renderers separately would let
         # any caller that draws a `ReductionFrame` directly lose them.
         frontier = (*calls, *(match.atom for match in matches))
-        same_frontier = tuple(map(_atom_key, frontier)) == tuple(
-            map(_atom_key, previous)
+        same_frontier = tuple(map(atom_key, frontier)) == tuple(
+            map(atom_key, previous)
         )
         if same_frontier and not any(match.bindings for match in matches):
             continue
@@ -1606,18 +1611,18 @@ def _combine_paths(
         # Which head each move happened in, so the drawing can find the two
         # nodes it names. A state that moved nothing contributes nothing.
         moves = tuple(
-            (positions_of[_atom_key(state.atom)], origin, landing)
+            (positions_of[atom_key(state.atom)], origin, landing)
             for state in advanced
             for origin, landing in state.moves
-            if _atom_key(state.atom) in positions_of
+            if atom_key(state.atom) in positions_of
         )
         # Where each advancing head was rewritten, which the walk knew and used
         # to throw away. It is what says which subterm became which without
         # anything downstream aligning two trees to work it out.
         redexes = tuple(
-            (positions_of[_atom_key(state.atom)], state.redex)
+            (positions_of[atom_key(state.atom)], state.redex)
             for state in advanced
-            if state.redex is not None and _atom_key(state.atom) in positions_of
+            if state.redex is not None and atom_key(state.atom) in positions_of
         )
         frames.append(
             ReductionFrame(
@@ -1646,8 +1651,8 @@ def _combine_paths(
         if final_frontier
         else "completed with no answers"
     )
-    if tuple(map(_atom_key, frames[-1].frontier)) != tuple(
-        map(_atom_key, final_frontier)
+    if tuple(map(atom_key, frames[-1].frontier)) != tuple(
+        map(atom_key, final_frontier)
     ):
         frames.append(ReductionFrame(final_frontier, "answer", settled))
     elif frames[-1].kind != "answer":
@@ -2328,8 +2333,8 @@ def _unchanged(handle: Space, digest: str | None, was: list[Atom]) -> bool:
         now = _digest(handle)
         if now is not None:
             return now == digest
-    return [_atom_key(atom) for atom in handle.atoms()] == [
-        _atom_key(atom) for atom in was
+    return [atom_key(atom) for atom in handle.atoms()] == [
+        atom_key(atom) for atom in was
     ]
 
 
@@ -2751,13 +2756,16 @@ def _reduction_trace(
     pruned: dict[str, Atom] | None = {} if show_pruned else None
     paths: list[list[_PathState]] = []
     for proof in proofs:
-        paths.append(
-            _apart(
-                space,
-                spawns,
-                lambda: _proof_path(proof, space, max_steps, pruned, missing),
-            )
+        explained = _apart(
+            space,
+            spawns,
+            lambda: _proof_path(proof, space, max_steps, pruned, missing),
         )
+        # None is a proof that carries no step for its own call. The walk below
+        # is given that answer instead, because it can say how rather than only
+        # that.
+        if explained is not None:
+            paths.append(explained)
 
     traced_failures = (
         _failed_trace_calls(trace_events)
@@ -2765,14 +2773,14 @@ def _reduction_trace(
         else []
     )
 
-    represented = {_atom_key(path[-1].atom) for path in paths}
+    represented = {atom_key(path[-1].atom) for path in paths}
     # An answer the derivation channel did not prove is still walked to rather
     # than jumped to. PeTTa's derivation does not evaluate a builtin's
     # arguments first, so `(+ 2 (* 2 20))` is reported as an Error and proves
     # nothing; a two-state path from the call to 42 then skipped `(+ 2 40)`,
     # which is the only arithmetic the program does.
     for answer in _unique(list(answers)):
-        if _atom_key(answer) in represented:
+        if atom_key(answer) in represented:
             continue
         paths.append(
             _apart(
@@ -2785,9 +2793,9 @@ def _reduction_trace(
     signatures: set[tuple[str, ...]] = set()
     for path in paths:
         signature = tuple(
-            _atom_key(state.atom)
+            atom_key(state.atom)
             + "|"
-            + ";".join(f"{name}={_atom_key(value)}" for name, value, _path in state.bindings)
+            + ";".join(f"{name}={atom_key(value)}" for name, value, _path in state.bindings)
             for state in path
         )
         if signature not in signatures:
@@ -2837,11 +2845,11 @@ def _reduction_trace(
             )
         frames = _include_collapse_frames(frames, answers[0])
     if show_pruned:
-        traced_keys = {_atom_key(call) for call in traced_failures}
+        traced_keys = {atom_key(call) for call in traced_failures}
         structural_only = [
             call
             for call in (pruned or {}).values()
-            if _atom_key(call) not in traced_keys
+            if atom_key(call) not in traced_keys
         ]
         frames = _include_pruned_frames(frames, structural_only, max_steps, missing)
     # What the DRAWING is, rather than which channel supplied it. A call whose

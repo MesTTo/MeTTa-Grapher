@@ -16,6 +16,7 @@
         "label": "evaluate (choose a)",
         "matches": [],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -39,6 +40,7 @@
           }
         ],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -88,6 +90,7 @@
           }
         ],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -111,6 +114,7 @@
           }
         ],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -168,6 +172,16 @@
             ]
           ]
         ],
+        "redexes": [
+          [
+            0,
+            []
+          ],
+          [
+            0,
+            []
+          ]
+        ],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -183,6 +197,16 @@
         "label": "branch into 2 alternatives",
         "matches": [],
         "moves": [],
+        "redexes": [
+          [
+            0,
+            []
+          ],
+          [
+            1,
+            []
+          ]
+        ],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -207,6 +231,12 @@
           }
         ],
         "moves": [],
+        "redexes": [
+          [
+            0,
+            []
+          ]
+        ],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -222,6 +252,16 @@
         "label": "completed PeTTa answer frontier",
         "matches": [],
         "moves": [],
+        "redexes": [
+          [
+            0,
+            []
+          ],
+          [
+            1,
+            []
+          ]
+        ],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -246,6 +286,7 @@
         "label": "evaluate (+ 1 2)",
         "matches": [],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -260,6 +301,12 @@
         "label": "completed PeTTa answer frontier",
         "matches": [],
         "moves": [],
+        "redexes": [
+          [
+            0,
+            []
+          ]
+        ],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -284,6 +331,7 @@
         "label": "evaluate (collapse (superpose (a b c)))",
         "matches": [],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -300,6 +348,7 @@
         "label": "3 alternatives, each still its own term",
         "matches": [],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -314,6 +363,7 @@
         "label": "collected into one term of 3",
         "matches": [],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -328,6 +378,12 @@
         "label": "completed PeTTa answer frontier",
         "matches": [],
         "moves": [],
+        "redexes": [
+          [
+            0,
+            []
+          ]
+        ],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -353,6 +409,7 @@
         "label": "evaluate (let $x (superpose (a b)) 2)",
         "matches": [],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -367,6 +424,14 @@
         "label": "select the active branch",
         "matches": [],
         "moves": [],
+        "redexes": [
+          [
+            0,
+            [
+              2
+            ]
+          ]
+        ],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -390,6 +455,7 @@
           }
         ],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -421,6 +487,7 @@
           }
         ],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -444,6 +511,7 @@
           }
         ],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -458,6 +526,12 @@
         "label": "completed PeTTa answer frontier",
         "matches": [],
         "moves": [],
+        "redexes": [
+          [
+            0,
+            []
+          ]
+        ],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -473,6 +547,7 @@
         "label": "completed PeTTa answer frontier",
         "matches": [],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -495,6 +570,7 @@
         "label": "evaluate (match &self (uncle $x) $x)",
         "matches": [],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -507,6 +583,7 @@
         "label": "completed with no answers",
         "matches": [],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -531,6 +608,7 @@
         "label": "evaluate (fact 3)",
         "matches": [],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -554,6 +632,7 @@
           }
         ],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -612,6 +691,7 @@
           }
         ],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -635,6 +715,7 @@
           }
         ],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -682,6 +763,12 @@
             ]
           ]
         ],
+        "redexes": [
+          [
+            0,
+            []
+          ]
+        ],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -696,6 +783,14 @@
         "label": "reduce the active expression",
         "matches": [],
         "moves": [],
+        "redexes": [
+          [
+            0,
+            [
+              1
+            ]
+          ]
+        ],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -710,6 +805,12 @@
         "label": "select the active branch",
         "matches": [],
         "moves": [],
+        "redexes": [
+          [
+            0,
+            []
+          ]
+        ],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -724,6 +825,15 @@
         "label": "reduce the active expression",
         "matches": [],
         "moves": [],
+        "redexes": [
+          [
+            0,
+            [
+              2,
+              1
+            ]
+          ]
+        ],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -747,6 +857,7 @@
           }
         ],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -809,6 +920,7 @@
           }
         ],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -832,6 +944,7 @@
           }
         ],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -885,6 +998,14 @@
             ]
           ]
         ],
+        "redexes": [
+          [
+            0,
+            [
+              2
+            ]
+          ]
+        ],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -899,6 +1020,15 @@
         "label": "reduce the active expression",
         "matches": [],
         "moves": [],
+        "redexes": [
+          [
+            0,
+            [
+              2,
+              1
+            ]
+          ]
+        ],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -913,6 +1043,14 @@
         "label": "select the active branch",
         "matches": [],
         "moves": [],
+        "redexes": [
+          [
+            0,
+            [
+              2
+            ]
+          ]
+        ],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -927,6 +1065,16 @@
         "label": "reduce the active expression",
         "matches": [],
         "moves": [],
+        "redexes": [
+          [
+            0,
+            [
+              2,
+              2,
+              1
+            ]
+          ]
+        ],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -950,6 +1098,7 @@
           }
         ],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1016,6 +1165,7 @@
           }
         ],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1039,6 +1189,7 @@
           }
         ],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1098,6 +1249,15 @@
             ]
           ]
         ],
+        "redexes": [
+          [
+            0,
+            [
+              2,
+              2
+            ]
+          ]
+        ],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1112,6 +1272,16 @@
         "label": "reduce the active expression",
         "matches": [],
         "moves": [],
+        "redexes": [
+          [
+            0,
+            [
+              2,
+              2,
+              1
+            ]
+          ]
+        ],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1126,6 +1296,15 @@
         "label": "select the active branch",
         "matches": [],
         "moves": [],
+        "redexes": [
+          [
+            0,
+            [
+              2,
+              2
+            ]
+          ]
+        ],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1140,6 +1319,17 @@
         "label": "reduce the active expression",
         "matches": [],
         "moves": [],
+        "redexes": [
+          [
+            0,
+            [
+              2,
+              2,
+              2,
+              1
+            ]
+          ]
+        ],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1163,6 +1353,7 @@
           }
         ],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1233,6 +1424,7 @@
           }
         ],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1256,6 +1448,7 @@
           }
         ],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1321,6 +1514,16 @@
             ]
           ]
         ],
+        "redexes": [
+          [
+            0,
+            [
+              2,
+              2,
+              2
+            ]
+          ]
+        ],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1335,6 +1538,17 @@
         "label": "reduce the active expression",
         "matches": [],
         "moves": [],
+        "redexes": [
+          [
+            0,
+            [
+              2,
+              2,
+              2,
+              1
+            ]
+          ]
+        ],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1349,6 +1563,16 @@
         "label": "select the active branch",
         "matches": [],
         "moves": [],
+        "redexes": [
+          [
+            0,
+            [
+              2,
+              2,
+              2
+            ]
+          ]
+        ],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1363,6 +1587,15 @@
         "label": "reduce the active expression",
         "matches": [],
         "moves": [],
+        "redexes": [
+          [
+            0,
+            [
+              2,
+              2
+            ]
+          ]
+        ],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1377,6 +1610,14 @@
         "label": "reduce the active expression",
         "matches": [],
         "moves": [],
+        "redexes": [
+          [
+            0,
+            [
+              2
+            ]
+          ]
+        ],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1391,6 +1632,12 @@
         "label": "completed PeTTa answer frontier",
         "matches": [],
         "moves": [],
+        "redexes": [
+          [
+            0,
+            []
+          ]
+        ],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1415,6 +1662,7 @@
         "label": "evaluate (choose)",
         "matches": [],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1438,6 +1686,7 @@
           }
         ],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1452,6 +1701,12 @@
         "label": "reduce the bound equation to its body",
         "matches": [],
         "moves": [],
+        "redexes": [
+          [
+            0,
+            []
+          ]
+        ],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1466,6 +1721,12 @@
         "label": "completed PeTTa answer frontier",
         "matches": [],
         "moves": [],
+        "redexes": [
+          [
+            0,
+            []
+          ]
+        ],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1490,6 +1751,7 @@
         "label": "evaluate (choose)",
         "matches": [],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1513,6 +1775,7 @@
           }
         ],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1527,6 +1790,12 @@
         "label": "reduce the bound equation to its body",
         "matches": [],
         "moves": [],
+        "redexes": [
+          [
+            0,
+            []
+          ]
+        ],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1541,6 +1810,7 @@
         "label": "call depth 1: (dead)",
         "matches": [],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1555,6 +1825,7 @@
         "label": "pruned branch (dead) produced no answer",
         "matches": [],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1569,6 +1840,12 @@
         "label": "completed PeTTa answer frontier",
         "matches": [],
         "moves": [],
+        "redexes": [
+          [
+            0,
+            []
+          ]
+        ],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1593,6 +1870,7 @@
         "label": "evaluate (fact 3)",
         "matches": [],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1616,6 +1894,7 @@
           }
         ],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1674,6 +1953,7 @@
           }
         ],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1697,6 +1977,7 @@
           }
         ],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1711,6 +1992,7 @@
         "label": "completed PeTTa answer frontier",
         "matches": [],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1737,6 +2019,7 @@
         "label": "evaluate (let (pair $a $b) (pair 1 2) ($b $a))",
         "matches": [],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1760,6 +2043,7 @@
           }
         ],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1815,6 +2099,7 @@
           }
         ],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1838,6 +2123,7 @@
           }
         ],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1873,6 +2159,12 @@
             ]
           ]
         ],
+        "redexes": [
+          [
+            0,
+            []
+          ]
+        ],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1898,6 +2190,7 @@
         "label": "evaluate (coin)",
         "matches": [],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1929,6 +2222,7 @@
           }
         ],
         "moves": [],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1944,6 +2238,16 @@
         "label": "completed PeTTa answer frontier",
         "matches": [],
         "moves": [],
+        "redexes": [
+          [
+            0,
+            []
+          ],
+          [
+            1,
+            []
+          ]
+        ],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -1953,4 +2257,3 @@
     "query": "(coin)"
   }
 }
-

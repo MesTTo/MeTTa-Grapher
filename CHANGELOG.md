@@ -274,6 +274,37 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The equation in a rule box was a SECOND copy of an equation already on screen.
+  An equation is an atom of the program and is drawn in the box of the space it
+  lives in; when it fired, another copy of it faded in beside the call, and a
+  reader had to align two pictures by eye to see they were the same thing. The
+  instance now GROWS OUT OF that atom -- it opens from a point at the equation
+  and travels to its own place -- and the equation itself beats once, twelve per
+  cent of swell at the middle of the step and nothing at either end, to say it
+  fired. Which cell an instance came out of is read off the frame by atom
+  identity: while an instance is unbound it IS the stored atom, and the moment
+  its variables are filled it is not, which is exactly the window where it is
+  arriving.
+
+- `redexes` was added to the model and never added to the record the two
+  languages are compared over, so both sides rebuilt frames with none and the
+  pairing it drives was never actually compared. The capture, the canonical
+  reduction JSON and both oracles carry it now, and the record's own
+  faithfulness check went from 3 of 10 back to 10 of 10.
+
+- Comparing it found a real disagreement. metta-node's derivation hands back a
+  proof for `(match &self (the-answer $v) $v)` whose only child is a `fact`,
+  with no step for the call itself; `proofPath` returned the query and the
+  answer with nothing between them, and that counted as the answer being
+  explained, so the walk never ran. PyPeTTa hands back no proof for the same
+  call and walked it. A proof with no step for its own call now answers null in
+  both languages and the walk is given the answer instead. `two spaces` gained
+  the step where its `match` reduces: 225 drawings became 253.
+
+- The hosted player in `anim.py` never got the shallowest-arrival rule the other
+  two renderers got, so a departing node was absorbed into whichever arrival its
+  `emerges` map happened to end with.
+
 - The node editor was a floating bar, and it opened about a sidebar's width to
   the right of the node it belonged to: it was placed at a PAGE coordinate
   inside a canvas that begins after the program list. It is now the node. The

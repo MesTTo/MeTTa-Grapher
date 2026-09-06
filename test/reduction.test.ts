@@ -208,6 +208,7 @@ test("the JSON projection includes and canonicalizes every public field", async 
             carried: [{ name: "x", value, path: [2, 1] }],
           }],
           moves: [[0, [1], [2, 1]]],
+          redexes: [[0, [2, 1]]],
         }),
       ],
     };
@@ -234,6 +235,7 @@ test("the JSON projection includes and canonicalizes every public field", async 
           carried: [{ name: "x", value: "(pair $_0 $_0)", path: [2, 1] }],
         }],
         moves: [[0, [1], [2, 1]]],
+        redexes: [[0, [2, 1]]],
       }],
     });
   });

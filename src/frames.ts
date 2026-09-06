@@ -60,6 +60,14 @@ export interface FrameNode {
   readonly borderOpacity: number;
   readonly textColor: string;
   readonly hollow: boolean;
+  /**
+   * Whether this node is part of an equation that is FIRING on this frame.
+   *
+   * Set on the atom in the space, not on the instance beside the call: the
+   * equation is what fired, and the pulse is how it says so. Read only while a
+   * step is in flight, so a settled drawing is the same with it and without it.
+   */
+  firing?: boolean;
   readonly active: boolean;
   readonly control: boolean;
   readonly label: string;
@@ -455,6 +463,36 @@ function absorb(slot: Slot, anchor: Placement, amount: number, travel: number): 
  * from it. Fading a new node up where it will end leaves the step reading as a
  * cross-fade between two pictures rather than as a replacement.
  */
+/**
+ * How far a firing equation swells at the peak of its pulse.
+ *
+ * Small on purpose. The equation is not what the step is about -- the call is --
+ * and a beat big enough to pull the eye off the rewrite would be saying the
+ * wrong thing. An eighth is the smallest that reads as deliberate at the sizes
+ * a stored atom is drawn.
+ */
+const PULSE = 0.12;
+
+/**
+ * Where the pulse is, this far through a step.
+ *
+ * Nothing at either end, all of it in the middle: a settled drawing is exactly
+ * what it was before anything pulsed, so the firing is something that HAPPENS
+ * rather than a state the equation is left in.
+ */
+function pulseAt(amount: number): number {
+  return Math.sin(Math.PI * Math.max(0, Math.min(1, amount)));
+}
+
+/** One node beating, because the equation it belongs to is being applied. */
+function pulsed(placement: Placement, amount: number): void {
+  const beat = pulseAt(amount);
+  if (beat <= 0) return;
+  const swell = 1 + PULSE * beat;
+  placement.points = placement.points.map(([x, y]) => [x * swell, y * swell] as const);
+  placement.borderOpacity = lerp(placement.borderOpacity, 1, beat);
+}
+
 function emerge(slot: Slot, origin: Slot, amount: number, travel: number): Placement {
   const placement = single(slot, Math.min(1, amount * 1.4));
   const spread = Math.max(0, Math.min(1, amount / 0.7));
@@ -696,6 +734,7 @@ export function interpolate(
     if (previous !== undefined && previous.text === obsolete) {
       placement.texts = placement.texts.filter((text) => text.text !== obsolete);
     }
+    if (slot.firing === true) pulsed(placement, amount);
     bySecond.set(slot.key, placement);
     if (previous !== undefined) byFirst.set(previous.key, placement);
     nodes.push(placement);

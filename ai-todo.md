@@ -4,18 +4,6 @@ Every reported item, with what is known about each. Struck through when done and
 verified. The gate is `PY=/home/user/Dev/.venv-pypetta/bin/python
 METTA_PATH=/home/user/Dev/PyPeTTa1/PeTTa bash tools/differential.sh`.
 
-## In flight
-
-- [ ] **Graph 297→304: the left side is reused as the right instead of merging
-  upward.** Cause found: `pair` reads `(* 1 1)` -> `1` as a contraction onto a
-  surviving child, so the answer inherits a child's identity. The run's recorded
-  `redexes` says the whole form was rewritten. Marking consumed/produced nodes
-  from it and dropping those pairings works on the port; the Python mirror
-  disagrees on 20 of 736 drawings, all in the first five drawings of each rule
-  step, where the departing call absorbs. Marks, `found`, and `emerges` all
-  compare identical between the two sides, so the divergence is downstream of
-  them. Bisect running with the deletion disabled and the marking kept.
-
 ## Block lane
 
 - [ ] `(> 3 0)` -> `True` cross-fades the whole blob instead of changing the
@@ -35,23 +23,6 @@ METTA_PATH=/home/user/Dev/PyPeTTa1/PeTTa bash tools/differential.sh`.
   block resizes to accept the block being dropped into it.
 
 ## Graph lane
-
-- [ ] **The rule box is a SECOND copy of an equation already on screen.**
-  Reported on `fact` at rule 4. The equation `(= (fact $a) (if (> $a 0) ...))`
-  is an atom of the program and is drawn faint in the graph. When it fires, a
-  bright copy of it fades in inside a green `rule 4` box beside the call, so the
-  same equation is on screen twice and the reader has to align them by eye.
-  What it should do:
-  - The box stays. It is what says which equation fired and which firing it is.
-  - The equation is NOT drawn twice. The faint atom already in the background
-    MOVES into the box and becomes its contents, so the reader watches the
-    equation they can see get picked up and applied.
-  - The firing itself is shown as a PULSE on that atom. Just a pulse; nothing
-    else moves because of it.
-  Elegant and parametrised, and decided by asking MeTTa which equation fired
-  rather than by host analysis. The mechanism is node identity: the background
-  atom's nodes and the instance's nodes have to share keys, and the tweening
-  already moves anything that does.
 
 - [ ] The colour blend along an edge does not show for purple. Reported as not
   generalised or parametrised: seen on `fact`.
@@ -85,4 +56,14 @@ METTA_PATH=/home/user/Dev/PyPeTTa1/PeTTa bash tools/differential.sh`.
 - [x] Blocks are painted by nesting depth, so a removed container no longer
       covers the body that replaced it.
 - [x] Dragging a node deforms its form; dragging a form carries it.
-- [x] The run records which subterm each step rewrote.
+- [x] The run records which subterm each step rewrote, and 297 to 304 merges
+      upward instead of reusing the left side as the right.
+- [x] The record the two languages are compared over carries those redexes, so
+      the pairing they drive is actually compared. It was not, and the first
+      comparison found a real disagreement on `(match ...)`.
+- [x] The rule box no longer holds a second copy of an equation already on
+      screen: the instance grows out of the atom in the space, and that atom
+      pulses once to say it fired.
+- [x] The editor is the node, in place, and changes shape as it is typed.
+- [x] A running program can be pointed at and edited; only frame grain refuses.
+- [x] The plane opens with a dozen programs, in rows rather than a column.

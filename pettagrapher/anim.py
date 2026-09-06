@@ -42,7 +42,7 @@ from .activation import ActivationGlow, require_activation_glow
 from .analysis import ANALYSIS_SPACE, generated as engine_generated
 from .align import Tree, descendants, numbering, pair, transplant
 from .blocks import Staging, box_marks, stage_program, union
-from .canonical import canonical_atom
+from .canonical import atom_key, canonical_atom
 from .color import (
     ANSWER_COLOR,
     CANVAS_BG,
@@ -682,6 +682,17 @@ function interpolateTrace(from, to, t, travel) {
     if (previous !== undefined && previous.text === obsoleteLabel) {
       placement.texts = placement.texts.filter((item) => item.text !== obsoleteLabel);
     }
+    // The equation being applied beats once, in the middle of the step and gone
+    // by the end of it, so a settled drawing is untouched and the only thing
+    // the firing does is happen.
+    if (slot.firing === true) {
+      const beat = Math.sin(Math.PI * Math.max(0, Math.min(1, t)));
+      if (beat > 0) {
+        const swell = 1 + 0.12 * beat;
+        placement.points = placement.points.map(([x, y]) => [x * swell, y * swell]);
+        placement.borderOp = lerp(placement.borderOp, 1, beat);
+      }
+    }
     byTo.set(slot.key, placement);
     if (previous !== undefined) byFrom.set(previous.key, placement);
     nodes.push(placement);
@@ -689,11 +700,28 @@ function interpolateTrace(from, to, t, travel) {
   // Which node stands where a departing one used to. `emerges` is keyed by the
   // arriving node and valued by the node it was produced from, so reversing it
   // says, for a node that is going, what took its place.
+  //
+  // A whole subtree can name the same origin, and only one of them can stand
+  // where it stood. The ROOT of what replaced it does -- a rewrite glues its
+  // replacement in at one place -- so the shallowest arrival wins, by its own
+  // path inside its term. Keeping whichever came last instead made the answer
+  // depend on the order the map happened to be in, and that order is not
+  // preserved [reported 2026-09-06, frames 297 to 304].
   const replacements = new Map();
+  const depthOf = (key) => {
+    const at = toByKey.get(key)?.at;
+    return at === undefined ? Infinity : at.length;
+  };
+  const shallowest = new Map();
   for (const [arriving, origin] of Object.entries(from.emerges ?? {})) {
-    const placement = byTo.get(arriving);
-    if (placement !== undefined) replacements.set(origin, placement);
+    if (byTo.get(arriving) === undefined) continue;
+    const standing = shallowest.get(origin);
+    if (standing === undefined || depthOf(arriving) < depthOf(standing) ||
+      (depthOf(arriving) === depthOf(standing) && arriving < standing)) {
+      shallowest.set(origin, arriving);
+    }
   }
+  for (const [origin, arriving] of shallowest) replacements.set(origin, byTo.get(arriving));
   // The point a departing node belongs to, or undefined if it has none. A
   // rewrite glues its replacement in at ONE place and everything the rewrite
   // consumed belongs to that place, so a node that is leaving looks up its own
@@ -3704,6 +3732,118 @@ def binding_groups(semantic: ReductionFrame) -> tuple[dict[str, Any], ...]:
     )
 
 
+def instances_of(semantic: ReductionFrame) -> tuple[tuple[str, str], ...]:
+    """Which cell each equation instance came OUT of, as ``(instance, stored)``.
+
+    An equation is an atom of the program and is already on screen, drawn in
+    the box of the space it lives in. The instance beside the call is that same
+    atom being applied, so a frame holding both holds one equation twice, and a
+    reader has to align two pictures by eye to see they are the same thing
+    [reported 2026-09-06, `fact` at rule 4]. This pair is what says so, and it
+    lets the drawing grow one out of the other instead of fading a second copy
+    in beside it.
+
+    Matched by the ATOM, which is the engine's own identity for a term: while
+    an instance is still the equation the two cells hold the same term, and the
+    moment its variables are filled they do not. That window is exactly the one
+    where the instance is arriving, which is when a birth has somewhere to come
+    from; after it, the filled instance is not the stored atom and says so by
+    matching nothing.
+
+    Only a cell OUTSIDE the focus can be the stored one. The focus is the call
+    this frame is about together with the instances applied to it, and an
+    instance is not where another instance came from.
+
+    A space holding the same equation twice gives two cells the atom cannot
+    tell apart, and the first wins. Nothing can tell them apart: they are the
+    same term, and an instance growing out of either says the same true thing.
+    """
+    if not semantic.matches:
+        return ()
+    cells = _cells(semantic)
+    offset, count = semantic.focus if semantic.focus is not None else (0, len(cells))
+    first = offset + count - len(semantic.matches)
+    stored: dict[str, str] = {}
+    for at, cell in enumerate(cells):
+        if offset <= at < offset + count:
+            continue
+        if at >= len(semantic.frontier):
+            continue
+        stored.setdefault(atom_key(semantic.frontier[at]), cell)
+    found: list[tuple[str, str]] = []
+    for position, match in enumerate(semantic.matches):
+        at = first + position
+        origin = stored.get(atom_key(match.atom))
+        if at >= len(cells) or origin is None:
+            continue
+        found.append((cells[at], origin))
+    return tuple(found)
+
+
+def _grown_from_equations(
+    frames: list[dict[str, Any]], semantic_frames: list[ReductionFrame]
+) -> None:
+    """Grow each arriving equation instance out of the atom it is an instance
+    OF, and pulse that atom to say it fired.
+
+    The equation is already on screen -- it is an atom of the program, drawn in
+    the box of the space it lives in -- and the instance beside the call is that
+    same atom being applied. Drawn as two independent things, the reader sees
+    one equation twice and a second copy fading in beside the first, with
+    nothing saying they are the same. Named as a BIRTH rather than as one
+    identity, because both are on screen at once and a frame cannot hold one
+    node twice: ``emerges`` opens the instance from a point at the equation and
+    carries it to its own place, which is what a shared element transition does
+    when the element it comes from stays where it is.
+
+    The pulse is a beat on the equation's own nodes, peaking in the middle of
+    the step and gone by the end of it, so a settled drawing is untouched and
+    the only thing the firing does is happen.
+
+    Runs after `_rekey`, on final keys, because ``emerges`` is read by them.
+    Nodes are paired between the two by their path inside the term: the
+    instance and the equation are the same term, so the paths correspond
+    exactly.
+    """
+
+    def path_of(node: dict[str, Any]) -> str:
+        return ".".join(str(step) for step in node.get("at") or ())
+
+    for index in range(1, len(frames)):
+        if index >= len(semantic_frames):
+            break
+        pairs = instances_of(semantic_frames[index])
+        if not pairs:
+            continue
+        frame = frames[index]
+        before = frames[index - 1]
+        standing = {node["key"] for node in before["nodes"]}
+        emerges = dict(before.get("emerges") or {})
+        grew = False
+        for instance, stored in pairs:
+            arriving = [node for node in frame["nodes"] if node.get("cell") == instance]
+            # Only an instance that is ARRIVING has anywhere to come from. One
+            # already on screen is the same instance a step later, and it stays
+            # where it is.
+            if not arriving or any(node["key"] in standing for node in arriving):
+                continue
+            equation = [node for node in before["nodes"] if node.get("cell") == stored]
+            if not equation:
+                continue
+            origins = {path_of(node): node["key"] for node in equation}
+            for node in arriving:
+                origin = origins.get(path_of(node))
+                if origin is None:
+                    continue
+                emerges[node["key"]] = origin
+                grew = True
+            for node in frame["nodes"]:
+                if node.get("cell") == stored:
+                    node["firing"] = True
+        if grew:
+            before["emerges"] = emerges
+
+
 def _propagation_trails(
     semantic_frames: list[ReductionFrame], frames: list[dict[str, Any]]
 ) -> None:
@@ -4408,6 +4548,9 @@ def reduction_graph_frames(
     # record of where it rewrote can be matched against one.
     _mark_rewrites(frames, semantic_frames)
     _rekey(frames, semantic_frames)
+    # After it, because this adds to what `_rekey` wrote and has to speak in
+    # the identities `_rekey` minted.
+    _grown_from_equations(frames, semantic_frames)
     _anchored(frames)
     # Where each arriving answer comes FROM, read once every pass that moves a
     # node has run, so the belt points at the call as the frame draws it.

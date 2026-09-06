@@ -8,6 +8,7 @@
  */
 
 import { Expression, Var, exprOf, variable, type Atom } from "metta-node";
+import { text } from "./engine.js";
 
 const ENGINE_VARIABLE = /^_\d+$/;
 const ENGINE_VARIABLE_TEXT = /\$_\d+/g;
@@ -89,4 +90,16 @@ export function canonicalText(text: string): string {
     }
     return name;
   });
+}
+
+/**
+ * One atom's stable text, with the engine's own variable numbering taken off.
+ *
+ * The identity two terms are compared by everywhere: `$_123` and `$_456` are
+ * the same variable written twice, so a term holding one has to render the same
+ * way in one process as in another before anything can ask whether two terms
+ * are the same term.
+ */
+export function atomKey(atom: Atom): string {
+  return text(canonicalAtom(atom));
 }

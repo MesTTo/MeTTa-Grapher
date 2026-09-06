@@ -21,6 +21,7 @@ import {
   Region,
 } from "./field.js";
 import { compareText } from "./python.js";
+import { atomKey } from "./canonical.js";
 import type { ReductionFrame } from "./reduce-model.js";
 import { substitutionRecords, type BindingRecord } from "./substitution.js";
 
@@ -308,6 +309,55 @@ export function bindingGroups(semantic: ReductionFrame): BindingGroup[] {
     });
   });
   return groups;
+}
+
+/**
+ * Which cell each equation instance came OUT of, as `[instance, stored]`.
+ *
+ * An equation is an atom of the program and is already on screen, drawn in the
+ * box of the space it lives in. The instance beside the call is that same atom
+ * being applied, so a frame holding both holds one equation twice, and a reader
+ * has to align two pictures by eye to see that they are the same thing
+ * [reported 2026-09-06, `fact` at rule 4]. This pair is what says so, and it
+ * lets the drawing grow one out of the other instead of fading a second copy in
+ * beside it.
+ *
+ * Matched by the ATOM, which is the engine's own identity for a term: while an
+ * instance is still the equation the two cells hold the same term, and the
+ * moment its variables are filled they do not. That window is exactly the one
+ * where the instance is arriving, which is when a birth has somewhere to come
+ * from; after it, the filled instance is not the stored atom and says so by
+ * matching nothing.
+ *
+ * Only a cell OUTSIDE the focus can be the stored one. The focus is the call
+ * this frame is about together with the instances applied to it, and an
+ * instance is not where another instance came from.
+ *
+ * A space holding the same equation twice gives two cells the atom cannot tell
+ * apart, and the first wins. Nothing can tell them apart: they are the same
+ * term, and an instance growing out of either says the same true thing.
+ */
+export function instancesOf(semantic: ReductionFrame): (readonly [string, string])[] {
+  if (semantic.matches.length === 0) return [];
+  const cells = cellsOf(semantic);
+  const [offset, count] = semantic.focus ?? [0, cells.length];
+  const first = offset + count - semantic.matches.length;
+  const stored = new Map<string, string>();
+  cells.forEach((cell, at) => {
+    if (at >= offset && at < offset + count) return;
+    const atom = semantic.frontier[at];
+    if (atom === undefined) return;
+    const key = atomKey(atom);
+    if (!stored.has(key)) stored.set(key, cell);
+  });
+  const found: (readonly [string, string])[] = [];
+  semantic.matches.forEach((match, position) => {
+    const cell = cells[first + position];
+    const from = stored.get(atomKey(match.atom));
+    if (cell === undefined || from === undefined) return;
+    found.push([cell, from] as const);
+  });
+  return found;
 }
 
 /**
