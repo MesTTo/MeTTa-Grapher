@@ -609,3 +609,28 @@ finer than one program, so the page still stalls for that long between paints
 while it loads. Off the main thread is the next step, and metta-node 0.8.0
 tests booting in a worker itself.
 
+## 2026-09-07, the loop that stopped on its first turn
+
+Found while setting a drag measurement up, not while looking for it: the plane
+opens with every drawing at the place the FIRST one was put. `p1` was drawn at
+(460, 260) and belonged at (474.5, 3460.5), which is where `organise` had put
+it before any card moved, and `App.costs.stepped.count` was 1 and stayed 1
+through 800 ms of a page that was drawing nothing. A bare
+`requestAnimationFrame` loop in the same page ran at 16.7 ms a frame, so the
+browser was handing frames out; the workspace had stopped asking for them.
+
+`wake` sets `last = performance.now()` and asks for a frame. A frame's
+timestamp is when that frame BEGAN, which can precede the moment `wake` read
+the clock, so the first turn is handed a negative elapsed time. `follow` clamps
+it to zero, integrates nothing, and answered "not moving" -- because it
+reported whether it had INTEGRATED rather than whether the card was still
+travelling. Nothing else was busy, `turn` set `running = false`, and no frame
+was ever asked for again. Any wake that lands on a stale timestamp does this.
+
+Decided: `follow` answers from the STATE. It is at rest when it is within
+`REST` of its target and slower than `REST`, and moving otherwise, whatever
+this call did with the time it was given. And `turn` clamps the elapsed time
+forward, so a stale timestamp cannot run the clock backwards into the springs.
+
+Measured after, on a fresh boot of the same page: 29 turns instead of 1, and
+every one of the twelve cards drawn at exactly the position `organise` gave it.

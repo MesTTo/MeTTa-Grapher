@@ -1829,8 +1829,11 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   }
 
   function turn(now: number): boolean {
-    const seconds = Math.min(0.25, (now - last) / 1000);
-    const elapsed = now - last;
+    // A frame's timestamp is when that frame BEGAN, which can be before the
+    // moment `wake` read the clock, so the elapsed time is clamped forward
+    // rather than allowed to run backwards into the springs.
+    const elapsed = Math.max(0, Math.min(250, now - last));
+    const seconds = elapsed / 1000;
     last = now;
     let busy = dragging !== null;
     for (const card of cards.values()) {

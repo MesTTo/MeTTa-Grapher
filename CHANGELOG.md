@@ -52,6 +52,16 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   reader's input between, and the ones in view first: the first drawing is up
   at 1.5 seconds where it was at 5.0, and the twelfth at 5.3.
 
+- The plane opened with every drawing at the place the first one was put. The
+  animation loop stopped on its very first turn: `wake` reads the clock and
+  asks for a frame, a frame's timestamp is when that frame BEGAN and can
+  precede that reading, and a spring handed no time at all answered "not
+  moving" -- it reported whether it had integrated rather than whether the card
+  was still travelling -- so the loop set itself idle with twelve cards three
+  thousand units from where they belonged and never asked for another frame.
+  A spring now answers from its state, and the loop clamps a stale timestamp
+  forward instead of running its clock backwards.
+
 - `npm run workspace` refused to bundle in a checkout whose `node_modules` is a
   symbolic link to another one, which a git worktree's is: the guard that keeps
   strays out of the workspace bundle named its allowed places through the link

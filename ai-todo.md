@@ -40,6 +40,9 @@ disk by `npm run pin-engine`, and nothing needs `METTA_PATH` any more.
 
 ## Done and verified
 
+- [x] The plane opens with every drawing where `organise` put it. The animation
+      loop used to stop on its first turn, because a spring handed no elapsed
+      time answered that it was not moving.
 - [x] Organise and fit at the top, with zoom controls, in a joined stack.
 - [x] Real SVG icons, no emoji, with a test that keeps them out.
 - [x] The application fills the window.

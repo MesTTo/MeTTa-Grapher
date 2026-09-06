@@ -51,21 +51,28 @@ export function spring(value: number): Spring {
 export function follow(state: Spring, target: number, seconds: number, law: Law): boolean {
   if (!Number.isFinite(target)) return false;
   let left = Math.max(0, Math.min(0.25, seconds));
-  let moving = false;
   while (left > 0) {
     const step = Math.min(STEP, left);
     left -= step;
     const force = (target - state.value) * law.stiffness - state.velocity * law.friction;
     state.velocity += force * step;
     state.value += state.velocity * step;
-    moving = true;
   }
   if (Math.abs(target - state.value) < REST && Math.abs(state.velocity) < REST) {
     state.value = target;
     state.velocity = 0;
     return false;
   }
-  return moving;
+  // Whether it is still going is a question about the STATE, not about whether
+  // THIS call integrated anything. A frame that supplies no time -- the first
+  // one after the loop wakes, because a browser hands `requestAnimationFrame` a
+  // timestamp from when the frame BEGAN, which can precede the moment the loop
+  // was woken -- used to answer "at rest" with the card three thousand units
+  // from where it belonged, and the loop stopped there. The plane opened with
+  // all twelve drawings at the place the first one was put and stayed that way
+  // until something else woke it [measured 2026-09-06: `costs.stepped.count`
+  // stuck at 1 through 800 ms of a page that was drawing nothing].
+  return true;
 }
 
 /** Two axes of the same lag, which is what a position needs. */

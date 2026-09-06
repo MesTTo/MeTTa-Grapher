@@ -148,6 +148,25 @@ describe("the lag", () => {
     assert.ok(Math.abs(one.x.value) <= 400, `${one.x.value} overshot`);
   });
 
+  /**
+   * A frame that carries no time still says whether the card is going.
+   *
+   * A browser hands `requestAnimationFrame` the timestamp the frame BEGAN,
+   * which can precede the moment the loop read the clock to wake itself, so the
+   * first turn after a wake can have no time in it at all. Answering "at rest"
+   * there stopped the loop with every drawing still at the place the first one
+   * was put [measured 2026-09-06: `App.costs.stepped.count` stuck at 1 through
+   * 800 ms of a page whose twelve cards were each about 3200 units from where
+   * `organise` had put them].
+   */
+  test("a frame with no time in it does not call a card that is far from home settled", () => {
+    const one = spring(0);
+    assert.equal(follow(one, 3200, 0, CARD_LAW), true, "3200 from where it belongs is not at rest");
+    assert.equal(one.value, 0, "and nothing moved, because no time passed");
+    const there = spring(3200);
+    assert.equal(follow(there, 3200, 0, CARD_LAW), false, "one that is already there is at rest");
+  });
+
   test("a target that is not a number is ignored rather than poisoning the lag", () => {
     const one = spring(5);
     assert.equal(follow(one, Number.NaN, 1 / 60, CARD_LAW), false);
