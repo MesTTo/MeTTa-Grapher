@@ -25,12 +25,12 @@
  *   (anticipated positions, `(l - distance)/l * alpha * strength`, the degree
  *   bias), `src/collide.js` (anticipated positions, the split between two
  *   ends), `src/x.js` (`vx += (target - x) * strength`), upstream commit
- *   44492c7db3859da5120768af50f6d4bfee4e6939; commit=WORKTREE]
+ *   44492c7db3859da5120768af50f6d4bfee4e6939; commit=60eeb9a72bada1f6cef7e8fa8cf0423a1cbfe6f9]
  * [source: the press-and-release protocol is 3d-force-graph v1.79.0
  *   `src/3d-force-graph.js`: `dragstart` pins the node where it is, `drag`
  *   moves the pin and holds the temperature up, `dragend` unpins it and lets
  *   the temperature fall, upstream commit
- *   39d782e8701b823faedde6a7a82128fd1b3cb601; commit=WORKTREE]
+ *   39d782e8701b823faedde6a7a82128fd1b3cb601; commit=60eeb9a72bada1f6cef7e8fa8cf0423a1cbfe6f9]
  */
 
 import type { Frame } from "../frames.js";
@@ -139,14 +139,14 @@ const ALPHA_DECAY = 1 - Math.pow(0.001, 1 / 300);
  * short and keeps a nudge for all fourteen of its nodes for good, so the
  * drawing never becomes the run's own again [measured: 14 nudges and 0.40
  * units still standing 12 seconds after a 329-unit pull, against 0 nudges and
- * an exact return; probe=ai-tmp/ai-drag-tune.mjs; commit=WORKTREE].
+ * an exact return; probe=ai-tmp/ai-drag-tune.mjs; commit=60eeb9a72bada1f6cef7e8fa8cf0423a1cbfe6f9].
  *
  * The value is a trade between reach and the snap back. Over the same pull,
  * one hop follows 0.46 of the way and two hops 0.20 at 0.06, against 0.51 and
  * 0.23 at 0.04 and 0.40 and 0.17 at 0.089; the picture is within a unit of home
  * 867 ms after the hand goes, against 1400 and 500; and the fastest step of the
  * snap back is 42.7 units, against 33.5 and 55.0. Nothing overshoots home at
- * any of them [measured: probe=ai-tmp/ai-drag-tune.mjs; commit=WORKTREE].
+ * any of them [measured: probe=ai-tmp/ai-drag-tune.mjs; commit=60eeb9a72bada1f6cef7e8fa8cf0423a1cbfe6f9].
  */
 const HOME = 0.06;
 
@@ -158,7 +158,7 @@ const HOME = 0.06;
  * a carried form trails the hand by an eighth of the travel -- 41 units of a
  * 329-unit carry, where the model this replaced trailed by about two -- and the
  * form a reader is moving stretches while they move it
- * [measured: probe=ai-tmp/ai-drag-tune.mjs; commit=WORKTREE].
+ * [measured: probe=ai-tmp/ai-drag-tune.mjs; commit=60eeb9a72bada1f6cef7e8fa8cf0423a1cbfe6f9].
  */
 const CARRY = 0.4;
 
@@ -172,7 +172,7 @@ const CARRY = 0.4;
  * own bounds" -- and a force that pushed nodes to their drawn size would shove
  * those drawings apart before anyone touched them
  * [measured: ai-tmp/ai-drag-frames.json, `tightestClearance` per program;
- * commit=WORKTREE].
+ * commit=60eeb9a72bada1f6cef7e8fa8cf0423a1cbfe6f9].
  */
 const ROOM = 28;
 
