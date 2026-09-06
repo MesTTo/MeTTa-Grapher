@@ -7,10 +7,16 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Brackets are coloured by how deeply they nest, cycling five colours, with a
+  closing bracket the colour of the one it closes. Matching a `)` to its `(` by
+  counting is the one thing reading nested source is bad at.
+
 - A program's source is coloured as it is typed, with the palette its drawing
   uses: a name is the same colour in the text as in the picture of it, because
-  both ask the engine what it is. The tokeniser is MeTTaLSP's, whose categories
-  mirror that project's TextMate grammar; the colours are not. The field is a
+  both ask the engine what it is -- including a name the program writes
+  equations for, which is a function in the text exactly as it is purple in the
+  picture. The tokeniser is MeTTaLSP's, whose categories mirror that project's
+  TextMate grammar; the colours are not. The field is a
   transparent `<textarea>` over a coloured `<pre>`, which is how a code field is
   coloured without bringing a whole editor.
 

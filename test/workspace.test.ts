@@ -602,6 +602,40 @@ describe("splitting source into what it is made of", () => {
     );
   });
 
+  /**
+   * Brackets carry the level they open, so a pair can be drawn one colour.
+   *
+   * Matching a `)` to its `(` by counting is the one thing reading nested
+   * source is bad at, which is why every editor colours them by depth.
+   */
+  test("a bracket carries the level it holds, and its partner carries the same", () => {
+    const found = pieces("(a (b (c) d) e)").filter((one) => one.ink === "bracket");
+    assert.deepEqual(
+      found.map((one) => `${one.text}${one.depth}`),
+      ["(0", "(1", "(2", ")2", ")1", ")0"],
+    );
+  });
+
+  test("every piece carries a depth, and a closing bracket never goes below zero", () => {
+    fc.assert(
+      fc.property(fc.string({ maxLength: 120 }), (source) => {
+        for (const one of pieces(source)) {
+          assert.ok(Number.isInteger(one.depth) && one.depth >= 0, `${one.text} at ${one.depth}`);
+        }
+      }),
+      { numRuns: 300, seed: 0x5eed },
+    );
+  });
+
+  test("a name the program writes equations for is a function, as the drawing draws it", () => {
+    const source = "(= (fact $n) (fact $n))";
+    assert.equal(pieces(source).find((one) => one.text === "fact")?.ink, "symbol");
+    assert.equal(
+      pieces(source, new Set(["fact"])).find((one) => one.text === "fact")?.ink,
+      "function",
+    );
+  });
+
   test("a name is what the drawing calls it", () => {
     const inks = new Map(
       pieces("(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))").map(

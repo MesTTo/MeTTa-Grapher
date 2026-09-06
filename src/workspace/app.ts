@@ -703,8 +703,21 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
    * of the program, and a colour that competed with the program would say it
    * was. */
   const COMMENT = "#6e7681";
-  /** And the brackets, which hold a form together without being in it. */
-  const BRACKET = "#59636e";
+  /**
+   * The brackets, one colour per level of nesting, cycling.
+   *
+   * A bracket says where a form begins and ends and nothing else, so what a
+   * reader needs from it is which LEVEL it is: matching a `)` to its `(` by
+   * counting is the one thing reading nested source is bad at. Colouring by
+   * depth is what every editor's rainbow-brackets does, and the cycle is short
+   * on purpose -- eight would be eight colours nobody can tell apart, and the
+   * levels that have to be told apart are the ones near each other.
+   *
+   * Taken from the palette so they belong with the rest of the drawing rather
+   * than being a second scheme beside it, and none of them is a role's own
+   * colour at full strength, so a bracket never reads as a node.
+   */
+  const RAINBOW = ["#8b949e", "#7ee787", "#d2a8ff", "#f2cc60", "#39c5cf"] as const;
 
   /**
    * A program's source, coloured the way its drawing is.
@@ -727,14 +740,19 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     const field = element("textarea", { class: "ws-source", spellcheck: "false" });
     field.value = one.source;
     const paint = (): void => {
+      // Which names this program writes equations for, so a name it can DO is
+      // the colour the drawing gives it. Read off the source being typed rather
+      // than off the last run, or a name stays grey until the program is run
+      // again.
+      const functions = definedNames(field.value);
       mirror.replaceChildren(
-        ...pieces(field.value).map((piece) => {
+        ...pieces(field.value, functions).map((piece) => {
           const part = element("span", {}, [piece.text]);
           part.style.color =
             piece.ink === "comment"
               ? COMMENT
               : piece.ink === "bracket"
-                ? BRACKET
+                ? (RAINBOW[piece.depth % RAINBOW.length] as string)
                 : ROLE_STYLES[piece.ink].fill;
           return part;
         }),
@@ -756,6 +774,24 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       void ensureRun(id);
     });
     return element("div", { class: "ws-code" }, [mirror, field]);
+  }
+
+  /**
+   * The names a program writes equations for, read off its SOURCE.
+   *
+   * `functionNames` reads them off a run, and a program being typed has not run
+   * since the last keystroke. An equation opens `(= (name ...)` or `(= name`,
+   * which is what this finds, and a name it misses is drawn as the symbol it
+   * would have been drawn as anyway.
+   */
+  const DEFINES = /\(\s*=\s*\(?\s*([^\s()[\]{}";]+)/g;
+
+  function definedNames(source: string): Set<string> {
+    const found = new Set<string>();
+    DEFINES.lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = DEFINES.exec(source)) !== null) found.add(match[1] as string);
+    return found;
   }
 
   /** The first line of a program that says something, for the closed rows. */
