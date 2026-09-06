@@ -27,14 +27,11 @@ disk by `npm run pin-engine`, and nothing needs `METTA_PATH` any more.
   measured and designed first (ai-tmp/ai-drag-feel.md), then built.
 - [ ] More examples on the plane. A dozen are there; the reader has asked for
   more.
-- [ ] A cold load draws twelve programs in 7.2 seconds (min of 4, navigation to
-  the last drawing) on metta-node 0.8.0's browser build, down from 14.56 on the
-  snapshot bundle. The engine boots on the main thread and every reduction runs
-  there too, so the page is frozen for that stretch. Two things to measure
-  before doing anything: how the time splits between boot, reductions and
-  drawing; and whether reducing only the programs in view, the way drawing
-  already does, is the whole answer. A worker for the engine is the other
-  shape, and metta-node 0.8.0 tests worker boot itself.
+- [ ] A cold load: the boot is a second, twelve reductions are three and a
+  half, drawing is thirty milliseconds. Reductions now run one per task with
+  the ones in view first, so the first drawing is up at 1.5 s instead of 5.0;
+  each reduction still stalls the main thread for 270 to 300 ms. The next step
+  is the engine in a worker, which metta-node 0.8.0 tests booting itself.
 - [ ] Upstream, for MeTTa-Kernel: `prepareRuntime` fetches and validates the
   runtime on every boot with no memo; and the boot hands swipl-wasm the module
   as `wasmBinary`, which V8 cannot code-cache the way it caches
@@ -63,6 +60,8 @@ disk by `npm run pin-engine`, and nothing needs `METTA_PATH` any more.
       and refuses unless one engine booted and drew every program.
 - [x] The workspace booted an engine per program (twelve for twelve); the boot
       promise is memoized now.
+- [x] The first program appeared only when the twelfth was reduced; programs
+      reduce one per task now, the ones in view first.
 - [x] An off-screen program keeps its clock and stops redrawing; a press goes to
       the drawing it is nearest; a drag moves what is drawn instead of redrawing
       it.

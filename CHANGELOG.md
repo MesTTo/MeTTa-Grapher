@@ -45,6 +45,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The first program on the plane appeared only when the last had been
+  reduced. Twelve programs arriving in one tick reduced back to back as
+  microtasks once the engine was up, 3.3 seconds of main thread in which
+  nothing painted. They are reduced one per task now, with a paint and the
+  reader's input between, and the ones in view first: the first drawing is up
+  at 1.5 seconds where it was at 5.0, and the twelfth at 5.3.
+
 - Dragging the grid dragged a graph. A press was routed to the drawing with
   the nearest node at ANY distance, within two hundred pixels of its box, so a
   press on the grid beside a card picked the card up instead of panning. A

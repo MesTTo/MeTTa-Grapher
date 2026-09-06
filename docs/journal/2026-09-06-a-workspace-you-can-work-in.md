@@ -578,3 +578,34 @@ program appears when the twelfth is done. Open: yield between reductions so the
 first drawing is up after the boot and one reduction, and reduce the programs
 in view first, the way drawing already stops for the ones out of it.
 
+## 2026-09-06, one reduction per task, the ones in view first
+
+Decided, from the split above: `ensureRun` queues, and `drain` takes one
+program per task -- reduces it, paints it, gives it its room -- and yields to
+the event loop before the next, so the browser paints and the reader's input
+runs between reductions. Which program is next is asked at every turn:
+`onScreenNow`, the predicate drawing already culls by, and otherwise the order
+they asked in, so a program the reader pans to while the rest are queued is
+the next one reduced. One failed boot is one notice, with every waiting
+program showing why it has nothing to show, where it was twelve notices.
+
+Measured, headless Chrome over `build/browser`, twelve programs, three runs
+[command=`node ai-tmp/ai-costs-probe.mjs`]:
+
+    first drawn at    1,844  2,482  1,547 ms   (was 4,979: the first appeared with the last)
+    all drawn at      6,433  6,290  5,251      (was 4,979  4,972  5,209)
+    booted, once      1,162  1,700  1,016
+    reduced, twelve   4,354  3,663  3,549
+
+The first drawing is up three and a half seconds sooner; the twelfth is up
+about three hundred milliseconds later, which is what twelve paints between
+twelve reductions cost. With the plane zoomed to three times by the wheel
+before anything had been reduced, so that four programs were in view, the
+order drawn was p2 p3 p4 p5 p6 p7 then p8 p9 p10 p1 p11 p12: the four in view
+and the two within the 200-pixel culling margin first, then the rest.
+
+Open: a reduction is 270 to 300 ms of the main thread and cannot be sliced
+finer than one program, so the page still stalls for that long between paints
+while it loads. Off the main thread is the next step, and metta-node 0.8.0
+tests booting in a worker itself.
+

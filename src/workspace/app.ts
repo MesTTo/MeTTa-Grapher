@@ -522,7 +522,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     // their controls to themselves needs one row to be showing them, or the
     // workspace opens with nothing to press.
     if (workspace.selected === null) select(id);
-    void ensureRun(id);
+    ensureRun(id);
     return id;
   }
 
@@ -579,15 +579,73 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
    * A program on the plane showing nothing is a program nobody can tell apart
    * from a broken one, so this runs on `add` rather than waiting to be asked.
    */
-  async function ensureRun(id: string): Promise<void> {
+  function ensureRun(id: string): void {
     const card = cards.get(id);
     if (card === undefined) return;
     const one = card.program;
     if (one.run !== null && !one.stale) return;
     one.error = null;
     paintEntry(id);
+    if (!pending.includes(id)) pending.push(id);
+    void drain();
+  }
+
+  /**
+   * Programs waiting for a run, in the order they asked.
+   *
+   * Reduced one per TASK rather than all in one, and the ones in view first.
+   * Twelve programs arriving in one tick used to reduce back to back as
+   * microtasks once the engine was up -- 3.3 seconds on the main thread in
+   * which nothing painted, so the first program appeared when the twelfth was
+   * done [measured 2026-09-06]. A task boundary between reductions is a paint
+   * and whatever the reader has pressed meanwhile, which is what every
+   * scheduler that slices work does; and the program under the reader's eyes
+   * is the one that matters first, which is the question `onScreenNow`
+   * already answers for drawing. Asked again at every turn, so a program the
+   * reader pans to while the rest are still queued is the next one reduced.
+   */
+  const pending: string[] = [];
+  let draining = false;
+
+  async function drain(): Promise<void> {
+    if (draining) return;
+    draining = true;
     try {
-      const engine = await engineReady();
+      let engine: MeTTa;
+      try {
+        engine = await engineReady();
+      } catch (error) {
+        // One boot that failed is one notice, and every program that was
+        // waiting on it shows why it has nothing to show.
+        const said = (error as Error).message;
+        for (const id of pending.splice(0)) {
+          const waiting = cards.get(id);
+          if (waiting === undefined) continue;
+          waiting.program.run = null;
+          waiting.program.error = said;
+          paintEntry(id);
+          paintProgram(id);
+        }
+        notice(said, "error");
+        return;
+      }
+      while (pending.length > 0) {
+        const seen = pending.findIndex((id) => cards.has(id) && onScreenNow(find(id), room));
+        const id = pending.splice(seen < 0 ? 0 : seen, 1)[0] as string;
+        // Removed while it waited: nothing to run.
+        if (cards.has(id)) runNow(engine, id);
+        if (pending.length > 0) await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      }
+    } finally {
+      draining = false;
+    }
+  }
+
+  /** One program reduced, drawn, and given its room on the plane. */
+  function runNow(engine: MeTTa, id: string): void {
+    const card = find(id);
+    const one = card.program;
+    try {
       const semantic = charge(spent.reduced, () => bench.reduce(engine, one.source));
       one.run = runOf(semantic, law);
       one.stale = false;
@@ -903,7 +961,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     field.addEventListener("change", () => {
       one.source = field.value;
       one.stale = true;
-      void ensureRun(id);
+      ensureRun(id);
     });
     return element("div", { class: "ws-code" }, [mirror, field]);
   }
@@ -1119,7 +1177,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   function toggle(id: string): void {
     const one = find(id).program;
     if (one.run === null) {
-      void ensureRun(id);
+      ensureRun(id);
       return;
     }
     one.playing = !one.playing;
