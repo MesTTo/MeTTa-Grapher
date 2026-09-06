@@ -281,6 +281,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A container blinked on over a step that touched nothing. A slot keeps a
+  container so a value arriving where a term stood is drawn inside the outline
+  that said where the term was, and the rule was "on the turn AFTER the slot
+  held a term" -- a turn later being whatever step happens to come next. On
+  `!(fact 3)` turn 8 is the equation arriving beside the call, and it kept the
+  container turn 7's rewrite had left. A slot keeps its container on the turn
+  its term was REWRITTEN now, which the run says.
+
 - A block rewritten in place faded out and another faded in, where it should
   have changed its text and reshaped. `(if (> 3 0) X 1)` becoming
   `(if True X 1)` rewrites the condition, and the block lane names blocks by

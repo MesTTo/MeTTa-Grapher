@@ -282,3 +282,28 @@ alignment alone does not.
 `test/blocks-record.ts` and the Python oracle both had to be given the pairs as
 well, or the comparison would have covered a path neither side takes: the
 fixture's run cases carry `rewrites` now.
+
+## 2026-09-06, the container that blinked on over nothing
+
+Reported: "a container blinks off on an unrelated step".
+
+A slot keeps a container so a value arriving where a term stood is drawn inside
+the outline that said where the term was. The rule was "on the turn AFTER the
+slot held a term", and a turn later is whatever step happens to come next.
+Measured on `!(fact 3)`: turn 8 is the equation arriving beside the call and
+rewrites nothing, and it kept `[h1~m0,2,2] 2`, the container turn 7's rewrite
+had left. The outline blinked on over a step that touched nothing.
+
+Decided: a slot keeps its container on the turn its term was REWRITTEN, which
+the run says. Consulted only where a leaf now stands -- `alone` is the one
+caller -- so a slot that is still an expression draws its own outline and this
+says nothing about it.
+
+That made `Rewrites` carry POSITIONS rather than joined keys: the slot a
+container belongs to is the position's parent and its last step, and a key
+cannot be taken apart again because a cell may hold a comma.
+
+The two Python tests that guard the container had to be given the run's account
+too, and their fixture now carries it. That is the change in a sentence: the
+container was a consequence of the shapes, and it is a consequence of what
+happened.

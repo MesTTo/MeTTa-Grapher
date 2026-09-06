@@ -112,7 +112,7 @@ describe("a whole run staged at once", () => {
     assert.ok(each !== undefined, "the case went missing");
     const turns = turnsOf(engine, each);
     const rewrites = (each.rewrites ?? []).map((turn) =>
-      turn.map(([after, before]) => [after, before] as const),
+      turn.map((one) => ({ at: [...one.at], from: [...one.from] })),
     );
 
     // Turn 1 is the equation's body in the call's place; turn 2 is that body
@@ -136,6 +136,37 @@ describe("a whole run staged at once", () => {
   });
 
   /**
+   * A container is drawn on the step that changed the slot, and on no other.
+   *
+   * It used to be kept on the turn AFTER the slot held a term, and a turn later
+   * is whatever step happens to come next: on `!(fact 3)` turn 8 is the equation
+   * arriving beside the call, and it kept the container turn 7's rewrite had
+   * left, so an outline blinked on over a step that touched nothing
+   * [reported 2026-09-06].
+   */
+  test("a container is kept on the step that changed the slot, and no other", () => {
+    const each = CASES.runs["a condition settling, then its branch rising"];
+    assert.ok(each !== undefined);
+    const turns = turnsOf(engine, each);
+    const rewrites = (each.rewrites ?? []).map((turn) =>
+      turn.map((one) => ({ at: [...one.at], from: [...one.from] })),
+    );
+    const [names, kept] = identities(turns, rewrites);
+
+    // Turn 2 rewrote the condition, so the slot the condition sits in keeps its
+    // container while the value arrives in it.
+    const parent = (names[2] as Map<string, string>).get("[h0]") as string;
+    assert.ok((kept[2] as ReadonlySet<string>).has(`${parent} 1`), "the condition's slot");
+
+    // And a turn that rewrote nothing keeps nothing at all.
+    assert.equal((kept[0] as ReadonlySet<string>).size, 0);
+    const idle = identities(turns, [[], [], [], []])[1];
+    for (const [at, one] of idle.entries()) {
+      assert.equal(one.size, 0, `turn ${at} kept a container for a step that did nothing`);
+    }
+  });
+
+  /**
    * And a branch that was PROMOTED keeps its identity as it rises.
    *
    * `(if True X 1)` becoming `X` puts the branch where the whole form stood.
@@ -147,7 +178,7 @@ describe("a whole run staged at once", () => {
     assert.ok(each !== undefined);
     const turns = turnsOf(engine, each);
     const rewrites = (each.rewrites ?? []).map((turn) =>
-      turn.map(([after, before]) => [after, before] as const),
+      turn.map((one) => ({ at: [...one.at], from: [...one.from] })),
     );
     const [told] = identities(turns, rewrites);
     assert.equal(

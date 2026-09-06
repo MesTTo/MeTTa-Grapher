@@ -609,13 +609,21 @@ export function slotKey(parent: string, index: number | string): string {
  * ring behind every number a program had ever computed.
  */
 /**
- * What the RUN says one turn did to the turn before it, as block positions.
+ * What the RUN says one turn did to the turn before it, as block POSITIONS.
  *
- * One pair per rewrite: the block that stands at the rewritten position now,
- * and the block whose place it took. `blockStage` reads it off `redexes`, which
- * the walk recorded while it looked for the successor.
+ * One pair per rewrite: where the block that stands at the rewritten place is
+ * now, and where the block whose place it took stood. Positions rather than
+ * keys, because the slot a container belongs to is the position's PARENT and
+ * its last step, and a key cannot be taken apart again: a cell may hold a comma.
+ * `blockStage` reads them off `redexes`, which the walk recorded while it looked
+ * for the successor.
  */
-export type Rewrites = readonly (readonly [after: string, before: string])[];
+export interface Rewrite {
+  readonly at: readonly (number | string)[];
+  readonly from: readonly (number | string)[];
+}
+
+export type Rewrites = readonly Rewrite[];
 
 export function identities(
   turns: readonly Turn[],
@@ -624,7 +632,8 @@ export function identities(
   const walked = turns.map((turn) => termTree(turn));
   const trees = walked.map(([tree]) => tree);
   const assigned: Map<string, string>[] = [];
-  /** Per turn, the slots that held a term ON it. */
+  /** Per turn, the slots whose term this turn rewrote, which is the turn each
+   *  keeps its container on. */
   const holding: Set<string>[] = [];
   let carried = new Map<string, string>();
   let minted = 0;
@@ -689,7 +698,9 @@ export function identities(
       // matched is paired across two cells, and the redex can only say that the
       // whole head was rewritten, which is the same fact with the cell left
       // out. Imposing it there cost the body its rise into the call's place.
-      for (const [after, from] of rewrites[index] ?? []) {
+      for (const rewrite of rewrites[index] ?? []) {
+        const after = pathKey(rewrite.at);
+        const from = pathKey(rewrite.from);
         if (found.has(after) || !marks.has(after) || !before.marks.has(from)) continue;
         found.set(after, from);
       }
@@ -723,29 +734,34 @@ export function identities(
     }
     assigned.push(names);
     carried = names;
-    const paths = (walked[index] as readonly [Tree, Map<string, readonly (number | string)[]>])[1];
+    // A slot keeps its container on the turn its term was REWRITTEN, so the
+    // outline is there through the change and gone once the value has settled.
+    //
+    // On the turn AFTER it held a term is what this used to say, and a turn
+    // later is whatever step happens to come next: on `!(fact 3)` turn 8 is the
+    // equation arriving beside the call and it kept the container turn 7's
+    // rewrite had left, so an outline blinked on over a step that touched
+    // nothing [reported 2026-09-06]. The run says which slot changed and when.
+    //
+    // Consulted only where a LEAF now stands -- `alone` is the one caller --
+    // so a slot that is still an expression draws its own outline and this
+    // says nothing about it.
     const mine = new Set<string>();
-    for (const [key, mark] of marks) {
-      if (mark[1] !== "expr") continue;
-      const path = paths.get(key) as readonly (number | string)[];
+    for (const rewrite of rewrites[index] ?? []) {
+      const at = rewrite.at;
+      if (at.length === 0) continue;
       mine.add(
-        path.length <= 1
-          ? String(path[0])
+        at.length === 1
+          ? String(at[0])
           : slotKey(
-              names.get(pathKey(path.slice(0, -1))) as string,
-              path[path.length - 1] as number | string,
+              names.get(pathKey(at.slice(0, -1))) ?? pathKey(at.slice(0, -1)),
+              at[at.length - 1] as number | string,
             ),
       );
     }
     holding.push(mine);
   }
-  // A slot keeps its container on the turn after it held a term, so the outline
-  // is there through the change and gone once the value has settled.
-  const kept: ReadonlySet<string>[] = [new Set<string>()];
-  for (let index = 0; index < holding.length - 1; index += 1) {
-    kept.push(holding[index] as Set<string>);
-  }
-  return [assigned, kept];
+  return [assigned, holding];
 }
 
 /**

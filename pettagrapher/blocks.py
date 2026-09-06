@@ -452,11 +452,13 @@ def _term_tree(
     return (marks, children, roots), paths
 
 
-#: What the RUN says one turn did to the turn before it, as block positions:
-#: the block that stands at the rewritten place now, and the block whose place
-#: it took. `block_stage` reads it off `redexes`, which the walk recorded while
-#: it looked for the successor.
-Rewrites = Sequence[tuple[str, str]]
+#: What the RUN says one turn did to the turn before it, as block POSITIONS:
+#: where the block that stands at the rewritten place is now, and where the
+#: block whose place it took stood. Positions rather than keys, because the slot
+#: a container belongs to is the position's parent and its last step, and a key
+#: cannot be taken apart again: a cell may hold a comma. `block_stage` reads
+#: them off `redexes`, which the walk recorded while it looked for the successor.
+Rewrites = Sequence[tuple[tuple[int | str, ...], tuple[int | str, ...]]]
 
 
 def _identities(
@@ -492,8 +494,8 @@ def _identities(
     walked = [_term_tree(turn) for turn in turns]
     trees = [tree for tree, _paths in walked]
     assigned: list[dict[str, str]] = []
-    #: Per turn, the slots that held a term ON it. A slot keeps its container
-    #: on the turn AFTER, which is the turn its contents changed.
+    #: Per turn, the slots whose term this turn rewrote, which is the turn each
+    #: keeps its container on.
     holding: list[set[str]] = []
     carried: dict[str, str] = {}
     minted = 0
@@ -567,9 +569,11 @@ def _identities(
             # can only say that the whole head was rewritten, which is the same
             # fact with the cell left out. Imposing it there cost the body its
             # rise into the call's place.
-            for after, came in (
+            for at, came_from in (
                 rewrites[index] if index < len(rewrites) else ()
             ):
+                after = _path_key(at)
+                came = _path_key(came_from)
                 if after in found or after not in marks or came not in before[0]:
                     continue
                 found[after] = came
@@ -599,21 +603,32 @@ def _identities(
                 names[key] = free
         assigned.append(names)
         carried = names
-        paths = walked[index][1]
+        # A slot keeps its container on the turn its term was REWRITTEN, so the
+        # outline is there through the change and gone once the value has
+        # settled.
+        #
+        # On the turn AFTER it held a term is what this used to say, and a turn
+        # later is whatever step happens to come next: on `!(fact 3)` turn 8 is
+        # the equation arriving beside the call and it kept the container turn
+        # 7's rewrite had left, so an outline blinked on over a step that
+        # touched nothing [reported 2026-09-06]. The run says which slot changed
+        # and when.
+        #
+        # Consulted only where a LEAF now stands -- `_alone` is the one caller
+        # -- so a slot that is still an expression draws its own outline and
+        # this says nothing about it.
         mine: set[str] = set()
-        for key, mark in marks.items():
-            if mark[1] != "expr":
+        for at, _came_from in rewrites[index] if index < len(rewrites) else ():
+            if not at:
                 continue
-            path = paths[key]
+            parent = _path_key(at[:-1])
             mine.add(
-                str(path[0])
-                if len(path) <= 1
-                else slot_key(names[_path_key(path[:-1])], path[-1])
+                str(at[0])
+                if len(at) == 1
+                else slot_key(names.get(parent, parent), at[-1])
             )
         holding.append(mine)
-    # A slot keeps its container on the turn after it held a term, so the
-    # outline is there through the change and gone once the value has settled.
-    return assigned, [frozenset()] + [frozenset(one) for one in holding[:-1]]
+    return assigned, [frozenset(one) for one in holding]
 
 
 def slot_key(parent: str, index: int | str) -> str:

@@ -6,11 +6,6 @@ METTA_PATH=/home/user/Dev/PyPeTTa1/PeTTa bash tools/differential.sh`.
 
 ## Block lane
 
-- [ ] A container blinks off on an unrelated step. A slot keeps its container
-  for exactly one turn after it held a term, so the drop lands on whatever step
-  comes next. Persistent containers were tried and rejected in `bc9288f` for
-  leaving rings round every computed number, so the answer is to tie the drop to
-  the step that settled the value.
 - [ ] A substituted value moves at a different pace from the blob it is part of.
   It should feel like part of the blob.
 - [ ] 111→122 and frame 110: the rule step reads as a fade rather than as the
@@ -40,6 +35,8 @@ METTA_PATH=/home/user/Dev/PyPeTTa1/PeTTa bash tools/differential.sh`.
 - [x] Blocks are painted by nesting depth, so a removed container no longer
       covers the body that replaced it.
 - [x] Dragging a node deforms its form; dragging a form carries it.
+- [x] A container is kept on the step that changed the slot, so it no longer
+      blinks on over a step that touched nothing.
 - [x] A block rewritten in place keeps its identity, so it changes its text and
       reshapes instead of fading out and back in.
 - [x] A program's source is coloured as it is typed, with the drawing's own

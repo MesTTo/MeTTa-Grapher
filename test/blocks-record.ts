@@ -57,8 +57,11 @@ export interface RunCase {
   readonly height?: number;
   readonly minScale?: number;
   readonly maxGrowth?: number;
-  /** What the run said each turn did, as `[after, before]` block positions. */
-  readonly rewrites?: readonly (readonly (readonly [string, string])[])[];
+  /** What the run said each turn did, as block positions. */
+  readonly rewrites?: readonly (readonly {
+    readonly at: readonly (number | string)[];
+    readonly from: readonly (number | string)[];
+  }[])[];
 }
 
 export interface Cases {
@@ -168,8 +171,8 @@ export function runAnswer(turns: readonly Turn[], each: RunCase): unknown {
   // What the run said each turn did, which is what the identities are filled in
   // from where the alignment finds nothing. Passed here as well as at runtime,
   // or the comparison covers a path neither side ever takes.
-  const rewrites = (each.rewrites ?? []).map(
-    (turn) => turn.map(([after, before]) => [after, before] as const),
+  const rewrites = (each.rewrites ?? []).map((turn) =>
+    turn.map((one) => ({ at: [...one.at], from: [...one.from] })),
   );
   const staged = stageProgram(
     turns,

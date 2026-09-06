@@ -73,12 +73,12 @@ import {
   boxesToPrimitives,
   interpolate as interpolateBlocks,
   frameSvg as blockFrameSvg,
-  pathKey,
   stageProgram,
   structuralPath,
   union,
   type BlockBox,
   type Primitive,
+  type Rewrite,
   type Rewrites,
   type Staging,
   type Turn,
@@ -211,11 +211,11 @@ export function blockStage(
   const rewrites: Rewrites[] = frames.map((frame, index) => {
     const cells = named[index] as readonly string[];
     const offset = frame.focus === null ? 0 : frame.focus[0];
-    const pairs: (readonly [string, string])[] = [];
+    const pairs: Rewrite[] = [];
     for (const [head, at, promoted] of frame.redexes) {
       const cell = cells[offset + head];
       if (cell === undefined) continue;
-      pairs.push([pathKey([cell, ...at]), pathKey([cell, ...(promoted ?? at)])]);
+      pairs.push({ at: [cell, ...at], from: [cell, ...(promoted ?? at)] });
     }
     return pairs;
   });

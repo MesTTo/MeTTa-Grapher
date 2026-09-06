@@ -520,6 +520,17 @@ REDUCING_IF = [
     "finish",
 ]
 
+#: What a run records for those turns: the condition rewritten in place, then
+#: the else arm PROMOTED into the whole form, twice. A container belongs to the
+#: slot a rewrite happened in, so the identities have to be given the same
+#: account the pipeline gives them or nothing keeps one.
+REDUCING_IF_REWRITES = [
+    [],
+    [(("c0", 1), ("c0", 1))],
+    [(("c0",), ("c0", 3))],
+    [(("c0",), ("c0", 3))],
+]
+
 
 def test_a_block_keeps_one_identity_across_a_rewrite_that_renumbers_it():
     """Removing a wrapper must not make its contents different blocks.
@@ -532,7 +543,7 @@ def test_a_block_keeps_one_identity_across_a_rewrite_that_renumbers_it():
     """
     from pettagrapher.blocks import _identities
 
-    names, _held = _identities(_turns(REDUCING_IF))
+    names, _held = _identities(_turns(REDUCING_IF), REDUCING_IF_REWRITES)
 
     # The arm that survived carries its own name to the root it now occupies.
     assert names[2]["[c0]"] == names[1]["[c0,3]"]
@@ -560,7 +571,7 @@ def test_a_slot_keeps_the_container_the_term_in_it_had():
     from pettagrapher.blocks import SITE_SETTINGS, _build, _identities
 
     turns = _turns(REDUCING_IF)
-    names, held = _identities(turns)
+    names, held = _identities(turns, REDUCING_IF_REWRITES)
 
     def built(index: int):
         return _build(
@@ -601,7 +612,7 @@ def test_a_kept_container_is_drawn_and_carries_its_identity():
     )
 
     turns = _turns(REDUCING_IF)
-    names, held = _identities(turns)
+    names, held = _identities(turns, REDUCING_IF_REWRITES)
     box = _build(
         turns[3][0][1], 0, ("c0",), False, SITE_SETTINGS, names[3], held[3]
     )

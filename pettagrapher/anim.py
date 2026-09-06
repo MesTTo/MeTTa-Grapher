@@ -41,7 +41,7 @@ from metta.errors import MettaError
 from .activation import ActivationGlow, require_activation_glow
 from .analysis import ANALYSIS_SPACE, generated as engine_generated
 from .align import Tree, descendants, numbering, pair, transplant
-from .blocks import Staging, _path_key, box_marks, stage_program, union
+from .blocks import Staging, box_marks, stage_program, union
 from .canonical import atom_key, canonical_atom
 from .color import (
     ANSWER_COLOR,
@@ -2364,18 +2364,18 @@ def block_stage(
     # the rewritten place now, and the block whose place it took. Read off the
     # run's own `redexes` rather than left to the alignment, which cannot pair a
     # three-child expression with the leaf that replaced it.
-    rewrites: list[list[tuple[str, str]]] = []
+    rewrites: list[list[tuple[tuple[int | str, ...], tuple[int | str, ...]]]] = []
     for cells, frame in zip(named, frames, strict=True):
         offset = 0 if frame.focus is None else frame.focus[0]
-        pairs: list[tuple[str, str]] = []
+        pairs: list[tuple[tuple[int | str, ...], tuple[int | str, ...]]] = []
         for head, at, promoted in frame.redexes:
             if offset + head >= len(cells):
                 continue
             cell = cells[offset + head]
             pairs.append(
                 (
-                    _path_key((cell, *at)),
-                    _path_key((cell, *(at if promoted is None else promoted))),
+                    (cell, *at),
+                    (cell, *(at if promoted is None else promoted)),
                 )
             )
         rewrites.append(pairs)
