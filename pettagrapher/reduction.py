@@ -181,8 +181,15 @@ class ReductionFrame:
     #: subterm position in the frame before and in this one: what stood there
     #: became what stands there. The walk works this out while it looks for the
     #: successor and used to drop it, leaving a renderer to align two trees and
-    #: guess. A head is read the way a move's is, offset by ``focus[0]``.
-    redexes: tuple[tuple[int, tuple[int, ...]], ...] = ()
+    #: guess. A head is read the way a move's is, offset by ``focus[0]``. The
+    #: third part is where what replaced the redex STOOD in it, when the rewrite
+    #: promoted a subterm rather than computing a value; ``None`` when the
+    #: answer is new. Nothing downstream can tell the two apart by looking --
+    #: ``(* 1 1)`` becomes a ``1`` that is spelled like an operand and is not
+    #: one -- so the walk says which it was.
+    redexes: tuple[
+        tuple[int, tuple[int, ...], tuple[int, ...] | None], ...
+    ] = ()
 
 
 @dataclass(frozen=True)
@@ -218,6 +225,9 @@ class _PathState:
     moves: tuple[tuple[tuple[int, ...], tuple[int, ...]], ...] = ()
     #: Where inside ``atom`` the rewrite that produced this state happened.
     redex: tuple[int, ...] | None = None
+    #: Where what replaced the redex stood in it, when a subterm was promoted
+    #: rather than a value computed. See `_Successor.promoted`.
+    promoted: tuple[int, ...] | None = None
 
 
 def _is_value(atom: Atom) -> bool:
@@ -591,6 +601,14 @@ class _Successor:
     atom: Atom
     #: Where inside the term the rewrite happened, as child indices.
     at: tuple[int, ...] = ()
+    #: Where the thing that replaced the redex STOOD in it, when the rewrite
+    #: promoted a subterm rather than computing a value. ``(if True X 1)``
+    #: becomes ``X``, and ``X`` was already there: it is the same term moved,
+    #: and everything else the form held is discarded. A grounded call is the
+    #: other kind -- ``(* 1 1)`` becomes a ``1`` that is a new value however
+    #: much it looks like an operand -- and this is ``None``. Only the walk can
+    #: tell them apart; a drawing that guessed from the text cannot.
+    promoted: tuple[int, ...] | None = None
     #: What is drawn BESIDE the term while it hands over its values: the
     #: equation for an equation, the binder's own pattern for a `let`. Absent
     #: for a step no rule of the program performed, such as arithmetic.
@@ -624,6 +642,9 @@ def _inside(successor: _Successor, atom: Expression, index: int) -> _Successor:
         successor,
         atom=Expression(items),
         at=(index, *successor.at),
+        promoted=(
+            None if successor.promoted is None else (index, *successor.promoted)
+        ),
         bindings=tuple(
             (name, value, (index, *path)) for name, value, path in successor.bindings
         ),
@@ -1059,17 +1080,27 @@ def _visual_successors(
         items = list(atom.children)
         name = _head_name(atom)
         if name == "superpose" and len(items) == 2 and isinstance(items[1], Expression):
+            fan = list(items[1].children)
             return [
-                _Successor(branch, label="select the active branch")
-                for branch in _unique(list(items[1].children))
+                _Successor(
+                    branch,
+                    label="select the active branch",
+                    # Which branch of the fan this is, in the whole form's own
+                    # coordinates: the branches live under `superpose`'s one
+                    # argument.
+                    promoted=(1, fan.index(branch)),
+                )
+                for branch in _unique(fan)
             ]
         if name in ("if", "if*") and len(items) >= 4:
             condition = items[1]
             condition_text = str(condition).lower()
             if condition_text in ("true", "false"):
+                taken = 2 if condition_text == "true" else 3
                 return [
                     _Successor(
-                        items[2] if condition_text == "true" else items[3],
+                        items[taken],
+                        promoted=(taken,),
                         label="select the active branch",
                     )
                 ]
@@ -1195,6 +1226,7 @@ def _rewrite_states(
             # back up. Recording it is the difference between a drawing knowing
             # which subterm became which and having to align two trees to guess.
             redex=successor.at,
+            promoted=successor.promoted,
         ),
     )
 
@@ -1313,6 +1345,11 @@ def _walk(
                             None
                             if child_state.redex is None
                             else (*occurrence, *child_state.redex)
+                        ),
+                        promoted=(
+                            None
+                            if child_state.promoted is None
+                            else (*occurrence, *child_state.promoted)
                         ),
                         # The instance travels up unchanged. It is drawn BESIDE
                         # the term rather than inside it, so there is nothing
@@ -1620,7 +1657,7 @@ def _combine_paths(
         # to throw away. It is what says which subterm became which without
         # anything downstream aligning two trees to work it out.
         redexes = tuple(
-            (positions_of[atom_key(state.atom)], state.redex)
+            (positions_of[atom_key(state.atom)], state.redex, state.promoted)
             for state in advanced
             if state.redex is not None and atom_key(state.atom) in positions_of
         )

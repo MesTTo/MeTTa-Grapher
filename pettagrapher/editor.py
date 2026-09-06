@@ -899,6 +899,19 @@ function overlayFor(node) {
   return state.overlays.get(node.id) || { color: null, highlight: false, size: 1 };
 }
 
+/*
+ * The colour a node is DRAWN in, which is not always its role's. An overlay
+ * recolours a node, and the lines leaving it asked the role instead, so a node
+ * a reader had coloured kept role-coloured wires and the blend along the line
+ * said the wrong thing about one of its ends. A hollow node counts as drawn in
+ * its own colour: it is an outline of it [reported 2026-09-06].
+ */
+function drawnFill(node) {
+  const style = ROLE_STYLES[roleFor(node)] || ROLE_STYLES.symbol;
+  const painted = state.trace === null ? overlayFor(node).color : null;
+  return painted || style.fill;
+}
+
 function renderGraph() {
   const graph = activeGraph();
   const byId = new Map(graph.nodes.map((node) => [node.id, node]));
@@ -909,8 +922,8 @@ function renderGraph() {
     const parent = byId.get(parentId);
     const child = byId.get(childId);
     if (parent === undefined || child === undefined) continue;
-    const parentColor = COLORS[roleFor(parent)] || COLORS.symbol;
-    const childColor = COLORS[roleFor(child)] || COLORS.symbol;
+    const parentColor = drawnFill(parent);
+    const childColor = drawnFill(child);
     for (let index = 0; index < 8; index++) {
       const start = index / 8; const end = (index + 1) / 8;
       const edge = svgElement("line", {
@@ -949,7 +962,7 @@ function renderGraph() {
       shape = svgElement("rect", { class: "pe-node-shape", x: -width / 2, y: -12,
         width, height: 24, rx: style.shape === "pill" ? 12 : style.shape === "rounded-tight" ? 3 : 5 });
     }
-    if (style.shape !== "ellipse") shape.setAttribute("fill", visual.color || style.fill);
+    if (style.shape !== "ellipse") shape.setAttribute("fill", drawnFill(node));
     shape.setAttribute("stroke", visual.color || style.border);
     shape.setAttribute("stroke-opacity", visual.highlight ? 1 : style.borderOpacity);
     group.appendChild(shape);
@@ -2019,13 +2032,15 @@ function editorTraceFrame(graph) {
       hollow: role === "variable", active: false, control: ["control","parallel","async"].includes(role), label: "",
     };
   });
+  // The colour each node is DRAWN, looked up rather than worked out again, so
+  // the two cannot drift apart the way the graph lane's did.
+  const fills = new Map(nodes.map((node) => [node.key, node.fill]));
   const edges = graph.edges.map(([parentId, childId]) => {
-    const parent = byId.get(parentId), child = byId.get(childId);
+    const a = keys.get(parentId), b = keys.get(childId);
     return {
-      key: `${keys.get(parentId)}>${keys.get(childId)}`,
-      a: keys.get(parentId), b: keys.get(childId),
-      colorA: COLORS[roleFor(parent)] || COLORS.symbol,
-      colorB: COLORS[roleFor(child)] || COLORS.symbol,
+      key: `${a}>${b}`, a, b,
+      colorA: fills.get(a) || COLORS.symbol,
+      colorB: fills.get(b) || COLORS.symbol,
     };
   });
   const width = Math.max(1, svg.clientWidth), height = Math.max(1, svg.clientHeight);

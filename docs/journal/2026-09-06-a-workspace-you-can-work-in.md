@@ -157,3 +157,41 @@ Also found: the hosted player in `anim.py` never got the shallowest-arrival rule
 that `frames.ts` and `frames.py` got on 2026-09-06, so a departing node was
 absorbed into whichever arrival the map happened to end with. Four renderers,
 two of them fixed.
+
+## 2026-09-06, selection is not computation
+
+`1ecf20d` fixed frames 297 to 304 -- `(* 1 1)` becoming `1` no longer lets the
+answer take one operand's identity and slide up -- and broke
+`test_a_discarded_redex_splits_from_what_replaced_it`, which had guarded the
+opposite case since 2026-09-02: `(if True X 1)` becoming `X`, where `X` keeps
+its identity and moves to where the form stood.
+
+The gate did not catch it. Everything the gate compares is one language against
+the other, and the change was made identically in both, so all 23 lines stayed
+green for a whole commit while a stated behaviour was red in `tests/`. The
+Python suite is in the gate now.
+
+The two cases are the same shape to anything that looks at them. Both rewrite a
+form at a path; both produce something spelled like one of its children;
+`(* 1 1)` -> `1` even matches TWO children, and `(* 2 1)` -> `2` matches one, so
+neither text, structure nor arity separates them.
+
+Tried: keying on the head -- a control form selects, a grounded call computes.
+Rejected: `car`, `match` and an equation `(= (id $x) $x)` all select too, and
+the drawing would be classifying heads it has no business classifying.
+
+Tried: subtree equality, so a promotion is a child that survives entire.
+Rejected for the same reason: `1` and `1` are equal subtrees.
+
+Decided: the walk already knows, and was throwing it away. `visualSuccessors`
+builds the successor for `if` and `superpose` out of one of the form's own
+items; it says so in the label it writes, "select the active branch". That fact
+is now `Successor.promoted`, prefixed by `inside` like every other path, carried
+onto the path state and out as the third part of a redex: where what replaced
+the form STOOD in it, or null when the answer is new. `markRewrites` spares that
+subtree.
+
+Measured on `!(fact 3)`: step 6 `promoted=[2]`, departing `if True 1`; step 27
+`promoted=[2,2,2,3]`, departing `if False × 0 fact − 0 1`; step 28
+`promoted=null`, departing `× 1 1`. Both requirements hold at once, decided by
+the run.

@@ -106,8 +106,15 @@ export interface ReductionFrame {
    * which, rather than a renderer aligning two trees to work it out. Per head
    * rather than one path, because a frame can advance several calls at once and
    * then there is no single redex to name.
+   *
+   * The third part is where what replaced the redex STOOD in it, when the
+   * rewrite promoted a subterm rather than computing a value: `(if True X 1)`
+   * becomes the `X` that was already there, and everything else the form held
+   * is discarded. Null when the answer is new. Nothing downstream can tell the
+   * two apart by looking -- `(* 1 1)` becomes a `1` that is spelled like an
+   * operand and is not one -- so the walk says which it was.
    */
-  readonly redexes: readonly (readonly [number, AtomPath])[];
+  readonly redexes: readonly (readonly [number, AtomPath, AtomPath | null])[];
 }
 
 /** Build a frame with the same defaults as Python's frozen dataclass. */
@@ -155,6 +162,8 @@ export interface PathState {
   readonly carried: readonly Binding[];
   /** Movements local to this state's atom. */
   readonly moves: readonly LocalMove[];
+  /** Where what replaced the redex stood in it, when a subterm was promoted. */
+  readonly promoted: AtomPath | null;
   /**
    * Where inside `atom` the rewrite that produced this state happened.
    *
@@ -182,6 +191,7 @@ export function pathState(
     carried: [],
     moves: [],
     redex: null,
+    promoted: null,
     ...options,
   };
 }

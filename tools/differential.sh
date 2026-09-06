@@ -31,6 +31,18 @@ if ! "$PY" -c "import pettagrapher" >/dev/null 2>&1; then
   echo "set PY to an interpreter that can import pettagrapher and metta" >&2
   exit 1
 fi
+# One Python oracle, its answer captured, and the fixtures it may have rewritten
+# copied into `build/` for the node probe beside it to read. Three lanes used to
+# do that copy by hand and three did not, so a case fixture that MOVED was
+# compared against the copy the last build made: this run's Python against the
+# last build's cases, reported as a difference that was not one [2026-09-06].
+oracle() {
+  local script=$1 out=$2
+  shift 2
+  "$PY" -u "ai-tmp/port/$script" "$@" 2>/dev/null | tail -1 > "ai-tmp/port/$out"
+  node tools/copy-fixtures.mjs
+}
+
 # The `ai-tmp/port/*_py.py` oracles below are NOT in the repository. `.gitignore`
 # keeps them out on purpose: what the repository keeps is the measurement they
 # recorded, under `test/fixtures`, which is what `npm test` reads and what
@@ -118,11 +130,11 @@ fi
 # ordering by code point, rounding half to even, reading a number with `float`'s
 # grammar, and naming a value in a refusal with `repr`. Nothing here boots an
 # engine, so it runs first and fast.
-"$PY" -u ai-tmp/port/python_py.py 2>/dev/null | tail -1 > ai-tmp/port/python-py.json
+oracle python_py.py python-py.json
 node build/probe/python.js 2>/dev/null | tail -1 > ai-tmp/port/python-ts.json
 count "answering as CPython, 778 cases" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/python-py.json ai-tmp/port/python-ts.json | head -1)"
 
-"$PY" -u ai-tmp/port/pure_py.py 2>/dev/null | tail -1 > ai-tmp/port/pure-py.json
+oracle pure_py.py pure-py.json
 node build/probe/pure.js 2>/dev/null | tail -1 > ai-tmp/port/pure-ts.json
 count "palette, outlines, alignment" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/pure-py.json ai-tmp/port/pure-ts.json | head -1)"
 
@@ -130,11 +142,11 @@ diff <("$PY" -u ai-tmp/port/vpsc_py.py 2>/dev/null) <(node build/probe/vpsc.js 2
   && say "overlap solver, 22 fixtures" "identical as exact doubles" \
   || say "overlap solver, 22 fixtures" "DIFFERS"
 
-"$PY" -u ai-tmp/port/sub_py.py 2>/dev/null | tail -1 > ai-tmp/port/sub-py.json
+oracle sub_py.py sub-py.json
 node build/probe/substitution.js 2>/dev/null | tail -1 > ai-tmp/port/sub-ts.json
 count "substitution motion" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/sub-py.json ai-tmp/port/sub-ts.json | head -1)"
 
-"$PY" -u ai-tmp/port/frames_py.py 2>/dev/null | tail -1 > ai-tmp/port/frames-py.json
+oracle frames_py.py frames-py.json
 node build/probe/frames.js 2>/dev/null | tail -1 > ai-tmp/port/frames-ts.json
 say "frames, 30 of them" "$("$PY" -c "
 import json
@@ -142,7 +154,7 @@ a=json.load(open('ai-tmp/port/frames-py.json')); b=json.load(open('ai-tmp/port/f
 same=sum(1 for k in a if a[k]['svg']==b[k]['svg'])
 print(f'{same} of {len(a)} draw the same SVG' if same==len(a) else f'DIFFERS: only {same} of {len(a)}')")"
 
-"$PY" -u ai-tmp/port/analysis_py.py 2>/dev/null | tail -1 > ai-tmp/port/analysis-py.json
+oracle analysis_py.py analysis-py.json
 node build/probe/analysis.js 2>/dev/null | tail -1 > ai-tmp/port/analysis-ts.json
 # One expected difference: the engine knows 276 heads under pymetta and 265
 # under metta-node, all eleven of them bridges to something a Python host has.
@@ -152,7 +164,7 @@ say "analysis channel" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/analysis
 node build/probe/completions.js > ai-tmp/port/completions-ts.json 2>/dev/null
 count "completions, 96 queries" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/completions-py.json ai-tmp/port/completions-ts.json | head -1)"
 
-"$PY" -u ai-tmp/port/corpus_py.py "$R" 2>/dev/null | tail -1 > ai-tmp/port/corpus-py.json
+oracle corpus_py.py corpus-py.json "$R"
 node build/probe/corpus.js "$R" 2>/dev/null | tail -1 > ai-tmp/port/corpus-ts.json
 count "corpus index" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/corpus-py.json ai-tmp/port/corpus-ts.json | head -1)"
 
@@ -164,35 +176,35 @@ node build/probe/field.js > ai-tmp/port/field-ts.json 2>/dev/null
 census=$("$PY" ai-tmp/port/field_census.py 2>/dev/null) || census="the census did not run"
 shaped "arrangement, 78 fixtures" "$census" "*identical,*repaired,*packed*"
 
-"$PY" -u ai-tmp/port/blocks_py.py 2>/dev/null | tail -1 > ai-tmp/port/blocks-py.json
+oracle blocks_py.py blocks-py.json
 node build/probe/blocks.js 2>/dev/null | tail -1 > ai-tmp/port/blocks-ts.json
 count "blocks, 13 programs and 13 runs" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/blocks-py.json ai-tmp/port/blocks-ts.json | head -1)"
 
-"$PY" -u ai-tmp/port/settings_py.py 2>/dev/null | tail -1 > ai-tmp/port/settings-py.json
+oracle settings_py.py settings-py.json
 node build/probe/settings.js 2>/dev/null | tail -1 > ai-tmp/port/settings-ts.json
 count "settings, 40 spaces of equations" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/settings-py.json ai-tmp/port/settings-ts.json | head -1)"
 
-"$PY" -u ai-tmp/port/regions_py.py 2>/dev/null | tail -1 > ai-tmp/port/regions-py.json
+oracle regions_py.py regions-py.json
 node build/probe/regions.js 2>/dev/null | tail -1 > ai-tmp/port/regions-ts.json
 count "regions, 14 runs and 9 key sets" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/regions-py.json ai-tmp/port/regions-ts.json | head -1)"
 
-"$PY" -u ai-tmp/port/tray_py.py 2>/dev/null | tail -1 > ai-tmp/port/tray-py.json
+oracle tray_py.py tray-py.json
 node build/probe/tray.js 2>/dev/null | tail -1 > ai-tmp/port/tray-ts.json
 count "the answer belt, 18 cases" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/tray-py.json ai-tmp/port/tray-ts.json | head -1)"
 
-"$PY" -u ai-tmp/port/viewport_py.py 2>/dev/null | tail -1 > ai-tmp/port/viewport-py.json
+oracle viewport_py.py viewport-py.json
 node build/probe/viewport.js 2>/dev/null | tail -1 > ai-tmp/port/viewport-ts.json
 count "the view and the variable nets" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/viewport-py.json ai-tmp/port/viewport-ts.json | head -1)"
 
-"$PY" -u ai-tmp/port/stage_py.py 2>/dev/null | tail -1 > ai-tmp/port/stage-py.json
+oracle stage_py.py stage-py.json
 node build/probe/stage.js 2>/dev/null | tail -1 > ai-tmp/port/stage-ts.json
 count "the stage pass, 7 runs" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/stage-py.json ai-tmp/port/stage-ts.json | head -1)"
 
-"$PY" -u ai-tmp/port/payload_py.py 2>/dev/null | tail -1 > ai-tmp/port/payload-py.json
+oracle payload_py.py payload-py.json
 node build/probe/payload.js 2>/dev/null | tail -1 > ai-tmp/port/payload-ts.json
 count "the payload layer, 6 runs" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/payload-py.json ai-tmp/port/payload-ts.json | head -1)"
 
-"$PY" -u ai-tmp/port/graphframes_py.py 2>/dev/null | tail -1 > ai-tmp/port/graphframes-py.json
+oracle graphframes_py.py graphframes-py.json
 node build/probe/graph-frames.js 2>/dev/null | tail -1 > ai-tmp/port/graphframes-ts.json
 count "the frame builder, 10 runs" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/graphframes-py.json ai-tmp/port/graphframes-ts.json | head -1)"
 
@@ -200,24 +212,22 @@ count "the frame builder, 10 runs" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/p
 # what the calls before it left behind, with the calls that have not run yet
 # still on screen. The oracle rewrites both program fixtures, so the copy the
 # node probe reads is remade between the two.
-"$PY" -u ai-tmp/port/program_py.py 2>/dev/null | tail -1 > ai-tmp/port/program-py.json
-node tools/copy-fixtures.mjs
+oracle program_py.py program-py.json
 node build/probe/program.js 2>/dev/null | tail -1 > ai-tmp/port/program-ts.json
 count "the program walk, 15 programs" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/program-py.json ai-tmp/port/program-ts.json | head -1)"
 
 # Every visual directive drawn, or refused with the message the Python gives.
 # The 241-program sweep says nothing about a directive VALUE, and reading one is
 # where `float` and `Number` disagree.
-"$PY" -u ai-tmp/port/directives_py.py 2>/dev/null | tail -1 > ai-tmp/port/directives-py.json
+oracle directives_py.py directives-py.json
 node build/probe/directives.js 2>/dev/null | tail -1 > ai-tmp/port/directives-ts.json
 count "visual directives, 40 of them" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/directives-py.json ai-tmp/port/directives-ts.json | head -1)"
 
-"$PY" -u ai-tmp/port/requests_py.py 2>/dev/null | tail -1 > ai-tmp/port/requests-py.json
+oracle requests_py.py requests-py.json
 node build/probe/requests.js 2>/dev/null | tail -1 > ai-tmp/port/requests-ts.json
 count "what the editor may ask for" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/requests-py.json ai-tmp/port/requests-ts.json | head -1)"
 
-"$PY" -u ai-tmp/port/animation_py.py 2>/dev/null | tail -1 > ai-tmp/port/animation-py.json
-node tools/copy-fixtures.mjs
+oracle animation_py.py animation-py.json
 node build/probe/animation.js 2>/dev/null | tail -1 > ai-tmp/port/animation-ts.json
 count "the block animation, 13 runs" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/animation-py.json ai-tmp/port/animation-ts.json | head -1)"
 
@@ -225,8 +235,7 @@ count "the block animation, 13 runs" "$("$PY" ai-tmp/port/compare_json.py ai-tmp
 # the run's own pacing and drawn, every drawing compared as the whole string.
 # The oracle rewrites both player fixtures, so the copy the node probe reads is
 # remade between the two.
-"$PY" -u ai-tmp/port/player_py.py 2>/dev/null | tail -1 > ai-tmp/port/player-py.json
-node tools/copy-fixtures.mjs
+oracle player_py.py player-py.json
 node build/probe/player.js 2>/dev/null | tail -1 > ai-tmp/port/player-ts.json
 count "the player, 736 drawings" "$("$PY" ai-tmp/port/compare_json.py ai-tmp/port/player-py.json ai-tmp/port/player-ts.json | head -1)"
 
@@ -334,6 +343,17 @@ if ! METTA_PATH="$METTA_PATH" node --test "build/test/*.test.js" > ai-tmp/port/t
 fi
 grep -E "^# (tests|pass|fail)" ai-tmp/port/tests.log | tr '\n' ' '
 echo
+
+# And the Python's own suite. Everything above compares the two languages
+# against each other, so a change made identically in both passes every line of
+# it while breaking what one of them promised: `_mark_rewrites` consuming the
+# branch an `if` promotes was green here for a whole commit and red in
+# `tests/test_reduction.py` the entire time [2026-09-06].
+if ! "$PY" -m pytest tests/ -q > ai-tmp/port/pytests.log 2>&1; then
+  failures=$((failures + 1))
+fi
+printf 'the Python suite                   %s\n' \
+  "$(tail -1 ai-tmp/port/pytests.log | sed 's/^ *//')"
 
 if [ "$failures" -ne 0 ]; then
   echo "$failures of the checks above did not pass" >&2

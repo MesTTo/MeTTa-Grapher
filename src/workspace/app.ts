@@ -215,7 +215,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   const world = element("div", { class: "ws-world" });
   const notices = element("div", { class: "ws-notices" });
 
-  side.append(sidebarHead(), list);
+  side.append(sidebarHead(), list, grip());
+  reorderable(list);
   canvas.append(grid, world, notices, ...canvasTools());
   shell.append(side, canvas);
   root.append(shell);
@@ -289,6 +290,121 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         ),
       ]),
     ];
+  }
+
+  /** How wide the list may be dragged, and where it starts. */
+  const SIDE = { least: 190, most: 620, usual: 300 };
+
+  /**
+   * The edge of the list, dragged to resize it.
+   *
+   * A splitter the width of a scrollbar's grip with a hit area wider than it is
+   * drawn, which is what every editor's panel divider is: too thin to hit and it
+   * is a puzzle, too thick and it is a column of its own. Double-clicking puts
+   * it back, so a reader who drags it somewhere useless has a way out that does
+   * not involve finding the right pixel again.
+   */
+  function grip(): HTMLElement {
+    const bar = element("div", { class: "ws-grip", title: "Drag to resize, double-click to reset" });
+    let from: { x: number; width: number } | null = null;
+    const widen = (width: number): void => {
+      const room = Math.max(SIDE.least, Math.min(SIDE.most, window.innerWidth - 320));
+      shell.style.setProperty("--side", `${Math.max(SIDE.least, Math.min(room, width))}px`);
+    };
+    bar.addEventListener("pointerdown", (event) => {
+      from = { x: event.clientX, width: side.getBoundingClientRect().width };
+      capture(event, bar);
+      event.preventDefault();
+    });
+    bar.addEventListener("pointermove", (event) => {
+      if (from === null) return;
+      widen(from.width + (event.clientX - from.x));
+    });
+    const release = (): void => {
+      from = null;
+    };
+    bar.addEventListener("pointerup", release);
+    bar.addEventListener("pointercancel", release);
+    bar.addEventListener("dblclick", () => widen(SIDE.usual));
+    return bar;
+  }
+
+  /** How far a press has to travel before it is a drag rather than a press. */
+  const LIFTED = 4;
+
+  /**
+   * Drag a row up or down to put the programs in another order.
+   *
+   * The row stays in the list and is translated, and when its middle crosses a
+   * neighbour's the two swap in the DOM; the baseline is shifted by that
+   * neighbour's height at the same moment, so the row does not jump when its
+   * own slot moves under it. That is how a sortable list is built without
+   * cloning the row or measuring the whole list on every move
+   * [source: the swap-on-midpoint rule every drag-and-drop sorter uses; SortableJS
+   *   and dnd-kit both decide the same way].
+   *
+   * A press on a control inside a row is a press on that control. Only a press
+   * on the row itself, that then travels, is a drag.
+   */
+  function reorderable(rows: HTMLElement): void {
+    let held: { row: HTMLElement; startY: number; moved: boolean } | null = null;
+    rows.addEventListener("pointerdown", (event) => {
+      const target = event.target as HTMLElement;
+      if (target.closest("button, label, input") !== null) return;
+      const row = target.closest<HTMLElement>(".ws-card");
+      if (row === null) return;
+      held = { row, startY: event.clientY, moved: false };
+    });
+    rows.addEventListener("pointermove", (event) => {
+      if (held === null) return;
+      const away = event.clientY - held.startY;
+      if (!held.moved) {
+        if (Math.abs(away) < LIFTED) return;
+        held.moved = true;
+        held.row.classList.add("ws-lifted");
+        capture(event, rows);
+      }
+      held.row.style.transform = `translateY(${event.clientY - held.startY}px)`;
+      const box = held.row.getBoundingClientRect();
+      const middle = box.top + box.height / 2;
+      const before = held.row.previousElementSibling as HTMLElement | null;
+      const after = held.row.nextElementSibling as HTMLElement | null;
+      if (before !== null && middle < before.getBoundingClientRect().top + before.offsetHeight / 2) {
+        rows.insertBefore(held.row, before);
+        held.startY -= before.offsetHeight;
+      } else if (
+        after !== null &&
+        middle > after.getBoundingClientRect().top + after.offsetHeight / 2
+      ) {
+        rows.insertBefore(after, held.row);
+        held.startY += after.offsetHeight;
+      }
+      held.row.style.transform = `translateY(${event.clientY - held.startY}px)`;
+    });
+    const drop = (): void => {
+      if (held === null) return;
+      const row = held.row;
+      const moved = held.moved;
+      held = null;
+      row.style.transform = "";
+      row.classList.remove("ws-lifted");
+      if (moved) ordered();
+    };
+    rows.addEventListener("pointerup", drop);
+    rows.addEventListener("pointercancel", drop);
+  }
+
+  /** Take the programs into the order their rows are now in. */
+  function ordered(): void {
+    const places = new Map<string, number>();
+    [...list.children].forEach((row, at) => {
+      const id = (row as HTMLElement).dataset["id"];
+      if (id !== undefined) places.set(id, at);
+    });
+    workspace.programs.sort(
+      (left, right) =>
+        (places.get(left.id) ?? 0) - (places.get(right.id) ?? 0),
+    );
   }
 
   /** Put the list away, or bring it back. */
@@ -1218,9 +1334,9 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
    * and losing the capture costs events outside the canvas rather than the
    * whole drag. It is not worth ending a gesture over.
    */
-  function capture(event: PointerEvent): void {
+  function capture(event: PointerEvent, on: HTMLElement = canvas): void {
     try {
-      canvas.setPointerCapture(event.pointerId);
+      on.setPointerCapture(event.pointerId);
     } catch {
       // The gesture goes on without it.
     }

@@ -76,7 +76,7 @@ export interface ReductionFrameRecord {
    * Recorded because it is what the drawing pairs frames by, and a record that
    * leaves it out compares two languages that were both handed nothing.
    */
-  readonly redexes: readonly (readonly [number, readonly number[]])[];
+  readonly redexes: readonly (readonly [number, readonly number[], readonly number[] | null])[];
 }
 
 export interface ReductionRecord {
@@ -135,7 +135,11 @@ export function reductionFrameRecord(current: ReductionFrame): ReductionFrameRec
       [...origin],
       [...landing],
     ]),
-    redexes: current.redexes.map(([head, path]) => [head, [...path]]),
+    redexes: current.redexes.map(([head, path, promoted]) => [
+      head,
+      [...path],
+      promoted === null ? null : [...promoted],
+    ]),
   };
 }
 

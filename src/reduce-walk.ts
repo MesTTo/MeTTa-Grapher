@@ -68,6 +68,19 @@ export interface Successor {
   readonly atom: Atom;
   /** Where inside the term the rewrite happened. */
   readonly at: AtomPath;
+  /**
+   * Where the thing that replaced the redex STOOD in it, when the rewrite
+   * promoted a subterm rather than computing a value.
+   *
+   * `(if True X 1)` becomes `X`, and `X` was already there: it is the same term
+   * moved, and everything else the form held is discarded. A grounded call is
+   * the other kind -- `(* 1 1)` becomes `1` and that `1` is a new value the
+   * engine computed, however much it looks like an operand -- and answers null.
+   * Only the walk can tell them apart, and a drawing that guessed from the text
+   * cannot: both look like a form whose answer is spelled the same as one of
+   * its children.
+   */
+  readonly promoted: AtomPath | null;
   /** The equation or binder pattern drawn beside the term. */
   readonly instance: Atom | null;
   /** What the rewrite bound and where each value sat. */
@@ -88,6 +101,7 @@ function successor(atom: Atom, options: SuccessorOptions = {}): Successor {
   return {
     atom,
     at: [],
+    promoted: null,
     instance: null,
     bindings: [],
     carried: [],
@@ -454,6 +468,7 @@ function inside(found: Successor, atom: Expression, index: number): Successor {
     ...found,
     atom: exprOf(items),
     at: [index, ...found.at],
+    promoted: found.promoted === null ? null : [index, ...found.promoted],
     bindings: found.bindings.map((binding) => ({
       ...binding,
       path: [index, ...binding.path],
@@ -1015,10 +1030,16 @@ export function visualSuccessors(
       }
       const items = current.atom.items;
       const name = headName(current.atom);
-      if (name === "superpose" && items.length === 2 && items[1] instanceof Expression) {
+      const fan = items[1];
+      if (name === "superpose" && items.length === 2 && fan instanceof Expression) {
         stack.pop();
-        returned = uniqueAtoms(items[1].items).map((branch) =>
-          successor(branch, { label: "select the active branch" }),
+        returned = uniqueAtoms(fan.items).map((branch) =>
+          successor(branch, {
+            label: "select the active branch",
+            // Which branch of the fan this is, in the whole form's own
+            // coordinates: the branches live under `superpose`'s one argument.
+            promoted: [1, fan.items.indexOf(branch)],
+          }),
         );
         continue;
       }
@@ -1028,8 +1049,10 @@ export function visualSuccessors(
           const conditionText = text(condition).toLowerCase();
           if (conditionText === "true" || conditionText === "false") {
             stack.pop();
+            const taken = conditionText === "true" ? 2 : 3;
             returned = [
-              successor(items[conditionText === "true" ? 2 : 3] as Atom, {
+              successor(items[taken] as Atom, {
+                promoted: [taken],
                 label: "select the active branch",
               }),
             ];
@@ -1172,7 +1195,7 @@ export function rewriteStates(
       // `at` is where the walk found the rewrite, prefixed by `inside` on the
       // way back up. Recording it is the difference between a drawing knowing
       // which subterm became which and having to align two trees to guess.
-      { moves, redex: found.at },
+      { moves, redex: found.at, promoted: found.promoted },
     ),
   );
 }
@@ -1298,6 +1321,8 @@ export function walk(
             // way, and leaving this one out made a step inside a subterm
             // record no redex at all.
             redex: childState.redex === null ? null : [...occurrence, ...childState.redex],
+            promoted:
+              childState.promoted === null ? null : [...occurrence, ...childState.promoted],
             // An equation instance is drawn beside the enclosing term, so it
             // travels up unchanged rather than being substituted inside it.
             match: childState.match,
@@ -1594,12 +1619,12 @@ export function combinePaths(
     // Where each advancing head was rewritten, which the walk knew and used to
     // throw away. It is what says which subterm became which without anything
     // downstream aligning two trees to work it out.
-    const redexes: (readonly [number, AtomPath])[] = [];
+    const redexes: (readonly [number, AtomPath, AtomPath | null])[] = [];
     for (const state of advanced) {
       const head = positionsOf.get(atomKey(state.atom));
       if (head === undefined) continue;
       for (const [from, to] of state.moves) moves.push([head, from, to]);
-      if (state.redex !== null) redexes.push([head, state.redex]);
+      if (state.redex !== null) redexes.push([head, state.redex, state.promoted]);
     }
     frames.push(frame(frontier, kind, label, { matches, moves, redexes }));
   }

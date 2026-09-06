@@ -684,9 +684,18 @@ def trace_frame(
             }
         )
     edges: list[dict[str, Any]] = []
+    # The colour a node is DRAWN, looked up rather than worked out again. The
+    # edge used to ask `color_for`, which reads a node's role off the atom alone
+    # and so knows nothing about the two decisions the loop above makes: a plain
+    # symbol the program writes equations for is a FUNCTION, and a node holding
+    # an answer is the answer colour. Both were therefore invisible in the
+    # lines: `fact` is drawn purple and every line leaving it was drawn the grey
+    # of a plain symbol, so the blend along the line said the wrong thing about
+    # both of its ends [reported 2026-09-06, `fact`].
+    drawn = {node["key"]: node["fill"] for node in nodes}
     for parent in graph.nodes.values():
         parent_key = keys[parent.id]
-        parent_color = color_for(parent).fill
+        parent_color = drawn.get(parent_key, color_for(parent).fill)
         for child_id in graph.children_of(parent.id):
             child = graph.nodes[child_id]
             child_key = keys[child.id]
@@ -696,7 +705,7 @@ def trace_frame(
                     "a": parent_key,
                     "b": child_key,
                     "colorA": parent_color,
-                    "colorB": color_for(child).fill,
+                    "colorB": drawn.get(child_key, color_for(child).fill),
                 }
             )
     return {

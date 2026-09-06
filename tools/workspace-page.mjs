@@ -70,7 +70,7 @@ body {
   background: var(--plane); color: var(--ink); overflow: hidden;
   font: 13px/1.5 var(--mono);
 }
-.ws { display: grid; grid-template-columns: 300px 1fr; height: 100%; }
+.ws { display: grid; grid-template-columns: var(--side, 300px) 1fr; height: 100%; }
 /*
  * Collapsed to a zero track, NOT taken out of the flow: display:none on the
  * list removes it as a grid item, and the canvas then takes the zero column
@@ -99,7 +99,19 @@ body {
 .ws-side {
   background: var(--canvas); border-right: 1px solid var(--line);
   display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  position: relative;
 }
+/*
+ * The edge of the list, dragged to resize it. Wider to hit than it is to see,
+ * which is what a panel divider is everywhere: it sits over the border it
+ * moves and shows itself only under the cursor.
+ */
+.ws-grip {
+  position: absolute; top: 0; right: -3px; width: 7px; height: 100%;
+  cursor: col-resize; z-index: 3; touch-action: none;
+}
+.ws-grip:hover, .ws-grip:active { background: var(--accent); opacity: .5; }
+.ws.ws-shelved .ws-grip { display: none; }
 .ws-head {
   display: flex; align-items: center; gap: 2px; height: 38px; flex: none;
   padding: 0 6px; border-bottom: 1px solid var(--line);
@@ -113,6 +125,12 @@ body {
  */
 .ws-card { display: grid; grid-template-columns: 34px 1fr; border-bottom: 1px solid var(--line); }
 .ws-card.ws-selected { background: var(--raised); }
+/* A row being dragged into another place, lifted off the ones it passes. */
+.ws-card.ws-lifted {
+  position: relative; z-index: 2; background: var(--raised);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .45); cursor: grabbing;
+}
+.ws-list { touch-action: pan-y; }
 .ws-card.ws-failed { animation: ws-flash 1.1s ease-out 3; }
 @keyframes ws-flash { 0%, 100% { background: none; } 40% { background: #3a1618; } }
 .ws-card.ws-selected.ws-failed { animation-name: ws-flash-open; }

@@ -2836,7 +2836,7 @@ def _mark_rewrites(
             continue
         cells = _cells(semantic)
         offset = 0 if semantic.focus is None else semantic.focus[0]
-        for head, path in semantic.redexes:
+        for head, path, promoted in semantic.redexes:
             if offset + head >= len(cells):
                 continue
             cell = cells[offset + head]
@@ -2845,9 +2845,22 @@ def _mark_rewrites(
             # that replaces it may keep its identity, which is what a rewrite in
             # place is. What it may not do is take the identity of one of the
             # form's children.
+            #
+            # Except the one the rewrite PROMOTED. `(if True X 1)` becomes the
+            # `X` that was already inside it, and that `X` keeps its identity
+            # and moves to where the form stood; only `if`, the condition and
+            # the arm not taken are consumed. Marking the promoted subtree too
+            # made the branch fade in as something new
+            # [reported 2026-09-06,
+            #  test_a_discarded_redex_splits_from_what_replaced_it].
             for node in frames[index - 1]["nodes"]:
                 at = node.get("at") or ()
-                if _cell_of(node) == cell and under(node, path) and len(at) > len(path):
+                if (
+                    _cell_of(node) == cell
+                    and under(node, path)
+                    and len(at) > len(path)
+                    and not (promoted is not None and under(node, promoted))
+                ):
                     node["consumed"] = True
             # And only the ROOT of what arrived, for the same reason.
             for node in frames[index]["nodes"]:

@@ -274,6 +274,34 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A rewrite that PROMOTES a subterm rather than computing a value now says so.
+  `(if True X 1)` becomes the `X` that was already inside it, and that `X` keeps
+  its identity and moves to where the form stood; only `if`, the condition and
+  the arm not taken are discarded. Nothing that looks at the two can tell them
+  apart -- `(* 1 1)` becomes a `1` that is spelled like an operand and is not
+  one -- so the walk records which subterm it promoted, the way it already
+  records where it rewrote.
+
+- The blend along a line ignored two of the three things that decide a node's
+  colour. The edge asked for a role and got it from the atom alone, which knows
+  nothing about a plain symbol the program writes equations for being a FUNCTION
+  or a node holding an ANSWER. `fact` was drawn purple with grey lines leaving
+  it. The line takes the colour the node is drawn now, in the graph lane and in
+  the editor's own two renderers, where an overlay a reader had set was
+  invisible in the same way.
+
+- The list can be dragged wider or narrower by its edge, and double-clicked back
+  to where it started. Its rows can be dragged up and down to put the programs
+  in another order.
+
+- The gate compared two languages against each other and nothing else, so a
+  change made identically in both passed every line of it while breaking what
+  one of them promised: `markRewrites` consuming the branch an `if` promotes was
+  green there for a whole commit and red in `tests/test_reduction.py` the entire
+  time. The gate runs the Python suite too now. It also re-copied fixtures for
+  three of its lanes by hand and not for the other fifteen, so a case fixture
+  that moved was compared against the copy the last build made.
+
 - The equation in a rule box was a SECOND copy of an equation already on screen.
   An equation is an atom of the program and is drawn in the box of the space it
   lives in; when it fired, another copy of it faded in beside the call, and a

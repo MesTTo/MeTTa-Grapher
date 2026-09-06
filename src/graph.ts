@@ -732,9 +732,18 @@ export function traceFrame(
     });
   }
   const edges: FrameEdge[] = [];
+  // The colour a node is DRAWN, looked up rather than worked out again. The
+  // edge used to ask `colorFor`, which reads a node's role off the atom alone
+  // and so knows nothing about the two decisions the loop above makes: a plain
+  // symbol the program writes equations for is a FUNCTION, and a node holding
+  // an answer is the answer colour. Both were therefore invisible in the lines:
+  // `fact` is drawn purple and every line leaving it was drawn the grey of a
+  // plain symbol, so the blend along the line said the wrong thing about both
+  // of its ends [reported 2026-09-06, `fact`].
+  const drawn = new Map(nodes.map((node) => [node.key, node.fill] as const));
   for (const parent of graph.nodes.values()) {
     const parentKey = keyOf(parent.id);
-    const parentColor = colorFor(parent).fill;
+    const parentColor = drawn.get(parentKey) ?? colorFor(parent).fill;
     for (const childId of graph.childrenOf(parent.id)) {
       const child = graph.nodes.get(childId) as GraphNode;
       const childKey = keyOf(child.id);
@@ -743,7 +752,7 @@ export function traceFrame(
         a: parentKey,
         b: childKey,
         colorA: parentColor,
-        colorB: colorFor(child).fill,
+        colorB: drawn.get(childKey) ?? colorFor(child).fill,
       });
     }
   }

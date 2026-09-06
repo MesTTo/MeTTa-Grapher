@@ -549,11 +549,18 @@ describe("what a rewrite may hand on", () => {
       if (semantic.redexes.length === 0) continue;
       const before = frames[index - 1] as Frame;
       const now = frames[index] as Frame;
-      for (const [, path] of semantic.redexes) {
+      for (const [, path, promoted] of semantic.redexes) {
+        // Not what the rewrite PROMOTED. `(if True X 1)` becomes the `X` that
+        // was already inside it, and that `X` keeps its identity and moves to
+        // where the form stood; the rule is about the parts the rewrite threw
+        // away, which is everything else.
+        const kept = (node: { at?: readonly number[] }): boolean =>
+          promoted !== null && promoted.every((step, deep) => node.at?.[deep] === step);
         const inside = new Set(
           before.nodes
             .filter((node) => (node.at?.length ?? 0) > path.length)
             .filter((node) => path.every((step, deep) => node.at?.[deep] === step))
+            .filter((node) => !kept(node))
             .map((node) => node.key),
         );
         if (inside.size === 0) continue;

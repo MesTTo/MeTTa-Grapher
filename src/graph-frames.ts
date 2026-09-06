@@ -1103,7 +1103,7 @@ function markRewrites(
     if (semantic === undefined || semantic.redexes.length === 0) continue;
     const cells = cellsOf(semantic);
     const offset = semantic.focus === null ? 0 : semantic.focus[0];
-    for (const [head, path] of semantic.redexes) {
+    for (const [head, path, promoted] of semantic.redexes) {
       const cell = cells[offset + head];
       if (cell === undefined) continue;
       // `node.at` is the node's own path inside its term, in the ATOM's
@@ -1115,11 +1115,19 @@ function markRewrites(
       // redex's own position is the form being rewritten, and the thing that
       // replaces it may keep its identity, which is what a rewrite in place is.
       // What it may not do is take the identity of one of the form's children.
+      //
+      // Except the one the rewrite PROMOTED. `(if True X 1)` becomes the `X`
+      // that was already inside it, and that `X` keeps its identity and moves
+      // to where the form stood; only `if`, the condition and the arm not taken
+      // are consumed. Marking the promoted subtree too made the branch fade in
+      // as something new [reported 2026-09-06,
+      // test_a_discarded_redex_splits_from_what_replaced_it].
       for (const node of (frames[index - 1] as WorkFrame).nodes) {
         if (
           cellOf(node) === cell &&
           under(node, path) &&
-          (node.at?.length ?? 0) > path.length
+          (node.at?.length ?? 0) > path.length &&
+          !(promoted !== null && under(node, promoted))
         ) {
           (node as { consumed?: boolean }).consumed = true;
         }
