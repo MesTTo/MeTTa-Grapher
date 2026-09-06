@@ -25,11 +25,19 @@ disk by `npm run pin-engine`, and nothing needs `METTA_PATH` any more.
   the ones in view first, so the first drawing is up at 1.5 s instead of 5.0;
   each reduction still stalls the main thread for 270 to 300 ms. The next step
   is the engine in a worker, which metta-node 0.8.0 tests booting itself.
-- [ ] Upstream, for MeTTa-Kernel: `prepareRuntime` fetches and validates the
-  runtime on every boot with no memo; and the boot hands swipl-wasm the module
-  as `wasmBinary`, which V8 cannot code-cache the way it caches
-  `instantiateStreaming` from a fetch. Both are leads to verify there, not
-  changes to make here.
+- [ ] Upstream, for MeTTa-Kernel, and reported: a space named by a bare symbol
+  poisons every later program on one engine, so 4 of 24 corpus programs added
+  to the plane draw nothing; `prepareRuntime` fetches and validates the runtime
+  on every boot with no memo; the boot hands swipl-wasm the module as
+  `wasmBinary`, which V8 cannot code-cache the way it caches
+  `instantiateStreaming` from a fetch (unverified); and installing the package
+  DIRECTORY drops `browser/` and `_runtime/` where packing it keeps them. All
+  four are in `ai-notes/ai-issues.md` with their reproductions.
+- [ ] A pull is now a deformation the picture eases out of, so only a form the
+  reader CARRIED survives in the saved nudges. That is the force-graph
+  behaviour asked for and it reverses the older "a nudge is a reader saying
+  where that thing belongs" for the pull gesture. Raise it if a reader wants a
+  pulled node to stay pulled; the mesh already has the two rates apart.
 
 ## Done and verified
 
