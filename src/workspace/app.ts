@@ -56,7 +56,7 @@ import {
   onScreen,
   pressedAmong,
 } from "./edit.js";
-import { aim, meshOf, offsetsOf, stepMesh, type Mesh } from "./mesh.js";
+import { aim, armMesh, letGo, meshOf, offsetsOf, stepMesh, type Mesh } from "./mesh.js";
 import { nudged, type Nudge } from "./nudge.js";
 import { DEFAULT_WIDTH, blockAt, drawingOf, frameAt, runOf } from "./run.js";
 import { CARD_LAW, centred, follows, leaning, wobble, type Wobble } from "./spring.js";
@@ -1226,24 +1226,30 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     // Out of stage units and into the frame's own, which is what a node's
     // position is in.
     const scale = Math.max(1e-6, view.shown.viewport.scale);
-    if (card.sheet === null) {
-      // The sheet holds the shape that is ON SCREEN, not the one the step will
-      // settle into: its springs rest at the drawn offsets and its nudges are
-      // measured from the drawn positions, so a node grabbed part way through a
-      // step does not jump the rest of the way the moment it is touched.
-      const sheet = meshOf(frame, held.key, card.nudges, held.deform, drawnPositions(view));
-      const laid = sheet.rest.get(held.key);
-      if (laid === undefined) return;
-      // Where the grabbed node was when the hand closed on it. Read before the
-      // sheet moves, because the travel is measured from the press and the
-      // nudges are about to be rewritten every frame.
-      const already = card.nudges.get(held.key);
-      held.start = { x: laid.x + (already?.dx ?? 0), y: laid.y + (already?.dy ?? 0) };
+    if (held.start === null) {
+      // A sheet outlives the gesture that made it: one that is still easing
+      // back is ARMED again rather than rebuilt, which is what makes a second
+      // press reheat the drawing instead of restarting it from wherever the
+      // first press had got to.
+      let sheet = card.sheet;
+      let at = sheet === null ? null : armMesh(sheet, held.key, held.deform);
+      if (at === null) {
+        // The sheet holds the shape that is ON SCREEN, not the one the step
+        // will settle into: it rests at the drawn positions and its nudges are
+        // measured from them, so a node grabbed part way through a step does
+        // not jump the rest of the way the moment it is touched.
+        sheet = meshOf(frame, card.nudges, drawnPositions(view));
+        at = armMesh(sheet, held.key, held.deform);
+      }
+      if (sheet === null || at === null) return;
       card.sheet = sheet;
+      // Where the grabbed node was when the hand closed on it. The travel is
+      // measured from the press, and the nudges are rewritten every frame.
+      held.start = at;
     }
-    const start = held.start;
-    if (start === null) return;
-    aim(card.sheet, start.x + (to.x - from.x) / scale, start.y + (to.y - from.y) / scale);
+    const sheet = card.sheet;
+    if (sheet === null) return;
+    aim(sheet, held.start.x + (to.x - from.x) / scale, held.start.y + (to.y - from.y) / scale);
     wake();
   }
 
@@ -1761,8 +1767,12 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         const view = viewOf(holding.id, holding.rect);
         if (view !== null) openEditor(holding.id, view, holding.node);
       }
-      // The sheet is left in place either way. It keeps stepping until it has
-      // settled around where the node was put, and the loop drops it then.
+      // The sheet is left in place either way, cooling. It keeps stepping
+      // until the picture is back where it belongs -- or, for a form that was
+      // carried, until it has settled where the reader put it -- and the loop
+      // drops it then.
+      const card = cards.get(holding.id);
+      if (card !== undefined && card.sheet !== null) letGo(card.sheet);
       holding = null;
       wake();
       return;
@@ -1875,7 +1885,9 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         if (stirring || (holding !== null && holding.id === one.id)) {
           busy = true;
         } else {
-          // Settled, and nobody is holding it: the positions stay, the springs go.
+          // Back where it belongs, and nobody is holding it. `offsetsOf` has
+          // just cleared the nudges of every node that is exactly home, so the
+          // drawing is the run's own again and the mesh has nothing left to do.
           card.sheet = null;
         }
       }

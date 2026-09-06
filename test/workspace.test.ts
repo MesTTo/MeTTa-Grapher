@@ -25,7 +25,15 @@ import {
 import { gridOf, niceStep } from "../src/workspace/grid.js";
 import { pieces } from "../src/workspace/syntax.js";
 import { drawnAt, formAt, nodeAt, onScreen, pressedAmong, type Drawn } from "../src/workspace/edit.js";
-import { component, aim, meshOf, offsetsOf, stepMesh } from "../src/workspace/mesh.js";
+import {
+  aim,
+  armMesh,
+  letGo,
+  meshOf,
+  offsetsOf,
+  stepMesh,
+  type Mesh,
+} from "../src/workspace/mesh.js";
 import type { Frame } from "../src/frames.js";
 import type { Nudge } from "../src/workspace/nudge.js";
 import { GAP, apart, organised, rowWidth, type Boxed } from "../src/workspace/pack.js";
@@ -248,12 +256,8 @@ function joined(
   } as unknown as Frame;
 }
 
-/** Step until nothing is moving, and answer how long that took. */
-function settle(mesh: ReturnType<typeof meshOf>, limitMs = 30_000): number {
-  let spent = 0;
-  while (spent < limitMs && stepMesh(mesh, 16)) spent += 16;
-  return spent;
-}
+/** One frame, at the rate the drag integrates at. */
+const TICK = 1000 / 60;
 
 /**
  * How wide a row of programs is.
@@ -386,10 +390,92 @@ describe("picking a node up", () => {
     ],
   );
 
-  test("what comes with a node is what it is joined to, and nothing else", () => {
-    assert.deepEqual([...component(tree, "root")].sort(), ["leaf", "left", "right", "root"]);
-    assert.deepEqual([...component(tree, "leaf")].sort(), ["leaf", "left", "right", "root"]);
-    assert.deepEqual([...component(tree, "apart")], ["apart"]);
+  /** Every node's offset from where the drawing puts it, right now. */
+  const offsets = (mesh: Mesh): Map<string, Nudge> => {
+    const moved = new Map<string, Nudge>();
+    offsetsOf(mesh, moved);
+    return moved;
+  };
+  const away = (mesh: Mesh, key: string): Nudge => offsets(mesh).get(key) ?? { dx: 0, dy: 0 };
+
+  /**
+   * One whole gesture, sampled: press `key`, travel to `to` over `overMs`, hold
+   * still for `holdMs`, let go, and step until it stops.
+   *
+   * The clock is the caller's, not the browser's, which is the same thing
+   * `App.step` hands the loop.
+   */
+  function gesture(options: {
+    to: readonly [number, number];
+    key?: string;
+    overMs?: number;
+    holdMs?: number;
+    deform?: boolean;
+    mesh?: Mesh;
+  }): { mesh: Mesh; trace: { released: boolean; at: Map<string, Nudge> }[]; settleMs: number } {
+    const { to, key = "root", overMs = 500, holdMs = 0, deform = true } = options;
+    const mesh = options.mesh ?? meshOf(tree, new Map());
+    const start = armMesh(mesh, key, deform);
+    assert.ok(start !== null, `${key} is not in this drawing`);
+    const trace: { released: boolean; at: Map<string, Nudge> }[] = [];
+    let spent = 0;
+    let released = false;
+    let stirring = 0;
+    while (spent < overMs + holdMs + 8000) {
+      spent += TICK;
+      if (spent < overMs) aim(mesh, start.x + to[0] * (spent / overMs), start.y + to[1] * (spent / overMs));
+      else if (spent <= overMs + holdMs) aim(mesh, start.x + to[0], start.y + to[1]);
+      else if (!released) {
+        released = true;
+        letGo(mesh);
+      }
+      if (stepMesh(mesh, TICK)) stirring = spent;
+      trace.push({ released, at: offsets(mesh) });
+    }
+    return { mesh, trace, settleMs: stirring - (overMs + holdMs) };
+  }
+
+  /** Where a node was when the hand let go, and how it came back. */
+  function afterwards(
+    trace: { released: boolean; at: Map<string, Nudge> }[],
+    key: string,
+  ): { held: Nudge; coasted: number; wentPast: number; ended: Nudge } {
+    const held = trace.filter((one) => !one.released).pop()?.at.get(key) ?? { dx: 0, dy: 0 };
+    const size = Math.hypot(held.dx, held.dy) || 1;
+    let coasted = 0;
+    let wentPast = 0;
+    for (const one of trace) {
+      if (!one.released) continue;
+      const now = one.at.get(key) ?? { dx: 0, dy: 0 };
+      // How much further from home it got, along the way it was going.
+      const along = ((now.dx - held.dx) * held.dx + (now.dy - held.dy) * held.dy) / size;
+      if (along > coasted) coasted = along;
+      // And how far it ever ended up on the OTHER side of home.
+      const back = -(now.dx * held.dx + now.dy * held.dy) / size;
+      if (back > wentPast) wentPast = back;
+    }
+    return { held, coasted, wentPast, ended: trace[trace.length - 1]?.at.get(key) ?? { dx: 0, dy: 0 } };
+  }
+
+  /**
+   * The run's own picture is where the model rests.
+   *
+   * Every force is written to be exactly zero on the drawing it was built from
+   * -- a link rests at the length the layout drew it and the crowding at the
+   * room the layout left -- so a hand resting on a node without moving it
+   * disturbs nothing, however hot the simulation is. A repulsion that pushed
+   * every node apart, which is what a force LAYOUT does, would have the picture
+   * drifting off the moment it was touched.
+   */
+  test("a hand that does not move the node does not move the picture", () => {
+    const mesh = meshOf(tree, new Map());
+    assert.ok(armMesh(mesh, "root") !== null);
+    for (let step = 0; step < 120; step += 1) {
+      assert.equal(stepMesh(mesh, TICK), true, "a hand is still on it");
+    }
+    assert.equal(offsets(mesh).size, 0, "the picture moved under a hand that was still");
+    letGo(mesh);
+    assert.equal(stepMesh(mesh, TICK), false, "it should be settled the moment the hand goes");
   });
 
   /**
@@ -397,91 +483,245 @@ describe("picking a node up", () => {
    *
    * Every node is held to where it belongs as well as to its neighbours, so
    * there is no rigid placement the springs are equally happy with: the node
-   * goes where the hand is, its neighbours come most of the way, and the far
-   * side of the form barely stirs. Without that term the only thing resisting
-   * is the edges, the springs are satisfied by ANY translation of the whole
-   * component, and dragging one node carries the entire picture off with it
-   * [reported 2026-09-06: "i am trying to move a person, but then it moves the
-   * whole picture"].
+   * goes where the hand is, its neighbours come part of the way, and what is
+   * not joined to it does not move at all [reported 2026-09-06: "i am trying to
+   * move a person, but then it moves the whole picture"].
    */
   test("dragging a node pulls what it is joined to, less the further away", () => {
-    const mesh = meshOf(tree, "root", new Map());
-    aim(mesh, 200, 0);
-    settle(mesh);
-    const moved = new Map<string, Nudge>();
-    offsetsOf(mesh, moved);
-    const at = (key: string): number => (moved.get(key) as Nudge).dx;
+    const { trace } = gesture({ to: [200, 0], holdMs: 400 });
+    const at = trace.filter((one) => !one.released).pop()?.at as Map<string, Nudge>;
+    const dx = (key: string): number => (at.get(key) ?? { dx: 0, dy: 0 }).dx;
 
-    assert.ok(Math.abs(at("root") - 200) < 0.5, `the hand is at ${at("root")}`);
-    // One hop, then two: each comes less far than the one before it.
-    assert.ok(at("right") < at("root"), "a neighbour trails the node");
-    assert.ok(at("leaf") < at("right"), "and what is past it trails further");
-    assert.ok(at("leaf") > 1, "but it is pulled, rather than left standing");
-    assert.equal(moved.has("apart"), false, "a node joined to nothing came along");
+    assert.ok(Math.abs(dx("root") - 200) < 1e-9, `the hand is at ${dx("root")}`);
+    assert.ok(dx("left") > 100 && dx("left") < dx("root"), `a neighbour trails at ${dx("left")}`);
+    assert.ok(dx("right") > 20 && dx("right") < dx("left"), `and one on a busier link less: ${dx("right")}`);
+    assert.ok(dx("leaf") > 5 && dx("leaf") < dx("right"), `and what is past it less again: ${dx("leaf")}`);
+    assert.equal(at.has("apart"), false, "a node joined to nothing came along");
   });
 
   /**
-   * Picking the FORM up carries the whole of it, shape and all.
+   * A neighbour SWINGS around the node rather than sliding beside it.
    *
-   * A spring restores the offset VECTOR between its ends, so with nothing
-   * holding the nodes to where they belong a connected component has one shape
-   * and one free motion, sliding. Pinning the grabbed node takes that away, and
-   * the only place the rest can settle is the same shape moved by the same
-   * amount.
+   * This is the whole difference from the sheet of offset springs this
+   * replaced, where every node's displacement was the same multiple of the
+   * hand's: dragging left moved everything left, in exactly the same
+   * proportion on both axes, and the picture could stretch but never turn. A
+   * link that holds its LENGTH lets what hangs off it rotate, which is what a
+   * force graph looks like when a node is pulled out of it.
+   */
+  test("what hangs off a node turns with it rather than sliding sideways", () => {
+    const { trace } = gesture({ to: [200, 0], key: "leaf", holdMs: 400 });
+    const at = trace.filter((one) => !one.released).pop()?.at as Map<string, Nudge>;
+    const right = at.get("right") as Nudge;
+    const root = at.get("root") as Nudge;
+    // The hand went along x and nowhere else, so every unit of y is a turn.
+    assert.ok(right.dy > 10, `the node it hangs from did not turn: dy ${right.dy}`);
+    assert.ok(root.dy > 10, `nor did the one past that: dy ${root.dy}`);
+    assert.ok(right.dx > 0 && root.dx > 0, "and they came along the drag as well");
+  });
+
+  /**
+   * Letting go while it is still moving carries on; letting go of something
+   * that had stopped does not.
+   *
+   * The hand leaves the picture with the speed it built up, which is what makes
+   * a release read as a release rather than a switch being thrown.
+   */
+  test("letting go carries what was moving on, and then stops", () => {
+    const flick = afterwards(gesture({ to: [200, 0] }).trace, "right");
+    assert.ok(flick.coasted > 2, `it stopped dead: ${flick.coasted} further`);
+    assert.ok(flick.coasted < 20, `it was thrown rather than carried: ${flick.coasted}`);
+
+    const parked = afterwards(gesture({ to: [200, 0], holdMs: 400 }).trace, "right");
+    assert.ok(parked.coasted < 0.01, `a hand that had stopped still threw it: ${parked.coasted}`);
+  });
+
+  /**
+   * And it comes back to the picture the run drew, exactly.
+   *
+   * Exactly, rather than nearly: a nudge that stopped a fifth of a unit short
+   * would be kept for every node for good, and `drawingOf` cannot hand back the
+   * drawing it already built for a frame that carries one.
+   */
+  test("the picture comes back to the run's own drawing when the hand goes", () => {
+    const { mesh, trace, settleMs } = gesture({ to: [200, 0] });
+    assert.ok(settleMs > 200, `it snapped back rather than easing back: ${settleMs}ms`);
+    assert.ok(settleMs < 2000, `it was still going ${settleMs}ms after the hand went`);
+    assert.equal(offsets(mesh).size, 0, "nudges were left on a picture nobody is holding");
+    for (const key of ["root", "left", "right", "leaf"]) {
+      const { held, ended, wentPast } = afterwards(trace, key);
+      assert.equal(ended.dx, 0, `${key} ended at ${ended.dx}`);
+      assert.equal(ended.dy, 0, `${key} ended at ${ended.dy}`);
+      // It eases home rather than bouncing about it: measured, three of the
+      // four do not pass home at all and the deepest one passes it by 3.6% of
+      // how far it had been taken.
+      const bound = 0.05 * Math.hypot(held.dx, held.dy);
+      assert.ok(wentPast <= bound, `${key} swung ${wentPast} past where it belongs`);
+    }
+  });
+
+  /**
+   * Picking the FORM up carries the whole of it, shape and all, and leaves it
+   * where it was put.
+   *
+   * A press on a node is a reader pulling something about; a press anywhere
+   * else over a form is a reader MOVING it [reported 2026-09-06, "i didnt say
+   * to drag the whole window, i meant to drag the actual graphs"]. So the
+   * carried form's homes travel with the hand, and letting go settles it there
+   * rather than easing it back.
    */
   test("dragging a form carries all of it, keeping its shape", () => {
-    const mesh = meshOf(tree, "root", new Map(), false);
-    aim(mesh, 200, -150);
-    const spent = settle(mesh);
-    assert.ok(spent < 30_000, "the sheet never stopped moving");
-    const moved = new Map<string, Nudge>();
-    offsetsOf(mesh, moved);
+    const { mesh } = gesture({ to: [200, -150], deform: false, holdMs: 200 });
+    const moved = offsets(mesh);
     for (const key of ["root", "left", "right", "leaf"]) {
       const one = moved.get(key);
       assert.ok(one !== undefined, `${key} did not come`);
-      assert.ok(Math.abs(one.dx - 200) < 0.5, `${key} settled at dx ${one.dx}`);
-      assert.ok(Math.abs(one.dy + 150) < 0.5, `${key} settled at dy ${one.dy}`);
+      // To a rounding error, not to the bit: what the hand travels is added to
+      // each node's own place, so the sum is rounded against a different
+      // number for each of them. Measured in the page over a 231-unit carry of
+      // fourteen nodes, the widest disagreement was 3.4e-13 units.
+      assert.ok(Math.abs(one.dx - 200) < 1e-9, `${key} settled at dx ${one.dx}`);
+      assert.ok(Math.abs(one.dy + 150) < 1e-9, `${key} settled at dy ${one.dy}`);
     }
     assert.equal(moved.has("apart"), false, "a node joined to nothing came along");
   });
 
-  test("a second drag carries on from where the first left off", () => {
-    const first = new Map<string, Nudge>([["root", { dx: 30, dy: 10 }]]);
-    const mesh = meshOf(tree, "root", first);
-    // Aiming at where it already is asks for no motion at all.
-    aim(mesh, 30, 10);
-    settle(mesh);
-    const moved = new Map<string, Nudge>();
-    offsetsOf(mesh, moved);
-    const root = moved.get("root") as Nudge;
-    assert.ok(Math.abs(root.dx - 30) < 1e-9 && Math.abs(root.dy - 10) < 1e-9);
+  test("a form carried twice ends where both carries put it", () => {
+    const first = gesture({ to: [200, -150], deform: false, holdMs: 200 });
+    const { mesh } = gesture({ to: [50, 30], deform: false, holdMs: 200, mesh: first.mesh });
+    const moved = offsets(mesh);
+    for (const key of ["root", "left", "right", "leaf"]) {
+      const one = moved.get(key) as Nudge;
+      assert.ok(Math.abs(one.dx - 250) < 1e-9, `${key} is at ${one.dx}`);
+      assert.ok(Math.abs(one.dy + 120) < 1e-9, `${key} is at ${one.dy}`);
+    }
   });
 
-  test("it always comes to rest, wherever it is thrown", () => {
+  /**
+   * A press on a drawing that is still easing back picks it up where it is.
+   *
+   * The mesh outlives the gesture, so a second press arms the same one: it
+   * takes the node from wherever the return had got to and heats the drawing
+   * back up, rather than starting a new one from the layout and jumping the
+   * picture there.
+   */
+  test("a second press takes the picture from where it had got back to", () => {
+    const mesh = meshOf(tree, new Map());
+    const start = armMesh(mesh, "root") as { x: number; y: number };
+    aim(mesh, start.x + 200, start.y);
+    stepMesh(mesh, TICK * 6);
+    letGo(mesh);
+    stepMesh(mesh, TICK * 6);
+    const midway = away(mesh, "root").dx;
+    assert.ok(midway > 1 && midway < 200, `it was not part way home: ${midway}`);
+    const again = armMesh(mesh, "root") as { x: number; y: number };
+    assert.ok(Math.abs(again.x - midway) < 1e-9, `the second press moved the node to ${again.x}`);
+    assert.equal(away(mesh, "root").dx, midway, "arming it again moved the picture");
+  });
+
+  test("a node the frame does not draw picks nothing up", () => {
+    const mesh = meshOf(tree, new Map());
+    assert.equal(armMesh(mesh, "absent"), null);
+    assert.equal(stepMesh(mesh, TICK), false, "nothing is holding it, so nothing is moving");
+    const empty = meshOf(joined([], []), new Map());
+    assert.equal(empty.masses.length, 0);
+    assert.equal(stepMesh(empty, TICK), false);
+  });
+
+  /**
+   * The picture a run drew is a fixed point, whatever the picture is.
+   *
+   * Not only for the tree above: for any layout at all, with the simulation at
+   * full heat. This is what lets a drawing be compared byte for byte -- the
+   * forces cancel on the drawing they were built from, so nothing to do with
+   * dragging can move a picture nobody has dragged.
+   */
+  test("no drawing moves until a hand moves it", () => {
+    fc.assert(
+      fc.property(
+        fc.array(
+          fc.record({
+            x: fc.double({ min: -900, max: 900, noNaN: true }),
+            y: fc.double({ min: -900, max: 900, noNaN: true }),
+          }),
+          { minLength: 2, maxLength: 14 },
+        ),
+        fc.array(fc.tuple(fc.nat(13), fc.nat(13)), { maxLength: 20 }),
+        (places, joins) => {
+          const frame = joined(
+            places.map((one, at) => [`n${at}`, one.x, one.y] as const),
+            joins
+              .filter(([a, b]) => a < places.length && b < places.length && a !== b)
+              .map(([a, b]) => [`n${a}`, `n${b}`] as const),
+          );
+          const mesh = meshOf(frame, new Map());
+          assert.ok(armMesh(mesh, "n0") !== null);
+          for (let step = 0; step < 40; step += 1) stepMesh(mesh, TICK);
+          letGo(mesh);
+          assert.equal(stepMesh(mesh, TICK), false, "an untouched picture was still moving");
+          const moved = new Map<string, Nudge>();
+          offsetsOf(mesh, moved);
+          assert.equal(moved.size, 0, "an untouched picture moved");
+        },
+      ),
+      { numRuns: 120, seed: 0x5eed },
+    );
+  });
+
+  /** However far it is thrown, it comes to rest, and it comes back home. */
+  test("it always comes to rest where it belongs, wherever it is thrown", () => {
     fc.assert(
       fc.property(
         fc.double({ min: -4000, max: 4000, noNaN: true }),
         fc.double({ min: -4000, max: 4000, noNaN: true }),
         (x, y) => {
-          const mesh = meshOf(tree, "leaf", new Map());
+          const mesh = meshOf(tree, new Map());
+          armMesh(mesh, "leaf");
           aim(mesh, x, y);
-          const spent = settle(mesh, 60_000);
+          letGo(mesh);
+          let spent = 0;
+          while (spent < 60_000 && stepMesh(mesh, TICK)) spent += TICK;
           assert.ok(spent < 60_000, `${x},${y} was still going after a minute`);
           const moved = new Map<string, Nudge>();
           offsetsOf(mesh, moved);
-          for (const [, one] of moved) {
-            assert.ok(Number.isFinite(one.dx) && Number.isFinite(one.dy), "a node went to nowhere");
-          }
+          assert.equal(moved.size, 0, `${x},${y} left the picture out of place`);
         },
       ),
       { numRuns: 60, seed: 0x5eed },
     );
   });
 
-  test("a node the frame does not draw picks nothing up", () => {
-    const mesh = meshOf(tree, "absent", new Map());
-    assert.equal(mesh.masses.length, 0);
-    assert.equal(stepMesh(mesh, 16), false);
+  /**
+   * A frame of any length gives the same motion as the frames it is made of.
+   *
+   * The step is a fixed sixtieth of a second with the remainder carried, so
+   * what a drag does depends on how much time has passed and not on how it
+   * arrived. That is what makes the same sequence of `App.step` calls give the
+   * same drag on a slow frame, a fast one, and a test's clock.
+   */
+  test("a long frame and the short ones that add up to it do the same thing", () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.double({ min: 0, max: 40, noNaN: true }), { minLength: 1, maxLength: 6 }),
+        (frames) => {
+          const whole = frames.reduce((sum, one) => sum + one, 0);
+          const one = meshOf(tree, new Map());
+          const many = meshOf(tree, new Map());
+          const start = armMesh(one, "root") as { x: number; y: number };
+          armMesh(many, "root");
+          aim(one, start.x + 200, start.y + 60);
+          aim(many, start.x + 200, start.y + 60);
+          stepMesh(one, whole);
+          for (const some of frames) stepMesh(many, some);
+          for (const mass of one.masses) {
+            const twin = many.masses[one.masses.indexOf(mass)] as { x: number; y: number };
+            assert.equal(mass.x, twin.x, `${mass.key} is at ${mass.x} one way and ${twin.x} the other`);
+            assert.equal(mass.y, twin.y, `${mass.key} is at ${mass.y} one way and ${twin.y} the other`);
+          }
+        },
+      ),
+      { numRuns: 120, seed: 0x5eed },
+    );
   });
 });
 

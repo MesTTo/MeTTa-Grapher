@@ -18,13 +18,6 @@ disk by `npm run pin-engine`, and nothing needs `METTA_PATH` any more.
 
 ## Workspace
 
-- [ ] Dragging does not feel like a force graph. Reported 2026-09-06: "the
-  graphs are still not fluent and smooth like 3d graphs ... like the graph
-  when I drag it ... it should be like a force graph." The drag is a Compiz
-  wobbly-window spring sheet over the grabbed component; the reference is
-  d3-force as force-graph and 3d-force-graph run it: velocity decay, link
-  springs, repulsion, alpha reheated on press and cooled on release. Being
-  measured and designed first (ai-tmp/ai-drag-feel.md), then built.
 - [ ] More examples on the plane. A dozen are there; the reader has asked for
   more.
 - [ ] A cold load: the boot is a second, twelve reductions are three and a
@@ -40,6 +33,10 @@ disk by `npm run pin-engine`, and nothing needs `METTA_PATH` any more.
 
 ## Done and verified
 
+- [x] Dragging is a force graph's drag: d3-force's mechanics over the run's own
+      layout, so a link keeps its length and lets what hangs off it turn, the
+      release carries what was moving, and the picture eases back to the run's
+      drawing exactly. Reported 2026-09-06, "it should be like a force graph".
 - [x] The plane opens with every drawing where `organise` put it. The animation
       loop used to stop on its first turn, because a spring handed no elapsed
       time answered that it was not moving.

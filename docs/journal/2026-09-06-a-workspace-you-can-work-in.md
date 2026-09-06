@@ -634,3 +634,160 @@ forward, so a stale timestamp cannot run the clock backwards into the springs.
 
 Measured after, on a fresh boot of the same page: 29 turns instead of 1, and
 every one of the twelve cards drawn at exactly the position `organise` gave it.
+
+## 2026-09-07, the drag, as a force graph does it
+
+Goal: "the graphs are still not fluent and smooth like 3d graphs ... like the
+graph when I drag it ... it should be like a force graph" [reported
+2026-09-06]. The reference is force-graph and 3d-force-graph, which run
+d3-force.
+Constraint: the base drawing is the run's own picture and is compared byte for
+byte against the Python, so the layout's node positions are not up for
+negotiation. A drag is a set of NUDGES over it.
+
+Measured before, so there was something to argue with. The gesture is driven by
+`App.step(16.7)` with one pointer move per turn -- this browser hands
+`requestAnimationFrame` out about once a second whatever the page is doing, an
+idle page giving 3 frames in 2000 ms, so a real-time trace measures the
+compositor -- pulling the `if` of "a recursive call" 260 by 140 screen pixels
+over 900 ms at a zoom of 0.878 and letting go at speed
+[probe=ai-tmp/ai-drag-probe.js]:
+
+    node        share of the drag, x / y      coasted   ended up
+    if          0.9836 / 0.9836                0.00 px   290.5 px from home
+    x           0.5940 / 0.5941                0.82 px   175.4 px from home
+    fact        0.3970 / 0.3970                1.42 px   117.2 px from home
+    1           0.2294 / 0.2294                5.03 px    67.8 px from home
+
+Three things are in that table. Every node's share of the drag is the SAME on
+both axes, to four decimals, for every node: the picture can stretch along the
+hand's direction and can do nothing else, because a spring that restores the
+offset VECTOR between two nodes gives a response that is linear and cannot
+turn. Nothing carries: the near neighbours travel under a pixel after the hand
+goes, out of a 260-pixel drag. And nothing comes back: the sheet settles in 100
+to 301 ms wherever it was left, keeping a nudge on all fourteen nodes for good,
+so the drawing is never the run's own again. `slide` held its fast path
+throughout -- 0 built, 0 painted over 198 turns, 0.141 ms a turn -- so what the
+reader was seeing was the model, not the drawing cost.
+
+Tried: adopting d3-force as a dependency. Rejected. What is wanted is not a
+force LAYOUT -- the run drew the layout -- but a force-directed DEFORMATION
+around one, so the half of the library that searches for a layout is unused and
+the half that is wanted is arithmetic: the tick loop, the link force, the
+positioning force, the collision resolution. Against that: four packages
+(d3-force, d3-quadtree, d3-dispatch, d3-timer) inside a workspace bundle whose
+guard exists to keep it auditable; a simulation that starts a `d3-timer` on
+construction and has to be `stop()`ped because the workspace has its own loop
+and a deterministic `App.step`; a Barnes-Hut quadtree for components of at most
+21 nodes; and `jiggle`'s random source inside a picture that is compared byte
+for byte. Decided: port the mechanics, with the upstream file and commit named
+beside each one.
+[source: d3-force v3.0.0 `src/simulation.js`, `src/link.js`, `src/collide.js`,
+`src/x.js`, upstream commit 44492c7db3859da5120768af50f6d4bfee4e6939;
+3d-force-graph v1.79.0 `src/3d-force-graph.js` for the press-and-release
+protocol, upstream commit 39d782e8701b823faedde6a7a82128fd1b3cb601]
+
+Decided: the LAYOUT is the equilibrium. A link rests at the length the layout
+drew it, the crowding rests at the room the layout left, and every node is held
+to where the drawing puts it, so every force is exactly zero on the run's own
+picture. That is what makes it safe to run a simulation over a drawing that is
+compared byte for byte: nothing can move a picture nobody has dragged, and a
+property test over random layouts asserts exactly that.
+
+Decided against d3's own crowding radius. Seven of the twelve opening programs
+draw some pair of nodes closer than their own half-widths -- `setting` and
+`evaluation` overlap by 81 units in "a program that sets its own bounds",
+`x` and `fact` by 57 in "a longer recursion" -- so a force that pushed nodes
+apart to their drawn size would shove those drawings apart before anyone
+touched them [measured: ai-tmp/ai-drag-frames.json]. A pair keeps the room the
+layout gave it, capped at 28 units, which is zero at rest by construction.
+
+Decided: the home force is not scaled by alpha, which is the one departure from
+d3. Alpha is an annealing schedule for a layout being searched for; this is the
+statement that the picture belongs where the run drew it, and that does not
+cool. Measured with it scaled the way d3 scales every force: twelve seconds
+after the same pull, fourteen nudges are still standing and the picture is 0.40
+units short of home, so the drawing never becomes the run's own again and
+`drawingOf` can never hand back the one it already built. Unscaled: zero nudges
+and an exact return [probe=ai-tmp/ai-drag-tune.mjs].
+
+Decided: alpha is held at 1 while a hand is on the drawing, where d3-drag holds
+a simulation at 0.3. d3's 0.3 keeps a layout that is still being searched for
+from racing away under the hand; there is no layout to search for here, and
+alpha decaying from 1 toward 0.3 during a drag would change the SHAPE under the
+hand as the drag went on -- the one-hop share drifts by 0.19 to 0.31 over a
+900 ms drag when alpha is allowed to move. Holding it constant makes the same
+drag give the same shape however long it has been held.
+
+The one number left to choose was how firmly a node is held to where it
+belongs, which sets both how far the pull reaches and how fast the picture
+comes back. Swept over the real frame [probe=ai-tmp/ai-drag-tune.mjs]:
+
+    HOME    one hop   two hops   within a unit of home   fastest step back
+    0.04    0.51      0.23       1400 ms                 33.5 units
+    0.06    0.46      0.20        867 ms                 42.7 units
+    0.089   0.40      0.17        500 ms                 55.0 units
+    0.12    0.35      0.13        367 ms                 66.6 units
+
+Nothing overshoots home at any of them. Decided: 0.06, for the gentler snap
+back and the wider reach; the return is a rubber band, so how hard it snaps is
+set by how far the reader pulled and not by how fast they were moving.
+
+Decided: carrying a form keeps a stiffer constant of its own, 0.4. Carrying is
+a placement and pulling is a deformation: the lag is the whole effect of a pull
+and a defect in a carry, and at 0.06 the far side of a carried form trailed the
+hand by an eighth of the travel -- 41 units of a 329-unit carry, where the model
+this replaces trailed by about two. At 0.4 it trails by 1.2% and settles 250 ms
+after the hand goes, and every node of the form ends at exactly the same offset.
+
+Decided: the crowding acts within one form and not across forms, and the
+simulation covers the whole DRAWING. The two are separate: one mesh per drawing
+is what lets a second press arm the one that is still easing back, rather than
+building a new one from a picture that is halfway home; keeping the crowding
+inside a form is what keeps the reader's rule that a form they are not touching
+does not move [reported 2026-09-06, "i am trying to move a person, but then it
+moves the whole picture"]. Revisit the second if a reader asks for forms to get
+out of each other's way; the force is zero at rest either way, so widening it
+would not disturb a settled drawing.
+
+Measured after, the same gesture, the same zoom, back to back on one page with
+no reload between them -- which is itself the point, because each run started
+from the run's own picture:
+
+    node        share of the drag, x / y      coasted   ended up
+    if          1.0002 / 1.0002                0.00 px   exactly home
+    x           0.4595 / 0.4070                2.74 px   exactly home
+    fact        0.2025 / 0.2090                2.30 px   exactly home
+    1           0.0013 / -0.0015               0.64 px   exactly home
+
+The two axes now differ -- 0.4595 against 0.4070 is a node swinging around the
+one it hangs from rather than sliding beside it -- and pushing the same node
+INTO the form rather than out of it makes the point harder: `fact` takes 0.2096
+of the hand's x and 0.011 of its y, and `1` takes +0.0132 of the x and -0.0693
+of the y, in the opposite direction to the drag. Letting go while the hand is
+still moving carries the neighbours 2.3 to 2.7 pixels further; letting go after
+holding the node still for 400 ms carries them 0.00, 0.00 and 0.04. The picture
+is within half a pixel of home 919 ms after the hand goes and then exactly
+there: every one of the sixteen drawn nodes sits at its layout position to the
+last bit, and the nudge map is empty, so the next drawing is the run's own.
+
+`slide` still holds its fast path -- 0 built, 0 painted over 198 turns -- and a
+turn of the loop with twelve programs on the plane costs 0.39 to 0.46 ms
+against 0.141 before, which is the price of the links, the crowding and the
+home force over a whole drawing rather than one component.
+
+Carrying measured in the same page, pressing 60 units from the nearest node so
+the press is over the form rather than on one of its nodes, and moving 231 by
+116 units: all fourteen nodes of the equation end at the same offset to within
+3.4e-13 units -- the shape is kept to a rounding error, not to the bit, because
+what the hand travels is added to each node's own place and the sum is rounded
+against a different number for each -- the form stays where it was put, the
+`(fact 3)` beside it does not move at all, and it settles fifteen turns after
+the hand goes, trailing the hand by 9.6 units at the middle of the drag.
+
+Open: the drag is driven through `App.step` in the page and through the pure
+functions in `npm test`, but there is no test of `App.step` itself in the
+suite, because the workspace needs a document to start and the hit test needs a
+LAYOUT -- jsdom answers every `getBoundingClientRect` with zeros, and a press
+would land nowhere. What covers that path is the browser gate and the measured
+runs above.

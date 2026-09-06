@@ -7,6 +7,26 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Dragging a node is a force graph's drag. d3-force's mechanics are ported into
+  `src/workspace/mesh.ts` -- its integrator, its link force, its crowding force
+  and its alpha -- with the LAYOUT as the equilibrium instead of something to
+  search for: a link rests at the length the run drew it, the crowding rests at
+  the room the run left, and every node is held to where the drawing puts it.
+  So a link keeps its LENGTH and lets what hangs off it turn, where the sheet of
+  offset springs this replaces could stretch the picture along the hand's
+  direction and nothing else: over the same drag, one hop used to take 0.5940
+  of the hand's x and 0.5941 of its y, and now takes 0.4595 and 0.4070. Letting
+  go while the hand is moving carries the neighbours on 2.3 to 2.7 pixels;
+  letting go of a node that had been held still carries them 0.04. The picture
+  eases back to the run's own drawing and arrives EXACTLY -- every node at its
+  layout position, no nudges left -- where before it stayed wherever it was let
+  go of, 290 pixels out, keeping a nudge on every node for good. Pressing a
+  node while the picture is still easing back arms the same mesh and reheats it
+  rather than starting over. A press anywhere else over a form still CARRIES
+  that form, keeping its shape and staying where it is put; it holds a stiffer
+  constant of its own, because a carry is a placement and the lag that makes a
+  pull feel like a pull is a defect in one.
+
 - The engine is metta-node 0.8.0, a RELEASE rather than whichever commit a
   checkout beside this one happened to be on. `npm run pin-engine` puts that
   release on disk -- a worktree of a checkout that already has the tag, or a
