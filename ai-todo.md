@@ -24,26 +24,15 @@ METTA_PATH=/home/user/Dev/PyPeTTa1/PeTTa bash tools/differential.sh`.
 
 ## Graph lane
 
-- [ ] The colour blend along an edge does not show for purple. Reported as not
-  generalised or parametrised: seen on `fact`.
-- [ ] The node editor is a floating bar. It should be typed in place, on the
-  node, and the node should change shape and colour as it is typed -- a `+` typed
-  into a number becoming a pill rather than a diamond.
-- [ ] The editor opens in the wrong place: `openEditor` positions with client
-  coordinates inside a canvas that starts after the sidebar, so it lands about
-  a sidebar's width to the right.
 
 ## Workspace
 
-- [ ] Drag the sidebar's edge to resize it.
-- [ ] Drag a sidebar row vertically to reorder the programs.
 - [ ] Syntax colouring, ported from `dev/mettalsp`'s TypeScript colourer onto
   metta-node.
-- [ ] Atom dragging is choppy. It should be real physics, the way d3-force runs
-  a simulation, rather than what it does now.
-- [ ] Pausing an animation should still allow moving things.
-- [ ] Open the workspace with several programs loaded, so they can be tried
-  without adding each by hand.
+- [ ] Atom dragging was reported as choppy. Measured: twelve programs playing
+  cost 3.87 ms a turn, about 258 fps of headroom, so the plane is not the
+  bottleneck. The report was a running program refusing to be pointed at, which
+  is fixed. Re-measure on the reader's own machine before doing more.
 
 ## Done and verified
 
@@ -56,6 +45,11 @@ METTA_PATH=/home/user/Dev/PyPeTTa1/PeTTa bash tools/differential.sh`.
 - [x] Blocks are painted by nesting depth, so a removed container no longer
       covers the body that replaced it.
 - [x] Dragging a node deforms its form; dragging a form carries it.
+- [x] The line's colour blend takes the colour the node is drawn, so a function
+      and an answer are not invisible in it.
+- [x] The sidebar can be dragged wider, and its rows dragged into another order.
+- [x] A promoted subterm keeps its identity where a computed value does not, and
+      the gate runs both languages' own suites.
 - [x] The run records which subterm each step rewrote, and 297 to 304 merges
       upward instead of reusing the left side as the right.
 - [x] The record the two languages are compared over carries those redexes, so

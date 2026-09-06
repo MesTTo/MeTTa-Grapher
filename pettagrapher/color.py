@@ -159,7 +159,7 @@ JOIN = frozenset(("collapse",))
 ASYNC = frozenset(("spawn", "after", "await", "cancel", "settled?", "channel", "send", "recv", "pool", "submit"))
 BOOLEANS = frozenset(("True", "False"))
 #: What the engine's own READER calls a literal, as (compiled pattern, role),
-#: filled once per runtime by `learn_tokens` and empty until something asks.
+#: filled by `learn_tokens` and starting at the engine's own `READER_CLASSES`.
 #: pettagrapher kept its own number pattern and it was wrong in both
 #: directions: it read `1.0e-9` and `1.0e-12` as symbols where the engine reads
 #: numbers, and `42.` as a number where the engine reads a symbol, over 13 of
@@ -184,12 +184,32 @@ _TOKEN_ROLES: dict[str, NodeRole] = {"number": "number", "string": "string"}
 _ENGINE_ROLES: dict[str, NodeRole] = {}
 
 
-def learn_tokens(classes: Sequence[tuple[str, str]]) -> None:
-    """Take the engine's own reader classes for what a literal looks like.
+#: The engine's own reader classes, as it writes them. Held so a host that
+#: cannot ask still knows a literal when it sees one: the classes come through
+#: `analysis.pl`, which needs a path to mount, and a browser has none, where
+#: answering `symbol` to every literal is not a fallback but a blank. These ARE
+#: the engine's answer, copied, and `test/analysis.test.ts` asks whether they
+#: still are.
+#: [source: the engine's own reader, asked through
+#:  `pettagrapher_reader_tokens`; measured 2026-09-06 against the PeTTa
+#:  checkout at METTA_PATH]
+READER_CLASSES: tuple[tuple[str, str], ...] = (
+    ('(?s)^".*"$', "string"),
+    ("[+-]?[0-9]+", "number"),
+    ("[+-]?[0-9]+([.][0-9]+)?[eE][+-]?[0-9]+", "number"),
+    ("[+-]?[0-9]+[.][0-9]+", "number"),
+)
 
-    A class is a FULL-TOKEN pattern, so it is matched whole. One the host's
-    regular expressions cannot compile is dropped rather than guessed at: the
-    token then reads as the symbol it would have read as anyway.
+
+def _compiled_classes(
+    classes: Sequence[tuple[str, str]],
+) -> list[tuple[re.Pattern[str], NodeRole]]:
+    """Those classes, as patterns this host can match with.
+
+    ``re`` reads an inline flag where it stands, so the string class compiles
+    here as written. JavaScript takes ``(?s)`` only as a flag on the whole
+    expression, so the TypeScript translates it; the two answered differently
+    about a quoted string until it did [measured 2026-09-06].
     """
     compiled: list[tuple[re.Pattern[str], NodeRole]] = []
     for pattern, constructor in classes:
@@ -200,7 +220,26 @@ def learn_tokens(classes: Sequence[tuple[str, str]]) -> None:
             compiled.append((re.compile(pattern), role))
         except re.error:
             continue
-    _ENGINE_TOKENS[:] = compiled
+    return compiled
+
+
+def learn_tokens(classes: Sequence[tuple[str, str]]) -> None:
+    """Take the engine's own reader classes for what a literal looks like.
+
+    A class is a FULL-TOKEN pattern, so it is matched whole. One the host's
+    regular expressions cannot compile is dropped rather than guessed at: the
+    token then reads as the symbol it would have read as anyway.
+
+    Nothing usable means the engine was not asked rather than that it answered
+    nothing -- it always has a class for a number and one for a string -- so the
+    SHIPPED classes come back, rather than whatever was taught last, and this
+    says the same thing whenever it is called.
+    """
+    compiled = _compiled_classes(classes)
+    _ENGINE_TOKENS[:] = compiled or _compiled_classes(READER_CLASSES)
+
+
+_ENGINE_TOKENS[:] = _compiled_classes(READER_CLASSES)
 
 
 def learn_heads(heads: dict[str, str]) -> None:

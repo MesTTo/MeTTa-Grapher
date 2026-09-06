@@ -20,6 +20,7 @@ import {
   sites,
 } from "../src/analysis.js";
 import { canonicalText } from "../src/canonical.js";
+import { learnTokens, readerClasses, roleOf } from "../src/color.js";
 import { open, text } from "../src/engine.js";
 
 interface Fixtures {
@@ -117,6 +118,42 @@ describe("asking the engine what one rewrite does", () => {
     // Kept nowhere here: a program may teach the reader a new class with
     // `register-token!` and the drawing has to follow.
     assert.deepEqual(readerTokens(engine), EXPECTED.tokens);
+  });
+
+  /**
+   * And the copy of them the palette ships.
+   *
+   * A browser cannot ask -- the classes come through `analysis.pl`, which needs
+   * a path to mount -- so `color.ts` starts from a copy of the engine's answer
+   * rather than from nothing. A copy goes stale silently, so this is where it
+   * is checked: the palette's classes are what the engine says, or this fails
+   * and names the difference.
+   */
+  test("the classes the palette ships are the ones the engine gives", () => {
+    assert.deepEqual(
+      [...readerClasses()].map(([pattern, constructor]) => [pattern, constructor]),
+      readerTokens(engine),
+    );
+  });
+
+  /**
+   * And that the host can actually MATCH with them.
+   *
+   * The engine writes Prolog regular expressions and its string class opens
+   * with `(?s)`, which JavaScript takes only as a flag on the whole expression.
+   * Compiling it whole threw and the class was dropped without a word, so a
+   * quoted string answered `symbol` here while the Python answered `string`
+   * [measured 2026-09-06].
+   */
+  test("every class the engine gives is one this host can match with", () => {
+    learnTokens(readerTokens(engine));
+    assert.equal(roleOf('"hi"'), "string");
+    assert.equal(roleOf('"a\nb"'), "string", "the class exists to match a newline");
+    assert.equal(roleOf("42"), "number");
+    assert.equal(roleOf("1.0e-9"), "number");
+    // And what the engine's reader does NOT take as a number.
+    assert.equal(roleOf("42."), "symbol");
+    assert.equal(roleOf("0x10"), "symbol");
   });
 
   test("the engine's head surface, and what this host does not bridge to", () => {

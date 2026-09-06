@@ -163,11 +163,29 @@ body {
   font-size: 12px; color: var(--muted);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.ws-source {
-  width: 100%; min-height: 66px; resize: vertical;
-  background: var(--inset); color: #cbd3de; border: 1px solid var(--line);
-  border-radius: 4px; padding: 6px 8px; font: 12.5px/1.55 var(--mono);
+/*
+ * A coloured code field: the colour is a PRE behind, and the field itself
+ * is transparent with a visible caret. The two carry IDENTICAL metrics -- font,
+ * size, line height, padding, border, wrapping -- or the text behind drifts
+ * out of the text in front a character at a time.
+ */
+.ws-code { position: relative; display: grid; }
+.ws-ink, .ws-source {
+  grid-area: 1 / 1; width: 100%; min-height: 66px;
+  margin: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px;
+  font: 12.5px/1.55 var(--mono);
+  white-space: pre-wrap; overflow-wrap: break-word; word-break: normal;
+  overflow: auto;
 }
+.ws-ink {
+  background: var(--inset); color: #cbd3de; pointer-events: none;
+  border-color: transparent;
+}
+.ws-source {
+  background: none; color: transparent; caret-color: var(--ink);
+  resize: vertical;
+}
+.ws-source::selection { background: #2f4a72; color: transparent; }
 .ws-source:focus { outline: 0; border-color: var(--accent); }
 
 .ws-transport { display: grid; gap: 5px; }

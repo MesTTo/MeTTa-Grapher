@@ -2,7 +2,7 @@
 // prints from the Python. Nothing here touches the engine.
 import { sampleShape, pointsAttr } from "../src/shapes.js";
 import {
-  ROLE_STYLES, lerpColor, heatColor, roleOf,
+  ROLE_STYLES, lerpColor, heatColor, learnTokens, roleOf,
   regionStyleRecords, roleStyleRecords,
 } from "../src/color.js";
 import { shorten, textUnits } from "../src/layout.js";
@@ -12,6 +12,18 @@ import { numbering, pair, type Tree } from "../src/align.js";
 // two dumps can be compared line for line.
 const key = (value: number): string =>
   Number.isInteger(value) ? value.toFixed(1) : String(value);
+
+// The engine's own reader classes, as it writes them. Held here so the lane
+// compares a TAUGHT palette: untaught, both sides answer `symbol` for every
+// literal and agree about nothing. `test/analysis.test.ts` asks the engine
+// whether these are still what it says.
+const READER_CLASSES: [string, string][] = [
+  ["(?s)^\".*\"$", "string"],
+  ["[+-]?[0-9]+", "number"],
+  ["[+-]?[0-9]+([.][0-9]+)?[eE][+-]?[0-9]+", "number"],
+  ["[+-]?[0-9]+[.][0-9]+", "number"],
+];
+learnTokens(READER_CLASSES);
 
 const out: Record<string, unknown> = {};
 // The palette itself, which nothing else compares.
@@ -59,7 +71,11 @@ for (const text of ["abc", "π", "𝔘", "a𝔘b"]) units[text] = textUnits(text
 
 const roles: Record<string, string> = {};
 for (const name of ["$x", "&self", "@here", "True", "False", "+", "if", "hyperpose",
-  "collapse", "spawn", "42", "foo", "=", "let*", "settled?"]) roles[name] = roleOf(name);
+  "collapse", "spawn", "42", "foo", "=", "let*", "settled?",
+  // Literals, which say whether the engine's classes reached this host at all:
+  // the string class opens with an inline flag one of the two hosts took where
+  // it stood and the other threw away.
+  '"hi"', '""', '"a b"', "-3", "1.5", "1.0e-9", "42.", "0x10"]) roles[name] = roleOf(name);
 
 const tree = (
   marks: Record<string, [string, string]>,

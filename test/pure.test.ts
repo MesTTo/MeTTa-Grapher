@@ -148,6 +148,11 @@ describe("the drawing the Python decided", () => {
     for (const name of [
       "$x", "&self", "@here", "True", "False", "+", "if", "hyperpose",
       "collapse", "spawn", "42", "foo", "=", "let*", "settled?",
+      // Literals, which say whether the engine's classes reached this host at
+      // all: the string class opens with an inline flag one of the two hosts
+      // took where it stood and the other threw away, so a quoted string was a
+      // symbol here and a string there [reported 2026-09-06].
+      '"hi"', '""', '"a b"', "-3", "1.5", "1.0e-9", "42.", "0x10",
     ]) {
       drawn[name] = roleOf(name);
     }

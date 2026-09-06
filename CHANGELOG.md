@@ -7,6 +7,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- A program's source is coloured as it is typed, with the palette its drawing
+  uses: a name is the same colour in the text as in the picture of it, because
+  both ask the engine what it is. The tokeniser is MeTTaLSP's, whose categories
+  mirror that project's TextMate grammar; the colours are not. The field is a
+  transparent `<textarea>` over a coloured `<pre>`, which is how a code field is
+  coloured without bringing a whole editor.
+
 - The workspace opens with a shelf of twelve programs rather than one, each
   showing a different thing the drawing does -- a rule firing, a recursion, a
   run cut short, a fan and its collapse, a space written and then read, a call
@@ -273,6 +280,25 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   swipl-wasm directly.
 
 ### Fixed
+
+- A quoted string was a `string` in one language and a `symbol` in the other.
+  The engine's reader writes its classes as Prolog regular expressions and its
+  string class opens with `(?s)`, an inline flag JavaScript takes only as a flag
+  on the whole expression: compiling it threw, and `learnTokens` caught that and
+  dropped the class without a word. Python's `re` reads the flag where it
+  stands. The flag is translated now, and one with no equivalent here is still
+  refused rather than guessed at. The gate compared `roleOf` over fifteen names
+  with nothing taught, so both sides answered `symbol` to every literal and
+  agreed about nothing; both sides teach themselves the engine's classes first
+  now, and answer for a string, a float, an exponent and two things that look
+  like numbers and are not.
+
+- A literal was a grey symbol in a browser. `roleOf` reads the engine's reader
+  classes and a browser cannot ask for them -- they come through `analysis.pl`,
+  which needs a path to mount -- which `host.browser.ts` said was covered by
+  "the drawing's own fallback" that did not exist. The palette ships a copy of
+  the engine's four classes, and a test asks the engine whether they are still
+  what it says.
 
 - A rewrite that PROMOTES a subterm rather than computing a value now says so.
   `(if True X 1)` becomes the `X` that was already inside it, and that `X` keeps

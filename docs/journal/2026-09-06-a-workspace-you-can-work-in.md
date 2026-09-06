@@ -195,3 +195,49 @@ Measured on `!(fact 3)`: step 6 `promoted=[2]`, departing `if True 1`; step 27
 `promoted=[2,2,2,3]`, departing `if False × 0 fact − 0 1`; step 28
 `promoted=null`, departing `× 1 1`. Both requirements hold at once, decided by
 the run.
+
+## 2026-09-06, colouring the source, and what that turned up
+
+Reported: "i need syntax colouring, look at dev/mettalsp, i have a typescript
+syntax colouring that is powered by mettascript, but you port that into
+metta-node".
+
+The portable piece of that project is
+`docs-site/.vitepress/theme/metta-highlight.ts`, forty lines, same author,
+Apache-2.0: one regular expression whose alternatives are tried in the order
+that makes a `;` inside a string not a comment. Its `mh-*` classes are its own
+palette; ours is the engine's, so the tokeniser is ported and the colours are
+not. A bare word asks `roleOf`, which reads the engine's head surface, so `if`
+is the yellow it is drawn in and `+` is the red, and a name is the same colour
+in the text as in the picture of it.
+
+The field is a `<textarea>` over a `<pre>`: the colour is behind, the field is
+transparent with a visible caret, and the two carry identical metrics. That is
+the overlay `react-simple-code-editor` and `highlight-within-textarea` use;
+CodeJar's contenteditable is the other way and brings a contenteditable's caret
+bugs. Measured in the page: the two layers agree to 0 pixels in x, y and width.
+
+### What the colouring turned up
+
+`0` came out the grey of a plain symbol. `roleOf` reads the engine's reader
+classes and a browser has none: `analysis.pl` needs a path to mount and there is
+none there. `host.browser.ts` already said "a literal is classified by the
+drawing's own fallback" -- and there was no fallback. The classes are four short
+patterns the engine hands over; `color.ts` ships a copy of them and
+`analysis.test.ts` asks the engine whether they are still what it says.
+
+Asking the engine for them turned up a second thing. Its string class is
+`(?s)^".*"$`, and `(?s)` is an inline flag JavaScript takes only as a flag on
+the whole expression: `new RegExp('^(?:(?s)^".*"$)$')` throws, and `learnTokens`
+caught it and dropped the class without a word. Python's `re` reads the flag
+where it stands. So `roleOf('"hi"')` answered `symbol` in one language and
+`string` in the other, in NODE as well as in a browser, for as long as the
+classes have been read.
+
+The gate did not catch that either. Its palette lane compares `roleOf` over
+fifteen names with nothing taught, so both sides answer `symbol` to every
+literal and agree about nothing; there is no string in the list. Both sides of
+that lane now teach themselves the engine's four classes first and answer for
+`"hi"`, `""`, `"a b"`, `-3`, `1.5`, `1.0e-9`, `42.` and `0x10`. The flag is
+translated rather than dropped, and a flag with no equivalent here is still
+refused rather than guessed at.

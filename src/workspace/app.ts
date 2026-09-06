@@ -50,6 +50,7 @@ import { aim, meshOf, offsetsOf, stepMesh, type Mesh } from "./mesh.js";
 import type { Nudge } from "./nudge.js";
 import { DEFAULT_WIDTH, blockAt, drawingOf, frameAt, runOf } from "./run.js";
 import { CARD_LAW, centred, follows, leaning, wobble, type Wobble } from "./spring.js";
+import { pieces } from "./syntax.js";
 import { charge, clearCosts, costs, type Costs } from "./cost.js";
 
 /** The two greys MeTTaLingo's structural editor rules its plane with. */
@@ -685,14 +686,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       element("div", { class: "ws-line" }, [name, lock]),
     ]);
     if (open) {
-      const source = element("textarea", { class: "ws-source", spellcheck: "false" });
-      source.value = one.source;
-      source.addEventListener("change", () => {
-        one.source = source.value;
-        one.stale = true;
-        void ensureRun(id);
-      });
-      body.append(source, transport(id));
+      body.append(sourceField(id, one), transport(id));
     } else {
       // What the program IS, in one line, which is all an unread row owes the
       // reader: its first line of source, or where it has got to if it is going.
@@ -703,6 +697,65 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       );
     }
     entry.append(gutter, body);
+  }
+
+  /** What a comment is drawn in. The palette has no role for one: it is not part
+   * of the program, and a colour that competed with the program would say it
+   * was. */
+  const COMMENT = "#6e7681";
+  /** And the brackets, which hold a form together without being in it. */
+  const BRACKET = "#59636e";
+
+  /**
+   * A program's source, coloured the way its drawing is.
+   *
+   * A `<textarea>` cannot hold colour, so the coloured text is a `<pre>` behind
+   * it and the field itself is transparent with a visible caret. Both are laid
+   * out with the same font and padding, so the two agree character for
+   * character; the mirror follows the field's scroll. That is how a code field
+   * is coloured without a whole editor
+   * [source: the overlay `react-simple-code-editor` and `highlight-within-textarea`
+   *   both use; CodeJar's contenteditable is the other way and brings the
+   *   caret bugs a contenteditable brings].
+   *
+   * The colours are `ROLE_STYLES`, so a name is the same colour in the text as
+   * in the drawing, and `roleOf` reads the engine's own head surface: `if` is
+   * the yellow it is drawn in because the engine says it is a control form.
+   */
+  function sourceField(id: string, one: Program): HTMLElement {
+    const mirror = element("pre", { class: "ws-ink", "aria-hidden": "true" });
+    const field = element("textarea", { class: "ws-source", spellcheck: "false" });
+    field.value = one.source;
+    const paint = (): void => {
+      mirror.replaceChildren(
+        ...pieces(field.value).map((piece) => {
+          const part = element("span", {}, [piece.text]);
+          part.style.color =
+            piece.ink === "comment"
+              ? COMMENT
+              : piece.ink === "bracket"
+                ? BRACKET
+                : ROLE_STYLES[piece.ink].fill;
+          return part;
+        }),
+        // A trailing newline is not a line to the browser unless something
+        // follows it, and the mirror would then be one line shorter than the
+        // field it is standing behind.
+        document.createTextNode("\n"),
+      );
+    };
+    paint();
+    field.addEventListener("input", paint);
+    field.addEventListener("scroll", () => {
+      mirror.scrollTop = field.scrollTop;
+      mirror.scrollLeft = field.scrollLeft;
+    });
+    field.addEventListener("change", () => {
+      one.source = field.value;
+      one.stale = true;
+      void ensureRun(id);
+    });
+    return element("div", { class: "ws-code" }, [mirror, field]);
   }
 
   /** The first line of a program that says something, for the closed rows. */

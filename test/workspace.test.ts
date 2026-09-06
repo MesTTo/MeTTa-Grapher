@@ -23,6 +23,7 @@ import {
   type Run,
 } from "../src/workspace/model.js";
 import { gridOf, niceStep } from "../src/workspace/grid.js";
+import { pieces } from "../src/workspace/syntax.js";
 import { drawnAt, formAt, nodeAt, onScreen, type Drawn } from "../src/workspace/edit.js";
 import { component, aim, meshOf, offsetsOf, stepMesh } from "../src/workspace/mesh.js";
 import type { Frame } from "../src/frames.js";
@@ -575,5 +576,64 @@ describe("putting the editor on the node", () => {
     assert.equal(formAt(view, far.x, far.y), null, "a press miles away claimed a form");
     const near = onScreen(view, { x: 140, y: 110 }) as NonNullable<ReturnType<typeof onScreen>>;
     assert.equal(formAt(view, near.x, near.y)?.key, "a");
+  });
+});
+
+/**
+ * Colouring a program's source.
+ *
+ * The pieces are painted one after another over the field the reader types in,
+ * so anything the splitter drops or reorders is text that vanishes from the
+ * page while it is still in the program.
+ */
+describe("splitting source into what it is made of", () => {
+  const said = (source: string): string => pieces(source).map((one) => one.text).join("");
+
+  test("the pieces put the source back together, whatever it says", () => {
+    fc.assert(
+      fc.property(fc.string({ maxLength: 200 }), (source) => {
+        assert.equal(said(source), source);
+        assert.ok(
+          pieces(source).every((one) => one.text.length > 0),
+          "an empty piece",
+        );
+      }),
+      { numRuns: 500, seed: 0x5eed },
+    );
+  });
+
+  test("a name is what the drawing calls it", () => {
+    const inks = new Map(
+      pieces("(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))").map(
+        (one) => [one.text, one.ink] as const,
+      ),
+    );
+    assert.equal(inks.get("$n"), "variable");
+    assert.equal(inks.get("if"), "control");
+    assert.equal(inks.get(">"), "operator");
+    assert.equal(inks.get("("), "bracket");
+    assert.equal(inks.get("fact"), "symbol");
+  });
+
+  test("a comment runs to the end of its line, and swallows what looks like code", () => {
+    const found = pieces("(+ 1 2) ; (* 3 4) \"still a comment\"\n(- 5 6)");
+    const comment = found.find((one) => one.ink === "comment");
+    assert.equal(comment?.text, '; (* 3 4) "still a comment"');
+    assert.ok(found.some((one) => one.text === "-"), "the line after it is code again");
+  });
+
+  test("a semicolon inside a string is not a comment", () => {
+    const found = pieces('(f "a ; b") ');
+    assert.ok(
+      found.some((one) => one.ink === "string" && one.text === '"a ; b"'),
+      `got ${JSON.stringify(found.map((one) => one.text))}`,
+    );
+    assert.equal(found.filter((one) => one.ink === "comment").length, 0);
+  });
+
+  test("a string that is never closed is still a string, so typing one is not a rewrite", () => {
+    const found = pieces('(f "half');
+    assert.equal(found.at(-1)?.ink, "string");
+    assert.equal(found.at(-1)?.text, '"half');
   });
 });
