@@ -17,10 +17,8 @@ METTA_PATH=/home/user/Dev/PyPeTTa1/PeTTa bash tools/differential.sh`.
 
 ## Workspace
 
-- [ ] Atom dragging was reported as choppy. Measured: twelve programs playing
-  cost 3.87 ms a turn, about 258 fps of headroom, so the plane is not the
-  bottleneck. The report was a running program refusing to be pointed at, which
-  is fixed. Re-measure on the reader's own machine before doing more.
+- [ ] More examples on the plane. A dozen are there; the reader has asked for
+  more.
 
 ## Done and verified
 
@@ -36,6 +34,9 @@ METTA_PATH=/home/user/Dev/PyPeTTa1/PeTTa bash tools/differential.sh`.
 - [x] A bound value propagates down the equation from the top, each hop leaving
       where the last one landed, in the order the engine says the holes are
       written.
+- [x] An off-screen program keeps its clock and stops redrawing; a press goes to
+      the drawing it is nearest; a drag moves what is drawn instead of redrawing
+      it.
 - [x] A container is kept on the step that changed the slot, so it no longer
       blinks on over a step that touched nothing.
 - [x] A block rewritten in place keeps its identity, so it changes its text and

@@ -232,6 +232,16 @@ export function formAt(
   clientY: number,
   reach = 90,
 ): TraceNode | null {
+  return nearestForm(drawn, clientX, clientY, reach)?.node ?? null;
+}
+
+/** That node, and how far away it is, for a caller choosing between drawings. */
+export function nearestForm(
+  drawn: Drawn,
+  clientX: number,
+  clientY: number,
+  reach = 90,
+): { node: TraceNode; away: number } | null {
   const at = atFrame(drawn, clientX, clientY);
   if (at === null) return null;
   let best: TraceNode | null = null;
@@ -243,7 +253,7 @@ export function formAt(
       best = node;
     }
   }
-  return best;
+  return best === null ? null : { node: best, away: nearest };
 }
 
 /** A program's tops, split into what it defines and what it asks. */

@@ -360,3 +360,39 @@ only the first hop does; the rest leave the hole the hop before them filled,
 which is drawn as the variable it still is -- the instance is unbound until the
 bind step -- with the value that just landed sitting on it. The tests say that
 now.
+
+## 2026-09-06, drawing what can be seen
+
+Reported: "it gets really laggy real fast if I have several graphs playing... if
+it is out of view, stop animating, but keep the time running so that when you go
+back it starts from that frame".
+
+The earlier measurement of 3.87 ms a turn for twelve programs was of the
+workspace's own work and excluded the browser's layout and paint, which is what
+a reader feels. Culling is the answer either way: the cursor advances in the
+loop whatever happens, and only the drawing is skipped.
+
+Tried: asking the canvas for its size in the visibility test -> 11.02 ms a turn,
+worse than doing nothing. Reading a rectangle forces a layout, and asking per
+program per frame is twelve of them a frame. Decided: the size is remembered and
+the resize observer, which already exists, updates it.
+
+Measured after: twelve programs all in view, 2.26 ms a turn -- faster than the
+3.87 the loop cost before any of this. Zoomed in so most are off screen, 0.24 ms
+a turn and 86 drawings built where 3880 were built before, with every cursor
+still advancing.
+
+Also reported: "when dragging it keeps thinking I'm dragging the [other graph]".
+A drawing paints outside its own box -- the SVG is `overflow: visible`, which is
+what lets a form spill past the card holding it -- so a program's faint edge lay
+over its neighbour and took the press. A press now goes to the drawing whose
+nearest node is nearest, which is the same question `formAt` answers inside one
+drawing.
+
+And the drag itself rebuilt the whole SVG on every step of the spring sheet: a
+string handed to `innerHTML`, re-parsed to move a dozen nodes. It moves what is
+already drawn now, which is what a force graph does -- it keeps its objects and
+writes their new positions. Matched by ORDER, because nothing in the markup
+carries a key and adding one would change a drawing compared byte for byte
+against the Python; a count that does not line up falls back to drawing the
+frame properly.

@@ -37,6 +37,7 @@ import {
 } from "./model.js";
 import { GAP, apart, organised, rowWidth, type Boxed } from "./pack.js";
 import { CANVAS_BG, ROLE_STYLES, atomRole, type NodeRole } from "../color.js";
+import type { DrawnFrame } from "../frames.js";
 import { SHAPE_POINTS } from "../frames.js";
 import { functionNames } from "../graph-frames.js";
 import { parseProgramTops } from "../serialize.js";
@@ -45,9 +46,18 @@ import { CHAR_W, MIN_W, NODE_H, PAD_X, textUnits } from "../layout.js";
 import { pointsAttr, sampleShape } from "../shapes.js";
 import type { TraceNode } from "../graph.js";
 import { fileName, gifOf, pictureOf, save, videoOf } from "./export.js";
-import { drawnAt, edited, formAt, inDrawing, nodeAt, onScreen, type Drawn } from "./edit.js";
+import {
+  drawnAt,
+  edited,
+  formAt,
+  inDrawing,
+  nearestForm,
+  nodeAt,
+  onScreen,
+  type Drawn,
+} from "./edit.js";
 import { aim, meshOf, offsetsOf, stepMesh, type Mesh } from "./mesh.js";
-import type { Nudge } from "./nudge.js";
+import { nudged, type Nudge } from "./nudge.js";
 import { DEFAULT_WIDTH, blockAt, drawingOf, frameAt, runOf } from "./run.js";
 import { CARD_LAW, centred, follows, leaning, wobble, type Wobble } from "./spring.js";
 import { pieces } from "./syntax.js";
@@ -422,7 +432,16 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
    * event as making the window wider, and it arrives after the grid track has
    * settled rather than before.
    */
+  /**
+   * How big the canvas is, remembered.
+   *
+   * Reading it is a forced layout, and the loop asks every frame to decide what
+   * is on screen: sixty a second for a size that changes when the window does.
+   * The observer below is already told when that happens.
+   */
+  let room = canvas.getBoundingClientRect();
   new ResizeObserver(() => {
+    room = canvas.getBoundingClientRect();
     if (!touched) fit();
     else paintWorld();
   }).observe(canvas);
@@ -604,6 +623,95 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     charge(spent.painted, () => draw(card.node, markup));
     card.drawn = wanted;
     card.shown = one.cursor;
+  }
+
+  /**
+   * Move what is already drawn, instead of drawing it again.
+   *
+   * A sheet of springs settles sixty times a second, and a drawing is a string
+   * handed to `innerHTML`: rebuilding it every tick re-parses the whole picture
+   * to move a dozen nodes, and that is what made dragging choppy. A force graph
+   * does not do that either -- it keeps its objects and writes their new
+   * positions -- so this writes the transforms and the line ends and leaves
+   * everything else where it is.
+   *
+   * Matched by ORDER rather than by a name: `graphFrameSvg` emits the edges
+   * first, eight segments for each one it draws, and then one group per node,
+   * both in the frame's own order. Nothing in the markup carries a key, and
+   * adding one would change a drawing that is compared byte for byte against
+   * the Python. A count that does not line up is answered with `false`, and the
+   * caller draws the frame properly.
+   */
+  function slide(card: Card, frame: DrawnFrame): boolean {
+    const svg = card.node.firstElementChild;
+    if (svg === null) return false;
+    const groups = svg.querySelectorAll<SVGGElement>("g.mg-node");
+    if (groups.length !== frame.nodes.length) return false;
+    const drawnEdges = frame.edges.filter((edge) => edge.colorA !== "");
+    const lines = svg.querySelectorAll<SVGLineElement>("line");
+    if (lines.length !== drawnEdges.length * 8) return false;
+
+    // The SAME function that moves them when the frame is drawn, so what is
+    // slid and what would be painted cannot differ.
+    const moved = nudged(frame, card.nudges);
+    moved.nodes.forEach((node, at) => {
+      (groups[at] as SVGGElement).setAttribute(
+        "transform",
+        `translate(${node.x} ${node.y})`,
+      );
+    });
+    moved.edges
+      .filter((edge) => edge.colorA !== "")
+      .forEach((edge, index) => {
+        for (let piece = 0; piece < 8; piece += 1) {
+          const line = lines[index * 8 + piece] as SVGLineElement;
+          const start = piece / 8;
+          const end = (piece + 1) / 8;
+          line.setAttribute("x1", String(edge.x1 + (edge.x2 - edge.x1) * start));
+          line.setAttribute("y1", String(edge.y1 + (edge.y2 - edge.y1) * start));
+          line.setAttribute("x2", String(edge.x1 + (edge.x2 - edge.x1) * end));
+          line.setAttribute("y2", String(edge.y1 + (edge.y2 - edge.y1) * end));
+        }
+      });
+    return true;
+  }
+
+  /**
+   * How far outside the canvas a program is still drawn, in screen pixels.
+   *
+   * A margin, so a program that is about to be scrolled into view is already
+   * drawn when it arrives rather than appearing a frame late.
+   */
+  const NEARBY = 200;
+
+  /**
+   * Whether a program is where the reader can see it.
+   *
+   * A plane holding a dozen playing programs spends most of its frame budget
+   * drawing ones that are off screen, and a drawing is a whole SVG parsed into
+   * the page. The clock keeps running either way -- the cursor advances in the
+   * loop above, so a program comes back showing the frame it would have reached
+   * -- and only the drawing is skipped, which is what viewport culling is
+   * everywhere it is done [reported 2026-09-06, "if it is out of view, stop
+   * animating, but keep the time running"].
+   *
+   * The canvas's size is REMEMBERED rather than measured: reading it is a
+   * forced layout, and asking for it per program per frame cost more than the
+   * drawings it saved -- twelve programs went from 3.87 ms a turn to 11.02.
+   * The resize observer is already told when it changes.
+   */
+  function onScreenNow(card: Card, room: DOMRect): boolean {
+    if (room.width <= 0 || room.height <= 0) return true;
+    const box = boxOf(card.program);
+    const scale = workspace.scale;
+    const left = workspace.pan.x + (card.lag.x.value - box.width / 2) * scale;
+    const top = workspace.pan.y + (card.lag.y.value - box.height / 2) * scale;
+    return (
+      left < room.width + NEARBY &&
+      left + box.width * scale > -NEARBY &&
+      top < room.height + NEARBY &&
+      top + box.height * scale > -NEARBY
+    );
   }
 
   function place(card: Card, seconds: number): boolean {
@@ -1434,6 +1542,45 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   /** What sits ON the plane rather than being part of it. */
   const CHROME = ".ws-tools, .ws-unshelve, .ws-notices, .ws-node-editor";
 
+  /**
+   * Which program a press is on.
+   *
+   * Not the topmost element under the pointer. A drawing paints OUTSIDE its own
+   * box -- the SVG is `overflow: visible`, which is what lets a form spill past
+   * the card holding it -- so a program's faint edge lies over its neighbour
+   * and took the press: a reader aiming at one graph picked up another
+   * [reported 2026-09-06]. Every drawing the point falls in or near is asked
+   * how far its nearest node is, and the nearest wins, which is the same
+   * question `formAt` answers inside one drawing.
+   */
+  function pressedOn(clientX: number, clientY: number): HTMLElement | null {
+    let best: HTMLElement | null = null;
+    let nearest = Infinity;
+    for (const holder of world.querySelectorAll<HTMLElement>(".ws-graph")) {
+      const rect = holder.getBoundingClientRect();
+      if (
+        clientX < rect.left - NEARBY ||
+        clientX > rect.right + NEARBY ||
+        clientY < rect.top - NEARBY ||
+        clientY > rect.bottom + NEARBY
+      ) {
+        continue;
+      }
+      const id = holder.dataset["id"];
+      if (id === undefined || !cards.has(id)) continue;
+      const view = viewOf(id, rect);
+      // A program with no run to point at is still a program: it is claimed
+      // only when nothing that HAS one is nearer.
+      const found = view === null ? null : nearestForm(view, clientX, clientY, Infinity);
+      const away = found?.away ?? Infinity;
+      if (away < nearest || (best === null && away === Infinity)) {
+        nearest = away;
+        best = holder;
+      }
+    }
+    return best;
+  }
+
   canvas.addEventListener("pointerdown", (event) => {
     const target = event.target as HTMLElement;
     // Pressing a control is not a press on the plane. Without this, every tool
@@ -1441,7 +1588,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     // pixel slides the canvas -- and marks the plane as moved by hand, after
     // which it stops re-framing itself when the window changes size.
     if (target.closest(CHROME) !== null) return;
-    const holder = target.closest<HTMLElement>(".ws-graph");
+    const holder = pressedOn(event.clientX, event.clientY);
     if (holder !== null) {
       const id = holder.dataset["id"] as string;
       select(id);
@@ -1620,7 +1767,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
           }
           held = holdMs(one, one.cursor);
         }
-        paintProgram(one.id);
+        // The clock ran; the drawing only happens where it can be seen.
+        if (onScreenNow(card, room)) paintProgram(one.id);
         paintWhere(one.id);
         // Semantic focus: the canvas follows the one program that asked for it,
         // so a run that grows past the edge stays in view. Only one can, which
@@ -1635,7 +1783,11 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         const stirring = stepMesh(card.sheet, elapsed);
         offsetsOf(card.sheet, card.nudges);
         card.moved += 1;
-        paintProgram(one.id);
+        // Moved rather than redrawn. The frame is the same one either way --
+        // a hand on a node stops the film -- so only the positions changed.
+        const shown = one.run === null ? null : frameAt(one.run, one.cursor, law);
+        if (shown === null || !slide(card, shown)) paintProgram(one.id);
+        else card.drawn = `${one.view}:${one.cursor}:${card.moved}`;
         if (stirring || (holding !== null && holding.id === one.id)) {
           busy = true;
         } else {

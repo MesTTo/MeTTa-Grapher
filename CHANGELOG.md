@@ -297,6 +297,19 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   from the hole before it, so an arrow comes out of the place the value has just
   landed and carries it further down.
 
+- A program that is off screen no longer redraws. Its clock keeps running, so it
+  comes back showing the frame it would have reached; twelve programs playing
+  went from 3.87 ms a turn to 2.26 with all of them in view, and to 0.24 with
+  most of them out of it -- 86 drawings built where 3880 were built before.
+
+- A press went to whichever drawing was on top rather than the one it was
+  nearest. A drawing paints outside its own box, so a program's faint edge lay
+  over its neighbour and took the press.
+
+- Dragging a node rebuilt the whole drawing on every step of the spring sheet, a
+  string re-parsed into the page to move a dozen nodes. It moves what is already
+  drawn now.
+
 - A container blinked on over a step that touched nothing. A slot keeps a
   container so a value arriving where a term stood is drawn inside the outline
   that said where the term was, and the rule was "on the turn AFTER the slot
