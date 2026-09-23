@@ -5,7 +5,7 @@ equation's own body; the node holding that value keeps its identity across the
 step, so the picture carries it instead of discarding it and fading in a
 lookalike; the binding that takes it next names the hop it made; and a value
 that was NOT carried here is drawn with no hop at all.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/test_propagation.py -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/test_propagation.py -q; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
 """
 
 from __future__ import annotations

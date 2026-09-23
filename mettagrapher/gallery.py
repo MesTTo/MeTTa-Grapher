@@ -12,7 +12,7 @@ Decides: the traced head is the LAST one serialize.query_indexes finds, which
 is what a file's own final `!` line asks about, and the per-program deadline is
 60s. The page written is an editor page carrying its reduction, so a gallery
 page opened from disk is the same surface the served editor is.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
 Open Obligations:
   To Do: None
   Hacks: None

@@ -1,7 +1,7 @@
 /**
  * Purpose: run the teaching examples through the workspace and both renderers.
  * Owns resources: one disposed engine; reduceWorkspace restores each program.
- * [tested: node --test build/test/catalog.test.js; commit=WORKTREE]
+ * [tested: node --test build/test/catalog.test.js; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

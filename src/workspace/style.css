@@ -2,7 +2,7 @@
  * Sources: https://www.nngroup.com/articles/usability-heuristics-complex-applications/
  * https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html
  * https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html
- * [tested: tools/workspace-page.mjs --check --site; commit=WORKTREE]
+ * [tested: tools/workspace-page.mjs --check --site; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
  */
 .ws-examples { color: var(--ink); background: transparent; border: 1px solid var(--edge); border-radius: 5px; padding: 5px 9px; cursor: pointer; }
 .ws-gallery { width: min(900px, 90vw); max-height: 85vh; padding: 22px; border: 1px solid #484f58; border-radius: 12px; color: #e6edf3; background: #161b22; }

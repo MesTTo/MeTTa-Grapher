@@ -6,7 +6,7 @@ argument pattern reports each of its variables at its own position; a value
 written twice in a head is reported at both places and a value written twice
 in a body lands at both; and asking about a program neither reads nor writes
 the space the program is in.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/test_analysis.py -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/test_analysis.py -q; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
 """
 
 from __future__ import annotations

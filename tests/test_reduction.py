@@ -5,7 +5,7 @@ expression before bindings, while
 superpose and rule nondeterminism widen one frontier without losing answers;
 hyperpose preserves observed completion order and duplicate occurrences while
 excluding nested worker calls from the fork frontier.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
 """
 
 from __future__ import annotations

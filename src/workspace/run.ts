@@ -11,7 +11,7 @@
  *   and kept, because a run is hundreds of pictures and a canvas shows one.
  *   `drawingSize` selects the dimensions owned by the chosen renderer, including
  *   the block lane's answer area.
- *   [tested: test/catalog.test.ts; commit=WORKTREE]
+ *   [tested: test/catalog.test.ts; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
  * Fails when: there is no settled state to open on, which is a program that
  *   reduced to nothing and has no animation to play.
  * Decides: the frames are built ONCE for a run and the passes under them are

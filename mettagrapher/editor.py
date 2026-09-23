@@ -18,11 +18,11 @@ Decides: the panel FITS the stage rather than panning across it, because the
 stage carries furniture that has to stay on screen -- the answer belt along its
 bottom and each space's name along the top of its box -- and any resting zoom
 crops exactly those two edges.
-[source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/editor.ts; commit=WORKTREE]
-[source: https://github.com/pbeshai/d3-interpolate-path/blob/293005eccefffaeff7b132a7c49ebd6f5e187c0f/src/interpolatePath.js; commit=WORKTREE]
-[source: https://github.com/w3c/csswg-drafts/blob/8fe035fe18fe98a62becff96df0e55dc3a5c1033/css-view-transitions-1/Overview.bs#L145-L154; commit=WORKTREE]
-[source: https://github.com/material-components/material-components-android/blob/ac7e18efeefb331850c561faf9ab8bf81d27ba68/lib/java/com/google/android/material/transition/MaterialSharedAxis.java#L30-L38; commit=WORKTREE]
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
+[source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/editor.ts; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
+[source: https://github.com/pbeshai/d3-interpolate-path/blob/293005eccefffaeff7b132a7c49ebd6f5e187c0f/src/interpolatePath.js; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
+[source: https://github.com/w3c/csswg-drafts/blob/8fe035fe18fe98a62becff96df0e55dc3a5c1033/css-view-transitions-1/Overview.bs#L145-L154; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
+[source: https://github.com/material-components/material-components-android/blob/ac7e18efeefb331850c561faf9ab8bf81d27ba68/lib/java/com/google/android/material/transition/MaterialSharedAxis.java#L30-L38; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
 Open Obligations:
   To Do: None
   Hacks: None

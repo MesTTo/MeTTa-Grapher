@@ -4,7 +4,7 @@ Guarantees: a program that renders becomes a self-contained page, a program
 that only defines is refused by name, a program that never returns is bounded
 by its deadline rather than taken as a hang, and one program's engine state
 never reaches the next.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
 Open Obligations:
   To Do: None
   Hacks: None

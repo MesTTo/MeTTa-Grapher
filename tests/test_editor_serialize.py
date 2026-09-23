@@ -3,7 +3,7 @@ source, whole-program parsing, retained Atom identity, and explicit custom
 value display fallbacks.
 Guarantees: tests distinguish in-memory semantic identity from portable JSON
 and source boundaries, including Symbol spellings that resemble grounded data.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
 Open Obligations:
   To Do: None
   Hacks: None

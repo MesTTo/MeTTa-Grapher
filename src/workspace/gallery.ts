@@ -1,7 +1,7 @@
 /**
  * Purpose: browse runnable examples without evaluating unselected programs.
  * Owns resources: one modal dialog, removed when it closes.
- * [tested: tools/workspace-interactions.mjs; commit=WORKTREE]
+ * [tested: tools/workspace-interactions.mjs; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
  */
 import { element } from "./dom.js";
 import { CATALOG, CHAPTERS, type Lesson } from "./catalog.js";

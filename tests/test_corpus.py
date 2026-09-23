@@ -2,7 +2,7 @@
 examples, that a program's listed heads are the ones the editor actually
 animates, and that a program which cannot be indexed is listed with its reason
 rather than dropped.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
 Open Obligations:
   To Do: None
   Hacks: None

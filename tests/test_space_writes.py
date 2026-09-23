@@ -1,5 +1,5 @@
 """Purpose: a call that writes to a space leaves what it wrote on screen.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/test_space_writes.py -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/test_space_writes.py -q; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
 Open Obligations:
   To Do: None
   Hacks: None

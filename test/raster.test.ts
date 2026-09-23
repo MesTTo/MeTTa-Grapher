@@ -1,6 +1,6 @@
 /**
  * Purpose: verify that raster output preserves the caller's background and SVG paint.
- * [tested: npm test; commit=WORKTREE]
+ * [tested: npm test; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";

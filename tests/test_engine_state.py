@@ -9,7 +9,7 @@ a file resolves its own relative imports against that file's directory, which
 is put back when the program is done; and the derivation is read without a
 copy, because a derivation taken inside one slows every later derivation in
 the process.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/test_engine_state.py -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/test_engine_state.py -q; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
 """
 
 from __future__ import annotations

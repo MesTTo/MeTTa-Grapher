@@ -1,6 +1,6 @@
 // Purpose: verify responsive layout, keyboard controls and empty-state recovery.
 // Owns resources: screenshots under the caller's battery scratch directory.
-// [tested: node tools/workspace-page.mjs --check --site; commit=WORKTREE]
+// [tested: node tools/workspace-page.mjs --check --site; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
 import assert from "node:assert/strict";
 import { join } from "node:path";
 

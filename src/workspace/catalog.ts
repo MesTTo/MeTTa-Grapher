@@ -1,7 +1,7 @@
 /**
  * Purpose: small executable examples of PeTTa's language, loaded on selection.
  * Guarantees: examples carry source only; runtime answers always come from TSMeTTa.
- * [tested: test/catalog.test.ts; commit=WORKTREE]
+ * [tested: test/catalog.test.ts; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
  * [source: https://github.com/MesTTo/MeTTa-Kernel/tree/749f5864a9cd84863fb177e0c1e985b14ab3772e/examples]
  * These are reduced teaching cases from the cited chapters, not a second evaluator.
  */

@@ -1,7 +1,7 @@
 // Purpose: export the README demonstrations from live catalog evaluations.
 // Owns resources: one TSMeTTa engine, disposed even if rendering fails.
 // Guarantees: GIFs use the workspace renderer and every frame of each run.
-// [tested: npm run docs:gifs and Pillow decoding of docs/media/*.gif; commit=WORKTREE]
+// [tested: npm run docs:gifs and Pillow decoding of docs/media/*.gif; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";

@@ -12,7 +12,7 @@
  *   released positions; selected sidebar titles expand to show every line.
  *   Only graph roots and space labels initiate movement. Captured gestures pause
  *   their exact drawing and cannot overwrite a newer source revision.
- *   [tested: tools/workspace-interactions.mjs, tools/workspace-transitions.mjs, tools/workspace-presentation.mjs; commit=WORKTREE]
+ *   [tested: tools/workspace-interactions.mjs, tools/workspace-transitions.mjs, tools/workspace-presentation.mjs; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
  * Fails when: a reduction cannot produce a run, its sidebar entry is marked
  *   and an error notice explains why. Refusals in a drawn run remain inline.
  * Decides: one animation loop for the whole workspace rather than a timer per

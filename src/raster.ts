@@ -6,7 +6,7 @@
  *   rasterizes to the wrong size is refused rather than written, because a GIF
  *   built from a short buffer is a corrupt file rather than a wrong picture.
  *   Node rasterization composites uncovered pixels over the requested background.
- *   [tested: test/raster.test.ts; commit=WORKTREE]
+ *   [tested: test/raster.test.ts; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
  * Fails when: there are no frames, or the size is not a positive integer.
  * Decides: 128 colours by default. The palette is per frame, so a drawing that
  *   changes colour mid-run keeps both.

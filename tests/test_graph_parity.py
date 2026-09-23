@@ -1,7 +1,7 @@
 """Purpose: prove the Python graph port against the concrete palette,
 measurement, layout, shape, and variable-net values in MeTTaLingo's
 color.test.ts, layout.test.ts, shapes.test.ts, and variables.test.ts.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
 Open Obligations:
   To Do: None
   Hacks: None

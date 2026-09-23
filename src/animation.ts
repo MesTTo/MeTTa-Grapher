@@ -16,7 +16,7 @@
  *   likes and get the same string every time, and the drawing at index `n` is
  *   the frame `blockAnimation` puts at `n`. The render callbacks expose the
  *   final visible primitives used to attach root controls to their glyphs.
- *   [tested: test/animation.test.ts, tools/workspace-transitions.mjs; commit=WORKTREE]
+ *   [tested: test/animation.test.ts, tools/workspace-transitions.mjs; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
  * Fails when: a frame names a different number of heads from the terms it holds,
  *   or a match names a head the frame does not have. Both mean the frames and
  *   what they mean have come apart, and drawing them anyway puts a form in

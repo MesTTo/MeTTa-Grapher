@@ -6,8 +6,8 @@ Guarantees: tests inspect region records and rendered SVG structure rather
 than raster pixels.
 Fails when: either renderer changes the shared region or tray record contract.
 Decides: small synthetic frames isolate stage composition from engine tracing.
-[source: pettagrapher/field.py:_box and pettagrapher/frames.py:regions_svg,tray_svg,interpolate_regions,interpolate_tray; commit=WORKTREE]
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/test_blocks_stage.py -q; commit=WORKTREE]
+[source: pettagrapher/field.py:_box and pettagrapher/frames.py:regions_svg,tray_svg,interpolate_regions,interpolate_tray; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/test_blocks_stage.py -q; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
 """
 
 from __future__ import annotations
