@@ -362,7 +362,8 @@ const written = join(out, "browser", process.argv.includes("--dev") ? "workspace
 await writeFile(written, page);
 console.log(`${written}  ${(page.length / 1024).toFixed(0)} KiB`);
 
-if (!process.argv.includes("--check")) process.exit(0);
+const measuring = process.argv.includes("--measure");
+if (!process.argv.includes("--check") && !measuring) process.exit(0);
 
 /**
  * Drive the page to its rendered state using the same browser tool as TSMeTTa.
@@ -408,6 +409,11 @@ let browser;
 try {
   browser = await chromium.launch({ executablePath: chrome });
   const page = await browser.newPage();
+  const profiler = measuring ? await page.context().newCDPSession(page) : null;
+  if (profiler !== null) {
+    await profiler.send("Profiler.enable");
+    await profiler.send("Profiler.start");
+  }
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   // TSMeTTa links each runtime through this constructor. Count instances,
@@ -452,7 +458,10 @@ try {
   assert.equal(result.boots, 1, "one engine instance for the workspace");
   assert.equal(manifests, 1, "the runtime manifest is fetched once");
   console.log(`in a browser over HTTP, one engine drew ${result.drawn} of ${result.cards} programs`);
-  await checkWorkspaceInteractions(page);
+  if (measuring) {
+    const { measureWorkspace } = await import("./workspace-performance.mjs");
+    await measureWorkspace(page, profiler, scratch);
+  } else await checkWorkspaceInteractions(page);
   assert.deepEqual(errors, [], "browser interaction errors");
 } finally {
   try { await browser?.close(); }

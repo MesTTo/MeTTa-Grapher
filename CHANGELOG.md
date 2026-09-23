@@ -7,6 +7,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Workspace geometry is prepared on demand and identical outlines are sampled
+  once per run. Space dragging reuses outlines and immutable ownership; block
+  placement transforms only requested frames. The benchmark records drawing
+  hashes alongside latency and retained heap.
+
 - Selected sidebar titles wrap and grow to show their full text; collapsed
   titles remain one line. The top bar displays MeTTaGrapher, and each selected
   program has a Share button for source, pictures, GIFs and video.

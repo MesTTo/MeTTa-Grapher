@@ -766,6 +766,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   }
 
   function moveSpace(card: Card, key: string, at: SpaceOffset): void {
+    const playing = card.program.playing;
     card.program.playing = false;
     card.spaces.set(key, at);
     card.placed = null;
@@ -773,7 +774,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     card.moved += 1;
     touched = true;
     paintProgram(card.program.id);
-    paintEntry(card.program.id);
+    if (playing) paintEntry(card.program.id);
   }
 
   function paintFragments(engine: MeTTa, card: Card): void {
@@ -2024,6 +2025,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       select(id);
       card.program.playing = false;
       card.returning = null;
+      paintEntry(id);
       carryingSpace = { id, key, inverse, from: new DOMPoint(event.clientX, event.clientY).matrixTransform(inverse), offset: card.spaces.get(key) ?? { x: 0, y: 0 } };
       capture(event);
       event.preventDefault();

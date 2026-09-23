@@ -51,8 +51,8 @@ const SCRATCH_PREFIX = "&pettagrapher-scratch-";
 interface SpaceSnapshot {
   readonly identity: SpaceIdentity;
   readonly name: string;
-  readonly digest: string | null;
   readonly atoms: readonly Atom[];
+  readonly counts: ReadonlyMap<string, number>;
 }
 
 interface ScratchPool {
@@ -119,16 +119,6 @@ function isPhotographed(name: string): boolean {
   return name !== ANALYSIS_SPACE && !isScratch(name);
 }
 
-function digestOrNull(space: Space): string | null {
-  try {
-    return space.digest();
-  } catch {
-    // A live host object has no cross-process digest. Its atoms are still a
-    // complete photograph and are restored below.
-    return null;
-  }
-}
-
 /**
  * Every atom a space OWNS, without the rows it only reads through a parent.
  *
@@ -158,11 +148,12 @@ function ownedAtoms(engine: MeTTa, space: Space): Atom[] {
 }
 
 function snapshot(engine: MeTTa, space: Space): SpaceSnapshot {
+  const atoms = ownedAtoms(engine, space);
   return {
     identity: space.handle,
     name: space.name,
-    digest: digestOrNull(space),
-    atoms: ownedAtoms(engine, space),
+    atoms,
+    counts: multiset(atoms),
   };
 }
 
@@ -214,17 +205,11 @@ function photograph(
   return held;
 }
 
-function sameAtoms(first: readonly Atom[], second: readonly Atom[]): boolean {
-  if (first.length !== second.length) return false;
-  return first.every((atom, index) => alphaKey(atom) === alphaKey(second[index] as Atom));
-}
-
 function unchanged(engine: MeTTa, space: Space, before: SpaceSnapshot): boolean {
-  if (before.digest !== null) {
-    const after = digestOrNull(space);
-    if (after !== null) return after === before.digest;
-  }
-  return sameAtoms(ownedAtoms(engine, space), before.atoms);
+  const atoms = ownedAtoms(engine, space);
+  if (atoms.length !== before.atoms.length) return false;
+  const counts = multiset(atoms);
+  return counts.size === before.counts.size && [...counts].every(([key, count]) => before.counts.get(key) === count);
 }
 
 /**

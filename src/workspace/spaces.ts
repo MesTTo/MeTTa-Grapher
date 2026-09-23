@@ -7,6 +7,7 @@ import type { BlockPlan } from "../animation.js";
 import { structuralPath } from "../blocks.js";
 import type { ReductionFrame } from "../reduce-model.js";
 import { spacePlacement, type SpacePositions } from "../space-placement.js";
+import { lazyMap } from "./lazy.js";
 
 /** Time and space: linear in primitives, regions and routes across the run. */
 export function positionBlockSpaces(base: BlockPlan, semantic: readonly ReductionFrame[], positions: SpacePositions, cells: SpacePositions = new Map()): BlockPlan {
@@ -14,23 +15,23 @@ export function positionBlockSpaces(base: BlockPlan, semantic: readonly Reductio
   const at = (index: number, key: string) => placement.cell(index, structuralPath(key)?.[0] ?? "");
   return {
     ...base,
-    primitives: base.primitives.map((frame, index) => frame.map((one) => {
+    primitives: lazyMap(base.primitives, (frame, index) => frame.map((one) => {
       const offset = at(index, one.key);
       return { ...one, x: one.x + offset.x, y: one.y + offset.y,
         tx: one.tx + offset.x, ty: one.ty + offset.y };
     })),
-    regions: base.regions.map((frame) => frame.map((one) => {
+    regions: lazyMap(base.regions, (frame) => frame.map((one) => {
       const offset = placement.region(one.key);
       return { ...one, x: one.x + offset.x, y: one.y + offset.y };
     })),
-    routed: base.routed.map((frame, index) => frame.map((one) => {
+    routed: lazyMap(base.routed, (frame, index) => frame.map((one) => {
       const turn = one.phase === "source" ? index + 1 : index;
       const from = at(turn, one.sourceKey);
       const into = at(turn, one.targetKey);
       return { ...one, originX: one.originX + from.x, originY: one.originY + from.y,
         targetX: one.targetX + into.x, targetY: one.targetY + into.y };
     })),
-    belts: base.belts.map((belt, index) => belt === null ? null : {
+    belts: lazyMap(base.belts, (belt, index) => belt === null ? null : {
       ...belt, items: belt.items.map((one) => {
         if (one.originX === undefined) return one;
         const offset = placement.cell(Math.max(0, index - 1), one.key.split("#")[0]!);

@@ -22,7 +22,8 @@ import { STAGE_WIDTH } from "../field.js";
 import {
   graphFrameSvg,
   interpolate,
-  prepareFrame,
+  framePreparer,
+  preparePositionedFrame,
   type DrawnFrame,
 } from "../frames.js";
 import { framesPerStep } from "../gif.js";
@@ -35,6 +36,7 @@ import { DEFAULT_GRAPHER_SETTINGS, type GrapherSettings } from "../settings.js";
 import type { SubstitutionMotion } from "../substitution.js";
 import type { Run } from "./model.js";
 import { nudged, type Nudge } from "./nudge.js";
+import { lazyMap } from "./lazy.js";
 
 /** What a program is drawn at when its own settings say nothing else. */
 export const DEFAULT_WIDTH = 720;
@@ -72,7 +74,7 @@ export function runOf(
     drift: settings.drift,
     effort: settings.packEffort,
   });
-  const prepared = frames.map((frame) => prepareFrame(frame));
+  const prepared = lazyMap(frames, framePreparer());
   const perStep = pacingFor(Math.max(0, frames.length - 1), settings);
   // A drawing that had to be magnified to keep its nodes readable is laid out
   // on a larger stage, and the picture grows with it: rendering the larger
@@ -238,7 +240,7 @@ export function positionedRun(base: Run, positions: SpacePositions, settings: Gr
   const snapshot = new Map(positions);
   const cellSnapshot = new Map(cells);
   const frames = positionGraphSpaces(base.frames, base.semantic, settings.substitutionMotion, snapshot, cellSnapshot);
-  return { ...base, frames, prepared: frames.map(prepareFrame),
+  return { ...base, frames, prepared: lazyMap(frames, (frame, index) => preparePositionedFrame(frame, base.prepared[index]!)),
     drawings: Array.from({ length: base.count }, () => null), blocks: null,
     placement: { base, positions: snapshot, cells: cellSnapshot } };
 }

@@ -198,14 +198,40 @@ export interface DrawnFrame {
   readonly regions: readonly Region[];
 }
 
-/** Sample every node's outline, and phase the substitutions the frame carries. */
+/** Sample each distinct outline once within an owned run. The cache dies with the run.
+ * Time: O(N + U*S), N nodes, U distinct shapes, S shape-sampling cost. Space: O(U).
+ */
+export function framePreparer(): (frame: Frame) => PreparedFrame {
+  const shapes = new Map<string, Pick<Slot, "points" | "radius">>();
+  return (frame) => prepare(frame, (node) => {
+    const key = JSON.stringify([node.role, node.width, node.scale ?? 1]);
+    let shape = shapes.get(key);
+    if (shape === undefined) {
+      const points = sampleShape(node.role, node.width, SHAPE_POINTS, node.scale ?? 1);
+      shape = { points, radius: Math.max(...points.map(([x, y]) => Math.sqrt(x * x + y * y))) };
+      shapes.set(key, shape);
+    }
+    return shape;
+  });
+}
+
+/** Sample outlines and phase substitutions. Safe as an Array.map callback. */
 export function prepareFrame(frame: Frame): PreparedFrame {
-  const slots: Slot[] = frame.nodes.map((node) => {
-    const points = sampleShape(node.role, node.width, SHAPE_POINTS, node.scale ?? 1);
+  return framePreparer()(frame);
+}
+
+/** Translation preserves node order and outlines; only positions and routes change. */
+export function preparePositionedFrame(frame: Frame, original: PreparedFrame): PreparedFrame {
+  return prepare(frame, (_node, index) => original.slots[index]!);
+}
+
+function prepare(frame: Frame, outline: (node: FrameNode, index: number) => Pick<Slot, "points" | "radius">): PreparedFrame {
+  const slots: Slot[] = frame.nodes.map((node, index) => {
+    const { points, radius } = outline(node, index);
     return {
       ...node,
       points,
-      radius: Math.max(...points.map(([x, y]) => Math.sqrt(x * x + y * y))),
+      radius,
     };
   });
   return {

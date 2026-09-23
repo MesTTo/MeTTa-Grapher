@@ -1,0 +1,120 @@
+// Purpose: measure equal workspace workloads and retain CPU profiles and drawings.
+// Assumes: workspace-page.mjs --measure owns a loaded Chrome page and profiler.
+// Guarantees: each row names its workload size, clock samples and rendered output.
+// Owns resources: the caller closes the CDP session and browser on every outcome.
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+
+export async function measureWorkspace(page, profiler, output) {
+  const rows = [];
+  const profiles = [];
+  async function profile(name) {
+    const { profile } = await profiler.send("Profiler.stop");
+    await writeFile(join(output, `performance-${name}.cpuprofile`), JSON.stringify(profile));
+    const totals = new Map();
+    const nodes = new Map(profile.nodes.map((node) => [node.id, node]));
+    profile.samples?.forEach((id, i) => {
+      const call = nodes.get(id).callFrame;
+      const key = `${call.functionName || '(anonymous)'}:${call.lineNumber}`;
+      totals.set(key, (totals.get(key) ?? 0) + profile.timeDeltas[i]);
+    });
+    profiles.push({ name, selfMs: [...totals].sort((a, b) => b[1] - a[1]).slice(0, 25).map(([name, us]) => [name, us / 1000]) });
+    await profiler.send("Profiler.start");
+  }
+  rows.push(await page.evaluate(() => ({ workload: "startup", elapsed: performance.now(), costs: globalThis.workspaceApp.costs,
+    programs: globalThis.workspaceApp.workspace.programs.length })));
+  await profile("startup");
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => {
+    globalThis.requestAnimationFrame = () => 0;
+    resolve();
+  })));
+  for (const size of [4, 16, 64]) {
+    const source = Array.from({ length: size }, (_, i) => `!(+ ${i} 1)`).join("\n");
+    const start = performance.now();
+    const id = await page.evaluate(({ source, size }) => {
+      const app = globalThis.workspaceApp;
+      for (const one of app.workspace.programs) { one.visible = false; one.playing = false; }
+      for (const node of document.querySelectorAll(".ws-graph")) node.style.display = "none";
+      const canvas = document.querySelector(".ws-canvas");
+      canvas.dispatchEvent(new WheelEvent("wheel", { deltaY: 0, bubbles: true }));
+      app.clearCosts();
+      return app.add(`performance ${size}`, source);
+    }, { source, size });
+    await page.waitForFunction((id) => {
+      const one = globalThis.workspaceApp.workspace.programs.find((one) => one.id === id);
+      return one.run !== null || one.error !== null;
+    }, id);
+    const metadata = await page.evaluate((id) => {
+      const app = globalThis.workspaceApp;
+      const one = app.workspace.programs.find((one) => one.id === id);
+      if (one.error !== null) throw new Error(one.error);
+      one.at = { x: 650, y: 470 };
+      app.workspace.scale = Math.min(1, 1000 / one.run.width);
+      app.workspace.pan = { x: 0, y: 0 };
+      document.querySelector(".ws-canvas").dispatchEvent(new WheelEvent("wheel", { deltaY: 0, bubbles: true }));
+      for (let i = 0; i < 40; i++) app.step(100);
+      return { frames: one.run.frames.length, nodes: one.run.frames.reduce((n, frame) => n + frame.nodes.length, 0), costs: app.costs };
+    }, id);
+    rows.push({ workload: "edit", size, ms: performance.now() - start, ...metadata });
+    await profile(`edit-${size}`);
+    const card = page.locator(`.ws-card[data-id="${id}"]`);
+    await card.click();
+    for (const view of ["graph", "blocks"]) {
+      if (view === "blocks") await card.locator('[title="Draw it as nested blocks"]').click();
+      for (const workload of ["space-drag", "playback"]) {
+        const result = await page.evaluate(({ id, workload }) => {
+          const app = globalThis.workspaceApp;
+          const one = app.workspace.programs.find((one) => one.id === id);
+          const graph = document.querySelector(`.ws-graph[data-id="${id}"]`);
+          const canvas = document.querySelector(".ws-canvas");
+          const times = [];
+          app.clearCosts();
+          let mutations = 0;
+          const observer = new MutationObserver((records) => { mutations += records.length; });
+          observer.observe(graph, { subtree: true, childList: true, attributes: true });
+          const original = one.source;
+          if (workload === "space-drag") {
+            const handle = graph.querySelector('.ws-space-handle[data-space="space:&self"]');
+            const box = handle.getBoundingClientRect();
+            const x = box.x + box.width / 2, y = box.y + box.height / 2;
+            handle.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 1, clientX: x, clientY: y }));
+            for (let i = 0; i < 30; i++) {
+              const start = performance.now();
+              canvas.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientX: x + i + 1, clientY: y + i / 2 }));
+              app.step(16);
+              times.push(performance.now() - start);
+            }
+            canvas.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 1, clientX: x + 30, clientY: y + 14.5 }));
+          } else {
+            one.playing = true;
+            for (let i = 0; i < 121; i++) {
+              const start = performance.now();
+              app.step(17);
+              times.push(performance.now() - start);
+            }
+            one.playing = false;
+          }
+          mutations += observer.takeRecords().length;
+          observer.disconnect();
+          if (one.source !== original) throw new Error("performance probe changed source");
+          return { times, mutations, costs: structuredClone(app.costs), cursor: one.cursor, svg: graph.innerHTML };
+        }, { id, workload });
+        const { svg, times, ...rest } = result;
+        assert.ok(svg.includes("<svg"));
+        const sorted = [...times].sort((a, b) => a - b);
+        rows.push({ workload, size, view, ...rest, samples: times.length,
+          ms: times.reduce((a, b) => a + b, 0), median: sorted[Math.floor(sorted.length / 2)],
+          p95: sorted[Math.floor(sorted.length * 0.95)], hash: createHash("sha256").update(svg).digest("hex") });
+        await profile(`${workload}-${view}-${size}`);
+      }
+    }
+    await profiler.send("HeapProfiler.collectGarbage");
+    rows.push({ workload: "retained-heap", size, ...(await profiler.send("Runtime.getHeapUsage")) });
+  }
+  await profiler.send("Profiler.stop");
+  await writeFile(join(output, "workspace-performance.json"), JSON.stringify({ rows, profiles }, null, 2) + "\n");
+  console.log(JSON.stringify(rows));
+}
