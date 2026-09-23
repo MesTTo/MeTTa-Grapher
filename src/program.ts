@@ -26,7 +26,7 @@
  * [tested: build/test/program.test.js; commit=b3a16c331043c09c2d490155a1191abe49699ae5]
  */
 
-import { Expression, MettaError, type Atom, type MeTTa, type Space } from "metta-node";
+import { Expression, MettaError, type Atom, type MeTTa, type Space } from "tsmetta";
 import { ANALYSIS_SPACE, generated } from "./analysis.js";
 import { canonicalAtom } from "./canonical.js";
 import { storedAtoms, text } from "./engine.js";
@@ -85,7 +85,7 @@ type Standing = readonly [key: string, atom: Atom];
  * equation's `&self` against the process home rather than against the space it
  * is added to, so `(= (children-of $p) (match &self (parent $p $c) $c))` added
  * to a scratch answered nothing there while the same source run in the same
- * scratch answered. metta-node has no `Space.run`; `runStatus(source, space)`
+ * scratch answered. TSMeTTa has no `Space.run`; `runStatus(source, space)`
  * is the door that rewrites `&self` to the named space, where handing the same
  * atom to `evalStatus` leaves it naming the engine root
  * [source: src/reduce-isolation.ts `rehome`, which states the same fence and
@@ -485,7 +485,7 @@ function sameDigests(left: readonly string[], right: readonly string[]): boolean
  * `reductionTrace` decides answers on a copy, so nothing it did has reached
  * this space.
  *
- * The engine and the space are separate arguments because metta-node separates
+ * The engine and the space are separate arguments because TSMeTTa separates
  * them: a `Space` is a name and a store, and every ask goes through the surface
  * that owns it. Python reaches the engine through `space.metta`.
  */
@@ -540,7 +540,7 @@ export function programReduction(
 
   const ran = (form: TopForm): void => {
     try {
-      // Rehomed, because metta-node resolves a built term's `&self` against the
+      // Rehomed, because TSMeTTa resolves a built term's `&self` against the
       // engine root rather than against the space it is evaluated in, and
       // `!(add-atom &self (learned 7))` has to write where the program is
       // running or the atom it added is drawn nowhere.

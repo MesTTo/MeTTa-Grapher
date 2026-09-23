@@ -9,7 +9,7 @@
  *   parallel, join and async.
  */
 
-import { Expression, Grounded, Var, type Atom } from "metta-node";
+import { Expression, Grounded, Var, type Atom } from "tsmetta";
 import { text as atomText } from "./engine.js";
 import { pythonRepr } from "./python.js";
 import type { GraphNode } from "./model.js";

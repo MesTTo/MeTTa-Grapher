@@ -24,7 +24,7 @@ import {
   termVars,
   type Atom,
   type MeTTa,
-} from "metta-node";
+} from "tsmetta";
 import fc from "fast-check";
 import { open, storedAtoms, text } from "../src/engine.js";
 import {
@@ -48,9 +48,6 @@ import {
   reductionTrace,
 } from "../src/reduction.js";
 
-const ENGINE_ROOT =
-  process.env["METTA_PATH"] ?? "/home/user/Dev/PyPeTTa1/PeTTa";
-
 function readJson<T>(name: string): T {
   return JSON.parse(
     readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8"),
@@ -63,7 +60,7 @@ const EXPECTED = readJson<Record<string, ReductionRecord>>(
 );
 
 async function withEngine<T>(body: (engine: MeTTa) => T): Promise<T> {
-  const engine = await open(ENGINE_ROOT);
+  const engine = await open();
   try {
     return body(engine);
   } finally {

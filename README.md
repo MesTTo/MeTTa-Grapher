@@ -13,32 +13,35 @@ Every page is one self-contained HTML file. There are no scripts, fonts,
 images, or stylesheets to fetch. `dot()` exports Graphviz source for tools
 that speak it.
 
-## Being rewritten in TypeScript, on metta-node
+## TypeScript application on TSMeTTa
 
-The package below is the Python one, and it works. Beside it, in `src/`, is a
-port onto [`metta-node`](https://github.com/MesTTo/MeTTa-Kernel), which is MeTTa
-on swipl-wasm. The point of the move is one language and one drawing: the Python
+The application in `src/` runs on
+[`TSMeTTa`](https://github.com/MesTTo/TSMeTTa), pinned to
+`tsmetta@0.0.1-alpha.1` in `package.json` and `package-lock.json`. The package
+includes its Node and browser runtimes. The Python implementation below remains
+the reference for the drawing fixtures. The point of the move is one language and one drawing: the Python
 draws every frame twice, once in Python and once in JavaScript kept inside
 Python string literals, and its parity tests exist only to hold the two copies
 together.
 
-Every layer is compared against the Python it came from until the comparison
-reports no differences, and the comparison is then frozen under `test/fixtures/`
-so it survives the Python's removal.
+The tests compare the port against frozen Python records under `test/fixtures/`.
+`tsmetta-refusals.json` records an intentional engine-version difference:
+assertion errors now include missing and excess values. Their full text is
+tested separately from the unchanged frames and answers.
 
-    npm run pin-engine               the MeTTa Kernel release, built and packed
-    npm install && npm test          594 tests, and no environment to set
-    tools/differential.sh            every layer, compared against the Python
+    npm ci
+    npm run pin-reference            provision the Python oracle and corpus for tests
+    npm test
 
-    answering as CPython, 778 cases    0 differences
-    graphs, all 241 example programs   241 identical
-    SVG, all 241 example programs      241 identical
-    the program walk, 15 programs      0 differences
-    the block animation, 13 runs       0 differences, compared as whole strings
-    the player, 736 drawings           0 differences
-    the browser bundle                 745 of 745 drawings, over file:// in Chrome
+The application always boots the installed TSMeTTa runtime by default.
+`METTA_PATH` selects the Python reference and corpus only; it does not redirect
+the application to a different engine. Call `open(root)` explicitly when testing
+another compatible runtime. Upgrading from metta-node needs no local packing
+step: replace the old installation with `npm ci`, then rebuild the workspace.
 
-The last line is the point of the whole exercise: the drawing runs in a browser.
+`tools/differential.sh` is the historical live Python comparison. It requires
+the local oracle scripts under `ai-tmp/port/`; it refuses when they are absent.
+Its old corpus measurements are not evidence for this TSMeTTa version.
 
 ### The workspace
 
@@ -46,9 +49,28 @@ The last line is the point of the whole exercise: the drawing runs in a browser.
     http://127.0.0.1:8733/workspace.html
 
 A plane of MeTTa programs, each drawn where it was put, each with its own
-transport. The engine runs in the page -- metta-node's browser build over
+transport. The engine runs in the page using TSMeTTa's browser build over
 swipl-wasm's web build, reading the kernel out of the `_runtime/` directory the
-bundler copies beside the page -- so nothing is evaluated anywhere else.
+bundler copies beside the page. The opening programs include TSMeTTa's bounded
+stream example, the README's grandparent query expressed in MeTTa, and the
+gallery's nested `dbl`/`quad` equations. The build embeds `streaming.metta`
+directly from the installed package.
+
+Drag a space's grip to move that box and its contents. Drag a graph into another
+space to update the source: stored atoms move to that space, and executable
+graphs use its evaluation context. Drop a graph onto the open canvas to set it
+aside. It remains visible but is excluded from execution until dropped into a
+space again. These operations also work across programs and in the block view.
+Positions stay where you release them. Pressing Play smoothly returns moved
+atoms to the computed layout before continuing the reduction; Pause can stop
+that return midway. Space boxes keep their manual positions.
+
+The **Save source** menu writes a `.metta` file. Set-aside fragments are kept in
+`; @pettagrapher-aside` JSON comments containing the atom, call/stored role,
+previous space, identifier and canvas coordinates. The workspace restores them
+when importing the file; an ordinary MeTTa runner ignores them. Space grips
+change the canvas layout only. A workspace document with no `!` forms displays
+its stored atoms without executing them.
 
   - **Two grains.** A *step* is a settled state the reduction passed through:
     its nodes are where they came to rest, so they can be pointed at. A *frame*
@@ -1077,7 +1099,7 @@ form slices against PeTTa before returning them. It does not evaluate or
 reimplement matching, reduction, or stored-space semantics.
 
 The suite finds the PeTTa checkout at the release `package.json` pins under
-`mettaKernel.checkout`, which `npm run pin-engine` puts on disk, or wherever
+`referenceKernel.checkout`, which `npm run pin-reference` puts on disk, or wherever
 `METTA_PYTHON` names the `extensions/python` directory. It sets `METTA_PATH`
 for that checkout. There is no second candidate: discovery refuses with the
 paths it checked rather than selecting a checkout of a different shape. The

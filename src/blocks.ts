@@ -41,7 +41,7 @@
  * [tested: build/test/blocks.test.js; commit=adcaff1ed4915122b17ec6c2e219a72bfab64d80]
  */
 
-import { Expression, Var, type Atom } from "metta-node";
+import { Expression, Var, type Atom } from "tsmetta";
 import { numbering, pair, type Tree } from "./align.js";
 import { atomRole, displayGlyph } from "./color.js";
 import { text as atomText } from "./engine.js";

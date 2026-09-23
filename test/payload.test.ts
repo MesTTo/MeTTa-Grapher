@@ -11,7 +11,7 @@
 
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import type { MeTTa } from "metta-node";
+import type { MeTTa } from "tsmetta";
 import { open, text } from "../src/engine.js";
 import type { Frame } from "../src/frames.js";
 import {

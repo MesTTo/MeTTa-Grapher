@@ -14,7 +14,7 @@
  *   thing that knows what the program does after a change is the engine.
  */
 
-import type { Atom, MeTTa } from "metta-node";
+import type { Atom, MeTTa } from "tsmetta";
 import { text } from "../engine.js";
 import { DEFAULT_STAGE, type DrawnFrame } from "../frames.js";
 import type { TraceNode } from "../graph.js";

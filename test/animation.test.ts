@@ -15,7 +15,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import fc from "fast-check";
-import type { MeTTa } from "metta-node";
+import type { MeTTa } from "tsmetta";
 import {
   MAX_TOTAL_PIXELS,
   blockAnimation,

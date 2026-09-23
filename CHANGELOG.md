@@ -7,6 +7,29 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Space boxes have drag handles in graph and block views. A handle moves its
+  space and nested contents without moving neighbouring spaces or the camera.
+- Released atoms retain their positions. Play eases them back to the computed
+  layout before advancing the animation, and Pause holds that motion midway.
+  Space positions remain fixed during playback.
+- Moving a graph into a space rewrites the source and reruns the affected
+  programs. Calls execute in the destination context; stored atoms move there.
+  Dropping onto the open canvas sets the graph aside and disables it. Save
+  source and import preserve inactive fragments as MeTTa comments.
+- Workspace reductions restore named-space effects between programs and edits.
+
+- The TypeScript application now uses the published `tsmetta@0.0.1-alpha.1`
+  package in Node and the browser. `npm ci` installs its bundled runtime;
+  `pin-reference` provisions the old Python oracle and example corpus separately.
+  Default boot no longer follows `METTA_PATH` or an unrelated local checkout.
+- Trace consumers preserve TSMeTTa's explicit failure events. A truncated call
+  is no longer treated as proof of failure. The analysis matcher imports the
+  engine's named package, which owns its backing file and type declaration.
+- The workspace includes three examples from TSMeTTa's streaming, README, and
+  proof gallery programs, and releases each run's temporary program space.
+  The engine package catalog stays outside program drawings. Assertion refusals
+  retain the new engine's missing and excess values.
+
 - Dragging a node is a force graph's drag. d3-force's mechanics are ported into
   `src/workspace/mesh.ts` -- its integrator, its link force, its crowding force
   and its alpha -- with the LAYOUT as the equilibrium instead of something to
@@ -27,7 +50,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   constant of its own, because a carry is a placement and the lag that makes a
   pull feel like a pull is a defect in one.
 
-- The engine is metta-node 0.8.0, a RELEASE rather than whichever commit a
+Earlier engine transition, superseded by the TSMeTTa change above:
+
+- The engine was metta-node 0.8.0, a RELEASE rather than whichever commit a
   checkout beside this one happened to be on. `npm run pin-engine` puts that
   release on disk -- a worktree of a checkout that already has the tag, or a
   shallow clone of the public repository -- builds it and packs it, and the

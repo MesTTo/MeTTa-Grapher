@@ -12,7 +12,7 @@
  */
 
 import { readFileSync } from "node:fs";
-import type { MeTTa } from "metta-node";
+import type { MeTTa } from "tsmetta";
 import type { Frame } from "../src/frames.js";
 import { frame, type FrameKind, type ReductionFrame } from "../src/reduce-model.js";
 import { compareText } from "../src/python.js";

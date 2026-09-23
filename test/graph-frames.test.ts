@@ -17,7 +17,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import fc from "fast-check";
-import type { MeTTa } from "metta-node";
+import type { MeTTa } from "tsmetta";
 import { canonicalAtom } from "../src/canonical.js";
 import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
 import { open, text } from "../src/engine.js";

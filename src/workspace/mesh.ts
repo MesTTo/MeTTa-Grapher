@@ -1,8 +1,8 @@
 /**
  * Purpose: the drag, the way a force graph does it -- the held node exactly
  *   under the pointer, what it is joined to swinging after it on links that
- *   keep their LENGTH, and the drawing easing back to the picture the run drew
- *   once the hand lets go.
+ *   keep their LENGTH. The caller may freeze `offsetsOf` at release, or use
+ *   `letGo` and keep stepping to return to the layout.
  * Assumes: a frame whose edges name the two nodes they join and whose nodes
  *   carry the position the layout gave them; a caller that steps it with the
  *   milliseconds that have passed.

@@ -13,7 +13,7 @@
  * Owns resources: one borrowed reduction scratch for the duration of the
  *   call. `isolated` clears it and restores all caller-owned spaces on exit.
  * Decides: all serial evidence channels use photograph-and-restore isolation.
- *   metta-node exposes neither Python's `effect_plan` bridge nor concurrency
+ *   TSMeTTa exposes neither Python's `effect_plan` bridge nor concurrency
  *   in this wasm build, so this module never guesses effects from syntax.
  * [source: MeTTaScript packages/grapher/src/reduce.ts, blob
  *   94354cabf17867cb1ffb99929e285bd0de7305e2, at commit
@@ -32,7 +32,7 @@ import {
   type Derivation,
   type MeTTa,
   type TraceEvent,
-} from "metta-node";
+} from "tsmetta";
 import {
   bounded,
   deriveSync,
@@ -116,7 +116,7 @@ function optionsOf(engine: MeTTa, options: ReductionOptions): ResolvedOptions {
     maxInferences: options.maxInferences ?? 2_000_000,
   };
   if (!(resolved.space instanceof Space)) {
-    throw new TypeError(`space must be a metta-node Space, got ${typeof resolved.space}`);
+    throw new TypeError(`space must be a TSMeTTa Space, got ${typeof resolved.space}`);
   }
   validateReductionOptions(
     resolved.maxSteps,
@@ -146,7 +146,7 @@ function refusals(error: unknown): MettaError[] | null {
   return null;
 }
 
-/** Read a corroborating channel, recording a metta-node refusal as lost detail. */
+/** Read a corroborating channel, recording a TSMeTTa refusal as lost detail. */
 function evidence<T>(what: string, missing: string[], gather: () => T): T | null {
   try {
     return gather();
@@ -159,7 +159,7 @@ function evidence<T>(what: string, missing: string[], gather: () => T): T | null
 }
 
 /**
- * What pymetta's `eval` would answer, from metta-node's statuses.
+ * What pymetta's `eval` would answer, from TSMeTTa's statuses.
  *
  * Everything but `empty`, and the `not-reducible` row is the reason. pymetta
  * hands a term it cannot reduce back AS its own answer, so the two line up
@@ -425,7 +425,7 @@ export function reductionTrace(
   options: ReductionOptions = {},
 ): Reduction {
   if (!(query instanceof Atom)) {
-    throw new TypeError(`query must be a metta-node Atom, got ${typeof query}`);
+    throw new TypeError(`query must be a TSMeTTa Atom, got ${typeof query}`);
   }
   const resolved = optionsOf(engine, options);
   return isolated(engine, resolved.space, (scratch, unphotographed) => {

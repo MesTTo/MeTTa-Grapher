@@ -41,7 +41,7 @@ import {
   type RouteRecord,
   type TrailHop,
 } from "./substitution.js";
-import type { Atom } from "metta-node";
+import type { Atom } from "tsmetta";
 
 /**
  * JSON that can be embedded in a `<script>` without closing it, in ASCII.
@@ -417,7 +417,7 @@ export function compacted(payload: PlayerPayload): PlayerPayload {
  */
 export interface TraceEvent {
   readonly depth: number;
-  readonly kind: "call" | "exit";
+  readonly kind: "call" | "exit" | "fail";
   readonly term: Atom;
   readonly answer?: Atom | null;
 }
@@ -427,14 +427,14 @@ export function requireTraceEvent(event: TraceEvent, index: number): TraceEvent 
   if (!Number.isInteger(event.depth) || event.depth < 0) {
     throw new RangeError(`trace event ${index} depth must be a whole number of at least 0`);
   }
-  if (event.kind !== "call" && event.kind !== "exit") {
+  if (event.kind !== "call" && event.kind !== "exit" && event.kind !== "fail") {
     throw new RangeError(
-      `trace event ${index} kind must be 'call' or 'exit', got '${String(event.kind)}'`,
+      `trace event ${index} kind must be 'call', 'exit' or 'fail', got '${String(event.kind)}'`,
     );
   }
   const answer = event.answer ?? null;
-  if (event.kind === "call" && answer !== null) {
-    throw new RangeError(`trace event ${index} call must not carry an answer`);
+  if (event.kind !== "exit" && answer !== null) {
+    throw new RangeError(`trace event ${index} ${event.kind} must not carry an answer`);
   }
   if (event.kind === "exit" && answer === null) {
     throw new RangeError(`trace event ${index} exit must carry an answer`);

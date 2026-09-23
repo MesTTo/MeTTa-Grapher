@@ -11,7 +11,7 @@
  * [source: https://www.w3.org/TR/2024/WD-css-easing-2-20240829/#linear-easing-function-output]
  */
 
-import { Expression, Sym, type Atom, type MeTTa } from "metta-node";
+import { Expression, Sym, type Atom, type MeTTa } from "tsmetta";
 import { pythonRepr } from "./python.js";
 import { storedAtoms, text } from "./engine.js";
 

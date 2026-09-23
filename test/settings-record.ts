@@ -13,7 +13,7 @@
  */
 
 import { readFileSync } from "node:fs";
-import type { MeTTa } from "metta-node";
+import type { MeTTa } from "tsmetta";
 import { canonicalAtom } from "../src/canonical.js";
 import { storedAtoms, text } from "../src/engine.js";
 import { compareText } from "../src/python.js";

@@ -9,7 +9,7 @@
  *   which is refused rather than drawn.
  */
 
-import { Expression, Grounded, type Atom } from "metta-node";
+import { Expression, Grounded, type Atom } from "tsmetta";
 import { text } from "./engine.js";
 import { pythonRepr } from "./python.js";
 

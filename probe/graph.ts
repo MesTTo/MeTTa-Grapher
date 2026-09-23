@@ -1,6 +1,6 @@
 // Every corpus program's imported graph, as JSON, from the TypeScript.
 import { readFileSync } from "node:fs";
-import type { Atom } from "metta-node";
+import type { Atom } from "tsmetta";
 
 // The exact double, so a comparison cannot be decided by how each side rounds.
 function hex(value: number): string {

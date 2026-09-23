@@ -4,15 +4,13 @@
  *   `install`, and the engine's own tree only through `root`.
  * Guarantees: no other module reads a file, an environment variable or a path,
  *   so the rest of the port is the same code in Node and in a browser.
- * Fails when: no MeTTa Kernel checkout can be found, which throws rather than
- *   booting an engine whose library is not the one the program was written
- *   against.
+ * Fails when: the installed TSMeTTa runtime cannot be located or mounted.
  * Decides: that the seam is a module-level installation rather than an argument
  *   threaded through every call, because every caller wants the same host and
  *   a program installs one once at startup.
  */
 
-import type { MeTTa } from "metta-node";
+import type { MeTTa } from "tsmetta";
 import { DEFAULT_HOST } from "./host.default.js";
 
 /** Where this package's own engine sources ended up, and what they say. */
@@ -22,10 +20,10 @@ export interface Installed {
    * separator, or null when this platform cannot put a FILE where the engine
    * can read it.
    *
-   * Null is not a failure and not a shrug. metta-node's `Engine` exposes
+   * TSMeTTa's `Engine` exposes
    * `mount`, which reads a host directory, and nothing that writes bytes into
-   * the engine's filesystem from memory [checked 2026-09-05 against its
-   * `engine.d.ts`; `writeFile` and `mkdirTree` are on a private interface].
+   * the engine's filesystem from memory [source: tsmetta@0.0.1-alpha.1
+   * `dist/engine.d.ts`; `writeFile` and `mkdirTree` are on a private interface].
    * A browser therefore has no way to hand the engine a Prolog file, and the
    * three predicates in `analysis.pl` are unavailable there. Everything else
    * works, because `analysis.metta` is ADDED as atoms rather than imported.
@@ -41,15 +39,14 @@ export interface Installed {
  * Only two things do. The engine's own tree has to be found, and this package's
  * two engine sources have to reach the engine's filesystem, which under
  * swipl-wasm is VIRTUAL: a host path is invisible to it. In Node both are
- * mounted from disk. In a browser both are bundled and written into that
- * filesystem directly, through the same interface the mount uses.
+ * mounted from disk. In a browser the runtime is fetched from HTTP and the
+ * bundled MeTTa analysis is added as atoms; the Prolog helper is unavailable.
  */
 export interface Host {
   /**
-   * The MeTTa Kernel checkout to boot the engine from, or null to let
-   * metta-node use the tree it shipped with.
+   * The runtime location, or null to let TSMeTTa use the tree it shipped with.
    *
-   * Null rather than an empty string. metta-node reads its option as
+   * Null rather than an empty string. TSMeTTa reads its option as
    * `options.root ?? <its own>`, and an empty string is not nullish, so a
    * sentinel would be taken as a real path and boot would look for
    * `engine/metta.pl` under the current directory.
@@ -64,8 +61,8 @@ let current: Host | null = null;
 /**
  * Use this host from now on.
  *
- * A browser build calls this once at startup with a host that writes the
- * bundled sources into the wasm filesystem. Nothing else in the port has to
+ * A browser build can install a host that supplies the bundled analysis text.
+ * Nothing else in the port has to
  * know which one it got.
  */
 export function useHost(host: Host): void {

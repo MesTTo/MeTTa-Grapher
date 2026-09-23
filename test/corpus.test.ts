@@ -2,7 +2,7 @@
  * Purpose: the corpus index names every program and every head it offers, and
  *   names them the same way twice.
  * Assumes: PeTTa's examples are in the checkout `METTA_PATH` names, or in the
- *   release `package.json` pins, which `npm run pin-engine` puts on disk.
+ *   reference release `package.json` pins, which `npm run pin-reference` puts on disk.
  */
 
 import assert from "node:assert/strict";
@@ -34,7 +34,7 @@ function corpusRoot(): string {
     if (up === here) throw new Error("no package.json above the corpus test");
     here = up;
   }
-  const pin = JSON.parse(readFileSync(join(here, "package.json"), "utf8")).mettaKernel;
+  const pin = JSON.parse(readFileSync(join(here, "package.json"), "utf8")).referenceKernel;
   return join(here, pin.checkout);
 }
 

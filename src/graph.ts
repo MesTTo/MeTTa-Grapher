@@ -13,7 +13,7 @@
  * [tested: build/test/graph-frames.test.js; commit=6d247bbc0974c2164cb4686734c2b57e0809898b]
  */
 
-import { Expression, Grounded, type Atom } from "metta-node";
+import { Expression, Grounded, type Atom } from "tsmetta";
 import {
   ANSWER_COLOR,
   CANVAS_BG,

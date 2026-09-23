@@ -2,7 +2,7 @@
 library and the PeTTa runtime in the workspace checkout (or through the
 METTA_PYTHON and METTA_PATH environment variables) and provides the same
 `metta` fixture the library's own suite uses.
-Assumes: the release named by `package.json`'s `mettaKernel.checkout` is on
+Assumes: the release named by `package.json`'s `referenceKernel.checkout` is on
 disk unless METTA_PYTHON names the directory holding the `metta` package.
 Guarantees: discovery either yields that one checkout or raises naming every
 path it checked. It never selects a second tree, and it never lets an
@@ -24,14 +24,14 @@ import pytest
 HERE = Path(__file__).resolve().parents[1]
 
 def _pinned_checkout() -> Path:
-    """The release `package.json` pins, which `npm run pin-engine` puts there.
+    """The reference release `package.json` pins; provision with npm run pin-reference.
 
     Read rather than spelled out, so the release is named in ONE place and the
     Python, the TypeScript and the gate cannot disagree about which engine they
     are testing.
     """
     with open(HERE / "package.json") as handle:
-        return HERE / json.load(handle)["mettaKernel"]["checkout"]
+        return HERE / json.load(handle)["referenceKernel"]["checkout"]
 
 
 #: The one checkout tested against when METTA_PYTHON says nothing. There is

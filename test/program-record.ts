@@ -13,7 +13,7 @@
  */
 
 import { readFileSync } from "node:fs";
-import type { MeTTa } from "metta-node";
+import type { MeTTa } from "tsmetta";
 import { canonicalText } from "../src/canonical.js";
 import { open } from "../src/engine.js";
 import {

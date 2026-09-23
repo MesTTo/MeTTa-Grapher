@@ -1,0 +1,166 @@
+// Purpose: exercise workspace space handles and source-changing drops in Chrome.
+// Assumes: workspace-page.mjs has loaded the actual browser bundle and engine.
+// [tested: node tools/workspace-page.mjs --check; commit=WORKTREE]
+import assert from "node:assert/strict";
+
+export async function checkWorkspaceInteractions(page) {
+  await page.setViewportSize({ width: 2400, height: 1600 });
+  const id = await page.evaluate(() => {
+    const app = globalThis.workspaceApp;
+    for (const program of app.workspace.programs) { program.visible = false; program.playing = false; }
+    for (const node of document.querySelectorAll(".ws-graph")) node.style.display = "none";
+    const canvas = document.querySelector(".ws-canvas");
+    canvas.dispatchEvent(new WheelEvent("wheel", { deltaY: 0, bubbles: true, clientX: 600, clientY: 400 }));
+    const id = app.add("space interaction check", "(local 11)\n!(bind! &other (new-space))\n!(add-atom &other (remote 22))\n!(match &self (local $x) $x)\n!(match &other (remote $x) $x)");
+    const one = app.workspace.programs.find((one) => one.id === id);
+    one.at = { x: 900, y: 550 };
+    app.workspace.scale = 1;
+    app.workspace.pan = { x: 0, y: 0 };
+    canvas.dispatchEvent(new WheelEvent("wheel", { deltaY: 0, bubbles: true, clientX: 600, clientY: 400 }));
+    for (let i = 0; i < 40; i += 1) app.step(100);
+    return id;
+  });
+  const graph = page.locator(`.ws-graph[data-id="${id}"]`);
+  await graph.locator("svg").waitFor();
+  const handle = (space) => graph.locator(`.ws-space-handle[data-space="space:${space}"]`);
+  const centre = async (locator) => {
+    const box = await locator.boundingBox();
+    assert.ok(box, "drag target has bounds");
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  const drag = async (from, into) => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(into.x, into.y, { steps: 8 });
+    await page.mouse.up();
+  };
+  const source = () => page.evaluate((id) => globalThis.workspaceApp.workspace.programs.find((one) => one.id === id).source, id);
+  const pan = await page.evaluate(() => globalThis.workspaceApp.workspace.pan);
+  const before = await centre(handle("&self"));
+  const other = await centre(handle("&other"));
+  const original = await source();
+  await drag(before, { x: before.x + 80, y: before.y + 45 });
+  const after = await centre(handle("&self"));
+  assert.ok(Math.abs(after.x - before.x - 80) < 1 && Math.abs(after.y - before.y - 45) < 1, "handle follows the pointer");
+  const otherAfter = await centre(handle("&other"));
+  assert.ok(Math.abs(otherAfter.x - other.x) < 1 && Math.abs(otherAfter.y - other.y) < 1, "neighbouring space stays put");
+  assert.deepEqual(await page.evaluate(() => globalThis.workspaceApp.workspace.pan), pan, "handle must not pan");
+  assert.equal(await source(), original, "space positioning must not rewrite source");
+
+  // Both renderers obey the same placement contract. Sample the real DOM and
+  // transport clock together so compositor scheduling cannot hide a jump.
+  const placement = async (selector, label) => {
+    const node = graph.locator(selector).filter({ hasText: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`) }).first();
+    const optimal = await centre(node);
+    const fixedSpace = await centre(handle("&self"));
+    const code = await source();
+    await drag(optimal, { x: optimal.x + 25, y: optimal.y + 20 });
+    const released = await centre(node);
+    assert.ok(Math.hypot(released.x - optimal.x, released.y - optimal.y) > 15, "drag changes placement");
+    await page.evaluate(() => { for (let i = 0; i < 40; i += 1) globalThis.workspaceApp.step(100); });
+    assert.deepEqual(await centre(node), released, "release keeps placement after the physics clock advances");
+    assert.equal(await source(), code, "moving within a space keeps source unchanged");
+    const result = await page.evaluate(({ id, selector, label, optimal }) => {
+      const app = globalThis.workspaceApp;
+      const position = () => {
+        const node = [...document.querySelectorAll(`.ws-graph[data-id="${id}"] ${selector}`)].find((node) => node.textContent === label);
+        const box = node.getBoundingClientRect();
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      };
+      const distance = () => { const at = position(); return Math.hypot(at.x - optimal.x, at.y - optimal.y); };
+      const click = () => document.querySelector(`.ws-card[data-id="${id}"] .ws-play`).click();
+      const initial = position();
+      click();
+      const immediate = position();
+      const samples = [distance()];
+      for (let i = 0; i < 5; i += 1) { app.step(20); samples.push(distance()); }
+      click();
+      const paused = position();
+      app.step(200);
+      const afterPause = position();
+      click();
+      for (let i = 0; i < 200 && distance() > 0.0001; i += 1) { app.step(20); samples.push(distance()); }
+      click();
+      return { initial, immediate, paused, afterPause, samples, final: position() };
+    }, { id, selector, label, optimal });
+    assert.deepEqual(result.immediate, result.initial, "Play does not teleport the graph");
+    assert.deepEqual(result.afterPause, result.paused, "Pause holds an unfinished return");
+    assert.ok(result.samples[1] > 0 && result.samples[1] < result.samples[0], "first frame moves partway toward the layout");
+    for (let i = 1; i < result.samples.length; i += 1) assert.ok(result.samples[i] <= result.samples[i - 1] + 0.001, "return progresses continuously toward layout");
+    assert.ok(result.samples.at(-1) < 0.001, "return reaches the optimal layout");
+    assert.deepEqual(await centre(handle("&self")), fixedSpace, "Play preserves the space position");
+    assert.equal(await source(), code);
+  };
+  await placement(".mg-node", "local");
+
+  const local = graph.locator(".mg-node").filter({ hasText: /^local$/ }).first();
+  const destination = await centre(handle("&other"));
+  await drag(await centre(local), { x: destination.x, y: destination.y + 55 });
+  await page.waitForFunction((id) => globalThis.workspaceApp.workspace.programs.find((one) => one.id === id).source.includes("(add-atom &other (local 11))"), id);
+  assert.ok((await source()).includes("(add-atom &other (local 11))"), "drop rewrites the stored atom's owner");
+
+  // Reset through the same source editor used by a person, then set the only
+  // executable graph aside and restore it into the empty home-space target.
+  await page.locator(`.ws-card[data-id="${id}"]`).click();
+  const editor = page.locator(`.ws-card[data-id="${id}"] .ws-source`);
+  await editor.fill("!(+ 20 22)");
+  await editor.dispatchEvent("change");
+  await page.waitForFunction((id) => {
+    const one = globalThis.workspaceApp.workspace.programs.find((one) => one.id === id);
+    return !one.stale && one.run?.semantic[0]?.frontier.length === 1;
+  }, id);
+  const plus = graph.locator(".mg-node").filter({ hasText: /^\+$/ }).first();
+  await drag(await centre(plus), { x: 2050, y: 1350 });
+  const fragment = page.locator(`.ws-fragment[data-program="${id}"]`);
+  await fragment.waitFor();
+  assert.match(await source(), /@pettagrapher-aside/);
+  assert.equal(await page.evaluate((id) => globalThis.workspaceApp.workspace.programs.find((one) => one.id === id).run.semantic[0].frontier.length, id), 0);
+  await page.locator(`.ws-card[data-id="${id}"] button[title="More"]`).click();
+  const downloading = page.waitForEvent("download");
+  await page.locator(`.ws-card[data-id="${id}"]`).getByRole("button", { name: "Save source" }).click();
+  const download = await downloading;
+  const stream = await download.createReadStream();
+  const bytes = [];
+  for await (const chunk of stream) bytes.push(chunk);
+  assert.equal(Buffer.concat(bytes).toString("utf8"), await source(), "saved source retains the inactive fragment");
+  const home = await centre(handle("&self"));
+  await drag(await centre(fragment), { x: home.x, y: home.y + 60 });
+  await fragment.waitFor({ state: "detached" });
+  await page.waitForFunction((id) => globalThis.workspaceApp.workspace.programs.find((one) => one.id === id).source.includes("evalc"), id);
+  assert.doesNotMatch(await source(), /@pettagrapher-aside/);
+
+  await page.locator(`.ws-card[data-id="${id}"] button[title="Draw it as nested blocks"]`).click();
+  await placement(".blk-glyph", "+");
+  const blockBefore = await centre(handle("&self"));
+  await drag(blockBefore, { x: blockBefore.x + 40, y: blockBefore.y + 20 });
+  const blockAfter = await centre(handle("&self"));
+  assert.ok(Math.abs(blockAfter.x - blockBefore.x - 40) < 1 && Math.abs(blockAfter.y - blockBefore.y - 20) < 1, "block-space handle follows the pointer");
+  await page.mouse.move(blockAfter.x, blockAfter.y);
+  await page.mouse.down();
+  await page.mouse.move(blockAfter.x + 30, blockAfter.y + 10);
+  await page.locator(".ws-canvas").dispatchEvent("pointercancel", { pointerId: 1 });
+  await page.mouse.up();
+  const cancelled = await centre(handle("&self"));
+  assert.ok(Math.abs(cancelled.x - blockAfter.x) < 1 && Math.abs(cancelled.y - blockAfter.y) < 1, "cancelled handle restores its position");
+
+  const receiver = await page.evaluate(() => {
+    const app = globalThis.workspaceApp;
+    const id = app.add("empty transfer destination", "");
+    app.workspace.programs.find((one) => one.id === id).at = { x: 1600, y: 900 };
+    for (let i = 0; i < 40; i += 1) app.step(100);
+    return id;
+  });
+  const receiverHandle = page.locator(`.ws-graph[data-id="${receiver}"] .ws-space-handle[data-space="space:&self"]`);
+  await receiverHandle.waitFor();
+  const receiverAt = await centre(receiverHandle);
+  const block = graph.locator(".blk-glyph").filter({ hasText: /^\+$/ }).first();
+  await drag(await centre(block), { x: receiverAt.x, y: receiverAt.y + 60 });
+  await page.waitForFunction((receiver) => globalThis.workspaceApp.workspace.programs.find((one) => one.id === receiver).source.includes("evalc"), receiver);
+  assert.equal((await source()).trim(), "", "cross-program drop removes the original call");
+  const result = await page.evaluate((receiver) => {
+    const one = globalThis.workspaceApp.workspace.programs.find((one) => one.id === receiver);
+    return String(one.run.semantic.at(-1).collected.at(-1).atom);
+  }, receiver);
+  assert.equal(result, "42", "cross-program block drop executes in the receiver");
+  console.log("space handles, persistent placement and smooth Play return in both views, source-changing transfers, inactive save/restore, and cancellation passed in Chrome");
+}

@@ -1,7 +1,6 @@
 /**
  * Purpose: run what is ported from a terminal.
- * Assumes: a MeTTa Kernel checkout, through `METTA_PATH` or beside the
- *   installed `metta-node`.
+ * Assumes: the locked TSMeTTa dependency includes its runtime.
  * Guarantees: every command writes to a named file or to standard output and
  *   nothing else; a program that refuses says why and the exit status says so
  *   too.
@@ -21,7 +20,7 @@ const USAGE = `pettagrapher <command> [arguments]
   page <program.metta> [out.html]  the same, as a self-contained page
   index <directory>                every program under it, and its heads
 
-The engine is found through METTA_PATH, or beside the installed metta-node.`;
+The engine uses the runtime shipped by the installed TSMeTTa package.`;
 
 /** What may be asked for, checked before anything is asked OF it. */
 const COMMANDS: ReadonlySet<string> = new Set(["trace", "svg", "page", "index"]);

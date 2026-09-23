@@ -1,6 +1,6 @@
 /**
  * Purpose: the workspace, wired to an engine running in this page.
- * Assumes: the bundle carries metta-node and the MeTTa Kernel snapshot, which
+ * Assumes: the bundle carries TSMeTTa and its packaged runtime, which
  *   `tools/bundle-workspace.mjs` puts there.
  * Guarantees: one engine for the whole workspace and one SPACE per program, so
  *   a program's definitions and whatever its calls store belong to it alone and
@@ -15,9 +15,10 @@
 import { engineHeads, readerTokens } from "../analysis.js";
 import { learnHeads, learnTokens } from "../color.js";
 import { open } from "../engine.js";
-import { programReduction } from "../program.js";
+import { reduceWorkspace } from "./reduce.js";
 import { start, type Bench } from "./app.js";
 import { element } from "./dom.js";
+import { OPENING } from "./examples.js";
 
 /**
  * The one engine, as the PROMISE of it.
@@ -30,7 +31,6 @@ import { element } from "./dom.js";
  * rather than on the completion.
  */
 let booting: Promise<Awaited<ReturnType<typeof open>>> | null = null;
-let minted = 0;
 
 function ready(): Promise<Awaited<ReturnType<typeof open>>> {
   booting ??= open()
@@ -52,85 +52,16 @@ function ready(): Promise<Awaited<ReturnType<typeof open>>> {
 }
 
 const bench: Bench = {
-  reduce(one, source) {
-    minted += 1;
-    // A space of its own per RUN, not per program: a program that is edited and
-    // run again starts from what it says now rather than from what the last run
-    // of it left behind.
-    const space = one.space(`&ws-${minted}`);
-    space.clear();
-    const walked = programReduction(one, space, source);
-    if (walked.frames.length === 0) {
-      throw new RangeError(
-        walked.refusals[0] ?? "nothing in this program reduces, so there is nothing to draw",
-      );
-    }
-    return walked.frames;
-  },
+  reduce: reduceWorkspace,
   engine: ready,
 };
 
-/**
- * What the plane opens with.
- *
- * A workspace with one program in it is a demonstration; a shelf of them is
- * somewhere to work. Each of these shows a different thing the drawing does --
- * a rule firing, a recursion, a run cut short, a fan and its collapse, a space
- * written and then read, a call that refuses while its neighbours carry on --
- * and every one is a program the test corpus already reduces, so the plane
- * cannot open on something that does not run
- * [source: test/fixtures/program-cases.json].
- */
-const OPENING: readonly (readonly [string, string])[] = [
-  [
-    "a recursive call",
-    "(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n!(fact 3)",
-  ],
-  ["an equation firing", "(= (twice $x) (* 2 $x))\n!(twice 21)"],
-  ["arithmetic", "!(+ 2 (* 2 20))"],
-  [
-    "a stored fact, then asked about",
-    "(the-answer 42)\n!(match &self (the-answer $v) $v)",
-  ],
-  [
-    "a fan and its collapse",
-    "(= (colour red) warm)\n(= (colour blue) cool)\n" +
-      "!(collapse (superpose ((colour red) (colour blue))))",
-  ],
-  [
-    "one call writing for the next",
-    "(base 1)\n!(add-atom &self (learned 7))\n!(match &self (learned $v) $v)",
-  ],
-  [
-    "two spaces",
-    "!(bind! &store (new-space))\n!(add-atom &store (kv key 7))\n" +
-      "!(match &store (kv key $v) $v)",
-  ],
-  [
-    "three calls in a row",
-    "(the-answer 42)\n!(+ 1 2)\n!(+ 2 (* 2 20))\n!(match &self (the-answer $v) $v)",
-  ],
-  [
-    "a branch that dies",
-    "(= (choose) (superpose ((dead) live)))\n(= (dead) (empty))\n!(choose)",
-  ],
-  [
-    "a call that refuses, and the rest carries on",
-    "(the-answer 42)\n!(pick 5)\n!(+ 2 (* 2 20))",
-  ],
-  [
-    "a longer recursion",
-    "(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n!(fact 5)",
-  ],
-  [
-    "a program that sets its own bounds",
-    "(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n!(fact 3)\n" +
-      "!(add-atom &pg-directives (= (setting evaluation max-steps) 3))\n!(fact 2)",
-  ],
-];
-
 const root = document.getElementById("root");
 if (root === null) throw new Error("the workspace page has no #root to start in");
+// The upstream browser example disposes its runtime when the page leaves.
+window.addEventListener("pagehide", () => {
+  void booting?.then((engine) => engine.dispose(), () => {});
+}, { once: true });
 
 try {
   const app = start(root, bench);

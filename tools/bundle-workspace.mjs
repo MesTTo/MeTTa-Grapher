@@ -1,10 +1,10 @@
-// The workspace, as one script a browser can run, engine and all.
+// Purpose: bundle the workspace with TSMeTTa and its installed runtime.
 //
 // The drawing bundle next door deliberately holds no engine: it is what a page
 // embeds to PLAY a payload someone else computed. This one is the application,
 // and it evaluates.
 //
-// metta-node 0.8.0 boots in a browser itself. Its `browser` export condition
+// TSMeTTa boots in a browser itself. Its `browser` export condition
 // selects a build whose platform module FETCHES the runtime it was packed with
 // -- `runtime.json`, `wasm/swipl-web.wasm` and `wasm/swipl-web.data` -- from a
 // directory the caller names, so `_runtime/` is copied beside the page here and
@@ -14,9 +14,8 @@
 // wrote: all of it a browser port of a boot the package now ships and tests
 // itself [ai-notes/ai-issues.md predicted the deletion].
 //
-// Assumes: `tsc` has emitted the tree, and metta-node is installed with its
-//   `_runtime/` -- which is to say from the tarball `npm run pin-engine` packs.
-// Guarantees: what goes in is this package, its shim directory, metta-node's
+// Assumes: `tsc` has emitted the tree and the locked TSMeTTa package is installed.
+// Guarantees: what goes in is this package, its shim directory, TSMeTTa's
 //   browser build and nothing else. It refuses rather than writing a bundle
 //   that reached something unexpected, and the runtime the page fetches is
 //   copied from the same installed package the bundle was built against.
@@ -24,7 +23,7 @@
 
 import * as esbuild from "esbuild";
 import { realpathSync } from "node:fs";
-import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdir, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -59,7 +58,7 @@ const flag = (name) => {
 const entryFlag = flag("entry");
 const nameFlag = flag("name") ?? "workspace";
 const require_ = createRequire(join(root, "package.json"));
-const mettaNode = dirname(require_.resolve("metta-node/package.json"));
+const tsmetta = dirname(require_.resolve("tsmetta/package.json"));
 
 const browserNode = {
   name: "browser-node",
@@ -104,7 +103,7 @@ function unexpected(inputs) {
   const allowed = [
     join(out, "src"),
     shims,
-    mettaNode,
+    tsmetta,
     join(root, "node_modules", "acorn"),
     // The GIF encoder, which is the same one the command line writes with: only
     // the RASTERIZER differs between the two sides, and a browser's is a canvas.
@@ -129,7 +128,7 @@ const built = await esbuild
     platform: "browser",
     target: ["es2023"],
     legalComments: "none",
-    // metta-node's browser platform builds two module-scope URLs out of
+    // TSMeTTa's browser platform builds two module-scope URLs out of
     // `import.meta.url`, and an IIFE has none. The page's own address makes
     // both of them valid; NEITHER is used, because `src/host.browser.ts` names
     // the runtime directory and `metta({ root })` takes an absolute URL.
@@ -178,7 +177,9 @@ await writeFile(
 );
 // The runtime the boot fetches, from the same installed package the bundle was
 // built against, so the engine in the page is the engine the tarball carries.
-await cp(join(mettaNode, "_runtime"), join(out, "browser", "_runtime"), { recursive: true });
+const runtime = join(out, "browser", "_runtime");
+await rm(runtime, { recursive: true, force: true });
+await cp(join(tsmetta, "_runtime"), runtime, { recursive: true });
 console.log(
   `${join(out, "browser", `${nameFlag}.js`)}  ${inputs.length} inputs, ` +
     `${(text.length / 1048576).toFixed(1)} MB, and _runtime/ beside it`,

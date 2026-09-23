@@ -2,13 +2,13 @@
  * Purpose: the surface a BROWSER can hold, which is the drawing and everything
  *   under it.
  * Assumes: a bundler resolves `./host.default.js` to `./host.browser.js`
- *   through `package.json`'s `browser` field, and hands `metta-node` the atom
+ *   through `package.json`'s `browser` field, and hands `tsmetta` the atom
  *   algebra rather than the whole package. `tools/bundle-browser.mjs` does
  *   both and checks that it did.
  * Guarantees: nothing reachable from here reads a file, a path or an
  *   environment, and nothing reachable from here boots an engine. That is not a
  *   claim about intent: `test/browser.test.ts` bundles this entry and fails on
- *   any input outside `build/src`, the two browser shims and metta-node's three
+ *   any input outside `build/src`, the two browser shims and TSMeTTa's
  *   atom modules.
  * Fails when: a module added here reaches the reducer, the corpus reader, the
  *   rasterizer or the request checks. The bundle refuses to build rather than
@@ -16,10 +16,7 @@
  * Decides: that the package surface is this plus the engine-side modules, so
  *   there is one list of exports and `index.js` re-exports it whole. A name
  *   here is a name there.
- * [tested: build/test/browser.test.js; commit=150ad661e0b813b7bbd253806d41b782b31f806d]
- * [measured: 33 modules of this package, 3 of metta-node and 2 shims, 150 KiB
- *   minified; command=`node tools/bundle-browser.mjs`;
- *   fixture=build/browser/pettagrapher.meta.json; commit=150ad661e0b813b7bbd253806d41b782b31f806d]
+ * [tested: build/test/browser.test.js; commit=WORKTREE]
  */
 
 export { activationGlow, DEFAULT_ACTIVATION_GLOW, type ActivationGlow } from "./activation.js";

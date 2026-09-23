@@ -13,7 +13,7 @@
  */
 
 import { readFileSync } from "node:fs";
-import type { Atom, MeTTa } from "metta-node";
+import type { Atom, MeTTa } from "tsmetta";
 import {
   DEPARTURE,
   FONT,

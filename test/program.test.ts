@@ -15,6 +15,7 @@
  */
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { before, describe, test } from "node:test";
 import { open, storedAtoms, text } from "../src/engine.js";
 import {
@@ -25,6 +26,7 @@ import {
   storeForms,
 } from "../src/program.js";
 import type { ReductionFrameRecord } from "../src/reduce-json.js";
+import { isInfrastructure } from "../src/reduce-isolation.js";
 import { programForms } from "../src/serialize.js";
 import {
   CASES,
@@ -37,6 +39,11 @@ import {
 
 /** Every case as this port answers it, computed once for the whole file. */
 const RECORDS: Record<string, ProgramRecord> = {};
+// TSMeTTa reports the assertion's missing and excess values. Keep both exact
+// messages so migration evidence cannot silently discard diagnostic content.
+const REFUSALS = JSON.parse(readFileSync(
+  new URL("./fixtures/tsmetta-refusals.json", import.meta.url), "utf8",
+)) as Record<string, { reference: string[]; tsmetta: string[] }>;
 
 before(async () => {
   Object.assign(RECORDS, await programAnswers());
@@ -58,11 +65,19 @@ describe("what the program walk answers", () => {
   test("the case table and the frozen answers name the same programs", () => {
     assert.deepEqual(Object.keys(EXPECTED).sort(), Object.keys(CASES).sort());
     assert.deepEqual(Object.keys(RECORDS).sort(), Object.keys(CASES).sort());
+    for (const name of Object.keys(REFUSALS)) assert.ok(name in CASES, name);
   });
 
   for (const name of Object.keys(CASES)) {
     test(name, () => {
-      assert.deepEqual(RECORDS[name], EXPECTED[name]);
+      const expected = EXPECTED[name]!;
+      const changed = REFUSALS[name];
+      if (changed === undefined) assert.deepEqual(RECORDS[name], expected);
+      else {
+        assert.ok(!("refused" in expected));
+        assert.deepEqual(expected.refusals, changed.reference);
+        assert.deepEqual(RECORDS[name], { ...expected, refusals: changed.tsmetta });
+      }
     });
   }
 });
@@ -122,6 +137,7 @@ describe("what every frame of a walk promises", () => {
       for (const frame of record.frames) {
         for (const [slot, space] of frame.spaces) {
           assert.notEqual(space, LIBRARY_SPACE, `${name}: ${slot} is in the library`);
+          assert.ok(!isInfrastructure(space), `${name}: ${slot} is engine infrastructure`);
           assert.ok(
             !space.startsWith("&pettagrapher-"),
             `${name}: ${slot} is in ${space}, which is this port's own`,

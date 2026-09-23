@@ -1022,6 +1022,7 @@ export function blockDrawing(plan: BlockPlan, index: number, background?: string
         `numbered 0 to ${plan.count - 1}`,
     );
   }
+  const scene = blockSceneAt(plan, index);
   if (index === 0) {
     const opening = plan.routed[0] as readonly RouteRecord[];
     const belt = plan.belts[0] ?? null;
@@ -1029,9 +1030,9 @@ export function blockDrawing(plan: BlockPlan, index: number, background?: string
       plan,
       plan.primitives[0] as readonly Primitive[],
       interpolateSubstitutions(opening, opening, 1, plan.motion),
-      interpolateRegions(plan.regions[0], plan.regions[0], 1),
+      scene.regions,
       interpolateTray(belt, belt, 1),
-      plan.views[0] as ViewBox,
+      scene.view,
       background,
     );
   }
@@ -1052,28 +1053,35 @@ export function blockDrawing(plan: BlockPlan, index: number, background?: string
     after,
     interpolateSubstitutions(before, after, progress, plan.motion),
   );
-  const wasView = plan.views[turn - 1] as ViewBox;
-  const isView = plan.views[turn] as ViewBox;
   return renderFrame(
     plan,
     withoutOutgoingHoles(plan.motion, interpolated, before, after, placements),
     placements,
-    interpolateRegions(plan.regions[turn - 1], plan.regions[turn], progress, travel),
+    scene.regions,
     interpolateTray(
       plan.belts[turn - 1] ?? null,
       plan.belts[turn] ?? null,
       progress,
       travel,
     ),
-    // The camera travels with the drawing, on the same law the boxes move under.
-    [
-      wasView[0] + (isView[0] - wasView[0]) * travel,
-      wasView[1] + (isView[1] - wasView[1]) * travel,
-      wasView[2] + (isView[2] - wasView[2]) * travel,
-      wasView[3] + (isView[3] - wasView[3]) * travel,
-    ],
+    scene.view,
     background,
   );
+}
+
+/** The visible region boxes and camera, shared by workspace hit testing. */
+export function blockSceneAt(plan: BlockPlan, index: number): { regions: Region[]; camera: readonly [number, number, number]; view: ViewBox } {
+  const sample = index === 0 ? null : plan.samples[index - 1];
+  if (index !== 0 && sample === undefined) throw new RangeError(`no drawing ${index}`);
+  const turn = sample?.index ?? 0;
+  const before = Math.max(0, turn - 1);
+  const progress = sample == null ? 1 : plan.progressCurve.at(sample.amount);
+  const travel = sample == null ? 1 : plan.settleCurve.at(sample.amount);
+  const was = plan.views[before]!;
+  const now = plan.views[turn]!;
+  const view = was.map((value, i) => value + (now[i]! - value) * travel) as unknown as ViewBox;
+  return { regions: interpolateRegions(plan.regions[before], plan.regions[turn], progress, travel),
+    camera: cameraFor(plan.stageWidth, view), view };
 }
 
 /**

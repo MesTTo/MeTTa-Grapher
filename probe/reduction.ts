@@ -1,8 +1,7 @@
 /**
  * Purpose: print TypeScript reduction traces in the canonical JSON shape used
  *   by the Python oracle and the corpus comparator.
- * Assumes: `METTA_PATH` names the PeTTa checkout, or the task's reference
- *   checkout remains at its documented absolute path; fixed fixtures follow
+ * Assumes: TSMeTTa's locked runtime is installed; fixed fixtures follow
  *   `test/fixtures/reduction.json`.
  * Guarantees: fixed cases each use a fresh engine; corpus forms keep source
  *   order, and every runnable form is applied once after its isolated trace so
@@ -15,7 +14,7 @@
 
 import { readFileSync } from "node:fs";
 import { isAbsolute, normalize, relative, resolve, sep } from "node:path";
-import type { MeTTa } from "metta-node";
+import type { MeTTa } from "tsmetta";
 import { canonicalText } from "../src/canonical.js";
 import { open } from "../src/engine.js";
 import {
@@ -26,8 +25,9 @@ import {
 } from "../src/reduce-json.js";
 import { reductionTrace } from "../src/reduction.js";
 
-const ENGINE_ROOT =
-  process.env["METTA_PATH"] ?? "/home/user/Dev/PyPeTTa1/PeTTa";
+const REFERENCE_ROOT = process.env["METTA_PATH"] ?? resolve(
+  JSON.parse(readFileSync("package.json", "utf8")).referenceKernel.checkout,
+);
 
 interface CorpusCallRecord {
   readonly formIndex: number;
@@ -62,7 +62,7 @@ function discardProgramOutput<T>(engine: MeTTa, body: () => T): T {
 async function fixedRecords(): Promise<Record<string, ReductionRecord>> {
   const records: Record<string, ReductionRecord> = {};
   for (const fixture of readFixtures().cases) {
-    const engine = await open(ENGINE_ROOT);
+    const engine = await open();
     try {
       records[fixture.name] = discardProgramOutput(engine, () => {
         if (fixture.program.length > 0) engine.run(fixture.program);
@@ -93,7 +93,7 @@ function slash(path: string): string {
 }
 
 function corpusName(supplied: string, absolute: string): string {
-  const examples = resolve(ENGINE_ROOT, "examples");
+  const examples = resolve(REFERENCE_ROOT, "examples");
   const beneath = relative(examples, absolute);
   if (
     beneath.length > 0 &&
@@ -109,7 +109,7 @@ function corpusName(supplied: string, absolute: string): string {
 async function corpusRecord(supplied: string): Promise<CorpusRecord> {
   const absolute = resolve(supplied);
   const source = readFileSync(absolute, "utf8");
-  const engine = await open(ENGINE_ROOT);
+  const engine = await open();
   const calls: CorpusCallRecord[] = [];
   let loadError: string | null = null;
   try {

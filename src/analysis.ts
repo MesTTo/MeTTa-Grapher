@@ -25,14 +25,14 @@
  *   would never have fired.
  */
 
-import { Expression, Var, exprOf, type Atom, type MeTTa } from "metta-node";
+import { Expression, Var, exprOf, type Atom, type MeTTa } from "tsmetta";
 import { text } from "./engine.js";
 import { host } from "./host.js";
 
 /** The space the matcher and the question are loaded into. */
 export const ANALYSIS_SPACE = "&pettagrapher-analysis";
 
-const MATCHER_LIBRARY = "minimal_metta_lib.pl";
+const MATCHER_LIBRARY = "minimal_metta_lib";
 const MATCHER = "unify-mod";
 const SURFACE_LIBRARY = "lib_reflect";
 const STEP = "pettagrapher-step";
@@ -171,7 +171,7 @@ const ready = new WeakSet<MeTTa>();
  * own library. Then the question itself is added.
  *
  * `import_prolog_functions_from_file` rather than a host-side registration
- * call, because metta-node has no `registerProlog`; the MeTTa-level operation
+ * call, because TSMeTTa has no `registerProlog`; the MeTTa-level operation
  * is the door both bindings share.
  */
 export function register(engine: MeTTa): void {
@@ -188,10 +188,9 @@ export function register(engine: MeTTa): void {
     // one, so `(import! &self ...)` here imported into WHATEVER space was
     // ambient: the library's atoms landed in the program being drawn and
     // appeared on the canvas beside its own forms.
-    run(`(import! ${ANALYSIS_SPACE} (library lib_import))`);
-    run(
-      `(import_prolog_functions_from_file (library ${MATCHER_LIBRARY}) (${MATCHER}))`,
-    );
+    // The package manifest owns its backing path and the Atom declaration.
+    // [source: tsmetta@0.0.1-alpha.1 _runtime/lib/minimal_metta_lib/pkg.metta]
+    run(`(import! ${ANALYSIS_SPACE} (library ${MATCHER_LIBRARY}))`);
     // Only where a platform can hand the engine a FILE. A browser cannot, and
     // says so with a null directory; the three predicates below are then simply
     // absent, which `readerTokens` and `relativeTo` both allow for.

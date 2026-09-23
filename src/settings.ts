@@ -17,7 +17,7 @@
  * [tested: build/test/settings.test.js; commit=228de8d576428e0ced7e0086d4a2b7e8ca69c522]
  */
 
-import { Expression, Grounded, Sym, type Atom, type MeTTa, type Space } from "metta-node";
+import { Expression, Grounded, Sym, type Atom, type MeTTa, type Space } from "tsmetta";
 import { DEFAULT_ACTIVATION_GLOW, activationGlow, type ActivationGlow } from "./activation.js";
 import { answers, storedAtoms, text } from "./engine.js";
 import {

@@ -1,7 +1,7 @@
 /**
  * Purpose: the engine adapter boots a real engine and reads a real trace out of
  *   it, spelling atoms the way MeTTa does.
- * Assumes: a MeTTa Kernel checkout, through `METTA_PATH` or beside the package.
+ * Assumes: the exact TSMeTTa dependency is installed with its bundled runtime.
  */
 
 import assert from "node:assert/strict";
@@ -26,12 +26,18 @@ async function traced<T>(read: (engine: Awaited<ReturnType<typeof open>>) => T):
 }
 
 describe("the engine adapter", () => {
-  test("finds a checkout with the engine in it", () => {
-    // Null where a host has none and metta-node uses the tree it shipped with;
-    // in Node there is always one.
+  test("the default runtime is the locked dependency even with a Python reference override", () => {
     const root = engineRoot();
     assert.ok(root !== null);
-    assert.match(root, /^\//);
+    assert.match(root, /\/tsmetta\/_runtime$/);
+    const previous = process.env["METTA_PATH"];
+    try {
+      process.env["METTA_PATH"] = "/missing-python-reference";
+      assert.equal(engineRoot(), root);
+    } finally {
+      if (previous === undefined) delete process.env["METTA_PATH"];
+      else process.env["METTA_PATH"] = previous;
+    }
   });
 
   test("reads a recursion as one call per level, each answering in place", async () => {
@@ -70,12 +76,10 @@ describe("the engine adapter", () => {
     assert.deepEqual(answers, ["True", "False"]);
   });
 
-  test("a call that opens and never answers is left open", async () => {
-    // Only `call` and `exit` exist, so a branch that produced no answer shows
-    // as a call with no exit at its depth rather than as a third kind.
-    const { steps } = await traced((engine) => trace(engine, "(= (loops) (loops))\n!(empty)"));
-
-    assert.ok(steps.every((step) => step.kind === "call" || step.kind === "exit"));
+  test("a failed call retains TSMeTTa's explicit failure event", async () => {
+    const { steps } = await traced((engine) => trace(engine, "(= (dead) (empty))\n!(dead)"));
+    assert.deepEqual(steps.map(({ kind }) => kind), ["call", "fail"]);
+    assert.ok(steps.every(({ term, answer }) => term === "(dead)" && answer === undefined));
   });
 
   test("says so when a bound cut the recording short", async () => {

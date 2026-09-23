@@ -15,7 +15,7 @@
  * [tested: build/test/requests.test.js; commit=9158e4002e1c9ca5c397aa5633d484dafac3fcf6]
  */
 
-import { Expression, Sym, type Atom, type MeTTa } from "metta-node";
+import { Expression, Sym, type Atom, type MeTTa } from "tsmetta";
 import { bySlug, type Example } from "./corpus.js";
 import { text } from "./engine.js";
 import { compareText, pythonFloat } from "./python.js";

@@ -15,7 +15,7 @@
  */
 
 import { readFileSync } from "node:fs";
-import type { Atom, MeTTa } from "metta-node";
+import type { Atom, MeTTa } from "tsmetta";
 import { engineHeads, readerTokens } from "../src/analysis.js";
 import { learnHeads, learnTokens } from "../src/color.js";
 import { compareText } from "../src/python.js";

@@ -8,7 +8,7 @@
  *   to the alphabet, so the same prefix answers the same list every time.
  */
 
-import { Expression, Sym, type Atom, type MeTTa } from "metta-node";
+import { Expression, Sym, type Atom, type MeTTa } from "tsmetta";
 import { storedAtoms, text } from "./engine.js";
 
 /** The forms a MeTTa program reaches for most, offered before anything else. */

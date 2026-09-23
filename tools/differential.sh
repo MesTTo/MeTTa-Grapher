@@ -1,5 +1,5 @@
 #!/bin/bash
-# Every layer of the port, compared against the Python it was ported from.
+# Purpose: compare the TSMeTTa port against the frozen Python reference.
 #
 # The fixtures under test/fixtures are the DURABLE form of this: they survive
 # the Python's removal and the test suite reads them. This regenerates the
@@ -18,10 +18,10 @@ set -o pipefail
 # environment, so it runs from a clone rather than from one machine's layout.
 HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$HERE" || exit 1
-: "${METTA_PATH:=$(cd "$HERE/$(node -p 'require("./package.json").mettaKernel.checkout')" 2>/dev/null && pwd)}"
+: "${METTA_PATH:=$(cd "$HERE/$(node -p 'require("./package.json").referenceKernel.checkout')" 2>/dev/null && pwd)}"
 : "${PY:=$(command -v python3)}"
 if [ -z "$METTA_PATH" ] || [ ! -f "$METTA_PATH/engine/metta.pl" ]; then
-  echo "no MeTTa Kernel checkout: run npm run pin-engine, or set METTA_PATH" >&2
+  echo "no Python reference checkout: run npm run pin-reference, or set METTA_PATH" >&2
   exit 1
 fi
 export METTA_PATH

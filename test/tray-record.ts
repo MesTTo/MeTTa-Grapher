@@ -11,7 +11,7 @@
  */
 
 import { readFileSync } from "node:fs";
-import type { MeTTa } from "metta-node";
+import type { MeTTa } from "tsmetta";
 import type { Collected } from "../src/reduce-model.js";
 import {
   magnifiedTray,

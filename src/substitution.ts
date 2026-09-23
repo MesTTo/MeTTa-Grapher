@@ -18,7 +18,7 @@
  * There is one copy here, and both the browser and the GIF call it.
  */
 
-import { Expression, type Atom } from "metta-node";
+import { Expression, type Atom } from "tsmetta";
 import { canonicalAtom } from "./canonical.js";
 import {
   atomRole,

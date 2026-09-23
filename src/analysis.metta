@@ -6,7 +6,7 @@
 ;binding -- which equation fired, what it bound, where each value sat, where
 ;the body puts it -- is read off this one answer.
 ;
-;Assumes: `unify-mod` is registered from PeTTa's minimal_metta_lib, and the
+;Assumes: `unify-mod` and its Atom declaration are imported from minimal_metta_lib, and the
 ;  space this is loaded into is pettagrapher's own rather than the program's.
 ;Guarantees: the call is matched AS WRITTEN and comes back as written, so a
 ;  value that is still a call is still a call in the answer; a candidate the
@@ -16,10 +16,9 @@
 ;  answers a different question, because it will bind the CALL's own variables
 ;  to force a match the engine would never have fired.
 
-;All four parameters arrive AS WRITTEN, which is the whole reason this matcher
-;is the one used: a call that is still a call is matched rather than run a
-;second time.
-(: unify-mod (-> Atom Atom Atom Atom %Undefined%))
+;The library's Atom declaration passes all four parameters as written.
+;A second declaration is refused by TSMeTTa, so the library owns it.
+;[source: tsmetta@0.0.1-alpha.1 _runtime/lib/minimal_metta_lib/lib.metta]
 
 ;One candidate, asked. `$index` is the caller's name for it, so the answer
 ;says which equation it came from rather than relying on the order the

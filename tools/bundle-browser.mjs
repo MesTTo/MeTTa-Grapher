@@ -1,4 +1,4 @@
-// The drawing, as one file a browser can run.
+// Purpose: bundle the drawing and TSMeTTa atom algebra for a browser.
 //
 // `editor_page` answers ONE self-contained HTML document -- the gallery writes
 // it to disk and a reader opens it over `file://`, where a document cannot load
@@ -34,7 +34,7 @@ const shims = join(root, "tools", "browser");
 
 const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
 const require_ = createRequire(join(root, "package.json"));
-const mettaNode = dirname(require_.resolve("metta-node/package.json"));
+const tsmetta = dirname(require_.resolve("tsmetta/package.json"));
 
 /**
  * `package.json`'s `browser` map, re-rooted at the tree being bundled.
@@ -68,8 +68,8 @@ const browserView = {
     // The bare specifier means the atom algebra here, and the shim it resolves
     // to says why. Everything else the package offers is asked for by its own
     // subpath and resolves through the package's `exports`.
-    build.onResolve({ filter: /^metta-node$/ }, () => ({
-      path: join(shims, "metta-node.js"),
+    build.onResolve({ filter: /^tsmetta$/ }, () => ({
+      path: join(shims, "tsmetta.js"),
     }));
   },
 };
@@ -80,11 +80,11 @@ function unexpected(inputs) {
     join(out, "src") + "/",
     shims + "/",
     // The package's own browser build, of which this takes one entry,
-    // `metta-node/atom`. Its chunks are named by content hash, so naming them
+    // `tsmetta/atom`. Its chunks are named by content hash, so naming them
     // here would be a lockfile in the wrong place -- what says the engine did
     // not come with them is `FORBIDDEN` below, which refuses the text `swipl`,
     // and the module count and size this prints on every run.
-    join(mettaNode, "browser") + "/",
+    join(tsmetta, "browser") + "/",
   ];
   return inputs.filter((input) => {
     const path = resolve(root, input);
@@ -97,7 +97,7 @@ function unexpected(inputs) {
  *
  * The first four are the engine and the platform. Resolution already refuses a
  * `node:` import, so finding one in the TEXT means it was made external rather
- * than resolved, and `swipl` means `metta-node`'s `dist/engine.js` got in
+ * than resolved, and `swipl` means TSMeTTa's engine got in
  * behind the atom algebra.
  *
  * The last two are the DOCUMENT. This bundle is pasted inside a `<script>`

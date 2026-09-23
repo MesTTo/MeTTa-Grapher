@@ -93,26 +93,22 @@ describe("the browser bundle", () => {
       );
     }
     assert.ok(META.inputs.some((input) => input.endsWith("src/host.browser.js")));
-    // The atom algebra of metta-node and nothing else of it. Its browser build
-    // is code-split with content-hashed chunk names, so what is checked is the
-    // ENTRY it came in through and that nothing arrived from anywhere else in
-    // the package: `metta-node/atom` reaches five files and 24 KB, where the
-    // engine's own entry is 300 KB in one chunk.
+    // Only TSMeTTa's atom algebra belongs in the drawing bundle.
     // Matched wherever the path REACHES the package rather than from the front
     // of it: esbuild reports every input at its real path, so this checkout
-    // says `node_modules/metta-node/...` and one whose `node_modules` is a link
+    // says `node_modules/tsmetta/...` and one whose `node_modules` is a link
     // to another -- a git worktree's is -- says `../../node_modules/...`. Both,
     // or the check passes by finding nothing at all, which is how it came to
     // pass in a worktree and fail here.
     const inside = (input: string, part: string): boolean =>
       input.startsWith(`node_modules/${part}`) || input.includes(`/node_modules/${part}`);
-    const fromPackage = META.inputs.filter((input) => inside(input, "metta-node/")).sort();
-    assert.ok(fromPackage.some((input) => input.endsWith("node_modules/metta-node/browser/atom.js")));
+    const fromPackage = META.inputs.filter((input) => inside(input, "tsmetta/")).sort();
+    assert.ok(fromPackage.some((input) => input.endsWith("node_modules/tsmetta/browser/atom.js")));
     assert.deepEqual(
-      fromPackage.filter((input) => !inside(input, "metta-node/browser/")),
+      fromPackage.filter((input) => !inside(input, "tsmetta/browser/")),
       [],
     );
-    assert.ok(fromPackage.length <= 8, `${String(fromPackage.length)} files of metta-node`);
+    assert.ok(fromPackage.length <= 8, `${String(fromPackage.length)} files of TSMeTTa`);
   });
 
   test("an atom prints the way MeTTa spells it, inside the bundle", () => {

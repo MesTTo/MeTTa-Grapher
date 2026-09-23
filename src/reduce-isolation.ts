@@ -20,9 +20,8 @@
  * Guarded by: JavaScript run-to-completion. A scratch name is removed from its
  *   engine-local free list before user code can re-enter this module.
  * Decides: every evidence channel uses photograph-and-restore isolation. This
- *   wasm engine has no concurrency capability or `effect_plan`, so guessing a
- *   different isolation mode from a head's spelling would claim knowledge the
- *   engine did not provide.
+ *   analysis callback makes several synchronous host calls. TSMeTTa's
+ *   speculative scope wraps individual jobs, not this whole callback.
  */
 
 import {
@@ -42,7 +41,7 @@ import {
   type Space,
   type SpaceIdentity,
   type Trace,
-} from "metta-node";
+} from "tsmetta";
 import { ANALYSIS_SPACE, register as registerAnalysis } from "./analysis.js";
 import { storedAtoms } from "./engine.js";
 
@@ -97,7 +96,9 @@ function isScratch(name: string): boolean {
  * this module minted mid-call would read as the program having written.
  */
 export function isInfrastructure(name: string): boolean {
-  return name === BUILTIN_SPACE || name === ANALYSIS_SPACE || isScratch(name);
+  // TSMeTTa's catalog stores package manifests, not program atoms.
+  // [source: tsmetta@0.0.1-alpha.1 _runtime/engine/packages.pl:428-434]
+  return name === BUILTIN_SPACE || name === "&catalogs" || name === ANALYSIS_SPACE || isScratch(name);
 }
 
 /**
@@ -323,7 +324,7 @@ function multiset(atoms: readonly Atom[]): Map<string, number> {
  * again leaves it gone for good [measured 2026-09-05,
  * ai-tmp/port/refusalrow3.mjs]. Python needs no such distinction; its
  * rolled-back transaction restores the engine's memory along with the row, and
- * metta-node has no door that rolls back a host callback.
+ * TSMeTTa has no door that rolls back a host callback.
  *
  * `Space.delete` removes ONE unifying occurrence rather than necessarily the
  * atom handed to it, so the result is checked: a space that came back holding
@@ -455,7 +456,7 @@ function withCleanup<T>(body: () => T, cleanup: () => void): T {
 /**
  * Replace the ambient and original program handles with an isolated scratch.
  *
- * metta-node rewrites `&self` only while reading SOURCE. Passing an already
+ * TSMeTTa rewrites `&self` only while reading SOURCE. Passing an already
  * built atom to `evalStatus(term, namedSpace)` left `&self` naming the engine
  * root, while `runStatus(source, namedSpace)` rewrote it to that named space
  * [measured 2026-09-05; command=`node ai-tmp/ai-probe-node-context-details.mjs`].
@@ -579,7 +580,7 @@ export function restored<T>(engine: MeTTa, working: Space, body: () => T): T {
  * The synchronous form of `Space.solve`, preserving its engine-side binder.
  *
  * The `quote` is an evaluation barrier. Without it a tuple-shaped binding row
- * is itself reduced on the way out. This mirrors metta-node's public async
+ * is itself reduced on the way out. This mirrors TSMeTTa's public async
  * implementation rather than replacing the engine's flat-tail matching with
  * host unification.
  */
@@ -630,7 +631,7 @@ export function solveSync(
  * Every derivation synchronously, through the command used by Space.derivation.
  *
  * The streaming door is async, but the raw job's `syncAll` exhausts the same
- * command and `derivationOf` is metta-node's public tree decoder. A positive
+ * command and `derivationOf` is TSMeTTa's public tree decoder. A positive
  * depth emits truncated proof nodes; -1 leaves the proof depth unbounded.
  */
 export function deriveSync(
@@ -683,7 +684,7 @@ const TRACER_TEARDOWN =
 /**
  * Trace one already-built query synchronously in the supplied space.
  *
- * metta-node exposes tracing only for SOURCE, so the atom must be rendered and
+ * TSMeTTa exposes tracing only for SOURCE, so the atom must be rendered and
  * read again. A live host reference and any other atom without a lossless
  * source spelling cannot cross this door; its caller must record that trace as
  * unavailable rather than invent events. Returning the engine's Trace object

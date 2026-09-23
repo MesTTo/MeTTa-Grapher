@@ -13,7 +13,7 @@
  */
 
 import { readFileSync } from "node:fs";
-import type { MeTTa } from "metta-node";
+import type { MeTTa } from "tsmetta";
 import { text } from "../src/engine.js";
 import {
   directiveSources,

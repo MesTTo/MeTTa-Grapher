@@ -3,11 +3,11 @@
  *   pruning, and collapse frames, then keep those additions inside the visual
  *   step budget.
  * Assumes: `reduce-model.frame` supplies empty metadata defaults, and trace
- *   depths follow the public Byrd-box call/exit discipline.
+ *   depths follow TSMeTTa's public call/exit/fail discipline.
  * Guarantees: an exit is associated only with an open unifying call at the
  *   same depth; duplicate parallel completions keep their order; a cut always
  *   retains the authoritative final answer frame.
- * Fails when: a trace record is malformed or an exit has no matching open
+ * Fails when: a trace record is malformed or a terminal event has no matching open
  *   call. Both cases throw instead of drawing an invented relationship.
  * Decides: a public parallel trace reports completion order, never source-lane
  *   identity, because TraceEvent carries no branch identifier.
@@ -25,7 +25,7 @@ import {
   type ProofNode,
   type Step as DerivationStep,
   type TraceEvent,
-} from "metta-node";
+} from "tsmetta";
 import { sites } from "./analysis.js";
 import {
   frame,
@@ -37,12 +37,13 @@ interface ObservedCall {
   readonly depth: number;
   readonly term: Atom;
   exited: boolean;
+  failed: boolean;
   closeIndex: number | null;
 }
 
 interface ObservedEvent {
   readonly depth: number;
-  readonly kind: "call" | "exit";
+  readonly kind: "call" | "exit" | "fail";
   readonly term: Atom;
   readonly answer: Atom | null;
   readonly call: ObservedCall;
@@ -90,7 +91,7 @@ function traceEvent(event: unknown, index: number): TraceEvent {
     throw new TypeError(`PeTTa trace event ${index} has an invalid depth`);
   }
   if (
-    (candidate.kind !== "call" && candidate.kind !== "exit") ||
+    (candidate.kind !== "call" && candidate.kind !== "exit" && candidate.kind !== "fail") ||
     !(candidate.term instanceof Atom)
   ) {
     throw new TypeError(`PeTTa trace event ${index} is not a public TraceEvent`);
@@ -99,17 +100,13 @@ function traceEvent(event: unknown, index: number): TraceEvent {
     if (!(candidate.answer instanceof Atom)) {
       throw new TypeError(`PeTTa trace exit event ${index} has no Atom answer`);
     }
-    return {
-      depth: candidate.depth,
-      kind: candidate.kind,
-      term: candidate.term,
-      answer: candidate.answer,
-    };
+  } else if (candidate.answer !== undefined) {
+    throw new TypeError(`PeTTa trace ${candidate.kind} event ${index} must not carry an answer`);
   }
-  return { depth: candidate.depth, kind: candidate.kind, term: candidate.term };
+  return event as TraceEvent;
 }
 
-/** Associate every exit with the open call it closes. */
+/** Associate each terminal event with its open call; an exit may have siblings. */
 function observedTrace(
   events: readonly TraceEvent[],
 ): readonly [readonly ObservedEvent[], readonly ObservedCall[]] {
@@ -132,6 +129,7 @@ function observedTrace(
         depth: event.depth,
         term: event.term,
         exited: false,
+        failed: false,
         closeIndex: null,
       };
       active.push(call);
@@ -159,15 +157,19 @@ function observedTrace(
     }
     if (call === undefined) {
       throw new TraceStructureError(
-        `PeTTa trace exit event ${index} has no matching open call`,
+        `PeTTa trace ${event.kind} event ${index} has no matching open call`,
       );
     }
-    call.exited = true;
+    if (event.kind === "exit") call.exited = true;
+    else {
+      call.failed = !call.exited;
+      closeFrom(event.depth, index + 1);
+    }
     observed.push({
       depth: event.depth,
       kind: event.kind,
       term: event.term,
-      answer: event.answer,
+      answer: event.kind === "exit" ? event.answer : null,
       call,
     });
   }
@@ -175,10 +177,10 @@ function observedTrace(
   return [observed, calls];
 }
 
-/** Recover calls for which the public trace contains no matching exit. */
+/** Only an explicit failure proves absence; a truncated open call does not. */
 export function failedTraceCalls(events: readonly TraceEvent[]): Atom[] {
   const [, calls] = observedTrace(events);
-  return calls.filter((call) => !call.exited).map((call) => call.term);
+  return calls.filter((call) => call.failed).map((call) => call.term);
 }
 
 function isDerivationStep(node: ProofNode): node is DerivationStep {
@@ -244,7 +246,7 @@ export function traceFrames(
     const closing = closures.get(index) ?? [];
     for (let at = closing.length - 1; at >= 0; at -= 1) {
       const call = closing[at] as ObservedCall;
-      if (options.includeFailed && !call.exited && call.depth > 0) {
+      if (options.includeFailed && call.failed && call.depth > 0) {
         frames.push(
           frame(
             [exprOf([PRUNED, call.term])],
@@ -256,14 +258,14 @@ export function traceFrames(
     }
     if (index === observed.length) continue;
     const event = observed[index] as ObservedEvent;
-    if (event.depth === 0) continue;
+    if (event.depth === 0 || event.kind === "fail") continue;
 
     if (event.kind === "call") {
       while ((stack.at(-1)?.call.depth ?? -1) >= event.depth) stack.pop();
       stack.push({ call: event.call, term: event.term });
       if (
         (event.call.exited && options.includeSuccess) ||
-        (!event.call.exited && options.includeFailed)
+        (event.call.failed && options.includeFailed)
       ) {
         frames.push(
           frame(

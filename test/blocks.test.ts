@@ -11,7 +11,7 @@
 
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import type { MeTTa } from "metta-node";
+import type { MeTTa } from "tsmetta";
 import {
   boxesToPrimitives,
   identities,

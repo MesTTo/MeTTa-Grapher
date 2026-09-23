@@ -12,7 +12,7 @@
 
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import type { Atom, MeTTa } from "metta-node";
+import type { Atom, MeTTa } from "tsmetta";
 import { stageProgram, type Turn } from "../src/blocks.js";
 import { open } from "../src/engine.js";
 import { cellsOf, firings, programRegions, regionsOf } from "../src/regions.js";

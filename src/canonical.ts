@@ -7,7 +7,7 @@
  *   and under either host binding.
  */
 
-import { Expression, Var, exprOf, variable, type Atom } from "metta-node";
+import { Expression, Var, exprOf, variable, type Atom } from "tsmetta";
 import { text } from "./engine.js";
 
 const ENGINE_VARIABLE = /^_\d+$/;
@@ -37,7 +37,7 @@ function engineNamed(atom: Atom): boolean {
  * The same term with engine-named variables renumbered by first appearance.
  *
  * The two host bindings number them from their own counters, so the same
- * program's `$_` reads `$_7` under pymetta and `$_4` under metta-node
+ * program's `$_` reads `$_7` under pymetta and `$_4` under TSMeTTa
  * [measured 2026-09-05, 13 of 241 corpus programs]. Neither number means
  * anything; what means something is which occurrences are the same variable,
  * and that is what first-appearance order keeps.

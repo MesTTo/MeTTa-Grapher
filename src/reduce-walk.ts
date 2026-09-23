@@ -46,7 +46,7 @@ import {
   type ProofNode,
   type Space,
   type Step as DerivationStep,
-} from "metta-node";
+} from "tsmetta";
 import * as analysis from "./analysis.js";
 import { atomKey, canonicalAtom } from "./canonical.js";
 import { text } from "./engine.js";
@@ -1496,7 +1496,7 @@ export function proofPath(
   // A proof with no step for its own call explains NOTHING: it says the answer
   // is so and not how, which is the query and the answer with nothing between
   // them. Answering null rather than that pair lets the caller walk instead,
-  // and the walk knows where the rewrite happened. metta-node's derivation
+  // and the walk knows where the rewrite happened. TSMeTTa's derivation
   // hands back exactly this for `(match &self (the-answer $v) $v)` -- one child
   // of kind `fact` -- where PyPeTTa's hands back no proof at all and the walk
   // ran; the two then disagreed about the redex of every such call, and nothing

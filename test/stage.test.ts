@@ -13,7 +13,7 @@
 
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import type { MeTTa } from "metta-node";
+import type { MeTTa } from "tsmetta";
 import { open } from "../src/engine.js";
 import { STAGE_HEIGHT, STAGE_WIDTH } from "../src/field.js";
 import { segments, stage } from "../src/stage.js";

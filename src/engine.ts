@@ -1,13 +1,12 @@
 /**
- * Purpose: boot metta-node and read a program's reduction out of it.
+ * Purpose: boot TSMeTTa and read a program's reduction out of it.
  * Assumes: `host` knows where the engine's tree is. Nothing here reads a file,
  *   a path or an environment variable, so this module is the same in Node and
  *   in a browser.
  * Guarantees: `text` renders an atom the way MeTTa spells it rather than the
  *   way JavaScript does; `open` resolves the engine root explicitly; a booted
  *   engine is disposed by `using` or by the caller.
- * Fails when: no checkout can be found, which throws rather than booting an
- *   engine whose library is not the one the program was written against.
+ * Fails when: the installed runtime is missing or the requested root cannot boot.
  * Owns resources: the `MeTTa` instance `open` returns. The caller disposes it.
  */
 
@@ -19,21 +18,20 @@ import {
   type MeTTa,
   type Space,
   type TraceEvent,
-} from "metta-node";
+} from "tsmetta";
 import { host } from "./host.js";
 
 /**
- * The MeTTa Kernel checkout the engine is booted from, or null where the host
- * has none and metta-node uses the tree it shipped with.
+ * The installed runtime location, or null to use TSMeTTa's own default.
  */
 export function engineRoot(): string | null {
   return host().root();
 }
 
 /**
- * A booted engine, on the checkout the host found.
+ * A booted engine, on the runtime the host selected.
  *
- * A null root is OMITTED rather than passed. metta-node reads the option as
+ * A null root is OMITTED rather than passed. TSMeTTa reads the option as
  * `options.root ?? <its own>`, so handing it an empty string would be taken as
  * a real path and boot would look for `engine/metta.pl` under the current
  * directory.
@@ -46,7 +44,7 @@ export async function open(root: string | null = engineRoot()): Promise<MeTTa> {
  * An atom as MeTTa spells it.
  *
  * The engine reads and answers `True` as a grounded HOST value, and each
- * binding prints its own language: pymetta writes `True`, metta-node writes
+ * binding prints its own language: pymetta writes `True`, TSMeTTa writes
  * `true`. MeTTa's own spelling is `True` -- 335 uses against 78 across the
  * example corpus, 38 against 13 in the engine's own library -- so a drawing
  * that reads `true` is showing JavaScript rather than the program
@@ -97,7 +95,7 @@ export function text(atom: unknown): string {
 /**
  * Every atom a space is holding, synchronously.
  *
- * metta-node's ask doors -- `eval`, `match`, `atoms`, `ask` -- are ASYNC, and
+ * TSMeTTa's ask doors -- `eval`, `match`, `atoms`, `ask` -- are ASYNC, and
  * its own documentation says the fence outright: iterating one synchronously
  * walks the yield protocol rather than the answers, so `[...space.atoms()]`
  * hands back request objects. Its `run`, `runOne`, `forms` and `trace` doors
@@ -125,10 +123,10 @@ export function answers(engine: MeTTa, term: Atom, space?: Space): Atom[] {
   return rows.filter((row) => row.status !== "empty").map((row) => row.answer);
 }
 
-/** One step the engine took: a call opening, or a call answering. */
+/** One step the engine recorded, including a call that produced no answer. */
 export interface Step {
   readonly depth: number;
-  readonly kind: "call" | "exit";
+  readonly kind: "call" | "exit" | "fail";
   readonly term: string;
   readonly answer?: string;
 }

@@ -1,4 +1,5 @@
-// The workspace, as a page.
+// Purpose: build the workspace page and optionally verify it in Chrome.
+// Owns resources: --check closes its browser and HTTP server on every outcome.
 //
 // Not one self-contained file, and deliberately: the engine is here, and it
 // reads its whole Prolog tree from `_runtime/` beside this page. The player
@@ -14,13 +15,14 @@
 //   that would fail with a blank screen; or `--check` finds a browser that
 //   drew fewer programs than the page holds.
 
-import { execFile } from "node:child_process";
+import assert from "node:assert/strict";
+import { chromium } from "playwright-core";
 import { existsSync } from "node:fs";
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { promisify } from "node:util";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { checkWorkspaceInteractions } from "./workspace-interactions.mjs";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const named = process.argv.slice(2).find((one) => !one.startsWith("--"));
@@ -278,6 +280,12 @@ body {
  */
 .ws-graph.ws-live, .ws-graph.ws-live svg * { pointer-events: none; }
 .ws-graph.ws-editable { cursor: crosshair; }
+.ws-graph .ws-space-handle, .ws-graph.ws-live .ws-space-handle * { pointer-events: auto; cursor: grab; }
+.ws-space-handle:hover rect, .ws-space-handle:focus rect { fill: #384454; stroke: #92b1d6; }
+.ws-space-handle:active { cursor: grabbing; }
+.ws-fragment { position: absolute; width: 360px; height: 200px; cursor: grab; opacity: .65; }
+.ws-fragment svg { overflow: visible; }
+.ws-fragment-label { position: absolute; bottom: 0; left: 0; right: 0; text-align: center; color: #adb7c8; font-size: 12px; pointer-events: none; }
 .ws-placeholder { padding: 26px 22px; color: var(--muted); font-size: 12.5px; }
 
 /*
@@ -345,127 +353,86 @@ console.log(`${written}  ${(page.length / 1024).toFixed(0)} KiB`);
 if (!process.argv.includes("--check")) process.exit(0);
 
 /**
- * The page, opened by a real browser, over HTTP.
- *
- * Over HTTP because the engine FETCHES the runtime beside it, which `file://`
- * refuses. What is checked is what no test above the bundler can see: that
- * metta-node boots in the page, ONCE, and every program on the plane is reduced
- * and drawn. The upgrade to metta-node 0.8.0 broke exactly this and nothing
- * caught it -- a bundler's `browser` condition quietly selected a different
- * build of the package, and the bundle still built. And before that, twelve
- * engines booted for twelve programs, which nothing counted either.
- *
- * `--dump-dom` runs the document and prints the DOM it ended up with, and
- * `--virtual-time-budget` runs its timers as fast as they will go, which is the
- * same pair `tools/browser-page.mjs` checks the drawing bundle with. The budget
- * is small on purpose: virtual time does not pass while the page is busy, and
- * booting the engine and reducing twelve programs is one busy stretch, so the
- * budget is spent afterwards by the animation loop and buys nothing. Measured,
- * twelve programs, all twelve drawn at every budget: 500 and 2,000 answer in
- * 5.5 seconds, 20,000 in 7.6, and the 120,000 the drawing page uses had not
- * answered after thirty minutes [2026-09-06].
+ * Drive the page to its rendered state using the same browser tool as TSMeTTa.
+ * [source: https://github.com/MesTTo/TSMeTTa/blob/ac05c48b0b3cadc27fb78994d32339eeb22b0d1a/tools/browser.test.mjs]
+ * Virtual-time dump-dom stalled after the TSMeTTa migration while the same
+ * page rendered all programs under Playwright [tested: workspace browser gate;
+ * commit=WORKTREE]. Waiting on DOM state also reports application failures.
  */
-const chrome =
-  process.env["PETTAGRAPHER_CHROME"] ??
-  ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"].find((path) =>
-    existsSync(path),
-  );
-if (chrome === undefined) {
-  console.error(
-    "--check needs a browser and found none. Set PETTAGRAPHER_CHROME to a " +
-      "Chrome or Chromium executable.",
-  );
-  process.exit(1);
-}
+const chrome = process.env["PETTAGRAPHER_CHROME"] ??
+  ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"]
+    .find((path) => existsSync(path));
+if (chrome === undefined) throw new Error("--check needs Chrome; set PETTAGRAPHER_CHROME");
 
 const TYPES = {
-  ".html": "text/html",
-  ".js": "text/javascript",
-  ".json": "application/json",
-  ".wasm": "application/wasm",
-  ".data": "application/octet-stream",
-  ".pl": "text/plain",
-  ".metta": "text/plain",
+  ".html": "text/html", ".js": "text/javascript", ".json": "application/json",
+  ".wasm": "application/wasm", ".data": "application/octet-stream",
+  ".pl": "text/plain", ".metta": "text/plain",
 };
 const served = join(out, "browser");
-// How many times the engine's manifest was asked for, which is how many times
-// an engine booted: the boot fetches it, and `no-store` below is what keeps
-// the browser from answering a second boot out of its cache.
-let boots = 0;
+let manifests = 0;
 const server = createServer((request, response) => {
   const path = new URL(request.url ?? "/", "http://127.0.0.1").pathname;
+  if (path === "/favicon.ico") { response.writeHead(204).end(); return; }
   const file = resolve(served, `.${path}`);
-  // Under the directory being served and nowhere else, so a page that asked for
-  // `../..` gets a refusal rather than this repository.
-  if (!file.startsWith(served + "/")) {
-    response.writeHead(403).end();
-    return;
-  }
-  if (path.endsWith("/runtime.json")) boots += 1;
+  if (!file.startsWith(served + "/")) { response.writeHead(403).end(); return; }
+  if (path.endsWith("/runtime.json")) manifests += 1;
   readFile(file).then(
     (bytes) => {
-      const dot = file.lastIndexOf(".");
       response.writeHead(200, {
-        "content-type": TYPES[file.slice(dot)] ?? "application/octet-stream",
+        "content-type": TYPES[file.slice(file.lastIndexOf("."))] ?? "application/octet-stream",
         "cache-control": "no-store",
-      });
-      response.end(bytes);
+      }).end(bytes);
     },
     () => response.writeHead(404).end(),
   );
 });
 await new Promise((ready) => server.listen(0, "127.0.0.1", ready));
 const origin = `http://127.0.0.1:${server.address().port}`;
-let dom;
+const scratch = join(root, "ai-tmp");
+await mkdir(scratch, { recursive: true });
+process.env["TMPDIR"] = scratch;
+let browser;
 try {
-  // Asynchronously, and this is not a style choice: the server above lives in
-  // THIS process, and a synchronous wait for the browser would block the event
-  // loop that answers it. The browser then waits for `workspace.html` for as
-  // long as it is allowed to, which under a virtual-time budget is forever --
-  // the first version of this check ran for thirty minutes and served nothing.
-  // The real-time limit is a watchdog for exactly that shape of failure, at
-  // twenty times the 5.5 seconds a run takes, so a stuck browser fails the
-  // gate rather than holding it.
-  ({ stdout: dom } = await promisify(execFile)(
-    chrome,
-    [
-      "--headless",
-      "--disable-gpu",
-      "--no-sandbox",
-      "--virtual-time-budget=2000",
-      "--dump-dom",
-      `${origin}/${written.slice(written.lastIndexOf("/") + 1)}`,
-    ],
-    { encoding: "utf8", maxBuffer: 1 << 28, timeout: 120_000, killSignal: "SIGKILL" },
-  ));
-} catch (error) {
-  console.error(
-    `the browser did not finish: ${error instanceof Error ? error.message : String(error)}`,
-  );
-  process.exit(1);
+  browser = await chromium.launch({ executablePath: chrome });
+  const page = await browser.newPage();
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  // TSMeTTa links each runtime through this constructor. Count instances,
+  // since cached assets make request counts unable to detect duplicate boots.
+  // [source: tsmetta@0.0.1-alpha.1 src/platform-browser.ts instantiateWasm]
+  await page.addInitScript(() => {
+    globalThis.__pettagrapherBoots = 0;
+    WebAssembly.Instance = new Proxy(WebAssembly.Instance, {
+      construct(target, args) {
+        globalThis.__pettagrapherBoots += 1;
+        return Reflect.construct(target, args);
+      },
+    });
+  });
+  await page.goto(`${origin}/${written.slice(written.lastIndexOf("/") + 1)}`);
+  await page.waitForFunction(() => {
+    const cards = document.querySelectorAll(".ws-card").length;
+    return document.querySelector(".ws-failed, .ws-boot-failed") !== null ||
+      (cards > 0 && document.querySelectorAll(".ws-graph > svg").length === cards);
+  });
+  const result = await page.evaluate(() => ({
+    cards: document.querySelectorAll(".ws-card").length,
+    drawn: document.querySelectorAll(".ws-graph > svg").length,
+    failures: [...document.querySelectorAll(".ws-failed, .ws-boot-failed")]
+      .map((element) => element.textContent),
+    boots: globalThis.__pettagrapherBoots,
+  }));
+  assert.deepEqual(errors, [], "browser application errors");
+  assert.deepEqual(result.failures, [], "program refusals");
+  assert.ok(result.cards > 0);
+  assert.equal(result.drawn, result.cards, "every opening program must draw");
+  assert.equal(result.boots, 1, "one engine instance for the workspace");
+  assert.equal(manifests, 1, "the runtime manifest is fetched once");
+  console.log(`in a browser over HTTP, one engine drew ${result.drawn} of ${result.cards} programs`);
+  await checkWorkspaceInteractions(page);
+  assert.deepEqual(errors, [], "browser interaction errors");
 } finally {
-  server.close();
+  try { await browser?.close(); }
+  finally { await new Promise((done, fail) => server.close((error) => error ? fail(error) : done())); }
 }
-
-// One `ws-graph` per program on the plane, one `ws-card` per program in the
-// shelf. The cards are written before anything is evaluated and the graphs only
-// once a reduction has been drawn, so comparing them is the difference between
-// a page that loaded and a page that RAN. A class is matched wherever it sits
-// in the attribute, since the DOM is serialized in whatever order the app set
-// them.
-const cards = dom.match(/class="[^"]*\bws-card\b/g)?.length ?? 0;
-const drawn = dom
-  .split(/class="[^"]*\bws-graph\b/)
-  .slice(1)
-  .filter((chunk) => chunk.includes("<svg")).length;
-if (cards === 0 || drawn < cards) {
-  console.error(`in a browser, ${drawn} of ${cards} programs were drawn`);
-  process.exit(1);
-}
-if (boots !== 1) {
-  console.error(`in a browser, the engine booted ${boots} times for ${cards} programs`);
-  process.exit(1);
-}
-console.log(
-  `in a browser over HTTP, one engine booted and drew ${drawn} of ${cards} programs`,
-);

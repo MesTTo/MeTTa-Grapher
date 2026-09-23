@@ -13,7 +13,7 @@
 // `exprOf` and `sym` rather than `new`: both intern, so two spellings of the
 // same atom are the same object, which is what identity comparisons downstream
 // rely on.
-import { Expression, Sym, exprOf, sym, type Atom, type MeTTa } from "metta-node";
+import { Expression, Sym, exprOf, sym, type Atom, type MeTTa } from "tsmetta";
 import { text } from "./engine.js";
 import { Graph, atomToGraph, type GraphNode } from "./model.js";
 

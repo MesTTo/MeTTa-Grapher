@@ -2,7 +2,7 @@
  * Purpose: project a completed reduction into the canonical JSON value shared
  *   by the Python oracle, the TypeScript probe, and the regression tests.
  * Assumes: `Reduction` records preserve engine order and every atom is an
- *   interned metta-node value.
+ *   interned TSMeTTa value.
  * Guarantees: every public field is explicit; engine-numbered variables are
  *   canonical in atoms, labels, and missing-channel messages; array order and
  *   duplicate answers are preserved.
@@ -12,7 +12,7 @@
  *   Python dataclasses rather than omitting optional-looking fields.
  */
 
-import type { Atom } from "metta-node";
+import type { Atom } from "tsmetta";
 import { canonicalAtom, canonicalText } from "./canonical.js";
 import { text } from "./engine.js";
 import type { FrameKind, Reduction, ReductionFrame } from "./reduce-model.js";

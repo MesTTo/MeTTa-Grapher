@@ -17,7 +17,7 @@
 
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import type { MeTTa } from "metta-node";
+import type { MeTTa } from "tsmetta";
 import { activationGlow } from "../src/activation.js";
 import { engineHeads, readerTokens } from "../src/analysis.js";
 import { blockAnimation, pacing, type BlockAnimation, type Pacing } from "../src/animation.js";

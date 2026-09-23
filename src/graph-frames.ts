@@ -24,7 +24,7 @@
  * [tested: build/test/graph-frames.test.js; commit=6d247bbc0974c2164cb4686734c2b57e0809898b]
  */
 
-import { Expression, type Atom } from "metta-node";
+import { Expression, type Atom } from "tsmetta";
 import { descendants, numbering, pair, transplant, type Tree } from "./align.js";
 import { canonicalAtom } from "./canonical.js";
 import { text } from "./engine.js";
@@ -41,6 +41,7 @@ import {
   type TrailHop,
 } from "./substitution.js";
 import { TRAY_MARGIN, magnifiedTray, trayView, type Tray, type TrayItem } from "./tray.js";
+import { spacePlacement, type SpacePositions } from "./space-placement.js";
 
 /** Every readonly modifier dropped, one level deep. */
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
@@ -1273,6 +1274,12 @@ export function reductionGraphFrames(
     }
   }
 
+  routeFrames(semanticFrames, frames, motion);
+  return frames as unknown as Frame[];
+}
+
+/** Rebuild routes after geometry changes, including their historical origins. */
+function routeFrames(semanticFrames: readonly ReductionFrame[], frames: WorkFrame[], motion: SubstitutionMotion): void {
   const fills = targetFills(frames);
   frames.forEach((frame, index) => {
     frame.substitutions = geometryRecords(
@@ -1289,5 +1296,40 @@ export function reductionGraphFrames(
     if (before.substitutionSources === undefined) before.substitutionSources = [];
     before.substitutionSources.push(...records);
   });
+}
+
+/**
+ * Translate spaces without refitting the camera or changing layout ownership.
+ * Time and space: linear in nodes, regions and binding routes across the run.
+ * [tested: test/space-placement.test.ts; commit=WORKTREE]
+ */
+export function positionGraphSpaces(
+  base: readonly Frame[], semantic: readonly ReductionFrame[],
+  motion: SubstitutionMotion, positions: SpacePositions, cells: SpacePositions = new Map(),
+): Frame[] {
+  const placement = spacePlacement(semantic, positions, cells);
+  const frames = base.map((frame, index): WorkFrame => {
+    const nodes = frame.nodes.map((node) => {
+      const offset = placement.cell(index, cellOf(node));
+      return { ...node, x: node.x + offset.x, y: node.y + offset.y } as WorkNode;
+    });
+    const regions = (frame.regions ?? []).map((region) => {
+      const offset = placement.region(region.key);
+      return { ...region, x: region.x + offset.x, y: region.y + offset.y };
+    });
+    const moved: WorkFrame = { nodes, regions, edges: frame.edges.map((edge) => ({ ...edge })), viewport: frame.viewport,
+      ...(frame.stage === undefined ? {} : { stage: frame.stage }),
+      ...(frame.emerges === undefined ? {} : { emerges: { ...frame.emerges } }) };
+    if (frame.tray != null) {
+      moved.tray = { ...frame.tray, items: frame.tray.items.map((item) => {
+        if (item.originX === undefined) return { ...item };
+        const offset = placement.cell(Math.max(0, index - 1), item.key.split("#")[0]!);
+        return { ...item, originX: item.originX + offset.x * frame.viewport.scale,
+          originY: item.originY! + offset.y * frame.viewport.scale };
+      }) };
+    }
+    return moved;
+  });
+  routeFrames(semantic, frames, motion);
   return frames as unknown as Frame[];
 }

@@ -14,7 +14,7 @@
 import { readFileSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { join, posix, relative, sep } from "node:path";
-import type { MeTTa } from "metta-node";
+import type { MeTTa } from "tsmetta";
 import { compareText, pythonRepr } from "./python.js";
 import { canonicalAtom } from "./canonical.js";
 import { text } from "./engine.js";

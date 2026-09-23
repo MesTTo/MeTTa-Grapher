@@ -11,7 +11,7 @@
  */
 
 import { readFileSync } from "node:fs";
-import type { MeTTa } from "metta-node";
+import type { MeTTa } from "tsmetta";
 import type { Region } from "../src/field.js";
 import { frame, type FrameKind, type ReductionFrame } from "../src/reduce-model.js";
 import {

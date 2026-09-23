@@ -14,6 +14,7 @@
 
 import type { Frame, PreparedFrame } from "../frames.js";
 import type { ReductionFrame } from "../reduce-model.js";
+import type { SpacePositions } from "../space-placement.js";
 
 /** Which drawing of the program a lane shows. */
 export type View = "graph" | "blocks";
@@ -36,6 +37,7 @@ export interface Placement {
 
 /** A program's run, built once and then only read. */
 export interface Run {
+  readonly placement?: { readonly base: Run; readonly positions: SpacePositions; readonly cells: SpacePositions };
   /** The settled states, which is what a step addresses. */
   readonly semantic: readonly ReductionFrame[];
   /** One drawn frame per settled state. */

@@ -26,7 +26,9 @@ import {
   type DrawnFrame,
 } from "../frames.js";
 import { framesPerStep } from "../gif.js";
-import { reductionGraphFrames } from "../graph-frames.js";
+import { reductionGraphFrames, positionGraphSpaces } from "../graph-frames.js";
+import type { SpacePositions } from "../space-placement.js";
+import { positionBlockSpaces } from "./spaces.js";
 import type { ProgressCurve, SettleCurve } from "../motion.js";
 import type { ReductionFrame } from "../reduce-model.js";
 import { DEFAULT_GRAPHER_SETTINGS, type GrapherSettings } from "../settings.js";
@@ -188,6 +190,10 @@ export function drawingOf(
  */
 export function blocksOf(run: Run, settings: GrapherSettings, width = DEFAULT_WIDTH): BlockPlan {
   if (run.blocks !== null) return run.blocks as BlockPlan;
+  if (run.placement !== undefined) {
+    run.blocks = positionBlockSpaces(blocksOf(run.placement.base, settings, width), run.semantic, run.placement.positions, run.placement.cells);
+    return run.blocks as BlockPlan;
+  }
   const plan = blockPlan(
     run.semantic,
     pacing({
@@ -225,4 +231,14 @@ export function blockAt(
 ): string {
   const plan = blocksOf(run, settings);
   return blockDrawing(plan, Math.max(0, Math.min(drawing, plan.count - 1)), background);
+}
+
+/** Cache a translated run separately, leaving the measured layout intact. */
+export function positionedRun(base: Run, positions: SpacePositions, settings: GrapherSettings, cells: SpacePositions = new Map()): Run {
+  const snapshot = new Map(positions);
+  const cellSnapshot = new Map(cells);
+  const frames = positionGraphSpaces(base.frames, base.semantic, settings.substitutionMotion, snapshot, cellSnapshot);
+  return { ...base, frames, prepared: frames.map(prepareFrame),
+    drawings: Array.from({ length: base.count }, () => null), blocks: null,
+    placement: { base, positions: snapshot, cells: cellSnapshot } };
 }
