@@ -10,7 +10,7 @@
  *   canvas are serialized as inactive comments. A transfer prepares both
  *   affected runs before publishing either source. Drops ease from their
  *   released positions; selected sidebar titles expand to show every line.
- *   [tested: tools/workspace-interactions.mjs; commit=WORKTREE]
+ *   [tested: tools/workspace-interactions.mjs; commit=0c8215d338fc897fec4857e55c53c5213b3859c4]
  * Fails when: a reduction cannot produce a run, its sidebar entry is marked
  *   and an error notice explains why. Refusals in a drawn run remain inline.
  * Decides: one animation loop for the whole workspace rather than a timer per
