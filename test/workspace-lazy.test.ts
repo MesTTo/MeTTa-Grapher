@@ -1,5 +1,5 @@
 /** Purpose: verify demand-driven geometry and immutable translated outlines.
- * [tested: node --test build/test/workspace-lazy.test.js; commit=WORKTREE]
+ * [tested: node --test build/test/workspace-lazy.test.js; commit=43fa2a8b8e1c473a765edcd3d30863f2da93925f]
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";

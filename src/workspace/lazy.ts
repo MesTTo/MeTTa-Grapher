@@ -3,7 +3,7 @@
  * Assumes: source values and the mapping remain immutable for the sequence lifetime.
  * Guarantees: each successful mapping runs once; iteration and array methods see every index.
  * Owns resources: cached values live only as long as the returned array.
- * [tested: test/workspace-lazy.test.ts; commit=WORKTREE]
+ * [tested: test/workspace-lazy.test.ts; commit=43fa2a8b8e1c473a765edcd3d30863f2da93925f]
  */
 
 /** Time: O(n) indexing plus the cost of accessed entries. Space: O(n + accessed values).
