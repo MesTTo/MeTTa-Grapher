@@ -10,7 +10,8 @@ ordering match ``packages/grapher/src/block`` at upstream commit
 between two frames: morph what is in both, glide a glyph that moved, fade what
 is in one, cross over what cannot flow. A cell keeps one place and one
 size for the whole run, so a form no turn touched neither moves nor is redrawn;
-every form is inside the region it names; and a block key survives a round trip
+Nested rule bodies retain their identities when promoted into a recorded redex.
+Every form is inside the region it names; and a block key survives a round trip
 through `_structural_path` whatever a slot is spelled.
 Fails when: a turn shows a form no placement names, or a placement names a
 region no region tree declares. Both are refused rather than guessed at,
@@ -22,7 +23,7 @@ down as many columns as the stage's aspect wants.
 [source: https://github.com/disconcision/fructure/blob/master/src/layout/draw-fruct.rkt `render-menu`, which sizes a popout from the width and height of its laid-out contents; commit=ddf32421b12b353b375265742044d656a455031f]
 [source: https://www.w3.org/TR/css-multicol-1/#pseudo-algorithm; commit=ddf32421b12b353b375265742044d656a455031f]
 [measured: 80924 form pairs over 213 corpus programs stay in two consecutive turns and 0 of them move, and 0 forms fall outside the box they name; command=ai-tmp/stage_all.py; fixture=PeTTa examples; commit=ddf32421b12b353b375265742044d656a455031f]
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_blocks_stage.py tests/test_graph_parity.py tests/test_raster.py tests/test_editor_page.py; commit=ddf32421b12b353b375265742044d656a455031f]
+[tested: python -m pytest -q tests/; tools/refresh-rendering-reference.py and test/animation-continuity.test.ts; commit=WORKTREE]
 """
 
 from __future__ import annotations
@@ -545,16 +546,23 @@ def _identities(
             }
             for root in roots:
                 emerged: dict[str, str] = {}
-                came = bodies.get(root)
-                if came is not None:
-                    pair(before, tree, came, root, found, emerged, numbers)
-                    continue
-                # Otherwise only within one cell. Two forms are independent,
+                # First pair within one cell. Two forms are independent,
                 # and pairing across them lets one form's body claim another's
                 # identities.
                 if root not in before[0]:
                     continue
                 pair(before, tree, root, root, found, emerged, numbers)
+            # A body replaces its recorded redex, including nested calls. Exact
+            # subtree equality preserves every child, while the enclosing cell
+            # retains its own identities and expands around the promoted body.
+            for root, body in bodies.items():
+                targets = [
+                    _path_key(at) for at, _ in (rewrites[index] if index < len(rewrites) else ())
+                    if _path_key(at[:1]) == root
+                ] or [root]
+                matches = [target for target in targets if numbers[0].get(body) == numbers[1].get(target)]
+                if len(matches) == 1:
+                    pair(before, tree, body, matches[0], found, {}, numbers)
             # What the RUN says happened, wherever the alignment found
             # nothing. `(if (> 3 0) X 1)` becoming `(if True X 1)` rewrites the
             # block at position 1, and an alignment cannot pair a three-child

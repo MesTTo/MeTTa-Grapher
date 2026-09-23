@@ -3,6 +3,7 @@
  *   answers, over fixtures that exercise every branch of it.
  * Assumes: `test/fixtures/substitution.json` is the input and
  *   `substitution-expected.json` what the Python answered for it.
+ * [tested: npm test; commit=WORKTREE]
  */
 
 import assert from "node:assert/strict";
@@ -173,12 +174,9 @@ describe("carrying a value into an equation's holes", () => {
     const second = records.map((r) => ({ ...r, phase: "transfer" }));
     const early = interpolateSubstitutions(first, second, 0.2, DEFAULT_SUBSTITUTION_MOTION);
 
-    assert.ok(early.length > 1, "the fixture fans one value into several holes");
-    const progresses = early.map((placement) => placement.progress);
-    assert.ok(
-      new Set(progresses).size > 1,
-      `every binding moved together at ${JSON.stringify(progresses)}`,
-    );
+    assert.ok(records.length > 1, "the fixture propagates a value through several holes");
+    assert.equal(early.length, 1, "only the first hop can be visible before it arrives");
+    assert.ok(early[0]!.progress > 0 && early[0]!.progress < 1);
   });
 
   test("an already-made hop bends against the live route", () => {

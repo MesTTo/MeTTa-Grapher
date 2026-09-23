@@ -10,8 +10,9 @@ the target without reviving the old hole. Both ends belong to the frame being
 drawn, so nothing is read out of an earlier camera or an earlier arrangement.
 There is no fallback: a binding whose argument is not drawn produces no record,
 because an arrow from an invented point claims a propagation the run never
-performed.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py tests/test_motion.py; commit=64fe792825c023e6e7dc85e62a71206f7e54b85a]
+performed. Dependent copies wait for their incoming value in Python and the
+embedded browser script; cyclic propagation routes are refused.
+[tested: python -m pytest -q tests/test_graph_parity.py binding_stagger and tests/; commit=WORKTREE]
 """
 
 from __future__ import annotations
@@ -609,11 +610,42 @@ def interpolate_substitutions(
         if phase_of(second_by_id, record_id) == "transfer"
         and phase_of(first_by_id, record_id) != "transfer"
     ]
-    span = 1.0 / (1.0 + max(0, len(setting_out) - 1) * motion.arrival_stagger)
-    starts = {
-        record_id: index * motion.arrival_stagger * span
-        for index, record_id in enumerate(setting_out)
+    # Precedence scheduling: a copy leaves only after its source receives the
+    # value. Unrelated sources retain arrival_stagger. Time/space: O(routes).
+    def endpoint(record, key):
+        return (record["variable"], record["value"], key)
+
+    records = {rid: second_by_id.get(rid) or first_by_id[rid] for rid in order}
+    by_target = {
+        endpoint(record, record["targetKey"]): rid
+        for rid, record in records.items() if record.get("targetKey")
     }
+    predecessor = {}
+    for rid, record in records.items():
+        parent = by_target.get(endpoint(record, record.get("sourceKey", "")))
+        if parent is not None and parent != rid:
+            predecessor[rid] = parent
+    pending = set(setting_out)
+    starts = {rid: index * motion.arrival_stagger for index, rid in enumerate(setting_out)}
+    children = {}
+    ready = []
+    for rid in setting_out:
+        parent = predecessor.get(rid)
+        if parent not in pending:
+            ready.append(rid)
+        else:
+            children.setdefault(parent, []).append(rid)
+    duration = 1.0
+    for rid in ready:
+        finish = starts[rid] + 1
+        duration = max(duration, finish)
+        for child in children.get(rid, ()):
+            starts[child] = max(starts[child], finish)
+            ready.append(child)
+    if len(ready) != len(setting_out):
+        raise ValueError("cyclic substitution routes cannot propagate a value")
+    span = 1.0 / duration
+    starts = {rid: start * span for rid, start in starts.items()}
     placements: list[SubstitutionPlacement] = []
     for record_id in order:
         before = first_by_id.get(record_id)
@@ -634,6 +666,7 @@ def interpolate_substitutions(
             progress = 0.0
             route_opacity = 0.0
             token_opacity = (
+                0.0 if record_id in predecessor else
                 1.0 if before_phase == "source" else 0.0 if morph_source else amount
             )
             target_opacity = 0.0
@@ -653,7 +686,7 @@ def interpolate_substitutions(
             token_opacity = (
                 1.0
                 if before_phase == "transfer"
-                or (morph_source and before_phase == "source")
+                or (morph_source and before_phase == "source" and record_id not in predecessor)
                 else route_opacity
                 * (motion.source_opacity + (1 - motion.source_opacity) * progress)
             )
@@ -1099,21 +1132,38 @@ function interpolateSubstitutions(first, second, amount, motion, morphSource) {
   // reading the branches below take; only an absent one has no phase at all.
   const phaseOf=(table,key)=>table.has(key)?(table.get(key).phase||"transfer"):"";
   const settingOut=order.filter((key)=>phaseOf(after,key)==="transfer"&&phaseOf(before,key)!=="transfer");
-  const span=1/(1+Math.max(0,settingOut.length-1)*motion.arrivalStagger);
-  const starts=new Map(settingOut.map((key,index)=>[key,index*motion.arrivalStagger*span]));
+  // Same precedence schedule as the offline renderer: one incoming hop must
+  // arrive before any copies leave its destination. Time/space: O(routes).
+  const endpoint=(item,key)=>JSON.stringify([item.variable,item.value,key]);
+  const records=new Map(order.map((key)=>[key,after.get(key)||before.get(key)]));
+  const byTarget=new Map([...records].filter(([,item])=>item.targetKey).map(([key,item])=>[endpoint(item,item.targetKey),key]));
+  const predecessor=new Map();
+  for(const [key,item] of records){const parent=byTarget.get(endpoint(item,item.sourceKey||""));
+    if(parent!==undefined&&parent!==key)predecessor.set(key,parent);}
+  const pending=new Set(settingOut),starts=new Map(settingOut.map((key,index)=>[key,index*motion.arrivalStagger]));
+  const children=new Map(),ready=[];
+  for(const key of settingOut){const parent=predecessor.get(key);
+    if(!pending.has(parent))ready.push(key);
+    else{const next=children.get(parent)||[];next.push(key);children.set(parent,next);}}
+  let duration=1;
+  for(let i=0;i<ready.length;i++){const key=ready[i],finish=starts.get(key)+1;duration=Math.max(duration,finish);
+    for(const child of children.get(key)||[]){starts.set(child,Math.max(starts.get(child),finish));ready.push(child);}}
+  if(ready.length!==settingOut.length)throw new RangeError("cyclic substitution routes cannot propagate a value");
+  const span=1/duration;
+  for(const [key,start] of starts)starts.set(key,start*span);
   const output=[];for(const key of order){const left=before.get(key),right=after.get(key),item=right||left;
     const leftPhase=left?.phase||"",rightPhase=right?.phase||"";let progress,op,tokenOp,targetOp;
     // This binding's own clock. One that waits its turn has not started when
     // the frame does and has finished before the frame ends.
     const began=starts.get(key);
     const local=began===undefined?amount:Math.min(1,Math.max(0,(amount-began)/span));
-    if(rightPhase==="source"){progress=0;op=0;tokenOp=leftPhase==="source"?1:morphSource?0:amount;targetOp=0;}
+    if(rightPhase==="source"){progress=0;op=0;tokenOp=predecessor.has(key)?0:leftPhase==="source"?1:morphSource?0:amount;targetOp=0;}
     else if(rightPhase==="transfer"){const continuing=leftPhase==="transfer";progress=continuing?1:local;
       op=continuing?1:Math.min(1,local/motion.enterFraction);
       // Full brightness only where there is something for the token to be
       // continuous WITH: one already travelling, or one the source phase drew
       // as a token, which only a lane that draws a source pill has.
-      tokenOp=(leftPhase==="transfer"||(morphSource&&leftPhase==="source"))?1:
+      tokenOp=(leftPhase==="transfer"||(morphSource&&leftPhase==="source"&&!predecessor.has(key)))?1:
         op*(motion.sourceOpacity+(1-motion.sourceOpacity)*progress);
       targetOp=Math.min(1,Math.max(0,progress-motion.targetGlowStart)/(1-motion.targetGlowStart));}
     else if(leftPhase==="transfer"){progress=1;op=Math.max(0,1-amount/motion.exitFraction);tokenOp=Math.max(0,1-amount);

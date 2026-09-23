@@ -1,0 +1,1848 @@
+{
+  "baseline": {
+    "commit": "de95a44",
+    "rows": [
+      {
+        "workload": "startup",
+        "elapsed": 7021.399999976158,
+        "costs": {
+          "built": {
+            "count": 15,
+            "ms": 7.8999998569488525
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 15,
+            "ms": 7
+          },
+          "stepped": {
+            "count": 21,
+            "ms": 2.8000001907348633
+          },
+          "booted": {
+            "count": 1,
+            "ms": 1740.3999999761581
+          },
+          "reduced": {
+            "count": 15,
+            "ms": 4898.899999856949
+          }
+        },
+        "programs": 15
+      },
+      {
+        "workload": "edit",
+        "size": 4,
+        "ms": 909.1578399999999,
+        "frames": 12,
+        "nodes": 70,
+        "costs": {
+          "built": {
+            "count": 1,
+            "ms": 0.30000007152557373
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 1,
+            "ms": 0.2999999523162842
+          },
+          "stepped": {
+            "count": 41,
+            "ms": 1.7999999523162842
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 1,
+            "ms": 890.3000000715256
+          }
+        }
+      },
+      {
+        "workload": "space-drag",
+        "size": 4,
+        "view": "graph",
+        "mutations": 60,
+        "costs": {
+          "built": {
+            "count": 30,
+            "ms": 7.000000238418579
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 30,
+            "ms": 8.399999976158142
+          },
+          "stepped": {
+            "count": 30,
+            "ms": 1.7999998331069946
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 0,
+        "samples": 30,
+        "ms": 75.79999995231628,
+        "median": 2.3000000715255737,
+        "p95": 3.799999952316284,
+        "hash": "9cfec8238df21651bfd825a84a1033f7700de78b2261ae3a25e4a4925a1d4e6d"
+      },
+      {
+        "workload": "playback",
+        "size": 4,
+        "view": "graph",
+        "mutations": 169,
+        "costs": {
+          "built": {
+            "count": 84,
+            "ms": 12.500000476837158
+          },
+          "reused": {
+            "count": 37,
+            "ms": 0
+          },
+          "painted": {
+            "count": 84,
+            "ms": 15.899999856948853
+          },
+          "stepped": {
+            "count": 121,
+            "ms": 19.699999570846558
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 84,
+        "samples": 121,
+        "ms": 48.09999990463257,
+        "median": 0.3999999761581421,
+        "p95": 0.7999999523162842,
+        "hash": "6a9b6fc453df7d30d1fe9143cf9506ce191ead7bf128d34d503e5f3d145bba28"
+      },
+      {
+        "workload": "space-drag",
+        "size": 4,
+        "view": "blocks",
+        "mutations": 60,
+        "costs": {
+          "built": {
+            "count": 30,
+            "ms": 6.399999380111694
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 30,
+            "ms": 3.5000001192092896
+          },
+          "stepped": {
+            "count": 30,
+            "ms": 1.8000003099441528
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 84,
+        "samples": 30,
+        "ms": 62.199999928474426,
+        "median": 2,
+        "p95": 3.299999952316284,
+        "hash": "0847b00db40fcf26e5f4549e2ee04f03b18bbe4860c151cf710fa4870660398b"
+      },
+      {
+        "workload": "playback",
+        "size": 4,
+        "view": "blocks",
+        "mutations": 173,
+        "costs": {
+          "built": {
+            "count": 86,
+            "ms": 6.400000095367432
+          },
+          "reused": {
+            "count": 35,
+            "ms": 0
+          },
+          "painted": {
+            "count": 86,
+            "ms": 3.799999952316284
+          },
+          "stepped": {
+            "count": 121,
+            "ms": 6.9999998807907104
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 170,
+        "samples": 121,
+        "ms": 17.299999952316284,
+        "median": 0.10000002384185791,
+        "p95": 0.2999999523162842,
+        "hash": "72811115cc8ed55bd09e03c4295fb13255c8010deb337596bf6597e51faf4820"
+      },
+      {
+        "workload": "retained-heap",
+        "size": 4,
+        "usedSize": 27351884,
+        "totalSize": 28835840,
+        "embedderHeapUsedSize": 6028840,
+        "backingStorageSize": 8459788
+      },
+      {
+        "workload": "edit",
+        "size": 16,
+        "ms": 3507.7104070000005,
+        "frames": 48,
+        "nodes": 1144,
+        "costs": {
+          "built": {
+            "count": 1,
+            "ms": 2.3000000715255737
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 1,
+            "ms": 1.1999999284744263
+          },
+          "stepped": {
+            "count": 40,
+            "ms": 1.399999976158142
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 1,
+            "ms": 3424.7999999523163
+          }
+        }
+      },
+      {
+        "workload": "space-drag",
+        "size": 16,
+        "view": "graph",
+        "mutations": 60,
+        "costs": {
+          "built": {
+            "count": 30,
+            "ms": 20.199999928474426
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 30,
+            "ms": 28.49999988079071
+          },
+          "stepped": {
+            "count": 30,
+            "ms": 2.299999952316284
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 0,
+        "samples": 30,
+        "ms": 397.7999999523163,
+        "median": 12.699999928474426,
+        "p95": 16.199999928474426,
+        "hash": "890fac5b28458d0c4cdd669baf7a1c540f036e5e0d316edcc5ecf4e08b33831a"
+      },
+      {
+        "workload": "playback",
+        "size": 16,
+        "view": "graph",
+        "mutations": 43,
+        "costs": {
+          "built": {
+            "count": 21,
+            "ms": 11.299999833106995
+          },
+          "reused": {
+            "count": 100,
+            "ms": 0
+          },
+          "painted": {
+            "count": 21,
+            "ms": 13.499999642372131
+          },
+          "stepped": {
+            "count": 121,
+            "ms": 12.4000004529953
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 21,
+        "samples": 121,
+        "ms": 37.299999952316284,
+        "median": 0.10000002384185791,
+        "p95": 1.5,
+        "hash": "8ef059de5747f50d04abb446a261235102d5cb41f2a3fbc46b892125c63e3220"
+      },
+      {
+        "workload": "space-drag",
+        "size": 16,
+        "view": "blocks",
+        "mutations": 60,
+        "costs": {
+          "built": {
+            "count": 30,
+            "ms": 36.49999988079071
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 30,
+            "ms": 8.799999833106995
+          },
+          "stepped": {
+            "count": 30,
+            "ms": 2.4999998807907104
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 21,
+        "samples": 30,
+        "ms": 327.8000000715256,
+        "median": 10.699999928474426,
+        "p95": 12.899999976158142,
+        "hash": "fabf48f80c4431f71501599932aebf950ad7b3bb0799eb76b50ed0a8eafd9145"
+      },
+      {
+        "workload": "playback",
+        "size": 16,
+        "view": "blocks",
+        "mutations": 43,
+        "costs": {
+          "built": {
+            "count": 21,
+            "ms": 6.200000047683716
+          },
+          "reused": {
+            "count": 100,
+            "ms": 0
+          },
+          "painted": {
+            "count": 21,
+            "ms": 4.199999809265137
+          },
+          "stepped": {
+            "count": 121,
+            "ms": 7.6000001430511475
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 42,
+        "samples": 121,
+        "ms": 18,
+        "median": 0.10000002384185791,
+        "p95": 0.6000000238418579,
+        "hash": "da0e702670421b76b60ed06f5f063be41b9a3e4a54a28208e63ab656748bbd1b"
+      },
+      {
+        "workload": "retained-heap",
+        "size": 16,
+        "usedSize": 35161260,
+        "totalSize": 36438016,
+        "embedderHeapUsedSize": 4987592,
+        "backingStorageSize": 8459961
+      },
+      {
+        "workload": "edit",
+        "size": 64,
+        "ms": 13304.828867999999,
+        "frames": 192,
+        "nodes": 18400,
+        "costs": {
+          "built": {
+            "count": 1,
+            "ms": 2.700000047683716
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 1,
+            "ms": 2.5999999046325684
+          },
+          "stepped": {
+            "count": 40,
+            "ms": 1.5
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 1,
+            "ms": 12761.699999928474
+          }
+        }
+      },
+      {
+        "workload": "space-drag",
+        "size": 64,
+        "view": "graph",
+        "mutations": 60,
+        "costs": {
+          "built": {
+            "count": 30,
+            "ms": 72.00000011920929
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 30,
+            "ms": 95.09999966621399
+          },
+          "stepped": {
+            "count": 30,
+            "ms": 2.5000003576278687
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 0,
+        "samples": 30,
+        "ms": 3898.3000000715256,
+        "median": 129.60000002384186,
+        "p95": 155.79999995231628,
+        "hash": "e5bf6c3453fe2316bcde6a2b345d7544d8849a0db5fecc6b2504a75467f122f8"
+      },
+      {
+        "workload": "playback",
+        "size": 64,
+        "view": "graph",
+        "mutations": 35,
+        "costs": {
+          "built": {
+            "count": 17,
+            "ms": 38.40000009536743
+          },
+          "reused": {
+            "count": 104,
+            "ms": 0
+          },
+          "painted": {
+            "count": 17,
+            "ms": 44.30000019073486
+          },
+          "stepped": {
+            "count": 121,
+            "ms": 24.299999594688416
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 17,
+        "samples": 121,
+        "ms": 107.29999995231628,
+        "median": 0.10000002384185791,
+        "p95": 5.600000023841858,
+        "hash": "6785ca8127890e42b48018f298f68f05bdb15dbfcfb4a53af34eb86af95cacf2"
+      },
+      {
+        "workload": "space-drag",
+        "size": 64,
+        "view": "blocks",
+        "mutations": 60,
+        "costs": {
+          "built": {
+            "count": 30,
+            "ms": 414.5000001192093
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 30,
+            "ms": 23.699999809265137
+          },
+          "stepped": {
+            "count": 30,
+            "ms": 2.100000023841858
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 17,
+        "samples": 30,
+        "ms": 4358,
+        "median": 142.20000004768372,
+        "p95": 174.89999997615814,
+        "hash": "b7f5eb7aa7eb01cfa1a694f0f57ba83e7375961039b219ee10dfef474657efe8"
+      },
+      {
+        "workload": "playback",
+        "size": 64,
+        "view": "blocks",
+        "mutations": 35,
+        "costs": {
+          "built": {
+            "count": 17,
+            "ms": 17.799999713897705
+          },
+          "reused": {
+            "count": 104,
+            "ms": 0
+          },
+          "painted": {
+            "count": 17,
+            "ms": 8.100000143051147
+          },
+          "stepped": {
+            "count": 121,
+            "ms": 6.400000095367432
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 34,
+        "samples": 121,
+        "ms": 32.299999952316284,
+        "median": 0.09999990463256836,
+        "p95": 1.600000023841858,
+        "hash": "2f6e24e2a5d653ab1a336e472c76a58a60c1f0b6f19de1b6ffd4a3cb33869bd1"
+      },
+      {
+        "workload": "retained-heap",
+        "size": 64,
+        "usedSize": 146844936,
+        "totalSize": 148647936,
+        "embedderHeapUsedSize": 6438528,
+        "backingStorageSize": 8460614
+      }
+    ]
+  },
+  "optimized": {
+    "commit": "43fa2a8",
+    "testedSnapshot": "9b79437",
+    "rows": [
+      {
+        "workload": "startup",
+        "elapsed": 5909.200000047684,
+        "costs": {
+          "built": {
+            "count": 15,
+            "ms": 10.299999952316284
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 15,
+            "ms": 7.200000166893005
+          },
+          "stepped": {
+            "count": 21,
+            "ms": 2.400000214576721
+          },
+          "booted": {
+            "count": 1,
+            "ms": 1625.5
+          },
+          "reduced": {
+            "count": 15,
+            "ms": 3968.900000333786
+          }
+        },
+        "programs": 15
+      },
+      {
+        "workload": "edit",
+        "size": 4,
+        "ms": 674.7884999999997,
+        "frames": 12,
+        "nodes": 70,
+        "costs": {
+          "built": {
+            "count": 1,
+            "ms": 0.20000004768371582
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 1,
+            "ms": 0.3999999761581421
+          },
+          "stepped": {
+            "count": 41,
+            "ms": 1.8999998569488525
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 1,
+            "ms": 658
+          }
+        }
+      },
+      {
+        "workload": "space-drag",
+        "size": 4,
+        "view": "graph",
+        "mutations": 60,
+        "costs": {
+          "built": {
+            "count": 30,
+            "ms": 4.200000762939453
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 30,
+            "ms": 6.599999785423279
+          },
+          "stepped": {
+            "count": 30,
+            "ms": 1.0999999046325684
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 0,
+        "samples": 30,
+        "ms": 17.899999976158142,
+        "median": 0.5,
+        "p95": 0.8999999761581421,
+        "hash": "9cfec8238df21651bfd825a84a1033f7700de78b2261ae3a25e4a4925a1d4e6d"
+      },
+      {
+        "workload": "playback",
+        "size": 4,
+        "view": "graph",
+        "mutations": 169,
+        "costs": {
+          "built": {
+            "count": 84,
+            "ms": 10.600000262260437
+          },
+          "reused": {
+            "count": 37,
+            "ms": 0
+          },
+          "painted": {
+            "count": 84,
+            "ms": 13.100000023841858
+          },
+          "stepped": {
+            "count": 121,
+            "ms": 13.399999737739563
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 84,
+        "samples": 121,
+        "ms": 37.10000002384186,
+        "median": 0.30000007152557373,
+        "p95": 0.5999999046325684,
+        "hash": "6a9b6fc453df7d30d1fe9143cf9506ce191ead7bf128d34d503e5f3d145bba28"
+      },
+      {
+        "workload": "space-drag",
+        "size": 4,
+        "view": "blocks",
+        "mutations": 60,
+        "costs": {
+          "built": {
+            "count": 30,
+            "ms": 5.500000476837158
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 30,
+            "ms": 1.5
+          },
+          "stepped": {
+            "count": 30,
+            "ms": 1.8999996185302734
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 84,
+        "samples": 30,
+        "ms": 12.199999928474426,
+        "median": 0.3999999761581421,
+        "p95": 0.6999999284744263,
+        "hash": "0847b00db40fcf26e5f4549e2ee04f03b18bbe4860c151cf710fa4870660398b"
+      },
+      {
+        "workload": "playback",
+        "size": 4,
+        "view": "blocks",
+        "mutations": 173,
+        "costs": {
+          "built": {
+            "count": 86,
+            "ms": 4.199999451637268
+          },
+          "reused": {
+            "count": 35,
+            "ms": 0
+          },
+          "painted": {
+            "count": 86,
+            "ms": 4.100000262260437
+          },
+          "stepped": {
+            "count": 121,
+            "ms": 7.700000286102295
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 170,
+        "samples": 121,
+        "ms": 16.200000047683716,
+        "median": 0.10000002384185791,
+        "p95": 0.2999999523162842,
+        "hash": "72811115cc8ed55bd09e03c4295fb13255c8010deb337596bf6597e51faf4820"
+      },
+      {
+        "workload": "retained-heap",
+        "size": 4,
+        "usedSize": 17018188,
+        "totalSize": 18087936,
+        "embedderHeapUsedSize": 6084696,
+        "backingStorageSize": 8434675
+      },
+      {
+        "workload": "edit",
+        "size": 16,
+        "ms": 2744.5753990000003,
+        "frames": 48,
+        "nodes": 1144,
+        "costs": {
+          "built": {
+            "count": 1,
+            "ms": 1.100000023841858
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 1,
+            "ms": 0.7000000476837158
+          },
+          "stepped": {
+            "count": 40,
+            "ms": 1.5
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 1,
+            "ms": 2686.899999976158
+          }
+        }
+      },
+      {
+        "workload": "space-drag",
+        "size": 16,
+        "view": "graph",
+        "mutations": 60,
+        "costs": {
+          "built": {
+            "count": 30,
+            "ms": 16.500000476837158
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 30,
+            "ms": 21.100000023841858
+          },
+          "stepped": {
+            "count": 30,
+            "ms": 1.1999999284744263
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 0,
+        "samples": 30,
+        "ms": 60.40000009536743,
+        "median": 2,
+        "p95": 2.600000023841858,
+        "hash": "890fac5b28458d0c4cdd669baf7a1c540f036e5e0d316edcc5ecf4e08b33831a"
+      },
+      {
+        "workload": "playback",
+        "size": 16,
+        "view": "graph",
+        "mutations": 43,
+        "costs": {
+          "built": {
+            "count": 21,
+            "ms": 10.99999988079071
+          },
+          "reused": {
+            "count": 100,
+            "ms": 0
+          },
+          "painted": {
+            "count": 21,
+            "ms": 13.300000071525574
+          },
+          "stepped": {
+            "count": 121,
+            "ms": 15.200000047683716
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 21,
+        "samples": 121,
+        "ms": 39.5,
+        "median": 0.10000002384185791,
+        "p95": 1.4000000953674316,
+        "hash": "8ef059de5747f50d04abb446a261235102d5cb41f2a3fbc46b892125c63e3220"
+      },
+      {
+        "workload": "space-drag",
+        "size": 16,
+        "view": "blocks",
+        "mutations": 60,
+        "costs": {
+          "built": {
+            "count": 30,
+            "ms": 15.40000033378601
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 30,
+            "ms": 6.4999998807907104
+          },
+          "stepped": {
+            "count": 30,
+            "ms": 1.7999999523162842
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 21,
+        "samples": 30,
+        "ms": 36.799999952316284,
+        "median": 1.100000023841858,
+        "p95": 2.100000023841858,
+        "hash": "fabf48f80c4431f71501599932aebf950ad7b3bb0799eb76b50ed0a8eafd9145"
+      },
+      {
+        "workload": "playback",
+        "size": 16,
+        "view": "blocks",
+        "mutations": 43,
+        "costs": {
+          "built": {
+            "count": 21,
+            "ms": 6.400000214576721
+          },
+          "reused": {
+            "count": 100,
+            "ms": 0
+          },
+          "painted": {
+            "count": 21,
+            "ms": 3.3999996185302734
+          },
+          "stepped": {
+            "count": 121,
+            "ms": 6.6000001430511475
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 42,
+        "samples": 121,
+        "ms": 16.399999976158142,
+        "median": 0.09999990463256836,
+        "p95": 0.5,
+        "hash": "da0e702670421b76b60ed06f5f063be41b9a3e4a54a28208e63ab656748bbd1b"
+      },
+      {
+        "workload": "retained-heap",
+        "size": 16,
+        "usedSize": 19899124,
+        "totalSize": 21233664,
+        "embedderHeapUsedSize": 5261880,
+        "backingStorageSize": 8434853
+      },
+      {
+        "workload": "edit",
+        "size": 64,
+        "ms": 10964.083023,
+        "frames": 192,
+        "nodes": 18400,
+        "costs": {
+          "built": {
+            "count": 1,
+            "ms": 3.1999999284744263
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 1,
+            "ms": 2.5
+          },
+          "stepped": {
+            "count": 40,
+            "ms": 1.600000023841858
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 1,
+            "ms": 10537.399999976158
+          }
+        }
+      },
+      {
+        "workload": "space-drag",
+        "size": 64,
+        "view": "graph",
+        "mutations": 60,
+        "costs": {
+          "built": {
+            "count": 30,
+            "ms": 57.299999833106995
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 30,
+            "ms": 81.99999988079071
+          },
+          "stepped": {
+            "count": 30,
+            "ms": 2.5000001192092896
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 0,
+        "samples": 30,
+        "ms": 324.8000000715256,
+        "median": 10.399999976158142,
+        "p95": 14.700000047683716,
+        "hash": "e5bf6c3453fe2316bcde6a2b345d7544d8849a0db5fecc6b2504a75467f122f8"
+      },
+      {
+        "workload": "playback",
+        "size": 64,
+        "view": "graph",
+        "mutations": 35,
+        "costs": {
+          "built": {
+            "count": 17,
+            "ms": 36.199999928474426
+          },
+          "reused": {
+            "count": 104,
+            "ms": 0
+          },
+          "painted": {
+            "count": 17,
+            "ms": 40.39999997615814
+          },
+          "stepped": {
+            "count": 121,
+            "ms": 23.300000309944153
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 17,
+        "samples": 121,
+        "ms": 100.10000002384186,
+        "median": 0.10000002384185791,
+        "p95": 5.5,
+        "hash": "6785ca8127890e42b48018f298f68f05bdb15dbfcfb4a53af34eb86af95cacf2"
+      },
+      {
+        "workload": "space-drag",
+        "size": 64,
+        "view": "blocks",
+        "mutations": 60,
+        "costs": {
+          "built": {
+            "count": 30,
+            "ms": 51.39999985694885
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 30,
+            "ms": 21.199999928474426
+          },
+          "stepped": {
+            "count": 30,
+            "ms": 2.7000001668930054
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 17,
+        "samples": 30,
+        "ms": 228.20000004768372,
+        "median": 7.200000047683716,
+        "p95": 12.899999976158142,
+        "hash": "b7f5eb7aa7eb01cfa1a694f0f57ba83e7375961039b219ee10dfef474657efe8"
+      },
+      {
+        "workload": "playback",
+        "size": 64,
+        "view": "blocks",
+        "mutations": 35,
+        "costs": {
+          "built": {
+            "count": 17,
+            "ms": 20.699999809265137
+          },
+          "reused": {
+            "count": 104,
+            "ms": 0
+          },
+          "painted": {
+            "count": 17,
+            "ms": 7.699999928474426
+          },
+          "stepped": {
+            "count": 121,
+            "ms": 6.700000286102295
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 34,
+        "samples": 121,
+        "ms": 35.10000002384186,
+        "median": 0.09999990463256836,
+        "p95": 1.7000000476837158,
+        "hash": "2f6e24e2a5d653ab1a336e472c76a58a60c1f0b6f19de1b6ffd4a3cb33869bd1"
+      },
+      {
+        "workload": "retained-heap",
+        "size": 64,
+        "usedSize": 52327444,
+        "totalSize": 53227520,
+        "embedderHeapUsedSize": 6114976,
+        "backingStorageSize": 8435506
+      }
+    ]
+  },
+  "withGraphHandles": {
+    "testedSnapshot": "0f45bc9",
+    "rows": [
+      {
+        "workload": "startup",
+        "elapsed": 6071.100000023842,
+        "costs": {
+          "built": {
+            "count": 15,
+            "ms": 9.199999570846558
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 15,
+            "ms": 6.400000095367432
+          },
+          "stepped": {
+            "count": 22,
+            "ms": 3.200000047683716
+          },
+          "booted": {
+            "count": 1,
+            "ms": 1660.0999999046326
+          },
+          "reduced": {
+            "count": 15,
+            "ms": 4088.1999999284744
+          }
+        },
+        "programs": 15
+      },
+      {
+        "workload": "edit",
+        "size": 4,
+        "ms": 699.9870529999998,
+        "frames": 12,
+        "nodes": 70,
+        "costs": {
+          "built": {
+            "count": 1,
+            "ms": 0.30000007152557373
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 1,
+            "ms": 0.19999992847442627
+          },
+          "stepped": {
+            "count": 41,
+            "ms": 1.5999999046325684
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 1,
+            "ms": 684.2000000476837
+          }
+        }
+      },
+      {
+        "workload": "space-drag",
+        "size": 4,
+        "view": "graph",
+        "mutations": 90,
+        "costs": {
+          "built": {
+            "count": 30,
+            "ms": 4.800000071525574
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 30,
+            "ms": 7.299999713897705
+          },
+          "stepped": {
+            "count": 30,
+            "ms": 0.5999997854232788
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 0,
+        "samples": 30,
+        "ms": 23.899999976158142,
+        "median": 0.7000000476837158,
+        "p95": 1.1999999284744263,
+        "hash": "a606284b1d7915a4df215a1ca244517395d9c2fe5d115252a5994fd56a7043af"
+      },
+      {
+        "workload": "playback",
+        "size": 4,
+        "view": "graph",
+        "mutations": 253,
+        "costs": {
+          "built": {
+            "count": 84,
+            "ms": 13.300000309944153
+          },
+          "reused": {
+            "count": 37,
+            "ms": 0
+          },
+          "painted": {
+            "count": 84,
+            "ms": 14.199999809265137
+          },
+          "stepped": {
+            "count": 121,
+            "ms": 21.899999976158142
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 84,
+        "samples": 121,
+        "ms": 49.40000009536743,
+        "median": 0.5,
+        "p95": 0.7000000476837158,
+        "hash": "505dbef60b31d5c7b805a72b39b4d6cf5dffbd3a03add974511bfe675698477b"
+      },
+      {
+        "workload": "space-drag",
+        "size": 4,
+        "view": "blocks",
+        "mutations": 90,
+        "costs": {
+          "built": {
+            "count": 30,
+            "ms": 2.6999999284744263
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 30,
+            "ms": 1.3000000715255737
+          },
+          "stepped": {
+            "count": 30,
+            "ms": 0.6000001430511475
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 84,
+        "samples": 30,
+        "ms": 9.600000023841858,
+        "median": 0.2999999523162842,
+        "p95": 0.5,
+        "hash": "b59bbae51eae495da007001892df2f48bd8494cffec28e9e31c119d6fa377cfd"
+      },
+      {
+        "workload": "playback",
+        "size": 4,
+        "view": "blocks",
+        "mutations": 253,
+        "costs": {
+          "built": {
+            "count": 84,
+            "ms": 4.2999995946884155
+          },
+          "reused": {
+            "count": 37,
+            "ms": 0
+          },
+          "painted": {
+            "count": 84,
+            "ms": 4.200000524520874
+          },
+          "stepped": {
+            "count": 121,
+            "ms": 11.099999904632568
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 168,
+        "samples": 121,
+        "ms": 19.600000023841858,
+        "median": 0.19999992847442627,
+        "p95": 0.30000007152557373,
+        "hash": "cd05220da576bb4f1e41dabd9b0a48f66f3925746bf3816495716cc7abd3f02d"
+      },
+      {
+        "workload": "retained-heap",
+        "size": 4,
+        "usedSize": 17017348,
+        "totalSize": 17825792,
+        "embedderHeapUsedSize": 6229720,
+        "backingStorageSize": 8433359
+      },
+      {
+        "workload": "edit",
+        "size": 16,
+        "ms": 2632.9988470000008,
+        "frames": 48,
+        "nodes": 1144,
+        "costs": {
+          "built": {
+            "count": 1,
+            "ms": 1
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 1,
+            "ms": 0.6999999284744263
+          },
+          "stepped": {
+            "count": 40,
+            "ms": 1.4000000953674316
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 1,
+            "ms": 2575.100000023842
+          }
+        }
+      },
+      {
+        "workload": "space-drag",
+        "size": 16,
+        "view": "graph",
+        "mutations": 90,
+        "costs": {
+          "built": {
+            "count": 30,
+            "ms": 17.299999833106995
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 30,
+            "ms": 21.500000476837158
+          },
+          "stepped": {
+            "count": 30,
+            "ms": 1.6999999284744263
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 0,
+        "samples": 30,
+        "ms": 73.80000007152557,
+        "median": 2.399999976158142,
+        "p95": 3.3000000715255737,
+        "hash": "5f638e09ef1eb4517029f5fedf337b7615d2325094556b6c9f1deb5a2e630336"
+      },
+      {
+        "workload": "playback",
+        "size": 16,
+        "view": "graph",
+        "mutations": 64,
+        "costs": {
+          "built": {
+            "count": 21,
+            "ms": 12.700000405311584
+          },
+          "reused": {
+            "count": 100,
+            "ms": 0
+          },
+          "painted": {
+            "count": 21,
+            "ms": 12.599999785423279
+          },
+          "stepped": {
+            "count": 121,
+            "ms": 19.399999856948853
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 21,
+        "samples": 121,
+        "ms": 44.700000047683716,
+        "median": 0.10000002384185791,
+        "p95": 1.7000000476837158,
+        "hash": "464c5268cd873b19f52dbc7787d71c4684f8ac3fc574cdb3d00c03c6ad49fd13"
+      },
+      {
+        "workload": "space-drag",
+        "size": 16,
+        "view": "blocks",
+        "mutations": 90,
+        "costs": {
+          "built": {
+            "count": 30,
+            "ms": 12.200000166893005
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 30,
+            "ms": 5.199999928474426
+          },
+          "stepped": {
+            "count": 30,
+            "ms": 1.999999761581421
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 21,
+        "samples": 30,
+        "ms": 42.5,
+        "median": 1.3000000715255737,
+        "p95": 2.200000047683716,
+        "hash": "4cacfdc14f9d63ce2ef34ce93ece73773d0ab7c2efd12adc065a89d61f1c7628"
+      },
+      {
+        "workload": "playback",
+        "size": 16,
+        "view": "blocks",
+        "mutations": 64,
+        "costs": {
+          "built": {
+            "count": 21,
+            "ms": 5.699999451637268
+          },
+          "reused": {
+            "count": 100,
+            "ms": 0
+          },
+          "painted": {
+            "count": 21,
+            "ms": 3.600000500679016
+          },
+          "stepped": {
+            "count": 121,
+            "ms": 13.100000023841858
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 42,
+        "samples": 121,
+        "ms": 22.399999976158142,
+        "median": 0.10000002384185791,
+        "p95": 0.8000000715255737,
+        "hash": "88a01d2a9bc189dfd85b3ada5878df47627e8c78b3800d75ebb7a5da91efd46d"
+      },
+      {
+        "workload": "retained-heap",
+        "size": 16,
+        "usedSize": 19915420,
+        "totalSize": 20971520,
+        "embedderHeapUsedSize": 5468568,
+        "backingStorageSize": 8433561
+      },
+      {
+        "workload": "edit",
+        "size": 64,
+        "ms": 11089.975752,
+        "frames": 192,
+        "nodes": 18400,
+        "costs": {
+          "built": {
+            "count": 1,
+            "ms": 5.299999952316284
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 1,
+            "ms": 3.899999976158142
+          },
+          "stepped": {
+            "count": 40,
+            "ms": 2.4000000953674316
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 1,
+            "ms": 10576.800000071526
+          }
+        }
+      },
+      {
+        "workload": "space-drag",
+        "size": 64,
+        "view": "graph",
+        "mutations": 90,
+        "costs": {
+          "built": {
+            "count": 30,
+            "ms": 88.39999997615814
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 30,
+            "ms": 107.79999947547913
+          },
+          "stepped": {
+            "count": 30,
+            "ms": 3.600000262260437
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 0,
+        "samples": 30,
+        "ms": 484,
+        "median": 15.600000023841858,
+        "p95": 22.899999976158142,
+        "hash": "3b74d42c0971a5d678f7156455087d50d24c91a7bb9bdf62690a78d439b4bac3"
+      },
+      {
+        "workload": "playback",
+        "size": 64,
+        "view": "graph",
+        "mutations": 52,
+        "costs": {
+          "built": {
+            "count": 17,
+            "ms": 38.699999928474426
+          },
+          "reused": {
+            "count": 104,
+            "ms": 0
+          },
+          "painted": {
+            "count": 17,
+            "ms": 47.200000166893005
+          },
+          "stepped": {
+            "count": 121,
+            "ms": 49.99999988079071
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 17,
+        "samples": 121,
+        "ms": 136,
+        "median": 0.10000002384185791,
+        "p95": 8,
+        "hash": "6da24b71e2967d819fc4d915adeb9d5258725a9e5f9ec9574a428f55804817cc"
+      },
+      {
+        "workload": "space-drag",
+        "size": 64,
+        "view": "blocks",
+        "mutations": 90,
+        "costs": {
+          "built": {
+            "count": 30,
+            "ms": 91.09999978542328
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 30,
+            "ms": 32.00000023841858
+          },
+          "stepped": {
+            "count": 30,
+            "ms": 3.8000004291534424
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 17,
+        "samples": 30,
+        "ms": 422.60000002384186,
+        "median": 13.399999976158142,
+        "p95": 17.800000071525574,
+        "hash": "9381ca17d0f57be4bdcc17bb01c821e029adce844dee7d504de7a5eb59995de0"
+      },
+      {
+        "workload": "playback",
+        "size": 64,
+        "view": "blocks",
+        "mutations": 52,
+        "costs": {
+          "built": {
+            "count": 17,
+            "ms": 31.59999990463257
+          },
+          "reused": {
+            "count": 104,
+            "ms": 0
+          },
+          "painted": {
+            "count": 17,
+            "ms": 13.899999976158142
+          },
+          "stepped": {
+            "count": 121,
+            "ms": 43.5
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 34,
+        "samples": 121,
+        "ms": 89.19999992847443,
+        "median": 0.10000002384185791,
+        "p95": 5.200000047683716,
+        "hash": "5f1d50e7fd64feddb203aaaa16128f732b64abb07f4bff69e2fba2a08bd42092"
+      },
+      {
+        "workload": "retained-heap",
+        "size": 64,
+        "usedSize": 52408236,
+        "totalSize": 53489664,
+        "embedderHeapUsedSize": 6674848,
+        "backingStorageSize": 8434352
+      }
+    ]
+  }
+}

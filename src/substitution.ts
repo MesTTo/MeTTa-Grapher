@@ -9,9 +9,11 @@
  *   from, INTO the matching hollow variables of that same equation instance,
  *   and keeps one visual identity the whole way. Both ends belong to the frame
  *   being drawn, so nothing is read out of an earlier camera or arrangement.
+ *   Dependent copies wait for their incoming value before leaving its target.
+ *   [tested: test/animation-continuity.test.ts; commit=WORKTREE]
  * Fails when: a binding's argument is not drawn. Then there is no record at
  *   all, because an arrow from an invented point claims a propagation the run
- *   never performed.
+ *   never performed. Cyclic propagation routes raise RangeError.
  *
  * The Python this was ported from carried a second copy of `interpolate` and
  * `fanout` as a JavaScript string, because the browser could not import Python.
@@ -565,10 +567,48 @@ export function interpolateSubstitutions(
   const settingOut = order.filter(
     (id) => phaseOf(secondById, id) === "transfer" && phaseOf(firstById, id) !== "transfer",
   );
-  const span = 1 / (1 + Math.max(0, settingOut.length - 1) * motion.arrivalStagger);
-  const starts = new Map(
-    settingOut.map((id, index) => [id, index * motion.arrivalStagger * span]),
-  );
+  // A copy can leave a hole only after the value has reached that hole. This is
+  // a precedence schedule, not a visual stagger: arrivalStagger orders unrelated
+  // sources while dependency edges order propagation. Time/space: O(routes + edges).
+  const byTarget = new Map<string, string>();
+  const endpoint = (record: RouteRecord, key: string): string => JSON.stringify([record.variable, record.value, key]);
+  for (const id of order) {
+    const record = secondById.get(id) ?? firstById.get(id)!;
+    if (record.targetKey !== "") byTarget.set(endpoint(record, record.targetKey), id);
+  }
+  const predecessor = new Map<string, string>();
+  for (const id of order) {
+    const record = secondById.get(id) ?? firstById.get(id)!;
+    const parent = byTarget.get(endpoint(record, record.sourceKey));
+    if (parent !== undefined && parent !== id) predecessor.set(id, parent);
+  }
+  const pending = new Set(settingOut);
+  const starts = new Map<string, number>();
+  const children = new Map<string, string[]>();
+  const ready: string[] = [];
+  for (const [index, id] of settingOut.entries()) {
+    starts.set(id, index * motion.arrivalStagger);
+    const parent = predecessor.get(id);
+    if (parent === undefined || !pending.has(parent)) ready.push(id);
+    else {
+      const followers = children.get(parent) ?? [];
+      followers.push(id);
+      children.set(parent, followers);
+    }
+  }
+  let duration = 1;
+  for (let index = 0; index < ready.length; index += 1) {
+    const id = ready[index]!;
+    const finish = starts.get(id)! + 1;
+    duration = Math.max(duration, finish);
+    for (const child of children.get(id) ?? []) {
+      starts.set(child, Math.max(starts.get(child)!, finish));
+      ready.push(child);
+    }
+  }
+  if (ready.length !== settingOut.length) throw new RangeError("cyclic substitution routes cannot propagate a value");
+  const span = 1 / duration;
+  for (const [id, start] of starts) starts.set(id, start * span);
   const placements: SubstitutionPlacement[] = [];
   for (const id of order) {
     const before = firstById.get(id);
@@ -588,7 +628,7 @@ export function interpolateSubstitutions(
     if (afterPhase === "source") {
       progress = 0;
       routeOpacity = 0;
-      tokenOpacity = beforePhase === "source" ? 1 : morphSource ? 0 : amount;
+      tokenOpacity = predecessor.has(id) ? 0 : beforePhase === "source" ? 1 : morphSource ? 0 : amount;
       targetOpacity = 0;
     } else if (afterPhase === "transfer") {
       const continuing = beforePhase === "transfer";
@@ -601,7 +641,7 @@ export function interpolateSubstitutions(
       // starting at full brightness sat on the glyph it came from for the whole
       // first beat of its journey [reported 2026-09-04].
       tokenOpacity =
-        beforePhase === "transfer" || (morphSource && beforePhase === "source")
+        beforePhase === "transfer" || (morphSource && beforePhase === "source" && !predecessor.has(id))
           ? 1
           : routeOpacity *
             (motion.sourceOpacity + (1 - motion.sourceOpacity) * progress);

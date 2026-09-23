@@ -1,0 +1,16 @@
+"""Purpose: regenerate changed rendering expectations from the independent Python renderer.
+Assumes: METTA_PATH and PYTHONPATH select the pinned Python reference kernel.
+Owns resources: oracle stdout is closed after each replay; input captures are never regenerated.
+"""
+from contextlib import redirect_stdout
+import json
+from pathlib import Path
+import runpy
+
+for name in ("substitution", "frames", "blocks", "animation", "player"):
+    with open("/dev/null", "w") as quiet, redirect_stdout(quiet):
+        result = runpy.run_path(str(Path(__file__).parent / "reference" / f"{name}.py"))
+    expected = result["fixture"] if name == "animation" else result["out"]
+    path = Path("test/fixtures") / f"{name}-expected.json"
+    path.write_text(json.dumps(expected, sort_keys=True))
+    print(f"{name}: regenerated {len(expected)} reference groups")

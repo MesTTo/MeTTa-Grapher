@@ -38,7 +38,7 @@
  *   along a straight edge and changes no drawing; the Python this is proven
  *   against has the same field, so the port keeps it;
  *   command=ai-tmp/port/blocks_questions.py; fixture=5 sizes; commit=adcaff1ed4915122b17ec6c2e219a72bfab64d80]
- * [tested: build/test/blocks.test.js; commit=adcaff1ed4915122b17ec6c2e219a72bfab64d80]
+ * [tested: test/blocks.test.ts, test/animation-continuity.test.ts nested rule promotion; commit=WORKTREE]
  */
 
 import { Expression, Var, type Atom } from "tsmetta";
@@ -676,15 +676,20 @@ export function identities(
       }
       for (const root of roots) {
         const emerged = new Map<string, string>();
-        const came = bodies.get(root);
-        if (came !== undefined) {
-          pair(before, tree, came, root, found, emerged, numbers);
-          continue;
-        }
-        // Otherwise only within one cell. Two forms are independent, and pairing
+        // First pair within one cell. Two forms are independent, and pairing
         // across them lets one form's body claim another's identities.
         if (!before.marks.has(root)) continue;
         pair(before, tree, root, root, found, emerged, numbers);
+      }
+      // A rule body replaces the recorded redex, which may sit inside a call.
+      // Pairing the body with the entire cell matched its children to unrelated
+      // siblings in `(* 3 (fact 2))`. Exact subtree equality discharges identity;
+      // without a redex record only a whole-cell replacement can be established.
+      for (const [root, body] of bodies) {
+        const targets = (rewrites[index] ?? []).filter(({ at }) => pathKey(at.slice(0, 1)) === root).map(({ at }) => pathKey(at));
+        if (targets.length === 0) targets.push(root);
+        const matches = targets.filter((target) => numbers[0]!.get(body) === numbers[1]!.get(target));
+        if (matches.length === 1) pair(before, tree, body, matches[0]!, found, new Map(), numbers);
       }
       // What the RUN says happened, wherever the alignment found nothing.
       // `(if (> 3 0) X 1)` becoming `(if True X 1)` rewrites the block at

@@ -10,7 +10,9 @@
  *   canvas are serialized as inactive comments. A transfer prepares both
  *   affected runs before publishing either source. Drops ease from their
  *   released positions; selected sidebar titles expand to show every line.
- *   [tested: tools/workspace-interactions.mjs; commit=0c8215d338fc897fec4857e55c53c5213b3859c4]
+ *   Only graph and space handles initiate movement. Captured gestures pause
+ *   their exact drawing and cannot overwrite a newer source revision.
+ *   [tested: tools/workspace-interactions.mjs, tools/workspace-transitions.mjs; commit=WORKTREE]
  * Fails when: a reduction cannot produce a run, its sidebar entry is marked
  *   and an error notice explains why. Refusals in a drawn run remain inline.
  * Decides: one animation loop for the whole workspace rather than a timer per
@@ -40,7 +42,7 @@ import {
 } from "./model.js";
 import { GAP, apart, organised, rowWidth, type Boxed } from "./pack.js";
 import { CANVAS_BG, ROLE_STYLES, atomRole, type NodeRole } from "../color.js";
-import type { DrawnFrame, Region } from "../frames.js";
+import type { Region } from "../frames.js";
 import { SHAPE_POINTS, graphFrameSvg, prepareFrame, interpolate } from "../frames.js";
 import { functionNames } from "../graph-frames.js";
 import { parseProgramTops } from "../serialize.js";
@@ -55,19 +57,16 @@ import {
   type Drawn,
   drawnAt,
   edited,
-  formAt,
-  inDrawing,
   nodeAt,
   onScreen,
   pressedAmong,
 } from "./edit.js";
-import { aim, armMesh, meshOf, offsetsOf, stepMesh, type Mesh } from "./mesh.js";
 import { nudged, type Nudge } from "./nudge.js";
 import { DEFAULT_WIDTH, blockAt, blocksOf, drawingOf, frameAt, positionedRun, runOf } from "./run.js";
-import { blockSceneAt } from "../animation.js";
+import { blockSceneAt, blockPrimitivesAt } from "../animation.js";
 import { structuralPath } from "../blocks.js";
 import type { SpaceOffset } from "../space-placement.js";
-import { CARD_LAW, centred, follows, leaning, wobble, type Wobble } from "./spring.js";
+import { CARD_LAW, centred, follows, wobble, type Wobble } from "./spring.js";
 import { pieces } from "./syntax.js";
 import { awaited, charge, clearCosts, costs, type Costs } from "./cost.js";
 
@@ -170,16 +169,12 @@ interface Card {
   moved: number;
   /** How long the current drawing has been up, in milliseconds. */
   held: number;
-  /** Whether it is being dragged right now. */
-  dragging: boolean;
   /** Where this program's reader has put each node, by key. */
   readonly nudges: Map<string, Nudge>;
   readonly spaces: Map<string, SpaceOffset>;
   readonly cells: Map<string, SpaceOffset>;
   returning: { elapsed: number; readonly automatic: boolean; readonly nudges: ReadonlyMap<string, Nudge>; readonly cells: ReadonlyMap<string, SpaceOffset> } | null;
   placed: Run | null;
-  /** The sheet of springs a picked-up node is dragging, while it is still moving. */
-  sheet: Mesh | null;
 }
 
 export interface App {
@@ -270,6 +265,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   shell.append(side, canvas);
   root.append(element("header", { class: "ws-topbar" }, [
     element("h1", { class: "ws-brand" }, ["MeTTaGrapher"]),
+    element("a", { class: "ws-icon ws-github", href: "https://github.com/MesTTo/mettagrapher",
+      target: "_blank", rel: "noopener noreferrer", "aria-label": "MeTTaGrapher on GitHub", title: "MeTTaGrapher on GitHub" }, [icon("github", 23)]),
   ]), shell);
 
   /**
@@ -531,13 +528,11 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       drawn: "",
       moved: 0,
       held: 0,
-      dragging: false,
       nudges: new Map(),
       spaces: new Map(),
       cells: new Map(),
       returning: null,
       placed: null,
-      sheet: null,
     });
     paintEntry(id);
     // The first program to arrive is the open one. A list whose rows all keep
@@ -674,7 +669,6 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       one.run = runOf(semantic, law);
       card.nudges.clear();
       card.cells.clear();
-      card.sheet = null;
       card.returning = null;
       card.placed = null;
       one.stale = false;
@@ -770,11 +764,70 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     card.program.playing = false;
     card.spaces.set(key, at);
     card.placed = null;
-    card.sheet = null;
     card.moved += 1;
     touched = true;
     paintProgram(card.program.id);
     if (playing) paintEntry(card.program.id);
+  }
+
+  /** Handles use the visible geometry, including an unfinished rewrite.
+   * Time and space: O(V), V primitives in the current drawing.
+   */
+  function graphHandles(card: Card): void {
+    const root = card.node.querySelector("svg");
+    const run = visibleRun(card);
+    const scene = sceneOf(card);
+    if (root === null || run === null || scene === null || card.program.stale) return;
+    const [scale, x, y] = scene.camera;
+    const handles = svg("g", { class: "ws-graph-handles", transform: `translate(${x} ${y}) scale(${scale})` });
+    const anchors = new Map<string, { x: number; y: number; path: readonly number[]; label: string; left: number }>();
+    const offer = (cell: string, at: { x: number; y: number; path: readonly number[]; label: string; left: number }): void => {
+      const previous = anchors.get(cell);
+      if (previous === undefined || at.path.length < previous.path.length) anchors.set(cell, at);
+    };
+    if (card.program.view === "graph") {
+      const step = drawingStep(run, card.program.cursor);
+      const metadata = new Map([...(run.frames[Math.max(0, step - 1)]?.nodes ?? []), ...run.frames[step]!.nodes].map((node) => [node.key, node]));
+      for (const node of nudged(frameAt(run, card.program.cursor, law), card.nudges).nodes) {
+        const atom = metadata.get(node.key);
+        if (atom === undefined || node.opacity < 0.1) continue;
+        offer(cellOf(atom), { x: node.x, y: node.y, path: atom.at ?? [], label: atom.text,
+          left: node.x + Math.min(...node.points.map(([x]) => x)) - 14 });
+      }
+    } else {
+      for (const primitive of blockPrimitivesAt(blocksOf(run, law), card.program.cursor)) {
+        const path = structuralPath(primitive.key);
+        if (primitive.kind !== "text" || path === null || primitive.opacity < 0.1) continue;
+        offer(path[0]!, { x: primitive.x, y: primitive.y, path: path.slice(1).map(Number), label: primitive.text,
+          left: primitive.x - 26 });
+      }
+    }
+    for (const [cell, at] of anchors) {
+      const title = svg("title");
+      title.textContent = `Move ${at.label} graph`;
+      const handle = svg("g", { class: "ws-graph-handle", "data-cell": cell, "data-path": JSON.stringify(at.path),
+        "data-x": String(at.x), "data-y": String(at.y), role: "button", tabindex: "0", "aria-label": title.textContent,
+        transform: `translate(${at.left - 9} ${at.y - 11})` }, [title,
+        svg("rect", { width: "18", height: "22", rx: "4", fill: "#282f3a", stroke: "#566172" }),
+        svg("path", { d: "M5 6h2m4 0h2M5 11h2m4 0h2M5 16h2m4 0h2", stroke: "#aab5c6", "stroke-width": "2" }),
+      ]);
+      handle.addEventListener("keydown", (event) => {
+        const direction = { ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10] }[event.key];
+        if (direction === undefined || gesture !== null) return;
+        event.preventDefault();
+        card.program.playing = false;
+        card.returning = null;
+        const before = card.cells.get(cell) ?? { x: 0, y: 0 };
+        card.cells.set(cell, { x: before.x + direction[0]!, y: before.y + direction[1]! });
+        card.placed = null;
+        card.moved += 1;
+        paintProgram(card.program.id);
+        paintEntry(card.program.id);
+        for (const next of card.node.querySelectorAll<SVGGElement>(".ws-graph-handle")) if (next.dataset["cell"] === cell) next.focus();
+      });
+      handles.append(handle);
+    }
+    root.append(handles);
   }
 
   function paintFragments(engine: MeTTa, card: Card): void {
@@ -788,7 +841,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       const node = element("div", { class: "ws-fragment", "data-program": card.program.id, "data-fragment": fragment.id,
         "aria-label": "Set aside, not running" });
       draw(node, graphFrameSvg(interpolate(laid, laid, 1), 360, 200, "none"));
-      node.append(element("span", { class: "ws-fragment-label" }, ["Set aside · not running"]));
+      node.append(element("button", { type: "button", class: "ws-fragment-handle", "aria-label": "Move set-aside graph" }, [icon("grip"), "Move graph"]),
+        element("span", { class: "ws-fragment-label" }, ["Set aside · not running"]));
       node.style.transform = centred(fragment.x, fragment.y);
       world.append(node);
     }
@@ -821,6 +875,13 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       y: (clientY - rect.top - workspace.pan.y) / workspace.scale };
   }
 
+  /** A grip sits outside its graph; membership follows the graph's anchor. */
+  function dropAt(point: Placement): ReturnType<typeof dropSpace> {
+    const rect = canvas.getBoundingClientRect();
+    return dropSpace(rect.left + workspace.pan.x + point.x * workspace.scale,
+      rect.top + workspace.pan.y + point.y * workspace.scale);
+  }
+
   /** Capture before reparenting, in coordinates shared by every program.
    * Time and space: O(n), n = nodes in the current frame.
    */
@@ -828,7 +889,17 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     const run = visibleRun(card);
     const matrix = card.node.querySelector("svg")?.getScreenCTM();
     const positions = new Map<string, Placement>();
-    if (run === null || matrix == null || card.program.view !== "graph") return positions;
+    if (run === null || matrix == null) return positions;
+    if (card.program.view === "blocks") {
+      const scene = sceneOf(card)!;
+      for (const primitive of blockPrimitivesAt(blocksOf(run, law), card.program.cursor)) {
+        const path = structuralPath(primitive.key);
+        if (primitive.kind !== "text" || path?.[0] !== cell || primitive.opacity < 0.1) continue;
+        const point = new DOMPoint(primitive.x * scene.camera[0] + scene.camera[1], primitive.y * scene.camera[0] + scene.camera[2]).matrixTransform(matrix);
+        positions.set(path.slice(1).join(","), worldPoint(point.x, point.y));
+      }
+      return positions;
+    }
     const shown = nudged(frameAt(run, card.program.cursor, law), card.nudges);
     const metadata = new Map(run.frames[drawingStep(run, card.program.cursor)]!.nodes.map((node) => [node.key, node]));
     const { scale, panX, panY } = shown.viewport;
@@ -888,13 +959,15 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   }
 
   /** Prepare every changed program before publishing either side of a move. */
-  async function transferGraph(id: string, cell: string | Aside, target: ReturnType<typeof dropSpace>, at: Placement, rollback: ReadonlyMap<string, Nudge> = new Map(), path: readonly number[] = []): Promise<void> {
+  async function transferGraph(id: string, cell: string | Aside, target: ReturnType<typeof dropSpace>, at: Placement, rollback: ReadonlyMap<string, Nudge> = new Map(), path: readonly number[] = [], restore?: () => void): Promise<void> {
     const card = find(id);
     const original = card.program.source;
     const destination = target === null ? null : find(target.id);
     const targetSource = destination?.program.source;
+    if (destination !== null) { destination.program.playing = false; destination.returning = null; }
     const step = card.program.run === null ? 0 : drawingStep(card.program.run, card.program.cursor);
     const origins = typeof cell === "string" ? graphPositions(card, cell) : new Map<string, Placement>();
+    const rollbacks: (() => void)[] = [];
     let engine: MeTTa | null = null;
     try {
       engine = await engineReady();
@@ -914,7 +987,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         changed.set(card, inserted.source);
       } else {
         changed.set(card, taken.source);
-        inserted = putGraph(engine, targetSource!, taken.fragment, target.space, 0);
+        // Run after the destination's existing setup, including its equations.
+        inserted = putGraph(engine, targetSource!, taken.fragment, target.space);
         changed.set(destination!, inserted.source);
       }
       const activeEngine = engine;
@@ -923,6 +997,21 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         const run = runOf(bench.reduce(activeEngine, source, (refusals) => { diagnostics = refusals; }), law);
         return { owner, source, run, diagnostics };
       });
+      for (const { owner } of prepared) {
+        const program = { ...owner.program };
+        const nudges = new Map(owner.nudges), cells = new Map(owner.cells);
+        const returning = owner.returning;
+        rollbacks.push(() => {
+          Object.assign(owner.program, program);
+          owner.nudges.clear();
+          for (const [key, value] of nudges) owner.nudges.set(key, value);
+          owner.cells.clear();
+          for (const [key, value] of cells) owner.cells.set(key, value);
+          owner.returning = returning;
+          owner.placed = null;
+          owner.drawn = "";
+        });
+      }
       for (const { owner, source, run, diagnostics } of prepared) {
         owner.program.source = source;
         owner.program.run = run;
@@ -934,7 +1023,6 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         owner.nudges.clear();
         owner.cells.clear();
         owner.returning = null;
-        owner.sheet = null;
         owner.placed = null;
         owner.drawn = "";
         paintFragments(engine, owner);
@@ -944,12 +1032,22 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       if (inserted !== null) settleDrop(destination!, inserted, at, path, origins);
     } catch (error) {
       notice(`Could not move graph: ${(error as Error).message}`, "error");
-      card.sheet = null;
+      for (const rollback of rollbacks) rollback();
+      if (cards.get(id) !== card) return;
+      // An edit or removal while the engine was awaited owns the newer state.
+      if (card.program.source !== original) return;
+      restore?.();
       card.nudges.clear();
       for (const [key, offset] of rollback) card.nudges.set(key, offset);
       card.drawn = "";
       paintProgram(id);
       if (engine !== null) paintFragments(engine, card);
+      if (destination !== null && destination !== card && cards.get(destination.program.id) === destination) {
+        paintEntry(destination.program.id);
+        paintProgram(destination.program.id);
+        if (engine !== null) paintFragments(engine, destination);
+      }
+      paintEntry(id);
     }
   }
 
@@ -992,59 +1090,9 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     );
     charge(spent.painted, () => draw(card.node, markup));
     spaceHandles(card);
+    graphHandles(card);
     card.drawn = wanted;
     card.shown = one.cursor;
-  }
-
-  /**
-   * Move what is already drawn, instead of drawing it again.
-   *
-   * A sheet of springs settles sixty times a second, and a drawing is a string
-   * handed to `innerHTML`: rebuilding it every tick re-parses the whole picture
-   * to move a dozen nodes, and that is what made dragging choppy. A force graph
-   * does not do that either -- it keeps its objects and writes their new
-   * positions -- so this writes the transforms and the line ends and leaves
-   * everything else where it is.
-   *
-   * Matched by ORDER rather than by a name: `graphFrameSvg` emits the edges
-   * first, eight segments for each one it draws, and then one group per node,
-   * both in the frame's own order. Nothing in the markup carries a key, and
-   * adding one would change a drawing that is compared byte for byte against
-   * the Python. A count that does not line up is answered with `false`, and the
-   * caller draws the frame properly.
-   */
-  function slide(card: Card, frame: DrawnFrame): boolean {
-    const svg = card.node.firstElementChild;
-    if (svg === null) return false;
-    const groups = svg.querySelectorAll<SVGGElement>("g.mg-node");
-    if (groups.length !== frame.nodes.length) return false;
-    const drawnEdges = frame.edges.filter((edge) => edge.colorA !== "");
-    const lines = svg.querySelectorAll<SVGLineElement>("line");
-    if (lines.length !== drawnEdges.length * 8) return false;
-
-    // The SAME function that moves them when the frame is drawn, so what is
-    // slid and what would be painted cannot differ.
-    const moved = nudged(frame, card.nudges);
-    moved.nodes.forEach((node, at) => {
-      (groups[at] as SVGGElement).setAttribute(
-        "transform",
-        `translate(${node.x} ${node.y})`,
-      );
-    });
-    moved.edges
-      .filter((edge) => edge.colorA !== "")
-      .forEach((edge, index) => {
-        for (let piece = 0; piece < 8; piece += 1) {
-          const line = lines[index * 8 + piece] as SVGLineElement;
-          const start = piece / 8;
-          const end = (piece + 1) / 8;
-          line.setAttribute("x1", String(edge.x1 + (edge.x2 - edge.x1) * start));
-          line.setAttribute("y1", String(edge.y1 + (edge.y2 - edge.y1) * start));
-          line.setAttribute("x2", String(edge.x1 + (edge.x2 - edge.x1) * end));
-          line.setAttribute("y2", String(edge.y1 + (edge.y2 - edge.y1) * end));
-        }
-      });
-    return true;
   }
 
   /**
@@ -1086,13 +1134,12 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   }
 
   function place(card: Card, seconds: number): boolean {
+    if (gesture !== null && "id" in gesture && gesture.id === card.program.id) return false;
     const one = card.program;
     const target = one.at;
     const moving = follows(card.lag, target.x, target.y, seconds, CARD_LAW);
-    card.node.classList.toggle("ws-moving", moving || card.dragging);
-    card.node.style.transform = card.dragging
-      ? leaning(card.lag, target.x, target.y)
-      : centred(card.lag.x.value, card.lag.y.value);
+    card.node.classList.toggle("ws-moving", moving);
+    card.node.style.transform = centred(card.lag.x.value, card.lag.y.value);
     return moving;
   }
 
@@ -1136,6 +1183,9 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     gutter.append(element("span", { class: "ws-index" }, [String(at)]));
     gutter.append(icon(one.visible ? "eye" : "eye-off", 14));
     gutter.addEventListener("click", () => {
+      if (gesture !== null && "id" in gesture && gesture.id === id) {
+        release(new PointerEvent("pointercancel", { pointerId: gesture.pointer }));
+      }
       one.visible = !one.visible;
       paintEntry(id);
       paintProgram(id);
@@ -1338,6 +1388,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         [lane === "graph" ? "Graph" : "Blocks"],
       );
       button.addEventListener("click", () => {
+        if (gesture !== null && "id" in gesture && gesture.id === id) return;
         one.view = lane;
         paintEntry(id);
         paintProgram(id);
@@ -1360,6 +1411,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         [grain === "step" ? "Steps" : "Frames"],
       );
       button.addEventListener("click", () => {
+        if (gesture !== null && "id" in gesture && gesture.id === id) return;
         one.grain = grain;
         // Coming back to steps lands on the nearest settled state, because a
         // frame in flight is not a step and nothing could be done with it.
@@ -1381,6 +1433,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       value: String(run === null ? 0 : position(one)),
     });
     scrub.addEventListener("input", () => {
+      if (gesture !== null && "id" in gesture && gesture.id === id) return;
       if (one.run === null) return;
       one.playing = false;
       one.cursor =
@@ -1483,6 +1536,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   // --------------------------------------------------------------- transport
 
   function step(id: string, by: number): void {
+    if (gesture !== null && "id" in gesture && gesture.id === id) return;
     const card = find(id);
     const one = card.program;
     if (one.run === null) return;
@@ -1494,6 +1548,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   }
 
   function toggle(id: string): void {
+    if (gesture !== null && "id" in gesture && gesture.id === id) return;
     const card = find(id);
     const one = card.program;
     if (one.run === null) {
@@ -1502,7 +1557,6 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     }
     one.playing = !one.playing;
     if (one.playing) {
-      card.sheet = null;
       card.returning = card.nudges.size === 0 && card.cells.size === 0 ? null :
         { elapsed: 0, automatic: false, nudges: new Map(card.nudges), cells: new Map(card.cells) };
       if (card.returning === null && one.cursor >= one.run.count - 1) one.cursor = 0;
@@ -1522,54 +1576,12 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     for (const fragment of world.querySelectorAll<HTMLElement>(".ws-fragment")) {
       if (fragment.dataset["program"] === id) fragment.remove();
     }
-    if (carryingAside?.id === id) carryingAside = null;
-    if (carryingSpace?.id === id) carryingSpace = null;
-    if (holding?.id === id) holding = null;
+    if (gesture !== null && "id" in gesture && gesture.id === id) gesture = null;
     cards.delete(id);
     workspace.programs = workspace.programs.filter((one) => one.id !== id);
     if (workspace.selected === id) workspace.selected = null;
     // The plane closes over the gap rather than leaving a hole where it was.
     separate(null);
-    wake();
-  }
-
-  /**
-   * The held node under the cursor, with everything it is joined to coming too.
-   *
-   * The whole component is picked up, not the one node: the grabbed node goes
-   * exactly where the pointer is and the rest is a sheet of springs hanging off
-   * it, so the thing keeps its shape while lagging, stretching and settling.
-   * The sheet is built once, on the first travel, and only aimed after that --
-   * rebuilding it every move would reset the motion sixty times a second.
-   */
-  function pickUp(held: NonNullable<typeof holding>, clientX: number, clientY: number): void {
-    const card = find(held.id);
-    const run = card.program.run;
-    if (run === null) return;
-    const view = viewOf(held.id, held.rect);
-    if (view === null) return;
-    const frame = run.frames[view.step];
-    if (frame === undefined) return;
-    const stage = view.shown.stage ?? { width: 800, height: 440 };
-    const from = inDrawing(stage, held.rect, held.from.x, held.from.y);
-    const to = inDrawing(stage, held.rect, clientX, clientY);
-    if (from === null || to === null) return;
-    // Out of stage units and into the frame's own, which is what a node's
-    // position is in.
-    const scale = Math.max(1e-6, view.shown.viewport.scale);
-    if (held.start === null) {
-      // Measure offsets from the displayed frame, including a paused return.
-      const sheet = meshOf(frame, card.nudges, drawnPositions(view));
-      const at = armMesh(sheet, held.key, held.deform);
-      if (at === null) return;
-      card.sheet = sheet;
-      // Where the grabbed node was when the hand closed on it. The travel is
-      // measured from the press, and the nudges are rewritten every frame.
-      held.start = at;
-    }
-    const sheet = card.sheet;
-    if (sheet === null) return;
-    aim(sheet, held.start.x + (to.x - from.x) / scale, held.start.y + (to.y - from.y) / scale);
     wake();
   }
 
@@ -1795,6 +1807,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
    * everything about the middle.
    */
   function zoomTo(wanted: number, at: { x: number; y: number }): void {
+    if (gesture !== null) return;
     const scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, wanted));
     const ratio = scale / workspace.scale;
     workspace.pan = {
@@ -1813,6 +1826,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   }
 
   function centre(id: string): void {
+    if (gesture !== null) return;
     const one = find(id).program;
     const rect = canvas.getBoundingClientRect();
     workspace.pan = {
@@ -1823,6 +1837,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   }
 
   function fit(): void {
+    if (gesture !== null) return;
     if (workspace.programs.length === 0) return;
     const boxes = workspace.programs.map((one) => ({ one, box: boxOf(one) }));
     const left = Math.min(...boxes.map(({ one, box }) => one.at.x - box.width / 2));
@@ -1850,6 +1865,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   }
 
   function organise(): void {
+    if (gesture !== null) return;
     const boxes: Boxed[] = workspace.programs.map((one) => ({ id: one.id, ...boxOf(one) }));
     const room = rowRoom(boxes.length);
     for (const placed of organised(boxes, room)) {
@@ -1862,6 +1878,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
 
   /** Open the canvas around whatever is being dragged, without pushing back. */
   function separate(pinned: string | null): void {
+    if (gesture !== null && "id" in gesture) pinned = gesture.id;
     const boxes = workspace.programs.map((one) => ({
       id: one.id,
       ...boxOf(one),
@@ -1876,55 +1893,16 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
 
   // ------------------------------------------------------------------ input
 
-  let panning: { x: number; y: number } | null = null;
-  let dragging: { id: string; dx: number; dy: number } | null = null;
-  let carryingSpace: { id: string; key: string; from: DOMPoint; inverse: DOMMatrix; offset: SpaceOffset } | null = null;
-  let carryingAside: { id: string; fragment: Aside; node: HTMLElement; from: Placement; at: Placement; moved: boolean } | null = null;
-  /**
-   * A node under the pointer, which is not yet a drag.
-   *
-   * Pressing on a node means one of two things and only moving tells them
-   * apart: a press that goes nowhere opens the editor, and one that travels
-   * picks the node up.
-   */
-  let holding: {
-    id: string;
-    key: string;
-    node: TraceNode;
-    path: readonly number[];
-    from: { x: number; y: number };
-    /** The box the drawing is shown in, which is what a page point is measured against. */
-    rect: DOMRect;
-    moved: boolean;
-    /** Where the grabbed node sat when the press began, in the frame's units. */
-    start: { x: number; y: number } | null;
-    /**
-     * Whether the pull dies away with distance.
-     *
-     * A press ON a node moves that node and drags on what it is joined to. A
-     * press anywhere else on a form moves the FORM, all of it, because that is
-     * the thing being picked up.
-     */
-    deform: boolean;
-    previous: ReadonlyMap<string, Nudge>;
-    previousCells: ReadonlyMap<string, SpaceOffset>;
-  } | null = null;
-  /** How far the pointer travels before a press becomes a drag. */
+  type Gesture =
+    | { kind: "pan"; pointer: number; x: number; y: number }
+    | { kind: "space"; pointer: number; id: string; source: string; key: string; inverse: DOMMatrix; from: DOMPoint; offset: SpaceOffset }
+    | { kind: "aside"; pointer: number; id: string; source: string; fragment: Aside; node: HTMLElement; from: Placement; at: Placement; moved: boolean }
+    | { kind: "graph"; pointer: number; id: string; cell: string; path: readonly number[]; source: string; run: Run;
+        inverse: DOMMatrix; from: DOMPoint; anchor: Placement; start: Placement; moved: boolean;
+        previous: ReadonlyMap<string, SpaceOffset>; offset: SpaceOffset };
+  let gesture: Gesture | null = null;
+  /** Screen pixels separating a click from a drag. */
   const PICKED_UP = 4;
-  /** How near a node a press has to be to be a press ON it, in frame units. */
-  const ON_A_NODE = 26;
-
-  /**
-   * What a pointer over this program is pointing at.
-   *
-   * Built fresh each time rather than kept on the gesture: while a program
-   * plays, the drawing under the hand changes every frame, and a conversion
-   * held from the press aims at a camera that has since moved.
-   */
-  /** Where each node of a drawing sits right now, by key. */
-  function drawnPositions(view: Drawn): Map<string, { x: number; y: number }> {
-    return new Map(view.shown.nodes.map((one) => [one.key, { x: one.x, y: one.y }] as const));
-  }
 
   function viewOf(id: string, rect: DOMRect): Drawn | null {
     const card = find(id);
@@ -1998,277 +1976,154 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
 
   canvas.addEventListener("pointerdown", (event) => {
     const target = event.target as HTMLElement;
-    // Pressing a control is not a press on the plane. Without this, every tool
-    // press opens a pan gesture under the button -- so a click that moves by a
-    // pixel slides the canvas -- and marks the plane as moved by hand, after
-    // which it stops re-framing itself when the window changes size.
-    if (target.closest(CHROME) !== null) return;
-    if (event.button !== 0) return;
+    if (target.closest(CHROME) !== null || event.button !== 0 || gesture !== null) return;
     const aside = target.closest<HTMLElement>(".ws-fragment");
     if (aside !== null) {
+      if (target.closest(".ws-fragment-handle") === null) return;
       const id = aside.dataset["program"]!;
       const fragment = asides(find(id).program.source).find((one) => one.id === aside.dataset["fragment"])!;
-      carryingAside = { id, fragment, node: aside, from: worldPoint(event.clientX, event.clientY), at: fragment, moved: false };
+      gesture = { kind: "aside", pointer: event.pointerId, id, source: find(id).program.source, fragment, node: aside,
+        from: worldPoint(event.clientX, event.clientY), at: fragment, moved: false };
       select(id);
-      capture(event);
-      return;
-    }
-    const handle = target.closest<SVGGElement>(".ws-space-handle");
-    if (handle !== null) {
-      const id = handle.closest<HTMLElement>(".ws-graph")!.dataset["id"]!;
-      const key = handle.dataset["space"]!;
-      const matrix = handle.parentElement as unknown as SVGGElement;
-      const ctm = matrix.getScreenCTM();
-      if (ctm === null) return;
-      const inverse = ctm.inverse();
-      const card = find(id);
-      select(id);
-      card.program.playing = false;
-      card.returning = null;
-      paintEntry(id);
-      carryingSpace = { id, key, inverse, from: new DOMPoint(event.clientX, event.clientY).matrixTransform(inverse), offset: card.spaces.get(key) ?? { x: 0, y: 0 } };
       capture(event);
       event.preventDefault();
       return;
     }
-    const blockHolder = target.closest<HTMLElement>(".ws-graph");
-    const blockCard = blockHolder === null ? undefined : cards.get(blockHolder.dataset["id"]!);
-    if (blockCard !== undefined && blockCard.program.view === "blocks" && editable(blockCard.program)) {
-      const one = blockCard.program;
-      one.playing = false;
-      blockCard.returning = null;
-      one.cursor = stepDrawing(one.run!, drawingStep(one.run!, one.cursor));
-      paintProgram(one.id);
-      const run = visibleRun(blockCard)!;
-      const plan = blocksOf(run, law);
-      const scene = sceneOf(blockCard)!;
-      const matrix = blockCard.node.querySelector("svg")!.getScreenCTM();
+    const handle = target.closest<SVGGElement>(".ws-space-handle, .ws-graph-handle");
+    if (handle !== null) {
+      const id = handle.closest<HTMLElement>(".ws-graph")!.dataset["id"]!;
+      const card = find(id);
+      if (card.program.stale || card.program.run === null) return;
+      const matrix = (handle.parentElement as unknown as SVGGElement).getScreenCTM();
       if (matrix === null) return;
-      const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
-      const [scale, x, y] = scene.camera;
-      let nearest = Infinity;
-      let cell: string | null = null;
-      let path: number[] = [];
-      for (const primitive of plan.primitives[drawingStep(run, one.cursor)]!) {
-        if (primitive.kind !== "text") continue;
-        const distance = Math.hypot((point.x - x) / scale - primitive.x, (point.y - y) / scale - primitive.y);
-        if (distance < nearest && distance < 90) {
-          nearest = distance;
-          const parts = structuralPath(primitive.key);
-          cell = parts?.[0] ?? null;
-          path = (parts?.slice(1) ?? []).map(Number);
-        }
-      }
-      const node = run.frames[drawingStep(run, one.cursor)]!.nodes.find((node) => cellOf(node) === cell);
-      if (node !== undefined) {
-        select(one.id);
-        holding = { id: one.id, key: node.key, node: node as TraceNode, path,
-          from: { x: event.clientX, y: event.clientY }, rect: blockCard.node.getBoundingClientRect(), moved: false, start: null, deform: false,
-          previous: new Map(blockCard.nudges), previousCells: new Map(blockCard.cells) };
-        capture(event);
-        return;
-      }
-    }
-    const holder = pressedOn(event.clientX, event.clientY);
-    if (holder !== null) {
-      const id = holder.dataset["id"] as string;
+      const inverse = matrix.inverse();
+      const from = new DOMPoint(event.clientX, event.clientY).matrixTransform(inverse);
       select(id);
-      const one = find(id).program;
-      // A settled drawing is pointed at rather than dragged: the node under
-      // the cursor is what the reader means, and it is found by geometry so
-      // nothing has to be written into the drawing to make it clickable.
-      const view = editable(one) ? viewOf(id, holder.getBoundingClientRect()) : null;
-      if (view !== null) {
-        // A press ON a node pulls that node; a press anywhere else over a form
-        // carries the whole form. Only a press over NEITHER falls through to
-        // the program itself, which is what a reader means by moving a graph
-        // rather than moving everything drawn beside it.
-        //
-        // `nodeAt` wants the point INSIDE the node's own box, which is what
-        // pointing at one to edit it means. Aiming to pull one is looser: a
-        // node group carries its label below the shape, so the middle of what a
-        // reader sees is not always inside the shape itself.
-        const on =
-          nodeAt(view, event.clientX, event.clientY) ??
-          formAt(view, event.clientX, event.clientY, ON_A_NODE);
-        const over = on ?? formAt(view, event.clientX, event.clientY);
-        if (over !== null) {
-          // A hand on a node stops the film. The drawing has to hold still to
-          // be pulled about, and letting go and pressing play carries on from
-          // where it was: that is what makes editing mid-run mean anything.
-          if (one.playing) {
-            one.playing = false;
-            paintEntry(id);
-          }
-          find(id).returning = null;
-          holding = {
-            id,
-            key: over.key,
-            node: over,
-            path: over.at ?? [],
-            from: { x: event.clientX, y: event.clientY },
-            rect: view.rect,
-            moved: false,
-            start: null,
-            deform: on !== null,
-            previous: new Map(find(id).nudges),
-            previousCells: new Map(find(id).cells),
-          };
-          capture(event);
-          return;
-        }
+      card.program.playing = false;
+      card.returning = null;
+      card.held = 0;
+      paintEntry(id);
+      if (handle.classList.contains("ws-space-handle")) {
+        const key = handle.dataset["space"]!;
+        gesture = { kind: "space", pointer: event.pointerId, id, source: card.program.source, key, inverse, from,
+          offset: card.spaces.get(key) ?? { x: 0, y: 0 } };
+      } else {
+        const cell = handle.dataset["cell"]!;
+        const point = new DOMPoint(Number(handle.dataset["x"]), Number(handle.dataset["y"])).matrixTransform(matrix);
+        gesture = { kind: "graph", pointer: event.pointerId, id, cell,
+          path: JSON.parse(handle.dataset["path"]!), source: card.program.source, run: card.program.run,
+          inverse, from, anchor: worldPoint(point.x, point.y), start: worldPoint(event.clientX, event.clientY),
+          moved: false, previous: new Map(card.cells), offset: card.cells.get(cell) ?? { x: 0, y: 0 } };
       }
-      dragging = {
-        id,
-        dx: one.at.x - event.clientX / workspace.scale,
-        dy: one.at.y - event.clientY / workspace.scale,
-      };
-      find(id).dragging = true;
-      touched = true;
-      wake();
       capture(event);
+      event.preventDefault();
+      return;
+    }
+    const holder = target.closest(".mg-node, .blk-glyph, .blk-hit")?.closest<HTMLElement>(".ws-graph") ?? pressedOn(event.clientX, event.clientY);
+    if (holder !== null) {
+      const id = holder.dataset["id"]!;
+      const one = find(id).program;
+      select(id);
+      const view = editable(one) && one.view === "graph" ? viewOf(id, holder.getBoundingClientRect()) : null;
+      const node = view === null ? null : nodeAt(view, event.clientX, event.clientY);
+      if (view !== null && node !== null) {
+        one.playing = false;
+        find(id).returning = null;
+        paintEntry(id);
+        openEditor(id, view, node);
+      }
       return;
     }
     touched = true;
-    panning = { x: event.clientX - workspace.pan.x, y: event.clientY - workspace.pan.y };
+    gesture = { kind: "pan", pointer: event.pointerId, x: event.clientX - workspace.pan.x, y: event.clientY - workspace.pan.y };
     capture(event);
   });
 
   canvas.addEventListener("pointermove", (event) => {
-    if (carryingAside !== null) {
-      const held = carryingAside;
+    const held = gesture;
+    if (held === null || held.pointer !== event.pointerId) return;
+    if (held.kind === "pan") {
+      workspace.pan = { x: event.clientX - held.x, y: event.clientY - held.y };
+      paintWorld();
+    } else if (held.kind === "aside") {
+      if (cards.get(held.id)?.program.source !== held.source) { gesture = null; return; }
       const at = worldPoint(event.clientX, event.clientY);
       held.at = { x: held.fragment.x + at.x - held.from.x, y: held.fragment.y + at.y - held.from.y };
       held.moved ||= Math.hypot(at.x - held.from.x, at.y - held.from.y) * workspace.scale >= PICKED_UP;
       held.node.style.transform = centred(held.at.x, held.at.y);
-      return;
-    }
-    if (carryingSpace !== null) {
-      const held = carryingSpace;
+    } else {
+      const card = cards.get(held.id);
+      if (card === undefined) { gesture = null; return; }
+      if (card.program.source !== held.source) { gesture = null; return; }
       const at = new DOMPoint(event.clientX, event.clientY).matrixTransform(held.inverse);
-      moveSpace(find(held.id), held.key, { x: held.offset.x + at.x - held.from.x, y: held.offset.y + at.y - held.from.y });
-      return;
-    }
-    if (holding !== null) {
-      const away = Math.hypot(event.clientX - holding.from.x, event.clientY - holding.from.y);
-      if (!holding.moved && away < PICKED_UP) return;
-      holding.moved = true;
-      if (find(holding.id).program.view === "graph") pickUp(holding, event.clientX, event.clientY);
-      else {
-        canvas.style.cursor = "grabbing";
-        const card = find(holding.id);
-        const matrix = card.node.querySelector("svg")!.getScreenCTM();
-        if (matrix === null) return;
-        const inverse = matrix.inverse();
-        const from = new DOMPoint(holding.from.x, holding.from.y).matrixTransform(inverse);
-        const into = new DOMPoint(event.clientX, event.clientY).matrixTransform(inverse);
-        const scale = sceneOf(card)!.camera[0];
-        const cell = cellOf(holding.node);
-        const prior = holding.previousCells.get(cell) ?? { x: 0, y: 0 };
-        card.cells.set(cell, { x: prior.x + (into.x - from.x) / scale, y: prior.y + (into.y - from.y) / scale });
+      if (held.kind === "space") {
+        moveSpace(card, held.key, { x: held.offset.x + at.x - held.from.x, y: held.offset.y + at.y - held.from.y });
+      } else {
+        if (card.program.run !== held.run) { gesture = null; return; }
+        held.moved ||= Math.hypot(at.x - held.from.x, at.y - held.from.y) * workspace.scale >= PICKED_UP;
+        if (!held.moved) return;
+        card.cells.set(held.cell, { x: held.offset.x + at.x - held.from.x, y: held.offset.y + at.y - held.from.y });
         card.placed = null;
         card.moved += 1;
-        paintProgram(holding.id);
+        paintProgram(held.id);
       }
-      return;
-    }
-    if (dragging !== null) {
-      const one = find(dragging.id).program;
-      one.at = {
-        x: event.clientX / workspace.scale + dragging.dx,
-        y: event.clientY / workspace.scale + dragging.dy,
-      };
-      wake();
-      return;
-    }
-    if (panning !== null) {
-      workspace.pan = { x: event.clientX - panning.x, y: event.clientY - panning.y };
-      paintWorld();
     }
   });
 
   function release(event: PointerEvent): void {
+    const held = gesture;
+    if (held === null || held.pointer !== event.pointerId) return;
+    gesture = null;
     canvas.style.cursor = "";
-    const cancelled = event.type === "pointercancel";
-    if (carryingAside !== null) {
-      const held = carryingAside;
-      carryingAside = null;
-      if (!cancelled && held.moved) void transferGraph(held.id, held.fragment, dropSpace(event.clientX, event.clientY), held.at);
+    const cancelled = event.type !== "pointerup";
+    if (held.kind === "pan") return;
+    const card = cards.get(held.id);
+    if (card === undefined) return;
+    if (card.program.source !== held.source) return;
+    if (held.kind === "aside") {
+      if (!cancelled && held.moved) void transferGraph(held.id, held.fragment, dropAt(held.at), held.at);
       else held.node.style.transform = centred(held.fragment.x, held.fragment.y);
-      return;
-    }
-    if (carryingSpace !== null) {
-      if (cancelled) moveSpace(find(carryingSpace.id), carryingSpace.key, carryingSpace.offset);
-      carryingSpace = null;
-      return;
-    }
-    if (holding !== null) {
-      const held = holding;
-      const card = find(held.id);
-      if (cancelled) {
-        card.sheet = null;
-        card.nudges.clear();
-        for (const [key, offset] of held.previous) card.nudges.set(key, offset);
+    } else if (held.kind === "space") {
+      if (cancelled) moveSpace(card, held.key, held.offset);
+    } else {
+      if (card.program.run !== held.run) return;
+      const restore = () => {
         card.cells.clear();
-        for (const [key, offset] of held.previousCells) card.cells.set(key, offset);
+        for (const [key, value] of held.previous) card.cells.set(key, value);
         card.placed = null;
-        holding = null;
         card.moved += 1;
         paintProgram(held.id);
-        return;
+      };
+      if (cancelled) { restore(); return; }
+      if (!held.moved) return;
+      const point = worldPoint(event.clientX, event.clientY);
+      const anchor = { x: held.anchor.x + point.x - held.start.x, y: held.anchor.y + point.y - held.start.y };
+      const target = dropAt(anchor);
+      const semantic = held.run.semantic[drawingStep(held.run, card.program.cursor)]!;
+      const owner = new Map(semantic.spaces).get(held.cell.split("~")[0]!) ?? "&self";
+      if (target === null || target.id !== held.id || target.space !== owner) {
+        void transferGraph(held.id, held.cell, target, anchor, new Map(card.nudges), held.path, restore);
       }
-      if (!cancelled && held.moved) {
-        if (card.sheet !== null) offsetsOf(card.sheet, card.nudges);
-        const target = dropSpace(event.clientX, event.clientY);
-        const cell = cellOf(held.node);
-        const semantic = card.program.run!.semantic[drawingStep(card.program.run!, card.program.cursor)]!;
-        const owner = new Map(semantic.spaces).get(cell.split("~")[0]!) ?? "&self";
-        if (target === null || target.id !== held.id || target.space !== owner) {
-          holding = null;
-          card.sheet = null;
-          // A rejected transfer restores the placement preceding this gesture.
-          card.cells.clear();
-          for (const [key, offset] of held.previousCells) card.cells.set(key, offset);
-          card.placed = null;
-          void transferGraph(held.id, cell, target, worldPoint(event.clientX, event.clientY), held.previous, held.path);
-          return;
-        }
-      }
-      // A press that went nowhere is a reader pointing at a node, not moving
-      // one, so it opens the editor.
-      if (!cancelled && !holding.moved && holding.deform) {
-        const view = viewOf(holding.id, holding.rect);
-        if (view !== null) openEditor(holding.id, view, holding.node);
-      }
-      // Freeze the positions the pointer established, including an aim that
-      // arrived after the last animation tick. Play owns the return to layout.
-      if (card.sheet !== null) offsetsOf(card.sheet, card.nudges);
-      card.sheet = null;
-      card.returning = null;
-      card.moved += 1;
-      paintProgram(held.id);
-      holding = null;
-      wake();
-      return;
     }
-    if (dragging !== null) {
-      const id = dragging.id;
-      find(id).dragging = false;
-      // Only now, so the canvas opens where the program was PUT rather than
-      // shoving it while the cursor is still holding it.
-      separate(id);
-      dragging = null;
-      wake();
-    }
-    panning = null;
   }
   canvas.addEventListener("pointerup", release);
   canvas.addEventListener("pointercancel", release);
+  canvas.addEventListener("lostpointercapture", release);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && gesture !== null) {
+      release(new PointerEvent("pointercancel", { pointerId: gesture.pointer }));
+      event.preventDefault();
+    }
+  });
+  window.addEventListener("blur", () => {
+    if (gesture !== null) release(new PointerEvent("pointercancel", { pointerId: gesture.pointer }));
+  });
 
   canvas.addEventListener(
     "wheel",
     (event) => {
       event.preventDefault();
+      if (gesture !== null) return;
       touched = true;
       const rect = canvas.getBoundingClientRect();
       zoomTo(workspace.scale * Math.exp(-event.deltaY / 420), {
@@ -2319,7 +2174,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     const elapsed = Math.max(0, Math.min(250, now - last));
     const seconds = elapsed / 1000;
     last = now;
-    let busy = dragging !== null;
+    let busy = false;
     for (const card of cards.values()) {
       const one = card.program;
       const returning = one.playing || card.returning?.automatic ? card.returning : null;
@@ -2361,26 +2216,6 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         if (one.locked) centre(one.id);
       }
       if (place(card, seconds)) busy = true;
-      // The sheet of springs a picked-up node is dragging. It is stepped here
-      // rather than on pointer moves so that it keeps going between them, which
-      // is what a hand stopping mid-drag and the lag catching up looks like.
-      if (card.sheet !== null) {
-        const stirring = stepMesh(card.sheet, elapsed);
-        offsetsOf(card.sheet, card.nudges);
-        card.moved += 1;
-        // Moved rather than redrawn. The frame is the same one either way --
-        // a hand on a node stops the film -- so only the positions changed.
-        const run = visibleRun(card);
-        const shown = run === null ? null : frameAt(run, one.cursor, law);
-        if (shown === null || !slide(card, shown)) paintProgram(one.id);
-        else card.drawn = `${one.view}:${one.cursor}:${card.moved}`;
-        if (stirring || (holding !== null && holding.id === one.id)) {
-          busy = true;
-        } else {
-          // No moving sheet remains; its offsets are already stored above.
-          card.sheet = null;
-        }
-      }
     }
     running = busy;
     if (busy) requestAnimationFrame(tick);

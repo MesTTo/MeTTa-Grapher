@@ -11,7 +11,7 @@
 // Guarantees: the page has no reference to anything outside its own directory.
 //   With `--check`, that a real browser boots the engine in it and draws every
 //   program the plane opens with.
-//   [tested: node tools/workspace-page.mjs --check; commit=0c8215d338fc897fec4857e55c53c5213b3859c4]
+//   [tested: node tools/workspace-page.mjs --check; commit=WORKTREE]
 // Fails when: the bundle is not there, which says so rather than writing a page
 //   that would fail with a blank screen; or `--check` finds a browser that
 //   drew fewer programs than the page holds.
@@ -24,6 +24,7 @@ import { createServer } from "node:http";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkWorkspaceInteractions } from "./workspace-interactions.mjs";
+import { checkWorkspaceTransitions } from "./workspace-transitions.mjs";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const named = process.argv.slice(2).find((one) => !one.startsWith("--"));
@@ -84,6 +85,7 @@ body {
 .ws-topbar { flex: none; display: flex; align-items: center; justify-content: center;
   height: 44px; background: var(--raised); border-bottom: 1px solid var(--edge); }
 .ws-brand { margin: 0; font: 500 22px/1.2 system-ui, sans-serif; letter-spacing: -.6px; }
+.ws-github { margin-left: 12px; }
 .ws { display: grid; grid-template-columns: var(--side, 300px) 1fr; flex: 1; min-height: 0; }
 /*
  * Collapsed to a zero track, NOT taken out of the flow: display:none on the
@@ -289,10 +291,14 @@ textarea.ws-name { resize: none; overflow: hidden; white-space: pre-wrap; overfl
  */
 .ws-graph.ws-live, .ws-graph.ws-live svg * { pointer-events: none; }
 .ws-graph.ws-editable { cursor: crosshair; }
-.ws-graph .ws-space-handle, .ws-graph.ws-live .ws-space-handle * { pointer-events: auto; cursor: grab; }
-.ws-space-handle:hover rect, .ws-space-handle:focus rect { fill: #384454; stroke: #92b1d6; }
-.ws-space-handle:active { cursor: grabbing; }
-.ws-fragment { position: absolute; width: 360px; height: 200px; cursor: grab; opacity: .65; }
+.ws-graph .ws-space-handle, .ws-graph .ws-graph-handle,
+.ws-graph.ws-live .ws-space-handle *, .ws-graph.ws-live .ws-graph-handle * { pointer-events: auto; cursor: grab; touch-action: none; }
+.ws-space-handle:hover rect, .ws-space-handle:focus rect,
+.ws-graph-handle:hover rect, .ws-graph-handle:focus rect { fill: #384454; stroke: #92b1d6; }
+.ws-space-handle:active, .ws-graph-handle:active { cursor: grabbing; }
+.ws-fragment { position: absolute; width: 360px; height: 200px; opacity: .65; }
+.ws-fragment-handle { position: absolute; top: 0; left: 0; color: var(--ink); background: var(--raised);
+  border: 1px solid var(--edge); border-radius: 5px; padding: 5px 8px; cursor: grab; touch-action: none; }
 .ws-fragment svg { overflow: visible; }
 .ws-fragment-label { position: absolute; bottom: 0; left: 0; right: 0; text-align: center; color: #adb7c8; font-size: 12px; pointer-events: none; }
 .ws-placeholder { padding: 26px 22px; color: var(--muted); font-size: 12.5px; }
@@ -461,7 +467,10 @@ try {
   if (measuring) {
     const { measureWorkspace } = await import("./workspace-performance.mjs");
     await measureWorkspace(page, profiler, scratch);
-  } else await checkWorkspaceInteractions(page);
+  } else {
+    await checkWorkspaceInteractions(page);
+    await checkWorkspaceTransitions(page);
+  }
   assert.deepEqual(errors, [], "browser interaction errors");
 } finally {
   try { await browser?.close(); }

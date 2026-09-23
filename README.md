@@ -42,6 +42,10 @@ step: replace the old installation with `npm ci`, then rebuild the workspace.
 `tools/differential.sh` is the historical live Python comparison. It requires
 the local oracle scripts under `ai-tmp/port/`; it refuses when they are absent.
 Its old corpus measurements are not evidence for this TSMeTTa version.
+To regenerate drawing expectations from their frozen inputs, provision the
+Python reference, set `METTA_PATH` and `PYTHONPATH` to that kernel, and run
+`python tools/refresh-rendering-reference.py`. This changes expected drawings;
+it keeps captured input traces fixed.
 
 ### The workspace
 
@@ -56,7 +60,8 @@ stream example, the README's grandparent query expressed in MeTTa, and the
 gallery's nested `dbl`/`quad` equations. The build embeds `streaming.metta`
 directly from the installed package.
 
-Drag a space's grip to move that box and its contents. Drag a graph into another
+Drag a space's grip to move that box and its contents. Each graph has a separate
+grip beside its root. Drag that grip into another
 space to update the source: stored atoms move to that space, and executable
 graphs use its evaluation context. Drop a graph onto the open canvas to set it
 aside. It remains visible but is excluded from execution until dropped into a
@@ -67,6 +72,13 @@ needed. Its Share button exports source, a picture, a GIF or a video.
 Positions stay where you release them. Pressing Play smoothly returns moved
 atoms to the computed layout before continuing the reduction; Pause can stop
 that return midway. Space boxes keep their manual positions.
+Grabbing a handle during playback freezes the exact visible frame. A transfer
+reruns the original source call in the destination, after that program's setup.
+Escape, losing pointer capture or leaving the window cancels the placement.
+Editing the source invalidates an older grab; a refused transfer keeps both
+sources intact. Camera and transport controls cannot change a captured gesture.
+The GitHub mark beside MeTTaGrapher opens the private
+[MesTTo/mettagrapher repository](https://github.com/MesTTo/mettagrapher).
 
 The **Save source** menu writes a `.metta` file. Set-aside fragments are kept in
 `; @pettagrapher-aside` JSON comments containing the atom, call/stored role,
@@ -78,7 +90,8 @@ its stored atoms without executing them.
   - **Two grains.** A *step* is a settled state the reduction passed through:
     its nodes are where they came to rest, so they can be pointed at. A *frame*
     is one of the drawings between two settled states, where everything is in
-    flight; it is what catches a wrong move, and nothing in it is clickable.
+    flight; it is what catches a wrong move. Handles remain movable at either
+    grain; structural editing uses settled steps.
   - **Structural editing.** Click a node at a settled state and change it. At
     the opening state that rewrites the program; at any later one, the states up
     to there are kept and the edited one is reduced onward.
@@ -87,8 +100,7 @@ its stored atoms without executing them.
   - **Out.** A picture, a GIF, or a video, written by the same encoder the
     command line uses.
   - Show or hide a program, focus the camera on one, organise the plane, import
-    a `.metta` file, and drag a drawing about with the lag that says it has
-    weight.
+    a `.metta` file, and move graphs and spaces by their separate handles.
 
 Nothing is reduced until it is wanted, and the loop stops when nothing moves.
 

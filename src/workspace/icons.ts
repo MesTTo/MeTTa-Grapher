@@ -2,17 +2,18 @@
  * Purpose: every mark the workspace's chrome is drawn with, as geometry.
  * Assumes: a DOM that can make SVG elements.
  * Guarantees: an icon is built from shape data, never from parsed markup, and
- *   every one is drawn on the same 24-unit grid with the same stroke, so they
- *   sit together at any size. Colour is inherited, so a button says what colour
+ *   every one uses a 24-unit grid. Colour is inherited, so a button says what colour
  *   its icon is.
  * Fails when: never. Every name in `IconName` has shapes, which a test holds.
- * Decides: Lucide's geometry rather than a glyph from a font or a character
+ * Decides: Lucide's strokes and Octicons' filled GitHub mark, rather than a font or character
  *   from the emoji block. An emoji is drawn by whichever font the reader's
  *   system reaches for, at a size and weight this file does not choose, and it
  *   carries a colour of its own that ignores the button it is in.
  * [source: lucide-icons/lucide, icons/<name>.svg at commit
  *   94e4cb9d9db5907053ebf3636a97c45529cf776b, ISC licence; the stroke settings
  *   below are that project's own; commit=5c40a38494e025e7a0699413669e046421ed61c1]
+ * [source: https://github.com/primer/octicons/blob/90af1f14984832de34e94b2d530043fbcf85eb7f/icons/mark-github-24.svg;
+ *   MIT terms in THIRD-PARTY-NOTICES.md; commit=WORKTREE]
  */
 
 import { svg } from "./dom.js";
@@ -31,6 +32,10 @@ const box = (x: number, y: number, width: number, height: number, rx = 2): Shape
 ];
 
 export const ICON_SHAPES = {
+  grip: [circle(8, 5, 1), circle(16, 5, 1), circle(8, 12, 1), circle(16, 12, 1), circle(8, 19, 1), circle(16, 19, 1)],
+  // GitHub's mark, MIT licensed; the notice is in THIRD-PARTY-NOTICES.md.
+  // https://github.com/primer/octicons/blob/90af1f14984832de34e94b2d530043fbcf85eb7f/icons/mark-github-24.svg
+  github: [["path", { fill: "currentColor", stroke: "none", d: "M10.226 17.284c-2.965-.36-5.054-2.493-5.054-5.256 0-1.123.404-2.336 1.078-3.144-.292-.741-.247-2.314.09-2.965.898-.112 2.111.36 2.83 1.01.853-.269 1.752-.404 2.853-.404 1.1 0 1.999.135 2.807.382.696-.629 1.932-1.1 2.83-.988.315.606.36 2.179.067 2.942.72.854 1.101 2 1.101 3.167 0 2.763-2.089 4.852-5.098 5.234.763.494 1.28 1.572 1.28 2.807v2.336c0 .674.561 1.056 1.235.786 4.066-1.55 7.255-5.615 7.255-10.646C23.5 6.188 18.334 1 11.978 1 5.62 1 .5 6.188.5 12.545c0 4.986 3.167 9.12 7.435 10.669.606.225 1.19-.18 1.19-.786V20.63a2.9 2.9 0 0 1-1.078.224c-1.483 0-2.359-.808-2.987-2.313-.247-.607-.517-.966-1.034-1.033-.27-.023-.359-.135-.359-.27 0-.27.45-.471.898-.471.652 0 1.213.404 1.797 1.235.45.651.921.943 1.483.943.561 0 .92-.202 1.437-.719.382-.381.674-.718.944-.943" }]],
   eye: [
     path(
       "M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0",

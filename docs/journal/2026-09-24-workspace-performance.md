@@ -23,6 +23,8 @@ Demand-only sampling initially shifted work into playback. Sharing sampled
 shapes within the run removed that repeated work without a global cache.
 
 Measured in Chrome with CDP profiling, baseline de95a44 and candidate 9b79437.
+Machine-readable rows are in
+[`docs/benchmarks/2026-09-24-workspace.json`](../benchmarks/2026-09-24-workspace.json).
 Programs contain 4, 16 or 64 independent arithmetic calls. Drag columns measure
 30 pointer moves; playback measures 121 explicit 17ms clock steps.
 
@@ -45,3 +47,15 @@ writes machine-readable rows and CPU profiles beneath that tree's ai-tmp.
 The frozen browser gate passed all 773 drawings. The final battery passed 626
 tests, all 15 browser startup programs, and the Chrome interaction suite.
 Agenticmind approach: profile-workspace.
+
+After adding separate graph handles and causal animation, the same 64-call
+measurement takes 484.0ms for graph dragging and 422.6ms for blocks across 30
+pointer moves. That is 8.1 and 10.3 times faster than the original baseline.
+The corresponding medians are 15.6 and 13.4ms; retained JS heap is 52.41MB,
+64% below the baseline. New grips add visible SVG elements, so their drawing
+hashes intentionally differ. Playback totals with those extra elements are
+136.0ms in graph view and 89.2ms in blocks across 121 clock steps; the original
+baseline measured 107.3 and 32.3ms respectively. The performance gain is in
+placement and memory; the new handle UI adds playback cost. Startup is 6071ms
+and building the 64-call program is 11090ms. All rows, including small inputs,
+are retained in the benchmark JSON under `withGraphHandles`.

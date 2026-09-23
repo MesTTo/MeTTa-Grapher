@@ -1,7 +1,7 @@
 """Purpose: prove the Python graph port against the concrete palette,
 measurement, layout, shape, and variable-net values in MeTTaLingo's
 color.test.ts, layout.test.ts, shapes.test.ts, and variables.test.ts.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=64fe792825c023e6e7dc85e62a71206f7e54b85a]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -591,7 +591,10 @@ def test_a_node_goes_to_the_point_where_the_rewrite_consumed_it():
         assert math.isclose(held[key]["y"], was[key]["y"], abs_tol=0.001)
 
 
-def test_the_binding_stagger_matches_between_python_and_the_player():
+@pytest.mark.parametrize("chain", [False, True])
+@pytest.mark.parametrize("morph_source", [False, True])
+@pytest.mark.parametrize("source_phase", [False, True])
+def test_the_binding_stagger_matches_between_python_and_the_player(chain, morph_source, source_phase):
     """Both renderers put the same binding on the same beat.
 
     The stagger is policy a program can set, so it is carried in the payload
@@ -628,17 +631,22 @@ def test_the_binding_stagger_matches_between_python_and_the_player():
             (("$a", "1"), ("$b", "2"), ("$c", "3"), ("$d", "4"))
         )
     ]
+    if chain:
+        for index, record in enumerate(records):
+            record.update(variable="$a", value="2", sourceKey=f"h{index - 1}")
+    previous = [{**record, "phase": "source"} for record in records] if source_phase else []
     amounts = [0.0, 0.15, 0.35, 0.55, 0.75, 1.0]
 
     driver = "\n".join(
         [
             *lifted,
             f"const records = {json.dumps(records)};",
+            f"const previous = {json.dumps(previous)};",
             f"const motion = {json.dumps(DEFAULT_SUBSTITUTION_MOTION.to_json())};",
             f"const amounts = {json.dumps(amounts)};",
             "console.log(JSON.stringify(amounts.map((t) =>",
-            "  interpolateSubstitutions([], records, t, motion, false)",
-            "    .map((item) => [item.variable, item.progress, item.op]))));",
+            f"  interpolateSubstitutions(previous, records, t, motion, {json.dumps(morph_source)})",
+            "    .map((item) => [item.variable, item.progress, item.op, item.tokenOp]))));",
         ]
     )
     ran = subprocess.run(
@@ -648,14 +656,15 @@ def test_the_binding_stagger_matches_between_python_and_the_player():
 
     for played, amount in zip(json.loads(ran.stdout), amounts):
         drawn = interpolate_substitutions(
-            (), tuple(records), amount, DEFAULT_SUBSTITUTION_MOTION
+            tuple(previous), tuple(records), amount, DEFAULT_SUBSTITUTION_MOTION, morph_source=morph_source
         )
-        assert [name for name, _progress, _opacity in played] == [
+        assert [name for name, _progress, _opacity, _token in played] == [
             placement.variable for placement in drawn
         ], amount
-        for (_name, progress, opacity), placement in zip(played, drawn):
+        for (_name, progress, opacity, token), placement in zip(played, drawn):
             assert round(progress, 9) == round(placement.progress, 9), amount
             assert round(opacity, 9) == round(placement.opacity, 9), amount
+            assert round(token, 9) == round(placement.token_opacity, 9), amount
 
 
 def _role_styles() -> dict[str, dict[str, str]]:

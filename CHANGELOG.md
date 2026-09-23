@@ -7,6 +7,15 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Recursive bindings arrive at the rule head before propagating to its copies
+  in graph and block views. Nested rule bodies keep their shape and identity
+  while the equation wrapper fades and the enclosing expression expands.
+- Graph and space handles are the only movement controls. Grabbing during a
+  transition freezes its visible frame; cancellation restores its placement.
+  Source edits invalidate held graphs, and failed transfers restore both sides.
+  Cross-program calls run after the destination's setup. The header's GitHub
+  mark links to the private MesTTo/mettagrapher repository.
+
 - Workspace geometry is prepared on demand and identical outlines are sampled
   once per run. Space dragging reuses outlines and immutable ownership; block
   placement transforms only requested frames. The benchmark records drawing
@@ -43,7 +52,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   The engine package catalog stays outside program drawings. Assertion refusals
   retain the new engine's missing and excess values.
 
-- Dragging a node is a force graph's drag. d3-force's mechanics are ported into
+Earlier node-drag interaction, superseded by the handles above:
+
+- Dragging a node was a force graph's drag. d3-force's mechanics were ported into
   `src/workspace/mesh.ts` -- its integrator, its link force, its crowding force
   and its alpha -- with the LAYOUT as the equilibrium instead of something to
   search for: a link rests at the length the run drew it, the crowding rests at

@@ -14,7 +14,9 @@
  *   that covers the plan too, so `blockDrawing` is a pure function of the plan
  *   and the index. A caller may ask for drawings in any order and as often as it
  *   likes and get the same string every time, and the drawing at index `n` is
- *   the frame `blockAnimation` puts at `n`.
+ *   the frame `blockAnimation` puts at `n`. `blockPrimitivesAt` exposes the same
+ *   interpolated geometry to the workspace's handles.
+ *   [tested: test/animation.test.ts, tools/workspace-transitions.mjs; commit=WORKTREE]
  * Fails when: a frame names a different number of heads from the terms it holds,
  *   or a match names a head the frame does not have. Both mean the frames and
  *   what they mean have come apart, and drawing them anyway puts a form in
@@ -1041,11 +1043,7 @@ export function blockDrawing(plan: BlockPlan, index: number, background?: string
   const travel = plan.settleCurve.at(amount);
   const before = plan.routed[turn - 1] as readonly RouteRecord[];
   const after = plan.routed[turn] as readonly RouteRecord[];
-  const interpolated = interpolateBlocks(
-    plan.primitives[turn - 1] as readonly Primitive[],
-    plan.primitives[turn] as readonly Primitive[],
-    progress,
-  );
+  const interpolated = blockPrimitivesAt(plan, index);
   const placements = alignMaterializing(
     plan.motion,
     interpolated,
@@ -1067,6 +1065,14 @@ export function blockDrawing(plan: BlockPlan, index: number, background?: string
     scene.view,
     background,
   );
+}
+
+/** Visible block geometry, shared by rendering and handles during transitions. */
+export function blockPrimitivesAt(plan: BlockPlan, index: number): readonly Primitive[] {
+  if (index === 0) return plan.primitives[0]!;
+  const sample = plan.samples[index - 1];
+  if (sample === undefined) throw new RangeError(`no drawing ${index}`);
+  return interpolateBlocks(plan.primitives[sample.index - 1]!, plan.primitives[sample.index]!, plan.progressCurve.at(sample.amount));
 }
 
 /** The visible region boxes and camera, shared by workspace hit testing. */
