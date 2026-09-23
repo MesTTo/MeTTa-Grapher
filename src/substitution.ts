@@ -10,7 +10,7 @@
  *   and keeps one visual identity the whole way. Both ends belong to the frame
  *   being drawn, so nothing is read out of an earlier camera or arrangement.
  *   Dependent copies wait for their incoming value before leaving its target.
- *   [tested: test/animation-continuity.test.ts; commit=WORKTREE]
+ *   [tested: test/animation-continuity.test.ts; commit=729ce066859b70e6d15ccd0342b33d2e3059dd1c]
  * Fails when: a binding's argument is not drawn. Then there is no record at
  *   all, because an arrow from an invented point claims a propagation the run
  *   never performed. Cyclic propagation routes raise RangeError.

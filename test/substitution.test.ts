@@ -3,7 +3,7 @@
  *   answers, over fixtures that exercise every branch of it.
  * Assumes: `test/fixtures/substitution.json` is the input and
  *   `substitution-expected.json` what the Python answered for it.
- * [tested: npm test; commit=WORKTREE]
+ * [tested: npm test; commit=729ce066859b70e6d15ccd0342b33d2e3059dd1c]
  */
 
 import assert from "node:assert/strict";

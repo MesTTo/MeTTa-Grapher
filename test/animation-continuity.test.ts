@@ -1,6 +1,6 @@
 /** Purpose: verify causal bindings and identity-preserving nested rule promotion.
  * Owns resources: each engine is disposed even when an assertion fails.
- * [tested: node --test build/test/animation-continuity.test.js; commit=WORKTREE]
+ * [tested: node --test build/test/animation-continuity.test.js; commit=729ce066859b70e6d15ccd0342b33d2e3059dd1c]
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";

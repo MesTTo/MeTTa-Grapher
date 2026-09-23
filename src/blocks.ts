@@ -38,7 +38,7 @@
  *   along a straight edge and changes no drawing; the Python this is proven
  *   against has the same field, so the port keeps it;
  *   command=ai-tmp/port/blocks_questions.py; fixture=5 sizes; commit=adcaff1ed4915122b17ec6c2e219a72bfab64d80]
- * [tested: test/blocks.test.ts, test/animation-continuity.test.ts nested rule promotion; commit=WORKTREE]
+ * [tested: test/blocks.test.ts, test/animation-continuity.test.ts nested rule promotion; commit=729ce066859b70e6d15ccd0342b33d2e3059dd1c]
  */
 
 import { Expression, Var, type Atom } from "tsmetta";

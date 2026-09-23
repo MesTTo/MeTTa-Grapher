@@ -16,7 +16,7 @@
  *   likes and get the same string every time, and the drawing at index `n` is
  *   the frame `blockAnimation` puts at `n`. `blockPrimitivesAt` exposes the same
  *   interpolated geometry to the workspace's handles.
- *   [tested: test/animation.test.ts, tools/workspace-transitions.mjs; commit=WORKTREE]
+ *   [tested: test/animation.test.ts, tools/workspace-transitions.mjs; commit=729ce066859b70e6d15ccd0342b33d2e3059dd1c]
  * Fails when: a frame names a different number of heads from the terms it holds,
  *   or a match names a head the frame does not have. Both mean the frames and
  *   what they mean have come apart, and drawing them anyway puts a form in

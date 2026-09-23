@@ -1,6 +1,6 @@
 // Purpose: exercise sidebar editing, sharing and source-changing graph drops in Chrome.
 // Assumes: workspace-page.mjs has loaded the actual browser bundle and engine.
-// [tested: node tools/workspace-page.mjs --check; commit=WORKTREE]
+// [tested: node tools/workspace-page.mjs --check; commit=729ce066859b70e6d15ccd0342b33d2e3059dd1c]
 import assert from "node:assert/strict";
 
 export async function checkWorkspaceInteractions(page) {

@@ -23,7 +23,7 @@ down as many columns as the stage's aspect wants.
 [source: https://github.com/disconcision/fructure/blob/master/src/layout/draw-fruct.rkt `render-menu`, which sizes a popout from the width and height of its laid-out contents; commit=ddf32421b12b353b375265742044d656a455031f]
 [source: https://www.w3.org/TR/css-multicol-1/#pseudo-algorithm; commit=ddf32421b12b353b375265742044d656a455031f]
 [measured: 80924 form pairs over 213 corpus programs stay in two consecutive turns and 0 of them move, and 0 forms fall outside the box they name; command=ai-tmp/stage_all.py; fixture=PeTTa examples; commit=ddf32421b12b353b375265742044d656a455031f]
-[tested: python -m pytest -q tests/; tools/refresh-rendering-reference.py and test/animation-continuity.test.ts; commit=WORKTREE]
+[tested: python -m pytest -q tests/; tools/refresh-rendering-reference.py and test/animation-continuity.test.ts; commit=729ce066859b70e6d15ccd0342b33d2e3059dd1c]
 """
 
 from __future__ import annotations

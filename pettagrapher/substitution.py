@@ -12,7 +12,7 @@ There is no fallback: a binding whose argument is not drawn produces no record,
 because an arrow from an invented point claims a propagation the run never
 performed. Dependent copies wait for their incoming value in Python and the
 embedded browser script; cyclic propagation routes are refused.
-[tested: python -m pytest -q tests/test_graph_parity.py binding_stagger and tests/; commit=WORKTREE]
+[tested: python -m pytest -q tests/test_graph_parity.py binding_stagger and tests/; commit=729ce066859b70e6d15ccd0342b33d2e3059dd1c]
 """
 
 from __future__ import annotations

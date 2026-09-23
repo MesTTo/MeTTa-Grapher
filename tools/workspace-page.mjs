@@ -11,7 +11,7 @@
 // Guarantees: the page has no reference to anything outside its own directory.
 //   With `--check`, that a real browser boots the engine in it and draws every
 //   program the plane opens with.
-//   [tested: node tools/workspace-page.mjs --check; commit=WORKTREE]
+//   [tested: node tools/workspace-page.mjs --check; commit=729ce066859b70e6d15ccd0342b33d2e3059dd1c]
 // Fails when: the bundle is not there, which says so rather than writing a page
 //   that would fail with a blank screen; or `--check` finds a browser that
 //   drew fewer programs than the page holds.

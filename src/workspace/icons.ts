@@ -13,7 +13,7 @@
  *   94e4cb9d9db5907053ebf3636a97c45529cf776b, ISC licence; the stroke settings
  *   below are that project's own; commit=5c40a38494e025e7a0699413669e046421ed61c1]
  * [source: https://github.com/primer/octicons/blob/90af1f14984832de34e94b2d530043fbcf85eb7f/icons/mark-github-24.svg;
- *   MIT terms in THIRD-PARTY-NOTICES.md; commit=WORKTREE]
+ *   MIT terms in THIRD-PARTY-NOTICES.md; commit=729ce066859b70e6d15ccd0342b33d2e3059dd1c]
  */
 
 import { svg } from "./dom.js";
