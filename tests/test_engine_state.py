@@ -9,18 +9,18 @@ a file resolves its own relative imports against that file's directory, which
 is put back when the program is done; and the derivation is read without a
 copy, because a derivation taken inside one slows every later derivation in
 the process.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/test_engine_state.py -q; commit=4c24f7bbdc0815f8a316f633bf9505b3c6ca0efb]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/test_engine_state.py -q; commit=WORKTREE]
 """
 
 from __future__ import annotations
 
 from metta import S, Space, parse
 
-import pettagrapher as pg
-from pettagrapher import analysis, reduction
-from pettagrapher.analysis import relative_to
-from pettagrapher.anim import _engine_written, _field, program_reduction
-from pettagrapher.reduction import isolated
+import mettagrapher as pg
+from mettagrapher import analysis, reduction
+from mettagrapher.analysis import relative_to
+from mettagrapher.anim import _engine_written, _field, program_reduction
+from mettagrapher.reduction import isolated
 
 #: A higher-order call, which is what makes PeTTa's specializer mint an
 #: equation of its own and store it in the space beside the program's.
@@ -33,7 +33,7 @@ SPECIALIZING = """
 
 def _heads(space):
     """Every name the space defines, which is what can have been generated."""
-    from pettagrapher.anim import _defines
+    from mettagrapher.anim import _defines
 
     return {name for name in map(_defines, space.atoms()) if name is not None}
 

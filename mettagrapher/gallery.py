@@ -1,6 +1,6 @@
 """Purpose: render a directory of MeTTa programs to one browsable gallery of
 self-contained reduction pages, and report what refused to render and why.
-Assumes: ``python -m pettagrapher`` can be re-entered as a subprocess with the
+Assumes: ``python -m mettagrapher`` can be re-entered as a subprocess with the
 caller's environment, which is how each program gets its own engine.
 Guarantees: one program per process, so a corpus holding servers, event loops
 and deliberately non-terminating programs cannot hang or poison the rest; a
@@ -12,7 +12,7 @@ Decides: the traced head is the LAST one serialize.query_indexes finds, which
 is what a file's own final `!` line asks about, and the per-program deadline is
 60s. The page written is an editor page carrying its reduction, so a gallery
 page opened from disk is the same surface the served editor is.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=ddf32421b12b353b375265742044d656a455031f]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -48,10 +48,10 @@ import json, sys
 from pathlib import Path
 
 from metta import engine
-import pettagrapher as pg
-from pettagrapher.corpus import read
-from pettagrapher.anim import program_reduction
-from pettagrapher.analysis import relative_to
+import mettagrapher as pg
+from mettagrapher.corpus import read
+from mettagrapher.anim import program_reduction
+from mettagrapher.analysis import relative_to
 
 source_path, page_path, report_path = sys.argv[1], sys.argv[2], sys.argv[3]
 max_steps = int(sys.argv[4])

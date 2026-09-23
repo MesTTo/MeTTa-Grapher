@@ -1844,5 +1844,2166 @@
         "backingStorageSize": 8434352
       }
     ]
+  },
+  "withRootControls": {
+    "testedSnapshot": "befa4c14bd7d7ec9435a9f01e1ad9444755679b0",
+    "rows": [
+      {
+        "workload": "startup",
+        "elapsed": 6313.599999904633,
+        "costs": {
+          "built": {
+            "count": 15,
+            "ms": 11.199999690055847
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 15,
+            "ms": 6.400000214576721
+          },
+          "stepped": {
+            "count": 21,
+            "ms": 2.5000001192092896
+          },
+          "booted": {
+            "count": 1,
+            "ms": 1727.1000000238419
+          },
+          "reduced": {
+            "count": 15,
+            "ms": 4233.699999928474
+          }
+        },
+        "programs": 15
+      },
+      {
+        "workload": "edit",
+        "size": 4,
+        "ms": 804.7821739999999,
+        "frames": 12,
+        "nodes": 70,
+        "costs": {
+          "built": {
+            "count": 1,
+            "ms": 0.40000009536743164
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 1,
+            "ms": 0.3999999761581421
+          },
+          "stepped": {
+            "count": 41,
+            "ms": 2.6999999284744263
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 1,
+            "ms": 783.5999999046326
+          }
+        }
+      },
+      {
+        "workload": "space-drag",
+        "size": 4,
+        "view": "graph",
+        "mutations": 2100,
+        "costs": {
+          "built": {
+            "count": 30,
+            "ms": 6.199999809265137
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 30,
+            "ms": 9.399999737739563
+          },
+          "stepped": {
+            "count": 30,
+            "ms": 1.8000000715255737
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 0,
+        "samples": 30,
+        "ms": 29,
+        "median": 0.8000000715255737,
+        "p95": 1.600000023841858,
+        "hash": "936c40299401314620ec9a1106a58b432676327a7c0c397348dec8fd19737578"
+      },
+      {
+        "workload": "playback",
+        "size": 4,
+        "view": "graph",
+        "mutations": 4983,
+        "costs": {
+          "built": {
+            "count": 84,
+            "ms": 10.999999523162842
+          },
+          "reused": {
+            "count": 37,
+            "ms": 0
+          },
+          "painted": {
+            "count": 84,
+            "ms": 14.300000429153442
+          },
+          "stepped": {
+            "count": 121,
+            "ms": 20.399999976158142
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 84,
+        "samples": 121,
+        "ms": 45.799999952316284,
+        "median": 0.3999999761581421,
+        "p95": 0.7999999523162842,
+        "hash": "8c1946b10833dfcf57dc2945718045063e9e89fe5e80776a6a9ce4bb8c58cf51"
+      },
+      {
+        "workload": "space-drag",
+        "size": 4,
+        "view": "blocks",
+        "mutations": 1590,
+        "costs": {
+          "built": {
+            "count": 30,
+            "ms": 5.200000286102295
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 30,
+            "ms": 2
+          },
+          "stepped": {
+            "count": 30,
+            "ms": 1.7999998331069946
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 84,
+        "samples": 30,
+        "ms": 14.799999952316284,
+        "median": 0.40000009536743164,
+        "p95": 0.8999999761581421,
+        "hash": "6af6de99155d2b68ccf9de683323249c18990ffff216481d94559d801e81a8ac"
+      },
+      {
+        "workload": "playback",
+        "size": 4,
+        "view": "blocks",
+        "mutations": 3555,
+        "costs": {
+          "built": {
+            "count": 84,
+            "ms": 6.400000095367432
+          },
+          "reused": {
+            "count": 37,
+            "ms": 0
+          },
+          "painted": {
+            "count": 84,
+            "ms": 4.399999976158142
+          },
+          "stepped": {
+            "count": 121,
+            "ms": 11.099999904632568
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 168,
+        "samples": 121,
+        "ms": 21.899999976158142,
+        "median": 0.19999992847442627,
+        "p95": 0.3999999761581421,
+        "hash": "f1d40a5bda5fd80e8f441ea37a9e08996fc1f051837be23ccfc740c79e2829d0"
+      },
+      {
+        "workload": "retained-heap",
+        "size": 4,
+        "usedSize": 17051400,
+        "totalSize": 18087936,
+        "embedderHeapUsedSize": 6108328,
+        "backingStorageSize": 8448196
+      },
+      {
+        "workload": "edit",
+        "size": 16,
+        "ms": 2738.2631149999997,
+        "frames": 48,
+        "nodes": 1144,
+        "costs": {
+          "built": {
+            "count": 1,
+            "ms": 1.100000023841858
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 1,
+            "ms": 0.7999999523162842
+          },
+          "stepped": {
+            "count": 40,
+            "ms": 1.399999976158142
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 1,
+            "ms": 2679.8000000715256
+          }
+        }
+      },
+      {
+        "workload": "space-drag",
+        "size": 16,
+        "view": "graph",
+        "mutations": 8220,
+        "costs": {
+          "built": {
+            "count": 30,
+            "ms": 17.50000023841858
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 30,
+            "ms": 21.300000071525574
+          },
+          "stepped": {
+            "count": 30,
+            "ms": 1.999999761581421
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 0,
+        "samples": 30,
+        "ms": 70.29999995231628,
+        "median": 2.3000000715255737,
+        "p95": 3.100000023841858,
+        "hash": "2f6bdaed74d4cf75bf84911900f7967c33f1a981fe149ada3a98050575c10c94"
+      },
+      {
+        "workload": "playback",
+        "size": 16,
+        "view": "graph",
+        "mutations": 5532,
+        "costs": {
+          "built": {
+            "count": 21,
+            "ms": 9.699999570846558
+          },
+          "reused": {
+            "count": 100,
+            "ms": 0
+          },
+          "painted": {
+            "count": 21,
+            "ms": 11.900000095367432
+          },
+          "stepped": {
+            "count": 121,
+            "ms": 18.40000033378601
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 21,
+        "samples": 121,
+        "ms": 40,
+        "median": 0.10000002384185791,
+        "p95": 1.600000023841858,
+        "hash": "74810413b233350bdbb692956549cd474bec4a3dc2fc36501c5f21d6d4b3dfea"
+      },
+      {
+        "workload": "space-drag",
+        "size": 16,
+        "view": "blocks",
+        "mutations": 7710,
+        "costs": {
+          "built": {
+            "count": 30,
+            "ms": 14.49999988079071
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 30,
+            "ms": 4.800000309944153
+          },
+          "stepped": {
+            "count": 30,
+            "ms": 1.3999998569488525
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 21,
+        "samples": 30,
+        "ms": 39.200000047683716,
+        "median": 1.2999999523162842,
+        "p95": 1.7999999523162842,
+        "hash": "dc3ca6069bf8def7bcdc5dfde064942f77ce86a45e3dbbeefef3859bde3f8e55"
+      },
+      {
+        "workload": "playback",
+        "size": 16,
+        "view": "blocks",
+        "mutations": 5175,
+        "costs": {
+          "built": {
+            "count": 21,
+            "ms": 5.6000001430511475
+          },
+          "reused": {
+            "count": 100,
+            "ms": 0
+          },
+          "painted": {
+            "count": 21,
+            "ms": 3.6999998092651367
+          },
+          "stepped": {
+            "count": 121,
+            "ms": 9.50000011920929
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 42,
+        "samples": 121,
+        "ms": 18.800000071525574,
+        "median": 0.09999990463256836,
+        "p95": 0.7000000476837158,
+        "hash": "30c4dbd4e9350392e1c1b24513907953a46f9754497827f77419496ca5a36587"
+      },
+      {
+        "workload": "retained-heap",
+        "size": 16,
+        "usedSize": 19966184,
+        "totalSize": 21495808,
+        "embedderHeapUsedSize": 5239784,
+        "backingStorageSize": 8448393
+      },
+      {
+        "workload": "edit",
+        "size": 64,
+        "ms": 11453.852037,
+        "frames": 192,
+        "nodes": 18400,
+        "costs": {
+          "built": {
+            "count": 1,
+            "ms": 4
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 1,
+            "ms": 2.600000023841858
+          },
+          "stepped": {
+            "count": 40,
+            "ms": 1.7000000476837158
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 1,
+            "ms": 11027.699999928474
+          }
+        }
+      },
+      {
+        "workload": "space-drag",
+        "size": 64,
+        "view": "graph",
+        "mutations": 32700,
+        "costs": {
+          "built": {
+            "count": 30,
+            "ms": 71.30000030994415
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 30,
+            "ms": 95.2999997138977
+          },
+          "stepped": {
+            "count": 30,
+            "ms": 2.7999998331069946
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 0,
+        "samples": 30,
+        "ms": 408.39999997615814,
+        "median": 13.399999976158142,
+        "p95": 20,
+        "hash": "1124a87d063bd05c90133893cb1679cb7cdf3b29d88f3c9497377a027d636f1d"
+      },
+      {
+        "workload": "playback",
+        "size": 64,
+        "view": "graph",
+        "mutations": 17628,
+        "costs": {
+          "built": {
+            "count": 17,
+            "ms": 37.699999928474426
+          },
+          "reused": {
+            "count": 104,
+            "ms": 0
+          },
+          "painted": {
+            "count": 17,
+            "ms": 43.99999988079071
+          },
+          "stepped": {
+            "count": 121,
+            "ms": 41.700000286102295
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 17,
+        "samples": 121,
+        "ms": 123.79999995231628,
+        "median": 0.10000002384185791,
+        "p95": 6.800000071525574,
+        "hash": "22eb3310507d6d934b0f2e2da4c3bd17542e5fbafd638524a19cb43881199767"
+      },
+      {
+        "workload": "space-drag",
+        "size": 64,
+        "view": "blocks",
+        "mutations": 29640,
+        "costs": {
+          "built": {
+            "count": 30,
+            "ms": 45.39999997615814
+          },
+          "reused": {
+            "count": 0,
+            "ms": 0
+          },
+          "painted": {
+            "count": 30,
+            "ms": 20.600000619888306
+          },
+          "stepped": {
+            "count": 30,
+            "ms": 2.4999996423721313
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 17,
+        "samples": 30,
+        "ms": 236.29999995231628,
+        "median": 7.100000023841858,
+        "p95": 10,
+        "hash": "4aa0a0e342146438d4897170378aa591b69d1edebfc726415926bff0745cac80"
+      },
+      {
+        "workload": "playback",
+        "size": 64,
+        "view": "blocks",
+        "mutations": 15996,
+        "costs": {
+          "built": {
+            "count": 17,
+            "ms": 20.399999976158142
+          },
+          "reused": {
+            "count": 104,
+            "ms": 0
+          },
+          "painted": {
+            "count": 17,
+            "ms": 9.100000262260437
+          },
+          "stepped": {
+            "count": 121,
+            "ms": 15.599999785423279
+          },
+          "booted": {
+            "count": 0,
+            "ms": 0
+          },
+          "reduced": {
+            "count": 0,
+            "ms": 0
+          }
+        },
+        "cursor": 34,
+        "samples": 121,
+        "ms": 45.10000002384186,
+        "median": 0.09999990463256836,
+        "p95": 2.299999952316284,
+        "hash": "d23548049ca0d14b001788034848503123b41ab5bb45157b480e6e4823ff2e87"
+      },
+      {
+        "workload": "retained-heap",
+        "size": 64,
+        "usedSize": 52432024,
+        "totalSize": 53227520,
+        "embedderHeapUsedSize": 6259280,
+        "backingStorageSize": 8449184
+      }
+    ],
+    "profiles": [
+      {
+        "name": "startup",
+        "selfMs": [
+          [
+            "wasm-function[2079]:0",
+            1364.513
+          ],
+          [
+            "_emscripten_get_now:4958",
+            883.23
+          ],
+          [
+            "wasm-function[754]:0",
+            170.85
+          ],
+          [
+            "wasm-function[548]:0",
+            140.387
+          ],
+          [
+            "interned:7380",
+            122.2
+          ],
+          [
+            "(program):-1",
+            94.879
+          ],
+          [
+            "wasm-function[603]:0",
+            75.806
+          ],
+          [
+            "internExpression:7599",
+            73.433
+          ],
+          [
+            "wasm-function[443]:0",
+            67.473
+          ],
+          [
+            "UTF8ArrayToString:2216",
+            67.305
+          ],
+          [
+            "wasm-function[227]:0",
+            65.319
+          ],
+          [
+            "wasm-function[1853]:0",
+            64.752
+          ],
+          [
+            "wasm-function[272]:0",
+            56.898
+          ],
+          [
+            "atomOfToken:7849",
+            54.734
+          ],
+          [
+            "wasm-function[164]:0",
+            52.762
+          ],
+          [
+            "normalize:2135",
+            51.526
+          ],
+          [
+            "wasm-function[87]:0",
+            49.614
+          ],
+          [
+            "wasm-function[547]:0",
+            49.576
+          ],
+          [
+            "wasm-function[1295]:0",
+            49.539
+          ],
+          [
+            "wasm-function[64]:0",
+            47.485
+          ],
+          [
+            "findStringEnd:2210",
+            47.472
+          ],
+          [
+            "wasm-function[1447]:0",
+            47.438
+          ],
+          [
+            "toJSON:1198",
+            46.599
+          ],
+          [
+            "multiset:23228",
+            46.155
+          ],
+          [
+            "lookupPath:3102",
+            44.024
+          ]
+        ]
+      },
+      {
+        "name": "edit-4",
+        "selfMs": [
+          [
+            "wasm-function[2079]:0",
+            214.651
+          ],
+          [
+            "wasm-function[754]:0",
+            47.596
+          ],
+          [
+            "(program):-1",
+            36.503
+          ],
+          [
+            "wasm-function[548]:0",
+            24.214
+          ],
+          [
+            "interned:7380",
+            22.195
+          ],
+          [
+            "(idle):-1",
+            20.079
+          ],
+          [
+            "internExpression:7599",
+            20.013
+          ],
+          [
+            "wasm-function[1295]:0",
+            17.902
+          ],
+          [
+            "wasm-function[87]:0",
+            16.965
+          ],
+          [
+            "atomOfToken:7849",
+            15.96
+          ],
+          [
+            "wasm-function[603]:0",
+            13.735
+          ],
+          [
+            "normalize:2135",
+            12.687
+          ],
+          [
+            "wasm-function[272]:0",
+            11.73
+          ],
+          [
+            "wasm-function[1853]:0",
+            11.634
+          ],
+          [
+            "wasm-function[164]:0",
+            10.574
+          ],
+          [
+            "wasm-function[443]:0",
+            10.504
+          ],
+          [
+            "toJSON:1196",
+            9.53
+          ],
+          [
+            "wasm-function[227]:0",
+            9.505
+          ],
+          [
+            "findStringEnd:2210",
+            9.468
+          ],
+          [
+            "wasm-function[828]:0",
+            8.456
+          ],
+          [
+            "wasm-function[1244]:0",
+            8.436
+          ],
+          [
+            "wasm-function[820]:0",
+            8.436
+          ],
+          [
+            "wasm-function[1737]:0",
+            7.398
+          ],
+          [
+            "wasm-function[595]:0",
+            7.39
+          ],
+          [
+            "wasm-function[375]:0",
+            7.338
+          ]
+        ]
+      },
+      {
+        "name": "space-drag-graph-4",
+        "selfMs": [
+          [
+            "(program):-1",
+            40.913
+          ],
+          [
+            "(idle):-1",
+            32.798
+          ],
+          [
+            "draw:25629",
+            7.106
+          ],
+          [
+            "fitTitle:31558",
+            3.174
+          ],
+          [
+            "interpolate2:26549",
+            3.173
+          ],
+          [
+            "querySelectorAll:-1",
+            2.119
+          ],
+          [
+            "setAttribute:-1",
+            2.115
+          ],
+          [
+            "query:5718",
+            2.113
+          ],
+          [
+            "elementsFromPoint:-1",
+            2.084
+          ],
+          [
+            "morph:26379",
+            1.325
+          ],
+          [
+            "graphFrameSvg:26781",
+            1.069
+          ],
+          [
+            "replaceChildren:-1",
+            1.066
+          ],
+          [
+            "elementState:7370",
+            1.065
+          ],
+          [
+            "trimStringWithEllipsis:497",
+            1.062
+          ],
+          [
+            "between:30495",
+            1.062
+          ],
+          [
+            "(anonymous):1",
+            1.06
+          ],
+          [
+            "(anonymous):26697",
+            1.059
+          ],
+          [
+            "now:-1",
+            1.059
+          ],
+          [
+            "(anonymous):27921",
+            1.058
+          ],
+          [
+            "graphRoots:31137",
+            1.058
+          ],
+          [
+            "isError:56",
+            1.058
+          ],
+          [
+            "(anonymous):26768",
+            1.057
+          ],
+          [
+            "centred:30607",
+            1.057
+          ],
+          [
+            "number:26763",
+            1.056
+          ],
+          [
+            "(garbage collector):-1",
+            1.055
+          ]
+        ]
+      },
+      {
+        "name": "playback-graph-4",
+        "selfMs": [
+          [
+            "(program):-1",
+            38.613
+          ],
+          [
+            "draw:25629",
+            10.645
+          ],
+          [
+            "place2:31479",
+            5.832
+          ],
+          [
+            "number:26763",
+            3.833
+          ],
+          [
+            "srgbToLinear:19309",
+            2.776
+          ],
+          [
+            "interpolate2:26549",
+            2.117
+          ],
+          [
+            "paintProgram:31429",
+            2.114
+          ],
+          [
+            "(idle):-1",
+            1.128
+          ],
+          [
+            "oklabToHex:19336",
+            1.06
+          ],
+          [
+            "cubeRoot:19315",
+            1.057
+          ],
+          [
+            "offer:31143",
+            1.057
+          ],
+          [
+            "between:30495",
+            1.057
+          ],
+          [
+            "add:-1",
+            1.056
+          ],
+          [
+            "hexToOklab:19319",
+            1.056
+          ],
+          [
+            "setAttribute:-1",
+            1.055
+          ],
+          [
+            "(anonymous):19346",
+            1.055
+          ],
+          [
+            "(garbage collector):-1",
+            1.054
+          ],
+          [
+            "onScreenNow:31470",
+            1.054
+          ],
+          [
+            "lerpColor:19348",
+            1.053
+          ],
+          [
+            "pointsAttr2:26767",
+            1.053
+          ],
+          [
+            "querySelector:-1",
+            1.053
+          ],
+          [
+            "querySelectorAll:-1",
+            1.052
+          ],
+          [
+            "linearToSrgb:19312",
+            1.052
+          ],
+          [
+            "(anonymous):0",
+            1.043
+          ],
+          [
+            "turn:32330",
+            0.5
+          ]
+        ]
+      },
+      {
+        "name": "space-drag-blocks-4",
+        "selfMs": [
+          [
+            "(idle):-1",
+            107.212
+          ],
+          [
+            "(program):-1",
+            65.453
+          ],
+          [
+            "draw:25629",
+            4.227
+          ],
+          [
+            "(garbage collector):-1",
+            3.25
+          ],
+          [
+            "fitTitle:31558",
+            2.114
+          ],
+          [
+            "stageProgram:29240",
+            2.101
+          ],
+          [
+            "parseEvaluationResultValue:105",
+            1.064
+          ],
+          [
+            "primitiveSvg:29732",
+            1.06
+          ],
+          [
+            "elementsFromPoint:-1",
+            1.058
+          ],
+          [
+            "blockDrawing:30343",
+            1.057
+          ],
+          [
+            "addEventListener:-1",
+            1.057
+          ],
+          [
+            "moveSpace:31126",
+            1.057
+          ],
+          [
+            "fmt:29485",
+            1.056
+          ],
+          [
+            "routeFrames:28299",
+            1.056
+          ],
+          [
+            "blockStage:29899",
+            1.055
+          ],
+          [
+            "roundedRectPath:29520",
+            1.055
+          ],
+          [
+            "pressable:30737",
+            1.055
+          ],
+          [
+            "positionedRun:30560",
+            1.055
+          ],
+          [
+            "centred:30607",
+            1.053
+          ],
+          [
+            "place2:31479",
+            1.053
+          ],
+          [
+            "get:30395",
+            1.053
+          ],
+          [
+            "geometryRecords:22201",
+            1.051
+          ],
+          [
+            "query:5718",
+            1.039
+          ],
+          [
+            "numbersIn:29767",
+            1.027
+          ],
+          [
+            "offer:31143",
+            0.451
+          ]
+        ]
+      },
+      {
+        "name": "playback-blocks-4",
+        "selfMs": [
+          [
+            "(program):-1",
+            38.583
+          ],
+          [
+            "draw:25629",
+            7.396
+          ],
+          [
+            "place2:31479",
+            6.347
+          ],
+          [
+            "setAttribute:-1",
+            2.123
+          ],
+          [
+            "(idle):-1",
+            1.127
+          ],
+          [
+            "graphRoots:31137",
+            1.061
+          ],
+          [
+            "fmt:29485",
+            1.057
+          ],
+          [
+            "toggle:-1",
+            1.053
+          ],
+          [
+            "turn:32330",
+            1.049
+          ],
+          [
+            "structuralPath:29758",
+            1.046
+          ]
+        ]
+      },
+      {
+        "name": "edit-16",
+        "selfMs": [
+          [
+            "wasm-function[2079]:0",
+            738.424
+          ],
+          [
+            "interned:7380",
+            91.817
+          ],
+          [
+            "wasm-function[548]:0",
+            84.379
+          ],
+          [
+            "wasm-function[754]:0",
+            72.296
+          ],
+          [
+            "(garbage collector):-1",
+            61.085
+          ],
+          [
+            "internExpression:7599",
+            60.076
+          ],
+          [
+            "wasm-function[272]:0",
+            57.959
+          ],
+          [
+            "wasm-function[603]:0",
+            54.86
+          ],
+          [
+            "(program):-1",
+            52.205
+          ],
+          [
+            "wasm-function[227]:0",
+            51.675
+          ],
+          [
+            "wasm-function[87]:0",
+            45.26
+          ],
+          [
+            "wasm-function[1853]:0",
+            44.267
+          ],
+          [
+            "wasm-function[443]:0",
+            43.261
+          ],
+          [
+            "toJSON:1198",
+            36.37
+          ],
+          [
+            "wasm-function[547]:0",
+            32.584
+          ],
+          [
+            "decode:-1",
+            30.62
+          ],
+          [
+            "wasm-function[164]:0",
+            30.512
+          ],
+          [
+            "atomOfToken:7849",
+            30.501
+          ],
+          [
+            "wasm-function[1447]:0",
+            30.476
+          ],
+          [
+            "wasm-function[595]:0",
+            29.51
+          ],
+          [
+            "get text:7478",
+            25.286
+          ],
+          [
+            "wasm-function[1295]:0",
+            25.284
+          ],
+          [
+            "findStringEnd:2210",
+            24.247
+          ],
+          [
+            "wasm-function[828]:0",
+            24.239
+          ],
+          [
+            "normalize:2135",
+            24.233
+          ]
+        ]
+      },
+      {
+        "name": "space-drag-graph-16",
+        "selfMs": [
+          [
+            "(program):-1",
+            37.331
+          ],
+          [
+            "draw:25629",
+            22.593
+          ],
+          [
+            "(idle):-1",
+            7.445
+          ],
+          [
+            "(garbage collector):-1",
+            5.284
+          ],
+          [
+            "number:26763",
+            4.225
+          ],
+          [
+            "hexToOklab:19319",
+            4.223
+          ],
+          [
+            "oklabToHex:19336",
+            4.213
+          ],
+          [
+            "fitTitle:31558",
+            3.166
+          ],
+          [
+            "querySelectorAll:-1",
+            3.165
+          ],
+          [
+            "interpolate2:26549",
+            3.161
+          ],
+          [
+            "place2:31479",
+            3.129
+          ],
+          [
+            "graphRoots:31137",
+            2.119
+          ],
+          [
+            "(anonymous):28335",
+            2.111
+          ],
+          [
+            "(anonymous):26381",
+            2.11
+          ],
+          [
+            "offer:31143",
+            2.108
+          ],
+          [
+            "cubeRoot:19315",
+            2.108
+          ],
+          [
+            "targetFills:28162",
+            1.327
+          ],
+          [
+            "morph:26379",
+            1.058
+          ],
+          [
+            "pointsAttr2:26767",
+            1.057
+          ],
+          [
+            "replaceChildren:-1",
+            1.055
+          ],
+          [
+            "graphFrameSvg:26781",
+            1.055
+          ],
+          [
+            "(anonymous):19346",
+            1.055
+          ],
+          [
+            "paintProgram:31429",
+            1.053
+          ],
+          [
+            "retain:26566",
+            1.053
+          ],
+          [
+            "cell:27602",
+            1.053
+          ]
+        ]
+      },
+      {
+        "name": "playback-graph-16",
+        "selfMs": [
+          [
+            "(program):-1",
+            47.433
+          ],
+          [
+            "draw:25629",
+            12.213
+          ],
+          [
+            "hexToOklab:19319",
+            5.288
+          ],
+          [
+            "place2:31479",
+            5.254
+          ],
+          [
+            "lerp:26266",
+            2.117
+          ],
+          [
+            "(garbage collector):-1",
+            2.115
+          ],
+          [
+            "(anonymous):26381",
+            2.115
+          ],
+          [
+            "graphFrameSvg:26781",
+            2.113
+          ],
+          [
+            "(anonymous):26697",
+            1.524
+          ],
+          [
+            "(anonymous):0",
+            1.063
+          ],
+          [
+            "(anonymous):-1",
+            1.059
+          ],
+          [
+            "(anonymous):19346",
+            1.057
+          ],
+          [
+            "turn:32330",
+            1.056
+          ],
+          [
+            "linearToSrgb:19312",
+            1.055
+          ],
+          [
+            "oklabToHex:19336",
+            1.054
+          ],
+          [
+            "activationRedex:26483",
+            1.054
+          ],
+          [
+            "offer:31143",
+            1.052
+          ],
+          [
+            "paintWhere:31749",
+            1.014
+          ]
+        ]
+      },
+      {
+        "name": "space-drag-blocks-16",
+        "selfMs": [
+          [
+            "(idle):-1",
+            117.885
+          ],
+          [
+            "(program):-1",
+            52.601
+          ],
+          [
+            "fmt:29485",
+            5.278
+          ],
+          [
+            "draw:25629",
+            3.454
+          ],
+          [
+            "(anonymous):29886",
+            3.415
+          ],
+          [
+            "setAttribute:-1",
+            3.179
+          ],
+          [
+            "add:-1",
+            3.167
+          ],
+          [
+            "targetFills:28162",
+            3.166
+          ],
+          [
+            "(garbage collector):-1",
+            2.191
+          ],
+          [
+            "(anonymous):29776",
+            2.117
+          ],
+          [
+            "blockPlan:30051",
+            2.113
+          ],
+          [
+            "lerpPath:29770",
+            2.109
+          ],
+          [
+            "at2:30408",
+            1.09
+          ],
+          [
+            "(anonymous):29141",
+            1.064
+          ],
+          [
+            "termTree:28982",
+            1.061
+          ],
+          [
+            "(anonymous):28318",
+            1.061
+          ],
+          [
+            "interpolateTray:26733",
+            1.06
+          ],
+          [
+            "append:-1",
+            1.058
+          ],
+          [
+            "graphRoots:31137",
+            1.058
+          ],
+          [
+            "structuralPath:29758",
+            1.058
+          ],
+          [
+            "roleOf:19248",
+            1.057
+          ],
+          [
+            "escapedPart:29596",
+            1.057
+          ],
+          [
+            "createElementNS:-1",
+            1.057
+          ],
+          [
+            "blocksOf:30527",
+            1.056
+          ],
+          [
+            "querySelectorAll:-1",
+            1.056
+          ]
+        ]
+      },
+      {
+        "name": "playback-blocks-16",
+        "selfMs": [
+          [
+            "(program):-1",
+            43.316
+          ],
+          [
+            "place2:31479",
+            3.174
+          ],
+          [
+            "draw:25629",
+            3.163
+          ],
+          [
+            "unescapedPart:29599",
+            2.107
+          ],
+          [
+            "(idle):-1",
+            1.121
+          ],
+          [
+            "numbersIn:29767",
+            1.061
+          ],
+          [
+            "paintWhere:31749",
+            1.058
+          ],
+          [
+            "querySelectorAll:-1",
+            1.057
+          ],
+          [
+            "add:-1",
+            1.056
+          ],
+          [
+            "turn:32330",
+            1.056
+          ],
+          [
+            "blockPrimitivesAt:30362",
+            1.055
+          ],
+          [
+            "graphRoots:31137",
+            1.054
+          ],
+          [
+            "setAttribute:-1",
+            1.054
+          ],
+          [
+            "offer:31143",
+            1.051
+          ],
+          [
+            "named2:29795",
+            1.04
+          ]
+        ]
+      },
+      {
+        "name": "edit-64",
+        "selfMs": [
+          [
+            "wasm-function[2079]:0",
+            3030.737
+          ],
+          [
+            "interned:7380",
+            432.525
+          ],
+          [
+            "internExpression:7599",
+            372.365
+          ],
+          [
+            "wasm-function[754]:0",
+            321.507
+          ],
+          [
+            "wasm-function[548]:0",
+            311.962
+          ],
+          [
+            "wasm-function[227]:0",
+            200.349
+          ],
+          [
+            "wasm-function[603]:0",
+            194.768
+          ],
+          [
+            "wasm-function[443]:0",
+            175.075
+          ],
+          [
+            "wasm-function[87]:0",
+            171.985
+          ],
+          [
+            "wasm-function[1853]:0",
+            161.31
+          ],
+          [
+            "toJSON:1198",
+            150.935
+          ],
+          [
+            "atomOfToken:7849",
+            145.52
+          ],
+          [
+            "wasm-function[164]:0",
+            141.256
+          ],
+          [
+            "wasm-function[272]:0",
+            139.065
+          ],
+          [
+            "decode:-1",
+            128.713
+          ],
+          [
+            "normalize:2135",
+            128.018
+          ],
+          [
+            "wasm-function[1295]:0",
+            125.467
+          ],
+          [
+            "wasm-function[547]:0",
+            121.277
+          ],
+          [
+            "multiset:23228",
+            111.766
+          ],
+          [
+            "wasm-function[1447]:0",
+            106.349
+          ],
+          [
+            "wasm-function[64]:0",
+            102.257
+          ],
+          [
+            "findStringEnd:2210",
+            101.245
+          ],
+          [
+            "wasm-function[1244]:0",
+            101.17
+          ],
+          [
+            "wasm-function[1644]:0",
+            98.992
+          ],
+          [
+            "wasm-function[595]:0",
+            97.048
+          ]
+        ]
+      },
+      {
+        "name": "space-drag-graph-64",
+        "selfMs": [
+          [
+            "draw:25629",
+            90.832
+          ],
+          [
+            "(program):-1",
+            77.841
+          ],
+          [
+            "(garbage collector):-1",
+            55.828
+          ],
+          [
+            "targetFills:28162",
+            33.843
+          ],
+          [
+            "(anonymous):28318",
+            23.171
+          ],
+          [
+            "graphFrameSvg:26781",
+            14.791
+          ],
+          [
+            "(anonymous):27921",
+            13.795
+          ],
+          [
+            "hexToOklab:19319",
+            13.716
+          ],
+          [
+            "srgbToLinear:19309",
+            11.662
+          ],
+          [
+            "number:26763",
+            11.62
+          ],
+          [
+            "cell:27602",
+            11.052
+          ],
+          [
+            "(anonymous):28329",
+            10.593
+          ],
+          [
+            "oklabToHex:19336",
+            10.543
+          ],
+          [
+            "interpolate2:26549",
+            9.51
+          ],
+          [
+            "offer:31143",
+            9.507
+          ],
+          [
+            "region:27599",
+            9.491
+          ],
+          [
+            "routeFrames:28299",
+            8.471
+          ],
+          [
+            "pointsAttr2:26767",
+            7.41
+          ],
+          [
+            "(idle):-1",
+            7.405
+          ],
+          [
+            "add:-1",
+            6.352
+          ],
+          [
+            "cubeRoot:19315",
+            6.329
+          ],
+          [
+            "(anonymous):28317",
+            6.291
+          ],
+          [
+            "(anonymous):28335",
+            5.279
+          ],
+          [
+            "(anonymous):0",
+            4.227
+          ],
+          [
+            "fitTitle:31558",
+            4.22
+          ]
+        ]
+      },
+      {
+        "name": "playback-graph-64",
+        "selfMs": [
+          [
+            "(program):-1",
+            75.857
+          ],
+          [
+            "draw:25629",
+            44.321
+          ],
+          [
+            "number:26763",
+            8.453
+          ],
+          [
+            "interpolate2:26549",
+            6.346
+          ],
+          [
+            "add:-1",
+            6.329
+          ],
+          [
+            "pointsAttr2:26767",
+            5.958
+          ],
+          [
+            "srgbToLinear:19309",
+            5.242
+          ],
+          [
+            "hexToOklab:19319",
+            5.24
+          ],
+          [
+            "offer:31143",
+            4.231
+          ],
+          [
+            "graphFrameSvg:26781",
+            3.176
+          ],
+          [
+            "(garbage collector):-1",
+            3.167
+          ],
+          [
+            "morph:26379",
+            3.164
+          ],
+          [
+            "(anonymous):-1",
+            2.254
+          ],
+          [
+            "(anonymous):26381",
+            2.121
+          ],
+          [
+            "oklabToHex:19336",
+            2.119
+          ],
+          [
+            "place2:31479",
+            2.115
+          ],
+          [
+            "setAttribute:-1",
+            2.112
+          ],
+          [
+            "emerge:26473",
+            2.11
+          ],
+          [
+            "(anonymous):0",
+            2.109
+          ],
+          [
+            "(anonymous):26768",
+            1.447
+          ],
+          [
+            "toggle:-1",
+            1.069
+          ],
+          [
+            "lerp:26266",
+            1.062
+          ],
+          [
+            "(anonymous):31155",
+            1.06
+          ],
+          [
+            "arc:26368",
+            1.06
+          ],
+          [
+            "linearToSrgb:19312",
+            1.06
+          ]
+        ]
+      },
+      {
+        "name": "space-drag-blocks-64",
+        "selfMs": [
+          [
+            "(program):-1",
+            81.44
+          ],
+          [
+            "(garbage collector):-1",
+            50.45
+          ],
+          [
+            "(idle):-1",
+            34.806
+          ],
+          [
+            "targetFills:28162",
+            33.733
+          ],
+          [
+            "fmt:29485",
+            24.284
+          ],
+          [
+            "escapedPart:29596",
+            20.768
+          ],
+          [
+            "(anonymous):28318",
+            19.127
+          ],
+          [
+            "draw:25629",
+            18.931
+          ],
+          [
+            "(anonymous):28317",
+            17.205
+          ],
+          [
+            "pathKey:29593",
+            16.214
+          ],
+          [
+            "cell:27602",
+            15.845
+          ],
+          [
+            "(anonymous):27921",
+            12.694
+          ],
+          [
+            "unescapedPart:29599",
+            11.629
+          ],
+          [
+            "add:-1",
+            10.515
+          ],
+          [
+            "stageProgram:29240",
+            9.821
+          ],
+          [
+            "numbering:26887",
+            9.424
+          ],
+          [
+            "build2:29100",
+            8.446
+          ],
+          [
+            "interpolate3:29822",
+            7.404
+          ],
+          [
+            "structuralPath:29758",
+            7.361
+          ],
+          [
+            "text:18682",
+            6.346
+          ],
+          [
+            "lazyMap:30389",
+            6.328
+          ],
+          [
+            "offer:31143",
+            6.324
+          ],
+          [
+            "(anonymous):28335",
+            5.279
+          ],
+          [
+            "region:27599",
+            5.279
+          ],
+          [
+            "identities:29007",
+            4.236
+          ]
+        ]
+      },
+      {
+        "name": "playback-blocks-64",
+        "selfMs": [
+          [
+            "(program):-1",
+            186.1
+          ],
+          [
+            "draw:25629",
+            8.421
+          ],
+          [
+            "(garbage collector):-1",
+            6.38
+          ],
+          [
+            "add:-1",
+            4.223
+          ],
+          [
+            "numbersIn:29767",
+            4.195
+          ],
+          [
+            "offer:31143",
+            3.169
+          ],
+          [
+            "querySelectorAll:-1",
+            3.165
+          ],
+          [
+            "fmt:29485",
+            3.07
+          ],
+          [
+            "place2:31479",
+            2.114
+          ],
+          [
+            "lerpPath:29770",
+            2.112
+          ],
+          [
+            "unescapedPart:29599",
+            2.11
+          ],
+          [
+            "interpolate3:29822",
+            2.11
+          ],
+          [
+            "primitiveSvg:29732",
+            2.109
+          ],
+          [
+            "turn:32330",
+            1.154
+          ],
+          [
+            "holdMs:26169",
+            1.065
+          ],
+          [
+            "named2:29795",
+            1.059
+          ],
+          [
+            "structuralPath:29758",
+            1.058
+          ],
+          [
+            "follow:30581",
+            1.057
+          ],
+          [
+            "setAttribute:-1",
+            1.056
+          ],
+          [
+            "graphRoots:31137",
+            1.054
+          ],
+          [
+            "(anonymous):0",
+            1.054
+          ],
+          [
+            "(anonymous):29886",
+            1.046
+          ],
+          [
+            "(anonymous):-1",
+            1.027
+          ]
+        ]
+      }
+    ]
   }
 }

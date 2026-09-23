@@ -1,4 +1,4 @@
-"""Purpose: pettagrapher, MeTTa terms drawn through metta's public surface.
+"""Purpose: mettagrapher, MeTTa terms drawn through metta's public surface.
 Terms retain the nested block view, programs gain MeTTaLingo's connected
 node graph, reductions expose substitutions and branch frontiers, spaces stack their atoms, and
 derivations show each proof step. Every page is self-contained. dot()
@@ -7,7 +7,7 @@ Structural editor pages cannot run PeTTa's SWI-Prolog engine in the
 browser. serve() keeps that engine on localhost and bridges evaluation.
 Guarantees: runtime-facing code imports PeTTa's curated root surface and
 spaces are consumed through their public collection protocol.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=ddf32421b12b353b375265742044d656a455031f]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -26,9 +26,10 @@ except ModuleNotFoundError as error:
     if error.name != "metta":
         raise
     raise ModuleNotFoundError(
-        "pettagrapher requires the unreleased PeTTa petta-branch Python package; "
-        "install the PeTTa checkout first with "
-        "`python -m pip install -e /path/to/PyPeTTa1/PeTTa`"
+        "mettagrapher requires PeTTa's pymetta Python package; "
+        "run `npm run pin-reference`, then "
+        "`python -m pip install -e 'repos/petta-v0.8.0/extensions/python[engine]'` "
+        "from the MeTTaGrapher checkout"
     ) from error
 
 from .activation import DEFAULT_ACTIVATION_GLOW, ActivationGlow
@@ -179,7 +180,7 @@ def term_svg(atom: Any) -> str:
     """One term as a self-contained SVG: expressions are holders, leaves
     are labeled blocks colored by metatype.
 
-        svg = pettagrapher.term_svg(m.parse("(= (fact $n) ...)"))
+        svg = mettagrapher.term_svg(m.parse("(= (fact $n) ...)"))
     """
     target = atom if isinstance(atom, Atom) else _parse(atom)
     return block_svg([target])

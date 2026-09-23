@@ -11,7 +11,7 @@ import random
 
 import pytest
 
-from pettagrapher.model import Graph
+from mettagrapher.model import Graph
 
 
 def _has_cycle(graph):

@@ -8,7 +8,7 @@ Open Obligations:
 
 from metta import parse
 
-from pettagrapher.canonical import canonical_atom, canonical_text
+from mettagrapher.canonical import canonical_atom, canonical_text
 
 
 def test_canonical_atom_renames_generated_variables_by_first_appearance():

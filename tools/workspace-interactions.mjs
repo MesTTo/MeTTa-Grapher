@@ -1,11 +1,35 @@
 // Purpose: exercise sidebar editing, sharing and source-changing graph drops in Chrome.
 // Assumes: workspace-page.mjs has loaded the actual browser bundle and engine.
-// [tested: node tools/workspace-page.mjs --check; commit=729ce066859b70e6d15ccd0342b33d2e3059dd1c]
+// [tested: node tools/workspace-page.mjs --check; commit=WORKTREE]
 import assert from "node:assert/strict";
 
 export async function checkWorkspaceInteractions(page) {
   assert.equal(await page.getByRole("heading", { name: "MeTTaGrapher" }).count(), 1);
   assert.equal(await page.getByRole("link", { name: "MeTTaGrapher on GitHub" }).getAttribute("href"), "https://github.com/MesTTo/mettagrapher");
+  const startingCount = await page.locator(".ws-card").count();
+  await page.getByRole("button", { name: "Examples", exact: true }).click();
+  await page.getByRole("searchbox", { name: "Search examples" }).fill("Factorial");
+  assert.equal(await page.locator(".ws-example").count(), 1);
+  assert.equal(await page.locator(".ws-card").count(), startingCount, "browsing does not load programs");
+  await page.getByRole("searchbox", { name: "Search examples" }).fill("no-such-example");
+  assert.equal(await page.locator(".ws-example").count(), 0);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Examples", exact: true }).click();
+  await page.getByRole("combobox", { name: "Example topic" }).selectOption("Many answers");
+  await page.locator('[data-example="collapse"]').click();
+  await page.waitForFunction((count) => {
+    const programs = globalThis.workspaceApp.workspace.programs;
+    return programs.length === count + 1 && programs.at(-1).run !== null && !programs.at(-1).stale;
+  }, startingCount);
+  assert.equal(await page.getByRole("dialog").count(), 0);
+  assert.equal(await page.evaluate(() => String(globalThis.workspaceApp.workspace.programs.at(-1).run.semantic.at(-1).collected.at(-1).atom)), "(3 6 7)");
+  const lessonSource = page.locator(".ws-card.ws-selected .ws-source");
+  await lessonSource.fill("!(collapse (superpose ((+ 10 2) (* 2 3) (- 9 2))))");
+  await lessonSource.dispatchEvent("change");
+  await page.waitForFunction(() => {
+    const one = globalThis.workspaceApp.workspace.programs.at(-1);
+    return !one.stale && String(one.run.semantic.at(-1).collected.at(-1).atom) === "(12 6 7)";
+  });
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => {
     // Drive the application's clock explicitly, including while dragging.
     globalThis.requestAnimationFrame = () => 0;
@@ -68,11 +92,11 @@ export async function checkWorkspaceInteractions(page) {
     const fragment = node.locator("xpath=ancestor-or-self::*[contains(concat(' ',normalize-space(@class),' '),' ws-fragment ')]").first();
     const origin = await centre(node);
     let grip;
-    if (await fragment.count()) grip = fragment.locator(".ws-fragment-handle");
+    if (await fragment.count()) grip = fragment.locator(".ws-fragment-root");
     else {
       const label = (await node.textContent()).trim();
       const matching = holder.getByRole("button", { name: `Move ${label} graph`, exact: true });
-      grip = await matching.count() ? matching.first() : holder.locator(".ws-graph-handle").first();
+      grip = await matching.count() ? matching.first() : holder.locator(".ws-graph-root").first();
     }
     const hand = await centre(grip);
     await drag(hand, { x: into.x + hand.x - origin.x, y: into.y + hand.y - origin.y });
@@ -149,12 +173,16 @@ export async function checkWorkspaceInteractions(page) {
     assert.deepEqual(await centre(handle("&self")), fixedSpace, "Play preserves the space position");
     assert.equal(await source(), code);
   };
-  const fixedNode = graph.locator(".mg-node").filter({ hasText: /^local$/ }).first();
+  assert.equal(await graph.locator(".ws-graph-handle").count(), 0, "graphs have no separate grip");
+  const fixedNode = graph.locator(".mg-node").filter({ hasText: /^11$/ }).first();
   const fixedAt = await centre(fixedNode);
   await drag(fixedAt, { x: fixedAt.x + 25, y: fixedAt.y + 20 });
   await page.keyboard.press("Escape");
-  assert.deepEqual(await centre(fixedNode), fixedAt, "node dragging cannot move the graph");
+  assert.deepEqual(await centre(fixedNode), fixedAt, "child-node dragging cannot move the graph");
   assert.equal(await source(), original);
+  await graph.locator(".mg-node").filter({ hasText: /^local$/ }).first().click();
+  await page.locator(".ws-node-editor").waitFor();
+  await page.keyboard.press("Escape");
   await placement(".mg-node", "local");
 
   const local = graph.locator(".mg-node").filter({ hasText: /^local$/ }).first();
@@ -181,6 +209,8 @@ export async function checkWorkspaceInteractions(page) {
   assert.match(await source(), /@pettagrapher-aside/);
   assert.equal(await page.evaluate((id) => globalThis.workspaceApp.workspace.programs.find((one) => one.id === id).run.semantic[0].frontier.length, id), 0);
   const share = page.locator(`.ws-card[data-id="${id}"]`).getByRole("button", { name: "Share", exact: true });
+  assert.equal(await share.locator("svg").count(), 1);
+  assert.equal(await share.textContent(), "", "Share uses geometry rather than visible text");
   await share.click();
   assert.equal(await share.getAttribute("aria-expanded"), "true");
   const downloading = page.waitForEvent("download");

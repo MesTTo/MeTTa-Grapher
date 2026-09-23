@@ -1,6 +1,6 @@
 """Purpose: verify the self-contained editor document, embedded graph bridge,
 offline evaluation boundary, playback embedding, DSL surface, and scripts.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=38f03d832023bf39bf17ede216179c7a0e568247]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -16,8 +16,8 @@ import subprocess
 import pytest
 from metta import parse
 
-import pettagrapher as pg
-from pettagrapher import TraceEvent
+import mettagrapher as pg
+from mettagrapher import TraceEvent
 
 _DATA = re.compile(
     r'<script id="pe-data" type="application/json">(.*?)</script>', re.DOTALL
@@ -72,7 +72,7 @@ def test_editor_page_contains_each_structural_editor_operation_and_fluent_dsl():
         "dblclick",
     ):
         assert marker in page
-    assert "Evaluation needs python -m pettagrapher serve." in page
+    assert "Evaluation needs python -m mettagrapher serve." in page
     assert '<button id="pe-export-gif" type="button">Export GIF</button>' in page
     assert '<button id="pe-prev" type="button" disabled>Prev</button>' in page
     assert '<button id="pe-next" type="button" disabled>Next</button>' in page
@@ -232,8 +232,8 @@ def test_the_editors_own_labels_are_cut_exactly_as_pythons_are():
     )
     assert answered.returncode == 0, answered.stderr
 
-    from pettagrapher.layout import display_text, node_width
-    from pettagrapher.model import GraphNode
+    from mettagrapher.layout import display_text, node_width
+    from mettagrapher.model import GraphNode
 
     expected = [
         [display_text(node), node_width(node)]
@@ -348,7 +348,7 @@ def test_a_paused_drawing_stays_where_the_viewer_put_it():
     back 180 milliseconds after every zoom made a paused drawing impossible to
     inspect [reported 2026-09-05].
     """
-    from pettagrapher.editor import _EDITOR_SCRIPT
+    from mettagrapher.editor import _EDITOR_SCRIPT
 
     scheduler = _EDITOR_SCRIPT[
         _EDITOR_SCRIPT.index("function schedulePlaybackCameraReturn(") :

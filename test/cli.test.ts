@@ -55,7 +55,7 @@ describe("the command line", () => {
     const failed = await run("node", [CLI]).catch((error: unknown) => error);
     const said = String((failed as { stdout?: string }).stdout);
 
-    assert.match(said, /pettagrapher <command>/);
+    assert.match(said, /mettagrapher <command>/);
     for (const command of ["trace", "svg", "page", "index"]) {
       assert.match(said, new RegExp(`\\n  ${command} `));
     }

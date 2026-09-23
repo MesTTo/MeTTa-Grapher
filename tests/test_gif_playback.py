@@ -1,6 +1,6 @@
 """Purpose: verify deterministic GIF pacing, license retention, and playback
 options adapted from MeTTaLingo's gif-pacing tests.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -15,8 +15,8 @@ import re
 import pytest
 from metta import parse
 
-import pettagrapher as pg
-from pettagrapher.gif import frames_per_step
+import mettagrapher as pg
+from mettagrapher.gif import frames_per_step
 
 
 def _payload(page):

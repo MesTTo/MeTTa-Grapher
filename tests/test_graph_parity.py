@@ -1,7 +1,7 @@
 """Purpose: prove the Python graph port against the concrete palette,
 measurement, layout, shape, and variable-net values in MeTTaLingo's
 color.test.ts, layout.test.ts, shapes.test.ts, and variables.test.ts.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=729ce066859b70e6d15ccd0342b33d2e3059dd1c]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -15,8 +15,8 @@ from pathlib import Path
 import pytest
 from metta import Expression, Grounded, Symbol, parse
 
-import pettagrapher as pg
-from pettagrapher.color import (
+import mettagrapher as pg
+from mettagrapher.color import (
     PALETTE,
     color_for,
     display_glyph,
@@ -25,7 +25,7 @@ from pettagrapher.color import (
     role_of,
     role_style_records,
 )
-from pettagrapher.layout import (
+from mettagrapher.layout import (
     CHAR_W,
     MAX_TEXT,
     PAD_X,
@@ -33,11 +33,11 @@ from pettagrapher.layout import (
     layout,
     node_width,
 )
-from pettagrapher.blocks import Primitive, interpolate
-from pettagrapher.editor import _EDITOR_SCRIPT
-from pettagrapher.model import Graph, atom_to_graph
-from pettagrapher.shapes import sample_shape, shape_points
-from pettagrapher.variables import variable_links
+from mettagrapher.blocks import Primitive, interpolate
+from mettagrapher.editor import _EDITOR_SCRIPT
+from mettagrapher.model import Graph, atom_to_graph
+from mettagrapher.shapes import sample_shape, shape_points
+from mettagrapher.variables import variable_links
 
 
 def _node(name, kind="symbol"):
@@ -277,7 +277,7 @@ def test_variable_net_matches_variables_test_ts_chain_and_positions():
 
 
 def right_width(node):
-    from pettagrapher.layout import node_width
+    from mettagrapher.layout import node_width
 
     return node_width(node)
 
@@ -397,8 +397,8 @@ def test_emergence_matches_between_python_and_the_player():
     import json
     import subprocess
 
-    from pettagrapher.anim import _TRACE_SCRIPT
-    from pettagrapher.frames import _emerge
+    from mettagrapher.anim import _TRACE_SCRIPT
+    from mettagrapher.frames import _emerge
 
     lifted = _lift_player_functions(
         _TRACE_SCRIPT, ("lerp", "singlePlacement", "emergePlacement")
@@ -460,8 +460,8 @@ def test_absorption_matches_between_python_and_the_player():
     import json
     import subprocess
 
-    from pettagrapher.anim import _TRACE_SCRIPT
-    from pettagrapher.frames import _absorb
+    from mettagrapher.anim import _TRACE_SCRIPT
+    from mettagrapher.frames import _absorb
 
     lifted = _lift_player_functions(
         _TRACE_SCRIPT,
@@ -534,9 +534,9 @@ def test_a_node_goes_to_the_point_where_the_rewrite_consumed_it():
 
     from metta import Space
 
-    from pettagrapher.anim import frames_payload, program_reduction
-    from pettagrapher.frames import interpolate, prepare_frame
-    from pettagrapher.settings import GrapherSettings
+    from mettagrapher.anim import frames_payload, program_reduction
+    from mettagrapher.frames import interpolate, prepare_frame
+    from mettagrapher.settings import GrapherSettings
 
     raw, _queries, _skipped, boundary = program_reduction(Space("&self"), "!(+ 40 2)")
     frames = frames_payload(
@@ -605,7 +605,7 @@ def test_the_binding_stagger_matches_between_python_and_the_player(chain, morph_
     import json
     import subprocess
 
-    from pettagrapher.substitution import (
+    from mettagrapher.substitution import (
         DEFAULT_SUBSTITUTION_MOTION,
         SUBSTITUTION_SCRIPT,
         interpolate_substitutions,
@@ -669,7 +669,7 @@ def test_the_binding_stagger_matches_between_python_and_the_player(chain, morph_
 
 def _role_styles() -> dict[str, dict[str, str]]:
     """The role shape table the page hands its own renderer."""
-    from pettagrapher.color import ROLE_STYLES
+    from mettagrapher.color import ROLE_STYLES
 
     return {name: {"shape": style.shape} for name, style in ROLE_STYLES.items()}
 
@@ -686,8 +686,8 @@ def test_a_binding_handoff_matches_between_python_and_the_player():
     import json
     import subprocess
 
-    from pettagrapher.anim import _TRACE_SCRIPT
-    from pettagrapher.frames import _source_handoff
+    from mettagrapher.anim import _TRACE_SCRIPT
+    from mettagrapher.frames import _source_handoff
 
     lifted = _lift_player_functions(
         _TRACE_SCRIPT,
@@ -772,8 +772,8 @@ def test_the_answer_belt_moves_the_same_way_in_both_renderers():
     import json
     import subprocess
 
-    from pettagrapher.anim import _TRACE_SCRIPT
-    from pettagrapher.frames import interpolate_tray
+    from mettagrapher.anim import _TRACE_SCRIPT
+    from mettagrapher.frames import interpolate_tray
 
     lifted = _lift_player_functions(_TRACE_SCRIPT, ("lerp", "interpolateTray"))
     before = {
@@ -822,8 +822,8 @@ def test_a_belt_with_nothing_on_it_is_drawn_by_neither():
     import json
     import subprocess
 
-    from pettagrapher.anim import _TRACE_SCRIPT
-    from pettagrapher.frames import interpolate_tray
+    from mettagrapher.anim import _TRACE_SCRIPT
+    from mettagrapher.frames import interpolate_tray
 
     lifted = _lift_player_functions(_TRACE_SCRIPT, ("lerp", "interpolateTray"))
     ran = subprocess.run(
@@ -846,8 +846,8 @@ def test_a_form_drawn_smaller_is_smaller_in_both_renderers():
     import json
     import subprocess
 
-    from pettagrapher.anim import _TRACE_SCRIPT
-    from pettagrapher.shapes import sample_shape
+    from mettagrapher.anim import _TRACE_SCRIPT
+    from mettagrapher.shapes import sample_shape
 
     lifted = _lift_player_functions(
         _TRACE_SCRIPT, ("roundedRect", "ellipse", "shapePolygon", "raycast", "shapePoints")
@@ -866,7 +866,7 @@ def test_a_form_drawn_smaller_is_smaller_in_both_renderers():
             "  shapePoints({ role, width: 44, scale }, 24)))));",
         ]
     )
-    from pettagrapher.color import role_style_records
+    from mettagrapher.color import role_style_records
 
     styles = json.dumps(
         {
@@ -896,7 +896,7 @@ def _player_constant(name):
     """One `const NAME = value;` read out of the shipped player script."""
     import re
 
-    from pettagrapher.anim import _TRACE_SCRIPT
+    from mettagrapher.anim import _TRACE_SCRIPT
 
     found = re.search(rf"^const {name} = (\d+);", _TRACE_SCRIPT, re.M)
     assert found is not None, f"{name} is no longer in the player script"
@@ -1015,8 +1015,8 @@ def test_block_geometry_matches_between_python_and_the_editor(source, scale):
     import json
     import subprocess
 
-    from pettagrapher.blocks import SITE_SETTINGS, _resized, place_program
-    from pettagrapher.serialize import parse_program
+    from mettagrapher.blocks import SITE_SETTINGS, _resized, place_program
+    from mettagrapher.serialize import parse_program
 
     def as_json(atom):
         if isinstance(atom, Expression):
@@ -1087,7 +1087,7 @@ def test_block_keys_and_their_reading_match_between_python_and_the_editor():
     import json
     import subprocess
 
-    from pettagrapher.blocks import _path_key, _structural_path
+    from mettagrapher.blocks import _path_key, _structural_path
 
     paths = [
         (0, 1, 2),
@@ -1163,7 +1163,7 @@ def test_the_block_transition_matches_between_python_and_the_editor():
     import json
     import subprocess
 
-    from pettagrapher.blocks import Primitive, interpolate
+    from mettagrapher.blocks import Primitive, interpolate
 
     previous = [
         {"t": "path", "key": "b:[h0]", "d": "M 0 0 C 0 0 10 0 10 10 Z", "tx": 0, "ty": 0,
@@ -1250,8 +1250,8 @@ def test_the_blocks_lane_morphs_on_the_curve_the_gif_uses():
     import json
     import subprocess
 
-    from pettagrapher.editor import _EDITOR_SCRIPT
-    from pettagrapher.settings import DEFAULT_GRAPHER_SETTINGS
+    from mettagrapher.editor import _EDITOR_SCRIPT
+    from mettagrapher.settings import DEFAULT_GRAPHER_SETTINGS
 
     settings = DEFAULT_GRAPHER_SETTINGS
     lifted = _lift_editor_declarations(
@@ -1487,7 +1487,7 @@ def test_the_block_transition_matches_the_renderer_it_was_ported_from():
     # nesting depth, so a container is drawn before what is inside it; the
     # reference's is the order it built, which puts a departing container last
     # and over the body that replaced it.
-    from pettagrapher.blocks import _structural_path
+    from mettagrapher.blocks import _structural_path
 
     def depths(frame):
         return [len(_structural_path(row[1]) or ()) for row in frame]
@@ -1498,7 +1498,7 @@ def test_the_block_transition_matches_the_renderer_it_was_ported_from():
     # here. `test_a_removed_container_is_painted_under_what_replaced_it` is the
     # one that separates them.
 
-    from pettagrapher.blocks import leaving as block_leaving
+    from mettagrapher.blocks import leaving as block_leaving
 
     seen = 0
     for amount, mine, reference_frame in zip(amounts, ours, theirs, strict=True):
@@ -1528,7 +1528,7 @@ def test_a_removed_container_is_painted_under_what_replaced_it():
     The graph lane already had this rule, recorded as "the call that is
     reducing is drawn on top"; the block lane never got it.
     """
-    from pettagrapher.blocks import Primitive, _structural_path, interpolate
+    from mettagrapher.blocks import Primitive, _structural_path, interpolate
 
     def block(key, tx):
         return Primitive(
@@ -1569,8 +1569,8 @@ def test_a_propagation_hop_bends_the_same_way_in_both_renderers():
     import json
     import subprocess
 
-    from pettagrapher.anim import _TRACE_SCRIPT
-    from pettagrapher.substitution import TrailHop, trail_arc
+    from mettagrapher.anim import _TRACE_SCRIPT
+    from mettagrapher.substitution import TrailHop, trail_arc
 
     cases = [
         {"hop": [10.0, 20.0], "to": [100.0, 60.0], "bend": 12.0},
@@ -1612,8 +1612,8 @@ def test_node_pairing_matches_between_python_and_the_player():
     import json
     import subprocess
 
-    from pettagrapher.anim import _TRACE_SCRIPT
-    from pettagrapher.frames import ranked_pairs
+    from mettagrapher.anim import _TRACE_SCRIPT
+    from mettagrapher.frames import ranked_pairs
 
     lifted = _lift_player_functions(_TRACE_SCRIPT, ("rankedPairs",))
 

@@ -10,9 +10,9 @@
  *   canvas are serialized as inactive comments. A transfer prepares both
  *   affected runs before publishing either source. Drops ease from their
  *   released positions; selected sidebar titles expand to show every line.
- *   Only graph and space handles initiate movement. Captured gestures pause
+ *   Only graph roots and space labels initiate movement. Captured gestures pause
  *   their exact drawing and cannot overwrite a newer source revision.
- *   [tested: tools/workspace-interactions.mjs, tools/workspace-transitions.mjs; commit=729ce066859b70e6d15ccd0342b33d2e3059dd1c]
+ *   [tested: tools/workspace-interactions.mjs, tools/workspace-transitions.mjs, tools/workspace-presentation.mjs; commit=WORKTREE]
  * Fails when: a reduction cannot produce a run, its sidebar entry is marked
  *   and an error notice explains why. Refusals in a drawn run remain inline.
  * Decides: one animation loop for the whole workspace rather than a timer per
@@ -26,6 +26,8 @@ import { DEFAULT_GRAPHER_SETTINGS, type GrapherSettings } from "../settings.js";
 import { draw, element, only, svg } from "./dom.js";
 import { gridOf } from "./grid.js";
 import { icon, type IconName } from "./icons.js";
+import { openExamples } from "./gallery.js";
+import type { Lesson } from "./catalog.js";
 import {
   drawingStep,
   editable,
@@ -62,9 +64,9 @@ import {
   pressedAmong,
 } from "./edit.js";
 import { nudged, type Nudge } from "./nudge.js";
-import { DEFAULT_WIDTH, blockAt, blocksOf, drawingOf, frameAt, positionedRun, runOf } from "./run.js";
-import { blockSceneAt, blockPrimitivesAt } from "../animation.js";
-import { structuralPath } from "../blocks.js";
+import { DEFAULT_WIDTH, blockAt, blocksOf, drawingOf, drawingSize, frameAt, positionedRun, runOf } from "./run.js";
+import { blockSceneAt } from "../animation.js";
+import { structuralPath, type Primitive } from "../blocks.js";
 import type { SpaceOffset } from "../space-placement.js";
 import { CARD_LAW, centred, follows, wobble, type Wobble } from "./spring.js";
 import { pieces } from "./syntax.js";
@@ -252,16 +254,23 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   // ------------------------------------------------------------------ frame
 
   const shell = element("div", { class: "ws" });
-  const side = element("aside", { class: "ws-side" });
+  const side = element("aside", { class: "ws-side", "aria-label": "Programs" });
   const list = element("ol", { class: "ws-list" });
-  const canvas = element("main", { class: "ws-canvas" });
+  const canvas = element("main", { class: "ws-canvas", "aria-label": "Graph workspace" });
   const { grid, rule } = gridding();
   const world = element("div", { class: "ws-world" });
-  const notices = element("div", { class: "ws-notices" });
+  const notices = element("div", { class: "ws-notices", "aria-live": "polite" });
+  const empty = element("section", { class: "ws-empty" }, [
+    element("h2", {}, ["Start with a program"]),
+    element("p", {}, ["Write MeTTa, or choose an example to explore its evaluation."]),
+  ]);
+  const browse = element("button", { type: "button", class: "ws-primary" }, ["Browse examples"]);
+  browse.addEventListener("click", () => openExamples(shell, chooseExample));
+  empty.append(browse);
 
-  side.append(sidebarHead(), list, grip());
+  side.append(sidebarHead(), list, element("footer", { class: "ws-hint" }, ["Drag a graph by its root. Drag a space by its label."]), grip());
   reorderable(list);
-  canvas.append(grid, world, notices, ...canvasTools());
+  canvas.append(grid, world, empty, notices, ...canvasTools());
   shell.append(side, canvas);
   root.append(element("header", { class: "ws-topbar" }, [
     element("h1", { class: "ws-brand" }, ["MeTTaGrapher"]),
@@ -294,22 +303,29 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     return button;
   }
 
+  function chooseExample(example: Lesson): void {
+    const id = add(example.title, example.source);
+    select(id);
+    centre(id);
+  }
+
   function sidebarHead(): HTMLElement {
+    const examples = element("button", { type: "button", class: "ws-examples", title: "Browse PeTTa examples" }, ["Examples"]);
+    examples.addEventListener("click", () => openExamples(shell, chooseExample));
     const open = element("input", { type: "file", accept: ".metta,text/plain", class: "ws-open" });
     open.addEventListener("change", () => {
       void importFiles(open.files);
       open.value = "";
     });
-    const label = element("label", { class: "ws-icon", title: "Import a .metta file" }, [
-      icon("file-plus"),
-      open,
-    ]);
+    const label = pressable("file-plus", "Import a .metta file", () => open.click());
     return element("header", { class: "ws-head" }, [
       pressable("plus", "New program", () => {
         const id = api.add(`program ${workspace.programs.length + 1}`, "!(+ 1 2)");
         select(id);
       }),
       label,
+      open,
+      examples,
       pressable("panel-left-close", "Hide the list", () => shelve(true), "ws-shelve"),
     ]);
   }
@@ -329,8 +345,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       show,
       element("div", { class: "ws-tools" }, [
         stack(
-          pressable("layout-grid", "Lay the programs out in rows", organise),
-          pressable("maximize", "Frame everything", fit),
+          pressable("layout-grid", "Lay the programs out in rows", () => { touched = true; organise(); }),
+          pressable("maximize", "Frame everything", () => { touched = true; fit(); }),
         ),
         stack(
           pressable("plus", "Zoom in", () => zoomBy(ZOOM_STEP)),
@@ -458,6 +474,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   /** Put the list away, or bring it back. */
   function shelve(away: boolean): void {
     shell.classList.toggle("ws-shelved", away);
+    side.inert = away;
+    if (away) shell.querySelector<HTMLButtonElement>(".ws-unshelve")?.focus();
   }
 
   /**
@@ -480,7 +498,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   new ResizeObserver(() => {
     room = canvas.getBoundingClientRect();
     for (const title of root.querySelectorAll<HTMLTextAreaElement>("textarea.ws-name")) fitTitle(title);
-    if (!touched) fit();
+    if (!touched) fit(workspace.selected);
     else paintWorld();
   }).observe(canvas);
 
@@ -511,6 +529,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     const at = free();
     const one = newProgram(id, name, source, at);
     workspace.programs.push(one);
+    empty.hidden = true;
     const node = element("div", { class: "ws-graph", "data-id": id });
     node.style.transform = centred(at.x, at.y);
     world.append(node);
@@ -518,6 +537,11 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     // Once, here, rather than on every repaint: a repaint replaces the row's
     // children but not the row, so binding it there stacks a listener a repaint.
     entry.addEventListener("pointerdown", () => select(id));
+    entry.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || workspace.selected === id) return;
+      select(id);
+      entry.querySelector<HTMLTextAreaElement>(".ws-name")?.focus();
+    });
     list.append(entry);
     cards.set(id, {
       program: one,
@@ -586,7 +610,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   function boxOf(one: Program | null): { width: number; height: number } {
     const run = one?.run ?? null;
     if (run === null) return { width: DEFAULT_WIDTH, height: DEFAULT_WIDTH / 2 };
-    return { width: run.width, height: run.height };
+    return drawingSize(run, one!.view, law);
   }
 
   /**
@@ -688,7 +712,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     // is packed from those sizes. Until the reader has moved something, the
     // plane arranges itself around what has arrived; after that it never moves
     // under them again.
-    if (!touched) organise();
+    if (!touched) organise(workspace.selected);
   }
 
   // ------------------------------------------------------------------ drawing
@@ -770,47 +794,48 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     if (playing) paintEntry(card.program.id);
   }
 
-  /** Handles use the visible geometry, including an unfinished rewrite.
-   * Time and space: O(V), V primitives in the current drawing.
+  /** Bind movement to the topmost visible parent of each semantic cell.
+   * Time and space: O(V), V primitives in the current drawing. Block metadata
+   * comes from the rendered primitive list, after substitution filtering.
    */
-  function graphHandles(card: Card): void {
+  function graphRoots(card: Card, primitives: readonly Primitive[]): void {
     const root = card.node.querySelector("svg");
     const run = visibleRun(card);
-    const scene = sceneOf(card);
-    if (root === null || run === null || scene === null || card.program.stale) return;
-    const [scale, x, y] = scene.camera;
-    const handles = svg("g", { class: "ws-graph-handles", transform: `translate(${x} ${y}) scale(${scale})` });
-    const anchors = new Map<string, { x: number; y: number; path: readonly number[]; label: string; left: number }>();
-    const offer = (cell: string, at: { x: number; y: number; path: readonly number[]; label: string; left: number }): void => {
+    if (root === null || run === null || card.program.stale) return;
+    type Anchor = { x: number; y: number; path: readonly number[]; label: string; node: SVGGraphicsElement };
+    const anchors = new Map<string, Anchor>();
+    const offer = (cell: string, at: Anchor): void => {
+      at.node.classList.add("ws-atom");
+      at.node.dataset["cell"] = cell;
+      at.node.dataset["path"] = JSON.stringify(at.path);
       const previous = anchors.get(cell);
       if (previous === undefined || at.path.length < previous.path.length) anchors.set(cell, at);
     };
     if (card.program.view === "graph") {
       const step = drawingStep(run, card.program.cursor);
       const metadata = new Map([...(run.frames[Math.max(0, step - 1)]?.nodes ?? []), ...run.frames[step]!.nodes].map((node) => [node.key, node]));
-      for (const node of nudged(frameAt(run, card.program.cursor, law), card.nudges).nodes) {
+      const elements = root.querySelectorAll<SVGGraphicsElement>(".mg-node");
+      nudged(frameAt(run, card.program.cursor, law), card.nudges).nodes.forEach((node, index) => {
         const atom = metadata.get(node.key);
-        if (atom === undefined || node.opacity < 0.1) continue;
-        offer(cellOf(atom), { x: node.x, y: node.y, path: atom.at ?? [], label: atom.text,
-          left: node.x + Math.min(...node.points.map(([x]) => x)) - 14 });
-      }
+        if (atom === undefined || node.opacity < 0.1) return;
+        offer(cellOf(atom), { x: node.x, y: node.y, path: atom.at ?? [], label: atom.text, node: elements[index]! });
+      });
     } else {
-      for (const primitive of blockPrimitivesAt(blocksOf(run, law), card.program.cursor)) {
+      const elements = root.querySelectorAll<SVGGraphicsElement>(".blk-glyph, .blk-hole-text");
+      let index = 0;
+      for (const primitive of primitives) {
+        if (primitive.kind !== "text") continue;
+        const node = elements[index++]!;
         const path = structuralPath(primitive.key);
-        if (primitive.kind !== "text" || path === null || primitive.opacity < 0.1) continue;
-        offer(path[0]!, { x: primitive.x, y: primitive.y, path: path.slice(1).map(Number), label: primitive.text,
-          left: primitive.x - 26 });
+        if (path === null || primitive.opacity < 0.1) continue;
+        offer(path[0]!, { x: primitive.x, y: primitive.y, path: path.slice(1).map(Number), label: primitive.text, node });
       }
     }
     for (const [cell, at] of anchors) {
-      const title = svg("title");
-      title.textContent = `Move ${at.label} graph`;
-      const handle = svg("g", { class: "ws-graph-handle", "data-cell": cell, "data-path": JSON.stringify(at.path),
-        "data-x": String(at.x), "data-y": String(at.y), role: "button", tabindex: "0", "aria-label": title.textContent,
-        transform: `translate(${at.left - 9} ${at.y - 11})` }, [title,
-        svg("rect", { width: "18", height: "22", rx: "4", fill: "#282f3a", stroke: "#566172" }),
-        svg("path", { d: "M5 6h2m4 0h2M5 11h2m4 0h2M5 16h2m4 0h2", stroke: "#aab5c6", "stroke-width": "2" }),
-      ]);
+      const handle = at.node;
+      handle.classList.add("ws-graph-root");
+      for (const [name, value] of Object.entries({ "data-cell": cell, "data-path": JSON.stringify(at.path),
+        "data-x": String(at.x), "data-y": String(at.y), role: "button", tabindex: "0", "aria-label": `Move ${at.label} graph` })) handle.setAttribute(name, value);
       handle.addEventListener("keydown", (event) => {
         const direction = { ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10] }[event.key];
         if (direction === undefined || gesture !== null) return;
@@ -823,11 +848,9 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         card.moved += 1;
         paintProgram(card.program.id);
         paintEntry(card.program.id);
-        for (const next of card.node.querySelectorAll<SVGGElement>(".ws-graph-handle")) if (next.dataset["cell"] === cell) next.focus();
+        for (const next of card.node.querySelectorAll<SVGGraphicsElement>(".ws-graph-root")) if (next.dataset["cell"] === cell) next.focus();
       });
-      handles.append(handle);
     }
-    root.append(handles);
   }
 
   function paintFragments(engine: MeTTa, card: Card): void {
@@ -841,8 +864,11 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       const node = element("div", { class: "ws-fragment", "data-program": card.program.id, "data-fragment": fragment.id,
         "aria-label": "Set aside, not running" });
       draw(node, graphFrameSvg(interpolate(laid, laid, 1), 360, 200, "none"));
-      node.append(element("button", { type: "button", class: "ws-fragment-handle", "aria-label": "Move set-aside graph" }, [icon("grip"), "Move graph"]),
-        element("span", { class: "ws-fragment-label" }, ["Set aside · not running"]));
+      const rootIndex = laid.nodes.findIndex((one) => (one.at ?? []).length === 0);
+      const handle = node.querySelectorAll<SVGGraphicsElement>(".mg-node")[rootIndex]!;
+      handle.classList.add("ws-fragment-root");
+      handle.setAttribute("aria-label", "Move set-aside graph");
+      node.append(element("span", { class: "ws-fragment-label" }, ["Set aside · not running"]));
       node.style.transform = centred(fragment.x, fragment.y);
       world.append(node);
     }
@@ -886,28 +912,15 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
    * Time and space: O(n), n = nodes in the current frame.
    */
   function graphPositions(card: Card, cell: string): Map<string, Placement> {
-    const run = visibleRun(card);
-    const matrix = card.node.querySelector("svg")?.getScreenCTM();
     const positions = new Map<string, Placement>();
-    if (run === null || matrix == null) return positions;
-    if (card.program.view === "blocks") {
-      const scene = sceneOf(card)!;
-      for (const primitive of blockPrimitivesAt(blocksOf(run, law), card.program.cursor)) {
-        const path = structuralPath(primitive.key);
-        if (primitive.kind !== "text" || path?.[0] !== cell || primitive.opacity < 0.1) continue;
-        const point = new DOMPoint(primitive.x * scene.camera[0] + scene.camera[1], primitive.y * scene.camera[0] + scene.camera[2]).matrixTransform(matrix);
-        positions.set(path.slice(1).join(","), worldPoint(point.x, point.y));
-      }
-      return positions;
-    }
-    const shown = nudged(frameAt(run, card.program.cursor, law), card.nudges);
-    const metadata = new Map(run.frames[drawingStep(run, card.program.cursor)]!.nodes.map((node) => [node.key, node]));
-    const { scale, panX, panY } = shown.viewport;
-    for (const node of shown.nodes) {
-      const atom = metadata.get(node.key);
-      if (atom === undefined || cellOf(atom) !== cell) continue;
-      const point = new DOMPoint(node.x * scale + panX, node.y * scale + panY).matrixTransform(matrix);
-      positions.set((atom.at ?? []).join(","), worldPoint(point.x, point.y));
+    // Read visible centres only on a drop. Text metrics differ between views;
+    // transferring nominal baselines introduces a jump when switching views.
+    // Time and space: O(n), n = rendered atoms in this program.
+    for (const node of card.node.querySelectorAll<SVGGraphicsElement>(".ws-atom")) {
+      if (node.dataset["cell"] !== cell) continue;
+      const box = node.getBoundingClientRect();
+      positions.set((JSON.parse(node.dataset["path"]!) as number[]).join(","),
+        worldPoint(box.x + box.width / 2, box.y + box.height / 2));
     }
     return positions;
   }
@@ -928,6 +941,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     };
     const wanted = [...inserted.prefix, ...path].join(",");
     const from = into(origins.get(path.join(",")) ?? at);
+    const drawn = graphPositions(card, inserted.cell);
     if (card.program.view === "graph") {
       const positions = new Map(frameAt(run, 0, law).nodes.map((node) => [node.key, node]));
       const nodes = run.frames[0]!.nodes.filter((node) => cellOf(node) === inserted.cell)
@@ -936,20 +950,24 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         nodes.find((node) => path.at(-1) === 0 && (node.at ?? []).join(",") === [...inserted.prefix, ...path.slice(0, -1)].join(",")) ??
         nodes.find((node) => (node.at ?? []).join(",") === inserted.prefix.join(",")) ?? nodes[0];
       if (anchor === undefined) throw new RangeError("inserted graph has no drawn nodes");
+      const anchorAt = into(drawn.get((anchor.at ?? []).join(","))!);
       for (const node of nodes) {
         const relative = (node.at ?? []).slice(inserted.prefix.length);
         const belongs = inserted.prefix.every((part, i) => node.at?.[i] === part);
         const origin = belongs ? origins.get(relative.join(",")) : undefined;
         const before = origin === undefined ? null : into(origin);
-        card.nudges.set(node.key, { dx: before === null ? from.x - anchor.x : before.x - node.x,
-          dy: before === null ? from.y - anchor.y : before.y - node.y });
+        const current = drawn.get((node.at ?? []).join(","));
+        const position = current === undefined ? node : into(current);
+        card.nudges.set(node.key, { dx: before === null ? from.x - anchorAt.x : before.x - position.x,
+          dy: before === null ? from.y - anchorAt.y : before.y - position.y });
       }
     } else {
       const glyphs = blocksOf(run, law).primitives[0]!.filter((one) => one.kind === "text" && structuralPath(one.key)?.[0] === inserted.cell);
       const atPath = (parts: string) => glyphs.find((one) => structuralPath(one.key)!.slice(1).join(",") === parts);
       const anchor = atPath(wanted) ?? atPath([wanted, "0"].filter(Boolean).join(",")) ?? glyphs[0];
       if (anchor === undefined) throw new RangeError("inserted graph has no drawn blocks");
-      card.cells.set(inserted.cell, { x: from.x - anchor.x, y: from.y - anchor.y });
+      const anchorAt = into(drawn.get(structuralPath(anchor.key)!.slice(1).join(","))!);
+      card.cells.set(inserted.cell, { x: from.x - anchorAt.x, y: from.y - anchorAt.y });
       card.placed = null;
     }
     card.returning = { elapsed: 0, automatic: true, nudges: new Map(card.nudges), cells: new Map(card.cells) };
@@ -1071,7 +1089,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         draw(card.node, "");
         card.node.append(
           element("div", { class: "ws-placeholder" }, [
-            one.error === null ? "reducing…" : one.error,
+            one.error === null ? "Evaluating…" : one.error,
           ]),
         );
         card.shown = -2;
@@ -1083,14 +1101,15 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       spent.reused.count += 1;
       return;
     }
+    let primitives: readonly Primitive[] = [];
     const markup = charge(spent.built, () =>
       one.view === "blocks"
-        ? blockAt(run, one.cursor, law)
+        ? blockAt(run, one.cursor, law, "none", (drawn) => { primitives = drawn; })
         : drawingOf(run, one.cursor, law, `${id}-`, undefined, "none", card.nudges),
     );
     charge(spent.painted, () => draw(card.node, markup));
     spaceHandles(card);
-    graphHandles(card);
+    graphRoots(card, primitives);
     card.drawn = wanted;
     card.shown = one.cursor;
   }
@@ -1281,7 +1300,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
    */
   function sourceField(id: string, one: Program): HTMLElement {
     const mirror = element("pre", { class: "ws-ink", "aria-hidden": "true" });
-    const field = element("textarea", { class: "ws-source", spellcheck: "false" });
+    const field = element("textarea", { class: "ws-source", spellcheck: "false", "aria-label": "MeTTa source", autocapitalize: "off", autocomplete: "off" });
     field.value = one.source;
     const paint = (): void => {
       // Which names this program writes equations for, so a name it can DO is
@@ -1365,6 +1384,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     const speed = element("input", {
       type: "range",
       class: "ws-speed",
+      "aria-label": "Playback speed",
       min: String(SPEEDS[0]),
       max: String(SPEEDS[1]),
       step: "0.05",
@@ -1384,6 +1404,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
           type: "button",
           class: `ws-grain${one.view === lane ? " ws-on" : ""}`,
           title: lane === "graph" ? "Draw it as a graph" : "Draw it as nested blocks",
+          "aria-pressed": String(one.view === lane),
         },
         [lane === "graph" ? "Graph" : "Blocks"],
       );
@@ -1403,6 +1424,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         {
           type: "button",
           class: `ws-grain${one.grain === grain ? " ws-on" : ""}`,
+          "aria-pressed": String(one.grain === grain),
           title:
             grain === "step"
               ? "One settled state at a time, which is what can be edited"
@@ -1427,6 +1449,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     const scrub = element("input", {
       type: "range",
       class: "ws-scrub",
+      "aria-label": "Animation position",
       min: "0",
       max: String(run === null ? 0 : positions(one) - 1),
       step: "1",
@@ -1447,8 +1470,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     const where = element("span", { class: "ws-where" }, [reads(one)]);
 
     const menu = element("div", { class: "ws-menu", id: `share-${id}` });
-    const share = element("button", { type: "button", class: "ws-share", title: "Share this graph",
-      "aria-expanded": "false", "aria-controls": `share-${id}` }, ["Share"]);
+    const share = element("button", { type: "button", class: "ws-share", title: "Share this graph", "aria-label": "Share",
+      "aria-expanded": "false", "aria-controls": `share-${id}` }, [icon("share-2", 18)]);
     const showMenu = (open: boolean): void => {
       menu.classList.toggle("ws-open-menu", open);
       share.setAttribute("aria-expanded", String(open));
@@ -1579,6 +1602,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     if (gesture !== null && "id" in gesture && gesture.id === id) gesture = null;
     cards.delete(id);
     workspace.programs = workspace.programs.filter((one) => one.id !== id);
+    empty.hidden = workspace.programs.length !== 0;
     if (workspace.selected === id) workspace.selected = null;
     // The plane closes over the gap rather than leaving a hole where it was.
     separate(null);
@@ -1772,8 +1796,9 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         one.view === "blocks"
           ? blockAt(run, at, law, CANVAS_BG)
           : drawingOf(run, at, law, `${id}-`, undefined, CANVAS_BG, card.nudges);
+      const size = drawingSize(run, one.view, law);
       if (kind === "picture") {
-        save(await pictureOf(plate(one.cursor), run.width, run.height), fileName(one.name, "png"));
+        save(await pictureOf(plate(one.cursor), size.width, size.height), fileName(one.name, "png"));
         return;
       }
       const animation = {
@@ -1781,8 +1806,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
           svg: plate(at),
           delay: run.durations[at] ?? 40,
         })),
-        width: run.width,
-        height: run.height,
+        ...size,
         background: CANVAS_BG,
       };
       notice(`${one.name}: writing ${run.count} frames`, "word");
@@ -1836,10 +1860,12 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     paintWorld();
   }
 
-  function fit(): void {
+  /** Automatic framing follows the selected program; explicit overview fits all. */
+  function fit(id: string | null = null): void {
     if (gesture !== null) return;
     if (workspace.programs.length === 0) return;
-    const boxes = workspace.programs.map((one) => ({ one, box: boxOf(one) }));
+    const programs = id === null ? workspace.programs : [find(id).program];
+    const boxes = programs.map((one) => ({ one, box: boxOf(one) }));
     const left = Math.min(...boxes.map(({ one, box }) => one.at.x - box.width / 2));
     const right = Math.max(...boxes.map(({ one, box }) => one.at.x + box.width / 2));
     const top = Math.min(...boxes.map(({ one, box }) => one.at.y - box.height / 2));
@@ -1864,7 +1890,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     return rowWidth(count, boxOf(null), aspect);
   }
 
-  function organise(): void {
+  function organise(focus: string | null = null): void {
     if (gesture !== null) return;
     const boxes: Boxed[] = workspace.programs.map((one) => ({ id: one.id, ...boxOf(one) }));
     const room = rowRoom(boxes.length);
@@ -1873,7 +1899,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       if (one !== undefined) one.at = { x: placed.x, y: placed.y };
     }
     wake();
-    fit();
+    fit(focus);
   }
 
   /** Open the canvas around whatever is being dragged, without pushing back. */
@@ -1934,7 +1960,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   }
 
   /** What sits ON the plane rather than being part of it. */
-  const CHROME = ".ws-tools, .ws-unshelve, .ws-notices, .ws-node-editor";
+  const CHROME = ".ws-tools, .ws-unshelve, .ws-notices, .ws-node-editor, .ws-empty";
 
   /**
    * Which program a press is on, or null for the plane.
@@ -1979,7 +2005,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     if (target.closest(CHROME) !== null || event.button !== 0 || gesture !== null) return;
     const aside = target.closest<HTMLElement>(".ws-fragment");
     if (aside !== null) {
-      if (target.closest(".ws-fragment-handle") === null) return;
+      if (target.closest(".ws-fragment-root") === null) return;
       const id = aside.dataset["program"]!;
       const fragment = asides(find(id).program.source).find((one) => one.id === aside.dataset["fragment"])!;
       gesture = { kind: "aside", pointer: event.pointerId, id, source: find(id).program.source, fragment, node: aside,
@@ -1989,7 +2015,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       event.preventDefault();
       return;
     }
-    const handle = target.closest<SVGGElement>(".ws-space-handle, .ws-graph-handle");
+    const handle = target.closest<SVGGraphicsElement>(".ws-space-handle, .ws-graph-root");
     if (handle !== null) {
       const id = handle.closest<HTMLElement>(".ws-graph")!.dataset["id"]!;
       const card = find(id);
@@ -2095,7 +2121,12 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         paintProgram(held.id);
       };
       if (cancelled) { restore(); return; }
-      if (!held.moved) return;
+      if (!held.moved) {
+        const view = editable(card.program) && card.program.view === "graph" ? viewOf(held.id, card.node.getBoundingClientRect()) : null;
+        const node = view === null ? null : nodeAt(view, event.clientX, event.clientY);
+        if (view !== null && node !== null) openEditor(held.id, view, node);
+        return;
+      }
       const point = worldPoint(event.clientX, event.clientY);
       const anchor = { x: held.anchor.x + point.x - held.start.x, y: held.anchor.y + point.y - held.start.y };
       const target = dropAt(anchor);

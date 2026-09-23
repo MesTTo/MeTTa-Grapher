@@ -6,8 +6,8 @@ Guarantees: tests inspect region records and rendered SVG structure rather
 than raster pixels.
 Fails when: either renderer changes the shared region or tray record contract.
 Decides: small synthetic frames isolate stage composition from engine tracing.
-[source: pettagrapher/field.py:_box and pettagrapher/frames.py:regions_svg,tray_svg,interpolate_regions,interpolate_tray; commit=ddf32421b12b353b375265742044d656a455031f]
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/test_blocks_stage.py -q; commit=ddf32421b12b353b375265742044d656a455031f]
+[source: pettagrapher/field.py:_box and pettagrapher/frames.py:regions_svg,tray_svg,interpolate_regions,interpolate_tray; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/test_blocks_stage.py -q; commit=WORKTREE]
 """
 
 from __future__ import annotations
@@ -17,20 +17,20 @@ import xml.etree.ElementTree as ET
 import pytest
 from metta import parse
 
-from pettagrapher.anim import _tray_view, program_regions
-from pettagrapher.blocks import (
+from mettagrapher.anim import _tray_view, program_regions
+from mettagrapher.blocks import (
     SITE_SETTINGS,
     place_program,
     stage_program,
 )
-from pettagrapher.field import REGION_LABEL, REGION_PAD
-from pettagrapher.layout import CHAR_W, MAX_TEXT, PAD_X
-from pettagrapher.frames import tray_svg
-from pettagrapher.motion import DEFAULT_PROGRESS_CURVE, DEFAULT_SETTLE_CURVE
-from pettagrapher.activation import DEFAULT_ACTIVATION_GLOW
-from pettagrapher.raster import Pacing, _block_animation
-from pettagrapher.reduction import Collected, ReductionFrame
-from pettagrapher.substitution import DEFAULT_SUBSTITUTION_MOTION
+from mettagrapher.field import REGION_LABEL, REGION_PAD
+from mettagrapher.layout import CHAR_W, MAX_TEXT, PAD_X
+from mettagrapher.frames import tray_svg
+from mettagrapher.motion import DEFAULT_PROGRESS_CURVE, DEFAULT_SETTLE_CURVE
+from mettagrapher.activation import DEFAULT_ACTIVATION_GLOW
+from mettagrapher.raster import Pacing, _block_animation
+from mettagrapher.reduction import Collected, ReductionFrame
+from mettagrapher.substitution import DEFAULT_SUBSTITUTION_MOTION
 
 
 def _render(frames: list[ReductionFrame]) -> list[str]:
@@ -378,7 +378,7 @@ def test_a_key_survives_a_comma_inside_a_slot_name():
     Substituting a semicolon, which is what this did, is not injective:
     `(f a, b)` and `(f a; b)` became one key and therefore one block.
     """
-    from pettagrapher.blocks import _path_key, _structural_path
+    from mettagrapher.blocks import _path_key, _structural_path
 
     key = _path_key(("s1:(f a, b)", 0))
     assert _structural_path(f"t:{key}") == ("s1:(f a, b)", "0")
@@ -425,7 +425,7 @@ def test_every_frame_of_a_payload_carries_exactly_one_placement():
     array were ever a different length, every placement would slide onto the
     frame before it and the fan box would open one turn early.
     """
-    from pettagrapher.anim import frames_payload
+    from mettagrapher.anim import frames_payload
 
     frames = [
         ReductionFrame(
@@ -455,7 +455,7 @@ def test_a_trace_of_bare_terms_carries_no_placement_at_all():
     """
     from metta import S
 
-    from pettagrapher.anim import TraceEvent, trace_payload
+    from mettagrapher.anim import TraceEvent, trace_payload
 
     payload = trace_payload(
         [
@@ -485,7 +485,7 @@ def test_a_turn_is_framed_on_what_it_holds():
 
     staged = _staged(frames)
     _tree, places, named = program_regions(frames)
-    from pettagrapher.anim import block_stage
+    from mettagrapher.anim import block_stage
 
     _staging, records = block_stage(frames)
     views = [record["view"] for record in records]
@@ -541,7 +541,7 @@ def test_a_block_keeps_one_identity_across_a_rewrite_that_renumbers_it():
     and the whole of it cross-faded although nothing had touched it
     [reported 2026-09-04, ch05/06-specializecyclic.metta].
     """
-    from pettagrapher.blocks import _identities
+    from mettagrapher.blocks import _identities
 
     names, _held = _identities(_turns(REDUCING_IF), REDUCING_IF_REWRITES)
 
@@ -568,7 +568,7 @@ def test_a_slot_keeps_the_container_the_term_in_it_had():
     `finish` left `finish` as bare text on the canvas
     [reported 2026-09-04].
     """
-    from pettagrapher.blocks import SITE_SETTINGS, _build, _identities
+    from mettagrapher.blocks import SITE_SETTINGS, _build, _identities
 
     turns = _turns(REDUCING_IF)
     names, held = _identities(turns, REDUCING_IF_REWRITES)
@@ -603,7 +603,7 @@ def test_a_slot_keeps_the_container_the_term_in_it_had():
 
 def test_a_kept_container_is_drawn_and_carries_its_identity():
     """The container reaches the canvas, and the transition can find it."""
-    from pettagrapher.blocks import (
+    from mettagrapher.blocks import (
         SITE_SETTINGS,
         _build,
         _identities,
@@ -638,7 +638,7 @@ def test_a_block_being_read_lights_up_rather_than_wearing_a_pill(metta):
     """
     import re
 
-    import pettagrapher as pg
+    import mettagrapher as pg
 
     with metta.metta.space() as space:
         space.run("(= (pg-lit $a) (+ $a 1))")

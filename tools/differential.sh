@@ -34,8 +34,8 @@ export METTA_PATH
 export METTA_PYTHON="$METTA_PATH/extensions/python"
 export PYTHONPATH="$METTA_PYTHON:."
 R=$METTA_PATH/examples
-if ! "$PY" -c "import pettagrapher" >/dev/null 2>&1; then
-  echo "set PY to an interpreter that can import pettagrapher and metta" >&2
+if ! "$PY" -c "import mettagrapher" >/dev/null 2>&1; then
+  echo "set PY to an interpreter that can import mettagrapher and metta" >&2
   exit 1
 fi
 # One Python oracle, its answer captured, and the fixtures it may have rewritten

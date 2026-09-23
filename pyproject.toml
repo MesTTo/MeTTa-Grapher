@@ -1,9 +1,9 @@
-# Purpose: package pettagrapher against the private pymetta runtime and its raster dependencies.
-# Assumes: the unreleased MeTTa-Kernel main branch supplies pymetta>=0.7.2 before public installation.
+# Purpose: package mettagrapher with its Python runtime and raster dependencies.
+# Assumes: PeTTa's Python runtime supplies pymetta>=0.7.2; docs/python-api.md pins the tested checkout.
 # Guarantees: dependency resolution names pymetta and never selects the unrelated metta package.
-# [tested: python -m build && clean-wheel install/import smoke; commit=515eb16d4fa16c07e77d8ece48c609dabcaecbc2]
+# [tested: python -m build --wheel and installed-wheel README GIF smoke; commit=WORKTREE]
 [project]
-name = "pettagrapher"
+name = "mettagrapher"
 version = "0.4.0"
 description = "Edit and draw MeTTa graphs, blocks, reductions, spaces, and derivations through metta"
 readme = "README.md"
@@ -34,14 +34,14 @@ dependencies = [
 ]
 
 [tool.setuptools.packages.find]
-include = ["pettagrapher*"]
+include = ["mettagrapher*"]
 
 # The analysis a step is read with is MeTTa source rather than a query built in
 # Python, so it has to be installed beside the module that loads it. Without
 # this a wheel imports and then refuses every program, because the matcher's
 # own declaration is not there.
 [tool.setuptools.package-data]
-pettagrapher = ["*.metta", "*.pl"]
+mettagrapher = ["*.metta", "*.pl"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

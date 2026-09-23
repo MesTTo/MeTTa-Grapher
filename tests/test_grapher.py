@@ -1,7 +1,7 @@
 """Purpose: the drawn output, verified structurally: blocks nest as terms
 do, labels survive escaping, pages are self-contained, derivations render
 their steps, and the Graphviz export parses as a digraph.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=38f03d832023bf39bf17ede216179c7a0e568247]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_editor_page.py tests/test_raster.py tests/test_graph_parity.py tests/test_grapher.py tests/test_settings.py -k 'not user_equation_uses_atom_reduction_and_preserves_the_caller_space'; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -11,7 +11,7 @@ Open Obligations:
 import pytest
 from metta import Expression, S, V
 
-import pettagrapher as pg
+import mettagrapher as pg
 
 
 @pytest.fixture()

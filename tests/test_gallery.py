@@ -4,7 +4,7 @@ Guarantees: a program that renders becomes a self-contained page, a program
 that only defines is refused by name, a program that never returns is bounded
 by its deadline rather than taken as a hang, and one program's engine state
 never reaches the next.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=ddf32421b12b353b375265742044d656a455031f]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -18,8 +18,8 @@ from pathlib import Path
 
 import pytest
 
-from pettagrapher import gallery
-from pettagrapher.gallery import render, write_gallery
+from mettagrapher import gallery
+from mettagrapher.gallery import render, write_gallery
 
 
 def _corpus(root: Path) -> Path:

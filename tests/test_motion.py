@@ -1,7 +1,7 @@
 """Purpose: prove PeTTa equations compile one shared host-free motion law.
 Guarantees: default and custom policies use the bound function namespace,
 invalid answer sets fail, and direct renderers consume the compiled samples.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_motion.py tests/test_settings.py; commit=ddf32421b12b353b375265742044d656a455031f]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest -q tests/test_motion.py tests/test_settings.py; commit=WORKTREE]
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from contextlib import contextmanager
 
 import pytest
 
-import pettagrapher as pg
+import mettagrapher as pg
 
 
 @contextmanager

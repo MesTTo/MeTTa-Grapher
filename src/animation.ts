@@ -14,9 +14,9 @@
  *   that covers the plan too, so `blockDrawing` is a pure function of the plan
  *   and the index. A caller may ask for drawings in any order and as often as it
  *   likes and get the same string every time, and the drawing at index `n` is
- *   the frame `blockAnimation` puts at `n`. `blockPrimitivesAt` exposes the same
- *   interpolated geometry to the workspace's handles.
- *   [tested: test/animation.test.ts, tools/workspace-transitions.mjs; commit=729ce066859b70e6d15ccd0342b33d2e3059dd1c]
+ *   the frame `blockAnimation` puts at `n`. The render callbacks expose the
+ *   final visible primitives used to attach root controls to their glyphs.
+ *   [tested: test/animation.test.ts, tools/workspace-transitions.mjs; commit=WORKTREE]
  * Fails when: a frame names a different number of heads from the terms it holds,
  *   or a match names a head the frame does not have. Both mean the frames and
  *   what they mean have come apart, and drawing them anyway puts a form in
@@ -964,6 +964,7 @@ function renderFrame(
   // page want; a workspace draws on a plane it has already painted and asks for
   // none, so the grid shows through.
   background: string = SITE_SETTINGS.canvas,
+  onPrimitives?: (primitives: readonly Primitive[]) => void,
 ): string {
   const motion = plan.motion;
   const targetPaths = new Map<string, number>();
@@ -991,6 +992,7 @@ function renderFrame(
     ),
     { fontSize: SITE_SETTINGS.fontSize, fontFamily: FONT, fontWeight: 400, motion },
   );
+  onPrimitives?.(highlighted);
   return blockFrameSvg(
     highlighted,
     plan.canvas,
@@ -1017,7 +1019,7 @@ function renderFrame(
  * a workspace scrubbing backwards may ask for them in any order and as often as
  * it likes: drawing `n` does not depend on `n - 1` having been drawn.
  */
-export function blockDrawing(plan: BlockPlan, index: number, background?: string): string {
+export function blockDrawing(plan: BlockPlan, index: number, background?: string, onPrimitives?: (primitives: readonly Primitive[]) => void): string {
   if (!Number.isInteger(index) || index < 0 || index >= plan.count) {
     throw new RangeError(
       `drawing ${pythonRepr(index)} of a run that has ${plan.count}, ` +
@@ -1036,6 +1038,7 @@ export function blockDrawing(plan: BlockPlan, index: number, background?: string
       interpolateTray(belt, belt, 1),
       scene.view,
       background,
+      onPrimitives,
     );
   }
   const { index: turn, amount } = plan.samples[index - 1] as TransitionSample;
@@ -1064,10 +1067,11 @@ export function blockDrawing(plan: BlockPlan, index: number, background?: string
     ),
     scene.view,
     background,
+    onPrimitives,
   );
 }
 
-/** Visible block geometry, shared by rendering and handles during transitions. */
+/** Interpolated block geometry before the renderer applies visibility masks. */
 export function blockPrimitivesAt(plan: BlockPlan, index: number): readonly Primitive[] {
   if (index === 0) return plan.primitives[0]!;
   const sample = plan.samples[index - 1];

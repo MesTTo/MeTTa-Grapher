@@ -1,6 +1,6 @@
 """Purpose: exercise graph SVGs and semantic reduction pages over generated
 PeTTa expressions, then verify recursive substitutions and answers.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=a3976d4d20143472fb9aafd3cb9b2019fe58f47e]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -16,9 +16,9 @@ import pytest
 from hypothesis import given, settings
 from metta import Expression, S, parse, testing
 
-import pettagrapher as pg
-from pettagrapher import Reduction, ReductionFrame
-from pettagrapher.anim import reduction_document, reduction_payload
+import mettagrapher as pg
+from mettagrapher import Reduction, ReductionFrame
+from mettagrapher.anim import reduction_document, reduction_payload
 
 _TRACE_DATA = re.compile(
     r'<script id="mg-trace-data" type="application/json">(.*?)</script>', re.DOTALL
@@ -272,8 +272,8 @@ def test_a_branch_selection_keeps_the_arm_it_selected(metta):
     the arm after it. Everything then flew across the picture onto something
     it had nothing to do with, dragging its edges over what was in between.
     """
-    from pettagrapher.align import pair
-    from pettagrapher.anim import _tree
+    from mettagrapher.align import pair
+    from mettagrapher.anim import _tree
 
     before = _tree(
         {
@@ -320,9 +320,9 @@ def test_the_equation_beside_a_call_is_not_the_call(metta):
     units out of the rule box into the call's, dragging every edge between
     them across the picture.
     """
-    import pettagrapher as pg
-    from pettagrapher.anim import frames_payload, program_reduction
-    from pettagrapher.settings import DEFAULT_GRAPHER_SETTINGS as bounds
+    import mettagrapher as pg
+    from mettagrapher.anim import frames_payload, program_reduction
+    from mettagrapher.settings import DEFAULT_GRAPHER_SETTINGS as bounds
 
     pg.emptied(metta)
     with pg.isolated(metta) as scratch:
@@ -400,7 +400,7 @@ def test_a_form_the_rewrite_did_not_move_is_drawn_where_it_was():
     moving on 243 structural transitions, a median of 55 pixels
     [reported 2026-09-04].
     """
-    from pettagrapher.anim import _anchored
+    from mettagrapher.anim import _anchored
 
     frames = [
         _frame([("a", "h0", 100.0, 50.0), ("b", "h0", 140.0, 98.0)]),
@@ -418,7 +418,7 @@ def test_a_form_the_rewrite_did_not_move_is_drawn_where_it_was():
 
 def test_what_the_rewrite_did_move_still_moves():
     """Only the movement the whole form shares is taken back out."""
-    from pettagrapher.anim import _anchored
+    from mettagrapher.anim import _anchored
 
     frames = [
         _frame(
@@ -450,7 +450,7 @@ def test_holding_a_form_still_never_takes_it_out_of_its_box():
     started and took nodes outside every region from 100 to 1,665 of 59,770
     [measured 2026-09-04].
     """
-    from pettagrapher.anim import _anchored
+    from mettagrapher.anim import _anchored
 
     # A box that starts at 10, so going all the way back would cross its edge.
     box = (10.0, 0.0, 100.0, 200.0)
@@ -476,7 +476,7 @@ def test_an_answer_leaving_a_call_starts_where_the_call_is_drawn():
     had run, so it named a point no frame ever showed. It is read by SLOT,
     which neither pass touches, once the positions are final.
     """
-    from pettagrapher.anim import _anchored, _tray_origins
+    from mettagrapher.anim import _anchored, _tray_origins
 
     frames = [
         _frame([("a", "h0", 100.0, 50.0)]),
@@ -505,7 +505,7 @@ def test_an_answer_from_one_of_several_branches_claims_no_origin():
     value came out of, and an arrow from the wrong branch is a claim the run
     never made.
     """
-    from pettagrapher.anim import _tray_origins
+    from mettagrapher.anim import _tray_origins
 
     frames = [
         {
@@ -548,8 +548,8 @@ def test_hovering_a_state_cell_says_what_it_holds():
 
     from metta import Space
 
-    import pettagrapher as pg
-    from pettagrapher.anim import _state_values, program_reduction
+    import mettagrapher as pg
+    from mettagrapher.anim import _state_values, program_reduction
 
     source = (
         "!(bind! state (new-state rest))\n"
@@ -582,7 +582,7 @@ def test_a_shortened_label_can_be_read_in_full_on_hover():
 
     from metta import Space
 
-    import pettagrapher as pg
+    import mettagrapher as pg
 
     message = '"' + "the atom is unbound, so no occurrence is named; " * 4 + '"'
     # Stored rather than called. `id` is one of Prolog's protected core

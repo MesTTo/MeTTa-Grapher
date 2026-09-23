@@ -31,11 +31,11 @@ from dataclasses import replace
 
 from metta import MeTTa, parse
 
-from pettagrapher import analysis, color, raster
-from pettagrapher.activation import ActivationGlow
-from pettagrapher.motion import ProgressCurve, SettleCurve
-from pettagrapher.reduction import Collected, Match, ReductionFrame
-from pettagrapher.substitution import SubstitutionMotion
+from mettagrapher import analysis, color, raster
+from mettagrapher.activation import ActivationGlow
+from mettagrapher.motion import ProgressCurve, SettleCurve
+from mettagrapher.reduction import Collected, Match, ReductionFrame
+from mettagrapher.substitution import SubstitutionMotion
 
 CASES_PATH = "test/fixtures/animation-cases.json"
 EXPECTED_PATH = "test/fixtures/animation-expected.json"

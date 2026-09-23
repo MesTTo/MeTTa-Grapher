@@ -6,7 +6,7 @@ argument pattern reports each of its variables at its own position; a value
 written twice in a head is reported at both places and a value written twice
 in a body lands at both; and asking about a program neither reads nor writes
 the space the program is in.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/test_analysis.py -q; commit=6c4c5759bf0b4074f1f03491fdb987da642fa282]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/test_analysis.py -q; commit=WORKTREE]
 """
 
 from __future__ import annotations
@@ -14,10 +14,10 @@ from __future__ import annotations
 import pytest
 from metta import Expression, S, Variable, parse
 
-from pettagrapher import analysis
-from pettagrapher.canonical import canonical_atom
-from pettagrapher.analysis import ANALYSIS_SPACE, MatcherUnavailable, rewrites, sites
-from pettagrapher.reduction import _contractions, _equation_candidates, _equation_parts
+from mettagrapher import analysis
+from mettagrapher.canonical import canonical_atom
+from mettagrapher.analysis import ANALYSIS_SPACE, MatcherUnavailable, rewrites, sites
+from mettagrapher.reduction import _contractions, _equation_candidates, _equation_parts
 
 
 def _candidates(space, call):
@@ -249,7 +249,7 @@ def test_the_question_is_metta_source_and_is_shipped_beside_the_module():
     Reading it is what registration does, so a package that installs the
     module without it imports cleanly and then refuses every program.
     """
-    from pettagrapher import analysis as module
+    from mettagrapher import analysis as module
 
     source = module._SOURCE
     assert source.name == "analysis.metta"

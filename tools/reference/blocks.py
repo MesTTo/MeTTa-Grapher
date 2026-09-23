@@ -12,8 +12,8 @@ import json
 
 from metta import parse
 
-from pettagrapher import blocks
-from pettagrapher.field import Region
+from mettagrapher import blocks
+from mettagrapher.field import Region
 
 CASES = json.load(open("test/fixtures/blocks-cases.json"))
 

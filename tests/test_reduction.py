@@ -5,7 +5,7 @@ expression before bindings, while
 superpose and rule nondeterminism widen one frontier without losing answers;
 hyperpose preserves observed completion order and duplicate occurrences while
 excluding nested worker calls from the fork frontier.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=a3976d4d20143472fb9aafd3cb9b2019fe58f47e]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 """
 
 from __future__ import annotations
@@ -17,24 +17,24 @@ from metta import Atom, S, Space, V, parse
 from metta.derivation import Step
 from metta.errors import EngineError, ResourceLimitError
 
-import pettagrapher as pg
-from pettagrapher.anim import (
+import mettagrapher as pg
+from mettagrapher.anim import (
     STAGE_WIDTH,
     TraceEvent,
     reduction_graph_frames,
     reduction_payload,
 )
-from pettagrapher.reduction import (
+from mettagrapher.reduction import (
     Collected,
     _aliased_equation,
     _eval_successors,
     _parallel_trace_frames,
     _step_states,
 )
-from pettagrapher.canonical import canonical_atom
-from pettagrapher.serialize import parse_program
-from pettagrapher.field import MAX_ZOOM
-from pettagrapher.substitution import DEFAULT_SUBSTITUTION_MOTION
+from mettagrapher.canonical import canonical_atom
+from mettagrapher.serialize import parse_program
+from mettagrapher.field import MAX_ZOOM
+from mettagrapher.substitution import DEFAULT_SUBSTITUTION_MOTION
 
 _PETTA_BACKWARD_CHAINER = """
 (= (prove $_ (: ax-k (imp $p (imp $q $p))))
@@ -907,7 +907,7 @@ def _belts(metta, source, **kwargs):
     Python `define` and every `get-type` in the tests that ran afterwards
     [measured 2026-09-03]. See `pettagrapher.emptied`.
     """
-    from pettagrapher.anim import program_reduction, reduction_graph_frames
+    from mettagrapher.anim import program_reduction, reduction_graph_frames
 
     pg.emptied(metta)
     with pg.isolated(metta) as scratch:
@@ -1037,7 +1037,7 @@ def test_one_call_refusing_does_not_end_the_program(metta):
 
 
 def test_a_program_whose_every_call_refuses_says_so(metta):
-    from pettagrapher.anim import program_reduction
+    from mettagrapher.anim import program_reduction
 
     with metta.copy() as scratch, pytest.raises(ValueError, match="instantiated"):
         program_reduction(scratch, "!(> $pg-open 0)", max_steps=64)
@@ -1056,7 +1056,7 @@ def test_naming_a_head_animates_that_call_alone(metta):
 
 
 def _drawn(metta, source, **kwargs):
-    from pettagrapher.anim import program_reduction, reduction_graph_frames
+    from mettagrapher.anim import program_reduction, reduction_graph_frames
 
     pg.emptied(metta)
     with metta.copy() as scratch:
@@ -1289,7 +1289,7 @@ def test_the_camera_frames_what_the_turn_holds(metta):
     pulls out at once, because easing outward would crop, and eases back in at
     no more than `CAMERA_RELEASE` per turn.
     """
-    from pettagrapher.anim import CAMERA_RELEASE, TRAY_MARGIN
+    from mettagrapher.anim import CAMERA_RELEASE, TRAY_MARGIN
 
     drawn = _drawn(metta, "!(+ 1 1)\n!(+ 1 (* 2 (+ 3 (* 4 (+ 5 6)))))")
     band = max(
@@ -1436,7 +1436,7 @@ def test_a_wide_parallel_call_does_not_give_the_belt_the_whole_stage():
     type; only when the type would drop below 8 point are the extra ones left
     out, with a note, exactly as items that scroll off the back already are.
     """
-    from pettagrapher.anim import (
+    from mettagrapher.anim import (
         STAGE_HEIGHT,
         TRAY_BUDGET,
         TRAY_ITEM_HEIGHT,
@@ -1465,7 +1465,7 @@ def test_a_wide_parallel_call_does_not_give_the_belt_the_whole_stage():
 
 def test_one_lane_is_drawn_exactly_as_it_always_was():
     """The squeeze must not touch the common case."""
-    from pettagrapher.anim import (
+    from mettagrapher.anim import (
         TRAY_ITEM_HEIGHT,
         TRAY_LANE_HEIGHT,
         _tray_view,
@@ -1603,7 +1603,7 @@ def test_an_evidence_refusal_travels_with_the_program_rather_than_vanishing(
     """A three-frame drawing of a program that ran for six seconds has to be
     able to say why it is three frames.
     """
-    from pettagrapher.anim import program_reduction
+    from mettagrapher.anim import program_reduction
 
     pg.emptied(metta)
     with metta.copy() as scratch:
@@ -1623,7 +1623,7 @@ def test_the_stage_holds_every_piece_of_furniture_drawn_on_it(metta):
     fitting would still crop them and the numbers would say otherwise. This is
     what lets the editor rest on a fit instead of panning.
     """
-    from pettagrapher.anim import program_reduction, reduction_graph_frames
+    from mettagrapher.anim import program_reduction, reduction_graph_frames
 
     pg.emptied(metta)
     with metta.copy() as scratch:
@@ -1660,7 +1660,7 @@ def test_a_binding_lands_only_in_the_call_that_is_reducing(metta):
     `ch05/06-specializecyclic.metta`, whose five equations all bind `$a` and
     `$b`, 79 of 100 tokens flew into a receded equation.
     """
-    from pettagrapher.anim import (
+    from mettagrapher.anim import (
         _active_slots,
         _firing_slots,
         program_reduction,
@@ -1716,7 +1716,7 @@ def test_the_call_stays_on_screen_while_its_values_move(metta):
     that way, in neither the frame that drew them nor the frame before
     [measured 2026-09-02, ai-tmp/sweep_gone.py].
     """
-    from pettagrapher.anim import program_reduction, reduction_graph_frames
+    from mettagrapher.anim import program_reduction, reduction_graph_frames
 
     source = "(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n!(fact 3)"
     pg.emptied(metta)
@@ -1818,8 +1818,8 @@ def test_a_public_trace_binding_with_no_equation_draws_no_arrow():
     """
     from dataclasses import dataclass
 
-    from pettagrapher.anim import binding_groups
-    from pettagrapher.reduction import _trace_frames
+    from mettagrapher.anim import binding_groups
+    from mettagrapher.reduction import _trace_frames
 
     @dataclass(frozen=True)
     class Event:
@@ -1858,8 +1858,8 @@ def test_a_bound_value_and_its_line_stay_solid_while_the_token_leaves(metta):
     with it. `(h (justdata haha 30) 40)` blinked both of its values and both of
     their lines off and back on every time it bound [reported 2026-09-02].
     """
-    from pettagrapher.anim import program_reduction, reduction_graph_frames
-    from pettagrapher.frames import interpolate, prepare_frame
+    from mettagrapher.anim import program_reduction, reduction_graph_frames
+    from mettagrapher.frames import interpolate, prepare_frame
 
     source = (
         "(= (h (justdata haha $a) $b) (+ $a $b))\n!(h (justdata haha 30) 40)"
@@ -1984,7 +1984,7 @@ def test_a_public_trace_call_is_drawn_inside_the_calls_it_is_nested_in(metta):
     moment. Drawing each event alone put a whole recursion through one
     unconnected node.
     """
-    from pettagrapher.reduction import _trace_frames
+    from mettagrapher.reduction import _trace_frames
 
     events = [
         TraceEvent(0, "call", parse("(top)"), None),
@@ -2009,7 +2009,7 @@ def test_widened_alternatives_are_named_apart(metta):
     one node: `(coin)` widening to `Heads` and `Tails` gave both the cell `h2`
     and drew them as the same node key, so one answer was not on screen.
     """
-    from pettagrapher.anim import frames_in_program
+    from mettagrapher.anim import frames_in_program
 
     with metta.metta.space() as space:
         space.run("(= (coin) Heads)\n(= (coin) Tails)")
@@ -2031,8 +2031,8 @@ def test_the_equation_being_matched_is_drawn_in_a_box_of_its_own(metta):
     allocated, the rule's box was an empty outline 299x321 on the frame before
     the rule arrived.
     """
-    from pettagrapher.anim import frames_payload, program_reduction
-    from pettagrapher.settings import DEFAULT_GRAPHER_SETTINGS as bounds
+    from mettagrapher.anim import frames_payload, program_reduction
+    from mettagrapher.settings import DEFAULT_GRAPHER_SETTINGS as bounds
 
     pg.emptied(metta)
     with pg.isolated(metta) as scratch:

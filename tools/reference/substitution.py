@@ -2,11 +2,11 @@
 The substitution motion, from the Python, over shared fixtures."""
 import json, pathlib
 from metta import parse
-from pettagrapher.substitution import (
+from mettagrapher.substitution import (
     DEFAULT_SUBSTITUTION_MOTION, geometry_records, interpolate_substitutions,
     substitution_records, substitution_overlay_svg, _miniature, trail_arc, TrailHop,
 )
-from pettagrapher.canonical import canonical_atom
+from mettagrapher.canonical import canonical_atom
 
 fixtures = json.loads(pathlib.Path("test/fixtures/substitution.json").read_text())
 out = {}

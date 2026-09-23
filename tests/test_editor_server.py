@@ -2,7 +2,7 @@
 evaluation, traces, scratch isolation, directive watching, and error paths.
 Guarantees: explicit queries execute in source order, Space.copy() retains base
 equations, and the directive standing query exists only for the server lifetime.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=ddf32421b12b353b375265742044d656a455031f]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -19,7 +19,7 @@ from urllib.request import Request, urlopen
 import pytest
 from metta import parse
 
-import pettagrapher as pg
+import mettagrapher as pg
 
 
 def _post(server, path, body, *, content_type="application/json"):
@@ -527,7 +527,7 @@ def test_a_program_writing_through_self_does_not_reach_the_next_request(metta):
 
 
 def _evaluate_through(base, source):
-    from pettagrapher.server import _evaluate
+    from mettagrapher.server import _evaluate
 
     return _evaluate(base, source, "&mettagrapher")
 

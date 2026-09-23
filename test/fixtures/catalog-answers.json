@@ -1,0 +1,193 @@
+{
+  "factorial": [
+    "6"
+  ],
+  "nested-calls": [
+    "12"
+  ],
+  "multiple-rules": [
+    "red",
+    "blue"
+  ],
+  "pattern-equation": [
+    "(pair right left)"
+  ],
+  "backwards-addition": [
+    "7"
+  ],
+  "match": [
+    "(apple red)",
+    "(sky blue)"
+  ],
+  "join": [
+    "ann"
+  ],
+  "repeated-variable": [
+    "a"
+  ],
+  "no-match": [
+    "()"
+  ],
+  "unify": [
+    "(pair a b)"
+  ],
+  "unify-else": [
+    "different"
+  ],
+  "let": [
+    "36"
+  ],
+  "let-pattern": [
+    "7"
+  ],
+  "let-star": [
+    "15"
+  ],
+  "chain": [
+    "12"
+  ],
+  "if": [
+    "42"
+  ],
+  "case": [
+    "8"
+  ],
+  "booleans": [
+    "True",
+    "True"
+  ],
+  "eval": [
+    "42"
+  ],
+  "sealed": [
+    "5"
+  ],
+  "superpose": [
+    "3",
+    "6",
+    "7"
+  ],
+  "collapse": [
+    "(3 6 7)"
+  ],
+  "product": [
+    "(pair a 1)",
+    "(pair a 2)",
+    "(pair b 1)",
+    "(pair b 2)"
+  ],
+  "duplicates": [
+    "(a a b)"
+  ],
+  "empty": [
+    "(live)"
+  ],
+  "empty-data": [
+    "(())",
+    "()"
+  ],
+  "once": [
+    "a"
+  ],
+  "unique": [
+    "(a b c)"
+  ],
+  "union": [
+    "(a b b b c)"
+  ],
+  "intersection": [
+    "(b c c)"
+  ],
+  "subtraction": [
+    "(a b)"
+  ],
+  "space-write": [
+    "True",
+    "7"
+  ],
+  "space-remove": [
+    "True",
+    "b"
+  ],
+  "space-reduce": [
+    "True",
+    "3"
+  ],
+  "two-spaces": [
+    "True",
+    "True",
+    "away",
+    "home"
+  ],
+  "evalc": [
+    "True",
+    "True",
+    "14"
+  ],
+  "list-parts": [
+    "(0 1 2 3)",
+    "1",
+    "(2 3)",
+    "2"
+  ],
+  "map": [
+    "(2 4 6)"
+  ],
+  "filter": [
+    "(4 5)"
+  ],
+  "fold": [
+    "10"
+  ],
+  "lambda": [
+    "9"
+  ],
+  "closure": [
+    "17"
+  ],
+  "map-function": [
+    "(2 3 4)"
+  ],
+  "alpha": [
+    "True",
+    "False"
+  ],
+  "list-multiset": [
+    "(b c c)",
+    "(a a)"
+  ],
+  "types": [
+    "Fruit",
+    "Number",
+    "String"
+  ],
+  "metatypes": [
+    "Expression",
+    "Grounded",
+    "Variable",
+    "Symbol"
+  ],
+  "type-alternatives": [
+    "Letter",
+    "Buchstabe"
+  ],
+  "polymorphism": [
+    "Number",
+    "\"hello\""
+  ],
+  "state": [
+    "2"
+  ],
+  "state-type": [
+    "(StateMonad Number)"
+  ],
+  "error-data": [
+    "handled"
+  ],
+  "catch": [
+    "refused"
+  ],
+  "assertion": [
+    "3"
+  ]
+}

@@ -1,7 +1,7 @@
 """Purpose: prove the whole animation is arranged as one system: the stage is
 divided once, the call being reduced takes the middle of its space, and nothing
 that was not pushed moves.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/test_field.py -q; commit=ddf32421b12b353b375265742044d656a455031f]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/test_field.py -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -14,8 +14,8 @@ import math
 
 import pytest
 
-from pettagrapher import field
-from pettagrapher.field import (
+from mettagrapher import field
+from mettagrapher.field import (
     FORM_GAP,
     MAX_STAGE_GROWTH,
     MIN_SCALE,
@@ -598,8 +598,8 @@ def test_the_camera_release_is_a_setting_with_a_measured_default():
     the recursion unwinds. 1.5 snaps five times; 1.02 never opens past 1.23
     [measured 2026-09-02, ai-tmp/probe_release.py].
     """
-    from pettagrapher.field import CAMERA_RELEASE
-    from pettagrapher.settings import DEFAULT_GRAPHER_SETTINGS
+    from mettagrapher.field import CAMERA_RELEASE
+    from mettagrapher.settings import DEFAULT_GRAPHER_SETTINGS
 
     assert CAMERA_RELEASE == 1.06
     assert DEFAULT_GRAPHER_SETTINGS.camera_release == CAMERA_RELEASE
@@ -611,7 +611,7 @@ def test_the_camera_release_is_a_setting_with_a_measured_default():
 
 def test_the_camera_pulls_out_at_once_and_eases_back_in():
     """A camera that eased outward would crop; one that snaps in twitches."""
-    from pettagrapher.anim import _fitted_cameras
+    from mettagrapher.anim import _fitted_cameras
 
     def frames(widths):
         return [

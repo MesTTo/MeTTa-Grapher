@@ -1,16 +1,33 @@
 # Changelog
 
-All notable user-facing changes to pettagrapher are recorded here. The format
+All notable user-facing changes to MeTTaGrapher are recorded here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
 ### Changed
 
+- Graphs move by their topmost parent; separate graph grips are removed. Space
+  labels still move their whole contents. Share uses an SVG icon.
+- The example chooser searches 54 executable programs across nine semantic
+  families. Every selection and edit runs through TSMeTTa. Native-thread
+  `hyperpose` is excluded; no recordings stand in for unsupported execution.
+- The workspace has labelled keyboard controls, visible focus, larger targets,
+  a stacked layout on narrow screens, and an empty-state example chooser.
+  Initial framing keeps the selected program readable; manual camera changes
+  persist through resize.
+- The README shows twelve GIFs generated from live evaluations. Block exports
+  use their own dimensions, and Node GIFs preserve the requested background
+  across transparent margins.
+- Python imports, the Node package, and the CLI are named `mettagrapher`.
+  The Python API guide retains the native library documentation. A static site
+  build and GitHub Pages workflow are ready for public conversion; private
+  repositories skip deployment. See `docs/deployment.md` for migration and setup.
+
 - Recursive bindings arrive at the rule head before propagating to its copies
   in graph and block views. Nested rule bodies keep their shape and identity
   while the equation wrapper fades and the enclosing expression expands.
-- Graph and space handles are the only movement controls. Grabbing during a
+- Graph roots and space labels are the only movement controls. Grabbing during a
   transition freezes its visible frame; cancellation restores its placement.
   Source edits invalidate held graphs, and failed transfers restore both sides.
   Cross-program calls run after the destination's setup. The header's GitHub

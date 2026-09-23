@@ -2,7 +2,7 @@
 examples, that a program's listed heads are the ones the editor actually
 animates, and that a program which cannot be indexed is listed with its reason
 rather than dropped.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=ddf32421b12b353b375265742044d656a455031f]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -15,8 +15,8 @@ from pathlib import Path
 
 import pytest
 
-from pettagrapher.corpus import by_slug, read, scan
-from pettagrapher.serialize import prepare_source_query
+from mettagrapher.corpus import by_slug, read, scan
+from mettagrapher.serialize import prepare_source_query
 
 
 def _corpus(root: Path) -> Path:

@@ -1,7 +1,7 @@
 """Purpose: prove MeTTa equations configure every renderer through one policy.
 Guarantees: explicit API values override ``&mettagrapher`` and missing settings
 fall back, while invalid, empty, ambiguous, and unknown equations fail loudly.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=a3976d4d20143472fb9aafd3cb9b2019fe58f47e]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 """
 
 from __future__ import annotations
@@ -12,8 +12,8 @@ from contextlib import contextmanager
 
 import pytest
 
-import pettagrapher as pg
-from pettagrapher.settings import GrapherSettings
+import mettagrapher as pg
+from mettagrapher.settings import GrapherSettings
 
 _TRACE_DATA = re.compile(
     r'<script id="mg-trace-data" type="application/json">(.*?)</script>',

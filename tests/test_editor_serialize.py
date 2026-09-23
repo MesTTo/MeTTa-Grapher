@@ -3,7 +3,7 @@ source, whole-program parsing, retained Atom identity, and explicit custom
 value display fallbacks.
 Guarantees: tests distinguish in-memory semantic identity from portable JSON
 and source boundaries, including Symbol spellings that resemble grounded data.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=ddf32421b12b353b375265742044d656a455031f]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -16,8 +16,8 @@ import pytest
 from hypothesis import given, settings
 from metta import Grounded, S, Symbol, parse, testing
 
-from pettagrapher.model import Graph, atom_to_graph
-from pettagrapher.serialize import (
+from mettagrapher.model import Graph, atom_to_graph
+from mettagrapher.serialize import (
     from_json,
     from_source,
     graph_to_atoms,

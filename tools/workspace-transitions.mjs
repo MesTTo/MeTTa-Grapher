@@ -1,6 +1,6 @@
 // Purpose: exercise pointer gestures while evaluation and placement are in flight.
 // Assumes: workspace-page.mjs owns the browser and has disabled its automatic clock.
-// [tested: node tools/workspace-page.mjs --check; commit=729ce066859b70e6d15ccd0342b33d2e3059dd1c]
+// [tested: node tools/workspace-page.mjs --check; commit=WORKTREE]
 import assert from "node:assert/strict";
 
 export async function checkWorkspaceTransitions(page) {
@@ -21,7 +21,7 @@ export async function checkWorkspaceTransitions(page) {
   const row = page.locator(`.ws-card[data-id="${id}"]`);
   await graph.locator("svg").waitFor();
   await row.click();
-  const grip = graph.locator('.ws-graph-handle[data-cell="h1"]');
+  const grip = graph.locator('.ws-graph-root[data-cell="h1"]');
   const centre = async (node) => {
     const box = await node.boundingBox();
     assert.ok(box);
@@ -116,7 +116,7 @@ export async function checkWorkspaceTransitions(page) {
   assert.equal((await state()).source, "!(+ 40 2)");
   await row.locator(".ws-scrub").focus();
   await page.keyboard.press("Home");
-  const current = graph.locator(".ws-graph-handle").first();
+  const current = graph.locator(".ws-graph-root").first();
   const here = await centre(current);
   await page.mouse.move(here.x, here.y);
   await page.mouse.down();
@@ -148,7 +148,7 @@ export async function checkWorkspaceTransitions(page) {
       document.querySelector(`.ws-card[data-id="${donor}"] button[title="Draw it as ${view === "graph" ? "a graph" : "nested blocks"}"]`).click();
       document.querySelector(`.ws-card[data-id="${donor}"] .ws-play`).click();
     }, { donor, view });
-    const from = donorGraph.locator('.ws-graph-handle[data-cell="h1"]');
+    const from = donorGraph.locator('.ws-graph-root[data-cell="h1"]');
     const anchor = await from.evaluate((handle) => {
       const p = new DOMPoint(Number(handle.dataset.x), Number(handle.dataset.y)).matrixTransform(handle.parentElement.getScreenCTM());
       return { x: p.x, y: p.y };
@@ -174,7 +174,7 @@ export async function checkWorkspaceTransitions(page) {
     const arrived = await centre(receiverGraph.locator(".mg-node").filter({ hasText: /^fact$/ }).last());
     assert.ok(Math.hypot(arrived.x - landing.x, arrived.y - landing.y) < 2, `${view}: transfer starts at its released anchor`);
     await page.evaluate(() => globalThis.workspaceApp.step(60));
-    const again = receiverGraph.locator('.ws-graph-handle[data-cell="h1"]');
+    const again = receiverGraph.locator('.ws-graph-root[data-cell="h1"]');
     const againAt = await centre(again);
     const image = await receiverGraph.locator("svg").innerHTML();
     await page.mouse.move(againAt.x, againAt.y);

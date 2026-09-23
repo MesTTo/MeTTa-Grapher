@@ -9,6 +9,9 @@
  *   drawn on the canvas at the size its exported GIF is written at, and drawing
  *   `n` here is drawing `n` there. A drawing is made when it is first asked for
  *   and kept, because a run is hundreds of pictures and a canvas shows one.
+ *   `drawingSize` selects the dimensions owned by the chosen renderer, including
+ *   the block lane's answer area.
+ *   [tested: test/catalog.test.ts; commit=WORKTREE]
  * Fails when: there is no settled state to open on, which is a program that
  *   reduced to nothing and has no animation to play.
  * Decides: the frames are built ONCE for a run and the passes under them are
@@ -17,6 +20,7 @@
  */
 
 import { DEFAULT_ACTIVATION_GLOW, type ActivationGlow } from "../activation.js";
+import type { Primitive } from "../blocks.js";
 import { blockDrawing, blockPlan, pacing, transitionSamples, type BlockPlan } from "../animation.js";
 import { STAGE_WIDTH } from "../field.js";
 import {
@@ -230,9 +234,16 @@ export function blockAt(
   drawing: number,
   settings: GrapherSettings,
   background = "none",
+  onPrimitives?: (primitives: readonly Primitive[]) => void,
 ): string {
   const plan = blocksOf(run, settings);
-  return blockDrawing(plan, Math.max(0, Math.min(drawing, plan.count - 1)), background);
+  return blockDrawing(plan, Math.max(0, Math.min(drawing, plan.count - 1)), background, onPrimitives);
+}
+
+/** Each renderer owns its output dimensions; blocks need room for their belt. */
+export function drawingSize(run: Run, view: "graph" | "blocks", settings: GrapherSettings): { width: number; height: number } {
+  const layout = view === "blocks" ? blocksOf(run, settings) : run;
+  return { width: layout.width, height: layout.height };
 }
 
 /** Cache a translated run separately, leaving the measured layout intact. */

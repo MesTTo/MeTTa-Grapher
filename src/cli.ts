@@ -13,7 +13,7 @@ import { graphPage, graphSvg } from "./graph.js";
 import { programForms } from "./serialize.js";
 import { scan, summary } from "./corpus.js";
 
-const USAGE = `pettagrapher <command> [arguments]
+const USAGE = `mettagrapher <command> [arguments]
 
   trace <program.metta>            what the engine did, one line per step
   svg <program.metta> [out.svg]    the program drawn, as one SVG

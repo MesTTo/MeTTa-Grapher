@@ -1,7 +1,7 @@
 """Purpose: verify real host-free GIF bytes, all three MeTTaLingo views,
 PeTTa eval/derivation behavior, pacing, file output, and the CLI boundary.
 Guarantees: tests decode the actual GIF rather than inspecting JavaScript.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=a3976d4d20143472fb9aafd3cb9b2019fe58f47e]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 """
 
 from __future__ import annotations
@@ -14,25 +14,25 @@ import pytest
 from metta import Grounded, S, V, engine, equation, if_, parse
 from PIL import Image, ImageChops, ImageStat
 
-import pettagrapher as pg
-from pettagrapher.__main__ import main
-from pettagrapher.anim import reduction_payload
-from pettagrapher.blocks import (
+import mettagrapher as pg
+from mettagrapher.__main__ import main
+from mettagrapher.anim import reduction_payload
+from mettagrapher.blocks import (
     SITE_SETTINGS,
     Primitive,
     boxes_to_primitives,
     place_program,
 )
-from pettagrapher.blocks import (
+from mettagrapher.blocks import (
     interpolate as interpolate_blocks,
 )
-from pettagrapher.canonical import canonical_atom
-from pettagrapher.color import role_style_records
-from pettagrapher.layout import display_text
-from pettagrapher.model import GraphNode
-from pettagrapher.frames import prepare_frame
-from pettagrapher.frames import interpolate as interpolate_graph
-from pettagrapher.substitution import (
+from mettagrapher.canonical import canonical_atom
+from mettagrapher.color import role_style_records
+from mettagrapher.layout import display_text
+from mettagrapher.model import GraphNode
+from mettagrapher.frames import prepare_frame
+from mettagrapher.frames import interpolate as interpolate_graph
+from mettagrapher.substitution import (
     DEFAULT_SUBSTITUTION_MOTION,
     SubstitutionPlacement,
     geometry_records,
@@ -319,7 +319,7 @@ def test_the_player_scales_a_binding_token_by_the_same_arithmetic():
     sampled at its own role, and 12px text, both taken at the scale of the
     trees the value is moving between.
     """
-    from pettagrapher.anim import _TRACE_SCRIPT
+    from mettagrapher.anim import _TRACE_SCRIPT
 
     assert "const width = scale * Math.max(28, item.value.length * 7.44 + 14);" in _TRACE_SCRIPT
     assert (
@@ -826,7 +826,7 @@ def test_one_seat_holding_new_content_draws_both_while_they_cross():
     # halfway, because what is leaving goes over the first `DEPARTURE` of the
     # step instead of the whole of it: a block being replaced was still half
     # there while its replacement was arriving underneath [reported 2026-09-04].
-    from pettagrapher.blocks import DEPARTURE
+    from mettagrapher.blocks import DEPARTURE
 
     crossing = 1 / (1 + 1 / DEPARTURE)
     assert crossing < 0.5
@@ -1014,7 +1014,7 @@ def test_a_block_in_both_frames_morphs_and_one_in_only_one_fades():
     # In one: the arriving one is half in halfway through, and the leaving one
     # is already gone, because what is going goes over the first `DEPARTURE` of
     # the step rather than all of it.
-    from pettagrapher.blocks import DEPARTURE
+    from mettagrapher.blocks import DEPARTURE
 
     assert middle["t:[h0,2]"].opacity == 0.5
     assert middle["t:[h0,1]"].opacity == 0.0
@@ -1062,7 +1062,7 @@ def test_a_shape_that_cannot_blend_crosses_over_instead():
     the box standing empty. They cross before halfway, because what is going
     goes over the first `DEPARTURE` of the step rather than all of it.
     """
-    from pettagrapher.blocks import DEPARTURE, leaving
+    from mettagrapher.blocks import DEPARTURE, leaving
 
     simple = _prim("path", "b:[h0]", path="M 0 0 C 0 0 10 0 10 10 Z", tx=0, ty=0)
     complicated = _prim(
@@ -1089,7 +1089,7 @@ def test_a_compound_value_travels_as_the_graph_it_is(metta):
     A token carrying `(S Z)` was a pill with the text `(S Z)` written in it,
     and what arrived was two nodes joined by a line [reported 2026-09-04].
     """
-    from pettagrapher.substitution import _miniature
+    from mettagrapher.substitution import _miniature
 
     from metta import parse as read
 

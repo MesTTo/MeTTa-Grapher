@@ -1,7 +1,7 @@
 """Purpose: regenerate the frozen Python rendering reference.
 Every frame fixture interpolated and drawn, from the Python."""
 import json, pathlib
-from pettagrapher.frames import prepare_frame, interpolate, graph_frame_svg
+from mettagrapher.frames import prepare_frame, interpolate, graph_frame_svg
 out = {}
 for case in json.loads(pathlib.Path("test/fixtures/frames.json").read_text()):
     first = prepare_frame(case["first"])

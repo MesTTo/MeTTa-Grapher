@@ -3,9 +3,9 @@ Guarantees: input traces and pacing stay unchanged when drawing policy changes.
 """
 import json
 from pathlib import Path
-from pettagrapher.frames import prepare_frame, interpolate, graph_frame_svg
-from pettagrapher.motion import DEFAULT_PROGRESS_CURVE, DEFAULT_SETTLE_CURVE
-from pettagrapher.raster import _transition_samples
+from mettagrapher.frames import prepare_frame, interpolate, graph_frame_svg
+from mettagrapher.motion import DEFAULT_PROGRESS_CURVE, DEFAULT_SETTLE_CURVE
+from mettagrapher.raster import _transition_samples
 
 
 def digest(text):

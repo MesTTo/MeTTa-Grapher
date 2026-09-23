@@ -5,6 +5,8 @@
  * Guarantees: the same frames encode to the same bytes every time; a frame that
  *   rasterizes to the wrong size is refused rather than written, because a GIF
  *   built from a short buffer is a corrupt file rather than a wrong picture.
+ *   Node rasterization composites uncovered pixels over the requested background.
+ *   [tested: test/raster.test.ts; commit=WORKTREE]
  * Fails when: there are no frames, or the size is not a positive integer.
  * Decides: 128 colours by default. The palette is per frame, so a drawing that
  *   changes colour mid-run keeps both.
@@ -105,9 +107,12 @@ export async function encodeSvgAnimation(
  */
 export async function nodeSvgRasterizer(): Promise<SvgRasterizer> {
   const { Resvg } = await import("@resvg/resvg-js");
-  return (svg, width, height) => {
+  return (svg, width, height, background) => {
     const rendered = new Resvg(svg, {
       fitTo: { mode: "width", value: width },
+      // SVG viewBox letterboxing lies outside the SVG's own background rect.
+      // Resvg 2.6.2's background option composites the whole output surface.
+      background,
       font: { defaultFontFamily: "monospace", loadSystemFonts: true },
     }).render();
     if (rendered.width !== width || rendered.height !== height) {

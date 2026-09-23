@@ -18,11 +18,11 @@ Decides: the panel FITS the stage rather than panning across it, because the
 stage carries furniture that has to stay on screen -- the answer belt along its
 bottom and each space's name along the top of its box -- and any resting zoom
 crops exactly those two edges.
-[source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/editor.ts; commit=ddf32421b12b353b375265742044d656a455031f]
-[source: https://github.com/pbeshai/d3-interpolate-path/blob/293005eccefffaeff7b132a7c49ebd6f5e187c0f/src/interpolatePath.js; commit=ddf32421b12b353b375265742044d656a455031f]
-[source: https://github.com/w3c/csswg-drafts/blob/8fe035fe18fe98a62becff96df0e55dc3a5c1033/css-view-transitions-1/Overview.bs#L145-L154; commit=ddf32421b12b353b375265742044d656a455031f]
-[source: https://github.com/material-components/material-components-android/blob/ac7e18efeefb331850c561faf9ab8bf81d27ba68/lib/java/com/google/android/material/transition/MaterialSharedAxis.java#L30-L38; commit=ddf32421b12b353b375265742044d656a455031f]
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=64fe792825c023e6e7dc85e62a71206f7e54b85a]
+[source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/editor.ts; commit=WORKTREE]
+[source: https://github.com/pbeshai/d3-interpolate-path/blob/293005eccefffaeff7b132a7c49ebd6f5e187c0f/src/interpolatePath.js; commit=WORKTREE]
+[source: https://github.com/w3c/csswg-drafts/blob/8fe035fe18fe98a62becff96df0e55dc3a5c1033/css-view-transitions-1/Overview.bs#L145-L154; commit=WORKTREE]
+[source: https://github.com/material-components/material-components-android/blob/ac7e18efeefb331850c561faf9ab8bf81d27ba68/lib/java/com/google/android/material/transition/MaterialSharedAxis.java#L30-L38; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -1979,7 +1979,7 @@ function applyDirectives(sources, focus = true, relayout = true, mapperValues = 
   }
   renderGraph();
   if (mapperRecords.length > 0 && mapperValues === null) {
-    if (payload.apiBase === null) throw new Error("shade-by and size-by need python -m pettagrapher serve");
+    if (payload.apiBase === null) throw new Error("shade-by and size-by need python -m mettagrapher serve");
     void requestDirectiveMappers(sources, records, generation, focus, relayout);
   }
 }
@@ -2245,7 +2245,7 @@ async function play() {
       return;
     }
     if (payload.trace !== null) { showTrace(payload.trace); return; }
-    fail("Evaluation needs python -m pettagrapher serve.");
+    fail("Evaluation needs python -m mettagrapher serve.");
   } catch (error) { fail(`Evaluation failed: ${error instanceof Error ? error.message : String(error)}`); }
 }
 
@@ -2257,7 +2257,7 @@ function beginPlay() {
 }
 
 async function evaluate() {
-  if (payload.apiBase === null) { fail("Evaluation needs python -m pettagrapher serve."); return; }
+  if (payload.apiBase === null) { fail("Evaluation needs python -m mettagrapher serve."); return; }
   try {
     inform("Running on the local PeTTa engine");
     const response = await api("/api/evaluate", { source: programSource() });

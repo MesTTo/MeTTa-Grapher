@@ -8,8 +8,8 @@ Open Obligations:
 
 import pytest
 
-from pettagrapher.completions import completions_for
-from pettagrapher.viewport import (
+from mettagrapher.completions import completions_for
+from mettagrapher.viewport import (
     initial_viewport,
     pan,
     to_screen,

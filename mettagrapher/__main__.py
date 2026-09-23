@@ -1,6 +1,6 @@
 """Purpose: expose direct GIF generation and the optional local structural
-editor server through ``python -m pettagrapher``.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=ddf32421b12b353b375265742044d656a455031f]
+editor server through ``python -m mettagrapher``.
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -15,7 +15,7 @@ from pathlib import Path
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="python -m pettagrapher")
+    parser = argparse.ArgumentParser(prog="python -m mettagrapher")
     commands = parser.add_subparsers(dest="command", required=True)
     serve_parser = commands.add_parser("serve", help="serve the structural editor on localhost")
     serve_parser.add_argument(

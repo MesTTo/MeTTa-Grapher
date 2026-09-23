@@ -1,0 +1,179 @@
+{
+  "generator": "npm run docs:gifs",
+  "records": [
+    {
+      "file": "factorial-graph.gif",
+      "example": "factorial",
+      "source": "(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n!(fact 3)",
+      "view": "graph",
+      "answers": [
+        "6"
+      ],
+      "frames": 311,
+      "width": 853,
+      "height": 427,
+      "bytes": 3645640,
+      "sha256": "ada937b7c033754e07f55b7790b4c8dfea448c8203d46e70295be1095a1888be"
+    },
+    {
+      "file": "factorial-blocks.gif",
+      "example": "factorial",
+      "source": "(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n!(fact 3)",
+      "view": "blocks",
+      "answers": [
+        "6"
+      ],
+      "frames": 311,
+      "width": 711,
+      "height": 451,
+      "bytes": 3879308,
+      "sha256": "caa0473ad956af6f30af33ead1a4140479d50097dcf0f2ef1560c7e1a2880df8"
+    },
+    {
+      "file": "pattern-equation-graph.gif",
+      "example": "pattern-equation",
+      "source": "(= (swap (pair $a $b)) (pair $b $a))\n!(swap (pair left right))",
+      "view": "graph",
+      "answers": [
+        "(pair right left)"
+      ],
+      "frames": 51,
+      "width": 720,
+      "height": 360,
+      "bytes": 510578,
+      "sha256": "1d59979c7600c6fa3c904ef0d871320b29c43839b26cd3566dfff26ef59835ab"
+    },
+    {
+      "file": "nested-calls-blocks.gif",
+      "example": "nested-calls",
+      "source": "(= (double $x) (* 2 $x))\n(= (quad $x) (double (double $x)))\n!(quad 3)",
+      "view": "blocks",
+      "answers": [
+        "12"
+      ],
+      "frames": 151,
+      "width": 720,
+      "height": 457,
+      "bytes": 1862629,
+      "sha256": "1a13b03fc1d4f5ce99d1d9e6c530079b567e11eaa7994391ab03d38a013a8720"
+    },
+    {
+      "file": "superpose-graph.gif",
+      "example": "superpose",
+      "source": "!(superpose ((+ 1 2) (* 2 3) (- 9 2)))",
+      "view": "graph",
+      "answers": [
+        "3",
+        "6",
+        "7"
+      ],
+      "frames": 31,
+      "width": 720,
+      "height": 360,
+      "bytes": 197252,
+      "sha256": "17cf64c234846f97f22bf78fe80d26d79263edbffb0858a5ac695f6118c7cf03"
+    },
+    {
+      "file": "collapse-blocks.gif",
+      "example": "collapse",
+      "source": "!(collapse (superpose ((+ 1 2) (* 2 3) (- 9 2))))",
+      "view": "blocks",
+      "answers": [
+        "(3 6 7)"
+      ],
+      "frames": 41,
+      "width": 720,
+      "height": 457,
+      "bytes": 152777,
+      "sha256": "c749992accd82923de15c59a8fc0368983f2083926ad18aa23f6c81e880e0a25"
+    },
+    {
+      "file": "let-star-graph.gif",
+      "example": "let-star",
+      "source": "!(let* (($x 3) ($y (* $x 4))) (+ $x $y))",
+      "view": "graph",
+      "answers": [
+        "15"
+      ],
+      "frames": 141,
+      "width": 720,
+      "height": 360,
+      "bytes": 1111489,
+      "sha256": "7a7232b3d81227a9cab375e69a754b96d20c3893ca3e9ccd636d681f87ad3552"
+    },
+    {
+      "file": "case-blocks.gif",
+      "example": "case",
+      "source": "!(case (some 7) (((some $x) (+ $x 1)) (none 0) ($other -1)))",
+      "view": "blocks",
+      "answers": [
+        "8"
+      ],
+      "frames": 21,
+      "width": 720,
+      "height": 457,
+      "bytes": 84582,
+      "sha256": "464a983456b780f589cef6ff9c674e2afa4477711b04fd38564dd81ce75ef934"
+    },
+    {
+      "file": "space-write-graph.gif",
+      "example": "space-write",
+      "source": "!(add-atom &self (learned 7))\n!(match &self (learned $x) $x)",
+      "view": "graph",
+      "answers": [
+        "True",
+        "7"
+      ],
+      "frames": 51,
+      "width": 720,
+      "height": 360,
+      "bytes": 409031,
+      "sha256": "e1bbd76cf01e40c65d0fab442a1edd036714d1907087108a941b24530b98441f"
+    },
+    {
+      "file": "two-spaces-graph.gif",
+      "example": "two-spaces",
+      "source": "(item home)\n!(bind! &store (new-space))\n!(add-atom &store (item away))\n!(match &store (item $x) $x)\n!(match &self (item $x) $x)",
+      "view": "graph",
+      "answers": [
+        "True",
+        "True",
+        "away",
+        "home"
+      ],
+      "frames": 121,
+      "width": 1829,
+      "height": 915,
+      "bytes": 2981442,
+      "sha256": "17bab06c2f99d3041383aa43af3671eea48e36b4e5c80224b219ce211bf57ac5"
+    },
+    {
+      "file": "map-function-blocks.gif",
+      "example": "map-function",
+      "source": "(= (increment $x) (+ $x 1))\n!(map-atom (1 2 3) increment)",
+      "view": "blocks",
+      "answers": [
+        "(2 3 4)"
+      ],
+      "frames": 21,
+      "width": 720,
+      "height": 457,
+      "bytes": 237410,
+      "sha256": "39561d66a7ad9be2baa77bfb743ff08489d4ca1c126dd7341aea8318beab3932"
+    },
+    {
+      "file": "fold-graph.gif",
+      "example": "fold",
+      "source": "!(foldl-atom (1 2 3 4) 0 $acc $x (+ $acc $x))",
+      "view": "graph",
+      "answers": [
+        "10"
+      ],
+      "frames": 21,
+      "width": 720,
+      "height": 360,
+      "bytes": 100549,
+      "sha256": "ae7ffcee7cbbe7f649a7ca0bdc3b2e6be9eaf30c425e9ba61130268759c095d5"
+    }
+  ]
+}
