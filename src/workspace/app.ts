@@ -8,10 +8,11 @@
  * Guarantees: programs have independent transports. Space handles change
  *   placement; graph transfers rewrite source, and fragments on the open
  *   canvas are serialized as inactive comments. A transfer prepares both
- *   affected runs before publishing either source.
- *   [tested: tools/workspace-interactions.mjs; commit=25688ea0aeeb8437e26cc73f9e5475def94f82e6]
- * Fails when: nothing here throws at the user. A program that will not reduce
- *   is marked in the sidebar and says why in a notice that leaves by itself.
+ *   affected runs before publishing either source. Drops ease from their
+ *   released positions; selected sidebar titles expand to show every line.
+ *   [tested: tools/workspace-interactions.mjs; commit=WORKTREE]
+ * Fails when: a reduction cannot produce a run, its sidebar entry is marked
+ *   and an error notice explains why. Refusals in a drawn run remain inline.
  * Decides: one animation loop for the whole workspace rather than a timer per
  *   program. A timer each drifts against the others and keeps waking a tab that
  *   has nothing moving in it.
@@ -48,7 +49,7 @@ import { CHAR_W, MIN_W, NODE_H, PAD_X, textUnits } from "../layout.js";
 import { pointsAttr, sampleShape } from "../shapes.js";
 import { traceFrame, type TraceNode } from "../graph.js";
 import { cellOf } from "../stage.js";
-import { asideComment, asides, changeAside, putGraph, takeGraph, type Aside } from "./transfer.js";
+import { asideComment, asides, changeAside, putGraph, takeGraph, type Aside, type Inserted } from "./transfer.js";
 import { fileName, gifOf, pictureOf, save, videoOf } from "./export.js";
 import {
   type Drawn,
@@ -175,7 +176,7 @@ interface Card {
   readonly nudges: Map<string, Nudge>;
   readonly spaces: Map<string, SpaceOffset>;
   readonly cells: Map<string, SpaceOffset>;
-  returning: { elapsed: number; readonly nudges: ReadonlyMap<string, Nudge>; readonly cells: ReadonlyMap<string, SpaceOffset> } | null;
+  returning: { elapsed: number; readonly automatic: boolean; readonly nudges: ReadonlyMap<string, Nudge>; readonly cells: ReadonlyMap<string, SpaceOffset> } | null;
   placed: Run | null;
   /** The sheet of springs a picked-up node is dragging, while it is still moving. */
   sheet: Mesh | null;
@@ -267,7 +268,9 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   reorderable(list);
   canvas.append(grid, world, notices, ...canvasTools());
   shell.append(side, canvas);
-  root.append(shell);
+  root.append(element("header", { class: "ws-topbar" }, [
+    element("h1", { class: "ws-brand" }, ["MeTTaGrapher"]),
+  ]), shell);
 
   /**
    * An icon button. What it does is in its tooltip and its label, not beside it.
@@ -398,7 +401,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     let held: { row: HTMLElement; startY: number; moved: boolean } | null = null;
     rows.addEventListener("pointerdown", (event) => {
       const target = event.target as HTMLElement;
-      if (target.closest("button, label, input") !== null) return;
+      if (target.closest("button, label, input, textarea") !== null) return;
       const row = target.closest<HTMLElement>(".ws-card");
       if (row === null) return;
       held = { row, startY: event.clientY, moved: false };
@@ -479,6 +482,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   let room = canvas.getBoundingClientRect();
   new ResizeObserver(() => {
     room = canvas.getBoundingClientRect();
+    for (const title of root.querySelectorAll<HTMLTextAreaElement>("textarea.ws-name")) fitTitle(title);
     if (!touched) fit();
     else paintWorld();
   }).observe(canvas);
@@ -664,8 +668,9 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     const card = find(id);
     const one = card.program;
     try {
+      one.diagnostics = [];
       const semantic = charge(spent.reduced, () => bench.reduce(engine, one.source,
-        (refusals) => { if (refusals.length > 0) notice(`${one.name}: ${refusals.join("\n")}`, "error"); }));
+        (refusals) => { one.diagnostics = refusals; }));
       one.run = runOf(semantic, law);
       card.nudges.clear();
       card.cells.clear();
@@ -673,6 +678,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       card.returning = null;
       card.placed = null;
       one.stale = false;
+      one.error = null;
       one.cursor = Math.min(one.cursor, one.run.count - 1);
       card.shown = -1;
       card.drawn = "";
@@ -814,13 +820,80 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       y: (clientY - rect.top - workspace.pan.y) / workspace.scale };
   }
 
+  /** Capture before reparenting, in coordinates shared by every program.
+   * Time and space: O(n), n = nodes in the current frame.
+   */
+  function graphPositions(card: Card, cell: string): Map<string, Placement> {
+    const run = visibleRun(card);
+    const matrix = card.node.querySelector("svg")?.getScreenCTM();
+    const positions = new Map<string, Placement>();
+    if (run === null || matrix == null || card.program.view !== "graph") return positions;
+    const shown = nudged(frameAt(run, card.program.cursor, law), card.nudges);
+    const metadata = new Map(run.frames[drawingStep(run, card.program.cursor)]!.nodes.map((node) => [node.key, node]));
+    const { scale, panX, panY } = shown.viewport;
+    for (const node of shown.nodes) {
+      const atom = metadata.get(node.key);
+      if (atom === undefined || cellOf(atom) !== cell) continue;
+      const point = new DOMPoint(node.x * scale + panX, node.y * scale + panY).matrixTransform(matrix);
+      positions.set((atom.at ?? []).join(","), worldPoint(point.x, point.y));
+    }
+    return positions;
+  }
+
+  /** Invert the destination layout before painting, then release its offsets.
+   * Parent transforms must be inverted too, as in Svelte's FLIP implementation:
+   * https://github.com/sveltejs/svelte/blob/803f59b171e1f962c0b0acb20dba2074bc9d2e84/packages/svelte/src/animate/index.js
+   */
+  function settleDrop(card: Card, inserted: Inserted, at: Placement, path: readonly number[], origins: ReadonlyMap<string, Placement>): void {
+    const run = visibleRun(card)!;
+    const scene = sceneOf(card)!;
+    const matrix = card.node.querySelector("svg")!.getScreenCTM()!.inverse();
+    const room = canvas.getBoundingClientRect();
+    const into = (point: Placement): Placement => {
+      const local = new DOMPoint(room.left + workspace.pan.x + point.x * workspace.scale,
+        room.top + workspace.pan.y + point.y * workspace.scale).matrixTransform(matrix);
+      return { x: (local.x - scene.camera[1]) / scene.camera[0], y: (local.y - scene.camera[2]) / scene.camera[0] };
+    };
+    const wanted = [...inserted.prefix, ...path].join(",");
+    const from = into(origins.get(path.join(",")) ?? at);
+    if (card.program.view === "graph") {
+      const positions = new Map(frameAt(run, 0, law).nodes.map((node) => [node.key, node]));
+      const nodes = run.frames[0]!.nodes.filter((node) => cellOf(node) === inserted.cell)
+        .map((node) => ({ ...node, ...positions.get(node.key)! }));
+      const anchor = nodes.find((node) => (node.at ?? []).join(",") === wanted) ??
+        nodes.find((node) => path.at(-1) === 0 && (node.at ?? []).join(",") === [...inserted.prefix, ...path.slice(0, -1)].join(",")) ??
+        nodes.find((node) => (node.at ?? []).join(",") === inserted.prefix.join(",")) ?? nodes[0];
+      if (anchor === undefined) throw new RangeError("inserted graph has no drawn nodes");
+      for (const node of nodes) {
+        const relative = (node.at ?? []).slice(inserted.prefix.length);
+        const belongs = inserted.prefix.every((part, i) => node.at?.[i] === part);
+        const origin = belongs ? origins.get(relative.join(",")) : undefined;
+        const before = origin === undefined ? null : into(origin);
+        card.nudges.set(node.key, { dx: before === null ? from.x - anchor.x : before.x - node.x,
+          dy: before === null ? from.y - anchor.y : before.y - node.y });
+      }
+    } else {
+      const glyphs = blocksOf(run, law).primitives[0]!.filter((one) => one.kind === "text" && structuralPath(one.key)?.[0] === inserted.cell);
+      const atPath = (parts: string) => glyphs.find((one) => structuralPath(one.key)!.slice(1).join(",") === parts);
+      const anchor = atPath(wanted) ?? atPath([wanted, "0"].filter(Boolean).join(",")) ?? glyphs[0];
+      if (anchor === undefined) throw new RangeError("inserted graph has no drawn blocks");
+      card.cells.set(inserted.cell, { x: from.x - anchor.x, y: from.y - anchor.y });
+      card.placed = null;
+    }
+    card.returning = { elapsed: 0, automatic: true, nudges: new Map(card.nudges), cells: new Map(card.cells) };
+    card.moved += 1;
+    paintProgram(card.program.id);
+    wake();
+  }
+
   /** Prepare every changed program before publishing either side of a move. */
-  async function transferGraph(id: string, cell: string | Aside, target: ReturnType<typeof dropSpace>, at: Placement, rollback: ReadonlyMap<string, Nudge> = new Map()): Promise<void> {
+  async function transferGraph(id: string, cell: string | Aside, target: ReturnType<typeof dropSpace>, at: Placement, rollback: ReadonlyMap<string, Nudge> = new Map(), path: readonly number[] = []): Promise<void> {
     const card = find(id);
     const original = card.program.source;
     const destination = target === null ? null : find(target.id);
     const targetSource = destination?.program.source;
     const step = card.program.run === null ? 0 : drawingStep(card.program.run, card.program.cursor);
+    const origins = typeof cell === "string" ? graphPositions(card, cell) : new Map<string, Placement>();
     let engine: MeTTa | null = null;
     try {
       engine = await engineReady();
@@ -830,25 +903,32 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       const taken = typeof cell === "string" ? takeGraph(engine, card.program, step, cell) :
         { fragment: cell, source: changeAside(original, cell.id, ""), at: original.indexOf(asideComment(cell)) };
       const changed = new Map<Card, string>();
+      let inserted: Inserted | null = null;
       if (target === null) {
         const fragment: Aside = { ...taken.fragment, id: typeof cell === "string" ? crypto.randomUUID() : cell.id, ...at };
         const offset = Math.max(0, taken.at);
         changed.set(card, taken.source.slice(0, offset) + asideComment(fragment) + "\n" + taken.source.slice(offset));
       } else if (destination === card) {
-        changed.set(card, putGraph(engine, taken.source, taken.fragment, target.space, Math.max(0, taken.at)));
+        inserted = putGraph(engine, taken.source, taken.fragment, target.space, Math.max(0, taken.at));
+        changed.set(card, inserted.source);
       } else {
         changed.set(card, taken.source);
-        changed.set(destination!, putGraph(engine, targetSource!, taken.fragment, target.space, 0));
+        inserted = putGraph(engine, targetSource!, taken.fragment, target.space, 0);
+        changed.set(destination!, inserted.source);
       }
       const activeEngine = engine;
-      const prepared = [...changed].map(([owner, source]) => ({ owner, source, run: runOf(bench.reduce(activeEngine, source,
-        (refusals) => { if (refusals.length > 0) notice(`${owner.program.name}: ${refusals.join("\n")}`, "error"); }), law) }));
-      for (const { owner, source, run } of prepared) {
+      const prepared = [...changed].map(([owner, source]) => {
+        let diagnostics: readonly string[] = [];
+        const run = runOf(bench.reduce(activeEngine, source, (refusals) => { diagnostics = refusals; }), law);
+        return { owner, source, run, diagnostics };
+      });
+      for (const { owner, source, run, diagnostics } of prepared) {
         owner.program.source = source;
         owner.program.run = run;
         owner.program.cursor = 0;
         owner.program.playing = false;
         owner.program.error = null;
+        owner.program.diagnostics = diagnostics;
         owner.program.stale = false;
         owner.nudges.clear();
         owner.cells.clear();
@@ -860,6 +940,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         paintEntry(owner.program.id);
         paintProgram(owner.program.id);
       }
+      if (inserted !== null) settleDrop(destination!, inserted, at, path, origins);
     } catch (error) {
       notice(`Could not move graph: ${(error as Error).message}`, "error");
       card.sheet = null;
@@ -1059,9 +1140,12 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       paintProgram(id);
     });
 
-    const name = element("input", { class: "ws-name", value: one.name, spellcheck: "false" });
+    const name = open ? element("textarea", { class: "ws-name", rows: "1", spellcheck: "false", "aria-label": "Program title" }) :
+      element("input", { class: "ws-name", spellcheck: "false", "aria-label": "Program title" });
+    name.value = one.name;
     name.addEventListener("input", () => {
       one.name = name.value;
+      if (name instanceof HTMLTextAreaElement) fitTitle(name);
     });
     const lock = pressable(
       one.locked ? "lock" : "lock-open",
@@ -1093,7 +1177,19 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         ]),
       );
     }
+    if (one.diagnostics.length > 0) {
+      body.append(element("details", { class: "ws-diagnostics" }, [
+        element("summary", {}, [`${one.diagnostics.length} evaluation note${one.diagnostics.length === 1 ? "" : "s"}`]),
+        ...one.diagnostics.map((message) => element("p", {}, [message])),
+      ]));
+    }
     entry.append(gutter, body);
+    if (name instanceof HTMLTextAreaElement) fitTitle(name);
+  }
+
+  function fitTitle(title: HTMLTextAreaElement): void {
+    title.style.height = "0";
+    title.style.height = `${title.scrollHeight}px`;
   }
 
   /** What a comment is drawn in. The palette has no role for one: it is not part
@@ -1296,15 +1392,28 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
 
     const where = element("span", { class: "ws-where" }, [reads(one)]);
 
-    const menu = element("div", { class: "ws-menu" });
-    const item = (mark: IconName, title: string, press: () => void, extra = ""): HTMLElement => {
+    const menu = element("div", { class: "ws-menu", id: `share-${id}` });
+    const share = element("button", { type: "button", class: "ws-share", title: "Share this graph",
+      "aria-expanded": "false", "aria-controls": `share-${id}` }, ["Share"]);
+    const showMenu = (open: boolean): void => {
+      menu.classList.toggle("ws-open-menu", open);
+      share.setAttribute("aria-expanded", String(open));
+    };
+    share.addEventListener("click", () => showMenu(!menu.classList.contains("ws-open-menu")));
+    menu.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      showMenu(false);
+      share.focus();
+    });
+    const item = (mark: IconName, title: string, press: () => void): HTMLElement => {
       const one = element("button", {
         type: "button",
-        class: `ws-menu-item${extra === "" ? "" : ` ${extra}`}`,
+        class: "ws-menu-item",
       });
       one.append(icon(mark, 14), document.createTextNode(title));
       one.addEventListener("click", () => {
-        menu.classList.remove("ws-open-menu");
+        showMenu(false);
         press();
       });
       return one;
@@ -1314,14 +1423,13 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       item("image", "Picture", () => void keep(id, "picture")),
       item("film", "GIF", () => void keep(id, "gif")),
       item("video", "Video", () => void keep(id, "video")),
-      item("trash", "Remove", () => remove(id), "ws-danger"),
     );
-    const more = pressable("ellipsis", "More", () => menu.classList.toggle("ws-open-menu"), "ws-more");
+    const discard = pressable("trash", "Remove program", () => remove(id));
 
     return element("div", { class: "ws-transport" }, [
       element("div", { class: "ws-buttons" }, [back, play, forward, speed, reading]),
       element("div", { class: "ws-scrubline" }, [grains, scrub, where]),
-      element("div", { class: "ws-scrubline" }, [lanes, more]),
+      element("div", { class: "ws-scrubline" }, [lanes, share, discard]),
       menu,
     ]);
   }
@@ -1374,9 +1482,11 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   // --------------------------------------------------------------- transport
 
   function step(id: string, by: number): void {
-    const one = find(id).program;
+    const card = find(id);
+    const one = card.program;
     if (one.run === null) return;
     one.playing = false;
+    card.returning = null;
     one.cursor = moved(one, by);
     paintEntry(id);
     paintProgram(id);
@@ -1393,7 +1503,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     if (one.playing) {
       card.sheet = null;
       card.returning = card.nudges.size === 0 && card.cells.size === 0 ? null :
-        { elapsed: 0, nudges: new Map(card.nudges), cells: new Map(card.cells) };
+        { elapsed: 0, automatic: false, nudges: new Map(card.nudges), cells: new Map(card.cells) };
       if (card.returning === null && one.cursor >= one.run.count - 1) one.cursor = 0;
     }
     card.held = 0;
@@ -1603,7 +1713,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     try {
       const engine = await engineReady();
       const change = edited(engine, one, step, node, said);
-      const semantic = charge(spent.reduced, () => bench.reduce(engine, change.source));
+      let diagnostics: readonly string[] = [];
+      const semantic = charge(spent.reduced, () => bench.reduce(engine, change.source, (refusals) => { diagnostics = refusals; }));
       if (change.whole) {
         one.source = change.source;
         one.run = runOf(semantic, law);
@@ -1614,6 +1725,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         one.cursor = stepDrawing(one.run, change.keep);
       }
       one.error = null;
+      one.diagnostics = diagnostics;
       card.shown = -1;
       card.drawn = "";
     } catch (error) {
@@ -1778,6 +1890,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     id: string;
     key: string;
     node: TraceNode;
+    path: readonly number[];
     from: { x: number; y: number };
     /** The box the drawing is shown in, which is what a page point is measured against. */
     rect: DOMRect;
@@ -1910,6 +2023,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       const card = find(id);
       select(id);
       card.program.playing = false;
+      card.returning = null;
       carryingSpace = { id, key, inverse, from: new DOMPoint(event.clientX, event.clientY).matrixTransform(inverse), offset: card.spaces.get(key) ?? { x: 0, y: 0 } };
       capture(event);
       event.preventDefault();
@@ -1920,6 +2034,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     if (blockCard !== undefined && blockCard.program.view === "blocks" && editable(blockCard.program)) {
       const one = blockCard.program;
       one.playing = false;
+      blockCard.returning = null;
       one.cursor = stepDrawing(one.run!, drawingStep(one.run!, one.cursor));
       paintProgram(one.id);
       const run = visibleRun(blockCard)!;
@@ -1931,15 +2046,21 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       const [scale, x, y] = scene.camera;
       let nearest = Infinity;
       let cell: string | null = null;
+      let path: number[] = [];
       for (const primitive of plan.primitives[drawingStep(run, one.cursor)]!) {
         if (primitive.kind !== "text") continue;
         const distance = Math.hypot((point.x - x) / scale - primitive.x, (point.y - y) / scale - primitive.y);
-        if (distance < nearest && distance < 90) { nearest = distance; cell = structuralPath(primitive.key)?.[0] ?? null; }
+        if (distance < nearest && distance < 90) {
+          nearest = distance;
+          const parts = structuralPath(primitive.key);
+          cell = parts?.[0] ?? null;
+          path = (parts?.slice(1) ?? []).map(Number);
+        }
       }
       const node = run.frames[drawingStep(run, one.cursor)]!.nodes.find((node) => cellOf(node) === cell);
       if (node !== undefined) {
         select(one.id);
-        holding = { id: one.id, key: node.key, node: node as TraceNode,
+        holding = { id: one.id, key: node.key, node: node as TraceNode, path,
           from: { x: event.clientX, y: event.clientY }, rect: blockCard.node.getBoundingClientRect(), moved: false, start: null, deform: false,
           previous: new Map(blockCard.nudges), previousCells: new Map(blockCard.cells) };
         capture(event);
@@ -1977,10 +2098,12 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
             one.playing = false;
             paintEntry(id);
           }
+          find(id).returning = null;
           holding = {
             id,
             key: over.key,
             node: over,
+            path: over.at ?? [],
             from: { x: event.clientX, y: event.clientY },
             rect: view.rect,
             moved: false,
@@ -2093,6 +2216,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         return;
       }
       if (!cancelled && held.moved) {
+        if (card.sheet !== null) offsetsOf(card.sheet, card.nudges);
         const target = dropSpace(event.clientX, event.clientY);
         const cell = cellOf(held.node);
         const semantic = card.program.run!.semantic[drawingStep(card.program.run!, card.program.cursor)]!;
@@ -2104,7 +2228,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
           card.cells.clear();
           for (const [key, offset] of held.previousCells) card.cells.set(key, offset);
           card.placed = null;
-          void transferGraph(held.id, cell, target, worldPoint(event.clientX, event.clientY), held.previous);
+          void transferGraph(held.id, cell, target, worldPoint(event.clientX, event.clientY), held.previous, held.path);
           return;
         }
       }
@@ -2196,7 +2320,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     let busy = dragging !== null;
     for (const card of cards.values()) {
       const one = card.program;
-      const returning = one.playing ? card.returning : null;
+      const returning = one.playing || card.returning?.automatic ? card.returning : null;
       if (returning !== null) {
         // Smoothstep has zero velocity at both ends. Use the animation's
         // morph duration and speed, holding its cursor until placement settles.

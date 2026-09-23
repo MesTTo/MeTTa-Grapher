@@ -84,3 +84,48 @@ The historical live 241-program Python sweep was not rerun against TSMeTTa;
 its old counts are not evidence for this release. The handoff's field-mutation
 coverage audit, block substitution fades, measured-box shelf packing and worker
 execution are separate outstanding work, unchanged by this migration.
+
+## Drop continuity and sidebar follow-ups
+
+The reported startup message was reproduced as `(pick 5): RangeError: query
+does not reduce: (pick 5)`. It came from the opening example intentionally
+showing refusal while its other calls continued. The run rendered successfully;
+its diagnostic had incorrectly been sent through the fatal error notice path.
+Programs now retain evaluation notes inline. Actual failures still mark the
+program and display an error notice. The browser gate observes added notices,
+since checking only uncaught exceptions had missed this failure.
+
+Cross-space transfers previously reconstructed the destination directly at its
+computed layout. They now retain the inserted source slot and atom path,
+capture the released positions in workspace coordinates, invert the destination
+transforms, and ease those offsets to zero. The mapping follows
+[Svelte's FLIP implementation](https://github.com/sveltejs/svelte/blob/803f59b171e1f962c0b0acb20dba2074bc9d2e84/packages/svelte/src/animate/index.js),
+including ancestor transforms. Existing placement overlays and the animation
+clock supply the motion; no animation dependency was added. Source changes
+still happen at drop. Another drag interrupts the settling motion.
+
+Stored transfers use an explicit `add-atom` in every destination, including
+`&self`. That gives each insertion a source slot even when equal stored atoms
+already exist. Matching by displayed text was rejected because duplicates do
+not identify an occurrence. The first compile exposed that drawn positions
+omit semantic paths; they are joined to frame metadata by node key.
+
+The top bar displays MeTTaGrapher. A labelled Share button exposes the existing
+source, picture, GIF and video exports; removal has a separate trash button.
+Selected sidebar titles use a textarea whose height follows its content and
+the sidebar width. Collapsed titles retain one-line truncation. Textareas are
+excluded from row drag initiation so selecting text cannot reorder programs.
+The first resize assertion read the old height before ResizeObserver ran;
+the corrected check waits for the measured height change.
+
+Chrome checks now drive the application clock explicitly during drops and
+sample release, intermediate and settled positions. They cover both renderers,
+transfers between programs, grabbed child atoms, changed zoom, inactive
+restoration, title expansion and resizing, and source download through Share.
+Generated insertion cases locate the same atom in graph and block drawings
+across stored atoms, calls, existing evaluation wrappers and both space kinds.
+
+The final battery at `210e6b180c7850a54bc8097e5fec6c6e00dd9c7e` passed
+`npm test` with 623 tests, no failures or skips; workspace browser checks
+rendered 15/15 programs and passed the interactions above. The frozen drawing
+check still matched 773/773 Python drawings. Scoped `jscpd` found no clones.

@@ -112,7 +112,7 @@ test("reader positions ignore quoted forms in comments and preserve inter-form s
 test("a moved executable graph runs in the destination even without a space argument", () => {
   const one = loaded("!(bind! &other (new-space))\n!(add-atom &other (= (f) 17))\n!(f)");
   const taken = takeGraph(engine, one, 0, "h2");
-  const source = putGraph(engine, taken.source, taken.fragment, "&other", taken.at);
+  const { source } = putGraph(engine, taken.source, taken.fragment, "&other", taken.at);
   assert.match(source, /!\(evalc \(f\) &other\)/);
   const result = reduceWorkspace(engine, source);
   assert.equal(text(result.at(-1)!.collected.at(-1)!.atom), "17");
@@ -126,7 +126,7 @@ test("moving a stored fact removes it from its old space and inserts after desti
   const first = one.run!.semantic[0]!;
   const cell = cellsOf(first).find((key) => key.startsWith("s"))!;
   const taken = takeGraph(engine, one, 0, cell);
-  const source = putGraph(engine, taken.source, taken.fragment, "&other", taken.at);
+  const { source } = putGraph(engine, taken.source, taken.fragment, "&other", taken.at);
   assert.ok(source.indexOf("bind!") < source.indexOf("add-atom"));
   const result = reduceWorkspace(engine, source);
   const last = result.at(-1)!;
@@ -145,7 +145,7 @@ test("setting aside the last call disables it, survives source round trips, and 
   assert.equal(inactive.length, 1);
   assert.deepEqual(inactive[0]!.frontier, []);
   assert.deepEqual(inactive[0]!.collected, []);
-  const active = putGraph(engine, changeAside(source, "parked", ""), aside, "&self");
+  const { source: active } = putGraph(engine, changeAside(source, "parked", ""), aside, "&self");
   assert.match(active, /; keep me/);
   assert.equal(text(reduceWorkspace(engine, active).at(-1)!.collected.at(-1)!.atom), "42");
 });
@@ -157,6 +157,23 @@ test("aside encoding round trips arbitrary source text and is never parsed from 
     assert.deepEqual(asides(JSON.stringify(asideComment(aside))), []);
   }), { numRuns: 100, seed: 23 });
   assert.throws(() => asides('; @pettagrapher-aside {"id":"x"}'), /invalid/);
+});
+
+test("inserted identity locates the moved atom in both drawings across spaces and wrappers", () => {
+  fc.assert(fc.property(fc.integer({ min: -1000, max: 1000 }), fc.boolean(), fc.constantFrom("stored", "call", "wrapped"), (value, named, kind) => {
+    const destination = named ? "&other" : "&self";
+    const atom = kind === "stored" ? `(fact ${value})` : `(+ ${value} 1)`;
+    const fragment = { atom: kind === "wrapped" ? `(evalc ${atom} &self)` : atom,
+      kind: kind === "stored" ? "stored" as const : "call" as const, space: "&self" };
+    const prior = `; duplicate text ${atom}\n!(bind! &other (new-space))\n(fact ${value})\n`;
+    const inserted = putGraph(engine, prior, fragment, destination, 0);
+    const run = loaded(inserted.source).run!;
+    const path = [...inserted.prefix, ...(kind === "wrapped" ? [1] : []), 1];
+    const node = run.frames[0]!.nodes.find((node) => cellOf(node) === inserted.cell && node.at?.join(",") === path.join(","));
+    assert.equal(node?.text, String(value));
+    const glyph = blocksOf(run, settings).primitives[0]!.find((one) => one.kind === "text" && structuralPath(one.key)?.join(",") === [inserted.cell, ...path].join(","));
+    assert.ok(glyph, "inserted atom has the same structural identity in blocks");
+  }), { numRuns: 24, seed: 948 });
 });
 
 test("workspace reruns do not retain named-space writes", () => {
@@ -191,7 +208,7 @@ test("a computed stored atom is removed after its producing call", () => {
 
 test("a transferred rule uses its destination for self references", () => {
   const fragment = { atom: "(= (value-from-store) (match &self (value $x) $x))", kind: "stored" as const, space: "&self" };
-  const source = putGraph(engine,
+  const { source } = putGraph(engine,
     "!(bind! &rules (new-space))\n!(add-atom &rules (value 31))\n!(evalc (value-from-store) &rules)", fragment, "&rules", 0);
   assert.match(source, /match &rules/);
   assert.equal(text(reduceWorkspace(engine, source).at(-1)!.collected.at(-1)!.atom), "31");

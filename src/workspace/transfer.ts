@@ -3,6 +3,8 @@
  * Assumes: TSMeTTa forms retain verbatim source in order, excluding a runnable !.
  * Guarantees: edits preserve surrounding source and refuse reader disagreement.
  *   Inactive fragments are comments, so a plain MeTTa runner also skips them.
+ *   putGraph returns the inserted slot and structural path for both renderers.
+ * [tested: test/space-placement.test.ts inserted identity; commit=WORKTREE]
  * [source: repos/petta-v0.8.0/extensions/python/metta/_source_forms.py; commit=25688ea0aeeb8437e26cc73f9e5475def94f82e6]
  */
 import { Expression, Sym, alphaEqual, exprOf, sym, type Atom, type MeTTa } from "tsmetta";
@@ -16,6 +18,7 @@ export interface Fragment { readonly atom: string; readonly kind: "call" | "stor
 export interface Aside extends Fragment { readonly id: string; readonly x: number; readonly y: number }
 interface Located extends TopForm { readonly start: number; readonly end: number }
 export interface Taken { readonly fragment: Fragment; readonly source: string; readonly at: number }
+export interface Inserted { readonly source: string; readonly cell: string; readonly prefix: readonly number[] }
 const ASIDE = "; @pettagrapher-aside ";
 
 /** Skip only inter-form trivia; the engine remains the parser. Time: O(source length). */
@@ -107,7 +110,7 @@ export function placedSource(engine: MeTTa, fragment: Fragment, destination: str
   const reference = parseProgramTops(engine, destination);
   if (reference.length !== 1 || (!(reference[0]!.atom instanceof Sym) && reference[0]!.atom.kind !== "space") || !destination.startsWith("&")) throw new RangeError("invalid destination space");
   let atom = retarget(parsed[0]!.atom, fragment.space, destination);
-  if (fragment.kind === "stored") return destination === "&self" ? text(atom) : `!(add-atom ${destination} ${text(atom)})`;
+  if (fragment.kind === "stored") return `!(add-atom ${destination} ${text(atom)})`;
   if (head(atom, "evalc", 3)) atom = atom.items[1]!;
   return `!(evalc ${text(atom)} ${destination})`;
 }
@@ -153,12 +156,18 @@ export function takeGraph(engine: MeTTa, program: Program, step: number, cell: s
 }
 
 /** Insert after space setup and before the next call the reader is looking at. */
-export function putGraph(engine: MeTTa, source: string, fragment: Fragment, destination: string, preferred = source.length): string {
+export function putGraph(engine: MeTTa, source: string, fragment: Fragment, destination: string, preferred = source.length): Inserted {
   const forms = locatedForms(engine, source);
   let at = preferred;
   for (const form of forms) {
     if (head(form.atom, "bind!", 3) && text(form.atom.items[1]!) === destination) at = Math.max(at, form.end);
   }
   const placed = placedSource(engine, fragment, destination);
-  return source.slice(0, at) + `\n${placed}\n` + source.slice(at);
+  const changed = source.slice(0, at) + `\n${placed}\n` + source.slice(at);
+  const content = splitDirectives(locatedForms(engine, changed)).content as Located[];
+  const index = content.findIndex((form) => form.start === at + 1);
+  if (index < 0) throw new RangeError("inserted graph has no executable source slot");
+  const original = parseProgramTops(engine, fragment.atom)[0]!.atom;
+  const prefix = fragment.kind === "stored" ? [2] : head(original, "evalc", 3) ? [] : [1];
+  return { source: changed, cell: `h${index}`, prefix };
 }

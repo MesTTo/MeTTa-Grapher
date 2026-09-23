@@ -1,9 +1,15 @@
-// Purpose: exercise workspace space handles and source-changing drops in Chrome.
+// Purpose: exercise sidebar editing, sharing and source-changing graph drops in Chrome.
 // Assumes: workspace-page.mjs has loaded the actual browser bundle and engine.
-// [tested: node tools/workspace-page.mjs --check; commit=25688ea0aeeb8437e26cc73f9e5475def94f82e6]
+// [tested: node tools/workspace-page.mjs --check; commit=WORKTREE]
 import assert from "node:assert/strict";
 
 export async function checkWorkspaceInteractions(page) {
+  assert.equal(await page.getByRole("heading", { name: "MeTTaGrapher" }).count(), 1);
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => {
+    // Drive the application's clock explicitly, including while dragging.
+    globalThis.requestAnimationFrame = () => 0;
+    resolve();
+  })));
   await page.setViewportSize({ width: 2400, height: 1600 });
   const id = await page.evaluate(() => {
     const app = globalThis.workspaceApp;
@@ -22,6 +28,27 @@ export async function checkWorkspaceInteractions(page) {
   });
   const graph = page.locator(`.ws-graph[data-id="${id}"]`);
   await graph.locator("svg").waitFor();
+  const row = page.locator(`.ws-card[data-id="${id}"]`);
+  await row.click();
+  const title = row.getByRole("textbox", { name: "Program title", exact: true });
+  const longTitle = "A title that needs several lines to explain this graph and must remain fully visible when selected ".repeat(3);
+  await title.fill(longTitle);
+  const titleSize = () => title.evaluate((node) => ({ height: node.clientHeight, needed: node.scrollHeight, line: parseFloat(getComputedStyle(node).lineHeight), width: node.clientWidth }));
+  const expanded = await titleSize();
+  assert.ok(expanded.height >= expanded.needed && expanded.height > expanded.line * 2, "selected title wraps without clipping");
+  await page.locator(".ws").evaluate((node) => node.style.setProperty("--side", "500px"));
+  await page.waitForFunction((height) => {
+    const title = document.querySelector("textarea.ws-name");
+    return title && title.clientHeight >= title.scrollHeight && title.clientHeight < height;
+  }, expanded.height);
+  assert.ok((await titleSize()).height < expanded.height, "title reflows when the sidebar widens");
+  await page.locator(".ws-card").first().click();
+  const collapsed = await titleSize();
+  assert.ok(collapsed.height < collapsed.line * 2, "unselected title stays on one line");
+  await row.click();
+  assert.equal(await title.inputValue(), longTitle, "selection preserves the full title");
+  await title.fill("space interaction check");
+  await page.locator(".ws").evaluate((node) => node.style.setProperty("--side", "300px"));
   const handle = (space) => graph.locator(`.ws-space-handle[data-space="space:${space}"]`);
   const centre = async (locator) => {
     const box = await locator.boundingBox();
@@ -32,7 +59,23 @@ export async function checkWorkspaceInteractions(page) {
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
     await page.mouse.move(into.x, into.y, { steps: 8 });
+    await page.evaluate(() => globalThis.workspaceApp.step(16));
     await page.mouse.up();
+  };
+  const landing = async (node, released) => {
+    const initial = await centre(node);
+    assert.ok(Math.hypot(initial.x - released.x, initial.y - released.y) < 2, `drop keeps the released position: ${JSON.stringify({ initial, released })}`);
+    const points = [initial];
+    for (let i = 0; i < 40; i += 1) {
+      await page.evaluate(() => globalThis.workspaceApp.step(20));
+      points.push(await centre(node));
+    }
+    const end = points.at(-1);
+    const distances = points.map((at) => Math.hypot(at.x - end.x, at.y - end.y));
+    assert.ok(distances[0] > 5, "fixture requires a layout change");
+    assert.ok(distances[1] > 0 && distances[1] < distances[0], "first drop frame moves only partway");
+    for (let i = 1; i < distances.length; i += 1) assert.ok(distances[i] <= distances[i - 1] + 0.01, "drop converges toward layout");
+    assert.ok(distances.at(-2) < 0.01, "drop has settled");
   };
   const source = () => page.evaluate((id) => globalThis.workspaceApp.workspace.programs.find((one) => one.id === id).source, id);
   const pan = await page.evaluate(() => globalThis.workspaceApp.workspace.pan);
@@ -98,6 +141,7 @@ export async function checkWorkspaceInteractions(page) {
   await drag(await centre(local), { x: destination.x, y: destination.y + 55 });
   await page.waitForFunction((id) => globalThis.workspaceApp.workspace.programs.find((one) => one.id === id).source.includes("(add-atom &other (local 11))"), id);
   assert.ok((await source()).includes("(add-atom &other (local 11))"), "drop rewrites the stored atom's owner");
+  await landing(local, { x: destination.x, y: destination.y + 55 });
 
   // Reset through the same source editor used by a person, then set the only
   // executable graph aside and restore it into the empty home-space target.
@@ -115,7 +159,9 @@ export async function checkWorkspaceInteractions(page) {
   await fragment.waitFor();
   assert.match(await source(), /@pettagrapher-aside/);
   assert.equal(await page.evaluate((id) => globalThis.workspaceApp.workspace.programs.find((one) => one.id === id).run.semantic[0].frontier.length, id), 0);
-  await page.locator(`.ws-card[data-id="${id}"] button[title="More"]`).click();
+  const share = page.locator(`.ws-card[data-id="${id}"]`).getByRole("button", { name: "Share", exact: true });
+  await share.click();
+  assert.equal(await share.getAttribute("aria-expanded"), "true");
   const downloading = page.waitForEvent("download");
   await page.locator(`.ws-card[data-id="${id}"]`).getByRole("button", { name: "Save source" }).click();
   const download = await downloading;
@@ -128,6 +174,7 @@ export async function checkWorkspaceInteractions(page) {
   await fragment.waitFor({ state: "detached" });
   await page.waitForFunction((id) => globalThis.workspaceApp.workspace.programs.find((one) => one.id === id).source.includes("evalc"), id);
   assert.doesNotMatch(await source(), /@pettagrapher-aside/);
+  await landing(plus, { x: home.x, y: home.y + 60 });
 
   await page.locator(`.ws-card[data-id="${id}"] button[title="Draw it as nested blocks"]`).click();
   await placement(".blk-glyph", "+");
@@ -162,5 +209,24 @@ export async function checkWorkspaceInteractions(page) {
     return String(one.run.semantic.at(-1).collected.at(-1).atom);
   }, receiver);
   assert.equal(result, "42", "cross-program block drop executes in the receiver");
-  console.log("space handles, persistent placement and smooth Play return in both views, source-changing transfers, inactive save/restore, and cancellation passed in Chrome");
+  await landing(page.locator(`.ws-graph[data-id="${receiver}"] .mg-node`).filter({ hasText: /^\+$/ }).first(), { x: receiverAt.x, y: receiverAt.y + 60 });
+  await page.evaluate(() => {
+    const app = globalThis.workspaceApp;
+    app.workspace.scale = 0.7;
+    app.workspace.pan = { x: 110, y: 80 };
+    document.querySelector(".ws-canvas").dispatchEvent(new WheelEvent("wheel", { deltaY: 0, bubbles: true, clientX: 600, clientY: 400 }));
+  });
+  const returningHome = await centre(handle("&self"));
+  const receiverLeaf = page.locator(`.ws-graph[data-id="${receiver}"] .mg-node`).filter({ hasText: /^20$/ }).first();
+  await drag(await centre(receiverLeaf), { x: returningHome.x, y: returningHome.y + 45 });
+  await page.waitForFunction((id) => globalThis.workspaceApp.workspace.programs.find((one) => one.id === id).source.includes("evalc"), id);
+  await landing(graph.locator(".blk-glyph").filter({ hasText: /^20$/ }).first(), { x: returningHome.x, y: returningHome.y + 45 });
+  await page.locator(`.ws-card[data-id="${receiver}"]`).click();
+  await page.locator(`.ws-card[data-id="${receiver}"] button[title="Draw it as nested blocks"]`).click();
+  const blockDestination = await centre(receiverHandle);
+  await drag(await centre(graph.locator(".blk-glyph").filter({ hasText: /^20$/ }).first()), { x: blockDestination.x, y: blockDestination.y + 45 });
+  await page.waitForFunction((receiver) => globalThis.workspaceApp.workspace.programs.find((one) => one.id === receiver).source.includes("evalc"), receiver);
+  await landing(page.locator(`.ws-graph[data-id="${receiver}"] .blk-glyph`).filter({ hasText: /^20$/ }).first(), { x: blockDestination.x, y: blockDestination.y + 45 });
+  assert.deepEqual(await page.evaluate(() => globalThis.__startupErrors), [], "successful interactions do not raise error notices");
+  console.log("title wrapping and resize, Share export, space handles, persistent placement, smooth Play and cross-space drops in both views and across zoom, inactive restore, and cancellation passed in Chrome");
 }

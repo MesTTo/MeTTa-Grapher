@@ -11,6 +11,7 @@
 // Guarantees: the page has no reference to anything outside its own directory.
 //   With `--check`, that a real browser boots the engine in it and draws every
 //   program the plane opens with.
+//   [tested: node tools/workspace-page.mjs --check; commit=WORKTREE]
 // Fails when: the bundle is not there, which says so rather than writing a page
 //   that would fail with a blank screen; or `--check` finds a browser that
 //   drew fewer programs than the page holds.
@@ -79,7 +80,11 @@ body {
   background: var(--plane); color: var(--ink); overflow: hidden;
   font: 13px/1.5 var(--mono);
 }
-.ws { display: grid; grid-template-columns: var(--side, 300px) 1fr; height: 100%; }
+#root { display: flex; flex-direction: column; }
+.ws-topbar { flex: none; display: flex; align-items: center; justify-content: center;
+  height: 44px; background: var(--raised); border-bottom: 1px solid var(--edge); }
+.ws-brand { margin: 0; font: 500 22px/1.2 system-ui, sans-serif; letter-spacing: -.6px; }
+.ws { display: grid; grid-template-columns: var(--side, 300px) 1fr; flex: 1; min-height: 0; }
 /*
  * Collapsed to a zero track, NOT taken out of the flow: display:none on the
  * list removes it as a grid item, and the canvas then takes the zero column
@@ -168,6 +173,8 @@ body {
   color: var(--ink); font: 13px/1.35 var(--mono);
 }
 .ws-name:focus { outline: 0; box-shadow: inset 0 -1px 0 var(--accent); }
+input.ws-name { text-overflow: ellipsis; }
+textarea.ws-name { resize: none; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ws-peek {
   font-size: 12px; color: var(--muted);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -218,7 +225,10 @@ body {
 .ws-grain:hover { color: var(--ink); }
 .ws-grain.ws-on { background: var(--line); color: var(--ink); }
 
-.ws-more { margin-left: auto; }
+.ws-share { margin-left: auto; padding: 4px 10px; border: 1px solid var(--accent);
+  border-radius: 5px; color: var(--ink); background: #16345a; font: inherit; cursor: pointer; }
+.ws-share:hover { background: #204b81; }
+.ws-share:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ws-menu { display: none; }
 .ws-menu.ws-open-menu {
   display: grid; gap: 1px; background: var(--edge);
@@ -230,7 +240,6 @@ body {
   color: var(--ink); font: 12px var(--mono); cursor: pointer;
 }
 .ws-menu-item:hover { background: var(--lift); }
-.ws-menu-item.ws-danger { color: var(--bad); }
 
 /* ----------------------------------------------------------------- the plane */
 .ws-canvas {
@@ -319,6 +328,9 @@ body {
   font-family: var(--mono); text-align: center; caret-color: currentColor;
 }
 .ws-boot-failed { padding: 40px; color: var(--bad); font-size: 13px; }
+.ws-diagnostics { font-size: 11px; color: var(--muted); margin: 6px 0; }
+.ws-diagnostics summary { cursor: pointer; }
+.ws-diagnostics p { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .ws-notices { position: absolute; left: 12px; bottom: 12px; display: grid; gap: 6px; max-width: 46ch; }
 .ws-notice {
@@ -335,7 +347,7 @@ const page = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MeTTa workspace</title>
+<title>MeTTaGrapher</title>
 <style>${STYLE}</style>
 </head>
 <body>
@@ -403,6 +415,12 @@ try {
   // [source: tsmetta@0.0.1-alpha.1 src/platform-browser.ts instantiateWasm]
   await page.addInitScript(() => {
     globalThis.__pettagrapherBoots = 0;
+    globalThis.__startupErrors = [];
+    new MutationObserver((records) => {
+      for (const record of records) for (const node of record.addedNodes) {
+        if (node instanceof Element && node.matches(".ws-notice.ws-error")) globalThis.__startupErrors.push(node.textContent);
+      }
+    }).observe(document, { childList: true, subtree: true });
     WebAssembly.Instance = new Proxy(WebAssembly.Instance, {
       construct(target, args) {
         globalThis.__pettagrapherBoots += 1;
@@ -422,9 +440,13 @@ try {
     failures: [...document.querySelectorAll(".ws-failed, .ws-boot-failed")]
       .map((element) => element.textContent),
     boots: globalThis.__pettagrapherBoots,
+    notices: globalThis.__startupErrors,
+    diagnostics: [...document.querySelectorAll(".ws-diagnostics")].map((node) => node.textContent),
   }));
   assert.deepEqual(errors, [], "browser application errors");
   assert.deepEqual(result.failures, [], "program refusals");
+  assert.deepEqual(result.notices, [], "successful startup has no application error notices");
+  assert.ok(result.diagnostics.some((message) => message.includes("(pick 5)")), "the deliberately refusing example retains its diagnostic inline");
   assert.ok(result.cards > 0);
   assert.equal(result.drawn, result.cards, "every opening program must draw");
   assert.equal(result.boots, 1, "one engine instance for the workspace");

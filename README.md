@@ -61,6 +61,9 @@ space to update the source: stored atoms move to that space, and executable
 graphs use its evaluation context. Drop a graph onto the open canvas to set it
 aside. It remains visible but is excluded from execution until dropped into a
 space again. These operations also work across programs and in the block view.
+After a transfer, the graph settles smoothly from the release position into its
+new layout. Selecting a sidebar entry expands its title onto as many lines as
+needed. Its Share button exports source, a picture, a GIF or a video.
 Positions stay where you release them. Pressing Play smoothly returns moved
 atoms to the computed layout before continuing the reduction; Pause can stop
 that return midway. Space boxes keep their manual positions.

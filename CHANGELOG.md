@@ -7,6 +7,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Selected sidebar titles wrap and grow to show their full text; collapsed
+  titles remain one line. The top bar displays MeTTaGrapher, and each selected
+  program has a Share button for source, pictures, GIFs and video.
+- Graphs dropped into another space settle smoothly from their released
+  positions into the destination layout, including transfers between programs.
+- Evaluation notes from successfully drawn programs appear beside their source.
+  The deliberately refusing opening example no longer raises a startup error toast.
+
 - Space boxes have drag handles in graph and block views. A handle moves its
   space and nested contents without moving neighbouring spaces or the camera.
 - Released atoms retain their positions. Play eases them back to the computed

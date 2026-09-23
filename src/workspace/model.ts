@@ -85,6 +85,8 @@ export interface Program {
   run: Run | null;
   /** What the last attempt to run it said, or null. */
   error: string | null;
+  /** Refusals and missing trace detail from a run that still produced a drawing. */
+  diagnostics: readonly string[];
   /** Whether the source has moved on from the run that is loaded. */
   stale: boolean;
 }
@@ -175,6 +177,7 @@ export function program(id: string, name: string, source: string, at: Placement)
     cursor: 0,
     run: null,
     error: null,
+    diagnostics: [],
     stale: false,
   };
 }
