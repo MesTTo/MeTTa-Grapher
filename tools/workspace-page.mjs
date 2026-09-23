@@ -357,7 +357,7 @@ if (!process.argv.includes("--check")) process.exit(0);
  * [source: https://github.com/MesTTo/TSMeTTa/blob/ac05c48b0b3cadc27fb78994d32339eeb22b0d1a/tools/browser.test.mjs]
  * Virtual-time dump-dom stalled after the TSMeTTa migration while the same
  * page rendered all programs under Playwright [tested: workspace browser gate;
- * commit=WORKTREE]. Waiting on DOM state also reports application failures.
+ * commit=25688ea0aeeb8437e26cc73f9e5475def94f82e6]. Waiting on DOM state also reports application failures.
  */
 const chrome = process.env["PETTAGRAPHER_CHROME"] ??
   ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"]

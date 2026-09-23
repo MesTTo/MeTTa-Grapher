@@ -1,6 +1,6 @@
 // Purpose: exercise workspace space handles and source-changing drops in Chrome.
 // Assumes: workspace-page.mjs has loaded the actual browser bundle and engine.
-// [tested: node tools/workspace-page.mjs --check; commit=WORKTREE]
+// [tested: node tools/workspace-page.mjs --check; commit=25688ea0aeeb8437e26cc73f9e5475def94f82e6]
 import assert from "node:assert/strict";
 
 export async function checkWorkspaceInteractions(page) {

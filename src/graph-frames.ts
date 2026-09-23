@@ -1301,7 +1301,7 @@ function routeFrames(semanticFrames: readonly ReductionFrame[], frames: WorkFram
 /**
  * Translate spaces without refitting the camera or changing layout ownership.
  * Time and space: linear in nodes, regions and binding routes across the run.
- * [tested: test/space-placement.test.ts; commit=WORKTREE]
+ * [tested: test/space-placement.test.ts; commit=25688ea0aeeb8437e26cc73f9e5475def94f82e6]
  */
 export function positionGraphSpaces(
   base: readonly Frame[], semantic: readonly ReductionFrame[],

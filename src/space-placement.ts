@@ -1,7 +1,7 @@
 /**
  * Purpose: compose manual space and cell translations using semantic ownership.
  * Guarantees: nested regions inherit their containing space; geometry never
- *   decides membership. [source: programRegions; commit=WORKTREE]
+ *   decides membership. [source: programRegions; commit=25688ea0aeeb8437e26cc73f9e5475def94f82e6]
  */
 import type { ReductionFrame } from "./reduce-model.js";
 import { programRegions } from "./regions.js";

@@ -16,7 +16,7 @@
  * Decides: that the package surface is this plus the engine-side modules, so
  *   there is one list of exports and `index.js` re-exports it whole. A name
  *   here is a name there.
- * [tested: build/test/browser.test.js; commit=WORKTREE]
+ * [tested: build/test/browser.test.js; commit=25688ea0aeeb8437e26cc73f9e5475def94f82e6]
  */
 
 export { activationGlow, DEFAULT_ACTIVATION_GLOW, type ActivationGlow } from "./activation.js";

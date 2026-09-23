@@ -9,7 +9,7 @@
  *   placement; graph transfers rewrite source, and fragments on the open
  *   canvas are serialized as inactive comments. A transfer prepares both
  *   affected runs before publishing either source.
- *   [tested: tools/workspace-interactions.mjs; commit=WORKTREE]
+ *   [tested: tools/workspace-interactions.mjs; commit=25688ea0aeeb8437e26cc73f9e5475def94f82e6]
  * Fails when: nothing here throws at the user. A program that will not reduce
  *   is marked in the sidebar and says why in a notice that leaves by itself.
  * Decides: one animation loop for the whole workspace rather than a timer per

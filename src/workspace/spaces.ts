@@ -1,7 +1,7 @@
 /**
  * Purpose: apply manual space and cell positions to cached block geometry.
  * Guarantees: camera, identities and source remain unchanged; both ends of
- *   binding routes follow their owners. [tested: test/space-placement.test.ts; commit=WORKTREE]
+ *   binding routes follow their owners. [tested: test/space-placement.test.ts; commit=25688ea0aeeb8437e26cc73f9e5475def94f82e6]
  */
 import type { BlockPlan } from "../animation.js";
 import { structuralPath } from "../blocks.js";

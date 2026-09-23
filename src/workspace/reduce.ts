@@ -2,7 +2,7 @@
  * Purpose: reduce an editable document, including documents with no active calls.
  * Owns resources: one temporary space per reduction, released on every exit.
  * Guarantees: named-space effects are restored between programs and reruns.
- * [source: restored; commit=WORKTREE]
+ * [source: restored; commit=25688ea0aeeb8437e26cc73f9e5475def94f82e6]
  */
 import type { MeTTa } from "tsmetta";
 import { programReduction } from "../program.js";

@@ -3,7 +3,7 @@
  * Assumes: TSMeTTa forms retain verbatim source in order, excluding a runnable !.
  * Guarantees: edits preserve surrounding source and refuse reader disagreement.
  *   Inactive fragments are comments, so a plain MeTTa runner also skips them.
- * [source: repos/petta-v0.8.0/extensions/python/metta/_source_forms.py; commit=WORKTREE]
+ * [source: repos/petta-v0.8.0/extensions/python/metta/_source_forms.py; commit=25688ea0aeeb8437e26cc73f9e5475def94f82e6]
  */
 import { Expression, Sym, alphaEqual, exprOf, sym, type Atom, type MeTTa } from "tsmetta";
 import { text } from "../engine.js";

@@ -2,7 +2,7 @@
  * Purpose: provision the frozen Python oracle and example corpus.
  * Assumes: git can fetch referenceKernel.repository from package.json.
  * Guarantees: an existing checkout must match its release and be clean.
- *   [source: tools/pin-reference.mjs:provision; commit=WORKTREE]
+ *   [source: tools/pin-reference.mjs:provision; commit=25688ea0aeeb8437e26cc73f9e5475def94f82e6]
  * Owns resources: repos/ holds the reference checkout until explicitly removed.
  * Decides: TSMeTTa comes from npm; this checkout never supplies the app runtime.
  */
