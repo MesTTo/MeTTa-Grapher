@@ -11,7 +11,7 @@
 
 import { Expression, Grounded, Var, type Atom } from "tsmetta";
 import { text as atomText } from "./engine.js";
-import { pythonRepr } from "./python.js";
+import { quoted } from "./text.js";
 import type { GraphNode } from "./model.js";
 
 /** What a node is, for drawing. */
@@ -282,7 +282,7 @@ export function semanticGlyphColor(role: NodeRole): string {
 export function semanticTokenTextColor(role: NodeRole, surface: TokenSurface): string {
   if (surface === "graph") return ROLE_STYLES[role].text;
   if (surface === "blocks") return semanticGlyphColor(role);
-  throw new RangeError(`unknown token surface ${pythonRepr(surface)}`);
+  throw new RangeError(`unknown token surface ${quoted(surface)}`);
 }
 
 /** One role's whole drawing, as a record a renderer can read. */

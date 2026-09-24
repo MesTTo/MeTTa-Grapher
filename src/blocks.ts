@@ -61,7 +61,8 @@ import {
   type Region,
   type RegionBox,
 } from "./field.js";
-import { compareText, roundHalfEven } from "./python.js";
+import { compareText } from "./text.js";
+import { roundHalfEven } from "./rounding.js";
 import { shorten, textUnits } from "./layout.js";
 import { heads } from "./model.js";
 import { escapeAttr } from "./svg.js";

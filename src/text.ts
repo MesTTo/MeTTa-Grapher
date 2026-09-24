@@ -1,27 +1,23 @@
 /**
- * Purpose: answer the questions this port has to answer the way PYTHON answers
- *   them, rather than the way JavaScript would.
- * Assumes: nothing here reads state, and every function is total.
- * Guarantees: each one reproduces a named CPython behaviour and says which.
- *   Sorting is by code point, rounding is half to even, reading a number out of
- *   text is `float`'s grammar over any decimal digit, and naming a value in a
- *   refusal is `repr`.
- * Fails when: `roundHalfEven` is handed something that is not finite. The other
- *   three are total; text they cannot read answers null and the caller decides.
+ * Purpose: order text by code point, quote a value inside a refusal, and read a
+ *   number out of directive text.
+ * Assumes: nothing here reads state.
+ * Guarantees: `compareText` is a total order on strings that ignores locale;
+ *   `quoted` and `parseNumber` are total, and text `parseNumber` cannot read
+ *   answers null so the caller decides.
  * Decides: that these live together rather than beside whichever module first
- *   needed one. Ten modules ask for one, from the palette to the packer, and
- *   the alternative was `color.ts` importing the arrangement solver in order to
+ *   needed one, so `color.ts` does not import the arrangement solver in order to
  *   quote a name in an error message.
- * [tested: build/test/python.test.js; commit=fedd0fbf382036ce46290d6a8a6becaa3a51806c]
  */
 
-/** JavaScript string ordering made explicit rather than locale dependent. */
 /**
- * Two strings by CODE POINT, which is the order Python sorts them in.
+ * Two strings by CODE POINT.
  *
- * JavaScript's default sort compares UTF-16 code units, so an astral character
- * sorts before one in the basic plane and the two languages disagree about the
- * order of a list of names.
+ * The default `<` on strings compares UTF-16 code units, so a character above
+ * U+FFFF, stored as a surrogate pair starting at U+D800, sorts before U+E000 to
+ * U+FFFF, where code point order puts it after them. Code point order is also
+ * UTF-8 byte order, so a list sorted here reads the same to any tool that
+ * sorts the bytes.
  */
 export function compareText(left: string, right: string): number {
   if (left === right) return 0;
@@ -124,7 +120,7 @@ function pythonFloatText(value: number): string {
  * reports the value it was HANDED, an integral float is the one shape this
  * cannot reproduce, and it is stated rather than hidden.
  */
-export function pythonRepr(value: unknown, as: "auto" | "float" = "auto"): string {
+export function quoted(value: unknown, as: "auto" | "float" = "auto"): string {
   if (typeof value === "string") return pythonStringRepr(value);
   if (typeof value === "boolean") return value ? "True" : "False";
   if (value === null || value === undefined) return "None";
@@ -134,7 +130,7 @@ export function pythonRepr(value: unknown, as: "auto" | "float" = "auto"): strin
       : String(value);
   }
   if (Array.isArray(value)) {
-    return `[${value.map((each) => pythonRepr(each, as)).join(", ")}]`;
+    return `[${value.map((each) => quoted(each, as)).join(", ")}]`;
   }
   return String(value);
 }
@@ -186,31 +182,11 @@ function digitValue(code: number): number {
   return (code - start) % 10;
 }
 
-export function pythonFloat(source: string): number | null {
+export function parseNumber(source: string): number | null {
   const said = source.trim().replace(DECIMAL_DIGITS, (digit) => {
     const code = digit.codePointAt(0) as number;
     return code >= 0x30 && code <= 0x39 ? digit : String(digitValue(code));
   });
   if (!PYTHON_FLOAT.test(said)) return null;
   return Number(said.replaceAll("_", ""));
-}
-
-/**
- * Python's `round`, including ties to even.
- *
- * Shared with the block lane, whose corner radius is `round(radius)` on a
- * scaled float: `Math.round` breaks a tie upward and Python breaks it to even,
- * so 12.5 rounds to 13 one way and 12 the other.
- */
-export function roundHalfEven(value: number): number {
-  if (!Number.isFinite(value)) {
-    throw new RangeError(`a rounded value must be finite, got ${value}`);
-  }
-  const below = Math.floor(value);
-  const fraction = value - below;
-  // Python's `round` answers an int and there is no negative zero among them:
-  // `round(-0.0)` is `0`, where `Math.floor(-0)` is `-0`.
-  if (fraction < 0.5) return below === 0 ? 0 : below;
-  if (fraction > 0.5) return below + 1;
-  return below % 2 === 0 ? below : below + 1;
 }

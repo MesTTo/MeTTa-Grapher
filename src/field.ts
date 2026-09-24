@@ -21,7 +21,8 @@
  */
 
 import { DEFAULT_SETTLE_CURVE } from "./motion.js";
-import { compareText, pythonRepr, roundHalfEven } from "./python.js";
+import { compareText, quoted } from "./text.js";
+import { roundHalfEven } from "./rounding.js";
 import { removeOverlaps, type Rect } from "./vpsc.js";
 
 export type Point = [number, number];
@@ -1758,7 +1759,7 @@ export function arrange(
     for (const form of step.forms) {
       if (!known.has(form.region)) {
         throw new RangeError(
-          `form ${pythonRepr(form.cell)} names region ${pythonRepr(form.region)}, ` +
+          `form ${quoted(form.cell)} names region ${quoted(form.region)}, ` +
             `which is not declared`,
         );
       }

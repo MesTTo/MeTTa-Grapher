@@ -25,7 +25,7 @@ import {
 import { DEFAULT_PROGRESS_CURVE } from "./motion.js";
 import { REGION_PAD, REGION_LABEL } from "./field.js";
 import { sampleShape, type Point } from "./shapes.js";
-import { compareText } from "./python.js";
+import { compareText } from "./text.js";
 import { codePoints } from "./layout.js";
 import { escapeText } from "./svg.js";
 import type { Tray, TrayItem } from "./tray.js";

@@ -31,7 +31,7 @@ import { ANALYSIS_SPACE, generated } from "./analysis.js";
 import { canonicalAtom } from "./canonical.js";
 import { storedAtoms, text } from "./engine.js";
 import { framesInProgram, laneCount } from "./payload.js";
-import { compareText, pythonRepr } from "./python.js";
+import { compareText, quoted } from "./text.js";
 import { isInfrastructure, rehome } from "./reduce-isolation.js";
 import {
   frame,
@@ -706,7 +706,7 @@ export function programReduction(
   }
   if (frames.length === 0) {
     throw new RangeError(
-      unreduced ?? `no call in this program reduces: ${pythonRepr(source)}`,
+      unreduced ?? `no call in this program reduces: ${quoted(source)}`,
     );
   }
   return {

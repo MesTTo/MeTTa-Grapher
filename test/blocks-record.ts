@@ -39,7 +39,7 @@ import {
 import {
   Region,
 } from "../src/field.js";
-import { compareText } from "../src/python.js";
+import { compareText } from "../src/text.js";
 
 export interface RegionRecord {
   readonly key: string;

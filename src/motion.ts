@@ -12,7 +12,7 @@
  */
 
 import { Expression, Sym, type Atom, type MeTTa } from "tsmetta";
-import { pythonRepr } from "./python.js";
+import { quoted } from "./text.js";
 import { storedAtoms, text } from "./engine.js";
 
 /** The law that times a step: how far through it the drawing is. */
@@ -51,13 +51,13 @@ function validated(
   const normalized = samples.map((value, index) => {
     if (!Number.isFinite(value)) {
       throw new TypeError(
-        `${name} sample ${index} must be a finite number, got ${pythonRepr(value)}`,
+        `${name} sample ${index} must be a finite number, got ${quoted(value)}`,
       );
     }
     if (value < low - ENDPOINT_TOLERANCE || value > high + ENDPOINT_TOLERANCE) {
       throw new RangeError(
         `${name} sample ${index} must be from ${low} to ${high}, ` +
-          `got ${pythonRepr(value, "float")}`,
+          `got ${quoted(value, "float")}`,
       );
     }
     return Math.min(high, Math.max(low, value));
@@ -65,10 +65,10 @@ function validated(
   const first = normalized[0] as number;
   const last = normalized[normalized.length - 1] as number;
   if (Math.abs(first) > ENDPOINT_TOLERANCE) {
-    throw new RangeError(`the first ${name} sample must be 0, got ${pythonRepr(first, "float")}`);
+    throw new RangeError(`the first ${name} sample must be 0, got ${quoted(first, "float")}`);
   }
   if (Math.abs(last - 1) > ENDPOINT_TOLERANCE) {
-    throw new RangeError(`the last ${name} sample must be 1, got ${pythonRepr(last, "float")}`);
+    throw new RangeError(`the last ${name} sample must be 1, got ${quoted(last, "float")}`);
   }
   normalized[0] = 0;
   normalized[normalized.length - 1] = 1;
@@ -93,7 +93,7 @@ abstract class SampledCurve {
   /** The law's value at one bounded clock reading. */
   at(amount: number): number {
     if (!Number.isFinite(amount)) {
-      throw new TypeError(`amount must be a finite number, got ${pythonRepr(amount)}`);
+      throw new TypeError(`amount must be a finite number, got ${quoted(amount)}`);
     }
     const bounded = Math.min(1, Math.max(0, amount));
     const position = bounded * (this.samples.length - 1);
@@ -120,8 +120,8 @@ export class ProgressCurve extends SampledCurve {
       if (current + ENDPOINT_TOLERANCE < previous) {
         throw new RangeError(
           `progress samples must not move backwards; sample ${index - 1} is ` +
-            `${pythonRepr(previous, "float")} and sample ${index} is ` +
-            `${pythonRepr(current, "float")}`,
+            `${quoted(previous, "float")} and sample ${index} is ` +
+            `${quoted(current, "float")}`,
         );
       }
     }

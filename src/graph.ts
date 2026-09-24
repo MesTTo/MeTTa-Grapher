@@ -28,7 +28,7 @@ import {
 } from "./color.js";
 import { text as atomText } from "./engine.js";
 import type { Frame, FrameEdge, FrameNode, Viewport } from "./frames.js";
-import { pythonFloat, pythonRepr } from "./python.js";
+import { parseNumber, quoted } from "./text.js";
 import { NODE_H, displayText, layout, nodeWidth } from "./layout.js";
 import { Graph, atomToGraph, type GraphNode, type NodeKind } from "./model.js";
 import { composeAtom } from "./serialize.js";
@@ -124,7 +124,7 @@ const SIX_PLACES = new Intl.NumberFormat("en-US", {
  */
 export function number(value: number): string {
   if (!Number.isFinite(value)) {
-    throw new RangeError(`SVG coordinate must be finite, got ${pythonRepr(value, "float")}`);
+    throw new RangeError(`SVG coordinate must be finite, got ${quoted(value, "float")}`);
   }
   if (Math.abs(value - Math.round(value)) < 1e-9) return String(Math.round(value));
   return SIX_PLACES.format(value).replace(/0+$/, "").replace(/\.$/, "");
@@ -143,7 +143,7 @@ function colorValue(atom: Atom, where: string): string {
   if (HEX_COLOR.test(source)) return source;
   throw new RangeError(
     `${where} color must be a named grapher color or a valid CSS hex color, ` +
-      `got ${pythonRepr(source)}`,
+      `got ${quoted(source)}`,
   );
 }
 
@@ -163,9 +163,9 @@ function finiteValue(atom: Atom, where: string): number {
   };
   if (atom instanceof Grounded && typeof atom.value === "boolean") refuse();
   let value: number | null;
-  if (!(atom instanceof Grounded)) value = pythonFloat(atomText(atom));
+  if (!(atom instanceof Grounded)) value = parseNumber(atomText(atom));
   else if (typeof atom.value === "number") value = atom.value;
-  else if (typeof atom.value === "string") value = pythonFloat(atom.value);
+  else if (typeof atom.value === "string") value = parseNumber(atom.value);
   else value = null;
   if (value === null || !Number.isFinite(value)) refuse();
   return value as number;
@@ -253,7 +253,7 @@ function readDirectives(graph: Graph, values: readonly Atom[] | null): Directive
     }
     if (!DIRECTIVE_NAMES.has(name)) {
       throw new RangeError(
-        `${where} uses unsupported visualization directive ${pythonRepr(name)}`,
+        `${where} uses unsupported visualization directive ${quoted(name)}`,
       );
     }
     const arity = ARITY_TWO.has(name) ? 2 : 3;

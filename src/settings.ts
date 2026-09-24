@@ -27,7 +27,7 @@ import {
   PACK_EFFORT,
   CAMERA_RELEASE,
 } from "./field.js";
-import { compareText, pythonRepr } from "./python.js";
+import { compareText, quoted } from "./text.js";
 import {
   DEFAULT_HOLD_MS,
   DEFAULT_MAX_FRAMES,
@@ -154,7 +154,7 @@ function milliseconds(name: string, value: number, positive = false): void {
   if (!Number.isFinite(value) || value < lower || value > MAX_MILLISECONDS) {
     throw new RangeError(
       `${name} must be a finite number from ${lower} to ${MAX_MILLISECONDS}, ` +
-        `got ${pythonRepr(value)}`,
+        `got ${quoted(value)}`,
     );
   }
 }
@@ -184,7 +184,7 @@ export function grapherSettings(fields: Partial<GrapherSettings> = {}): GrapherS
   wholeNumber("width", settings.width, MAX_DIMENSION);
   if (!Number.isFinite(settings.scale) || settings.scale <= 0) {
     throw new RangeError(
-      `scale must be a finite number greater than 0, got ${pythonRepr(settings.scale)}`,
+      `scale must be a finite number greater than 0, got ${quoted(settings.scale)}`,
     );
   }
   wholeNumber("scaled width", Math.round(settings.width * settings.scale), MAX_DIMENSION);

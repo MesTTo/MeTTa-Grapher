@@ -94,7 +94,7 @@ import {
   released,
   type RegionBox,
 } from "./field.js";
-import { roundHalfEven } from "./python.js";
+import { roundHalfEven } from "./rounding.js";
 import {
   interpolateRegions,
   interpolateTray,
@@ -103,7 +103,7 @@ import {
   type Region,
 } from "./frames.js";
 import { codePoints } from "./layout.js";
-import { pythonRepr } from "./python.js";
+import { quoted } from "./text.js";
 import type { ProgressCurve, SettleCurve } from "./motion.js";
 import type { ReductionFrame } from "./reduce-model.js";
 import { bindingGroups, firings, programRegions } from "./regions.js";
@@ -387,7 +387,7 @@ export function pacing(fields: PacingFields): Pacing {
 export function positiveInteger(name: string, value: unknown, maximum: number): number {
   if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > maximum) {
     throw new RangeError(
-      `${name} must be an integer from 1 to ${maximum}, got ${pythonRepr(value)}`,
+      `${name} must be an integer from 1 to ${maximum}, got ${quoted(value)}`,
     );
   }
   return value;
@@ -407,7 +407,7 @@ export function milliseconds(
     value > 60_000
   ) {
     throw new RangeError(
-      `${name} must be a finite number from ${lower} to 60000, got ${pythonRepr(value)}`,
+      `${name} must be a finite number from ${lower} to 60000, got ${quoted(value)}`,
     );
   }
   return value;
@@ -417,7 +417,7 @@ export function milliseconds(
 export function renderScale(value: unknown): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
     throw new RangeError(
-      `scale must be a finite number greater than 0, got ${pythonRepr(value)}`,
+      `scale must be a finite number greater than 0, got ${quoted(value)}`,
     );
   }
   return value;
@@ -1022,7 +1022,7 @@ function renderFrame(
 export function blockDrawing(plan: BlockPlan, index: number, background?: string, onPrimitives?: (primitives: readonly Primitive[]) => void): string {
   if (!Number.isInteger(index) || index < 0 || index >= plan.count) {
     throw new RangeError(
-      `drawing ${pythonRepr(index)} of a run that has ${plan.count}, ` +
+      `drawing ${quoted(index)} of a run that has ${plan.count}, ` +
         `numbered 0 to ${plan.count - 1}`,
     );
   }

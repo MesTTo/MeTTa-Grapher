@@ -28,7 +28,8 @@ import {
   STAGE_HEIGHT,
   STAGE_WIDTH,
 } from "./field.js";
-import { compareText, roundHalfEven } from "./python.js";
+import { compareText } from "./text.js";
+import { roundHalfEven } from "./rounding.js";
 import type { Frame } from "./frames.js";
 import { bindingGroups } from "./regions.js";
 import type { Collected, ReductionFrame } from "./reduce-model.js";

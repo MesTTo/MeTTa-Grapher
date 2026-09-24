@@ -20,7 +20,7 @@
 import {
   Region,
 } from "./field.js";
-import { compareText } from "./python.js";
+import { compareText } from "./text.js";
 import { atomKey } from "./canonical.js";
 import type { ReductionFrame } from "./reduce-model.js";
 import { substitutionRecords, type BindingRecord } from "./substitution.js";
