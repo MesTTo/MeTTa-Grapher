@@ -1,6 +1,6 @@
 /** Purpose: carry plain workspace records and interned atoms across a worker boundary.
  * Guarantees: atoms use TSMeTTa's flat codec, preserving numeric kinds and deep terms.
- * [source: tsmetta@0.0.1-alpha.1 dist/wire.js encodeEngine/decodeEngine; commit=WORKTREE]
+ * [source: tsmetta@0.0.1-alpha.1 dist/wire.js encodeEngine/decodeEngine; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
  * Fails when: an atom holds a nonportable host object; the upstream codec names it.
  */
 import { Atom } from "tsmetta";

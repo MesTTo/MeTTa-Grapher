@@ -4,7 +4,7 @@
  * Assumes: `fixtures/graph-frames-expected.json` was written by
  *   `tools/reference/graph-frames.py` replaying `anim.reduction_graph_frames`, so
  *   the cases are the frames the real pipeline produces rather than a
- *   re-derivation of them. [tested: npm test; commit=WORKTREE]
+ *   re-derivation of them. [tested: npm test; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
  * Guarantees: at effort ZERO, where neither packer searches, every node, colour,
  *   box, camera, belt item and routed value is compared to the last digit; at
  *   the effort the pipeline asks for, where the two packers search differently,

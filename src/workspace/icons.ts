@@ -11,7 +11,7 @@
  *   carries a colour of its own that ignores the button it is in.
  * [source: lucide-icons/lucide, icons/<name>.svg at commit
  *   94e4cb9d9db5907053ebf3636a97c45529cf776b, ISC licence; the stroke settings
- *   below are that project's own; commit=WORKTREE]
+ *   below are that project's own; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
  * [source: https://github.com/primer/octicons/blob/90af1f14984832de34e94b2d530043fbcf85eb7f/icons/mark-github-24.svg;
  *   MIT terms in THIRD-PARTY-NOTICES.md; commit=729ce066859b70e6d15ccd0342b33d2e3059dd1c]
  */

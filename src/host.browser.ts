@@ -5,7 +5,7 @@
  *   bundler resolves `./host.default.js` to through `package.json`'s `browser`
  *   field.
  *   The runtime URL resolves from the page or worker that owns the engine.
- *   [tested: tools/workspace-page.mjs --check --site; commit=WORKTREE]
+ *   [tested: tools/workspace-page.mjs --check --site; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
  * Fails when: nothing. It says what it cannot do rather than failing at it.
  * Decides: that `analysis.pl` is UNAVAILABLE in a browser, and says so by
  *   answering a null directory, rather than pretending to install it.

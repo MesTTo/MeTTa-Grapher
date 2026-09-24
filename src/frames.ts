@@ -8,7 +8,7 @@
  *   it stopped being; a node the rewrite produced grows out of that same point.
  *   Nothing crosses the picture to a node it has no relation to.
  *   Owned outlines remain inside their nested regions during motion.
- *   [tested: test/rewrite-containment.test.ts; commit=WORKTREE]
+ *   [tested: test/rewrite-containment.test.ts; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
  * Decides: `DEPARTURE`, how much of a step a node that is leaving gets.
  * [source: MeTTaScript packages/grapher/src/render.ts]
  */

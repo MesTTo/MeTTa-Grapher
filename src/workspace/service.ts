@@ -1,7 +1,7 @@
 /** Purpose: expose source operations to the browser worker using the same synchronous engine seams as Node.
  * Assumes: the caller owns one engine and serializes operations.
  * Guarantees: no layout or source edit bypasses the runtime reader and reducer.
- * [tested: test/workspace-worker.test.ts; commit=WORKTREE]
+ * [tested: test/workspace-worker.test.ts; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
  */
 import type { MeTTa } from "tsmetta";
 import { engineHeads, readerTokens } from "../analysis.js";

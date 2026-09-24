@@ -1,6 +1,6 @@
 """Purpose: verify generated README animations against their manifest and sources.
 Owns resources: each Pillow image is closed after every frame is decoded.
-[tested: python tools/check-readme-gifs.py; commit=WORKTREE]
+[tested: python tools/check-readme-gifs.py; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
 """
 import hashlib
 import json

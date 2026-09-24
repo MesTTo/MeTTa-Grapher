@@ -1,6 +1,6 @@
 /** Purpose: check atom transport and runtime results at the worker boundary.
  * Owns resources: the live engine is disposed after the semantic differential.
- * [tested: node --test build/test/workspace-worker.test.js; commit=WORKTREE]
+ * [tested: node --test build/test/workspace-worker.test.js; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";

@@ -1,6 +1,6 @@
 """Purpose: decode captured semantic frames for independent renderer replays.
 Assumes: records contain the public ReductionFrame fields; older captures lack redexes.
-[tested: tools/refresh-rendering-reference.py; commit=WORKTREE]
+[tested: tools/refresh-rendering-reference.py; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
 """
 from metta import parse
 from mettagrapher.reduction import Collected, Match, ReductionFrame

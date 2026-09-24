@@ -2,7 +2,7 @@
  * Purpose: exercise TSMeTTa examples through the application's reduction seam.
  * Owns resources: engines are disposed after each test, including failures.
  * [source: https://github.com/MesTTo/TSMeTTa/tree/ac05c48b0b3cadc27fb78994d32339eeb22b0d1a/examples]
- * [tested: node --test build/test/tsmetta.test.js; commit=WORKTREE]
+ * [tested: node --test build/test/tsmetta.test.js; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";

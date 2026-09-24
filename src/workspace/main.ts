@@ -1,6 +1,6 @@
 /** Purpose: mount workspaces backed by one evaluation worker.
  * Owns resources: leaving the page terminates the worker; back-forward caching retains it.
- * [tested: tools/workspace-page.mjs --check --site; commit=WORKTREE]
+ * [tested: tools/workspace-page.mjs --check --site; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
  */
 
 import { workerBench } from "./worker-client.js";

@@ -1,5 +1,5 @@
 // Purpose: embed engine analysis and the canonical executable example folder.
-// [tested: test/catalog.test.ts; commit=WORKTREE]
+// [tested: test/catalog.test.ts; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
 //
 // `analysis.pl` and `analysis.metta` are asked of the ENGINE, and the engine's
 // filesystem under swipl-wasm is virtual: in Node they are mounted from disk,

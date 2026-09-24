@@ -1,7 +1,7 @@
 // Purpose: exercise pointer gestures while evaluation and placement are in flight.
 // Assumes: workspace-page.mjs owns the browser and has disabled its automatic clock.
 // Worker completion uses timer polling because this suite freezes animation frames.
-// [tested: node tools/workspace-page.mjs --check; commit=WORKTREE]
+// [tested: node tools/workspace-page.mjs --check; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
 import assert from "node:assert/strict";
 
 export async function checkWorkspaceTransitions(page) {

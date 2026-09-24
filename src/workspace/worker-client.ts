@@ -1,8 +1,8 @@
 /** Purpose: correlate asynchronous engine messages without blocking browser input.
  * Owns resources: one Worker and pending promises; dispose rejects waiters and terminates it.
  * Fails when: the worker crashes or cannot decode a message; every waiting caller receives the error.
- * [source: https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Structured_clone_algorithm; commit=WORKTREE]
- * [tested: test/workspace-worker.test.ts, tools/workspace-page.mjs --check --site; commit=WORKTREE]
+ * [source: https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Structured_clone_algorithm; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
+ * [tested: test/workspace-worker.test.ts, tools/workspace-page.mjs --check --site; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
  */
 import { pack, unpack, type Packet } from "./codec.js";
 import type { Bench, Operations, Result } from "./service.js";

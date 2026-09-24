@@ -8,7 +8,7 @@
  *   into nothing it was given, so the same run may be drawn twice. Every pass
  *   below it takes frames from that build and writes into them.
  *   Matched rule bodies retain identity at the recorded redex; containers fit
- *   the final node positions. [tested: test/rewrite-containment.test.ts; commit=WORKTREE]
+ *   the final node positions. [tested: test/rewrite-containment.test.ts; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
  * Fails when: an edge names a node its own frame does not draw, which is
  *   refused rather than left dangling. A key holding a `>` is read correctly,
  *   where the Python read it as a composed pair and lost the edge; see `treeOf`.

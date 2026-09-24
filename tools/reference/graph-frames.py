@@ -1,7 +1,7 @@
 """Purpose: replay frozen semantic traces through Python's graph frame builder.
 Guarantees: captures and packing policies stay fixed; only expected output is regenerated.
 [source: ai-tmp/port/graphframes_py.py repair_field and structure; commit=6d247bbc0974c2164cb4686734c2b57e0809898b]
-[tested: test/graph-frames.test.ts; commit=WORKTREE]
+[tested: test/graph-frames.test.ts; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
 """
 import inspect
 import json

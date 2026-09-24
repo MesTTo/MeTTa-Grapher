@@ -20,7 +20,7 @@ Decides: a call still waiting brightens as its turn approaches, and a parallel
 call splits the belt the way its fan splits, in observed completion order,
 because PeTTa's public trace carries no branch identity.
 [tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=804bb865a9f8b0d611ccb2f636606966a019d2e9]
-[tested: tests/test_graph_parity.py, test/rewrite-containment.test.ts; commit=WORKTREE]
+[tested: tests/test_graph_parity.py, test/rewrite-containment.test.ts; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
 Open Obligations:
   To Do: None
   Hacks: None

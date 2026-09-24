@@ -1,7 +1,7 @@
 /** Purpose: own the browser's single TSMeTTa runtime away from the UI thread.
  * Owns resources: engine and queued messages live until the owning page terminates this worker.
  * Guarantees: failed requests report their id and error; one failure cannot poison later requests.
- * [tested: tools/workspace-page.mjs --check --site; commit=WORKTREE]
+ * [tested: tools/workspace-page.mjs --check --site; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
  */
 import { open } from "../engine.js";
 import { pack, unpack, type Packet } from "./codec.js";

@@ -1,6 +1,6 @@
 /** Purpose: expose the canonical example files to the chooser and exporters.
  * Guarantees: source and demonstration metadata come from examples/index.json and .metta files.
- * [tested: test/catalog.test.ts; commit=WORKTREE]
+ * [tested: test/catalog.test.ts; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
  */
 import { EXAMPLES } from "../sources.js";
 export interface Lesson {

@@ -12,7 +12,7 @@
  *   `drawingSize` selects the dimensions owned by the chosen renderer, including
  *   the block lane's answer area.
  *   layoutOf and restoreRun retain identical drawings across the worker boundary.
- *   [tested: test/catalog.test.ts, test/workspace-worker.test.ts; commit=WORKTREE]
+ *   [tested: test/catalog.test.ts, test/workspace-worker.test.ts; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
  * Fails when: there is no settled state to open on, which is a program that
  *   reduced to nothing and has no animation to play.
  * Decides: the frames are built ONCE for a run and the passes under them are

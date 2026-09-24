@@ -7,7 +7,7 @@
  * Guarantees: `stepDrawing` and `drawingStep` are inverses on settled indices,
  *   so stepping by step and stepping by frame address the same pictures.
  *   RunData carries layout alone; SourceProgram carries source and semantic history.
- *   [tested: test/workspace-worker.test.ts; commit=WORKTREE]
+ *   [tested: test/workspace-worker.test.ts; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
  * Fails when: never. Every function here is total over the state it is given.
  * Decides: a program's `at` is the CENTRE of its drawing rather than a corner,
  *   because moving a program is meant to say where it happens, and a drawing

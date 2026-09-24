@@ -1,6 +1,6 @@
 // Purpose: package the browser workspace as a GitHub Pages site.
 // Guarantees: only browser artifacts and licence notices enter dist/site.
-// [tested: node tools/workspace-page.mjs --check --site; commit=WORKTREE]
+// [tested: node tools/workspace-page.mjs --check --site; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";

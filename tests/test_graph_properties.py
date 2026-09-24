@@ -1,6 +1,6 @@
 """Purpose: exercise graph SVGs and semantic reduction pages over generated
 PeTTa expressions, then verify recursive substitutions and answers.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
 Open Obligations:
   To Do: None
   Hacks: None

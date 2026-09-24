@@ -1,7 +1,7 @@
 """Purpose: regenerate changed rendering expectations from the independent Python renderer.
 Assumes: METTA_PATH and PYTHONPATH select the pinned Python reference kernel.
 Owns resources: oracle stdout is closed after each replay; input captures are never regenerated.
-[tested: tools/refresh-rendering-reference.py followed by npm test; commit=WORKTREE]
+[tested: tools/refresh-rendering-reference.py followed by npm test; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
 """
 from contextlib import redirect_stdout
 import json

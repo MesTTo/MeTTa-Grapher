@@ -7,7 +7,7 @@ tests/test_graph_parity.py checks by running the player's own function.
 [source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/render.ts; commit=38f03d832023bf39bf17ede216179c7a0e568247]
 [tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=a3976d4d20143472fb9aafd3cb9b2019fe58f47e]
 Owned outlines fit their regions and promoted subtrees wait for departing parents.
-[tested: tests/test_graph_parity.py, tests/test_rewrite_containment.py; commit=WORKTREE]
+[tested: tests/test_graph_parity.py, tests/test_rewrite_containment.py; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
 """
 
 from __future__ import annotations

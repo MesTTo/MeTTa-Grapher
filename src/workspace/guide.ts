@@ -1,8 +1,8 @@
 /** Purpose: walk through the live workspace without changing its programs.
  * Owns resources: one dialog, highlight and event subscription group, released on close.
  * Guarantees: Escape dismisses and restores focus; the workspace stays interactive.
- * [source: https://html.spec.whatwg.org/multipage/interactive-elements.html#dom-dialog-show; commit=WORKTREE]
- * [tested: tools/workspace-interactions.mjs; commit=WORKTREE]
+ * [source: https://html.spec.whatwg.org/multipage/interactive-elements.html#dom-dialog-show; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
+ * [tested: tools/workspace-interactions.mjs; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
  */
 import { element } from "./dom.js";
 

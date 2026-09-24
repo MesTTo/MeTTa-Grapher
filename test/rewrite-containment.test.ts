@@ -1,6 +1,6 @@
 /** Purpose: check rewrite identity, causal ancestry and visible region containment.
  * Owns resources: the TSMeTTa engine is disposed after each live-program check.
- * [tested: node --test build/test/rewrite-containment.test.js; commit=WORKTREE]
+ * [tested: node --test build/test/rewrite-containment.test.js; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";

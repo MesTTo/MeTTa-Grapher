@@ -10,7 +10,7 @@
 //   `_runtime/` beside where this writes.
 // Guarantees: the page has no reference to anything outside its own directory.
 //   With `--check`, one worker boots the engine and each example draws when selected.
-//   [tested: node tools/workspace-page.mjs --check; commit=WORKTREE]
+//   [tested: node tools/workspace-page.mjs --check; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
 // Fails when: the bundle is not there, which says so rather than writing a page
 //   that would fail with a blank screen; or `--check` finds a browser that
 //   fails to draw a selected program.

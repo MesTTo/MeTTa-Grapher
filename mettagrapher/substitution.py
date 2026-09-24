@@ -13,7 +13,7 @@ because an arrow from an invented point claims a propagation the run never
 performed. Dependent copies wait for their incoming value in Python and the
 embedded browser script; cyclic propagation routes are refused.
 [tested: python -m pytest -q tests/test_graph_parity.py binding_stagger and tests/; commit=729ce066859b70e6d15ccd0342b33d2e3059dd1c]
-[tested: test/graph-frames.test.ts exact route geometry; commit=WORKTREE]
+[tested: test/graph-frames.test.ts exact route geometry; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
 """
 
 from __future__ import annotations

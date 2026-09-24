@@ -1,6 +1,6 @@
 """Purpose: compare causal rewrite motion in Python and the shipped browser player.
 Owns resources: each Node subprocess is joined before its result is inspected.
-[tested: pytest tests/test_rewrite_containment.py; commit=WORKTREE]
+[tested: pytest tests/test_rewrite_containment.py; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
 """
 import json
 import subprocess

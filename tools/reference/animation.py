@@ -1,5 +1,5 @@
 """Purpose: regenerate the frozen Python rendering reference.
-[tested: tools/refresh-rendering-reference.py; commit=WORKTREE]
+[tested: tools/refresh-rendering-reference.py; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
 The block lane's animation, from the Python, as JSON.
 
 Every case comes from `test/fixtures/animation-cases.json`, so the TypeScript
