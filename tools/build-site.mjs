@@ -1,6 +1,6 @@
 // Purpose: package the browser workspace as a GitHub Pages site.
 // Guarantees: only browser artifacts and licence notices enter dist/site.
-// [tested: node tools/workspace-page.mjs --check --site; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
+// [tested: node tools/workspace-page.mjs --check --site; commit=WORKTREE]
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,6 +14,7 @@ await mkdir(target, { recursive: true });
 await writeFile(join(target, "index.html"), html);
 await writeFile(join(target, ".nojekyll"), "");
 await cp(join(source, "workspace.js"), join(target, "workspace.js"));
+await cp(join(source, "workspace-worker.js"), join(target, "workspace-worker.js"));
 await cp(join(source, "_runtime"), join(target, "_runtime"), { recursive: true });
 for (const name of ["LICENSE", "THIRD-PARTY-NOTICES.md"]) await cp(join(root, name), join(target, name));
 console.log(`GitHub Pages site: ${target}`);

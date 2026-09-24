@@ -1,4 +1,5 @@
 """Purpose: regenerate the frozen Python rendering reference.
+[tested: tools/refresh-rendering-reference.py; commit=WORKTREE]
 The block lane's animation, from the Python, as JSON.
 
 Every case comes from `test/fixtures/animation-cases.json`, so the TypeScript
@@ -29,13 +30,13 @@ import json
 import sys
 from dataclasses import replace
 
-from metta import MeTTa, parse
+from metta import MeTTa
 
 from mettagrapher import analysis, color, raster
 from mettagrapher.activation import ActivationGlow
 from mettagrapher.motion import ProgressCurve, SettleCurve
-from mettagrapher.reduction import Collected, Match, ReductionFrame
 from mettagrapher.substitution import SubstitutionMotion
+from tools.reference_semantic import frame_of
 
 CASES_PATH = "test/fixtures/animation-cases.json"
 EXPECTED_PATH = "test/fixtures/animation-expected.json"
@@ -198,42 +199,6 @@ def capture() -> dict:
 
 
 # ----------------------------------------------------------------- replaying
-
-
-def binding_of(record):
-    name, value, path = record
-    return (name, parse(value), tuple(path))
-
-
-def frame_of(record) -> ReductionFrame:
-    return ReductionFrame(
-        frontier=tuple(parse(source) for source in record["frontier"]),
-        kind=record["kind"],
-        label=record["label"],
-        focus=None if record["focus"] is None else tuple(record["focus"]),
-        slots=None if record["slots"] is None else tuple(record["slots"]),
-        collected=tuple(
-            Collected(item["key"], parse(item["atom"]), item["lane"], item["lanes"])
-            for item in record["collected"]
-        ),
-        turns=tuple((slot, turn) for slot, turn in record["turns"]),
-        spaces=tuple((slot, name) for slot, name in record["spaces"]),
-        matches=tuple(
-            Match(
-                path=match["path"],
-                call=match["call"],
-                atom=parse(match["atom"]),
-                bindings=tuple(binding_of(one) for one in match["bindings"]),
-                carried=tuple(binding_of(one) for one in match["carried"]),
-                holes=tuple(binding_of(one) for one in match["holes"]),
-            )
-            for match in record["matches"]
-        ),
-        moves=tuple(
-            (head, tuple(source), tuple(target))
-            for head, source, target in record["moves"]
-        ),
-    )
 
 
 def camel_to_snake(name: str) -> str:

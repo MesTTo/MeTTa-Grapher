@@ -12,21 +12,26 @@
  *   released positions; selected sidebar titles expand to show every line.
  *   Only graph roots and space labels initiate movement. Captured gestures pause
  *   their exact drawing and cannot overwrite a newer source revision.
- *   [tested: tools/workspace-interactions.mjs, tools/workspace-transitions.mjs, tools/workspace-presentation.mjs; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
+ *   [tested: tools/workspace-interactions.mjs, tools/workspace-transitions.mjs, tools/workspace-presentation.mjs; commit=WORKTREE]
  * Fails when: a reduction cannot produce a run, its sidebar entry is marked
  *   and an error notice explains why. Refusals in a drawn run remain inline.
+ * Owns resources: per-workspace listeners live with the tab; setActive suspends
+ *   its animation loop and resize observer while its panel is detached.
  * Decides: one animation loop for the whole workspace rather than a timer per
  *   program. A timer each drifts against the others and keeps waking a tab that
  *   has nothing moving in it.
  */
 
-import type { Atom, MeTTa } from "tsmetta";
-import type { ReductionFrame } from "../reduce-model.js";
+import type { Atom } from "tsmetta";
+import { learnHeads, learnTokens } from "../color.js";
+import type { Bench, Result } from "./service.js";
+export type { Bench } from "./service.js";
 import { DEFAULT_GRAPHER_SETTINGS, type GrapherSettings } from "../settings.js";
 import { draw, element, only, svg } from "./dom.js";
 import { gridOf } from "./grid.js";
 import { icon, type IconName } from "./icons.js";
 import { openExamples } from "./gallery.js";
+import { openGuide } from "./guide.js";
 import type { Lesson } from "./catalog.js";
 import {
   drawingStep,
@@ -47,24 +52,22 @@ import { CANVAS_BG, ROLE_STYLES, atomRole, type NodeRole } from "../color.js";
 import type { Region } from "../frames.js";
 import { SHAPE_POINTS, graphFrameSvg, prepareFrame, interpolate } from "../frames.js";
 import { functionNames } from "../graph-frames.js";
-import { parseProgramTops } from "../serialize.js";
 import { text } from "../engine.js";
 import { CHAR_W, MIN_W, NODE_H, PAD_X, textUnits } from "../layout.js";
 import { pointsAttr, sampleShape } from "../shapes.js";
 import { traceFrame, type TraceNode } from "../graph.js";
 import { cellOf } from "../stage.js";
-import { asideComment, asides, changeAside, putGraph, takeGraph, type Aside, type Inserted } from "./transfer.js";
+import { asideComment, asides, changeAside, type Aside, type Inserted } from "./transfer.js";
 import { fileName, gifOf, pictureOf, save, videoOf } from "./export.js";
 import {
   type Drawn,
   drawnAt,
-  edited,
   nodeAt,
   onScreen,
   pressedAmong,
 } from "./edit.js";
 import { nudged, type Nudge } from "./nudge.js";
-import { DEFAULT_WIDTH, blockAt, blocksOf, drawingOf, drawingSize, frameAt, positionedRun, runOf } from "./run.js";
+import { DEFAULT_WIDTH, blockAt, blocksOf, drawingOf, drawingSize, frameAt, positionedRun, restoreRun } from "./run.js";
 import { blockSceneAt } from "../animation.js";
 import { structuralPath, type Primitive } from "../blocks.js";
 import type { SpaceOffset } from "../space-placement.js";
@@ -125,24 +128,6 @@ function gridding(): {
   };
 }
 
-/** What the workspace asks the engine for. */
-export interface Bench {
-  /**
-   * The engine, booted once and shared. Editing a node needs it too: an edit
-   * is expressed as source and has to be read back as an atom before it can
-   * replace one.
-   */
-  engine(): Promise<MeTTa>;
-  /**
-   * The states a program's reduction settles through, on that engine.
-   *
-   * Synchronous on purpose: the only wait in reducing a program is the boot,
-   * and keeping it out here is what lets the reduction's own cost be charged
-   * as its own rather than as everything that ran while it waited.
-   */
-  reduce(engine: MeTTa, source: string, report?: (refusals: readonly string[]) => void): readonly ReductionFrame[];
-}
-
 /** How far a workspace may be zoomed, either way. */
 const MIN_SCALE = 0.08;
 const MAX_SCALE = 4;
@@ -156,6 +141,7 @@ const NOTICE_MS = 5200;
 const SPEEDS = [0.1, 4] as const;
 
 interface Card {
+  fragments: Result<"reduce">["fragments"];
   readonly program: Program;
   /** The element the drawing is written into. */
   readonly node: HTMLElement;
@@ -180,6 +166,8 @@ interface Card {
 }
 
 export interface App {
+  /** Suspend background work and gestures when another workspace is selected. */
+  setActive(active: boolean): void;
   /** Put a program on the canvas. Answers its id. */
   add(name: string, source: string): string;
   /** The workspace, for a test or an export to read. */
@@ -225,6 +213,9 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   const law = settings ?? DEFAULT_GRAPHER_SETTINGS;
   const workspace: Workspace = { programs: [], pan: { x: 0, y: 0 }, scale: 1, selected: null };
   const cards = new Map<string, Card>();
+  let active = true;
+  let activation = 0;
+  const cancelInputs = new Set<() => void>();
   const spent = costs();
   /**
    * The engine, with its boot charged once.
@@ -234,9 +225,11 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
    * be charged in full. Forgotten on failure for the same reason the bench
    * forgets: a remembered rejection would answer every later program.
    */
-  let booting: Promise<MeTTa> | null = null;
-  function engineReady(): Promise<MeTTa> {
-    booting ??= awaited(spent.booted, () => bench.engine()).catch((failure: unknown) => {
+  let booting: Promise<void> | null = null;
+  function engineReady(): Promise<void> {
+    booting ??= awaited(spent.booted, () => bench.call("ready")).then(({ heads, tokens }) => {
+      learnHeads(heads); learnTokens(tokens);
+    }).catch((failure: unknown) => {
       booting = null;
       throw failure;
     });
@@ -272,8 +265,10 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   reorderable(list);
   canvas.append(grid, world, empty, notices, ...canvasTools());
   shell.append(side, canvas);
+  const help = pressable("circle-question-mark", "Workspace walkthrough", () => openGuide(root, help), "ws-help", 23);
   root.append(element("header", { class: "ws-topbar" }, [
     element("h1", { class: "ws-brand" }, ["MeTTaGrapher"]),
+    help,
     element("a", { class: "ws-icon ws-github", href: "https://github.com/MesTTo/mettagrapher",
       target: "_blank", rel: "noopener noreferrer", "aria-label": "MeTTaGrapher on GitHub", title: "MeTTaGrapher on GitHub" }, [icon("github", 23)]),
   ]), shell);
@@ -387,6 +382,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     const release = (): void => {
       from = null;
     };
+    cancelInputs.add(release);
     bar.addEventListener("pointerup", release);
     bar.addEventListener("pointercancel", release);
     bar.addEventListener("dblclick", () => widen(SIDE.usual));
@@ -456,6 +452,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     };
     rows.addEventListener("pointerup", drop);
     rows.addEventListener("pointercancel", drop);
+    cancelInputs.add(drop);
   }
 
   /** Take the programs into the order their rows are now in. */
@@ -469,6 +466,14 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       (left, right) =>
         (places.get(left.id) ?? 0) - (places.get(right.id) ?? 0),
     );
+    numberEntries();
+  }
+
+  /** Renumber only when membership or ordering changes. Time: O(P) rows. */
+  function numberEntries(): void {
+    workspace.programs.forEach((one, index) => {
+      find(one.id).entry.querySelector(".ws-index")!.textContent = String(index + 1);
+    });
   }
 
   /** Put the list away, or bring it back. */
@@ -495,12 +500,14 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
    * The observer below is already told when that happens.
    */
   let room = canvas.getBoundingClientRect();
-  new ResizeObserver(() => {
+  const resize = new ResizeObserver(() => {
+    if (!active) return;
     room = canvas.getBoundingClientRect();
     for (const title of root.querySelectorAll<HTMLTextAreaElement>("textarea.ws-name")) fitTitle(title);
     if (!touched) fit(workspace.selected);
     else paintWorld();
-  }).observe(canvas);
+  });
+  resize.observe(canvas);
 
   // ----------------------------------------------------------------- notices
 
@@ -544,6 +551,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     });
     list.append(entry);
     cards.set(id, {
+      fragments: [],
       program: one,
       node,
       entry,
@@ -558,11 +566,10 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       returning: null,
       placed: null,
     });
-    paintEntry(id);
     // The first program to arrive is the open one. A list whose rows all keep
     // their controls to themselves needs one row to be showing them, or the
     // workspace opens with nothing to press.
-    if (workspace.selected === null) select(id);
+    if (workspace.selected === null) workspace.selected = id;
     ensureRun(id);
     return id;
   }
@@ -613,13 +620,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     return drawingSize(run, one!.view, law);
   }
 
-  /**
-   * The program's run, built when it arrives and again whenever its source has
-   * moved on from what is loaded.
-   *
-   * A program on the plane showing nothing is a program nobody can tell apart
-   * from a broken one, so this runs on `add` rather than waiting to be asked.
-   */
+  /** Queue new or edited source; drain evaluates it when selected or visible. */
   function ensureRun(id: string): void {
     const card = cards.get(id);
     if (card === undefined) return;
@@ -631,30 +632,19 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     void drain();
   }
 
-  /**
-   * Programs waiting for a run, in the order they asked.
-   *
-   * Reduced one per TASK rather than all in one, and the ones in view first.
-   * Twelve programs arriving in one tick used to reduce back to back as
-   * microtasks once the engine was up -- 3.3 seconds on the main thread in
-   * which nothing painted, so the first program appeared when the twelfth was
-   * done [measured 2026-09-06]. A task boundary between reductions is a paint
-   * and whatever the reader has pressed meanwhile, which is what every
-   * scheduler that slices work does; and the program under the reader's eyes
-   * is the one that matters first, which is the question `onScreenNow`
-   * already answers for drawing. Asked again at every turn, so a program the
-   * reader pans to while the rest are still queued is the next one reduced.
+  /** Prioritize selection, then visible programs; leave offscreen work queued.
+   * The worker owns evaluation and layout. Reconsider visibility after every
+   * response so a pan or workspace switch changes which request goes next.
    */
   const pending: string[] = [];
   let draining = false;
 
   async function drain(): Promise<void> {
-    if (draining) return;
+    if (draining || !active || pending.length === 0) return;
     draining = true;
     try {
-      let engine: MeTTa;
       try {
-        engine = await engineReady();
+        await engineReady();
       } catch (error) {
         // One boot that failed is one notice, and every program that was
         // waiting on it shows why it has nothing to show.
@@ -670,11 +660,13 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         notice(said, "error");
         return;
       }
-      while (pending.length > 0) {
-        const seen = pending.findIndex((id) => cards.has(id) && onScreenNow(find(id), room));
-        const id = pending.splice(seen < 0 ? 0 : seen, 1)[0] as string;
+      while (active && pending.length > 0) {
+        const selected = pending.indexOf(workspace.selected ?? "");
+        const seen = selected >= 0 ? selected : pending.findIndex((id) => cards.has(id) && find(id).program.visible && onScreenNow(find(id), room));
+        if (seen < 0) break;
+        const id = pending.splice(seen, 1)[0] as string;
         // Removed while it waited: nothing to run.
-        if (cards.has(id)) runNow(engine, id);
+        if (cards.has(id)) await runNow(id);
         if (pending.length > 0) await new Promise<void>((resolve) => setTimeout(resolve, 0));
       }
     } finally {
@@ -683,14 +675,17 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   }
 
   /** One program reduced, drawn, and given its room on the plane. */
-  function runNow(engine: MeTTa, id: string): void {
+  async function runNow(id: string): Promise<void> {
     const card = find(id);
     const one = card.program;
+    const source = one.source;
     try {
-      one.diagnostics = [];
-      const semantic = charge(spent.reduced, () => bench.reduce(engine, one.source,
-        (refusals) => { one.diagnostics = refusals; }));
-      one.run = runOf(semantic, law);
+      const { layout, diagnostics, fragments, ms } = await bench.call("reduce", source, law);
+      spent.reduced.count++; spent.reduced.ms += ms;
+      if (cards.get(id) !== card || one.source !== source) return;
+      one.diagnostics = diagnostics;
+      card.fragments = fragments;
+      one.run = restoreRun(layout);
       card.nudges.clear();
       card.cells.clear();
       card.returning = null;
@@ -700,8 +695,9 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       one.cursor = Math.min(one.cursor, one.run.count - 1);
       card.shown = -1;
       card.drawn = "";
-      paintFragments(engine, card);
+      paintFragments(card);
     } catch (error) {
+      if (cards.get(id) !== card || one.source !== source) return;
       one.run = null;
       one.error = (error as Error).message;
       notice(`${one.name}: ${one.error}`, "error");
@@ -712,7 +708,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     // is packed from those sizes. Until the reader has moved something, the
     // plane arranges itself around what has arrived; after that it never moves
     // under them again.
-    if (!touched) organise(workspace.selected);
+    if (active && !touched) organise(workspace.selected);
   }
 
   // ------------------------------------------------------------------ drawing
@@ -853,14 +849,12 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     }
   }
 
-  function paintFragments(engine: MeTTa, card: Card): void {
+  function paintFragments(card: Card): void {
     world.querySelectorAll<HTMLElement>(".ws-fragment").forEach((node) => {
       if (node.dataset["program"] === card.program.id) node.remove();
     });
-    for (const fragment of asides(card.program.source)) {
-      const forms = parseProgramTops(engine, fragment.atom);
-      if (forms.length !== 1 || forms[0]!.bang) throw new RangeError("invalid set-aside atom");
-      const laid = prepareFrame(traceFrame([forms[0]!.atom], { answer: false, active: false }));
+    for (const { fragment, atom } of card.fragments) {
+      const laid = prepareFrame(traceFrame([atom], { answer: false, active: false }));
       const node = element("div", { class: "ws-fragment", "data-program": card.program.id, "data-fragment": fragment.id,
         "aria-label": "Set aside, not running" });
       draw(node, graphFrameSvg(interpolate(laid, laid, 1), 360, 200, "none"));
@@ -978,6 +972,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
 
   /** Prepare every changed program before publishing either side of a move. */
   async function transferGraph(id: string, cell: string | Aside, target: ReturnType<typeof dropSpace>, at: Placement, rollback: ReadonlyMap<string, Nudge> = new Map(), path: readonly number[] = [], restore?: () => void): Promise<void> {
+    const revision = activation;
     const card = find(id);
     const original = card.program.source;
     const destination = target === null ? null : find(target.id);
@@ -986,13 +981,14 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     const step = card.program.run === null ? 0 : drawingStep(card.program.run, card.program.cursor);
     const origins = typeof cell === "string" ? graphPositions(card, cell) : new Map<string, Placement>();
     const rollbacks: (() => void)[] = [];
-    let engine: MeTTa | null = null;
     try {
-      engine = await engineReady();
+      await engineReady();
       if (cards.get(id) !== card) return;
+      if (revision !== activation) throw new Error("workspace changed during the drop; try again");
       if (destination !== null && cards.get(destination.program.id) !== destination) throw new Error("destination was removed during the drop");
       if (card.program.source !== original || destination?.program.source !== targetSource) throw new Error("source changed during the drop; try again");
-      const taken = typeof cell === "string" ? takeGraph(engine, card.program, step, cell) :
+      const snapshot = { source: original, run: card.program.run === null ? null : { semantic: card.program.run.semantic } };
+      const taken = typeof cell === "string" ? await bench.call("take", snapshot, step, cell) :
         { fragment: cell, source: changeAside(original, cell.id, ""), at: original.indexOf(asideComment(cell)) };
       const changed = new Map<Card, string>();
       let inserted: Inserted | null = null;
@@ -1001,24 +997,27 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         const offset = Math.max(0, taken.at);
         changed.set(card, taken.source.slice(0, offset) + asideComment(fragment) + "\n" + taken.source.slice(offset));
       } else if (destination === card) {
-        inserted = putGraph(engine, taken.source, taken.fragment, target.space, Math.max(0, taken.at));
+        inserted = await bench.call("put", taken.source, taken.fragment, target.space, Math.max(0, taken.at));
         changed.set(card, inserted.source);
       } else {
         changed.set(card, taken.source);
         // Run after the destination's existing setup, including its equations.
-        inserted = putGraph(engine, targetSource!, taken.fragment, target.space);
+        inserted = await bench.call("put", targetSource!, taken.fragment, target.space);
         changed.set(destination!, inserted.source);
       }
-      const activeEngine = engine;
-      const prepared = [...changed].map(([owner, source]) => {
-        let diagnostics: readonly string[] = [];
-        const run = runOf(bench.reduce(activeEngine, source, (refusals) => { diagnostics = refusals; }), law);
-        return { owner, source, run, diagnostics };
-      });
+      const prepared = await Promise.all([...changed].map(async ([owner, source]) => {
+        const result = await bench.call("reduce", source, law);
+        return { owner, source, run: restoreRun(result.layout), diagnostics: result.diagnostics, fragments: result.fragments };
+      }));
+      if (revision !== activation || cards.get(id) !== card || card.program.source !== original ||
+          (destination !== null && (cards.get(destination.program.id) !== destination || destination.program.source !== targetSource))) {
+        throw new Error("workspace or source changed during the drop; try again");
+      }
       for (const { owner } of prepared) {
         const program = { ...owner.program };
         const nudges = new Map(owner.nudges), cells = new Map(owner.cells);
         const returning = owner.returning;
+        const fragments = owner.fragments;
         rollbacks.push(() => {
           Object.assign(owner.program, program);
           owner.nudges.clear();
@@ -1026,11 +1025,12 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
           owner.cells.clear();
           for (const [key, value] of cells) owner.cells.set(key, value);
           owner.returning = returning;
+          owner.fragments = fragments;
           owner.placed = null;
           owner.drawn = "";
         });
       }
-      for (const { owner, source, run, diagnostics } of prepared) {
+      for (const { owner, source, run, diagnostics, fragments } of prepared) {
         owner.program.source = source;
         owner.program.run = run;
         owner.program.cursor = 0;
@@ -1038,18 +1038,20 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         owner.program.error = null;
         owner.program.diagnostics = diagnostics;
         owner.program.stale = false;
+        owner.fragments = fragments;
         owner.nudges.clear();
         owner.cells.clear();
         owner.returning = null;
         owner.placed = null;
         owner.drawn = "";
-        paintFragments(engine, owner);
+        paintFragments(owner);
         paintEntry(owner.program.id);
         paintProgram(owner.program.id);
       }
       if (inserted !== null) settleDrop(destination!, inserted, at, path, origins);
     } catch (error) {
-      notice(`Could not move graph: ${(error as Error).message}`, "error");
+      if (revision !== activation) notice("Move cancelled after switching workspaces.", "word");
+      else notice(`Could not move graph: ${(error as Error).message}`, "error");
       for (const rollback of rollbacks) rollback();
       if (cards.get(id) !== card) return;
       // An edit or removal while the engine was awaited owns the newer state.
@@ -1059,11 +1061,11 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       for (const [key, offset] of rollback) card.nudges.set(key, offset);
       card.drawn = "";
       paintProgram(id);
-      if (engine !== null) paintFragments(engine, card);
+      paintFragments(card);
       if (destination !== null && destination !== card && cards.get(destination.program.id) === destination) {
         paintEntry(destination.program.id);
         paintProgram(destination.program.id);
-        if (engine !== null) paintFragments(engine, destination);
+        paintFragments(destination);
       }
       paintEntry(id);
     }
@@ -1168,6 +1170,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     // The grid moves WITH the canvas, so the squares are the plane rather than
     // a backdrop the drawings slide over.
     rule(workspace.scale, workspace.pan);
+    void drain();
   }
 
   // ----------------------------------------------------------------- sidebar
@@ -1548,9 +1551,13 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
 
   function select(id: string): void {
     if (workspace.selected === id) return;
+    const previous = workspace.selected;
     workspace.selected = id;
-    for (const one of workspace.programs) paintEntry(one.id);
+    // Selection changes two rows, independent of the number of closed programs.
+    if (previous !== null) paintEntry(previous);
+    paintEntry(id);
     const card = cards.get(id);
+    void drain();
     // The sidebar comes to what was touched, rather than the reader looking for
     // it: on a canvas of twenty programs the entry is usually off screen.
     card?.entry.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -1602,6 +1609,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     if (gesture !== null && "id" in gesture && gesture.id === id) gesture = null;
     cards.delete(id);
     workspace.programs = workspace.programs.filter((one) => one.id !== id);
+    numberEntries();
     empty.hidden = workspace.programs.length !== 0;
     if (workspace.selected === id) workspace.selected = null;
     // The plane closes over the gap rather than leaving a hole where it was.
@@ -1637,19 +1645,10 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
    * decides the same way for the same reason.
    */
   function typedRole(
-    engine: MeTTa | null,
-    said: string,
+    atom: Atom | null,
     functions: ReadonlySet<string>,
   ): NodeRole | null {
-    if (engine === null || said === "") return null;
-    let atom: Atom | undefined;
-    try {
-      atom = parseProgramTops(engine, said)[0]?.atom;
-    } catch {
-      // Half-typed. The last role it had stands until it parses again.
-      return null;
-    }
-    if (atom === undefined) return null;
+    if (atom === null) return null;
     const role = atomRole(atom);
     return role === "symbol" && functions.has(text(atom)) ? "function" : role;
   }
@@ -1670,7 +1669,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     const where = at === null ? null : onScreen(view, at);
     if (where === null) return;
     const functions = functionNames(view.run.semantic);
-    let asking: MeTTa | null = null;
+    let parsed: Atom | null = null;
     let role: NodeRole = (node.role as NodeRole | undefined) ?? "symbol";
     // Client coordinates into the canvas's own: the editor is a child of the
     // canvas, which begins after the program list, so a page position put it a
@@ -1691,7 +1690,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     /** Draw the editor as the node its text would be drawn as, right now. */
     const dress = (): void => {
       const said = input.value;
-      role = typedRole(asking, said, functions) ?? role;
+      role = typedRole(parsed, functions) ?? role;
       const style = ROLE_STYLES[role];
       // `layout.nodeWidth` measures the SHORTENED label, because a drawn node
       // is not allowed to grow without bound. An editor is: it is holding the
@@ -1713,14 +1712,20 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     input.focus();
     input.select();
     // As it is typed, not after it is committed.
-    input.addEventListener("input", dress);
+    const read = (): void => {
+      const said = input.value;
+      parsed = null;
+      dress();
+      void bench.call("forms", said).then((forms) => {
+        if (editor !== box || input.value !== said) return;
+        parsed = forms.length === 1 ? forms[0]!.atom : null;
+        dress();
+      }, () => { /* A half-written token retains its previous colour until committed. */ });
+    };
+    input.addEventListener("input", read);
     // And once the engine is at hand, which it already is by the time anyone
     // has a drawing to point at.
-    void bench.engine().then((one) => {
-      if (editor !== box) return;
-      asking = one;
-      dress();
-    });
+    read();
     input.addEventListener("keydown", (event) => {
       if (event.key === "Escape") closeEditor();
       if (event.key === "Enter") {
@@ -1741,31 +1746,36 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
    * happened: those states are kept and the edited one is reduced onward, which
    * is what "carry on from here" means.
    */
-  async function commit(id: string, node: Parameters<typeof edited>[3], said: string): Promise<void> {
+  async function commit(id: string, node: TraceNode, said: string): Promise<void> {
     const card = find(id);
     const one = card.program;
     closeEditor();
     if (one.run === null) return;
+    const original = one.source, before = one.run, revision = activation;
     const step = drawingStep(one.run, one.cursor);
     try {
-      const engine = await engineReady();
-      const change = edited(engine, one, step, node, said);
-      let diagnostics: readonly string[] = [];
-      const semantic = charge(spent.reduced, () => bench.reduce(engine, change.source, (refusals) => { diagnostics = refusals; }));
+      const change = await bench.call("edit", { source: original, run: { semantic: before.semantic } }, step, node, said);
+      const { layout, diagnostics, fragments } = await bench.call("reduce", change.source, law);
+      if (cards.get(id) !== card || one.source !== original || one.run !== before || activation !== revision) return;
       if (change.whole) {
         one.source = change.source;
-        one.run = runOf(semantic, law);
+        one.run = restoreRun(layout);
         one.cursor = 0;
       } else {
         const kept = one.run.semantic.slice(0, change.keep);
-        one.run = runOf([...kept, ...semantic], law);
+        const combined = await bench.call("layout", [...kept, ...layout.semantic], law);
+        if (cards.get(id) !== card || one.source !== original || one.run !== before || activation !== revision) return;
+        one.run = restoreRun(combined);
         one.cursor = stepDrawing(one.run, change.keep);
       }
       one.error = null;
       one.diagnostics = diagnostics;
+      card.fragments = fragments;
+      paintFragments(card);
       card.shown = -1;
       card.drawn = "";
     } catch (error) {
+      if (cards.get(id) !== card || one.source !== original || one.run !== before || activation !== revision) return;
       one.error = (error as Error).message;
       notice(`${one.name}: ${one.error}`, "error");
     }
@@ -1862,7 +1872,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
 
   /** Automatic framing follows the selected program; explicit overview fits all. */
   function fit(id: string | null = null): void {
-    if (gesture !== null) return;
+    if (!active || gesture !== null) return;
     if (workspace.programs.length === 0) return;
     const programs = id === null ? workspace.programs : [find(id).program];
     const boxes = programs.map((one) => ({ one, box: boxOf(one) }));
@@ -1885,8 +1895,9 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
 
   /** How wide a row of programs is, for a plane holding this many. */
   function rowRoom(count: number): number {
-    const rect = canvas.getBoundingClientRect();
-    const aspect = rect.height > 0 ? rect.width / rect.height : 16 / 9;
+    // Reuse ResizeObserver's measurement rather than flush layout after each add.
+    // [source: https://github.com/wilsonpage/fastdom/blob/01524d7b90785fcac5a75bb9f149e14b9e5246c3/fastdom.js#L185-L202]
+    const aspect = room.height > 0 ? room.width / room.height : 16 / 9;
     return rowWidth(count, boxOf(null), aspect);
   }
 
@@ -2003,6 +2014,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   canvas.addEventListener("pointerdown", (event) => {
     const target = event.target as HTMLElement;
     if (target.closest(CHROME) !== null || event.button !== 0 || gesture !== null) return;
+    event.preventDefault();
     const aside = target.closest<HTMLElement>(".ws-fragment");
     if (aside !== null) {
       if (target.closest(".ws-fragment-root") === null) return;
@@ -2179,6 +2191,41 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
 
   let last = performance.now();
   let running = false;
+  let animation = 0;
+
+  /** Cancel interactions before changing pages, preserving each page's camera.
+   * [source: https://github.com/tldraw/tldraw/blob/f73c0603e63e5fa1c35f6da2c8f1d970b62c54d5/packages/editor/src/lib/editor/Editor.ts#L4988-L5006]
+   */
+  function setActive(wanted: boolean): void {
+    if (active === wanted) return;
+    activation++;
+    if (!wanted) {
+      if (gesture !== null) {
+        const pointerId = gesture.pointer;
+        release(new PointerEvent("pointercancel", { pointerId }));
+        if (canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
+      }
+      for (const cancel of cancelInputs) cancel();
+      closeEditor();
+      for (const dialog of root.querySelectorAll<HTMLDialogElement>("dialog")) dialog.close();
+      for (const card of cards.values()) {
+        card.program.playing = false;
+        paintEntry(card.program.id);
+        paintProgram(card.program.id);
+      }
+      resize.disconnect();
+      cancelAnimationFrame(animation);
+      running = false;
+    }
+    active = wanted;
+    if (active) {
+      room = canvas.getBoundingClientRect();
+      resize.observe(canvas);
+      paintWorld();
+      void drain();
+      wake();
+    }
+  }
 
   /**
    * Start the loop, if it is not already going.
@@ -2188,10 +2235,10 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
    * settles is a page a screenshot never catches.
    */
   function wake(): void {
-    if (running) return;
+    if (running || !active) return;
     running = true;
     last = performance.now();
-    requestAnimationFrame(tick);
+    animation = requestAnimationFrame(tick);
   }
 
   function tick(now: number): void {
@@ -2199,6 +2246,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   }
 
   function turn(now: number): boolean {
+    if (!active) return false;
     // A frame's timestamp is when that frame BEGAN, which can be before the
     // moment `wake` read the clock, so the elapsed time is clamped forward
     // rather than allowed to run backwards into the springs.
@@ -2249,12 +2297,13 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       if (place(card, seconds)) busy = true;
     }
     running = busy;
-    if (busy) requestAnimationFrame(tick);
+    if (busy) animation = requestAnimationFrame(tick);
     return busy;
   }
   paintWorld();
 
   const api: App = {
+    setActive,
     add,
     workspace,
     costs: spent,

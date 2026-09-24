@@ -1,0 +1,326 @@
+[
+  {
+    "id": "factorial",
+    "title": "Factorial: recursive substitution",
+    "topic": "Equations",
+    "source": "(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n!(fact 3)"
+  },
+  {
+    "id": "nested-calls",
+    "title": "A call inside another call",
+    "topic": "Equations",
+    "source": "(= (double $x) (* 2 $x))\n(= (quad $x) (double (double $x)))\n!(quad 3)"
+  },
+  {
+    "id": "multiple-rules",
+    "title": "One call, two matching equations",
+    "topic": "Equations",
+    "source": "(= (colour) red)\n(= (colour) blue)\n!(colour)"
+  },
+  {
+    "id": "pattern-equation",
+    "title": "Deconstruct a nested argument",
+    "topic": "Equations",
+    "source": "(= (swap (pair $a $b)) (pair $b $a))\n!(swap (pair left right))"
+  },
+  {
+    "id": "backwards-addition",
+    "title": "Arithmetic solving for an input",
+    "topic": "Equations",
+    "source": "!(let 10 (+ $x 3) $x)"
+  },
+  {
+    "id": "match",
+    "title": "Read facts with match",
+    "topic": "Matching",
+    "source": "(colour apple red)\n(colour sky blue)\n!(match &self (colour $thing $colour) ($thing $colour))"
+  },
+  {
+    "id": "join",
+    "title": "Join two relations",
+    "topic": "Matching",
+    "source": "(parent tom bob)\n(parent bob ann)\n!(match &self (parent tom $x) (match &self (parent $x $y) $y))"
+  },
+  {
+    "id": "repeated-variable",
+    "title": "Repeated variables must agree",
+    "topic": "Matching",
+    "source": "(pair a a)\n(pair a b)\n!(match &self (pair $x $x) $x)"
+  },
+  {
+    "id": "no-match",
+    "title": "A missing match has no answers",
+    "topic": "Matching",
+    "source": "(colour apple red)\n!(collapse (match &self (colour banana $x) $x))"
+  },
+  {
+    "id": "unify",
+    "title": "Unify binds both sides",
+    "topic": "Matching",
+    "source": "!(unify (f $x b) (f a $y) (pair $x $y) different)"
+  },
+  {
+    "id": "unify-else",
+    "title": "Unify chooses its else branch",
+    "topic": "Matching",
+    "source": "!(unify (f a) (g a) same different)"
+  },
+  {
+    "id": "let",
+    "title": "Let binds a computed value",
+    "topic": "Bindings and control",
+    "source": "!(let $n (+ 2 4) (* $n $n))"
+  },
+  {
+    "id": "let-pattern",
+    "title": "Let destructures a pair",
+    "topic": "Bindings and control",
+    "source": "!(let ($x $y) (3 4) (+ $x $y))"
+  },
+  {
+    "id": "let-star",
+    "title": "Let* passes values to later bindings",
+    "topic": "Bindings and control",
+    "source": "!(let* (($x 3) ($y (* $x 4))) (+ $x $y))"
+  },
+  {
+    "id": "chain",
+    "title": "Chain names each intermediate result",
+    "topic": "Bindings and control",
+    "source": "!(chain (+ 1 3) $n (chain (* 2 $n) $m (+ $n $m)))"
+  },
+  {
+    "id": "if",
+    "title": "If runs only the chosen branch",
+    "topic": "Bindings and control",
+    "source": "!(if (> 4 2) (+ 40 2) (/ 1 0))"
+  },
+  {
+    "id": "case",
+    "title": "Case takes the first matching arm",
+    "topic": "Bindings and control",
+    "source": "!(case (some 7) (((some $x) (+ $x 1)) (none 0) ($other -1)))"
+  },
+  {
+    "id": "booleans",
+    "title": "Boolean expressions",
+    "topic": "Bindings and control",
+    "source": "!(and (> 5 2) (not (== 5 2)))\n!(or False True)"
+  },
+  {
+    "id": "eval",
+    "title": "Evaluate a matched equation body",
+    "topic": "Bindings and control",
+    "source": "(= (sum $x) (+ $x 2))\n!(let $body (match &self (= (sum 40) $body) $body) (eval $body))"
+  },
+  {
+    "id": "sealed",
+    "title": "Sealed code runs when eval is called",
+    "topic": "Bindings and control",
+    "source": "!(let $code (sealed () (let $n 2 (+ $n 3))) (eval $code))"
+  },
+  {
+    "id": "superpose",
+    "title": "Superpose fans out alternatives",
+    "topic": "Many answers",
+    "source": "!(superpose ((+ 1 2) (* 2 3) (- 9 2)))"
+  },
+  {
+    "id": "collapse",
+    "title": "Collapse collects an answer stream",
+    "topic": "Many answers",
+    "source": "!(collapse (superpose ((+ 1 2) (* 2 3) (- 9 2))))"
+  },
+  {
+    "id": "product",
+    "title": "Independent choices form a product",
+    "topic": "Many answers",
+    "source": "!(let $x (superpose (a b)) (let $y (superpose (1 2)) (pair $x $y)))"
+  },
+  {
+    "id": "duplicates",
+    "title": "Repeated answers remain repeated",
+    "topic": "Many answers",
+    "source": "!(collapse (superpose (a a b)))"
+  },
+  {
+    "id": "empty",
+    "title": "Empty removes a branch",
+    "topic": "Many answers",
+    "source": "(= (dead) (empty))\n!(collapse (superpose ((dead) live)))"
+  },
+  {
+    "id": "empty-data",
+    "title": "An empty expression is still data",
+    "topic": "Many answers",
+    "source": "!(collapse ())\n!(collapse (empty))"
+  },
+  {
+    "id": "once",
+    "title": "Once takes one answer",
+    "topic": "Many answers",
+    "source": "!(once (superpose (a b c)))"
+  },
+  {
+    "id": "unique",
+    "title": "Unique removes repeated answers",
+    "topic": "Many answers",
+    "source": "!(collapse (unique (superpose (a b a c b))))"
+  },
+  {
+    "id": "union",
+    "title": "Union preserves multiplicity",
+    "topic": "Many answers",
+    "source": "!(collapse (union (superpose (a b b)) (superpose (b c))))"
+  },
+  {
+    "id": "intersection",
+    "title": "Intersection consumes matching copies",
+    "topic": "Many answers",
+    "source": "!(collapse (intersection (superpose (a b c c)) (superpose (b c c c d))))"
+  },
+  {
+    "id": "subtraction",
+    "title": "Subtraction removes matching copies",
+    "topic": "Many answers",
+    "source": "!(collapse (subtraction (superpose (a b b c)) (superpose (b c c d))))"
+  },
+  {
+    "id": "space-write",
+    "title": "An earlier call writes for a later one",
+    "topic": "Spaces",
+    "source": "!(add-atom &self (learned 7))\n!(match &self (learned $x) $x)"
+  },
+  {
+    "id": "space-remove",
+    "title": "Remove a stored atom",
+    "topic": "Spaces",
+    "source": "(item a)\n(item b)\n!(remove-atom &self (item a))\n!(match &self (item $x) $x)"
+  },
+  {
+    "id": "space-reduce",
+    "title": "Add-reduct stores the computed atom",
+    "topic": "Spaces",
+    "source": "!(add-reduct &self (result (+ 1 2)))\n!(match &self (result $x) $x)"
+  },
+  {
+    "id": "two-spaces",
+    "title": "Named spaces keep their own facts",
+    "topic": "Spaces",
+    "source": "(item home)\n!(bind! &store (new-space))\n!(add-atom &store (item away))\n!(match &store (item $x) $x)\n!(match &self (item $x) $x)"
+  },
+  {
+    "id": "evalc",
+    "title": "Evalc uses another space's equations",
+    "topic": "Spaces",
+    "source": "!(bind! &store (new-space))\n!(add-atom &store (= (double $x) (* 2 $x)))\n!(evalc (double 7) &store)"
+  },
+  {
+    "id": "list-parts",
+    "title": "Construct and take apart expressions",
+    "topic": "Lists and functions",
+    "source": "!(cons-atom 0 (1 2 3))\n!(car-atom (1 2 3))\n!(cdr-atom (1 2 3))\n!(index-atom (1 2 3) 1)"
+  },
+  {
+    "id": "map",
+    "title": "Map transforms every element",
+    "topic": "Lists and functions",
+    "source": "!(map-atom (1 2 3) $x (* 2 $x))"
+  },
+  {
+    "id": "filter",
+    "title": "Filter keeps matching elements",
+    "topic": "Lists and functions",
+    "source": "!(filter-atom (1 2 3 4 5) $x (> $x 3))"
+  },
+  {
+    "id": "fold",
+    "title": "Fold threads an accumulator",
+    "topic": "Lists and functions",
+    "source": "!(foldl-atom (1 2 3 4) 0 $acc $x (+ $acc $x))"
+  },
+  {
+    "id": "lambda",
+    "title": "Apply an anonymous function",
+    "topic": "Lists and functions",
+    "source": "!((|-> ($x $y) (+ $x $y)) 4 5)"
+  },
+  {
+    "id": "closure",
+    "title": "A closure captures a binding",
+    "topic": "Lists and functions",
+    "source": "!(let $k 10 (let $f (|-> ($x) (+ $x $k)) ($f 7)))"
+  },
+  {
+    "id": "map-function",
+    "title": "Pass a named function to map",
+    "topic": "Lists and functions",
+    "source": "(= (increment $x) (+ $x 1))\n!(map-atom (1 2 3) increment)"
+  },
+  {
+    "id": "alpha",
+    "title": "Alpha-equivalence preserves variable sharing",
+    "topic": "Lists and functions",
+    "source": "!(=alpha (pair $x $x) (pair $y $y))\n!(=alpha (pair $x $x) (pair $y $z))"
+  },
+  {
+    "id": "list-multiset",
+    "title": "Multiset operations on expressions",
+    "topic": "Lists and functions",
+    "source": "!(intersection-atom (a b c c) (b c c c d))\n!(subtraction-atom (a a a) (a))"
+  },
+  {
+    "id": "types",
+    "title": "Declared and grounded types",
+    "topic": "Types",
+    "source": "(: apple Fruit)\n!(get-type apple)\n!(get-type 42)\n!(get-type \"42\")"
+  },
+  {
+    "id": "metatypes",
+    "title": "Metatypes describe atom structure",
+    "topic": "Types",
+    "source": "!(get-metatype (foo 1))\n!(get-metatype 1)\n!(get-metatype $x)\n!(get-metatype foo)"
+  },
+  {
+    "id": "type-alternatives",
+    "title": "An atom can have several types",
+    "topic": "Types",
+    "source": "(: x Letter)\n(: x Buchstabe)\n!(get-type x)"
+  },
+  {
+    "id": "polymorphism",
+    "title": "A function's result type follows its input",
+    "topic": "Types",
+    "source": "(: identity (-> $t $t))\n(= (identity $x) $x)\n!(get-type (identity 42))\n!(identity \"hello\")"
+  },
+  {
+    "id": "state",
+    "title": "Create, change, and read a state cell",
+    "topic": "State",
+    "source": "!(let $cell (new-state 1) (let $_ (change-state! $cell 2) (get-state $cell)))"
+  },
+  {
+    "id": "state-type",
+    "title": "The state type records its value type",
+    "topic": "State",
+    "source": "!(get-type (new-state 5))"
+  },
+  {
+    "id": "error-data",
+    "title": "Handle an Error atom",
+    "topic": "Errors",
+    "source": "!(if-error (Error 5 BadType) handled missed)"
+  },
+  {
+    "id": "catch",
+    "title": "Catch turns a refusal into a value",
+    "topic": "Errors",
+    "source": "!(let $result (catch (car-atom $unbound)) (if-error $result refused answered))"
+  },
+  {
+    "id": "assertion",
+    "title": "Check that two computations agree",
+    "topic": "Errors",
+    "source": "!(assertEqual (+ 1 2) 3)"
+  }
+]

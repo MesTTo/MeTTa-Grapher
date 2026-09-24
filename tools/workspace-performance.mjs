@@ -2,12 +2,13 @@
 // Assumes: workspace-page.mjs --measure owns a loaded Chrome page and profiler.
 // Guarantees: each row names its workload size, clock samples and rendered output.
 // Owns resources: the caller closes the CDP session and browser on every outcome.
+// Worker completion uses timer polling while the application clock is frozen.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-export async function measureWorkspace(page, profiler, output) {
+export async function measureWorkspace(page, profiler, output, sizes = [4, 16, 64]) {
   const rows = [];
   const profiles = [];
   async function profile(name) {
@@ -24,14 +25,16 @@ export async function measureWorkspace(page, profiler, output) {
     await profiler.send("Profiler.start");
   }
   rows.push(await page.evaluate(() => ({ workload: "startup", elapsed: performance.now(), costs: globalThis.workspaceApp.costs,
-    programs: globalThis.workspaceApp.workspace.programs.length })));
+    programs: globalThis.workspaceApp.workspace.programs.length, ready: globalThis.workspaceApp.workspace.programs.filter((one) => one.run !== null).length,
+    longTasks: globalThis.__startupLongTasks, paints: globalThis.__startupPaints,
+    mainThreadEngines: globalThis.__pettagrapherBoots })));
   await profile("startup");
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => {
     globalThis.requestAnimationFrame = () => 0;
     resolve();
   })));
-  for (const size of [4, 16, 64]) {
+  for (const size of sizes) {
     const source = Array.from({ length: size }, (_, i) => `!(+ ${i} 1)`).join("\n");
     const start = performance.now();
     const id = await page.evaluate(({ source, size }) => {
@@ -41,12 +44,15 @@ export async function measureWorkspace(page, profiler, output) {
       const canvas = document.querySelector(".ws-canvas");
       canvas.dispatchEvent(new WheelEvent("wheel", { deltaY: 0, bubbles: true }));
       app.clearCosts();
-      return app.add(`performance ${size}`, source);
+      const id = app.add(`performance ${size}`, source);
+      app.workspace.programs.find((one) => one.id === id).at = { x: 650, y: 470 };
+      document.querySelector(`.ws-card[data-id="${id}"]`).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      return id;
     }, { source, size });
     await page.waitForFunction((id) => {
       const one = globalThis.workspaceApp.workspace.programs.find((one) => one.id === id);
       return one.run !== null || one.error !== null;
-    }, id);
+    }, id, { polling: 100 });
     const metadata = await page.evaluate((id) => {
       const app = globalThis.workspaceApp;
       const one = app.workspace.programs.find((one) => one.id === id);

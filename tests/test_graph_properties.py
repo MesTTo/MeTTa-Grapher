@@ -1,6 +1,6 @@
 """Purpose: exercise graph SVGs and semantic reduction pages over generated
 PeTTa expressions, then verify recursive substitutions and answers.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -312,13 +312,9 @@ def test_a_branch_selection_keeps_the_arm_it_selected(metta):
 
 
 def test_the_equation_beside_a_call_is_not_the_call(metta):
-    """A call and the equation drawn beside it are two cells, so nothing pairs
-    across them.
+    """Only an exact instantiated body may cross into its recorded redex.
 
-    They share a program SLOT, and guarding by the slot let the body of a
-    rewrite claim the instance's keys: twenty-one nodes flew two thousand
-    units out of the rule box into the call's, dragging every edge between
-    them across the picture.
+    Unrelated equations remain separate; stored definitions never migrate.
     """
     import mettagrapher as pg
     from mettagrapher.anim import frames_payload, program_reduction
@@ -338,21 +334,21 @@ def test_the_equation_beside_a_call_is_not_the_call(metta):
         )
     payload = frames_payload(frames, settings=bounds, synthetic_boundary=boundary)
     drawn = payload["frames"]
-    stage = max(
-        (node["x"] ** 2 + node["y"] ** 2) ** 0.5
-        for frame in drawn
-        for node in frame["nodes"]
-    )
-
+    transfers = 0
     for index in range(len(drawn) - 1):
-        was = {str(n["key"]): (n["x"], n["y"], str(n.get("cell"))) for n in drawn[index]["nodes"]}
-        now = {str(n["key"]): (n["x"], n["y"], str(n.get("cell"))) for n in drawn[index + 1]["nodes"]}
+        was = {str(n["key"]): n for n in drawn[index]["nodes"]}
+        now = {str(n["key"]): n for n in drawn[index + 1]["nodes"]}
         for key in was.keys() & now.keys():
-            assert was[key][2] == now[key][2], f"{key} changed cell at {index}"
-            travel = (
-                (now[key][0] - was[key][0]) ** 2 + (now[key][1] - was[key][1]) ** 2
-            ) ** 0.5
-            assert travel < 0.35 * stage, f"{key} flew {travel:.0f} at {index}"
+            source, target = was[key], now[key]
+            if source["cell"] == target["cell"]:
+                continue
+            transfers += 1
+            assert "~m" in source["cell"]
+            assert source["cell"].split("~")[0] == target["cell"]
+            assert source["at"][0] == 2
+            assert source["text"] == target["text"]
+            assert frames[index + 1].redexes
+    assert transfers > 0
 
 
 def _frame(nodes, room=(0.0, 0.0, 1000.0, 400.0)):

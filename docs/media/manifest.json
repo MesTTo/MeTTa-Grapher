@@ -4,7 +4,7 @@
     {
       "file": "factorial-graph.gif",
       "example": "factorial",
-      "source": "(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n!(fact 3)",
+      "source": "; Purpose: Recursive rules, copied bindings and parent-before-child replacement.\n(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n!(fact 3)\n",
       "view": "graph",
       "answers": [
         "6"
@@ -12,13 +12,13 @@
       "frames": 311,
       "width": 853,
       "height": 427,
-      "bytes": 3645640,
-      "sha256": "ada937b7c033754e07f55b7790b4c8dfea448c8203d46e70295be1095a1888be"
+      "bytes": 3523231,
+      "sha256": "b1a16c009c02deba980fb90cbad646ea31745b6bb49b69f91356ed043f1387a0"
     },
     {
       "file": "factorial-blocks.gif",
       "example": "factorial",
-      "source": "(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n!(fact 3)",
+      "source": "; Purpose: Recursive rules, copied bindings and parent-before-child replacement.\n(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n!(fact 3)\n",
       "view": "blocks",
       "answers": [
         "6"
@@ -32,7 +32,7 @@
     {
       "file": "pattern-equation-graph.gif",
       "example": "pattern-equation",
-      "source": "(= (swap (pair $a $b)) (pair $b $a))\n!(swap (pair left right))",
+      "source": "; Purpose: Whole expressions bind to nested patterns and move to different argument positions.\n(= (swap (pair $a $b)) (pair $b $a))\n!(swap (pair left right))\n",
       "view": "graph",
       "answers": [
         "(pair right left)"
@@ -40,140 +40,105 @@
       "frames": 51,
       "width": 720,
       "height": 360,
-      "bytes": 510578,
-      "sha256": "1d59979c7600c6fa3c904ef0d871320b29c43839b26cd3566dfff26ef59835ab"
+      "bytes": 441948,
+      "sha256": "4224b9df788c3fa6b084923289c1b988254932b5ae956a23a870709a62512825"
     },
     {
-      "file": "nested-calls-blocks.gif",
-      "example": "nested-calls",
-      "source": "(= (double $x) (* 2 $x))\n(= (quad $x) (double (double $x)))\n!(quad 3)",
-      "view": "blocks",
-      "answers": [
-        "12"
-      ],
-      "frames": 151,
-      "width": 720,
-      "height": 457,
-      "bytes": 1862629,
-      "sha256": "1a13b03fc1d4f5ce99d1d9e6c530079b567e11eaa7994391ab03d38a013a8720"
-    },
-    {
-      "file": "superpose-graph.gif",
-      "example": "superpose",
-      "source": "!(superpose ((+ 1 2) (* 2 3) (- 9 2)))",
+      "file": "join-graph.gif",
+      "example": "join",
+      "source": "; Purpose: Stored facts answer successive matches through a shared variable.\n(parent tom bob)\n(parent bob ann)\n!(match &self (parent tom $x) (match &self (parent $x $y) $y))\n",
       "view": "graph",
       "answers": [
-        "3",
-        "6",
-        "7"
-      ],
-      "frames": 31,
-      "width": 720,
-      "height": 360,
-      "bytes": 197252,
-      "sha256": "17cf64c234846f97f22bf78fe80d26d79263edbffb0858a5ac695f6118c7cf03"
-    },
-    {
-      "file": "collapse-blocks.gif",
-      "example": "collapse",
-      "source": "!(collapse (superpose ((+ 1 2) (* 2 3) (- 9 2))))",
-      "view": "blocks",
-      "answers": [
-        "(3 6 7)"
-      ],
-      "frames": 41,
-      "width": 720,
-      "height": 457,
-      "bytes": 152777,
-      "sha256": "c749992accd82923de15c59a8fc0368983f2083926ad18aa23f6c81e880e0a25"
-    },
-    {
-      "file": "let-star-graph.gif",
-      "example": "let-star",
-      "source": "!(let* (($x 3) ($y (* $x 4))) (+ $x $y))",
-      "view": "graph",
-      "answers": [
-        "15"
-      ],
-      "frames": 141,
-      "width": 720,
-      "height": 360,
-      "bytes": 1111489,
-      "sha256": "7a7232b3d81227a9cab375e69a754b96d20c3893ca3e9ccd636d681f87ad3552"
-    },
-    {
-      "file": "case-blocks.gif",
-      "example": "case",
-      "source": "!(case (some 7) (((some $x) (+ $x 1)) (none 0) ($other -1)))",
-      "view": "blocks",
-      "answers": [
-        "8"
+        "ann"
       ],
       "frames": 21,
       "width": 720,
-      "height": 457,
-      "bytes": 84582,
-      "sha256": "464a983456b780f589cef6ff9c674e2afa4477711b04fd38564dd81ce75ef934"
+      "height": 360,
+      "bytes": 151121,
+      "sha256": "37b4f02c872110ac86b2d537d05c88bb17ef3c2ed1a0ba75e0ac982ee7ed7b17"
     },
     {
-      "file": "space-write-graph.gif",
-      "example": "space-write",
-      "source": "!(add-atom &self (learned 7))\n!(match &self (learned $x) $x)",
+      "file": "let-star-blocks.gif",
+      "example": "let-star",
+      "source": "; Purpose: Compare sequential bindings with bindings from a selected pattern.\n!(let* (($x 3) ($y (* $x 4))) (+ $x $y))\n!(case (some 7) (((some $x) (+ $x 1)) (none 0)))\n",
+      "view": "blocks",
+      "answers": [
+        "15",
+        "8"
+      ],
+      "frames": 171,
+      "width": 720,
+      "height": 457,
+      "bytes": 2112065,
+      "sha256": "afa6b84964abad56d5471e56092f3f4f2b365b2d4a601b6a32a76fc06e0e4327"
+    },
+    {
+      "file": "collapse-graph.gif",
+      "example": "collapse",
+      "source": "; Purpose: Alternatives split, an empty branch disappears, and collapse collects the stream.\n(= (upto $k $n)\n   (if (< $k $n)\n       (superpose ($k (upto (+ $k 1) $n)))\n       (empty)))\n\n!(upto 1 4)\n!(collapse (upto 1 4))\n",
       "view": "graph",
       "answers": [
-        "True",
-        "7"
+        "1",
+        "2",
+        "3",
+        "(1 2 3)"
       ],
-      "frames": 51,
-      "width": 720,
-      "height": 360,
-      "bytes": 409031,
-      "sha256": "e1bbd76cf01e40c65d0fab442a1edd036714d1907087108a941b24530b98441f"
+      "frames": 341,
+      "width": 2252,
+      "height": 1126,
+      "bytes": 8647721,
+      "sha256": "20183d9daf5345c846ed1c876bfdda9fd6c858f77dd126ed20a393766fc9d705"
     },
     {
       "file": "two-spaces-graph.gif",
       "example": "two-spaces",
-      "source": "(item home)\n!(bind! &store (new-space))\n!(add-atom &store (item away))\n!(match &store (item $x) $x)\n!(match &self (item $x) $x)",
+      "source": "; Purpose: Space creation, writes, removals and evaluation in a different context.\n(item home)\n!(bind! &store (new-space))\n!(add-atom &store (item away))\n!(match &store (item $x) $x)\n!(add-atom &store (= (double $x) (* 2 $x)))\n!(evalc (double 7) &store)\n!(remove-atom &store (item away))\n!(match &self (item $x) $x)\n",
       "view": "graph",
       "answers": [
         "True",
         "True",
         "away",
+        "True",
+        "14",
+        "True",
         "home"
       ],
-      "frames": 121,
-      "width": 1829,
-      "height": 915,
-      "bytes": 2981442,
-      "sha256": "17bab06c2f99d3041383aa43af3671eea48e36b4e5c80224b219ce211bf57ac5"
+      "frames": 211,
+      "width": 2175,
+      "height": 1088,
+      "bytes": 6827421,
+      "sha256": "04c6aee2bb9c8830e53723aca40d9170650640423c0f2303a8f75978c86f6868"
     },
     {
-      "file": "map-function-blocks.gif",
-      "example": "map-function",
-      "source": "(= (increment $x) (+ $x 1))\n!(map-atom (1 2 3) increment)",
+      "file": "fold-blocks.gif",
+      "example": "fold",
+      "source": "; Purpose: A closure captures a value; map and fold transform an expression.\n!(let $offset 10\n   (let $f (|-> ($x) (+ $x $offset))\n     (foldl-atom (map-atom (1 2 3) $f)\n       0 $sum $x (+ $sum $x))))\n",
       "view": "blocks",
       "answers": [
-        "(2 3 4)"
+        "36"
       ],
-      "frames": 21,
+      "frames": 111,
       "width": 720,
       "height": 457,
-      "bytes": 237410,
-      "sha256": "39561d66a7ad9be2baa77bfb743ff08489d4ca1c126dd7341aea8318beab3932"
+      "bytes": 1093555,
+      "sha256": "ad119453443dc5a3231b52a2d0537d04b723467bd642b68f7fb9e57034dff6c7"
     },
     {
-      "file": "fold-graph.gif",
-      "example": "fold",
-      "source": "!(foldl-atom (1 2 3 4) 0 $acc $x (+ $acc $x))",
+      "file": "runtime-graph.gif",
+      "example": "runtime",
+      "source": "; Purpose: Grounded calls return type information, state values and a caught refusal.\n(: apple Fruit)\n!(get-type apple)\n!(get-metatype (pair 1 2))\n!(let $cell (new-state 1)\n   (let $_ (change-state! $cell 2) (get-state $cell)))\n!(let $result (catch (car-atom $unbound))\n   (if-error $result refused answered))\n",
       "view": "graph",
       "answers": [
-        "10"
+        "Fruit",
+        "Expression",
+        "2",
+        "refused"
       ],
-      "frames": 21,
-      "width": 720,
-      "height": 360,
-      "bytes": 100549,
-      "sha256": "ae7ffcee7cbbe7f649a7ca0bdc3b2e6be9eaf30c425e9ba61130268759c095d5"
+      "frames": 261,
+      "width": 1869,
+      "height": 935,
+      "bytes": 8059514,
+      "sha256": "b13dcbc4a518308f5ce3d6a1c46c6b6cbbdfdb2a77e8e19d06715deedd886959"
     }
   ]
 }

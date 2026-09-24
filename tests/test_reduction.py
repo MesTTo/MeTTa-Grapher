@@ -5,7 +5,7 @@ expression before bindings, while
 superpose and rule nondeterminism widen one frontier without losing answers;
 hyperpose preserves observed completion order and duplicate occurrences while
 excluding nested worker calls from the fork frontier.
-[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
+[tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=WORKTREE]
 """
 
 from __future__ import annotations
@@ -1290,6 +1290,7 @@ def test_the_camera_frames_what_the_turn_holds(metta):
     no more than `CAMERA_RELEASE` per turn.
     """
     from mettagrapher.anim import CAMERA_RELEASE, TRAY_MARGIN
+    from mettagrapher.field import MAX_ZOOM
 
     drawn = _drawn(metta, "!(+ 1 1)\n!(+ 1 (* 2 (+ 3 (* 4 (+ 5 6)))))")
     band = max(
@@ -1304,11 +1305,12 @@ def test_the_camera_frames_what_the_turn_holds(metta):
             f"the camera zoomed in from {before:.3f} to {after:.3f} in one turn"
         )
 
-    covered = []
+    fits = []
     for frame in drawn:
         if not frame["nodes"]:
             # The last frame of a program holds nothing: every call has
             # answered and what they answered is on the belt.
+            fits.append(MAX_ZOOM)
             continue
         viewport = frame["viewport"]
         room = (
@@ -1348,17 +1350,16 @@ def test_the_camera_frames_what_the_turn_holds(metta):
             max(bottom for _l, _r, _t, bottom in edges)
             - min(top for _l, _r, top, _b in edges),
         )
-        covered.append(
-            max(
-                span[0] * viewport["scale"] / room[0],
-                span[1] * viewport["scale"] / room[1],
-            )
-        )
-    # A turn now fills the room it is framed in, on the axis that binds. A
-    # fixed camera left the median turn at two thirds of its box, because room
-    # is reserved at the largest a call ever gets and the beat after it
-    # answered drew one small term in room held for the tree it came from.
-    assert sorted(covered)[len(covered) // 2] > 0.9, covered
+        fits.append(min(MAX_ZOOM, room[0] / max(1e-6, span[0]), room[1] / max(1e-6, span[1])))
+    # The largest legal camera at i is bounded by every frame j, including
+    # future growth. This checks optimal framing without a layout-specific
+    # median coverage threshold.
+    for i, scale in enumerate(scales):
+        if not drawn[i]["nodes"]:
+            assert scale == 1
+            continue
+        expected = min(fit * CAMERA_RELEASE ** abs(i - j) for j, fit in enumerate(fits))
+        assert scale == pytest.approx(expected)
 
 def test_a_program_writing_through_self_does_not_outlive_its_scratch(metta):
     """`Space.copy()` looks like isolation, and through one door it is not.
@@ -1638,11 +1639,14 @@ def test_the_stage_holds_every_piece_of_furniture_drawn_on_it(metta):
     assert any(tray for tray in trays), "this program has to answer to be a test"
     for frame, tray in zip(drawn, trays, strict=True):
         stage = frame["stage"]
+        camera = frame["viewport"]
         for region in frame.get("regions", ()):
-            assert region["x"] >= 0
-            assert region["y"] >= 0
-            assert region["x"] + region["width"] <= stage["width"] + 1e-6
-            assert region["y"] + region["height"] <= stage["height"] + 1e-6
+            left = camera["panX"] + camera["scale"] * region["x"]
+            top = camera["panY"] + camera["scale"] * region["y"]
+            assert left >= -1e-6
+            assert top >= -1e-6
+            assert left + camera["scale"] * region["width"] <= stage["width"] + 1e-6
+            assert top + camera["scale"] * region["height"] <= stage["height"] + 1e-6
         if not tray:
             continue
         assert tray["x"] >= 0

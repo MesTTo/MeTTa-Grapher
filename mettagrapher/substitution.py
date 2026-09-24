@@ -13,6 +13,7 @@ because an arrow from an invented point claims a propagation the run never
 performed. Dependent copies wait for their incoming value in Python and the
 embedded browser script; cyclic propagation routes are refused.
 [tested: python -m pytest -q tests/test_graph_parity.py binding_stagger and tests/; commit=729ce066859b70e6d15ccd0342b33d2e3059dd1c]
+[tested: test/graph-frames.test.ts exact route geometry; commit=WORKTREE]
 """
 
 from __future__ import annotations
@@ -516,7 +517,11 @@ def geometry_records(
                 origin_y = came["y"]
                 target_x = target["x"]
                 target_y = target["y"]
-                distance = math.hypot(target_x - origin_x, target_y - origin_y)
+                # Use the TypeScript geometry builder's bounded-coordinate
+                # arithmetic. hypot's compensated rounding differed by one ULP
+                # after identity-preserving nested rewrites moved the endpoints.
+                dx, dy = target_x - origin_x, target_y - origin_y
+                distance = math.sqrt(dx * dx + dy * dy)
                 direction = -1 if target_x < origin_x else 1
                 # No fan. Each hop has its own two ends now, and spreading them
                 # apart was what kept several arrows from one point readable.

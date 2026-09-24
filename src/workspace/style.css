@@ -2,7 +2,7 @@
  * Sources: https://www.nngroup.com/articles/usability-heuristics-complex-applications/
  * https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html
  * https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html
- * [tested: tools/workspace-page.mjs --check --site; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
+ * [tested: tools/workspace-page.mjs --check --site; commit=WORKTREE]
  */
 .ws-examples { color: var(--ink); background: transparent; border: 1px solid var(--edge); border-radius: 5px; padding: 5px 9px; cursor: pointer; }
 .ws-gallery { width: min(900px, 90vw); max-height: 85vh; padding: 22px; border: 1px solid #484f58; border-radius: 12px; color: #e6edf3; background: #161b22; }
@@ -55,10 +55,30 @@ body {
   font: 13px/1.5 var(--ui);
 }
 #root { display: flex; flex-direction: column; }
+.ws-session { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.ws-workspaces { position: absolute; left: 12px; display: flex; align-items: center; gap: 5px; max-width: calc(50% - 115px); }
+.ws-workspace-select { min-width: 0; width: 210px; padding: 7px 10px; border: 1px solid var(--edge); border-radius: 6px; color: var(--ink); background: var(--canvas); text-overflow: ellipsis; cursor: pointer; }
+.ws-create-workspace { width: min(380px, calc(100vw - 24px)); border: 1px solid var(--edge); border-radius: 12px; padding: 24px; background: var(--raised); color: var(--ink); }
+.ws-create-workspace::backdrop { background: #010409aa; }
+.ws-create-workspace form { display: grid; gap: 12px; }
+.ws-create-workspace h2 { margin: 0 0 8px; font-size: 20px; }
+.ws-create-workspace input { width: 100%; padding: 10px; border: 1px solid var(--edge); border-radius: 5px; background: var(--canvas); color: var(--ink); }
+.ws-create-workspace footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px; }
 .ws-topbar { flex: none; display: flex; align-items: center; justify-content: center;
   height: 52px; position: relative; background: var(--raised); border-bottom: 1px solid var(--edge); }
 .ws-brand { margin: 0; font: 500 22px/1.2 system-ui, sans-serif; letter-spacing: -.6px; }
 .ws-github { position: absolute; right: 16px; }
+.ws-help { position: absolute; right: 56px; }
+.ws-guide { position: fixed; inset: auto 20px 20px auto; z-index: 20; margin: 0;
+  width: min(380px, calc(100vw - 24px)); max-height: calc(100dvh - 72px); overflow: auto;
+  padding: 22px; background: var(--raised); color: var(--ink); border: 1px solid var(--edge);
+  border-radius: 12px; box-shadow: 0 12px 40px #0008; }
+.ws-guide h2 { margin: 8px 0; font-size: 20px; font-weight: 500; }
+.ws-guide p { line-height: 1.65; }
+.ws-guide-count { color: var(--accent); font-size: 12px; margin: 0; }
+.ws-guide footer { display: flex; justify-content: space-between; margin-top: 20px; gap: 12px; }
+.ws-guide-close { position: absolute; top: 8px; right: 8px; background: none; color: var(--muted); border: 0; font-size: 24px; width: 32px; height: 32px; cursor: pointer; }
+.ws-guide-highlight { position: fixed; pointer-events: none; z-index: 19; border: 2px solid var(--accent); border-radius: 5px; }
 .ws { display: grid; grid-template-columns: var(--side, 300px) 1fr; flex: 1; min-height: 0; }
 /*
  * Collapsed to a zero track, NOT taken out of the flow: display:none on the
@@ -221,8 +241,10 @@ textarea.ws-name { resize: none; overflow: hidden; white-space: pre-wrap; overfl
 /* ----------------------------------------------------------------- the plane */
 .ws-canvas {
   position: relative; overflow: hidden; touch-action: none;
+  user-select: none; -webkit-user-select: none;
   cursor: grab; background: var(--plane);
 }
+.ws-canvas :is(input, textarea, [contenteditable="true"]) { user-select: text; -webkit-user-select: text; }
 .ws-canvas:active { cursor: grabbing; }
 .ws-grid { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .ws-world { position: absolute; inset: 0; transform-origin: 0 0; }
@@ -338,7 +360,9 @@ textarea.ws-name { resize: none; overflow: hidden; white-space: pre-wrap; overfl
   .ws.ws-shelved { grid-template-columns: minmax(0, 1fr); grid-template-rows: 0 minmax(0, 1fr); }
   .ws-side { border-right: 0; border-bottom: 1px solid var(--edge); }
   .ws-grip, .ws-hint { display: none; }
-  .ws-topbar { height: 48px; }
+  .ws-topbar { height: 92px; padding-bottom: 44px; }
+  .ws-workspaces { left: 12px; right: 12px; bottom: 6px; max-width: none; }
+  .ws-workspace-select { flex: 1; }
   .ws-brand { font-size: 20px; }
   .ws-gallery { width: calc(100vw - 24px); padding: 16px; max-height: calc(100dvh - 24px); }
   .ws-gallery-filter { flex-direction: column; align-items: stretch; }

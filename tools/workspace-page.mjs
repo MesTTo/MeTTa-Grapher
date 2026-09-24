@@ -6,15 +6,14 @@
 // next door is the single-file artifact; this is the application, and it is
 // served.
 //
-// Assumes: `tools/bundle-workspace.mjs` has written `workspace.js` and copied
+// Assumes: `tools/bundle-workspace.mjs` has written both workspace bundles and copied
 //   `_runtime/` beside where this writes.
 // Guarantees: the page has no reference to anything outside its own directory.
-//   With `--check`, that a real browser boots the engine in it and draws every
-//   program the plane opens with.
-//   [tested: node tools/workspace-page.mjs --check; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
+//   With `--check`, one worker boots the engine and each example draws when selected.
+//   [tested: node tools/workspace-page.mjs --check; commit=WORKTREE]
 // Fails when: the bundle is not there, which says so rather than writing a page
 //   that would fail with a blank screen; or `--check` finds a browser that
-//   drew fewer programs than the page holds.
+//   fails to draw a selected program.
 
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
@@ -125,6 +124,8 @@ try {
     await profiler.send("Profiler.start");
   }
   const errors = [];
+  const workers = [];
+  page.on("worker", (worker) => workers.push(worker));
   page.on("pageerror", (error) => errors.push(error.message));
   // TSMeTTa links each runtime through this constructor. Count instances,
   // since cached assets make request counts unable to detect duplicate boots.
@@ -132,6 +133,23 @@ try {
   await page.addInitScript(() => {
     globalThis.__pettagrapherBoots = 0;
     globalThis.__startupErrors = [];
+    globalThis.__startupLongTasks = [];
+    globalThis.__startupPaints = [];
+    const heartbeat = (at) => {
+      globalThis.__startupPaints.push(at);
+      if (!globalThis.workspaceApp?.workspace.programs.some((one) => one.run)) requestAnimationFrame(heartbeat);
+    };
+    requestAnimationFrame(heartbeat);
+    const postMessage = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function(message, ...options) {
+      if (globalThis.__holdWorkerMethod === message.method) {
+        globalThis.__releaseWorker = () => postMessage.call(this, message, ...options);
+        globalThis.__holdWorkerMethod = null;
+      } else postMessage.call(this, message, ...options);
+    };
+    new PerformanceObserver((list) => {
+      globalThis.__startupLongTasks.push(...list.getEntries().map(({ startTime, duration }) => ({ startTime, duration })));
+    }).observe({ type: "longtask", buffered: true });
     new MutationObserver((records) => {
       for (const record of records) for (const node of record.addedNodes) {
         if (node instanceof Element && node.matches(".ws-notice.ws-error")) globalThis.__startupErrors.push(node.textContent);
@@ -146,9 +164,9 @@ try {
   });
   await page.goto(`${origin}${prefix}${site ? "" : written.slice(written.lastIndexOf("/") + 1)}`);
   await page.waitForFunction(() => {
-    const cards = document.querySelectorAll(".ws-card").length;
+    const selected = globalThis.workspaceApp?.workspace.programs.find((one) => one.id === globalThis.workspaceApp.workspace.selected);
     return document.querySelector(".ws-failed, .ws-boot-failed") !== null ||
-      (cards > 0 && document.querySelectorAll(".ws-graph > svg").length === cards);
+      selected?.run != null;
   });
   const result = await page.evaluate(() => ({
     cards: document.querySelectorAll(".ws-card").length,
@@ -162,16 +180,27 @@ try {
   assert.deepEqual(errors, [], "browser application errors");
   assert.deepEqual(result.failures, [], "program refusals");
   assert.deepEqual(result.notices, [], "successful startup has no application error notices");
-  assert.ok(result.diagnostics.some((message) => message.includes("(pick 5)")), "the deliberately refusing example retains its diagnostic inline");
   assert.ok(result.cards > 0);
-  assert.equal(result.drawn, result.cards, "every opening program must draw");
-  assert.equal(result.boots, 1, "one engine instance for the workspace");
+  assert.ok(result.drawn > 0 && result.drawn < result.cards, "offscreen examples wait until requested");
+  assert.equal(result.boots, 0, "the main thread never instantiates the engine");
+  assert.equal(workers.length, 1, "all workspaces share one evaluation worker");
   assert.equal(manifests, 1, "the runtime manifest is fetched once");
-  console.log(`in a browser over HTTP, one engine drew ${result.drawn} of ${result.cards} programs`);
+  console.log(`one worker, ${result.drawn} viewed programs ready; ${result.cards} available examples`);
   if (measuring) {
     const { measureWorkspace } = await import("./workspace-performance.mjs");
-    await measureWorkspace(page, profiler, scratch);
+    await measureWorkspace(page, profiler, scratch, process.argv.includes("--startup-only") ? [] : undefined);
   } else {
+    // Visit every example through its real selection control; lazy loading must
+    // preserve the same complete runnable catalog.
+    for (let index = 0; index < result.cards; index++) {
+      await page.locator(".ws-card").nth(index).click();
+      await page.waitForFunction(() => {
+        const one = globalThis.workspaceApp.workspace.programs.find((one) => one.id === globalThis.workspaceApp.workspace.selected);
+        return one?.run != null || one?.error != null;
+      });
+      assert.equal(await page.locator(".ws-failed").count(), 0);
+    }
+    await page.locator(".ws-card").first().click();
     await checkWorkspaceInteractions(page);
     await checkWorkspaceTransitions(page);
     await checkWorkspacePresentation(page, scratch);

@@ -1,0 +1,75 @@
+[
+  {
+    "id": "factorial",
+    "title": "Factorial: recursive substitution",
+    "topic": "Equations",
+    "views": [
+      "graph",
+      "blocks"
+    ],
+    "shows": "Recursive rules, copied bindings and parent-before-child replacement."
+  },
+  {
+    "id": "pattern-equation",
+    "title": "Deconstruct and rebuild a pattern",
+    "topic": "Equations",
+    "views": [
+      "graph"
+    ],
+    "shows": "Whole expressions bind to nested patterns and move to different argument positions."
+  },
+  {
+    "id": "join",
+    "title": "Join two relations",
+    "topic": "Matching",
+    "views": [
+      "graph"
+    ],
+    "shows": "Stored facts answer successive matches through a shared variable."
+  },
+  {
+    "id": "let-star",
+    "title": "Sequential and pattern bindings",
+    "topic": "Bindings and control",
+    "views": [
+      "blocks"
+    ],
+    "shows": "Let* passes values to later bindings; case carries a matched pattern into its chosen branch."
+  },
+  {
+    "id": "collapse",
+    "title": "Generate, prune and collect answers",
+    "topic": "Many answers",
+    "views": [
+      "graph"
+    ],
+    "shows": "Alternatives split, an empty branch disappears, and collapse collects the stream."
+  },
+  {
+    "id": "two-spaces",
+    "title": "Write, query and evaluate in another space",
+    "topic": "Spaces",
+    "views": [
+      "graph"
+    ],
+    "shows": "Space creation, writes, removals and evaluation in a different context."
+  },
+  {
+    "id": "fold",
+    "title": "Map a closure, then fold its values",
+    "topic": "Lists and functions",
+    "views": [
+      "blocks"
+    ],
+    "shows": "A closure captures a value; map and fold transform an expression."
+  },
+  {
+    "id": "runtime",
+    "title": "Types, state and handled errors",
+    "topic": "Runtime values",
+    "views": [
+      "graph"
+    ],
+    "shows": "Grounded calls return type information, state values and a caught refusal."
+  }
+]

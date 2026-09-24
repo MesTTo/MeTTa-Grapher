@@ -7,7 +7,7 @@ import { join } from "node:path";
 export async function checkWorkspacePresentation(page, scratch) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.reload();
-  await page.waitForFunction(() => document.querySelectorAll(".ws-graph > svg").length === document.querySelectorAll(".ws-card").length);
+  await page.waitForFunction(() => globalThis.workspaceApp?.workspace.programs[0]?.run != null);
   const source = page.getByRole("textbox", { name: "MeTTa source", exact: true });
   await source.waitFor();
   assert.ok(await page.evaluate(() => globalThis.workspaceApp.workspace.scale > 0.5), "initial view frames a readable program");

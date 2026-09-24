@@ -1,0 +1,10 @@
+{
+  "factorial": ["6"],
+  "pattern-equation": ["(pair right left)"],
+  "join": ["ann"],
+  "let-star": ["15", "8"],
+  "collapse": ["1", "2", "3", "(1 2 3)"],
+  "two-spaces": ["True", "True", "away", "True", "14", "True", "home"],
+  "fold": ["36"],
+  "runtime": ["Fruit", "Expression", "2", "refused"]
+}

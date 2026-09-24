@@ -7,6 +7,8 @@
  *   being drawn twice; a node the rewrite consumed travels into the point where
  *   it stopped being; a node the rewrite produced grows out of that same point.
  *   Nothing crosses the picture to a node it has no relation to.
+ *   Owned outlines remain inside their nested regions during motion.
+ *   [tested: test/rewrite-containment.test.ts; commit=WORKTREE]
  * Decides: `DEPARTURE`, how much of a step a node that is leaving gets.
  * [source: MeTTaScript packages/grapher/src/render.ts]
  */
@@ -21,6 +23,7 @@ import {
   semanticGlyphColor,
 } from "./color.js";
 import { DEFAULT_PROGRESS_CURVE } from "./motion.js";
+import { REGION_PAD, REGION_LABEL } from "./field.js";
 import { sampleShape, type Point } from "./shapes.js";
 import { compareText } from "./python.js";
 import { codePoints } from "./layout.js";
@@ -145,6 +148,77 @@ export interface Frame {
   readonly substitutionSources?: readonly RouteRecord[];
   /** For each arriving node, the node it was produced from. */
   readonly emerges?: Readonly<Record<string, string>>;
+  readonly containment?: Containment;
+  /** Reader placement keeps the camera fixed while objects move. */
+  readonly fixedViewport?: boolean;
+}
+
+/** Semantic ownership survives motion; user-detached nodes have no entry. */
+export interface Containment {
+  readonly nodes: Readonly<Record<string, string>>;
+  readonly parents: Readonly<Record<string, string>>;
+}
+
+/** Keep an automatic overview around its moving boxes. Deliberate cropped views
+ * and reader placement retain their camera. Time: O(R), R regions. Space: O(1).
+ */
+export function fitViewport(first: Frame, second: Frame, viewport: Viewport,
+  regions: readonly Region[], stage: { width: number; height: number }, tray: Tray | null): Viewport {
+  if (first.fixedViewport || second.fixedViewport || (!first.containment && !second.containment)) return viewport;
+  const contains = (frame: Frame): boolean => (frame.regions ?? []).every((r) => (r.opacity ?? 1) <= .02 ||
+    (frame.viewport.panX + r.x * frame.viewport.scale >= -1e-6 &&
+     frame.viewport.panY + r.y * frame.viewport.scale >= -1e-6 &&
+     frame.viewport.panX + (r.x + r.width) * frame.viewport.scale <= stage.width + 1e-6 &&
+     frame.viewport.panY + (r.y + r.height) * frame.viewport.scale <= (frame.tray?.y ?? stage.height) + 1e-6));
+  if (!contains(first) || !contains(second)) return viewport;
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+  for (const region of regions) {
+    if ((region.opacity ?? 1) <= .02) continue;
+    left = Math.min(left, region.x); top = Math.min(top, region.y);
+    right = Math.max(right, region.x + region.width); bottom = Math.max(bottom, region.y + region.height);
+  }
+  if (left === Infinity) return viewport;
+  const height = tray?.y ?? stage.height;
+  const scale = Math.min(viewport.scale, stage.width / (right - left), height / (bottom - top));
+  return { scale, panX: Math.max(-left * scale, Math.min(stage.width - right * scale, viewport.panX)),
+    panY: Math.max(-top * scale, Math.min(height - bottom * scale, viewport.panY)) };
+}
+
+/** Expand boxes from actual ink, then propagate child extents in postorder.
+ * Time: O(P + R), P owned bounds, R regions. Space: O(R).
+ * The allocation is a starting rectangle, never a clipping boundary.
+ */
+export function fitRegions(regions: readonly Region[], parents: Readonly<Record<string, string>>,
+  contents: Iterable<readonly [string | undefined, readonly [number, number, number, number]]>): Region[] {
+  const boxes = new Map(regions.map((region) => [region.key, { ...region }]));
+  const include = (key: string | undefined, edges: readonly number[]): void => {
+    const box = key === undefined ? undefined : boxes.get(key);
+    if (box === undefined) return;
+    const left = Math.min(box.x, edges[0]! - REGION_PAD);
+    const top = Math.min(box.y, edges[1]! - REGION_PAD - REGION_LABEL);
+    const right = Math.max(box.x + box.width, edges[2]! + REGION_PAD);
+    const bottom = Math.max(box.y + box.height, edges[3]! + REGION_PAD);
+    Object.assign(box, { x: left, y: top, width: right - left, height: bottom - top });
+  };
+  for (const [key, edges] of contents) include(key, edges);
+  const remaining = new Map([...boxes.keys()].map((key) => [key, 0]));
+  for (const key of boxes.keys()) {
+    const parent = parents[key];
+    if (parent !== undefined && boxes.has(parent)) remaining.set(parent, remaining.get(parent)! + 1);
+  }
+  const ready = [...remaining].filter(([, count]) => count === 0).map(([key]) => key);
+  for (let at = 0; at < ready.length; at++) {
+    const key = ready[at]!;
+    const parent = parents[key];
+    if (parent === undefined || !boxes.has(parent)) continue;
+    const box = boxes.get(key)!;
+    if ((box.opacity ?? 1) > .02) include(parent, [box.x, box.y, box.x + box.width, box.y + box.height]);
+    const count = remaining.get(parent)! - 1;
+    remaining.set(parent, count);
+    if (count === 0) ready.push(parent);
+  }
+  if (ready.length !== boxes.size) throw new RangeError("cyclic region containment");
+  return [...boxes.values()];
 }
 
 /** One settled frame with its outlines sampled and its substitutions phased. */
@@ -723,6 +797,32 @@ export function interpolate(
     }
   }
 
+  // A promoted subtree waits for its obsolete parent to collapse. Chaining
+  // phases follows d3-transition v3.0.1 src/transition/transition.js; here the
+  // clock is sampled, so seeking in either direction gives the same drawing.
+  // Time and space: O(N + E), one traversal of the destination forest.
+  const children = new Map<string | null, Slot[]>();
+  for (const slot of second.slots) {
+    const parent = slot.parent ?? null;
+    const siblings = children.get(parent) ?? [];
+    siblings.push(slot); children.set(parent, siblings);
+  }
+  const groups = new Map<string, string>();
+  const queue = [...(children.get(null) ?? [])];
+  for (let index = 0; index < queue.length; index++) {
+    const slot = queue[index]!;
+    const old = matches.get(slot.key);
+    const inherited = groups.get(slot.parent ?? "");
+    if (inherited !== undefined) groups.set(slot.key, inherited);
+    else if (old?.parent != null && !used.has(old.parent) && firstByKey.has(old.parent)) groups.set(slot.key, slot.key);
+    for (const child of children.get(slot.key) ?? []) queue.push(child);
+  }
+  const afterDeparture = (value: number): number => Math.max(0, (value - DEPARTURE) / (1 - DEPARTURE));
+  const phase = (key: string): number => groups.has(key) ? afterDeparture(amount) : amount;
+  // Rebase both sampled clocks continuously. Gating travel at DEPARTURE
+  // would jump when the spring clock was already ahead of the progress clock.
+  const promotedTravel = amount <= DEPARTURE ? 0 : afterDeparture(amount) * travel / amount;
+
   const bySecond = new Map<string, Placement>();
   const byFirst = new Map<string, Placement>();
   const handoffs = outgoingSubstitutionTargets(first.substitutions, second.substitutions);
@@ -752,10 +852,19 @@ export function interpolate(
       previous !== undefined ? undefined : firstByKey.get(emerges[slot.key] ?? "\u0000");
     const placement =
       previous !== undefined
-        ? morph(previous, slot, amount, travel)
+        ? morph(previous, slot, phase(slot.key), groups.has(slot.key) ? promotedTravel : travel)
         : origin !== undefined
           ? emerge(slot, origin, amount, travel)
           : single(slot, amount);
+    const group = groups.get(slot.key);
+    if (previous !== undefined && group !== undefined) {
+      const root = secondByKey.get(group)!;
+      const was = matches.get(group)!;
+      const distance = promotedTravel;
+      const [x, y] = arc(was, root, distance);
+      placement.x = x + lerp(previous.x - was.x, slot.x - root.x, distance);
+      placement.y = y + lerp(previous.y - was.y, slot.y - root.y, distance);
+    }
     const obsolete = handoffs.get(slot.key);
     if (previous !== undefined && previous.text === obsolete) {
       placement.texts = placement.texts.filter((text) => text.text !== obsolete);
@@ -812,7 +921,11 @@ export function interpolate(
     let steps = 0;
     while (current !== undefined && steps <= firstByKey.size) {
       const replacement = replacements.get(current.key);
-      if (replacement !== undefined) return replacement;
+      if (replacement !== undefined) {
+        const promoted = firstByKey.get(replacement.key);
+        if (promoted === undefined || !under(promoted, current.key, firstByKey)) return replacement;
+        if (current.parent == null) return single(current, 1);
+      }
       if (used.has(current.key)) return byFirst.get(current.key) ?? null;
       const parentKey: string | null = current.parent ?? null;
       current = parentKey === null ? undefined : firstByKey.get(parentKey);
@@ -861,13 +974,27 @@ export function interpolate(
     }
   };
   for (const edge of second.edges) {
-    push(edge, bySecond.get(edge.a), bySecond.get(edge.b), firstEdges.has(edge.key) ? 1 : amount);
+    push(edge, bySecond.get(edge.a), bySecond.get(edge.b), firstEdges.has(edge.key) ? 1 : Math.min(phase(edge.a), phase(edge.b)));
   }
   for (const edge of first.edges) {
     if (!secondEdges.has(edge.key)) {
       push(edge, byFirst.get(edge.a), byFirst.get(edge.b), 1 - amount);
     }
   }
+  const ownership = { ...first.containment?.nodes, ...second.containment?.nodes };
+  const parents = { ...first.containment?.parents, ...second.containment?.parents };
+  const regions = interpolateRegions(first.regions, second.regions, amount, travel);
+  const bounds = nodes.filter((node) => node.opacity > .02).map((node) => {
+    let left = node.x, top = node.y, right = node.x, bottom = node.y;
+    for (const [x, y] of node.points) {
+      left = Math.min(left, node.x + x); right = Math.max(right, node.x + x);
+      top = Math.min(top, node.y + y); bottom = Math.max(bottom, node.y + y);
+    }
+    return [ownership[node.key], [left, top, right, bottom]] as const;
+  });
+  const fitted = fitRegions(regions, parents, bounds);
+  const stage = first.stage ?? second.stage ?? DEFAULT_STAGE;
+  const tray = interpolateTray(first.tray ?? null, second.tray ?? null, amount, travel);
   return {
     // A drawing is a stack, and what is happening belongs on top of it: a node
     // that is leaving is appended last and was drawn over the call that is
@@ -883,9 +1010,9 @@ export function interpolate(
       )
       .map(([node]) => node),
     edges,
-    viewport,
+    viewport: fitViewport(first, second, viewport, fitted, stage, tray),
     // One size for the whole run, so it is carried rather than blended.
-    stage: first.stage ?? second.stage ?? DEFAULT_STAGE,
+    stage,
     substitutions: interpolateSubstitutions(
       first.substitutions,
       second.substitutions,
@@ -894,8 +1021,8 @@ export function interpolate(
       true,
     ),
     redex: activationRedex(first, used, secondByKey, amount),
-    tray: interpolateTray(first.tray ?? null, second.tray ?? null, amount, travel),
-    regions: interpolateRegions(first.regions, second.regions, amount, travel),
+    tray,
+    regions: fitted,
   };
 }
 

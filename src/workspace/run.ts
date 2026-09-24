@@ -11,7 +11,8 @@
  *   and kept, because a run is hundreds of pictures and a canvas shows one.
  *   `drawingSize` selects the dimensions owned by the chosen renderer, including
  *   the block lane's answer area.
- *   [tested: test/catalog.test.ts; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
+ *   layoutOf and restoreRun retain identical drawings across the worker boundary.
+ *   [tested: test/catalog.test.ts, test/workspace-worker.test.ts; commit=WORKTREE]
  * Fails when: there is no settled state to open on, which is a program that
  *   reduced to nothing and has no animation to play.
  * Decides: the frames are built ONCE for a run and the passes under them are
@@ -38,7 +39,7 @@ import type { ProgressCurve, SettleCurve } from "../motion.js";
 import type { ReductionFrame } from "../reduce-model.js";
 import { DEFAULT_GRAPHER_SETTINGS, type GrapherSettings } from "../settings.js";
 import type { SubstitutionMotion } from "../substitution.js";
-import type { Run } from "./model.js";
+import type { Run, RunData } from "./model.js";
 import { nudged, type Nudge } from "./nudge.js";
 import { lazyMap } from "./lazy.js";
 
@@ -68,6 +69,21 @@ export function runOf(
   settings: GrapherSettings = DEFAULT_GRAPHER_SETTINGS,
   width = DEFAULT_WIDTH,
 ): Run {
+  return restoreRun(layoutOf(semantic, settings, width));
+}
+
+/** Attach local caches to a layout computed in either the worker or this process. */
+export function restoreRun(data: RunData): Run {
+  return { ...data, prepared: lazyMap(data.frames, framePreparer()),
+    drawings: Array.from({ length: data.count }, () => null), blocks: null };
+}
+
+/** Compute the transferable layout once; sampled outlines stay lazy on the UI thread. */
+export function layoutOf(
+  semantic: readonly ReductionFrame[],
+  settings: GrapherSettings = DEFAULT_GRAPHER_SETTINGS,
+  width = DEFAULT_WIDTH,
+): RunData {
   if (semantic.length === 0) {
     throw new RangeError("a program with no settled state has nothing to play");
   }
@@ -78,7 +94,6 @@ export function runOf(
     drift: settings.drift,
     effort: settings.packEffort,
   });
-  const prepared = lazyMap(frames, framePreparer());
   const perStep = pacingFor(Math.max(0, frames.length - 1), settings);
   // A drawing that had to be magnified to keep its nodes readable is laid out
   // on a larger stage, and the picture grows with it: rendering the larger
@@ -89,7 +104,7 @@ export function runOf(
   const drawnHeight = Math.max(1, Math.round(drawnWidth * 0.5));
   const durations: number[] = [Math.round(settings.holdMs)];
   for (const sample of transitionSamples(
-    prepared.length,
+    frames.length,
     perStep,
     settings.holdMs,
     settings.morphMs,
@@ -99,14 +114,11 @@ export function runOf(
   return {
     semantic,
     frames,
-    prepared,
     perStep,
     durations,
     count: durations.length,
     width: drawnWidth,
     height: drawnHeight,
-    drawings: Array.from({ length: durations.length }, () => null),
-    blocks: null,
   };
 }
 

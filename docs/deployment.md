@@ -8,7 +8,9 @@ npm run site
 python3 -m http.server 8733 --directory dist/site
 ```
 
-`dist/site` contains `index.html`, the application bundle, TSMeTTa's matching `_runtime` directory, and licence notices. Keep them together. Runtime URLs resolve relative to the page, including under `/mettagrapher/`.
+`dist/site` contains `index.html`, `workspace.js`, `workspace-worker.js`, TSMeTTa's matching `_runtime` directory, and licence notices. Keep them together. Runtime URLs resolve relative to the page, including under `/mettagrapher/`. A custom content security policy must allow the same-origin worker and WebAssembly runtime.
+
+Workspaces are retained for the lifetime of the browser tab. Export source through Share before a reload or deployment refresh; there is no browser-storage migration. The example source is bundled from `examples/` on every build.
 
 When the repository becomes public, select **Settings → Pages → Build and deployment → Source → GitHub Actions**. The Pages workflow runs on public conversion, pushes to `main`, and manual dispatch. If conversion happens before Pages is enabled, rerun the workflow after enabling it. Its public URL will be [mestto.github.io/mettagrapher](https://mestto.github.io/mettagrapher/).
 

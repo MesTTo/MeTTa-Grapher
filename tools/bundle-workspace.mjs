@@ -117,25 +117,14 @@ function unexpected(inputs) {
   });
 }
 
-const built = await esbuild
-  .build({
-    entryPoints: [entryFlag === null ? join(out, "src", "workspace", "main.js") : resolve(root, entryFlag)],
+const shared = {
     bundle: true,
     write: false,
     metafile: true,
     format: "iife",
-    globalName: "workspace",
     platform: "browser",
     target: ["es2023"],
     legalComments: "none",
-    // TSMeTTa's browser platform builds two module-scope URLs out of
-    // `import.meta.url`, and an IIFE has none. The page's own address makes
-    // both of them valid; NEITHER is used, because `src/host.browser.ts` names
-    // the runtime directory and `metta({ root })` takes an absolute URL.
-    define: {
-      "import.meta.url": "document.baseURI",
-      process: "__browserProcess",
-    },
     banner: {
       js:
         "var __browserProcess = { env: {}, argv: [], platform: \"browser\", " +
@@ -145,6 +134,14 @@ const built = await esbuild
     },
     plugins: [browserNode],
     logLevel: "silent",
+};
+const built = await esbuild
+  .build({
+    ...shared,
+    entryPoints: [entryFlag === null ? join(out, "src", "workspace", "main.js") : resolve(root, entryFlag)],
+    globalName: "workspace",
+    // IIFEs have no import.meta.url; the host supplies an absolute runtime URL.
+    define: { "import.meta.url": "document.baseURI", process: "__browserProcess" },
   })
   .catch((error) => {
     for (const each of error.errors ?? []) {
@@ -184,3 +181,13 @@ console.log(
   `${join(out, "browser", `${nameFlag}.js`)}  ${inputs.length} inputs, ` +
     `${(text.length / 1048576).toFixed(1)} MB, and _runtime/ beside it`,
 );
+
+// Same engine and runtime in a dedicated worker; no second instance on the UI thread.
+const worker = await esbuild.build({
+  ...shared,
+  entryPoints: [join(out, "src", "workspace", "worker.js")],
+  define: { "import.meta.url": "globalThis.location.href", process: "__browserProcess" },
+});
+const workerStrays = unexpected(Object.keys(worker.metafile.inputs));
+if (workerStrays.length) throw new Error(`unexpected worker inputs: ${workerStrays.join(", ")}`);
+await writeFile(join(out, "browser", "workspace-worker.js"), worker.outputFiles[0].text);

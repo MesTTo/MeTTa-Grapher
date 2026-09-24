@@ -7,16 +7,30 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The workspace dropdown opens Examples by default and includes an Empty workspace.
+  Create more workspaces with +. Switching preserves source, layout, camera and
+  selection for the current tab, pauses playback and cancels unfinished gestures.
+- Browser evaluation and graph layout run in one worker. Only viewed or selected opening programs
+  are reduced; edits and drops reject stale results after a source or workspace change.
+  Sidebar selection rebuilds two rows, and packing reuses observed canvas dimensions.
+- The top bar's question mark opens a ten-step walkthrough with live highlights,
+  keyboard dismissal and focus restoration. Canvas dragging no longer selects text.
+- Graph rewrites preserve the instantiated rule body. Removed parents finish
+  collapsing before surviving children move and reconnect. Rule and space boxes
+  expand around their visible contents during motion. Automatic overview cameras
+  include in-flight expansion while manually positioned views keep their camera.
+
 - Graphs move by their topmost parent; separate graph grips are removed. Space
   labels still move their whole contents. Share uses an SVG icon.
-- The example chooser searches 54 executable programs across nine semantic
-  families. Every selection and edit runs through TSMeTTa. Native-thread
+- Eight executable files in examples/ supply the workspace, chooser and README.
+  Their distinct mechanisms replace the larger visible gallery; its 54 cases
+  remain semantic regression tests. Every selection and edit runs through TSMeTTa. Native-thread
   `hyperpose` is excluded; no recordings stand in for unsupported execution.
 - The workspace has labelled keyboard controls, visible focus, larger targets,
   a stacked layout on narrow screens, and an empty-state example chooser.
   Initial framing keeps the selected program readable; manual camera changes
   persist through resize.
-- The README shows twelve GIFs generated from live evaluations. Block exports
+- The README shows GIFs generated from the canonical example files. Block exports
   use their own dimensions, and Node GIFs preserve the requested background
   across transparent margins.
 - Python imports, the Node package, and the CLI are named `mettagrapher`.

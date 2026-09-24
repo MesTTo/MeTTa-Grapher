@@ -11,7 +11,7 @@
  *   carries a colour of its own that ignores the button it is in.
  * [source: lucide-icons/lucide, icons/<name>.svg at commit
  *   94e4cb9d9db5907053ebf3636a97c45529cf776b, ISC licence; the stroke settings
- *   below are that project's own; commit=5c40a38494e025e7a0699413669e046421ed61c1]
+ *   below are that project's own; commit=WORKTREE]
  * [source: https://github.com/primer/octicons/blob/90af1f14984832de34e94b2d530043fbcf85eb7f/icons/mark-github-24.svg;
  *   MIT terms in THIRD-PARTY-NOTICES.md; commit=729ce066859b70e6d15ccd0342b33d2e3059dd1c]
  */
@@ -32,6 +32,7 @@ const box = (x: number, y: number, width: number, height: number, rx = 2): Shape
 ];
 
 export const ICON_SHAPES = {
+  "circle-question-mark": [circle(12, 12, 10), path("M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"), path("M12 17h.01")],
   "share-2": [circle(18, 5, 3), circle(6, 12, 3), circle(18, 19, 3),
     path("M8.59 13.51 15.42 17.49"), path("M15.41 6.51 8.59 10.49")],
   // GitHub's mark, MIT licensed; the notice is in THIRD-PARTY-NOTICES.md.

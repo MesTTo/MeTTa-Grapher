@@ -2,9 +2,9 @@
  * Purpose: hold the graph frame builder to what the Python it was ported from
  *   answers, and to the promises it makes whatever it is given.
  * Assumes: `fixtures/graph-frames-expected.json` was written by
- *   `ai-tmp/port/graphframes_py.py` spying on `anim.reduction_graph_frames`, so
+ *   `tools/reference/graph-frames.py` replaying `anim.reduction_graph_frames`, so
  *   the cases are the frames the real pipeline produces rather than a
- *   re-derivation of them.
+ *   re-derivation of them. [tested: npm test; commit=WORKTREE]
  * Guarantees: at effort ZERO, where neither packer searches, every node, colour,
  *   box, camera, belt item and routed value is compared to the last digit; at
  *   the effort the pipeline asks for, where the two packers search differently,
@@ -19,6 +19,7 @@ import { after, before, describe, test } from "node:test";
 import fc from "fast-check";
 import type { MeTTa } from "tsmetta";
 import { canonicalAtom } from "../src/canonical.js";
+import { cellsOf } from "../src/regions.js";
 import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
 import { open, text } from "../src/engine.js";
 import type { Frame, FrameEdge } from "../src/frames.js";
@@ -552,7 +553,8 @@ describe("what a rewrite may hand on", () => {
       if (semantic.redexes.length === 0) continue;
       const before = frames[index - 1] as Frame;
       const now = frames[index] as Frame;
-      for (const [, path, promoted] of semantic.redexes) {
+      for (const [head, path, promoted] of semantic.redexes) {
+        const cell = cellsOf(semantic)[(semantic.focus?.[0] ?? 0) + head];
         // Not what the rewrite PROMOTED. `(if True X 1)` becomes the `X` that
         // was already inside it, and that `X` keeps its identity and moves to
         // where the form stood; the rule is about the parts the rewrite threw
@@ -561,6 +563,7 @@ describe("what a rewrite may hand on", () => {
           promoted !== null && promoted.every((step, deep) => node.at?.[deep] === step);
         const inside = new Set(
           before.nodes
+            .filter((node) => node.cell === cell)
             .filter((node) => (node.at?.length ?? 0) > path.length)
             .filter((node) => path.every((step, deep) => node.at?.[deep] === step))
             .filter((node) => !kept(node))
@@ -568,6 +571,7 @@ describe("what a rewrite may hand on", () => {
         );
         if (inside.size === 0) continue;
         for (const node of now.nodes) {
+          if (node.cell !== cell) continue;
           if ((node.at?.length ?? -1) !== path.length) continue;
           if (!path.every((step, deep) => node.at?.[deep] === step)) continue;
           checked += 1;

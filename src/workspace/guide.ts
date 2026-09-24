@@ -1,0 +1,73 @@
+/** Purpose: walk through the live workspace without changing its programs.
+ * Owns resources: one dialog, highlight and event subscription group, released on close.
+ * Guarantees: Escape dismisses and restores focus; the workspace stays interactive.
+ * [source: https://html.spec.whatwg.org/multipage/interactive-elements.html#dom-dialog-show; commit=WORKTREE]
+ * [tested: tools/workspace-interactions.mjs; commit=WORKTREE]
+ */
+import { element } from "./dom.js";
+
+const STEPS = [
+  ["Choose a workspace", "Examples opens first. Choose Empty workspace for a blank canvas, or use + beside the dropdown to create another. Switching keeps your programs and layout for this tab and pauses playback in the workspace you leave.", ".ws-workspaces"],
+  ["Explore a program", "Each sidebar entry is a MeTTa program. Select one to edit its source and control its animation. You can try the controls while this guide stays open.", ".ws-side"],
+  ["Write MeTTa", "Edit the selected program’s code. Expressions beginning with ! run; other atoms are stored in a space. The drawing updates from the code you write.", ".ws-selected .ws-code"],
+  ["Follow the evaluation", "Press Play to watch the computation. Pause, use the step buttons, or drag the timeline to inspect a particular frame. The speed slider changes playback speed.", ".ws-selected .ws-transport"],
+  ["Switch the view", "Graph shows atoms and their connections. Blocks shows the same computation as nested expressions. Switch views at any point in the animation.", ".ws-selected .ws-grains"],
+  ["Move a space", "Drag a space by its labelled grip. Its graphs move with it. Drag empty canvas to pan, and use the zoom controls to look closer.", ".ws-canvas"],
+  ["Move a graph", "Drag its topmost parent node or block. Drop it in another space to update the code and rerun the original call there. A drag during playback pauses that exact drawing.", ".ws-canvas"],
+  ["Set something aside", "Drop a graph outside every space to leave it inactive. Drag it back into a space to include it again. Within a space it stays where you put it; Play smoothly returns it to its layout.", ".ws-canvas"],
+  ["Try more examples", "Browse runnable examples by topic or search their code. Choosing one adds a program, so you can keep your current work alongside it.", ".ws-examples"],
+  ["Export your work", "Use the share symbol on a program to export its source, a picture, or an animation. Reopen this guide any time using the question mark above.", ".ws-selected .ws-share"],
+] as const;
+
+export function openGuide(root: HTMLElement, trigger: HTMLElement): void {
+  const existing = root.querySelector<HTMLDialogElement>(".ws-guide");
+  if (existing) { existing.querySelector<HTMLButtonElement>("button")?.focus(); return; }
+  const events = new AbortController();
+  const dialog = element("dialog", { class: "ws-guide", "aria-labelledby": "guide-title", "aria-describedby": "guide-description" });
+  const highlight = element("div", { class: "ws-guide-highlight", "aria-hidden": "true" });
+  const count = element("p", { class: "ws-guide-count", "aria-live": "polite" });
+  const title = element("h2", { id: "guide-title", tabindex: "-1" });
+  const description = element("p", { id: "guide-description" });
+  const close = element("button", { type: "button", class: "ws-guide-close", "aria-label": "Close walkthrough" }, ["×"]);
+  const back = element("button", { type: "button", class: "ws-examples" }, ["Back"]);
+  const next = element("button", { type: "button", class: "ws-primary" }, ["Next"]);
+  let step = 0;
+  const locate = (): void => {
+    const selected = root.querySelector<HTMLElement>(STEPS[step]![2]);
+    const target = selected && !selected.closest("[inert]") && selected.getClientRects().length ? selected : root.querySelector<HTMLElement>(".ws-canvas");
+    const rect = target?.getBoundingClientRect();
+    highlight.hidden = !rect;
+    if (rect) Object.assign(highlight.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
+  };
+  const render = (): void => {
+    title.textContent = STEPS[step]![0];
+    description.textContent = STEPS[step]![1];
+    count.textContent = `Step ${step + 1} of ${STEPS.length}`;
+    back.disabled = step === 0;
+    next.textContent = step === STEPS.length - 1 ? "Finish" : "Next";
+    locate();
+    title.focus({ preventScroll: true });
+  };
+  close.addEventListener("click", () => dialog.close());
+  back.addEventListener("click", () => { step--; render(); });
+  next.addEventListener("click", () => { if (step === STEPS.length - 1) dialog.close(); else { step++; render(); } });
+  dialog.addEventListener("close", () => { events.abort(); observer.disconnect(); sizes.disconnect(); highlight.remove(); dialog.remove(); trigger.focus({ preventScroll: true }); }, { once: true });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || document.querySelector("dialog:modal")) return;
+    event.preventDefault(); event.stopImmediatePropagation(); dialog.close();
+  }, { capture: true, signal: events.signal });
+  window.addEventListener("resize", locate, { signal: events.signal });
+  root.addEventListener("scroll", locate, { capture: true, signal: events.signal });
+  // Repainted sidebar controls keep the highlight tied to their current element.
+  const observer = new MutationObserver(locate);
+  const sizes = new ResizeObserver(locate);
+  const side = root.querySelector(".ws-side");
+  if (side) {
+    observer.observe(side, { childList: true, subtree: true, attributes: true, attributeFilter: ["inert"] });
+    sizes.observe(side);
+  }
+  dialog.append(close, count, title, description, element("footer", {}, [back, next]));
+  root.append(highlight, dialog);
+  dialog.show();
+  render();
+}

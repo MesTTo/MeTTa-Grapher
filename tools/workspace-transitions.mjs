@@ -1,6 +1,7 @@
 // Purpose: exercise pointer gestures while evaluation and placement are in flight.
 // Assumes: workspace-page.mjs owns the browser and has disabled its automatic clock.
-// [tested: node tools/workspace-page.mjs --check; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
+// Worker completion uses timer polling because this suite freezes animation frames.
+// [tested: node tools/workspace-page.mjs --check; commit=WORKTREE]
 import assert from "node:assert/strict";
 
 export async function checkWorkspaceTransitions(page) {
@@ -92,7 +93,7 @@ export async function checkWorkspaceTransitions(page) {
   await page.mouse.down();
   await page.mouse.move(grab.x + into.x - root.x, grab.y + into.y + 60 - root.y, { steps: 8 });
   await page.mouse.up();
-  await page.waitForFunction(() => document.querySelector(".ws-notices").textContent.includes("Could not move graph"));
+  await page.waitForFunction(() => document.querySelector(".ws-notices").textContent.includes("Could not move graph"), undefined, { polling: 100 });
   assert.equal((await state()).source, source);
   assert.equal(await graph.locator("svg").innerHTML(), beforeReject, "failed transfer restores held geometry");
   assert.equal(await page.evaluate((id) => globalThis.workspaceApp.workspace.programs.find((one) => one.id === id).source, rejected), "(unrelated 1)");
@@ -111,7 +112,7 @@ export async function checkWorkspaceTransitions(page) {
   await page.waitForFunction((id) => {
     const one = globalThis.workspaceApp.workspace.programs.find((one) => one.id === id);
     return !one.stale && String(one.run.semantic.at(-1).collected.at(-1).atom) === "42";
-  }, id);
+  }, id, { polling: 100 });
   await page.mouse.up();
   assert.equal((await state()).source, "!(+ 40 2)");
   await row.locator(".ws-scrub").focus();
@@ -160,7 +161,7 @@ export async function checkWorkspaceTransitions(page) {
     await page.mouse.down();
     await page.mouse.move(hand.x + landing.x - anchor.x, hand.y + landing.y - anchor.y, { steps: 8 });
     await page.mouse.up();
-    await page.waitForFunction((receiver) => globalThis.workspaceApp.workspace.programs.find((one) => one.id === receiver).source.includes("evalc"), receiver);
+    await page.waitForFunction((receiver) => globalThis.workspaceApp.workspace.programs.find((one) => one.id === receiver).source.includes("evalc"), receiver, { polling: 100 });
     const transferred = await page.evaluate(({ donor, receiver }) => {
       const programs = globalThis.workspaceApp.workspace.programs;
       const into = programs.find((one) => one.id === receiver);

@@ -1,12 +1,81 @@
 // Purpose: exercise sidebar editing, sharing and source-changing graph drops in Chrome.
 // Assumes: workspace-page.mjs has loaded the actual browser bundle and engine.
-// [tested: node tools/workspace-page.mjs --check; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
+// [tested: node tools/workspace-page.mjs --check; commit=WORKTREE]
 import assert from "node:assert/strict";
 
 export async function checkWorkspaceInteractions(page) {
   assert.equal(await page.getByRole("heading", { name: "MeTTaGrapher" }).count(), 1);
   assert.equal(await page.getByRole("link", { name: "MeTTaGrapher on GitHub" }).getAttribute("href"), "https://github.com/MesTTo/mettagrapher");
   const startingCount = await page.locator(".ws-card").count();
+  const help = page.getByRole("button", { name: "Workspace walkthrough", exact: true });
+  await help.click();
+  const guide = page.locator(".ws-guide");
+  assert.match(await guide.innerText(), /Step 1 of 10/);
+  assert.equal(await guide.getByRole("button", { name: "Back", exact: true }).isDisabled(), true);
+  await page.screenshot({ path: "ai-tmp/guide-desktop.png" });
+  await guide.getByRole("button", { name: "Next", exact: true }).click();
+  const sourceDuringGuide = page.locator(".ws-selected .ws-source");
+  await sourceDuringGuide.focus();
+  await page.keyboard.press("Control+a");
+  assert.equal(await sourceDuringGuide.evaluate((node) => node.selectionEnd - node.selectionStart), (await sourceDuringGuide.inputValue()).length,
+    "source stays interactive and selectable while the guide is open");
+  await guide.getByRole("button", { name: "Back", exact: true }).click();
+  for (let step = 1; step < 10; step++) {
+    await guide.getByRole("button", { name: "Next", exact: true }).click();
+    assert.match(await guide.innerText(), new RegExp(`Step ${step + 1} of 10`));
+  }
+  await guide.getByRole("button", { name: "Finish", exact: true }).click();
+  await guide.waitFor({ state: "detached" });
+  assert.equal(await page.locator(".ws-guide-highlight").count(), 0);
+  assert.equal(await help.evaluate((node) => document.activeElement === node), true);
+  assert.equal(await page.locator(".ws-card").count(), startingCount);
+  await help.click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const helpBox = await guide.boundingBox();
+  assert.ok(helpBox.x >= 0 && helpBox.x + helpBox.width <= 390);
+  await page.screenshot({ path: "ai-tmp/guide-mobile.png" });
+  await page.keyboard.press("Escape");
+  await guide.waitFor({ state: "detached" });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const workspacePicker = page.getByRole("combobox", { name: "Workspace", exact: true });
+  assert.equal(await workspacePicker.locator("option:checked").textContent(), "Examples");
+  await page.getByRole("button", { name: "Zoom in", exact: true }).click();
+  await page.locator(".ws-selected .ws-play").click();
+  const remembered = await page.evaluate(() => {
+    const app = globalThis.workspaceApp;
+    globalThis.__examplesApp = app;
+    return { pan: app.workspace.pan, scale: app.workspace.scale, source: app.workspace.programs[0].source };
+  });
+  await workspacePicker.selectOption({ label: "Empty workspace" });
+  assert.equal(await page.locator(".ws-card").count(), 0);
+  assert.equal(await page.locator(".ws-empty").isVisible(), true);
+  assert.equal(await page.evaluate(() => globalThis.__examplesApp.workspace.programs.some((one) => one.playing)), false);
+  await page.getByRole("button", { name: "New program", exact: true }).click();
+  await page.waitForFunction(() => globalThis.workspaceApp.workspace.programs[0]?.run != null, undefined, { polling: 100 });
+  const draft = page.locator(".ws-selected .ws-source");
+  await draft.fill("!(+ 10 32)");
+  await draft.dispatchEvent("change");
+  await workspacePicker.selectOption({ label: "Examples" });
+  assert.equal(await page.locator(".ws-card").count(), startingCount);
+  assert.deepEqual(await page.evaluate(() => {
+    const { pan, scale, programs } = globalThis.workspaceApp.workspace;
+    return { pan, scale, source: programs[0].source };
+  }), remembered, "switching restores the original camera and source");
+  await workspacePicker.selectOption({ label: "Empty workspace" });
+  assert.equal(await page.locator(".ws-selected .ws-source").inputValue(), "!(+ 10 32)");
+  await page.waitForFunction(() => !globalThis.workspaceApp.workspace.programs[0].stale, undefined, { polling: 100 });
+  await page.getByRole("button", { name: "New workspace", exact: true }).click();
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill("   ");
+  await page.getByRole("button", { name: "Create workspace", exact: true }).click();
+  assert.equal(await page.getByRole("dialog", { name: "New workspace", exact: true }).count(), 1);
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill("Examples");
+  await page.getByRole("button", { name: "Create workspace", exact: true }).click();
+  assert.equal(await workspacePicker.locator("option:checked").textContent(), "Examples (2)");
+  assert.equal(await page.locator(".ws-card").count(), 0);
+  await page.getByRole("button", { name: "New workspace", exact: true }).click();
+  await page.keyboard.press("Escape");
+  assert.equal(await workspacePicker.locator("option").count(), 3, "cancel does not create a workspace");
+  await workspacePicker.selectOption({ label: "Examples" });
   await page.getByRole("button", { name: "Examples", exact: true }).click();
   await page.getByRole("searchbox", { name: "Search examples" }).fill("Factorial");
   assert.equal(await page.locator(".ws-example").count(), 1);
@@ -20,16 +89,16 @@ export async function checkWorkspaceInteractions(page) {
   await page.waitForFunction((count) => {
     const programs = globalThis.workspaceApp.workspace.programs;
     return programs.length === count + 1 && programs.at(-1).run !== null && !programs.at(-1).stale;
-  }, startingCount);
+  }, startingCount, { polling: 100 });
   assert.equal(await page.getByRole("dialog").count(), 0);
-  assert.equal(await page.evaluate(() => String(globalThis.workspaceApp.workspace.programs.at(-1).run.semantic.at(-1).collected.at(-1).atom)), "(3 6 7)");
+  assert.equal(await page.evaluate(() => String(globalThis.workspaceApp.workspace.programs.at(-1).run.semantic.at(-1).collected.at(-1).atom)), "(1 2 3)");
   const lessonSource = page.locator(".ws-card.ws-selected .ws-source");
   await lessonSource.fill("!(collapse (superpose ((+ 10 2) (* 2 3) (- 9 2))))");
   await lessonSource.dispatchEvent("change");
   await page.waitForFunction(() => {
     const one = globalThis.workspaceApp.workspace.programs.at(-1);
     return !one.stale && String(one.run.semantic.at(-1).collected.at(-1).atom) === "(12 6 7)";
-  });
+  }, undefined, { polling: 100 });
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => {
     // Drive the application's clock explicitly, including while dragging.
     globalThis.requestAnimationFrame = () => 0;
@@ -53,6 +122,14 @@ export async function checkWorkspaceInteractions(page) {
   });
   const graph = page.locator(`.ws-graph[data-id="${id}"]`);
   await graph.locator("svg").waitFor();
+  await page.evaluate(() => getSelection().removeAllRanges());
+  const canvasBox = await page.locator(".ws-canvas").boundingBox();
+  await page.mouse.move(canvasBox.x + 5, canvasBox.y + 100);
+  await page.mouse.down();
+  await page.mouse.move(canvasBox.x + 120, canvasBox.y + 190, { steps: 12 });
+  await page.mouse.up();
+  assert.equal(await page.evaluate(() => getSelection().toString()), "");
+  assert.equal(await graph.evaluate((node) => getComputedStyle(node).userSelect), "none");
   const row = page.locator(`.ws-card[data-id="${id}"]`);
   await row.click();
   const title = row.getByRole("textbox", { name: "Program title", exact: true });
@@ -65,7 +142,7 @@ export async function checkWorkspaceInteractions(page) {
   await page.waitForFunction((height) => {
     const title = document.querySelector("textarea.ws-name");
     return title && title.clientHeight >= title.scrollHeight && title.clientHeight < height;
-  }, expanded.height);
+  }, expanded.height, { polling: 100 });
   assert.ok((await titleSize()).height < expanded.height, "title reflows when the sidebar widens");
   await page.locator(".ws-card").first().click();
   const collapsed = await titleSize();
@@ -129,6 +206,27 @@ export async function checkWorkspaceInteractions(page) {
   assert.deepEqual(await page.evaluate(() => globalThis.workspaceApp.workspace.pan), pan, "handle must not pan");
   assert.equal(await source(), original, "space positioning must not rewrite source");
 
+  // Switch at each asynchronous boundary: a held pointer, then a pending source
+  // transaction. Both must restore placement and leave source ownership intact.
+  await page.mouse.move(after.x, after.y);
+  await page.mouse.down();
+  await page.mouse.move(after.x + 30, after.y + 20);
+  await workspacePicker.selectOption({ label: "Empty workspace" });
+  await page.mouse.up();
+  await workspacePicker.selectOption({ label: "Examples" });
+  assert.deepEqual(await centre(handle("&self")), after, "workspace switch cancels a held space gesture");
+  const waitingNode = graph.locator(".mg-node").filter({ hasText: /^local$/ }).first();
+  const waitingOrigin = await centre(waitingNode);
+  await page.evaluate(() => { globalThis.__holdWorkerMethod = "take"; });
+  await dragGraph(waitingNode, { x: otherAfter.x, y: otherAfter.y + 55 });
+  await page.waitForFunction(() => typeof globalThis.__releaseWorker === "function", undefined, { polling: 100 });
+  await workspacePicker.selectOption({ label: "Empty workspace" });
+  await page.evaluate(() => { globalThis.__releaseWorker(); delete globalThis.__releaseWorker; });
+  await workspacePicker.selectOption({ label: "Examples" });
+  await page.getByText("Move cancelled after switching workspaces.", { exact: true }).waitFor();
+  assert.equal(await source(), original, "a pending drop cannot publish into a switched workspace");
+  assert.deepEqual(await centre(waitingNode), waitingOrigin, "cancelled drop restores the graph position");
+
   // Both renderers obey the same placement contract. Sample the real DOM and
   // transport clock together so compositor scheduling cannot hide a jump.
   const placement = async (selector, label) => {
@@ -188,7 +286,7 @@ export async function checkWorkspaceInteractions(page) {
   const local = graph.locator(".mg-node").filter({ hasText: /^local$/ }).first();
   const destination = await centre(handle("&other"));
   await dragGraph(local, { x: destination.x, y: destination.y + 55 });
-  await page.waitForFunction((id) => globalThis.workspaceApp.workspace.programs.find((one) => one.id === id).source.includes("(add-atom &other (local 11))"), id);
+  await page.waitForFunction((id) => globalThis.workspaceApp.workspace.programs.find((one) => one.id === id).source.includes("(add-atom &other (local 11))"), id, { polling: 100 });
   assert.ok((await source()).includes("(add-atom &other (local 11))"), "drop rewrites the stored atom's owner");
   await landing(local, { x: destination.x, y: destination.y + 55 });
 
@@ -201,7 +299,7 @@ export async function checkWorkspaceInteractions(page) {
   await page.waitForFunction((id) => {
     const one = globalThis.workspaceApp.workspace.programs.find((one) => one.id === id);
     return !one.stale && one.run?.semantic[0]?.frontier.length === 1;
-  }, id);
+  }, id, { polling: 100 });
   const plus = graph.locator(".mg-node").filter({ hasText: /^\+$/ }).first();
   await dragGraph(plus, { x: 2050, y: 1350 });
   const fragment = page.locator(`.ws-fragment[data-program="${id}"]`);
@@ -223,7 +321,7 @@ export async function checkWorkspaceInteractions(page) {
   const home = await centre(handle("&self"));
   await dragGraph(fragment, { x: home.x, y: home.y + 60 });
   await fragment.waitFor({ state: "detached" });
-  await page.waitForFunction((id) => globalThis.workspaceApp.workspace.programs.find((one) => one.id === id).source.includes("evalc"), id);
+  await page.waitForFunction((id) => globalThis.workspaceApp.workspace.programs.find((one) => one.id === id).source.includes("evalc"), id, { polling: 100 });
   assert.doesNotMatch(await source(), /@pettagrapher-aside/);
   await landing(plus, { x: home.x, y: home.y + 60 });
 
@@ -253,7 +351,7 @@ export async function checkWorkspaceInteractions(page) {
   const receiverAt = await centre(receiverHandle);
   const block = graph.locator(".blk-glyph").filter({ hasText: /^evalc$/ }).first();
   await dragGraph(block, { x: receiverAt.x, y: receiverAt.y + 60 });
-  await page.waitForFunction((receiver) => globalThis.workspaceApp.workspace.programs.find((one) => one.id === receiver).source.includes("evalc"), receiver);
+  await page.waitForFunction((receiver) => globalThis.workspaceApp.workspace.programs.find((one) => one.id === receiver).source.includes("evalc"), receiver, { polling: 100 });
   assert.equal((await source()).trim(), "", "cross-program drop removes the original call");
   const result = await page.evaluate((receiver) => {
     const one = globalThis.workspaceApp.workspace.programs.find((one) => one.id === receiver);
@@ -270,13 +368,13 @@ export async function checkWorkspaceInteractions(page) {
   const returningHome = await centre(handle("&self"));
   const receiverLeaf = page.locator(`.ws-graph[data-id="${receiver}"] .mg-node`).filter({ hasText: /^evalc$/ }).first();
   await dragGraph(receiverLeaf, { x: returningHome.x, y: returningHome.y + 45 });
-  await page.waitForFunction((id) => globalThis.workspaceApp.workspace.programs.find((one) => one.id === id).source.includes("evalc"), id);
+  await page.waitForFunction((id) => globalThis.workspaceApp.workspace.programs.find((one) => one.id === id).source.includes("evalc"), id, { polling: 100 });
   await landing(graph.locator(".blk-glyph").filter({ hasText: /^evalc$/ }).first(), { x: returningHome.x, y: returningHome.y + 45 });
   await page.locator(`.ws-card[data-id="${receiver}"]`).click();
   await page.locator(`.ws-card[data-id="${receiver}"] button[title="Draw it as nested blocks"]`).click();
   const blockDestination = await centre(receiverHandle);
   await dragGraph(graph.locator(".blk-glyph").filter({ hasText: /^evalc$/ }).first(), { x: blockDestination.x, y: blockDestination.y + 45 });
-  await page.waitForFunction((receiver) => globalThis.workspaceApp.workspace.programs.find((one) => one.id === receiver).source.includes("evalc"), receiver);
+  await page.waitForFunction((receiver) => globalThis.workspaceApp.workspace.programs.find((one) => one.id === receiver).source.includes("evalc"), receiver, { polling: 100 });
   await landing(page.locator(`.ws-graph[data-id="${receiver}"] .blk-glyph`).filter({ hasText: /^evalc$/ }).first(), { x: blockDestination.x, y: blockDestination.y + 45 });
   assert.deepEqual(await page.evaluate(() => globalThis.__startupErrors), [], "successful interactions do not raise error notices");
   console.log("title wrapping and resize, Share export, space handles, persistent placement, smooth Play and cross-space drops in both views and across zoom, inactive restore, and cancellation passed in Chrome");

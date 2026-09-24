@@ -21,7 +21,7 @@ import type { TraceNode } from "../graph.js";
 import { replaceAt } from "../reduce-walk.js";
 import { parseProgramTops } from "../serialize.js";
 import type { Nudge } from "./nudge.js";
-import type { Program, Run } from "./model.js";
+import type { SourceProgram, Run } from "./model.js";
 
 /**
  * A drawing on screen: what is drawn, what it means, where it sits, and where
@@ -329,7 +329,7 @@ export interface Edited {
 
 export function edited(
   engine: MeTTa,
-  program: Program,
+  program: SourceProgram,
   step: number,
   node: TraceNode,
   said: string,

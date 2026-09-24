@@ -7,6 +7,8 @@
  * Guarantees: `reductionGraphFrames` answers frames it built itself and writes
  *   into nothing it was given, so the same run may be drawn twice. Every pass
  *   below it takes frames from that build and writes into them.
+ *   Matched rule bodies retain identity at the recorded redex; containers fit
+ *   the final node positions. [tested: test/rewrite-containment.test.ts; commit=WORKTREE]
  * Fails when: an edge names a node its own frame does not draw, which is
  *   refused rather than left dangling. A key holding a `>` is read correctly,
  *   where the Python read it as a composed pair and lost the edge; see `treeOf`.
@@ -29,10 +31,10 @@ import { descendants, numbering, pair, transplant, type Tree } from "./align.js"
 import { canonicalAtom } from "./canonical.js";
 import { text } from "./engine.js";
 import { CAMERA_RELEASE, MAX_ZOOM, STAGE_WIDTH, released } from "./field.js";
-import type { Frame, FrameEdge, FrameNode, Region, Viewport } from "./frames.js";
+import { fitRegions, type Containment, type Frame, type FrameEdge, type FrameNode, type Region, type Viewport } from "./frames.js";
 import { traceFrame, type TraceFrame, type TraceNode } from "./graph.js";
 import type { ReductionFrame } from "./reduce-model.js";
-import { bindingGroups, cellsOf, firings, instancesOf } from "./regions.js";
+import { bindingGroups, cellsOf, firings, instancesOf, programRegions } from "./regions.js";
 import { cellOf, extentOf, firingSlots, frameScales, stage } from "./stage.js";
 import {
   geometryRecords,
@@ -74,6 +76,8 @@ interface WorkFrame {
   substitutions?: RouteRecord[];
   substitutionSources?: RouteRecord[];
   emerges?: Record<string, string>;
+  containment?: Containment;
+  fixedViewport?: boolean;
 }
 
 /**
@@ -349,6 +353,41 @@ export function rekey(
         found,
         emerged,
       );
+    }
+    // Exact instantiated bodies take precedence over carried call arguments.
+    // As in blocks.identities, only the recorded redex licenses crossing cells.
+    // Time: O(P + D*R + N), P path components, D instances, R redexes, N nodes.
+    if (semantic !== undefined) {
+      const here = new Set(currentSlots.values());
+      const before = working[index - 1]!;
+      const cells = cellsOf(semantic);
+      const offset = semantic.focus?.[0] ?? 0;
+      const positions = new Map<string, Map<string, string>>();
+      for (const node of frame.nodes) {
+        const cell = cellOf(node);
+        const paths = positions.get(cell) ?? new Map<string, string>();
+        paths.set((node.at ?? []).join("."), node.key); positions.set(cell, paths);
+      }
+      const proposals = new Map<string, string[]>();
+      for (const body of before.nodes) {
+        const cell = cellOf(body);
+        if (here.has(cell) || !cell.includes("~m") || body.at?.length !== 1 || body.at[0] !== 2) continue;
+        const base = cell.split("~")[0]!;
+        const targets = semantic.redexes.flatMap(([head, path]) => {
+          if (cells[offset + head] !== base) return [];
+          const target = positions.get(base)?.get(path.join("."));
+          return target !== undefined && numbers[0]!.get(body.key) === numbers[1]!.get(target) ? [target] : [];
+        });
+        if (targets.length !== 1) continue;
+        const origins = proposals.get(targets[0]!) ?? [];
+        origins.push(body.key); proposals.set(targets[0]!, origins);
+      }
+      for (const [destination, origins] of proposals) {
+        if (origins.length !== 1) continue;
+        const inherited = new Map<string, string>();
+        pair(previous, current, origins[0]!, destination, inherited, new Map(), numbers);
+        for (const [target, source] of inherited) { found.set(target, source); emerged.delete(target); }
+      }
     }
     // Every key the frame before used is spoken for, not just the ones a node was
     // matched through. A key that meant `fact` a moment ago must not be handed to
@@ -678,6 +717,13 @@ export function propagationTrails(
           width: record.originWidth,
           scale: record.scale,
         });
+        // The rule body can retain its own keys when it enters the call.
+        // Each landed copy therefore inherits the same observed origin.
+        for (const landing of transfers) {
+          if (landing.cell === record.cell && landing.variable === record.variable && landing.targetKey !== "") {
+            next.set(landing.targetKey, next.get(record.sourceKey)!);
+          }
+        }
       }
     }
     carriedOn = next;
@@ -1257,6 +1303,27 @@ export function reductionGraphFrames(
   // identities `rekey` minted.
   grownFromEquations(frames, semanticFrames);
   anchored(frames, staged.holders);
+  const ownership = programRegions(semanticFrames);
+  const parents: Record<string, string> = {};
+  for (const root of ownership.regions) for (const region of root.walk()) {
+    for (const child of region.children) parents[child.key] = region.key;
+  }
+  frames.forEach((frame, index) => {
+    const nodes: Record<string, string> = {};
+    for (const node of frame.nodes) {
+      const region = staged.holders[index]?.get(cellOf(node));
+      if (region !== undefined) {
+        nodes[node.key] = region;
+        const semanticRegion = ownership.places[index]?.get(cellOf(node));
+        if (semanticRegion !== undefined && region === `${semanticRegion}/${cellOf(node)}`) parents[region] = parents[semanticRegion] ?? semanticRegion;
+      }
+    }
+    frame.containment = { nodes, parents };
+    frame.regions = fitRegions(frame.regions ?? [], parents, frame.nodes.map((node) => {
+      const [left, right, top, bottom] = extentOf(node);
+      return [nodes[node.key], [left, top, right, bottom]] as const;
+    }));
+  });
   // Where each arriving answer comes FROM, read once every pass that moves a node
   // has run, so the belt points at the call as the frame draws it.
   trayOrigins(frames, trays);
@@ -1317,9 +1384,14 @@ export function positionGraphSpaces(
       const offset = placement.region(region.key);
       return { ...region, x: region.x + offset.x, y: region.y + offset.y };
     });
-    const moved: WorkFrame = { nodes, regions, edges: frame.edges.map((edge) => ({ ...edge })), viewport: frame.viewport,
+    const moved: WorkFrame = { nodes, regions, fixedViewport: true, edges: frame.edges.map((edge) => ({ ...edge })), viewport: frame.viewport,
       ...(frame.stage === undefined ? {} : { stage: frame.stage }),
       ...(frame.emerges === undefined ? {} : { emerges: { ...frame.emerges } }) };
+    if (frame.containment !== undefined) {
+      const owned = { ...frame.containment.nodes };
+      for (const node of frame.nodes) if (cells.has(cellOf(node))) delete owned[node.key];
+      moved.containment = { nodes: owned, parents: frame.containment.parents };
+    }
     if (frame.tray != null) {
       moved.tray = { ...frame.tray, items: frame.tray.items.map((item) => {
         if (item.originX === undefined) return { ...item };

@@ -2,12 +2,6 @@
 
 Watch MeTTa evaluate. Follow a value into a rule, through its copies, and back into the expression that called it.
 
-![Factorial evaluated as a graph](docs/media/factorial-graph.gif)
-
-The same program, as nested blocks. The rule body moves into the call while its parent grows to hold it.
-
-![Factorial evaluated as nested blocks](docs/media/factorial-blocks.gif)
-
 ## Try it
 
 ```sh
@@ -18,59 +12,67 @@ npm run serve
 
 Open [localhost:8733/workspace.html](http://localhost:8733/workspace.html). Node 22.18 or later is required. TSMeTTa and its WebAssembly runtime come with the install.
 
-Choose **Examples** for 54 editable programs covering equations, matching, bindings, control flow, multiple answers, spaces, lists, higher-order functions, types, state, and errors. Selecting an example evaluates its source. Editing it runs the changed program.
+The workspace dropdown opens on **Examples**. Choose **Empty workspace** for a blank sidebar and canvas, or use **+** beside the dropdown to create one. Switching keeps each workspace’s programs, layout and camera for this tab, and pauses its playback. Export source before closing or reloading the tab.
 
-Drag a graph by its root, or a space by its label. Moving a graph into another space updates the code. Moving it onto the open canvas sets it aside and disables execution. **Play** eases moved graphs back into their layout. The sidebar's Share icon exports source, PNG, GIF, or video.
+The **?** button beside the GitHub icon opens an interactive walkthrough. Follow the highlighted controls and try them as you go.
 
-## Patterns and nested calls
+Drag a graph by its root, or a space by its label. Moving a graph into another space updates the code and reruns its original call there. Moving it onto the open canvas sets it aside. **Play** eases moved graphs back into their layout. The sidebar's Share icon exports source, PNG, GIF, or video.
 
-`(swap (pair left right))` binds a nested pattern and swaps its values.
+The eight programs below are the same files in [examples/](examples/README.md) and the app’s chooser. The browser evaluates viewed programs in a worker so evaluation leaves the controls responsive.
 
-![Pattern matching and substitution](docs/media/pattern-equation-graph.gif)
+<!-- examples:start -->
 
-`(quad 3)` expands into nested calls to `double`.
+### [Factorial: recursive substitution](examples/factorial.metta)
 
-![Nested equations in block view](docs/media/nested-calls-blocks.gif)
+Recursive rules, copied bindings and parent-before-child replacement.
 
-## More than one answer
+![Factorial: recursive substitution, graph view](docs/media/factorial-graph.gif)
 
-`superpose` opens alternatives. Each branch produces its own answer.
+![Factorial: recursive substitution, blocks view](docs/media/factorial-blocks.gif)
 
-![Superpose branches in graph view](docs/media/superpose-graph.gif)
+### [Deconstruct and rebuild a pattern](examples/pattern-equation.metta)
 
-`collapse` collects those answers into an expression.
+Whole expressions bind to nested patterns and move to different argument positions.
 
-![Collapse collecting alternatives in block view](docs/media/collapse-blocks.gif)
+![Deconstruct and rebuild a pattern, graph view](docs/media/pattern-equation-graph.gif)
 
-## Bindings and decisions
+### [Join two relations](examples/join.metta)
 
-In `let*`, later bindings use earlier values.
+Stored facts answer successive matches through a shared variable.
 
-![Sequential bindings](docs/media/let-star-graph.gif)
+![Join two relations, graph view](docs/media/join-graph.gif)
 
-`case` selects the first matching arm and carries its bindings into the result.
+### [Sequential and pattern bindings](examples/let-star.metta)
 
-![Case selection in block view](docs/media/case-blocks.gif)
+Let* passes values to later bindings; case carries a matched pattern into its chosen branch.
 
-## Spaces that change
+![Sequential and pattern bindings, blocks view](docs/media/let-star-blocks.gif)
 
-One call adds `(learned 7)`. The next call finds it.
+### [Generate, prune and collect answers](examples/collapse.metta)
 
-![Writing and querying a space](docs/media/space-write-graph.gif)
+Alternatives split, an empty branch disappears, and collapse collects the stream.
 
-`&self` and `&store` keep separate facts.
+![Generate, prune and collect answers, graph view](docs/media/collapse-graph.gif)
 
-![Two spaces with independent contents](docs/media/two-spaces-graph.gif)
+### [Write, query and evaluate in another space](examples/two-spaces.metta)
 
-## Functions over expressions
+Space creation, writes, removals and evaluation in a different context.
 
-Pass `increment` to `map-atom`.
+![Write, query and evaluate in another space, graph view](docs/media/two-spaces-graph.gif)
 
-![Mapping a named function](docs/media/map-function-blocks.gif)
+### [Map a closure, then fold its values](examples/fold.metta)
 
-`foldl-atom` passes an accumulator through `(1 2 3 4)` to produce `10`.
+A closure captures a value; map and fold transform an expression.
 
-![Folding an expression](docs/media/fold-graph.gif)
+![Map a closure, then fold its values, blocks view](docs/media/fold-blocks.gif)
+
+### [Types, state and handled errors](examples/runtime.metta)
+
+Grounded calls return type information, state values and a caught refusal.
+
+![Types, state and handled errors, graph view](docs/media/runtime-graph.gif)
+
+<!-- examples:end -->
 
 ## Use the library
 

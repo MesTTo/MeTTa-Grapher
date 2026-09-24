@@ -4,6 +4,8 @@
  * Guarantees: nothing here touches a Node API, which is what makes it what a
  *   bundler resolves `./host.default.js` to through `package.json`'s `browser`
  *   field.
+ *   The runtime URL resolves from the page or worker that owns the engine.
+ *   [tested: tools/workspace-page.mjs --check --site; commit=WORKTREE]
  * Fails when: nothing. It says what it cannot do rather than failing at it.
  * Decides: that `analysis.pl` is UNAVAILABLE in a browser, and says so by
  *   answering a null directory, rather than pretending to install it.
@@ -52,6 +54,6 @@ function browserInstall(): Installed {
  * [source: https://github.com/MesTTo/TSMeTTa/blob/ac05c48b0b3cadc27fb78994d32339eeb22b0d1a/src/platform-browser.ts]
  */
 export const DEFAULT_HOST: Host = {
-  root: () => new URL("_runtime/", document.baseURI).href,
+  root: () => new URL("_runtime/", typeof document === "undefined" ? globalThis.location.href : document.baseURI).href,
   install: browserInstall,
 };

@@ -2,41 +2,35 @@
  * Purpose: exercise TSMeTTa examples through the application's reduction seam.
  * Owns resources: engines are disposed after each test, including failures.
  * [source: https://github.com/MesTTo/TSMeTTa/tree/ac05c48b0b3cadc27fb78994d32339eeb22b0d1a/examples]
+ * [tested: node --test build/test/tsmetta.test.js; commit=WORKTREE]
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 import fc from "fast-check";
 import { S, sym, type TraceEvent } from "tsmetta";
 import { open, text } from "../src/engine.js";
 import { programReduction } from "../src/program.js";
 import { failedTraceCalls, traceFrames } from "../src/reduce-trace.js";
 import { reductionTrace } from "../src/reduction.js";
-import { OPENING } from "../src/workspace/examples.js";
+import { CATALOG } from "../src/workspace/catalog.js";
 
 test("every opening example reduces on one shared TSMeTTa engine", async () => {
   const engine = await open();
-  const expected = new Map([
-    ["a bounded stream from TSMeTTa", ["(1 2 3)"]],
-    ["TSMeTTa: a grandparent query", ["ann"]],
-    ["TSMeTTa: nested equations", ["12"]],
-  ]);
+  const expected = JSON.parse(readFileSync(new URL("./fixtures/showcase-answers.json", import.meta.url), "utf8")) as Record<string, string[]>;
   try {
-    for (const [index, [name, source]] of OPENING.entries()) {
+    for (const [index, { id, title: name, source }] of CATALOG.entries()) {
       const space = engine.space(`&opening-${index}`);
       try {
         const run = programReduction(engine, space, source);
         assert.ok(run.frames.length > 0, name);
         assert.ok(run.answers.length > 0, name);
         assert.deepEqual(run.frames.at(-1)?.collected.map(({ atom }) => text(atom)), run.answers.map(text), name);
-        if (expected.has(name)) {
-          assert.deepEqual(run.answers.map(text), expected.get(name), name);
-          expected.delete(name);
-        }
+        assert.deepEqual(run.answers.map(text), expected[id], name);
       } finally {
         space.release();
       }
     }
-    assert.equal(expected.size, 0, "every upstream example was exercised");
   } finally {
     engine.dispose();
   }

@@ -20,6 +20,7 @@ Decides: a call still waiting brightens as its turn approaches, and a parallel
 call splits the belt the way its fan splits, in observed completion order,
 because PeTTa's public trace carries no branch identity.
 [tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=804bb865a9f8b0d611ccb2f636606966a019d2e9]
+[tested: tests/test_graph_parity.py, test/rewrite-containment.test.ts; commit=WORKTREE]
 Open Obligations:
   To Do: None
   Hacks: None
@@ -54,6 +55,7 @@ from .color import (
 )
 from .gif import GIFENC_JS
 from .graph import trace_frame
+from .frames import fit_regions
 from .field import (
     beside,
     CAMERA_RELEASE,
@@ -651,6 +653,18 @@ function interpolateTrace(from, to, t, travel) {
   for(const slot of to.slots){if(matches.has(slot.key))continue;const previous=fromByKey.get(slot.key);
     if(previous!==undefined&&available(previous)&&!(previous.leaf&&!slot.leaf))retain(slot,previous);
   }
+  const children=new Map();
+  for(const slot of to.slots){const parent=slot.parent??null;const siblings=children.get(parent)??[];siblings.push(slot);children.set(parent,siblings);}
+  const groups=new Map(), queue=[...(children.get(null)??[])];
+  for(let i=0;i<queue.length;i++){
+    const slot=queue[i], old=matches.get(slot.key), inherited=groups.get(slot.parent??"");
+    if(inherited!==undefined)groups.set(slot.key,inherited);
+    else if(old?.parent!=null&&fromByKey.has(old.parent)&&!used.has(fromByKey.get(old.parent)))groups.set(slot.key,slot.key);
+    for(const child of children.get(slot.key)??[])queue.push(child);
+  }
+  const afterDeparture=(value)=>Math.max(0,(value-DEPARTURE)/(1-DEPARTURE));
+  const phase=(key)=>groups.has(key)?afterDeparture(t):t;
+  const promotedTravel=t<=DEPARTURE?0:afterDeparture(t)*travel/t;
   const byTo = new Map();
   const byFrom = new Map();
   const handoffs = outgoingSubstitutionTargets(from.substitutions, to.substitutions);
@@ -674,10 +688,17 @@ function interpolateTrace(from, to, t, travel) {
     }
     const origin = previous === undefined ? fromByKey.get(from.emerges?.[slot.key]) : undefined;
     const placement = previous !== undefined
-      ? morphPlacement(previous, slot, t, travel)
+      ? morphPlacement(previous, slot, phase(slot.key), groups.has(slot.key)?promotedTravel:travel)
       : origin !== undefined
         ? emergePlacement(slot, origin, t, travel)
         : singlePlacement(slot, t);
+    const group=groups.get(slot.key);
+    if(previous!==undefined&&group!==undefined){
+      const root=toByKey.get(group), was=matches.get(group), distance=promotedTravel;
+      const {x,y}=arcPoint(was.x,was.y,root.x,root.y,distance);
+      placement.x=x+lerp(previous.x-was.x,slot.x-root.x,distance);
+      placement.y=y+lerp(previous.y-was.y,slot.y-root.y,distance);
+    }
     const obsoleteLabel = handoffs.get(slot.key);
     if (previous !== undefined && previous.text === obsoleteLabel) {
       placement.texts = placement.texts.filter((item) => item.text !== obsoleteLabel);
@@ -734,7 +755,11 @@ function interpolateTrace(from, to, t, travel) {
     let steps = 0;
     while (current !== undefined && steps <= fromByKey.size) {
       const replacement = replacements.get(current.key);
-      if (replacement !== undefined) return replacement;
+      if (replacement !== undefined) {
+        const promoted=fromByKey.get(replacement.key);
+        if(promoted===undefined||!slotUnder(promoted,current.key,fromByKey))return replacement;
+        if(current.parent==null)return singlePlacement(current,1);
+      }
       if (used.has(current)) return byFrom.get(current.key);
       const parentKey = current.parent;
       current = parentKey === null || parentKey === undefined ? undefined : fromByKey.get(parentKey);
@@ -774,13 +799,23 @@ function interpolateTrace(from, to, t, travel) {
     }
   };
   for (const edge of to.edges) {
-    pushEdge(edge, byTo.get(edge.a), byTo.get(edge.b), fromKeys.has(edge.key) ? 1 : t);
+    pushEdge(edge, byTo.get(edge.a), byTo.get(edge.b), fromKeys.has(edge.key) ? 1 : Math.min(phase(edge.a),phase(edge.b)));
   }
   for (const edge of from.edges) {
     if (!toKeys.has(edge.key)) {
       pushEdge(edge, byFrom.get(edge.a), byFrom.get(edge.b), 1 - t);
     }
   }
+  const ownership={...from.containment?.nodes,...to.containment?.nodes};
+  const parents={...from.containment?.parents,...to.containment?.parents};
+  const bounds=nodes.filter(node=>node.op>.02).map(node=>{
+    let left=node.x,top=node.y,right=node.x,bottom=node.y;
+    for(const [x,y] of node.points){left=Math.min(left,node.x+x);right=Math.max(right,node.x+x);top=Math.min(top,node.y+y);bottom=Math.max(bottom,node.y+y);}
+    return [ownership[node.key],[left,top,right,bottom]];
+  });
+  const regions=fitRegions(interpolateRegions(from.regions,to.regions,t,travel),parents,bounds);
+  const stage=from.stage??to.stage??{width:800,height:440};
+  const tray=interpolateTray(from.tray,to.tray,t,travel);
   return {
     // A drawing is a stack, and what is happening belongs on top of it: a node
     // that is leaving is pushed last and was drawn over the call that is
@@ -789,7 +824,7 @@ function interpolateTrace(from, to, t, travel) {
     nodes: nodes.filter((node) => node.op > 0.02)
       .sort((left, right) => (left.active ? 1 : 0) - (right.active ? 1 : 0)),
     edges,
-    viewport,
+    viewport:fitViewport(from,to,viewport,regions,stage,tray),
     // One size for the whole run, so it is carried rather than blended. The
     // same field `frames.interpolate` carries in the GIF lane; without it here
     // the player never learned the stage had grown and drew a magnified
@@ -797,9 +832,44 @@ function interpolateTrace(from, to, t, travel) {
     stage: from.stage ?? to.stage,
     substitutions: interpolateSubstitutions(from.substitutions, to.substitutions, t, motion, true),
     redex: findRedex(from, used, toByKey, t),
-    tray: interpolateTray(from.tray, to.tray, t, travel),
-    regions: interpolateRegions(from.regions, to.regions, t, travel),
+    tray,
+    regions,
   };
+}
+
+function fitViewport(first,second,viewport,regions,stage,tray){
+  if(first.fixedViewport||second.fixedViewport||(!first.containment&&!second.containment))return viewport;
+  const contains=frame=>(frame.regions??[]).every(r=>(r.opacity??1)<=.02||
+    (frame.viewport.panX+r.x*frame.viewport.scale>=-1e-6&&frame.viewport.panY+r.y*frame.viewport.scale>=-1e-6&&
+     frame.viewport.panX+(r.x+r.width)*frame.viewport.scale<=stage.width+1e-6&&
+     frame.viewport.panY+(r.y+r.height)*frame.viewport.scale<=(frame.tray?.y??stage.height)+1e-6));
+  if(!contains(first)||!contains(second))return viewport;
+  let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+  for(const r of regions){if((r.opacity??1)<=.02)continue;left=Math.min(left,r.x);top=Math.min(top,r.y);right=Math.max(right,r.x+r.width);bottom=Math.max(bottom,r.y+r.height);}
+  if(left===Infinity)return viewport;
+  const height=tray?.y??stage.height,scale=Math.min(viewport.scale,stage.width/(right-left),height/(bottom-top));
+  return{scale,panX:Math.max(-left*scale,Math.min(stage.width-right*scale,viewport.panX)),panY:Math.max(-top*scale,Math.min(height-bottom*scale,viewport.panY))};
+}
+
+function fitRegions(regions,parents,contents){
+  const boxes=new Map(regions.map(region=>[region.key,{...region}]));
+  const include=(key,edges)=>{
+    const box=boxes.get(key);if(box===undefined)return;
+    const left=Math.min(box.x,edges[0]-__REGION_PAD__),top=Math.min(box.y,edges[1]-__REGION_PAD__-__REGION_LABEL__);
+    const right=Math.max(box.x+box.width,edges[2]+__REGION_PAD__),bottom=Math.max(box.y+box.height,edges[3]+__REGION_PAD__);
+    Object.assign(box,{x:left,y:top,width:right-left,height:bottom-top});
+  };
+  for(const [key,edges] of contents)include(key,edges);
+  const remaining=new Map([...boxes.keys()].map(key=>[key,0]));
+  for(const key of boxes.keys()){const parent=parents[key];if(boxes.has(parent))remaining.set(parent,remaining.get(parent)+1);}
+  const ready=[...remaining].filter(([,count])=>count===0).map(([key])=>key);
+  for(let i=0;i<ready.length;i++){
+    const key=ready[i],parent=parents[key];if(!boxes.has(parent))continue;
+    const box=boxes.get(key);if((box.opacity??1)>.02)include(parent,[box.x,box.y,box.x+box.width,box.y+box.height]);
+    const count=remaining.get(parent)-1;remaining.set(parent,count);if(count===0)ready.push(parent);
+  }
+  if(ready.length!==boxes.size)throw new RangeError("cyclic region containment");
+  return [...boxes.values()];
 }
 
 // The boxes the forms live in: one per atomspace, one per hyperpose call, and
@@ -1471,7 +1541,9 @@ if (payload.autoplay) window.setTimeout(togglePlayback, 120);
 """
 _TRACE_SCRIPT = _TRACE_SCRIPT.replace(
     "__PETTAGRAPHER_OKLAB_INTERPOLATION__", _OKLAB_INTERPOLATION_SCRIPT
-).replace("__PETTAGRAPHER_SUBSTITUTION_MOTION__", SUBSTITUTION_SCRIPT)
+).replace("__PETTAGRAPHER_SUBSTITUTION_MOTION__", SUBSTITUTION_SCRIPT).replace(
+    "__REGION_PAD__", str(REGION_PAD)
+).replace("__REGION_LABEL__", str(REGION_LABEL))
 
 
 def _safe_json(value: Any) -> str:
@@ -3020,6 +3092,37 @@ def _rekey(
                 found,
                 emerged,
             )
+        # Exact instantiated bodies supersede call-argument carry pairings.
+        if index < len(semantics):
+            semantic = semantics[index]
+            here = set(current_slots.values())
+            cells = _cells(semantic)
+            offset = 0 if semantic.focus is None else semantic.focus[0]
+            positions = {(_cell_of(node), tuple(node.get("at", ()))): node["key"] for node in frame["nodes"]}
+            proposals: dict[str, list[str]] = {}
+            for body in frames[index - 1]["nodes"]:
+                cell = _cell_of(body)
+                if cell in here or "~m" not in cell or tuple(body.get("at", ())) != (2,):
+                    continue
+                base = cell.split("~")[0]
+                targets = []
+                for head, path, _ in semantic.redexes:
+                    if offset + head >= len(cells) or cells[offset + head] != base:
+                        continue
+                    target = positions.get((base, tuple(path)))
+                    if target is not None and numbers[0].get(body["key"]) == numbers[1].get(target):
+                        targets.append(target)
+                if len(targets) != 1:
+                    continue
+                proposals.setdefault(targets[0], []).append(body["key"])
+            for destination, origins in proposals.items():
+                if len(origins) != 1:
+                    continue
+                inherited: dict[str, str] = {}
+                pair(previous, current, origins[0], destination, inherited, {}, numbers)
+                for target, source in inherited.items():
+                    found[target] = source
+                    emerged.pop(target, None)
         # Every key the frame before used is spoken for, not just the ones a
         # node was matched through. A key that meant `fact` a moment ago must
         # not be handed to a `*` that has just entered, or the player pairs
@@ -3963,6 +4066,9 @@ def _propagation_trails(
                     "width": record.get("originWidth", 28.0),
                     "scale": record.get("scale", 1.0),
                 }
+                for landing in records:
+                    if landing["cell"] == record["cell"] and landing["variable"] == record["variable"] and landing.get("targetKey"):
+                        carried_on[str(landing["targetKey"])] = carried_on[str(record["sourceKey"])]
 
 
 def _active_slots(semantic: ReductionFrame) -> set[str]:
@@ -4595,7 +4701,22 @@ def reduction_graph_frames(
     # After it, because this adds to what `_rekey` wrote and has to speak in
     # the identities `_rekey` minted.
     _grown_from_equations(frames, semantic_frames)
+    holders = [frame.get(_HOLDERS, {}) for frame in frames]
     _anchored(frames)
+    roots, places, _ = program_regions(semantic_frames)
+    parents = {child.key: region.key for root in roots for region in root.walk() for child in region.children}
+    for frame, holder, places_here in zip(frames, holders, places, strict=True):
+        nodes = {node["key"]: holder[_cell_of(node)] for node in frame["nodes"] if _cell_of(node) in holder}
+        for cell, region in holder.items():
+            semantic_region = places_here.get(cell)
+            if semantic_region is not None and region == f"{semantic_region}/{cell}":
+                parents[region] = parents.get(semantic_region, semantic_region)
+        frame["containment"] = {"nodes": nodes, "parents": parents}
+        contents = []
+        for node in frame["nodes"]:
+            left, right, top, bottom = _extent(node)
+            contents.append((nodes.get(node["key"]), (left, top, right, bottom)))
+        frame["regions"] = fit_regions(frame.get("regions", []), parents, contents)
     # Where each arriving answer comes FROM, read once every pass that moves a
     # node has run, so the belt points at the call as the frame draws it.
     _tray_origins(frames, trays)

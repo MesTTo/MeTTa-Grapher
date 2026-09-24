@@ -6,13 +6,15 @@ arrivals are drawn exactly as the hosted player draws them, which
 tests/test_graph_parity.py checks by running the player's own function.
 [source: https://github.com/MesTTo/MeTTaScript/blob/a9a5e7f0c0db3da26af244ba8dcc4762bae8560a/packages/grapher/src/render.ts; commit=38f03d832023bf39bf17ede216179c7a0e568247]
 [tested: /home/user/Dev/.venv-pypetta/bin/python -m pytest tests/ -q; commit=a3976d4d20143472fb9aafd3cb9b2019fe58f47e]
+Owned outlines fit their regions and promoted subtrees wait for departing parents.
+[tested: tests/test_graph_parity.py, tests/test_rewrite_containment.py; commit=WORKTREE]
 """
 
 from __future__ import annotations
 
 import html
 import math
-from collections.abc import Sequence
+from collections.abc import Sequence, Iterable
 from typing import Any
 
 from .activation import DEFAULT_ACTIVATION_GLOW, ActivationGlow
@@ -25,6 +27,7 @@ from .color import (
     semantic_glyph_color,
 )
 from .motion import DEFAULT_PROGRESS_CURVE
+from .field import REGION_PAD, REGION_LABEL
 from .shapes import sample_shape
 from .substitution import (
     DEFAULT_SUBSTITUTION_MOTION,
@@ -43,6 +46,73 @@ def _lerp(first: float, second: float, amount: float) -> float:
 
 def ease(amount: float) -> float:
     return DEFAULT_PROGRESS_CURVE.at(amount)
+
+
+def fit_regions(regions: Sequence[dict[str, Any]], parents: dict[str, str],
+                contents: Iterable[tuple[str | None, Sequence[float]]]) -> list[dict[str, Any]]:
+    """Fit actual ink before propagating child bounds. Time O(P + R), space O(R)."""
+    boxes = {region["key"]: dict(region) for region in regions}
+
+    def include(key: str | None, edges: Sequence[float]) -> None:
+        box = boxes.get(key)
+        if box is None:
+            return
+        left = min(box["x"], edges[0] - REGION_PAD)
+        top = min(box["y"], edges[1] - REGION_PAD - REGION_LABEL)
+        right = max(box["x"] + box["width"], edges[2] + REGION_PAD)
+        bottom = max(box["y"] + box["height"], edges[3] + REGION_PAD)
+        box.update(x=left, y=top, width=right - left, height=bottom - top)
+
+    for key, edges in contents:
+        include(key, edges)
+    remaining = dict.fromkeys(boxes, 0)
+    for key in boxes:
+        parent = parents.get(key)
+        if parent in boxes:
+            remaining[parent] += 1
+    ready = [key for key, count in remaining.items() if count == 0]
+    for key in ready:
+        parent = parents.get(key)
+        if parent not in boxes:
+            continue
+        box = boxes[key]
+        if box.get("opacity", 1) > .02:
+            include(parent, (box["x"], box["y"], box["x"] + box["width"], box["y"] + box["height"]))
+        remaining[parent] -= 1
+        if remaining[parent] == 0:
+            ready.append(parent)
+    if len(ready) != len(boxes):
+        raise ValueError("cyclic region containment")
+    return list(boxes.values())
+
+
+def fit_viewport(first, second, viewport, regions, stage, tray):
+    """Keep overview motion visible; preserve cropped or reader-positioned views. O(R)."""
+    if first.get("fixedViewport") or second.get("fixedViewport") or not (first.get("containment") or second.get("containment")):
+        return viewport
+    for frame in (first, second):
+        view = frame["viewport"]
+        height = (frame.get("tray") or stage).get("y", stage["height"])
+        for region in frame.get("regions", ()):
+            if region.get("opacity", 1) <= .02:
+                continue
+            if (view["panX"] + region["x"] * view["scale"] < -1e-6 or
+                    view["panY"] + region["y"] * view["scale"] < -1e-6 or
+                    view["panX"] + (region["x"] + region["width"]) * view["scale"] > stage["width"] + 1e-6 or
+                    view["panY"] + (region["y"] + region["height"]) * view["scale"] > height + 1e-6):
+                return viewport
+    left, top, right, bottom = math.inf, math.inf, -math.inf, -math.inf
+    for region in regions:
+        if region.get("opacity", 1) <= .02:
+            continue
+        left, top = min(left, region["x"]), min(top, region["y"])
+        right, bottom = max(right, region["x"] + region["width"]), max(bottom, region["y"] + region["height"])
+    if left == math.inf:
+        return viewport
+    height = (tray or stage).get("y", stage["height"])
+    scale = min(viewport["scale"], stage["width"] / (right - left), height / (bottom - top))
+    return dict(scale=scale, panX=max(-left * scale, min(stage["width"] - right * scale, viewport["panX"])),
+                panY=max(-top * scale, min(height - bottom * scale, viewport["panY"])))
 
 
 def prepare_frame(frame: dict[str, Any]) -> dict[str, Any]:
@@ -563,6 +633,29 @@ def interpolate(
             and not (previous["leaf"] and not slot["leaf"])
         ):
             retain(slot, previous)
+    # Sample dependent phases, preserving deterministic backward seeking.
+    children: dict[str | None, list[dict[str, Any]]] = {}
+    for slot in second["slots"]:
+        children.setdefault(slot.get("parent"), []).append(slot)
+    groups: dict[str, str] = {}
+    queue = list(children.get(None, ()))
+    for slot in queue:
+        old = matches.get(slot["key"], {})
+        inherited = groups.get(slot.get("parent"))
+        if inherited is not None:
+            groups[slot["key"]] = inherited
+        elif old.get("parent") in first_by_key and old["parent"] not in used:
+            groups[slot["key"]] = slot["key"]
+        queue.extend(children.get(slot["key"], ()))
+
+    def after_departure(value: float) -> float:
+        return max(0.0, (value - _DEPARTURE) / (1.0 - _DEPARTURE))
+
+    def phase(key: str) -> float:
+        return after_departure(amount) if key in groups else amount
+
+    promoted_travel = 0.0 if amount <= _DEPARTURE else after_departure(amount) * travel / amount
+
     by_second: dict[str, dict[str, Any]] = {}
     by_first: dict[str, dict[str, Any]] = {}
     handoffs = outgoing_substitution_targets(
@@ -596,12 +689,20 @@ def interpolate(
             None if previous is not None else first_by_key.get(emerges.get(slot["key"]))
         )
         placement = (
-            _morph(previous, slot, amount, travel)
+            _morph(previous, slot, phase(slot["key"]),
+                   promoted_travel if slot["key"] in groups else travel)
             if previous is not None
             else _emerge(slot, origin, amount, travel)
             if origin is not None
             else _single(slot, amount)
         )
+        group = groups.get(slot["key"])
+        if previous is not None and group is not None:
+            root, was = second_by_key[group], matches[group]
+            distance = promoted_travel
+            x, y = _arc(was, root, distance)
+            placement["x"] = x + _lerp(previous["x"] - was["x"], slot["x"] - root["x"], distance)
+            placement["y"] = y + _lerp(previous["y"] - was["y"], slot["y"] - root["y"], distance)
         obsolete_label = handoffs.get(slot["key"])
         if previous is not None and previous["text"] == obsolete_label:
             placement["texts"] = [
@@ -666,7 +767,11 @@ def interpolate(
         while current is not None and steps <= len(first_by_key):
             replacement = replacements.get(current["key"])
             if replacement is not None:
-                return replacement
+                promoted = first_by_key.get(replacement["key"])
+                if promoted is None or not _under(promoted, current["key"], first_by_key):
+                    return replacement
+                if current.get("parent") is None:
+                    return _single(current, 1.0)
             if current["key"] in used:
                 return by_first.get(current["key"])
             parent_key = current.get("parent")
@@ -722,11 +827,23 @@ def interpolate(
             edge,
             by_second.get(edge["a"]),
             by_second.get(edge["b"]),
-            1 if edge["key"] in first_edges else amount,
+            1 if edge["key"] in first_edges else min(phase(edge["a"]), phase(edge["b"])),
         )
     for edge in first["edges"]:
         if edge["key"] not in second_edges:
             push(edge, by_first.get(edge["a"]), by_first.get(edge["b"]), 1 - amount)
+    ownership = {**first.get("containment", {}).get("nodes", {}), **second.get("containment", {}).get("nodes", {})}
+    parents = {**first.get("containment", {}).get("parents", {}), **second.get("containment", {}).get("parents", {})}
+    bounds = []
+    for node in nodes:
+        if node["opacity"] <= .02:
+            continue
+        xs = [node["x"], *(node["x"] + x for x, _ in node["points"])]
+        ys = [node["y"], *(node["y"] + y for _, y in node["points"])]
+        bounds.append((ownership.get(node["key"]), (min(xs), min(ys), max(xs), max(ys))))
+    regions = fit_regions(interpolate_regions(first.get("regions"), second.get("regions"), amount, travel), parents, bounds)
+    stage = first.get("stage", second.get("stage", DEFAULT_STAGE))
+    tray = interpolate_tray(first.get("tray"), second.get("tray"), amount, travel)
     return {
         # A drawing is a stack, and what is happening belongs on top of it: a
         # node that is leaving is appended last and was drawn over the call
@@ -737,9 +854,9 @@ def interpolate(
             key=lambda node: bool(node.get("active")),
         ),
         "edges": edges,
-        "viewport": viewport,
+        "viewport": fit_viewport(first, second, viewport, regions, stage, tray),
         # One size for the whole run, so it is carried rather than blended.
-        "stage": first.get("stage", second.get("stage", DEFAULT_STAGE)),
+        "stage": stage,
         "substitutions": interpolate_substitutions(
             first["substitutions"],
             second["substitutions"],
@@ -748,12 +865,8 @@ def interpolate(
             morph_source=True,
         ),
         "redex": _activation_redex(first, used, second_by_key, amount),
-        "tray": interpolate_tray(
-            first.get("tray"), second.get("tray"), amount, travel
-        ),
-        "regions": interpolate_regions(
-            first.get("regions"), second.get("regions"), amount, travel
-        ),
+        "tray": tray,
+        "regions": regions,
     }
 
 

@@ -1,10 +1,10 @@
 // Purpose: export the README demonstrations from live catalog evaluations.
 // Owns resources: one TSMeTTa engine, disposed even if rendering fails.
 // Guarantees: GIFs use the workspace renderer and every frame of each run.
-// [tested: npm run docs:gifs and Pillow decoding of docs/media/*.gif; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
+// [tested: npm run docs:gifs and Pillow decoding of docs/media/*.gif; commit=WORKTREE]
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { open, text } from "../build/src/engine.js";
@@ -19,15 +19,9 @@ import { runOf, blockAt, drawingOf, drawingSize } from "../build/src/workspace/r
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const output = join(root, "docs", "media");
 await mkdir(output, { recursive: true });
+const previous = JSON.parse(await readFile(join(output, "manifest.json"), "utf8"));
 // The view is the independent axis: the two factorial exports show the same run.
-const demos = [
-  ["factorial", "graph"], ["factorial", "blocks"],
-  ["pattern-equation", "graph"], ["nested-calls", "blocks"],
-  ["superpose", "graph"], ["collapse", "blocks"],
-  ["let-star", "graph"], ["case", "blocks"],
-  ["space-write", "graph"], ["two-spaces", "graph"],
-  ["map-function", "blocks"], ["fold", "graph"],
-];
+const demos = CATALOG.flatMap(({ id, views }) => views.map((view) => [id, view]));
 const settings = { ...DEFAULT_GRAPHER_SETTINGS, framesPerStep: 10, morphMs: 500, holdMs: 180 };
 const engine = await open();
 const records = [];
@@ -55,3 +49,15 @@ try {
   }
 } finally { engine.dispose(); }
 await writeFile(join(output, "manifest.json"), JSON.stringify({ generator: "npm run docs:gifs", records }, null, 2) + "\n");
+const readmePath = join(root, "README.md");
+const readme = await readFile(readmePath, "utf8");
+const start = "<!-- examples:start -->", end = "<!-- examples:end -->";
+assert.ok(readme.includes(start) && readme.includes(end), "README needs its generated example boundaries");
+const examples = CATALOG.map((example) => `### [${example.title}](examples/${example.id}.metta)\n\n${example.shows}\n\n` +
+  example.views.map((view) => `![${example.title}, ${view} view](docs/media/${example.id}-${view}.gif)`).join("\n\n")).join("\n\n");
+await writeFile(readmePath, readme.slice(0, readme.indexOf(start) + start.length) + "\n\n" + examples + "\n\n" + readme.slice(readme.indexOf(end)));
+// Retire only files named by the previous generator manifest.
+for (const { file } of previous.records) {
+  assert.match(file, /^[a-z0-9-]+\.gif$/);
+  if (!records.some((record) => record.file === file)) await rm(join(output, file), { force: true });
+}

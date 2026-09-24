@@ -11,7 +11,7 @@ import { Expression, Sym, alphaEqual, exprOf, sym, type Atom, type MeTTa } from 
 import { text } from "../engine.js";
 import { cellsOf } from "../regions.js";
 import { parseProgramTops, splitDirectives, type TopForm } from "../serialize.js";
-import type { Program } from "./model.js";
+import type { SourceProgram } from "./model.js";
 import { pieces } from "./syntax.js";
 
 export interface Fragment { readonly atom: string; readonly kind: "call" | "stored"; readonly space: string }
@@ -116,7 +116,7 @@ export function placedSource(engine: MeTTa, fragment: Fragment, destination: str
 }
 
 /** Find a graph's source by its recorded slot, never by its screen position. */
-export function takeGraph(engine: MeTTa, program: Program, step: number, cell: string): Taken {
+export function takeGraph(engine: MeTTa, program: SourceProgram, step: number, cell: string): Taken {
   const run = program.run;
   const semantic = run?.semantic[step];
   if (run === null || run === undefined || semantic === undefined) throw new RangeError("no graph at this step");
