@@ -315,8 +315,7 @@ function readChoice(...choices: readonly string[]): (atom: Atom, path: string) =
   return (atom, path) => {
     const value = atom instanceof Sym ? text(atom) : groundedValue(atom, path);
     if (typeof value !== "string" || !choices.includes(value)) {
-      const joined = choices.map((choice) => `'${choice}'`).join(", ");
-      throw new RangeError(`${path} must evaluate to one of ${joined}, got ${text(atom)}`);
+      throw new RangeError(`${path} must evaluate to one of ${choices.join(", ")}, got ${text(atom)}`);
     }
     return value;
   };

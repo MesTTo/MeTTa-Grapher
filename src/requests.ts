@@ -83,7 +83,7 @@ function duplicateFieldsRefused(data: string): void {
       if (data[after] === ":" && stack.length > 0) {
         const held = stack[stack.length - 1] as Set<string>;
         const name = JSON.parse(literal) as string;
-        if (held.has(name)) throw new SyntaxError(`duplicate JSON field '${name}'`);
+        if (held.has(name)) throw new SyntaxError(`duplicate JSON field ${JSON.stringify(name)}`);
         held.add(name);
       }
       continue;
