@@ -537,6 +537,30 @@
       "(setting output width 900)"
     ]
   },
+  "a substitution fan-out that closes before it opens": {
+    "isDefault": false,
+    "refused": "RangeError: fanoutSplitStartRatio must be less than fanoutSplitEndRatio, got 0.9 and 0.65",
+    "settings": null,
+    "stored": [
+      "(= (setting substitution fanout-split-start-ratio) 0.9)"
+    ]
+  },
+  "a substitution path of one sample": {
+    "isDefault": false,
+    "refused": "RangeError: pathSamples must be a whole number of at least 2, got 1",
+    "settings": null,
+    "stored": [
+      "(= (setting substitution path-samples) 1)"
+    ]
+  },
+  "a substitution share of zero": {
+    "isDefault": false,
+    "refused": "RangeError: enterFraction must be a number greater than 0 and at most 1, got 0",
+    "settings": null,
+    "stored": [
+      "(= (setting substitution enter-fraction) 0)"
+    ]
+  },
   "a view that is not one of the three": {
     "isDefault": false,
     "refused": "RangeError: (setting output view) must evaluate to one of blocks, graph, side-by-side, got sideways",

@@ -11,6 +11,10 @@
  *   being drawn, so nothing is read out of an earlier camera or arrangement.
  *   Dependent copies wait for their incoming value before leaving its target.
  *   [tested: test/animation-continuity.test.ts; commit=729ce066859b70e6d15ccd0342b33d2e3059dd1c]
+ *   A `SubstitutionMotion` that `substitutionMotion` accepts has every field in
+ *   its range, each minimum within its maximum and the fan-out opening before
+ *   it closes. [tested 2026-09-26T23:10:46+10:00: test/settings.test.ts, "a
+ *   substitution motion out of its range is refused by name"]
  * Fails when: a binding's argument is not drawn. Then there is no record at
  *   all, because an arrow from an invented point claims a propagation the run
  *   never performed. Cyclic propagation routes raise RangeError.
@@ -105,8 +109,107 @@ export interface SubstitutionMotion {
   readonly pathSamples: number;
 }
 
+/**
+ * Where one motion field has to lie: between `least` and `most`, each end
+ * included unless it is open, and a whole number where `whole` says so.
+ */
+interface MotionRange {
+  readonly least: number;
+  readonly most: number;
+  readonly openLeast: boolean;
+  readonly openMost: boolean;
+  readonly whole?: true;
+}
+
+/** A width, a length or a share of a span that has to be there at all. */
+const POSITIVE: MotionRange = { least: 0, most: Infinity, openLeast: true, openMost: true };
+/** A distance, a padding or a ratio that may be nothing. */
+const NON_NEGATIVE: MotionRange = { least: 0, most: Infinity, openLeast: false, openMost: true };
+/** An opacity, or a fraction of a span that may be none or all of it. */
+const UNIT: MotionRange = { least: 0, most: 1, openLeast: false, openMost: false };
+/** When within a span something starts, which has to leave it time to happen. */
+const START: MotionRange = { least: 0, most: 1, openLeast: false, openMost: true };
+/** The share of a span something takes, which a renderer divides by. */
+const SHARE: MotionRange = { least: 0, most: 1, openLeast: true, openMost: false };
+
+/**
+ * Every motion field's range. Keyed by the fields themselves, so a field added
+ * to `SubstitutionMotion` without a range does not compile.
+ */
+const MOTION_RANGES: { readonly [Field in keyof SubstitutionMotion]: MotionRange } = {
+  curveDistanceRatio: NON_NEGATIVE,
+  curveMinBend: NON_NEGATIVE,
+  curveMaxBend: POSITIVE,
+  fanSpacing: NON_NEGATIVE,
+  overlapPadding: NON_NEGATIVE,
+  strokeWidth: POSITIVE,
+  targetStrokeWidth: POSITIVE,
+  targetGlowStart: START,
+  targetGlowExitFraction: SHARE,
+  routeOpacity: UNIT,
+  sourceOpacity: UNIT,
+  sourceAnchorRatio: UNIT,
+  materializeScaleStart: UNIT,
+  materializeMoveStart: START,
+  fanoutSplitStartRatio: NON_NEGATIVE,
+  fanoutSplitEndRatio: NON_NEGATIVE,
+  arrowLengthRatio: NON_NEGATIVE,
+  arrowMinLength: NON_NEGATIVE,
+  arrowMaxLength: POSITIVE,
+  arrowWidthRatio: POSITIVE,
+  arrowRevealStart: START,
+  trailOpacity: UNIT,
+  trailGhostOpacity: UNIT,
+  enterFraction: SHARE,
+  exitFraction: SHARE,
+  arrivalStagger: UNIT,
+  pathSamples: { least: 2, most: Infinity, openLeast: false, openMost: true, whole: true },
+};
+
+/** What a range asks for, as a refusal says it. */
+function asked(range: MotionRange): string {
+  const kind = range.whole === true ? "a whole number" : "a number";
+  const floor = `${range.openLeast ? "greater than" : "of at least"} ${range.least}`;
+  if (range.most === Infinity) return `${kind} ${floor}`;
+  if (!range.openLeast && !range.openMost) return `${kind} from ${range.least} through ${range.most}`;
+  return `${kind} ${floor} and ${range.openMost ? "less than" : "at most"} ${range.most}`;
+}
+
+/**
+ * A substitution motion, checked.
+ *
+ * Every field lies in its range, and three pairs keep their order: a bend's
+ * minimum and an arrow's minimum length within their maxima, and a fan-out
+ * that opens before it closes. A fraction a renderer divides by is never zero,
+ * so no drawing is made of a division by nothing.
+ */
+export function substitutionMotion(motion: SubstitutionMotion): SubstitutionMotion {
+  for (const [field, range] of Object.entries(MOTION_RANGES) as [keyof SubstitutionMotion, MotionRange][]) {
+    const value = motion[field];
+    const inside =
+      typeof value === "number" &&
+      Number.isFinite(value) &&
+      (range.whole !== true || Number.isInteger(value)) &&
+      (range.openLeast ? value > range.least : value >= range.least) &&
+      (range.openMost ? value < range.most : value <= range.most);
+    if (!inside) throw new RangeError(`${field} must be ${asked(range)}, got ${quoted(value)}`);
+  }
+  const ordered: readonly (readonly [keyof SubstitutionMotion, keyof SubstitutionMotion, "at most" | "less than"])[] = [
+    ["curveMinBend", "curveMaxBend", "at most"],
+    ["arrowMinLength", "arrowMaxLength", "at most"],
+    ["fanoutSplitStartRatio", "fanoutSplitEndRatio", "less than"],
+  ];
+  for (const [first, second, relation] of ordered) {
+    const holds = relation === "at most" ? motion[first] <= motion[second] : motion[first] < motion[second];
+    if (!holds) {
+      throw new RangeError(`${first} must be ${relation} ${second}, got ${motion[first]} and ${motion[second]}`);
+    }
+  }
+  return motion;
+}
+
 /** The motion every drawing uses unless a program states its own. */
-export const DEFAULT_SUBSTITUTION_MOTION: SubstitutionMotion = {
+export const DEFAULT_SUBSTITUTION_MOTION: SubstitutionMotion = substitutionMotion({
   curveDistanceRatio: 0.06,
   curveMinBend: 6,
   curveMaxBend: 18,
@@ -134,7 +237,7 @@ export const DEFAULT_SUBSTITUTION_MOTION: SubstitutionMotion = {
   exitFraction: 1 / 3,
   arrivalStagger: 0.28,
   pathSamples: 12,
-};
+});
 
 /**
  * Where a value stood before the rewrite that put it where it is now.

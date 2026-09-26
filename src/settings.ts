@@ -43,7 +43,7 @@ import {
 } from "./motion.js";
 import { DEFAULT_MAX_EVENTS, DEFAULT_MAX_INFERENCES, DEFAULT_MAX_STEPS } from "./reduce-model.js";
 import { DIRECTIVE_SPACE } from "./serialize.js";
-import { DEFAULT_SUBSTITUTION_MOTION, type SubstitutionMotion } from "./substitution.js";
+import { DEFAULT_SUBSTITUTION_MOTION, substitutionMotion, type SubstitutionMotion } from "./substitution.js";
 
 /** The largest a side of a picture may be, which is the most a width is allowed. */
 export const MAX_DIMENSION = 4096;
@@ -228,13 +228,14 @@ export function grapherSettings(fields: Partial<GrapherSettings> = {}): GrapherS
   if (!(settings.settleCurve instanceof SettleCurve)) {
     throw new TypeError("settleCurve must be a SettleCurve");
   }
-  // Rebuilt rather than trusted, because these two arrive as plain objects from
-  // a payload as often as they arrive from here.
+  // Checked rather than trusted, because the glow and the motion arrive as
+  // plain objects from a payload as often as they arrive from here.
   activationGlow(
     settings.activationGlow.expansion,
     settings.activationGlow.blur,
     settings.activationGlow.opacity,
   );
+  substitutionMotion(settings.substitutionMotion);
   return settings;
 }
 

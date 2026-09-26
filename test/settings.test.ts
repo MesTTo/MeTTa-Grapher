@@ -13,6 +13,7 @@ import { after, before, describe, test } from "node:test";
 import type { MeTTa } from "tsmetta";
 import { open } from "../src/engine.js";
 import { DIRECTIVE_SPACE } from "../src/serialize.js";
+import { DEFAULT_SUBSTITUTION_MOTION, type SubstitutionMotion } from "../src/substitution.js";
 import {
   type GrapherSettings,
   DEFAULT_GRAPHER_SETTINGS,
@@ -119,6 +120,52 @@ describe("the bounds a resolved policy has to fall inside", () => {
     for (const view of ["blocks", "graph", "side-by-side"] as const) {
       assert.equal(grapherSettings({ gifView: view }).gifView, view);
     }
+  });
+
+  /** A policy whose motion differs from the default's in the fields given. */
+  const moving = (fields: Partial<SubstitutionMotion>): GrapherSettings =>
+    grapherSettings({ substitutionMotion: { ...DEFAULT_SUBSTITUTION_MOTION, ...fields } });
+
+  test("a substitution motion out of its range is refused by name", () => {
+    // One field of each kind of range: a size that has to be there, a distance
+    // that may be nothing, an opacity, a start that leaves time to happen, a
+    // share a renderer divides by, and a count of samples.
+    const refused: Partial<Record<keyof SubstitutionMotion, unknown[]>> = {
+      strokeWidth: [0, -3, Number.NaN, Number.POSITIVE_INFINITY],
+      curveDistanceRatio: [-0.01, Number.POSITIVE_INFINITY],
+      routeOpacity: [-0.1, 1.5],
+      targetGlowStart: [1, -0.1],
+      enterFraction: [0, 1.01, -1],
+      pathSamples: [1, 2.5, 0],
+    };
+    for (const [field, values] of Object.entries(refused)) {
+      for (const value of values) {
+        assert.throws(() => moving({ [field]: value }), new RegExp(`^RangeError: ${field} must be`), `${field}=${String(value)}`);
+      }
+    }
+  });
+
+  test("the ends a motion range includes are accepted", () => {
+    const ends: Partial<SubstitutionMotion> = {
+      curveDistanceRatio: 0,
+      routeOpacity: 1,
+      sourceOpacity: 0,
+      targetGlowStart: 0,
+      enterFraction: 1,
+      pathSamples: 2,
+      curveMinBend: 18,
+      curveMaxBend: 18,
+    };
+    assert.deepEqual(moving(ends).substitutionMotion, { ...DEFAULT_SUBSTITUTION_MOTION, ...ends });
+  });
+
+  test("a minimum past its maximum, or a fan-out that closes before it opens, is refused", () => {
+    assert.throws(() => moving({ curveMinBend: 19 }), /curveMinBend must be at most curveMaxBend, got 19 and 18/);
+    assert.throws(() => moving({ arrowMinLength: 9 }), /arrowMinLength must be at most arrowMaxLength, got 9 and 8.5/);
+    assert.throws(
+      () => moving({ fanoutSplitStartRatio: 0.65 }),
+      /fanoutSplitStartRatio must be less than fanoutSplitEndRatio, got 0.65 and 0.65/,
+    );
   });
 });
 

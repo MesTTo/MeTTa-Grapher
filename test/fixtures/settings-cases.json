@@ -95,6 +95,9 @@
     "an autoplay that is not a boolean": ["(= (setting playback autoplay) 1)"],
     "a max-steps that is not whole": ["(= (setting evaluation max-steps) 2.5)"],
     "an activation opacity above one": ["(= (setting activation opacity) 1.5)"],
-    "an activation expansion of zero": ["(= (setting activation expansion) 0)"]
+    "an activation expansion of zero": ["(= (setting activation expansion) 0)"],
+    "a substitution share of zero": ["(= (setting substitution enter-fraction) 0)"],
+    "a substitution fan-out that closes before it opens": ["(= (setting substitution fanout-split-start-ratio) 0.9)"],
+    "a substitution path of one sample": ["(= (setting substitution path-samples) 1)"]
   }
 }

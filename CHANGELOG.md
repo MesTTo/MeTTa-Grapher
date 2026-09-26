@@ -24,6 +24,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   that marks its calls stays inert, as MeTTa runs it. Configuration writes and
   `(style …)` blocks no longer count as heads in a corpus index or shift the
   numbering of the calls after them.
+- A `(setting substitution …)` value outside its range is refused by name
+  instead of drawn: sizes and shares must be above 0, distances and ratios at
+  least 0, opacities and fractions within 0 through 1, starts below 1, each
+  minimum within its maximum, a fan-out must open before it closes, and a path
+  needs at least two samples.
 
 ### Removed
 
