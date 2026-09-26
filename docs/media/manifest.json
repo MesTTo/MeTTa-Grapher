@@ -12,8 +12,8 @@
       "frames": 311,
       "width": 853,
       "height": 427,
-      "bytes": 3549104,
-      "sha256": "b2bdcfaf7a58067ed54a77003134534334d61be6b06c017a25a62cc56c6148c5"
+      "bytes": 3870994,
+      "sha256": "25525c752c29343af4a0df4fc4fb316e35f9a166389607998f88990fb5a4c36c"
     },
     {
       "file": "factorial-blocks.gif",
@@ -40,8 +40,8 @@
       "frames": 51,
       "width": 720,
       "height": 360,
-      "bytes": 580494,
-      "sha256": "2d03c759f9c52a68af4ce35196300cd3358f4c4d7ff78cf1a29ba04b14d6df68"
+      "bytes": 578842,
+      "sha256": "3f6f7a06c335bc89678d38cdc91ee7263726743f987c497a860f9b008d15951c"
     },
     {
       "file": "join-graph.gif",
@@ -54,8 +54,8 @@
       "frames": 21,
       "width": 720,
       "height": 360,
-      "bytes": 151121,
-      "sha256": "37b4f02c872110ac86b2d537d05c88bb17ef3c2ed1a0ba75e0ac982ee7ed7b17"
+      "bytes": 150655,
+      "sha256": "744a7611be057409f34a5fad2afa9e4bd5f86036a61216f5e79ba1755338006d"
     },
     {
       "file": "let-star-blocks.gif",
@@ -86,8 +86,8 @@
       "frames": 341,
       "width": 2252,
       "height": 1126,
-      "bytes": 9434262,
-      "sha256": "f8c28468547bbb837af5f47a9b3fefc401b56ade4b6af32354ecfc4c118d6c7f"
+      "bytes": 11217675,
+      "sha256": "6c95cfb7cef8f9cdec1ae9948bb1fb7bc8756364a2802122252abdedbb8cc0d6"
     },
     {
       "file": "two-spaces-graph.gif",
@@ -106,8 +106,8 @@
       "frames": 211,
       "width": 2045,
       "height": 1023,
-      "bytes": 6975288,
-      "sha256": "02ec300edb0706be7d019ffede117e766b5cef15fc495a42966e57de2f3ef5da"
+      "bytes": 7151048,
+      "sha256": "2d7fa1465ea2606d73e3e403564c8043f0e00b347ee9228707b8105f4ea3c673"
     },
     {
       "file": "fold-blocks.gif",
@@ -137,8 +137,8 @@
       "frames": 231,
       "width": 1523,
       "height": 762,
-      "bytes": 5494306,
-      "sha256": "3eed38f021b519f5e62ffe056fad05a0d20f69f6f8bb24c9c2a60328469941a2"
+      "bytes": 5659702,
+      "sha256": "651eb1ea56d1f44d5ba540ca9b7e168fb965e37ed6d3466f17dedc1157af6c4c"
     }
   ]
 }

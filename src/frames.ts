@@ -7,8 +7,14 @@
  *   being drawn twice; a node the rewrite consumed travels into the point where
  *   it stopped being; a node the rewrite produced grows out of that same point.
  *   Nothing crosses the picture to a node it has no relation to.
- *   Owned outlines remain inside their nested regions during motion.
+ *   An outline drawn whole stays inside its box and every box holding that
+ *   one; an outline fading in or out holds its box in proportion to how much
+ *   of it is drawn, so a box is a continuous function of what it holds, and a
+ *   node changing boxes pulls on neither while it travels.
  *   [tested 2026-09-26T23:16:32+10:00: test/rewrite-containment.test.ts]
+ *   [tested 2026-09-27T04:04:47+10:00: test/space-boxes.test.ts, whose
+ *   properties fail with a cut-off at 0.02 and with the moving node counted
+ *   as its new box's]
  * Decides: `DEPARTURE`, how much of a step a node that is leaving gets.
  * [source: MeTTaScript packages/grapher/src/render.ts]
  */
@@ -185,42 +191,97 @@ export function fitViewport(first: Frame, second: Frame, viewport: Viewport,
     panY: Math.max(-top * scale, Math.min(height - bottom * scale, viewport.panY)) };
 }
 
-/** Expand boxes from actual ink, then propagate child extents in postorder.
- * Time: O(P + R), P owned bounds, R regions. Space: O(R).
- * The allocation is a starting rectangle, never a clipping boundary.
+/**
+ * Each box drawn round what it holds, innermost first: the ink of every node
+ * it holds, directly or through the boxes inside it, and the outlines of those
+ * boxes, each rounded by `boxRound` and each weighted by how much of it is
+ * drawn, from 0 for nothing to 1 for all of it.
+ *
+ * `hug` says what a box grows from. A settled frame hugs: a box is exactly
+ * what it holds at full weight, and keeps the box it was given only when it
+ * holds nothing, so the room the packer allocated is never drawn as empty
+ * space round the forms (pattern-equation's space was 593 units wide round
+ * 163 units of forms, fold's 48 times its forms' area [measured
+ * 2026-09-27T03:22:31+10:00: ai-tmp/ai-probe-spaces.mjs on e98226b]). A drawing
+ * between two frames grows each box from the one `interpolateRegions` blended.
+ *
+ * A box reaches toward an item by the item's weight times how far the item
+ * overhangs the box's core, the box before any partly drawn item counts, so
+ * the box is a continuous function of every weight and position and does not
+ * depend on the order items arrive in. A fading node pulls its box in as it
+ * fades; a threshold made the box jump as the node crossed it, 183 units in
+ * one drawing of pattern-equation, and the camera with it [measured
+ * 2026-09-27T03:23:40+10:00: ai-tmp/ai-probe-window.mjs pattern-equation 120 131
+ * on e98226b]. This is the continuous alternative to hysteresis for a
+ * visibility cut-off. A node drawn whole is always wholly inside its box and
+ * every box holding that one, however the boxes between are fading.
+ * Time: O(P + R), P owned items, R regions. Space: O(P + R).
  */
-export function fitRegions(regions: readonly Region[], parents: Readonly<Record<string, string>>,
-  contents: Iterable<readonly [string | undefined, readonly [number, number, number, number]]>): Region[] {
-  const boxes = new Map(regions.map((region) => [region.key, { ...region }]));
-  const include = (key: string | undefined, edges: readonly [number, number, number, number]): void => {
-    const box = key === undefined ? undefined : boxes.get(key);
-    if (box === undefined) return;
-    const round = boxRound(edges);
-    const left = Math.min(box.x, round[0]);
-    const top = Math.min(box.y, round[1]);
-    const right = Math.max(box.x + box.width, round[2]);
-    const bottom = Math.max(box.y + box.height, round[3]);
-    Object.assign(box, { x: left, y: top, width: right - left, height: bottom - top });
+export function fitRegions(
+  regions: readonly Region[],
+  parents: Readonly<Record<string, string>>,
+  contents: Iterable<readonly [string | undefined, readonly [number, number, number, number], number]>,
+  hug: boolean,
+): Region[] {
+  type Edges = [number, number, number, number];
+  const given = new Map(regions.map((region) => [region.key, region]));
+  // A node's padded ink counts in its own box and in every box holding that
+  // one, each time at the node's own weight, and a box counts in the box
+  // holding it at the box's weight. Counted only through the boxes between,
+  // a node drawn whole inside a rule box that was fading out stood outside
+  // its space [tested 2026-09-27T04:38:23+10:00: test/rewrite-containment.test.ts,
+  // drawing 77 of !(quad 3)].
+  const ink = new Map<string, [Edges, number][]>();
+  const outlines = new Map<string, [Edges, number][]>();
+  const hold = (table: Map<string, [Edges, number][]>, key: string, edges: Edges, weight: number): void => {
+    if (weight <= 0) return;
+    const held = table.get(key);
+    if (held === undefined) table.set(key, [[edges, Math.min(1, weight)]]);
+    else held.push([edges, Math.min(1, weight)]);
   };
-  for (const [key, edges] of contents) include(key, edges);
-  const remaining = new Map([...boxes.keys()].map((key) => [key, 0]));
-  for (const key of boxes.keys()) {
-    const parent = parents[key];
-    if (parent !== undefined && boxes.has(parent)) remaining.set(parent, remaining.get(parent)! + 1);
+  for (const [key, edges, weight] of contents) {
+    if (key !== undefined && given.has(key)) hold(ink, key, boxRound(edges), weight);
   }
+  const remaining = new Map([...given.keys()].map((key) => [key, 0]));
+  for (const key of given.keys()) {
+    const parent = parents[key];
+    if (parent !== undefined && given.has(parent)) remaining.set(parent, remaining.get(parent)! + 1);
+  }
+  const fitted = new Map<string, Region>();
   const ready = [...remaining].filter(([, count]) => count === 0).map(([key]) => key);
   for (let at = 0; at < ready.length; at++) {
     const key = ready[at]!;
+    const region = given.get(key)!;
+    const held = [...(ink.get(key) ?? []), ...(outlines.get(key) ?? [])];
+    let core: Edges = [region.x, region.y, region.x + region.width, region.y + region.height];
+    if (hug) {
+      let whole: Edges | null = null;
+      for (const [edges, weight] of held) {
+        if (weight < 1) continue;
+        whole = whole === null ? [...edges] :
+          [Math.min(whole[0], edges[0]), Math.min(whole[1], edges[1]), Math.max(whole[2], edges[2]), Math.max(whole[3], edges[3])];
+      }
+      if (whole !== null) core = whole;
+    }
+    const box: Edges = [...core];
+    for (const [edges, weight] of held) {
+      box[0] = Math.min(box[0], core[0] + weight * Math.min(0, edges[0] - core[0]));
+      box[1] = Math.min(box[1], core[1] + weight * Math.min(0, edges[1] - core[1]));
+      box[2] = Math.max(box[2], core[2] + weight * Math.max(0, edges[2] - core[2]));
+      box[3] = Math.max(box[3], core[3] + weight * Math.max(0, edges[3] - core[3]));
+    }
+    const drawn = { ...region, x: box[0], y: box[1], width: box[2] - box[0], height: box[3] - box[1] };
+    fitted.set(key, drawn);
     const parent = parents[key];
-    if (parent === undefined || !boxes.has(parent)) continue;
-    const box = boxes.get(key)!;
-    if ((box.opacity ?? 1) > .02) include(parent, [box.x, box.y, box.x + box.width, box.y + box.height]);
+    if (parent === undefined || !given.has(parent)) continue;
+    for (const [edges, weight] of ink.get(key) ?? []) hold(ink, parent, edges, weight);
+    hold(outlines, parent, boxRound(box), drawn.opacity ?? 1);
     const count = remaining.get(parent)! - 1;
     remaining.set(parent, count);
     if (count === 0) ready.push(parent);
   }
-  if (ready.length !== boxes.size) throw new RangeError("cyclic region containment");
-  return [...boxes.values()];
+  if (ready.length !== given.size) throw new RangeError("cyclic region containment");
+  return regions.map((region) => fitted.get(region.key)!);
 }
 
 /** One settled frame with its outlines sampled and its substitutions phased. */
@@ -1053,18 +1114,39 @@ export function interpolate(
       push(edge, byFirst.get(edge.a), byFirst.get(edge.b), 1 - amount);
     }
   }
-  const ownership = { ...first.containment?.nodes, ...second.containment?.nodes };
+  // A node pulls on every box that holds it on both sides of the step, or on
+  // the one side it exists on. A node changing boxes pulls on the boxes holding
+  // both of them and on neither of its own: it is inside the first box's
+  // settled extent as the step starts and the second's as it ends, and the
+  // blend of the two carries it between. Counted as the second box's from the
+  // first drawing, a stored atom still standing in &self stretched two-spaces'
+  // &store 306 units in one drawing [measured 2026-09-27T03:37:03+10:00:
+  // ai-tmp/ai-probe-window.mjs two-spaces 202 207], and counted as nobody's, a
+  // rule body promoted into its caller's space stood outside that space
+  // [tested 2026-09-27T04:40:11+10:00: test/rewrite-containment.test.ts].
   const parents = { ...first.containment?.parents, ...second.containment?.parents };
+  const holding = (key: string | undefined): string[] => {
+    const chain: string[] = [];
+    for (let at = key; at !== undefined && !chain.includes(at); at = parents[at]) chain.push(at);
+    return chain;
+  };
+  const was = first.containment?.nodes ?? {}, now = second.containment?.nodes ?? {};
+  const ownership: Record<string, string | undefined> = { ...was, ...now };
+  for (const key of Object.keys(was)) {
+    if (now[key] === undefined || now[key] === was[key]) continue;
+    const before = new Set(holding(was[key]));
+    ownership[key] = holding(now[key]).find((box) => before.has(box));
+  }
   const regions = interpolateRegions(first.regions, second.regions, amount, travel);
-  const bounds = nodes.filter((node) => node.opacity > .02).map((node) => {
+  const bounds = nodes.map((node) => {
     let left = node.x, top = node.y, right = node.x, bottom = node.y;
     for (const [x, y] of node.points) {
       left = Math.min(left, node.x + x); right = Math.max(right, node.x + x);
       top = Math.min(top, node.y + y); bottom = Math.max(bottom, node.y + y);
     }
-    return [ownership[node.key], [left, top, right, bottom]] as const;
+    return [ownership[node.key], [left, top, right, bottom], node.opacity] as const;
   });
-  const fitted = fitRegions(regions, parents, bounds);
+  const fitted = fitRegions(regions, parents, bounds, false);
   const stage = first.stage ?? second.stage ?? DEFAULT_STAGE;
   const tray = interpolateTray(first.tray ?? null, second.tray ?? null, amount, travel);
   return {

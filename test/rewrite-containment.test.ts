@@ -68,7 +68,11 @@ test("an instantiated rule body keeps every identity when replacing a nested red
   } finally { engine.dispose(); }
 });
 
-test("nested equation nodes stay inside their rule and space in every drawing", async () => {
+test("nested equation nodes drawn whole stay inside their rule and space in every drawing", async () => {
+  // A node fading in or out holds its box by how much of it is drawn, which is
+  // what keeps a box from jumping as the node appears or goes; a box that
+  // held a 3%-opaque node whole also let go of it at once. The fading case is
+  // held by the properties in test/space-boxes.test.ts.
   const engine = await open();
   try {
     const run = runOf(reduceWorkspace(engine, "(= (dbl $x) (* 2 $x))\n(= (quad $x) (dbl (dbl $x)))\n!(quad 3)", () => {}));
@@ -82,7 +86,7 @@ test("nested equation nodes stay inside their rule and space in every drawing", 
       const regions = new Map(frame.regions.map((r) => [r.key, r]));
       for (const node of frame.nodes) {
         const region = regions.get(places.get(slots.get(node.key)!.cell!)!);
-        if (!region || (region.opacity ?? 1) < .02) continue;
+        if (!region || (region.opacity ?? 1) < .02 || node.opacity < 1) continue;
         for (const [dx, dy] of node.points) {
           assert.ok(node.x + dx >= region.x - 1e-6 && node.x + dx <= region.x + region.width + 1e-6 &&
             node.y + dy >= region.y - 1e-6 && node.y + dy <= region.y + region.height + 1e-6,
@@ -98,7 +102,9 @@ test("nested equation nodes stay inside their rule and space in every drawing", 
           panY + scale * (region.y + region.height) <= frame.stage.height + 1e-6,
         `drawing ${drawing}: camera clips ${region.key}`);
       }
-      for (const rule of frame.regions.filter((r) => r.style === "rule" && (r.opacity ?? 1) > .02)) {
+      // A rule box drawn whole is inside its space; one fading in or out is held
+      // by how much of it is drawn, as a node is.
+      for (const rule of frame.regions.filter((r) => r.style === "rule" && (r.opacity ?? 1) >= 1)) {
         assert.ok(rule.x >= self.x - 1e-6 && rule.y >= self.y - 1e-6 &&
           rule.x + rule.width <= self.x + self.width + 1e-6 && rule.y + rule.height <= self.y + self.height + 1e-6,
         `drawing ${drawing}: rule escapes its space`);

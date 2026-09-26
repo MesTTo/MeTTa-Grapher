@@ -1,0 +1,267 @@
+/**
+ * Purpose: hold the graph lane's boxes to what they hold. A box is drawn round
+ *   its own forms and the
+ *   boxes inside it, each weighted by how much of it is drawn, as a continuous
+ *   function of those weights that does not depend on their order; a settled
+ *   box is exactly that padded extent; a step that leaves everything a box
+ *   holds where it was leaves the box where it was at every drawing.
+ * Assumes: `runOf` lays a run out as the workspace does, under the shipped
+ *   settings, and each settled frame's `containment` names every node's box
+ *   and every box's container.
+ * Owns resources: one engine per run, through `settledSource`.
+ */
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import fc from "fast-check";
+import { boxRound } from "../src/field.js";
+import { fitRegions, interpolate, prepareFrame, type Frame, type Region } from "../src/frames.js";
+import { DEFAULT_GRAPHER_SETTINGS as settings } from "../src/settings.js";
+import { extentOf } from "../src/stage.js";
+import { CATALOG } from "../src/workspace/catalog.js";
+import { frameAt, runOf } from "../src/workspace/run.js";
+import type { Run } from "../src/workspace/model.js";
+import { PROGRAMS, settledSource } from "./programs.js";
+
+type Edges = [number, number, number, number];
+
+const edgesOf = (region: Region): Edges => [region.x, region.y, region.x + region.width, region.y + region.height];
+const hull = (a: Edges | null, b: Edges): Edges =>
+  a === null ? [...b] : [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
+const within = (inner: Edges, outer: Edges, slack = 1e-6): boolean =>
+  inner[0] >= outer[0] - slack && inner[1] >= outer[1] - slack && inner[2] <= outer[2] + slack && inner[3] <= outer[3] + slack;
+
+// ------------------------------------------------------------ fitRegions alone
+
+/** A forest of up to four boxes, each naming an earlier one as its container or none. */
+const forest = fc.array(
+  fc.record({
+    x: fc.integer({ min: -300, max: 300 }),
+    y: fc.integer({ min: -300, max: 300 }),
+    width: fc.integer({ min: 0, max: 200 }),
+    height: fc.integer({ min: 0, max: 200 }),
+    parent: fc.nat(),
+    opacity: fc.oneof(fc.constant(1), fc.double({ min: 0, max: 1, noNaN: true })),
+  }),
+  { minLength: 1, maxLength: 4 },
+).map((rows) => {
+  const regions: Region[] = rows.map((row, index) => ({
+    key: `r${index}`, style: "space", x: row.x, y: row.y, width: row.width, height: row.height, opacity: row.opacity,
+  }));
+  const parents: Record<string, string> = {};
+  rows.forEach((row, index) => {
+    if (index > 0 && row.parent % 2 === 0) parents[`r${index}`] = `r${row.parent % index}`;
+  });
+  return { regions, parents };
+});
+
+/** What the boxes hold: ink rectangles, each owned by a box or by none, at a weight. */
+const held = (count: number) => fc.array(
+  fc.tuple(
+    fc.option(fc.nat({ max: count - 1 }), { nil: undefined }),
+    fc.integer({ min: -400, max: 400 }),
+    fc.integer({ min: -400, max: 400 }),
+    fc.integer({ min: 0, max: 120 }),
+    fc.integer({ min: 0, max: 60 }),
+    fc.double({ min: 0, max: 1, noNaN: true }),
+  ).map(([owner, x, y, w, h, weight]) =>
+    [owner === undefined ? undefined : `r${owner}`, [x, y, x + w, y + h] as Edges, weight] as const),
+  { maxLength: 8 },
+);
+
+const scene = forest.chain((boxes) => fc.record({
+  boxes: fc.constant(boxes),
+  contents: held(boxes.regions.length),
+  hug: fc.boolean(),
+}));
+
+const fitted = (s: { boxes: { regions: Region[]; parents: Record<string, string> }; contents: readonly (readonly [string | undefined, Edges, number])[]; hug: boolean }) =>
+  new Map(fitRegions(s.boxes.regions, s.boxes.parents, s.contents, s.hug).map((region) => [region.key, edgesOf(region)]));
+
+test("a box does not depend on the order what it holds is listed in", () => {
+  fc.assert(fc.property(scene, (s) => {
+    assert.deepEqual(fitted({ ...s, contents: [...s.contents].reverse() }), fitted(s));
+  }), { seed: 927, numRuns: 400 });
+});
+
+test("an item drawn whole is inside its box and every box holding that one, however those fade", () => {
+  fc.assert(fc.property(scene, (s) => {
+    const boxes = fitted(s);
+    for (const [owner, edges, weight] of s.contents) {
+      if (owner === undefined || weight < 1) continue;
+      const inner: Edges = boxRound(edges) as Edges;
+      for (let at: string | undefined = owner; at !== undefined; at = s.boxes.parents[at]) {
+        assert.ok(within(inner, boxes.get(at)!), `${at} holds ${inner.join(",")}`);
+      }
+    }
+  }), { seed: 927, numRuns: 400 });
+});
+
+test("an item that is not drawn at all changes no box", () => {
+  fc.assert(fc.property(scene, fc.array(fc.tuple(fc.nat(), fc.integer({ min: -900, max: 900 })), { maxLength: 4 }), (s, extra) => {
+    const ghosts = extra.map(([owner, at]) =>
+      [`r${owner % s.boxes.regions.length}`, [at, at, at + 50, at + 20] as Edges, 0] as const);
+    assert.deepEqual(fitted({ ...s, contents: [...s.contents, ...ghosts] }), fitted(s));
+  }), { seed: 927, numRuns: 400 });
+});
+
+test("a box moves continuously with how much of an item is drawn", () => {
+  // Changing one weight by delta moves no edge by more than delta times the
+  // widest reach in the scene: a box that let go of an item at a threshold
+  // moved by the item's whole overhang for a tiny change of weight.
+  // The weights are drawn near zero and moved a little, which is where an item
+  // appears and disappears and where a cut-off would sit.
+  const near = fc.tuple(fc.double({ min: 0, max: 0.1, noNaN: true }), fc.double({ min: -0.03, max: 0.03, noNaN: true }));
+  fc.assert(fc.property(scene, fc.nat(), near, (s, pick, [start, step]) => {
+    fc.pre(s.contents.length > 0 && !s.hug);
+    const index = pick % s.contents.length;
+    const [owner, edges] = s.contents[index]!;
+    const before = start, weight = Math.min(1, Math.max(0, start + step));
+    const base = s.contents.map((item, at) => (at === index ? [owner, edges, before] as const : item));
+    const changed = s.contents.map((item, at) => (at === index ? [owner, edges, weight] as const : item));
+    const all = [...s.boxes.regions.map(edgesOf), ...s.contents.map(([, e]) => boxRound(e) as Edges)];
+    const reach = Math.max(...all.flat()) - Math.min(...all.flat());
+    const a = fitted({ ...s, contents: base }), b = fitted({ ...s, contents: changed });
+    for (const [key, edges0] of a) {
+      const edges1 = b.get(key)!;
+      for (let side = 0; side < 4; side++) {
+        assert.ok(Math.abs(edges1[side]! - edges0[side]!) <= Math.abs(weight - before) * reach + 1e-6,
+          `${key} side ${side} moved ${Math.abs(edges1[side]! - edges0[side]!)} for a weight change of ${Math.abs(weight - before)}`);
+      }
+    }
+  }), { seed: 927, numRuns: 600 });
+});
+
+test("a hugging box is exactly what it holds, and keeps its given box only when it holds nothing", () => {
+  fc.assert(fc.property(scene, (s) => {
+    const whole = { ...s, hug: true, contents: s.contents.map(([owner, edges]) => [owner, edges, 1] as const),
+      boxes: { ...s.boxes, regions: s.boxes.regions.map((region) => ({ ...region, opacity: 1 })) } };
+    const boxes = fitted(whole);
+    for (const region of whole.boxes.regions) {
+      let expected: Edges | null = null;
+      for (const [owner, edges] of whole.contents) if (owner === region.key) expected = hull(expected, boxRound(edges) as Edges);
+      for (const [child, parent] of Object.entries(whole.boxes.parents)) {
+        if (parent === region.key) expected = hull(expected, boxRound(boxes.get(child)!) as Edges);
+      }
+      assert.deepEqual(boxes.get(region.key), expected ?? edgesOf(region), region.key);
+    }
+  }), { seed: 927, numRuns: 400 });
+});
+
+test("a node moving from one box to another pulls on neither while it travels", () => {
+  // Counted as the second box's from the step's first drawing, a stored atom
+  // still standing in &self stretched two-spaces' &store 306 units at once.
+  const shape = { role: "number", width: 24, fill: "#000000", border: "#000000", borderOpacity: 1, textColor: "#ffffff",
+    hollow: false, active: false, control: false, label: "", leaf: true } as const;
+  const node = (key: string, cell: string, x: number) => ({ ...shape, key, text: key, cell, slot: cell, x, y: 0 });
+  const box = (key: string, left: number, right: number): Region => ({ key, style: "space", x: left, y: -60, width: right - left, height: 120 });
+  const viewport = { panX: 0, panY: 0, scale: 1 };
+  const first: Frame = {
+    nodes: [node("a", "h1", 0), node("m", "h1", 100), node("b", "h2", 600)],
+    edges: [], viewport,
+    regions: [box("space:&self", -60, 160), box("space:&store", 540, 660)],
+    containment: { nodes: { a: "space:&self", m: "space:&self", b: "space:&store" }, parents: {} },
+  };
+  const second: Frame = {
+    nodes: [node("a", "h1", 0), node("m", "h2", 650), node("b", "h2", 600)],
+    edges: [], viewport,
+    regions: [box("space:&self", -60, 60), box("space:&store", 540, 710)],
+    containment: { nodes: { a: "space:&self", m: "space:&store", b: "space:&store" }, parents: {} },
+  };
+  const before = prepareFrame(first), after = prepareFrame(second);
+  for (const amount of [0.05, 0.25, 0.5, 0.75]) {
+    const drawn = new Map(interpolate(before, after, amount).regions.map((region) => [region.key, edgesOf(region)]));
+    const blended = (key: string): Edges => {
+      const a = edgesOf(first.regions!.find((region) => region.key === key)!);
+      const b = edgesOf(second.regions!.find((region) => region.key === key)!);
+      return a.map((edge, side) => edge + (b[side]! - edge) * amount) as Edges;
+    };
+    for (const key of ["space:&self", "space:&store"]) {
+      const want = blended(key);
+      assert.ok(drawn.get(key)!.every((edge, side) => Math.abs(edge - want[side]!) < 1e-6),
+        `at ${amount}, ${key} is ${drawn.get(key)!.map((v) => v.toFixed(1))} where the blend of its settled boxes is ${want.map((v) => v.toFixed(1))}`);
+    }
+  }
+});
+
+// ------------------------------------------------------------- whole runs
+
+const RUNS: [string, string][] = [
+  ...CATALOG.map((example): [string, string] => [`the ${example.id} example`, example.source]),
+  ...Object.entries(PROGRAMS),
+];
+
+/** Each box's own forms and inner boxes as a settled frame states them, padded. */
+function hugOf(frame: Frame): Map<string, Edges> {
+  const owner = frame.containment?.nodes ?? {};
+  const parents = frame.containment?.parents ?? {};
+  const regions = frame.regions ?? [];
+  const found = new Map<string, Edges>();
+  for (const node of frame.nodes) {
+    const key = owner[node.key];
+    if (key === undefined) continue;
+    const [left, right, top, bottom] = extentOf(node);
+    found.set(key, hull(found.get(key) ?? null, boxRound([left, top, right, bottom]) as Edges));
+  }
+  for (const region of regions) {
+    const parent = parents[region.key];
+    if (parent !== undefined) found.set(parent, hull(found.get(parent) ?? null, boxRound(edgesOf(region)) as Edges));
+  }
+  return found;
+}
+
+/** Every drawing of a step, by index, the settled ends included. */
+const drawingsOf = (run: Run, step: number): number[] =>
+  Array.from({ length: run.perStep + 1 }, (_, within) => (step - 1) * run.perStep + within);
+
+for (const [name, source] of RUNS) {
+  test(`${name}: every settled box is exactly what it holds, and a box whose contents stand still stands still`, async () => {
+    const run = runOf(await settledSource(source), settings);
+    const loose: string[] = [];
+    run.frames.forEach((frame, index) => {
+      const hugs = hugOf(frame);
+      for (const region of frame.regions ?? []) {
+        const want = hugs.get(region.key);
+        if (want === undefined) continue;
+        const have = edgesOf(region);
+        if (have.some((edge, side) => Math.abs(edge - want[side]!) > 1e-6)) loose.push(`frame ${index} ${region.key} ${have.map((v) => v.toFixed(1))} holds ${want.map((v) => v.toFixed(1))}`);
+      }
+    });
+    assert.deepEqual(loose.slice(0, 8), []);
+    const moved: string[] = [];
+    for (let step = 1; step < run.frames.length; step++) {
+      const a = run.frames[step - 1]!, b = run.frames[step]!;
+      const owner = { ...a.containment?.nodes, ...b.containment?.nodes };
+      const parents = { ...a.containment?.parents, ...b.containment?.parents };
+      const inside = (key: string | undefined, box: string): boolean => {
+        for (let at = key, seen = 0; at !== undefined && seen < 64; at = parents[at], seen++) if (at === box) return true;
+        return false;
+      };
+      const before = new Map(a.nodes.map((node) => [node.key, node]));
+      const after = new Map(b.nodes.map((node) => [node.key, node]));
+      const regionsA = new Map((a.regions ?? []).map((region) => [region.key, region]));
+      for (const region of b.regions ?? []) {
+        const was = regionsA.get(region.key);
+        if (was === undefined || edgesOf(was).some((edge, side) => edge !== edgesOf(region)[side])) continue;
+        // Everything the box holds, on either side, is on both sides in the same place.
+        const keys = new Set([...before.keys(), ...after.keys()].filter((key) =>
+          inside(a.containment?.nodes[key], region.key) || inside(b.containment?.nodes[key], region.key) || inside(owner[key], region.key)));
+        const still = [...keys].every((key) => {
+          const x = before.get(key), y = after.get(key);
+          return x !== undefined && y !== undefined && x.x === y.x && x.y === y.y &&
+            a.containment?.nodes[key] === b.containment?.nodes[key];
+        });
+        const innerSame = [...regionsA.values()].every((inner) => !inside(parents[inner.key], region.key) ||
+          (b.regions ?? []).some((other) => other.key === inner.key && edgesOf(other).every((edge, side) => edge === edgesOf(inner)[side])));
+        if (!still || !innerSame) continue;
+        for (const drawing of drawingsOf(run, step)) {
+          const drawn = frameAt(run, drawing, settings).regions.find((one) => one.key === region.key);
+          if (drawn === undefined) { moved.push(`step ${step} drawing ${drawing}: ${region.key} is not drawn`); continue; }
+          const off = Math.max(...edgesOf(drawn).map((edge, side) => Math.abs(edge - edgesOf(region)[side]!)));
+          if (off > 1e-6) moved.push(`step ${step} drawing ${drawing}: ${region.key} moved ${off.toFixed(2)} with everything it holds still`);
+        }
+      }
+    }
+    assert.deepEqual(moved.slice(0, 8), []);
+  });
+}

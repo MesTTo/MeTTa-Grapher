@@ -7,9 +7,12 @@
  * Guarantees: `reductionGraphFrames` answers frames it built itself and writes
  *   into nothing it was given, so the same run may be drawn twice. Every pass
  *   below it takes frames from that build and writes into them.
- *   Matched rule bodies retain identity at the recorded redex; containers fit
- *   the final node positions [tested 2026-09-26T23:16:32+10:00:
- *   test/rewrite-containment.test.ts].
+ *   Matched rule bodies retain identity at the recorded redex [tested
+ *   2026-09-26T23:16:32+10:00: test/rewrite-containment.test.ts]. A settled
+ *   box is exactly its forms' final extent and the boxes inside it, padded by
+ *   `boxRound`, never the room the packer allocated [tested
+ *   2026-09-27T04:04:47+10:00: test/space-boxes.test.ts, every settled frame
+ *   of the 8 catalog examples and the 16 recorded programs].
  *   No form or box of a laid-out frame lands on another it does not hold: a
  *   form held still by `anchored` gives way, by the least distance, to keep
  *   FORM_GAP clear of every other at its level of the containment tree, and
@@ -933,11 +936,11 @@ function positionsByKey(frame: WorkFrame): Map<string, [number, number, string]>
  * own forms, and its boxes carrying everything inside them -- moved the least
  * that leaves them FORM_GAP apart, by `separateNested`, which `beside` packs
  * with too, the call being reduced weighing ACTIVE_WEIGHT as it does there. A
- * box is measured as `fitRegions` draws it, grown from its room round what it
- * holds, so a form clears the padding and label of a box it is not in, not only
- * the nodes inside. A box that gives way takes its own room and every box inside
- * it along, because `fitRegions` grows a box from its room and a room left
- * behind would keep the box drawn where it was.
+ * box is measured as `fitRegions` draws a settled frame's, round what it holds,
+ * so a form clears the padding and label of a box it is not in, not only the
+ * nodes inside; a box holding nothing is measured as its room. A box that gives
+ * way takes its own room and every box inside it along, because the room is
+ * what bounds this solve and `anchored` on the next frame.
  *
  * `owner` names each node's box and `parents` each box's container; a box whose
  * container is not drawn in this frame counts as at the top.
@@ -990,15 +993,7 @@ function separated(
     parent: (box) => parents[box],
     drawn: (box, inside, shift) => {
       if (((rooms.get(box) as Region).opacity ?? 1) <= 0.02) return null;
-      const grown = record(box, shift);
-      if (inside === null) return grown;
-      const round = boxRound(inside);
-      return [
-        Math.min(grown[0], round[0]),
-        Math.min(grown[1], round[1]),
-        Math.max(grown[2], round[2]),
-        Math.max(grown[3], round[3]),
-      ];
+      return inside === null ? record(box, shift) : boxRound(inside);
     },
     room: (box, shift) => (box === undefined ? area : record(box, shift)),
   }, FORM_GAP);
@@ -1465,8 +1460,8 @@ export function reductionGraphFrames(
     frame.containment = { nodes, parents };
     frame.regions = fitRegions(frame.regions ?? [], parents, frame.nodes.map((node) => {
       const [left, right, top, bottom] = extentOf(node);
-      return [nodes[node.key], [left, top, right, bottom]] as const;
-    }));
+      return [nodes[node.key], [left, top, right, bottom], 1] as const;
+    }), true);
   });
   // Where each arriving answer comes FROM, read once every pass that moves a node
   // has run, so the belt points at the call as the frame draws it.

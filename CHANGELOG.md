@@ -27,6 +27,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A space's box in the graph view is drawn round what it holds and no more.
+  It covered the room the layout first gave its forms as well as where they
+  ended up, so pattern-equation's space was 593 units wide round 163 units of
+  forms and fold's reached 48 times its forms' area.
+- A space's box changes smoothly. It jumped when a fading node dropped below
+  2% opacity, 183 units in one drawing of pattern-equation and the view with
+  it, and when an atom moved from one space to another, 306 units at once in
+  two-spaces.
 - A line joining two nodes that both stay is never dropped while a value is
   prepared over one of them; the line from a call to the argument being filled
   blinked out for part of the step.
