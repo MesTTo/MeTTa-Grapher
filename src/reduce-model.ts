@@ -2,14 +2,28 @@
  * Purpose: describe one completed TSMeTTa reduction and every visual state used
  *   to explain it.
  * Assumes: atoms and bindings are immutable values, and `Match.call` indexes
- *   only the call heads which precede equation instances in a frontier.
+ *   only the call heads which precede equation instances in a frontier
+ *   [source 2026-09-27T09:16:12+10:00: tsmetta@0.0.1-alpha.2 dist/atom.d.ts
+ *   `Atom`, "every atom is interned and frozen"; src/substitution.ts
+ *   `Binding`, whose fields are readonly; src/regions.ts `bindingGroups` and
+ *   src/payload.ts `framesInProgram`, which put the instances after the
+ *   calls].
  * Guarantees: answers remain authoritative; equation matches keep stable path
  *   identities and their own bindings; every optional field has one concrete
- *   default, which `frame` and `pathState` fill in.
+ *   default, which `frame` and `pathState` fill in [source
+ *   2026-09-27T09:16:12+10:00: `Reduction.answers`, which src/reduction.ts
+ *   `reductionTrace` returns as the engine answered; `Match.path` and
+ *   `Match.bindings`; `frame` and `pathState` below].
  * Fails when: a caller constructs a record directly and violates the frontier,
- *   match-index, or path-position relationships documented below.
+ *   match-index, or path-position relationships documented below: a match
+ *   naming a head its frame does not have is refused, and a path that leaves
+ *   its term names nothing [source 2026-09-27T09:16:12+10:00: src/regions.ts
+ *   `bindingGroups`, which throws RangeError for such a match, and
+ *   `subtermAt`, which answers undefined off the term].
  * Decides: records are readonly interfaces built as object literals. A missing
- *   value is `null`; an empty collection is an empty readonly array.
+ *   value is `null`; an empty collection is an empty readonly array [source
+ *   2026-09-27T09:16:12+10:00: src/reduce-model.ts, the interfaces below and
+ *   the defaults `frame` and `pathState` spread first].
  */
 
 import type { Atom } from "tsmetta";
@@ -113,6 +127,15 @@ export interface ReductionFrame {
   readonly focus: readonly [number, number] | null;
   /** Stable program-slot identity for each frontier head. */
   readonly slots: readonly string[] | null;
+  /**
+   * What the frame calls each head before its equations, relative to the slot
+   * of the query it draws: `""` is the slot itself and `c0` is `<slot>~c0`.
+   * Null where each head is named by its position, the first the slot and the
+   * rest `<slot>~1` on. A frame names its heads where a head's name has to
+   * outlive its position: a collapse's gathered answer, a call on a trace's
+   * stack, a branch beside the frame it was inspected from.
+   */
+  readonly names: readonly string[] | null;
   /** Every answer produced up to and including this frame. */
   readonly collected: readonly Collected[];
   /** Per slot, how many calls away its turn is. */
@@ -156,6 +179,7 @@ export function frame(
     label,
     focus: null,
     slots: null,
+    names: null,
     collected: [],
     turns: [],
     spaces: [],

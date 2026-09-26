@@ -2,7 +2,9 @@
  * Purpose: hold the reading of a cell's name and the order of a call's marks
  *   to their rules, and show the block lane laying a call's heads out in the
  *   order they were made past the tenth.
- * Owns resources: one engine, through `settledSource`.
+ * Owns resources: one engine, through `settledSource`, which disposes it
+ *   however the run ends [source 2026-09-27T09:16:12+10:00: test/programs.ts
+ *   `settledSource`, its `finally`].
  */
 
 import assert from "node:assert/strict";

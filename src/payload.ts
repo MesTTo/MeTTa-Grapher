@@ -3,14 +3,27 @@
  *   things about a run that a renderer holding one turn's terms cannot work out.
  * Assumes: frames arrive already composed, each naming its heads by the program
  *   slot they came from; a substitution record carries the key of the node its
- *   value left, which is the key the frames were reconciled under.
+ *   value left, which is the key the frames were reconciled under [source
+ *   2026-09-27T09:16:12+10:00: src/program.ts, which names every call's heads
+ *   through `framesInProgram`, and src/graph-frames.ts `routeFrames`, which
+ *   makes each frame's substitution records from its nodes once they are
+ *   rekeyed].
  * Guarantees: nothing here writes into what it was given; a value the last
  *   rewrite carried on is linked to the binding that takes it only when BOTH
  *   claims hold, so a hop is never drawn between two values that merely spell
  *   the same; and shortening the payload takes only source text, leaving the
- *   leading letter and the dotted tail that readers split on.
+ *   leading letter and the dotted tail that readers split on [tested
+ *   2026-09-27T09:12:48+10:00: test/payload.test.ts "nothing it was given is
+ *   written into", "shortening a payload changes names and nothing else", and
+ *   the propagation trails of test/fixtures/payload-expected.json, a value
+ *   carried through two rewrites among them].
  * Fails when: a trace event is not a call or an exit, carries an answer on a
  *   call, or carries none on an exit. All three are refused rather than drawn.
+ *   `framesInProgram` refuses a frame that names more or fewer heads than it
+ *   draws, or two alike, with a RangeError rather than drawing a head under a
+ *   name another holds [tested 2026-09-27T09:12:48+10:00:
+ *   test/inserted-beside.test.ts "framesInProgram names a frame's heads as the
+ *   frame names them, and by position where it names none"].
  * [tested 2026-09-26T23:16:32+10:00: test/payload.test.ts]
  */
 
@@ -178,6 +191,11 @@ export function laneCount(frames: readonly ReductionFrame[]): number {
  *
  * Each head is named by the program slot it came from rather than by its
  * position, so a call that finishes and leaves does not rename the rest.
+ * Within the call, a head is named as its frame names it (`names`), relative
+ * to the call's slot, or by its position where the frame names none: the
+ * first head is the slot and the rest are `<slot>~1` on, so an ordinary
+ * widening leaves the call's first alternative standing where the call stood.
+ * Time: O(F·H) for F frames of at most H heads.
  */
 export function framesInProgram(
   frames: readonly ReductionFrame[],
@@ -188,44 +206,25 @@ export function framesInProgram(
   turns: ReadonlyMap<string, number>,
   spaces: readonly (readonly [string, string])[] = [],
 ): ReductionFrame[] {
-  // What a parallel call shows is two different lists at two moments: its
-  // BRANCHES, once, and then the answers observed so far, growing. They are
-  // named apart because they are not each other. Sharing one name made one cell
-  // the first branch in one frame and the first answer in the next, so it
-  // reserved room for the larger and its pane came out three times its
-  // siblings'.
-  const kinds = frames.map((frame) => frame.kind);
-  const marks = kinds.map((kind, index) => {
-    // The alternatives a collapse is gathering are separate terms and have to be
-    // named apart, or all of them share the call's one name and a reconciler
-    // pairs the first with the second.
-    if (kind === "join-wait") return "c";
-    if (kind !== "parallel") return "";
-    return index > 0 && kinds[index - 1] === "parallel" ? "a" : "b";
-  });
   const sortedTurns = [...turns].sort(
     (left, right) => byCodePoint(left[0], right[0]) || left[1] - right[1],
   );
-  return frames.map((frame, position) => {
+  return frames.map((frame) => {
     const heads = frame.frontier.length;
     // The equation instances are the LAST heads of the frontier. They go with
     // the call they are matching and are part of what the frame is about, so
     // they stay inside the focus rather than joining the calls waiting theirs.
     const calls = heads - frame.matches.length;
-    const mark = marks[position] as string;
+    if (frame.names !== null && frame.names.length !== calls) {
+      throw new RangeError(`a frame names ${frame.names.length} heads and draws ${calls} calls`);
+    }
+    const own = Array.from({ length: calls }, (_head, index) => frame.names?.[index] ?? (index === 0 ? "" : `${index}`));
+    if (new Set(own).size !== own.length) {
+      throw new RangeError(`a frame names two of its heads alike: ${own.join(", ")}`);
+    }
     const names: string[] = [];
     for (const item of before) names.push(item[0]);
-    for (let index = 0; index < calls; index += 1) {
-      // A fan names EVERY branch, including the first. Letting branch zero keep
-      // the call's own name made it share a placement cell with the call, so it
-      // was measured at the size of the whole term and its pane came out four
-      // times the size of its siblings'. An ordinary WIDENING is the other way
-      // round: the call is gone and its alternatives stand where it stood, so
-      // the first keeps its name and the rest are new cells.
-      names.push(
-        mark !== "" ? `${slot}~${mark}${index}` : index === 0 ? slot : `${slot}~${index}`,
-      );
-    }
+    for (const name of own) names.push(name === "" ? slot : `${slot}~${name}`);
     // Named after the PATH the instance belongs to, which is what `matches`
     // carries, so an instance keeps one cell for as long as its path is
     // matching.
@@ -240,6 +239,7 @@ export function framesInProgram(
       ],
       focus: [before.length, heads] as const,
       slots: names,
+      names: null,
       collected: [...collected],
       turns: sortedTurns,
       spaces,

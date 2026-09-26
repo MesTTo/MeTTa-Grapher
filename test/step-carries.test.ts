@@ -65,17 +65,21 @@ describe("what a step of a real run carries between cells", () => {
     assert.deepEqual(await across("catalog:collapse", 15), [["h1~1", [1, 1], "h1~2", [], true]]);
   });
 
-  test("a call's value is handed to the one alternative holding the same term", async () => {
-    assert.deepEqual(await across("catalog:collapse", 31), [["h2", [], "h2~c2", [], true]]);
+  test("an answer passes up a trace's stack and into the collapse gathering it, one cell to the next", async () => {
+    // (upto 2 4) answers 2 and its caller answers the same 2, which collapse
+    // gathers; (upto 3 4)'s 3 passes up through (upto 2 4) the same way.
+    assert.deepEqual(await across("catalog:collapse", 29), [["h2~t1", [], "h2~c1", [], true]]);
+    assert.deepEqual(await across("catalog:collapse", 32), [["h2~t2", [], "h2~t1", [], true]]);
+    assert.deepEqual(await across("catalog:collapse", 33), [["h2~t1", [], "h2~c2", [], true]]);
   });
 
   test("collapse gathers its alternatives into its list, in order", async () => {
-    assert.deepEqual(await across("catalog:collapse", 32), [
+    assert.deepEqual(await across("catalog:collapse", 35), [
       ["h2~c0", [], "h2", [0], true],
       ["h2~c1", [], "h2", [1], true],
       ["h2~c2", [], "h2", [2], true],
     ]);
-    assert.deepEqual(await across("program:a-superpose-that-fans-and-collects", 2), [
+    assert.deepEqual(await across("program:a-superpose-that-fans-and-collects", 4), [
       ["h2~c0", [], "h2", [0], true],
       ["h2~c1", [], "h2", [1], true],
     ]);

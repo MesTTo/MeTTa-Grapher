@@ -3,16 +3,24 @@
  *   regression tests record and compare (`test/reduction-record.ts`,
  *   `test/program-record.ts`).
  * Assumes: `Reduction` records preserve engine order and every atom is an
- *   interned TSMeTTa value.
- * Guarantees: every public field is explicit; engine-numbered variables are
- *   canonical in atoms, labels, and missing-channel messages; array order and
- *   duplicate answers are preserved.
+ *   interned TSMeTTa value [source 2026-09-27T09:16:12+10:00: src/reduction.ts
+ *   `reductionTrace`, which keeps the engine's answers in the order
+ *   `evalStatus` gave them, and tsmetta@0.0.1-alpha.2 dist/atom.d.ts `Atom`].
+ * Guarantees: engine-numbered variables are canonical in atoms, labels, and
+ *   missing-channel messages; array order and duplicate answers are preserved
+ *   [tested 2026-09-27T09:12:48+10:00:
+ *   test/reduction.test.ts "every recorded reduction is reproduced exactly"
+ *   and test/program.test.ts, against test/fixtures/reduction-expected.json
+ *   and program-expected.json].
  * Fails when: a caller passes a record which violates the public reduction
- *   model. This projection does not invent defaults for malformed records.
+ *   model. This projection does not invent defaults for malformed records
+ *   [source 2026-09-27T09:16:12+10:00: src/reduce-json.ts
+ *   `reductionFrameRecord`, which reads every field as given].
  * Decides: JSON uses `null` for absent frame focus and slots rather than
- *   omitting optional-looking fields, so every record carries every field
- *   [source 2026-09-26T22:45:46+10:00: src/reduce-json.ts
- *   `reductionFrameRecord`].
+ *   omitting them. `locals` and `names` are left out where a frame has no
+ *   binder and names its heads by position, so a record of such a frame reads
+ *   as it did before either field existed [source 2026-09-27T09:16:12+10:00:
+ *   src/reduce-json.ts `reductionFrameRecord`].
  */
 
 import type { Atom } from "tsmetta";
@@ -69,6 +77,7 @@ export interface ReductionFrameRecord {
   readonly label: string;
   readonly focus: readonly [number, number] | null;
   readonly slots: readonly string[] | null;
+  readonly names?: readonly string[];
   readonly collected: readonly ReductionCollectedRecord[];
   readonly turns: readonly (readonly [string, number])[];
   readonly spaces: readonly (readonly [string, string])[];
@@ -120,6 +129,7 @@ export function reductionFrameRecord(current: ReductionFrame): ReductionFrameRec
     label: canonicalText(current.label),
     focus: current.focus === null ? null : [current.focus[0], current.focus[1]],
     slots: current.slots === null ? null : [...current.slots],
+    ...(current.names === null ? {} : { names: [...current.names] }),
     collected: current.collected.map((item) => ({
       key: item.key,
       atom: reductionAtomText(item.atom),

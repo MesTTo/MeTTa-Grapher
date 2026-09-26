@@ -20,8 +20,12 @@
  *   in `missing`, and never the call.
  *   [tested 2026-09-27T01:24:10+10:00: test/reduction.test.ts "an inference bound costs the
  *   analysis its detail and never the call", bounds 1 to 16,384]
- * Fails when: the authoritative evaluation refuses, the query is unreduced
- *   and is not already a value, or a resource bound stops the semantic run.
+ * Fails when: the authoritative evaluation refuses, which TSMeTTa's own limits
+ *   also end in, or the query is unreduced and is not already a value. No bound
+ *   of this module's stops the evaluation: it runs first and unbounded
+ *   [source 2026-09-27T09:16:12+10:00: src/reduction.ts `reductionTrace`,
+ *   which runs `answersOf` outside `bounded` and throws RangeError "query
+ *   does not reduce"].
  * Owns resources: none of its own. Each channel's scope or photograph belongs
  *   to `reduce-isolation`, which releases or restores it when the channel
  *   returns or throws [source: src/reduction.ts `reductionTrace`, which opens
@@ -72,6 +76,7 @@ import {
   failedTraceCalls,
   hasNestedSteps,
   includeCollapseFrames,
+  includeParallelFrames,
   includePrunedFrames,
   includeTraceFrames,
   parallelTraceFrames,
@@ -455,6 +460,7 @@ function analyse(input: AnalysisInput): Reduction {
         ? traceFrames(events, {
             includeSuccess,
             includeFailed: showPruned,
+            ...(collapsed === null ? {} : { collapsed: collapsedCompletions }),
           })
         : parallelTraceFrames(events, parallelBranches, {
             showPruned,
@@ -474,7 +480,10 @@ function analyse(input: AnalysisInput): Reduction {
     supplemental = [];
     missing.push(`trace: ${error.message}`);
   }
-  frames = includeTraceFrames(frames, supplemental, maxSteps, missing);
+  frames =
+    parallelBranches === null
+      ? includeTraceFrames(frames, supplemental, maxSteps, missing)
+      : includeParallelFrames(frames, supplemental, maxSteps, missing);
   if (collapsed !== null) {
     if (drawnAnswers.length !== 1) {
       throw new Error("collapse produced more than one collection boundary answer");

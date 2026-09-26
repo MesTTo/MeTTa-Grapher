@@ -27,6 +27,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A collapse draws each answer as its argument gives it, beside the collapse:
+  `!(collapse (upto 1 4))` keeps `(collapse (upto 1 4))` in view while
+  `(upto 2 4)` and `(upto 3 4)` run beside it, and `1`, `2` and `3` gather one
+  by one until the join takes them into `(1 2 3)`. The call stack a trace
+  shows used to replace the query, so both lanes drew `collapse` turning into
+  `upto` and its `4` fading out and back in, and drew `2`, dropped it and
+  drew it again. Every call stack a trace shows, and every branch drawn as
+  pruned, now stands beside the call it ran inside, which stays as it was.
 - A call with more than ten heads draws them in the block lane in the order
   they were made: a twelve-way `superpose` stacked its answers `a1 a10 a11 a2`
   because a head's mark was ordered as text, and it is now ordered with each

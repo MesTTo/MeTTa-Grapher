@@ -16,10 +16,22 @@
  *   call depths", test/reduction.test.ts "a step budget always retains the
  *   authoritative final answer" and the cases of test/fixtures/reduction.json,
  *   collapse-join and pruned-shown among them].
- * Fails when: a trace record is malformed or a terminal event has no matching open
- *   call. Both cases throw instead of drawing an invented relationship
- *   [source 2026-09-27T07:38:58+10:00: src/reduce-trace.ts `TraceStructureError`,
- *   thrown in `traceFrames` and `parallelTraceFrames`].
+ *   A trace's call stack and a branch inspected as pruned are drawn beside
+ *   the call heads of the frame they are inserted after, which keep their
+ *   terms and names until the answer or a collapse's join replaces them; each
+ *   head an inserted frame adds is named for what it is, `t<d>` the call at
+ *   depth d, `c<k>` a collapse's k-th gathered answer, `p<i>` an inspected
+ *   branch, `b<i>` and `a<i>` a parallel call's lanes; and a collapse whose
+ *   trace answers its items in order draws each from the exit that gives it
+ *   until the join [tested 2026-09-27T09:12:48+10:00:
+ *   test/inserted-beside.test.ts, over collapse, the magnified fib, a pruned
+ *   branch, a collapse of fib and 300 generated depth-first traces].
+ * Fails when: a trace record is malformed, which `traceEvent` refuses with a
+ *   TypeError wherever a trace is read; or a terminal event has no matching
+ *   open call, or a failed call has left the open stack, which `observedTrace`
+ *   and `traceFrames` refuse with a `TraceStructureError`. Each throws instead
+ *   of drawing an invented relationship [source 2026-09-27T09:13:13+10:00:
+ *   src/reduce-trace.ts `traceEvent`, `observedTrace` and `traceFrames`].
  * Decides: a public parallel trace reports completion order, never source-lane
  *   identity, because TraceEvent carries no branch identifier [source
  *   2026-09-27T07:38:58+10:00: tsmetta@0.0.1-alpha.2 dist/metta.d.ts lines
@@ -43,6 +55,8 @@ import { sites } from "./analysis.js";
 import {
   frame,
   stepsCut,
+  type FrameKind,
+  type Move,
   type ReductionFrame,
 } from "./reduce-model.js";
 import { atomKey, sameAtom } from "./reduce-walk.js";
@@ -66,6 +80,11 @@ interface ObservedEvent {
 interface TraceFrameOptions {
   readonly includeSuccess: boolean;
   readonly includeFailed: boolean;
+  /**
+   * The items a `collapse` of the traced evaluation answered, when the trace is
+   * of a collapse's argument; see `traceFrames`.
+   */
+  readonly collapsed?: readonly Atom[];
 }
 
 interface ParallelFrameOptions {
@@ -237,7 +256,20 @@ function callBoundValue(call: Atom, term: Atom): boolean {
  * A flat sequence of lone terms made `(compilefib)` flicker through its whole
  * recursion without showing where any nested term came from [reported
  * 2026-09-02]. Depth is the trace's caller relation, so the open stack is the
- * evidence the engine actually supplied.
+ * evidence the engine actually supplied. A call on the stack is named by its
+ * depth, `t<d>`, so it keeps one cell while it runs and the answer it exits
+ * with takes that cell, and a call that fails is wrapped where it stands,
+ * `(pruned X)`, carried into its wrapper.
+ *
+ * Depth 0 is the query's own evaluation, which the walk draws, except under a
+ * `collapse`: there it is the collapse's argument, and each answer it exits
+ * with is one the collapse gathers. Where those answers are the collapse's
+ * items in order, each is drawn from its exit on, ahead of the stack, as
+ * `c<k>`, the name the join-wait keeps, so an answer is never drawn, dropped
+ * and drawn again before the collapse takes it into its list; where they are
+ * not (the argument answered an item with no traced call, or the trace
+ * stopped short), none is, rather than a gathering the collapse did not make.
+ * Time: O(E·S) for E events and a stack at most S deep.
  */
 export function traceFrames(
   events: readonly TraceEvent[],
@@ -251,44 +283,72 @@ export function traceFrames(
     if (at === undefined) closures.set(call.closeIndex, [call]);
     else at.push(call);
   }
+  const answered = observed.flatMap((event) =>
+    event.depth === 0 && event.kind === "exit" && event.answer !== null ? [event.answer] : [],
+  );
+  const collapsed = options.collapsed;
+  const gather =
+    options.includeSuccess &&
+    collapsed !== undefined &&
+    collapsed.length === answered.length &&
+    collapsed.every((item, index) => atomKey(item) === atomKey(answered[index] as Atom));
 
   const frames: ReductionFrame[] = [];
   const stack: StackEntry[] = [];
-  const frontier = (): Atom[] => stack.map((entry) => entry.term);
+  const gathered: Atom[] = [];
+  const shown = (kind: FrameKind, label: string, moves: readonly Move[] = []): ReductionFrame =>
+    frame([...gathered, ...stack.map((entry) => entry.term)], kind, label, {
+      names: [
+        ...gathered.map((_answer, index) => `c${index}`),
+        ...stack.map((entry) => `t${entry.call.depth}`),
+      ],
+      moves,
+    });
 
   for (let index = 0; index <= observed.length; index += 1) {
     const closing = closures.get(index) ?? [];
     for (let at = closing.length - 1; at >= 0; at -= 1) {
       const call = closing[at] as ObservedCall;
-      if (options.includeFailed && call.failed && call.depth > 0) {
-        frames.push(
-          frame(
-            [exprOf([PRUNED, call.term])],
-            "prune",
-            `pruned branch ${atomKey(call.term)} produced no answer`,
-          ),
-        );
+      if (!(options.includeFailed && call.failed && call.depth > 0)) continue;
+      // A failed call never exited, so nothing popped it: in a depth-first
+      // evaluation it ends before any call above it answers.
+      const place = stack.findIndex((entry) => entry.call === call);
+      if (place < 0) {
+        throw new TraceStructureError(`failed call ${atomKey(call.term)} is not on the open stack`);
       }
+      (stack[place] as StackEntry).term = exprOf([PRUNED, call.term]);
+      frames.push(
+        shown("prune", `pruned branch ${atomKey(call.term)} produced no answer`, [
+          [gathered.length + place, [], [1]],
+        ]),
+      );
     }
     if (index === observed.length) continue;
     const event = observed[index] as ObservedEvent;
-    if (event.depth === 0 || event.kind === "fail") continue;
+    if (event.kind === "fail") continue;
 
     if (event.kind === "call") {
       while ((stack.at(-1)?.call.depth ?? -1) >= event.depth) stack.pop();
+      if (event.depth === 0) continue;
       stack.push({ call: event.call, term: event.term });
       if (
         (event.call.exited && options.includeSuccess) ||
         (event.call.failed && options.includeFailed)
       ) {
-        frames.push(
-          frame(
-            frontier(),
-            "query",
-            `call depth ${event.depth}: ${atomKey(event.term)}`,
-          ),
-        );
+        frames.push(shown("query", `call depth ${event.depth}: ${atomKey(event.term)}`));
       }
+      continue;
+    }
+    if (event.answer === null) {
+      throw new TypeError("an observed trace exit has no Atom answer");
+    }
+    if (event.depth === 0) {
+      if (!gather) continue;
+      // Every call above the argument has ended or waits on it to be asked for
+      // another answer, which a later exit of that call brings back.
+      stack.length = 0;
+      gathered.push(event.answer);
+      frames.push(shown("reduce", `gather ${atomKey(event.answer)} from ${atomKey(event.call.term)}`));
       continue;
     }
     if (!options.includeSuccess) continue;
@@ -306,39 +366,29 @@ export function traceFrames(
       !sameAtom(event.call.term, event.term)
     ) {
       current.term = event.call.term;
-      frames.push(
-        frame(
-          frontier(),
-          "substitute",
-          `move call-depth ${event.depth} values into variable holes`,
-        ),
-      );
+      frames.push(shown("substitute", `move call-depth ${event.depth} values into variable holes`));
       current.term = event.term;
-      frames.push(
-        frame(
-          frontier(),
-          "bind",
-          `materialize call-depth ${event.depth} substitutions`,
-        ),
-      );
-    }
-    if (event.answer === null) {
-      throw new TypeError("an observed trace exit has no Atom answer");
+      frames.push(shown("bind", `materialize call-depth ${event.depth} substitutions`));
     }
     current.term = event.answer;
-    frames.push(
-      frame(
-        frontier(),
-        "reduce",
-        `exit depth ${event.depth}: ${atomKey(event.answer)}`,
-      ),
-    );
+    frames.push(shown("reduce", `exit depth ${event.depth}: ${atomKey(event.answer)}`));
     stack.pop();
   }
   return frames;
 }
 
-/** Render parallel completion order without inventing source-lane identity. */
+/**
+ * Render parallel completion order without inventing source-lane identity.
+ *
+ * What a parallel call shows is two lists at two moments: its BRANCHES, once,
+ * named `b<i>`, and then the answers observed so far, growing, named `a<i>`.
+ * They are named apart because they are not each other: sharing one name made
+ * one cell the first branch in one frame and the first answer in the next, so
+ * it reserved room for the larger and its pane came out three times its
+ * siblings'. The first branch is named too: keeping the call's own name made
+ * it share a placement cell with the call, so it was measured at the size of
+ * the whole term and its pane came out four times the size of its siblings'.
+ */
 export function parallelTraceFrames(
   events: readonly TraceEvent[],
   branches: readonly Atom[],
@@ -366,6 +416,7 @@ export function parallelTraceFrames(
       branches,
       "parallel",
       `start ${branches.length} parallel branches`,
+      { names: branches.map((_branch, index) => `b${index}`) },
     ),
   ];
   const observedAnswers: Atom[] = [];
@@ -381,6 +432,7 @@ export function parallelTraceFrames(
           (fromCollapse
             ? "collapse result preserves completion order but has no branch identity"
             : "public trace has no branch identity"),
+        { names: observedAnswers.map((_answer, at) => `a${at}`) },
       ),
     );
   }
@@ -394,6 +446,7 @@ export function parallelTraceFrames(
         ),
         "parallel",
         "isolated eval_status confirms the retained failed lanes",
+        { names: branches.map((_branch, index) => `a${index}`) },
       ),
     );
   }
@@ -451,35 +504,95 @@ function beforeAnswer(
   return withinBudget([...frames.slice(0, -1), ...inserted, settledBehind(last)], maxSteps, missing);
 }
 
-/** Insert completed public-trace observations before the final answer. */
+/**
+ * Frames drawn beside the heads of the frame they are inserted after, which
+ * stay as they were under the names they had: what a trace shows happening
+ * inside the query, or a branch the run inspects, is drawn next to the query
+ * rather than in its place. Drawn in its place, the query's head was paired by
+ * position with the first call on the stack, so collapse's
+ * `(collapse (upto 1 4))` became `(upto 2 4)` with `collapse` respelled `upto`
+ * and its `4` faded out and back in, and the magnified fib's `(+ 3 2)` was
+ * respelled `(fib 4)` [measured 2026-09-27T08:29:18+10:00:
+ * ai-tmp/ai-c9a-probe-readded-all.mjs and ai-c9a-probe-labels.mjs on
+ * 79d8708]. Each inserted frame names its own heads, apart from the kept ones.
+ * Time: O(I·H) for I inserted frames of at most H heads.
+ */
+function besideLast(
+  frames: readonly ReductionFrame[],
+  inserted: readonly ReductionFrame[],
+): ReductionFrame[] {
+  const last = frames.at(-1);
+  const shown = last?.kind === "answer" ? frames.at(-2) : last;
+  if (shown === undefined) return [...inserted];
+  const calls = shown.frontier.length - shown.matches.length;
+  const kept = shown.frontier.slice(0, calls);
+  const names = shown.names ?? kept.map((_atom, index) => (index === 0 ? "" : `${index}`));
+  return inserted.map((one) => {
+    if (one.names === null || one.matches.length > 0 || one.locals.length > 0) {
+      throw new RangeError(`a frame drawn beside another names no heads of its own: ${one.label}`);
+    }
+    return {
+      ...one,
+      frontier: [...kept, ...one.frontier],
+      names: [...names, ...one.names],
+      moves: one.moves.map(([head, from, to]) => [head + calls, from, to] as const),
+      redexes: one.redexes.map(([head, at, promoted]) => [head + calls, at, promoted] as const),
+    };
+  });
+}
+
+/**
+ * Insert a trace's call stack before the final answer, beside the query it ran
+ * inside.
+ */
 export function includeTraceFrames(
   frames: readonly ReductionFrame[],
   traced: readonly ReductionFrame[],
   maxSteps: number,
   missing?: string[],
 ): ReductionFrame[] {
-  return beforeAnswer(frames, traced, maxSteps, missing);
+  return beforeAnswer(frames, besideLast(frames, traced), maxSteps, missing);
 }
 
-/** Insert observed failed branches before the authoritative answer frontier. */
+/**
+ * Insert a parallel call's lanes before the final answer, in place of the call
+ * they fan out of, which they are.
+ */
+export function includeParallelFrames(
+  frames: readonly ReductionFrame[],
+  lanes: readonly ReductionFrame[],
+  maxSteps: number,
+  missing?: string[],
+): ReductionFrame[] {
+  return beforeAnswer(frames, lanes, maxSteps, missing);
+}
+
+/**
+ * Insert observed failed branches before the authoritative answer frontier,
+ * each beside the query in a cell of its own, `p<i>`, and wrapped there with
+ * the branch carried into its wrapper.
+ */
 export function includePrunedFrames(
   frames: readonly ReductionFrame[],
   calls: readonly Atom[],
   maxSteps: number,
   missing?: string[],
 ): ReductionFrame[] {
-  const inspected = calls.flatMap((call) => [
-    frame([call], "query", `inspect branch ${atomKey(call)}`),
-    frame(
-      [exprOf([PRUNED, call])],
-      "prune",
-      `pruned branch ${atomKey(call)} produced no answer`,
-    ),
+  const inspected = calls.flatMap((call, index) => [
+    frame([call], "query", `inspect branch ${atomKey(call)}`, { names: [`p${index}`] }),
+    frame([exprOf([PRUNED, call])], "prune", `pruned branch ${atomKey(call)} produced no answer`, {
+      names: [`p${index}`],
+      moves: [[0, [], [1]]],
+    }),
   ]);
-  return beforeAnswer(frames, inspected, maxSteps, missing);
+  return beforeAnswer(frames, besideLast(frames, inspected), maxSteps, missing);
 }
 
-/** Show collapse alternatives becoming one term without escaping the budget. */
+/**
+ * Show collapse alternatives becoming one term without escaping the budget:
+ * the call becomes its alternatives, each its own term named `c<i>` as a
+ * gathered answer of `traceFrames` is, and they become the call's one list.
+ */
 export function includeCollapseFrames(
   frames: readonly ReductionFrame[],
   result: Atom,
@@ -495,6 +608,7 @@ export function includeCollapseFrames(
       gathering,
       "join-wait",
       `${gathering.length} alternatives, each still its own term`,
+      { names: gathering.map((_item, index) => `c${index}`) },
     ),
     frame(
       [result],

@@ -4,20 +4,22 @@
  *   containment and keep the same identities from the same frames.
  * Assumes: a frame names its heads through `slots`, or has them numbered `h0`,
  *   `h1` here; a cell's branch is written after a `~` and a matched equation's
- *   mark begins with `m`.
+ *   mark begins with `m` [source 2026-09-27T09:16:12+10:00: `cellsOf` below,
+ *   src/payload.ts `framesInProgram`, which writes `<slot>~<name>` and
+ *   `<slot>~m<path>`, and src/cells.ts `callCell`].
  * Guarantees: a space is a box, a hyperpose is a box INSIDE the space its call
  *   addresses, and a rule being matched is a box beside the call. The answer is
  *   the same whatever order the keys arrive in, and a box whose space is not
  *   known stands on the stage rather than being dropped, so a branch is never
- *   placed into a box that does not exist.
+ *   placed into a box that does not exist [tested 2026-09-27T08:55:09+10:00:
+ *   test/regions.test.ts].
  * Decides: a call and the branches it becomes SHARE one box, because they are
  *   the same thing at two moments and giving each its own reserves the same
- *   content twice.
- * [tested 2026-09-26T23:16:32+10:00: test/regions.test.ts]
+ *   content twice [tested 2026-09-27T08:55:09+10:00: test/regions.test.ts].
  * `stepCarries` answers what the walk records and pairs each other cell a step
  *   made with what the step used up only where the two terms bear it out,
  *   uniquely and whole on one side, up to the spelling of variables
- *   [tested 2026-09-27T06:16:06+10:00: test/step-carries.test.ts, every step
+ *   [tested 2026-09-27T09:12:48+10:00: test/step-carries.test.ts, every step
  *   of the 8 catalog examples and the 16 recorded programs and 1,200
  *   generated steps].
  */

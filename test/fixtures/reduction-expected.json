@@ -357,6 +357,11 @@
         "label": "3 alternatives, each still its own term",
         "matches": [],
         "moves": [],
+        "names": [
+          "c0",
+          "c1",
+          "c2"
+        ],
         "redexes": [],
         "slots": null,
         "spaces": [],
@@ -1993,12 +1998,17 @@
         "collected": [],
         "focus": null,
         "frontier": [
+          "(superpose ((dead) live))",
           "(dead)"
         ],
         "kind": "query",
         "label": "call depth 1: (dead)",
         "matches": [],
         "moves": [],
+        "names": [
+          "",
+          "t1"
+        ],
         "redexes": [],
         "slots": null,
         "spaces": [],
@@ -2008,12 +2018,25 @@
         "collected": [],
         "focus": null,
         "frontier": [
+          "(superpose ((dead) live))",
           "(pruned (dead))"
         ],
         "kind": "prune",
         "label": "pruned branch (dead) produced no answer",
         "matches": [],
-        "moves": [],
+        "moves": [
+          [
+            1,
+            [],
+            [
+              1
+            ]
+          ]
+        ],
+        "names": [
+          "",
+          "t1"
+        ],
         "redexes": [],
         "slots": null,
         "spaces": [],
