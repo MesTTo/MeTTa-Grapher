@@ -12,12 +12,12 @@
  *   family or key nothing reads, or evaluates to the wrong kind of value.
  * Decides: the bounds a resolved setting must fall inside, which are what stops
  *   a program asking for an image nobody can look at.
- * [tested 2026-09-26T22:50:45+10:00: test/settings.test.ts]
+ * [tested 2026-09-26T23:54:46+10:00: test/settings.test.ts]
  */
 
 import { Expression, Grounded, Sym, byCodePoint, type Atom, type MeTTa, type Space } from "tsmetta";
 import { DEFAULT_ACTIVATION_GLOW, activationGlow, type ActivationGlow } from "./activation.js";
-import { answers, quoted, storedAtoms, text } from "./engine.js";
+import { answers, numberOf, quoted, storedAtoms, text } from "./engine.js";
 import {
   MAX_STAGE_GROWTH,
   MAX_ZOOM,
@@ -279,9 +279,15 @@ function groundedValue(atom: Atom, path: string): unknown {
   return atom.value;
 }
 
+/**
+ * A number as MeTTa makes one, read by `numberOf`: an integer, a float or a
+ * rational, so `(math-rational 3 2)` is 1.5 and the symbol `.5` is refused
+ * [tested 2026-09-26T23:54:46+10:00: test/settings.test.ts "a number setting
+ * is the number MeTTa made, of every kind, and nothing spelled like one"].
+ */
 function readNumber(atom: Atom, path: string): number {
-  const value = groundedValue(atom, path);
-  if (typeof value !== "number") {
+  const value = numberOf(atom);
+  if (value === null) {
     throw new TypeError(`${path} must evaluate to a number, got ${text(atom)}`);
   }
   if (!Number.isFinite(value)) {
@@ -293,10 +299,12 @@ function readNumber(atom: Atom, path: string): number {
 /**
  * A whole number.
  *
- * Judged by its value, because JavaScript has one number type: a setting
- * written `720.0` is the number 720 and passes, and `720.5` is refused
+ * Judged by its value rather than by the atom's kind: a setting written
+ * `720.0` is the number 720 and passes, and `720.5` is refused
  * [measured 2026-09-26T22:45:34+10:00:
  * ai-tmp/comments-proof/ai-comments-claims.mjs T16].
+ * The engine does tell the two spellings apart, handing `720.0` back as a
+ * `FloatAtom` [tested 2026-09-26T23:56:54+10:00: ai-tmp/ai-analysis-probe-float.mjs].
  */
 function readWholeNumber(atom: Atom, path: string): number {
   const value = groundedValue(atom, path);

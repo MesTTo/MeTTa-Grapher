@@ -10,8 +10,9 @@
 
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import type { MeTTa } from "tsmetta";
-import { open } from "../src/engine.js";
+import fc from "fast-check";
+import { G, Rational, exprOf, float, sym, type Atom, type MeTTa } from "tsmetta";
+import { open, text } from "../src/engine.js";
 import { DIRECTIVE_SPACE } from "../src/serialize.js";
 import { DEFAULT_SUBSTITUTION_MOTION, type SubstitutionMotion } from "../src/substitution.js";
 import {
@@ -67,6 +68,75 @@ describe("what a program's own equations decide", () => {
       settingsFromSpace(engine, "&pg-settings-never-written"),
       DEFAULT_GRAPHER_SETTINGS,
     );
+  });
+
+  test("a rational a program computes is the number it holds", () => {
+    const name = "&pg-settings-rational";
+    const space = engine.space(name);
+    space.clear();
+    try {
+      engine.runStatus(
+        "!(import! &self (library lib_math))\n(= (setting output scale) (math-rational 3 2))",
+        space,
+      );
+      assert.equal(settingsFromSpace(engine, name).scale, 1.5);
+    } finally {
+      space.clear();
+    }
+  });
+
+  /**
+   * A number setting is read by the atom the engine answered, whatever its
+   * kind: an integer, an integer past a double's exact range, a float written
+   * whole or not, and a rational are numbers at their value, while a symbol
+   * spelled like a number, a string, a boolean and an expression are refused
+   * as not numbers. The values are built as atoms, so every kind reaches the
+   * space without a library to compute it.
+   */
+  test("a number setting is the number MeTTa made, of every kind, and nothing spelled like one", () => {
+    const name = "&pg-settings-number-kinds";
+    const space = engine.space(name);
+    const head = engine.parse("(setting output pack-effort)");
+    const read = (value: Atom): number => {
+      space.clear();
+      space.add(exprOf([sym("="), head, value]));
+      return settingsFromSpace(engine, name).packEffort;
+    };
+    const numbers: fc.Arbitrary<readonly [Atom, number]> = fc.oneof(
+      fc.integer({ min: 0, max: 1_000_000 }).map((whole) => [G(whole), whole] as const),
+      fc.bigInt({ min: 2n ** 53n + 1n, max: 2n ** 80n }).map((big) => [G(big), Number(big)] as const),
+      fc.double({ min: 0, max: 1e6, noNaN: true }).map((real) => [float(real), real] as const),
+      fc
+        .tuple(fc.integer({ min: 0, max: 10_000 }), fc.integer({ min: 1, max: 10_000 }))
+        .map(([top, bottom]) => [G(new Rational(top, bottom)), top / bottom] as const),
+    );
+    const others: fc.Arbitrary<Atom> = fc.oneof(
+      fc.constantFrom(".5", "+.5", "0x10", "0b1", "0o7", "1_000", "Infinity").map((spelled) => sym(spelled)),
+      fc.nat().map((whole) => sym(`${whole}.`)),
+      fc.nat().map((whole) => sym(`.${whole}`)),
+      fc.string().map((characters) => G(characters)),
+      fc.boolean().map((truth) => G(truth)),
+      fc.integer().map((whole) => exprOf([G(whole), G(whole)])),
+    );
+    try {
+      fc.assert(
+        fc.property(numbers, ([value, expected]) => {
+          assert.equal(read(value), expected, text(value));
+        }),
+        { seed: 2609, numRuns: 150 },
+      );
+      fc.assert(
+        fc.property(others, (value) => {
+          assert.throws(() => read(value), {
+            name: "TypeError",
+            message: `(setting output pack-effort) must evaluate to a number, got ${text(value)}`,
+          });
+        }),
+        { seed: 2609, numRuns: 150 },
+      );
+    } finally {
+      space.clear();
+    }
   });
 });
 

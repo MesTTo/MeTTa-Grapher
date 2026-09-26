@@ -6,13 +6,17 @@
  * Guarantees: a compiled curve starts at exactly 0, ends at exactly 1, and is
  *   read by the same piecewise-linear interpolation wherever it is read.
  * Fails when: a program's law answers more than once, answers something that is
- *   not a number, or does not start and end where a timing law has to.
+ *   not a finite number, or does not start and end where a timing law has to.
+ *   A number is what `numberOf` in `./engine.js` reads as one, an integer, a
+ *   float or a rational such as `(math-rational 1 2)`, and never a symbol
+ *   spelled like one, such as `.5` or `0x0` [tested 2026-09-26T23:54:46+10:00:
+ *   test/motion.test.ts "a law's answer is a number only where MeTTa made one"].
  * Decides: `SETTLE_OVERSHOOT`, how far past its destination a form may travel.
  * [source: https://www.w3.org/TR/2024/WD-css-easing-2-20240829/#linear-easing-function-output]
  */
 
 import { Expression, Sym, float, type Atom, type MeTTa } from "tsmetta";
-import { quoted, storedAtoms, text } from "./engine.js";
+import { numberOf, quoted, storedAtoms, text } from "./engine.js";
 
 /** The law that times a step: how far through it the drawing is. */
 export const ANIMATION_PROGRESS = "animation-progress";
@@ -273,8 +277,8 @@ function sampleCurve<C extends SampledCurve>(
           `${(error as Error).message}`,
       );
     }
-    const value = Number(text(answered));
-    if (!Number.isFinite(value)) {
+    const value = numberOf(answered);
+    if (value === null || !Number.isFinite(value)) {
       throw new TypeError(
         `${policy} (${name} ${amount}) must answer a finite number, ` +
           `got ${text(answered)}`,
