@@ -7,40 +7,43 @@ is the TSMeTTa release `package.json` pins, installed by `npm ci`.
 
 ## Block lane
 
-- [ ] 111→122 and frame 110: the rule step reads as a fade rather than as the
-  body being substituted in.
-- [ ] 264→277: the glyphs lag their containers, and a container fades in where
-  it should STRETCH OPEN to admit what is being put inside it, the way a Scratch
-  block resizes to accept the block being dropped into it.
 
 ## Graph lane
 
 
 ## Workspace
 
-- [ ] More examples on the plane. A dozen are there; the reader has asked for
-  more.
-- [ ] A cold load: the boot is a second, twelve reductions are three and a
-  half, drawing is thirty milliseconds. Reductions now run one per task with
-  the ones in view first, so the first drawing is up at 1.5 s instead of 5.0;
-  each reduction still stalls the main thread for 270 to 300 ms. The next step
-  is the engine in a worker, which metta-node 0.8.0 tests booting itself.
-- [ ] Upstream, for MeTTa-Kernel, and reported: a space named by a bare symbol
-  poisons every later program on one engine, so 4 of 24 corpus programs added
-  to the plane draw nothing; `prepareRuntime` fetches and validates the runtime
-  on every boot with no memo; the boot hands swipl-wasm the module as
-  `wasmBinary`, which V8 cannot code-cache the way it caches
-  `instantiateStreaming` from a fetch (unverified); and installing the package
-  DIRECTORY drops `browser/` and `_runtime/` where packing it keeps them. All
-  four are in `ai-notes/ai-issues.md` with their reproductions.
-- [ ] A pull is now a deformation the picture eases out of, so only a form the
-  reader CARRIED survives in the saved nudges. That is the force-graph
-  behaviour asked for and it reverses the older "a nudge is a reader saying
-  where that thing belongs" for the pull gesture. Raise it if a reader wants a
-  pulled node to stay pulled; the mesh already has the two rates apart.
 
 ## Done and verified
 
+- [x] 111→122 and frame 110: the rule step read as a fade rather than as the
+      body being substituted in. The body now moves out of the rule box into
+      the call's place as one block while the box fades (6081ce5, 2db3539;
+      test/animation-continuity.test.ts "nested rule bodies travel intact
+      while their wrappers fade and parents expand", and factorial's step 4
+      rendered on 95f3285).
+- [x] 264→277: the glyphs lagged their containers, and a container faded in
+      where it should stretch open. A slot keeps the outline of what stood in
+      it and reshapes round what arrives, and every box is fitted to the
+      blocks drawn in it at every moment, so glyph and box move as one
+      (2db3539, b946030; test/space-boxes.test.ts, the rigid-subtrees
+      oracle, and factorial's step 7 rendered on 95f3285).
+- [x] A cold load: each reduction stalled the main thread for 270 to 300 ms.
+      The engine runs in one worker, with no engine on the main thread and no
+      long task at startup in Chrome (f5c62c2).
+- [x] ~~More examples on the plane.~~ Closed by the later request, of
+      2026-09-23, for fewer examples each showing a distinct animation: the
+      plane opens the eight of `examples/`, the README's.
+- [x] ~~Upstream, for MeTTa-Kernel: four metta-node 0.8.0 issues.~~ Closed by
+      the move to TSMeTTa 0.0.1-alpha.2. A program writing through a space
+      named by a bare symbol draws there and leaves a later program on the
+      same engine drawing (ai-tmp/ai-probe-bare-space.mjs, 2026-09-27); the
+      other three were metta-node's runtime loading and packaging. TSMeTTa's
+      issues are in `ts-metta-issues.md`.
+- [x] ~~A pull is a deformation the picture eases out of; raise it if a
+      reader wants a pulled node to stay pulled.~~ Closed by the later
+      rulings on dragging: a graph moves from its own handle, and a pull
+      freezes on release and eases out before the program steps on.
 - [x] Dragging is a force graph's drag: d3-force's mechanics over the run's own
       layout, so a link keeps its length and lets what hangs off it turn, the
       release carries what was moving, and the picture eases back to the run's
