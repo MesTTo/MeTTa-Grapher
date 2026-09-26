@@ -41,6 +41,7 @@ import { sampleShape } from "../src/shapes.js";
 import type { Nudge } from "../src/workspace/nudge.js";
 import { GAP, apart, organised, rowWidth, type Boxed } from "../src/workspace/pack.js";
 import { CARD_LAW, follow, follows, spring, wobble } from "../src/workspace/spring.js";
+import { real } from "./arbitraries.js";
 
 /** A run of `steps` settled states drawn at `perStep` frames every step. */
 function run(steps: number, perStep: number): Run {
@@ -139,8 +140,8 @@ describe("the lag", () => {
   test("it reaches its target and stops, from anywhere", () => {
     fc.assert(
       fc.property(
-        fc.double({ min: -4000, max: 4000, noNaN: true }),
-        fc.double({ min: -4000, max: 4000, noNaN: true }),
+        real(-4000, 4000),
+        real(-4000, 4000),
         (from, to) => {
           const one = spring(from);
           let frames = 0;
@@ -646,8 +647,8 @@ describe("picking a node up", () => {
       fc.property(
         fc.array(
           fc.record({
-            x: fc.double({ min: -900, max: 900, noNaN: true }),
-            y: fc.double({ min: -900, max: 900, noNaN: true }),
+            x: real(-900, 900),
+            y: real(-900, 900),
           }),
           { minLength: 2, maxLength: 14 },
         ),
@@ -677,8 +678,8 @@ describe("picking a node up", () => {
   test("it always comes to rest where it belongs, wherever it is thrown", () => {
     fc.assert(
       fc.property(
-        fc.double({ min: -4000, max: 4000, noNaN: true }),
-        fc.double({ min: -4000, max: 4000, noNaN: true }),
+        real(-4000, 4000),
+        real(-4000, 4000),
         (x, y) => {
           const mesh = meshOf(tree, new Map());
           armMesh(mesh, "leaf");
@@ -707,7 +708,7 @@ describe("picking a node up", () => {
   test("a long frame and the short ones that add up to it do the same thing", () => {
     fc.assert(
       fc.property(
-        fc.array(fc.double({ min: 0, max: 40, noNaN: true }), { minLength: 1, maxLength: 6 }),
+        fc.array(real(0, 40), { minLength: 1, maxLength: 6 }),
         (frames) => {
           const whole = frames.reduce((sum, one) => sum + one, 0);
           const one = meshOf(tree, new Map());
@@ -859,8 +860,8 @@ describe("putting the editor on the node", () => {
         fc.constantFrom(...Object.keys(ROLE_STYLES)),
         fc.double({ min: 0.4, max: 3, noNaN: true }),
         fc.integer({ min: MIN_W, max: 400 }),
-        fc.double({ min: 0, max: 2, noNaN: true }),
-        fc.double({ min: 0, max: 2, noNaN: true }),
+        real(0, 2),
+        real(0, 2),
         fc.constantFrom(-1, 1),
         fc.constantFrom(-1, 1),
         (role, scale, own, across, down, sideways, upright) => {

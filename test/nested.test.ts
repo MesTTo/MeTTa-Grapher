@@ -11,6 +11,7 @@ import fc from "fast-check";
 import { boxRound } from "../src/field.js";
 import { separateNested, type Edges, type Move, type Nesting, type Piece } from "../src/nested.js";
 import { SEPARATION_SLACK } from "../src/vpsc.js";
+import { real } from "./arbitraries.js";
 
 /** Room enough that every generated level can be arranged inside it. */
 const WIDE: Edges = [-1e5, -1e5, 1e5, 1e5];
@@ -41,8 +42,8 @@ const drawing = fc
     inner: fc.array(fc.integer({ min: 0, max: 2 }), { minLength: 3, maxLength: 3 }),
     pieces: fc.array(
       fc.record({
-        x: fc.double({ min: 0, max: 400, noNaN: true }),
-        y: fc.double({ min: 0, max: 400, noNaN: true }),
+        x: real(0, 400),
+        y: real(0, 400),
         width: fc.double({ min: 4, max: 80, noNaN: true }),
         height: fc.double({ min: 4, max: 40, noNaN: true }),
         home: fc.nat(),
@@ -50,7 +51,7 @@ const drawing = fc
       }),
       { minLength: 1, maxLength: 9 },
     ),
-    gap: fc.double({ min: 0, max: 30, noNaN: true }),
+    gap: real(0, 30),
   })
   .map(({ tops, inner, pieces, gap }) => {
     const parents = new Map<string, string>();
@@ -117,7 +118,7 @@ test("a level whose items already stand the gap apart does not move", () => {
   fc.assert(
     fc.property(
       fc.array(fc.record({ width: fc.double({ min: 4, max: 60, noNaN: true }), clear: fc.double({ min: 0.5, max: 40, noNaN: true }) }), { minLength: 1, maxLength: 8 }),
-      fc.double({ min: 0, max: 30, noNaN: true }),
+      real(0, 30),
       fc.boolean(),
       (row, gap, boxed) => {
         let at = 0;
@@ -137,8 +138,8 @@ test("a level whose items already stand the gap apart does not move", () => {
 test("a box that gives way carries what it holds without rearranging it", () => {
   fc.assert(
     fc.property(
-      fc.double({ min: 0, max: 30, noNaN: true }),
-      fc.double({ min: -30, max: 30, noNaN: true }),
+      real(0, 30),
+      real(-30, 30),
       (gap, offset) => {
         // Two pieces already apart inside box b, and a heavy piece at the top
         // lying across b's box: b gives way as one.

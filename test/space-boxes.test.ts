@@ -27,6 +27,7 @@ import { CATALOG } from "../src/workspace/catalog.js";
 import { blockSceneOf, blocksOf, frameAt, runOf } from "../src/workspace/run.js";
 import { sampleAt, settled, stepDrawings } from "../src/workspace/model.js";
 import { PROGRAMS, settledSource } from "./programs.js";
+import { real } from "./arbitraries.js";
 
 type Edges = [number, number, number, number];
 
@@ -46,7 +47,7 @@ const forest = fc.array(
     width: fc.integer({ min: 0, max: 200 }),
     height: fc.integer({ min: 0, max: 200 }),
     parent: fc.nat(),
-    opacity: fc.oneof(fc.constant(1), fc.double({ min: 0, max: 1, noNaN: true })),
+    opacity: fc.oneof(fc.constant(1), real(0, 1)),
   }),
   { minLength: 1, maxLength: 4 },
 ).map((rows) => {
@@ -68,7 +69,7 @@ const held = (count: number) => fc.array(
     fc.integer({ min: -400, max: 400 }),
     fc.integer({ min: 0, max: 120 }),
     fc.integer({ min: 0, max: 60 }),
-    fc.double({ min: 0, max: 1, noNaN: true }),
+    real(0, 1),
   ).map(([owner, x, y, w, h, weight]) =>
     [owner === undefined ? undefined : `r${owner}`, [x, y, x + w, y + h] as Edges, weight] as const),
   { maxLength: 8 },
@@ -116,7 +117,7 @@ test("a box moves continuously with how much of an item is drawn", () => {
   // moved by the item's whole overhang for a tiny change of weight.
   // The weights are drawn near zero and moved a little, which is where an item
   // appears and disappears and where a cut-off would sit.
-  const near = fc.tuple(fc.double({ min: 0, max: 0.1, noNaN: true }), fc.double({ min: -0.03, max: 0.03, noNaN: true }));
+  const near = fc.tuple(real(0, 0.1), real(-0.03, 0.03));
   fc.assert(fc.property(scene, fc.nat(), near, (s, pick, [start, step]) => {
     fc.pre(s.contents.length > 0 && !s.hug);
     const index = pick % s.contents.length;

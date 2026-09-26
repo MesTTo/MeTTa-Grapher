@@ -28,6 +28,7 @@ import type { FrameNode } from "../src/frames.js";
 import { cellOf, extentOf, hugged, segments, stage } from "../src/stage.js";
 import { CASES, EFFORTS, semanticOf, stageAnswer } from "./stage-record.js";
 import { readFixture } from "./fixture.js";
+import { real } from "./arbitraries.js";
 
 const EXPECTED = readFixture<Record<string, unknown>>("stage-expected.json");
 
@@ -122,8 +123,8 @@ describe("what the stage pass promises whatever it is given", () => {
     // and nodes are generated anywhere, so contents overflow their room, lie
     // wholly outside it, or belong to a region with no box; a pane key holds
     // its one form in place of the region's box.
-    const coordinate = fc.double({ min: -1500, max: 1500, noNaN: true });
-    const length = fc.double({ min: 0, max: 900, noNaN: true });
+    const coordinate = real(-1500, 1500);
+    const length = real(0, 900);
     const room = fc.record({
       key: fc.constantFrom("r0", "r1", "r2", "r0/f0", "r1/f1"),
       x: coordinate,

@@ -40,6 +40,7 @@ import {
   type PackingMetrics,
 } from "./field-record.js";
 import { readFixture } from "./fixture.js";
+import { real } from "./arbitraries.js";
 
 const SOLVED = readFixture<Record<string, unknown>>("field-solved.json");
 const PACKING = CASES.filter((fixture) => fixture.mode === "packing");
@@ -220,8 +221,8 @@ describe("deterministic anytime packing", () => {
     // placement in the rounded model at all. The search then returns the raw
     // greedy placement, which the model refuses and the bound says nothing
     // about; a placement the search found is never refused.
-    const side = fc.double({ min: 0, max: 600, noNaN: true });
-    const corner = fc.double({ min: -1000, max: 1000, noNaN: true });
+    const side = real(0, 600);
+    const corner = real(-1000, 1000);
     const share = fc.double({ min: 0.35, max: 3, noNaN: true });
     fc.assert(
       fc.property(

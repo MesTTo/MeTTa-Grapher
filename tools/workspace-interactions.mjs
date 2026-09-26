@@ -6,6 +6,7 @@
 // [tested 2026-09-27T06:50:15+10:00: node tools/workspace-page.mjs --check]
 import assert from "node:assert/strict";
 import fc from "fast-check";
+import { unit } from "../build/test/arbitraries.js";
 
 /** How far a press travels before it is a drag, in screen pixels: PICKED_UP in src/workspace/app.ts. */
 const PICKED_UP = 4;
@@ -171,13 +172,9 @@ export async function checkPlanePresses(page) {
   const cursors = new Set([(await program()).cursor]);
   // What the presses found, so a guard that fails says where they went.
   const counted = { presses: 0, beside: 0, near: 0, unplaced: 0, first: null, last: null };
-  // Uniform over [0, 1). fast-check's double is spread over the doubles it can
-  // represent rather than over the interval, so 691 of 1,000 of its draws on
-  // [0, 1) under this seed are below 1e-100, and every near press landed on its
-  // node's centre and every other in the canvas's corner; its integers lean to
-  // their bounds unless unbiased [measured 2026-09-27T07:32:45+10:00: fc.sample
-  // of each, seed 927, 1,000 draws, deciles 94 to 109 for this one].
-  const unit = fc.noBias(fc.integer({ min: 0, max: 999_999 })).map((n) => n / 1_000_000);
+  // Uniform over [0, 1), `unit` in test/arbitraries.ts: drawn by fast-check's
+  // double, every near press landed on its node's centre and every other in the
+  // canvas's corner.
   const aim = fc.oneof(
     fc.record({ near: fc.constant(true), node: fc.nat(), angle: unit.map((turn) => turn * 2 * Math.PI), reach: unit }),
     fc.record({ near: fc.constant(false), x: unit, y: unit }),

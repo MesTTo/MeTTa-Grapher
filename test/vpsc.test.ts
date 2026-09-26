@@ -11,6 +11,7 @@ import fc from "fast-check";
 import { removeOverlaps, SEPARATION_SLACK, type Rect } from "../src/vpsc.js";
 import { readFixture } from "./fixture.js";
 import { CASES, moved, type RectCase } from "./vpsc-record.js";
+import { real } from "./arbitraries.js";
 
 const SOLVED = readFixture<Record<string, [number, number][]>>("rects-solved.json");
 
@@ -68,16 +69,16 @@ describe("moving rectangles apart", () => {
     const weight = fc.constantFrom(1, 7.5, 1e6);
     const pair = fc
       .record({
-        x: fc.double({ min: -500, max: 500, noNaN: true }),
-        y: fc.double({ min: -500, max: 500, noNaN: true }),
+        x: real(-500, 500),
+        y: real(-500, 500),
         widths: fc.tuple(size, size),
         heights: fc.tuple(size, size),
         // Where the second stands, as a fraction of the reach at which it would
         // stop overlapping the first, so every pair drawn overlaps.
-        along: fc.double({ min: -0.999, max: 0.999, noNaN: true }),
-        down: fc.double({ min: -0.999, max: 0.999, noNaN: true }),
+        along: real(-0.999, 0.999),
+        down: real(-0.999, 0.999),
         weights: fc.tuple(weight, weight),
-        separation: fc.double({ min: 0, max: 40, noNaN: true }),
+        separation: real(0, 40),
       })
       .map(({ x, y, widths, heights, along, down, weights, separation }) => {
         const reachX = (widths[0] + widths[1]) / 2 + separation;

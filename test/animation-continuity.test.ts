@@ -11,6 +11,7 @@ import { programReduction } from "../src/program.js";
 import { runOf } from "../src/workspace/run.js";
 import { OPENING } from "../src/workspace/examples.js";
 import { interpolateSubstitutions, substitutionOverlaySvg, type RouteRecord, type SubstitutionPlacement } from "../src/substitution.js";
+import { real } from "./arbitraries.js";
 
 test("recursive argument reaches each source before its copies depart in both views", async () => {
   const engine = await open();
@@ -41,7 +42,7 @@ test("generated propagation trees respect dependencies despite route order", () 
     originX: 0, originY: 0, targetX: 10, targetY: 10, originWidth: 28, targetWidth: 28,
     scale: 1, bend: 6, fill: "#79c0ff", textColor: "#000000", role: "number",
   });
-  fc.assert(fc.property(fc.array(fc.nat(), { minLength: 1, maxLength: 40 }), fc.double({ min: 0, max: 1, noNaN: true }), (parents, amount) => {
+  fc.assert(fc.property(fc.array(fc.nat(), { minLength: 1, maxLength: 40 }), real(0, 1), (parents, amount) => {
     const routes = parents.map((parent, index) => route(String(parent % (index + 1)), String(index + 1))).reverse();
     const drawn = interpolateSubstitutions(routes.map((r) => ({ ...r, phase: "source" })), routes, amount);
     for (const child of drawn) {

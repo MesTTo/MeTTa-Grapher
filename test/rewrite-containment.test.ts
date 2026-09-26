@@ -12,9 +12,10 @@ import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
 import { programRegions } from "../src/regions.js";
 import { DEPARTURE, interpolate, prepareFrame, type Frame, type FrameNode } from "../src/frames.js";
 import fc from "fast-check";
+import { real } from "./arbitraries.js";
 
 test("a removed parent finishes before its promoted subtree moves or reconnects", () => {
-  fc.assert(fc.property(fc.integer({ min: 1, max: 20 }), fc.double({ min: 0, max: DEPARTURE, noNaN: true }), (depth, amount) => {
+  fc.assert(fc.property(fc.integer({ min: 1, max: 20 }), real(0, DEPARTURE), (depth, amount) => {
     const node = (key: string, parent: string | null, x: number, y: number): FrameNode => ({
       key, parent, x, y, text: key, role: "symbol", width: 26, fill: "#ffffff", border: "#000000", borderOpacity: 1,
       textColor: "#000000", hollow: false, active: true, control: false, label: "", leaf: false,
