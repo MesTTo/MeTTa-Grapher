@@ -69,8 +69,8 @@
       "frames": 221,
       "width": 720,
       "height": 457,
-      "bytes": 2588764,
-      "sha256": "e5f179ac67e5d35cebb5fbdf8f41b4db0bfb0eef0bb990b453522516435fb51f"
+      "bytes": 2581013,
+      "sha256": "1a01906adf7af3b2cf1ed1719341b9b9d8acb3f3ccfb2f4c604949375ab6c1ce"
     },
     {
       "file": "collapse-graph.gif",
@@ -117,11 +117,11 @@
       "answers": [
         "36"
       ],
-      "frames": 111,
-      "width": 761,
-      "height": 480,
-      "bytes": 1104700,
-      "sha256": "1e0e0f728adef0e359e9dda92babcbfbeeabd6003c83318dcfdee64107be6b5f"
+      "frames": 101,
+      "width": 720,
+      "height": 457,
+      "bytes": 1059238,
+      "sha256": "9113109d8330f8159991e9969ead2cfcdfd1f2d223fa17aab07d1d91ad311d46"
     },
     {
       "file": "runtime-graph.gif",

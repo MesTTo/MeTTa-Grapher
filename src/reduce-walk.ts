@@ -5,9 +5,18 @@
  *   answers which stored equations the engine's matcher, `unify-mod`, accepted;
  *   `evalStatus` is synchronous and its status distinguishes a value, an empty
  *   branch, and an unreduced term.
- * Guarantees: evaluation candidates follow MeTTa's leftmost-innermost order;
- *   lazy arguments are never forced; every final frontier is reconciled with
- *   the authoritative answers; all term-depth walks use explicit stacks.
+ * Guarantees: evaluation candidates follow MeTTa's leftmost-innermost order,
+ *   an operator that is itself an expression first; lazy arguments are never
+ *   forced, and nothing in a `let*` is evaluated before it expands into `let`;
+ *   every final frontier is reconciled with the authoritative answers; all
+ *   term-depth walks use explicit stacks; a lambda form is a value the walk
+ *   never asks the engine to reduce, a lambda applied to its arguments binds
+ *   its parameters in place as `let` binds its pattern, every atom the engine
+ *   hands the walk is drawn through `Closures` first, so a state holds the
+ *   lambda where the engine holds the closure it compiled, and a walk stops on
+ *   a term that is its answer up to how a closure is spelled
+ *   [tested 2026-09-27T05:36:59+10:00: test/closure-drawing.test.ts,
+ *   test/local-binding.test.ts].
  * Fails when: the matcher bridge is unavailable, a resource limit interrupts
  *   analysis, or a derivation names an equation which cannot remain an
  *   expression. Ordinary engine refusal means no visual successor.
@@ -50,6 +59,7 @@ import {
 } from "tsmetta";
 import * as analysis from "./analysis.js";
 import { atomKey, canonicalAtom } from "./canonical.js";
+import { Closures, holdsLambda, isLambda, solvesFor, type Learned } from "./closures.js";
 import { text } from "./engine.js";
 import { heads } from "./model.js";
 import {
@@ -512,13 +522,44 @@ export function lazyPositions(
  * of row already says. TSMeTTa 0.0.1-alpha.2 types them `(-> Atom Variable Atom
  * %Undefined%)` and `(-> Atom Expression %Undefined%)`
  * [tested 2026-09-27T01:28:15+10:00: ai-tmp/ai-binding-probe-case.mjs].
+ *
+ * A lambda applied to its arguments, `((|-> Params Body) Args...)`, is `let`
+ * with the parameters for the pattern: each parameter binds the argument at
+ * its place, each argument evaluated first, and the body is handed over.
+ * TSMeTTa applies a written lambda head itself, compiling it once and calling
+ * the closure [source: tsmetta@0.0.1-alpha.2
+ * _runtime/engine/translator/lowering.pl lines 904-922, case 3b], and gives a
+ * lambda no type, `(get-type (|-> ($x) (+ $x 1)))` answering `%Undefined%`, so
+ * no argument is held [measured 2026-09-27T04:14:35+10:00:
+ * ai-tmp/ai-probe-lambda-heads.mjs]. Without it, a lambda the walk carries was
+ * a call it could only jump over, and a lambda one returns had its answer drawn
+ * as the closure's name.
  */
-function binderPlaces(
-  atom: Expression,
-): { readonly value: number; readonly rows: readonly (readonly [AtomPath, AtomPath])[] } | null {
+function binderPlaces(atom: Expression): BinderPlaces | null {
+  const head = atom.items[0];
+  if (head !== undefined && isLambda(head)) {
+    const parameters = head.items[1];
+    if (!(parameters instanceof Expression) || parameters.items.length !== atom.items.length - 1) {
+      return null;
+    }
+    return {
+      values: parameters.items.map((_parameter, at) => at + 1),
+      rows: [{
+        pairs: parameters.items.map((_parameter, at): readonly [AtomPath, number] => [[0, 1, at], at + 1]),
+        region: [0, 1],
+        body: [0, 2],
+      }],
+      label: "apply the lambda to its arguments",
+    };
+  }
   const name = headName(atom);
-  if (name === "let" && atom.items.length === 4) return { value: 2, rows: [[[1], [3]]] };
-  if (name === "chain" && atom.items.length === 4) return { value: 1, rows: [[[2], [3]]] };
+  const binding = "hand the body what the pattern bound";
+  if (name === "let" && atom.items.length === 4) {
+    return { values: [2], rows: [{ pairs: [[[1], 2]], region: [1], body: [3] }], label: binding };
+  }
+  if (name === "chain" && atom.items.length === 4) {
+    return { values: [1], rows: [{ pairs: [[[2], 1]], region: [2], body: [3] }], label: binding };
+  }
   const rows = atom.items[2];
   if ((name !== "case" && name !== "switch") || atom.items.length !== 3 || !(rows instanceof Expression)) {
     return null;
@@ -526,7 +567,34 @@ function binderPlaces(
   // A row that is not a (pattern body) pair is not one `translate_case` reads,
   // so the form is left to the engine whole.
   if (!rows.items.every((row) => row instanceof Expression && row.items.length === 2)) return null;
-  return { value: 1, rows: rows.items.map((_row, index): readonly [AtomPath, AtomPath] => [[2, index, 0], [2, index, 1]]) };
+  return {
+    values: [1],
+    rows: rows.items.map((_row, index): BinderRow => ({
+      pairs: [[[2, index, 0], 1]],
+      region: [2, index, 0],
+      body: [2, index, 1],
+    })),
+    label: binding,
+  };
+}
+
+/** One way a local binder binds, as paths into the form. */
+interface BinderRow {
+  /** Each pattern and the argument position of the value it binds, in binding order. */
+  readonly pairs: readonly (readonly [pattern: AtomPath, value: number])[];
+  /** Where the patterns stand as written, which the drawing fills in place. */
+  readonly region: AtomPath;
+  /** The body the bindings are handed to. */
+  readonly body: AtomPath;
+}
+
+/** What `binderPlaces` finds in a binder form. */
+interface BinderPlaces {
+  /** The argument positions evaluated before anything binds, whatever the rows. */
+  readonly values: readonly number[];
+  readonly rows: readonly BinderRow[];
+  /** What the step that hands the body over says it did. */
+  readonly label: string;
 }
 
 /** The subterm at a path, which the caller knows is there. */
@@ -543,6 +611,15 @@ function subtermAt(atom: Atom, path: AtomPath): Atom {
  * the head's type declares. `chain` declares its pattern a `Variable`, and
  * read off the type that position was evaluated, so every `chain` holding its
  * pattern's variable looked like a question about that variable.
+ *
+ * `let*` holds all of them: TSMeTTa rewrites it into nested `let`s before it
+ * evaluates anything in it [source: tsmetta@0.0.1-alpha.2
+ * _runtime/engine/translator/special_forms.pl lines 847-850,
+ * `letstar_to_rec_let/3`], and `letStarExpansion` takes one pair at a time.
+ * Its type is `%Undefined%` [measured 2026-09-27T05:27:21+10:00:
+ * ai-tmp/ai-probe-lambda-types.mjs], which holds nothing, so the walk reduced
+ * a value inside the list of pairs in place [measured
+ * 2026-09-27T05:26:51+10:00: ai-tmp/ai-probe-lambda-letstar.mjs].
  */
 function heldPositions(
   engine: MeTTa,
@@ -550,9 +627,10 @@ function heldPositions(
   form: Expression,
   cache: Map<string, ReadonlySet<number>>,
 ): ReadonlySet<number> {
+  if (headName(form) === "let*") return new Set([...form.items.keys()].filter((index) => index > 0));
   const places = binderPlaces(form);
   if (places === null) return lazyPositions(engine, space, form.items[0] as Atom, cache);
-  return new Set([...form.items.keys()].filter((index) => index > 0 && index !== places.value));
+  return new Set([...form.items.keys()].filter((index) => index > 0 && !places.values.includes(index)));
 }
 
 /** Restate a child successor as a successor of its enclosing expression. */
@@ -582,28 +660,38 @@ function emptyBindings(): Record<string, Atom> {
 }
 
 /**
- * What the engine's own binder makes of a pattern and a settled subject.
+ * What the engine's own binder makes of each pattern against its settled
+ * subject, bound together.
  *
  * `Space.solve` is an asynchronous ask door, but its implementation is the
  * ordinary term `(let Pattern Subject (quote (Variables...)))`. Asking that
  * same atom through synchronous `evalStatus` preserves every solution and the
  * variable-column order. This also retains the engine's list matching, where
  * `(cons $h $t)` binds against the flat tuple `(1 2 3)`.
+ *
+ * Several pairs, a lambda's parameters against its arguments, nest one `let`
+ * per pair, so each subject is evaluated as a `let` value on its own and the
+ * patterns unify together: `(let $f double (let $x 3 (quote ($f $x))))`
+ * binds `$f` to `double` where the tuple `(double 3)` in one `let` is called
+ * and answers nothing [measured 2026-09-27T05:12:11+10:00:
+ * ai-tmp/ai-probe-lambda-nested-let.mjs].
+ *
+ * A subject the evaluation could bind a variable of is refused, and a
+ * variable inside a lambda form is not one: the lambda is a value, which is
+ * why `(let $f (|-> ($x) (+ $x 1)) ...)` binds.
  */
 export function engineBindings(
   engine: MeTTa,
   space: Space,
-  pattern: Atom,
-  subject: Atom,
+  pairs: readonly (readonly [pattern: Atom, subject: Atom])[],
 ): Bindings[] {
-  const variables = termVars(pattern);
-  if (variables.length === 0 || termVars(subject).length > 0) return [];
-  const query = exprOf([
-    sym("let"),
-    pattern,
-    subject,
-    exprOf([sym("quote"), exprOf(variables)]),
-  ]);
+  const variables = termVars(exprOf(pairs.map(([pattern]) => pattern)));
+  if (variables.length === 0 || pairs.some(([, subject]) => solvesFor(subject))) return [];
+  let query: Atom = exprOf([sym("quote"), exprOf(variables)]);
+  for (let at = pairs.length - 1; at >= 0; at -= 1) {
+    const [pattern, subject] = pairs[at] as readonly [Atom, Atom];
+    query = exprOf([sym("let"), pattern, subject, query]);
+  }
   let rows;
   try {
     rows = engine.evalStatus(query, space);
@@ -635,6 +723,24 @@ function mergeBindings(target: Record<string, Atom>, source: Bindings): boolean 
     }
   }
   return true;
+}
+
+/** Bindings with every value drawn as the walk draws it. */
+function drawnBindings(bindings: Bindings, closures: Closures): Bindings {
+  const drawn = emptyBindings();
+  for (const [name, value] of Object.entries(bindings)) drawn[name] = closures.drawn(value);
+  return drawn;
+}
+
+/**
+ * What drawing the engine's `value` as the walk's `held` would teach, or null
+ * when `held` does not stand for it. A term holding a lambda aligns through
+ * `Closures.alignment`; any other stands for `value` exactly when the two are
+ * the same term, which is the comparison the walk made before it met lambdas.
+ */
+function standing(held: Atom, value: Atom, closures: Closures): Learned[] | null {
+  if (sameAtom(held, value)) return [];
+  return holdsLambda(held) ? closures.alignment(held, value) : null;
 }
 
 interface StructuralFrame {
@@ -673,9 +779,16 @@ export function structuralBindings(
   space: Space,
   pattern: Atom,
   subject: Atom,
+  closures: Closures = new Closures(),
 ): Bindings | null {
   const stack: StructuralFrame[] = [structuralFrame(pattern, subject)];
   let returned: Bindings | null | undefined;
+  // What the engine's binder answers, as the walk draws it: a closure the
+  // binder compiled from a lambda in the subject is that lambda.
+  const bound = (left: Atom, right: Atom): Bindings | null => {
+    const found = engineBindings(engine, space, [[left, right]])[0];
+    return found === undefined ? null : drawnBindings(found, closures);
+  };
 
   while (stack.length > 0) {
     const current = stack.at(-1) as StructuralFrame;
@@ -688,7 +801,7 @@ export function structuralBindings(
       returned = undefined;
       if (piece === null || !mergeBindings(current.merged, piece)) {
         stack.pop();
-        returned = engineBindings(engine, space, current.pattern, current.subject)[0] ?? null;
+        returned = bound(current.pattern, current.subject);
         continue;
       }
       current.index += 1;
@@ -715,7 +828,7 @@ export function structuralBindings(
         current.index = 0;
       } else {
         stack.pop();
-        returned = engineBindings(engine, space, current.pattern, current.subject)[0] ?? null;
+        returned = bound(current.pattern, current.subject);
         continue;
       }
     }
@@ -739,10 +852,11 @@ export function alignedBindings(
   space: Space,
   pattern: Atom,
   subject: Atom,
+  closures: Closures = new Closures(),
 ): readonly [Bindings | null, boolean] {
   const direct = unifyTerms(pattern, subject);
   if (direct !== undefined) return [direct, true];
-  return [structuralBindings(engine, space, pattern, subject), false];
+  return [structuralBindings(engine, space, pattern, subject, closures), false];
 }
 
 /**
@@ -852,13 +966,17 @@ export function boundValues(
  * take. The binder fallback is retained only for the engine's cons
  * matching, and it runs only after the engine matcher finds nothing, because it
  * evaluates its subject.
+ *
+ * A call whose only variables are inside lambda forms is closed: the lambdas
+ * are values, so `(apply-twice (|-> ($x) (* $x 2)) 3)` fires its equation.
  */
-export function contractions(engine: MeTTa, space: Space, atom: Atom): Successor[] {
-  if (
-    termVars(atom).length > 0 ||
-    !(atom instanceof Expression) ||
-    atom.items.length === 0
-  ) {
+export function contractions(
+  engine: MeTTa,
+  space: Space,
+  atom: Atom,
+  closures: Closures = new Closures(),
+): Successor[] {
+  if (solvesFor(atom) || !(atom instanceof Expression) || atom.items.length === 0) {
     return [];
   }
   const candidates: (readonly [Atom, readonly [Atom, Atom]])[] = [];
@@ -908,7 +1026,7 @@ export function contractions(engine: MeTTa, space: Space, atom: Atom): Successor
   if (successors.length > 0) return successors;
 
   for (const [equation, [lhs, rhs]] of candidates) {
-    const [bindings, positional] = alignedBindings(engine, space, lhs, atom);
+    const [bindings, positional] = alignedBindings(engine, space, lhs, atom, closures);
     if (bindings === null) continue;
     const matched = substitute(lhs, bindings);
     const contractum = substitute(rhs, bindings);
@@ -1006,14 +1124,21 @@ function chosenRows(engine: MeTTa, space: Space, atom: Expression, count: number
 }
 
 /**
- * The single visible bind-and-handover step of `let`, `let*`, `chain`, `case`
- * or `switch`, bound inside the form rather than drawn as a rule beside it.
+ * The single visible bind-and-handover step of `let`, `let*`, `chain`, `case`,
+ * `switch` or a lambda applied to its arguments, bound inside the form rather
+ * than drawn as a rule beside it.
+ *
+ * Each value the engine bound is drawn as what the walk holds where it stood.
+ * A lambda in a value is bound as the closure the engine compiled from it, and
+ * in the walk it stays the lambda: the value is fixed, so the closure at each
+ * place in every row was compiled from the lambda there.
  */
 export function binderSuccessors(
   engine: MeTTa,
   space: Space,
   atom: Expression,
   lazyCache: Map<string, ReadonlySet<number>>,
+  closures: Closures,
 ): Successor[] {
   if (headName(atom) === "let*") {
     const expansion = letStarExpansion(atom);
@@ -1021,42 +1146,57 @@ export function binderSuccessors(
   }
   const places = binderPlaces(atom);
   if (places === null) return [];
-  const value = atom.items[places.value] as Atom;
-  if (openTerm(engine, space, value, lazyCache)) return [];
+  if (places.values.some((at) => openTerm(engine, space, atom.items[at] as Atom, lazyCache))) return [];
   const rowed = places.rows.length !== 1 || headName(atom) === "case" || headName(atom) === "switch";
   const rows = rowed ? chosenRows(engine, space, atom, places.rows.length) : [0];
   const successors: Successor[] = [];
   for (const row of rows) {
-    const [patternAt, bodyAt] = places.rows[row] as readonly [AtomPath, AtomPath];
-    const pattern = subtermAt(atom, patternAt);
+    const { pairs, region, body: bodyAt } = places.rows[row] as BinderRow;
+    const patterns = pairs.map(([at]) => subtermAt(atom, at));
+    const values = pairs.map(([, at]) => atom.items[at] as Atom);
+    const pattern = subtermAt(atom, region);
     const body = subtermAt(atom, bodyAt);
     const open = termVars(pattern).length > 0;
-    // A `let` or `chain` whose pattern holds no variable binds nothing, and the
-    // engine evaluates it whole. A row with a ground pattern still takes the
-    // row: the engine chose it, and its body is what the form hands over.
+    // A `let`, `chain` or lambda whose patterns hold no variable binds
+    // nothing, and the engine evaluates it whole. A row with a ground pattern
+    // still takes the row: the engine chose it, and its body is what the form
+    // hands over.
     if (!open && !rowed) continue;
     // A row commits to the first way its pattern matches, where `let` answers
     // every way it does [source: runtime.pl#L368-L376 above, `Decide -> Then`].
-    const solutions = open ? engineBindings(engine, space, pattern, value) : [{}];
+    const solutions = open
+      ? engineBindings(engine, space, patterns.map((one, at): readonly [Atom, Atom] => [one, values[at] as Atom]))
+      : [{}];
     const [display, names] = machineVariables(pattern);
-    const positional = unifyTerms(pattern, value);
-    for (const bindings of rowed ? solutions.slice(0, 1) : solutions) {
-      const agrees =
-        positional !== undefined &&
-        Object.entries(bindings).every(
-          ([variable, bound]) =>
-            Object.hasOwn(positional, variable) &&
-            sameAtom(positional[variable] as Atom, bound),
-        );
+    const positional = unifyTerms(exprOf(patterns), exprOf(values));
+    for (const found of rowed ? solutions.slice(0, 1) : solutions) {
+      const bindings = emptyBindings();
+      let agrees = positional !== undefined;
+      for (const [variable, bound] of Object.entries(found)) {
+        const placed =
+          positional === undefined || !Object.hasOwn(positional, variable)
+            ? undefined
+            : (positional[variable] as Atom);
+        const aligned = placed === undefined ? null : standing(placed, bound, closures);
+        if (placed !== undefined && aligned !== null) {
+          closures.learn(aligned);
+          bindings[variable] = placed;
+        } else {
+          bindings[variable] = closures.drawn(bound);
+          agrees = false;
+        }
+      }
       const filled = substitute(body, bindings);
+      // Where each value sat in the form: pattern `at` of the row binds the
+      // value at argument position `pairs[at][1]`.
       const held = agrees
         ? boundValues(
-            analysis.sites(pattern, substitute(pattern, bindings)),
+            analysis.sites(exprOf(patterns), substitute(exprOf(patterns), bindings)),
             names,
             true,
-          ).map((binding) => ({
+          ).map(({ path: [at, ...inside], ...binding }) => ({
             ...binding,
-            path: [places.value, ...binding.path],
+            path: [(pairs[at as number] as readonly [AtomPath, number])[1], ...inside],
           }))
         : [];
       successors.push(
@@ -1068,9 +1208,9 @@ export function binderSuccessors(
           // subject.
           carried: boundValues(analysis.sites(body, filled), names, false),
           bound: substitute(pattern, bindings),
-          label: "hand the body what the pattern bound",
+          label: places.label,
           subject: "pattern",
-          local: [patternAt, bodyAt],
+          local: [region, bodyAt],
         }),
       );
     }
@@ -1145,13 +1285,81 @@ function visualFrame(atom: Atom): VisualFrame {
 }
 
 /**
+ * Ask the engine what closure each lambda form in a term compiles to, once
+ * per form, so a result holding one is drawn as the lambda.
+ *
+ * Every lambda counts wherever it stands, since the engine compiles one it
+ * evaluates even where the walk does not look: inside `collapse`, whose
+ * argument the walk leaves to the engine. A lambda's own body is not searched,
+ * because nothing in it is evaluated until the lambda is applied.
+ */
+function meetLambdas(
+  engine: MeTTa,
+  space: Space,
+  atom: Atom,
+  lazyCache: Map<string, ReadonlySet<number>>,
+  closures: Closures,
+): void {
+  const pending: Atom[] = [atom];
+  while (pending.length > 0) {
+    const current = pending.pop() as Atom;
+    if (isLambda(current)) {
+      closures.meet(current, () => evalSuccessors(engine, space, current, lazyCache));
+    } else if (current instanceof Expression) {
+      pending.push(...current.items);
+    }
+  }
+}
+
+/**
+ * What the engine reduces a term to, each result drawn as the walk draws it,
+ * without the term itself.
+ *
+ * `(collapse (superpose ((|-> ($x) (+ $x 1)) (|-> ($y) $y))))` answers
+ * `(lambda_b91aa99f5b459356 lambda_1b8e05a1b566a04b)`, which is drawn
+ * `((|-> ($x) (+ $x 1)) (|-> ($y) $y))` [measured 2026-09-27T04:30:58+10:00:
+ * ai-tmp/ai-probe-lambda-frames.mjs].
+ */
+function evaluated(
+  engine: MeTTa,
+  space: Space,
+  atom: Atom,
+  lazyCache: Map<string, ReadonlySet<number>>,
+  closures: Closures,
+): Atom[] {
+  meetLambdas(engine, space, atom, lazyCache, closures);
+  return uniqueAtoms(
+    evalSuccessors(engine, space, atom, lazyCache).map((found) => closures.drawn(found)),
+  ).filter((found) => !sameAtom(found, atom));
+}
+
+/**
  * One visible rewrite, in leftmost-innermost order, with what performed it.
  *
  * This is MeTTaScript's `reduceStep`: eager arguments are tried from the left,
  * positions declared `Atom` or `Expression` are skipped, then the whole term
  * is rewritten [source: MeTTaScript/packages/grapher/src/reduce.ts reduceStep].
+ * An operator that is itself an expression is tried first, since the engine
+ * reduces it before the call and dispatches on its value: TSMeTTa translates
+ * an expression's head before its tail and calls a head that names no
+ * function through `metta_dynamic_value_call` at run time [source:
+ * tsmetta@0.0.1-alpha.2 _runtime/engine/translator/lowering.pl lines
+ * 1297-1299 and 1385-1413]. `reduceStep` starts at the first argument, which
+ * jumped `((make) 5)` straight to its answer.
  * The interpreter below carries its own call frames, so nesting depth remains
  * data rather than consuming the JavaScript stack.
+ *
+ * A lambda form is a value, so it has no successor. Under the substitution
+ * model nothing steps inside a lambda before it is applied, which is the
+ * reading DrRacket's stepper draws, "there is no break on a lambda"
+ * [source: racket/htdp 8d36209050f8d0d0df2f86aa13fbc7c5d698a91a
+ * htdp-lib/stepper/private/reconstruct.rkt line 1030]. The engine is still
+ * asked, once per form, what closure it compiles the lambda to, so a later
+ * answer holding that closure is drawn as the lambda. Reducing it the way any
+ * other term is reduced drew fold's `$f` as `lambda_858ab7a91f49b369` where the
+ * program wrote `(|-> ($x) (+ $x $offset))` [reported 2026-09-27], and left the
+ * walk holding a name that the next speculative job cannot apply
+ * [measured 2026-09-27T04:29:09+10:00: ai-tmp/ai-probe-lambda-dangle.mjs].
  */
 export function visualSuccessors(
   engine: MeTTa,
@@ -1159,6 +1367,7 @@ export function visualSuccessors(
   atom: Atom,
   protectedCalls: readonly Atom[],
   lazyCache: Map<string, ReadonlySet<number>>,
+  closures: Closures,
 ): Successor[] {
   const stack: VisualFrame[] = [visualFrame(atom)];
   let returned: Successor[] | null = null;
@@ -1185,10 +1394,16 @@ export function visualSuccessors(
         returned = [];
         continue;
       }
+      if (isLambda(current.atom)) {
+        meetLambdas(engine, space, current.atom, lazyCache, closures);
+        stack.pop();
+        returned = [];
+        continue;
+      }
       if (!(current.atom instanceof Expression) || current.atom.items.length === 0) {
         stack.pop();
-        returned = evalSuccessors(engine, space, current.atom, lazyCache).map((item) =>
-          successor(item),
+        returned = evaluated(engine, space, current.atom, lazyCache, closures).map((found) =>
+          successor(found),
         );
         continue;
       }
@@ -1232,7 +1447,7 @@ export function visualSuccessors(
         }
       }
       current.phase = "children";
-      current.nextIndex = 1;
+      current.nextIndex = items[0] instanceof Expression ? 0 : 1;
     }
 
     const expression = current.atom as Expression;
@@ -1250,21 +1465,21 @@ export function visualSuccessors(
       continue;
     }
 
-    const binder = binderSuccessors(engine, space, expression, lazyCache);
+    const binder = binderSuccessors(engine, space, expression, lazyCache, closures);
     if (binder.length > 0) {
       stack.pop();
       returned = binder;
       continue;
     }
-    const contracted = contractions(engine, space, expression);
+    const contracted = contractions(engine, space, expression, closures);
     if (contracted.length > 0) {
       stack.pop();
       returned = contracted;
       continue;
     }
     stack.pop();
-    returned = evalSuccessors(engine, space, expression, lazyCache).map((item) =>
-      successor(item),
+    returned = evaluated(engine, space, expression, lazyCache, closures).map((found) =>
+      successor(found),
     );
   }
   return returned ?? [];
@@ -1277,19 +1492,23 @@ export function chooseSuccessor(
   candidates: readonly Successor[],
   remaining: readonly DerivationStep[],
   answer: Atom,
+  lazyCache: Map<string, ReadonlySet<number>>,
+  closures: Closures,
 ): Successor {
   if (candidates.length === 0) {
     throw new RangeError("cannot choose from an empty successor set");
   }
   if (candidates.length === 1) return candidates[0] as Successor;
-  const wanted = remaining[0]?.call;
+  const call = remaining[0]?.call;
+  const wanted = call === undefined ? undefined : closures.drawn(call);
+  const target = closures.drawn(answer);
   if (wanted !== undefined) {
     for (const candidate of candidates) {
       if (findPath(candidate.atom, wanted) !== null) return candidate;
     }
   }
   for (const candidate of candidates) {
-    if (sameAtom(candidate.atom, answer)) return candidate;
+    if (sameAtom(candidate.atom, target)) return candidate;
   }
   // This last resort evaluates alternatives to completion, which is why a
   // single candidate is answered at the top and never reaches it. It asks for
@@ -1297,10 +1516,13 @@ export function chooseSuccessor(
   // head that applies nothing still answers with its arguments reduced, and
   // read as a step, `(wrap (let $v 2 (pair $v $v)))` reached nothing, so the
   // walk to `(wrap (pair 2 2))` took the first candidate, 1, and jumped.
+  // Each answer is drawn as the walk draws it, a closure the candidate's own
+  // lambdas compiled to being those lambdas again.
   for (const candidate of candidates) {
+    meetLambdas(engine, space, candidate.atom, lazyCache, closures);
     if (
-      closedRows(engine, space, candidate.atom, new Map()).some(
-        (row) => row.status !== "empty" && sameAtom(answerAtom(row.answer), answer),
+      closedRows(engine, space, candidate.atom, lazyCache).some(
+        (row) => row.status !== "empty" && sameAtom(closures.drawn(answerAtom(row.answer)), target),
       )
     ) {
       return candidate;
@@ -1435,6 +1657,14 @@ export interface WalkOptions {
   readonly stack?: readonly string[];
   readonly key?: string;
   readonly pruned?: PrunedCalls | null;
+  /** What each closure the engine answers is drawn as, shared by every walk of a program. */
+  readonly closures: Closures;
+  /**
+   * Whether the answer is the only value the walked term has, which is when a
+   * lambda the walk ends on may stand for the closure the answer holds at its
+   * place. Asked only when the walk ends on a lambda the answer does not match.
+   */
+  readonly only: () => boolean;
 }
 
 /**
@@ -1458,10 +1688,29 @@ export function walk(
   const ancestry = options.stack ?? [];
   const key = options.key ?? "";
   const pruned = options.pruned ?? null;
+  const closures = options.closures;
   const lazyCache = new Map<string, ReadonlySet<number>>();
+  // The answer as the walk draws it, asked again each time because the table
+  // grows while the walk meets lambdas.
+  const target = (): Atom => closures.drawn(answer);
+  const calls = (): Atom[] => remaining.map((child) => closures.drawn(child.call));
   let current = initial;
   let iterations = 0;
-  while (!sameAtom(current, answer) && states.length < maxSteps) {
+  // Whether the walk has reached the answer. It has when its term differs
+  // from the answer only where it holds a lambda and the answer the closure
+  // made from it, and it stops there: the answer is a value, and a tuple of
+  // closures `collapse` answers is data, which reduced further would apply its
+  // first lambda to the rest. That closure is drawn as the lambda when the
+  // answer is the walked term's only value; with two, each lambda would match
+  // both.
+  const reached = (): boolean => {
+    if (sameAtom(current, target())) return true;
+    const aligned = standing(current, answer, closures);
+    if (aligned === null) return false;
+    if (aligned.length > 0 && options.only()) closures.learn(aligned);
+    return true;
+  };
+  while (!reached() && states.length < maxSteps) {
     iterations += 1;
     // A control form selects its lazy branch before any nested rule inside that
     // branch fires. `superpose` therefore widens to `a` and `(next a)` before
@@ -1473,11 +1722,12 @@ export function walk(
         engine,
         space,
         current,
-        remaining.map((child) => child.call),
+        calls(),
         lazyCache,
+        closures,
       );
       if (candidates.length > 0) {
-        const chosen = chooseSuccessor(engine, space, candidates, remaining, answer);
+        const chosen = chooseSuccessor(engine, space, candidates, remaining, answer, lazyCache, closures);
         rewriteStates(states, current, chosen);
         current = chosen.atom;
         continue;
@@ -1485,12 +1735,13 @@ export function walk(
     }
 
     const next = remaining[0];
-    const occurrence = next === undefined ? null : findPath(current, next.call);
+    const occurrence = next === undefined ? null : findPath(current, closures.drawn(next.call));
     if (occurrence !== null && next !== undefined) {
       remaining.shift();
       const nested = stepStates(engine, space, next, maxSteps, {
         stack: [...ancestry, key],
         pruned,
+        closures,
       });
       for (const childState of nested.slice(1)) {
         current = replaceAt(current, occurrence, childState.atom);
@@ -1532,15 +1783,30 @@ export function walk(
       engine,
       space,
       current,
-      remaining.map((child) => child.call),
+      calls(),
       lazyCache,
+      closures,
     );
     if (candidates.length === 0) break;
-    const chosen = chooseSuccessor(engine, space, candidates, remaining, answer);
+    const chosen = chooseSuccessor(engine, space, candidates, remaining, answer, lazyCache, closures);
     rewriteStates(states, current, chosen);
     current = chosen.atom;
   }
-  appendState(states, pathState(answer, "answer", `answer ${atomKey(answer)}`));
+  // A walk the step bound cut, or one with no step left, may still end on the
+  // answer with a lambda where the answer holds its closure.
+  reached();
+  const drawn = target();
+  appendState(states, pathState(drawn, "answer", `answer ${atomKey(drawn)}`));
+}
+
+/** How a path to one answer is walked and what it reports. */
+export interface PathOptions {
+  readonly pruned?: PrunedCalls | null;
+  /** Where a walk a resource bound stopped says so, and is drawn to its answer. */
+  readonly missing?: string[] | null;
+  readonly closures?: Closures;
+  /** Whether the answer is the only value the query has; see `WalkOptions.only`. */
+  readonly only?: () => boolean;
 }
 
 /** One answer's path when the derivation channel supplied no proof. */
@@ -1550,20 +1816,24 @@ export function enginePath(
   query: Atom,
   answer: Atom,
   maxSteps: number,
-  pruned: PrunedCalls | null = null,
-  missing: string[] | null = null,
+  options: PathOptions = {},
 ): PathState[] {
+  const missing = options.missing ?? null;
+  const closures = options.closures ?? new Closures();
   const states = [pathState(query, "query", `evaluate ${atomKey(query)}`)];
   try {
     walk(engine, space, states, query, answer, maxSteps, {
       remaining: [],
       key: atomKey(query),
-      pruned,
+      pruned: options.pruned ?? null,
+      closures,
+      only: options.only ?? (() => false),
     });
   } catch (error) {
     if (!(error instanceof ResourceLimitError) || missing === null) throw error;
     missing.push(`walk: ${error.name}: ${error.message}`);
-    appendState(states, pathState(answer, "answer", `answer ${atomKey(answer)}`));
+    const drawn = closures.drawn(answer);
+    appendState(states, pathState(drawn, "answer", `answer ${atomKey(drawn)}`));
   }
   return states;
 }
@@ -1572,6 +1842,21 @@ export function enginePath(
 export interface StepStateOptions {
   readonly stack?: readonly string[];
   readonly pruned?: PrunedCalls | null;
+  readonly closures?: Closures;
+  /**
+   * Whether the step's answer is the only value of its call. A nested step
+   * asks the engine for its call's values the first time it needs to know.
+   */
+  readonly only?: () => boolean;
+}
+
+/** Whether a closed call has exactly one value, asked of the engine at most once. */
+function onlyValue(engine: MeTTa, space: Space, call: Atom): () => boolean {
+  let known: boolean | null = null;
+  return () => {
+    known ??= evalSuccessors(engine, space, call).length === 1;
+    return known;
+  };
 }
 
 /** Expand one derivation equation and then walk its bound body to the answer. */
@@ -1584,28 +1869,36 @@ export function stepStates(
 ): PathState[] {
   const ancestry = options.stack ?? [];
   const pruned = options.pruned ?? null;
-  const callKey = atomKey(step.call);
+  const closures = options.closures ?? new Closures();
+  const only = options.only ?? onlyValue(engine, space, step.call);
+  // The derivation's atoms are the engine's, and a closure in one is drawn as
+  // the lambda the walk met it as.
+  const call = closures.drawn(step.call);
+  const callKey = atomKey(call);
   if (ancestry.includes(callKey)) {
+    const drawn = closures.drawn(step.answer);
     return [
-      pathState(step.call, "reduce", `evaluate ${atomKey(step.call)}`),
-      pathState(step.answer, "answer", `answer ${atomKey(step.answer)}`),
+      pathState(call, "reduce", `evaluate ${callKey}`),
+      pathState(drawn, "answer", `answer ${atomKey(drawn)}`),
     ];
   }
 
-  const states = [pathState(step.call, "query", `evaluate ${atomKey(step.call)}`)];
-  let equation = step.equation;
+  const states = [pathState(call, "query", `evaluate ${callKey}`)];
+  let equation = closures.drawn(step.equation);
   let parts = equationParts(equation);
   let bindingResult: readonly [Bindings | null, boolean] =
     parts === null
       ? [null, false]
-      : alignedBindings(engine, space, parts[0], step.call);
+      : alignedBindings(engine, space, parts[0], call, closures);
 
   if (parts === null || bindingResult[0] === null) {
-    walk(engine, space, states, step.call, step.answer, maxSteps, {
+    walk(engine, space, states, call, step.answer, maxSteps, {
       remaining: stepChildren(step.children),
       stack: ancestry,
       key: callKey,
       pruned,
+      closures,
+      only,
     });
     return states;
   }
@@ -1618,7 +1911,7 @@ export function stepStates(
     const aliased = aliasedEquation(engine, space, equation);
     const aliasedParts = aliased === null ? null : equationParts(aliased);
     if (aliased !== null && aliasedParts !== null) {
-      const aligned = alignedBindings(engine, space, aliasedParts[0], step.call);
+      const aligned = alignedBindings(engine, space, aliasedParts[0], call, closures);
       if (aligned[0] !== null) {
         equation = aliased;
         [lhs, rhs] = aliasedParts;
@@ -1635,7 +1928,7 @@ export function stepStates(
   const boundBody = substitute(rhs, bindings);
   rewriteStates(
     states,
-    step.call,
+    call,
     successor(boundBody, {
       instance: display,
       bindings: positional
@@ -1655,6 +1948,8 @@ export function stepStates(
     stack: ancestry,
     key: callKey,
     pruned,
+    closures,
+    only,
   });
   return states;
 }
@@ -1665,12 +1960,13 @@ export function proofPath(
   space: Space,
   proof: Derivation,
   maxSteps: number,
-  pruned: PrunedCalls | null = null,
-  missing: string[] | null = null,
+  options: PathOptions = {},
 ): PathState[] | null {
+  const missing = options.missing ?? null;
+  const closures = options.closures ?? new Closures();
+  const call = closures.drawn(proof.call);
   const boundary = [
-    pathState(proof.call, "query", `evaluate ${atomKey(proof.call)}`),
-    pathState(proof.answer, "answer", `answer ${atomKey(proof.answer)}`),
+    pathState(call, "query", `evaluate ${atomKey(call)}`),
   ];
   const root = proof.children.find(
     (child): child is DerivationStep =>
@@ -1685,11 +1981,16 @@ export function proofPath(
   // ai-tmp/comments-proof/ai-comments-claims.mjs T9].
   if (root === undefined) return null;
   try {
-    return stepStates(engine, space, root, maxSteps, { pruned });
+    return stepStates(engine, space, root, maxSteps, {
+      pruned: options.pruned ?? null,
+      closures,
+      only: options.only ?? (() => false),
+    });
   } catch (error) {
     if (!(error instanceof ResourceLimitError) || missing === null) throw error;
     missing.push(`proof: ${error.name}: ${error.message}`);
-    return boundary;
+    const drawn = closures.drawn(proof.answer);
+    return [...boundary, pathState(drawn, "answer", `answer ${atomKey(drawn)}`)];
   }
 }
 
@@ -1732,6 +2033,7 @@ export function combinePaths(
   paths: readonly (readonly PathState[])[],
   maxSteps: number,
   missing: string[] | null = null,
+  closures: Closures = new Closures(),
 ): ReductionFrame[] {
   for (const path of paths) {
     if (path.length === 0) throw new RangeError("a reduction path must not be empty");
@@ -1831,8 +2133,9 @@ export function combinePaths(
   }
 
   // Preserve answer occurrences rather than the unique call set. Duplicate
-  // nondeterministic answers are still distinct completed outcomes.
-  const finalFrontier = answers.map(readable);
+  // nondeterministic answers are still distinct completed outcomes. Each is
+  // drawn as the walk drew it, a closure as its lambda.
+  const finalFrontier = answers.map((answer) => readable(closures.drawn(answer)));
   const settled =
     finalFrontier.length > 0
       ? "completed answer frontier"

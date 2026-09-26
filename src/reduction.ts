@@ -8,11 +8,14 @@
  *   write behind and sees what the program imported"].
  * Guarantees: evaluation finishes before analysis starts; empty, declined,
  *   and reduced statuses remain distinct; every final frontier equals the
- *   engine's answers including duplicate occurrences; every channel runs in
- *   the caller's program space, and that space is spelled `&self` in every
- *   returned atom and label, as the program wrote it.
+ *   engine's answers including duplicate occurrences, each closure in them
+ *   drawn as the lambda it was made from where the walk met that lambda, while
+ *   `answers` keeps the engine's own atoms; every channel runs in the caller's
+ *   program space, and that space is spelled `&self` in every returned atom and
+ *   label, as the program wrote it.
  *   [tested 2026-09-27T00:48:32+10:00: test/reduction.test.ts "a program's own space is drawn as
  *   &self and a space whose name extends it keeps its name"]
+ *   [tested 2026-09-27T05:36:59+10:00: test/closure-drawing.test.ts]
  *   A resource bound reached by the analysis costs one channel's detail, named
  *   in `missing`, and never the call.
  *   [tested 2026-09-27T01:24:10+10:00: test/reduction.test.ts "an inference bound costs the
@@ -46,6 +49,7 @@ import {
   type MeTTa,
   type TraceEvent,
 } from "tsmetta";
+import { Closures } from "./closures.js";
 import {
   bounded,
   callIsolation,
@@ -109,6 +113,12 @@ export interface ReductionOptions {
   readonly maxEvents?: number;
   /** Engine inferences available to derivation and visual path analysis. */
   readonly maxInferences?: number;
+  /**
+   * What each closure the engine answers is drawn as. A program's calls share
+   * one, so a closure one call stores is drawn as its lambda where a later
+   * call's field holds it; a reduction given none starts its own.
+   */
+  readonly closures?: Closures;
 }
 
 interface ResolvedOptions {
@@ -117,6 +127,7 @@ interface ResolvedOptions {
   readonly showPruned: boolean;
   readonly maxEvents: number;
   readonly maxInferences: number;
+  readonly closures: Closures;
 }
 
 function optionsOf(engine: MeTTa, options: ReductionOptions): ResolvedOptions {
@@ -126,6 +137,7 @@ function optionsOf(engine: MeTTa, options: ReductionOptions): ResolvedOptions {
     showPruned: options.showPruned ?? false,
     maxEvents: options.maxEvents ?? DEFAULT_MAX_EVENTS,
     maxInferences: options.maxInferences ?? DEFAULT_MAX_INFERENCES,
+    closures: options.closures ?? new Closures(),
   };
   if (!(resolved.space instanceof Space)) {
     throw new TypeError(`space must be a TSMeTTa Space, got ${typeof resolved.space}`);
@@ -215,6 +227,13 @@ function uniquePaths(paths: readonly (readonly PathState[])[]): PathState[][] {
     result.push([...path]);
   }
   return result;
+}
+
+/** A trace event with its terms drawn as the walk draws them, a closure as its lambda. */
+function drawnEvent(event: TraceEvent, closures: Closures): TraceEvent {
+  return event.kind === "exit"
+    ? { ...event, term: closures.drawn(event.term), answer: closures.drawn(event.answer) }
+    : { ...event, term: closures.drawn(event.term) };
 }
 
 /** Confirm empty parallel lanes through isolated status probes. */
@@ -348,6 +367,7 @@ interface AnalysisInput {
   readonly maxSteps: number;
   readonly showPruned: boolean;
   readonly maxInferences: number;
+  readonly closures: Closures;
 }
 
 /** Reconstruct frames after the answer-producing run has completed. */
@@ -364,6 +384,7 @@ function analyse(input: AnalysisInput): Reduction {
     maxSteps,
     showPruned,
     maxInferences,
+    closures,
   } = input;
   // One channel, bounded, isolated as this call's effect plan allows. The bound
   // is on the channel and NOT on a restoration after it; see `bounded`.
@@ -380,10 +401,6 @@ function analyse(input: AnalysisInput): Reduction {
       bounded(engine, maxInferences, () => collapsePlan(engine, space, query)),
     ),
   );
-  const collapsedCompletions =
-    collapsed !== null && answers.length === 1 && answers[0] instanceof Expression
-      ? [...answers[0].items]
-      : [];
 
   let proofs: Derivation[] = [];
   let includeSuccess = false;
@@ -398,27 +415,35 @@ function analyse(input: AnalysisInput): Reduction {
   }
 
   const pruned: PrunedCalls | null = showPruned ? new Map<string, Atom>() : null;
+  // A lambda a walk ends on stands for the closure its answer holds only when
+  // that answer is the query's one value; see `WalkOptions.only`.
+  const only = (): boolean => uniqueAtoms(answers).length === 1;
+  const along = { pruned, missing, closures, only };
   const paths: PathState[][] = [];
   for (const proof of proofs) {
-    const explained = walk(() =>
-      proofPath(engine, space, proof, maxSteps, pruned, missing),
-    );
+    const explained = walk(() => proofPath(engine, space, proof, maxSteps, along));
     // Null is a proof that carries no step for its own call. The walk below is
     // given that answer instead, because it can say how rather than only that.
     if (explained !== null) paths.push(explained);
   }
 
-  const tracedFailures =
-    showPruned && parallelBranches === null ? failedTraceCalls(traceEvents) : [];
   const represented = new Set(paths.map((path) => atomKey(path.at(-1)?.atom ?? query)));
   for (const answer of uniqueAtoms(answers)) {
-    if (represented.has(atomKey(answer))) continue;
-    paths.push(
-      walk(() => enginePath(engine, space, query, answer, maxSteps, pruned, missing)),
-    );
+    if (represented.has(atomKey(closures.drawn(answer)))) continue;
+    paths.push(walk(() => enginePath(engine, space, query, answer, maxSteps, along)));
   }
 
-  let frames = combinePaths(query, answers, uniquePaths(paths), maxSteps, missing);
+  let frames = combinePaths(query, answers, uniquePaths(paths), maxSteps, missing, closures);
+  // Every atom below is the engine's, drawn once the walks have met every
+  // lambda they are going to.
+  const events = traceEvents.map((event) => drawnEvent(event, closures));
+  const drawnAnswers = answers.map((answer) => closures.drawn(answer));
+  const tracedFailures =
+    showPruned && parallelBranches === null ? failedTraceCalls(events) : [];
+  const collapsedCompletions =
+    collapsed !== null && drawnAnswers.length === 1 && drawnAnswers[0] instanceof Expression
+      ? [...drawnAnswers[0].items]
+      : [];
   const prunedIndices =
     parallelBranches !== null && showPruned
       ? parallelPrunedIndices(engine, space, parallelBranches, maxInferences, isolation, missing)
@@ -427,11 +452,11 @@ function analyse(input: AnalysisInput): Reduction {
   try {
     supplemental =
       parallelBranches === null
-        ? traceFrames(traceEvents, {
+        ? traceFrames(events, {
             includeSuccess,
             includeFailed: showPruned,
           })
-        : parallelTraceFrames(traceEvents, parallelBranches, {
+        : parallelTraceFrames(events, parallelBranches, {
             showPruned,
             prunedIndices,
             collapsedCompletions,
@@ -451,10 +476,10 @@ function analyse(input: AnalysisInput): Reduction {
   }
   frames = includeTraceFrames(frames, supplemental, maxSteps, missing);
   if (collapsed !== null) {
-    if (answers.length !== 1) {
+    if (drawnAnswers.length !== 1) {
       throw new Error("collapse produced more than one collection boundary answer");
     }
-    frames = includeCollapseFrames(frames, answers[0] as Atom, maxSteps, missing);
+    frames = includeCollapseFrames(frames, drawnAnswers[0] as Atom, maxSteps, missing);
   }
   if (showPruned) {
     const tracedKeys = new Set(tracedFailures.map(atomKey));
@@ -535,6 +560,7 @@ export function reductionTrace(
     maxSteps: resolved.maxSteps,
     showPruned: resolved.showPruned,
     maxInferences: resolved.maxInferences,
+    closures: resolved.closures,
   });
   // `&self` rather than the caller's own space name, because it is what the
   // program wrote and what the drawing's own space box is labelled. Naming the
