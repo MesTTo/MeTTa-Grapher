@@ -93,6 +93,7 @@ import {
   type StatusGroup,
   type Step as DerivationStep,
 } from "tsmetta";
+import { readable as lettered } from "tsmetta/derivation";
 import * as analysis from "./analysis.js";
 import { atomKey, canonicalAtom } from "./canonical.js";
 import { Closures, holdsLambda, isLambda, solvesFor, type Learned } from "./closures.js";
@@ -253,45 +254,36 @@ function appendState(states: PathState[], state: PathState): void {
 }
 
 /**
- * Give engine-generated variables stable readable names.
+ * Give engine-generated variables stable readable names, and say which name
+ * each engine variable got.
  *
- * This is a post-order explicit-stack rebuild, because a term is as deep as a
- * program makes it: a peano example builds terms 2,500 levels deep.
+ * The names are TSMeTTa's, `readable`'s `$a`, `$b` and on in appearance order,
+ * and the map is read off its answer position by position, so it holds what
+ * `readable` did rather than a second copy of its rule, and pairs each engine
+ * variable exactly even where the name it got is one the author also wrote.
+ * Both walks are iterative, because a term is as deep as a program makes it: a
+ * peano example builds terms 2,500 levels deep. On a chain 200,000 deep this
+ * takes 78 ms where the grapher's own rebuild took 116, and on 5,000 generated
+ * terms, anonymous and underscored variables among them, the two agree, map
+ * and all [measured 2026-09-27T09:38:03+10:00: ai-tmp/ai-probe-renamers.mjs,
+ * against the rebuild's last build, 95f6354].
+ * Time: O(N), N the term's nodes counted at every place they stand.
  */
 export function machineVariables(atom: Atom): readonly [Atom, ReadonlyMap<string, string>] {
+  const display = lettered(atom);
   const names = new Map<string, string>();
-  const rebuilt = new Map<Atom, Atom>();
-  const stack: [Atom, boolean][] = [[atom, false]];
+  const stack: [Atom, Atom][] = [[atom, display]];
   while (stack.length > 0) {
-    const [current, expanded] = stack.pop() as [Atom, boolean];
-    if (rebuilt.has(current)) continue;
-    if (current instanceof Expression) {
-      if (!expanded) {
-        stack.push([current, true]);
-        for (let index = current.items.length - 1; index >= 0; index -= 1) {
-          stack.push([current.items[index] as Atom, false]);
-        }
-        continue;
+    const [was, now] = stack.pop() as [Atom, Atom];
+    if (was instanceof Expression && now instanceof Expression) {
+      for (let index = 0; index < was.items.length; index += 1) {
+        stack.push([was.items[index] as Atom, now.items[index] as Atom]);
       }
-      rebuilt.set(
-        current,
-        exprOf(current.items.map((child) => rebuilt.get(child) as Atom)),
-      );
-      continue;
+    } else if (was instanceof Var && now instanceof Var && was.name.startsWith("_")) {
+      names.set(was.name, now.name);
     }
-    if (current instanceof Var && current.name.startsWith("_")) {
-      let name = names.get(current.name);
-      if (name === undefined) {
-        const index = names.size;
-        name = index < 26 ? String.fromCharCode(97 + index) : `v${index}`;
-        names.set(current.name, name);
-      }
-      rebuilt.set(current, variable(name));
-      continue;
-    }
-    rebuilt.set(current, current);
   }
-  return [rebuilt.get(atom) as Atom, names];
+  return [display, names];
 }
 
 /**

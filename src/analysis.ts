@@ -7,18 +7,30 @@
  *   arguments unevaluated. The questions themselves are
  *   `analysis.metta` and `analysis.pl`, which `./sources.js` bundles as text;
  *   what is here is the registering of them, one call per candidate, and the
- *   reading of the answers.
+ *   reading of the answers [tested 2026-09-27T09:39:47+10:00:
+ *   test/analysis.test.ts, every rewrite question of which asks the matcher
+ *   registered so].
  * Guarantees: the matching decision is the engine's, not the host's; an
  *   equation whose head the engine declines produces no rewrite; the term and
  *   the equation come back with their structure intact; and the space holding
  *   the program is neither read for the match nor written to, because the
  *   equations are handed in as literals. Registration reads no file, so a
- *   browser registers exactly what Node does.
+ *   browser registers exactly what Node does [tested
+ *   2026-09-27T09:39:47+10:00: test/analysis.test.ts "which equations apply,
+ *   and what they bound", "an equation the engine declines produces no
+ *   rewrite at all" and "a space handle comes back as the one the question
+ *   carried"; source 2026-09-27T09:39:47+10:00: src/sources.ts, which holds
+ *   the questions as text].
  * Fails when: the runtime cannot register the matcher, the reader question or
  *   the step question. The refusal names which, because a silently absent
- *   matcher would answer "nothing reduces" for every program.
+ *   matcher would answer "nothing reduces" for every program [tested
+ *   2026-09-27T09:39:47+10:00: test/analysis.test.ts "the refusal names the
+ *   library rather than answering nothing reduces"].
  * Owns resources: one analysis space per engine, `&pettagrapher-analysis`,
- *   held for that engine's life.
+ *   held for that engine's life [source 2026-09-27T09:39:47+10:00:
+ *   src/analysis.ts `register`, which its `ready` set runs once per engine,
+ *   opens `ANALYSIS_SPACE` to import the matcher and add the questions, and
+ *   releases nothing].
  * Decides: `unify-mod` rather than the host `unify` to say whether a stored
  *   equation applies to a call, with the equation's head as the pattern and the
  *   call as the data. It is not a one-way match. A variable in the call is
@@ -33,7 +45,7 @@
  *   lines 255-259 and `metta_mm_match/2` at lines 268-279].
  */
 
-import { Expression, Grounded, ResourceLimitError, Sym, Var, exprOf, type Atom, type MeTTa } from "tsmetta";
+import { Expression, Grounded, ResourceLimitError, Sym, Var, exprOf, mapTerm, type Atom, type MeTTa } from "tsmetta";
 import { text } from "./engine.js";
 import { ANALYSIS_METTA, ANALYSIS_PL } from "./sources.js";
 
@@ -393,32 +405,15 @@ function homeOf(...atoms: readonly Atom[]): Atom | null {
  * question with no `&self` in it cannot come back with one, because the matcher
  * only ever copies from its inputs.
  *
- * Depth as DATA, because an answer is as deep as the term it is about.
+ * TSMeTTa's `mapTerm` rebuilds the answer leaf by leaf without recursing,
+ * because an answer is as deep as the term it is about; it agrees with the
+ * grapher's own rebuild on 5,000 generated terms holding both handles
+ * [measured 2026-09-27T09:38:03+10:00: ai-tmp/ai-probe-renamers.mjs, against
+ * the rebuild's last build, 95f6354].
  */
 function atHome(atom: Atom, home: Atom | null): Atom {
   if (home === null) return atom;
-  const rebuilt = new Map<Atom, Atom>();
-  const stack: [Atom, boolean][] = [[atom, false]];
-  while (stack.length > 0) {
-    const [current, expanded] = stack.pop() as [Atom, boolean];
-    if (rebuilt.has(current)) continue;
-    if (current instanceof Expression) {
-      if (!expanded) {
-        stack.push([current, true]);
-        for (let at = current.items.length - 1; at >= 0; at -= 1) {
-          stack.push([current.items[at] as Atom, false]);
-        }
-        continue;
-      }
-      rebuilt.set(current, exprOf(current.items.map((item) => rebuilt.get(item) as Atom)));
-      continue;
-    }
-    rebuilt.set(
-      current,
-      current.kind === "space" && text(current) === ANALYSIS_SPACE ? home : current,
-    );
-  }
-  return rebuilt.get(atom) as Atom;
+  return mapTerm(atom, (leaf) => (leaf.kind === "space" && text(leaf) === ANALYSIS_SPACE ? home : leaf));
 }
 
 /** One answer, checked against the candidates that were asked about. */

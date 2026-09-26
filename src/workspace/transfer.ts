@@ -1,13 +1,16 @@
 /**
  * Purpose: move source-backed graphs between execution spaces or into comments.
- * Assumes: TSMeTTa forms retain verbatim source in order, excluding a runnable !.
+ * Assumes: TSMeTTa forms retain verbatim source in order, excluding a runnable !
+ *   [tested 2026-09-27T09:39:47+10:00: test/space-placement.test.ts "reader
+ *   positions ignore quoted forms in comments and preserve inter-form
+ *   source"].
  * Guarantees: edits preserve surrounding source and refuse reader disagreement.
  *   Inactive fragments are comments, so a plain MeTTa runner also skips them.
  *   putGraph returns the inserted slot and structural path for both renderers.
  * [tested: test/space-placement.test.ts inserted identity; commit=0c8215d338fc897fec4857e55c53c5213b3859c4]
  * [source: https://github.com/MesTTo/MeTTa/blob/749f5864a9cd84863fb177e0c1e985b14ab3772e/extensions/python/metta/_source_forms.py]
  */
-import { Expression, Sym, alphaEqual, exprOf, sym, type Atom, type MeTTa } from "tsmetta";
+import { Expression, Sym, alphaEqual, mapTerm, sym, type Atom, type MeTTa } from "tsmetta";
 import { text } from "../engine.js";
 import { cellsOf } from "../regions.js";
 import { parseProgramTops, splitDirectives, type TopForm } from "../serialize.js";
@@ -88,19 +91,15 @@ function head(atom: Atom, name: string, count: number): atom is Expression {
   return atom instanceof Expression && atom.items.length === count && text(atom.items[0]!) === name;
 }
 
-/** Iterative reconstruction also handles terms deeper than the JS call stack. */
+/**
+ * The atom with every symbol or space handle spelled `from` spelled `into`,
+ * rebuilt by TSMeTTa's `mapTerm`, which does not recurse, so a term deeper than
+ * the JS call stack is rebuilt too; it agrees with the grapher's own rebuild on
+ * 5,000 generated terms [measured 2026-09-27T09:38:03+10:00:
+ * ai-tmp/ai-probe-renamers.mjs, against the rebuild's last build, 95f6354].
+ */
 function retarget(atom: Atom, from: string, into: string): Atom {
-  const built = new Map<Atom, Atom>();
-  const pending: [Atom, boolean][] = [[atom, false]];
-  while (pending.length > 0) {
-    const [one, visited] = pending.pop()!;
-    if (built.has(one)) continue;
-    if (one instanceof Expression) {
-      if (!visited) { pending.push([one, true]); for (const child of one.items) pending.push([child, false]); }
-      else built.set(one, exprOf(one.items.map((child) => built.get(child)!)));
-    } else built.set(one, (one instanceof Sym || one.kind === "space") && text(one) === from ? sym(into) : one);
-  }
-  return built.get(atom)!;
+  return mapTerm(atom, (leaf) => ((leaf instanceof Sym || leaf.kind === "space") && text(leaf) === from ? sym(into) : leaf));
 }
 
 /** Keep the evaluation context explicit, including calls with no space argument. */

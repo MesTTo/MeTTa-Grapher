@@ -276,6 +276,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The engine's own variable names are taken off, and a term moved between
+  spaces is respelled, by TSMeTTa's `renameVariables`, `readable` and
+  `mapTerm` in place of the grapher's copies of them. Every drawing is the
+  same as before; renaming a term 200,000 deep takes about half the time.
 - A lambda applied to its arguments binds its parameters inside the call, the
   way `let` binds its pattern, and its body then replaces the call:
   `(apply-it (|-> ($y) (* $y 2)) 5)` passes through `((|-> ($y) (* $y 2)) 5)`,

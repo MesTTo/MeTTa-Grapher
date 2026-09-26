@@ -2,33 +2,21 @@
  * Purpose: take the engine's process-local numbering off a variable it named
  *   itself, while leaving every variable an author wrote alone.
  * Assumes: a variable the engine named spells `$_` followed by digits, and one
- *   an author wrote does not.
- * Guarantees: the same term renders the same way twice, in one process or two.
+ *   an author wrote does not [tested 2026-09-27T09:39:47+10:00:
+ *   test/canonical.test.ts "the same program reads the same whatever the
+ *   engine has counted", where TSMeTTa names a form's `$_` with digits].
+ * Guarantees: the same term renders the same way twice, in one process or two
+ *   [tested 2026-09-27T09:39:47+10:00: test/canonical.test.ts "canonicalAtom
+ *   reads the same whatever numbers the engine gave its variables", 1,000
+ *   generated terms].
  */
 
-import { Expression, Var, exprOf, variable, type Atom } from "tsmetta";
+import { termVars, type Atom } from "tsmetta";
+import { renameVariables } from "tsmetta/matching";
 import { text } from "./engine.js";
 
 const ENGINE_VARIABLE = /^_\d+$/;
 const ENGINE_VARIABLE_TEXT = /\$_\d+/g;
-
-/**
- * Whether this term holds a variable the ENGINE numbered.
- *
- * One pass that allocates nothing, so the common case -- a term with no machine
- * variable in it -- costs a walk rather than a rebuild. Rebuilding regardless
- * would allocate one node per node of every term drawn, and a term is as big as
- * a program makes it: a peano example's terms reach 2,500 deep.
- */
-function engineNamed(atom: Atom): boolean {
-  const stack: Atom[] = [atom];
-  while (stack.length > 0) {
-    const current = stack.pop() as Atom;
-    if (current instanceof Expression) stack.push(...current.items);
-    else if (current instanceof Var && ENGINE_VARIABLE.test(current.name)) return true;
-  }
-  return false;
-}
 
 /**
  * The same term with engine-named variables renumbered by first appearance.
@@ -40,41 +28,29 @@ function engineNamed(atom: Atom): boolean {
  * anything; what means something is which occurrences are the same variable,
  * and that is what first-appearance order keeps.
  *
- * Depth as DATA, because a term is as deep as a program makes it.
+ * TSMeTTa renames and rebuilds: `termVars` says whether the term holds an
+ * engine-named variable at all, so a term with none is its own canonical form
+ * and nothing is rebuilt, and `renameVariables` asks for each name in the order
+ * the variables appear, which is the order they are numbered in. Both walk
+ * without recursing, so a term is as deep as a program makes it; on a chain
+ * 200,000 deep this takes 62 ms where the grapher's own rebuild took 123, and
+ * on 5,000 generated terms, anonymous and underscored variables among them,
+ * the two agree [measured 2026-09-27T09:38:03+10:00:
+ * ai-tmp/ai-probe-renamers.mjs, against the rebuild's last build, 95f6354].
+ * Time: O(N), N the term's nodes counted at every place they stand.
  */
 export function canonicalAtom(atom: Atom): Atom {
-  // Nothing to rename, so the atom IS its own canonical form.
-  if (!engineNamed(atom)) return atom;
+  if (!termVars(atom).some((one) => ENGINE_VARIABLE.test(one.name))) return atom;
   const names = new Map<string, string>();
-  const rebuilt = new Map<Atom, Atom>();
-  const stack: [Atom, boolean][] = [[atom, false]];
-  while (stack.length > 0) {
-    const [current, expanded] = stack.pop() as [Atom, boolean];
-    if (rebuilt.has(current)) continue;
-    if (current instanceof Expression) {
-      if (!expanded) {
-        stack.push([current, true]);
-        for (let at = current.items.length - 1; at >= 0; at -= 1) {
-          stack.push([current.items[at] as Atom, false]);
-        }
-        continue;
-      }
-      rebuilt.set(
-        current,
-        exprOf(current.items.map((child) => rebuilt.get(child) as Atom)),
-      );
-    } else if (current instanceof Var && ENGINE_VARIABLE.test(current.name)) {
-      let name = names.get(current.name);
-      if (name === undefined) {
-        name = `_${names.size}`;
-        names.set(current.name, name);
-      }
-      rebuilt.set(current, variable(name));
-    } else {
-      rebuilt.set(current, current);
+  return renameVariables(atom, (name) => {
+    if (!ENGINE_VARIABLE.test(name)) return name;
+    let renamed = names.get(name);
+    if (renamed === undefined) {
+      renamed = `_${names.size}`;
+      names.set(name, renamed);
     }
-  }
-  return rebuilt.get(atom) as Atom;
+    return renamed;
+  });
 }
 
 /** The same, for a variable the engine named inside diagnostic text. */
