@@ -237,3 +237,11 @@ export const DEFAULT_MAX_EVENTS = 10_000;
  */
 export const DEFAULT_MAX_STEPS = 300;
 export const DEFAULT_MAX_INFERENCES = 2_000_000;
+
+/**
+ * What a reduction carries when the step bound cut it short, naming the bound
+ * as a program sets it, `(setting evaluation max-steps)`.
+ */
+export function stepsCut(maxSteps: number): string {
+  return `steps: the visual reduction was cut at max-steps ${maxSteps}`;
+}

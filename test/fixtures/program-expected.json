@@ -725,7 +725,7 @@
       }
     ],
     "refusals": [
-      "(fact 5): steps: the visual reduction was cut at max_steps=4"
+      "(fact 5): steps: the visual reduction was cut at max-steps 4"
     ]
   },
   "a call that refuses, and the program carries on": {
@@ -5448,7 +5448,7 @@
       }
     ],
     "refusals": [
-      "(fact 2): steps: the visual reduction was cut at max_steps=3"
+      "(fact 2): steps: the visual reduction was cut at max-steps 3"
     ]
   },
   "a program that marks nothing and configures its own bounds": {
@@ -5777,7 +5777,7 @@
       }
     ],
     "refusals": [
-      "(fact 2): steps: the visual reduction was cut at max_steps=3"
+      "(fact 2): steps: the visual reduction was cut at max-steps 3"
     ]
   },
   "a program whose directives sit between its calls": {

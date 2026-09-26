@@ -29,6 +29,7 @@ import {
 import { sites } from "./analysis.js";
 import {
   frame,
+  stepsCut,
   type ReductionFrame,
 } from "./reduce-model.js";
 import { atomKey, sameAtom } from "./reduce-walk.js";
@@ -395,7 +396,7 @@ export function withinBudget(
   missing?: string[],
 ): ReductionFrame[] {
   if (frames.length <= maxSteps + 1) return [...frames];
-  missing?.push(`steps: the visual reduction was cut at max_steps=${maxSteps}`);
+  missing?.push(stepsCut(maxSteps));
   const last = frames.at(-1);
   const answer = last?.kind === "answer" ? last : undefined;
   const kept = frames.slice(0, answer === undefined ? maxSteps + 1 : maxSteps);

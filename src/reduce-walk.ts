@@ -54,6 +54,7 @@ import { heads } from "./model.js";
 import {
   frame,
   pathState,
+  stepsCut,
   type AtomPath,
   type FrameKind,
   type Match,
@@ -1644,7 +1645,7 @@ export function combinePaths(
   }
 
   if (exhausted && missing !== null) {
-    missing.push(`steps: the visual reduction was cut at max_steps=${maxSteps}`);
+    missing.push(stepsCut(maxSteps));
   }
 
   // Preserve answer occurrences rather than the unique call set. Duplicate

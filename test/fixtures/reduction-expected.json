@@ -2316,7 +2316,7 @@
       }
     ],
     "missing": [
-      "steps: the visual reduction was cut at max_steps=3"
+      "steps: the visual reduction was cut at max-steps 3"
     ],
     "query": "(fact 3)"
   },

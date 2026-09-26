@@ -30,7 +30,7 @@ import {
   type ReductionFrameRecord,
   type ReductionRecord,
 } from "../src/reduce-json.js";
-import { frame, type Reduction } from "../src/reduce-model.js";
+import { frame, stepsCut, type Reduction } from "../src/reduce-model.js";
 import { withinBudget } from "../src/reduce-trace.js";
 import {
   aliasedEquation,
@@ -345,7 +345,7 @@ test("a step budget always retains the authoritative final answer", () => {
         assert.ok(bounded.length <= maxSteps + 1);
         assert.deepEqual(
           missing,
-          cut ? [`steps: the visual reduction was cut at max_steps=${maxSteps}`] : [],
+          cut ? [stepsCut(maxSteps)] : [],
         );
         assert.deepEqual(
           bounded.slice(0, -1),

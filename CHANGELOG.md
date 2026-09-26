@@ -29,6 +29,8 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   least 0, opacities and fractions within 0 through 1, starts below 1, each
   minimum within its maximum, a fan-out must open before it closes, and a path
   needs at least two samples.
+- A call cut short by its step bound says so as a program sets the bound,
+  `cut at max-steps 3`, not in the removed Python's `max_steps=3`.
 
 ### Removed
 
