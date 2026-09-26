@@ -37,10 +37,10 @@ export interface TopForm {
  * A program's top-level forms.
  *
  * The engine's reader answers all three things at once: the atom, whether the
- * form is runnable, and its exact source text. The Python this was ported from
- * re-read the source with a hand-written reader to recover the `!` prefixes and
- * the per-form text, and got the same answer; asking the reader that already
- * knows is both shorter and not a second opinion about what MeTTa is.
+ * form is runnable, and its exact source text. Asking the reader that already
+ * knows, rather than re-reading the source with a reader of our own to recover
+ * the `!` prefixes and the per-form text, is both shorter and not a second
+ * opinion about what MeTTa is.
  */
 export function parseProgramTops(engine: MeTTa, source: string): TopForm[] {
   return engine.forms(source).map((form) => ({
@@ -240,9 +240,6 @@ export function parseLeaf(engine: MeTTa, source: string): Atom | null {
  *
  * Post-order over an explicit stack, for the reason every other walk here is: a
  * term is as deep as a program makes it, and `ch12` builds 2,500 nested `S`.
- * The Python this was ported from recursed and raised at about 1,000, which
- * took out writing a deep program back to source and drawing any directive over
- * one [measured 2026-09-05].
  */
 export function composeAtom(
   graph: Graph,

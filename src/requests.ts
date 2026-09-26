@@ -10,9 +10,7 @@
  *   a client's mistake and says which field it is in.
  * Decides: at most 64 mapper functions and 10,000 mapper nodes in one request,
  *   which is what stops a browser asking for a million engine evaluations.
- * [source: pettagrapher/server.py, the Python this was ported from;
- *   commit=9158e4002e1c9ca5c397aa5633d484dafac3fcf6]
- * [tested: build/test/requests.test.js; commit=9158e4002e1c9ca5c397aa5633d484dafac3fcf6]
+ * [tested 2026-09-26T22:50:45+10:00: test/requests.test.ts]
  */
 
 import { Expression, Sym, byCodePoint, type Atom, type MeTTa } from "tsmetta";
@@ -53,10 +51,8 @@ export function strictJson(data: string): unknown {
     throw new SyntaxError(`request body must be valid JSON: ${(error as Error).message}`);
   }
   // Read off the TEXT, because by the time `JSON.parse` has answered the repeat
-  // is gone. Python's `json.loads` takes an `object_pairs_hook` that sees each
-  // key as it is read and can refuse there; `JSON.parse`'s reviver is called
-  // after each object is built, with the duplicate already collapsed, so it
-  // cannot see one. This is the whole of the difference.
+  // is gone: its reviver is called after each object is built, with the
+  // duplicate already collapsed, so it cannot see one.
   duplicateFieldsRefused(data);
   return parsed;
 }

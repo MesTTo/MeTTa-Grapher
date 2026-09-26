@@ -3,7 +3,7 @@
  * Assumes: everything above this reaches the engine's filesystem only through
  *   `install`, and the engine's own tree only through `root`.
  * Guarantees: no other module reads a file, an environment variable or a path,
- *   so the rest of the port is the same code in Node and in a browser.
+ *   so the rest of the package is the same code in Node and in a browser.
  * Fails when: the installed TSMeTTa runtime cannot be located or mounted.
  * Decides: that the seam is a module-level installation rather than an argument
  *   threaded through every call, because every caller wants the same host and
@@ -62,8 +62,7 @@ let current: Host | null = null;
  * Use this host from now on.
  *
  * A browser build can install a host that supplies the bundled analysis text.
- * Nothing else in the port has to
- * know which one it got.
+ * Nothing else in the package has to know which one it got.
  */
 export function useHost(host: Host): void {
   current = host;

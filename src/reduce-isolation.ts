@@ -109,9 +109,9 @@ export function isInfrastructure(name: string): boolean {
  * `!(add-atom &metta (dispatch-policy small NoMatchEnum NoMatchFail))` leaves
  * that row behind. The next channel then refuses with `does not fit its
  * declared kind ... remove the old row first`, and so does the caller's own
- * later run of the same call: 8 corpus programs, and their real runs refused
- * where Python's did not [measured 2026-09-05, ai-tmp/port/runerrs.py].
- * Python does not exclude it either; its rolled-back transaction covers it.
+ * later run of the same call [tested 2026-09-26T22:50:45+10:00:
+ * test/reduction.test.ts "a channel gives back an engine declaration and keeps
+ * a published fact"].
  * This module's own scratch and its analysis space stay out, because it owns
  * them and puts them back itself.
  */
@@ -162,15 +162,16 @@ function snapshot(engine: MeTTa, space: Space): SpaceSnapshot {
  *
  * Any symbol is a legal space name to the engine, because a space operation is
  * built as `Term =.. [Space, Rel|Args]`, and `ch04/04-01/07-add_atom_fun_space`
- * uses that: `(= (space) my_space_name)` and a write through it. The Node wire
- * carries a space as a `p` tag that requires the `&` prefix, so the whole
- * registry then refuses with `the p tag carries an ampersand-prefixed space
- * name, not "my_space_name"` and nothing at all can be listed
- * [measured 2026-09-05, ai-tmp/port/barespace.mjs]. Python's `_photograph`
- * degrades the same way, catching `MettaError` from `space_names` and
- * photographing nothing; here the caller's own spaces are still photographed
- * by name, and the reason reaches the Reduction's `missing` rather than being
- * swallowed.
+ * uses that: `(= (space) my_space_name)` and a write through it. The Node
+ * binding this was written against carried a space as a `p` tag that requires
+ * the `&` prefix, so its whole registry then refused with `the p tag carries an
+ * ampersand-prefixed space name, not "my_space_name"` and nothing at all could
+ * be listed [measured 2026-09-05, ai-tmp/port/barespace.mjs]; TSMeTTa
+ * 0.0.1-alpha.2 lists such a space by its bare name
+ * [measured 2026-09-26T22:45:34+10:00:
+ * ai-tmp/comments-proof/ai-comments-claims.mjs T14]. Where the registry
+ * refuses, the caller's own spaces are still photographed by name, and the
+ * reason reaches the Reduction's `missing` rather than being swallowed.
  */
 function registeredSpaces(engine: MeTTa, notes?: string[]): Space[] | null {
   try {
@@ -215,14 +216,14 @@ function unchanged(engine: MeTTa, space: Space, before: SpaceSnapshot): boolean 
 /**
  * Remove every atom without destroying the space's compiled module.
  *
- * `Space.clear` also removes generated predicates, deferred functions,
- * translation state, and answer tables. Removing atoms individually preserved
- * both engine builtins and Python-backed definitions where clearing `&self`
- * broke them for the rest of the process [measured 2026-09-02,
- * ai-tmp/probe_empty_by_remove.py and ai-tmp/probe_define_survives.py].
- * Removal chooses one unifying occurrence rather than necessarily the object
- * handed to it, but a complete drain does not need to choose which occurrence
- * goes first [measured 2026-09-01].
+ * `Space.clear` also abolishes the space's generated predicates and its answer
+ * tables [source 2026-09-26T22:45:46+10:00: tsmetta@0.0.1-alpha.2
+ * _runtime/engine/spaces/lifecycle.pl:2884-2895]; removing atoms one at a time
+ * leaves the module standing. `Space.delete` removes one unifying occurrence
+ * rather than necessarily the object handed to it
+ * [source 2026-09-26T22:45:46+10:00: tsmetta@0.0.1-alpha.2 dist/space.d.ts
+ * `Space.delete`], but a complete drain does not need to choose which
+ * occurrence goes first.
  *
  * What is drained is what the space OWNS. A write never reaches an ancestor, so
  * a child asked to give up rows it only reads would never finish.
@@ -290,26 +291,27 @@ function multiset(atoms: readonly Atom[]): Map<string, number> {
 /**
  * Put back the engine's own space without emptying it.
  *
- * `&metta` is never drained. Its 380 rows are the catalog, the kinds, the
- * algebras and every declaration the running program has made, and clearing it
- * to re-store it would take the engine's vocabulary out from under itself. The
- * difference is small and, for a DECLARATION, reversible: removing the one
- * `(dispatch-policy small NoMatchEnum NoMatchFail)` row a channel added
+ * `&metta` is never drained. Its rows -- 770 in a fresh engine
+ * [measured 2026-09-26T22:45:34+10:00:
+ * ai-tmp/comments-proof/ai-comments-claims.mjs T15] -- are the catalog, the
+ * kinds, the algebras and every declaration the running program has made, and
+ * clearing it to re-store it would take the engine's vocabulary out from under
+ * itself. The difference is small and, for a DECLARATION, reversible: removing
+ * the one `(dispatch-policy small NoMatchEnum NoMatchFail)` row a channel added
  * restores the digest exactly and lets the same declaration be made again
  * [measured 2026-09-05, ai-tmp/port/declrestore.mjs].
  *
  * Only a declared kind is taken back, and that boundary is the engine's own.
  * A row whose head has a `(kind ...)` is validated, so a second one refuses and
- * a channel that left one behind breaks the caller's own next run: 8 corpus
- * programs whose real runs refused where Python's did not
- * [measured 2026-09-05, ai-tmp/port/runerrs.py]. A row with no kind is a
- * published FACT, and removing one can be irreversible, because the engine
- * remembers having published it: deleting
+ * a channel that left one behind breaks the caller's own next run. A row with
+ * no kind is a published FACT, and removing one can be irreversible, because
+ * the engine remembers having published it: deleting
  * `(translator-rule-refusal strength "...")` and running the same refusing call
  * again leaves it gone for good [measured 2026-09-05,
- * ai-tmp/port/refusalrow3.mjs]. Python needs no such distinction; its
- * rolled-back transaction restores the engine's memory along with the row, and
- * TSMeTTa has no door that rolls back a host callback.
+ * ai-tmp/port/refusalrow3.mjs]. A transaction would restore that memory along
+ * with the row, but TSMeTTa's `Space.transaction` runs a TERM atomically and
+ * takes no host callback [source 2026-09-26T22:45:46+10:00:
+ * tsmetta@0.0.1-alpha.2 dist/space.d.ts `Space.transaction`].
  *
  * `Space.delete` removes ONE unifying occurrence rather than necessarily the
  * atom handed to it, so the result is checked: a space that came back holding
@@ -485,10 +487,10 @@ export function rehome(atom: Atom, base: Space, scratch: Space): Atom {
  *
  * A child overlay was rejected because it cannot remove an inherited atom.
  * Copying the atoms into the execution context preserves additions and
- * removals alike [measured 2026-09-02, ai-tmp/probe_inherits.py]. The scratch
- * is cleared rather than drained because this module owns its entire compiled
- * state; caller spaces always take the atom-wise path above. Analysis is
- * registered before the photograph because a rollback is engine-wide.
+ * removals alike. The scratch is cleared rather than drained because this
+ * module owns its entire compiled state; caller spaces always take the
+ * atom-wise path above. Analysis is registered before the photograph because a
+ * rollback is engine-wide.
  */
 export function isolated<T>(
   engine: MeTTa,
@@ -533,8 +535,8 @@ export function isolated<T>(
  *
  * A transaction cannot accept the host callback used here, and a world only
  * journals reads made through its own async match door. The same isolation is
- * therefore used for every channel; there is no syntax-derived approximation
- * of Python's unavailable `effect_plan` decision.
+ * therefore used for every channel, rather than one chosen from the syntax of
+ * the call.
  */
 export function restored<T>(engine: MeTTa, working: Space, body: () => T): T {
   registerAnalysis(engine);
@@ -642,24 +644,25 @@ export function deriveSync(
 
 // The tracer's own teardown, made tolerant of a wrapper it can no longer take
 // off. `tracer.pl` ends a session by unwrapping every predicate it wrapped and
-// then retracting its state, and `metta_trace_unwrap/1` catches an ERROR but
-// not a failure: `unwrap_predicate/2` fails for a predicate the traced program
+// then retracting its state. Where `metta_trace_unwrap/1` catches an ERROR but
+// not a failure, `unwrap_predicate/2` fails for a predicate the traced program
 // abolished, `maplist/2` stops there, and `retractall(metta_trace_session)`
-// never runs. Every later trace in the process then refuses with
+// never runs [source 2026-09-26T22:45:46+10:00:
+// https://github.com/MesTTo/MeTTa/blob/8f853f992a4c732eca39de34ff0a3dfe161508dd/engine/tracer.pl#L108-L109
+// and #L295-L298]. Every later trace in the process then refuses with
 // `metta_trace_source/3: No permission to trace evaluation 'nested'`, so a
 // program whose second call removed its own equations lost the trace detail of
-// every call after it. Measured on
-// `ch04/04-01/06-spaces_removeallatoms.metta`, where `!(remove-all-atoms
-// &self)` leaves 12 wrappers and the session armed; the same program under
-// pymetta ends with `session=no wrapped=0`
-// [measured 2026-09-05, ai-tmp/port/trace-leak8.mjs and
-// ai-tmp/port/trace_leak_py2.py]. Unwrapping first and then calling the
-// engine's own `metta_trace_end` leaves the state to the engine and only adds
-// the tolerance; it is idempotent and costs one crossing on a clean engine
-// [measured 2026-09-05, ai-tmp/port/disarm.mjs].
-// [source: engine/tracer.pl:108 metta_trace_unwrap/1 and :275
-// metta_trace_end_unlocked/0, in the PeTTa checkout at METTA_PATH;
-// commit=8f853f992a4c732eca39de34ff0a3dfe161508dd of that repository]
+// every call after it: on `ch04/04-01/06-spaces_removeallatoms.metta`,
+// `!(remove-all-atoms &self)` left 12 wrappers and the session armed
+// [measured 2026-09-05, ai-tmp/port/trace-leak8.mjs]. PeTTa v0.8.0 and TSMeTTa
+// 0.0.1-alpha.2 both wrap that unwrap in `ignore/1`
+// [source 2026-09-26T22:45:46+10:00:
+// https://github.com/MesTTo/MeTTa/blob/749f5864a9cd84863fb177e0c1e985b14ab3772e/engine/tracer.pl#L142-L143;
+// tsmetta@0.0.1-alpha.2 _runtime/engine/tracer.pl:242-243], so on those
+// engines the tolerance here repeats what the teardown already does. Unwrapping
+// first and then calling the engine's own `metta_trace_end` leaves the state to
+// the engine and only adds the tolerance; it is idempotent and costs one
+// crossing on a clean engine [measured 2026-09-05, ai-tmp/port/disarm.mjs].
 const TRACER_TEARDOWN =
   "ignore(( forall(catch(tracer:metta_trace_wrapped(T), _, fail), " +
   "ignore(catch(unwrap_predicate(T, metta_tracer), _, true))), " +
@@ -702,10 +705,8 @@ export function traceSync(
  * than 1,000 [measured 2026-09-05, ai-tmp/port/clearcost.mjs]. So the scratch
  * rebuild raised `InferenceLimitError`, `withCleanup` bundled that with
  * whatever the channel had said, and a call that should have lost one
- * channel's detail lost the whole call: 33 of them over the corpus
- * [measured 2026-09-05, ai-tmp/port/cleanup-why2.mjs and
- * ai-tmp/port/fidelity.py]. Each job started inside the scope gets the whole
- * count, which is what the engine's `inferences` scope means.
+ * channel's detail lost the whole call. Each job started inside the scope gets
+ * the whole count, which is what the engine's `inferences` scope means.
  */
 export function bounded<T>(engine: MeTTa, inferences: number, body: () => T): T {
   const scope = engine.limits({ inferences });

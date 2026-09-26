@@ -48,12 +48,14 @@ export async function open(root: string | null = engineRoot()): Promise<MeTTa> {
 /**
  * An atom as MeTTa spells it.
  *
- * The engine reads and answers `True` as a grounded HOST value, and each
- * binding prints its own language: pymetta writes `True`, TSMeTTa writes
- * `true`. MeTTa's own spelling is `True` -- 335 uses against 78 across the
- * example corpus, 38 against 13 in the engine's own library -- so a drawing
- * that reads `true` is showing JavaScript rather than the program
- * [measured 2026-09-05]. Everything drawn goes through here.
+ * The engine reads and answers `True` as a grounded HOST value, which TSMeTTa
+ * prints the way JavaScript does, `true`. MeTTa's own spelling is `True` --
+ * 338 uses against 70 in the PeTTa v0.8.0 examples, 143 against 6 in
+ * TSMeTTa's own library -- so a drawing that reads `true` is showing
+ * JavaScript rather than the program [measured 2026-09-26T22:45:34+10:00:
+ * ai-tmp/comments-proof/ai-comments-claims.mjs T5 and T6, counting whole-word
+ * spellings in the text of every form TSMeTTa reads from those files].
+ * Everything drawn goes through here.
  *
  * Written out structurally rather than by fixing up `String(atom)`, because a
  * boolean is usually INSIDE something: a program's own
@@ -136,7 +138,7 @@ export function numberOf(atom: unknown): number | null {
  * walks the yield protocol rather than the answers, so `[...space.atoms()]`
  * hands back request objects. Its `run`, `runOne`, `forms` and `trace` doors
  * are synchronous, and this pipeline is a batch: it reads a program, traces it,
- * lays it out and draws it, and never streams. So the port asks through the
+ * lays it out and draws it, and never streams. So this module asks through the
  * synchronous doors and stays synchronous, rather than colouring every layer
  * from the drawing down to the palette with `await`.
  */
@@ -150,9 +152,9 @@ export function storedAtoms(engine: MeTTa, space: string): Atom[] {
  *
  * An `empty` row is the engine saying there was NO answer, and it is dropped so
  * that the count here is the count of answers. A `not-reducible` row is kept,
- * because a term that does not reduce IS its own answer and pymetta returns it
- * as one: `nosuchthing` answers `['nosuchthing']` there and
- * `not-reducible:nosuchthing` here.
+ * because a term that does not reduce IS its own answer: `nosuchthing` answers
+ * `not-reducible:nosuchthing` [measured 2026-09-26T22:45:34+10:00:
+ * ai-tmp/comments-proof/ai-comments-claims.mjs T7].
  */
 export function answers(engine: MeTTa, term: Atom, space?: Space): Atom[] {
   const rows = space === undefined ? engine.evalStatus(term) : engine.evalStatus(term, space);
@@ -184,10 +186,7 @@ export interface Trace {
  * What the engine did while running `source`, as text.
  *
  * The event model is the Byrd box: a call opens at a depth and exits at the
- * same one with the answer standing in its place. Both bindings emit exactly
- * this, and on the example corpus 219 of 241 programs trace identically
- * character for character once the boolean spelling above and the engine's own
- * mount point are accounted for [measured 2026-09-05].
+ * same one with the answer standing in its place.
  */
 export function trace(engine: MeTTa, source: string, maxEvents = 10_000): Trace {
   const events = engine.trace(source, { maxEvents });

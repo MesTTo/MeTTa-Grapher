@@ -9,7 +9,7 @@
  * Guarantees: every frame is the WHOLE program; a call that refuses comes off
  *   the line with its reason and the calls after it still run; a call's writes
  *   are on screen in the frame that answers rather than a beat later; and
- *   nothing this module draws is a space this port or the engine owns.
+ *   nothing this module draws is a space this package or the engine owns.
  * Fails when: the source holds no call, or no call in it reduces. Both refuse
  *   rather than answering an empty animation.
  * Owns resources: none. `reductionTrace` borrows and returns the reduction
@@ -18,12 +18,7 @@
  *   inside one synchronous walk, and nothing here awaits.
  * Decides: `FIELD_LIMIT`, `FIELD_SPACES` and `LIBRARY_SPACE` are the drawing's
  *   own bounds on how much of an atomspace reaches a finite canvas.
- * [source: pettagrapher/anim.py `program_reduction`, `_field`, `_spaces`,
- *   `_collected_label`, `_held`, `_shown_spaces`, `_call_space`,
- *   `_defined_heads`, `_defines`, `_engine_written`, and
- *   pettagrapher/serialize.py `store_forms`, the Python this was ported from;
- *   commit=b3a16c331043c09c2d490155a1191abe49699ae5]
- * [tested: build/test/program.test.js; commit=b3a16c331043c09c2d490155a1191abe49699ae5]
+ * [tested 2026-09-26T22:50:45+10:00: test/program.test.ts]
  */
 
 import { Expression, MettaError, byCodePoint, type Atom, type MeTTa, type Space } from "tsmetta";
@@ -150,17 +145,15 @@ function engineWritten(atom: Atom, made: ReadonlySet<string>): boolean {
  * The last read of each space, by engine and name, with the content hash it was
  * read at.
  *
- * A space is read once per head to draw it, and the same head reads it twice;
- * on `ch12/04-peanofast.metta` those reads were 45.7 of the drawing's 115
- * seconds under the Python, decoding 7,500 atoms each time to show the 32 that
- * fit. The engine's own content hash is one crossing and settles whether the
- * last read still stands.
+ * A space is read once per head to draw it, and the same head reads it twice,
+ * while a space can hold far more atoms than the `FIELD_LIMIT` it shows. The
+ * engine's own content hash is one crossing and settles whether the last read
+ * still stands.
  *
- * Keyed by ENGINE as well as by name, where the Python keys by name alone. Two
- * engines in one process hold their own `&self`, and a digest is over content,
- * so a name-only cache would answer the second engine with the first engine's
- * atoms as soon as the two agreed on content -- which is what a probe running
- * every case in one process does.
+ * Keyed by ENGINE as well as by name. Two engines in one process hold their own
+ * `&self`, and a digest is over content, so a name-only cache would answer the
+ * second engine with the first engine's atoms as soon as the two agreed on
+ * content.
  */
 const readings = new WeakMap<MeTTa, Map<string, readonly [string, readonly Atom[]]>>();
 
@@ -201,10 +194,9 @@ function shownSpaces(engine: MeTTa, names: readonly string[]): string[] {
       return [0, name];
     }
   });
-  // The fullest spaces, then back into the engine's own sorted order so the
-  // boxes are laid out the same way whichever ones were chosen. Python sorts
-  // the whole `(count, name)` pair in reverse, so a tie on the count falls back
-  // to the name DESCENDING.
+  // The fullest spaces, a tie on the count going to the name that sorts later
+  // by code point, then back into the engine's own sorted order so the boxes
+  // are laid out the same way whichever ones were chosen.
   const ranked = [...populated].sort(
     (left, right) => right[0] - left[0] || byCodePoint(right[1], left[1]),
   );
@@ -354,9 +346,8 @@ function spacesOf(
 /** What the status line says once a call has come off the line. */
 function collectedLabel(collected: readonly Collected[]): string {
   const count = collected.length;
-  // Sliced by CODE POINT, because the Python counts and cuts the same way and
-  // an astral answer measured in UTF-16 units would be elided at a different
-  // place -- and could be cut through a surrogate pair.
+  // Counted and cut by CODE POINT, so an astral answer is never cut through
+  // its surrogate pair.
   const spelled = [...collected.map((item) => atomKey(item.atom)).join(", ")];
   const joined =
     spelled.length > 60
@@ -431,20 +422,18 @@ export interface ProgramRun {
    *
    * False when any call's reduction came back as its BOUNDARY alone -- the
    * query frame and the answer frame, with nothing between them -- which is
-   * what a resource bound stopping the semantic walk leaves. It is the negation
-   * of the Python's fourth return value, and `framesPayload`'s
-   * `syntheticBoundary` is what reads it.
+   * what a resource bound stopping the semantic walk leaves. `playerPayload`'s
+   * `syntheticBoundary` option carries the same fact negated.
    */
   readonly complete: boolean;
 }
 
-/** Whether one thrown value is a call refusing rather than this port failing. */
+/** Whether a thrown value is a call refusing, not this package failing. */
 function refused(error: unknown): boolean {
-  // Python catches `(MettaError, ValueError)`; `RangeError` is this port's
-  // spelling of the second. A channel that refuses AND leaves a space
-  // unrestored arrives as one AggregateError from the isolation's cleanup, and
-  // both halves are still refusals; Python's restoration runs in a `finally`
-  // and raises one exception, so it never meets the pair.
+  // A refusal is a `MettaError` from the engine or a `RangeError` from this
+  // package's own checks. A channel that refuses AND leaves a space unrestored
+  // arrives as one AggregateError from the isolation's cleanup, and both halves
+  // are still refusals.
   if (error instanceof MettaError || error instanceof RangeError) return true;
   return (
     error instanceof AggregateError &&
@@ -453,7 +442,7 @@ function refused(error: unknown): boolean {
   );
 }
 
-/** One refusal as the Python spells it: the subject, the class, the reason. */
+/** One refusal as a run records it: the subject, the class, the reason. */
 function refusal(subject: Atom, error: unknown): string {
   const named = error instanceof Error ? error : new Error(String(error));
   return `${text(subject)}: ${named.name}: ${named.message}`;

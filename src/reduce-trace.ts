@@ -285,10 +285,8 @@ export function traceFrames(
     }
     const current = stack.at(-1) as StackEntry;
 
-    // Avoid both term walks for the common ground-call case. On
-    // `ch12/04-peanofast.metta` the Python walks ran for all 2,501 exits and
-    // cost 27.6 of the drawing's 150 seconds [measured 2026-09-03,
-    // ai-tmp/profile_drawing.py].
+    // A ground call has nothing to bind, so `callBoundValue` answers false
+    // before walking either term and `sameAtom` is never asked.
     if (
       callBoundValue(event.call.term, event.term) &&
       !sameAtom(event.call.term, event.term)

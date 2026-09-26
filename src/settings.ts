@@ -12,9 +12,7 @@
  *   family or key nothing reads, or evaluates to the wrong kind of value.
  * Decides: the bounds a resolved setting must fall inside, which are what stops
  *   a program asking for an image nobody can look at.
- * [source: pettagrapher/settings.py, the Python this was ported from;
- *   commit=228de8d576428e0ced7e0086d4a2b7e8ca69c522]
- * [tested: build/test/settings.test.js; commit=228de8d576428e0ced7e0086d4a2b7e8ca69c522]
+ * [tested 2026-09-26T22:50:45+10:00: test/settings.test.ts]
  */
 
 import { Expression, Grounded, Sym, byCodePoint, type Atom, type MeTTa, type Space } from "tsmetta";
@@ -290,9 +288,10 @@ function readNumber(atom: Atom, path: string): number {
 /**
  * A whole number.
  *
- * Narrower than the Python this came from in one direction and wider in another:
- * JavaScript has one number type, so `720.0` is `720` here and passes where
- * Python refuses it for being a float, and `720.5` is refused by both.
+ * Judged by its value, because JavaScript has one number type: a setting
+ * written `720.0` is the number 720 and passes, and `720.5` is refused
+ * [measured 2026-09-26T22:45:34+10:00:
+ * ai-tmp/comments-proof/ai-comments-claims.mjs T16].
  */
 function readWholeNumber(atom: Atom, path: string): number {
   const value = groundedValue(atom, path);

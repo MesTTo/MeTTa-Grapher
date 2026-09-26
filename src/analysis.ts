@@ -144,8 +144,8 @@ export function carriedOf(rewrite: Rewrite): Site[] {
  *
  * The status is the engine SAYING what happened. `value` is an answer, `empty`
  * is a candidate the matcher declined, and `not-reducible` is the term handed
- * back unreduced. The Python has to tell the last two apart by inspecting the
- * shape of what came back; here the engine says which it is.
+ * back unreduced, so the last two are told apart by the engine rather than by
+ * the shape of what came back.
  */
 function statuses(engine: MeTTa, term: Atom, space: string) {
   return engine.evalStatus(term, engine.space(space));
@@ -170,9 +170,9 @@ const ready = new WeakSet<MeTTa>();
  * and reports nothing [2026-09-05]. Then `unify-mod` is registered from PeTTa's
  * own library. Then the question itself is added.
  *
- * `import_prolog_functions_from_file` rather than a host-side registration
- * call, because TSMeTTa has no `registerProlog`; the MeTTa-level operation
- * is the door both bindings share.
+ * The Prolog goes in through the MeTTa-level
+ * `import_prolog_functions_from_file`, which reads it from a FILE, so a
+ * platform that cannot hand the engine a file goes without it.
  */
 export function register(engine: MeTTa): void {
   if (ready.has(engine)) return;
@@ -256,11 +256,10 @@ export function engineHeads(engine: MeTTa): Map<string, string> {
  *
  * A token class is a full-token regular expression, and the shipped number and
  * string rows are declared in the same registry a program writes to with
- * `register-token!`, so asking answers for both. Keeping a copy of the number
- * pattern instead disagreed with the engine on 13 of the corpus's 8,624
- * distinct tokens, in both directions: `1.0e-9` is a number the engine reads
- * and pettagrapher drew as a symbol, `42.` a symbol the engine reads and
- * pettagrapher drew as a number [measured 2026-09-03].
+ * `register-token!`, so asking answers for both, and a literal is drawn as the
+ * reader reads it: `1.0e-9` is a number and `42.` a symbol
+ * [tested 2026-09-26T22:50:45+10:00: test/analysis.test.ts "every class the
+ *   engine gives is one this host can match with"].
  */
 export function readerTokens(engine: MeTTa): [string, string][] {
   register(engine);
@@ -299,10 +298,7 @@ export function readerTokens(engine: MeTTa): [string, string][] {
  *
  * Evaluating a higher-order call makes the specializer compile a dedicated
  * equation for it and store it under a generated name. It is real content -- it
- * saves and it digests -- and it is not something the program says: on
- * `15-roman.metta` those equations are 40 of the 85 atoms, and on
- * `04-specialize.metta` 17 of 36 [measured 2026-09-03, over 19 of the corpus's
- * 238 programs].
+ * saves and it digests -- and it is not something the program says.
  *
  * `lib_reflect` answers it: `(origin-of <name>)` is `(specialization
  * <function>)` for one the engine wrote and `(equation <module>)` for one the
@@ -338,12 +334,19 @@ export function generated(engine: MeTTa, names: Iterable<string>): Set<string> {
  * directory.
  *
  * A program reaches pettagrapher as source text, and text has no directory, so
- * `!(import! &self 03-fibsmart)` resolved against wherever the renderer was
- * started and refused. Four of PeTTa's 238 example programs refuse for that
- * reason alone and all four run with the base set.
+ * `!(import! &self 03-fibsmart)` resolves against wherever the renderer was
+ * started rather than beside the program that wrote it.
  *
  * `null` is a program with no file behind it, which is what the editor holds,
  * and the engine's own default is then the right answer and is left alone.
+ *
+ * Known issue: on TSMeTTa 0.0.1-alpha.2 the base is never set. The engine
+ * compiles `working_dir/1` as a static context reader
+ * [source 2026-09-26T22:45:46+10:00: tsmetta@0.0.1-alpha.2
+ * _runtime/engine/filereader.pl:521], so the push `analysis.pl` defines raises
+ * a permission error, the catch below falls back, and a relative import
+ * refuses exactly as it does without this [tested 2026-09-26T22:45:45+10:00:
+ * ai-tmp/comments-proof/ai-comments-relative.mjs].
  */
 export function relativeTo<T>(engine: MeTTa, directory: string | null, body: () => T): T {
   if (directory === null) return body();
@@ -396,11 +399,13 @@ function homeOf(...atoms: readonly Atom[]): Atom | null {
  *
  * `&self` is a SPACE HANDLE whose name is the space it is rendered in, not a
  * symbol, so an answer built in the analysis space carries
- * `&pettagrapher-analysis` where the equation carries `&self`.
- * `(= (children-of $p) (match &self (parent $p $c) $c))` then came back
- * addressing pettagrapher's own space: the picture said so, and the walk went
- * on to ask that space a question only the program's space can answer
- * [measured 2026-09-03].
+ * `&pettagrapher-analysis` where the equation carries `&self`, and
+ * `(= (children-of $p) (match &self (parent $p $c) $c))` would come back
+ * addressing pettagrapher's own space: the picture would say so, and the walk
+ * would go on to ask that space a question only the program's space can
+ * answer. Put back, the handle is `&self` again
+ * [tested 2026-09-26T22:50:45+10:00: test/analysis.test.ts "a space handle
+ *   comes back as the one the question carried"].
  *
  * The handle put back is the one the question CARRIED rather than one
  * constructed here, so what the answer says is what the program wrote. A

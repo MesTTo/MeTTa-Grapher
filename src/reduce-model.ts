@@ -4,12 +4,12 @@
  * Assumes: atoms and bindings are immutable values, and `Match.call` indexes
  *   only the call heads which precede equation instances in a frontier.
  * Guarantees: answers remain authoritative; equation matches keep stable path
- *   identities and their own bindings; every optional Python dataclass field
- *   has one concrete TypeScript default through `frame` and `pathState`.
+ *   identities and their own bindings; every optional field has one concrete
+ *   default, which `frame` and `pathState` fill in.
  * Fails when: a caller constructs a record directly and violates the frontier,
  *   match-index, or path-position relationships documented below.
  * Decides: records are readonly interfaces built as object literals. A missing
- *   Python value is `null`; an empty collection is an empty readonly array.
+ *   value is `null`; an empty collection is an empty readonly array.
  */
 
 import type { Atom } from "tsmetta";
@@ -60,11 +60,10 @@ export interface Collected {
  * the variable sits in the equation. Drawing the equation in the call's own
  * place left the call off screen for exactly the frames whose whole subject
  * is where its values went, so every arrow then started at a coordinate
- * holding nothing: 582 of the corpus's 720 arrows, present in neither the
- * frame that drew them nor the frame before
- * [measured 2026-09-02, ai-tmp/sweep_gone.py]. A goal and the clause heads it
- * calls are aligned the same way in Logichart's Prolog diagrams, for the same
- * reason [source: https://arxiv.org/abs/0903.2207 section 2].
+ * holding nothing, present in neither the frame that drew it nor the frame
+ * before. A goal and the clause heads it calls are aligned the same way in
+ * Logichart's Prolog diagrams, for the same reason
+ * [source: https://arxiv.org/abs/0903.2207 section 2].
  */
 export interface Match {
   /** Stable identity of the reduction path using this equation instance. */
@@ -134,7 +133,7 @@ export interface ReductionFrame {
   readonly redexes: readonly (readonly [number, AtomPath, AtomPath | null])[];
 }
 
-/** Build a frame with the same defaults as Python's frozen dataclass. */
+/** Build a frame, with every field it is not given at its default. */
 export function frame(
   frontier: readonly Atom[],
   kind: FrameKind,
@@ -194,7 +193,7 @@ export interface PathState {
   readonly redex: AtomPath | null;
 }
 
-/** Build a path state with the same defaults as Python's frozen dataclass. */
+/** Build a path state, with every field it is not given at its default. */
 export function pathState(
   atom: Atom,
   kind: FrameKind,
@@ -219,13 +218,12 @@ export function pathState(
 /**
  * The engine's measured public-trace detail bound.
  *
- * Here rather than in `reduction.ts`, which is where it was and where the
- * Python keeps it, because `settings.ts` reads it for the default of its
- * `maxEvents` field and that one import was the whole of what put the reducer
- * -- and with it TSMeTTa's engine, `acorn` and five Node builtins -- inside
- * the import graph of the drawing. Moving it moved `settings`, `stage`,
- * `payload`, `animation` and `graph-frames` from unreachable to reachable in a
- * browser bundle, measured at 26 modules against 31
- * [measured 2026-09-05, tools/bundle-browser.mjs].
+ * Here rather than in `reduction.ts`, which is where it was, because
+ * `settings.ts` reads it for the default of its `maxEvents` field and that one
+ * import was the whole of what put the reducer -- and with it TSMeTTa's
+ * engine, `acorn` and five Node builtins -- inside the import graph of the
+ * drawing. Moving it moved `settings`, `stage`, `payload`, `animation` and
+ * `graph-frames` from unreachable to reachable in a browser bundle, measured at
+ * 26 modules against 31 [measured 2026-09-05, tools/bundle-browser.mjs].
  */
 export const DEFAULT_MAX_EVENTS = 10_000;
