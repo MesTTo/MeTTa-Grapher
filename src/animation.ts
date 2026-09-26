@@ -18,6 +18,12 @@
  *   the frame `blockAnimation` puts at `n`. The render callbacks expose the
  *   final visible primitives used to attach root controls to their glyphs.
  *   [tested: test/animation.test.ts, tools/workspace-transitions.mjs; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
+ *   Between two turns every box is fitted to the blocks drawn in it, as the
+ *   graph lane's are, so a block drawn whole is inside its box and every box
+ *   holding that one at every drawing, and a settled drawing's boxes are the
+ *   staged ones [tested 2026-09-27T07:09:33+10:00: test/space-boxes.test.ts
+ *   "in the block lane", every drawing of the 8 catalog examples, the 16
+ *   recorded programs and a compound value bound twice].
  * Fails when: a frame names a different number of heads from the terms it holds,
  *   or a match names a head the frame does not have. Both mean the frames and
  *   what they mean have come apart, and drawing them anyway puts a form in
@@ -36,11 +42,14 @@
  *   drawing of every program the record draws, and "a drawing is the same
  *   asked for out of order, and asked for twice", which draws `!(fact 3)`
  *   backwards, twice over, and in 200 orders `fast-check` picks]
- * [measured 2026-09-27T05:31:37+10:00: the record draws 1,960 drawings of twelve
- *   programs; `blockPlan` takes 42.8 ms and one `blockDrawing` 0.61 ms for
+ * [measured 2026-09-27T07:04:38+10:00: the record draws 1,960 drawings of twelve
+ *   programs; `blockPlan` takes 40.1 ms and one `blockDrawing` 0.63 ms for
  *   `!(fact 3)`, which is 32 turns drawn as 360 drawings of 661x419, where the
- *   whole animation takes 294 ms, each the fastest of five rounds' medians at a
- *   load average between 17.6 and 18.3; the plan retains 2.4 MB where the
+ *   whole animation takes 283 ms, each the fastest of five rounds' medians at a
+ *   load average between 13.3 and 14, against 38.9, 0.56 and 266 ms with every
+ *   box blended rather than fitted, on b1093c1 just before; the plan retains
+ *   1.1 to 1.3 MB over three runs (2.4 MB on b1093c1, a drop not yet
+ *   explained) where the
  *   animation retains 14 MB, and the plan grows by 47.7 characters of JSON per
  *   drawing where a drawing is 20,133 characters of SVG; 1,224 of the 1,960
  *   drawings are framed differently at a camera release of 1.5 than at the
@@ -64,6 +73,7 @@ import {
   boxesToPrimitives,
   interpolate as interpolateBlocks,
   frameSvg as blockFrameSvg,
+  pathBounds,
   stageProgram,
   structuralPath,
   union,
@@ -81,17 +91,22 @@ import { lerpColor } from "./color.js";
 import {
   CAMERA_RELEASE,
   MAX_ZOOM,
+  REGION_LABEL,
+  REGION_PAD,
   STAGE_WIDTH,
   released,
+  type Bounds,
   type RegionBox,
 } from "./field.js";
 import { roundHalfEven } from "./rounding.js";
 import { transitionSamples, type Pace, type TransitionSample } from "./gif.js";
 import {
+  fitRegions,
   interpolateRegions,
   interpolateTray,
   regionsSvg,
   traySvg,
+  type BoxPadding,
   type Camera,
   type Region,
 } from "./frames.js";
@@ -164,6 +179,10 @@ export interface BlockStaging {
   readonly records: readonly BlockRecord[];
   /** The one view that frames every turn at once, which `Camera` "run" draws through. */
   readonly whole: BlockView;
+  /** Which box each turn's cells are drawn in. */
+  readonly places: readonly ReadonlyMap<string, string>[];
+  /** The box holding each box. */
+  readonly parents: Readonly<Record<string, string>>;
 }
 
 /** How a run's blocks are laid out. */
@@ -192,6 +211,10 @@ export function blockStage(
   options: BlockStageOptions = {},
 ): BlockStaging {
   const { regions: tree, places, cells: named } = programRegions(frames);
+  const parents: Record<string, string> = {};
+  for (const root of tree) {
+    for (const region of root.walk()) for (const child of region.children) parents[child.key] = region.key;
+  }
   const turns: Turn[] = frames.map((frame, index) => {
     const cells = named[index] as readonly string[];
     if (cells.length !== frame.frontier.length) {
@@ -316,7 +339,7 @@ export function blockStage(
       contained,
     };
   });
-  return { staged, records, whole };
+  return { staged, records, whole, places, parents };
 }
 
 /** The fields a pacing may be given; the rest take the shipped policy. */
@@ -557,6 +580,15 @@ export interface BlockPlan {
   readonly views: readonly ViewBox[];
   /** The room every turn asks for at once, which `Camera` "run" frames every drawing with. */
   readonly whole: ViewBox;
+  /** Which box each turn's cells are drawn in, as the turn is laid out. */
+  readonly places: readonly ReadonlyMap<string, string>[];
+  /** The box holding each box. */
+  readonly parents: Readonly<Record<string, string>>;
+  /**
+   * How far each turn's staged box stands from what it holds on each side:
+   * left, top, right and bottom.
+   */
+  readonly margins: readonly ReadonlyMap<string, Bounds>[];
   /**
    * The values travelling on each turn. A value is drawn twice: once on the
    * turn it is READ, where the block it leaves brightens, and once on the turn
@@ -591,7 +623,7 @@ export function blockPlan(
   // form's room over the whole run, so a form nothing touched neither moves nor
   // is redrawn, and it says which box each form is in so the two lanes cannot
   // draw the same space or the same hyperpose differently.
-  const { staged, records, whole } = blockStage(semanticFrames, {
+  const { staged, records, whole, places, parents } = blockStage(semanticFrames, {
     minScale: paced.minScale,
     maxGrowth: paced.maxGrowth,
     cameraRelease: paced.cameraRelease,
@@ -630,7 +662,38 @@ export function blockPlan(
   // The same count the graph lane says, so a reader switching lanes is told the
   // same fact: which firing of the equation this box is.
   const laid = records.map((record, index) => (reserved.has(index) ? records[index + 1] ?? record : record));
+  const owners = places.map((place, index) => (reserved.has(index) ? places[index + 1] ?? place : place));
   const regions = laid.map((record) => record.regions.map((one) => ({ ...one })));
+  // How far each staged box stands from what it holds on each side: half a pad
+  // round a block and a whole one round a box inside, scaled onto the stage,
+  // with the label above [source: src/field.ts `hugged` pads what a box holds
+  // by REGION_PAD and REGION_LABEL, and `box` insets the result by half a pad],
+  // less wherever the box's room clipped it and give or take the staging's
+  // rounding. Measured rather than assumed, so a box fitted between two turns
+  // with these margins is the staged box at either end: a fixed half pad
+  // widened two-spaces' &store by 3.01 px where its room had clipped it and
+  // redrew 31 of a-recursive-call's 32 settled drawings by 0.002 px.
+  const margins = regions.map((turn, index) => {
+    const held = new Map<string, Bounds>();
+    const grow = (key: string | undefined, edges: Bounds): void => {
+      if (key === undefined) return;
+      const was = held.get(key);
+      held.set(key, was === undefined ? [...edges] :
+        [Math.min(was[0], edges[0]), Math.min(was[1], edges[1]), Math.max(was[2], edges[2]), Math.max(was[3], edges[3])]);
+    };
+    for (const primitive of primitives[index]!) {
+      if (primitive.kind === "path" && primitive.dataPath !== null) grow(owners[index]!.get(structuralPath(primitive.key)?.[0] ?? ""), pathBounds(primitive));
+    }
+    for (const region of turn) grow(parents[region.key], [region.x, region.y, region.x + region.width, region.y + region.height]);
+    const side = (REGION_PAD / 2) * staged.scale;
+    return new Map(turn.map((region): [string, Bounds] => {
+      const inner = held.get(region.key);
+      return [region.key, inner === undefined ? [side, side + REGION_LABEL * staged.scale, side, side] : [
+        Math.max(0, inner[0] - region.x), Math.max(0, inner[1] - region.y),
+        Math.max(0, region.x + region.width - inner[2]), Math.max(0, region.y + region.height - inner[3]),
+      ]];
+    }));
+  });
   firings(regions).forEach((turn, index) => {
     for (const region of regions[index] ?? []) {
       const at = turn.get(region.key);
@@ -840,6 +903,9 @@ export function blockPlan(
     belts,
     views,
     whole: [whole.x, whole.y, whole.width, whole.height],
+    places: owners,
+    parents,
+    margins,
     routed,
   };
 }
@@ -1066,8 +1132,8 @@ export function blockDrawingAt(
   onPrimitives?: (primitives: readonly Primitive[]) => void,
   camera: Camera = "turn",
 ): string {
-  const scene = blockSceneAt(plan, sample, camera);
   if (sample === null) {
+    const scene = sceneOf(plan, null, camera, null);
     const opening = plan.routed[0] as readonly RouteRecord[];
     const belt = plan.belts[0] ?? null;
     return renderFrame(
@@ -1087,6 +1153,7 @@ export function blockDrawingAt(
   const before = plan.routed[turn - 1] as readonly RouteRecord[];
   const after = plan.routed[turn] as readonly RouteRecord[];
   const interpolated = primitivesAt(plan, sample);
+  const scene = sceneOf(plan, sample, camera, interpolated);
   const placements = alignMaterializing(
     plan.motion,
     interpolated,
@@ -1148,6 +1215,16 @@ export function blockSceneAt(
   sample: TransitionSample | null,
   camera: Camera = "turn",
 ): { regions: Region[]; camera: readonly [number, number, number]; view: ViewBox } {
+  return sceneOf(plan, sample, camera, sample === null ? null : primitivesAt(plan, sample));
+}
+
+/** The scene at a sample, its boxes fitted to the blocks `drawn` there, or the settled ones for none. */
+function sceneOf(
+  plan: BlockPlan,
+  sample: TransitionSample | null,
+  camera: Camera,
+  drawn: readonly Primitive[] | null,
+): { regions: Region[]; camera: readonly [number, number, number]; view: ViewBox } {
   const turn = sample?.index ?? 0;
   const before = Math.max(0, turn - 1);
   const progress = sample == null ? 1 : plan.progressCurve.at(sample.amount);
@@ -1155,8 +1232,53 @@ export function blockSceneAt(
   const was = plan.views[before]!;
   const now = plan.views[turn]!;
   const view = camera === "run" ? plan.whole : was.map((value, i) => value + (now[i]! - value) * travel) as unknown as ViewBox;
-  return { regions: interpolateRegions(plan.regions[before], plan.regions[turn], progress, travel),
+  const blended = interpolateRegions(plan.regions[before], plan.regions[turn], progress, travel);
+  // A settled drawing is the staged one.
+  const settled = sample === null || sample.amount === 1;
+  return { regions: drawn === null || settled ? blended : fittedRegions(plan, turn, progress, blended, drawn),
     camera: cameraFor(plan.stageWidth, view), view };
+}
+
+/**
+ * A step's boxes fitted to the blocks drawn part way through it, as the graph
+ * lane fits its own (`fitRegions`): each box grows from the one
+ * `interpolateRegions` blended toward every block it holds, by the block's
+ * opacity times how far it overhangs, so a block drawn whole is inside its box
+ * and every box holding that one, and a box moves only as its blocks do. A box
+ * blended alone moved on the settle curve while its blocks moved on the
+ * progress curve, and a block drawn whole left it mid-step in 22 of the 24
+ * runs, runtime's h4 by 535.7 px as its space shrank ahead of it [measured
+ * 2026-09-27T06:47:17+10:00: ai-tmp/ai-probe-block-containment.mjs and
+ * ai-probe-block-escape.mjs on b1093c1]. A block changing boxes pulls on the
+ * boxes holding both, as a node does in the graph lane. What a box holds is
+ * padded by the box's own staged margins, blended between the two turns as the
+ * blocks are, so the fitted box meets the staged one at either end.
+ * Time: O(P + R), P primitives drawn, R boxes.
+ */
+function fittedRegions(plan: BlockPlan, turn: number, progress: number, blended: readonly Region[], drawn: readonly Primitive[]): Region[] {
+  const was = plan.places[turn - 1]!, now = plan.places[turn]!;
+  const holding = (key: string | undefined): string[] => {
+    const chain: string[] = [];
+    for (let at = key; at !== undefined && !chain.includes(at); at = plan.parents[at]) chain.push(at);
+    return chain;
+  };
+  const owner = (cell: string | undefined): string | undefined => {
+    if (cell === undefined) return undefined;
+    const from = was.get(cell), to = now.get(cell);
+    if (from === undefined || to === undefined || from === to) return to ?? from;
+    const before = new Set(holding(from));
+    return holding(to).find((box) => before.has(box));
+  };
+  const contents = drawn
+    .filter((primitive) => primitive.kind === "path" && primitive.dataPath !== null)
+    .map((primitive) => [owner(structuralPath(primitive.key)?.[0]), pathBounds(primitive), primitive.opacity] as const);
+  const from = plan.margins[turn - 1]!, to = plan.margins[turn]!;
+  const pad: BoxPadding = (holder, edges) => {
+    const a = from.get(holder) ?? to.get(holder)!, b = to.get(holder) ?? a;
+    const margin = a.map((value, side) => value + (b[side]! - value) * progress);
+    return [edges[0] - margin[0]!, edges[1] - margin[1]!, edges[2] + margin[2]!, edges[3] + margin[3]!];
+  };
+  return fitRegions(blended, plan.parents, contents, false, pad);
 }
 
 /**

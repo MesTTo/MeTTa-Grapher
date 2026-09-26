@@ -27,6 +27,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- In the block view a box holds what it draws at every moment of a step, as
+  in the graph view: a block moving or resizing no longer runs out of its
+  space's box part way through, as the runtime example's call did by several
+  hundred pixels while its space shrank ahead of it. A box drawn at rest is
+  the same as before.
 - A glyph in the block view no longer flies on its own to wherever a glyph
   spelled like it arrives. The view paired glyphs by spelling where nothing
   else paired them, which flew a call's `if`, `0` and `f4` into the equations

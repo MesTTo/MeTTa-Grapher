@@ -2072,6 +2072,22 @@ function numbersIn(path: string): string[] {
 }
 
 /**
+ * The box a drawn backing lies within, its control points included, which for
+ * a block is its rectangle. Assumes the absolute `M`, `L` and `C` commands
+ * `roundedRectPath` and `roundedBackingPath` write, whose numbers pair into
+ * points.
+ */
+export function pathBounds(primitive: Primitive): Bounds {
+  const numbers = numbersIn(primitive.path).map(Number);
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+  for (let at = 0; at + 1 < numbers.length; at += 2) {
+    left = Math.min(left, numbers[at]!); right = Math.max(right, numbers[at]!);
+    top = Math.min(top, numbers[at + 1]!); bottom = Math.max(bottom, numbers[at + 1]!);
+  }
+  return [left + primitive.tx, top + primitive.ty, right + primitive.tx, bottom + primitive.ty];
+}
+
+/**
  * Blend two paths that share their command structure.
  *
  * Number by number, in written order, which is what makes this work at all: two

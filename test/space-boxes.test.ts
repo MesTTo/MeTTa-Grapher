@@ -1,12 +1,13 @@
 /**
- * Purpose: hold the graph lane's boxes to what they hold, and a run drawn
- *   through its own camera still. A box is drawn round its own forms and the
+ * Purpose: hold both lanes' boxes to what they hold, and a run drawn through
+ *   its own camera still. A box is drawn round its own forms and the
  *   boxes inside it, each weighted by how much of it is drawn, as a continuous
  *   function of those weights that does not depend on their order; a settled
  *   box is exactly that padded extent; a step that leaves everything a box
  *   holds where it was leaves the box where it was at every drawing; and the
  *   run's camera frames every drawing of both lanes with one view that shows
- *   every settled frame whole.
+ *   every settled frame whole. In the block lane a block drawn whole is inside
+ *   its box at every drawing and a settled drawing's boxes are the staged ones.
  * Assumes: `runOf` lays a run out as the workspace does, under the shipped
  *   settings, and each settled frame's `containment` names every node's box
  *   and every box's container.
@@ -16,13 +17,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import fc from "fast-check";
+import { blockDrawingAt, blockSceneAt } from "../src/animation.js";
+import { pathBounds, structuralPath, type Primitive } from "../src/blocks.js";
 import { boxRound } from "../src/field.js";
 import { fitRegions, interpolate, prepareFrame, type Frame, type Region } from "../src/frames.js";
 import { DEFAULT_GRAPHER_SETTINGS as settings } from "../src/settings.js";
 import { extentOf } from "../src/stage.js";
 import { CATALOG } from "../src/workspace/catalog.js";
 import { blockSceneOf, blocksOf, frameAt, runOf } from "../src/workspace/run.js";
-import { stepDrawings } from "../src/workspace/model.js";
+import { sampleAt, settled, stepDrawings } from "../src/workspace/model.js";
 import { PROGRAMS, settledSource } from "./programs.js";
 
 type Edges = [number, number, number, number];
@@ -321,5 +324,69 @@ for (const example of CATALOG) {
           `blocks turn ${index}: block ${block.key} is outside the whole view`);
       }
     });
+  });
+}
+
+// ------------------------------------------------------------ the block lane
+
+/**
+ * Every catalog example and recorded program, and the compound binding whose
+ * second hole the block lane drew outside its space's box, drawings 64 to 84
+ * [recorded as reserved-layout-unframed].
+ */
+const BLOCK_RUNS: [string, string][] = [...RUNS, ["a compound value bound twice", "!(let $y (pair (+ 1 2) (* 2 3)) (pair $y $y))"]];
+
+for (const [name, source] of BLOCK_RUNS) {
+  test(`${name}: in the block lane every block drawn whole is inside its box and every box holding that one at every drawing, and a settled drawing's boxes are the staged ones`, async () => {
+    const run = runOf(await settledSource(source), settings);
+    const plan = blocksOf(run, settings);
+    const holding = (key: string | undefined): string[] => {
+      const chain: string[] = [];
+      for (let at = key; at !== undefined && !chain.includes(at); at = plan.parents[at]) chain.push(at);
+      return chain;
+    };
+    const wrong: string[] = [];
+    for (let drawing = 0; drawing < run.count; drawing++) {
+      const sample = sampleAt(run, drawing);
+      const turn = sample?.index ?? 0;
+      const regions = blockSceneAt(plan, sample, "run").regions;
+      if (settled(run, drawing)) {
+        // Blended at the end of a step, so the same up to rounding, and a box
+        // the step left behind is drawn not at all.
+        const staged = new Map(plan.regions[turn]!.map((region) => [region.key, edgesOf(region)]));
+        for (const region of regions) {
+          const edges = staged.get(region.key);
+          if (edges === undefined) {
+            if ((region.opacity ?? 1) > 0) wrong.push(`drawing ${drawing}: ${region.key} is drawn but not staged`);
+          } else if (edgesOf(region).some((value, side) => Math.abs(value - edges[side]!) > 1e-9)) {
+            wrong.push(`drawing ${drawing}: ${region.key} is not its staged box`);
+          }
+        }
+        const shown = new Set(regions.filter((region) => (region.opacity ?? 1) > 0).map((region) => region.key));
+        for (const key of staged.keys()) if (!shown.has(key)) wrong.push(`drawing ${drawing}: staged ${key} is not drawn`);
+      }
+      const boxes = new Map(regions.map((region) => [region.key, region]));
+      const was = plan.places[Math.max(0, turn - 1)]!, now = plan.places[turn]!;
+      // A block changing boxes is held by the boxes holding both, as the graph
+      // lane's nodes are.
+      const owner = (cell: string | undefined): string | undefined => {
+        if (cell === undefined) return undefined;
+        const from = was.get(cell), to = now.get(cell);
+        if (from === undefined || to === undefined || from === to) return to ?? from;
+        const before = new Set(holding(from));
+        return holding(to).find((box) => before.has(box));
+      };
+      let drawn: readonly Primitive[] = [];
+      blockDrawingAt(plan, sample, "none", (primitives) => { drawn = primitives; }, "run");
+      for (const block of drawn) {
+        if (block.kind !== "path" || block.dataPath === null || block.opacity < 1) continue;
+        for (const key of holding(owner(structuralPath(block.key)?.[0]))) {
+          const box = boxes.get(key);
+          if (box === undefined || (box.opacity ?? 1) < 1) continue;
+          if (!within(pathBounds(block) as Edges, edgesOf(box))) wrong.push(`drawing ${drawing}: ${block.key} outside ${key}`);
+        }
+      }
+    }
+    assert.deepEqual(wrong.slice(0, 8), []);
   });
 }

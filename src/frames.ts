@@ -32,7 +32,7 @@ import {
   semanticGlyphColor,
 } from "./color.js";
 import { DEFAULT_PROGRESS_CURVE } from "./motion.js";
-import { boxRound } from "./field.js";
+import { boxRound, type Bounds } from "./field.js";
 import { sampleShape, type Point } from "./shapes.js";
 import { textUnits } from "./layout.js";
 import { escapeText } from "./svg.js";
@@ -218,8 +218,9 @@ export function fitViewport(first: Frame, second: Frame, viewport: Viewport,
 /**
  * Each box drawn round what it holds, innermost first: the ink of every node
  * it holds, directly or through the boxes inside it, and the outlines of those
- * boxes, each rounded by `boxRound` and each weighted by how much of it is
- * drawn, from 0 for nothing to 1 for all of it.
+ * boxes, each padded as `pad` pads what the box holding it holds (`boxRound`
+ * in this lane, for every box) and each weighted by how much of it is drawn,
+ * from 0 for nothing to 1 for all of it.
  *
  * `hug` says what a box grows from. A settled frame hugs: a box is exactly
  * what it holds at full weight, and keeps the box it was given only when it
@@ -246,6 +247,7 @@ export function fitRegions(
   parents: Readonly<Record<string, string>>,
   contents: Iterable<readonly [string | undefined, readonly [number, number, number, number], number]>,
   hug: boolean,
+  pad: BoxPadding = (_holder, edges) => boxRound(edges),
 ): Region[] {
   type Edges = [number, number, number, number];
   const given = new Map(regions.map((region) => [region.key, region]));
@@ -264,7 +266,7 @@ export function fitRegions(
     else held.push([edges, Math.min(1, weight)]);
   };
   for (const [key, edges, weight] of contents) {
-    if (key !== undefined && given.has(key)) hold(ink, key, boxRound(edges), weight);
+    if (key !== undefined && given.has(key)) hold(ink, key, pad(key, edges), weight);
   }
   const remaining = new Map([...given.keys()].map((key) => [key, 0]));
   for (const key of given.keys()) {
@@ -299,7 +301,7 @@ export function fitRegions(
     const parent = parents[key];
     if (parent === undefined || !given.has(parent)) continue;
     for (const [edges, weight] of ink.get(key) ?? []) hold(ink, parent, edges, weight);
-    hold(outlines, parent, boxRound(box), drawn.opacity ?? 1);
+    hold(outlines, parent, pad(parent, box), drawn.opacity ?? 1);
     const count = remaining.get(parent)! - 1;
     remaining.set(parent, count);
     if (count === 0) ready.push(parent);
@@ -307,6 +309,9 @@ export function fitRegions(
   if (ready.length !== given.size) throw new RangeError("cyclic region containment");
   return regions.map((region) => fitted.get(region.key)!);
 }
+
+/** How a lane pads what the box `holder` holds, a drawn item or a box inside it. */
+export type BoxPadding = (holder: string, edges: readonly [number, number, number, number]) => Bounds;
 
 /** One settled frame with its outlines sampled and its substitutions phased. */
 export interface PreparedFrame extends Omit<Frame, "substitutions"> {
