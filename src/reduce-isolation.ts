@@ -8,9 +8,8 @@
  *   cleared; a space that inherits keeps its own front store and gains none of
  *   its parent's rows; restoration runs outside any inference budget; spaces a
  *   callback creates are released; `&self` and the base handle in copied terms
- *   are rebound to the scratch that executes them; the engine's tracer is
- *   disarmed when a trace returns; and solve, derivation, and trace results
- *   retain engine order.
+ *   are rebound to the scratch that executes them; and derivation and trace
+ *   results retain engine order.
  * Fails when: a space this run photographed cannot be restored, or when
  *   `traceSync` receives an atom without a lossless MeTTa source spelling. A
  *   registry the transport cannot name is reported to the caller instead, in
@@ -28,16 +27,12 @@ import {
   Expression,
   MettaError,
   TransportError,
-  WireError,
   alphaKey,
   derivationOf,
   exprOf,
-  sym,
-  termVars,
   type Atom,
   type Derivation,
   type MeTTa,
-  type Row,
   type Space,
   type SpaceIdentity,
   type Trace,
@@ -574,57 +569,6 @@ export function restored<T>(engine: MeTTa, working: Space, body: () => T): T {
 }
 
 /**
- * The synchronous form of `Space.solve`, preserving its engine-side binder.
- *
- * The `quote` is an evaluation barrier. Without it a tuple-shaped binding row
- * is itself reduced on the way out. This mirrors TSMeTTa's public async
- * implementation rather than replacing the engine's flat-tail matching with
- * host unification.
- */
-export function solveSync(
-  engine: MeTTa,
-  space: Space,
-  pattern: Atom,
-  subject: Atom,
-): Row[] {
-  const left = termVars(pattern);
-  const leftNames = new Set(left.map((variable) => variable.name));
-  const columns = [
-    ...left,
-    ...termVars(subject).filter((variable) => !leftNames.has(variable.name)),
-  ];
-  if (columns.length === 0) {
-    throw new MettaError("solve needs at least one variable in its pattern or its subject");
-  }
-  const query = exprOf([
-    sym("let"),
-    pattern,
-    subject,
-    exprOf([sym("quote"), exprOf(columns)]),
-  ]);
-  const found: Row[] = [];
-  for (const row of engine.evalStatus(query, space)) {
-    if (row.status !== "value") continue;
-    const answer = row.answer;
-    if (!(answer instanceof Expression)) {
-      throw new WireError(`a binding row came back as ${answer.text}, which is not a tuple`);
-    }
-    if (answer.items.length !== columns.length) {
-      throw new WireError(
-        `a binding row came back with ${String(answer.items.length)} columns where ` +
-          `the pattern has ${String(columns.length)}`,
-      );
-    }
-    const bindings: Row = {};
-    columns.forEach((variable, index) => {
-      bindings[variable.name] = answer.items[index] as Atom;
-    });
-    found.push(bindings);
-  }
-  return found;
-}
-
-/**
  * Every derivation synchronously, through the command used by Space.derivation.
  *
  * The streaming door is async, but the raw job's `syncAll` exhausts the same
@@ -652,38 +596,6 @@ export function deriveSync(
   return proofs;
 }
 
-// The tracer's own teardown, made tolerant of a wrapper it can no longer take
-// off. `tracer.pl` ends a session by unwrapping every predicate it wrapped and
-// then retracting its state. Where `metta_trace_unwrap/1` catches an ERROR but
-// not a failure, `unwrap_predicate/2` fails for a predicate the traced program
-// abolished, `maplist/2` stops there, and `retractall(metta_trace_session)`
-// never runs [source 2026-09-26T22:45:46+10:00:
-// https://github.com/MesTTo/MeTTa/blob/8f853f992a4c732eca39de34ff0a3dfe161508dd/engine/tracer.pl#L108-L109
-// and #L295-L298]. Every later trace in the process then refuses with
-// `metta_trace_source/3: No permission to trace evaluation 'nested'`, so a
-// program whose second call removed its own equations lost the trace detail of
-// every call after it: on `ch04/04-01/06-spaces_removeallatoms.metta`,
-// `!(remove-all-atoms &self)` left 12 wrappers and the session armed
-// [measured 2026-09-05, ai-tmp/port/trace-leak8.mjs, on the PeTTa engine of
-// that day]. PeTTa v0.8.0 and TSMeTTa 0.0.1-alpha.2 both wrap that unwrap in
-// `ignore/1`
-// [source 2026-09-26T22:45:46+10:00:
-// https://github.com/MesTTo/MeTTa/blob/749f5864a9cd84863fb177e0c1e985b14ab3772e/engine/tracer.pl#L142-L143;
-// tsmetta@0.0.1-alpha.2 _runtime/engine/tracer.pl:242-243], so on those
-// engines the tolerance here repeats what the teardown already does: on
-// TSMeTTa the same trace leaves no wrapper and no session behind
-// [measured 2026-09-26T23:34:31+10:00:
-// ai-tmp/comments-proof/ai-comments-port.mjs trace-leak8].
-// Unwrapping first and then calling the engine's own `metta_trace_end` leaves
-// the state to the engine and only adds the tolerance; it is idempotent and
-// costs one crossing on a clean engine [measured 2026-09-26T23:34:31+10:00:
-// ai-tmp/comments-proof/ai-comments-port.mjs disarm].
-const TRACER_TEARDOWN =
-  "ignore(( forall(catch(tracer:metta_trace_wrapped(T), _, fail), " +
-  "ignore(catch(unwrap_predicate(T, metta_tracer), _, true))), " +
-  "catch(retractall(tracer:metta_trace_wrapped(_)), _, true), " +
-  "catch(tracer:metta_trace_end, _, true) ))";
-
 /**
  * Trace one already-built query synchronously in the supplied space.
  *
@@ -693,8 +605,13 @@ const TRACER_TEARDOWN =
  * unavailable rather than invent events. Returning the engine's Trace object
  * directly preserves `stopped` and `truncated` on its array of events.
  *
- * The tracer is put back whatever the trace did, because the engine's own
- * teardown can leave it armed; see `TRACER_TEARDOWN`.
+ * A traced call that abolishes a predicate the tracer wrapped leaves later
+ * traces working on TSMeTTa 0.0.1-alpha.2, whose teardown ignores an unwrap
+ * that fails [source 2026-09-26T22:45:46+10:00: tsmetta@0.0.1-alpha.2
+ * _runtime/engine/tracer.pl:242-243] [measured 2026-09-26T23:55:47+10:00:
+ * ai-tmp/ai-probe-survey-tracer-leak.mjs] [tested 2026-09-27T00:46:27+10:00:
+ * test/reduction.test.ts "a call that removes its own equations leaves the
+ * engine's tracer usable"].
  */
 export function traceSync(
   engine: MeTTa,
@@ -702,11 +619,7 @@ export function traceSync(
   query: Atom,
   maxEvents = 10_000,
 ): Trace {
-  try {
-    return engine.trace(`!${engine.text(query)}`, { space, maxEvents });
-  } finally {
-    engine.engine.once(TRACER_TEARDOWN);
-  }
+  return engine.trace(`!${engine.text(query)}`, { space, maxEvents });
 }
 
 /**
