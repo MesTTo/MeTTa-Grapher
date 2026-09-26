@@ -387,13 +387,7 @@
         "label": "completed answer frontier",
         "matches": [],
         "moves": [],
-        "redexes": [
-          [
-            0,
-            [],
-            null
-          ]
-        ],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []
@@ -2035,16 +2029,7 @@
         "label": "completed answer frontier",
         "matches": [],
         "moves": [],
-        "redexes": [
-          [
-            0,
-            [],
-            [
-              1,
-              1
-            ]
-          ]
-        ],
+        "redexes": [],
         "slots": null,
         "spaces": [],
         "turns": []

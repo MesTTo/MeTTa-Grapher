@@ -27,6 +27,35 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A form the engine reduces itself, with no equation to draw, hands over the
+  part it selects in both lanes, where the graph lane faded that part out of
+  the form and back in where the form stood: the runtime example's
+  `(if-error (Error ...) refused answered)` becomes the `refused` that was its
+  second operand. The walk asks TSMeTTa which part a form hands over by
+  reducing the form with a fresh symbol standing in one part at a time, so
+  `if`, `superpose`, `if-equal`, `if-error`, `return-on-error`, `and-then`,
+  `atomically`, `catch`, `car-atom` and the rest are read by one rule instead of
+  by name, and an answer the engine computed, as `(* 1 1)` answers `1`, is still
+  drawn as new. A rule inside the part a form selects fires after the form
+  selects it, an `if` nested in another call included, and a rule in an `if`'s
+  condition fires before the `if`. An `if*`, which TSMeTTa does not reduce, is
+  no longer drawn choosing a branch. A walk that cannot step all the way to
+  its answer carries the answer from where it stood in the last term when the
+  engine carried it from there. TSMeTTa has no door that names the part
+  (`ts-metta-issues.md` entry 26), and asking costs 2.1% more instructions
+  over the examples and test programs. A form that binds variables in the
+  part it returns, as `match` does its template, is not drawn handing that
+  part over as written.
+- The answer frame after inserted trace, pruned-branch or `collapse` frames, or
+  after the step budget cuts frames before it, no longer carries the step
+  that led into the frame it used to follow: a `collapse` of a `superpose` no
+  longer draws the list its join had just gathered as made anew, and a pruned
+  branch's answer no longer names a place in the frame before it that is not
+  there. A frame renamed as the answer keeps the step that drew it.
+- In the block lane, a leaf a form hands over keeps the form's outline while it
+  rises into the form's place, as a value replacing its call keeps the call's,
+  where the form's outline faded out and a new one faded in:
+  `(if False yes no)` becoming `no`.
 - A drag from anywhere on the canvas pans it, except from a space's label or
   the root of a graph or of a set-aside graph, which move what they hold. A
   press within reach of a drawing used to start nothing, so a drag from beside

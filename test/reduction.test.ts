@@ -4,15 +4,19 @@
  *   stream relies on.
  * Assumes: `fixtures/reduction.json` is the input and
  *   `fixtures/reduction-expected.json` what `reduction-record.ts` answered for
- *   it when `npm run record` last ran.
+ *   it when `npm run record` last ran [source 2026-09-27T07:41:19+10:00:
+ *   test/reduction-record.ts, which reads reduction.json and writes the other].
  * Guarantees: every recorded case runs in a fresh engine; canonical JSON includes
  *   every public field; deep replacement is stack-safe; a photograph puts every
  *   space and the reader's classes back, in order, after a body that returns or
  *   throws; a one-job channel leaves no write behind; a walk the engine plans
  *   as writing nothing draws what a photographed walk draws; repeated source
- *   variables are realigned [tested 2026-09-27T00:48:32+10:00: node --test
- *   build/test/reduction.test.js].
- * Owns resources: each engine is disposed in a `finally` path.
+ *   variables are realigned; a step budget keeps the authoritative answer,
+ *   set down without the step of a frame it no longer follows [tested
+ *   2026-09-27T08:00:08+10:00: node --test build/test/reduction.test.js].
+ * Owns resources: each engine is disposed in a `finally` path [source
+ *   2026-09-27T07:41:19+10:00: test/reduction.test.ts `withEngine`, and the
+ *   `finally` of each test that opens its own].
  */
 
 import assert from "node:assert/strict";
@@ -608,12 +612,15 @@ test("a step budget always retains the authoritative final answer", () => {
         const explanatory = Array.from({ length: explanatoryCount }, (_unused, index) =>
           frame([G(index)], "reduce", `step ${index}`),
         );
-        const answer = frame([sym("done")], "answer", "completed");
+        // What the step into the answer did, which is true only behind the
+        // frame it followed: a cut sets the answer down without it.
+        const step = { redexes: [[0, [], [1]]], moves: [[0, [1], [2]]] } as const;
+        const answer = frame([sym("done")], "answer", "completed", step);
         const missing: string[] = [];
         const bounded = withinBudget([...explanatory, answer], maxSteps, missing);
         const cut = explanatory.length + 1 > maxSteps + 1;
 
-        assert.equal(bounded.at(-1), answer);
+        assert.deepEqual(bounded.at(-1), cut ? frame([sym("done")], "answer", "completed") : answer);
         assert.ok(bounded.length <= maxSteps + 1);
         assert.deepEqual(
           missing,

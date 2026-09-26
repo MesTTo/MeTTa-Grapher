@@ -4,7 +4,9 @@
  * Assumes: `analysis.rewrites` is registered before rolled-back analysis and
  *   answers which stored equations the engine's matcher, `unify-mod`, accepted;
  *   `evalStatus` is synchronous and its status distinguishes a value, an empty
- *   branch, and an unreduced term.
+ *   branch, and an unreduced term; no program's space gives a meaning to a
+ *   symbol spelled `pettagrapher-mark-<n>`, which `standIns` stands in a
+ *   form's parts, choosing names the form does not spell [assumed].
  * Guarantees: evaluation candidates follow MeTTa's leftmost-innermost order,
  *   an operator that is itself an expression first; lazy arguments are never
  *   forced, and nothing in a `let*` is evaluated before it expands into `let`;
@@ -15,18 +17,47 @@
  *   hands the walk is drawn through `Closures` first, so a state holds the
  *   lambda where the engine holds the closure it compiled, and a walk stops on
  *   a term that is its answer up to how a closure is spelled
- *   [tested 2026-09-27T06:25:44+10:00: test/closure-drawing.test.ts,
+ *   [tested 2026-09-27T08:00:08+10:00: test/closure-drawing.test.ts,
  *   test/local-binding.test.ts].
  *   A frame's redexes, moves, matches and bindings are what the paths that
  *   stepped into it did, each redex and move recorded once, and a promotion
  *   names a subterm that stood in the frame before and stands where the redex
- *   was [tested 2026-09-27T06:25:44+10:00: test/step-carries.test.ts "each
+ *   was [tested 2026-09-27T08:00:08+10:00: test/step-carries.test.ts "each
  *   promotion the walk records", every step of the 24 runs].
+ *   A form that fires no stored equation and binds nothing is recorded handing
+ *   over the part the engine answers when a fresh symbol stands there alone
+ *   (`handoverStep`): a part it holds, or an item of one, as written, where the
+ *   walk can go on from it, and otherwise each answer, carried from a settled
+ *   part it stood as or else computed, whatever the form is called. A rule of
+ *   the proof fires after the first form holding its part hands that part
+ *   over, and a walk that stops short of its answer carries the answer from
+ *   the last term only where the engine does [tested 2026-09-27T08:00:08+10:00:
+ *   test/native-handover.test.ts, test/step-carries.test.ts "the operand a
+ *   native control form selects is carried from where it stood, and both
+ *   lanes draw it moving"].
  * Fails when: the matcher bridge is unavailable, a resource limit interrupts
  *   analysis, or a derivation names an equation which cannot remain an
  *   expression. Ordinary engine refusal means no visual successor.
+ *   A form that decides on the very part it returns is found handing it over
+ *   only through a leaf marked inside that part, and a form whose decision a
+ *   fresh symbol flipped towards the marked part would be read as handing it
+ *   over, which no form of TSMeTTa 0.0.1-alpha.2's vocabulary was seen to do
+ *   [measured 2026-09-27T06:53:13+10:00: 30 forms in ai-tmp/ai-answer-colours.mjs,
+ *   none answering the mark set where it decides]. A form
+ *   that reaches a host operation cannot be asked inside the speculative scope
+ *   (ts-metta-issues.md entry 19), so its step stays a computed value. Over
+ *   the 78 catalog and test sources the probes cost 2.1% more user
+ *   instructions and 33% more engine jobs than the named `if` and `superpose`
+ *   cases they replace [measured 2026-09-27T08:01:07+10:00:
+ *   ai-tmp/ai-answer-bench.mjs under perf stat -e instructions:u, 409.26 G
+ *   against 400.93 G at the least of three interleaved runs, 3,142 evalStatus
+ *   jobs against 2,366].
  * Decides: equation applicability comes from `analysis.rewrites`, never host
  *   matching. Host unification only aligns values and repairs equation names.
+ *   Which part a form hands over comes from the engine's answers to probes,
+ *   never from the form's name, and a probe the engine refuses or one that
+ *   runs past the inference bound shows nothing handed over, since the form
+ *   it asks about is not the program's.
  * [source 2026-09-26T22:45:46+10:00:
  *   MeTTaScript packages/grapher/src/reduce.ts, blob
  *   94354cabf17867cb1ffb99929e285bd0de7305e2, at commit
@@ -67,6 +98,7 @@ import { atomKey, canonicalAtom } from "./canonical.js";
 import { Closures, holdsLambda, isLambda, solvesFor, type Learned } from "./closures.js";
 import { text } from "./engine.js";
 import { heads } from "./model.js";
+import { speculated } from "./reduce-isolation.js";
 import {
   frame,
   pathState,
@@ -1338,6 +1370,357 @@ function evaluated(
   ).filter((found) => !sameAtom(found, atom));
 }
 
+/** What a step says it did when the engine answered a form with one of its parts. */
+const SELECTED = "select the active branch";
+
+/**
+ * One step of a form that fired no stored equation and binds nothing, which
+ * the engine reduces itself: every successor the walk records for it.
+ */
+type NativeStep = (form: Expression) => Successor[];
+
+/** Every symbol name a term spells, gathered on an explicit stack. */
+function spelled(atom: Atom): Set<string> {
+  const names = new Set<string>();
+  const pending: Atom[] = [atom];
+  while (pending.length > 0) {
+    const current = pending.pop() as Atom;
+    if (current instanceof Sym) names.add(current.name);
+    else if (current instanceof Expression) for (const item of current.items) pending.push(item);
+  }
+  return names;
+}
+
+/**
+ * Fresh symbols to stand in `count` parts of a form, each spelled as nothing
+ * in the form is.
+ *
+ * Spellable ones, from the family `equationsOf`'s pattern holes are named
+ * from: a symbol whose name holds a space, which no source can write, did not
+ * survive the engine, `(if True <it> x)` answering `x` where superpose,
+ * if-error, car-atom and catch handed it back [measured
+ * 2026-09-27T07:04:22+10:00: ai-tmp/ai-answer-mark.mjs].
+ */
+function standIns(form: Atom, count: number): Sym[] {
+  const taken = spelled(form);
+  const found: Sym[] = [];
+  for (let index = 0; found.length < count; index += 1) {
+    const name = `pettagrapher-mark-${index}`;
+    if (!taken.has(name)) found.push(sym(name));
+  }
+  return found;
+}
+
+function isStandIn(answer: Atom, mark: Sym): boolean {
+  return answer instanceof Sym && answer.name === mark.name;
+}
+
+/**
+ * The engine's rows for a form some of whose parts stand in for what it held.
+ *
+ * The run never evaluated this form, so it is asked in the speculative scope,
+ * which discards whatever it writes, and a form the engine refuses, or one
+ * that runs past the inference bound down a branch the run never took,
+ * answers nothing: its stopping is not the run's.
+ */
+function probed(
+  engine: MeTTa,
+  space: Space,
+  form: Atom,
+  lazyCache: Map<string, ReadonlySet<number>>,
+): StatusGroup {
+  try {
+    return speculated(engine, () => closedRows(engine, space, form, lazyCache));
+  } catch (error) {
+    if (error instanceof MettaError) return [];
+    throw error;
+  }
+}
+
+/** Whether the engine answers `form` with a fresh symbol standing at `path` alone. */
+function answersStandIn(
+  engine: MeTTa,
+  space: Space,
+  form: Atom,
+  path: AtomPath,
+  lazyCache: Map<string, ReadonlySet<number>>,
+): boolean {
+  const [mark] = standIns(form, 1) as [Sym];
+  return probed(engine, space, replaceAt(form, path, mark), lazyCache).some((row) => isStandIn(row.answer, mark));
+}
+
+/**
+ * Which of `places` a form hands over as they stand: those where, with a
+ * fresh symbol in the place and the rest as the form holds it, the engine
+ * answers that symbol.
+ *
+ * A symbol nothing else spells comes back only if the form returned what
+ * stood in its place, which is where-provenance, the place in the input an
+ * output was copied from [source: P. Buneman, S. Khanna and W.-C. Tan, "Why
+ * and Where: A Characterization of Data Provenance", ICDT 2001,
+ * https://doi.org/10.1007/3-540-44503-X_20], asked of a form the walk cannot
+ * see into, as REDQUEEN asks a binary which input bytes reach a comparison by
+ * replacing them with random ones [source: C. Aschermann et al., "REDQUEEN:
+ * Fuzzing with Input-to-State Correspondence", NDSS 2019,
+ * https://doi.org/10.14722/ndss.2019.23371, section IV-C]. TSMeTTa has no door
+ * naming the place (ts-metta-issues.md entry 26). A place the form decides on
+ * can flip the decision once marked, so every place marked at once only
+ * proposes: `(if-equal M1 M2 M3 M4)` answers M4 where `(if-equal 1 1 (f 1) no)`
+ * takes its third part, and `(and-then M1 M2)` answers `False` [measured
+ * 2026-09-27T06:53:13+10:00: ai-tmp/ai-answer-colours.mjs]. Each proposed place
+ * is confirmed alone, and each place is asked alone when none is confirmed.
+ * Where every mark comes back at once, as each of superpose's items does, the
+ * form decided nothing among them and each is taken.
+ * Time: at most 1 + p probes for p places, each one reduction of the form.
+ */
+function handedOver(
+  engine: MeTTa,
+  space: Space,
+  form: Atom,
+  places: readonly AtomPath[],
+  lazyCache: Map<string, ReadonlySet<number>>,
+): AtomPath[] {
+  const alone = (path: AtomPath): boolean => answersStandIn(engine, space, form, path, lazyCache);
+  if (places.length <= 1) return places.filter(alone);
+  const marks = standIns(form, places.length);
+  let marked = form;
+  places.forEach((path, at) => { marked = replaceAt(marked, path, marks[at] as Sym); });
+  const rows = probed(engine, space, marked, lazyCache);
+  const proposed = places.filter((_path, at) => rows.some((row) => isStandIn(row.answer, marks[at] as Sym)));
+  if (proposed.length === places.length) return [...places];
+  const confirmed = proposed.filter(alone);
+  if (confirmed.length > 0) return confirmed;
+  return places.filter((path) => !proposed.includes(path) && alone(path));
+}
+
+/** Every place below the root of `atom`, in document order, whose subterm is `target`. */
+function placesOf(atom: Atom, target: Atom): (readonly [AtomPath, Atom])[] {
+  const found: (readonly [AtomPath, Atom])[] = [];
+  const stack: (readonly [Atom, AtomPath])[] = [[atom, []]];
+  while (stack.length > 0) {
+    const [current, path] = stack.pop() as readonly [Atom, AtomPath];
+    if (path.length > 0 && sameAtom(current, target)) {
+      found.push([path, current]);
+      continue;
+    }
+    if (!(current instanceof Expression)) continue;
+    for (let index = current.items.length - 1; index >= 0; index -= 1) {
+      stack.push([current.items[index] as Atom, [...path, index]]);
+    }
+  }
+  return found;
+}
+
+/** The leaves strictly inside an expression, as paths from it, in document order. */
+function leavesOf(atom: Atom): AtomPath[] {
+  const found: AtomPath[] = [];
+  if (!(atom instanceof Expression)) return found;
+  const stack: (readonly [Atom, AtomPath])[] = [];
+  for (let index = atom.items.length - 1; index >= 0; index -= 1) stack.push([atom.items[index] as Atom, [index]]);
+  while (stack.length > 0) {
+    const [current, path] = stack.pop() as readonly [Atom, AtomPath];
+    if (!(current instanceof Expression) || current.items.length === 0) {
+      found.push(path);
+      continue;
+    }
+    for (let index = current.items.length - 1; index >= 0; index -= 1) {
+      stack.push([current.items[index] as Atom, [...path, index]]);
+    }
+  }
+  return found;
+}
+
+/**
+ * Where in `form` the engine's `answer` stood, when it carried it from there:
+ * a place spelled as the answer whose fresh stand-in the engine answers in
+ * its place, or, since a form may decide on the very part it returns, one of
+ * whose leaves comes back inside it: `(return-on-error (Error x y) fine)`
+ * marked whole answers `fine`, and with `x` marked answers `(Error M y)`
+ * [measured 2026-09-27T06:53:13+10:00: ai-tmp/ai-answer-colours.mjs]. Null
+ * where no stand-in comes back, as `(* 1 1)` answers a 1 spelled like both
+ * operands that is neither.
+ * Time: at most the sum of 1 + l probes over the places spelled as the
+ * answer, l the leaves inside each, each one reduction of the form.
+ */
+function carriedFrom(
+  engine: MeTTa,
+  space: Space,
+  form: Atom,
+  answer: Atom,
+  lazyCache: Map<string, ReadonlySet<number>>,
+  closures: Closures,
+): AtomPath | null {
+  const [mark] = standIns(form, 1) as [Sym];
+  for (const [path, part] of placesOf(form, answer)) {
+    if (answersStandIn(engine, space, form, path, lazyCache)) return path;
+    for (const leaf of leavesOf(part)) {
+      const carried = replaceAt(part, leaf, mark);
+      const rows = probed(engine, space, replaceAt(form, [...path, ...leaf], mark), lazyCache);
+      if (rows.some((row) => sameAtom(closures.drawn(row.answer), carried))) return path;
+    }
+  }
+  return null;
+}
+
+/**
+ * The step of a form the engine reduces itself: the part it hands over,
+ * promoted from where it stood, and otherwise each answer, carried from where
+ * it stood in the form or else computed.
+ *
+ * Which part is asked of the engine rather than known by the form's name. A
+ * part it holds unevaluated (`handedOver` over `heldPositions`), or an item of
+ * one where no held part comes back whole, is handed over as written and the
+ * walk goes on reducing it: `if` its branch, `superpose` each item,
+ * `if-equal`, `and-then`, `atomically` and `catch` the part they select. Only
+ * a part the form cannot bind into is a candidate, one holding no variable
+ * another part holds, since `match` and `unify` hand over a part under what
+ * they bound, which as written it is not. Such
+ * a part has to be live, a part the walk can go on from: one a rule the proof
+ * has yet to fire stands in, one with a step of its own, or an answer. That
+ * keeps `(catch (car-atom $unbound))` computed, whose body has no step while
+ * the engine answers the error `catch` made of its refusal, where `catch`
+ * hands back a marked body [measured 2026-09-27T06:57:16+10:00:
+ * ai-tmp/ai-answer-errors.mjs]. The step it takes is looked up with the
+ * engine's answers alone (`computed`), so a look ahead never looks ahead
+ * again. Failing those, each answer that stood in the form settled is carried
+ * from there (`carriedFrom`): `if-error` and `return-on-error`, whose
+ * operands TSMeTTa evaluates first [source: tsmetta@0.0.1-alpha.2
+ * _runtime/engine/translator/special_forms.pl lines 96-111,
+ * `error_transparent_operation`], hand over one of them settled, so runtime's
+ * `(if-error (Error ...) refused answered)` becomes the `refused` at its [2]
+ * where it was drawn as a value the engine computed.
+ * Time: the probes of `handedOver` over h held parts and, failing those, over
+ * their i items, a step's look-ahead per part handed over, one reduction of
+ * the form when its answers are needed, and `carriedFrom`'s probes per answer.
+ */
+function handoverStep(
+  engine: MeTTa,
+  space: Space,
+  protectedCalls: readonly Atom[],
+  lazyCache: Map<string, ReadonlySet<number>>,
+  closures: Closures,
+): NativeStep {
+  const computed: NativeStep = (form) =>
+    evaluated(engine, space, form, lazyCache, closures).map((found) => successor(found));
+  return (form) => {
+    if (openTerm(engine, space, form, lazyCache)) return [];
+    let answers: Atom[] | null = null;
+    const answered = (): Atom[] => (answers ??= evaluated(engine, space, form, lazyCache, closures));
+    // A part holding a variable another part of the form holds is one the
+    // form may bind before it hands the part over, as `match` hands over its
+    // template under what its pattern bound: drawn as written, join's inner
+    // `match` lost the `bob` its `$x` had [measured 2026-09-27T07:51:53+10:00:
+    // ai-tmp/ai-answer-frames.mjs catalog:join]. A fresh symbol has no
+    // variable to show that, so such a part is no candidate for a handover as
+    // written; a variable nothing else holds is one the form cannot bind.
+    const [other] = standIns(form, 1) as [Sym];
+    const unbound = (path: AtomPath): boolean => {
+      const own = termVars(subtermAt(form, path));
+      if (own.length === 0) return true;
+      const rest = new Set(termVars(replaceAt(form, path, other)).map((one) => one.name));
+      return own.every((one) => !rest.has(one.name));
+    };
+    const held = [...heldPositions(engine, space, form, lazyCache)]
+      .filter((index) => index > 0 && index < form.items.length && unbound([index]))
+      .sort((left, right) => left - right);
+    let handed = handedOver(engine, space, form, held.map((index): AtomPath => [index]), lazyCache);
+    if (handed.length === 0) {
+      const items = held.flatMap((index) => {
+        const part = form.items[index];
+        return part instanceof Expression ? part.items.map((_item, at): AtomPath => [index, at]) : [];
+      });
+      handed = handedOver(engine, space, form, items.filter(unbound), lazyCache);
+    }
+    // Cheapest question first: a leaf has no step but its own evaluation, so
+    // whether it is an answer, asked of the form once for every part, settles
+    // it, where a look ahead per item made a fan of k leaves cost k jobs on
+    // every path to it [measured 2026-09-27T07:35:54+10:00:
+    // ai-tmp/ai-answer-bench.mjs, (superpose (a-longer-answer-name-one ...))
+    // asks 7 jobs on 2eb66de, 111 asking each leaf's step first and 47 asking
+    // whether it is an answer first]; an expression's one step is cheaper than
+    // reducing the whole form.
+    const isAnswer = (part: Atom): boolean => answered().some((answer) => sameAtom(answer, part));
+    const hasStep = (part: Atom): boolean =>
+      protectedCalls.some((call) => findPath(part, call) !== null) ||
+      visualSuccessors(engine, space, part, protectedCalls, lazyCache, closures, computed).length > 0;
+    const live = handed.filter((path) => {
+      const part = subtermAt(form, path);
+      return part instanceof Expression ? hasStep(part) || isAnswer(part) : isAnswer(part) || hasStep(part);
+    });
+    if (live.length > 0) {
+      const seen = new Set<string>();
+      return live.flatMap((path) => {
+        const part = subtermAt(form, path);
+        const key = atomKey(part);
+        if (seen.has(key)) return [];
+        seen.add(key);
+        return [successor(part, { promoted: path, label: SELECTED })];
+      });
+    }
+    return answered().map((answer) => {
+      const origin = carriedFrom(engine, space, form, answer, lazyCache, closures);
+      return origin === null
+        ? successor(answer)
+        : successor(subtermAt(form, origin), { promoted: origin, label: SELECTED });
+    });
+  };
+}
+
+/**
+ * Whether the proof's next rule, standing at `occurrence`, has to wait for a
+ * form above it to hand over the part it stands in.
+ *
+ * The first form on the way down that holds the part the rule stands in
+ * decides. One that hands that part over, or the item of it the rule stands
+ * in, steps first, as `if` selects its branch and `superpose` its item before
+ * a rule inside either fires; one that evaluates it in place, as `collapse`
+ * does its argument, lets the rule fire where it stands. A form that holds
+ * nothing on the way evaluates its parts before itself and decides nothing,
+ * so a rule in an `if`'s condition fires before the `if` does.
+ */
+function waitsForHandover(
+  engine: MeTTa,
+  space: Space,
+  term: Atom,
+  occurrence: AtomPath,
+  lazyCache: Map<string, ReadonlySet<number>>,
+): boolean {
+  let form = term;
+  for (let depth = 0; depth < occurrence.length; depth += 1) {
+    if (!(form instanceof Expression)) return false;
+    const index = occurrence[depth] as number;
+    if (heldPositions(engine, space, form, lazyCache).has(index)) {
+      if (answersStandIn(engine, space, form, [index], lazyCache)) return true;
+      const item = occurrence[depth + 1];
+      return (
+        item !== undefined &&
+        form.items[index] instanceof Expression &&
+        answersStandIn(engine, space, form, [index, item], lazyCache)
+      );
+    }
+    form = form.items[index] as Atom;
+  }
+  return false;
+}
+
+/**
+ * The answer state a walk ends with where it could not step all the way to
+ * its answer: carrying the answer from where it stood in the last term, when
+ * the engine carried it from there (`carriedFrom`), and saying nothing when
+ * nothing did.
+ */
+function answerState(
+  engine: MeTTa,
+  space: Space,
+  last: Atom,
+  answer: Atom,
+  lazyCache: Map<string, ReadonlySet<number>>,
+  closures: Closures,
+): PathState {
+  const origin = sameAtom(last, answer) ? null : carriedFrom(engine, space, last, answer, lazyCache, closures);
+  return pathState(answer, "answer", `answer ${atomKey(answer)}`, origin === null ? {} : { redex: [], promoted: origin });
+}
+
 /**
  * One visible rewrite, in leftmost-innermost order, with what performed it.
  *
@@ -1365,6 +1748,14 @@ function evaluated(
  * program wrote `(|-> ($x) (+ $x $offset))` [reported 2026-09-27], and left the
  * walk holding a name that the next speculative job cannot apply
  * [measured 2026-09-27T04:29:09+10:00: ai-tmp/ai-probe-lambda-dangle.mjs].
+ *
+ * A form that fires no stored equation and binds nothing is rewritten by
+ * `native`, the engine's own step: by default `handoverStep`, which asks the
+ * engine which of the form's parts it hands over, so that `if`, `superpose`,
+ * `if-error` and every other form the engine reduces itself is read by one
+ * rule rather than by its name. Naming them decided `if` by its condition's
+ * spelling and selected a branch of an `if*` that TSMeTTa 0.0.1-alpha.2 does
+ * not reduce [measured 2026-09-27T06:53:13+10:00: ai-tmp/ai-answer-colours.mjs].
  */
 export function visualSuccessors(
   engine: MeTTa,
@@ -1373,6 +1764,7 @@ export function visualSuccessors(
   protectedCalls: readonly Atom[],
   lazyCache: Map<string, ReadonlySet<number>>,
   closures: Closures,
+  native: NativeStep = handoverStep(engine, space, protectedCalls, lazyCache, closures),
 ): Successor[] {
   const stack: VisualFrame[] = [visualFrame(atom)];
   let returned: Successor[] | null = null;
@@ -1412,47 +1804,8 @@ export function visualSuccessors(
         );
         continue;
       }
-      const items = current.atom.items;
-      const name = headName(current.atom);
-      const fan = items[1];
-      if (name === "superpose" && items.length === 2 && fan instanceof Expression) {
-        stack.pop();
-        returned = uniqueAtoms(fan.items).map((branch) =>
-          successor(branch, {
-            label: "select the active branch",
-            // Which branch of the fan this is, in the whole form's own
-            // coordinates: the branches live under `superpose`'s one argument.
-            promoted: [1, fan.items.indexOf(branch)],
-          }),
-        );
-        continue;
-      }
-      if (name === "if" || name === "if*") {
-        if (items.length >= 4) {
-          const condition = items[1] as Atom;
-          const conditionText = text(condition).toLowerCase();
-          if (conditionText === "true" || conditionText === "false") {
-            stack.pop();
-            const taken = conditionText === "true" ? 2 : 3;
-            returned = [
-              successor(items[taken] as Atom, {
-                promoted: [taken],
-                label: "select the active branch",
-              }),
-            ];
-            continue;
-          }
-          // The condition is probed before the general eager-child loop.
-          // When it cannot reduce, the ordinary loop considers it again.
-          current.phase = "children";
-          current.nextIndex = 1;
-          current.waitingIndex = 1;
-          stack.push(visualFrame(condition));
-          continue;
-        }
-      }
       current.phase = "children";
-      current.nextIndex = items[0] instanceof Expression ? 0 : 1;
+      current.nextIndex = current.atom.items[0] instanceof Expression ? 0 : 1;
     }
 
     const expression = current.atom as Expression;
@@ -1483,9 +1836,7 @@ export function visualSuccessors(
       continue;
     }
     stack.pop();
-    returned = evaluated(engine, space, expression, lazyCache, closures).map((found) =>
-      successor(found),
-    );
+    returned = native(expression);
   }
   return returned ?? [];
 }
@@ -1717,20 +2068,14 @@ export function walk(
   };
   while (!reached() && states.length < maxSteps) {
     iterations += 1;
-    // A control form selects its lazy branch before any nested rule inside that
-    // branch fires. `superpose` therefore widens to `a` and `(next a)` before
-    // the latter reduces to `b`.
-    const name = headName(current);
-    if (name === "superpose" || name === "if" || name === "if*") {
-      notePrunedBranches(engine, space, current, pruned, key, iterations);
-      const candidates = visualSuccessors(
-        engine,
-        space,
-        current,
-        calls(),
-        lazyCache,
-        closures,
-      );
+    notePrunedBranches(engine, space, current, pruned, key, iterations);
+    const next = remaining[0];
+    const occurrence = next === undefined ? null : findPath(current, closures.drawn(next.call));
+    // A form hands over the part it selects before any rule inside that part
+    // fires, whatever the form is called (`waitsForHandover`): `superpose`
+    // widens to `a` and `(next a)` before the latter reduces to `b`.
+    if (occurrence !== null && waitsForHandover(engine, space, current, occurrence, lazyCache)) {
+      const candidates = visualSuccessors(engine, space, current, calls(), lazyCache, closures);
       if (candidates.length > 0) {
         const chosen = chooseSuccessor(engine, space, candidates, remaining, answer, lazyCache, closures);
         rewriteStates(states, current, chosen);
@@ -1739,8 +2084,6 @@ export function walk(
       }
     }
 
-    const next = remaining[0];
-    const occurrence = next === undefined ? null : findPath(current, closures.drawn(next.call));
     if (occurrence !== null && next !== undefined) {
       remaining.shift();
       const nested = stepStates(engine, space, next, maxSteps, {
@@ -1798,10 +2141,16 @@ export function walk(
     current = chosen.atom;
   }
   // A walk the step bound cut, or one with no step left, may still end on the
-  // answer with a lambda where the answer holds its closure.
-  reached();
+  // answer with a lambda where the answer holds its closure. One that ends
+  // short of it says what the engine carried into the answer, if anything.
+  const short = !reached();
   const drawn = target();
-  appendState(states, pathState(drawn, "answer", `answer ${atomKey(drawn)}`));
+  appendState(
+    states,
+    short
+      ? answerState(engine, space, current, drawn, lazyCache, closures)
+      : pathState(drawn, "answer", `answer ${atomKey(drawn)}`),
+  );
 }
 
 /** How a path to one answer is walked and what it reports. */
@@ -1881,10 +2230,12 @@ export function stepStates(
   const call = closures.drawn(step.call);
   const callKey = atomKey(call);
   if (ancestry.includes(callKey)) {
+    // A call already being walked above is not walked again, so its answer is
+    // a step the walk does not take, and says only what the engine carried.
     const drawn = closures.drawn(step.answer);
     return [
       pathState(call, "reduce", `evaluate ${callKey}`),
-      pathState(drawn, "answer", `answer ${atomKey(drawn)}`),
+      answerState(engine, space, call, drawn, new Map(), closures),
     ];
   }
 
@@ -2170,9 +2521,14 @@ export function combinePaths(
       (atom, index) => atomKey(atom) === atomKey(finalFrontier[index] as Atom),
     );
   if (!alreadySettled) {
+    // The answers as the engine counts them, where the paths end on each once:
+    // an answer the frame before did not draw is another outcome, carried
+    // from nothing the run records.
     frames.push(frame(finalFrontier, "answer", settled));
   } else if (last.kind !== "answer") {
-    frames[frames.length - 1] = frame(last.frontier, "answer", settled);
+    // The frame already draws the answers and is renamed for it, so it keeps
+    // what the step into it did; rebuilt bare, the answer lost its redex.
+    frames[frames.length - 1] = { ...last, kind: "answer", label: settled };
   }
   return frames;
 }

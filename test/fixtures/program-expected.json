@@ -247,16 +247,7 @@
         "label": "completed answer frontier",
         "matches": [],
         "moves": [],
-        "redexes": [
-          [
-            0,
-            [],
-            [
-              1,
-              1
-            ]
-          ]
-        ],
+        "redexes": [],
         "slots": [
           "s1:(= (choose) (superpose ((dead) live)))",
           "s1:(= (dead) (empty))",
@@ -8680,13 +8671,7 @@
         "label": "completed answer frontier",
         "matches": [],
         "moves": [],
-        "redexes": [
-          [
-            0,
-            [],
-            null
-          ]
-        ],
+        "redexes": [],
         "slots": [
           "s1:(= (colour red) warm)",
           "s1:(= (colour blue) cool)",

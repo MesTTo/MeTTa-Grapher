@@ -3,14 +3,27 @@
  *   pruning, and collapse frames, then keep those additions inside the visual
  *   step budget.
  * Assumes: `reduce-model.frame` supplies empty metadata defaults, and trace
- *   depths follow TSMeTTa's public call/exit/fail discipline.
+ *   depths follow TSMeTTa's public call/exit/fail discipline
+ *   [source 2026-09-27T07:38:58+10:00: src/reduce-model.ts `frame`, and
+ *   tsmetta@0.0.1-alpha.2 dist/metta.d.ts lines 127-144, `TraceEvent`].
  * Guarantees: an exit is associated only with an open unifying call at the
  *   same depth; duplicate parallel completions keep their order; a cut always
- *   retains the authoritative final answer frame.
+ *   retains the authoritative final answer frame; an answer frame set down
+ *   behind frames it did not follow, inserted or cut, keeps what it shows and
+ *   records no step, since its redexes, moves, matches and bindings were the
+ *   step from the frame it followed [tested 2026-09-27T08:00:08+10:00:
+ *   test/tsmetta.test.ts "only explicit failure prunes a trace, for generated
+ *   call depths", test/reduction.test.ts "a step budget always retains the
+ *   authoritative final answer" and the cases of test/fixtures/reduction.json,
+ *   collapse-join and pruned-shown among them].
  * Fails when: a trace record is malformed or a terminal event has no matching open
- *   call. Both cases throw instead of drawing an invented relationship.
+ *   call. Both cases throw instead of drawing an invented relationship
+ *   [source 2026-09-27T07:38:58+10:00: src/reduce-trace.ts `TraceStructureError`,
+ *   thrown in `traceFrames` and `parallelTraceFrames`].
  * Decides: a public parallel trace reports completion order, never source-lane
- *   identity, because TraceEvent carries no branch identifier.
+ *   identity, because TraceEvent carries no branch identifier [source
+ *   2026-09-27T07:38:58+10:00: tsmetta@0.0.1-alpha.2 dist/metta.d.ts lines
+ *   131-144, whose fields are seq, time, depth, kind, term and an exit's answer].
  */
 
 import {
@@ -387,7 +400,10 @@ export function parallelTraceFrames(
   return frames;
 }
 
-/** Keep at most maxSteps explanatory frames and the authoritative answer. */
+/**
+ * Keep at most maxSteps explanatory frames and the authoritative answer, set
+ * down behind the frames kept when a cut removed the one it followed.
+ */
 export function withinBudget(
   frames: readonly ReductionFrame[],
   maxSteps: number,
@@ -396,10 +412,43 @@ export function withinBudget(
   if (frames.length <= maxSteps + 1) return [...frames];
   missing?.push(stepsCut(maxSteps));
   const last = frames.at(-1);
-  const answer = last?.kind === "answer" ? last : undefined;
-  const kept = frames.slice(0, answer === undefined ? maxSteps + 1 : maxSteps);
-  if (answer !== undefined) kept.push(answer);
-  return kept;
+  if (last?.kind !== "answer") return frames.slice(0, maxSteps + 1);
+  return [...frames.slice(0, maxSteps), settledBehind(last)];
+}
+
+/**
+ * The authoritative answer frame set down behind frames it did not follow:
+ * ones drawn before it after it was made, or with the frames it followed cut.
+ *
+ * Its redexes, moves, matches and bindings said what the step into it did from
+ * the frame it followed, and behind another frame they name places that frame
+ * need not hold. On 2eb66de the answer of `(choose)` behind its pruned
+ * branch's frames promoted a `[1,1]` that `(pruned (dead))` does not have, the
+ * answer of `(fib 5)` behind the trace's frames drew `2` becoming `5` at the
+ * root, and a `collapse`'s answer re-made the list its join had just drawn
+ * [measured 2026-09-27T07:24:32+10:00: npm run record in a battery, 4 answer
+ * frames of test/fixtures/reduction-expected.json and program-expected.json].
+ * Nothing the run records separates the answer from the frame it now follows,
+ * so it records no step and keeps what it shows.
+ */
+function settledBehind(answer: ReductionFrame): ReductionFrame {
+  return { ...answer, matches: [], locals: [], moves: [], redexes: [] };
+}
+
+/**
+ * Frames drawn between the last step of a run and its authoritative answer,
+ * the answer set down behind them, within the step budget.
+ */
+function beforeAnswer(
+  frames: readonly ReductionFrame[],
+  inserted: readonly ReductionFrame[],
+  maxSteps: number,
+  missing?: string[],
+): ReductionFrame[] {
+  if (inserted.length === 0) return [...frames];
+  const last = frames.at(-1);
+  if (last?.kind !== "answer") return withinBudget([...frames, ...inserted], maxSteps, missing);
+  return withinBudget([...frames.slice(0, -1), ...inserted, settledBehind(last)], maxSteps, missing);
 }
 
 /** Insert completed public-trace observations before the final answer. */
@@ -409,13 +458,7 @@ export function includeTraceFrames(
   maxSteps: number,
   missing?: string[],
 ): ReductionFrame[] {
-  if (traced.length === 0) return [...frames];
-  const last = frames.at(-1);
-  const answer = last?.kind === "answer" ? last : undefined;
-  const expanded = answer === undefined ? [...frames] : frames.slice(0, -1);
-  expanded.push(...traced);
-  if (answer !== undefined) expanded.push(answer);
-  return withinBudget(expanded, maxSteps, missing);
+  return beforeAnswer(frames, traced, maxSteps, missing);
 }
 
 /** Insert observed failed branches before the authoritative answer frontier. */
@@ -425,22 +468,15 @@ export function includePrunedFrames(
   maxSteps: number,
   missing?: string[],
 ): ReductionFrame[] {
-  if (calls.length === 0) return [...frames];
-  const last = frames.at(-1);
-  const answer = last?.kind === "answer" ? last : undefined;
-  const expanded = answer === undefined ? [...frames] : frames.slice(0, -1);
-  for (const call of calls) {
-    expanded.push(
-      frame([call], "query", `inspect branch ${atomKey(call)}`),
-      frame(
-        [exprOf([PRUNED, call])],
-        "prune",
-        `pruned branch ${atomKey(call)} produced no answer`,
-      ),
-    );
-  }
-  if (answer !== undefined) expanded.push(answer);
-  return withinBudget(expanded, maxSteps, missing);
+  const inspected = calls.flatMap((call) => [
+    frame([call], "query", `inspect branch ${atomKey(call)}`),
+    frame(
+      [exprOf([PRUNED, call])],
+      "prune",
+      `pruned branch ${atomKey(call)} produced no answer`,
+    ),
+  ]);
+  return beforeAnswer(frames, inspected, maxSteps, missing);
 }
 
 /** Show collapse alternatives becoming one term without escaping the budget. */
@@ -450,14 +486,11 @@ export function includeCollapseFrames(
   maxSteps: number,
   missing?: string[],
 ): ReductionFrame[] {
-  const last = frames.at(-1);
-  const answer = last?.kind === "answer" ? last : undefined;
-  const expanded = answer === undefined ? [...frames] : frames.slice(0, -1);
   const gathering =
     result instanceof Expression && result.items.length > 0
       ? result.items
       : [result];
-  expanded.push(
+  return beforeAnswer(frames, [
     frame(
       gathering,
       "join-wait",
@@ -468,7 +501,5 @@ export function includeCollapseFrames(
       "join-pass",
       `collected into one term of ${gathering.length}`,
     ),
-  );
-  if (answer !== undefined) expanded.push(answer);
-  return withinBudget(expanded, maxSteps, missing);
+  ], maxSteps, missing);
 }

@@ -4,8 +4,11 @@
  *   with what the step used up only where the two terms bear it out), and hold
  *   the walk's own records to the frames they describe.
  * Assumes: `settledSource` reduces a catalog example or recorded program the
- *   way the workspace does.
- * Owns resources: one engine per run, through `settledSource`.
+ *   way the workspace does [source 2026-09-27T07:41:19+10:00: test/programs.ts
+ *   `settledSource`, which calls `reduceWorkspace` in an engine of its own].
+ * Owns resources: one engine per run, through `settledSource`, which disposes
+ *   it however the run ends [source 2026-09-27T07:41:19+10:00: test/programs.ts
+ *   `settledSource`, its `finally`].
  */
 
 import assert from "node:assert/strict";
@@ -13,9 +16,16 @@ import { describe, test } from "node:test";
 import fc from "fast-check";
 import { Expression, exprOf, sym, type Atom } from "tsmetta";
 import { alphaKey } from "tsmetta/matching";
+import { blockDrawing } from "../src/animation.js";
+import type { Primitive } from "../src/blocks.js";
+import { atomKey } from "../src/canonical.js";
 import { frame, type AtomPath, type ReductionFrame } from "../src/reduce-model.js";
 import { cellsOf, stepCarries, type Carry } from "../src/regions.js";
+import { DEFAULT_GRAPHER_SETTINGS as settings } from "../src/settings.js";
+import { cellOf } from "../src/stage.js";
 import { CATALOG } from "../src/workspace/catalog.js";
+import { stepDrawings } from "../src/workspace/model.js";
+import { blocksOf, frameAt, runOf } from "../src/workspace/run.js";
 import { PROGRAMS, settledSource } from "./programs.js";
 
 const SOURCES = new Map<string, string>([
@@ -86,6 +96,45 @@ describe("what a step of a real run carries between cells", () => {
     // `engine-origin`); `if`, `f4` and `0` stand once in each, and pairing them
     // flew the call's leaves into equations nothing wrote.
     assert.deepEqual(await across("program:a-value-carried-through-two-rewrites", 17), []);
+  });
+
+  test("the operand a native control form selects is carried from where it stood, and both lanes draw it moving", async () => {
+    // `if-error` is a builtin with no equation to fire, so the walk asked the
+    // engine for its answer and recorded `refused` as a value it computed, and
+    // the graph lane faded it out of the form and back in where the form stood.
+    // The block lane glided the glyph even then, by its spelling, which only a
+    // spelling nothing else shares allows; test/native-handover.test.ts holds
+    // both lanes to the carry where two operands are spelled alike.
+    const frames = await framesOf("catalog:runtime");
+    const form = "(if-error (Error (metta_unbound_input car-atom 1) (context car-atom invalid MeTTa operation argument)) refused answered)";
+    const termOf = (at: number): string | undefined => {
+      const index = cellsOf(frames[at]!).indexOf("h4");
+      return index < 0 ? undefined : atomKey(frames[at]!.frontier[index]!);
+    };
+    const step = frames.findIndex((_frame, at) => at > 0 && termOf(at - 1) === form && termOf(at) === "refused");
+    assert.ok(step > 0, "no step of the runtime example takes the if-error form to refused");
+    const now = frames[step]!;
+    const offset = now.focus?.[0] ?? 0;
+    assert.deepEqual(now.redexes.map(([head, at, promoted]) => [cellsOf(now)[offset + head], at, promoted]), [["h4", [], [2]]]);
+    assert.deepEqual(stepCarries(frames[step - 1], now), [["h4", [2], "h4", [], true]]);
+
+    const run = runOf(frames, settings);
+    const slot = (turn: number, path: AtomPath) =>
+      run.prepared[turn]!.slots.find((one) => cellOf(one) === "h4" && (one.at ?? []).join(",") === path.join(","));
+    assert.equal(slot(step, [])?.key, slot(step - 1, [2])?.key, "the graph lane draws refused as the node that stood at [2]");
+    for (const index of stepDrawings(run, step).slice(1)) {
+      const node = frameAt(run, index, settings).nodes.find((one) => one.key === slot(step, [])?.key);
+      assert.equal(node?.opacity, 1, `graph drawing ${index} fades refused`);
+    }
+    const plan = blocksOf(run, settings);
+    for (const [at, sample] of plan.samples.entries()) {
+      if (sample.index !== step) continue;
+      let drawn: readonly Primitive[] = [];
+      blockDrawing(plan, at + 1, "none", (primitives) => { drawn = primitives; });
+      const glyphs = drawn.filter((primitive) => primitive.kind === "text" && primitive.text === "refused");
+      assert.equal(glyphs.length, 1, `block drawing ${at + 1} draws refused ${glyphs.length} times`);
+      assert.equal(glyphs[0]!.opacity, 1, `block drawing ${at + 1} fades refused`);
+    }
   });
 });
 

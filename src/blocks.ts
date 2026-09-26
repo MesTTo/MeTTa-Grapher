@@ -5,20 +5,30 @@
  * Assumes: each program atom becomes one top-level block named by the program
  *   slot it came from; `stageProgram` is given every turn of a run at once, and
  *   a region key for every form it shows; a slot is spelled `h<n>` with ASCII
- *   digits, which is what the animation generates.
+ *   digits, which is what the animation generates [source
+ *   2026-09-27T07:38:58+10:00: src/animation.ts `blockStage`, which hands
+ *   `stageProgram` every turn with its places, and src/regions.ts `cellsOf`].
  * Guarantees: the transition between two frames morphs what is in both, carries
  *   a glyph spelled anew with its block while the spelling crossfades, fades
  *   what is in one and crosses over what cannot flow, pairing by identity alone.
  *   A cell keeps one place and one size for the whole run, every form is inside
  *   the region it names, a block key with no empty component survives a round
  *   trip through `structuralPath`, and no walk here recurses, so a term is as
- *   deep as the program makes it [tested 2026-09-27T06:38:24+10:00:
+ *   deep as the program makes it [tested 2026-09-27T08:13:57+10:00:
  *   test/blocks.test.ts, which compares every blend between two turns with
  *   its record and holds the rest in "what the module promises whatever it is
- *   given"].
+ *   given"]. A slot a turn rewrote keeps the outline of the term that stood in
+ *   it while a leaf arrives there, whether the leaf was computed, handed over
+ *   by that term or carried in from another cell [tested
+ *   2026-09-27T08:00:08+10:00: test/animation-continuity.test.ts "a value
+ *   replacing its call keeps the call's outline while it travels in from the
+ *   rule", "a leaf a form hands over keeps the form's outline while it rises
+ *   into the form's place"].
  * Fails when: a turn shows a form no placement names, or a placement names a
  *   region no region tree declares. Both are refused rather than guessed at,
- *   because inventing either puts a form in a box it is not in.
+ *   because inventing either puts a form in a box it is not in [tested
+ *   2026-09-27T08:00:08+10:00: test/blocks.test.ts "what is refused, and what
+ *   the refusal says"].
  * Decides: a container is what it holds plus its padding, and its contents flow
  *   down as many columns as the stage's aspect wants.
  * [source 2026-09-26T23:08:52+10:00: /home/user/Dev/MeTTaLingo (origin MesTTo/MeTTaScript) at unpublished
@@ -795,14 +805,19 @@ export function identities(
     //
     // Drawn as the block of the term that stood in the slot, reshaping around
     // the value, unless this turn drew that block as something else, when the
-    // container is the value's own and comes with it.
+    // container is the value's own and comes with it. The term that stood in
+    // the slot, and not the part a promotion took the value from: a leaf a
+    // form hands over had no outline of its own inside the form, so named by
+    // it the form's outline faded out while a new one faded in, as
+    // `(if False yes no)` became `no` [measured 2026-09-27T07:23:25+10:00:
+    // ai-tmp/ai-answer-blocks-if.mjs on 2eb66de].
     const taken = new Set(names.values());
     const mine = new Map<string, string>();
     for (const rewrite of rewrites[index] ?? []) {
       const at = rewrite.at;
       if (at.length === 0) continue;
       const own = names.get(pathKey(at)) ?? pathKey(at);
-      const stood = previous.get(pathKey(rewrite.from));
+      const stood = previous.get(pathKey(at));
       mine.set(
         at.length === 1
           ? String(at[0])

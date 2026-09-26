@@ -1,11 +1,15 @@
 /** Purpose: verify causal bindings and identity-preserving nested rule promotion.
- * Owns resources: each engine is disposed even when an assertion fails.
- * [tested: node --test build/test/animation-continuity.test.js; commit=729ce066859b70e6d15ccd0342b33d2e3059dd1c]
+ *   and a slot's outline kept while a value, carried or handed over, arrives in it.
+ * Owns resources: each engine is disposed even when an assertion fails [source
+ *   2026-09-27T07:44:38+10:00: test/animation-continuity.test.ts, each test's
+ *   `finally`].
+ * [tested 2026-09-27T08:00:08+10:00: node --test build/test/animation-continuity.test.js]
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import fc from "fast-check";
-import { open } from "../src/engine.js";
+import { Expression } from "tsmetta";
+import { open, text } from "../src/engine.js";
 import { identities, pathKey, build, place, boxesToPrimitives, interpolate, makePrimitive, SITE_SETTINGS, type Turn } from "../src/blocks.js";
 import { programReduction } from "../src/program.js";
 import { runOf } from "../src/workspace/run.js";
@@ -184,6 +188,53 @@ test("a value replacing its call keeps the call's outline while it travels in fr
             tween.filter((p) => p.kind === kind && p.identity === identity).map((p) => p.opacity);
           assert.deepEqual(drawnAs("path", call), [1], `${value}: the call's outline is one block throughout, depth ${depth}`);
           assert.deepEqual(drawnAs("text", body), [1], `${value}: the value travels whole, depth ${depth}`);
+        }
+      }
+    }
+  } finally { engine.dispose(); }
+});
+
+test("a leaf a form hands over keeps the form's outline while it rises into the form's place", async () => {
+  // The same rule for a part a form hands over inside its own cell, as
+  // `if-error` hands over an operand and `if` a branch: the slot's outline is
+  // the form's, shrinking around the value, and the value is the leaf that
+  // stood in the form. Named by the leaf's place in the form, where a leaf has
+  // no outline of its own, the form's outline faded out as a new one faded in.
+  const engine = await open();
+  try {
+    for (const [written, selected] of [
+      ["(if-error (Error x y) refused answered)", 2],
+      ["(if False yes no)", 3],
+      ["(if-error 5 caught 𝔘)", 3],
+    ] as const) {
+      const leaf = text((engine.parse(written) as Expression).items[selected]!);
+      for (let depth = 0; depth <= 3; depth += 1) {
+        const wrap = (term: string) => "(* 3 ".repeat(depth) + term + ")".repeat(depth);
+        const turns: Turn[] = [[["h1", engine.parse(wrap(written))]], [["h1", engine.parse(wrap(leaf))]]];
+        const destination = ["h1", ...Array<number>(depth).fill(2)];
+        const origin = [...destination, selected];
+        const [names, held] = identities(
+          turns,
+          [[], [{ at: destination, from: origin }]],
+          [[], [{ at: destination, from: origin, whole: true }]],
+        );
+        const drawn = turns.map((turn, index) => turn.flatMap(([cell, atom], position) => {
+          const box = build(atom, 0, [cell], false, SITE_SETTINGS, names[index], held[index]);
+          place(box, 0, position * 200);
+          return boxesToPrimitives([box]);
+        }));
+        const form = names[0]!.get(pathKey(destination))!;
+        const value = names[0]!.get(pathKey(origin))!;
+        const kept = drawn[1]!.filter((p) => p.kind === "path" && p.key === `b:${pathKey(destination)}`);
+        assert.deepEqual(kept.map((p) => p.identity), [form], `${written}: the slot keeps the form's container, depth ${depth}`);
+        const glyph = drawn[1]!.find((p) => p.kind === "text" && p.key === `t:${pathKey(destination)}`);
+        assert.equal(glyph?.identity, value, `${written}: the value is the leaf that stood at ${JSON.stringify(origin)}`);
+        for (const fraction of [0, 0.25, 0.5, 0.75, 1]) {
+          const tween = interpolate(drawn[0]!, drawn[1]!, fraction);
+          const drawnAs = (kind: string, identity: string) =>
+            tween.filter((p) => p.kind === kind && p.identity === identity).map((p) => p.opacity);
+          assert.deepEqual(drawnAs("path", form), [1], `${written}: the form's outline is one block throughout, depth ${depth}`);
+          assert.deepEqual(drawnAs("text", value), [1], `${written}: the leaf travels whole, depth ${depth}`);
         }
       }
     }
