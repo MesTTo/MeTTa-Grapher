@@ -3,20 +3,25 @@
  *   them overlapping, holding chosen ones still.
  * Assumes: rectangles are axis aligned and given as centre plus size; a weight
  *   says how hard one resists being moved, and a weight of zero is refused.
- * Guarantees: the result has no overlaps beyond `SEPARATION_SLACK` of the gap
- *   asked for, and among all non-overlapping arrangements it is the one
- *   minimising the weighted sum of squared displacements from where the
- *   rectangles started. Given `bounds`, staying inside them is part of what has
- *   to hold before the rounds stop. Solving is exact rather than iterative -- a
- *   quadratic program with separation constraints -- so the same input gives
- *   the same output every time, with no tuning and no random tie breaks.
+ * Guarantees: each pass moves the rectangles along one axis the least it can,
+ *   by weighted sum of squared displacements, under separation constraints
+ *   generated from where they stand -- a quadratic program the block solver
+ *   solves exactly, so the same input gives the same output every time, with no
+ *   random tie breaks. Passes alternate horizontal then vertical until no pair
+ *   overlaps beyond `SEPARATION_SLACK` of the gap asked for and, given `bounds`,
+ *   nothing sticks out of them, or for `ROUNDS` rounds. Alternating axes is the
+ *   heuristic of Dwyer et al., so the answer is not the least movement over both
+ *   axes at once. Two rectangles that overlap move along one axis only, the one
+ *   where their overlap is the smaller [tested: "two overlapping rectangles move
+ *   along one axis only" in test/vpsc.test.ts].
  * Fails when: the constraints are cyclic, which separation constraints
  *   generated from a real arrangement are not; such a constraint is marked
  *   unsatisfiable and dropped rather than looping.
  * Decides: SEPARATION_SLACK, how far under the asked-for gap a pair may sit
- *   before it counts as an overlap worth solving. Otherwise nothing: this is
- *   geometry with no policy in it, and which rectangles are held still is the
- *   caller's choice.
+ *   before it counts as an overlap worth solving; EXTRA_GAP, how far past that
+ *   gap a pass separates a pair; ROUNDS, how many passes before giving up.
+ *   Otherwise nothing: this is geometry with no policy in it, and which
+ *   rectangles are held still is the caller's choice.
  * [source: Dwyer, Marriott, Stuckey, "Fast Node Overlap Removal", Graph
  *  Drawing 2005, LNCS 3843, pp 153-164 -- the VPSC algorithm and its block
  *  solver]
@@ -457,6 +462,25 @@ const overlapY = (left: Rect, right: Rect): number =>
 type Axis = "x" | "y";
 
 /**
+ * How much further apart than asked a pass puts the pairs it separates.
+ *
+ * A pass leaves the pairs it constrains exactly the gap apart, and rounding
+ * lands that a hair either side of it. The next pass decides whether a pair is
+ * clear on the axis just solved by comparing against the same gap, so it read
+ * about half of those pairs as still overlapping there and pushed them apart on
+ * its own axis as well: the equation of a-recursive-call went 303 units down
+ * after the horizontal pass had already cleared the rule box by 18. Solving to
+ * this much past the gap and testing against the gap itself keeps every pair a
+ * pass separated this far clear of the next pass's test. The value is
+ * adaptagrams' own.
+ * [source: https://github.com/mjwybrow/adaptagrams/blob/840ebcff20dbba36ad03a2160edf7cbaf9859984/cola/libvpsc/rectangle.cpp#L584-L620
+ *  -- EXTRA_GAP = 1e-3 added to the border while constraints are generated
+ *  and removed before the next pass tests overlap, "so things that were moved
+ *  to be adjacent to one another above are not considered overlapping"]
+ */
+const EXTRA_GAP = 1e-3;
+
+/**
  * Separation constraints along one axis, in the current left-to-right order.
  *
  * WebCola sweeps a scanline and constrains only the neighbours it meets, so
@@ -485,6 +509,9 @@ type Axis = "x" | "y";
  * applying the cheaper-axis test to both passes, would leave standing. This is
  * exactly the difference between WebCola's `findXNeighbours`, which tests both
  * overlaps, and its `findYNeighbours`, which tests only the horizontal one.
+ *
+ * A pair is tested against `separation` and constrained to `separation` plus
+ * EXTRA_GAP, so a pair either pass has separated is never read as overlapping.
  */
 function constraintsFor(
   rects: readonly Rect[],
@@ -509,11 +536,11 @@ function constraintsFor(
       let before: boolean;
       if (axis === "x") {
         if (down <= 0 || (across > 0 && across > down)) continue;
-        gap = (left.width + right.width) / 2 + separation;
+        gap = (left.width + right.width) / 2 + separation + EXTRA_GAP;
         before = left.x <= right.x;
       } else {
         if (across <= 0) continue;
-        gap = (left.height + right.height) / 2 + separation;
+        gap = (left.height + right.height) / 2 + separation + EXTRA_GAP;
         before = left.y <= right.y;
       }
       if (left.x === right.x && left.y === right.y) {

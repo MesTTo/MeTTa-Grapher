@@ -41,6 +41,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   hold; a finished answer frame is labelled `completed answer frontier`; and a
   malformed trace is reported as a TSMeTTa trace event. They named PeTTa, the
   engine the grapher ran before TSMeTTa.
+- The overlap solver moves a form out of the way along one axis, not two. Once
+  the horizontal pass had put two forms the gap apart, rounding left them a
+  hair inside it and the vertical pass pushed one a whole height down as well,
+  so a stored atom beside a call dropped far below it and its space grew to
+  hold it; the recorded layouts' spaces are up to 136 units shorter.
 
 ### Removed
 
