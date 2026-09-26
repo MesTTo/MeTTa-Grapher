@@ -1,6 +1,9 @@
 /**
- * Purpose: resolve TSMeTTa's packaged runtime and mount analysis sources in Node.
+ * Purpose: resolve TSMeTTa's packaged runtime and read the analysis sources in Node.
  * Assumes: the locked TSMeTTa package and this module's analysis sources are installed.
+ *   Under Node the engine sees every host path at its own path, so it reads
+ *   `analysis.pl` from this module's directory without a mount
+ *   [source 2026-09-26T17:08:01+10:00: tsmetta 0.0.1-alpha.2 dist/engine.d.ts `Engine.mount`].
  * Guarantees: the default runtime comes from the locked dependency.
  * Fails when: the installed package lacks its runtime or analysis sources.
  *
@@ -10,7 +13,6 @@
  * for it.
  */
 
-import type { MeTTa } from "tsmetta";
 import type { Host, Installed } from "./host.js";
 
 import { existsSync, readFileSync } from "node:fs";
@@ -31,18 +33,13 @@ export function nodeRoot(): string {
 }
 
 /**
- * Mount this package's own directory into the engine's filesystem.
+ * Where this package's analysis sources are, and the analysis question itself.
  *
- * At the same absolute path, which is what `loadFile` already does for a
- * library, so an import written with that path reaches the file.
+ * The directory is the host path, which the engine already sees at that same
+ * path, so an import written with it reaches the file.
  */
-export function nodeInstall(engine: MeTTa): Installed {
+export function nodeInstall(): Installed {
   const here = fileURLToPath(new URL(".", import.meta.url));
-  engine.engine.mount(
-    here,
-    here,
-    (name) => name.endsWith(".pl") || name.endsWith(".metta"),
-  );
   return {
     directory: here.endsWith(sep) ? here : `${here}${sep}`,
     question: readFileSync(join(here, "analysis.metta"), "utf8"),
