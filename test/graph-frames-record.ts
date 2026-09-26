@@ -3,13 +3,12 @@
  *   `fixtures/graph-frames-cases.json` and report what it made of them, in the
  *   shape of `fixtures/graph-frames-expected.json`.
  * Assumes: the caller hands in a booted engine, because a case names its atoms
- *   as source text; the cases were captured at the call into the graph frame
- *   builder of the Python pipeline this module was ported from, so they are
- *   frames a real run produced.
+ *   as source text; the cases were captured from the Python pipeline at its
+ *   call into the graph frame builder, so they are frames a real run produced.
  */
 
 import { readFileSync } from "node:fs";
-import { byCodePoint, type Atom, type MeTTa } from "tsmetta";
+import type { Atom, MeTTa } from "tsmetta";
 import { engineHeads, readerTokens } from "../src/analysis.js";
 import { learnHeads, learnTokens } from "../src/color.js";
 import type { Frame, Region } from "../src/frames.js";
@@ -144,7 +143,7 @@ export function motionOf(record: Readonly<Record<string, number>>): Substitution
 
 function optionsOf(
   each: GraphFramesCase,
-  effort: number,
+  effort: number | null,
 ): Parameters<typeof reductionGraphFrames>[2] {
   const asked = each.options;
   return {
@@ -152,7 +151,7 @@ function optionsOf(
     ...(asked.maxGrowth === null ? {} : { maxGrowth: asked.maxGrowth }),
     ...(asked.cameraRelease === null ? {} : { cameraRelease: asked.cameraRelease }),
     ...(asked.drift === null ? {} : { drift: asked.drift }),
-    effort,
+    ...(effort === null ? {} : { effort }),
   };
 }
 
@@ -257,11 +256,11 @@ export function teach(engine: MeTTa): void {
   taught.add(engine);
 }
 
-/** One case built at one packing effort. */
+/** One case built at one packing effort, or at the builder's own where null. */
 export function graphFramesAnswer(
   engine: MeTTa,
   each: GraphFramesCase,
-  effort: number,
+  effort: number | null,
 ): Frame[] {
   teach(engine);
   return reductionGraphFrames(
@@ -272,67 +271,31 @@ export function graphFramesAnswer(
 }
 
 /**
- * What survives the two packers searching differently.
- *
- * A placement decides where a node is drawn and nothing else: the keys the frames
- * are reconciled under, the parent each node states, the edges, what each
- * arriving node emerges from, the belt's contents and the two ends of every
- * routed value are all read off the atoms and the keys.
+ * The packing effort each case is built at in each section of the record: none,
+ * where the packer keeps its greedy placement, and the one the case asked for,
+ * where it searches.
  */
-export function graphFramesStructure(engine: MeTTa, each: GraphFramesCase): unknown {
-  const frames = graphFramesAnswer(engine, each, each.options.effort ?? 0);
-  return {
-    nodes: frames.map((one) =>
-      one.nodes.map((node) => [
-        node.key,
-        node.parent ?? null,
-        node.cell ?? null,
-        node.slot ?? null,
-        node.text,
-        node.role,
-        node.state ?? null,
-      ]),
-    ),
-    edges: frames.map((one) => one.edges.map((edge) => edge.key)),
-    emerges: frames.map((one) => one.emerges ?? {}),
-    regions: frames.map((one) =>
-      (one.regions ?? []).map((region) => region.key).sort(byCodePoint),
-    ),
-    tray: frames.map((one) => (one.tray ?? { items: [] }).items.map((item) => item.key)),
-    substitutions: frames.map((one) =>
-      (one.substitutions ?? []).map((record) => [
-        record.variable,
-        record.value,
-        record.cell,
-        record.sourceKey,
-        record.targetKey,
-        (record.trail ?? []).length,
-      ]),
-    ),
-    sources: frames.map((one) => (one.substitutionSources ?? []).length),
-  };
-}
+export const EFFORTS = {
+  greedy: (_each: GraphFramesCase): number | null => 0,
+  searched: (each: GraphFramesCase): number | null => each.options.effort,
+} as const;
 
-/**
- * Every answer, in the shape the frozen record is written in.
- *
- * Two sections, because the two are comparable to different depths. At effort
- * ZERO the packer returns its greedy placement on both sides and searches
- * nothing, so the whole builder is comparable to the last digit. At the effort
- * the pipeline actually asked for, the two packers search differently, because
- * there is no CP-SAT for JavaScript, so what is comparable is everything a
- * placement does not decide.
- */
+/** Every case built at every effort in `EFFORTS`, and every hand-written pass. */
 export function graphFramesAnswers(engine: MeTTa): Record<string, unknown> {
-  const exact: Record<string, unknown> = {};
-  const structure: Record<string, unknown> = {};
-  for (const [name, each] of Object.entries(CASES)) {
-    exact[name] = graphFramesAnswer(engine, each, 0);
-    structure[name] = graphFramesStructure(engine, each);
-  }
+  const answers: Record<string, unknown> = Object.fromEntries(
+    Object.entries(EFFORTS).map(([section, effortOf]) => [
+      section,
+      Object.fromEntries(
+        Object.entries(CASES).map(([name, each]) => [
+          name,
+          graphFramesAnswer(engine, each, effortOf(each)),
+        ]),
+      ),
+    ]),
+  );
   const passes: Record<string, unknown> = {};
   for (const [name, each] of Object.entries(PASSES)) passes[name] = passAnswer(each);
-  return { exact, structure, passes };
+  return { ...answers, passes };
 }
 
 /** The file this module records, for `npm run record`. */

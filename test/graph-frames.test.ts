@@ -3,10 +3,9 @@
  *   promises it makes whatever it is given.
  * Assumes: `fixtures/graph-frames-expected.json` is what `graph-frames-record.ts`
  *   answered when `npm run record` last ran.
- * Guarantees: at effort zero, where the packer keeps its greedy placement, every
- *   node, colour, box, camera, belt item and routed value is compared to the
- *   last digit; at the effort the pipeline asks for, everything a placement does
- *   not decide is compared.
+ * Guarantees: at effort zero, where the packer keeps its greedy placement, and
+ *   at the effort each case asked for, where it searches, every node, colour,
+ *   box, camera, belt item and routed value is compared to the last digit.
  */
 
 import assert from "node:assert/strict";
@@ -31,8 +30,8 @@ import type { ReductionFrame } from "../src/reduce-model.js";
 import { firingSlots, frameScales } from "../src/stage.js";
 import {
   CASES,
+  EFFORTS,
   graphFramesAnswer,
-  graphFramesStructure,
   motionOf,
   passAnswer,
   PASSES,
@@ -107,25 +106,15 @@ function recordOf(semantic: ReductionFrame): SemanticRecord {
 }
 
 describe("what the graph frame builder makes of a run", () => {
-  for (const [name, each] of Object.entries(CASES)) {
-    test(`${name}, to the last digit where nothing is searched`, () => {
-      // Effort zero is the greedy placement on both sides, so the whole builder
-      // is comparable exactly. This is what says the port is right; the test
-      // after it is what the packer difference leaves.
-      assert.deepEqual(
-        JSON.parse(JSON.stringify(graphFramesAnswer(engine, each, 0))),
-        (EXPECTED["exact"] as Record<string, unknown>)[name],
-      );
-    });
-  }
-
-  for (const [name, each] of Object.entries(CASES)) {
-    test(`${name}, everything the packer does not decide`, () => {
-      assert.deepEqual(
-        JSON.parse(JSON.stringify(graphFramesStructure(engine, each))),
-        (EXPECTED["structure"] as Record<string, unknown>)[name],
-      );
-    });
+  for (const [section, effortOf] of Object.entries(EFFORTS)) {
+    for (const [name, each] of Object.entries(CASES)) {
+      test(`${name}, ${section} (effort ${effortOf(each)})`, () => {
+        assert.deepEqual(
+          JSON.parse(JSON.stringify(graphFramesAnswer(engine, each, effortOf(each)))),
+          (EXPECTED[section] as Record<string, unknown>)[name],
+        );
+      });
+    }
   }
 });
 
