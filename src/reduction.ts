@@ -259,8 +259,9 @@ function quoted(value: string): string {
  * program holding `&pettagrapher-scratch-1x` was drawn with the frontier
  * `(add-atom &pettagrapher-scratch-1x (a b))` under the label
  * `evaluate (add-atom &selfx (a b))`, which names a space the program never had
- * [measured 2026-09-05, ai-tmp/port/hometext.mjs]. The name is a whole token or
- * it is somebody else's.
+ * [tested 2026-09-26T23:38:07+10:00: test/reduction.test.ts
+ * "a space whose name extends the scratch's keeps its name in every label"].
+ * The name is a whole token or it is somebody else's.
  */
 function homeText(value: string, scratch: Space, base: Space): string {
   const whole = new RegExp(
