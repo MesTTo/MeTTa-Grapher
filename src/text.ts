@@ -1,36 +1,13 @@
 /**
- * Purpose: order text by code point, quote a value inside a refusal, and read a
- *   number out of directive text.
+ * Purpose: quote a value inside a refusal, and read a number out of directive
+ *   text.
  * Assumes: nothing here reads state.
- * Guarantees: `compareText` is a total order on strings that ignores locale;
- *   `quoted` and `parseNumber` are total, and text `parseNumber` cannot read
- *   answers null so the caller decides.
+ * Guarantees: `quoted` and `parseNumber` are total, and text `parseNumber`
+ *   cannot read answers null so the caller decides.
  * Decides: that these live together rather than beside whichever module first
  *   needed one, so `color.ts` does not import the arrangement solver in order to
  *   quote a name in an error message.
  */
-
-/**
- * Two strings by CODE POINT.
- *
- * The default `<` on strings compares UTF-16 code units, so a character above
- * U+FFFF, stored as a surrogate pair starting at U+D800, sorts before U+E000 to
- * U+FFFF, where code point order puts it after them. Code point order is also
- * UTF-8 byte order, so a list sorted here reads the same to any tool that
- * sorts the bytes.
- */
-export function compareText(left: string, right: string): number {
-  if (left === right) return 0;
-  const a = [...left];
-  const b = [...right];
-  const length = Math.min(a.length, b.length);
-  for (let index = 0; index < length; index += 1) {
-    const ac = (a[index] as string).codePointAt(0) as number;
-    const bc = (b[index] as string).codePointAt(0) as number;
-    if (ac !== bc) return ac - bc;
-  }
-  return a.length - b.length;
-}
 /**
  * A number read the way Python's `float` reads one, or null where it refuses.
  *

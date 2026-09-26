@@ -15,10 +15,10 @@
  * [tested: build/test/requests.test.js; commit=9158e4002e1c9ca5c397aa5633d484dafac3fcf6]
  */
 
-import { Expression, Sym, type Atom, type MeTTa } from "tsmetta";
+import { Expression, Sym, byCodePoint, type Atom, type MeTTa } from "tsmetta";
 import { bySlug, type Example } from "./corpus.js";
 import { text } from "./engine.js";
-import { compareText, parseNumber } from "./text.js";
+import { parseNumber } from "./text.js";
 import { parseProgramTops } from "./serialize.js";
 
 /** The visual directives a program may write, and how many parts each takes. */
@@ -315,5 +315,5 @@ export function directiveSources(name: string, atoms: readonly Atom[]): string[]
     }
     found.push(text(atom));
   });
-  return found.sort(compareText);
+  return found.sort(byCodePoint);
 }

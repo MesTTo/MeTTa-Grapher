@@ -20,8 +20,9 @@
  * [source: Dwyer, Koren and Marriott, "IPSep-CoLa", IEEE TVCG 12(5), 2006]
  */
 
+import { byCodePoint } from "tsmetta";
 import { DEFAULT_SETTLE_CURVE } from "./motion.js";
-import { compareText, quoted } from "./text.js";
+import { quoted } from "./text.js";
 import { roundHalfEven } from "./rounding.js";
 import { removeOverlaps, type Rect } from "./vpsc.js";
 
@@ -106,7 +107,7 @@ function sortedForms(forms: readonly Form[]): Form[] {
     const pull = right.pull - left.pull;
     if (pull !== 0) return pull;
     const area = right.width * right.height - left.width * left.height;
-    return area !== 0 ? area : compareText(left.cell, right.cell);
+    return area !== 0 ? area : byCodePoint(left.cell, right.cell);
   });
 }
 
@@ -311,7 +312,7 @@ export function beside(
   for (const [cell, spot] of moving) placed.centres.set(cell, spot);
   const held = new Set<string>(moving.keys());
   for (const match of moving.keys()) held.add(required(pairs, match, `pair for ${match}`));
-  const order = [...drawn.keys()].sort(compareText);
+  const order = [...drawn.keys()].sort(byCodePoint);
   const rects: Rect[] = order.map((cell) => {
     const spot = required(placed.centres, cell, `centre for ${cell}`);
     const size = required(drawn, cell, `drawn size for ${cell}`);
@@ -905,7 +906,7 @@ function initialPair(
     const aRank = (a[0] - aForm.width / 2) / spanX + sign * (a[1] - aForm.height / 2) / spanY;
     const bRank = (b[0] - bForm.width / 2) / spanX + sign * (b[1] - bForm.height / 2) / spanY;
     if (aRank !== bRank) return aRank - bRank;
-    const cell = compareText(aForm.cell, bForm.cell);
+    const cell = byCodePoint(aForm.cell, bForm.cell);
     return cell !== 0 ? cell : left - right;
   });
   return { positive: ranked(1), negative: ranked(-1) };
@@ -1167,7 +1168,7 @@ export function worthMoving(
       candidates.push([distance(prior, next), form.cell]);
     }
   }
-  candidates.sort((left, right) => left[0] - right[0] || compareText(left[1], right[1]));
+  candidates.sort((left, right) => left[0] - right[0] || byCodePoint(left[1], right[1]));
   for (const [distance, cell] of candidates) {
     if (distance === 0) continue;
     const prior = required(before, cell, `prior centre for ${cell}`);
@@ -1709,7 +1710,7 @@ function drawn(
     const divided = paneFrame.get(region.key);
     if (region.split && divided !== undefined) {
       if (divided.size < 2) continue;
-      [...divided].sort(([left], [right]) => compareText(left, right)).forEach(([cell, pane], index) => {
+      [...divided].sort(([left], [right]) => byCodePoint(left, right)).forEach(([cell, pane], index) => {
         made.push(box(`${region.key}/${cell}`, pane, `${region.label} ${index + 1}`, region.style));
       });
       continue;

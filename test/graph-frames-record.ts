@@ -9,10 +9,9 @@
  */
 
 import { readFileSync } from "node:fs";
-import type { Atom, MeTTa } from "tsmetta";
+import { byCodePoint, type Atom, type MeTTa } from "tsmetta";
 import { engineHeads, readerTokens } from "../src/analysis.js";
 import { learnHeads, learnTokens } from "../src/color.js";
-import { compareText } from "../src/text.js";
 import type { Frame, Region } from "../src/frames.js";
 import { anchored, fittedCameras, reductionGraphFrames } from "../src/graph-frames.js";
 import type { TraceFrame, TraceNode } from "../src/graph.js";
@@ -297,7 +296,7 @@ export function graphFramesStructure(engine: MeTTa, each: GraphFramesCase): unkn
     edges: frames.map((one) => one.edges.map((edge) => edge.key)),
     emerges: frames.map((one) => one.emerges ?? {}),
     regions: frames.map((one) =>
-      (one.regions ?? []).map((region) => region.key).sort(compareText),
+      (one.regions ?? []).map((region) => region.key).sort(byCodePoint),
     ),
     tray: frames.map((one) => (one.tray ?? { items: [] }).items.map((item) => item.key)),
     substitutions: frames.map((one) =>

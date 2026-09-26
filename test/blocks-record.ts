@@ -6,7 +6,7 @@
  */
 
 import { readFileSync } from "node:fs";
-import type { Atom, MeTTa } from "tsmetta";
+import { byCodePoint, type Atom, type MeTTa } from "tsmetta";
 import {
   DEPARTURE,
   FONT,
@@ -32,7 +32,6 @@ import {
 import {
   Region,
 } from "../src/field.js";
-import { compareText } from "../src/text.js";
 import type { Recorded } from "./fixture.js";
 
 export interface RegionRecord {
@@ -198,7 +197,7 @@ export function runAnswer(turns: readonly Turn[], each: RunCase): unknown {
       primitives: (drawings[index] as Primitive[]).map((one) => ({ ...one })),
     })),
     names: names.map((one) => Object.fromEntries(one)),
-    held: held.map((one) => [...one].sort(compareText)),
+    held: held.map((one) => [...one].sort(byCodePoint)),
     tweens,
   };
 }

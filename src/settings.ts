@@ -17,7 +17,7 @@
  * [tested: build/test/settings.test.js; commit=228de8d576428e0ced7e0086d4a2b7e8ca69c522]
  */
 
-import { Expression, Grounded, Sym, type Atom, type MeTTa, type Space } from "tsmetta";
+import { Expression, Grounded, Sym, byCodePoint, type Atom, type MeTTa, type Space } from "tsmetta";
 import { DEFAULT_ACTIVATION_GLOW, activationGlow, type ActivationGlow } from "./activation.js";
 import { answers, storedAtoms, text } from "./engine.js";
 import {
@@ -27,7 +27,7 @@ import {
   PACK_EFFORT,
   CAMERA_RELEASE,
 } from "./field.js";
-import { compareText, quoted } from "./text.js";
+import { quoted } from "./text.js";
 import {
   DEFAULT_HOLD_MS,
   DEFAULT_MAX_FRAMES,
@@ -495,7 +495,7 @@ export function settingsFromSpace(
   const glow: Record<string, number> = {};
   const motion: Record<string, number> = {};
   declared.sort(
-    (left, right) => compareText(left[0], right[0]) || compareText(left[1], right[1]),
+    (left, right) => byCodePoint(left[0], right[0]) || byCodePoint(left[1], right[1]),
   );
   for (const [family, key] of declared) {
     const path = `(setting ${family} ${key})`;

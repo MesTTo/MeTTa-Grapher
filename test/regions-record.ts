@@ -6,7 +6,7 @@
  */
 
 import { readFileSync } from "node:fs";
-import type { MeTTa } from "tsmetta";
+import { byCodePoint, type MeTTa } from "tsmetta";
 import type { Region } from "../src/field.js";
 import { frame, type FrameKind, type ReductionFrame } from "../src/reduce-model.js";
 import {
@@ -19,7 +19,6 @@ import {
   programRegions,
   regionsOf,
 } from "../src/regions.js";
-import { compareText } from "../src/text.js";
 import type { Recorded } from "./fixture.js";
 
 export interface FrameRecord {
@@ -75,10 +74,10 @@ export function runAnswer(frames: readonly ReductionFrame[]): unknown {
     regions: regions.map((region) => regionRecord(region)),
     places: places.map((mapping) => Object.fromEntries(mapping)),
     cells: cells.map((one) => [...one]),
-    fanned: [...fannedCells(frames)].sort(compareText),
+    fanned: [...fannedCells(frames)].sort(byCodePoint),
     fanFrames: [...fanFrames(frames)].sort((left, right) => left - right),
-    focus: frames.map((one) => [...focusSlots(one)].sort(compareText)),
-    active: frames.map((one) => [...activeSlots(one)].sort(compareText)),
+    focus: frames.map((one) => [...focusSlots(one)].sort(byCodePoint)),
+    active: frames.map((one) => [...activeSlots(one)].sort(byCodePoint)),
   };
 }
 

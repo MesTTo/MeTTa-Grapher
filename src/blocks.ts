@@ -41,7 +41,7 @@
  * [tested: test/blocks.test.ts, test/animation-continuity.test.ts nested rule promotion; commit=729ce066859b70e6d15ccd0342b33d2e3059dd1c]
  */
 
-import { Expression, Var, type Atom } from "tsmetta";
+import { Expression, Var, byCodePoint, type Atom } from "tsmetta";
 import { numbering, pair, type Tree } from "./align.js";
 import { atomRole, displayGlyph } from "./color.js";
 import { text as atomText } from "./engine.js";
@@ -61,7 +61,6 @@ import {
   type Region,
   type RegionBox,
 } from "./field.js";
-import { compareText } from "./text.js";
 import { roundHalfEven } from "./rounding.js";
 import { shorten, textUnits } from "./layout.js";
 import { heads } from "./model.js";
@@ -1042,7 +1041,7 @@ function compareSlots(
 ): number {
   if (left[0] !== right[0]) return left[0] - right[0];
   if (left[1] !== right[1]) return left[1] - right[1];
-  return compareText(left[2], right[2]);
+  return byCodePoint(left[2], right[2]);
 }
 
 /** How a whole run is staged. */
@@ -1357,7 +1356,7 @@ export function stageProgram(
       if (key !== undefined) here.add(key);
     }
     const shows = [...rects.keys()]
-      .sort(compareText)
+      .sort(byCodePoint)
       .filter(
         (key) =>
           here.has(key) ||
@@ -1725,7 +1724,7 @@ export function boxMarks(
     if (box.contained) contained.push(key);
     for (const child of box.children) stack.push(child);
   }
-  contained.sort(compareText);
+  contained.sort(byCodePoint);
   return [names, contained];
 }
 

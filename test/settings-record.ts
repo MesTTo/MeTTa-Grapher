@@ -8,10 +8,9 @@
  */
 
 import { readFileSync } from "node:fs";
-import type { MeTTa } from "tsmetta";
+import { byCodePoint, type MeTTa } from "tsmetta";
 import { canonicalAtom } from "../src/canonical.js";
 import { storedAtoms, text } from "../src/engine.js";
-import { compareText } from "../src/text.js";
 import {
   DEFAULT_GRAPHER_SETTINGS,
   settingsFromSpace,
@@ -47,7 +46,7 @@ export function settingsAnswer(
     // variable is the fact, and the number is not.
     const stored = storedAtoms(engine, spaceName)
       .map((atom) => text(canonicalAtom(atom)))
-      .sort(compareText);
+      .sort(byCodePoint);
     try {
       const settings = settingsFromSpace(engine, spaceName);
       return [

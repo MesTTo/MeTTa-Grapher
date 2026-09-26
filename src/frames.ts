@@ -13,6 +13,7 @@
  * [source: MeTTaScript packages/grapher/src/render.ts]
  */
 
+import { byCodePoint } from "tsmetta";
 import { DEFAULT_ACTIVATION_GLOW, type ActivationGlow } from "./activation.js";
 import {
   ANSWER_COLOR,
@@ -25,7 +26,6 @@ import {
 import { DEFAULT_PROGRESS_CURVE } from "./motion.js";
 import { REGION_PAD, REGION_LABEL } from "./field.js";
 import { sampleShape, type Point } from "./shapes.js";
-import { compareText } from "./text.js";
 import { codePoints } from "./layout.js";
 import { escapeText } from "./svg.js";
 import type { Tray, TrayItem } from "./tray.js";
@@ -894,7 +894,7 @@ export function interpolate(
     if (
       standing === undefined ||
       depth(arriving) < depth(standing) ||
-      (depth(arriving) === depth(standing) && compareText(arriving, standing) < 0)
+      (depth(arriving) === depth(standing) && byCodePoint(arriving, standing) < 0)
     ) {
       shallowest.set(origin, arriving);
     }

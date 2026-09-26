@@ -8,10 +8,9 @@
  */
 
 import { readFileSync } from "node:fs";
-import type { MeTTa } from "tsmetta";
+import { byCodePoint, type MeTTa } from "tsmetta";
 import type { Frame } from "../src/frames.js";
 import { frame, type FrameKind, type ReductionFrame } from "../src/reduce-model.js";
-import { compareText } from "../src/text.js";
 import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
 import { stage } from "../src/stage.js";
 import type { Recorded } from "./fixture.js";
@@ -80,7 +79,7 @@ export function stageStructure(engine: MeTTa, each: StageCase): unknown {
   return {
     holders: staged.holders.map((one) => Object.fromEntries(one)),
     regions: staged.frames.map((one) =>
-      (one.regions ?? []).map((region) => region.key).sort(compareText),
+      (one.regions ?? []).map((region) => region.key).sort(byCodePoint),
     ),
     nodes: staged.frames.map((one) => one.nodes.length),
   };

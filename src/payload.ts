@@ -28,7 +28,6 @@ import {
   STAGE_HEIGHT,
   STAGE_WIDTH,
 } from "./field.js";
-import { compareText } from "./text.js";
 import { roundHalfEven } from "./rounding.js";
 import type { Frame } from "./frames.js";
 import { bindingGroups } from "./regions.js";
@@ -42,7 +41,7 @@ import {
   type RouteRecord,
   type TrailHop,
 } from "./substitution.js";
-import type { Atom } from "tsmetta";
+import { byCodePoint, type Atom } from "tsmetta";
 
 /**
  * JSON that can be embedded in a `<script>` without closing it, in ASCII.
@@ -207,7 +206,7 @@ export function framesInProgram(
     return index > 0 && kinds[index - 1] === "parallel" ? "a" : "b";
   });
   const sortedTurns = [...turns].sort(
-    (left, right) => compareText(left[0], right[0]) || left[1] - right[1],
+    (left, right) => byCodePoint(left[0], right[0]) || left[1] - right[1],
   );
   return frames.map((frame, position) => {
     const heads = frame.frontier.length;

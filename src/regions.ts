@@ -17,10 +17,10 @@
  * [tested: build/test/regions.test.js; commit=a77a364a3d166c1c81dee28e930b798516a7c1ea]
  */
 
+import { byCodePoint } from "tsmetta";
 import {
   Region,
 } from "./field.js";
-import { compareText } from "./text.js";
 import { atomKey } from "./canonical.js";
 import type { ReductionFrame } from "./reduce-model.js";
 import { substitutionRecords, type BindingRecord } from "./substitution.js";
@@ -89,7 +89,7 @@ export function compareCells(left: string, right: string): number {
   const b = cellOrder(right);
   if (a[0] !== b[0]) return a[0] - b[0];
   if (a[1] !== b[1]) return a[1] - b[1];
-  return compareText(a[2], b[2]);
+  return byCodePoint(a[2], b[2]);
 }
 
 /**
@@ -188,7 +188,7 @@ export function regionsOf(
     if (parent !== "" && !seen.includes(parent)) seen.push(parent);
   }
   const made: Region[] = [];
-  for (const key of [...seen].sort(compareText)) {
+  for (const key of [...seen].sort(byCodePoint)) {
     const at = key.indexOf(":");
     const name = at < 0 ? "" : key.slice(at + 1);
     made.push(
@@ -198,14 +198,14 @@ export function regionsOf(
         "space",
         false,
         [...new Set(inner.get(key) ?? [])]
-          .sort(compareText)
+          .sort(byCodePoint)
           .map((child) => innerRegion(child)),
       ),
     );
   }
   // A box whose space is not known stands on the stage rather than being
   // dropped, so a branch is never placed into a box that does not exist.
-  for (const orphan of [...new Set(inner.get("") ?? [])].sort(compareText)) {
+  for (const orphan of [...new Set(inner.get("") ?? [])].sort(byCodePoint)) {
     made.push(innerRegion(orphan));
   }
   return made;

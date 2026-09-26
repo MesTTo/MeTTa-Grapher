@@ -243,7 +243,7 @@ export {
   type PlayerPayload,
   type TraceEvent,
 } from "./payload.js";
-export { compareText, parseNumber, quoted } from "./text.js";
+export { parseNumber, quoted } from "./text.js";
 export { roundHalfEven } from "./rounding.js";
 export {
   activeSlots,

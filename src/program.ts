@@ -26,12 +26,12 @@
  * [tested: build/test/program.test.js; commit=b3a16c331043c09c2d490155a1191abe49699ae5]
  */
 
-import { Expression, MettaError, type Atom, type MeTTa, type Space } from "tsmetta";
+import { Expression, MettaError, byCodePoint, type Atom, type MeTTa, type Space } from "tsmetta";
 import { ANALYSIS_SPACE, generated } from "./analysis.js";
 import { canonicalAtom } from "./canonical.js";
 import { storedAtoms, text } from "./engine.js";
 import { framesInProgram, laneCount } from "./payload.js";
-import { compareText, quoted } from "./text.js";
+import { quoted } from "./text.js";
 import { isInfrastructure, rehome } from "./reduce-isolation.js";
 import {
   frame,
@@ -207,7 +207,7 @@ function shownSpaces(engine: MeTTa, names: readonly string[]): string[] {
   // the whole `(count, name)` pair in reverse, so a tie on the count falls back
   // to the name DESCENDING.
   const ranked = [...populated].sort(
-    (left, right) => right[0] - left[0] || compareText(right[1], left[1]),
+    (left, right) => right[0] - left[0] || byCodePoint(right[1], left[1]),
   );
   const chosen = new Set(ranked.slice(0, FIELD_SPACES).map(([, name]) => name));
   return names.filter((name) => chosen.has(name));
@@ -348,7 +348,7 @@ function spacesOf(
   for (const [key, atom] of standing) placed.set(key, callSpace(atom));
   if (running !== null) placed.set(running[0], callSpace(running[1]));
   return [...placed].sort(
-    (left, right) => compareText(left[0], right[0]) || compareText(left[1], right[1]),
+    (left, right) => byCodePoint(left[0], right[0]) || byCodePoint(left[1], right[1]),
   );
 }
 
@@ -576,7 +576,7 @@ export function programReduction(
         if (!(error instanceof MettaError)) throw error;
       }
     }
-    return seen.sort(compareText);
+    return seen.sort(byCodePoint);
   };
 
   for (const [position, form] of forms.entries()) {
@@ -691,7 +691,7 @@ export function programReduction(
           ],
           collected: [...collected],
           turns: waiting.sort(
-            (left, right) => compareText(left[0], right[0]) || left[1] - right[1],
+            (left, right) => byCodePoint(left[0], right[0]) || left[1] - right[1],
           ),
           spaces: spacesOf(settled, standing, null),
         },

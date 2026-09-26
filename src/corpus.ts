@@ -14,8 +14,8 @@
 import { readFileSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { join, posix, relative, sep } from "node:path";
-import type { MeTTa } from "tsmetta";
-import { compareText, quoted } from "./text.js";
+import { byCodePoint, type MeTTa } from "tsmetta";
+import { quoted } from "./text.js";
 import { canonicalAtom } from "./canonical.js";
 import { text } from "./engine.js";
 import { parseProgramTops, queryIndexes, tracedClaim, type TopForm } from "./serialize.js";
@@ -109,11 +109,10 @@ async function programs(root: string): Promise<string[]> {
     if (relative(root, full).split(sep).includes("_fixtures")) continue;
     found.push(full);
   }
-  // By CODE POINT, which is the order the Python sorts paths in. JavaScript's
-  // default sort compares UTF-16 code units, so a path holding an astral
-  // character would index in a different order. No corpus path holds one, which
-  // is why this was invisible.
-  return found.sort(compareText);
+  // By code point, with TSMeTTa's `byCodePoint`: JavaScript's default sort
+  // compares UTF-16 code units, so a path holding an astral character would
+  // index in a different order. `test/fixtures/corpus/ch03-order` holds two.
+  return found.sort(byCodePoint);
 }
 
 /** Index every `.metta` program under `root`. */
