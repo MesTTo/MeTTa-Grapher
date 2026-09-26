@@ -13,6 +13,10 @@
  *   returned atom and label, as the program wrote it.
  *   [tested 2026-09-27T00:48:32+10:00: test/reduction.test.ts "a program's own space is drawn as
  *   &self and a space whose name extends it keeps its name"]
+ *   A resource bound reached by the analysis costs one channel's detail, named
+ *   in `missing`, and never the call.
+ *   [tested 2026-09-27T01:24:10+10:00: test/reduction.test.ts "an inference bound costs the
+ *   analysis its detail and never the call", bounds 1 to 16,384]
  * Fails when: the authoritative evaluation refuses, the query is unreduced
  *   and is not already a value, or a resource bound stops the semantic run.
  * Owns resources: none of its own. Each channel's scope or photograph belongs
@@ -220,17 +224,20 @@ function parallelPrunedIndices(
   branches: readonly Atom[],
   maxInferences: number,
   isolation: CallIsolation,
+  missing: string[],
 ): ReadonlySet<number> {
   const pruned = new Set<number>();
-  isolation.job(() =>
-    bounded(engine, maxInferences, () => {
-      branches.forEach((branch, index) => {
-        const statuses = engine.evalStatus(branch, space);
-        if (statuses.length > 0 && statuses.every((row) => row.status === "empty")) {
-          pruned.add(index);
-        }
-      });
-    }),
+  evidence("pruned branches", missing, () =>
+    isolation.job(() =>
+      bounded(engine, maxInferences, () => {
+        branches.forEach((branch, index) => {
+          const statuses = engine.evalStatus(branch, space);
+          if (statuses.length > 0 && statuses.every((row) => row.status === "empty")) {
+            pruned.add(index);
+          }
+        });
+      }),
+    ),
   );
   return pruned;
 }
@@ -360,9 +367,13 @@ function analyse(input: AnalysisInput): Reduction {
   const walk = <T>(gather: () => T): T =>
     isolation.walk(() => bounded(engine, maxInferences, gather));
   // Reads the stored equations and evaluates nothing of the call, so the scope
-  // is sound for it whatever the call does.
-  const collapsed = speculated(engine, () =>
-    bounded(engine, maxInferences, () => collapsePlan(engine, space, query)),
+  // is sound for it whatever the call does. Detail like any other channel's:
+  // run outside `evidence`, a bound reached reading the equations refused the
+  // whole call ((fact 3) under 800 inferences), not a collapse included.
+  const collapsed = evidence("collapse", missing, () =>
+    speculated(engine, () =>
+      bounded(engine, maxInferences, () => collapsePlan(engine, space, query)),
+    ),
   );
   const collapsedCompletions =
     collapsed !== null && answers.length === 1 && answers[0] instanceof Expression
@@ -405,7 +416,7 @@ function analyse(input: AnalysisInput): Reduction {
   let frames = combinePaths(query, answers, uniquePaths(paths), maxSteps, missing);
   const prunedIndices =
     parallelBranches !== null && showPruned
-      ? parallelPrunedIndices(engine, space, parallelBranches, maxInferences, isolation)
+      ? parallelPrunedIndices(engine, space, parallelBranches, maxInferences, isolation, missing)
       : new Set<number>();
   let supplemental: ReductionFrame[];
   try {

@@ -33,7 +33,7 @@
  *   lines 255-259 and `metta_mm_match/2` at lines 268-279].
  */
 
-import { Expression, Grounded, Sym, Var, exprOf, type Atom, type MeTTa } from "tsmetta";
+import { Expression, Grounded, ResourceLimitError, Sym, Var, exprOf, type Atom, type MeTTa } from "tsmetta";
 import { text } from "./engine.js";
 import { ANALYSIS_METTA, ANALYSIS_PL } from "./sources.js";
 
@@ -473,6 +473,10 @@ export function rewrites(
   try {
     rows = statuses(engine, query, ANALYSIS_SPACE);
   } catch (error) {
+    // A bound the caller set, not a matcher that is missing: the walk asking
+    // this records a resource limit as detail it could not draw, and wrapping
+    // it refused the whole call instead ((fact 3) under 1,600 inferences).
+    if (error instanceof ResourceLimitError) throw error;
     throw new MatcherUnavailable(
       `pettagrapher asked ${MATCHER} which equations apply to ${text(call)} ` +
         `and the engine refused: ${(error as Error).name}: ${(error as Error).message}`,

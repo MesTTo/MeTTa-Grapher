@@ -431,6 +431,30 @@ test("a call that may reach a host operation is analysed under the photograph", 
   });
 });
 
+test("an inference bound costs the analysis its detail and never the call", async () => {
+  // The answers are evaluated unbounded; the bound is the analysis's budget.
+  // Reached in the matcher's query or in reading the stored equations for a
+  // collapse, it refused the whole call ((fact 3) under 1,600 and 800
+  // inferences); every channel now records it as detail it could not draw.
+  const programs: [string, string][] = [
+    ["(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))", "(fact 3)"],
+    ["(= (upto $k $n) (if (< $k $n) (superpose ($k (upto (+ $k 1) $n))) (empty)))", "(collapse (upto 1 4))"],
+  ];
+  for (const [source, query] of programs) {
+    for (let bound = 1; bound <= 16384; bound *= 4) {
+      await withEngine((engine) => {
+        engine.runStatus(source);
+        const reduction = reductionTrace(engine, engine.parse(query), { maxInferences: bound });
+        assert.deepEqual(reduction.answers.map(text), [query === "(fact 3)" ? "6" : "(1 2 3)"], `${query} under ${bound}`);
+        for (const line of reduction.missing) {
+          assert.match(line, /^[a-z ]+: InferenceLimitError: /, `${query} under ${bound}: ${line}`);
+        }
+        if (bound === 16384) assert.deepEqual(reduction.missing, [], `${query} has room for every channel`);
+      });
+    }
+  }
+});
+
 test("a program that imports a library draws the library's answer", async () => {
   await withEngine((engine) => {
     const program = engine.space("&reduction-test-imports");
