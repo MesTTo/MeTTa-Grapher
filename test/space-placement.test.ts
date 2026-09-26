@@ -12,7 +12,7 @@ import { spacePlacement } from "../src/space-placement.js";
 import { cellOf } from "../src/stage.js";
 import { cellsOf } from "../src/regions.js";
 import { structuralPath } from "../src/blocks.js";
-import { blocksOf, runOf } from "../src/workspace/run.js";
+import { blocksOf, frameAt, positionedRun, runOf } from "../src/workspace/run.js";
 import { program } from "../src/workspace/model.js";
 import { positionBlockSpaces } from "../src/workspace/spaces.js";
 import { reduceWorkspace } from "../src/workspace/reduce.js";
@@ -73,6 +73,30 @@ test("space translation preserves other spaces, cameras and topology in both vie
     assert.deepEqual(movedBlocks.views, blocks.views);
     assert.equal(JSON.stringify({ frames: base.frames, blocks }), original, "translation must not mutate cached geometry");
   }), { numRuns: 30, seed: 3457 });
+});
+
+test("a placed run is drawn with its unplaced run's camera, its graph carried rigidly under it", () => {
+  // At every drawing, mid-transition included: a graph the reader grabs must
+  // move exactly with the pointer, so placing it may not move the view.
+  const base = loaded("(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n!(fact 3)").run!;
+  fc.assert(fc.property(
+    fc.integer({ min: -400, max: 400 }),
+    fc.integer({ min: -400, max: 400 }),
+    fc.integer({ min: 0, max: base.count - 1 }),
+    (x, y, drawing) => {
+      const placed = positionedRun(base, new Map([["space:&self", { x, y }]]), settings);
+      const was = frameAt(base, drawing, settings);
+      const now = frameAt(placed, drawing, settings);
+      assert.deepEqual(now.viewport, was.viewport);
+      const before = new Map(was.nodes.map((node) => [node.key, node]));
+      assert.equal(now.nodes.length, was.nodes.length);
+      for (const node of now.nodes) {
+        const prior = before.get(node.key)!;
+        assert.ok(Math.abs(node.x - prior.x - x) < 1e-6 && Math.abs(node.y - prior.y - y) < 1e-6,
+          `${node.key} moved by ${node.x - prior.x}, ${node.y - prior.y} for a placement of ${x}, ${y}`);
+      }
+    },
+  ), { numRuns: 200, seed: 1227 });
 });
 
 test("manual cell placement composes with space movement in both renderers", () => {

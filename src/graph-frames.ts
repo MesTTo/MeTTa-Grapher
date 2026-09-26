@@ -77,7 +77,6 @@ interface WorkFrame {
   substitutionSources?: RouteRecord[];
   emerges?: Record<string, string>;
   containment?: Containment;
-  fixedViewport?: boolean;
 }
 
 /**
@@ -1520,7 +1519,7 @@ export function positionGraphSpaces(
       const offset = placement.region(region.key);
       return { ...region, x: region.x + offset.x, y: region.y + offset.y };
     });
-    const moved: WorkFrame = { nodes, regions, fixedViewport: true, edges: frame.edges.map((edge) => ({ ...edge })), viewport: frame.viewport,
+    const moved: WorkFrame = { nodes, regions, edges: frame.edges.map((edge) => ({ ...edge })), viewport: frame.viewport,
       ...(frame.stage === undefined ? {} : { stage: frame.stage }),
       ...(frame.emerges === undefined ? {} : { emerges: { ...frame.emerges } }) };
     if (frame.containment !== undefined) {

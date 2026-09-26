@@ -19,6 +19,11 @@
  *   budget and the largest side; `scaledAnimation` sizes any animation to a
  *   render scale within the pixel budget.
  *   [tested 2026-09-26T22:52:44+10:00: test/export-views.test.ts]
+ *   A run the reader has placed is drawn with its unplaced run's camera at
+ *   every drawing, its graph carried rigidly under it, so a graph grabbed
+ *   mid-transition moves exactly with the pointer.
+ *   [tested 2026-09-27T01:19:36+10:00: test/space-placement.test.ts "a placed
+ *   run is drawn with its unplaced run's camera"]
  * Fails when: there is no settled state to open on, which is a program that
  *   reduced to nothing and has no animation to play.
  * Decides: the frames are built ONCE for a run and the passes under them are
@@ -142,8 +147,34 @@ export function layoutOf(
   };
 }
 
-/** What the drawing at an index is interpolated from. */
+/**
+ * The drawing at an index, as interpolated from the settled frames either side.
+ *
+ * A run the reader has placed is drawn with the camera its unplaced run shows
+ * at the same index: placement moves what is drawn and never the view onto it.
+ * `interpolate` fits the camera round the boxes of the frames it is given, and
+ * a placed run's boxes are the moved ones, so neither fitting them nor skipping
+ * the fit keeps the view the reader was looking at. Placed frames used to skip
+ * it, which swapped the fitted camera for the raw one as a drag began, and a
+ * graph grabbed mid-transition slid under the pointer by the difference (1.6
+ * units at factorial's tenth step once `separated` moved its boxes)
+ * [measured 2026-09-27T01:16:01+10:00: tools/workspace-page.mjs --check on
+ * e3b2cf4, the handle's move logged].
+ */
 function between(
+  run: Run,
+  drawing: number,
+  motion: SubstitutionMotion,
+  progress: ProgressCurve,
+  settle: SettleCurve,
+): DrawnFrame {
+  const drawn = interpolated(run, drawing, motion, progress, settle);
+  if (run.placement === undefined) return drawn;
+  return { ...drawn, viewport: between(run.placement.base, drawing, motion, progress, settle).viewport };
+}
+
+/** What the drawing at an index is interpolated from. */
+function interpolated(
   run: Run,
   drawing: number,
   motion: SubstitutionMotion,

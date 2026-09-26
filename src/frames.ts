@@ -149,8 +149,6 @@ export interface Frame {
   /** For each arriving node, the node it was produced from. */
   readonly emerges?: Readonly<Record<string, string>>;
   readonly containment?: Containment;
-  /** Reader placement keeps the camera fixed while objects move. */
-  readonly fixedViewport?: boolean;
 }
 
 /** Semantic ownership survives motion; user-detached nodes have no entry. */
@@ -159,12 +157,14 @@ export interface Containment {
   readonly parents: Readonly<Record<string, string>>;
 }
 
-/** Keep an automatic overview around its moving boxes. Deliberate cropped views
- * and reader placement retain their camera. Time: O(R), R regions. Space: O(1).
+/** Keep an automatic overview around its moving boxes. A deliberately cropped
+ * view, one whose own camera leaves a box out, retains its camera; so does a run
+ * the reader has placed, which `between` in `src/workspace/run.ts` draws with its
+ * unplaced run's camera. Time: O(R), R regions. Space: O(1).
  */
 export function fitViewport(first: Frame, second: Frame, viewport: Viewport,
   regions: readonly Region[], stage: { width: number; height: number }, tray: Tray | null): Viewport {
-  if (first.fixedViewport || second.fixedViewport || (!first.containment && !second.containment)) return viewport;
+  if (!first.containment && !second.containment) return viewport;
   const contains = (frame: Frame): boolean => (frame.regions ?? []).every((r) => (r.opacity ?? 1) <= .02 ||
     (frame.viewport.panX + r.x * frame.viewport.scale >= -1e-6 &&
      frame.viewport.panY + r.y * frame.viewport.scale >= -1e-6 &&

@@ -54,6 +54,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   caller no longer drags the caller onto the rule box, and whatever still
   lands on another form gives way the least distance that clears it, inside
   its own space.
+- A graph grabbed partway through a step moves exactly with the pointer. A
+  graph the reader has placed is drawn with the camera it had before it was
+  placed; it used to swap to an unfitted camera as the drag began and slide a
+  little under the pointer.
 - A program that imports a library draws what the library answers:
   `!(import! &self (library lib_statistics))` then `!(stats-mean (1 2))` draws
   `3r2` where it was refused. The analysis asks the program's own space rather
