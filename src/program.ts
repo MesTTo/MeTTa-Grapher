@@ -16,6 +16,10 @@
  *   wrote it, before the calls after it, and is never drawn or numbered among
  *   the calls. [tested 2026-09-26T22:52:44+10:00: test/program.test.ts over the
  *   configuration cases in test/fixtures/program-cases.json]
+ *   A closure in a space, on the belt or in a call's frames is drawn as the
+ *   lambda it was made from wherever one of the program's walks met that
+ *   lambda, through one table the calls share, while `answers` keeps the
+ *   engine's own atoms [tested 2026-09-27T05:36:59+10:00: test/closure-drawing.test.ts].
  * Fails when: the source holds no call, or no call in it reduces. Both refuse
  *   rather than answering an empty animation.
  * Owns resources: none. The per-engine field cache below is keyed weakly by
@@ -31,6 +35,7 @@
 import { Expression, MettaError, byCodePoint, type Atom, type MeTTa, type Space } from "tsmetta";
 import { ANALYSIS_SPACE, generated } from "./analysis.js";
 import { canonicalAtom } from "./canonical.js";
+import { Closures } from "./closures.js";
 import { quoted, storedAtoms, text } from "./engine.js";
 import { fitting, textUnits } from "./layout.js";
 import { framesInProgram, laneCount } from "./payload.js";
@@ -258,8 +263,12 @@ function definedHeads(engine: MeTTa, names: readonly string[]): Set<string> {
  * space of its own, which the engine names something of its own: labelling
  * boxes with the engine's handle put a different name on the same box every
  * time the same program was drawn.
+ *
+ * A closure the space holds is drawn as the lambda it was made from, when a
+ * walk of the program met that lambda: `(cell lambda_a691890b47ffa3ea)` is
+ * drawn `(cell (|-> ($x) (* $x 2)))`.
  */
-function programField(engine: MeTTa, space: Space): FieldEntry[] {
+function programField(engine: MeTTa, space: Space, closures: Closures): FieldEntry[] {
   const own = space.name === "" ? "&self" : space.name;
   // The matcher's own space is this library's, not the program's: it holds the
   // declaration a rewrite is read through and nothing a program wrote.
@@ -305,7 +314,7 @@ function programField(engine: MeTTa, space: Space): FieldEntry[] {
       // A stored equation carries the machine names the engine gave its
       // variables, and those differ from run to run: drawing them made the same
       // program render differently twice. Read them as a reader would.
-      const [readable] = machineVariables(canonicalAtom(atom));
+      const [readable] = machineVariables(canonicalAtom(closures.drawn(atom)));
       const spelled = text(readable);
       const count = (seen.get(spelled) ?? 0) + 1;
       seen.set(spelled, count);
@@ -420,7 +429,10 @@ export interface ProgramOptions {
 export interface ProgramRun {
   /** Every frame of the whole program, in order. */
   readonly frames: readonly ReductionFrame[];
-  /** The settled answers, which is what reaches the tray. */
+  /**
+   * The engine's answers, call by call, as the engine gives them. The tray
+   * draws each one with its closures drawn as lambdas.
+   */
   readonly answers: readonly Atom[];
   /**
    * Why a call refused, one message per refusal, in call order.
@@ -545,7 +557,11 @@ export function programReduction(
   ]);
   const frames: ReductionFrame[] = [];
   const collected: Collected[] = [];
+  const answers: Atom[] = [];
   const refusals: string[] = [];
+  // One table for the whole program, so a closure one call stores is drawn as
+  // its lambda in the field of every call after it.
+  const closures = new Closures();
   // The first CALL refusal, which is what a program with nothing to draw is
   // refused with. A form that could not be stored is also a refusal and also
   // travels with the run, but it is not a reason no call reduced.
@@ -558,6 +574,7 @@ export function programReduction(
   // own defaults stand as the one place they are written.
   const asked: ReductionOptions = {
     space,
+    closures,
     ...(options.maxSteps === undefined ? {} : { maxSteps: options.maxSteps }),
     ...(options.showPruned === undefined ? {} : { showPruned: options.showPruned }),
     ...(options.maxEvents === undefined ? {} : { maxEvents: options.maxEvents }),
@@ -631,11 +648,11 @@ export function programReduction(
     if (at < 0) throw new Error(`the program walk lost the call at ${slot}`);
     // The space AS IT STANDS. It grows while the program runs, so the field the
     // calls sit in fills as they add to it.
-    const field = programField(engine, space);
+    const field = programField(engine, space, closures);
     const query = tracedClaim(form.atom);
     // Read BEFORE the photograph below and outside the refusal path, because a
     // caller's resolver refusing is the caller's refusal and not this call's.
-    const under: ReductionOptions = bounds === undefined ? asked : { space, ...bounds() };
+    const under: ReductionOptions = bounds === undefined ? asked : { space, closures, ...bounds() };
     // What the spaces held before the call was ANALYSED. The analysis is meant
     // to leave nothing behind; asking the spaces rather than assuming keeps
     // this right whichever way the engine settles, because a fact applied by
@@ -679,7 +696,7 @@ export function programReduction(
     // every atom appeared in the frame after the call that added it, and the
     // last call's writes never appeared at all, because the loop broke first.
     if (sameDigests(stored(), held)) ran(form);
-    const settled = programField(engine, space);
+    const settled = programField(engine, space, closures);
 
     const compose = (
       shown: readonly ReductionFrame[],
@@ -706,8 +723,9 @@ export function programReduction(
     frames.push(...compose(reduction.frames.slice(-1), settled));
     const lanes = laneCount(reduction.frames);
     reduction.answers.forEach((answer, index) => {
-      collected.push({ key: `${slot}#${index}`, atom: answer, lane: index % lanes, lanes });
+      collected.push({ key: `${slot}#${index}`, atom: closures.drawn(answer), lane: index % lanes, lanes });
     });
+    answers.push(...reduction.answers);
     standing.splice(at, 1);
     const following = chosen.slice(chosen.indexOf(position) + 1);
     const waiting: (readonly [string, number])[] = [];
@@ -752,7 +770,7 @@ export function programReduction(
   }
   return {
     frames,
-    answers: collected.map((item) => item.atom),
+    answers,
     refusals,
     complete: !boundary,
   };

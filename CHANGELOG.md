@@ -48,6 +48,31 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   long as factorial at eight or nine drawings a step, about fourteen a second.
   A still export is exactly the picture on screen, and only the settled
   drawings, one a step, are kept, where every drawing was.
+- A closure is drawn as the lambda it was made from, with each captured value
+  written in place of the variable it captured, and never as the name TSMeTTa
+  compiled it to: the fold example binds `$f` to `(|-> ($x) (+ $x 10))`, where
+  it drew `lambda_858ab7a91f49b369`. That holds for a lambda bound by `let`,
+  passed to `map-atom`, `filter-atom` or `foldl-atom`, returned by a function
+  or by another lambda, collected by `collapse`, answered, or stored in a
+  space when it captured nothing, on the belt as in the frames and in both
+  views. A program's answers, `ProgramRun.answers`, are still the engine's own
+  atoms. Three places still show the engine's name, because TSMeTTa
+  0.0.1-alpha.2 has no way to read a closure back: the engine's trace of a
+  call to a closure that captured a value, a closure that captured a value and
+  was stored in a space (such a program is refused rather than drawn, since
+  the space cannot be put back), and several such closures answered by one
+  call. A fourth waits on whether a drawing shows the equations TSMeTTa's
+  specializer stores: a function the program defines, called with a lambda,
+  is stored again specialized as `apply-to_Spec_[lambda_…]`, and the space is
+  drawn holding it.
+- A call in operator position is reduced before the call, as the engine
+  reduces it: `((make) 5)` passes through `((|-> ($x) (+ $x 1)) 5)`, where the
+  walk jumped straight to `6`.
+- A `let*` is expanded into `let` one pair at a time before anything in it is
+  reduced, as TSMeTTa rewrites it. The walk reduced a value inside its list of
+  pairs in place, so the walk to `(pair 0 1)` of
+  `(let* (($u 0) ($v (superpose (2 1)))) (pair $u $v))` went through 2 and
+  jumped.
 - A step that carries values in sequence is paced by how many hops it takes.
   It lasts one morph per hop and is drawn over that many times the frames, so
   each beat, drawing the arrow, preparing the destination and carrying the
@@ -184,6 +209,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- A lambda applied to its arguments binds its parameters inside the call, the
+  way `let` binds its pattern, and its body then replaces the call:
+  `(apply-it (|-> ($y) (* $y 2)) 5)` passes through `((|-> ($y) (* $y 2)) 5)`,
+  `((|-> (5) (* 5 2)) 5)` and `(* 5 2)` to `10`. A walk also stops on a term
+  that is its answer up to how a closure is spelled, rather than reducing the
+  answer's tuple further.
 - `let`, `let*`, `chain` and `case` bind inside their own call instead of
   opening a rule box beside it. Each binding outlines its value where it
   stands, then forms the outline of the place it goes, then carries it there,

@@ -1,6 +1,6 @@
 /** Purpose: local binders preserve runtime results and bind inside their calls.
  * Owns resources: one TSMeTTa engine, disposed after the cases.
- * [tested 2026-09-27T03:05:04+10:00: node --test build/test/local-binding.test.js]
+ * [tested 2026-09-27T05:36:59+10:00: node --test build/test/local-binding.test.js]
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -45,13 +45,14 @@ test("a binder whose value has several answers walks to each of them, never jump
   const space = engine.space("&several");
   try {
     const digits = fc.uniqueArray(fc.integer({ min: 1, max: 9 }), { minLength: 2, maxLength: 3 });
-    const binder = fc.tuple(digits, fc.constantFrom("let", "chain", "case", "let*"), fc.boolean())
+    const binder = fc.tuple(digits, fc.constantFrom("let", "chain", "case", "let*", "let* after another"), fc.boolean())
       .map(([values, form, nested]) => {
         const fan = `(superpose (${values.join(" ")}))`;
         const call = form === "let" ? `(let $v ${fan} (pair $v $v))`
           : form === "chain" ? `(chain ${fan} $v (pair $v $v))`
           : form === "case" ? `(case ${fan} (($v (pair $v $v))))`
-          : `(let* (($v ${fan})) (pair $v $v))`;
+          : form === "let*" ? `(let* (($v ${fan})) (pair $v $v))`
+          : `(let* (($u 0) ($v ${fan})) (pair $v $v))`;
         return nested ? `(wrap ${call})` : call;
       });
     fc.assert(fc.property(binder, (source) => {
