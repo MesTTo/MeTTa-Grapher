@@ -532,6 +532,13 @@ at 2,500, and the 444 Python tests still pass.
 Status: open, 2026-09-05. Found by tracing all 241 example programs under both.
 219 trace identically; these are the 22 that do not, by cause.
 
+Status: superseded, 2026-09-27. The grapher runs on TSMeTTa 0.0.1-alpha.2, not
+metta-node or pymetta. On it `registerProlog({ source })` registers `analysis.pl`
+from its text in Node and in a browser (`2fb4d15`), `Engine.mount` takes a host
+and a virtual directory and Node mounts every host directory live, and a
+`hyperpose` is still refused, now with a `PlatformCapabilityError`. The wire
+failures below were not re-run against it.
+
 **A partially applied function cannot cross the wire.** Seven programs, and it
 throws rather than degrading, so the whole trace is lost.
 
