@@ -30,7 +30,8 @@
     "workspace": "npm run build --silent && node tools/bundle-workspace.mjs && node tools/workspace-page.mjs",
     "serve": "python3 -m http.server 8733 --bind 127.0.0.1 --directory build/browser",
     "site": "npm run workspace && node tools/build-site.mjs",
-    "docs:gifs": "npm run build --silent && node tools/readme-gifs.mjs"
+    "docs:gifs": "npm run build --silent && node tools/readme-gifs.mjs",
+    "docs:check": "node tools/check-readme-gifs.mjs"
   },
   "dependencies": {
     "@resvg/resvg-js": "^2.6.2",
@@ -41,6 +42,7 @@
     "@types/node": "^26.3.0",
     "esbuild": "0.28.2",
     "fast-check": "^4.9.0",
+    "omggif": "1.0.10",
     "playwright-core": "1.63.0",
     "typescript": "^6.0.3"
   },
