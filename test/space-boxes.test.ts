@@ -265,3 +265,18 @@ for (const [name, source] of RUNS) {
     assert.deepEqual(moved.slice(0, 8), []);
   });
 }
+
+for (const example of CATALOG) {
+  test(`the ${example.id} example: each frame's own camera keeps its boxes above its belt`, async () => {
+    // The belt's band was taken at the stage's size before it grew, so a grown
+    // run's camera framed collapse's space 107 units down into its belt.
+    const run = runOf(await settledSource(example.source), settings);
+    run.frames.forEach((frame, index) => {
+      if (!frame.tray) return;
+      const { panY, scale } = frame.viewport;
+      for (const region of frame.regions ?? []) {
+        assert.ok(panY + scale * (region.y + region.height) <= frame.tray.y + 1e-6, `frame ${index}: ${region.key} reaches into the belt`);
+      }
+    });
+  });
+}

@@ -10,7 +10,9 @@
  *   Matched rule bodies retain identity at the recorded redex [tested
  *   2026-09-26T23:16:32+10:00: test/rewrite-containment.test.ts]. A settled
  *   box is exactly its forms' final extent and the boxes inside it, padded by
- *   `boxRound`, never the room the packer allocated [tested
+ *   `boxRound`, never the room the packer allocated; the cameras and the room
+ *   forms are kept in end above the belt's band as the grown stage measures
+ *   it [tested
  *   2026-09-27T04:04:47+10:00: test/space-boxes.test.ts, every settled frame
  *   of the 8 catalog examples and the 16 recorded programs].
  *   No form or box of a laid-out frame lands on another it does not hold: a
@@ -1394,6 +1396,13 @@ export function reductionGraphFrames(
   if (growth > 1) {
     trays = trays.map((tray) => (tray === null ? null : magnifiedTray(tray, growth)));
   }
+  // The band the belt keeps, in the grown stage's own units: `stage` packs into
+  // the stage less `inset` and then magnifies all of it, the belt included, by
+  // the growth. Taken unmagnified, the room and both cameras reached down into
+  // the belt of a grown run: collapse's space was drawn to 1,308 on a stage
+  // whose belt starts at 1,201 [measured 2026-09-27T03:50:45+10:00:
+  // ai-tmp/ai-probe-crop.mjs, growth 1.95].
+  const below = growth > 1 ? inset * growth : inset;
   for (const frame of frames) frame.stage = { width: drawn[0], height: drawn[1] };
   // Which firing each rule box is. A recursion matches its equation again at
   // every level, and the box lands in the same place each time, so without the
@@ -1441,7 +1450,7 @@ export function reductionGraphFrames(
     return nodes;
   });
   // The room at the top is what the camera frames, the stage less the belt.
-  const area = [0, 0, drawn[0], drawn[1] - inset] as const;
+  const area = [0, 0, drawn[0], drawn[1] - below] as const;
   anchored(frames, staged.holders, (frame, index) => separated(frame, owners[index] ?? {}, parents, area));
   // Reserve the bound layout while values travel. Variables keep their identity
   // and text, but occupy the root of the subtree they are about to receive.
@@ -1466,7 +1475,7 @@ export function reductionGraphFrames(
   // Where each arriving answer comes FROM, read once every pass that moves a node
   // has run, so the belt points at the call as the frame draws it.
   trayOrigins(frames, trays);
-  fittedCameras(frames, drawn, inset, options.cameraRelease);
+  fittedCameras(frames, drawn, below, options.cameraRelease);
   // The belt lives in stage coordinates, so an arrival's origin is converted once
   // the camera that will actually be shown is known.
   for (const frame of frames) {
