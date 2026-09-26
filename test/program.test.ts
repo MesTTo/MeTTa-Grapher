@@ -17,6 +17,7 @@ import assert from "node:assert/strict";
 import { before, describe, test } from "node:test";
 import { open, storedAtoms, text } from "../src/engine.js";
 import {
+  COLLECTED_UNITS,
   FIELD_LIMIT,
   FIELD_SPACES,
   LIBRARY_SPACE,
@@ -192,6 +193,45 @@ describe("what every frame of a walk promises", () => {
 });
 
 describe("what a frozen record cannot say", () => {
+  test("a program's own space is always drawn, and a tie among the rest goes to the name read first", async () => {
+    // Five spaces of thirty atoms each outweigh the program's own, which holds
+    // two facts; ranked by size alone its own space was dropped.
+    const engine = await open();
+    try {
+      const atoms = Array.from({ length: 30 }, (_, index) => `(x ${index})`).join(" ");
+      const spaces = ["e", "d", "c", "b", "a"]
+        .map((name) => `!(bind! &${name} (new-space))\n!(add-atom &${name} (superpose (${atoms})))`)
+        .join("\n");
+      const run = programReduction(engine, engine.space(PROGRAM_SPACE), `(fact 1)\n(fact 2)\n${spaces}\n!(+ 1 2)`);
+      const last = run.frames.at(-1) as unknown as ReductionFrameRecord;
+      const holding = new Map(last.spaces);
+      const drawn = new Set(fieldSlots(last).map((slot) => holding.get(slot)));
+      assert.deepEqual([...drawn].sort(), ["&a", "&b", "&c", "&self"]);
+    } finally {
+      engine.dispose();
+    }
+  });
+
+  test("the status line spells a call's answers in at most its width of UTF-16 units", async () => {
+    // Forty astral characters are eighty units; counted by code point they fit
+    // in sixty and drew a line a third longer than the others.
+    const engine = await open();
+    try {
+      const astral = "\u{1d518}".repeat(40);
+      const run = programReduction(engine, engine.space(PROGRAM_SPACE), `!(superpose ("${astral}" "${astral}"))`);
+      const labels = run.frames.map((frame) => frame.label).filter((label) => label.startsWith("2 answers"));
+      assert.ok(labels.length > 0, "no frame names the answers");
+      for (const label of labels) {
+        const listed = label.slice(label.indexOf(": ") + 2);
+        assert.ok(listed.length <= COLLECTED_UNITS, `${listed.length} units: ${listed}`);
+        assert.ok(listed.endsWith("…"), listed);
+        assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(listed), "a surrogate pair was cut");
+      }
+    } finally {
+      engine.dispose();
+    }
+  });
+
   test("each call's effects are applied, so the next call can see them", async () => {
     const engine = await open();
     try {

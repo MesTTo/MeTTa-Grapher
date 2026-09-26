@@ -76,6 +76,22 @@ export function textUnits(text: string): number {
 }
 
 /**
+ * The leading characters of `characters` that fit in `budget` UTF-16 units,
+ * whole code points only, so a surrogate pair is never cut in half.
+ */
+export function fitting(characters: Iterable<string>, budget: number): string[] {
+  const kept: string[] = [];
+  let used = 0;
+  for (const character of characters) {
+    const cost = textUnits(character);
+    if (used + cost > budget) break;
+    kept.push(character);
+    used += cost;
+  }
+  return kept;
+}
+
+/**
  * Text cut to `limit` units wide, elided in the MIDDLE.
  *
  * Budgeted in UTF-16 units rather than characters, because that is what the
@@ -97,18 +113,7 @@ export function shorten(text: string, limit: number = MAX_TEXT): string {
   const head = Math.floor(((limit - 1) * 2) / 3);
   const budgets = [head, limit - 1 - head] as const;
   const points = [...text];
-  const ends = [points, [...points].reverse()].map((characters, side) => {
-    const budget = budgets[side] as number;
-    const kept: string[] = [];
-    let used = 0;
-    for (const character of characters) {
-      const cost = textUnits(character);
-      if (used + cost > budget) break;
-      kept.push(character);
-      used += cost;
-    }
-    return kept;
-  });
+  const ends = [points, [...points].reverse()].map((characters, side) => fitting(characters, budgets[side] as number));
   const tail = (ends[1] as string[]).slice().reverse().join("");
   return `${(ends[0] as string[]).join("")}…${tail}`;
 }

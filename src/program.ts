@@ -23,14 +23,16 @@
  * Guarded by: JavaScript run-to-completion. The field cache is read and written
  *   inside one synchronous walk, and nothing here awaits.
  * Decides: `FIELD_LIMIT`, `FIELD_SPACES` and `LIBRARY_SPACE` are the drawing's
- *   own bounds on how much of an atomspace reaches a finite canvas.
- * [tested 2026-09-26T22:50:45+10:00: test/program.test.ts]
+ *   own bounds on how much of an atomspace reaches a finite canvas, and
+ *   `COLLECTED_UNITS` how much of a call's answers the status line spells out.
+ * [tested 2026-09-27T02:06:10+10:00: test/program.test.ts]
  */
 
 import { Expression, MettaError, byCodePoint, type Atom, type MeTTa, type Space } from "tsmetta";
 import { ANALYSIS_SPACE, generated } from "./analysis.js";
 import { canonicalAtom } from "./canonical.js";
 import { quoted, storedAtoms, text } from "./engine.js";
+import { fitting, textUnits } from "./layout.js";
 import { framesInProgram, laneCount } from "./payload.js";
 import { isInfrastructure } from "./reduce-isolation.js";
 import {
@@ -69,11 +71,16 @@ export const LIBRARY_SPACE = "&metta";
 
 /**
  * How many spaces are drawn at once. Each is a box on a finite canvas, and a
- * program that binds a dozen of them gets the ones it has most recently written
- * to; `&self` is always among them because it is where a program that says
- * nothing about spaces puts everything.
+ * program that binds more gets its own space, which is where a program that
+ * says nothing about spaces puts everything, and the fullest of the rest.
  */
 export const FIELD_SPACES = 4;
+
+/**
+ * How long the status line's list of a call's answers may run, in UTF-16
+ * units, the ellipsis included.
+ */
+export const COLLECTED_UNITS = 60;
 
 /** One atom of the drawn field: its key, the atom, and the space holding it. */
 type FieldEntry = readonly [key: string, atom: Atom, space: string];
@@ -188,10 +195,14 @@ function heldAtoms(engine: MeTTa, name: string): readonly Atom[] {
   return atoms;
 }
 
-/** Which spaces get a box, when a program has bound more than fit. */
-function shownSpaces(engine: MeTTa, names: readonly string[]): string[] {
+/**
+ * Which spaces get a box, when a program has bound more than fit: `own`, the
+ * program's space, and the fullest of the others.
+ */
+function shownSpaces(engine: MeTTa, names: readonly string[], own: string): string[] {
   if (names.length <= FIELD_SPACES) return [...names];
-  const populated = names.map((name): readonly [number, string] => {
+  const others = names.filter((name) => name !== own);
+  const populated = others.map((name): readonly [number, string] => {
     try {
       // Counted rather than READ: `size` is one crossing and decodes nothing,
       // where reading the atoms to count them decoded every one of a growing
@@ -202,13 +213,14 @@ function shownSpaces(engine: MeTTa, names: readonly string[]): string[] {
       return [0, name];
     }
   });
-  // The fullest spaces, a tie on the count going to the name that sorts later
-  // by code point, then back into the engine's own sorted order so the boxes
-  // are laid out the same way whichever ones were chosen.
+  // The fullest spaces, a tie on the count going to the name read first, then
+  // back into the engine's own sorted order so the boxes are laid out the same
+  // way whichever ones were chosen.
   const ranked = [...populated].sort(
-    (left, right) => right[0] - left[0] || byCodePoint(right[1], left[1]),
+    (left, right) => right[0] - left[0] || byCodePoint(left[1], right[1]),
   );
-  const chosen = new Set(ranked.slice(0, FIELD_SPACES).map(([, name]) => name));
+  const room = names.includes(own) ? FIELD_SPACES - 1 : FIELD_SPACES;
+  const chosen = new Set([own, ...ranked.slice(0, room).map(([, name]) => name)]);
   return names.filter((name) => chosen.has(name));
 }
 
@@ -272,7 +284,7 @@ function programField(engine: MeTTa, space: Space): FieldEntry[] {
     names = [own];
   }
   if (names.length === 0) names = [own];
-  const shown = shownSpaces(engine, names);
+  const shown = shownSpaces(engine, names, own);
   // What the engine wrote for itself while the program ran, asked about the
   // heads this field actually holds. `lib_reflect` answers per name, and a
   // program defines few enough of them that one pass over the field is cheap.
@@ -352,13 +364,13 @@ function spacesOf(
 /** What the status line says once a call has come off the line. */
 function collectedLabel(collected: readonly Collected[]): string {
   const count = collected.length;
-  // Counted and cut by CODE POINT, so an astral answer is never cut through
-  // its surrogate pair.
-  const spelled = [...collected.map((item) => atomKey(item.atom)).join(", ")];
+  // Measured in the UTF-16 units every text width is, and cut on a code point
+  // so an astral answer is never cut through its surrogate pair.
+  const spelled = collected.map((item) => atomKey(item.atom)).join(", ");
   const joined =
-    spelled.length > 60
-      ? `${spelled.slice(0, 59).join("")}…`
-      : spelled.join("");
+    textUnits(spelled) > COLLECTED_UNITS
+      ? `${fitting(spelled, COLLECTED_UNITS - 1).join("")}…`
+      : spelled;
   // At least one lane by construction: `laneCount` answers `max(1, ...)`.
   let lanes = 1;
   for (const item of collected) lanes = Math.max(lanes, item.lanes);

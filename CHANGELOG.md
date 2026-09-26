@@ -20,6 +20,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A program that binds more spaces than fit still has its own space drawn, which
+  is where a program that says nothing about spaces puts everything, and spaces
+  equally full are chosen in reading order. The answers a call collected are
+  spelled on the status line in at most 60 UTF-16 units, the measure every
+  other text is sized in, so astral answers no longer run a third longer.
 - A program's own `!(add-atom &mettagrapher (= (setting …) …))` lines take
   effect, in the workspace too. An evaluation bound applies to the calls after
   the line that sets it; the view, width, scale and pacing apply to the whole
