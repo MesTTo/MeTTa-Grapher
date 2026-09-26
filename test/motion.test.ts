@@ -87,4 +87,34 @@ describe("how a step is timed", () => {
       engine.dispose();
     }
   });
+
+  test("a law's answer is a number only where MeTTa made one", async () => {
+    // Read by the atom's kind, not its spelling: a rational from `lib_math` is
+    // the number it holds, and `.5` and `0x0` are symbols to the MeTTa reader
+    // whatever `Number()` would make of their text.
+    const engine = await open();
+    try {
+      const stated = (name: string, body: string) => {
+        const policy = `&pettagrapher-motion-${name}`;
+        engine.runStatus(
+          `!(import! &self (library lib_math))\n(= (animation-progress $t) ${body})`,
+          engine.space(policy),
+        );
+        return () => compileProgressCurve(engine, policy);
+      };
+
+      const half = stated("rational", "(if (== $t 0) 0 (if (== $t 1) 1 (math-rational 1 2)))")();
+      assert.equal(half.at(0.5), 0.5);
+      assert.throws(
+        stated("dot", "(if (== $t 0) 0 (if (== $t 1) 1 .5))"),
+        /\(animation-progress 0\.015625\) must answer a finite number, got \.5$/,
+      );
+      assert.throws(
+        stated("hex", "(if (== $t 0) 0x0 $t)"),
+        /\(animation-progress 0\) must answer a finite number, got 0x0$/,
+      );
+    } finally {
+      engine.dispose();
+    }
+  });
 });
