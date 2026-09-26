@@ -3,8 +3,7 @@
  *   itself, while leaving every variable an author wrote alone.
  * Assumes: a variable the engine named spells `$_` followed by digits, and one
  *   an author wrote does not.
- * Guarantees: the same term renders the same way twice, in one process or two,
- *   and under either host binding.
+ * Guarantees: the same term renders the same way twice, in one process or two.
  */
 
 import { Expression, Var, exprOf, variable, type Atom } from "tsmetta";
@@ -18,10 +17,8 @@ const ENGINE_VARIABLE_TEXT = /\$_\d+/g;
  *
  * One pass that allocates nothing, so the common case -- a term with no machine
  * variable in it -- costs a walk rather than a rebuild. Rebuilding regardless
- * allocated one node per node of the term, and a term is as big as a program
- * makes it: on `ch12/04-peanofast.metta`, whose terms reach 2,500 deep, that
- * was 14.4 of the drawing's 118 seconds over 12,762 calls, almost none of which
- * had a machine variable in them [measured 2026-09-03].
+ * would allocate one node per node of every term drawn, and a term is as big as
+ * a program makes it: a peano example's terms reach 2,500 deep.
  */
 function engineNamed(atom: Atom): boolean {
   const stack: Atom[] = [atom];
@@ -36,9 +33,10 @@ function engineNamed(atom: Atom): boolean {
 /**
  * The same term with engine-named variables renumbered by first appearance.
  *
- * The two host bindings number them from their own counters, so the same
- * program's `$_` reads `$_7` under pymetta and `$_4` under TSMeTTa
- * [measured 2026-09-05, 13 of 241 corpus programs]. Neither number means
+ * The engine numbers them from a counter that runs for the life of the process,
+ * so the same form's `$_` reads `$_1` in a fresh engine and `$_62` once twenty
+ * other forms have been read [measured 2026-09-26T22:45:34+10:00:
+ * ai-tmp/comments-proof/ai-comments-claims.mjs T4]. Neither number means
  * anything; what means something is which occurrences are the same variable,
  * and that is what first-appearance order keeps.
  *

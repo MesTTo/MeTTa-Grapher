@@ -8,13 +8,11 @@
  *   answer whose lane is not drawn moves to the last lane that is rather than
  *   being lost; and the belt never takes more of the stage than its budget.
  * Fails when: an answer names a lane that is not a whole number of at least 0.
- *   The Python this came from read a negative one as a Python index and put the
- *   answer on the last track drawn, which is not where it came off.
+ *   A negative lane read as an index from the end would put the answer on the
+ *   last track drawn, which is not where it came off.
  * Decides: the belt's share of the stage, and that a lane is SQUEEZED before any
  *   lane is dropped, because a shorter lane says the same thing in smaller type.
- * [source: pettagrapher/anim.py `_tray_view`, the Python this was ported from;
- *   commit=c568b7aab1052238009960a966be6b62a57d97bf]
- * [tested: build/test/tray.test.js; commit=c568b7aab1052238009960a966be6b62a57d97bf]
+ * [tested 2026-09-26T23:16:32+10:00: test/tray.test.ts]
  */
 
 import { canonicalAtom } from "./canonical.js";
@@ -183,10 +181,10 @@ export function trayView(
 ): Tray | null {
   if (collected.length === 0) return null;
   for (const item of collected) {
-    // A lane is a position on the belt. The Python this came from indexed its
-    // rows with `min(lane, lanes - 1)`, and Python reads a negative index from
-    // the END, so a lane of -1 quietly landed on the last track drawn. There is
-    // no last track for an answer that says it came off track -1.
+    // A lane is a position on the belt, so it is refused rather than clamped:
+    // `min(lane, lanes - 1)` with an index read from the END would land a lane
+    // of -1 quietly on the last track drawn, and there is no last track for an
+    // answer that says it came off track -1.
     if (!Number.isInteger(item.lane) || item.lane < 0) {
       throw new RangeError(
         `a belt lane must be a whole number of at least 0, got ${item.lane}`,

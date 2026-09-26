@@ -11,9 +11,7 @@
  *   leading letter and the dotted tail that readers split on.
  * Fails when: a trace event is not a call or an exit, carries an answer on a
  *   call, or carries none on an exit. All three are refused rather than drawn.
- * [source: pettagrapher/anim.py, the Python this was ported from;
- *   commit=b59670748a2369e6b80f120bcd1f6fe0fa35c061]
- * [tested: build/test/payload.test.js; commit=b59670748a2369e6b80f120bcd1f6fe0fa35c061]
+ * [tested 2026-09-26T23:16:32+10:00: test/payload.test.ts]
  */
 
 import {
@@ -52,9 +50,8 @@ import { byCodePoint, type Atom } from "tsmetta";
  * `</script` in a string.
  *
  * Everything above ASCII is escaped too, one UTF-16 unit at a time, which is
- * what Python's `ensure_ascii` does and what makes the embedded text survive a
- * document served in any encoding: `é` is `\u00e9` and an astral character is
- * its two surrogates.
+ * what makes the embedded text survive a document served in any encoding: `é`
+ * is `\u00e9` and an astral character is its two surrogates.
  */
 export function safeJson(value: unknown): string {
   return JSON.stringify(value)
@@ -321,15 +318,15 @@ export function playerPayload(
   };
 }
 
-/** Whether one character is a letter, the way Python's `str.isalpha` asks. */
+/** Whether one character is a letter, of Unicode general category L. */
 const LETTER = /^\p{L}/u;
 
 /**
  * Every identity in this payload shortened, keeping its shape.
  *
  * A form is named by its whole source text, and every node of every frame
- * carries four of those names. Over one corpus program they were 54.8% of the
- * node payload, and one frame holding 45,520 nodes came to 93 MB.
+ * carries four of those names, so a payload's weight grows with the length of
+ * the program's forms as well as with how much is drawn.
  *
  * Only the SOURCE TEXT goes. What is left says the same things about a name that
  * its spelling already did: the leading letter, because a slot beginning `s` is

@@ -12,16 +12,16 @@
  *   and is not already a value, or a resource bound stops the semantic run.
  * Owns resources: one borrowed reduction scratch for the duration of the
  *   call. `isolated` clears it and restores all caller-owned spaces on exit.
- * Decides: all serial evidence channels use photograph-and-restore isolation.
- *   TSMeTTa exposes neither Python's `effect_plan` bridge nor concurrency
- *   in this wasm build, so this module never guesses effects from syntax.
- * [source: MeTTaScript packages/grapher/src/reduce.ts, blob
+ * Decides: all serial evidence channels use photograph-and-restore isolation,
+ *   and this module never predicts a channel's effects from the syntax of the
+ *   call.
+ * [source 2026-09-26T22:45:46+10:00:
+ *   MeTTaScript packages/grapher/src/reduce.ts, blob
  *   94354cabf17867cb1ffb99929e285bd0de7305e2, at commit
  *   a9a5e7f0c0db3da26af244ba8dcc4762bae8560a in /home/user/Dev/MeTTaLingo, whose origin
  *   is MesTTo/MeTTaScript. That commit is local to `feat/one-substrate-symbols` and no
- *   remote branch contains it, so a github.com permalink to it does not resolve;
- *   commit=6faa5aab47a65a3673fab6f483c80d4b89e9015e]
- * [source: https://arxiv.org/abs/0903.2207 section 2; commit=6faa5aab47a65a3673fab6f483c80d4b89e9015e]
+ *   remote branch contains it, so a github.com permalink to it does not resolve]
+ * [source 2026-09-26T22:43:50+10:00: https://arxiv.org/abs/0903.2207 section 2]
  */
 
 import {
@@ -138,9 +138,8 @@ function refusals(error: unknown): MettaError[] | null {
   if (error instanceof MettaError) return [error];
   // A channel that refuses AND leaves a space unrestored arrives as one
   // AggregateError from `withCleanup`, and both halves are still engine
-  // refusals. Unwrapping them keeps the rule the same as Python's, where the
-  // restoration runs in a `finally` and its exception is classified on its own
-  // type: the channel's detail is lost and the call is not.
+  // refusals. Unwrapping them classifies each half on its own type, so the
+  // channel's detail is lost and the call is not.
   if (error instanceof AggregateError && error.errors.length > 0) {
     const inner = error.errors.map((held: unknown) => refusals(held));
     if (inner.every((held) => held !== null)) return inner.flat() as MettaError[];
@@ -161,17 +160,17 @@ function evidence<T>(what: string, missing: string[], gather: () => T): T | null
 }
 
 /**
- * What pymetta's `eval` would answer, from TSMeTTa's statuses.
+ * The answers TSMeTTa's statuses give for a query: every row but `empty`.
  *
- * Everything but `empty`, and the `not-reducible` row is the reason. pymetta
- * hands a term it cannot reduce back AS its own answer, so the two line up
- * exactly [measured 2026-09-05]:
+ * A `not-reducible` row is kept, because a term that does not reduce is its
+ * own answer. With `(= (f 1) one)` stored, the statuses are [measured
+ * 2026-09-26T22:45:34+10:00: ai-tmp/comments-proof/ai-comments-claims.mjs T7]:
  *
- *     (f 1)        ['one']          value:one
- *     (f 2)        []               empty:none
- *     (+ 1 2)      ['3']            value:3
- *     nosuchthing  ['nosuchthing']  not-reducible:nosuchthing
- *     (empty)      []               empty:none
+ *     (f 1)        value:one
+ *     (f 2)        empty:none
+ *     (+ 1 2)      value:3
+ *     nosuchthing  not-reducible:nosuchthing
+ *     (empty)      empty:none
  *
  * `reduceWalk` filters to `value` alone, and that is not an inconsistency: it
  * asks what a term reduces TO, and drops a successor equal to the term itself
@@ -449,8 +448,8 @@ export function reductionTrace(
 
     const missing: string[] = [...unphotographed];
     const branches = hyperposePlan(engine, scratch, privateQuery);
-    // Trace precedes derivation. The Python oracle measured that reversing
-    // these calls changes later trace detail for programs which write.
+    // Trace precedes derivation, which `analyse` runs on the events it
+    // traced.
     const traced = evidence("trace", missing, () =>
       restored(engine, scratch, () =>
         traceSync(engine, scratch, privateQuery, resolved.maxEvents),

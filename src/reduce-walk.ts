@@ -13,16 +13,16 @@
  *   expression. Ordinary engine refusal means no visual successor.
  * Decides: equation applicability comes from `analysis.rewrites`, never host
  *   matching. Host unification only aligns values and repairs equation names.
- * [source: MeTTaScript packages/grapher/src/reduce.ts, blob
+ * [source 2026-09-26T22:45:46+10:00:
+ *   MeTTaScript packages/grapher/src/reduce.ts, blob
  *   94354cabf17867cb1ffb99929e285bd0de7305e2, at commit
  *   a9a5e7f0c0db3da26af244ba8dcc4762bae8560a in /home/user/Dev/MeTTaLingo, whose origin
  *   is MesTTo/MeTTaScript. That commit is local to `feat/one-substrate-symbols` and no
- *   remote branch contains it, so a github.com permalink to it does not resolve;
- *   commit=ddf32421b12b353b375265742044d656a455031f]
- * [source: MeTTaScript packages/grapher/src/skeleton.ts, blob
+ *   remote branch contains it, so a github.com permalink to it does not resolve]
+ * [source 2026-09-26T22:45:46+10:00:
+ *   MeTTaScript packages/grapher/src/skeleton.ts, blob
  *   44d35144c310c53cf8daeab1b77c75e319cffde0, at the same unpublished commit
- *   a9a5e7f0c0db3da26af244ba8dcc4762bae8560a in /home/user/Dev/MeTTaLingo;
- *   commit=ddf32421b12b353b375265742044d656a455031f]
+ *   a9a5e7f0c0db3da26af244ba8dcc4762bae8560a in /home/user/Dev/MeTTaLingo]
  */
 
 import {
@@ -190,9 +190,8 @@ function appendState(states: PathState[], state: PathState): void {
 /**
  * Give engine-generated variables stable readable names.
  *
- * This is a post-order explicit-stack rebuild. A term is as deep as a program
- * makes it, and recursive reconstruction failed around depth 1,000 in the
- * Python oracle while PeTTa constructs terms 2,500 levels deep.
+ * This is a post-order explicit-stack rebuild, because a term is as deep as a
+ * program makes it: a peano example builds terms 2,500 levels deep.
  */
 export function machineVariables(atom: Atom): readonly [Atom, ReadonlyMap<string, string>] {
   const names = new Map<string, string>();
@@ -235,7 +234,7 @@ export function machineVariables(atom: Atom): readonly [Atom, ReadonlyMap<string
  *
  * The same program drew `(f $_10 1)` on its first run and `(f $_20 1)` on its
  * second, changing even the width of its space box
- * [reported 2026-09-03, test_graph_and_reduction_output_are_byte_deterministic].
+ * [reported 2026-09-03].
  */
 export function readable(atom: Atom): Atom {
   return canonicalAtom(atom);
@@ -346,9 +345,8 @@ export function collapseBody(atom: Atom): Atom | null {
 /**
  * Return the query and matching equation bodies at its outer boundary.
  *
- * The Python asks by head instead of walking the space. On
- * `ch12/04-peanofast.metta`, the old walk cost 30.8 of the drawing's 205
- * seconds in four calls [measured 2026-09-03, ai-tmp/profile_drawing.py].
+ * The equations are asked for by head, through `equationsOf`, rather than
+ * found by walking the space.
  */
 export function rootForms(engine: MeTTa, space: Space, query: Atom): Atom[] {
   const forms = [query];
@@ -456,8 +454,11 @@ export function lazyPositions(
 /** Binder forms as `[pattern, value, body]` argument positions. */
 const BINDERS = new Map<string, readonly [number, number, number]>([
   ["let", [1, 2, 3]],
-  // `chain` is `let` with pattern and value exchanged. PeTTa compiles both
-  // through one clause [source: PyPeTTa1/PeTTa/engine/duals.pl:1050-1051].
+  // `chain` is `let` with pattern and value exchanged: PeTTa translates it
+  // through `let`'s own clause and reads its pattern from the second argument
+  // [source 2026-09-26T22:45:46+10:00:
+  // https://github.com/MesTTo/MeTTa/blob/749f5864a9cd84863fb177e0c1e985b14ab3772e/engine/translator/special_forms.pl#L813-L816
+  // and #L1583-L1584].
   ["chain", [2, 1, 3]],
 ]);
 
@@ -568,8 +569,9 @@ function structuralFrame(pattern: Atom, subject: Atom): StructuralFrame {
  * the top of `(len (1 2 3))`, `let` would evaluate the call a second time,
  * effects and all. The explicit call stack reaches `(cons $h $t)` against the
  * settled tuple instead. Duplicate variable bindings are merged only when
- * their values agree. The Python oracle used `dict.update`, so
- * `(pair $x $x)` falsely matched `(pair 1 2)` and silently kept `$x = 2`.
+ * their values agree, so `(pair $x $x)` does not match `(pair 1 2)`
+ * [tested 2026-09-26T22:50:45+10:00: test/reduction.test.ts "a nonlinear
+ *   pattern cannot bind one variable to two unequal values"].
  */
 export function structuralBindings(
   engine: MeTTa,
@@ -651,13 +653,11 @@ export function alignedBindings(
 /**
  * Every stored equation whose head has this shape, as written.
  *
- * One indexed `match` query is required. Walking the space made every atom
- * cross the wire and be decoded; on `ch12/04-peanofast.metta`, whose space
- * grows while it runs, the scan spent 29.9 of the drawing's 198 seconds in
- * four calls [measured 2026-09-03, ai-tmp/profile_drawing.py]. Matching
- * `(= (len $argument) $body)` rather than the concrete call also retains
- * cons-headed equations which do not structurally unify with a flat tuple
- * [measured 2026-09-03].
+ * One indexed `match` query, where walking the space would make every atom it
+ * holds cross the wire and be decoded. Matching `(= (len $argument) $body)`
+ * rather than the concrete call also retains cons-headed equations which do
+ * not structurally unify with a flat tuple [measured 2026-09-26T22:45:34+10:00:
+ * ai-tmp/comments-proof/ai-comments-claims.mjs T8].
  */
 export function equationsOf(engine: MeTTa, space: Space, lhs: Atom): Atom[] {
   let head: Atom;
@@ -739,24 +739,15 @@ export function boundValues(
  *
  * Asking only for a term's completed evaluation hid every intermediate rule:
  * `(compilefib)` jumped from call to result. PeTTa does expose one outer
- * equality step inside its evaluator. Over 120 corpus programs and 1,318 terms,
- * the Python reconstruction claimed no step the engine lacked; both channels
- * agreed on 241 of 244 shared steps. The other three were runtime-specialised
- * equations for which every applicable equation remains a genuine alternative
- * [measured 2026-09-03, ai-tmp/probe_contraction_agreement.py].
- * The outer-step behavior is documented by PeTTa's evaluator
- * [source: llms.txt:387, in the PeTTa checkout at METTA_PATH;
- * commit=91438b46c0bdc761f4b12d0e62167d09ba17cc34 of that repository].
+ * equality step inside its evaluator: minimal MeTTa's `eval` is one equality
+ * step over retained source equations [source 2026-09-26T22:45:46+10:00:
+ * https://github.com/MesTTo/MeTTa/blob/749f5864a9cd84863fb177e0c1e985b14ab3772e/llms.txt#L699-L700].
  *
  * Applicability comes first from `analysis.rewrites`, through the engine's
  * one-way `unify-mod`. Symmetric host unification would bind variables in the
  * call to manufacture a match the engine did not take. The binder fallback is
- * retained only for PeTTa's cons matching. Removing it cost
- * `03-holfunctions_intrinsicop.metta` 39 of 44 frames and
- * `04-specialize.metta` 117 of 303
- * [measured 2026-09-03, ai-tmp/render-sweep-engine-matcher.json]. It runs only
- * after the engine matcher finds nothing because it evaluates its subject; per
- * candidate it consumed all of `ch23/15-roman.metta`'s analysis budget.
+ * retained only for PeTTa's cons matching, and it runs only after the engine
+ * matcher finds nothing, because it evaluates its subject.
  */
 export function contractions(engine: MeTTa, space: Space, atom: Atom): Successor[] {
   if (
@@ -832,7 +823,8 @@ export function contractions(engine: MeTTa, space: Space, atom: Atom): Successor
 
 /** Expand one `let*` pair into the nested `let` the engine compiles. */
 export function letStarExpansion(atom: Expression): Atom | null {
-  // [source: PyPeTTa1/PeTTa/engine/translator/runtime.pl:17-18]
+  // [source 2026-09-26T22:45:46+10:00:
+  // https://github.com/MesTTo/MeTTa/blob/749f5864a9cd84863fb177e0c1e985b14ab3772e/engine/translator/runtime.pl#L19-L20]
   // One pair per step keeps each of three bindings visible rather than jumping
   // directly to the final body.
   if (atom.items.length !== 3 || !(atom.items[1] instanceof Expression)) return null;
@@ -946,7 +938,7 @@ function variablePresence(atom: Atom): Map<Atom, boolean> {
  * A variable in an argument typed `Atom` or `Expression` is data. For example,
  * `(add-atom &self (= (fib $n) ...))` stores a rule and does not narrow `$n`.
  * The explicit stack carries this quoted-position decision through every
- * nesting level and avoids the Python recursion failure at depth 1,000.
+ * nesting level, so the depth of a term is data rather than call stack.
  */
 export function openTerm(
   engine: MeTTa,
@@ -1059,7 +1051,7 @@ export function visualSuccessors(
             ];
             continue;
           }
-          // Python probes the condition before the general eager-child loop.
+          // The condition is probed before the general eager-child loop.
           // When it cannot reduce, the ordinary loop considers it again.
           current.phase = "children";
           current.nextIndex = 1;
@@ -1128,10 +1120,8 @@ export function chooseSuccessor(
   for (const candidate of candidates) {
     if (sameAtom(candidate.atom, answer)) return candidate;
   }
-  // This last resort evaluates alternatives to completion. It must never run
-  // for a singleton: doing so once per rewrite spent `(compilefib)`'s entire
-  // 2,000,000-inference analysis budget here
-  // [measured 2026-09-03, ai-tmp/probe_bound_where.py].
+  // This last resort evaluates alternatives to completion, which is why a
+  // single candidate is answered at the top and never reaches it.
   for (const candidate of candidates) {
     if (
       evalSuccessors(engine, space, candidate.atom).some((result) =>
@@ -1499,9 +1489,8 @@ export function proofPath(
   // them. Answering null rather than that pair lets the caller walk instead,
   // and the walk knows where the rewrite happened. TSMeTTa's derivation
   // hands back exactly this for `(match &self (the-answer $v) $v)` -- one child
-  // of kind `fact` -- where PyPeTTa's hands back no proof at all and the walk
-  // ran; the two then disagreed about the redex of every such call, and nothing
-  // compared redexes until now [measured 2026-09-06].
+  // of kind `fact` [measured 2026-09-26T22:45:34+10:00:
+  // ai-tmp/comments-proof/ai-comments-claims.mjs T9].
   if (root === undefined) return null;
   try {
     return stepStates(engine, space, root, maxSteps, { pruned });
@@ -1542,9 +1531,8 @@ export function frameLabel(
  * Advance all answer paths together, emitting one frame per visible change.
  *
  * A path exceeding the frame budget is cut but still ends at the engine's own
- * answer, with the reason in `missing`. Refusing the whole call lost all of 15
- * of the corpus's 238 programs whose small-step walks exceeded 300 states
- * [measured 2026-09-03, ai-tmp/sweep_render.py].
+ * answer, with the reason in `missing`, where refusing the whole call would
+ * lose the drawing of every call whose walk runs past the budget.
  */
 export function combinePaths(
   query: Atom,

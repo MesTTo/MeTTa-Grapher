@@ -8,9 +8,7 @@
  *   `traceFrame` builds a new frame each call and writes into nothing it was
  *   given.
  * Decides: the drawing's own stylesheet, and the padding around what it frames.
- * [source: pettagrapher/graph.py `trace_frame` and `_fit_viewport`, the Python
- *   `traceFrame` was ported from; commit=6d247bbc0974c2164cb4686734c2b57e0809898b]
- * [tested: build/test/graph-frames.test.js; commit=6d247bbc0974c2164cb4686734c2b57e0809898b]
+ * [tested 2026-09-26T23:16:32+10:00: test/graph-frames.test.ts]
  */
 
 import { Expression, Grounded, float, type Atom } from "tsmetta";
@@ -104,9 +102,9 @@ export interface StaticState {
  * `toFixed` rounds half away from zero, and a tidy layout produces exact
  * halfway values constantly, because every coordinate is a dyadic rational: a
  * node centre of 1493.5390625 is written `1493.539063` by `toFixed` and
- * `1493.539062` by everything that rounds to even, which is what the Python
- * this was ported from does and what IEEE rounding does. It separated 104 of
- * 241 corpus programs' drawings [measured 2026-09-05].
+ * `1493.539062` rounded to even, which is IEEE 754's roundTiesToEven
+ * [measured 2026-09-26T23:07:25+10:00:
+ * ai-tmp/comments-proof/ai-comments-claims.mjs T13].
  */
 const SIX_PLACES = new Intl.NumberFormat("en-US", {
   minimumFractionDigits: 6,
@@ -568,8 +566,8 @@ function isAtom(value: unknown): value is Atom {
 /**
  * The camera that frames the whole drawing, in the stage's own coordinates.
  *
- * Measured at each node's OWN width rather than at the width it is drawn with,
- * which is what the Python this came from does.
+ * Measured at each node's OWN width, `nodeWidth`, rather than at the width it
+ * is drawn with.
  */
 function fitViewport(graph: Graph): Viewport {
   if (graph.nodes.size === 0) return { scale: 1, panX: 400, panY: 220 };

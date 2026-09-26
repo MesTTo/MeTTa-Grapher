@@ -50,10 +50,9 @@ export function descendants(tree: Tree, key: string): string[] {
  * Hash-Consing", 2006], and it is here because the search below for a
  * contracted subtree asks whether the term that replaced a redex equals any of
  * the redex's descendants. Building each of those subtrees as a value cost a
- * walk apiece, so one alignment grew quadratically: a 200-node chain took 8
- * milliseconds and a 1,600-node one took 460 [measured 2026-09-04]. Numbered
- * once, bottom up, the whole numbering is one pass and every comparison after
- * it is constant.
+ * walk apiece, so one alignment grew quadratically in the size of the tree.
+ * Numbered once, bottom up, the whole numbering is one pass and every
+ * comparison after it is constant.
  *
  * Depth as DATA, because a term is as deep as a program makes it and a peano
  * example builds 2,500 nested `S`.

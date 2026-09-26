@@ -46,10 +46,10 @@ export interface TopForm {
  * A program's top-level forms.
  *
  * The engine's reader answers all three things at once: the atom, whether the
- * form is runnable, and its exact source text. The Python this was ported from
- * re-read the source with a hand-written reader to recover the `!` prefixes and
- * the per-form text, and got the same answer; asking the reader that already
- * knows is both shorter and not a second opinion about what MeTTa is.
+ * form is runnable, and its exact source text. Asking the reader that already
+ * knows, rather than re-reading the source with a reader of our own to recover
+ * the `!` prefixes and the per-form text, is both shorter and not a second
+ * opinion about what MeTTa is.
  */
 export function parseProgramTops(engine: MeTTa, source: string): TopForm[] {
   return engine.forms(source).map((form) => ({
@@ -121,10 +121,13 @@ export function splitDirectives(
 /**
  * Assertion forms whose FIRST argument is the computation, not the assertion.
  *
- * PeTTa's own examples are simultaneously its test suite, so 225 of the 236
- * programs end `!(test <form> <expected>)`; the corpus README says outright
- * that "the form on the left is the program and the value on the right is the
- * claim". Animating the wrapper draws the comparison and hides the program.
+ * PeTTa's own examples are "the semantics documentation and the test suite at
+ * the same time" [source 2026-09-26T23:08:52+10:00:
+ * https://github.com/MesTTo/MeTTa/blob/749f5864a9cd84863fb177e0c1e985b14ab3772e/examples/README.md#L3-L5],
+ * and 246 of the 271 of them TSMeTTa reads end on `!(test <form> <expected>)`
+ * [measured 2026-09-26T23:08:49+10:00:
+ *   ai-tmp/comments-proof/ai-comments-corpus.mjs, nothing run]. Animating the
+ * wrapper draws the comparison and hides the program.
  */
 export const ASSERTION_WRAPPERS: readonly string[] = [
   "test",
@@ -257,9 +260,6 @@ export function parseLeaf(engine: MeTTa, source: string): Atom | null {
  *
  * Post-order over an explicit stack, for the reason every other walk here is: a
  * term is as deep as a program makes it, and `ch12` builds 2,500 nested `S`.
- * The Python this was ported from recursed and raised at about 1,000, which
- * took out writing a deep program back to source and drawing any directive over
- * one [measured 2026-09-05].
  */
 export function composeAtom(
   graph: Graph,

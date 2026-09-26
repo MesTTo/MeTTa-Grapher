@@ -8,22 +8,15 @@
  *   into nothing it was given, so the same run may be drawn twice. Every pass
  *   below it takes frames from that build and writes into them.
  *   Matched rule bodies retain identity at the recorded redex; containers fit
- *   the final node positions. [tested: test/rewrite-containment.test.ts; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
+ *   the final node positions [tested 2026-09-26T23:16:32+10:00:
+ *   test/rewrite-containment.test.ts].
  * Fails when: an edge names a node its own frame does not draw, which is
  *   refused rather than left dangling. A key holding a `>` is read correctly,
- *   where the Python read it as a composed pair and lost the edge; see `treeOf`.
+ *   because an edge's two ends are read off the edge rather than out of its
+ *   key; see `treeOf`.
  * Decides: `FOCUS_BELOW`, the size at which framing the whole drawing stops
  *   being worth doing, and `ROW_HALF`, the half-height a form is measured by.
- * [measured: 0 values differ between reading an edge's own ends and splitting its
- *   key, over 30 corpus programs and the 10 captured runs;
- *   command=ai-tmp/port/graphframes_treefix_corpus.py and ai-tmp/port/graphframes_treefix_all.py;
- *   fixture=PeTTa examples, test/fixtures/graph-frames-cases.json; commit=6d247bbc0974c2164cb4686734c2b57e0809898b]
- * [source: pettagrapher/anim.py `reduction_graph_frames`, `_reserved_widths`,
- *   `_tree`, `_at_position`, `_carry_values`, `_rekey`, `_function_names`,
- *   `_state_values`, `binding_groups`, `_propagation_trails`, `_anchored`,
- *   `_within`, `_kept`, `_acting`, `_fitted_cameras` and `_target_fills`, the
- *   Python this was ported from; commit=6d247bbc0974c2164cb4686734c2b57e0809898b]
- * [tested: build/test/graph-frames.test.js; commit=6d247bbc0974c2164cb4686734c2b57e0809898b]
+ * [tested 2026-09-26T23:16:32+10:00: test/graph-frames.test.ts]
  */
 
 import { Expression, type Atom } from "tsmetta";
@@ -63,8 +56,8 @@ type WorkTray = Mutable<Omit<Tray, "items">> & { items: WorkTrayItem[] };
  * Every one of these is built here, by `traceFrame`, so a pass that writes into
  * one is writing into this module's own workings and never into a caller's
  * data. `reductionGraphFrames` is what promises that; the passes themselves
- * mutate, exactly as the Python they were ported from does, because half of
- * them exist to correct a position another pass decided.
+ * mutate, because half of them exist to correct a position another pass
+ * decided.
  */
 interface WorkFrame {
   nodes: WorkNode[];
@@ -88,9 +81,9 @@ interface WorkFrame {
  * arrives, so the binding materializes in place instead of the graph settling
  * around it. Widths come from a fixed-width formula with a 24 pixel floor, so
  * `(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))` packs each `$a` two
- * pixels wider than the 3 that replaces it, and every node in the equation
- * drifted left as the binding landed [measured 2026-08-31, in the Python: 14 of
- * 14 nodes moved, the furthest by 8 pixels].
+ * pixels wider than the 3 that replaces it [source 2026-09-26T23:08:52+10:00:
+ * src/layout.ts `nodeWidth`, 26 against 24], and without a reserved width the
+ * equation's nodes would shift as the binding landed.
  *
  * A run is consecutive frames carrying the same keys, which is exactly when one
  * frame's nodes are the next frame's nodes; a frame whose shape differs from
@@ -98,11 +91,10 @@ interface WorkFrame {
  *
  * The width reserved is the width BEFORE the form's own scale, because
  * `traceFrame` multiplies a reserved width by that scale again. Reserving the
- * drawn width applied it twice: at 0.62 a `descendants-of` box came out 42.3
- * wide instead of 68.2 while its label was still drawn at font-size 12 x 0.62
- * and measured 62.5, so the text hung ten pixels past each end of its own box
- * [measured 2026-09-01, in the Python: 8 of 1167 adjacent same-row pairs
- * overlapped].
+ * drawn width would apply the scale twice, while the label is drawn at the
+ * scale once, so the text would hang past both ends of its own box
+ * [tested 2026-09-26T23:16:32+10:00: test/graph-frames.test.ts "a reserved width
+ *   is spent before the form's own scale, not after"].
  */
 export function reservedWidths(
   frames: readonly Frame[],
@@ -141,18 +133,13 @@ function sameKeys(left: ReadonlySet<string>, right: ReadonlySet<string>): boolea
  * Child ORDER is the edge order, which is the order the graph connected them, so
  * a subtree compares against another one argument by argument.
  *
- * Each edge's two ENDS are read off the edge. The Python this came from split
- * `edge.key` at its first `>` instead, and a key can hold one: a stored form's
- * slot is named for the form, so `(= (fact $a) (if (> $a 0) ...))` puts a `>`
- * inside every key of that form and neither half of the split then names a node.
- * The edge is dropped and every node of the form is read as a root -- 4,097 edges
- * over eight of thirty sampled corpus programs. It changes nothing, because a
- * stored form is the same in every frame that draws it and pairing its nodes one
- * at a time reaches the same assignment as pairing the tree whole: the drawing is
- * identical either way over those thirty programs and over all ten captured runs
- * [measured 2026-09-05, ai-tmp/port/graphframes_treefix_corpus.py and graphframes_treefix_all.py:
- * 0 of the values differ]. Read off the edge regardless, because the frame states
- * both ends and a composed key is an identity rather than a pair.
+ * Each edge's two ENDS are read off the edge rather than by splitting
+ * `edge.key` at its first `>`, because a key can hold one: a stored form's slot
+ * is named for the form, so `(= (fact $a) (if (> $a 0) ...))` puts a `>` inside
+ * every key of that form and neither half of a split would name a node. The
+ * frame states both ends, and a composed key is an identity rather than a pair
+ * [tested 2026-09-26T23:16:32+10:00: test/graph-frames.test.ts
+ *   "a form whose slot names a term with a > is still one tree"].
  */
 export function treeOf(frame: Frame): Tree {
   const marks = new Map<string, readonly [string, string]>();
@@ -649,9 +636,8 @@ export function stateValues(
  * The node's POSITION is deliberately not the link. Between the two rewrites the
  * term reduces around the value -- the `if` above collapses to its branch -- so
  * `$f` moves from `[3,1]` of the body to `[1]` of the whole term while remaining
- * the same value, put there by the same rewrite. Keying on the path found two of
- * these in the whole corpus; keying on the identity the animation already
- * maintains finds them where they are [measured 2026-09-03, in the Python].
+ * the same value, put there by the same rewrite, so the link is keyed on the
+ * identity the animation already maintains rather than on the path.
  *
  * One hop back, not the whole history. A value threaded through a fold
  * propagates at every step, and a frame carrying thirty ghosts says less than a
@@ -733,7 +719,7 @@ export function propagationTrails(
 /** Half the height a node occupies, for measuring what a form covers. */
 const ROW_HALF = 11;
 
-/** Python's `statistics.median`: the middle, or the mean of the two middles. */
+/** The median: the middle, or the mean of the two middles. */
 function median(values: readonly number[]): number {
   const sorted = [...values].sort((left, right) => left - right);
   const middle = Math.floor(sorted.length / 2);
@@ -785,12 +771,9 @@ function within(
  *
  * Every frame is laid out on its own, and a tidy layout centres a node over its
  * children, so rewriting one subtree moves its ancestors and everything under
- * them with it. Over `ch05/04-specialize.metta`, 2,928 surviving nodes moved on
- * the 243 transitions that change structure, a median of 55 pixels and up to 428
- * -- and almost all of that is the whole form sliding rather than anything inside
- * it rearranging. Each form is therefore put back where its surviving nodes were,
- * and what still moves is what the rewrite really did move
- * [measured 2026-09-04, in the Python].
+ * them with it: the whole form slides although nothing inside it rearranged.
+ * Each form is therefore put back where its surviving nodes were, and what
+ * still moves is what the rewrite really did move.
  *
  * The MEDIAN offset, not the mean: a form where half the nodes were replaced
  * should follow the half that stayed rather than being dragged halfway toward
@@ -801,16 +784,14 @@ function within(
  * position the drawing never showed.
  *
  * Bounded by the box the form is in, because holding still is a preference and
- * staying inside your own space is not: chaining the offsets unbounded carried
- * one form 1,528 units from where it started and took nodes outside every region
- * from 100 to 1,665 of 59,770 [measured 2026-09-04, in the Python].
+ * staying inside your own space is not: chained unbounded, the offsets carry a
+ * form away from where it started and take its nodes outside every region.
  *
  * The box is the one the step SAYS the form is in, which is what `stage` answers
  * as `holders`, not the smallest box the form is seen to sit inside. A box is
  * clipped to the room it was allocated, so a form overflowing its container sits
- * inside no box at all, and reading the bound off geometry left 904 of 2,794
- * forms unbounded and chained 3,467 nodes off a 3,011-wide stage, one of them to
- * x=12,418 [measured 2026-09-05, in the Python, `13-patrick_iterate_quad.metta`].
+ * inside no box at all, and reading the bound off geometry would leave such a
+ * form unbounded.
  */
 export function anchored(
   frames: readonly Frame[],
@@ -947,10 +928,8 @@ function widened(
 /**
  * Below this, framing the whole drawing is not worth doing. A node is 22 units
  * tall and its label 12, so at a quarter size the text is three units high and
- * the picture says nothing: `ch15/01-mutex_and_transaction.metta` puts a 45-unit
- * `&temp` box 1,450 units past `&self`, and framing all 3,200 units of that drew
- * the graph at 0.25 [measured 2026-09-04, in the Python]. A drawing that still
- * fits above this is framed whole, which is nearly every one of them.
+ * the picture says nothing. A drawing that still fits above this is framed
+ * whole.
  */
 export const FOCUS_BELOW = 0.6;
 
@@ -995,13 +974,12 @@ function acting(frame: WorkFrame): [number, number, number, number] | null {
  * second layout. Everything it does is a similarity: nothing moves relative to
  * anything else, the picture is simply framed closer or wider.
  *
- * Fitting every frame exactly is what jitters. `!(fact 4)` needs 894 units of
- * width for the fifteen frames that show the matched equation beside the call and
- * about 400 for the other twenty-five, and it crosses between them five times
- * [measured 2026-09-02, in the Python]; snapping each way is five twitches.
- * Easing only the way IN turns that into one pull-back as the term grows and one
- * push-in as it collapses, and the pull-out stays instant because a camera that
- * eased outward would crop.
+ * Fitting every frame exactly is what jitters: a run whose frames alternate
+ * between showing the matched equation beside the call and not showing it
+ * would snap the camera out and in at every crossing. Easing only the way IN
+ * turns that into one pull-back as the term grows and one push-in as it
+ * collapses, and the pull-out stays instant because a camera that eased
+ * outward would crop.
  *
  * The belt owns the bottom of the stage and is drawn outside the camera, so the
  * room to frame in is the stage less its band.
@@ -1083,9 +1061,7 @@ export function fittedCameras(
  * The next frame in which the key is drawn with DIFFERENT text, which is where a
  * value that is moving lands. Read in ONE backward pass rather than by searching
  * every later frame for every node: the search was frames squared times nodes
- * squared, 4.4 million generator steps and 35 of a 43-second drawing on
- * `ch22/05-fibadd.metta`, which the small-step walk took from 10 frames to 305
- * [measured 2026-09-03, in the Python].
+ * squared.
  *
  * Going backwards, a key's answer is the nearest later frame's fill when the text
  * there differs, and otherwise the answer that later frame already got, because a
@@ -1172,8 +1148,7 @@ function markRewrites(
       // that was already inside it, and that `X` keeps its identity and moves
       // to where the form stood; only `if`, the condition and the arm not taken
       // are consumed. Marking the promoted subtree too made the branch fade in
-      // as something new [reported 2026-09-06,
-      // test_a_discarded_redex_splits_from_what_replaced_it].
+      // as something new [reported 2026-09-06].
       for (const node of (frames[index - 1] as WorkFrame).nodes) {
         if (
           cellOf(node) === cell &&
@@ -1368,7 +1343,7 @@ function routeFrames(semanticFrames: readonly ReductionFrame[], frames: WorkFram
 /**
  * Translate spaces without refitting the camera or changing layout ownership.
  * Time and space: linear in nodes, regions and binding routes across the run.
- * [tested: test/space-placement.test.ts; commit=25688ea0aeeb8437e26cc73f9e5475def94f82e6]
+ * [tested 2026-09-26T23:16:32+10:00: test/space-placement.test.ts]
  */
 export function positionGraphSpaces(
   base: readonly Frame[], semantic: readonly ReductionFrame[],

@@ -27,13 +27,14 @@ export const MIN_W = 24;
  *
  * A node holding a long string is not read as text at that width, it is read
  * as a horizontal line, and it sets the scale for everything else: PeTTa's
- * examples hold an atom of 1,301 characters, which is a node 9,119 units wide
+ * examples hold an atom of 1,319 UTF-16 units, which is a node 9,245 units wide
  * against an 800-unit stage, so a whole program is drawn at a tenth of its size
  * to fit one label nobody can read anyway. 48 units is 348, under half the
- * stage, and 99% of the corpus's atoms are 22 characters or fewer, so it
- * shortens 67 of 27,391 of them
- * [measured: p50 3, p90 10, p99 22, max 1301 over 27,391 atoms;
- *  fixture=PeTTa examples].
+ * stage, and 99% of the corpus's atoms are 23 units or fewer, so it shortens
+ * 73 of 27,302 of them [measured 2026-09-26T23:08:49+10:00: p50 3, p90 10,
+ * p99 23, max 1,319 over the leaf atoms TSMeTTa's reader makes of the PeTTa
+ * v0.8.0 examples, nothing run;
+ * command=`node ai-tmp/comments-proof/ai-comments-corpus.mjs`].
  */
 export const MAX_TEXT = 48;
 

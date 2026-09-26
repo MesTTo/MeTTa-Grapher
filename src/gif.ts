@@ -8,10 +8,7 @@
  * Fails when: the budget cannot hold one frame per semantic state, which is a
  *   budget too small to draw the program at all rather than one to work around.
  *
- * The encoder itself is the `gifenc` package. The Python this was ported from
- * carried a minified copy of gifenc 1.0.3 as a string literal, because a Python
- * package had no other way to hand JavaScript to a browser; a TypeScript
- * package imports it.
+ * The encoder itself is the `gifenc` package, which `raster.ts` imports.
  */
 
 /** How long a step's morph lasts, in milliseconds. */

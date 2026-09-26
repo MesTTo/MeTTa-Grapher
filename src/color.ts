@@ -86,19 +86,19 @@ const BOOLEANS: ReadonlySet<string> = new Set(["True", "False"]);
 /**
  * What the engine's own READER calls a literal, filled by `learnTokens`.
  *
- * pettagrapher kept its own number pattern and it was wrong in both directions:
- * it read `1.0e-9` and `1.0e-12` as symbols where the engine reads numbers, and
- * `42.` as a number where the engine reads a symbol, over 13 of the corpus's
- * 8,624 distinct tokens [measured 2026-09-03]. The engine's rows also carry
- * whatever a program taught the reader with `register-token!`.
+ * A literal is coloured as the reader reads it rather than by a pattern kept
+ * here: `1.0e-9` is a number and `42.` a symbol
+ * [tested 2026-09-26T22:50:45+10:00: test/analysis.test.ts "every class the
+ *   engine gives is one this host can match with"]. The engine's rows also
+ * carry whatever a program taught the reader with `register-token!`.
  *
  * It starts at the engine's own four classes rather than empty. A browser
  * cannot ask -- the classes come through `analysis.pl`, which needs a path to
  * mount and a browser has none -- and answering `symbol` to every literal there
  * is not a fallback, it is a blank. These ARE the engine's answer, copied, and
- * `analysis.test.ts` asks whether they still are.
- * [source: the engine's own reader, asked through `pettagrapher_reader_tokens`;
- *   measured 2026-09-06 against the PeTTa checkout at METTA_PATH]
+ * `analysis.test.ts` asks whether they still are
+ * [tested 2026-09-26T22:50:45+10:00: test/analysis.test.ts "the classes the
+ *   palette ships are the ones the engine gives"].
  */
 const READER_CLASSES: readonly (readonly [string, string])[] = [
   ['(?s)^".*"$', "string"],
@@ -131,8 +131,9 @@ const TOKEN_ROLES: ReadonlyMap<string, NodeRole> = new Map([
  * The sets above are a VISUAL taxonomy finer than the engine's -- `collapse` is
  * a join and `hyperpose` is parallel where the engine says only that both are
  * special forms -- so they are consulted first and this catches what they do
- * not name. Without it 41 of the engine's 59 special forms were drawn as plain
- * symbols, `superpose` and `eval` and `catch` among them [measured 2026-09-03].
+ * not name. Without it 43 of the engine's 61 special forms would be drawn as
+ * plain symbols, `superpose` and `eval` and `catch` among them [measured
+ * 2026-09-26T22:45:34+10:00: ai-tmp/comments-proof/ai-comments-claims.mjs T3].
  */
 const engineRoles = new Map<string, NodeRole>();
 
@@ -141,11 +142,11 @@ const engineRoles = new Map<string, NodeRole>();
  *
  * The reader writes Prolog regular expressions, and its STRING class opens with
  * `(?s)` -- dot matches a newline -- which JavaScript takes only as a flag on
- * the expression. Compiling the class whole therefore threw, and the catch
- * below dropped it without a word: a quoted string answered `symbol` here while
- * the Python, whose `re` reads `(?s)` where it stands, answered `string`. Two
- * hosts, two answers, for as long as the classes have been read
- * [measured 2026-09-06, `(?s)^".*"$` from the engine's own reader].
+ * the expression [measured 2026-09-26T22:45:34+10:00:
+ * ai-tmp/comments-proof/ai-comments-claims.mjs T2, `(?s)^".*"$` from the
+ * engine's own reader]. Compiling the class whole therefore threw, and the
+ * catch below dropped it without a word, so a quoted string answered `symbol`
+ * here where the engine reads a string.
  *
  * Translated rather than special-cased, and a flag with no equivalent here is
  * still refused rather than guessed at.

@@ -481,11 +481,10 @@ type Axis = "x" | "y";
  * cheaper-axis test and whether or not they overlap vertically yet. It is the
  * pass that has to finish the job: the horizontal pass has already moved
  * things, and a pair it left alone can be slid into a fresh overlap that no
- * later pass would reach. Testing the current vertical overlap here left 22
- * overlapping pairs out of 40 rectangles, and applying the cheaper-axis test to
- * both passes left 35 [measured 2026-09-01]. This is exactly the difference
- * between WebCola's `findXNeighbours`, which tests both overlaps, and its
- * `findYNeighbours`, which tests only the horizontal one.
+ * later pass would reach, which testing the current vertical overlap here, or
+ * applying the cheaper-axis test to both passes, would leave standing. This is
+ * exactly the difference between WebCola's `findXNeighbours`, which tests both
+ * overlaps, and its `findYNeighbours`, which tests only the horizontal one.
  */
 function constraintsFor(
   rects: readonly Rect[],
@@ -502,9 +501,8 @@ function constraintsFor(
       // for. WebCola separates by 1e-6 and so never sees the difference; at a
       // real separation a pair that is apart but not apart enough is
       // overlapping by this definition and not by the raw one, and reading it
-      // raw meant neither pass constrained such a pair. It survived every
-      // round: 40 rectangles reached a fixed point still holding one or two of
-      // them [measured 2026-09-01].
+      // raw would mean neither pass constrained such a pair, so it would
+      // survive every round.
       const across = overlapX(left, right) + separation;
       const down = overlapY(left, right) + separation;
       let gap: number;
@@ -537,9 +535,8 @@ function constraintsFor(
  *
  * Solving one axis at a time is a heuristic and one round is not guaranteed to
  * finish the job -- moving a rectangle vertically can slide it into a
- * neighbour that the horizontal pass had already cleared. Repeating converges
- * quickly: over 40 randomly placed rectangles one round leaves 2 overlapping
- * pairs and two rounds leave none [measured 2026-09-01].
+ * neighbour that the horizontal pass had already cleared -- so the rounds
+ * repeat until nothing overlaps, up to this many.
  */
 const ROUNDS = 8;
 
@@ -569,9 +566,7 @@ function anyOverlapping(rects: readonly Rect[], separation: number): boolean {
  * The walls are only reached through the solver, so an arrangement that is
  * already free of overlaps used to skip them entirely: once a rectangle was
  * outside, nothing ever brought it back, and the whole drawing is scaled to
- * whatever sticks out. On one program the arrangement settled 182 units outside
- * the room its opening packing needed and was drawn at 0.287 rather than 0.354
- * [measured 2026-09-02].
+ * whatever sticks out.
  */
 function escape(
   rects: readonly Rect[],
@@ -595,11 +590,8 @@ function escape(
  * worth solving.
  *
  * The arrangements handed here come from a packer that states its geometry in
- * whole units, so a pair can land a fraction short of the nominal gap. Running
- * the solver to recover that fraction is chasing rounding, and it is not free:
- * asked to close a 0.24-unit shortfall, it answered with an arrangement 64.9
- * units outside its walls, and the whole drawing is scaled to whatever sticks
- * out [measured 2026-09-02].
+ * whole units, so a pair can land a fraction short of the nominal gap, and
+ * running the solver to recover that fraction would be chasing rounding.
  */
 export const SEPARATION_SLACK = 1;
 

@@ -19,7 +19,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-/** Where the engine's own Prolog lives inside a MeTTa Kernel checkout. */
+/** Where the engine's own Prolog lives inside TSMeTTa's runtime tree. */
 const ENGINE_MARKER = join("engine", "metta.pl");
 
 /** The runtime shipped by the exact TSMeTTa dependency in package-lock.json. */

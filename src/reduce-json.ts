@@ -1,6 +1,7 @@
 /**
- * Purpose: project a completed reduction into the canonical JSON value shared
- *   by the Python oracle, the TypeScript probe, and the regression tests.
+ * Purpose: project a completed reduction into the canonical JSON value the
+ *   regression tests record and compare (`test/reduction-record.ts`,
+ *   `test/program-record.ts`).
  * Assumes: `Reduction` records preserve engine order and every atom is an
  *   interned TSMeTTa value.
  * Guarantees: every public field is explicit; engine-numbered variables are
@@ -8,8 +9,10 @@
  *   duplicate answers are preserved.
  * Fails when: a caller passes a record which violates the public reduction
  *   model. This projection does not invent defaults for malformed records.
- * Decides: JSON uses `null` for absent frame focus and slots, matching the
- *   Python dataclasses rather than omitting optional-looking fields.
+ * Decides: JSON uses `null` for absent frame focus and slots rather than
+ *   omitting optional-looking fields, so every record carries every field
+ *   [source 2026-09-26T22:45:46+10:00: src/reduce-json.ts
+ *   `reductionFrameRecord`].
  */
 
 import type { Atom } from "tsmetta";
@@ -18,7 +21,7 @@ import { text } from "./engine.js";
 import type { FrameKind, Reduction, ReductionFrame } from "./reduce-model.js";
 import type { Binding } from "./substitution.js";
 
-/** Controls stored with one cross-runtime oracle fixture. */
+/** The controls one recorded reduction case runs under. */
 export interface ReductionFixtureOptions {
   readonly maxSteps: number;
   readonly showPruned: boolean;
@@ -26,7 +29,7 @@ export interface ReductionFixtureOptions {
   readonly maxInferences: number;
 }
 
-/** One self-contained program and query used by both oracle probes. */
+/** One self-contained program and query, a case of `fixtures/reduction.json`. */
 export interface ReductionFixture {
   readonly name: string;
   readonly program: string;
@@ -75,7 +78,7 @@ export interface ReductionFrameRecord {
    * Per advancing head, where inside it the rewrite happened.
    *
    * Recorded because it is what the drawing pairs frames by, and a record that
-   * leaves it out compares two languages that were both handed nothing.
+   * left it out would never compare that pairing.
    */
   readonly redexes: readonly (readonly [number, readonly number[], readonly number[] | null])[];
 }
@@ -102,7 +105,7 @@ function bindingRecord(binding: Binding): ReductionBindingRecord {
 }
 
 /**
- * One frame in the Python oracle's JSON shape.
+ * One frame in the recorded JSON shape.
  *
  * Its own function because the frame is what the layers ABOVE a reduction hand
  * around: a program walk answers frames without a `Reduction` around them, and
@@ -145,7 +148,7 @@ export function reductionFrameRecord(current: ReductionFrame): ReductionFrameRec
   };
 }
 
-/** The complete public reduction value in the Python oracle's JSON shape. */
+/** The complete public reduction value in the recorded JSON shape. */
 export function reductionRecord(reduction: Reduction): ReductionRecord {
   return {
     query: reductionAtomText(reduction.query),

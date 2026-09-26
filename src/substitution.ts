@@ -10,7 +10,7 @@
  *   and keeps one visual identity the whole way. Both ends belong to the frame
  *   being drawn, so nothing is read out of an earlier camera or arrangement.
  *   Dependent copies wait for their incoming value before leaving its target.
- *   [tested: test/animation-continuity.test.ts; commit=729ce066859b70e6d15ccd0342b33d2e3059dd1c]
+ *   [tested 2026-09-26T23:16:32+10:00: test/animation-continuity.test.ts]
  *   A `SubstitutionMotion` that `substitutionMotion` accepts has every field in
  *   its range, each minimum within its maximum and the fan-out opening before
  *   it closes. [tested 2026-09-26T23:10:46+10:00: test/settings.test.ts, "a
@@ -19,9 +19,8 @@
  *   all, because an arrow from an invented point claims a propagation the run
  *   never performed. Cyclic propagation routes raise RangeError.
  *
- * The Python this was ported from carried a second copy of `interpolate` and
- * `fanout` as a JavaScript string, because the browser could not import Python.
- * There is one copy here, and both the browser and the GIF call it.
+ * There is one copy of `interpolate` and `fanout`, and both the browser and the
+ * GIF call it.
  */
 
 import { Expression, type Atom } from "tsmetta";
@@ -254,10 +253,9 @@ export const DEFAULT_SUBSTITUTION_MOTION: SubstitutionMotion = substitutionMotio
  *
  * Limitation: only the graph lane fills this. Deciding that two drawings of a
  * value are one value needs frame-to-frame reconciliation, which the blocks
- * lane does not have. Tracking the position semantically instead was measured
- * and does not replace the reconciliation: over the 238-program corpus it
- * recovered 22 of the 305 links, because most steps move a value without a rule
- * saying so [measured 2026-09-03].
+ * lane does not have. Tracking the position semantically instead does not
+ * replace the reconciliation, because a step can move a value without a rule
+ * saying so.
  */
 export interface TrailHop {
   readonly x: number;
@@ -399,10 +397,10 @@ import { nodeRole as nodeRoleOf } from "./color.js";
  * `Math.sqrt(dx * dx + dy * dy)` rather than `Math.hypot`, because V8's
  * `Math.hypot` scales its arguments to avoid overflow and loses the last bits
  * doing it: at (90, 30) it answers 94.86832980505139 where the plain square
- * root and Python's correctly rounded `math.hypot` both answer
- * 94.86832980505137 [measured 2026-09-05]. Screen coordinates are bounded by
- * the stage, so there is nothing to overflow, and the drawing has to agree with
- * the Python it was ported from to the bit.
+ * root answers 94.86832980505137, the double nearest the square root of 9000
+ * [measured 2026-09-26T23:07:25+10:00:
+ * ai-tmp/comments-proof/ai-comments-claims.mjs T10].
+ * Screen coordinates are bounded by the stage, so there is nothing to overflow.
  */
 function distanceBetween(dx: number, dy: number): number {
   return Math.sqrt(dx * dx + dy * dy);
