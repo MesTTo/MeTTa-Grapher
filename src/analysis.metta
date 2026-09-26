@@ -11,10 +11,11 @@
 ;Guarantees: the call is matched AS WRITTEN and comes back as written, so a
 ;  value that is still a call is still a call in the answer; a candidate the
 ;  engine declines answers nothing at all.
-;Decides: `unify-mod` rather than `unify`. The question is ONE-WAY matching --
-;  the head is a pattern and the call is data -- and two-way unification
-;  answers a different question, because it will bind the CALL's own variables
-;  to force a match the engine would never have fired.
+;Decides: `unify-mod` rather than `unify`, with the head as the pattern and
+;  the call as the data. It is not one-way matching: it binds a variable in the
+;  call where the head holds an atom, and refuses one where the head holds an
+;  expression, which `unify` would bind; `src/analysis.ts` gives the cases and
+;  the evidence.
 
 ;The library's Atom declaration passes all four parameters as written.
 ;A second declaration is refused by TSMeTTa, so the library owns it.
