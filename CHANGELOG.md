@@ -46,6 +46,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   hair inside it and the vertical pass pushed one a whole height down as well,
   so a stored atom beside a call dropped far below it and its space grew to
   hold it; the recorded layouts' spaces are up to 136 units shorter.
+- The graph lane no longer draws one form or box over another. Holding a form
+  still across a rewrite could put it where the layout had placed something
+  else: factorial's and collapse's callers landed on their rule boxes, and
+  two-spaces' stored atoms on each other and on the call. A node now holds
+  still only against the cell it was in, so a rule body promoted into its
+  caller no longer drags the caller onto the rule box, and whatever still
+  lands on another form gives way the least distance that clears it, inside
+  its own space.
 
 ### Removed
 

@@ -1,6 +1,7 @@
 /**
- * Purpose: the programs the drawing lanes are tested on, and their settled frames
- *   reduced live the way the workspace reduces a document.
+ * Purpose: the programs the drawing lanes are tested on, and the settled frames
+ *   of those programs, or of any source, reduced live the way the workspace
+ *   reduces a document.
  * Assumes: `fixtures/programs/` holds one program per `.metta` file, named for
  *   what it exercises.
  * Guarantees: a program's settled frames depend on its source alone: each is
@@ -40,6 +41,11 @@ export const PROGRAMS: Readonly<Record<string, string>> = Object.fromEntries(
 export async function settled(name: string): Promise<readonly ReductionFrame[]> {
   const source = PROGRAMS[name];
   if (source === undefined) throw new RangeError(`there is no program named ${name}`);
+  return settledSource(source);
+}
+
+/** The settled frames of any source, reduced as `settled` reduces a named program. */
+export async function settledSource(source: string): Promise<readonly ReductionFrame[]> {
   const engine = await open();
   try {
     learnHeads(engineHeads(engine));

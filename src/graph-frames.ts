@@ -10,6 +10,12 @@
  *   Matched rule bodies retain identity at the recorded redex; containers fit
  *   the final node positions [tested 2026-09-26T23:16:32+10:00:
  *   test/rewrite-containment.test.ts].
+ *   No form or box of a laid-out frame lands on another it does not hold: a
+ *   form held still by `anchored` gives way, by the least distance, to keep
+ *   FORM_GAP clear of every other at its level of the containment tree, and
+ *   nothing is pushed further out of the room holding it than it already was.
+ *   [tested 2026-09-27T00:55:13+10:00: test/disjoint-frames.test.ts, every
+ *   settled frame of the 8 catalog examples and the 16 recorded programs]
  * Fails when: an edge names a node its own frame does not draw, which is
  *   refused rather than left dangling. A key holding a `>` is read correctly,
  *   because an edge's two ends are read off the edge rather than out of its
@@ -23,7 +29,7 @@ import { Expression, type Atom } from "tsmetta";
 import { descendants, numbering, pair, transplant, type Tree } from "./align.js";
 import { canonicalAtom } from "./canonical.js";
 import { text } from "./engine.js";
-import { CAMERA_RELEASE, MAX_ZOOM, STAGE_WIDTH, released } from "./field.js";
+import { ACTIVE_WEIGHT, CAMERA_RELEASE, FORM_GAP, MAX_ZOOM, STAGE_WIDTH, released } from "./field.js";
 import { fitRegions, type Containment, type Frame, type FrameEdge, type FrameNode, type Region, type Viewport } from "./frames.js";
 import { traceFrame, type TraceFrame, type TraceNode } from "./graph.js";
 import type { ReductionFrame } from "./reduce-model.js";
@@ -37,6 +43,7 @@ import {
 } from "./substitution.js";
 import { TRAY_MARGIN, magnifiedTray, trayView, type Tray, type TrayItem } from "./tray.js";
 import { spacePlacement, type SpacePositions } from "./space-placement.js";
+import { removeOverlaps, type Rect } from "./vpsc.js";
 
 /** Every readonly modifier dropped, one level deep. */
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
@@ -779,6 +786,12 @@ function within(
  * should follow the half that stayed rather than being dragged halfway toward
  * the ones that arrived.
  *
+ * Only a node that was in the same cell a frame ago counts as staying. A rule
+ * body promoted into its caller keeps its identities, so counted by key alone
+ * its old place in the rule box pulled the caller onto the rule box; the next
+ * firing then opened its rule box where the caller stood, and the two drew on
+ * top of each other (factorial's second to fourth firings did).
+ *
  * Each frame is anchored to the frame before it AFTER that one was anchored, so
  * the whole run holds one thread rather than each step correcting against a
  * position the drawing never showed.
@@ -792,12 +805,18 @@ function within(
  * clipped to the room it was allocated, so a form overflowing its container sits
  * inside no box at all, and reading the bound off geometry would leave such a
  * form unbounded.
+ *
+ * `settle` runs on each frame once it is anchored and before the next is
+ * anchored against it, so a pass that moves nodes after anchoring moves the
+ * positions the next frame holds still to.
  */
 export function anchored(
   frames: readonly Frame[],
   holders: readonly ReadonlyMap<string, string>[],
+  settle: (frame: WorkFrame, index: number) => void = () => {},
 ): void {
   const working = frames as unknown as WorkFrame[];
+  if (working.length > 0) settle(working[0] as WorkFrame, 0);
   if (working.length < 2) return;
   let previous = positionsByKey(working[0] as WorkFrame);
   for (let index = 1; index < working.length; index += 1) {
@@ -808,7 +827,7 @@ export function anchored(
     for (const node of frame.nodes) {
       const cell = node.cell ?? "";
       const was = previous.get(node.key);
-      if (was !== undefined) {
+      if (was !== undefined && was[2] === cell) {
         const move: [number, number] = [node.x - was[0], node.y - was[1]];
         const moves = staying.get(cell);
         if (moves === undefined) staying.set(cell, [move]);
@@ -857,14 +876,148 @@ export function anchored(
       node.x -= offset[0];
       node.y -= offset[1];
     }
+    settle(frame, index);
     previous = positionsByKey(frame);
   }
 }
 
-function positionsByKey(frame: WorkFrame): Map<string, [number, number]> {
-  const positions = new Map<string, [number, number]>();
-  for (const node of frame.nodes) positions.set(node.key, [node.x, node.y]);
+/** Where each node stands in one frame, and the cell it stands in. */
+function positionsByKey(frame: WorkFrame): Map<string, [number, number, string]> {
+  const positions = new Map<string, [number, number, string]>();
+  for (const node of frame.nodes) positions.set(node.key, [node.x, node.y, node.cell ?? ""]);
   return positions;
+}
+
+/**
+ * Keep the forms and boxes of one frame clear of each other once `anchored` has
+ * held them still.
+ *
+ * `stage` packs every form FORM_GAP clear of every other, and `anchored` then
+ * puts each form back where its surviving nodes stood. Holding still is a
+ * preference; landing on another form is not, and a form held on the place the
+ * packer gave another drew the two on top of each other (the caller over its
+ * rule box in collapse, and the stored atoms of two-spaces over each other and
+ * over the call). So each container, innermost first, has what it holds -- its
+ * own forms, and its boxes carrying everything inside them -- moved the least
+ * that leaves them FORM_GAP apart, by the VPSC solve `stage` packs with, the
+ * call being reduced weighing ACTIVE_WEIGHT as it does there. A box is measured
+ * as `fitRegions` draws it, so a form clears the padding and label of a box it
+ * is not in, not only the nodes inside. A box that gives way takes its own room
+ * and every box inside it along, because `fitRegions` grows a box from its room
+ * and a room left behind would keep the box drawn where it was.
+ *
+ * `owner` names each node's box and `parents` each box's container; a box whose
+ * container is not drawn in this frame counts as at the top.
+ *
+ * The solve is bounded by the container's room, the box `anchored` keeps the
+ * same forms inside, and at the top by `area`. Unbounded, it pushed the
+ * equation of a-value-carried-through-two-rewrites 50 units above its space to
+ * clear a rule box; `anchored` put it back inside on the next frame and this
+ * pushed it out again, a few units further each time. The room is widened to
+ * wherever the items already are, so a form `anchored` left overhanging is not
+ * pulled in either: with nothing overlapping, nothing moves.
+ * Time: per container, one fit of every box, O(R + N), and one solve over its
+ * I items when two of them are closer than FORM_GAP; N nodes, R boxes.
+ */
+function separated(
+  frame: WorkFrame,
+  owner: Readonly<Record<string, string>>,
+  parents: Readonly<Record<string, string>>,
+  area: readonly [number, number, number, number],
+): void {
+  const rooms = new Map((frame.regions ?? []).map((region) => [region.key, { ...region }]));
+  const present = new Set(rooms.keys());
+  const containerOf = (key: string | undefined): string | undefined => {
+    if (key === undefined) return undefined;
+    const parent = parents[key];
+    return parent !== undefined && present.has(parent) ? parent : undefined;
+  };
+  // Every node and every box under a box, and the forms each container holds
+  // directly.
+  const under = new Map<string, WorkNode[]>();
+  const inside = new Map<string, string[]>();
+  const forms = new Map<string | undefined, Map<string, WorkNode[]>>();
+  for (const node of frame.nodes) {
+    const holder = owner[node.key];
+    const box = holder !== undefined && present.has(holder) ? holder : undefined;
+    const cells = forms.get(box) ?? new Map<string, WorkNode[]>();
+    const cell = cellOf(node);
+    cells.set(cell, [...(cells.get(cell) ?? []), node]);
+    forms.set(box, cells);
+    for (let at = box; at !== undefined; at = containerOf(at)) {
+      under.set(at, [...(under.get(at) ?? []), node]);
+    }
+  }
+  for (const key of present) {
+    for (let at: string | undefined = key; at !== undefined; at = containerOf(at)) {
+      inside.set(at, [...(inside.get(at) ?? []), key]);
+    }
+  }
+  const depth = (key: string | undefined): number => {
+    let count = 0;
+    for (let at = key; at !== undefined; at = containerOf(at)) count += 1;
+    return count;
+  };
+  const containers: (string | undefined)[] = [...present, undefined];
+  containers.sort((left, right) => depth(right) - depth(left));
+  for (const container of containers) {
+    const drawn = new Map(
+      fitRegions([...rooms.values()], parents, frame.nodes.map((node) => {
+        const [left, right, top, bottom] = extentOf(node);
+        return [owner[node.key], [left, top, right, bottom]] as const;
+      })).map((region) => [region.key, region]),
+    );
+    const items: { nodes: WorkNode[]; boxes: string[]; edges: [number, number, number, number] }[] = [];
+    for (const nodes of forms.get(container)?.values() ?? []) {
+      let edges: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+      for (const node of nodes) {
+        const [left, right, top, bottom] = extentOf(node);
+        edges = [Math.min(edges[0], left), Math.min(edges[1], top), Math.max(edges[2], right), Math.max(edges[3], bottom)];
+      }
+      items.push({ nodes, boxes: [], edges });
+    }
+    for (const key of present) {
+      const box = drawn.get(key);
+      const nodes = under.get(key);
+      if (containerOf(key) !== container || box === undefined || nodes === undefined) continue;
+      if ((box.opacity ?? 1) <= 0.02) continue;
+      items.push({ nodes, boxes: inside.get(key) ?? [key], edges: [box.x, box.y, box.x + box.width, box.y + box.height] });
+    }
+    if (items.length < 2) continue;
+    const holding = container === undefined ? undefined : rooms.get(container);
+    const bounds: [number, number, number, number] = holding === undefined
+      ? [...area]
+      : [holding.x, holding.y, holding.x + holding.width, holding.y + holding.height];
+    for (const { edges } of items) {
+      bounds[0] = Math.min(bounds[0], edges[0]);
+      bounds[1] = Math.min(bounds[1], edges[1]);
+      bounds[2] = Math.max(bounds[2], edges[2]);
+      bounds[3] = Math.max(bounds[3], edges[3]);
+    }
+    const rects: Rect[] = items.map(({ nodes, edges }) => ({
+      x: (edges[0] + edges[2]) / 2,
+      y: (edges[1] + edges[3]) / 2,
+      width: edges[2] - edges[0],
+      height: edges[3] - edges[1],
+      weight: nodes.some((node) => node.active) ? ACTIVE_WEIGHT : 1,
+    }));
+    removeOverlaps(rects, FORM_GAP, bounds).forEach(([x, y], index) => {
+      const rect = rects[index] as Rect;
+      const dx = x - rect.x;
+      const dy = y - rect.y;
+      if (dx === 0 && dy === 0) return;
+      const item = items[index] as (typeof items)[number];
+      for (const node of item.nodes) {
+        node.x += dx;
+        node.y += dy;
+      }
+      for (const key of item.boxes) {
+        const room = rooms.get(key);
+        if (room !== undefined) Object.assign(room, { x: room.x + dx, y: room.y + dy });
+      }
+    });
+  }
+  frame.regions = [...rooms.values()];
 }
 
 /**
@@ -1277,13 +1430,14 @@ export function reductionGraphFrames(
   // After it, because this adds to what `rekey` wrote and has to speak in the
   // identities `rekey` minted.
   grownFromEquations(frames, semanticFrames);
-  anchored(frames, staged.holders);
+  // Which box holds each node and which box holds each box, known before
+  // anchoring so each frame can be kept clear of itself as it is anchored.
   const ownership = programRegions(semanticFrames);
   const parents: Record<string, string> = {};
   for (const root of ownership.regions) for (const region of root.walk()) {
     for (const child of region.children) parents[child.key] = region.key;
   }
-  frames.forEach((frame, index) => {
+  const owners = frames.map((frame, index) => {
     const nodes: Record<string, string> = {};
     for (const node of frame.nodes) {
       const region = staged.holders[index]?.get(cellOf(node));
@@ -1293,6 +1447,13 @@ export function reductionGraphFrames(
         if (semanticRegion !== undefined && region === `${semanticRegion}/${cellOf(node)}`) parents[region] = parents[semanticRegion] ?? semanticRegion;
       }
     }
+    return nodes;
+  });
+  // The room at the top is what the camera frames, the stage less the belt.
+  const area = [0, 0, drawn[0], drawn[1] - inset] as const;
+  anchored(frames, staged.holders, (frame, index) => separated(frame, owners[index] ?? {}, parents, area));
+  frames.forEach((frame, index) => {
+    const nodes = owners[index] ?? {};
     frame.containment = { nodes, parents };
     frame.regions = fitRegions(frame.regions ?? [], parents, frame.nodes.map((node) => {
       const [left, right, top, bottom] = extentOf(node);
