@@ -1,46 +1,28 @@
 /**
  * Purpose: the one place that knows what platform this is running on.
- * Assumes: everything above this reaches the engine's filesystem only through
- *   `install`, and the engine's own tree only through `root`.
- * Guarantees: no other module reads a file, an environment variable or a path,
- *   so the rest of the package is the same code in Node and in a browser.
- * Fails when: the installed TSMeTTa runtime cannot be located or mounted.
+ * Assumes: everything above this reaches the engine's own tree only through
+ *   `root`.
+ * Guarantees: of the modules Node and a browser share, this is the only one
+ *   that depends on the platform. Its Node form, `host.default.ts`, is the one
+ *   `package.json`'s `browser` field swaps for `host.browser.ts`, so no `node:`
+ *   import enters a browser bundle; `corpus.ts` and `cli.ts`, which read files,
+ *   are Node's alone.
+ * Fails when: the installed TSMeTTa runtime cannot be located.
  * Decides: that the seam is a module-level installation rather than an argument
  *   threaded through every call, because every caller wants the same host and
  *   a program installs one once at startup.
  */
 
-import type { MeTTa } from "tsmetta";
 import { DEFAULT_HOST } from "./host.default.js";
 
-/** Where this package's own engine sources ended up, and what they say. */
-export interface Installed {
-  /**
-   * The directory the engine can import `analysis.pl` from, ending in a
-   * separator, or null when this platform cannot put a FILE where the engine
-   * can read it.
-   *
-   * TSMeTTa's `Engine` exposes
-   * `mount`, which reads a host directory, and nothing that writes bytes into
-   * the engine's filesystem from memory [source: tsmetta@0.0.1-alpha.1
-   * `dist/engine.d.ts`; `writeFile` and `mkdirTree` are on a private interface].
-   * A browser therefore has no way to hand the engine a Prolog file, and the
-   * three predicates in `analysis.pl` are unavailable there. Everything else
-   * works, because `analysis.metta` is ADDED as atoms rather than imported.
-   */
-  readonly directory: string | null;
-  /** The text of `analysis.metta`, which is added rather than imported. */
-  readonly question: string;
-}
-
 /**
- * What differs between running in Node and running in a browser.
+ * What differs between running in Node and running in a browser: where the
+ * engine's own tree is.
  *
- * Only two things do. The engine's own tree has to be found, and this package's
- * two engine sources have to reach the engine's filesystem, which under
- * swipl-wasm is VIRTUAL: a host path is invisible to it. In Node both are
- * mounted from disk. In a browser the runtime is fetched from HTTP and the
- * bundled MeTTa analysis is added as atoms; the Prolog helper is unavailable.
+ * Nothing else does. In Node the tree is the installed package's `_runtime`; in
+ * a browser the runtime is fetched over HTTP from beside the page. What this
+ * package hands the engine, the matcher library's name and the two analysis
+ * sources, is text registered the same way on both.
  */
 export interface Host {
   /**
@@ -52,8 +34,6 @@ export interface Host {
    * `engine/metta.pl` under the current directory.
    */
   root(): string | null;
-  /** Put this package's engine sources where the engine can read them. */
-  install(engine: MeTTa): Installed;
 }
 
 let current: Host | null = null;
@@ -61,7 +41,7 @@ let current: Host | null = null;
 /**
  * Use this host from now on.
  *
- * A browser build can install a host that supplies the bundled analysis text.
+ * A program can install a host that boots the engine from a runtime it names.
  * Nothing else in the package has to know which one it got.
  */
 export function useHost(host: Host): void {

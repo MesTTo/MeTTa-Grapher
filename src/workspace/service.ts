@@ -4,7 +4,7 @@
  * [tested: test/workspace-worker.test.ts; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
  */
 import type { MeTTa } from "tsmetta";
-import { engineHeads, readerTokens } from "../analysis.js";
+import { engineHeads, readerTokens, type ReaderClass } from "../analysis.js";
 import { learnHeads, learnTokens } from "../color.js";
 import type { TraceNode } from "../graph.js";
 import { parseProgramTops } from "../serialize.js";
@@ -16,7 +16,7 @@ import { DEFAULT_GRAPHER_SETTINGS, type GrapherSettings } from "../settings.js";
 import { asides, takeGraph, putGraph, type Fragment } from "./transfer.js";
 
 export function engineService(engine: MeTTa) {
-  let metadata: { heads: [string, string][]; tokens: [string, string][] } | null = null;
+  let metadata: { heads: [string, string][]; tokens: ReaderClass[] } | null = null;
   const ready = () => {
     if (metadata === null) {
       metadata = { heads: [...engineHeads(engine)], tokens: readerTokens(engine) };

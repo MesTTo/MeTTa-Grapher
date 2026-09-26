@@ -1,43 +1,15 @@
 /**
- * Purpose: the host for a browser, where there is no filesystem to mount from.
+ * Purpose: the host for a browser, which fetches the engine's runtime over HTTP.
  * Assumes: tools/bundle-workspace.mjs copies TSMeTTa's _runtime beside the page.
  * Guarantees: nothing here touches a Node API, which is what makes it what a
  *   bundler resolves `./host.default.js` to through `package.json`'s `browser`
- *   field.
- *   The runtime URL resolves from the page or worker that owns the engine.
- *   [tested: tools/workspace-page.mjs --check --site; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
- * Fails when: nothing. It says what it cannot do rather than failing at it.
- * Decides: that `analysis.pl` is UNAVAILABLE in a browser, and says so by
- *   answering a null directory, rather than pretending to install it.
+ *   field. The runtime URL resolves from the page or worker that owns the
+ *   engine [tested 2026-09-27T00:11:16+10:00: node tools/workspace-page.mjs
+ *   --check, the engine booted in the workspace's worker and every example
+ *   drawn].
  */
 
-import type { Host, Installed } from "./host.js";
-import { ANALYSIS_METTA } from "./sources.js";
-
-/**
- * The question, handed over directly; the Prolog, admitted as out of reach.
- *
- * `analysis.metta` is ADDED to the analysis space as atoms, so a browser needs
- * no file for it and the matcher works exactly as it does in Node.
- *
- * `analysis.pl` is a different matter. `import_prolog_functions_from_file`
- * takes a PATH, and TSMeTTa's `Engine` exposes `mount`, which reads a host
- * directory, and nothing that writes bytes into the engine's filesystem from
- * memory: `writeFile` and `mkdirTree` are members of a private interface
- * [source: tsmetta@0.0.1-alpha.1 dist/engine.d.ts]. `Engine.register` takes a
- * host OPERATION rather than a file, and the three predicates in `analysis.pl`
- * read Prolog-level surfaces a TypeScript function cannot reach, so they cannot
- * be rewritten as host operations either.
- *
- * What is lost in a browser, and only in a browser: the engine's own reader
- * token classes, so a literal is classified by the drawing's own fallback
- * rather than by the reader; and the relative-import base, so a program that
- * imports a sibling by a bare name resolves it wherever the page is served
- * from. Both degrade rather than break, and both are reported.
- */
-function browserInstall(): Installed {
-  return { directory: null, question: ANALYSIS_METTA };
-}
+import type { Host } from "./host.js";
 
 /**
  * The engine's own tree, fetched from beside the page.
@@ -55,5 +27,4 @@ function browserInstall(): Installed {
  */
 export const DEFAULT_HOST: Host = {
   root: () => new URL("_runtime/", typeof document === "undefined" ? globalThis.location.href : document.baseURI).href,
-  install: browserInstall,
 };

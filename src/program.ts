@@ -2,10 +2,12 @@
  * Purpose: reduce a whole program, one `!` call after another in source order,
  *   into the semantic frames every drawing layer consumes, with the calls that
  *   have not run yet still on screen and the answers landing on the belt.
- * Assumes: `reductionTrace` decides a call's answers on a private copy and
- *   leaves this space as it found it, so a call's effects have to be applied
- *   here; `engine.spaces()` is the whole registry a program can reach; a stored
- *   equation carries engine-numbered variables that differ from run to run.
+ * Assumes: `reductionTrace` leaves every space as it found it, so a call's
+ *   effects have to be applied here; `engine.spaces()` is the whole registry a
+ *   program can reach; a stored equation carries engine-numbered variables
+ *   that differ from run to run [tested 2026-09-27T00:48:32+10:00: test/reduction.test.ts "a
+ *   photograph puts every space back in the order it held, on success and on
+ *   failure"].
  * Guarantees: every frame is the WHOLE program; a call that refuses comes off
  *   the line with its reason and the calls after it still run; a call's writes
  *   are on screen in the frame that answers rather than a beat later; and
@@ -16,8 +18,8 @@
  *   configuration cases in test/fixtures/program-cases.json]
  * Fails when: the source holds no call, or no call in it reduces. Both refuse
  *   rather than answering an empty animation.
- * Owns resources: none. `reductionTrace` borrows and returns the reduction
- *   scratch; the per-engine field cache below is keyed weakly by engine.
+ * Owns resources: none. The per-engine field cache below is keyed weakly by
+ *   engine [source: src/program.ts `readings`, a WeakMap keyed by engine].
  * Guarded by: JavaScript run-to-completion. The field cache is read and written
  *   inside one synchronous walk, and nothing here awaits.
  * Decides: `FIELD_LIMIT`, `FIELD_SPACES` and `LIBRARY_SPACE` are the drawing's
@@ -30,7 +32,7 @@ import { ANALYSIS_SPACE, generated } from "./analysis.js";
 import { canonicalAtom } from "./canonical.js";
 import { quoted, storedAtoms, text } from "./engine.js";
 import { framesInProgram, laneCount } from "./payload.js";
-import { isInfrastructure, rehome } from "./reduce-isolation.js";
+import { isInfrastructure } from "./reduce-isolation.js";
 import {
   frame,
   type Collected,
@@ -82,19 +84,18 @@ type Standing = readonly [key: string, atom: Atom];
 /**
  * Put a program's own forms into the space they will run in.
  *
- * A DEFINITION is loaded by RUNNING its source. `Space.add` compiles an
- * equation's `&self` against the process home rather than against the space it
- * is added to, so `(= (children-of $p) (match &self (parent $p $c) $c))` added
- * to a scratch answered nothing there while the same source run in the same
- * scratch answered. TSMeTTa has no `Space.run`; `runStatus(source, space)`
- * is the door that rewrites `&self` to the named space, where handing the same
- * atom to `evalStatus` leaves it naming the engine root
- * [source: src/reduce-isolation.ts `rehome`, which states the same fence and
- *   names the probe that measured it; commit=b3a16c331043c09c2d490155a1191abe49699ae5]
- * [measured: `(= (children-of $p) (match &self (parent $p $c) $c))` run into
- *   `&pg-program` this way answers `value:bob` there;
- *   command=`node ai-tmp/program/probe1.mjs`; fixture=a bare engine with
- *   `(parent tom bob)` beside it; commit=b3a16c331043c09c2d490155a1191abe49699ae5].
+ * A DEFINITION is loaded by RUNNING its source, `runStatus(source, space)`,
+ * which is how a program run from its file loads it, and its `&self` then
+ * fires in the space it was run into [measured: `(= (children-of $p) (match
+ *   &self (parent $p $c) $c))` run into `&pg-program` this way answers
+ *   `value:bob` there; command=`node ai-tmp/program/probe1.mjs`; fixture=a bare
+ *   engine with `(parent tom bob)` beside it;
+ *   commit=b3a16c331043c09c2d490155a1191abe49699ae5]. `Space.add` of the same
+ * equation, read back out of one space and stored in another, fires its `&self`
+ * in the space it was added to as well on TSMeTTa 0.0.1-alpha.2
+ * [measured 2026-09-26T23:39:29+10:00: ai-tmp/ai-probe-isolation-restore.mjs];
+ * running the source keeps a definition on the path the engine loads a
+ * program by.
  *
  * A `!`-marked form here is a call being stored as DATA rather than run, so it
  * is added: running it would perform the very call this is not performing.
@@ -242,21 +243,22 @@ function definedHeads(engine: MeTTa, names: readonly string[]): Set<string> {
  * puts all nine atoms in `&family-parent` and `&family-child`.
  *
  * A space is named as the PROGRAM names it. A program is usually reduced in a
- * copy of `&self`, and the engine calls that copy something of its own:
- * labelling boxes with the engine's handle put a different name on the same box
- * every time the same program was drawn.
+ * space of its own, which the engine names something of its own: labelling
+ * boxes with the engine's handle put a different name on the same box every
+ * time the same program was drawn.
  */
 function programField(engine: MeTTa, space: Space): FieldEntry[] {
   const own = space.name === "" ? "&self" : space.name;
   // The matcher's own space is this library's, not the program's: it holds the
-  // declaration a rewrite is read through and nothing a program wrote. So is
-  // every reduction scratch, which `isInfrastructure` is the one word for, and
-  // so is the grapher's configuration, which says how to draw the rest.
+  // declaration a rewrite is read through and nothing a program wrote.
+  // `isInfrastructure` is the one word for it and the engine's own spaces, and
+  // the grapher's configuration is hidden too, since it says how to draw the
+  // rest.
   const hidden = new Set([LIBRARY_SPACE, ANALYSIS_SPACE, DIRECTIVE_SPACE]);
   if (own !== "&self") {
-    // The program is running in a copy, and the copy IS its `&self`. The
-    // original is still registered and holds whatever the last program left in
-    // it, which is nothing this program said.
+    // The program is running in a space of its own, which IS its `&self`. The
+    // engine root is still registered and holds whatever the last program left
+    // in it, which is nothing this program said.
     hidden.add("&self");
   }
   let names: string[];
@@ -457,14 +459,16 @@ function sameDigests(left: readonly string[], right: readonly string[]): boolean
 /**
  * Run one form for its effects where the program is running, as its `!` line
  * runs, answering why it refused, or null when it did not.
+ *
+ * The form's `&self` resolves to the space it is evaluated in: over the 96
+ * programs of the catalog, the teaching cases and the test programs,
+ * evaluating each built form leaves every space holding what it holds after
+ * rewriting that `&self` to the space's handle first
+ * [measured 2026-09-27T00:03:19+10:00: ai-tmp/ai-probe-isolation-rehome.mjs].
  */
 export function runForEffects(engine: MeTTa, space: Space, form: TopForm): string | null {
   try {
-    // Rehomed, because TSMeTTa resolves a built term's `&self` against the
-    // engine root rather than against the space it is evaluated in, and
-    // `!(add-atom &self (learned 7))` has to write where the program is
-    // running or the atom it added is drawn nowhere.
-    engine.evalStatus(rehome(form.atom, space, space), space);
+    engine.evalStatus(form.atom, space);
     return null;
   } catch (error) {
     if (!(error instanceof MettaError)) throw error;
@@ -490,8 +494,7 @@ export function runForEffects(engine: MeTTa, space: Space, form: TopForm): strin
  * The answers and their order are the engine's. The only evaluation added is
  * running each call for the effects the next one may depend on, which is what
  * makes this a program run rather than a list of independent traces;
- * `reductionTrace` decides answers on a copy, so nothing it did has reached
- * this space.
+ * `reductionTrace` leaves nothing it did in this space.
  *
  * A configuration write, `!(add-atom &mettagrapher ...)`, is not a call and is
  * not drawn: it is performed where the program wrote it, so the calls after it
@@ -564,6 +567,14 @@ export function programReduction(
    * canonical comparison needs anyway: two reads of the same atom are two atom
    * objects and the engine renames a stored equation's variables between them,
    * so comparing the atoms as text never matches a space that holds one.
+   *
+   * A space holding nothing is left out, since it holds what a space never
+   * listed holds. Once a walk has written to the program's own space and a
+   * photograph has emptied it again, the registry lists it where it did not
+   * before [measured 2026-09-27T00:25:37+10:00:
+   * ai-tmp/ai-probe-isolation-import2.mjs], and counting that as a write left
+   * the call's own run undone: `!(import! &self (library lib_statistics))`
+   * never imported, and the `(stats-mean (1 2))` after it did not reduce.
    */
   const stored = (): string[] => {
     let names: string[];
@@ -577,7 +588,8 @@ export function programReduction(
     for (const name of names) {
       if (isInfrastructure(name)) continue;
       try {
-        seen.push(`${name}=${engine.space(name).digest()}`);
+        const space = engine.space(name);
+        if (space.size > 0) seen.push(`${name}=${space.digest()}`);
       } catch (error) {
         if (!(error instanceof MettaError)) throw error;
       }
@@ -612,12 +624,11 @@ export function programReduction(
     // Read BEFORE the photograph below and outside the refusal path, because a
     // caller's resolver refusing is the caller's refusal and not this call's.
     const under: ReductionOptions = bounds === undefined ? asked : { space, ...bounds() };
-    // What the spaces held before the call was ANALYSED. The analysis runs in a
-    // scratch of its own and is meant to leave nothing behind; asking the
-    // spaces rather than assuming keeps this right whichever way the engine
-    // settles, because a fact applied by the analysis AND by the run below
-    // would put two of it in the field, which reads as the program playing
-    // twice on top of itself.
+    // What the spaces held before the call was ANALYSED. The analysis is meant
+    // to leave nothing behind; asking the spaces rather than assuming keeps
+    // this right whichever way the engine settles, because a fact applied by
+    // the analysis AND by the run below would put two of it in the field,
+    // which reads as the program playing twice on top of itself.
     const held = stored();
     let reduction: Reduction;
     try {
@@ -632,9 +643,9 @@ export function programReduction(
       refusals.push(why);
       unreduced = unreduced ?? why;
       standing.splice(at, 1);
-      // Not run again for effects: `reductionTrace` decides answers on a copy,
-      // so this call raised without leaving anything behind, and running it a
-      // second time would only report the same refusal.
+      // Not run again for effects: `reductionTrace` leaves nothing behind, so
+      // this call raised without leaving anything, and running it a second
+      // time would only report the same refusal.
       if (position === last) finished = true;
       continue;
     }
@@ -650,9 +661,9 @@ export function programReduction(
       if (standing.some(([standingKey]) => standingKey === key)) turns.set(key, distance);
     });
     // The call has answered, so its EFFECTS have happened. `reductionTrace`
-    // decides answers on a copy, so nothing it did reached this space; running
-    // the call here is what makes `!(add-atom &self (parent tom bob))` put an
-    // atom in the field. Reading the field before this ran it one call late:
+    // left nothing it did in this space; running the call here is what makes
+    // `!(add-atom &self (parent tom bob))` put an atom in the field. Reading
+    // the field before this ran it one call late:
     // every atom appeared in the frame after the call that added it, and the
     // last call's writes never appeared at all, because the loop broke first.
     if (sameDigests(stored(), held)) ran(form);

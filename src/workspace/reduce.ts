@@ -3,10 +3,13 @@
  *   and say which settings the program's own `(setting ...)` equations resolved to.
  * Owns resources: one temporary space per reduction, released on every exit.
  * Guarantees: a document runs what `!` marks and nothing else; named-space
- *   effects are restored between programs and reruns; a program's evaluation
- *   bounds are read from `&mettagrapher` before each call, so a line that sets
- *   them governs the calls after it; and the settings returned are the ones that
- *   space held when the run ended, read before the restoration undoes them.
+ *   effects and the reader classes a program registers are restored between
+ *   programs and reruns [tested 2026-09-27T00:50:13+10:00: test/reduction.test.ts "a program's
+ *   reader class does not outlive it in the workspace's one engine"]; a
+ *   program's evaluation bounds are read from `&mettagrapher` before each
+ *   call, so a line that sets them governs the calls after it; and the
+ *   settings returned are the ones that space held when the run ended, read
+ *   before the restoration undoes them.
  *   [tested 2026-09-26T22:52:44+10:00: test/export-views.test.ts, "a program's
  *   own settings"]
  * Fails when: a setting the program wrote is empty, ambiguous, unknown or of the

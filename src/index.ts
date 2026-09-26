@@ -18,9 +18,10 @@ export {
   generated,
   readerTokens,
   register,
-  relativeTo,
   rewrites,
   sites,
+  type ReaderClass,
+  type ReaderOrigin,
   type Rewrite,
   type Site,
 } from "./analysis.js";
@@ -42,7 +43,7 @@ export {
 } from "./requests.js";
 export { bySlug, read, scan, summary, type Example } from "./corpus.js";
 export { engineRoot, open, storedAtoms, trace, type Step, type Trace } from "./engine.js";
-export { useHost, type Host, type Installed } from "./host.js";
+export { useHost, type Host } from "./host.js";
 export {
   FIELD_LIMIT,
   FIELD_SPACES,

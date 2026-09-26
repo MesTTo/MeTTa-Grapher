@@ -54,6 +54,17 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   caller no longer drags the caller onto the rule box, and whatever still
   lands on another form gives way the least distance that clears it, inside
   its own space.
+- A program that imports a library draws what the library answers:
+  `!(import! &self (library lib_statistics))` then `!(stats-mean (1 2))` draws
+  `3r2` where it was refused. The analysis asks the program's own space rather
+  than a copy of it. In the browser workspace the rational still stops at the
+  worker's wire (`ts-metta-issues.md` entry 1).
+- A program's `register-token!` no longer changes how the workspace reads the
+  next program: after one program registered `[0-9]+`, another's `!(+ 1 2)`
+  drew an error where it drew `3`.
+- A state cell a program makes is drawn with the name the program's own run
+  gives it, such as `&state-#0`, where the drawing counted cells its own
+  analysis had made.
 
 ### Removed
 
@@ -62,9 +73,26 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `DEFAULT_SETTINGS_SPACE`. `&mettagrapher` (`DIRECTIVE_SPACE`) is the one
   configuration space; `settingsFromSpace` still reads settings from any space
   it is given.
+- `relativeTo`, which has set no import base since the port to TSMeTTa; the
+  `Host` seam's `install` and the `Installed` type; `readerClasses()`.
 
 ### Changed
 
+- Reducing a program is about three times faster: the eight examples reduce in
+  1.0 s where they took 3.3 s, because an analysis step that asks one question
+  runs in TSMeTTa's speculative scope instead of between a photograph of every
+  space and a restore.
+- The browser workspace colours a literal by the engine's own reader classes,
+  which its worker registers from `analysis.pl`'s text, where it used a copy of
+  them. A class a program registers with `register-token!` shadows the shipped
+  ones where the reader's does, so a token it claims is no longer coloured as a
+  number or string.
+- A timing law or a number setting is read as MeTTa reads a number: a rational
+  such as `(math-rational 3 2)` is accepted at its value, and a symbol spelled
+  like a number, such as `.5` or `0x0`, is refused.
+- `readerTokens(engine)` answers `ReaderClass` rows `[pattern, constructor,
+  origin]` in the reader's lookup order, and `learnTokens` takes them; both
+  types are exported.
 - The workspace dropdown opens Examples by default and includes an Empty workspace.
   Create more workspaces with +. Switching preserves source, layout, camera and
   selection for the current tab, pauses playback and cancels unfinished gestures.

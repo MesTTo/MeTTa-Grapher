@@ -80,9 +80,12 @@ const LABELS: readonly (readonly [string, string])[] = [
 ];
 
 /**
- * The names asked for their role. The literals say whether the engine's reader
- * classes reached this host at all: the string class opens with an inline flag,
- * and a host that dropped the class read a quoted string as a symbol.
+ * The names asked for their role, of a palette nothing has taught, since
+ * nothing here asks an engine. A sigil, a boolean and a head the palette's own
+ * sets name are what they are, and the literal spellings come out as symbols:
+ * what a literal looks like is the engine's reader's to say.
+ * `analysis.test.ts` asks the same spellings once the engine has taught the
+ * palette its classes, the string class with its inline flag among them.
  */
 const NAMES = [
   "$x", "&self", "@here", "True", "False", "+", "if", "hyperpose",

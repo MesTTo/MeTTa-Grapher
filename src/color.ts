@@ -2,7 +2,8 @@
  * Purpose: say what each atom IS, give every role its drawing, and blend two
  *   colours perceptually.
  * Assumes: what a bare token is comes from the ENGINE's own reader classes,
- *   taught here by `learnTokens`, rather than from a pattern kept in this file.
+ *   taught here by `learnTokens`, rather than from a pattern kept in this file;
+ *   until something teaches it, no bare token reads as a literal by its text.
  * Guarantees: one role-style table supplies fill, text, border, opacity and
  *   shape to every renderer, so a node cannot be drawn two ways.
  * Decides: the palette, and which names are drawn as operators, control,
@@ -10,6 +11,7 @@
  */
 
 import { Expression, Grounded, Var, type Atom } from "tsmetta";
+import type { ReaderClass } from "./analysis.js";
 import { quoted, text as atomText } from "./engine.js";
 import type { GraphNode } from "./model.js";
 
@@ -84,40 +86,28 @@ const ASYNC: ReadonlySet<string> = new Set([
 const BOOLEANS: ReadonlySet<string> = new Set(["True", "False"]);
 
 /**
- * What the engine's own READER calls a literal, filled by `learnTokens`.
- *
- * A literal is coloured as the reader reads it rather than by a pattern kept
- * here: `1.0e-9` is a number and `42.` a symbol
- * [tested 2026-09-26T22:50:45+10:00: test/analysis.test.ts "every class the
- *   engine gives is one this host can match with"]. The engine's rows also
- * carry whatever a program taught the reader with `register-token!`.
- *
- * It starts at the engine's own four classes rather than empty. A browser
- * cannot ask -- the classes come through `analysis.pl`, which needs a path to
- * mount and a browser has none -- and answering `symbol` to every literal there
- * is not a fallback, it is a blank. These ARE the engine's answer, copied, and
- * `analysis.test.ts` asks whether they still are
- * [tested 2026-09-26T22:50:45+10:00: test/analysis.test.ts "the classes the
- *   palette ships are the ones the engine gives"].
+ * One reader class as this host matches it: the pattern, or null where this
+ * host cannot compile it, and the literal role a token it matches reads as, or
+ * null where the token is not a literal.
  */
-const READER_CLASSES: readonly (readonly [string, string])[] = [
-  ['(?s)^".*"$', "string"],
-  ["[+-]?[0-9]+", "number"],
-  ["[+-]?[0-9]+([.][0-9]+)?[eE][+-]?[0-9]+", "number"],
-  ["[+-]?[0-9]+[.][0-9]+", "number"],
-];
-
-let engineTokens: readonly (readonly [RegExp, NodeRole])[] = [];
-
-/** The classes the palette ships, so a test can hold them to the engine's own. */
-export function readerClasses(): readonly (readonly [string, string])[] {
-  return READER_CLASSES;
+interface TokenClass {
+  readonly pattern: RegExp | null;
+  readonly role: NodeRole | null;
 }
 
 /**
- * What each reader constructor is drawn as. A class there is no colour for
- * falls through to the ordinary head lookup, because a literal a program
- * invented is not a number and not a string.
+ * What the engine's own READER calls a literal, in the order it tries its
+ * classes, filled by `learnTokens` and empty until something teaches it.
+ */
+let engineTokens: readonly TokenClass[] = [];
+
+/**
+ * What each SHIPPED constructor is drawn as. The shipped `number` and `string`
+ * classes build the number and the string a token spells. A custom class,
+ * whatever its constructor is called, builds something else: the expression
+ * `(constructor "token")` for a program's, and whatever the host's function
+ * answers for a host's, which the palette cannot see. So its token falls
+ * through to the ordinary head lookup.
  */
 const TOKEN_ROLES: ReadonlyMap<string, NodeRole> = new Map([
   ["number", "number"],
@@ -175,38 +165,37 @@ function readerPattern(pattern: string): RegExp | null {
 /**
  * Take the engine's own reader classes for what a literal looks like.
  *
- * A class is a FULL-TOKEN pattern, so it is matched whole. One this host cannot
- * compile even after translating its flags is dropped rather than guessed at:
- * the token then reads as the symbol it would have read as anyway.
+ * The classes come as `readerTokens` answers them, in the order the reader
+ * tries them, and a token is read by the FIRST whose pattern matches it whole:
+ * a program's class shadows a shipped one wherever both match, as it does in
+ * the reader, and `1.0e-9` is a number and `42.` a symbol
+ * [tested 2026-09-27T00:06:57+10:00: test/analysis.test.ts "the palette reads
+ * a token as the engine's reader does, a program's classes included"].
+ *
+ * A class this host cannot compile, even after translating its inline flags,
+ * is kept as one it cannot match: which tokens it takes from the classes after
+ * it cannot be said, so a token that reaches it is read as no literal rather
+ * than guessed at.
  */
-export function learnTokens(classes: Iterable<readonly [string, string]>): void {
-  const compiled: (readonly [RegExp, NodeRole])[] = [];
-  for (const [pattern, constructor] of classes) {
-    const role = TOKEN_ROLES.get(constructor);
-    if (role === undefined) continue;
-    const made = readerPattern(pattern);
-    if (made !== null) compiled.push([made, role] as const);
+export function learnTokens(classes: Iterable<ReaderClass>): void {
+  const learned: TokenClass[] = [];
+  for (const [pattern, constructor, origin] of classes) {
+    learned.push({
+      pattern: readerPattern(pattern),
+      role: origin === "shipped" ? TOKEN_ROLES.get(constructor.name) ?? null : null,
+    });
   }
-  // Nothing usable means the engine was not asked rather than that it answered
-  // nothing: it always has a class for a number and one for a string. A browser
-  // reaches here with an empty list, and wiping the classes on the way past
-  // would make every literal a grey symbol on a page whose whole subject is
-  // literals. The SHIPPED classes come back rather than whatever was taught
-  // last, so this says the same thing whenever it is called.
-  engineTokens = compiled.length > 0 ? compiled : shipped();
+  engineTokens = learned;
 }
 
-/** The classes the engine ships, so a host that cannot ask still knows one. */
-function shipped(): readonly (readonly [RegExp, NodeRole])[] {
-  const compiled: (readonly [RegExp, NodeRole])[] = [];
-  for (const [pattern, constructor] of READER_CLASSES) {
-    const role = TOKEN_ROLES.get(constructor);
-    const made = readerPattern(pattern);
-    if (role !== undefined && made !== null) compiled.push([made, role] as const);
+/** The literal role the reader's classes give a token, or null for none. */
+function literalRole(name: string): NodeRole | null {
+  for (const { pattern, role } of engineTokens) {
+    if (pattern === null) return null;
+    if (pattern.test(name)) return role;
   }
-  return compiled;
+  return null;
 }
-engineTokens = shipped();
 
 /** Take the engine's own answer for what each head it knows is. */
 export function learnHeads(heads: Iterable<readonly [string, string]>): void {
@@ -367,9 +356,8 @@ export function roleOf(name: string): NodeRole {
   if (name.startsWith("$")) return "variable";
   if (name.startsWith("&")) return "spaceref";
   if (name.startsWith("@")) return "at";
-  for (const [pattern, role] of engineTokens) {
-    if (pattern.test(name)) return role;
-  }
+  const literal = literalRole(name);
+  if (literal !== null) return literal;
   if (BOOLEANS.has(name)) return "boolean";
   if (OPERATORS.has(name)) return "operator";
   if (CONTROL.has(name)) return "control";
