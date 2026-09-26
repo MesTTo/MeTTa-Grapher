@@ -34,6 +34,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   needs at least two samples.
 - A call cut short by its step bound says so as a program sets the bound,
   `cut at max-steps 3`, not in the removed Python's `max_steps=3`.
+- The notices the site ships cover what its bundles carry: gifenc in
+  `workspace.js`, TSMeTTa in `workspace-worker.js`, and SWI-Prolog's licence
+  for the WebAssembly engine under `_runtime/wasm/`.
 
 ### Removed
 
