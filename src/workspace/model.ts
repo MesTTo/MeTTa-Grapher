@@ -165,6 +165,38 @@ export function holdMs(program: Program, drawing: number): number {
   return held / Math.max(0.05, program.speed);
 }
 
+const playbackTimes = new WeakMap<Pick<Run, "durations" | "count">, readonly number[]>();
+
+/** Jump over elapsed cycles, then find the held frame by its cumulative time.
+ * Time: O(log F) per tick after O(F) preparation; space: O(F) per live run.
+ * F is the frame count. Full elapsed time matters when a tab resumes or a
+ * drawing returns to view. Seeking does no rendering or engine evaluation.
+ * [tested 2026-09-27T03:05:04+10:00: test/playback-clock.test.ts]
+ */
+export function advancePlayback(run: Pick<Run, "durations" | "count">, cursor: number, held: number, elapsed: number, speed: number): { cursor: number; held: number } {
+  let times = playbackTimes.get(run);
+  if (times === undefined) {
+    const prefix = [0];
+    for (const duration of run.durations) prefix.push(prefix.at(-1)! + duration);
+    times = prefix;
+    playbackTimes.set(run, times);
+  }
+  const rate = Math.max(.05, speed);
+  const time = times[cursor]! + (held + Math.max(0, elapsed)) * rate;
+  const total = times.at(-1)!;
+  // Four arithmetic operations can round a cycle boundary onto either side.
+  const tolerance = Number.EPSILON * Math.max(total, time) * 4;
+  let phase = time % total;
+  if (total - phase <= tolerance) phase = 0;
+  let low = 0, high = run.count;
+  while (low + 1 < high) {
+    const mid = (low + high) >>> 1;
+    if (times[mid]! <= phase + tolerance) low = mid;
+    else high = mid;
+  }
+  return { cursor: low, held: Math.max(0, phase - times[low]!) / rate };
+}
+
 /** The next drawing index one press of the transport moves to. */
 export function moved(program: Program, by: number): number {
   const run = program.run;

@@ -25,6 +25,7 @@ import { fileURLToPath } from "node:url";
 import { checkWorkspaceInteractions } from "./workspace-interactions.mjs";
 import { checkWorkspaceTransitions } from "./workspace-transitions.mjs";
 import { checkWorkspacePresentation } from "./workspace-presentation.mjs";
+import { checkWorkspaceContinuity } from "./workspace-continuity.mjs";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const named = process.argv.slice(2).find((one) => !one.startsWith("--"));
@@ -204,6 +205,7 @@ try {
     await checkWorkspaceInteractions(page);
     await checkWorkspaceTransitions(page);
     await checkWorkspacePresentation(page, scratch);
+    await checkWorkspaceContinuity(page);
   }
   assert.deepEqual(errors, [], "browser interaction errors");
 } finally {

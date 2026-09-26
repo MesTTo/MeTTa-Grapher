@@ -17,9 +17,24 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `docs/settings.md` lists every setting a program may write, with its range
   and default; a test holds the list and the defaults to what the parser reads.
   `SETTING_PATHS` exports the same list.
+- A program's drawing fades in the first time it is shown, and appears at once
+  under reduced motion.
+- The guide moves the camera to what each of its steps points at, a space's
+  handle included, clear of the guide itself, and stops as soon as the reader
+  moves the canvas or closes the guide.
+- The sidebar's resize edge has a visible grip, which a pointer or the arrow
+  keys move, and the sidebar has a styled scrollbar.
 
 ### Fixed
 
+- Clicking outside a node's inline editor commits the edit, and Escape cancels
+  it. A press on the canvas used to leave the editor open, and dragging could
+  select page text.
+- A program keeps its place in time while the tab is hidden and, when the tab
+  returns, shows the frame its elapsed time has reached. Each tick counted at
+  most a quarter of a second, so a program fell behind by however long the tab
+  was away. A program scrolled out of view keeps time without being drawn.
+- The workspace picker's chevron is centred.
 - Packing weighs the drawing's size over centring the active form by a weight
   taken from the packing's own bounds, so a smaller drawing always wins over a
   better-centred one; the fixed weight of 4096 held that only while the

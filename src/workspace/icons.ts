@@ -32,6 +32,7 @@ const box = (x: number, y: number, width: number, height: number, rx = 2): Shape
 ];
 
 export const ICON_SHAPES = {
+  "chevron-down": [path("m6 9 6 6 6-6")],
   "circle-question-mark": [circle(12, 12, 10), path("M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"), path("M12 17h.01")],
   "share-2": [circle(18, 5, 3), circle(6, 12, 3), circle(18, 19, 3),
     path("M8.59 13.51 15.42 17.49"), path("M15.41 6.51 8.59 10.49")],

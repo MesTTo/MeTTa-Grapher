@@ -1,7 +1,7 @@
 /** Purpose: switch independent editing sessions with an Examples and an empty workspace.
  * Owns resources: retained controllers and detached panels live for this page's lifetime.
  * Guarantees: only the selected controller is active; source, layout and camera stay with it.
- * [tested: tools/workspace-interactions.mjs; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
+ * [tested 2026-09-27T03:05:12+10:00: tools/workspace-page.mjs --check, which runs tools/workspace-interactions.mjs and tools/workspace-presentation.mjs]
  */
 import { start, type App, type Bench } from "./app.js";
 import { element } from "./dom.js";
@@ -14,7 +14,8 @@ export function startWorkspaces(root: HTMLElement, bench: Bench): { readonly cur
   let selected = -1;
   const select = element("select", { class: "ws-workspace-select", "aria-label": "Workspace" });
   const create = element("button", { type: "button", class: "ws-icon", "aria-label": "New workspace", title: "New workspace" }, [icon("plus")]);
-  const picker = element("div", { class: "ws-workspaces" }, [select, create]);
+  const choice = element("div", { class: "ws-workspace-choice" }, [select, icon("chevron-down")]);
+  const picker = element("div", { class: "ws-workspaces" }, [choice, create]);
 
   function switchTo(index: number): void {
     if (selected === index) return;

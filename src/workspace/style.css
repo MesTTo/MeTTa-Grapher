@@ -2,7 +2,7 @@
  * Sources: https://www.nngroup.com/articles/usability-heuristics-complex-applications/
  * https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html
  * https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html
- * [tested: tools/workspace-page.mjs --check --site; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
+ * [tested 2026-09-27T03:05:48+10:00: tools/workspace-page.mjs --check --site]
  */
 .ws-examples { color: var(--ink); background: transparent; border: 1px solid var(--edge); border-radius: 5px; padding: 5px 9px; cursor: pointer; }
 .ws-gallery { width: min(900px, 90vw); max-height: 85vh; padding: 22px; border: 1px solid #484f58; border-radius: 12px; color: #e6edf3; background: #161b22; }
@@ -57,7 +57,9 @@ body {
 #root { display: flex; flex-direction: column; }
 .ws-session { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .ws-workspaces { position: absolute; left: 12px; display: flex; align-items: center; gap: 5px; max-width: calc(50% - 115px); }
-.ws-workspace-select { min-width: 0; width: 210px; padding: 7px 10px; border: 1px solid var(--edge); border-radius: 6px; color: var(--ink); background: var(--canvas); text-overflow: ellipsis; cursor: pointer; }
+.ws-workspace-choice { position: relative; width: 210px; min-width: 0; }
+.ws-workspace-choice > svg { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.ws-workspace-select { appearance: none; width: 100%; padding: 7px 36px 7px 12px; border: 1px solid var(--edge); border-radius: 6px; color: var(--ink); background: var(--canvas); text-overflow: ellipsis; cursor: pointer; }
 .ws-create-workspace { width: min(380px, calc(100vw - 24px)); border: 1px solid var(--edge); border-radius: 12px; padding: 24px; background: var(--raised); color: var(--ink); }
 .ws-create-workspace::backdrop { background: #010409aa; }
 .ws-create-workspace form { display: grid; gap: 12px; }
@@ -118,17 +120,22 @@ button:disabled { opacity: .45; cursor: default; }
  * moves and shows itself only under the cursor.
  */
 .ws-grip {
-  position: absolute; top: 0; right: -3px; width: 7px; height: 100%;
-  cursor: col-resize; z-index: 3; touch-action: none;
+  position: absolute; top: 0; right: 0; width: 10px; height: 100%;
+  cursor: col-resize; z-index: 3; touch-action: none; user-select: none;
 }
-.ws-grip:hover, .ws-grip:active { background: var(--accent); opacity: .5; }
+.ws-grip::after { content: ""; position: absolute; top: 50%; right: 2px; width: 3px; height: 40px;
+  transform: translateY(-50%); border-radius: 2px; background: var(--muted); }
+.ws-grip:hover, .ws-grip:focus-visible, .ws-grip.ws-resizing { background: var(--lift); }
+.ws-grip:is(:hover, :focus-visible, .ws-resizing)::after { background: var(--accent); }
 .ws.ws-shelved .ws-grip { display: none; }
 .ws-head {
   display: flex; align-items: center; gap: 6px; height: 52px; flex: none;
   padding: 0 12px; border-bottom: 1px solid var(--line);
 }
 .ws-shelve { margin-left: auto; }
-.ws-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; min-height: 0; }
+.ws-list { list-style: none; margin: 0; padding: 0 10px 0 0; overflow-y: auto; flex: 1; min-height: 0;
+  scrollbar-width: thin; scrollbar-color: var(--edge) transparent; scrollbar-gutter: stable; }
+.ws-list:hover { scrollbar-color: var(--muted) transparent; }
 /*
  * A program is a ROW: the mark saying which one it is and whether it shows,
  * then what it is called and what it says. No plate, no corner, no shadow --
@@ -362,7 +369,8 @@ textarea.ws-name { resize: none; overflow: hidden; white-space: pre-wrap; overfl
   .ws-grip, .ws-hint { display: none; }
   .ws-topbar { height: 92px; padding-bottom: 44px; }
   .ws-workspaces { left: 12px; right: 12px; bottom: 6px; max-width: none; }
-  .ws-workspace-select { flex: 1; }
+  .ws-workspace-choice { flex: 1; }
+  .ws-list { padding-right: 0; }
   .ws-brand { font-size: 20px; }
   .ws-gallery { width: calc(100vw - 24px); padding: 16px; max-height: calc(100dvh - 24px); }
   .ws-gallery-filter { flex-direction: column; align-items: stretch; }

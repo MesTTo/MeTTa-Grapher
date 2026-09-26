@@ -12,14 +12,17 @@ const STEPS = [
   ["Write MeTTa", "Edit the selected program’s code. Expressions beginning with ! run; other atoms are stored in a space. The drawing updates from the code you write.", ".ws-selected .ws-code"],
   ["Follow the evaluation", "Press Play to watch the computation. Pause, use the step buttons, or drag the timeline to inspect a particular frame. The speed slider changes playback speed.", ".ws-selected .ws-transport"],
   ["Switch the view", "Graph shows atoms and their connections. Blocks shows the same computation as nested expressions. Switch views at any point in the animation.", ".ws-selected .ws-grains"],
-  ["Move a space", "Drag a space by its labelled grip. Its graphs move with it. Drag empty canvas to pan, and use the zoom controls to look closer.", ".ws-canvas"],
-  ["Move a graph", "Drag its topmost parent node or block. Drop it in another space to update the code and rerun the original call there. A drag during playback pauses that exact drawing.", ".ws-canvas"],
+  ["Move a space", "Drag a space by its labelled grip. Its graphs move with it. Drag empty canvas to pan, and use the zoom controls to look closer.", ".ws-space-handle"],
+  ["Move a graph", "Drag its topmost parent node or block. Drop it in another space to update the code and rerun the original call there. A drag during playback pauses that exact drawing.", ".ws-graph-root"],
   ["Set something aside", "Drop a graph outside every space to leave it inactive. Drag it back into a space to include it again. Within a space it stays where you put it; Play smoothly returns it to its layout.", ".ws-canvas"],
   ["Try more examples", "Browse runnable examples by topic or search their code. Choosing one adds a program, so you can keep your current work alongside it.", ".ws-examples"],
   ["Export your work", "Use the share symbol on a program to export its source, a picture, or an animation. Reopen this guide any time using the question mark above.", ".ws-selected .ws-share"],
 ] as const;
 
-export function openGuide(root: HTMLElement, trigger: HTMLElement): void {
+export function openGuide(root: HTMLElement, trigger: HTMLElement, show: {
+  target: (selector: string) => Element | null;
+  reveal: (target: Element, avoid: DOMRect) => () => void;
+}): void {
   const existing = root.querySelector<HTMLDialogElement>(".ws-guide");
   if (existing) { existing.querySelector<HTMLButtonElement>("button")?.focus(); return; }
   const events = new AbortController();
@@ -32,14 +35,21 @@ export function openGuide(root: HTMLElement, trigger: HTMLElement): void {
   const back = element("button", { type: "button", class: "ws-examples" }, ["Back"]);
   const next = element("button", { type: "button", class: "ws-primary" }, ["Next"]);
   let step = 0;
+  let revealed = false;
+  let cancelReveal = (): void => {};
   const locate = (): void => {
-    const selected = root.querySelector<HTMLElement>(STEPS[step]![2]);
+    const selected = show.target(STEPS[step]![2]);
     const target = selected && !selected.closest("[inert]") && selected.getClientRects().length ? selected : root.querySelector<HTMLElement>(".ws-canvas");
+    if (selected === target && target && !revealed) {
+      revealed = true;
+      cancelReveal = show.reveal(target, dialog.getBoundingClientRect());
+    }
     const rect = target?.getBoundingClientRect();
     highlight.hidden = !rect;
     if (rect) Object.assign(highlight.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
   };
   const render = (): void => {
+    cancelReveal(); revealed = false;
     title.textContent = STEPS[step]![0];
     description.textContent = STEPS[step]![1];
     count.textContent = `Step ${step + 1} of ${STEPS.length}`;
@@ -51,7 +61,7 @@ export function openGuide(root: HTMLElement, trigger: HTMLElement): void {
   close.addEventListener("click", () => dialog.close());
   back.addEventListener("click", () => { step--; render(); });
   next.addEventListener("click", () => { if (step === STEPS.length - 1) dialog.close(); else { step++; render(); } });
-  dialog.addEventListener("close", () => { events.abort(); observer.disconnect(); sizes.disconnect(); highlight.remove(); dialog.remove(); trigger.focus({ preventScroll: true }); }, { once: true });
+  dialog.addEventListener("close", () => { cancelReveal(); events.abort(); observer.disconnect(); sizes.disconnect(); highlight.remove(); dialog.remove(); trigger.focus({ preventScroll: true }); }, { once: true });
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || document.querySelector("dialog:modal")) return;
     event.preventDefault(); event.stopImmediatePropagation(); dialog.close();
@@ -66,6 +76,8 @@ export function openGuide(root: HTMLElement, trigger: HTMLElement): void {
     observer.observe(side, { childList: true, subtree: true, attributes: true, attributeFilter: ["inert"] });
     sizes.observe(side);
   }
+  const world = root.querySelector(".ws-world");
+  if (world) observer.observe(world, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "transform"] });
   dialog.append(close, count, title, description, element("footer", {}, [back, next]));
   root.append(highlight, dialog);
   dialog.show();

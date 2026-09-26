@@ -41,7 +41,7 @@ import type { Lesson } from "./catalog.js";
 import {
   drawingStep,
   editable,
-  holdMs,
+  advancePlayback,
   moved,
   program as newProgram,
   settled,
@@ -151,6 +151,16 @@ const MAX_SCALE = 4;
 /** What one press of the zoom buttons is worth. */
 const ZOOM_STEP = 1.3;
 
+/**
+ * How far outside the canvas a program still counts as about to be seen, in
+ * screen pixels, when the next program to reduce is chosen: one just past the
+ * edge is the one a pan brings in next, so it is reduced before the rest
+ * (docs/journal/2026-09-06-a-workspace-you-can-work-in.md, "one reduction per
+ * task, the ones in view first": the four in view and the two within this
+ * margin were drawn first).
+ */
+const NEARBY = 200;
+
 /** How long a notice stays before it leaves. */
 const NOTICE_MS = 5200;
 
@@ -168,6 +178,8 @@ interface Card {
   readonly lag: Wobble;
   /** Which drawing is on screen, so an unchanged one is not rewritten. */
   shown: number;
+  /** Entrance belongs to this program container, never to an animation frame. */
+  appeared: boolean;
   /** The lane and index on screen, which is what a redraw is decided by. */
   drawn: string;
   /** Bumped whenever a node moves, so the drawing is remade. */
@@ -287,11 +299,21 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   browse.addEventListener("click", () => openExamples(shell, chooseExample));
   empty.append(browse);
 
+  /**
+   * How wide the list may be dragged, and where it starts. Declared before the
+   * list is built, because the grip states its range as it is made and a
+   * constant is not there before its line runs.
+   */
+  const SIDE = { least: 190, most: 620, usual: 300 };
+
   side.append(sidebarHead(), list, element("footer", { class: "ws-hint" }, ["Drag a graph by its root. Drag a space by its label."]), grip());
   reorderable(list);
   canvas.append(grid, world, empty, notices, ...canvasTools());
   shell.append(side, canvas);
-  const help = pressable("circle-question-mark", "Workspace walkthrough", () => openGuide(root, help), "ws-help", 23);
+  const help = pressable("circle-question-mark", "Workspace walkthrough", () => openGuide(root, help, {
+    target: selector => (workspace.selected === null ? null : cards.get(workspace.selected)?.node.querySelector(selector)) ?? root.querySelector(selector),
+    reveal: revealGuideTarget,
+  }), "ws-help", 23);
   root.append(element("header", { class: "ws-topbar" }, [
     element("h1", { class: "ws-brand" }, ["MeTTaGrapher"]),
     help,
@@ -377,9 +399,6 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     ];
   }
 
-  /** How wide the list may be dragged, and where it starts. */
-  const SIDE = { least: 190, most: 620, usual: 300 };
-
   /**
    * The edge of the list, dragged to resize it.
    *
@@ -390,27 +409,50 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
    * not involve finding the right pixel again.
    */
   function grip(): HTMLElement {
-    const bar = element("div", { class: "ws-grip", title: "Drag to resize, double-click to reset" });
-    let from: { x: number; width: number } | null = null;
+    const bar = element("div", { class: "ws-grip", title: "Drag or use arrow keys to resize. Double-click to reset.",
+      role: "separator", tabindex: "0", "aria-label": "Sidebar width", "aria-orientation": "vertical",
+      "aria-valuemin": String(SIDE.least), "aria-valuemax": String(SIDE.most), "aria-valuenow": String(SIDE.usual) });
+    let from: { x: number; width: number; pointer: number } | null = null;
     const widen = (width: number): void => {
       const room = Math.max(SIDE.least, Math.min(SIDE.most, window.innerWidth - 320));
-      shell.style.setProperty("--side", `${Math.max(SIDE.least, Math.min(room, width))}px`);
+      const value = Math.max(SIDE.least, Math.min(room, width));
+      shell.style.setProperty("--side", `${value}px`);
+      bar.setAttribute("aria-valuenow", String(Math.round(value)));
+      bar.setAttribute("aria-valuemax", String(room));
     };
     bar.addEventListener("pointerdown", (event) => {
-      from = { x: event.clientX, width: side.getBoundingClientRect().width };
+      if (event.button !== 0 || from !== null) return;
+      from = { x: event.clientX, width: side.getBoundingClientRect().width, pointer: event.pointerId };
+      bar.classList.add("ws-resizing");
       capture(event, bar);
       event.preventDefault();
     });
     bar.addEventListener("pointermove", (event) => {
-      if (from === null) return;
+      if (from === null || from.pointer !== event.pointerId) return;
       widen(from.width + (event.clientX - from.x));
     });
     const release = (): void => {
+      const pointer = from?.pointer;
       from = null;
+      bar.classList.remove("ws-resizing");
+      if (pointer !== undefined && bar.hasPointerCapture(pointer)) bar.releasePointerCapture(pointer);
     };
     cancelInputs.add(release);
     bar.addEventListener("pointerup", release);
     bar.addEventListener("pointercancel", release);
+    bar.addEventListener("lostpointercapture", release);
+    window.addEventListener("blur", release);
+    bar.addEventListener("keydown", event => {
+      const width = side.getBoundingClientRect().width;
+      if (event.key === "ArrowLeft") widen(width - 16);
+      else if (event.key === "ArrowRight") widen(width + 16);
+      else if (event.key === "Home") widen(SIDE.least);
+      else if (event.key === "End") widen(SIDE.most);
+      else if (event.key === "Enter") widen(SIDE.usual);
+      else if (event.key === "Escape" && from !== null) { widen(from.width); release(); }
+      else return;
+      event.preventDefault();
+    });
     bar.addEventListener("dblclick", () => widen(SIDE.usual));
     return bar;
   }
@@ -583,6 +625,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       entry,
       lag: wobble(at.x, at.y),
       shown: -1,
+      appeared: false,
       drawn: "",
       moved: 0,
       held: 0,
@@ -688,7 +731,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       }
       while (active && pending.length > 0) {
         const selected = pending.indexOf(workspace.selected ?? "");
-        const seen = selected >= 0 ? selected : pending.findIndex((id) => cards.has(id) && find(id).program.visible && onScreenNow(find(id), room));
+        const seen = selected >= 0 ? selected : pending.findIndex((id) => cards.has(id) && find(id).program.visible && onScreenNow(find(id), room, NEARBY));
         if (seen < 0) break;
         const id = pending.splice(seen, 1)[0] as string;
         // Removed while it waited: nothing to run.
@@ -1127,6 +1170,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     const wanted = `${one.view}:${one.cursor}:${card.moved}`;
     if (card.drawn === wanted) {
       spent.reused.count += 1;
+      revealProgram(card);
       return;
     }
     let primitives: readonly Primitive[] = [];
@@ -1140,15 +1184,17 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     graphRoots(card, primitives);
     card.drawn = wanted;
     card.shown = one.cursor;
+    revealProgram(card);
   }
 
-  /**
-   * How far outside the canvas a program is still drawn, in screen pixels.
-   *
-   * A margin, so a program that is about to be scrolled into view is already
-   * drawn when it arrives rather than appearing a frame late.
-   */
-  const NEARBY = 200;
+  function revealProgram(card: Card): void {
+    if (card.appeared || !active || !onScreenNow(card, room)) return;
+    card.appeared = true;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // The implicit endpoint is the current style, including focus dimming.
+    // The container survives frame replacement; no timer or render loop is added.
+    card.node.animate([{ opacity: 0 }, {}], { duration: law.morphMs, easing: "ease-out", id: "graph-entrance" });
+  }
 
   /**
    * Whether a program is where the reader can see it.
@@ -1165,18 +1211,25 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
    * forced layout, and asking for it per program per frame cost more than the
    * drawings it saved -- twelve programs went from 3.87 ms a turn to 11.02.
    * The resize observer is already told when it changes.
+   *
+   * Drawing asks with no margin. A margin used to draw a program about to be
+   * scrolled into view so it did not arrive a frame late; `paintWorld` now
+   * draws every program the camera has just brought into view in the same
+   * pass that moved it, and a program's entrance fade runs the first time it
+   * is in view, which a margin would spend where nobody can see it. Choosing
+   * what to reduce next still asks with `NEARBY`.
    */
-  function onScreenNow(card: Card, room: DOMRect): boolean {
+  function onScreenNow(card: Card, room: DOMRect, margin = 0): boolean {
     if (room.width <= 0 || room.height <= 0) return true;
     const box = boxOf(card.program);
     const scale = workspace.scale;
     const left = workspace.pan.x + (card.lag.x.value - box.width / 2) * scale;
     const top = workspace.pan.y + (card.lag.y.value - box.height / 2) * scale;
     return (
-      left < room.width + NEARBY &&
-      left + box.width * scale > -NEARBY &&
-      top < room.height + NEARBY &&
-      top + box.height * scale > -NEARBY
+      left < room.width + margin &&
+      left + box.width * scale > -margin &&
+      top < room.height + margin &&
+      top + box.height * scale > -margin
     );
   }
 
@@ -1196,7 +1249,37 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     // The grid moves WITH the canvas, so the squares are the plane rather than
     // a backdrop the drawings slide over.
     rule(workspace.scale, workspace.pan);
+    for (const card of cards.values()) if (card.program.visible && onScreenNow(card, room)) paintProgram(card.program.id);
     void drain();
+  }
+
+  /** Reveal the guide's live target in the canvas area clear of its dialog. */
+  function revealGuideTarget(target: Element, avoid: DOMRect): () => void {
+    if (!world.contains(target)) {
+      target.scrollIntoView({ block: "nearest", inline: "nearest" });
+      return () => {};
+    }
+    const canvasBox = canvas.getBoundingClientRect(), box = target.getBoundingClientRect();
+    const strips = [
+      [canvasBox.left, canvasBox.top, Math.min(avoid.left, canvasBox.right), canvasBox.bottom],
+      [canvasBox.left, canvasBox.top, canvasBox.right, Math.min(avoid.top, canvasBox.bottom)],
+      [Math.max(avoid.right, canvasBox.left), canvasBox.top, canvasBox.right, canvasBox.bottom],
+      [canvasBox.left, Math.max(avoid.bottom, canvasBox.top), canvasBox.right, canvasBox.bottom],
+    ].filter(([l, t, r, b]) => r! > l! && b! > t!);
+    const free = strips.sort((a, b) => (b[2]! - b[0]!) * (b[3]! - b[1]!) - (a[2]! - a[0]!) * (a[3]! - a[1]!))[0]
+      ?? [canvasBox.left, canvasBox.top, canvasBox.right, canvasBox.bottom];
+    const x = (box.left + box.right) / 2 - canvasBox.left, y = (box.top + box.bottom) / 2 - canvasBox.top;
+    const factor = Math.min(Math.max(1, 26 / Math.max(1, box.height)),
+      (free[2]! - free[0]!) / Math.max(1, box.width + 32), (free[3]! - free[1]!) / Math.max(1, box.height + 32));
+    const to = { scale: workspace.scale * factor,
+      x: (free[0]! + free[2]!) / 2 - canvasBox.left - (x - workspace.pan.x) * factor,
+      y: (free[1]! + free[3]!) / 2 - canvasBox.top - (y - workspace.pan.y) * factor };
+    const motion = { from: { ...workspace.pan, scale: workspace.scale }, to, elapsed: 0 };
+    guideCamera = motion;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      workspace.pan = { x: to.x, y: to.y }; workspace.scale = to.scale; guideCamera = null; paintWorld();
+    } else wake();
+    return () => { if (guideCamera === motion) guideCamera = null; };
   }
 
   // ----------------------------------------------------------------- sidebar
@@ -1648,6 +1731,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   // ---------------------------------------------------------------- editing
 
   let editor: HTMLElement | null = null;
+  let finishEditor: (() => void) | null = null;
 
   function closeEditor(): void {
     const open = editor;
@@ -1655,6 +1739,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     // back here. Without this the second pass would try to remove a node that
     // is no longer anyone's child, and the commit it interrupted never runs.
     editor = null;
+    finishEditor = null;
     open?.remove();
   }
 
@@ -1734,6 +1819,13 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     dress();
     canvas.append(box);
     editor = box;
+    const finish = (): void => {
+      if (editor !== box) return;
+      const said = input.value;
+      closeEditor();
+      if (said !== node.text) void commit(id, node, said);
+    };
+    finishEditor = finish;
     input.focus();
     input.select();
     // As it is typed, not after it is committed.
@@ -1752,15 +1844,19 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     // has a drawing to point at.
     read();
     input.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" && event.key !== "Enter") return;
+      event.preventDefault(); event.stopPropagation();
       if (event.key === "Escape") closeEditor();
-      if (event.key === "Enter") {
-        // Read before closing: the input is gone by the time the commit runs.
-        const said = input.value;
-        void commit(id, node, said);
-      }
+      else finish();
     });
-    input.addEventListener("blur", () => closeEditor());
+    input.addEventListener("blur", finish);
   }
+
+  // Canvas gestures prevent the browser's default focus change. Dismiss before
+  // that handler runs, so an outside click works even when it starts a pan.
+  root.addEventListener("pointerdown", event => {
+    if (editor !== null && !editor.contains(event.target as Node)) finishEditor?.();
+  }, { capture: true });
 
   /**
    * What a changed node does to the run.
@@ -2210,6 +2306,13 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   let last = performance.now();
   let running = false;
   let animation = 0;
+  let guideCamera: { from: { x: number; y: number; scale: number }; to: { x: number; y: number; scale: number }; elapsed: number } | null = null;
+  const stopGuideCamera = (event: Event): void => {
+    if (!(event.target as Element).closest(".ws-guide")) guideCamera = null;
+  };
+  root.addEventListener("pointerdown", stopGuideCamera, { capture: true });
+  root.addEventListener("wheel", stopGuideCamera, { capture: true, passive: true });
+  root.addEventListener("keydown", stopGuideCamera, { capture: true });
 
   /** Cancel interactions before changing pages, preserving each page's camera.
    * [source: https://github.com/tldraw/tldraw/blob/f73c0603e63e5fa1c35f6da2c8f1d970b62c54d5/packages/editor/src/lib/editor/Editor.ts#L4988-L5006]
@@ -2218,6 +2321,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     if (active === wanted) return;
     activation++;
     if (!wanted) {
+      guideCamera = null;
       if (gesture !== null) {
         const pointerId = gesture.pointer;
         release(new PointerEvent("pointercancel", { pointerId }));
@@ -2268,10 +2372,21 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     // A frame's timestamp is when that frame BEGAN, which can be before the
     // moment `wake` read the clock, so the elapsed time is clamped forward
     // rather than allowed to run backwards into the springs.
-    const elapsed = Math.max(0, Math.min(250, now - last));
+    const elapsed = Math.max(0, now - last);
     const seconds = elapsed / 1000;
     last = now;
     let busy = false;
+    if (guideCamera !== null) {
+      const motion = guideCamera;
+      motion.elapsed += elapsed;
+      const t = Math.min(1, motion.elapsed / Math.max(1, law.morphMs)), eased = t * t * (3 - 2 * t);
+      workspace.pan = { x: motion.from.x + (motion.to.x - motion.from.x) * eased,
+        y: motion.from.y + (motion.to.y - motion.from.y) * eased };
+      workspace.scale = motion.from.scale + (motion.to.scale - motion.from.scale) * eased;
+      if (t === 1) guideCamera = null;
+      else busy = true;
+      paintWorld();
+    }
     for (const card of cards.values()) {
       const one = card.program;
       const returning = one.playing || card.returning?.automatic ? card.returning : null;
@@ -2293,17 +2408,9 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         if (onScreenNow(card, room)) paintProgram(one.id);
       } else if (one.playing && one.run !== null) {
         busy = true;
-        card.held += elapsed;
-        let held = holdMs(one, one.cursor);
-        while (card.held >= held && one.playing) {
-          card.held -= held;
-          if (one.cursor >= one.run.count - 1) {
-            one.cursor = 0;
-          } else {
-            one.cursor += 1;
-          }
-          held = holdMs(one, one.cursor);
-        }
+        const next = advancePlayback(one.run, one.cursor, card.held, elapsed, one.speed);
+        one.cursor = next.cursor;
+        card.held = next.held;
         // The clock ran; the drawing only happens where it can be seen.
         if (onScreenNow(card, room)) paintProgram(one.id);
         paintWhere(one.id);
