@@ -127,7 +127,10 @@ export function digest(text: string): string {
   return `${bytes.length}:${value.toString(16).padStart(8, "0")}`;
 }
 
-/** Every drawing of one run, in order, as `_graph_animation` produces them. */
+/**
+ * Every drawing of one run, in order: the opening frame settled against
+ * itself, then each transition's samples.
+ */
 export function playerDrawings(one: PlayerCase, from: Drawing): string[] {
   const prepared = one.frames.map((frame) => from.prepareFrame(frame));
   const motion = from.DEFAULT_SUBSTITUTION_MOTION;

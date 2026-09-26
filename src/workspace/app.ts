@@ -1634,12 +1634,12 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
    * What the drawing will call this text, asked of the ENGINE that will parse it.
    *
    * Not a pattern kept here. `roleOf` reads the engine's own reader classes and
-   * this page has none to read -- `readerTokens` answers nothing without a
-   * kernel checkout on disk -- so a `42` typed into a node came out the grey of
-   * a plain symbol while the `3` beside it was drawn blue. Parsing the token is
-   * the same question the commit is about to ask, and `atomRole` is the same
-   * answer the drawing uses, so what is being typed looks like what it will
-   * become.
+   * this page has none to read -- `readerTokens` answers nothing in a browser,
+   * whose host cannot install `analysis.pl` -- so a `42` typed into a node came
+   * out the grey of a plain symbol while the `3` beside it was drawn blue.
+   * Parsing the token is the same question the commit is about to ask, and
+   * `atomRole` is the same answer the drawing uses, so what is being typed
+   * looks like what it will become.
    *
    * A name this program writes equations for is a function, which `graph.ts`
    * decides the same way for the same reason.

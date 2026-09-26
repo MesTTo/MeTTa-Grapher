@@ -1,11 +1,10 @@
 // Purpose: bundle the drawing and TSMeTTa atom algebra for a browser.
 //
-// `editor_page` answers ONE self-contained HTML document -- the gallery writes
-// it to disk and a reader opens it over `file://`, where a document cannot load
-// ES modules -- so the script inside it has to be one file. Making one file out
-// of a module graph is what a bundler does, and the alternative the Python took
-// was to keep a second copy of the block layout, the frame interpolation and
-// the substitution motion as 2,570 lines of JavaScript inside a Python string.
+// `tools/browser-page.mjs` writes ONE self-contained HTML document that a
+// reader opens over `file://`, where a document cannot load ES modules, so the
+// script inside it has to be one file. Making one file out of a module graph is
+// what a bundler does, so the page runs this package's own block layout, frame
+// interpolation and substitution motion rather than a second copy of them.
 //
 // What comes out is checked rather than hoped for. A browser bundle that has
 // quietly picked up `node:fs` or the engine still BUILDS; it fails when a

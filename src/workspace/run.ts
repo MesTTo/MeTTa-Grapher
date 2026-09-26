@@ -1,18 +1,23 @@
 /**
  * Purpose: turn a program's settled states into something a transport can play,
  *   and draw one picture of it at a time.
- * Assumes: the settled states came from the same reduction the Python's
- *   `program_reduction` produces, and the settings are a whole
- *   `GrapherSettings`.
- * Guarantees: this is `raster._graph_animation`'s own arithmetic -- the same
- *   pacing, the same stage growth, the same pixel budget -- so a program is
- *   drawn on the canvas at the size its exported GIF is written at, and drawing
- *   `n` here is drawing `n` there. A drawing is made when it is first asked for
- *   and kept, because a run is hundreds of pictures and a canvas shows one.
+ * Assumes: the settled states are one whole reduction's, in the order it
+ *   settled through them, and the settings are a whole `GrapherSettings`
+ *   [source 2026-09-26T23:28:42+10:00: src/workspace/service.ts, which hands
+ *   `layoutOf` what `reduceWorkspace` answers].
+ * Guarantees: the pacing and the stage growth are decided here once, and the
+ *   workspace canvas and the GIF writer both draw through these functions, so
+ *   under the same settings a program is drawn on the canvas at the size its
+ *   GIF is written at, and drawing `n` on the canvas is drawing `n` of the GIF
+ *   [source 2026-09-26T23:28:42+10:00: tools/readme-gifs.mjs, which calls
+ *   `runOf`, `drawingSize`, `drawingOf` and `blockAt`]. A drawing is made when
+ *   it is first asked for and kept, because a run is hundreds of pictures and a
+ *   canvas shows one.
  *   `drawingSize` selects the dimensions owned by the chosen renderer, including
  *   the block lane's answer area.
  *   layoutOf and restoreRun retain identical drawings across the worker boundary.
- *   [tested: test/catalog.test.ts, test/workspace-worker.test.ts; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
+ *   [tested 2026-09-26T23:29:03+10:00: test/catalog.test.ts,
+ *   test/workspace-worker.test.ts]
  * Fails when: there is no settled state to open on, which is a program that
  *   reduced to nothing and has no animation to play.
  * Decides: the frames are built ONCE for a run and the passes under them are
@@ -49,9 +54,10 @@ export const DEFAULT_WIDTH = 720;
 /**
  * The pacing a run of this length asks for.
  *
- * The Python chooses `frames_per_step` from the number of transitions, so a
- * long run is not drawn at hundreds of frames a step; the same choice is made
- * here, from the same three settings.
+ * `framesPerStep` chooses it from the number of transitions, so a long run is
+ * not drawn at hundreds of frames a step: the program's own frames-per-step
+ * setting when it has one, otherwise the morph time over the step time, and
+ * never more than the frame cap shares out between the transitions.
  */
 function pacingFor(transitions: number, settings: GrapherSettings): number {
   const options: { explicit?: number; morphMs: number; stepMs: number; maxFrames: number } = {
