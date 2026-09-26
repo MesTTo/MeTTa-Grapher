@@ -5,7 +5,7 @@
  *   for the programs in `fixtures/program-cases.json` when `npm run record` last
  *   ran, one engine per program.
  * Guarantees: every case is recomputed here rather than read, so the assertions
- *   below are about this port's own answers; the two derivations of what
+ *   below are about this package's own answers; the two derivations of what
  *   reaches the tray are checked against each other; and the two claims a
  *   frozen record cannot make -- that a call's effects are applied, and that a
  *   definition is stored where it fires -- are made against a live engine.
@@ -37,7 +37,7 @@ import { readFixture } from "./fixture.js";
 
 const EXPECTED = readFixture<Record<string, ProgramRecord>>("program-expected.json");
 
-/** Every case as this port answers it, computed once for the whole file. */
+/** Every case as this package answers it, computed once for the whole file. */
 const RECORDS: Record<string, ProgramRecord> = {};
 
 before(async () => {

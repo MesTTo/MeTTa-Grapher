@@ -11,7 +11,10 @@
  *   A cell keeps one place and one size for the whole run, every form is inside
  *   the region it names, a block key with no empty component survives a round
  *   trip through `structuralPath`, and no walk here recurses, so a term is as
- *   deep as the program makes it.
+ *   deep as the program makes it [tested 2026-09-26T23:29:03+10:00:
+ *   test/blocks.test.ts, which compares every blend between two turns with
+ *   its record and holds the rest in "what the module promises whatever it is
+ *   given"].
  * Fails when: a turn shows a form no placement names, or a placement names a
  *   region no region tree declares. Both are refused rather than guessed at,
  *   because inventing either puts a form in a box it is not in.

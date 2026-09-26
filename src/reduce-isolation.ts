@@ -109,7 +109,7 @@ export function isInfrastructure(name: string): boolean {
  * `!(add-atom &metta (dispatch-policy small NoMatchEnum NoMatchFail))` leaves
  * that row behind. The next channel then refuses with `does not fit its
  * declared kind ... remove the old row first`, and so does the caller's own
- * later run of the same call [tested 2026-09-26T22:50:45+10:00:
+ * later run of the same call [tested 2026-09-26T23:38:07+10:00:
  * test/reduction.test.ts "a channel gives back an engine declaration and keeps
  * a published fact"].
  * This module's own scratch and its analysis space stay out, because it owns
@@ -125,12 +125,14 @@ function isPhotographed(name: string): boolean {
  * `(collapse (get-atoms &s))` is one crossing and is how the rest of this
  * library reads a space, but on a space declared `(inherits &parent)` it
  * answers the whole read chain: `&family-child` owns three atoms and collapses
- * to six [measured 2026-09-05, ai-tmp/port/owned.mjs]. Restoring that view into
- * the child would make the child OWN its parent's rows, and draining it cannot
- * remove them at all, which is what `emptying &family-child left 3 of 3 atoms`
- * was. `Space.size` counts the front store in one crossing and the engine's own
- * `atoms` command enumerates it, so the collapsed list stands when the two
- * counts agree and the command is pulled atom by atom only when they do not.
+ * to six. Restoring that view into the child would make the child OWN its
+ * parent's rows, and draining it cannot remove them at all, which is what
+ * `emptying &family-child left 3 of 3 atoms` was. `Space.size` counts the front
+ * store in one crossing and the engine's own `atoms` command enumerates it, 3
+ * each for `&family-child` [measured 2026-09-26T23:34:31+10:00:
+ * ai-tmp/comments-proof/ai-comments-port.mjs owned], so the collapsed list
+ * stands when the two counts agree and the command is pulled atom by atom only
+ * when they do not.
  */
 function ownedAtoms(engine: MeTTa, space: Space): Atom[] {
   const collapsed = storedAtoms(engine, space.name);
@@ -266,8 +268,9 @@ function headName(atom: Atom): string | null {
  *
  * `(kind dispatch-policy symbol symbol term)` is what makes a second
  * `(dispatch-policy small NoMatchEnum NoMatchFail)` a refusal rather than a
- * second row; `kind` is itself kinded, and 38 heads carry one in a fresh
- * engine [measured 2026-09-05, ai-tmp/port/kinds.mjs].
+ * second row; `kind` is itself kinded, and 49 heads carry one in a fresh
+ * engine [measured 2026-09-26T23:34:31+10:00:
+ * ai-tmp/comments-proof/ai-comments-port.mjs kinds].
  */
 function declaredKinds(atoms: readonly Atom[]): Set<string> {
   const heads = new Set<string>();
@@ -299,19 +302,26 @@ function multiset(atoms: readonly Atom[]): Map<string, number> {
  * itself. The difference is small and, for a DECLARATION, reversible: removing
  * the one `(dispatch-policy small NoMatchEnum NoMatchFail)` row a channel added
  * restores the digest exactly and lets the same declaration be made again
- * [measured 2026-09-05, ai-tmp/port/declrestore.mjs].
+ * [measured 2026-09-26T23:34:31+10:00:
+ * ai-tmp/comments-proof/ai-comments-port.mjs declrestore].
  *
  * Only a declared kind is taken back, and that boundary is the engine's own.
  * A row whose head has a `(kind ...)` is validated, so a second one refuses and
  * a channel that left one behind breaks the caller's own next run. A row with
  * no kind is a published FACT, and removing one can be irreversible, because
- * the engine remembers having published it: deleting
+ * the engine remembers having published it: it publishes a translator rule's
+ * refusal once and checks its own register rather than `&metta` before
+ * publishing again [source 2026-09-26T23:37:07+10:00: tsmetta@0.0.1-alpha.2
+ * _runtime/engine/translator_rules.pl:826-832], so deleting
  * `(translator-rule-refusal strength "...")` and running the same refusing call
- * again leaves it gone for good [measured 2026-09-05,
- * ai-tmp/port/refusalrow3.mjs]. A transaction would restore that memory along
- * with the row, but TSMeTTa's `Space.transaction` runs a TERM atomically and
- * takes no host callback [source 2026-09-26T22:45:46+10:00:
- * tsmetta@0.0.1-alpha.2 dist/space.d.ts `Space.transaction`].
+ * again leaves it gone for good [measured 2026-09-26T23:34:31+10:00:
+ * ai-tmp/comments-proof/ai-comments-port.mjs refusalrow3]. A transaction would
+ * restore that memory along with the row, but TSMeTTa's `Space.transaction`
+ * runs a TERM atomically and takes no host callback
+ * [source 2026-09-26T22:45:46+10:00: tsmetta@0.0.1-alpha.2 dist/space.d.ts
+ * `Space.transaction`]. The channel gives the declaration back and keeps the
+ * fact [tested 2026-09-26T23:38:07+10:00: test/reduction.test.ts
+ * "a channel gives back an engine declaration and keeps a published fact"].
  *
  * `Space.delete` removes ONE unifying occurrence rather than necessarily the
  * atom handed to it, so the result is checked: a space that came back holding
@@ -654,15 +664,20 @@ export function deriveSync(
 // program whose second call removed its own equations lost the trace detail of
 // every call after it: on `ch04/04-01/06-spaces_removeallatoms.metta`,
 // `!(remove-all-atoms &self)` left 12 wrappers and the session armed
-// [measured 2026-09-05, ai-tmp/port/trace-leak8.mjs]. PeTTa v0.8.0 and TSMeTTa
-// 0.0.1-alpha.2 both wrap that unwrap in `ignore/1`
+// [measured 2026-09-05, ai-tmp/port/trace-leak8.mjs, on the PeTTa engine of
+// that day]. PeTTa v0.8.0 and TSMeTTa 0.0.1-alpha.2 both wrap that unwrap in
+// `ignore/1`
 // [source 2026-09-26T22:45:46+10:00:
 // https://github.com/MesTTo/MeTTa/blob/749f5864a9cd84863fb177e0c1e985b14ab3772e/engine/tracer.pl#L142-L143;
 // tsmetta@0.0.1-alpha.2 _runtime/engine/tracer.pl:242-243], so on those
-// engines the tolerance here repeats what the teardown already does. Unwrapping
-// first and then calling the engine's own `metta_trace_end` leaves the state to
-// the engine and only adds the tolerance; it is idempotent and costs one
-// crossing on a clean engine [measured 2026-09-05, ai-tmp/port/disarm.mjs].
+// engines the tolerance here repeats what the teardown already does: on
+// TSMeTTa the same trace leaves no wrapper and no session behind
+// [measured 2026-09-26T23:34:31+10:00:
+// ai-tmp/comments-proof/ai-comments-port.mjs trace-leak8].
+// Unwrapping first and then calling the engine's own `metta_trace_end` leaves
+// the state to the engine and only adds the tolerance; it is idempotent and
+// costs one crossing on a clean engine [measured 2026-09-26T23:34:31+10:00:
+// ai-tmp/comments-proof/ai-comments-port.mjs disarm].
 const TRACER_TEARDOWN =
   "ignore(( forall(catch(tracer:metta_trace_wrapped(T), _, fail), " +
   "ignore(catch(unwrap_predicate(T, metta_tracer), _, true))), " +
@@ -700,9 +715,11 @@ export function traceSync(
  * The budget belongs to the CHANNEL and not to the restoration that follows
  * it. Putting the whole analysis inside one scope charged the restoration to
  * it as well, and a restoration is engine work in its own right: clearing a
- * scratch holding the fingertree library costs more than the 2,000,000
- * inferences the analysis is allowed, and clearing a 40-atom space costs more
- * than 1,000 [measured 2026-09-05, ai-tmp/port/clearcost.mjs]. So the scratch
+ * 40-atom space costs more than 1,000 inferences
+ * [tested 2026-09-26T23:38:07+10:00: test/reduction.test.ts
+ * "the analysis inference budget is never charged to the restoration"], and
+ * more than 10,000 [measured 2026-09-26T23:34:31+10:00:
+ * ai-tmp/comments-proof/ai-comments-port.mjs clearcost]. So the scratch
  * rebuild raised `InferenceLimitError`, `withCleanup` bundled that with
  * whatever the channel had said, and a call that should have lost one
  * channel's detail lost the whole call. Each job started inside the scope gets

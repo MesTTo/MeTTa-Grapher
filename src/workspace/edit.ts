@@ -393,8 +393,8 @@ function cellIndex(semantic: { readonly slots: readonly string[] | null }, cell:
  * A match is drawn as a cell of its own beside the call it fired on, and those
  * cells are the last ones inside the focus, in `matches` order. Everything
  * before them is what the reduction is actually working on.
- * [source: pettagrapher/anim.py `binding_groups`, which names the same cells
- *   the same way; commit=b3a16c331043c09c2d490155a1191abe49699ae5]
+ * [source 2026-09-26T23:28:42+10:00: src/regions.ts `bindingGroups`,
+ *   which names the same cells the same way]
  */
 function calls(
   semantic: { readonly focus: readonly [number, number] | null; readonly matches: readonly unknown[] },

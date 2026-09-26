@@ -1,13 +1,15 @@
 /**
  * Purpose: what a workspace holds, and the arithmetic that turns a run into
  *   something a transport can step through.
- * Assumes: a run's drawings are laid out the way `raster._graph_animation` lays
- *   them out: one settled opening drawing, then `perStep` samples per
- *   transition.
+ * Assumes: a run's drawings are one settled opening drawing, then `perStep`
+ *   samples per transition, the order `transitionSamples` yields them in
+ *   [source 2026-09-26T23:28:42+10:00: src/workspace/run.ts `layoutOf`,
+ *   which counts the opening hold and then one drawing per sample].
  * Guarantees: `stepDrawing` and `drawingStep` are inverses on settled indices,
  *   so stepping by step and stepping by frame address the same pictures.
  *   RunData carries layout alone; SourceProgram carries source and semantic history.
- *   [tested: test/workspace-worker.test.ts; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
+ *   [tested 2026-09-26T23:29:03+10:00: test/workspace-worker.test.ts, and
+ *   test/workspace.test.ts "the two grains address the same pictures"]
  * Fails when: never. Every function here is total over the state it is given.
  * Decides: a program's `at` is the CENTRE of its drawing rather than a corner,
  *   because moving a program is meant to say where it happens, and a drawing

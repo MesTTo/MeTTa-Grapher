@@ -1,8 +1,10 @@
 /**
  * Purpose: turn a program's settled states into something a transport can play,
  *   draw one picture of it at a time, and export a whole run in a view.
- * Assumes: the settled states are the frames `programReduction` walks a
- *   program into, and the settings are a whole `GrapherSettings`.
+ * Assumes: the settled states are one whole reduction's, in the order it
+ *   settled through them, and the settings are a whole `GrapherSettings`
+ *   [source 2026-09-26T23:28:42+10:00: src/workspace/service.ts, which hands
+ *   `layoutOf` what `reduceWorkspace` answers].
  * Guarantees: the canvas and every export share one layout, the same pacing
  *   and the same stage growth, so a program is drawn on the canvas at the size
  *   the Share export writes it at, and drawing `n` here is drawing `n` there.
@@ -10,7 +12,7 @@
  *   hundreds of pictures and a canvas shows one. `drawingSize` selects the
  *   dimensions owned by the chosen renderer, including the block lane's answer
  *   area, and layoutOf and restoreRun retain identical drawings across the
- *   worker boundary. [tested 2026-09-26T22:52:44+10:00: test/catalog.test.ts,
+ *   worker boundary. [tested 2026-09-26T23:29:03+10:00: test/catalog.test.ts,
  *   test/workspace-worker.test.ts]
  *   `animationOf` draws every drawing of a run in graph, blocks or side-by-side
  *   at the size `exportSize` gives, the side-by-side view within the pixel
@@ -65,9 +67,10 @@ export const DEFAULT_WIDTH = 720;
 /**
  * The pacing a run of this length asks for.
  *
- * The Python chooses `frames_per_step` from the number of transitions, so a
- * long run is not drawn at hundreds of frames a step; the same choice is made
- * here, from the same three settings.
+ * `framesPerStep` chooses it from the number of transitions, so a long run is
+ * not drawn at hundreds of frames a step: the program's own frames-per-step
+ * setting when it has one, otherwise the morph time over the step time, and
+ * never more than the frame cap shares out between the transitions.
  */
 function pacingFor(transitions: number, settings: GrapherSettings): number {
   const options: { explicit?: number; morphMs: number; stepMs: number; maxFrames: number } = {
