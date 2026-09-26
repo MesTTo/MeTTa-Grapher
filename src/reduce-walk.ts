@@ -2,7 +2,7 @@
  * Purpose: infer truthful small-step reduction paths from a completed engine
  *   run, then combine those paths into the frontiers an animation draws.
  * Assumes: `analysis.rewrites` is registered before rolled-back analysis and
- *   answers which stored equations the engine's one-way matcher accepted;
+ *   answers which stored equations the engine's matcher, `unify-mod`, accepted;
  *   `evalStatus` is synchronous and its status distinguishes a value, an empty
  *   branch, and an unreduced term.
  * Guarantees: evaluation candidates follow MeTTa's leftmost-innermost order;
@@ -460,11 +460,12 @@ export function lazyPositions(
 /** Binder forms as `[pattern, value, body]` argument positions. */
 const BINDERS = new Map<string, readonly [number, number, number]>([
   ["let", [1, 2, 3]],
-  // `chain` is `let` with pattern and value exchanged: PeTTa translates it
+  // `chain` is `let` with pattern and value exchanged: the engine translates it
   // through `let`'s own clause and reads its pattern from the second argument
-  // [source 2026-09-26T22:45:46+10:00:
-  // https://github.com/MesTTo/MeTTa/blob/749f5864a9cd84863fb177e0c1e985b14ab3772e/engine/translator/special_forms.pl#L813-L816
-  // and #L1583-L1584].
+  // [source: tsmetta@0.0.1-alpha.2 _runtime/engine/translator/special_forms.pl
+  // lines 832-833, `translate_special_dl(chain, Args, ...) :-
+  // translate_let_dl(Args, ...)`, explained at lines 790-794, "CHAIN IS LET";
+  // and line 1806, `lambda_binder_form([chain, _, Pattern, _], Pattern)`].
   ["chain", [2, 1, 3]],
 ]);
 
@@ -493,12 +494,12 @@ function emptyBindings(): Record<string, Atom> {
 }
 
 /**
- * What PeTTa's own binder makes of a pattern and a settled subject.
+ * What the engine's own binder makes of a pattern and a settled subject.
  *
  * `Space.solve` is an asynchronous ask door, but its implementation is the
  * ordinary term `(let Pattern Subject (quote (Variables...)))`. Asking that
  * same atom through synchronous `evalStatus` preserves every solution and the
- * variable-column order. This also retains PeTTa's list matching, where
+ * variable-column order. This also retains the engine's list matching, where
  * `(cons $h $t)` binds against the flat tuple `(1 2 3)`.
  */
 export function engineBindings(
@@ -744,16 +745,25 @@ export function boundValues(
  * What one stored equation rewrites this term to, and which equation did it.
  *
  * Asking only for a term's completed evaluation hid every intermediate rule:
- * `(compilefib)` jumped from call to result. PeTTa does expose one outer
- * equality step inside its evaluator: minimal MeTTa's `eval` is one equality
- * step over retained source equations [source 2026-09-26T22:45:46+10:00:
- * https://github.com/MesTTo/MeTTa/blob/749f5864a9cd84863fb177e0c1e985b14ab3772e/llms.txt#L699-L700].
+ * `(compilefib)` jumped from call to result. Minimal MeTTa defines `eval` as
+ * one equality step over retained source equations [source 2026-09-26T22:45:46+10:00:
+ * https://github.com/MesTTo/MeTTa/blob/749f5864a9cd84863fb177e0c1e985b14ab3772e/llms.txt#L699-L700],
+ * but TSMeTTa's evaluation goes on past that step: with `(= (f 1) (g 2))` and
+ * `(= (g 2) 3)` stored, `(eval (f 1))` answers `3`, not `(g 2)`
+ * [measured 2026-09-27T01:28:18+10:00: ai-tmp/ai-probe-eval-step.mjs].
  *
  * Applicability comes first from `analysis.rewrites`, through the engine's
- * one-way `unify-mod`. Symmetric host unification would bind variables in the
- * call to manufacture a match the engine did not take. The binder fallback is
- * retained only for PeTTa's cons matching, and it runs only after the engine
- * matcher finds nothing, because it evaluates its subject.
+ * `unify-mod`, which binds the equation's variables, binds a variable of the
+ * call where the equation's head holds a symbol or number opposite it, and
+ * refuses where the head holds an expression there: its match binds a variable
+ * pattern with `=`, requires a list target for a list pattern, and falls
+ * through to `=` for anything else [source: tsmetta@0.0.1-alpha.2
+ * _runtime/lib/minimal_metta_lib/minimal_metta_lib.pl lines 263-279, whose own
+ * comment calls it one-way]. Symmetric host unification would bind the call's
+ * variables wherever they stand, and manufacture a match the engine did not
+ * take. The binder fallback is retained only for the engine's cons
+ * matching, and it runs only after the engine matcher finds nothing, because it
+ * evaluates its subject.
  */
 export function contractions(engine: MeTTa, space: Space, atom: Atom): Successor[] {
   if (
@@ -903,7 +913,7 @@ export function binderSuccessors(
       successor(filled, {
         instance: display,
         bindings: held,
-        // The landing positions are a fact about the body even when PeTTa's
+        // The landing positions are a fact about the body even when the engine's
         // list binder cannot name an origin position in the flat subject.
         carried: boundValues(analysis.sites(body, filled), names, false),
         bound: substitute(pattern, bindings),

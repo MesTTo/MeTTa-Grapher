@@ -1,5 +1,5 @@
 /**
- * Purpose: run one PeTTa query to completion, then reconstruct the truthful
+ * Purpose: run one TSMeTTa query to completion, then reconstruct the truthful
  *   sequence of semantic frames which explains its authoritative answers.
  * Assumes: `evalStatus` is the synchronous answer authority; derivation and
  *   trace are corroborating channels which may refuse without changing those
@@ -447,7 +447,7 @@ function analyse(input: AnalysisInput): Reduction {
   frames = includeTraceFrames(frames, supplemental, maxSteps, missing);
   if (collapsed !== null) {
     if (answers.length !== 1) {
-      throw new Error("PeTTa collapse produced more than one collection boundary answer");
+      throw new Error("collapse produced more than one collection boundary answer");
     }
     frames = includeCollapseFrames(frames, answers[0] as Atom, maxSteps, missing);
   }

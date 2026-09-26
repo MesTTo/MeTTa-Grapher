@@ -1,5 +1,5 @@
 /**
- * Purpose: describe one completed PeTTa reduction and every visual state used
+ * Purpose: describe one completed TSMeTTa reduction and every visual state used
  *   to explain it.
  * Assumes: atoms and bindings are immutable values, and `Match.call` indexes
  *   only the call heads which precede equation instances in a frontier.
@@ -42,9 +42,11 @@ export type Move = readonly [head: number, from: AtomPath, to: AtomPath];
  * One settled answer, on the belt it came off.
  *
  * `lane` is the observed completion position within a parallel call, and
- * `lanes` is how many ways that call ran. PeTTa's public trace carries no
+ * `lanes` is how many ways that call ran. TSMeTTa's public trace carries no
  * branch identity, so a lane is observation order, not a claim about which
- * source branch produced it.
+ * source branch produced it [source: tsmetta@0.0.1-alpha.2 dist/metta.d.ts
+ * `TraceEvent`, lines 131-144: seq, time, depth, kind, term and an exit's
+ * answer].
  */
 export interface Collected {
   readonly key: string;
@@ -156,7 +158,7 @@ export function frame(
   };
 }
 
-/** PeTTa's completed answers and the visual explanation inferred from them. */
+/** The engine's completed answers and the visual explanation inferred from them. */
 export interface Reduction {
   readonly query: Atom;
   readonly answers: readonly Atom[];

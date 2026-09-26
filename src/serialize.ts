@@ -34,10 +34,9 @@ export interface TopForm {
   readonly atom: Atom;
   readonly bang: boolean;
   /**
-   * The form's own source, which is how a DEFINITION is loaded. `add` compiles
-   * an equation's `&self` against the process home rather than against the
-   * space it is added to, so a definition has to be RUN where it is meant to
-   * fire.
+   * The form's own source, which is how a DEFINITION is loaded: `storeForms`
+   * runs it into the space it will fire in, the path the engine loads a
+   * program by.
    */
   readonly source: string;
 }

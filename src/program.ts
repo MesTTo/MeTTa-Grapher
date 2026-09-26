@@ -479,7 +479,7 @@ export function runForEffects(engine: MeTTa, space: Space, form: TopForm): strin
 /**
  * Reduce a whole program, one `!` call after another, in source order.
  *
- * A program is a sequence of calls, and this walks them the way PeTTa's own
+ * A program is a sequence of calls, and this walks them the way TSMeTTa's own
  * `run` does: one answer group per `!` directive, in order, each call seeing
  * what the calls before it left behind. Every frame drawn is the WHOLE program,
  * so the calls that have not run yet stay on screen while the current one

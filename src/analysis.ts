@@ -2,8 +2,8 @@
  * Purpose: ask the ENGINE about the language it is running -- what one rewrite
  *   of a term does, what it knows each head as, and what its reader calls a
  *   literal -- and read every position the animation draws off its own answers.
- * Assumes: the runtime can register `unify-mod` from PeTTa's
- *   `minimal_metta_lib`, minimal MeTTa's own matcher, which takes all four
+ * Assumes: the runtime can register `unify-mod` from the `minimal_metta_lib`
+ *   TSMeTTa ships, minimal MeTTa's own matcher, which takes all four
  *   arguments unevaluated. The questions themselves are
  *   `analysis.metta` and `analysis.pl`, which `./sources.js` bundles as text;
  *   what is here is the registering of them, one call per candidate, and the
@@ -171,7 +171,7 @@ const ready = new WeakSet<MeTTa>();
  * The analysis space for one engine, with the matcher and both questions in it.
  *
  * Three registrations, each from text rather than from a file: `unify-mod` from
- * PeTTa's own library; `analysis.pl`'s reader question through
+ * TSMeTTa's own `minimal_metta_lib`; `analysis.pl`'s reader question through
  * `MeTTa.registerProlog({ source })`, the door TSMeTTa takes in Node and in a
  * browser alike [tested 2026-09-27T00:10:45+10:00:
  * ai-tmp/ai-analysis-chromium-worker.mjs, in Chromium, in the workspace's own
@@ -197,7 +197,7 @@ export function register(engine: MeTTa): void {
   // appeared on the canvas beside its own forms.
   // The package manifest owns its backing path and the Atom declaration.
   // [source: tsmetta@0.0.1-alpha.1 _runtime/lib/minimal_metta_lib/pkg.metta]
-  install(`${MATCHER} from PeTTa's ${MATCHER_LIBRARY}`, () => {
+  install(`${MATCHER} from TSMeTTa's ${MATCHER_LIBRARY}`, () => {
     answers(engine, engine.parse(`(import! ${ANALYSIS_SPACE} (library ${MATCHER_LIBRARY}))`), ANALYSIS_SPACE);
   });
   install(`analysis.pl's ${TOKENS}`, () => {

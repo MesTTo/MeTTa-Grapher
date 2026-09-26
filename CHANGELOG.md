@@ -38,9 +38,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `workspace.js`, TSMeTTa in `workspace-worker.js`, and SWI-Prolog's licence
   for the WebAssembly engine under `_runtime/wasm/`.
 - The examples dialog and its button say MeTTa examples, which is what they
-  hold; a finished answer frame is labelled `completed answer frontier`; and a
-  malformed trace is reported as a TSMeTTa trace event. They named PeTTa, the
-  engine the grapher ran before TSMeTTa.
+  hold; a finished answer frame is labelled `completed answer frontier`; a
+  malformed trace is reported as a TSMeTTa trace event; and a matcher that
+  cannot be registered is named as `unify-mod` from TSMeTTa's
+  `minimal_metta_lib`. They named PeTTa, the engine the grapher ran before
+  TSMeTTa.
 - The overlap solver moves a form out of the way along one axis, not two. Once
   the horizontal pass had put two forms the gap apart, rounding left them a
   hair inside it and the vertical pass pushed one a whole height down as well,
