@@ -13,6 +13,11 @@
  *   Only graph roots and space labels initiate movement. Captured gestures pause
  *   their exact drawing and cannot overwrite a newer source revision.
  *   [tested: tools/workspace-interactions.mjs, tools/workspace-transitions.mjs, tools/workspace-presentation.mjs; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
+ *   A source field is coloured by the engine's reader classes and heads as
+ *   soon as the worker answers, a field built before then included
+ *   [measured 2026-09-27T00:25:06+10:00: ai-tmp/ai-analysis-page-colours-ab.mjs,
+ *   Factorial's numbers coloured at a median 979 ms after load, where 1323 ms
+ *   when only its first run repainted them, 5 interleaved runs each].
  * Fails when: a reduction cannot produce a run, its sidebar entry is marked
  *   and an error notice explains why. Refusals in a drawn run remain inline.
  * Owns resources: per-workspace listeners live with the tab; setActive suspends
@@ -230,6 +235,14 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   const cancelInputs = new Set<() => void>();
   const spent = costs();
   /**
+   * Each source field's painter, by the element holding the field. A field
+   * built before the worker answers is coloured without the engine's reader
+   * classes and heads, and nothing else repaints it until its program's first
+   * run rebuilds the row, so `engineReady` paints every field on the page again
+   * once they arrive.
+   */
+  const painters = new WeakMap<Element, () => void>();
+  /**
    * The engine, with its boot charged once.
    *
    * The bench memoizes the boot itself; this memoizes the WAIT, because every
@@ -241,6 +254,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   function engineReady(): Promise<void> {
     booting ??= awaited(spent.booted, () => bench.call("ready")).then(({ heads, tokens }) => {
       learnHeads(heads); learnTokens(tokens);
+      for (const code of root.querySelectorAll(".ws-code")) painters.get(code)?.();
     }).catch((failure: unknown) => {
       booting = null;
       throw failure;
@@ -1351,7 +1365,9 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       one.stale = true;
       ensureRun(id);
     });
-    return element("div", { class: "ws-code" }, [mirror, field]);
+    const code = element("div", { class: "ws-code" }, [mirror, field]);
+    painters.set(code, paint);
+    return code;
   }
 
   /**
@@ -1645,11 +1661,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   /**
    * What the drawing will call this text, asked of the ENGINE that will parse it.
    *
-   * Not a pattern kept here. `roleOf` reads the engine's own reader classes and
-   * this page has none to read -- `readerTokens` answers nothing without a
-   * kernel checkout on disk -- so a `42` typed into a node came out the grey of
-   * a plain symbol while the `3` beside it was drawn blue. Parsing the token is
-   * the same question the commit is about to ask, and `atomRole` is the same
+   * Not a pattern kept here, and not `roleOf` over the text: parsing the token
+   * is the same question the commit is about to ask, and `atomRole` is the same
    * answer the drawing uses, so what is being typed looks like what it will
    * become.
    *
