@@ -27,7 +27,6 @@
 
 import {
   Atom,
-  EngineError,
   Expression,
   MettaError,
   ResourceLimitError,
@@ -391,7 +390,14 @@ export function collapsePlan(engine: MeTTa, space: Space, query: Atom): Atom | n
  * arguments typed `Atom` or `Expression` remain data, otherwise compiled rules
  * such as `(add-atom &self (= (fib $n) ...))` stop one frame after firing
  * [reported 2026-09-02]. A resource limit is a stopped run, not an ordinary
- * refusal, and therefore propagates.
+ * refusal, and therefore propagates. Every other refusal is ordinary, whichever
+ * class TSMeTTa gives it, as `equationsOf` and `engineBindings` treat theirs: a
+ * builtin refusing a value is an `OperationError`, not an `EngineError`
+ * [source: tsmetta@0.0.1-alpha.2 dist/errors.d.ts lines 210 and 431], and the
+ * walk of `(stats-mean (1 2))` in the space that imported `lib_statistics`
+ * meets `collections-expression` refusing an argument not yet instantiated
+ * [tested 2026-09-27T00:48:32+10:00: test/reduction.test.ts "a program that imports a library
+ * draws the library's answer"].
  */
 export function evalSuccessors(
   engine: MeTTa,
@@ -405,7 +411,7 @@ export function evalSuccessors(
     rows = engine.evalStatus(atom, space);
   } catch (error) {
     if (error instanceof ResourceLimitError) throw error;
-    if (error instanceof EngineError) return [];
+    if (error instanceof MettaError) return [];
     throw error;
   }
   return uniqueAtoms(

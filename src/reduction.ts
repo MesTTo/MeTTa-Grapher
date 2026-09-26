@@ -3,18 +3,26 @@
  *   sequence of semantic frames which explains its authoritative answers.
  * Assumes: `evalStatus` is the synchronous answer authority; derivation and
  *   trace are corroborating channels which may refuse without changing those
- *   answers; `reduce-isolation` restores every program-owned engine space.
+ *   answers; `reduce-isolation` leaves nothing a channel wrote in the engine
+ *   [tested 2026-09-27T00:48:32+10:00: test/reduction.test.ts "a single-job channel leaves no
+ *   write behind and sees what the program imported"].
  * Guarantees: evaluation finishes before analysis starts; empty, declined,
  *   and reduced statuses remain distinct; every final frontier equals the
- *   engine's answers including duplicate occurrences; all returned atoms are
- *   rehomed from the private execution space to the caller's program space.
+ *   engine's answers including duplicate occurrences; every channel runs in
+ *   the caller's program space, and that space is spelled `&self` in every
+ *   returned atom and label, as the program wrote it.
+ *   [tested 2026-09-27T00:48:32+10:00: test/reduction.test.ts "a program's own space is drawn as
+ *   &self and a space whose name extends it keeps its name"]
  * Fails when: the authoritative evaluation refuses, the query is unreduced
  *   and is not already a value, or a resource bound stops the semantic run.
- * Owns resources: one borrowed reduction scratch for the duration of the
- *   call. `isolated` clears it and restores all caller-owned spaces on exit.
- * Decides: all serial evidence channels use photograph-and-restore isolation,
- *   and this module never predicts a channel's effects from the syntax of the
- *   call.
+ * Owns resources: none of its own. Each channel's scope or photograph belongs
+ *   to `reduce-isolation`, which releases or restores it when the channel
+ *   returns or throws [source: src/reduction.ts `reductionTrace`, which opens
+ *   every scope through `callIsolation` and `speculated`].
+ * Decides: a channel that is one engine job runs in TSMeTTa's speculative
+ *   scope; the walks of a call run there too when the engine's effect plan
+ *   says the call writes nothing, and under a photograph otherwise
+ *   (`walkIsolation`). Nothing here predicts an effect from a call's syntax.
  * [source 2026-09-26T22:45:46+10:00:
  *   MeTTaScript packages/grapher/src/reduce.ts, blob
  *   94354cabf17867cb1ffb99929e285bd0de7305e2, at commit
@@ -29,18 +37,18 @@ import {
   Expression,
   MettaError,
   Space,
+  mapTerm,
   type Derivation,
   type MeTTa,
   type TraceEvent,
 } from "tsmetta";
 import {
   bounded,
+  callIsolation,
   deriveSync,
-  emptied,
-  isolated,
-  rehome,
-  restored,
+  speculated,
   traceSync,
+  type CallIsolation,
 } from "./reduce-isolation.js";
 import {
   DEFAULT_MAX_EVENTS,
@@ -79,8 +87,6 @@ import type { Binding } from "./substitution.js";
 
 export {
   DEFAULT_MAX_EVENTS,
-  emptied,
-  isolated,
   type Collected,
   type Match,
   type Reduction,
@@ -136,8 +142,8 @@ function optionsOf(engine: MeTTa, options: ReductionOptions): ResolvedOptions {
 /** Every engine refusal inside one thrown value, or null when it is not one. */
 function refusals(error: unknown): MettaError[] | null {
   if (error instanceof MettaError) return [error];
-  // A channel that refuses AND leaves a space unrestored arrives as one
-  // AggregateError from `withCleanup`, and both halves are still engine
+  // A walk that refuses AND leaves a space unrestored arrives as one
+  // AggregateError from the photograph's cleanup, and both halves are still engine
   // refusals. Unwrapping them classifies each half on its own type, so the
   // channel's detail is lost and the call is not.
   if (error instanceof AggregateError && error.errors.length > 0) {
@@ -213,40 +219,25 @@ function parallelPrunedIndices(
   space: Space,
   branches: readonly Atom[],
   maxInferences: number,
+  isolation: CallIsolation,
 ): ReadonlySet<number> {
   const pruned = new Set<number>();
-  branches.forEach((branch, index) => {
-    const statuses = restored(engine, space, () =>
-      bounded(engine, maxInferences, () => engine.evalStatus(branch, space)),
-    );
-    if (statuses.length > 0 && statuses.every((row) => row.status === "empty")) {
-      pruned.add(index);
-    }
-  });
+  isolation.job(() =>
+    bounded(engine, maxInferences, () => {
+      branches.forEach((branch, index) => {
+        const statuses = engine.evalStatus(branch, space);
+        if (statuses.length > 0 && statuses.every((row) => row.status === "empty")) {
+          pruned.add(index);
+        }
+      });
+    }),
+  );
   return pruned;
 }
 
-function homeBinding(binding: Binding, scratch: Space, base: Space): Binding {
-  return { ...binding, value: rehome(binding.value, scratch, base) };
-}
-
-function homeCollected(item: Collected, scratch: Space, base: Space): Collected {
-  return { ...item, atom: rehome(item.atom, scratch, base) };
-}
-
-function homeMatch(match: Match, scratch: Space, base: Space): Match {
-  return {
-    ...match,
-    atom: rehome(match.atom, scratch, base),
-    bindings: match.bindings.map((binding) => homeBinding(binding, scratch, base)),
-    carried: match.carried.map((binding) => homeBinding(binding, scratch, base)),
-    holes: match.holes.map((binding) => homeBinding(binding, scratch, base)),
-  };
-}
-
 // What ends a MeTTa token, and therefore what a space name may sit against.
-// Anything else continues the name, so `&pettagrapher-scratch-1` inside
-// `&pettagrapher-scratch-1x` is not that space.
+// Anything else continues the name, so `&ws-1` inside `&ws-1x` is not that
+// space.
 const NAME_CHARACTER = "[^\\s()\\[\\]{}'\",;]";
 
 function quoted(value: string): string {
@@ -254,46 +245,89 @@ function quoted(value: string): string {
 }
 
 /**
- * Rename the scratch back to the caller's space, and rename nothing else.
+ * The query with `&self` spelled as the program's own space, which is what
+ * every channel asks.
  *
- * A label and a diagnostic are TEXT, and replacing every occurrence of the
- * scratch's name in them renamed identifiers that merely start with it: a
- * program holding `&pettagrapher-scratch-1x` was drawn with the frontier
- * `(add-atom &pettagrapher-scratch-1x (a b))` under the label
- * `evaluate (add-atom &selfx (a b))`, which names a space the program never had
- * [tested 2026-09-26T23:38:07+10:00: test/reduction.test.ts
- * "a space whose name extends the scratch's keeps its name in every label"].
- * The name is a whole token or it is somebody else's.
+ * TSMeTTa's derivation door does not resolve a built term's `&self` to the
+ * space it is handed, where its evaluation door does: `eval` passes the term
+ * through `metta_substitute_self` and `derivation` solves the decoded term as
+ * it came [source: tsmetta@0.0.1-alpha.2 bridge.pl lines 1209-1214, 1669-1674
+ * and 2122-2130]. Deriving `(import! &self (library lib_statistics))` in
+ * `&ws-import` passes a 2,000,000-inference bound, where
+ * `(import! &ws-import (library lib_statistics))` derives `true` in 95 ms
+ * [measured 2026-09-27T00:25:59+10:00: ai-tmp/ai-probe-isolation-import3.mjs].
+ * Every channel is asked the same spelling, so the proof's paths and the
+ * walks' run over the same atoms, and `spelledAsSelf` writes `&self` back.
  */
-function homeText(value: string, scratch: Space, base: Space): string {
-  const whole = new RegExp(
-    `(?<!${NAME_CHARACTER})${quoted(scratch.name)}(?!${NAME_CHARACTER})`,
-    "g",
+function selfAsHandle(query: Atom, space: Space): Atom {
+  return mapTerm(query, (leaf) =>
+    leaf.kind === "space" && leaf.text === "&self" ? space.handle : leaf,
   );
-  return value.replace(whole, base.name);
 }
 
-function homeFrame(
-  source: ReductionFrame,
-  scratch: Space,
-  base: Space,
-): ReductionFrame {
+/**
+ * A reduction with the program's own space spelled `&self`, as the program
+ * wrote it, and nothing else renamed.
+ *
+ * Every channel runs in the space the caller hands over, and a program run in
+ * a space of its own is reduced under that space's name wherever the engine
+ * resolves `&self`: in `&ws-1` the derivation of `(children-of tom)` reports the
+ * equation it fired as `(= (children-of $a) (match &ws-1 (parent $a $b) $b))`,
+ * where the space holds it as written, `(match &self ...)`
+ * [measured 2026-09-26T23:38:37+10:00: ai-tmp/ai-probe-isolation-home.mjs].
+ * The workspace runs each program in a fresh `&ws-N`, so the same program
+ * would otherwise be drawn under a different name each time it ran. In the
+ * engine root the two are one space and the reduction comes back unchanged.
+ *
+ * An atom is renamed by its space handles, through TSMeTTa's `mapTerm`, which
+ * rebuilds a term on an explicit stack, so depth stays data. A label and a
+ * diagnostic are TEXT, and replacing every occurrence of the name in them
+ * would rename identifiers that merely start with it: `(add-atom &ws-1x (a b))`
+ * would be labelled `evaluate (add-atom &selfx (a b))`, which names a space
+ * the program never had. The name is a whole token or it is somebody else's
+ * [tested 2026-09-27T00:48:32+10:00: test/reduction.test.ts "a program's own space is drawn as
+ * &self and a space whose name extends it keeps its name"].
+ */
+function spelledAsSelf(reduction: Reduction, space: Space, self: Space): Reduction {
+  if (space.name === self.name) return reduction;
+  const atom = (value: Atom): Atom =>
+    mapTerm(value, (leaf) =>
+      leaf.kind === "space" && leaf.text === space.name ? self.handle : leaf,
+    );
+  const whole = new RegExp(
+    `(?<!${NAME_CHARACTER})${quoted(space.name)}(?!${NAME_CHARACTER})`,
+    "g",
+  );
+  const words = (value: string): string => value.replace(whole, self.name);
+  const binding = (held: Binding): Binding => ({ ...held, value: atom(held.value) });
+  const match = (held: Match): Match => ({
+    ...held,
+    atom: atom(held.atom),
+    bindings: held.bindings.map(binding),
+    carried: held.carried.map(binding),
+    holes: held.holes.map(binding),
+  });
+  const collected = (held: Collected): Collected => ({ ...held, atom: atom(held.atom) });
   return {
-    ...source,
-    frontier: source.frontier.map((atom) => rehome(atom, scratch, base)),
-    label: homeText(source.label, scratch, base),
-    collected: source.collected.map((item) => homeCollected(item, scratch, base)),
-    spaces: source.spaces.map(([key, name]) => [
-      key,
-      name === scratch.name ? base.name : name,
-    ]),
-    matches: source.matches.map((match) => homeMatch(match, scratch, base)),
+    query: reduction.query,
+    answers: reduction.answers.map(atom),
+    frames: reduction.frames.map((held) => ({
+      ...held,
+      frontier: held.frontier.map(atom),
+      label: words(held.label),
+      collected: held.collected.map(collected),
+      spaces: held.spaces.map(([key, name]) => [key, name === space.name ? self.name : name]),
+      matches: held.matches.map(match),
+    })),
+    boundaryOnly: reduction.boundaryOnly,
+    missing: reduction.missing.map(words),
   };
 }
 
 interface AnalysisInput {
   readonly engine: MeTTa;
   readonly space: Space;
+  readonly isolation: CallIsolation;
   readonly query: Atom;
   readonly answers: readonly Atom[];
   readonly parallelBranches: readonly Atom[] | null;
@@ -309,6 +343,7 @@ function analyse(input: AnalysisInput): Reduction {
   const {
     engine,
     space,
+    isolation,
     query,
     answers,
     parallelBranches,
@@ -318,12 +353,16 @@ function analyse(input: AnalysisInput): Reduction {
     showPruned,
     maxInferences,
   } = input;
-  // One channel, bounded, in a space put back afterwards. The bound is on the
-  // channel and NOT on the restoration; see `bounded`.
-  const channel = <T>(gather: () => T): T =>
-    restored(engine, space, () => bounded(engine, maxInferences, gather));
-  const collapsed = bounded(engine, maxInferences, () =>
-    collapsePlan(engine, space, query),
+  // One channel, bounded, isolated as this call's effect plan allows. The bound
+  // is on the channel and NOT on a restoration after it; see `bounded`.
+  const job = <T>(gather: () => T): T =>
+    isolation.job(() => bounded(engine, maxInferences, gather));
+  const walk = <T>(gather: () => T): T =>
+    isolation.walk(() => bounded(engine, maxInferences, gather));
+  // Reads the stored equations and evaluates nothing of the call, so the scope
+  // is sound for it whatever the call does.
+  const collapsed = speculated(engine, () =>
+    bounded(engine, maxInferences, () => collapsePlan(engine, space, query)),
   );
   const collapsedCompletions =
     collapsed !== null && answers.length === 1 && answers[0] instanceof Expression
@@ -334,7 +373,7 @@ function analyse(input: AnalysisInput): Reduction {
   let includeSuccess = false;
   if (parallelBranches === null) {
     const derived = evidence("derivation", missing, () =>
-      channel(() => deriveSync(engine, space, query)),
+      job(() => deriveSync(engine, space, query)),
     );
     proofs = (derived ?? []).filter((proof) =>
       answers.some((answer) => sameAtom(proof.answer, answer)),
@@ -345,7 +384,7 @@ function analyse(input: AnalysisInput): Reduction {
   const pruned: PrunedCalls | null = showPruned ? new Map<string, Atom>() : null;
   const paths: PathState[][] = [];
   for (const proof of proofs) {
-    const explained = channel(() =>
+    const explained = walk(() =>
       proofPath(engine, space, proof, maxSteps, pruned, missing),
     );
     // Null is a proof that carries no step for its own call. The walk below is
@@ -359,14 +398,14 @@ function analyse(input: AnalysisInput): Reduction {
   for (const answer of uniqueAtoms(answers)) {
     if (represented.has(atomKey(answer))) continue;
     paths.push(
-      channel(() => enginePath(engine, space, query, answer, maxSteps, pruned, missing)),
+      walk(() => enginePath(engine, space, query, answer, maxSteps, pruned, missing)),
     );
   }
 
   let frames = combinePaths(query, answers, uniquePaths(paths), maxSteps, missing);
   const prunedIndices =
     parallelBranches !== null && showPruned
-      ? parallelPrunedIndices(engine, space, parallelBranches, maxInferences)
+      ? parallelPrunedIndices(engine, space, parallelBranches, maxInferences, isolation)
       : new Set<number>();
   let supplemental: ReductionFrame[];
   try {
@@ -420,6 +459,14 @@ function analyse(input: AnalysisInput): Reduction {
 /**
  * Run `query` fully, then infer substitution, branch, trace, and collection
  * frames without leaving any evaluation or analysis writes in the engine.
+ *
+ * Every channel asks the caller's own space, so a program that imported a
+ * library is analysed against what it imported: `(stats-mean (1 2))` after
+ * `!(import! &self (library lib_statistics))` answers `3r2` here, where a copy
+ * of the same 373 atoms raises an `AssertionError`
+ * [measured 2026-09-26T23:55:45+10:00: ai-tmp/ai-probe-survey-stats.mjs]
+ * [tested 2026-09-27T00:48:32+10:00: test/reduction.test.ts "a program that imports a library
+ * draws the library's answer"].
  */
 export function reductionTrace(
   engine: MeTTa,
@@ -430,69 +477,54 @@ export function reductionTrace(
     throw new TypeError(`query must be a TSMeTTa Atom, got ${typeof query}`);
   }
   const resolved = optionsOf(engine, options);
-  return isolated(engine, resolved.space, (scratch, unphotographed) => {
-    const privateQuery = rehome(query, resolved.space, scratch);
+  const space = resolved.space;
+  const asked = selfAsHandle(query, space);
+  const missing: string[] = [];
+  const isolation = callIsolation(engine, space, asked, missing);
 
-    // Execution is deliberately first and unbounded. Every later channel
-    // interprets a completed answer and cannot change it.
-    const answers = restored(engine, scratch, () =>
-      answersOf(engine, scratch, privateQuery),
+  // Execution is deliberately first and unbounded. Every later channel
+  // interprets a completed answer and cannot change it.
+  const answers = isolation.job(() => answersOf(engine, space, asked));
+  if (
+    answers.length > 0 &&
+    uniqueAtoms(answers).length === 1 &&
+    sameAtom(asked, answers[0] as Atom) &&
+    !isValue(asked)
+  ) {
+    throw new RangeError(`query does not reduce: ${atomKey(query)}`);
+  }
+
+  // Reads the stored equations and evaluates nothing of the call.
+  const branches = speculated(engine, () => hyperposePlan(engine, space, asked));
+  // Trace precedes derivation, which `analyse` runs on the events it traced.
+  const traced = evidence("trace", missing, () =>
+    isolation.job(() => traceSync(engine, space, asked, resolved.maxEvents)),
+  );
+  if (traced?.truncated) {
+    missing.push(
+      `trace: stopped at the ${resolved.maxEvents.toLocaleString("en-US")}-event ` +
+        "bound, so what is drawn from it is a prefix",
     );
-    if (
-      answers.length > 0 &&
-      uniqueAtoms(answers).length === 1 &&
-      sameAtom(privateQuery, answers[0] as Atom) &&
-      !isValue(privateQuery)
-    ) {
-      throw new RangeError(`query does not reduce: ${atomKey(privateQuery)}`);
-    }
+  }
 
-    const missing: string[] = [...unphotographed];
-    const branches = hyperposePlan(engine, scratch, privateQuery);
-    // Trace precedes derivation, which `analyse` runs on the events it
-    // traced.
-    const traced = evidence("trace", missing, () =>
-      restored(engine, scratch, () =>
-        traceSync(engine, scratch, privateQuery, resolved.maxEvents),
-      ),
-    );
-    if (traced?.truncated) {
-      missing.push(
-        `trace: stopped at the ${resolved.maxEvents.toLocaleString("en-US")}-event ` +
-          "bound, so what is drawn from it is a prefix",
-      );
-    }
-
-    const reduction = analyse({
-      engine,
-      space: scratch,
-      query: privateQuery,
-      answers,
-      parallelBranches: branches,
-      traceEvents: traced === null ? [] : [...traced],
-      missing,
-      maxSteps: resolved.maxSteps,
-      showPruned: resolved.showPruned,
-      maxInferences: resolved.maxInferences,
-    });
-    // The scratch comes back as `&self` rather than as the caller's own space
-    // name. `rehome` made the two the same thing on the way IN -- a program's
-    // `&self` and the space it was handed both became the scratch -- so the
-    // inverse has to choose one, and `&self` is what the program wrote and what
-    // the drawing's own space box is labelled. Naming the caller's space
-    // instead drew `!(add-atom &self (learned 7))` as
-    // `(add-atom &pg-program (learned 7))` for exactly the frames in which it
-    // was running, while the same call waiting its turn beside it still said
-    // `&self`: one call, two spellings, and neither of them the program's. It
-    // is the identity for a caller that passes no space, which is every
-    // reduction the corpus sweep and the fixtures record.
-    const home = engine.self;
-    return {
-      query,
-      answers: reduction.answers.map((atom) => rehome(atom, scratch, home)),
-      frames: reduction.frames.map((item) => homeFrame(item, scratch, home)),
-      boundaryOnly: reduction.boundaryOnly,
-      missing: reduction.missing.map((item) => homeText(item, scratch, home)),
-    };
+  const reduction = analyse({
+    engine,
+    space,
+    isolation,
+    query: asked,
+    answers,
+    parallelBranches: branches,
+    traceEvents: traced === null ? [] : [...traced],
+    missing,
+    maxSteps: resolved.maxSteps,
+    showPruned: resolved.showPruned,
+    maxInferences: resolved.maxInferences,
   });
+  // `&self` rather than the caller's own space name, because it is what the
+  // program wrote and what the drawing's own space box is labelled. Naming the
+  // caller's space drew `!(add-atom &self (learned 7))` as
+  // `(add-atom &pg-program (learned 7))` for exactly the frames in which it
+  // was running, while the same call waiting its turn beside it still said
+  // `&self`: one call, two spellings, and neither of them the program's.
+  return { ...spelledAsSelf(reduction, space, engine.self), query };
 }
