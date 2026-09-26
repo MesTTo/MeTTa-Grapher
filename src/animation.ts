@@ -92,7 +92,7 @@ import {
   traySvg,
   type Region,
 } from "./frames.js";
-import { codePoints } from "./layout.js";
+import { textUnits } from "./layout.js";
 import { quoted } from "./engine.js";
 import type { ProgressCurve, SettleCurve } from "./motion.js";
 import type { ReductionFrame } from "./reduce-model.js";
@@ -485,14 +485,11 @@ export interface BlockAnimation {
  * is, so a binding travelling into a block drawn at a third of its design size
  * arrives the size of the hole it lands in.
  *
- * Counted in CODE POINTS, which is what the Python this reproduces counts and
- * is deliberately not `textUnits`: that counts the UTF-16 units a block's own
- * width formula uses, and the two differ for an astral character. `\u{1d518}`
- * is one code point and two UTF-16 units, so measuring it the other way draws
- * the pill at 70 units where the run drew it at 40.
+ * Counted in the UTF-16 units a block's own width formula counts, so a value
+ * takes as much room in its pill as in the block it leaves or lands in.
  */
 export function tokenWidth(text: string, scale: number): number {
-  return scale * Math.max(26, codePoints(text) * SITE_SETTINGS.unitWidth + 10);
+  return scale * Math.max(26, textUnits(text) * SITE_SETTINGS.unitWidth + 10);
 }
 
 /**

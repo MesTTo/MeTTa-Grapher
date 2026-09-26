@@ -4,10 +4,9 @@
  * Assumes: text is drawn in a monospace face at `CHAR_W` units per UTF-16 unit.
  * Guarantees: a node reserves its OWN width, so a node wider than the subtree
  *   under it never hangs over what sits beside it; no walk recurses, so a term
- *   is as deep as the program makes it. `textUnits` and `codePoints` are the two
- *   ways this package counts text and they are not interchangeable: a block's
- *   own width is UTF-16 units, a value travelling between blocks is code points,
- *   and each matches the Python expression it reproduces.
+ *   is as deep as the program makes it. `textUnits` is the one way this package
+ *   counts text, so a node, a block and a value travelling between them reserve
+ *   the same room for the same text.
  * Decides: `MAX_TEXT`, the widest a single label is drawn.
  */
 
@@ -66,26 +65,13 @@ export function displayText(node: GraphNode): string {
 /**
  * Text measured the way the width formula measures it, in UTF-16 units.
  *
- * Which is what `String.length` already counts. The Python side has to encode
- * to UTF-16 to get this number; here it is the native one.
+ * Which is what `String.length` counts, and what MeTTaLingo's grapher sizes a
+ * node by, so the two draw a node of the same text at the same width. An
+ * astral glyph such as `\u{1d518}` counts two.
+ * [source 2026-09-26T21:19:52+10:00: https://github.com/MesTTo/MeTTaScript/blob/264b84125941f467b41b8d202703d2279b1dc182/packages/grapher/src/measure.ts#L25-L28]
  */
 export function textUnits(text: string): number {
   return text.length;
-}
-
-/**
- * Text measured in CODE POINTS, which is what Python's `len` counts.
- *
- * The pair matters and the two numbers are not the same. A block's own width
- * comes from `textUnits`, because the Python encodes to UTF-16 to compute it; a
- * value TRAVELLING between blocks is measured with a bare `len` on that side,
- * which counts code points. `\u{1d518}` is one code point and two UTF-16 units,
- * so measuring a travelling value the other way drew its pill 69.08 units wide
- * where the run drew it 40.80, and 50 of that run's 141 frames differed
- * [measured 2026-09-05, ai-tmp/port/animation_py.py].
- */
-export function codePoints(text: string): number {
-  return [...text].length;
 }
 
 /**

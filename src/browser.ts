@@ -203,7 +203,6 @@ export {
   NODE_H,
   PAD_X,
   ROW,
-  codePoints,
   displayText,
   layout,
   nodeWidth,

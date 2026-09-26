@@ -151,16 +151,14 @@ describe("what the animation promises whatever it is given", () => {
     assert.ok(moved > total / 2, `only ${moved} of ${total} frames moved`);
   });
 
-  test("a travelling value is measured in code points", () => {
-    // `tokenWidth` counts code points where `String.length` counts UTF-16 units,
-    // so an astral glyph costs one where the length says two. A block's own
-    // width is measured in UTF-16 units by `textUnits` instead; `src/layout.ts`
-    // keeps the two counts apart.
+  test("a travelling value is measured in the UTF-16 units its block is", () => {
+    // `tokenWidth` counts what a block's `textUnits` counts, so a value takes as
+    // much room in its pill as in the block it leaves or lands in.
     assert.equal(tokenWidth("abc", 1), 40);
     assert.equal(tokenWidth("abc", 2), 80);
-    // Three astral glyphs are three code points and six UTF-16 units.
-    assert.equal(tokenWidth("\u{1d518}\u{1d518}\u{1d518}", 1), 40);
-    assert.notEqual(tokenWidth("\u{1d518}\u{1d518}\u{1d518}", 1), 70);
+    // Three astral glyphs are six UTF-16 units, the room six narrow characters take.
+    assert.equal(tokenWidth("\u{1d518}\u{1d518}\u{1d518}", 1), 70);
+    assert.equal(tokenWidth("\u{1d518}\u{1d518}\u{1d518}", 1), tokenWidth("abcdef", 1));
     // And nothing narrower than the floor, whatever the text.
     assert.equal(tokenWidth("", 1), 26);
     assert.equal(tokenWidth("a", 1), 26);

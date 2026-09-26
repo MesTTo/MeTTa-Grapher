@@ -29,7 +29,7 @@ import {
   type NodeRole,
   type TokenSurface,
 } from "./color.js";
-import { ROW, codePoints, displayText, layout, nodeWidth, shorten } from "./layout.js";
+import { ROW, displayText, layout, nodeWidth, shorten, textUnits } from "./layout.js";
 import { quoted } from "./engine.js";
 import { atomToGraph } from "./model.js";
 import { pointsAttr, sampleShape } from "./shapes.js";
@@ -519,9 +519,9 @@ export function geometryRecords(
           // was nearly three times the height of the nodes it was travelling
           // between.
           scale: target.scale ?? from.scale ?? 1,
-          originWidth: from.width ?? Math.max(28, codePoints(binding.value) * 7.44 + 14),
+          originWidth: from.width ?? Math.max(28, textUnits(binding.value) * 7.44 + 14),
           targetWidth:
-            target.width ?? Math.max(26, codePoints(binding.variable) * 10 + 10),
+            target.width ?? Math.max(26, textUnits(binding.variable) * 10 + 10),
           bend:
             direction *
               Math.min(
@@ -951,7 +951,7 @@ export function substitutionOverlaySvg(
       progress * progress * placement.targetY;
     // Measured unscaled and then scaled as a whole, so the pill, its text and
     // its padding stay in the proportions they were designed in.
-    const width = placement.scale * Math.max(28, codePoints(placement.value) * fontSize * 0.62 + 14);
+    const width = placement.scale * Math.max(28, textUnits(placement.value) * fontSize * 0.62 + 14);
     const routeOpacity = placement.opacity * motion.routeOpacity;
     const arrowheadOpacity =
       routeOpacity *
@@ -985,7 +985,7 @@ export function substitutionOverlaySvg(
         fill: placement.fill,
         x: hop.x,
         y: hop.y,
-        width: hop.scale * Math.max(28, codePoints(hop.value) * fontSize * 0.62 + 14),
+        width: hop.scale * Math.max(28, textUnits(hop.value) * fontSize * 0.62 + 14),
         opacity: tokenOpacityOf(placement) * motion.trailGhostOpacity,
         textColor: placement.textColor,
         role: hop.role,

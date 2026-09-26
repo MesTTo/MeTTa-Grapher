@@ -11,7 +11,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { numbering } from "../src/align.js";
-import { codePoints, textUnits } from "../src/layout.js";
 import { readFixture } from "./fixture.js";
 import { ALIGNMENTS, alignment, pureAnswers, tree, type PureAnswers } from "./pure-record.js";
 
@@ -48,16 +47,6 @@ describe("the drawing each module decides", () => {
 
   test("text is measured in UTF-16 units", () => {
     assert.deepEqual(ANSWERS.units, EXPECTED.units);
-  });
-
-  test("a travelling value is measured in code points, which is a different count", () => {
-    // A block's own width comes from `textUnits`, which counts UTF-16 units. A
-    // value TRAVELLING between blocks is measured in code points, and the two
-    // numbers part company at an astral character: measuring a travelling value
-    // the block's way drew its pill 69.08 units wide where the run drew it 40.80.
-    const texts = ["abc", "π", "𝔘", "a𝔘b", "𝔘𝔘𝔘"];
-    assert.deepEqual(texts.map(codePoints), [3, 1, 1, 3, 3]);
-    assert.deepEqual(texts.map(textUnits), [3, 1, 2, 4, 6]);
   });
 
   test("what each name is", () => {
