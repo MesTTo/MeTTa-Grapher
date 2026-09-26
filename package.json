@@ -28,7 +28,7 @@
     "bundle": "node tools/bundle-browser.mjs",
     "page": "node tools/browser-page.mjs",
     "workspace": "npm run build --silent && node tools/bundle-workspace.mjs && node tools/workspace-page.mjs",
-    "serve": "python3 -m http.server 8733 --bind 127.0.0.1 --directory build/browser",
+    "serve": "node tools/serve.mjs",
     "site": "npm run workspace && node tools/build-site.mjs",
     "docs:gifs": "npm run build --silent && node tools/readme-gifs.mjs",
     "docs:check": "node tools/check-readme-gifs.mjs"
