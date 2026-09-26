@@ -118,10 +118,10 @@
         "36"
       ],
       "frames": 111,
-      "width": 720,
-      "height": 457,
-      "bytes": 1093555,
-      "sha256": "ad119453443dc5a3231b52a2d0537d04b723467bd642b68f7fb9e57034dff6c7"
+      "width": 752,
+      "height": 475,
+      "bytes": 1145597,
+      "sha256": "3008ea35fb99cfeb54381c151f2e92a413d692534d2bc1287ac8bae71eb7d6a4"
     },
     {
       "file": "runtime-graph.gif",
