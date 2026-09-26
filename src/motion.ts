@@ -197,16 +197,16 @@ export function dampedSpring(amount: number): number {
  *
  * A default law is a CONSTANT of the design rather than a computation, so it is
  * written out. `dampedSpring` stays beside it and the test holds the two
- * together, so the table cannot drift from the law it states. The values were
- * computed with CPython's `math.exp`: V8's `dampedSpring` gives the same double
- * at 64 of the 65 samples and differs in the last place at sample 4, where
- * `Math.exp(-0.24375)` is `3fe913ef7bd2cd8e`
- * [measured 2026-09-26T23:07:25+10:00:
- *   ai-tmp/comments-proof/ai-comments-claims.mjs T12].
+ * together, so the table cannot drift from the law it states. The values are
+ * `dampedSpring` at the 65 even amounts as V8 computes it, the runtime this
+ * package is built and tested on; they were CPython's until sample 4, where
+ * `math.exp` and V8's `Math.exp(-0.24375)` differ in the last place, was set
+ * to V8's [measured 2026-09-27T02:02:49+10:00: V8's dampedSpring against the
+ * table, 64 of 65 equal and sample 4 one unit in the last place].
  */
 const SETTLE_SAMPLES: readonly number[] = [
   0.0, 0.004124262386402407, 0.015844713954868986, 0.03419286441484003,
-  0.0582565560515946, 0.08718104112176751, 0.12016946100393869, 0.15648279178624086,
+  0.05825655605159471, 0.08718104112176751, 0.12016946100393869, 0.15648279178624086,
   0.1954393179623642, 0.23641369273236315, 0.2788356401103728, 0.3221883506686897,
   0.3660066193334866, 0.40987477022474783, 0.45342441013108536, 0.49633204885465415,
   0.5383166213748657, 0.5791369435812398, 0.6185891302318696, 0.6565040008181943,

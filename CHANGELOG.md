@@ -104,6 +104,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The default settle curve's samples are exactly `dampedSpring` as V8
+  computes it; its fifth sample held CPython's `math.exp`, one unit in the
+  last place away.
 - Both lanes write a coordinate by one rule, its exact value rounded half to
   even: two decimals in the blocks lane, six in the graph lane. The graph lane
   rounded the shortest decimal that reads back as the value instead, so the
