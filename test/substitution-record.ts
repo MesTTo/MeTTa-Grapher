@@ -65,7 +65,7 @@ export interface SubstitutionAnswers {
 export const CASES = readFixture<SubstitutionCases>("substitution.json");
 
 /** Where a route is sampled, and whether the moving value morphs on the way. */
-const AMOUNTS = [0.0, 0.25, 0.5, 0.75, 1.0];
+const AMOUNTS = [0, 0.25, 0.5, 0.75, 1];
 const MORPHS = [false, true];
 
 /** One binding with its value parsed. */
@@ -85,7 +85,7 @@ export function routed(engine: MeTTa, each: RouteCase): RouteRecord[] {
 
 /** The key one sampled route is recorded under. */
 export function interpolatedKey(each: RouteCase, amount: number, morph: boolean): string {
-  return `${each.name}@${amount.toFixed(2)}/${morph ? "True" : "False"}`;
+  return `${each.name}@${amount}/${morph ? "morph" : "still"}`;
 }
 
 /** Every answer, in the shape the recorded file is written in. */

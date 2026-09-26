@@ -33,11 +33,6 @@ export const CASES = JSON.parse(
   readFileSync(new URL("./fixtures/tray-cases.json", import.meta.url), "utf8"),
 ) as Cases;
 
-/** A number as a key; a whole number is written with `.0`, as the recorded keys spell it. */
-function numberKey(value: number): string {
-  return Number.isInteger(value) ? value.toFixed(1) : String(value);
-}
-
 export function collectedOf(engine: MeTTa, each: TrayCase): Collected[] {
   return each.items.map(([key, source, lane, lanes]) => ({
     key,
@@ -66,7 +61,7 @@ export function trayAnswers(
   const answers: Record<string, Tray | null> = { [name]: view };
   if (view !== null) {
     for (const growth of CASES.growths) {
-      answers[`${name}@${numberKey(growth)}`] = magnifiedTray(view, growth);
+      answers[`${name}@${growth}`] = magnifiedTray(view, growth);
     }
   }
   return answers;
@@ -81,7 +76,7 @@ export function beltAnswers(engine: MeTTa): Record<string, unknown> {
   const lanes: Record<string, readonly number[]> = {};
   for (const count of [1, 2, 4, 6, 8, 12, 40]) {
     for (const band of [0, 60, 158.4, 300, 1000]) {
-      lanes[`${count}@${numberKey(band)}`] = [...trayLanes(count, band)];
+      lanes[`${count}@${band}`] = [...trayLanes(count, band)];
     }
   }
   return {

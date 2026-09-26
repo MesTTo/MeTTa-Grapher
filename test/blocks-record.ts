@@ -70,11 +70,6 @@ export const CASES = JSON.parse(
   readFileSync(new URL("./fixtures/blocks-cases.json", import.meta.url), "utf8"),
 ) as Cases;
 
-/** A number as a key; a whole number is written with `.0`, as the recorded keys spell it. */
-function numberKey(value: number): string {
-  return Number.isInteger(value) ? value.toFixed(1) : String(value);
-}
-
 function boxRecord(box: BlockBox): unknown {
   return {
     kind: box.kind,
@@ -179,7 +174,7 @@ export function runAnswer(turns: readonly Turn[], each: RunCase): unknown {
   const tweens: Record<string, unknown> = {};
   for (let index = 0; index < drawings.length - 1; index += 1) {
     for (const amount of CASES.amounts) {
-      tweens[`${index}@${numberKey(amount)}`] = interpolate(
+      tweens[`${index}@${amount}`] = interpolate(
         drawings[index] as Primitive[],
         drawings[index + 1] as Primitive[],
         amount,
@@ -243,7 +238,7 @@ export function blockAnswers(engine: MeTTa): Record<string, unknown> {
 
   out["keys"] = Object.fromEntries(CASES.keys.map((key) => [key, structuralPath(key)]));
   out["leaving"] = Object.fromEntries(
-    CASES.amounts.map((amount) => [numberKey(amount), leaving(amount)]),
+    CASES.amounts.map((amount) => [String(amount), leaving(amount)]),
   );
   out["departure"] = DEPARTURE;
   out["font"] = FONT;

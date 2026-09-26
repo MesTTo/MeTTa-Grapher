@@ -144,115 +144,7 @@
     "origin not drawn": []
   },
   "interpolated": {
-    "blocks surface@0.00/False": {
-      "placements": [],
-      "svg": ""
-    },
-    "blocks surface@0.00/True": {
-      "placements": [
-        {
-          "bend": 16.799999999999997,
-          "fill": "#7ee787",
-          "opacity": 0,
-          "originWidth": 60,
-          "originX": 60,
-          "originY": 40,
-          "phase": "transfer",
-          "progress": 0,
-          "role": "paren",
-          "scale": 0.6,
-          "shape": {
-            "edges": [
-              [
-                0,
-                1
-              ]
-            ],
-            "height": 52,
-            "nodes": [
-              {
-                "role": "symbol",
-                "text": "S",
-                "w": 88,
-                "x": 0,
-                "y": -13
-              },
-              {
-                "role": "symbol",
-                "text": "Z",
-                "w": 88,
-                "x": 0,
-                "y": 13
-              }
-            ]
-          },
-          "sourceKey": "h1.0",
-          "targetKey": "n1",
-          "targetOpacity": 0,
-          "targetWidth": 26,
-          "targetX": 240,
-          "targetY": 40,
-          "textColor": "#7ee787",
-          "tokenOpacity": 1,
-          "value": "(S Z)",
-          "variable": "$n"
-        }
-      ],
-      "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g></g><g class=\"mg-sub-token\" transform=\"translate(60.000 40.000)\" opacity=\"1.000\"><line x1=\"0.000\" y1=\"-7.800\" x2=\"0.000\" y2=\"7.800\" stroke=\"#d29922\" stroke-width=\"1\" opacity=\"0.8\"/><g transform=\"translate(0.000 -7.800)\"><polygon points=\"44.00,0.00 41.37,6.55 20.31,6.60 12.95,6.60 9.08,6.60 6.60,6.60 4.80,6.60 3.36,6.60 2.14,6.60 1.05,6.60 0.00,6.60 -1.05,6.60 -2.14,6.60 -3.36,6.60 -4.80,6.60 -6.60,6.60 -9.08,6.60 -12.95,6.60 -20.31,6.60 -41.37,6.55 -44.00,0.00 -41.37,-6.55 -20.31,-6.60 -12.95,-6.60 -9.08,-6.60 -6.60,-6.60 -4.80,-6.60 -3.36,-6.60 -2.14,-6.60 -1.05,-6.60 -0.00,-6.60 1.05,-6.60 2.14,-6.60 3.36,-6.60 4.80,-6.60 6.60,-6.60 9.08,-6.60 12.95,-6.60 20.31,-6.60 41.37,-6.55\" fill=\"#7ee787\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"5.184\" fill=\"#7ee787\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">S</text></g><g transform=\"translate(0.000 7.800)\"><polygon points=\"44.00,0.00 41.37,6.55 20.31,6.60 12.95,6.60 9.08,6.60 6.60,6.60 4.80,6.60 3.36,6.60 2.14,6.60 1.05,6.60 0.00,6.60 -1.05,6.60 -2.14,6.60 -3.36,6.60 -4.80,6.60 -6.60,6.60 -9.08,6.60 -12.95,6.60 -20.31,6.60 -41.37,6.55 -44.00,0.00 -41.37,-6.55 -20.31,-6.60 -12.95,-6.60 -9.08,-6.60 -6.60,-6.60 -4.80,-6.60 -3.36,-6.60 -2.14,-6.60 -1.05,-6.60 -0.00,-6.60 1.05,-6.60 2.14,-6.60 3.36,-6.60 4.80,-6.60 6.60,-6.60 9.08,-6.60 12.95,-6.60 20.31,-6.60 41.37,-6.55\" fill=\"#7ee787\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"5.184\" fill=\"#7ee787\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">Z</text></g></g></g>"
-    },
-    "blocks surface@0.25/False": {
-      "placements": [
-        {
-          "bend": 16.799999999999997,
-          "fill": "#7ee787",
-          "opacity": 0.5,
-          "originWidth": 60,
-          "originX": 60,
-          "originY": 40,
-          "phase": "transfer",
-          "progress": 0.25,
-          "role": "paren",
-          "scale": 0.6,
-          "shape": {
-            "edges": [
-              [
-                0,
-                1
-              ]
-            ],
-            "height": 52,
-            "nodes": [
-              {
-                "role": "symbol",
-                "text": "S",
-                "w": 88,
-                "x": 0,
-                "y": -13
-              },
-              {
-                "role": "symbol",
-                "text": "Z",
-                "w": 88,
-                "x": 0,
-                "y": 13
-              }
-            ]
-          },
-          "sourceKey": "h1.0",
-          "targetKey": "n1",
-          "targetOpacity": 0,
-          "targetWidth": 26,
-          "targetX": 240,
-          "targetY": 40,
-          "textColor": "#7ee787",
-          "tokenOpacity": 0.4325,
-          "value": "(S Z)",
-          "variable": "$n"
-        }
-      ],
-      "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 60.000 40.000 Q 150.000 56.800 227.305 42.370\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.340\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.750\"/><polygon class=\"mg-sub-arrowhead\" points=\"227.305,42.370 219.761,48.274 218.139,39.584\" fill=\"#f2cc60\" opacity=\"0.000\"/></g><g class=\"mg-sub-token\" transform=\"translate(105.000 46.300)\" opacity=\"0.432\"><line x1=\"0.000\" y1=\"-7.800\" x2=\"0.000\" y2=\"7.800\" stroke=\"#d29922\" stroke-width=\"1\" opacity=\"0.8\"/><g transform=\"translate(0.000 -7.800)\"><polygon points=\"44.00,0.00 41.37,6.55 20.31,6.60 12.95,6.60 9.08,6.60 6.60,6.60 4.80,6.60 3.36,6.60 2.14,6.60 1.05,6.60 0.00,6.60 -1.05,6.60 -2.14,6.60 -3.36,6.60 -4.80,6.60 -6.60,6.60 -9.08,6.60 -12.95,6.60 -20.31,6.60 -41.37,6.55 -44.00,0.00 -41.37,-6.55 -20.31,-6.60 -12.95,-6.60 -9.08,-6.60 -6.60,-6.60 -4.80,-6.60 -3.36,-6.60 -2.14,-6.60 -1.05,-6.60 -0.00,-6.60 1.05,-6.60 2.14,-6.60 3.36,-6.60 4.80,-6.60 6.60,-6.60 9.08,-6.60 12.95,-6.60 20.31,-6.60 41.37,-6.55\" fill=\"#7ee787\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"5.184\" fill=\"#7ee787\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">S</text></g><g transform=\"translate(0.000 7.800)\"><polygon points=\"44.00,0.00 41.37,6.55 20.31,6.60 12.95,6.60 9.08,6.60 6.60,6.60 4.80,6.60 3.36,6.60 2.14,6.60 1.05,6.60 0.00,6.60 -1.05,6.60 -2.14,6.60 -3.36,6.60 -4.80,6.60 -6.60,6.60 -9.08,6.60 -12.95,6.60 -20.31,6.60 -41.37,6.55 -44.00,0.00 -41.37,-6.55 -20.31,-6.60 -12.95,-6.60 -9.08,-6.60 -6.60,-6.60 -4.80,-6.60 -3.36,-6.60 -2.14,-6.60 -1.05,-6.60 -0.00,-6.60 1.05,-6.60 2.14,-6.60 3.36,-6.60 4.80,-6.60 6.60,-6.60 9.08,-6.60 12.95,-6.60 20.31,-6.60 41.37,-6.55\" fill=\"#7ee787\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"5.184\" fill=\"#7ee787\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">Z</text></g></g></g>"
-    },
-    "blocks surface@0.25/True": {
+    "blocks surface@0.25/morph": {
       "placements": [
         {
           "bend": 16.799999999999997,
@@ -304,17 +196,17 @@
       ],
       "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 60.000 40.000 Q 150.000 56.800 227.305 42.370\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.340\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.750\"/><polygon class=\"mg-sub-arrowhead\" points=\"227.305,42.370 219.761,48.274 218.139,39.584\" fill=\"#f2cc60\" opacity=\"0.000\"/></g><g class=\"mg-sub-token\" transform=\"translate(105.000 46.300)\" opacity=\"1.000\"><line x1=\"0.000\" y1=\"-7.800\" x2=\"0.000\" y2=\"7.800\" stroke=\"#d29922\" stroke-width=\"1\" opacity=\"0.8\"/><g transform=\"translate(0.000 -7.800)\"><polygon points=\"44.00,0.00 41.37,6.55 20.31,6.60 12.95,6.60 9.08,6.60 6.60,6.60 4.80,6.60 3.36,6.60 2.14,6.60 1.05,6.60 0.00,6.60 -1.05,6.60 -2.14,6.60 -3.36,6.60 -4.80,6.60 -6.60,6.60 -9.08,6.60 -12.95,6.60 -20.31,6.60 -41.37,6.55 -44.00,0.00 -41.37,-6.55 -20.31,-6.60 -12.95,-6.60 -9.08,-6.60 -6.60,-6.60 -4.80,-6.60 -3.36,-6.60 -2.14,-6.60 -1.05,-6.60 -0.00,-6.60 1.05,-6.60 2.14,-6.60 3.36,-6.60 4.80,-6.60 6.60,-6.60 9.08,-6.60 12.95,-6.60 20.31,-6.60 41.37,-6.55\" fill=\"#7ee787\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"5.184\" fill=\"#7ee787\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">S</text></g><g transform=\"translate(0.000 7.800)\"><polygon points=\"44.00,0.00 41.37,6.55 20.31,6.60 12.95,6.60 9.08,6.60 6.60,6.60 4.80,6.60 3.36,6.60 2.14,6.60 1.05,6.60 0.00,6.60 -1.05,6.60 -2.14,6.60 -3.36,6.60 -4.80,6.60 -6.60,6.60 -9.08,6.60 -12.95,6.60 -20.31,6.60 -41.37,6.55 -44.00,0.00 -41.37,-6.55 -20.31,-6.60 -12.95,-6.60 -9.08,-6.60 -6.60,-6.60 -4.80,-6.60 -3.36,-6.60 -2.14,-6.60 -1.05,-6.60 -0.00,-6.60 1.05,-6.60 2.14,-6.60 3.36,-6.60 4.80,-6.60 6.60,-6.60 9.08,-6.60 12.95,-6.60 20.31,-6.60 41.37,-6.55\" fill=\"#7ee787\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"5.184\" fill=\"#7ee787\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">Z</text></g></g></g>"
     },
-    "blocks surface@0.50/False": {
+    "blocks surface@0.25/still": {
       "placements": [
         {
           "bend": 16.799999999999997,
           "fill": "#7ee787",
-          "opacity": 1,
+          "opacity": 0.5,
           "originWidth": 60,
           "originX": 60,
           "originY": 40,
           "phase": "transfer",
-          "progress": 0.5,
+          "progress": 0.25,
           "role": "paren",
           "scale": 0.6,
           "shape": {
@@ -349,14 +241,14 @@
           "targetX": 240,
           "targetY": 40,
           "textColor": "#7ee787",
-          "tokenOpacity": 0.9099999999999999,
+          "tokenOpacity": 0.4325,
           "value": "(S Z)",
           "variable": "$n"
         }
       ],
-      "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 60.000 40.000 Q 150.000 56.800 227.305 42.370\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.500\"/><polygon class=\"mg-sub-arrowhead\" points=\"227.305,42.370 219.761,48.274 218.139,39.584\" fill=\"#f2cc60\" opacity=\"0.000\"/></g><g class=\"mg-sub-token\" transform=\"translate(150.000 48.400)\" opacity=\"0.910\"><line x1=\"0.000\" y1=\"-7.800\" x2=\"0.000\" y2=\"7.800\" stroke=\"#d29922\" stroke-width=\"1\" opacity=\"0.8\"/><g transform=\"translate(0.000 -7.800)\"><polygon points=\"44.00,0.00 41.37,6.55 20.31,6.60 12.95,6.60 9.08,6.60 6.60,6.60 4.80,6.60 3.36,6.60 2.14,6.60 1.05,6.60 0.00,6.60 -1.05,6.60 -2.14,6.60 -3.36,6.60 -4.80,6.60 -6.60,6.60 -9.08,6.60 -12.95,6.60 -20.31,6.60 -41.37,6.55 -44.00,0.00 -41.37,-6.55 -20.31,-6.60 -12.95,-6.60 -9.08,-6.60 -6.60,-6.60 -4.80,-6.60 -3.36,-6.60 -2.14,-6.60 -1.05,-6.60 -0.00,-6.60 1.05,-6.60 2.14,-6.60 3.36,-6.60 4.80,-6.60 6.60,-6.60 9.08,-6.60 12.95,-6.60 20.31,-6.60 41.37,-6.55\" fill=\"#7ee787\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"5.184\" fill=\"#7ee787\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">S</text></g><g transform=\"translate(0.000 7.800)\"><polygon points=\"44.00,0.00 41.37,6.55 20.31,6.60 12.95,6.60 9.08,6.60 6.60,6.60 4.80,6.60 3.36,6.60 2.14,6.60 1.05,6.60 0.00,6.60 -1.05,6.60 -2.14,6.60 -3.36,6.60 -4.80,6.60 -6.60,6.60 -9.08,6.60 -12.95,6.60 -20.31,6.60 -41.37,6.55 -44.00,0.00 -41.37,-6.55 -20.31,-6.60 -12.95,-6.60 -9.08,-6.60 -6.60,-6.60 -4.80,-6.60 -3.36,-6.60 -2.14,-6.60 -1.05,-6.60 -0.00,-6.60 1.05,-6.60 2.14,-6.60 3.36,-6.60 4.80,-6.60 6.60,-6.60 9.08,-6.60 12.95,-6.60 20.31,-6.60 41.37,-6.55\" fill=\"#7ee787\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"5.184\" fill=\"#7ee787\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">Z</text></g></g></g>"
+      "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 60.000 40.000 Q 150.000 56.800 227.305 42.370\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.340\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.750\"/><polygon class=\"mg-sub-arrowhead\" points=\"227.305,42.370 219.761,48.274 218.139,39.584\" fill=\"#f2cc60\" opacity=\"0.000\"/></g><g class=\"mg-sub-token\" transform=\"translate(105.000 46.300)\" opacity=\"0.432\"><line x1=\"0.000\" y1=\"-7.800\" x2=\"0.000\" y2=\"7.800\" stroke=\"#d29922\" stroke-width=\"1\" opacity=\"0.8\"/><g transform=\"translate(0.000 -7.800)\"><polygon points=\"44.00,0.00 41.37,6.55 20.31,6.60 12.95,6.60 9.08,6.60 6.60,6.60 4.80,6.60 3.36,6.60 2.14,6.60 1.05,6.60 0.00,6.60 -1.05,6.60 -2.14,6.60 -3.36,6.60 -4.80,6.60 -6.60,6.60 -9.08,6.60 -12.95,6.60 -20.31,6.60 -41.37,6.55 -44.00,0.00 -41.37,-6.55 -20.31,-6.60 -12.95,-6.60 -9.08,-6.60 -6.60,-6.60 -4.80,-6.60 -3.36,-6.60 -2.14,-6.60 -1.05,-6.60 -0.00,-6.60 1.05,-6.60 2.14,-6.60 3.36,-6.60 4.80,-6.60 6.60,-6.60 9.08,-6.60 12.95,-6.60 20.31,-6.60 41.37,-6.55\" fill=\"#7ee787\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"5.184\" fill=\"#7ee787\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">S</text></g><g transform=\"translate(0.000 7.800)\"><polygon points=\"44.00,0.00 41.37,6.55 20.31,6.60 12.95,6.60 9.08,6.60 6.60,6.60 4.80,6.60 3.36,6.60 2.14,6.60 1.05,6.60 0.00,6.60 -1.05,6.60 -2.14,6.60 -3.36,6.60 -4.80,6.60 -6.60,6.60 -9.08,6.60 -12.95,6.60 -20.31,6.60 -41.37,6.55 -44.00,0.00 -41.37,-6.55 -20.31,-6.60 -12.95,-6.60 -9.08,-6.60 -6.60,-6.60 -4.80,-6.60 -3.36,-6.60 -2.14,-6.60 -1.05,-6.60 -0.00,-6.60 1.05,-6.60 2.14,-6.60 3.36,-6.60 4.80,-6.60 6.60,-6.60 9.08,-6.60 12.95,-6.60 20.31,-6.60 41.37,-6.55\" fill=\"#7ee787\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"5.184\" fill=\"#7ee787\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">Z</text></g></g></g>"
     },
-    "blocks surface@0.50/True": {
+    "blocks surface@0.5/morph": {
       "placements": [
         {
           "bend": 16.799999999999997,
@@ -408,7 +300,7 @@
       ],
       "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 60.000 40.000 Q 150.000 56.800 227.305 42.370\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.500\"/><polygon class=\"mg-sub-arrowhead\" points=\"227.305,42.370 219.761,48.274 218.139,39.584\" fill=\"#f2cc60\" opacity=\"0.000\"/></g><g class=\"mg-sub-token\" transform=\"translate(150.000 48.400)\" opacity=\"1.000\"><line x1=\"0.000\" y1=\"-7.800\" x2=\"0.000\" y2=\"7.800\" stroke=\"#d29922\" stroke-width=\"1\" opacity=\"0.8\"/><g transform=\"translate(0.000 -7.800)\"><polygon points=\"44.00,0.00 41.37,6.55 20.31,6.60 12.95,6.60 9.08,6.60 6.60,6.60 4.80,6.60 3.36,6.60 2.14,6.60 1.05,6.60 0.00,6.60 -1.05,6.60 -2.14,6.60 -3.36,6.60 -4.80,6.60 -6.60,6.60 -9.08,6.60 -12.95,6.60 -20.31,6.60 -41.37,6.55 -44.00,0.00 -41.37,-6.55 -20.31,-6.60 -12.95,-6.60 -9.08,-6.60 -6.60,-6.60 -4.80,-6.60 -3.36,-6.60 -2.14,-6.60 -1.05,-6.60 -0.00,-6.60 1.05,-6.60 2.14,-6.60 3.36,-6.60 4.80,-6.60 6.60,-6.60 9.08,-6.60 12.95,-6.60 20.31,-6.60 41.37,-6.55\" fill=\"#7ee787\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"5.184\" fill=\"#7ee787\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">S</text></g><g transform=\"translate(0.000 7.800)\"><polygon points=\"44.00,0.00 41.37,6.55 20.31,6.60 12.95,6.60 9.08,6.60 6.60,6.60 4.80,6.60 3.36,6.60 2.14,6.60 1.05,6.60 0.00,6.60 -1.05,6.60 -2.14,6.60 -3.36,6.60 -4.80,6.60 -6.60,6.60 -9.08,6.60 -12.95,6.60 -20.31,6.60 -41.37,6.55 -44.00,0.00 -41.37,-6.55 -20.31,-6.60 -12.95,-6.60 -9.08,-6.60 -6.60,-6.60 -4.80,-6.60 -3.36,-6.60 -2.14,-6.60 -1.05,-6.60 -0.00,-6.60 1.05,-6.60 2.14,-6.60 3.36,-6.60 4.80,-6.60 6.60,-6.60 9.08,-6.60 12.95,-6.60 20.31,-6.60 41.37,-6.55\" fill=\"#7ee787\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"5.184\" fill=\"#7ee787\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">Z</text></g></g></g>"
     },
-    "blocks surface@0.75/False": {
+    "blocks surface@0.5/still": {
       "placements": [
         {
           "bend": 16.799999999999997,
@@ -418,7 +310,7 @@
           "originX": 60,
           "originY": 40,
           "phase": "transfer",
-          "progress": 0.75,
+          "progress": 0.5,
           "role": "paren",
           "scale": 0.6,
           "shape": {
@@ -448,19 +340,19 @@
           },
           "sourceKey": "h1.0",
           "targetKey": "n1",
-          "targetOpacity": 0.10714285714285723,
+          "targetOpacity": 0,
           "targetWidth": 26,
           "targetX": 240,
           "targetY": 40,
           "textColor": "#7ee787",
-          "tokenOpacity": 0.955,
+          "tokenOpacity": 0.9099999999999999,
           "value": "(S Z)",
           "variable": "$n"
         }
       ],
-      "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 60.000 40.000 Q 150.000 56.800 227.305 42.370\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.250\"/><polygon class=\"mg-sub-arrowhead\" points=\"227.305,42.370 219.761,48.274 218.139,39.584\" fill=\"#f2cc60\" opacity=\"0.073\"/></g><g class=\"mg-sub-token\" transform=\"translate(195.000 46.300)\" opacity=\"0.955\"><line x1=\"0.000\" y1=\"-7.800\" x2=\"0.000\" y2=\"7.800\" stroke=\"#d29922\" stroke-width=\"1\" opacity=\"0.8\"/><g transform=\"translate(0.000 -7.800)\"><polygon points=\"44.00,0.00 41.37,6.55 20.31,6.60 12.95,6.60 9.08,6.60 6.60,6.60 4.80,6.60 3.36,6.60 2.14,6.60 1.05,6.60 0.00,6.60 -1.05,6.60 -2.14,6.60 -3.36,6.60 -4.80,6.60 -6.60,6.60 -9.08,6.60 -12.95,6.60 -20.31,6.60 -41.37,6.55 -44.00,0.00 -41.37,-6.55 -20.31,-6.60 -12.95,-6.60 -9.08,-6.60 -6.60,-6.60 -4.80,-6.60 -3.36,-6.60 -2.14,-6.60 -1.05,-6.60 -0.00,-6.60 1.05,-6.60 2.14,-6.60 3.36,-6.60 4.80,-6.60 6.60,-6.60 9.08,-6.60 12.95,-6.60 20.31,-6.60 41.37,-6.55\" fill=\"#7ee787\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"5.184\" fill=\"#7ee787\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">S</text></g><g transform=\"translate(0.000 7.800)\"><polygon points=\"44.00,0.00 41.37,6.55 20.31,6.60 12.95,6.60 9.08,6.60 6.60,6.60 4.80,6.60 3.36,6.60 2.14,6.60 1.05,6.60 0.00,6.60 -1.05,6.60 -2.14,6.60 -3.36,6.60 -4.80,6.60 -6.60,6.60 -9.08,6.60 -12.95,6.60 -20.31,6.60 -41.37,6.55 -44.00,0.00 -41.37,-6.55 -20.31,-6.60 -12.95,-6.60 -9.08,-6.60 -6.60,-6.60 -4.80,-6.60 -3.36,-6.60 -2.14,-6.60 -1.05,-6.60 -0.00,-6.60 1.05,-6.60 2.14,-6.60 3.36,-6.60 4.80,-6.60 6.60,-6.60 9.08,-6.60 12.95,-6.60 20.31,-6.60 41.37,-6.55\" fill=\"#7ee787\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"5.184\" fill=\"#7ee787\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">Z</text></g></g></g>"
+      "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 60.000 40.000 Q 150.000 56.800 227.305 42.370\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.500\"/><polygon class=\"mg-sub-arrowhead\" points=\"227.305,42.370 219.761,48.274 218.139,39.584\" fill=\"#f2cc60\" opacity=\"0.000\"/></g><g class=\"mg-sub-token\" transform=\"translate(150.000 48.400)\" opacity=\"0.910\"><line x1=\"0.000\" y1=\"-7.800\" x2=\"0.000\" y2=\"7.800\" stroke=\"#d29922\" stroke-width=\"1\" opacity=\"0.8\"/><g transform=\"translate(0.000 -7.800)\"><polygon points=\"44.00,0.00 41.37,6.55 20.31,6.60 12.95,6.60 9.08,6.60 6.60,6.60 4.80,6.60 3.36,6.60 2.14,6.60 1.05,6.60 0.00,6.60 -1.05,6.60 -2.14,6.60 -3.36,6.60 -4.80,6.60 -6.60,6.60 -9.08,6.60 -12.95,6.60 -20.31,6.60 -41.37,6.55 -44.00,0.00 -41.37,-6.55 -20.31,-6.60 -12.95,-6.60 -9.08,-6.60 -6.60,-6.60 -4.80,-6.60 -3.36,-6.60 -2.14,-6.60 -1.05,-6.60 -0.00,-6.60 1.05,-6.60 2.14,-6.60 3.36,-6.60 4.80,-6.60 6.60,-6.60 9.08,-6.60 12.95,-6.60 20.31,-6.60 41.37,-6.55\" fill=\"#7ee787\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"5.184\" fill=\"#7ee787\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">S</text></g><g transform=\"translate(0.000 7.800)\"><polygon points=\"44.00,0.00 41.37,6.55 20.31,6.60 12.95,6.60 9.08,6.60 6.60,6.60 4.80,6.60 3.36,6.60 2.14,6.60 1.05,6.60 0.00,6.60 -1.05,6.60 -2.14,6.60 -3.36,6.60 -4.80,6.60 -6.60,6.60 -9.08,6.60 -12.95,6.60 -20.31,6.60 -41.37,6.55 -44.00,0.00 -41.37,-6.55 -20.31,-6.60 -12.95,-6.60 -9.08,-6.60 -6.60,-6.60 -4.80,-6.60 -3.36,-6.60 -2.14,-6.60 -1.05,-6.60 -0.00,-6.60 1.05,-6.60 2.14,-6.60 3.36,-6.60 4.80,-6.60 6.60,-6.60 9.08,-6.60 12.95,-6.60 20.31,-6.60 41.37,-6.55\" fill=\"#7ee787\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"5.184\" fill=\"#7ee787\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">Z</text></g></g></g>"
     },
-    "blocks surface@0.75/True": {
+    "blocks surface@0.75/morph": {
       "placements": [
         {
           "bend": 16.799999999999997,
@@ -512,7 +404,7 @@
       ],
       "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 60.000 40.000 Q 150.000 56.800 227.305 42.370\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.250\"/><polygon class=\"mg-sub-arrowhead\" points=\"227.305,42.370 219.761,48.274 218.139,39.584\" fill=\"#f2cc60\" opacity=\"0.073\"/></g><g class=\"mg-sub-token\" transform=\"translate(195.000 46.300)\" opacity=\"1.000\"><line x1=\"0.000\" y1=\"-7.800\" x2=\"0.000\" y2=\"7.800\" stroke=\"#d29922\" stroke-width=\"1\" opacity=\"0.8\"/><g transform=\"translate(0.000 -7.800)\"><polygon points=\"44.00,0.00 41.37,6.55 20.31,6.60 12.95,6.60 9.08,6.60 6.60,6.60 4.80,6.60 3.36,6.60 2.14,6.60 1.05,6.60 0.00,6.60 -1.05,6.60 -2.14,6.60 -3.36,6.60 -4.80,6.60 -6.60,6.60 -9.08,6.60 -12.95,6.60 -20.31,6.60 -41.37,6.55 -44.00,0.00 -41.37,-6.55 -20.31,-6.60 -12.95,-6.60 -9.08,-6.60 -6.60,-6.60 -4.80,-6.60 -3.36,-6.60 -2.14,-6.60 -1.05,-6.60 -0.00,-6.60 1.05,-6.60 2.14,-6.60 3.36,-6.60 4.80,-6.60 6.60,-6.60 9.08,-6.60 12.95,-6.60 20.31,-6.60 41.37,-6.55\" fill=\"#7ee787\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"5.184\" fill=\"#7ee787\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">S</text></g><g transform=\"translate(0.000 7.800)\"><polygon points=\"44.00,0.00 41.37,6.55 20.31,6.60 12.95,6.60 9.08,6.60 6.60,6.60 4.80,6.60 3.36,6.60 2.14,6.60 1.05,6.60 0.00,6.60 -1.05,6.60 -2.14,6.60 -3.36,6.60 -4.80,6.60 -6.60,6.60 -9.08,6.60 -12.95,6.60 -20.31,6.60 -41.37,6.55 -44.00,0.00 -41.37,-6.55 -20.31,-6.60 -12.95,-6.60 -9.08,-6.60 -6.60,-6.60 -4.80,-6.60 -3.36,-6.60 -2.14,-6.60 -1.05,-6.60 -0.00,-6.60 1.05,-6.60 2.14,-6.60 3.36,-6.60 4.80,-6.60 6.60,-6.60 9.08,-6.60 12.95,-6.60 20.31,-6.60 41.37,-6.55\" fill=\"#7ee787\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"5.184\" fill=\"#7ee787\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">Z</text></g></g></g>"
     },
-    "blocks surface@1.00/False": {
+    "blocks surface@0.75/still": {
       "placements": [
         {
           "bend": 16.799999999999997,
@@ -522,7 +414,7 @@
           "originX": 60,
           "originY": 40,
           "phase": "transfer",
-          "progress": 1,
+          "progress": 0.75,
           "role": "paren",
           "scale": 0.6,
           "shape": {
@@ -552,29 +444,29 @@
           },
           "sourceKey": "h1.0",
           "targetKey": "n1",
-          "targetOpacity": 1,
+          "targetOpacity": 0.10714285714285723,
           "targetWidth": 26,
           "targetX": 240,
           "targetY": 40,
           "textColor": "#7ee787",
-          "tokenOpacity": 1,
+          "tokenOpacity": 0.955,
           "value": "(S Z)",
           "variable": "$n"
         }
       ],
-      "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 60.000 40.000 Q 150.000 56.800 227.305 42.370\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.000\"/><polygon class=\"mg-sub-arrowhead\" points=\"227.305,42.370 219.761,48.274 218.139,39.584\" fill=\"#f2cc60\" opacity=\"0.680\"/></g><g class=\"mg-sub-token\" transform=\"translate(240.000 40.000)\" opacity=\"1.000\"><line x1=\"0.000\" y1=\"-7.800\" x2=\"0.000\" y2=\"7.800\" stroke=\"#d29922\" stroke-width=\"1\" opacity=\"0.8\"/><g transform=\"translate(0.000 -7.800)\"><polygon points=\"44.00,0.00 41.37,6.55 20.31,6.60 12.95,6.60 9.08,6.60 6.60,6.60 4.80,6.60 3.36,6.60 2.14,6.60 1.05,6.60 0.00,6.60 -1.05,6.60 -2.14,6.60 -3.36,6.60 -4.80,6.60 -6.60,6.60 -9.08,6.60 -12.95,6.60 -20.31,6.60 -41.37,6.55 -44.00,0.00 -41.37,-6.55 -20.31,-6.60 -12.95,-6.60 -9.08,-6.60 -6.60,-6.60 -4.80,-6.60 -3.36,-6.60 -2.14,-6.60 -1.05,-6.60 -0.00,-6.60 1.05,-6.60 2.14,-6.60 3.36,-6.60 4.80,-6.60 6.60,-6.60 9.08,-6.60 12.95,-6.60 20.31,-6.60 41.37,-6.55\" fill=\"#7ee787\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"5.184\" fill=\"#7ee787\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">S</text></g><g transform=\"translate(0.000 7.800)\"><polygon points=\"44.00,0.00 41.37,6.55 20.31,6.60 12.95,6.60 9.08,6.60 6.60,6.60 4.80,6.60 3.36,6.60 2.14,6.60 1.05,6.60 0.00,6.60 -1.05,6.60 -2.14,6.60 -3.36,6.60 -4.80,6.60 -6.60,6.60 -9.08,6.60 -12.95,6.60 -20.31,6.60 -41.37,6.55 -44.00,0.00 -41.37,-6.55 -20.31,-6.60 -12.95,-6.60 -9.08,-6.60 -6.60,-6.60 -4.80,-6.60 -3.36,-6.60 -2.14,-6.60 -1.05,-6.60 -0.00,-6.60 1.05,-6.60 2.14,-6.60 3.36,-6.60 4.80,-6.60 6.60,-6.60 9.08,-6.60 12.95,-6.60 20.31,-6.60 41.37,-6.55\" fill=\"#7ee787\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"5.184\" fill=\"#7ee787\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">Z</text></g></g></g>"
+      "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 60.000 40.000 Q 150.000 56.800 227.305 42.370\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.250\"/><polygon class=\"mg-sub-arrowhead\" points=\"227.305,42.370 219.761,48.274 218.139,39.584\" fill=\"#f2cc60\" opacity=\"0.073\"/></g><g class=\"mg-sub-token\" transform=\"translate(195.000 46.300)\" opacity=\"0.955\"><line x1=\"0.000\" y1=\"-7.800\" x2=\"0.000\" y2=\"7.800\" stroke=\"#d29922\" stroke-width=\"1\" opacity=\"0.8\"/><g transform=\"translate(0.000 -7.800)\"><polygon points=\"44.00,0.00 41.37,6.55 20.31,6.60 12.95,6.60 9.08,6.60 6.60,6.60 4.80,6.60 3.36,6.60 2.14,6.60 1.05,6.60 0.00,6.60 -1.05,6.60 -2.14,6.60 -3.36,6.60 -4.80,6.60 -6.60,6.60 -9.08,6.60 -12.95,6.60 -20.31,6.60 -41.37,6.55 -44.00,0.00 -41.37,-6.55 -20.31,-6.60 -12.95,-6.60 -9.08,-6.60 -6.60,-6.60 -4.80,-6.60 -3.36,-6.60 -2.14,-6.60 -1.05,-6.60 -0.00,-6.60 1.05,-6.60 2.14,-6.60 3.36,-6.60 4.80,-6.60 6.60,-6.60 9.08,-6.60 12.95,-6.60 20.31,-6.60 41.37,-6.55\" fill=\"#7ee787\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"5.184\" fill=\"#7ee787\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">S</text></g><g transform=\"translate(0.000 7.800)\"><polygon points=\"44.00,0.00 41.37,6.55 20.31,6.60 12.95,6.60 9.08,6.60 6.60,6.60 4.80,6.60 3.36,6.60 2.14,6.60 1.05,6.60 0.00,6.60 -1.05,6.60 -2.14,6.60 -3.36,6.60 -4.80,6.60 -6.60,6.60 -9.08,6.60 -12.95,6.60 -20.31,6.60 -41.37,6.55 -44.00,0.00 -41.37,-6.55 -20.31,-6.60 -12.95,-6.60 -9.08,-6.60 -6.60,-6.60 -4.80,-6.60 -3.36,-6.60 -2.14,-6.60 -1.05,-6.60 -0.00,-6.60 1.05,-6.60 2.14,-6.60 3.36,-6.60 4.80,-6.60 6.60,-6.60 9.08,-6.60 12.95,-6.60 20.31,-6.60 41.37,-6.55\" fill=\"#7ee787\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"5.184\" fill=\"#7ee787\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">Z</text></g></g></g>"
     },
-    "blocks surface@1.00/True": {
+    "blocks surface@0/morph": {
       "placements": [
         {
           "bend": 16.799999999999997,
           "fill": "#7ee787",
-          "opacity": 1,
+          "opacity": 0,
           "originWidth": 60,
           "originX": 60,
           "originY": 40,
           "phase": "transfer",
-          "progress": 1,
+          "progress": 0,
           "role": "paren",
           "scale": 0.6,
           "shape": {
@@ -604,7 +496,7 @@
           },
           "sourceKey": "h1.0",
           "targetKey": "n1",
-          "targetOpacity": 1,
+          "targetOpacity": 0,
           "targetWidth": 26,
           "targetX": 240,
           "targetY": 40,
@@ -614,69 +506,117 @@
           "variable": "$n"
         }
       ],
-      "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 60.000 40.000 Q 150.000 56.800 227.305 42.370\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.000\"/><polygon class=\"mg-sub-arrowhead\" points=\"227.305,42.370 219.761,48.274 218.139,39.584\" fill=\"#f2cc60\" opacity=\"0.680\"/></g><g class=\"mg-sub-token\" transform=\"translate(240.000 40.000)\" opacity=\"1.000\"><line x1=\"0.000\" y1=\"-7.800\" x2=\"0.000\" y2=\"7.800\" stroke=\"#d29922\" stroke-width=\"1\" opacity=\"0.8\"/><g transform=\"translate(0.000 -7.800)\"><polygon points=\"44.00,0.00 41.37,6.55 20.31,6.60 12.95,6.60 9.08,6.60 6.60,6.60 4.80,6.60 3.36,6.60 2.14,6.60 1.05,6.60 0.00,6.60 -1.05,6.60 -2.14,6.60 -3.36,6.60 -4.80,6.60 -6.60,6.60 -9.08,6.60 -12.95,6.60 -20.31,6.60 -41.37,6.55 -44.00,0.00 -41.37,-6.55 -20.31,-6.60 -12.95,-6.60 -9.08,-6.60 -6.60,-6.60 -4.80,-6.60 -3.36,-6.60 -2.14,-6.60 -1.05,-6.60 -0.00,-6.60 1.05,-6.60 2.14,-6.60 3.36,-6.60 4.80,-6.60 6.60,-6.60 9.08,-6.60 12.95,-6.60 20.31,-6.60 41.37,-6.55\" fill=\"#7ee787\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"5.184\" fill=\"#7ee787\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">S</text></g><g transform=\"translate(0.000 7.800)\"><polygon points=\"44.00,0.00 41.37,6.55 20.31,6.60 12.95,6.60 9.08,6.60 6.60,6.60 4.80,6.60 3.36,6.60 2.14,6.60 1.05,6.60 0.00,6.60 -1.05,6.60 -2.14,6.60 -3.36,6.60 -4.80,6.60 -6.60,6.60 -9.08,6.60 -12.95,6.60 -20.31,6.60 -41.37,6.55 -44.00,0.00 -41.37,-6.55 -20.31,-6.60 -12.95,-6.60 -9.08,-6.60 -6.60,-6.60 -4.80,-6.60 -3.36,-6.60 -2.14,-6.60 -1.05,-6.60 -0.00,-6.60 1.05,-6.60 2.14,-6.60 3.36,-6.60 4.80,-6.60 6.60,-6.60 9.08,-6.60 12.95,-6.60 20.31,-6.60 41.37,-6.55\" fill=\"#7ee787\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"5.184\" fill=\"#7ee787\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">Z</text></g></g></g>"
+      "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g></g><g class=\"mg-sub-token\" transform=\"translate(60.000 40.000)\" opacity=\"1.000\"><line x1=\"0.000\" y1=\"-7.800\" x2=\"0.000\" y2=\"7.800\" stroke=\"#d29922\" stroke-width=\"1\" opacity=\"0.8\"/><g transform=\"translate(0.000 -7.800)\"><polygon points=\"44.00,0.00 41.37,6.55 20.31,6.60 12.95,6.60 9.08,6.60 6.60,6.60 4.80,6.60 3.36,6.60 2.14,6.60 1.05,6.60 0.00,6.60 -1.05,6.60 -2.14,6.60 -3.36,6.60 -4.80,6.60 -6.60,6.60 -9.08,6.60 -12.95,6.60 -20.31,6.60 -41.37,6.55 -44.00,0.00 -41.37,-6.55 -20.31,-6.60 -12.95,-6.60 -9.08,-6.60 -6.60,-6.60 -4.80,-6.60 -3.36,-6.60 -2.14,-6.60 -1.05,-6.60 -0.00,-6.60 1.05,-6.60 2.14,-6.60 3.36,-6.60 4.80,-6.60 6.60,-6.60 9.08,-6.60 12.95,-6.60 20.31,-6.60 41.37,-6.55\" fill=\"#7ee787\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"5.184\" fill=\"#7ee787\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">S</text></g><g transform=\"translate(0.000 7.800)\"><polygon points=\"44.00,0.00 41.37,6.55 20.31,6.60 12.95,6.60 9.08,6.60 6.60,6.60 4.80,6.60 3.36,6.60 2.14,6.60 1.05,6.60 0.00,6.60 -1.05,6.60 -2.14,6.60 -3.36,6.60 -4.80,6.60 -6.60,6.60 -9.08,6.60 -12.95,6.60 -20.31,6.60 -41.37,6.55 -44.00,0.00 -41.37,-6.55 -20.31,-6.60 -12.95,-6.60 -9.08,-6.60 -6.60,-6.60 -4.80,-6.60 -3.36,-6.60 -2.14,-6.60 -1.05,-6.60 -0.00,-6.60 1.05,-6.60 2.14,-6.60 3.36,-6.60 4.80,-6.60 6.60,-6.60 9.08,-6.60 12.95,-6.60 20.31,-6.60 41.37,-6.55\" fill=\"#7ee787\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"5.184\" fill=\"#7ee787\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">Z</text></g></g></g>"
     },
-    "fanned out@0.00/False": {
+    "blocks surface@0/still": {
       "placements": [],
       "svg": ""
     },
-    "fanned out@0.00/True": {
+    "blocks surface@1/morph": {
       "placements": [
         {
-          "bend": 18,
-          "fill": "#79c0ff",
-          "opacity": 0,
-          "originWidth": 24,
-          "originX": 100,
-          "originY": 98,
-          "phase": "transfer",
-          "progress": 0,
-          "role": "number",
-          "scale": 1,
-          "shape": null,
-          "sourceKey": "h0.0",
-          "targetKey": "m.a1",
-          "targetOpacity": 0,
-          "targetWidth": 26,
-          "targetX": 300,
-          "targetY": 60,
-          "textColor": "#0d1117",
-          "tokenOpacity": 1,
-          "value": "3",
-          "variable": "$a"
-        }
-      ],
-      "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g></g><g class=\"mg-sub-token\" transform=\"translate(100.000 98.000)\" opacity=\"1.000\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g></g>"
-    },
-    "fanned out@0.25/False": {
-      "placements": [
-        {
-          "bend": 18,
-          "fill": "#79c0ff",
+          "bend": 16.799999999999997,
+          "fill": "#7ee787",
           "opacity": 1,
-          "originWidth": 24,
-          "originX": 100,
-          "originY": 98,
+          "originWidth": 60,
+          "originX": 60,
+          "originY": 40,
           "phase": "transfer",
-          "progress": 0.75,
-          "role": "number",
-          "scale": 1,
-          "shape": null,
-          "sourceKey": "h0.0",
-          "targetKey": "m.a1",
-          "targetOpacity": 0.10714285714285723,
+          "progress": 1,
+          "role": "paren",
+          "scale": 0.6,
+          "shape": {
+            "edges": [
+              [
+                0,
+                1
+              ]
+            ],
+            "height": 52,
+            "nodes": [
+              {
+                "role": "symbol",
+                "text": "S",
+                "w": 88,
+                "x": 0,
+                "y": -13
+              },
+              {
+                "role": "symbol",
+                "text": "Z",
+                "w": 88,
+                "x": 0,
+                "y": 13
+              }
+            ]
+          },
+          "sourceKey": "h1.0",
+          "targetKey": "n1",
+          "targetOpacity": 1,
           "targetWidth": 26,
-          "targetX": 300,
-          "targetY": 60,
-          "textColor": "#0d1117",
-          "tokenOpacity": 0.955,
-          "value": "3",
-          "variable": "$a"
+          "targetX": 240,
+          "targetY": 40,
+          "textColor": "#7ee787",
+          "tokenOpacity": 1,
+          "value": "(S Z)",
+          "variable": "$n"
         }
       ],
-      "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 100.000 98.000 Q 203.360 96.684 288.139 64.502\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.250\"/><polygon class=\"mg-sub-arrowhead\" points=\"288.139,64.502 281.761,71.651 278.624,63.387\" fill=\"#f2cc60\" opacity=\"0.073\"/></g><g class=\"mg-sub-token\" transform=\"translate(251.260 76.131)\" opacity=\"0.955\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g></g>"
+      "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 60.000 40.000 Q 150.000 56.800 227.305 42.370\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.000\"/><polygon class=\"mg-sub-arrowhead\" points=\"227.305,42.370 219.761,48.274 218.139,39.584\" fill=\"#f2cc60\" opacity=\"0.680\"/></g><g class=\"mg-sub-token\" transform=\"translate(240.000 40.000)\" opacity=\"1.000\"><line x1=\"0.000\" y1=\"-7.800\" x2=\"0.000\" y2=\"7.800\" stroke=\"#d29922\" stroke-width=\"1\" opacity=\"0.8\"/><g transform=\"translate(0.000 -7.800)\"><polygon points=\"44.00,0.00 41.37,6.55 20.31,6.60 12.95,6.60 9.08,6.60 6.60,6.60 4.80,6.60 3.36,6.60 2.14,6.60 1.05,6.60 0.00,6.60 -1.05,6.60 -2.14,6.60 -3.36,6.60 -4.80,6.60 -6.60,6.60 -9.08,6.60 -12.95,6.60 -20.31,6.60 -41.37,6.55 -44.00,0.00 -41.37,-6.55 -20.31,-6.60 -12.95,-6.60 -9.08,-6.60 -6.60,-6.60 -4.80,-6.60 -3.36,-6.60 -2.14,-6.60 -1.05,-6.60 -0.00,-6.60 1.05,-6.60 2.14,-6.60 3.36,-6.60 4.80,-6.60 6.60,-6.60 9.08,-6.60 12.95,-6.60 20.31,-6.60 41.37,-6.55\" fill=\"#7ee787\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"5.184\" fill=\"#7ee787\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">S</text></g><g transform=\"translate(0.000 7.800)\"><polygon points=\"44.00,0.00 41.37,6.55 20.31,6.60 12.95,6.60 9.08,6.60 6.60,6.60 4.80,6.60 3.36,6.60 2.14,6.60 1.05,6.60 0.00,6.60 -1.05,6.60 -2.14,6.60 -3.36,6.60 -4.80,6.60 -6.60,6.60 -9.08,6.60 -12.95,6.60 -20.31,6.60 -41.37,6.55 -44.00,0.00 -41.37,-6.55 -20.31,-6.60 -12.95,-6.60 -9.08,-6.60 -6.60,-6.60 -4.80,-6.60 -3.36,-6.60 -2.14,-6.60 -1.05,-6.60 -0.00,-6.60 1.05,-6.60 2.14,-6.60 3.36,-6.60 4.80,-6.60 6.60,-6.60 9.08,-6.60 12.95,-6.60 20.31,-6.60 41.37,-6.55\" fill=\"#7ee787\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"5.184\" fill=\"#7ee787\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">Z</text></g></g></g>"
     },
-    "fanned out@0.25/True": {
+    "blocks surface@1/still": {
+      "placements": [
+        {
+          "bend": 16.799999999999997,
+          "fill": "#7ee787",
+          "opacity": 1,
+          "originWidth": 60,
+          "originX": 60,
+          "originY": 40,
+          "phase": "transfer",
+          "progress": 1,
+          "role": "paren",
+          "scale": 0.6,
+          "shape": {
+            "edges": [
+              [
+                0,
+                1
+              ]
+            ],
+            "height": 52,
+            "nodes": [
+              {
+                "role": "symbol",
+                "text": "S",
+                "w": 88,
+                "x": 0,
+                "y": -13
+              },
+              {
+                "role": "symbol",
+                "text": "Z",
+                "w": 88,
+                "x": 0,
+                "y": 13
+              }
+            ]
+          },
+          "sourceKey": "h1.0",
+          "targetKey": "n1",
+          "targetOpacity": 1,
+          "targetWidth": 26,
+          "targetX": 240,
+          "targetY": 40,
+          "textColor": "#7ee787",
+          "tokenOpacity": 1,
+          "value": "(S Z)",
+          "variable": "$n"
+        }
+      ],
+      "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 60.000 40.000 Q 150.000 56.800 227.305 42.370\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.000\"/><polygon class=\"mg-sub-arrowhead\" points=\"227.305,42.370 219.761,48.274 218.139,39.584\" fill=\"#f2cc60\" opacity=\"0.680\"/></g><g class=\"mg-sub-token\" transform=\"translate(240.000 40.000)\" opacity=\"1.000\"><line x1=\"0.000\" y1=\"-7.800\" x2=\"0.000\" y2=\"7.800\" stroke=\"#d29922\" stroke-width=\"1\" opacity=\"0.8\"/><g transform=\"translate(0.000 -7.800)\"><polygon points=\"44.00,0.00 41.37,6.55 20.31,6.60 12.95,6.60 9.08,6.60 6.60,6.60 4.80,6.60 3.36,6.60 2.14,6.60 1.05,6.60 0.00,6.60 -1.05,6.60 -2.14,6.60 -3.36,6.60 -4.80,6.60 -6.60,6.60 -9.08,6.60 -12.95,6.60 -20.31,6.60 -41.37,6.55 -44.00,0.00 -41.37,-6.55 -20.31,-6.60 -12.95,-6.60 -9.08,-6.60 -6.60,-6.60 -4.80,-6.60 -3.36,-6.60 -2.14,-6.60 -1.05,-6.60 -0.00,-6.60 1.05,-6.60 2.14,-6.60 3.36,-6.60 4.80,-6.60 6.60,-6.60 9.08,-6.60 12.95,-6.60 20.31,-6.60 41.37,-6.55\" fill=\"#7ee787\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"5.184\" fill=\"#7ee787\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">S</text></g><g transform=\"translate(0.000 7.800)\"><polygon points=\"44.00,0.00 41.37,6.55 20.31,6.60 12.95,6.60 9.08,6.60 6.60,6.60 4.80,6.60 3.36,6.60 2.14,6.60 1.05,6.60 0.00,6.60 -1.05,6.60 -2.14,6.60 -3.36,6.60 -4.80,6.60 -6.60,6.60 -9.08,6.60 -12.95,6.60 -20.31,6.60 -41.37,6.55 -44.00,0.00 -41.37,-6.55 -20.31,-6.60 -12.95,-6.60 -9.08,-6.60 -6.60,-6.60 -4.80,-6.60 -3.36,-6.60 -2.14,-6.60 -1.05,-6.60 -0.00,-6.60 1.05,-6.60 2.14,-6.60 3.36,-6.60 4.80,-6.60 6.60,-6.60 9.08,-6.60 12.95,-6.60 20.31,-6.60 41.37,-6.55\" fill=\"#7ee787\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"5.184\" fill=\"#7ee787\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">Z</text></g></g></g>"
+    },
+    "fanned out@0.25/morph": {
       "placements": [
         {
           "bend": 18,
@@ -704,7 +644,35 @@
       ],
       "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 100.000 98.000 Q 203.360 96.684 288.139 64.502\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.250\"/><polygon class=\"mg-sub-arrowhead\" points=\"288.139,64.502 281.761,71.651 278.624,63.387\" fill=\"#f2cc60\" opacity=\"0.073\"/></g><g class=\"mg-sub-token\" transform=\"translate(251.260 76.131)\" opacity=\"1.000\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g></g>"
     },
-    "fanned out@0.50/False": {
+    "fanned out@0.25/still": {
+      "placements": [
+        {
+          "bend": 18,
+          "fill": "#79c0ff",
+          "opacity": 1,
+          "originWidth": 24,
+          "originX": 100,
+          "originY": 98,
+          "phase": "transfer",
+          "progress": 0.75,
+          "role": "number",
+          "scale": 1,
+          "shape": null,
+          "sourceKey": "h0.0",
+          "targetKey": "m.a1",
+          "targetOpacity": 0.10714285714285723,
+          "targetWidth": 26,
+          "targetX": 300,
+          "targetY": 60,
+          "textColor": "#0d1117",
+          "tokenOpacity": 0.955,
+          "value": "3",
+          "variable": "$a"
+        }
+      ],
+      "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 100.000 98.000 Q 203.360 96.684 288.139 64.502\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.250\"/><polygon class=\"mg-sub-arrowhead\" points=\"288.139,64.502 281.761,71.651 278.624,63.387\" fill=\"#f2cc60\" opacity=\"0.073\"/></g><g class=\"mg-sub-token\" transform=\"translate(251.260 76.131)\" opacity=\"0.955\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g></g>"
+    },
+    "fanned out@0.5/morph": {
       "placements": [
         {
           "bend": 18,
@@ -755,7 +723,7 @@
       ],
       "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 100.000 98.000 Q 203.360 96.684 288.139 64.502\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.000\"/><polygon class=\"mg-sub-arrowhead\" points=\"288.139,64.502 281.761,71.651 278.624,63.387\" fill=\"#f2cc60\" opacity=\"0.680\"/></g><g><path class=\"mg-sub-arrow\" d=\"M 300.000 60.000 Q 289.200 100.000 297.105 129.276\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.500\"/><polygon class=\"mg-sub-arrowhead\" points=\"297.105,129.276 293.895,125.784 298.120,124.643\" fill=\"#f2cc60\" opacity=\"0.000\"/></g><g class=\"mg-sub-token\" transform=\"translate(300.000 60.000)\" opacity=\"1.000\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g><g class=\"mg-sub-token\" transform=\"translate(294.600 100.000)\" opacity=\"0.910\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g></g>"
     },
-    "fanned out@0.50/True": {
+    "fanned out@0.5/still": {
       "placements": [
         {
           "bend": 18,
@@ -806,7 +774,7 @@
       ],
       "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 100.000 98.000 Q 203.360 96.684 288.139 64.502\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.000\"/><polygon class=\"mg-sub-arrowhead\" points=\"288.139,64.502 281.761,71.651 278.624,63.387\" fill=\"#f2cc60\" opacity=\"0.680\"/></g><g><path class=\"mg-sub-arrow\" d=\"M 300.000 60.000 Q 289.200 100.000 297.105 129.276\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.500\"/><polygon class=\"mg-sub-arrowhead\" points=\"297.105,129.276 293.895,125.784 298.120,124.643\" fill=\"#f2cc60\" opacity=\"0.000\"/></g><g class=\"mg-sub-token\" transform=\"translate(300.000 60.000)\" opacity=\"1.000\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g><g class=\"mg-sub-token\" transform=\"translate(294.600 100.000)\" opacity=\"0.910\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g></g>"
     },
-    "fanned out@0.75/False": {
+    "fanned out@0.75/morph": {
       "placements": [
         {
           "bend": 18,
@@ -880,7 +848,7 @@
       ],
       "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 100.000 98.000 Q 203.360 96.684 288.139 64.502\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.000\"/><polygon class=\"mg-sub-arrowhead\" points=\"288.139,64.502 281.761,71.651 278.624,63.387\" fill=\"#f2cc60\" opacity=\"0.680\"/></g><g><path class=\"mg-sub-arrow\" d=\"M 300.000 60.000 Q 289.200 100.000 297.105 129.276\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.000\"/><polygon class=\"mg-sub-arrowhead\" points=\"297.105,129.276 293.895,125.784 298.120,124.643\" fill=\"#f2cc60\" opacity=\"0.680\"/></g><g><path class=\"mg-sub-arrow\" d=\"M 300.000 140.000 Q 300.708 173.097 313.256 190.596\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.340\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.750\"/><polygon class=\"mg-sub-arrowhead\" points=\"313.256,190.596 309.235,188.557 312.615,186.133\" fill=\"#f2cc60\" opacity=\"0.000\"/></g><g class=\"mg-sub-token\" transform=\"translate(300.000 60.000)\" opacity=\"1.000\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g><g class=\"mg-sub-token\" transform=\"translate(300.000 140.000)\" opacity=\"1.000\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g><g class=\"mg-sub-token\" transform=\"translate(301.515 156.162)\" opacity=\"0.433\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g></g>"
     },
-    "fanned out@0.75/True": {
+    "fanned out@0.75/still": {
       "placements": [
         {
           "bend": 18,
@@ -954,159 +922,7 @@
       ],
       "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 100.000 98.000 Q 203.360 96.684 288.139 64.502\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.000\"/><polygon class=\"mg-sub-arrowhead\" points=\"288.139,64.502 281.761,71.651 278.624,63.387\" fill=\"#f2cc60\" opacity=\"0.680\"/></g><g><path class=\"mg-sub-arrow\" d=\"M 300.000 60.000 Q 289.200 100.000 297.105 129.276\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.000\"/><polygon class=\"mg-sub-arrowhead\" points=\"297.105,129.276 293.895,125.784 298.120,124.643\" fill=\"#f2cc60\" opacity=\"0.680\"/></g><g><path class=\"mg-sub-arrow\" d=\"M 300.000 140.000 Q 300.708 173.097 313.256 190.596\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.340\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.750\"/><polygon class=\"mg-sub-arrowhead\" points=\"313.256,190.596 309.235,188.557 312.615,186.133\" fill=\"#f2cc60\" opacity=\"0.000\"/></g><g class=\"mg-sub-token\" transform=\"translate(300.000 60.000)\" opacity=\"1.000\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g><g class=\"mg-sub-token\" transform=\"translate(300.000 140.000)\" opacity=\"1.000\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g><g class=\"mg-sub-token\" transform=\"translate(301.515 156.162)\" opacity=\"0.433\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g></g>"
     },
-    "fanned out@1.00/False": {
-      "placements": [
-        {
-          "bend": 18,
-          "fill": "#79c0ff",
-          "opacity": 1,
-          "originWidth": 24,
-          "originX": 100,
-          "originY": 98,
-          "phase": "transfer",
-          "progress": 1,
-          "role": "number",
-          "scale": 1,
-          "shape": null,
-          "sourceKey": "h0.0",
-          "targetKey": "m.a1",
-          "targetOpacity": 1,
-          "targetWidth": 26,
-          "targetX": 300,
-          "targetY": 60,
-          "textColor": "#0d1117",
-          "tokenOpacity": 1,
-          "value": "3",
-          "variable": "$a"
-        },
-        {
-          "bend": 10.8,
-          "fill": "#79c0ff",
-          "opacity": 1,
-          "originWidth": 26,
-          "originX": 300,
-          "originY": 60,
-          "phase": "transfer",
-          "progress": 1,
-          "role": "number",
-          "scale": 1,
-          "shape": null,
-          "sourceKey": "m.a1",
-          "targetKey": "m.a2",
-          "targetOpacity": 1,
-          "targetWidth": 26,
-          "targetX": 300,
-          "targetY": 140,
-          "textColor": "#0d1117",
-          "tokenOpacity": 1,
-          "value": "3",
-          "variable": "$a"
-        },
-        {
-          "bend": 9.794733192202056,
-          "fill": "#79c0ff",
-          "opacity": 1,
-          "originWidth": 26,
-          "originX": 300,
-          "originY": 140,
-          "phase": "transfer",
-          "progress": 1,
-          "role": "number",
-          "scale": 1,
-          "shape": null,
-          "sourceKey": "m.a2",
-          "targetKey": "m.a3",
-          "targetOpacity": 1,
-          "targetWidth": 26,
-          "targetX": 320,
-          "targetY": 200,
-          "textColor": "#0d1117",
-          "tokenOpacity": 1,
-          "value": "3",
-          "variable": "$a"
-        }
-      ],
-      "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 100.000 98.000 Q 203.360 96.684 288.139 64.502\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.000\"/><polygon class=\"mg-sub-arrowhead\" points=\"288.139,64.502 281.761,71.651 278.624,63.387\" fill=\"#f2cc60\" opacity=\"0.680\"/></g><g><path class=\"mg-sub-arrow\" d=\"M 300.000 60.000 Q 289.200 100.000 297.105 129.276\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.000\"/><polygon class=\"mg-sub-arrowhead\" points=\"297.105,129.276 293.895,125.784 298.120,124.643\" fill=\"#f2cc60\" opacity=\"0.680\"/></g><g><path class=\"mg-sub-arrow\" d=\"M 300.000 140.000 Q 300.708 173.097 313.256 190.596\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.000\"/><polygon class=\"mg-sub-arrowhead\" points=\"313.256,190.596 309.235,188.557 312.615,186.133\" fill=\"#f2cc60\" opacity=\"0.680\"/></g><g class=\"mg-sub-token\" transform=\"translate(300.000 60.000)\" opacity=\"1.000\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g><g class=\"mg-sub-token\" transform=\"translate(300.000 140.000)\" opacity=\"1.000\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g><g class=\"mg-sub-token\" transform=\"translate(320.000 200.000)\" opacity=\"1.000\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g></g>"
-    },
-    "fanned out@1.00/True": {
-      "placements": [
-        {
-          "bend": 18,
-          "fill": "#79c0ff",
-          "opacity": 1,
-          "originWidth": 24,
-          "originX": 100,
-          "originY": 98,
-          "phase": "transfer",
-          "progress": 1,
-          "role": "number",
-          "scale": 1,
-          "shape": null,
-          "sourceKey": "h0.0",
-          "targetKey": "m.a1",
-          "targetOpacity": 1,
-          "targetWidth": 26,
-          "targetX": 300,
-          "targetY": 60,
-          "textColor": "#0d1117",
-          "tokenOpacity": 1,
-          "value": "3",
-          "variable": "$a"
-        },
-        {
-          "bend": 10.8,
-          "fill": "#79c0ff",
-          "opacity": 1,
-          "originWidth": 26,
-          "originX": 300,
-          "originY": 60,
-          "phase": "transfer",
-          "progress": 1,
-          "role": "number",
-          "scale": 1,
-          "shape": null,
-          "sourceKey": "m.a1",
-          "targetKey": "m.a2",
-          "targetOpacity": 1,
-          "targetWidth": 26,
-          "targetX": 300,
-          "targetY": 140,
-          "textColor": "#0d1117",
-          "tokenOpacity": 1,
-          "value": "3",
-          "variable": "$a"
-        },
-        {
-          "bend": 9.794733192202056,
-          "fill": "#79c0ff",
-          "opacity": 1,
-          "originWidth": 26,
-          "originX": 300,
-          "originY": 140,
-          "phase": "transfer",
-          "progress": 1,
-          "role": "number",
-          "scale": 1,
-          "shape": null,
-          "sourceKey": "m.a2",
-          "targetKey": "m.a3",
-          "targetOpacity": 1,
-          "targetWidth": 26,
-          "targetX": 320,
-          "targetY": 200,
-          "textColor": "#0d1117",
-          "tokenOpacity": 1,
-          "value": "3",
-          "variable": "$a"
-        }
-      ],
-      "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 100.000 98.000 Q 203.360 96.684 288.139 64.502\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.000\"/><polygon class=\"mg-sub-arrowhead\" points=\"288.139,64.502 281.761,71.651 278.624,63.387\" fill=\"#f2cc60\" opacity=\"0.680\"/></g><g><path class=\"mg-sub-arrow\" d=\"M 300.000 60.000 Q 289.200 100.000 297.105 129.276\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.000\"/><polygon class=\"mg-sub-arrowhead\" points=\"297.105,129.276 293.895,125.784 298.120,124.643\" fill=\"#f2cc60\" opacity=\"0.680\"/></g><g><path class=\"mg-sub-arrow\" d=\"M 300.000 140.000 Q 300.708 173.097 313.256 190.596\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.000\"/><polygon class=\"mg-sub-arrowhead\" points=\"313.256,190.596 309.235,188.557 312.615,186.133\" fill=\"#f2cc60\" opacity=\"0.680\"/></g><g class=\"mg-sub-token\" transform=\"translate(300.000 60.000)\" opacity=\"1.000\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g><g class=\"mg-sub-token\" transform=\"translate(300.000 140.000)\" opacity=\"1.000\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g><g class=\"mg-sub-token\" transform=\"translate(320.000 200.000)\" opacity=\"1.000\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g></g>"
-    },
-    "one hop@0.00/False": {
-      "placements": [],
-      "svg": ""
-    },
-    "one hop@0.00/True": {
+    "fanned out@0/morph": {
       "placements": [
         {
           "bend": 18,
@@ -1121,11 +937,11 @@
           "scale": 1,
           "shape": null,
           "sourceKey": "h0.0",
-          "targetKey": "m.a",
+          "targetKey": "m.a1",
           "targetOpacity": 0,
           "targetWidth": 26,
           "targetX": 300,
-          "targetY": 98,
+          "targetY": 60,
           "textColor": "#0d1117",
           "tokenOpacity": 1,
           "value": "3",
@@ -1134,35 +950,159 @@
       ],
       "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g></g><g class=\"mg-sub-token\" transform=\"translate(100.000 98.000)\" opacity=\"1.000\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g></g>"
     },
-    "one hop@0.25/False": {
+    "fanned out@0/still": {
+      "placements": [],
+      "svg": ""
+    },
+    "fanned out@1/morph": {
       "placements": [
         {
           "bend": 18,
           "fill": "#79c0ff",
-          "opacity": 0.5,
+          "opacity": 1,
           "originWidth": 24,
           "originX": 100,
           "originY": 98,
           "phase": "transfer",
-          "progress": 0.25,
+          "progress": 1,
           "role": "number",
           "scale": 1,
           "shape": null,
           "sourceKey": "h0.0",
-          "targetKey": "m.a",
-          "targetOpacity": 0,
+          "targetKey": "m.a1",
+          "targetOpacity": 1,
           "targetWidth": 26,
           "targetX": 300,
-          "targetY": 98,
+          "targetY": 60,
           "textColor": "#0d1117",
-          "tokenOpacity": 0.4325,
+          "tokenOpacity": 1,
+          "value": "3",
+          "variable": "$a"
+        },
+        {
+          "bend": 10.8,
+          "fill": "#79c0ff",
+          "opacity": 1,
+          "originWidth": 26,
+          "originX": 300,
+          "originY": 60,
+          "phase": "transfer",
+          "progress": 1,
+          "role": "number",
+          "scale": 1,
+          "shape": null,
+          "sourceKey": "m.a1",
+          "targetKey": "m.a2",
+          "targetOpacity": 1,
+          "targetWidth": 26,
+          "targetX": 300,
+          "targetY": 140,
+          "textColor": "#0d1117",
+          "tokenOpacity": 1,
+          "value": "3",
+          "variable": "$a"
+        },
+        {
+          "bend": 9.794733192202056,
+          "fill": "#79c0ff",
+          "opacity": 1,
+          "originWidth": 26,
+          "originX": 300,
+          "originY": 140,
+          "phase": "transfer",
+          "progress": 1,
+          "role": "number",
+          "scale": 1,
+          "shape": null,
+          "sourceKey": "m.a2",
+          "targetKey": "m.a3",
+          "targetOpacity": 1,
+          "targetWidth": 26,
+          "targetX": 320,
+          "targetY": 200,
+          "textColor": "#0d1117",
+          "tokenOpacity": 1,
           "value": "3",
           "variable": "$a"
         }
       ],
-      "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 100.000 98.000 Q 200.000 116.000 287.285 100.289\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.340\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.750\"/><polygon class=\"mg-sub-arrowhead\" points=\"287.285,100.289 279.702,106.145 278.136,97.444\" fill=\"#f2cc60\" opacity=\"0.000\"/></g><g class=\"mg-sub-token\" transform=\"translate(150.000 104.750)\" opacity=\"0.432\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g></g>"
+      "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 100.000 98.000 Q 203.360 96.684 288.139 64.502\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.000\"/><polygon class=\"mg-sub-arrowhead\" points=\"288.139,64.502 281.761,71.651 278.624,63.387\" fill=\"#f2cc60\" opacity=\"0.680\"/></g><g><path class=\"mg-sub-arrow\" d=\"M 300.000 60.000 Q 289.200 100.000 297.105 129.276\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.000\"/><polygon class=\"mg-sub-arrowhead\" points=\"297.105,129.276 293.895,125.784 298.120,124.643\" fill=\"#f2cc60\" opacity=\"0.680\"/></g><g><path class=\"mg-sub-arrow\" d=\"M 300.000 140.000 Q 300.708 173.097 313.256 190.596\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.000\"/><polygon class=\"mg-sub-arrowhead\" points=\"313.256,190.596 309.235,188.557 312.615,186.133\" fill=\"#f2cc60\" opacity=\"0.680\"/></g><g class=\"mg-sub-token\" transform=\"translate(300.000 60.000)\" opacity=\"1.000\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g><g class=\"mg-sub-token\" transform=\"translate(300.000 140.000)\" opacity=\"1.000\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g><g class=\"mg-sub-token\" transform=\"translate(320.000 200.000)\" opacity=\"1.000\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g></g>"
     },
-    "one hop@0.25/True": {
+    "fanned out@1/still": {
+      "placements": [
+        {
+          "bend": 18,
+          "fill": "#79c0ff",
+          "opacity": 1,
+          "originWidth": 24,
+          "originX": 100,
+          "originY": 98,
+          "phase": "transfer",
+          "progress": 1,
+          "role": "number",
+          "scale": 1,
+          "shape": null,
+          "sourceKey": "h0.0",
+          "targetKey": "m.a1",
+          "targetOpacity": 1,
+          "targetWidth": 26,
+          "targetX": 300,
+          "targetY": 60,
+          "textColor": "#0d1117",
+          "tokenOpacity": 1,
+          "value": "3",
+          "variable": "$a"
+        },
+        {
+          "bend": 10.8,
+          "fill": "#79c0ff",
+          "opacity": 1,
+          "originWidth": 26,
+          "originX": 300,
+          "originY": 60,
+          "phase": "transfer",
+          "progress": 1,
+          "role": "number",
+          "scale": 1,
+          "shape": null,
+          "sourceKey": "m.a1",
+          "targetKey": "m.a2",
+          "targetOpacity": 1,
+          "targetWidth": 26,
+          "targetX": 300,
+          "targetY": 140,
+          "textColor": "#0d1117",
+          "tokenOpacity": 1,
+          "value": "3",
+          "variable": "$a"
+        },
+        {
+          "bend": 9.794733192202056,
+          "fill": "#79c0ff",
+          "opacity": 1,
+          "originWidth": 26,
+          "originX": 300,
+          "originY": 140,
+          "phase": "transfer",
+          "progress": 1,
+          "role": "number",
+          "scale": 1,
+          "shape": null,
+          "sourceKey": "m.a2",
+          "targetKey": "m.a3",
+          "targetOpacity": 1,
+          "targetWidth": 26,
+          "targetX": 320,
+          "targetY": 200,
+          "textColor": "#0d1117",
+          "tokenOpacity": 1,
+          "value": "3",
+          "variable": "$a"
+        }
+      ],
+      "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 100.000 98.000 Q 203.360 96.684 288.139 64.502\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.000\"/><polygon class=\"mg-sub-arrowhead\" points=\"288.139,64.502 281.761,71.651 278.624,63.387\" fill=\"#f2cc60\" opacity=\"0.680\"/></g><g><path class=\"mg-sub-arrow\" d=\"M 300.000 60.000 Q 289.200 100.000 297.105 129.276\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.000\"/><polygon class=\"mg-sub-arrowhead\" points=\"297.105,129.276 293.895,125.784 298.120,124.643\" fill=\"#f2cc60\" opacity=\"0.680\"/></g><g><path class=\"mg-sub-arrow\" d=\"M 300.000 140.000 Q 300.708 173.097 313.256 190.596\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.000\"/><polygon class=\"mg-sub-arrowhead\" points=\"313.256,190.596 309.235,188.557 312.615,186.133\" fill=\"#f2cc60\" opacity=\"0.680\"/></g><g class=\"mg-sub-token\" transform=\"translate(300.000 60.000)\" opacity=\"1.000\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g><g class=\"mg-sub-token\" transform=\"translate(300.000 140.000)\" opacity=\"1.000\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g><g class=\"mg-sub-token\" transform=\"translate(320.000 200.000)\" opacity=\"1.000\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g></g>"
+    },
+    "one hop@0.25/morph": {
       "placements": [
         {
           "bend": 18,
@@ -1190,17 +1130,17 @@
       ],
       "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 100.000 98.000 Q 200.000 116.000 287.285 100.289\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.340\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.750\"/><polygon class=\"mg-sub-arrowhead\" points=\"287.285,100.289 279.702,106.145 278.136,97.444\" fill=\"#f2cc60\" opacity=\"0.000\"/></g><g class=\"mg-sub-token\" transform=\"translate(150.000 104.750)\" opacity=\"1.000\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g></g>"
     },
-    "one hop@0.50/False": {
+    "one hop@0.25/still": {
       "placements": [
         {
           "bend": 18,
           "fill": "#79c0ff",
-          "opacity": 1,
+          "opacity": 0.5,
           "originWidth": 24,
           "originX": 100,
           "originY": 98,
           "phase": "transfer",
-          "progress": 0.5,
+          "progress": 0.25,
           "role": "number",
           "scale": 1,
           "shape": null,
@@ -1211,14 +1151,14 @@
           "targetX": 300,
           "targetY": 98,
           "textColor": "#0d1117",
-          "tokenOpacity": 0.9099999999999999,
+          "tokenOpacity": 0.4325,
           "value": "3",
           "variable": "$a"
         }
       ],
-      "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 100.000 98.000 Q 200.000 116.000 287.285 100.289\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.500\"/><polygon class=\"mg-sub-arrowhead\" points=\"287.285,100.289 279.702,106.145 278.136,97.444\" fill=\"#f2cc60\" opacity=\"0.000\"/></g><g class=\"mg-sub-token\" transform=\"translate(200.000 107.000)\" opacity=\"0.910\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g></g>"
+      "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 100.000 98.000 Q 200.000 116.000 287.285 100.289\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.340\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.750\"/><polygon class=\"mg-sub-arrowhead\" points=\"287.285,100.289 279.702,106.145 278.136,97.444\" fill=\"#f2cc60\" opacity=\"0.000\"/></g><g class=\"mg-sub-token\" transform=\"translate(150.000 104.750)\" opacity=\"0.432\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g></g>"
     },
-    "one hop@0.50/True": {
+    "one hop@0.5/morph": {
       "placements": [
         {
           "bend": 18,
@@ -1246,7 +1186,7 @@
       ],
       "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 100.000 98.000 Q 200.000 116.000 287.285 100.289\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.500\"/><polygon class=\"mg-sub-arrowhead\" points=\"287.285,100.289 279.702,106.145 278.136,97.444\" fill=\"#f2cc60\" opacity=\"0.000\"/></g><g class=\"mg-sub-token\" transform=\"translate(200.000 107.000)\" opacity=\"1.000\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g></g>"
     },
-    "one hop@0.75/False": {
+    "one hop@0.5/still": {
       "placements": [
         {
           "bend": 18,
@@ -1256,25 +1196,25 @@
           "originX": 100,
           "originY": 98,
           "phase": "transfer",
-          "progress": 0.75,
+          "progress": 0.5,
           "role": "number",
           "scale": 1,
           "shape": null,
           "sourceKey": "h0.0",
           "targetKey": "m.a",
-          "targetOpacity": 0.10714285714285723,
+          "targetOpacity": 0,
           "targetWidth": 26,
           "targetX": 300,
           "targetY": 98,
           "textColor": "#0d1117",
-          "tokenOpacity": 0.955,
+          "tokenOpacity": 0.9099999999999999,
           "value": "3",
           "variable": "$a"
         }
       ],
-      "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 100.000 98.000 Q 200.000 116.000 287.285 100.289\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.250\"/><polygon class=\"mg-sub-arrowhead\" points=\"287.285,100.289 279.702,106.145 278.136,97.444\" fill=\"#f2cc60\" opacity=\"0.073\"/></g><g class=\"mg-sub-token\" transform=\"translate(250.000 104.750)\" opacity=\"0.955\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g></g>"
+      "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 100.000 98.000 Q 200.000 116.000 287.285 100.289\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.500\"/><polygon class=\"mg-sub-arrowhead\" points=\"287.285,100.289 279.702,106.145 278.136,97.444\" fill=\"#f2cc60\" opacity=\"0.000\"/></g><g class=\"mg-sub-token\" transform=\"translate(200.000 107.000)\" opacity=\"0.910\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g></g>"
     },
-    "one hop@0.75/True": {
+    "one hop@0.75/morph": {
       "placements": [
         {
           "bend": 18,
@@ -1302,7 +1242,67 @@
       ],
       "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 100.000 98.000 Q 200.000 116.000 287.285 100.289\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.250\"/><polygon class=\"mg-sub-arrowhead\" points=\"287.285,100.289 279.702,106.145 278.136,97.444\" fill=\"#f2cc60\" opacity=\"0.073\"/></g><g class=\"mg-sub-token\" transform=\"translate(250.000 104.750)\" opacity=\"1.000\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g></g>"
     },
-    "one hop@1.00/False": {
+    "one hop@0.75/still": {
+      "placements": [
+        {
+          "bend": 18,
+          "fill": "#79c0ff",
+          "opacity": 1,
+          "originWidth": 24,
+          "originX": 100,
+          "originY": 98,
+          "phase": "transfer",
+          "progress": 0.75,
+          "role": "number",
+          "scale": 1,
+          "shape": null,
+          "sourceKey": "h0.0",
+          "targetKey": "m.a",
+          "targetOpacity": 0.10714285714285723,
+          "targetWidth": 26,
+          "targetX": 300,
+          "targetY": 98,
+          "textColor": "#0d1117",
+          "tokenOpacity": 0.955,
+          "value": "3",
+          "variable": "$a"
+        }
+      ],
+      "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 100.000 98.000 Q 200.000 116.000 287.285 100.289\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.250\"/><polygon class=\"mg-sub-arrowhead\" points=\"287.285,100.289 279.702,106.145 278.136,97.444\" fill=\"#f2cc60\" opacity=\"0.073\"/></g><g class=\"mg-sub-token\" transform=\"translate(250.000 104.750)\" opacity=\"0.955\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g></g>"
+    },
+    "one hop@0/morph": {
+      "placements": [
+        {
+          "bend": 18,
+          "fill": "#79c0ff",
+          "opacity": 0,
+          "originWidth": 24,
+          "originX": 100,
+          "originY": 98,
+          "phase": "transfer",
+          "progress": 0,
+          "role": "number",
+          "scale": 1,
+          "shape": null,
+          "sourceKey": "h0.0",
+          "targetKey": "m.a",
+          "targetOpacity": 0,
+          "targetWidth": 26,
+          "targetX": 300,
+          "targetY": 98,
+          "textColor": "#0d1117",
+          "tokenOpacity": 1,
+          "value": "3",
+          "variable": "$a"
+        }
+      ],
+      "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g></g><g class=\"mg-sub-token\" transform=\"translate(100.000 98.000)\" opacity=\"1.000\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g></g>"
+    },
+    "one hop@0/still": {
+      "placements": [],
+      "svg": ""
+    },
+    "one hop@1/morph": {
       "placements": [
         {
           "bend": 18,
@@ -1330,7 +1330,7 @@
       ],
       "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 100.000 98.000 Q 200.000 116.000 287.285 100.289\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.000\"/><polygon class=\"mg-sub-arrowhead\" points=\"287.285,100.289 279.702,106.145 278.136,97.444\" fill=\"#f2cc60\" opacity=\"0.680\"/></g><g class=\"mg-sub-token\" transform=\"translate(300.000 98.000)\" opacity=\"1.000\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g></g>"
     },
-    "one hop@1.00/True": {
+    "one hop@1/still": {
       "placements": [
         {
           "bend": 18,
@@ -1358,43 +1358,43 @@
       ],
       "svg": "<g class=\"mg-substitutions\" aria-label=\"substitution motion\"><g><path class=\"mg-sub-arrow\" d=\"M 100.000 98.000 Q 200.000 116.000 287.285 100.289\" fill=\"none\" stroke=\"#f2cc60\" stroke-width=\"1.350\" stroke-linecap=\"round\" opacity=\"0.680\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"0.000\"/><polygon class=\"mg-sub-arrowhead\" points=\"287.285,100.289 279.702,106.145 278.136,97.444\" fill=\"#f2cc60\" opacity=\"0.680\"/></g><g class=\"mg-sub-token\" transform=\"translate(300.000 98.000)\" opacity=\"1.000\"><polygon points=\"14.00,0.00 13.71,2.17 13.05,4.24 12.04,6.13 10.74,7.81 9.08,9.08 7.29,10.03 5.44,10.68 3.55,10.93 1.74,11.00 0.00,11.00 -1.74,11.00 -3.55,10.93 -5.44,10.68 -7.29,10.03 -9.08,9.08 -10.74,7.81 -12.04,6.13 -13.05,4.24 -13.71,2.17 -14.00,0.00 -13.71,-2.17 -13.05,-4.24 -12.04,-6.13 -10.74,-7.81 -9.08,-9.08 -7.29,-10.03 -5.44,-10.68 -3.55,-10.93 -1.74,-11.00 -0.00,-11.00 1.74,-11.00 3.55,-10.93 5.44,-10.68 7.29,-10.03 9.08,-9.08 10.74,-7.81 12.04,-6.13 13.05,-4.24 13.71,-2.17\" fill=\"#79c0ff\" stroke=\"#d29922\" stroke-width=\"0.8\"/><text x=\"0\" y=\"0\" font-size=\"12.000\" fill=\"#0d1117\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"ui-monospace,monospace\" font-weight=\"650\">3</text></g></g>"
     },
-    "origin not drawn@0.00/False": {
+    "origin not drawn@0.25/morph": {
       "placements": [],
       "svg": ""
     },
-    "origin not drawn@0.00/True": {
+    "origin not drawn@0.25/still": {
       "placements": [],
       "svg": ""
     },
-    "origin not drawn@0.25/False": {
+    "origin not drawn@0.5/morph": {
       "placements": [],
       "svg": ""
     },
-    "origin not drawn@0.25/True": {
+    "origin not drawn@0.5/still": {
       "placements": [],
       "svg": ""
     },
-    "origin not drawn@0.50/False": {
+    "origin not drawn@0.75/morph": {
       "placements": [],
       "svg": ""
     },
-    "origin not drawn@0.50/True": {
+    "origin not drawn@0.75/still": {
       "placements": [],
       "svg": ""
     },
-    "origin not drawn@0.75/False": {
+    "origin not drawn@0/morph": {
       "placements": [],
       "svg": ""
     },
-    "origin not drawn@0.75/True": {
+    "origin not drawn@0/still": {
       "placements": [],
       "svg": ""
     },
-    "origin not drawn@1.00/False": {
+    "origin not drawn@1/morph": {
       "placements": [],
       "svg": ""
     },
-    "origin not drawn@1.00/True": {
+    "origin not drawn@1/still": {
       "placements": [],
       "svg": ""
     }

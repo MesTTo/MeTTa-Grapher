@@ -1,12 +1,12 @@
 {
   "lanes": {
-    "12@0.0": [
+    "12@0": [
       1,
       23,
       15,
       11
     ],
-    "12@1000.0": [
+    "12@1000": [
       12,
       30,
       22,
@@ -18,25 +18,25 @@
       15,
       7
     ],
-    "12@300.0": [
+    "12@300": [
       11,
       23,
       15,
       1
     ],
-    "12@60.0": [
+    "12@60": [
       1,
       23,
       15,
       11
     ],
-    "1@0.0": [
+    "1@0": [
       1,
       23,
       15,
       0
     ],
-    "1@1000.0": [
+    "1@1000": [
       1,
       30,
       22,
@@ -48,25 +48,25 @@
       22,
       0
     ],
-    "1@300.0": [
+    "1@300": [
       1,
       30,
       22,
       0
     ],
-    "1@60.0": [
+    "1@60": [
       1,
       23,
       15,
       0
     ],
-    "2@0.0": [
+    "2@0": [
       1,
       23,
       15,
       1
     ],
-    "2@1000.0": [
+    "2@1000": [
       2,
       30,
       22,
@@ -78,25 +78,25 @@
       22,
       0
     ],
-    "2@300.0": [
+    "2@300": [
       2,
       30,
       22,
       0
     ],
-    "2@60.0": [
+    "2@60": [
       1,
       23,
       15,
       1
     ],
-    "40@0.0": [
+    "40@0": [
       1,
       23,
       15,
       39
     ],
-    "40@1000.0": [
+    "40@1000": [
       40,
       24.05,
       16.05,
@@ -108,25 +108,25 @@
       15,
       35
     ],
-    "40@300.0": [
+    "40@300": [
       11,
       23,
       15,
       29
     ],
-    "40@60.0": [
+    "40@60": [
       1,
       23,
       15,
       39
     ],
-    "4@0.0": [
+    "4@0": [
       1,
       23,
       15,
       3
     ],
-    "4@1000.0": [
+    "4@1000": [
       4,
       30,
       22,
@@ -138,25 +138,25 @@
       22,
       0
     ],
-    "4@300.0": [
+    "4@300": [
       4,
       30,
       22,
       0
     ],
-    "4@60.0": [
+    "4@60": [
       1,
       23,
       15,
       3
     ],
-    "6@0.0": [
+    "6@0": [
       1,
       23,
       15,
       5
     ],
-    "6@1000.0": [
+    "6@1000": [
       6,
       30,
       22,
@@ -168,25 +168,25 @@
       15,
       1
     ],
-    "6@300.0": [
+    "6@300": [
       6,
       30,
       22,
       0
     ],
-    "6@60.0": [
+    "6@60": [
       1,
       23,
       15,
       5
     ],
-    "8@0.0": [
+    "8@0": [
       1,
       23,
       15,
       7
     ],
-    "8@1000.0": [
+    "8@1000": [
       8,
       30,
       22,
@@ -198,13 +198,13 @@
       15,
       3
     ],
-    "8@300.0": [
+    "8@300": [
       8,
       30,
       22,
       0
     ],
-    "8@60.0": [
+    "8@60": [
       1,
       23,
       15,
@@ -251,7 +251,7 @@
       "x": 12,
       "y": 391
     },
-    "a band of nothing at all@1.0": {
+    "a band of nothing at all@1": {
       "fontSize": 8.181818181818182,
       "height": 37,
       "hidden": 0,
@@ -379,7 +379,7 @@
       "x": 40,
       "y": 256
     },
-    "a belt placed in its own box@1.0": {
+    "a belt placed in its own box@1": {
       "fontSize": 12,
       "height": 44,
       "hidden": 0,
@@ -507,7 +507,7 @@
       "x": 12,
       "y": 384
     },
-    "a narrow belt@1.0": {
+    "a narrow belt@1": {
       "fontSize": 12,
       "height": 44,
       "hidden": 1,
@@ -667,7 +667,7 @@
       "x": 12,
       "y": 299
     },
-    "a six-way fan squeezes its lanes@1.0": {
+    "a six-way fan squeezes its lanes@1": {
       "fontSize": 8.181818181818182,
       "height": 129,
       "hidden": 0,
@@ -907,7 +907,7 @@
       "x": 12,
       "y": 391
     },
-    "a small band@1.0": {
+    "a small band@1": {
       "fontSize": 8.181818181818182,
       "height": 37,
       "hidden": 0,
@@ -1163,7 +1163,7 @@
       "x": 12,
       "y": 299
     },
-    "a twelve-way fan drops lanes@1.0": {
+    "a twelve-way fan drops lanes@1": {
       "fontSize": 8.181818181818182,
       "height": 129,
       "hidden": 0,
@@ -1531,7 +1531,7 @@
       "x": 12,
       "y": 354
     },
-    "a two-way fan@1.0": {
+    "a two-way fan@1": {
       "fontSize": 12,
       "height": 74,
       "hidden": 0,
@@ -1651,7 +1651,7 @@
       "x": 12,
       "y": 384
     },
-    "an answer holding a variable@1.0": {
+    "an answer holding a variable@1": {
       "fontSize": 12,
       "height": 44,
       "hidden": 0,
@@ -1747,7 +1747,7 @@
       "x": 12,
       "y": 384
     },
-    "an answer longer than a label may be@1.0": {
+    "an answer longer than a label may be@1": {
       "fontSize": 12,
       "height": 44,
       "hidden": 0,
@@ -1995,7 +1995,7 @@
       "x": 12,
       "y": 299
     },
-    "an answer whose lane is not drawn moves to the last one@1.0": {
+    "an answer whose lane is not drawn moves to the last one@1": {
       "fontSize": 8.181818181818182,
       "height": 129,
       "hidden": 0,
@@ -2547,7 +2547,7 @@
       "x": 12,
       "y": 384
     },
-    "an expression answer@1.0": {
+    "an expression answer@1": {
       "fontSize": 12,
       "height": 44,
       "hidden": 0,
@@ -2651,7 +2651,7 @@
       "x": 12,
       "y": 384
     },
-    "answers too long for one window@1.0": {
+    "answers too long for one window@1": {
       "fontSize": 12,
       "height": 44,
       "hidden": 0,
@@ -2779,7 +2779,7 @@
       "x": 12,
       "y": 384
     },
-    "astral and greek answers@1.0": {
+    "astral and greek answers@1": {
       "fontSize": 12,
       "height": 44,
       "hidden": 0,
@@ -2931,7 +2931,7 @@
       "x": 12,
       "y": 384
     },
-    "many answers scroll the belt@1.0": {
+    "many answers scroll the belt@1": {
       "fontSize": 12,
       "height": 44,
       "hidden": 35,
@@ -3124,7 +3124,7 @@
       "x": 12,
       "y": 384
     },
-    "one answer@1.0": {
+    "one answer@1": {
       "fontSize": 12,
       "height": 44,
       "hidden": 0,
@@ -3236,7 +3236,7 @@
       "x": 12,
       "y": 384
     },
-    "three answers on one lane@1.0": {
+    "three answers on one lane@1": {
       "fontSize": 12,
       "height": 44,
       "hidden": 0,
@@ -3412,7 +3412,7 @@
       "x": 12,
       "y": 324
     },
-    "uneven lanes@1.0": {
+    "uneven lanes@1": {
       "fontSize": 12,
       "height": 104,
       "hidden": 1,

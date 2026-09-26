@@ -32,10 +32,6 @@ export interface PureAnswers {
   align: Record<string, unknown>;
 }
 
-/** A number as a key; a whole number is written with `.0`, as the recorded keys spell it. */
-export const numberKey = (value: number): string =>
-  Number.isInteger(value) ? value.toFixed(1) : String(value);
-
 export const tree = (
   marks: Record<string, [string, string]>,
   children: Record<string, string[]>,
@@ -111,9 +107,9 @@ export function pureAnswers(): PureAnswers {
   const shapes: Record<string, string> = {};
   for (const role of Object.keys(ROLE_STYLES).sort()) {
     for (const width of [24, 47, 68, 131]) {
-      for (const scale of [1.0, 0.6]) {
+      for (const scale of [1, 0.6]) {
         for (const count of [8, 24]) {
-          shapes[`${role}@${width}x${numberKey(scale)}`] = pointsAttr(
+          shapes[`${role}@${width}x${scale}#${count}`] = pointsAttr(
             sampleShape(role, width, count, scale),
           );
         }
@@ -123,13 +119,13 @@ export function pureAnswers(): PureAnswers {
   const blend: Record<string, string> = {};
   for (const a of ["#0d1117", "#a371f7", "#ffffff"]) {
     for (const b of ["#f85149", "#39c5cf", "#000000"]) {
-      for (const amount of [0.0, 0.25, 0.5, 0.75, 1.0]) {
-        blend[`${a}->${b}@${numberKey(amount)}`] = lerpColor(a, b, amount);
+      for (const amount of [0, 0.25, 0.5, 0.75, 1]) {
+        blend[`${a}->${b}@${amount}`] = lerpColor(a, b, amount);
       }
     }
   }
   const heat: Record<string, string> = {};
-  for (const amount of [0.0, 0.1, 0.49, 0.5, 0.51, 0.9, 1.0]) heat[numberKey(amount)] = heatColor(amount);
+  for (const amount of [0, 0.1, 0.49, 0.5, 0.51, 0.9, 1]) heat[String(amount)] = heatColor(amount);
   const shortened: Record<string, string> = {};
   for (const [name, text] of LABELS) {
     for (const limit of [48, 10, 4]) shortened[`${name}:${limit}`] = shorten(text, limit);
