@@ -24,5 +24,6 @@ The bounded `upto` definition comes from
 [TSMeTTa's streaming example](https://github.com/MesTTo/TSMeTTa/blob/ac05c48b0b3cadc27fb78994d32339eeb22b0d1a/examples/streaming.metta).
 Runtime answers always come from the installed TSMeTTa engine.
 
-After generation, `python tools/check-readme-gifs.py` uses Pillow to decode every
-frame and check motion, dimensions, file hashes and agreement with these sources.
+After generation, `npm run docs:check` (`tools/check-readme-gifs.mjs`) checks each
+animation's file hash, dimensions and agreement with these sources, and decodes its
+frames until one differs from the first to show that it moves.

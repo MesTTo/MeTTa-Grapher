@@ -98,6 +98,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Removed
 
+- The Python package `mettagrapher/`, its pytest suite, `pyproject.toml`, the
+  Python API guide `docs/python-api.md`, and everything that held the
+  TypeScript to the Python: `tools/differential.sh`, `tools/reference/`,
+  `tools/pin-reference.mjs` with the `referenceKernel` pin, and `probe/`.
+  MeTTaGrapher is TypeScript on TSMeTTa alone, and MeTTa programs that call
+  Python, such as `py-call`, are not supported.
 - `ProgramOptions.configuration`, the `configuration` parameter of
   `queryIndexes` and `headIndex`, the space parameter of `isConfiguration`, and
   `DEFAULT_SETTINGS_SPACE`. `&mettagrapher` (`DIRECTIVE_SPACE`) is the one
@@ -108,6 +114,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- MeTTaGrapher runs on TSMeTTa 0.0.1-alpha.2 from npm. A rule declines with
+  `(Refuse Reason)`, and the grapher no longer mounts a host directory itself,
+  since the engine already sees every host path under Node.
+- The recorded test fixtures are written from the TypeScript by
+  `npm run record` where they came from the Python; `npm run serve` serves a
+  directory with Node's `node:http`, and `npm run docs:check` checks the README
+  animations in Node. Nothing in the repository runs Python.
 - The default settle curve's samples are exactly `dampedSpring` as V8
   computes it; its fifth sample held CPython's `math.exp`, one unit in the
   last place away.
