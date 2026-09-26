@@ -1,7 +1,7 @@
 {
   "a camera release below one": {
     "isDefault": false,
-    "refused": true,
+    "refused": "RangeError: cameraRelease must be a finite number of at least 1, got 0.5",
     "settings": null,
     "stored": [
       "(= (setting animation camera-release) 0.5)"
@@ -9,7 +9,7 @@
   },
   "a drift outside zero to one": {
     "isDefault": false,
-    "refused": true,
+    "refused": "RangeError: drift must be a number from 0 to 1, got 2",
     "settings": null,
     "stored": [
       "(= (setting animation drift) 2)"
@@ -17,7 +17,7 @@
   },
   "a floor above the zoom cap": {
     "isDefault": false,
-    "refused": true,
+    "refused": "RangeError: minScale must be a number from 0 to 2, got 5",
     "settings": null,
     "stored": [
       "(= (setting output min-scale) 5)"
@@ -25,7 +25,7 @@
   },
   "a growth limit below one": {
     "isDefault": false,
-    "refused": true,
+    "refused": "RangeError: maxStageGrowth must be a number from 1 to 16, got 0.5",
     "settings": null,
     "stored": [
       "(= (setting output max-stage-growth) 0.5)"
@@ -33,7 +33,7 @@
   },
   "a growth limit past sixteen": {
     "isDefault": false,
-    "refused": true,
+    "refused": "RangeError: maxStageGrowth must be a number from 1 to 16, got 99",
     "settings": null,
     "stored": [
       "(= (setting output max-stage-growth) 99)"
@@ -41,7 +41,7 @@
   },
   "a head whose parts are not symbols": {
     "isDefault": false,
-    "refused": true,
+    "refused": "RangeError: setting heads must be (setting FAMILY KEY), got (setting output 42)",
     "settings": null,
     "stored": [
       "(= (setting output 42) 900)"
@@ -49,7 +49,7 @@
   },
   "a head with four parts": {
     "isDefault": false,
-    "refused": true,
+    "refused": "RangeError: setting heads must be (setting FAMILY KEY), got (setting output width extra)",
     "settings": null,
     "stored": [
       "(= (setting output width extra) 900)"
@@ -57,7 +57,7 @@
   },
   "a head with the wrong arity": {
     "isDefault": false,
-    "refused": true,
+    "refused": "RangeError: setting heads must be (setting FAMILY KEY), got (setting output)",
     "settings": null,
     "stored": [
       "(= (setting output) 900)"
@@ -65,7 +65,7 @@
   },
   "a hold longer than a minute": {
     "isDefault": false,
-    "refused": true,
+    "refused": "RangeError: holdMs must be a finite number from 0 to 60000, got 90000",
     "settings": null,
     "stored": [
       "(= (setting animation hold-ms) 90000)"
@@ -73,7 +73,7 @@
   },
   "a max-steps that is not whole": {
     "isDefault": false,
-    "refused": true,
+    "refused": "TypeError: (setting evaluation max-steps) must evaluate to a whole number, got 2.5",
     "settings": null,
     "stored": [
       "(= (setting evaluation max-steps) 2.5)"
@@ -81,7 +81,7 @@
   },
   "a negative packing effort": {
     "isDefault": false,
-    "refused": true,
+    "refused": "RangeError: packEffort must be a number of at least 0, got -1",
     "settings": null,
     "stored": [
       "(= (setting output pack-effort) -1)"
@@ -89,7 +89,7 @@
   },
   "a program's own motion law": {
     "isDefault": false,
-    "refused": false,
+    "refused": null,
     "settings": {
       "activationGlow": {
         "blur": 0.85,
@@ -294,7 +294,7 @@
   },
   "a program's own timing law": {
     "isDefault": false,
-    "refused": false,
+    "refused": null,
     "settings": {
       "activationGlow": {
         "blur": 0.85,
@@ -499,7 +499,7 @@
   },
   "a scale that is not positive": {
     "isDefault": false,
-    "refused": true,
+    "refused": "RangeError: scale must be a finite number greater than 0, got 0",
     "settings": null,
     "stored": [
       "(= (setting output scale) 0)"
@@ -507,7 +507,7 @@
   },
   "a scale that makes the image too wide": {
     "isDefault": false,
-    "refused": true,
+    "refused": "RangeError: scaled width must be a whole number from 1 to 4096, got 28800",
     "settings": null,
     "stored": [
       "(= (setting output scale) 40)"
@@ -515,7 +515,7 @@
   },
   "a setting with no answer at all": {
     "isDefault": false,
-    "refused": true,
+    "refused": "RangeError: &pg-settings-19 (setting output width) must evaluate to exactly one value, got 0",
     "settings": null,
     "stored": [
       "(= (setting output width) (superpose ()))"
@@ -523,7 +523,7 @@
   },
   "a step of no milliseconds": {
     "isDefault": false,
-    "refused": true,
+    "refused": "RangeError: stepMs must be a finite number from 1 to 60000, got 0",
     "settings": null,
     "stored": [
       "(= (setting animation step-ms) 0)"
@@ -531,7 +531,7 @@
   },
   "a stored fact spelled like a setting": {
     "isDefault": false,
-    "refused": true,
+    "refused": "RangeError: settings must be equations, got stored fact (setting output width 900)",
     "settings": null,
     "stored": [
       "(setting output width 900)"
@@ -539,7 +539,7 @@
   },
   "a view that is not one of the three": {
     "isDefault": false,
-    "refused": true,
+    "refused": "RangeError: (setting output view) must evaluate to one of blocks, graph, side-by-side, got sideways",
     "settings": null,
     "stored": [
       "(= (setting output view) sideways)"
@@ -547,7 +547,7 @@
   },
   "a width of zero": {
     "isDefault": false,
-    "refused": true,
+    "refused": "RangeError: width must be a whole number from 1 to 4096, got 0",
     "settings": null,
     "stored": [
       "(= (setting output width) 0)"
@@ -555,7 +555,7 @@
   },
   "a width past the largest image": {
     "isDefault": false,
-    "refused": true,
+    "refused": "RangeError: width must be a whole number from 1 to 4096, got 9000",
     "settings": null,
     "stored": [
       "(= (setting output width) 9000)"
@@ -563,7 +563,7 @@
   },
   "a width that is not a number": {
     "isDefault": false,
-    "refused": true,
+    "refused": "TypeError: (setting output width) must evaluate to a whole number, got \"900\"",
     "settings": null,
     "stored": [
       "(= (setting output width) \"900\")"
@@ -571,7 +571,7 @@
   },
   "a width that is not whole": {
     "isDefault": false,
-    "refused": true,
+    "refused": "TypeError: (setting output width) must evaluate to a whole number, got 900.5",
     "settings": null,
     "stored": [
       "(= (setting output width) 900.5)"
@@ -579,7 +579,7 @@
   },
   "an activation expansion of zero": {
     "isDefault": false,
-    "refused": true,
+    "refused": "RangeError: expansion must be greater than 0",
     "settings": null,
     "stored": [
       "(= (setting activation expansion) 0)"
@@ -587,7 +587,7 @@
   },
   "an activation opacity above one": {
     "isDefault": false,
-    "refused": true,
+    "refused": "RangeError: opacity must be from 0 through 1",
     "settings": null,
     "stored": [
       "(= (setting activation opacity) 1.5)"
@@ -595,7 +595,7 @@
   },
   "an autoplay that is not a boolean": {
     "isDefault": false,
-    "refused": true,
+    "refused": "TypeError: (setting playback autoplay) must evaluate to True or False, got 1",
     "settings": null,
     "stored": [
       "(= (setting playback autoplay) 1)"
@@ -603,7 +603,7 @@
   },
   "an editor view that is not one of the two": {
     "isDefault": false,
-    "refused": true,
+    "refused": "RangeError: (setting editor view) must evaluate to one of graph, blocks, got tree",
     "settings": null,
     "stored": [
       "(= (setting editor view) tree)"
@@ -611,7 +611,7 @@
   },
   "an empty space is the defaults": {
     "isDefault": true,
-    "refused": false,
+    "refused": null,
     "settings": {
       "activationGlow": {
         "blur": 0.85,
@@ -814,7 +814,7 @@
   },
   "an unknown activation key": {
     "isDefault": false,
-    "refused": true,
+    "refused": "RangeError: unsupported &pg-settings-12 setting (setting activation wobble)",
     "settings": null,
     "stored": [
       "(= (setting activation wobble) 2)"
@@ -822,7 +822,7 @@
   },
   "an unknown family": {
     "isDefault": false,
-    "refused": true,
+    "refused": "RangeError: unsupported &pg-settings-10 setting (setting rendering colour)",
     "settings": null,
     "stored": [
       "(= (setting rendering colour) blue)"
@@ -830,7 +830,7 @@
   },
   "an unknown key in a known family": {
     "isDefault": false,
-    "refused": true,
+    "refused": "RangeError: unsupported &pg-settings-11 setting (setting output colour)",
     "settings": null,
     "stored": [
       "(= (setting output colour) blue)"
@@ -838,7 +838,7 @@
   },
   "an unknown substitution key": {
     "isDefault": false,
-    "refused": true,
+    "refused": "RangeError: unsupported &pg-settings-13 setting (setting substitution swoosh)",
     "settings": null,
     "stored": [
       "(= (setting substitution swoosh) 2)"
@@ -846,7 +846,7 @@
   },
   "both laws and a setting together": {
     "isDefault": false,
-    "refused": false,
+    "refused": null,
     "settings": {
       "activationGlow": {
         "blur": 0.85,
@@ -1053,7 +1053,7 @@
   },
   "equations that are not settings are left alone": {
     "isDefault": false,
-    "refused": false,
+    "refused": null,
     "settings": {
       "activationGlow": {
         "blur": 0.85,
@@ -1261,7 +1261,7 @@
   },
   "every simple setting a program can state": {
     "isDefault": false,
-    "refused": false,
+    "refused": null,
     "settings": {
       "activationGlow": {
         "blur": 0.85,
@@ -1485,7 +1485,7 @@
   },
   "frames per step left automatic": {
     "isDefault": false,
-    "refused": false,
+    "refused": null,
     "settings": {
       "activationGlow": {
         "blur": 0.85,
@@ -1690,7 +1690,7 @@
   },
   "how a substitution moves": {
     "isDefault": false,
-    "refused": false,
+    "refused": null,
     "settings": {
       "activationGlow": {
         "blur": 0.85,
@@ -1899,7 +1899,7 @@
   },
   "one setting stated twice": {
     "isDefault": false,
-    "refused": true,
+    "refused": "RangeError: &pg-settings-18 (setting output width) must evaluate to exactly one value, got 2",
     "settings": null,
     "stored": [
       "(= (setting output width) 800)",
@@ -1908,7 +1908,7 @@
   },
   "settings a program computes": {
     "isDefault": false,
-    "refused": false,
+    "refused": null,
     "settings": {
       "activationGlow": {
         "blur": 0.85,
@@ -2116,7 +2116,7 @@
   },
   "the activation glow": {
     "isDefault": false,
-    "refused": false,
+    "refused": null,
     "settings": {
       "activationGlow": {
         "blur": 1.25,

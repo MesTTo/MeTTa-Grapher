@@ -3,8 +3,7 @@
  *   `fixtures/settings-expected.json`.
  * Assumes: the caller hands in a booted engine; each case is read from its own
  *   named space, cleared before and after, so no case sees another's equations.
- * Guarantees: a refusal is recorded as the fact that the case was refused, not
- *   as its message.
+ * Guarantees: a refusal is recorded as its class and message.
  */
 
 import { readFileSync } from "node:fs";
@@ -16,7 +15,7 @@ import {
   settingsFromSpace,
   settingsToJson,
 } from "../src/settings.js";
-import type { Recorded } from "./fixture.js";
+import { refusalText, type Recorded } from "./fixture.js";
 
 export const CASES = (
   JSON.parse(
@@ -26,17 +25,18 @@ export const CASES = (
 
 export interface SettingsAnswer {
   readonly stored: readonly string[];
-  readonly refused: boolean;
+  /** The refusal as `refusalText` spells it, or null where the case resolved. */
+  readonly refused: string | null;
   readonly isDefault: boolean;
   readonly settings: Record<string, unknown> | null;
 }
 
-/** What the port makes of one case, and the message if it refused it. */
+/** What the settings layer makes of one case. */
 export function settingsAnswer(
   engine: MeTTa,
   spaceName: string,
   sources: readonly string[],
-): readonly [SettingsAnswer, string | null] {
+): SettingsAnswer {
   const space = engine.space(spaceName);
   space.clear();
   try {
@@ -49,20 +49,14 @@ export function settingsAnswer(
       .sort(byCodePoint);
     try {
       const settings = settingsFromSpace(engine, spaceName);
-      return [
-        {
-          stored,
-          refused: false,
-          isDefault: settings === DEFAULT_GRAPHER_SETTINGS,
-          settings: settingsToJson(settings),
-        },
-        null,
-      ];
+      return {
+        stored,
+        refused: null,
+        isDefault: settings === DEFAULT_GRAPHER_SETTINGS,
+        settings: settingsToJson(settings),
+      };
     } catch (error) {
-      return [
-        { stored, refused: true, isDefault: false, settings: null },
-        (error as Error).message,
-      ];
+      return { stored, refused: refusalText(error), isDefault: false, settings: null };
     }
   } finally {
     space.clear();
@@ -74,9 +68,8 @@ export function settingsAnswers(engine: MeTTa): Record<string, SettingsAnswer> {
   const out: Record<string, SettingsAnswer> = {};
   let index = 0;
   for (const [name, sources] of Object.entries(CASES)) {
-    const [answer] = settingsAnswer(engine, `&pg-settings-${index}`, sources);
+    out[name] = settingsAnswer(engine, `&pg-settings-${index}`, sources);
     index += 1;
-    out[name] = answer;
   }
   return out;
 }

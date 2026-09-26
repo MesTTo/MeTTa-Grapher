@@ -4,8 +4,7 @@
  *   `fixtures/viewport-expected.json`.
  * Assumes: the caller hands in a booted engine, because a program is named as
  *   source text.
- * Guarantees: a refusal is recorded as whether the case was refused, not as its
- *   message.
+ * Guarantees: a refusal is recorded as its class and message.
  */
 
 import { readFileSync } from "node:fs";
@@ -22,7 +21,7 @@ import {
   viewport,
   zoomAt,
 } from "../src/viewport.js";
-import type { Recorded } from "./fixture.js";
+import { refusalText, type Recorded } from "./fixture.js";
 
 export interface Cases {
   readonly views: readonly (readonly [number, number, number])[];
@@ -36,11 +35,12 @@ export const CASES = JSON.parse(
   readFileSync(new URL("./fixtures/viewport-cases.json", import.meta.url), "utf8"),
 ) as Cases;
 
-function refusal(body: () => unknown): { refused: boolean; value: unknown } {
+/** What one call answers, or the refusal it was answered with instead. */
+function refusal(body: () => unknown): { refused: string | null; value: unknown } {
   try {
-    return { refused: false, value: body() };
-  } catch {
-    return { refused: true, value: null };
+    return { refused: null, value: body() };
+  } catch (error) {
+    return { refused: refusalText(error), value: null };
   }
 }
 

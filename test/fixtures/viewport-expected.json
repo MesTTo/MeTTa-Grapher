@@ -200,31 +200,31 @@
   },
   "refused": {
     "a negative scale": {
-      "refused": true,
+      "refused": "RangeError: viewport scale must be positive, got -1",
       "value": null
     },
     "a negative zoom factor": {
-      "refused": true,
+      "refused": "RangeError: a zoom factor must be a positive finite number, got -2",
       "value": null
     },
     "a pan that is not a number": {
-      "refused": true,
+      "refused": "RangeError: viewport values must be finite numbers, got NaN",
       "value": null
     },
     "a scale of zero": {
-      "refused": true,
+      "refused": "RangeError: viewport scale must be positive, got 0",
       "value": null
     },
     "a zoom factor of zero": {
-      "refused": true,
+      "refused": "RangeError: a zoom factor must be a positive finite number, got 0",
       "value": null
     },
     "an infinite pan": {
-      "refused": true,
+      "refused": "RangeError: viewport values must be finite numbers, got Infinity",
       "value": null
     },
     "an infinite zoom factor": {
-      "refused": true,
+      "refused": "RangeError: a zoom factor must be a positive finite number, got Infinity",
       "value": null
     }
   },

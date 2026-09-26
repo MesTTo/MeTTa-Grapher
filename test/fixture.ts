@@ -1,7 +1,8 @@
 /**
- * Purpose: read and write a recorded fixture, and name the signature every
- *   record module's recorders share, so the tests and
- *   `tools/record-fixtures.mjs` mean the same thing by a recorded file.
+ * Purpose: read and write a recorded fixture, name the signature every record
+ *   module's recorders share, so the tests and `tools/record-fixtures.mjs` mean
+ *   the same thing by a recorded file, and spell a refusal the one way every
+ *   record writes it.
  * Assumes: fixtures sit in `fixtures/` beside the compiled module, where
  *   `tools/copy-fixtures.mjs` copies them on every build.
  * Guarantees: a record module computes its answers in one function that both
@@ -35,6 +36,12 @@ export type Recorded = Readonly<Record<string, Recorder>>;
 /** A fixture file, parsed. */
 export function readFixture<T = unknown>(name: string): T {
   return JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8")) as T;
+}
+
+/** A refusal as a record spells it: the error's class and its message. */
+export function refusalText(error: unknown): string {
+  const named = error instanceof Error ? error : new Error(String(error));
+  return `${named.name}: ${named.message}`;
 }
 
 /**

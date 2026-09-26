@@ -3,9 +3,9 @@
  *   refusing.
  * Assumes: `fixtures/settings-expected.json` is what `settings-record.ts`
  *   answered when `npm run record` last ran.
- * Guarantees: every case is compared as stored atoms, as accepted or refused,
- *   and as the whole resolved policy, so a drift anywhere in this module fails
- *   here rather than in a picture.
+ * Guarantees: every case is compared as stored atoms, as the refusal it was
+ *   answered with if any, and as the whole resolved policy, so a drift anywhere
+ *   in this module fails here rather than in a picture.
  */
 
 import assert from "node:assert/strict";
@@ -39,8 +39,7 @@ after(() => {
 describe("what a program's own equations decide", () => {
   Object.entries(CASES).forEach(([name, sources], index) => {
     test(name, () => {
-      const [answer] = settingsAnswer(engine, `&pg-settings-${index}`, sources);
-      assert.deepEqual(answer, EXPECTED[name]);
+      assert.deepEqual(settingsAnswer(engine, `&pg-settings-${index}`, sources), EXPECTED[name]);
     });
   });
 

@@ -23,7 +23,7 @@ import {
   type ReductionFrameRecord,
 } from "../src/reduce-json.js";
 import { settingsFromSpace } from "../src/settings.js";
-import type { Recorded } from "./fixture.js";
+import { refusalText, type Recorded } from "./fixture.js";
 
 /** The space every case is walked in. */
 export const PROGRAM_SPACE = "&pg-program";
@@ -114,8 +114,7 @@ export function runRecord(run: ProgramRun): ProgramRunRecord {
 
 /** The refusal that stopped a walk: its class name and its message. */
 export function refusalRecord(error: unknown): ProgramRefusalRecord {
-  const named = error instanceof Error ? error : new Error(String(error));
-  return { refused: canonicalText(`${named.name}: ${named.message}`) };
+  return { refused: canonicalText(refusalText(error)) };
 }
 
 /** One case, in an engine of its own, walked or refused. */
