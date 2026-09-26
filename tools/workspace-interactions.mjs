@@ -1,7 +1,318 @@
-// Purpose: exercise sidebar editing, sharing and source-changing graph drops in Chrome.
-// Assumes: workspace-page.mjs has loaded the actual browser bundle and engine.
-// [tested: node tools/workspace-page.mjs --check; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
+// Purpose: exercise sidebar editing, sharing, source-changing graph drops and
+//   presses on the plane in Chrome.
+// Assumes: workspace-page.mjs has loaded the actual browser bundle and engine;
+//   checkPlanePresses runs after requestAnimationFrame is frozen, so the
+//   application's clock moves only when a check calls `step`.
+// [tested 2026-09-27T06:50:15+10:00: node tools/workspace-page.mjs --check]
 import assert from "node:assert/strict";
+import fc from "fast-check";
+
+/** How far a press travels before it is a drag, in screen pixels: PICKED_UP in src/workspace/app.ts. */
+const PICKED_UP = 4;
+/** How near a node a click lands to be on its drawing, in that drawing's units: pressedAmong's reach in src/workspace/edit.ts. */
+const REACH = 90;
+
+/** What a press on the plane must leave alone, read in the page. */
+function scene() {
+  const { pan, selected, programs } = globalThis.workspaceApp.workspace;
+  return {
+    pan: { x: pan.x, y: pan.y },
+    selected,
+    playing: programs.map((one) => one.playing),
+    editor: document.querySelector(".ws-node-editor") !== null,
+  };
+}
+
+/**
+ * A point for a generated aim, or null when a press there would not be on the
+ * plane: off the canvas, on its chrome, or on a space label, graph root or
+ * aside root. A `near` aim is a fraction of `reach` from a drawn node, in that
+ * node's drawing units, of the program `of` when it is given; any other aim is
+ * anywhere on the canvas. Runs in the page.
+ */
+function locate({ aim, reach, of = null }) {
+  const canvas = document.querySelector(".ws-canvas");
+  const world = document.querySelector(".ws-world");
+  const room = canvas.getBoundingClientRect();
+  const inside = (x, y) => x >= room.left + 8 && x <= room.right - 8 && y >= room.top + 8 && y <= room.bottom - 8;
+  const nodes = [...world.querySelectorAll(".ws-graph:not(.ws-hidden) .mg-node")].map((node) => {
+    const at = node.getScreenCTM();
+    return { id: node.closest(".ws-graph").dataset.id, x: at.e, y: at.f, unit: at.a, box: node.getBoundingClientRect() };
+  });
+  let x;
+  let y;
+  if (aim.near) {
+    const seen = nodes.filter((one) => (of === null || one.id === of) && inside(one.x, one.y));
+    if (seen.length === 0) return null;
+    const one = seen[aim.node % seen.length];
+    const away = aim.reach * (reach - 1) * one.unit;
+    x = Math.round(one.x + away * Math.cos(aim.angle));
+    y = Math.round(one.y + away * Math.sin(aim.angle));
+  } else {
+    x = Math.round(room.left + 8 + aim.x * (room.width - 16));
+    y = Math.round(room.top + 8 + aim.y * (room.height - 16));
+  }
+  if (!inside(x, y)) return null;
+  const under = document.elementFromPoint(x, y);
+  // A press on the plane lands on the canvas or in its world; the chrome sits on the canvas beside the world.
+  if (under === null || (under !== canvas && !world.contains(under))) return null;
+  if (under.closest(".ws-space-handle, .ws-graph-root, .ws-fragment-root") !== null) return null;
+  const nearest = nodes.reduce((best, one) => {
+    const away = Math.hypot(x - one.x, y - one.y) / one.unit;
+    return away < best.away ? { id: one.id, away } : best;
+  }, { id: null, away: Infinity });
+  return {
+    at: { x, y },
+    near: nearest.away < reach,
+    // A node's box holds its outline, which is what a click finds it by; a pixel more for a press on whole pixels.
+    on: nodes.some(({ box }) => x >= box.left - 1 && x <= box.right + 1 && y >= box.top - 1 && y <= box.bottom + 1),
+    nearest: nearest.id,
+    under: under.getAttribute("class") ?? under.tagName,
+  };
+}
+
+/**
+ * Press at `at`, travel `nudge`, which is short of PICKED_UP, then `drag` in
+ * `steps` moves with the application's clock stepped 16 ms before each, and
+ * release. The press must change nothing, the plane must not move before
+ * the press has travelled PICKED_UP, and it must end moved by exactly `drag`
+ * with nothing selected, paused or opened. The plane is left where the drag
+ * put it; answers where it was.
+ */
+async function panFrom(page, at, drag, { nudge = { x: 1, y: 1 }, steps = 3, label }) {
+  const before = await page.evaluate(scene);
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  assert.deepEqual(await page.evaluate(scene), before, `${label}: the press changes nothing`);
+  await page.mouse.move(at.x + nudge.x, at.y + nudge.y);
+  assert.deepEqual(await page.evaluate(scene), before, `${label}: ${Math.hypot(nudge.x, nudge.y).toFixed(2)} pixels is short of a drag`);
+  for (let k = 1; k <= steps; k += 1) {
+    await page.evaluate(() => globalThis.workspaceApp.step(16));
+    await page.mouse.move(at.x + Math.round((drag.x * k) / steps), at.y + Math.round((drag.y * k) / steps));
+  }
+  await page.mouse.up();
+  assert.deepEqual(await page.evaluate(scene), { ...before, pan: { x: before.pan.x + drag.x, y: before.pan.y + drag.y } },
+    `${label}: pans by exactly the drag and selects, pauses and opens nothing`);
+  return before.pan;
+}
+
+/** Put the plane at `pan` and repaint it, as a wheel that zooms by nothing does. */
+async function planeAt(page, pan) {
+  await page.evaluate((pan) => {
+    const canvas = document.querySelector(".ws-canvas");
+    const room = canvas.getBoundingClientRect();
+    globalThis.workspaceApp.workspace.pan = pan;
+    // At the canvas's own corner the zoom's arithmetic hands the pan back exactly.
+    canvas.dispatchEvent(new WheelEvent("wheel", { deltaY: 0, bubbles: true, clientX: room.left, clientY: room.top }));
+  }, pan);
+}
+
+/**
+ * Select a program as a press on its sidebar row does. Released as well as
+ * pressed, so the list does not keep the row as the start of a reorder.
+ */
+async function choose(page, id) {
+  await page.evaluate((id) => {
+    const row = document.querySelector(`.ws-card[data-id="${id}"]`);
+    for (const type of ["pointerdown", "pointerup"]) row.dispatchEvent(new PointerEvent(type, { bubbles: true }));
+  }, id);
+}
+
+/**
+ * A drag from something with no drag of its own, pressed on whole pixels
+ * where the first element `locator` matches is topmost: the plane pans by
+ * exactly the drag and carries that element with it, and is then put back.
+ */
+async function panFromOn(page, locator, drag, label) {
+  let held = null;
+  for (const one of await locator.all()) {
+    const at = await one.evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      const x = Math.round(box.x + box.width / 2);
+      const y = Math.round(box.y + box.height / 2);
+      return node.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
+    });
+    if (at !== null) { held = { one, at }; break; }
+  }
+  assert.ok(held !== null, `${label}: nothing lies over it`);
+  const centre = async () => {
+    const box = await held.one.boundingBox();
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  const was = await centre();
+  const pan = await panFrom(page, held.at, drag, { label });
+  const carried = await centre();
+  assert.ok(Math.abs(carried.x - was.x - drag.x) < 0.01 && Math.abs(carried.y - was.y - drag.y) < 0.01,
+    `${label}: it stays where it is on the plane`);
+  await planeAt(page, pan);
+  assert.deepEqual(await centre(), was, `${label}: the plane is back`);
+}
+
+/**
+ * Presses on the plane while a program plays.
+ *
+ * A press within reach of a drawing used to be claimed by it and start
+ * nothing, so a drag from beside a node left the plane where it was, and
+ * during playback that dead zone moved with the nodes [reported 2026-09-27].
+ * Generated presses aim within REACH of a drawn node or anywhere on the
+ * canvas, with the clock running before and during each, and every one not on
+ * something with a drag of its own must pan by exactly its drag. A click then
+ * still selects and edits, and a cancelled press is neither a click nor a pan.
+ */
+export async function checkPlanePresses(page) {
+  const viewport = page.viewportSize();
+  await page.locator(".ws-selected .ws-play").click();
+  const id = await page.evaluate(() => globalThis.workspaceApp.workspace.selected);
+  const another = await page.evaluate((id) => [...document.querySelectorAll(".ws-card")].find((row) => row.dataset.id !== id).dataset.id, id);
+  const program = () => page.evaluate((id) => {
+    const { cursor, playing } = globalThis.workspaceApp.workspace.programs.find((one) => one.id === id);
+    return { cursor, playing };
+  }, id);
+  const cursors = new Set([(await program()).cursor]);
+  // What the presses found, so a guard that fails says where they went.
+  const counted = { presses: 0, beside: 0, near: 0, unplaced: 0, first: null, last: null };
+  // Uniform over [0, 1). fast-check's double is spread over the doubles it can
+  // represent rather than over the interval, so 691 of 1,000 of its draws on
+  // [0, 1) under this seed are below 1e-100, and every near press landed on its
+  // node's centre and every other in the canvas's corner; its integers lean to
+  // their bounds unless unbiased [measured 2026-09-27T07:32:45+10:00: fc.sample
+  // of each, seed 927, 1,000 draws, deciles 94 to 109 for this one].
+  const unit = fc.noBias(fc.integer({ min: 0, max: 999_999 })).map((n) => n / 1_000_000);
+  const aim = fc.oneof(
+    fc.record({ near: fc.constant(true), node: fc.nat(), angle: unit.map((turn) => turn * 2 * Math.PI), reach: unit }),
+    fc.record({ near: fc.constant(false), x: unit, y: unit }),
+  );
+  // Whole pixels, so a pan by exactly the drag is an exact comparison.
+  const vector = (most) => fc.record({ x: fc.integer({ min: -most, max: most }), y: fc.integer({ min: -most, max: most }) });
+  const short = vector(PICKED_UP - 1).filter(({ x, y }) => Math.hypot(x, y) < PICKED_UP);
+  const travel = vector(150).filter(({ x, y }) => Math.hypot(x, y) >= PICKED_UP);
+  // Each press moves live state, the clock and the drawings, so a failure is reported as found rather than shrunk.
+  await fc.assert(fc.asyncProperty(aim, short, travel, fc.integer({ min: 1, max: 5 }), fc.integer({ min: 0, max: 250 }),
+    async (aim, nudge, drag, steps, wait) => {
+      await page.evaluate((ms) => globalThis.workspaceApp.step(ms), wait);
+      const spot = await page.evaluate(locate, { aim, reach: REACH });
+      if (spot === null && aim.near) counted.unplaced += 1;
+      fc.pre(spot !== null);
+      // The whole drag stays on the page: a component that would leave it goes the other way.
+      const within = (from, by, size) => (from + by >= 0 && from + by < size ? by : -by);
+      const along = { x: within(spot.at.x, drag.x, viewport.width), y: within(spot.at.y, drag.y, viewport.height) };
+      await planeAt(page, await panFrom(page, spot.at, along, { nudge, steps, label: JSON.stringify({ ...spot, along, nudge, steps }) }));
+      counted.presses += 1;
+      if (aim.near) counted.near += 1;
+      if (spot.near && !spot.on) counted.beside += 1;
+      const shown = await page.evaluate((id) => {
+        const box = document.querySelector(`.ws-graph[data-id="${id}"]`)?.getBoundingClientRect();
+        return box === undefined ? null : [box.left, box.top, box.right, box.bottom].map(Math.round);
+      }, id);
+      counted.first ??= shown;
+      counted.last = shown;
+      cursors.add((await program()).cursor);
+    }), { numRuns: 80, seed: 927, endOnFailure: true });
+  assert.ok(counted.beside >= 10, `${counted.beside} of ${counted.presses} presses were within reach of a drawn node and on none, ` +
+    `where a press used to start nothing: ${counted.near} were aimed near a node and ${counted.unplaced} near aims found none on the canvas, ` +
+    `and the playing drawing stood at ${JSON.stringify(counted.first)} at the first press and ${JSON.stringify(counted.last)} at the last`);
+  assert.ok(cursors.size > 1 && (await program()).playing, "the playing program played on through every press");
+
+  // Held on its opening drawing, still playing, where every node is part of a
+  // term and a click on one can edit it.
+  await page.evaluate((id) => {
+    const play = () => document.querySelector(`.ws-card[data-id="${id}"] .ws-play`).click();
+    play();
+    globalThis.workspaceApp.workspace.programs.find((one) => one.id === id).cursor = 0;
+    play();
+  }, id);
+  const leaf = await page.evaluate((id) => {
+    const canvas = document.querySelector(".ws-canvas");
+    const world = document.querySelector(".ws-world");
+    const room = canvas.getBoundingClientRect();
+    for (const node of document.querySelectorAll(`.ws-graph[data-id="${id}"] .mg-node:not(.ws-graph-root)`)) {
+      const text = node.textContent.trim();
+      const at = node.getScreenCTM();
+      const x = Math.round(at.e);
+      const y = Math.round(at.f);
+      const under = document.elementFromPoint(x, y);
+      if (!/^\d+$/.test(text) || x < room.left + 8 || x > room.right - 8 || y < room.top + 8 || y > room.bottom - 8) continue;
+      if (under === null || (under !== canvas && !world.contains(under))) continue;
+      if (under.closest(".ws-space-handle, .ws-graph-root, .ws-fragment-root") === null) return { at: { x, y }, text };
+    }
+    return null;
+  }, id);
+  assert.ok(leaf !== null, "the playing program shows a number to click");
+
+  // A click, press and release without moving, on a node of an editable graph.
+  await choose(page, another);
+  await page.mouse.click(leaf.at.x, leaf.at.y);
+  await page.locator(".ws-node-editor").waitFor();
+  assert.deepEqual(await page.evaluate((id) => ({
+    selected: globalThis.workspaceApp.workspace.selected,
+    playing: globalThis.workspaceApp.workspace.programs.find((one) => one.id === id).playing,
+    said: document.querySelector(".ws-node-input").value,
+  }), id), { selected: id, playing: false, said: leaf.text },
+  "a click on a node of a playing graph selects it, stops it there and opens that node's editor");
+  await page.keyboard.press("Escape");
+  await page.locator(".ws-node-editor").waitFor({ state: "detached" });
+
+  // A click beside a drawing, on none of its nodes, selects that drawing and opens nothing.
+  let beside = null;
+  for (let node = 0; beside === null && node < 40; node += 1) {
+    for (let turn = 0; beside === null && turn < 8; turn += 1) {
+      const spot = await page.evaluate(locate, { aim: { near: true, node, angle: (turn * Math.PI) / 4, reach: 0.6 }, reach: REACH, of: id });
+      if (spot !== null && spot.near && !spot.on && spot.nearest === id) beside = spot;
+    }
+  }
+  assert.ok(beside !== null, "there is a point within reach of the drawing and on none of its nodes");
+  await choose(page, another);
+  const aside = await page.evaluate(scene);
+  await page.mouse.click(beside.at.x, beside.at.y);
+  assert.deepEqual(await page.evaluate(scene), { ...aside, selected: id }, "a click beside a drawing selects it and opens nothing");
+
+  // Toward the middle of the page, so every drag below stays on it.
+  const toward = { x: beside.at.x < viewport.width / 2 ? 1 : -1, y: beside.at.y < viewport.height / 2 ? 1 : -1 };
+  const off = (by) => ({ x: beside.at.x + toward.x * by, y: beside.at.y + toward.y * by });
+  // Cancelled, a press that has panned puts the plane back and is neither a click nor a pan.
+  for (const [how, cancel] of [
+    ["Escape", () => page.keyboard.press("Escape")],
+    ["window blur", () => page.evaluate(() => window.dispatchEvent(new Event("blur")))],
+  ]) {
+    await choose(page, another);
+    const still = await page.evaluate(scene);
+    await page.mouse.move(beside.at.x, beside.at.y);
+    await page.mouse.down();
+    await page.mouse.move(off(20).x, off(20).y);
+    await page.mouse.move(off(40).x, off(40).y);
+    assert.deepEqual((await page.evaluate(scene)).pan, { x: still.pan.x + toward.x * 40, y: still.pan.y + toward.y * 40 },
+      `${how}: the press is panning`);
+    await cancel();
+    assert.deepEqual(await page.evaluate(scene), still, `${how} puts the plane back`);
+    await page.mouse.move(off(60).x, off(60).y);
+    await page.mouse.up();
+    assert.deepEqual(await page.evaluate(scene), still, `${how}: the cancelled press is neither a pan nor a click`);
+  }
+
+  // Cancelled before it travels, a press on a node of a playing graph is no click.
+  await choose(page, id);
+  await page.evaluate((id) => document.querySelector(`.ws-card[data-id="${id}"] .ws-play`).click(), id);
+  await choose(page, another);
+  const pending = await page.evaluate(scene);
+  assert.equal((await program()).playing, true, "the graph is playing again");
+  await page.mouse.move(leaf.at.x, leaf.at.y);
+  await page.mouse.down();
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  assert.deepEqual(await page.evaluate(scene), pending, "Escape before a press travels selects, stops and opens nothing");
+
+  // Switching workspaces cancels a pan the same way.
+  const picker = page.getByRole("combobox", { name: "Workspace", exact: true });
+  const camera = (await page.evaluate(scene)).pan;
+  await page.mouse.move(beside.at.x, beside.at.y);
+  await page.mouse.down();
+  await page.mouse.move(off(30).x, off(30).y, { steps: 2 });
+  await picker.selectOption({ label: "Empty workspace" });
+  await page.mouse.up();
+  await picker.selectOption({ label: "Examples" });
+  assert.deepEqual((await page.evaluate(scene)).pan, camera, "switching workspaces mid-pan puts the plane back");
+  console.log(`${counted.presses} generated presses on the plane panned by exactly their drags while a program played, ${counted.beside} of them within reach of a drawn node and on none; clicks select and edit, and cancelled presses are neither`);
+}
 
 export async function checkWorkspaceInteractions(page) {
   assert.equal(await page.getByRole("heading", { name: "MeTTaGrapher" }).count(), 1);
@@ -99,11 +410,20 @@ export async function checkWorkspaceInteractions(page) {
     const one = globalThis.workspaceApp.workspace.programs.at(-1);
     return !one.stale && String(one.run.semantic.at(-1).collected.at(-1).atom) === "(12 6 7)";
   }, undefined, { polling: 100 });
+  // Choosing an example glides the camera to it on animation frames, so the
+  // clock is frozen once it has arrived: frozen before, the lesson stood above
+  // the canvas, where no press could land beside its nodes.
+  await page.waitForFunction(() => {
+    const room = document.querySelector(".ws-canvas").getBoundingClientRect();
+    const graph = document.querySelector(`.ws-graph[data-id="${globalThis.workspaceApp.workspace.selected}"]`)?.getBoundingClientRect();
+    return graph !== undefined && graph.top >= room.top && graph.bottom <= room.bottom && graph.left >= room.left && graph.right <= room.right;
+  }, undefined, { polling: 100 });
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => {
     // Drive the application's clock explicitly, including while dragging.
     globalThis.requestAnimationFrame = () => 0;
     resolve();
   })));
+  await checkPlanePresses(page);
   await page.setViewportSize({ width: 2400, height: 1600 });
   const id = await page.evaluate(() => {
     const app = globalThis.workspaceApp;
@@ -278,11 +598,9 @@ export async function checkWorkspaceInteractions(page) {
     assert.equal(await source(), code);
   };
   assert.equal(await graph.locator(".ws-graph-handle").count(), 0, "graphs have no separate grip");
-  const fixedNode = graph.locator(".mg-node").filter({ hasText: /^11$/ }).first();
-  const fixedAt = await centre(fixedNode);
-  await drag(fixedAt, { x: fixedAt.x + 25, y: fixedAt.y + 20 });
-  await page.keyboard.press("Escape");
-  assert.deepEqual(await centre(fixedNode), fixedAt, "child-node dragging cannot move the graph");
+  // A child node has no drag of its own: dragging from it cannot move the graph
+  // on the plane, it pans the plane.
+  await panFromOn(page, graph.locator(".mg-node").filter({ hasText: /^11$/ }), { x: 25, y: 20 }, "a drag from a child node");
   assert.equal(await source(), original);
   await graph.locator(".mg-node").filter({ hasText: /^local$/ }).first().click();
   await page.locator(".ws-node-editor").waitFor();
@@ -301,7 +619,16 @@ export async function checkWorkspaceInteractions(page) {
   await page.locator(`.ws-card[data-id="${id}"]`).click();
   const editor = page.locator(`.ws-card[data-id="${id}"] .ws-source`);
   await editor.fill("!(+ 20 22)");
+  // Held while the new source waits for its run, the drawing is stale: its
+  // graph roots cannot start their drag, and a drag from one pans the plane.
+  await page.evaluate(() => { globalThis.__holdWorkerMethod = "reduce"; });
   await editor.dispatchEvent("change");
+  await page.waitForFunction(() => typeof globalThis.__releaseWorker === "function", undefined, { polling: 100 });
+  assert.equal(await page.evaluate((id) => globalThis.workspaceApp.workspace.programs.find((one) => one.id === id).stale, id), true,
+    "the drawing is stale while its run is held");
+  await panFromOn(page, graph.locator(".ws-graph-root"), { x: 22, y: -16 }, "a drag from a graph root of a stale drawing");
+  assert.equal(await source(), "!(+ 20 22)", "no transfer rewrote the edited source");
+  await page.evaluate(() => { globalThis.__releaseWorker(); delete globalThis.__releaseWorker; });
   await page.waitForFunction((id) => {
     const one = globalThis.workspaceApp.workspace.programs.find((one) => one.id === id);
     return !one.stale && one.run?.semantic[0]?.frontier.length === 1;
@@ -311,6 +638,10 @@ export async function checkWorkspaceInteractions(page) {
   const fragment = page.locator(`.ws-fragment[data-program="${id}"]`);
   await fragment.waitFor();
   assert.match(await source(), /@pettagrapher-aside/);
+  // Off its root a set-aside fragment has no drag of its own either.
+  const aside = await source();
+  await panFromOn(page, fragment.locator(".mg-node:not(.ws-fragment-root)"), { x: -30, y: 18 }, "a drag from a set-aside fragment off its root");
+  assert.equal(await source(), aside);
   assert.equal(await page.evaluate((id) => globalThis.workspaceApp.workspace.programs.find((one) => one.id === id).run.semantic[0].frontier.length, id), 0);
   const share = page.locator(`.ws-card[data-id="${id}"]`).getByRole("button", { name: "Share", exact: true });
   assert.equal(await share.locator("svg").count(), 1);
@@ -333,6 +664,8 @@ export async function checkWorkspaceInteractions(page) {
 
   await page.locator(`.ws-card[data-id="${id}"] button[title="Draw it as nested blocks"]`).click();
   await placement(".blk-glyph", "+");
+  // In the block lane too, a glyph that is not a root pans the plane.
+  await panFromOn(page, graph.locator(".blk-glyph:not(.ws-graph-root)"), { x: -18, y: -24 }, "a drag from a block glyph that is not a root");
   const blockBefore = await centre(handle("&self"));
   await drag(blockBefore, { x: blockBefore.x + 40, y: blockBefore.y + 20 });
   const blockAfter = await centre(handle("&self"));

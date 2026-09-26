@@ -34,7 +34,10 @@ import {
   stepMesh,
   type Mesh,
 } from "../src/workspace/mesh.js";
-import type { Frame } from "../src/frames.js";
+import { SHAPE_POINTS, type Frame } from "../src/frames.js";
+import { ROLE_STYLES } from "../src/color.js";
+import { MIN_W } from "../src/layout.js";
+import { sampleShape } from "../src/shapes.js";
 import type { Nudge } from "../src/workspace/nudge.js";
 import { GAP, apart, organised, rowWidth, type Boxed } from "../src/workspace/pack.js";
 import { CARD_LAW, follow, follows, spring, wobble } from "../src/workspace/spring.js";
@@ -746,13 +749,14 @@ const drawing = (
   nudges = new Map<string, Nudge>(),
   moving: Record<string, { x: number; y: number }> = {},
   box: DOMRect = rect(300, 60, 900, 300),
+  nodes: readonly (typeof laid)[number][] = laid,
 ): Drawn => ({
-  run: { frames: [{ nodes: laid, edges: [] }] } as never,
+  run: { frames: [{ nodes, edges: [] }] } as never,
   step: 0,
   shown: {
     stage: { width: 800, height: 440 },
     viewport: { panX: 40, panY: -15, scale: 1.4 },
-    nodes: laid.map((one) => ({ ...one, ...(moving[one.key] ?? {}) })),
+    nodes: nodes.map((one) => ({ ...one, ...(moving[one.key] ?? {}) })),
     edges: [],
   } as never,
   // Not the stage's aspect, so the letterbox is real: 900x300 fits 800x440 at
@@ -838,6 +842,45 @@ describe("putting the editor on the node", () => {
     assert.equal(formAt(view, far.x, far.y), null, "a press miles away claimed a form");
     const near = onScreen(view, { x: 140, y: 110 }) as NonNullable<ReturnType<typeof onScreen>>;
     assert.equal(formAt(view, near.x, near.y)?.key, "a");
+  });
+
+  /**
+   * A click is on a node over its drawn outline and nowhere beside it.
+   *
+   * A node's `width` already carries its scale, and the hit box scaled it
+   * again, so on a drawing magnified 1.47 times a click 23 units beside a node
+   * opened its editor [found 2026-09-27 by tools/workspace-interactions.mjs
+   * checkPlanePresses]. The oracle is the outline as `sampleShape` samples it
+   * for drawing, whose box it has to be, for every role and scale.
+   */
+  test("a node is found over its outline and not beside it, at any scale", () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom(...Object.keys(ROLE_STYLES)),
+        fc.double({ min: 0.4, max: 3, noNaN: true }),
+        fc.integer({ min: MIN_W, max: 400 }),
+        fc.double({ min: 0, max: 2, noNaN: true }),
+        fc.double({ min: 0, max: 2, noNaN: true }),
+        fc.constantFrom(-1, 1),
+        fc.constantFrom(-1, 1),
+        (role, scale, own, across, down, sideways, upright) => {
+          // Clear of the edge, where a round trip through the screen could land either side.
+          fc.pre(Math.abs(across - 1) > 0.01 && Math.abs(down - 1) > 0.01);
+          // Laid out as a layout lays a scaled node out: its own width times its scale.
+          const node = { key: "n", at: [], x: 200, y: 150, width: own * scale, scale, text: "n", role };
+          const outline = sampleShape(role, node.width, SHAPE_POINTS, scale);
+          const reach = {
+            x: Math.max(...outline.map(([x]) => Math.abs(x))),
+            y: Math.max(...outline.map(([, y]) => Math.abs(y))),
+          };
+          const view = drawing(new Map(), {}, rect(300, 60, 900, 300), [node]);
+          const where = onScreen(view, { x: node.x + sideways * across * reach.x, y: node.y + upright * down * reach.y });
+          assert.ok(where !== null);
+          assert.equal(nodeAt(view, where.x, where.y)?.key ?? null, across < 1 && down < 1 ? "n" : null);
+        },
+      ),
+      { numRuns: 400, seed: 0x5eed },
+    );
   });
 });
 

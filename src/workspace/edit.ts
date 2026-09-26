@@ -1,12 +1,18 @@
 /**
- * Purpose: point at a node in a settled drawing, and change what the program
+ * Purpose: point at a node of a drawing on screen, and change what the program
  *   says there.
- * Assumes: the drawing on screen is a SETTLED state -- `model.editable` has
- *   said so -- so its nodes are where they came to rest and a point on screen
- *   names one of them.
+ * Assumes: `model.editable` has said the program can be pointed at, and a
+ *   `Drawn` pairs the drawing on screen, settled or part way through a step,
+ *   with the settled state it is at or heading for [source
+ *   2026-09-27T06:49:33+10:00: src/workspace/app.ts `editAt` asks `editable`
+ *   before `viewOf`, which pairs `frameAt` at the cursor with `drawingStep`].
  * Guarantees: a node is found by GEOMETRY rather than by anything written into
  *   the drawing, so nothing about the SVG has to change to make it clickable
- *   and the same arithmetic works for a drawing that came from a file.
+ *   and the same arithmetic works for a drawing that came from a file. A point
+ *   is on a node when it is inside the box of the outline that node is drawn
+ *   with, at any scale, and on the nearest of several
+ *   [tested 2026-09-27T06:50:15+10:00: test/workspace.test.ts "a node is
+ *   found over its outline and not beside it, at any scale"].
  * Fails when: the pointer is not over a node, which answers null; and when an
  *   edit does not parse, which is the caller's to report.
  * Decides: an edit is expressed as SOURCE and reduced again, rather than
@@ -20,6 +26,7 @@ import { DEFAULT_STAGE, type DrawnFrame } from "../frames.js";
 import type { TraceNode } from "../graph.js";
 import { replaceAt } from "../reduce-walk.js";
 import { parseProgramTops } from "../serialize.js";
+import { outlineHalves } from "../shapes.js";
 import type { Nudge } from "./nudge.js";
 import type { SourceProgram, Run } from "./model.js";
 
@@ -195,7 +202,11 @@ function pointable(
  *
  * The drawing's own camera is undone first: a frame is drawn inside a group
  * that pans and scales, so a point on screen is in stage units and a node is in
- * frame units.
+ * frame units. A node is under the point when the point is inside the box of
+ * its outline. That box used to scale the width again, which already carries
+ * the node's scale, so on a drawing magnified 1.47 times a click 23 units
+ * beside a node opened its editor [found 2026-09-27 by
+ * tools/workspace-interactions.mjs checkPlanePresses].
  */
 export function nodeAt(drawn: Drawn, clientX: number, clientY: number): TraceNode | null {
   const at = atFrame(drawn, clientX, clientY);
@@ -203,11 +214,10 @@ export function nodeAt(drawn: Drawn, clientX: number, clientY: number): TraceNod
   let best: TraceNode | null = null;
   let nearest = Infinity;
   for (const { node, x, y } of pointable(drawn)) {
-    const half = Math.max(11, node.width / 2) * (node.scale ?? 1);
-    const tall = 11 * (node.scale ?? 1);
+    const { halfWidth, halfHeight } = outlineHalves(node.width, node.scale ?? 1);
     const dx = Math.abs(at.x - x);
     const dy = Math.abs(at.y - y);
-    if (dx > half || dy > tall) continue;
+    if (dx > halfWidth || dy > halfHeight) continue;
     const distance = dx + dy;
     if (distance < nearest) {
       nearest = distance;

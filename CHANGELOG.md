@@ -27,6 +27,21 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A drag from anywhere on the canvas pans it, except from a space's label or
+  the root of a graph or of a set-aside graph, which move what they hold. A
+  press within reach of a drawing used to start nothing, so a drag from beside
+  a node, from a set-aside graph off its root, or from a graph whose edited
+  source was still running left the plane where it was, and during playback
+  that dead patch moved with the nodes. A press now pans once it has moved 4
+  pixels, by the whole way it has come, and pauses, selects and opens nothing;
+  released before that it is a click, which selects the program and opens the
+  editor on the node under it, pausing that program, as a press used to.
+  Escape, leaving the window or switching workspaces during a pan puts the
+  plane back.
+- A click opens a node's editor only over the node as it is drawn. A node's
+  width already carries the drawing's magnification and the hit test applied
+  it again, so on a magnified drawing a click beside a node, up to the
+  magnification times its half-width from its centre, opened it.
 - In the block view a box holds what it draws at every moment of a step, as
   in the graph view: a block moving or resizing no longer runs out of its
   space's box part way through, as the runtime example's call did by several

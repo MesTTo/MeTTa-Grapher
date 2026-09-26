@@ -3,6 +3,10 @@
  *   nodes of different shapes can be morphed point against point.
  * Guarantees: the static drawing and the animation sample through this one
  *   function, so their outlines cannot drift apart.
+ *   `outlineHalves` is the box of every outline, and the workspace's hit test
+ *   measures a node by it [tested 2026-09-27T06:50:15+10:00:
+ *   test/workspace.test.ts "a node is found over its outline and not beside
+ *   it, at any scale"].
  * [source: MeTTaScript packages/grapher/src/render.ts]
  */
 
@@ -45,14 +49,22 @@ function roundedRect(halfWidth: number, halfHeight: number, radius: number): Poi
 }
 
 /**
- * One role's outline.
+ * How far a node's outline reaches from its centre, which is the box every
+ * role's outline fills.
  *
- * `scale` sizes the whole shape, not just its width, so a form drawn smaller
- * than another is smaller in both directions.
+ * `width` is the width the node is drawn at, its scale already in it: a layout
+ * spends a scaled node's own width times its scale. `scale` sizes the rest, so
+ * a form drawn smaller than another is smaller in both directions.
+ */
+export function outlineHalves(width: number, scale = 1): { readonly halfWidth: number; readonly halfHeight: number } {
+  return { halfWidth: width / 2, halfHeight: (scale * NODE_H) / 2 };
+}
+
+/**
+ * One role's outline.
  */
 function shapePolygon(role: string, width: number, scale = 1): Point[] {
-  const halfWidth = width / 2;
-  const halfHeight = (scale * NODE_H) / 2;
+  const { halfWidth, halfHeight } = outlineHalves(width, scale);
   const style = ROLE_STYLES[role as NodeRole] ?? ROLE_STYLES.symbol;
   if (style.shape === "diamond") {
     return [

@@ -10,9 +10,19 @@
  *   canvas are serialized as inactive comments. A transfer prepares both
  *   affected runs before publishing either source. Drops ease from their
  *   released positions; selected sidebar titles expand to show every line.
- *   Only graph roots and space labels initiate movement. Captured gestures pause
+ *   Only a graph root or space label of a program with a current run, or an
+ *   aside root whose fragment its source still holds, moves what is drawn.
+ *   Every other primary press on the canvas is on the plane: once it has
+ *   travelled PICKED_UP screen pixels it pans by exactly the drag; released
+ *   before that it is a click, which selects the program `pressedOn` names
+ *   and opens the editor on the node under the release, pausing that program;
+ *   cancelled, it puts the plane back and is neither. Captured gestures pause
  *   their exact drawing and cannot overwrite a newer source revision.
- *   [tested: tools/workspace-interactions.mjs, tools/workspace-transitions.mjs, tools/workspace-presentation.mjs; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
+ *   [tested 2026-09-27T06:50:15+10:00: node tools/workspace-page.mjs --check,
+ *   which runs tools/workspace-interactions.mjs (checkPlanePresses and the
+ *   drags from a child node, a block glyph, an aside fragment off its root and
+ *   a stale graph root), tools/workspace-transitions.mjs and
+ *   tools/workspace-presentation.mjs]
  *   A source field is coloured by the engine's reader classes and heads as
  *   soon as the worker answers, a field built before then included
  *   [measured 2026-09-27T00:25:06+10:00: ai-tmp/ai-analysis-page-colours-ab.mjs,
@@ -2044,15 +2054,24 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
 
   // ------------------------------------------------------------------ input
 
+  /**
+   * The one gesture the canvas holds. A `plane` press has no drag of its own:
+   * it pans from `pan` once it has `moved`, and `on` is the program it selects
+   * if it turns out to be a click.
+   */
   type Gesture =
-    | { kind: "pan"; pointer: number; x: number; y: number }
+    | { kind: "plane"; pointer: number; from: Placement; pan: Placement; moved: boolean; on: string | null }
     | { kind: "space"; pointer: number; id: string; source: string; key: string; inverse: DOMMatrix; from: DOMPoint; offset: SpaceOffset }
     | { kind: "aside"; pointer: number; id: string; source: string; fragment: Aside; node: HTMLElement; from: Placement; at: Placement; moved: boolean }
     | { kind: "graph"; pointer: number; id: string; cell: string; path: readonly number[]; source: string; run: Run;
         inverse: DOMMatrix; from: DOMPoint; anchor: Placement; start: Placement; moved: boolean;
         previous: ReadonlyMap<string, SpaceOffset>; offset: SpaceOffset };
   let gesture: Gesture | null = null;
-  /** Screen pixels separating a click from a drag. */
+  /**
+   * Screen pixels separating a click from a drag: the same 4 that tldraw's
+   * dragDistanceSquared of 16 asks for
+   * [source: https://github.com/tldraw/tldraw/blob/f73c0603e63e5fa1c35f6da2c8f1d970b62c54d5/packages/editor/src/lib/options.ts#L299].
+   */
   const PICKED_UP = 4;
 
   function viewOf(id: string, rect: DOMRect): Drawn | null {
@@ -2088,7 +2107,10 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   const CHROME = ".ws-tools, .ws-unshelve, .ws-notices, .ws-node-editor, .ws-empty";
 
   /**
-   * Which program a press is on, or null for the plane.
+   * Which program a click is on, or null for the plane.
+   *
+   * Only a click: a press anywhere but a handle pans once it travels, whatever
+   * this names.
    *
    * Not the topmost element under the pointer. A drawing paints OUTSIDE its own
    * box -- the SVG is `overflow: visible`, which is what lets a form spill past
@@ -2125,29 +2147,64 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     return pressedAmong(drawn, clientX, clientY) ?? blank;
   }
 
-  canvas.addEventListener("pointerdown", (event) => {
-    const target = event.target as HTMLElement;
-    if (target.closest(CHROME) !== null || event.button !== 0 || gesture !== null) return;
-    event.preventDefault();
+  /**
+   * Open the node of an editable graph under a point for editing, stopping its
+   * program there. Nothing happens when no such node is under it.
+   */
+  function editAt(id: string, clientX: number, clientY: number): void {
+    const card = find(id);
+    const one = card.program;
+    const view = editable(one) && one.view === "graph" ? viewOf(id, card.node.getBoundingClientRect()) : null;
+    const node = view === null ? null : nodeAt(view, clientX, clientY);
+    if (view === null || node === null) return;
+    one.playing = false;
+    card.returning = null;
+    paintEntry(id);
+    openEditor(id, view, node);
+  }
+
+  /**
+   * What a press starts. A space label or graph root of a program with a
+   * current run starts that drag, and so does an aside root whose fragment the
+   * source still holds; every other press is on the plane, including one on
+   * those same things when they cannot start now.
+   *
+   * A press on the plane does not know yet whether it is a click or a pan, and
+   * it does not have to. Deciding at the press was the defect: a press that
+   * `pressedOn` claimed for a drawing started nothing, so a drag from anywhere
+   * within a drawing's reach left the plane where it was, and during playback
+   * that dead zone moved with the nodes [reported 2026-09-27]. It is decided by
+   * distance, as tldraw's hand tool decides it: Pointing waits until the
+   * pointer has travelled 4 screen pixels, and Dragging then pans by the whole
+   * displacement from the press
+   * [source: https://github.com/tldraw/tldraw/blob/f73c0603e63e5fa1c35f6da2c8f1d970b62c54d5/packages/tldraw/src/lib/tools/HandTool/childStates/Pointing.ts#L15-L27,
+   *   https://github.com/tldraw/tldraw/blob/f73c0603e63e5fa1c35f6da2c8f1d970b62c54d5/packages/tldraw/src/lib/tools/HandTool/childStates/Dragging.ts#L43-L51,
+   *   https://github.com/tldraw/tldraw/blob/f73c0603e63e5fa1c35f6da2c8f1d970b62c54d5/packages/editor/src/lib/editor/Editor.ts#L11332-L11345].
+   * d3-zoom's clickDistance draws the same line between a click and a drag
+   * [source: https://github.com/d3/d3-zoom/blob/debbe3d76d86ea96965ed4cc61beb6bdf7238156/src/zoom.js#L285-L301].
+   */
+  function pressed(event: PointerEvent, target: HTMLElement): Gesture {
+    const pointer = event.pointerId;
+    const plane = (on: string | null): Gesture =>
+      ({ kind: "plane", pointer, from: { x: event.clientX, y: event.clientY }, pan: workspace.pan, moved: false, on });
     const aside = target.closest<HTMLElement>(".ws-fragment");
     if (aside !== null) {
-      if (target.closest(".ws-fragment-root") === null) return;
       const id = aside.dataset["program"]!;
-      const fragment = asides(find(id).program.source).find((one) => one.id === aside.dataset["fragment"])!;
-      gesture = { kind: "aside", pointer: event.pointerId, id, source: find(id).program.source, fragment, node: aside,
-        from: worldPoint(event.clientX, event.clientY), at: fragment, moved: false };
+      const source = find(id).program.source;
+      const fragment = target.closest(".ws-fragment-root") === null ? undefined :
+        asides(source).find((one) => one.id === aside.dataset["fragment"]);
+      if (fragment === undefined) return plane(null);
       select(id);
-      capture(event);
-      event.preventDefault();
-      return;
+      return { kind: "aside", pointer, id, source, fragment, node: aside,
+        from: worldPoint(event.clientX, event.clientY), at: fragment, moved: false };
     }
     const handle = target.closest<SVGGraphicsElement>(".ws-space-handle, .ws-graph-root");
     if (handle !== null) {
       const id = handle.closest<HTMLElement>(".ws-graph")!.dataset["id"]!;
       const card = find(id);
-      if (card.program.stale || card.program.run === null) return;
-      const matrix = (handle.parentElement as unknown as SVGGElement).getScreenCTM();
-      if (matrix === null) return;
+      const run = card.program.stale ? null : card.program.run;
+      const matrix = run === null ? null : (handle.parentElement as unknown as SVGGElement).getScreenCTM();
+      if (run === null || matrix === null) return plane(null);
       const inverse = matrix.inverse();
       const from = new DOMPoint(event.clientX, event.clientY).matrixTransform(inverse);
       select(id);
@@ -2157,45 +2214,37 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       paintEntry(id);
       if (handle.classList.contains("ws-space-handle")) {
         const key = handle.dataset["space"]!;
-        gesture = { kind: "space", pointer: event.pointerId, id, source: card.program.source, key, inverse, from,
+        return { kind: "space", pointer, id, source: card.program.source, key, inverse, from,
           offset: card.spaces.get(key) ?? { x: 0, y: 0 } };
-      } else {
-        const cell = handle.dataset["cell"]!;
-        const point = new DOMPoint(Number(handle.dataset["x"]), Number(handle.dataset["y"])).matrixTransform(matrix);
-        gesture = { kind: "graph", pointer: event.pointerId, id, cell,
-          path: JSON.parse(handle.dataset["path"]!), source: card.program.source, run: card.program.run,
-          inverse, from, anchor: worldPoint(point.x, point.y), start: worldPoint(event.clientX, event.clientY),
-          moved: false, previous: new Map(card.cells), offset: card.cells.get(cell) ?? { x: 0, y: 0 } };
       }
-      capture(event);
-      event.preventDefault();
-      return;
+      const cell = handle.dataset["cell"]!;
+      const point = new DOMPoint(Number(handle.dataset["x"]), Number(handle.dataset["y"])).matrixTransform(matrix);
+      return { kind: "graph", pointer, id, cell,
+        path: JSON.parse(handle.dataset["path"]!), source: card.program.source, run,
+        inverse, from, anchor: worldPoint(point.x, point.y), start: worldPoint(event.clientX, event.clientY),
+        moved: false, previous: new Map(card.cells), offset: card.cells.get(cell) ?? { x: 0, y: 0 } };
     }
     const holder = target.closest(".mg-node, .blk-glyph, .blk-hit")?.closest<HTMLElement>(".ws-graph") ?? pressedOn(event.clientX, event.clientY);
-    if (holder !== null) {
-      const id = holder.dataset["id"]!;
-      const one = find(id).program;
-      select(id);
-      const view = editable(one) && one.view === "graph" ? viewOf(id, holder.getBoundingClientRect()) : null;
-      const node = view === null ? null : nodeAt(view, event.clientX, event.clientY);
-      if (view !== null && node !== null) {
-        one.playing = false;
-        find(id).returning = null;
-        paintEntry(id);
-        openEditor(id, view, node);
-      }
-      return;
-    }
-    touched = true;
-    gesture = { kind: "pan", pointer: event.pointerId, x: event.clientX - workspace.pan.x, y: event.clientY - workspace.pan.y };
+    return plane(holder?.dataset["id"] ?? null);
+  }
+
+  canvas.addEventListener("pointerdown", (event) => {
+    const target = event.target as HTMLElement;
+    if (target.closest(CHROME) !== null || event.button !== 0 || gesture !== null) return;
+    event.preventDefault();
+    gesture = pressed(event, target);
     capture(event);
   });
 
   canvas.addEventListener("pointermove", (event) => {
     const held = gesture;
     if (held === null || held.pointer !== event.pointerId) return;
-    if (held.kind === "pan") {
-      workspace.pan = { x: event.clientX - held.x, y: event.clientY - held.y };
+    if (held.kind === "plane") {
+      const x = event.clientX - held.from.x;
+      const y = event.clientY - held.from.y;
+      held.moved ||= Math.hypot(x, y) >= PICKED_UP;
+      if (!held.moved) return;
+      workspace.pan = { x: held.pan.x + x, y: held.pan.y + y };
       paintWorld();
     } else if (held.kind === "aside") {
       if (cards.get(held.id)?.program.source !== held.source) { gesture = null; return; }
@@ -2228,7 +2277,23 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     gesture = null;
     canvas.style.cursor = "";
     const cancelled = event.type !== "pointerup";
-    if (held.kind === "pan") return;
+    if (held.kind === "plane") {
+      if (cancelled) {
+        // Neither a click nor a pan: the plane goes back to where the press found it.
+        if (held.moved) {
+          workspace.pan = held.pan;
+          paintWorld();
+        }
+      } else if (held.moved) {
+        touched = true;
+      } else if (held.on !== null && cards.has(held.on)) {
+        // A click, read at the release: the program stops here, so the node is
+        // the one in the drawing the editor opens over.
+        select(held.on);
+        editAt(held.on, event.clientX, event.clientY);
+      }
+      return;
+    }
     const card = cards.get(held.id);
     if (card === undefined) return;
     if (card.program.source !== held.source) return;
@@ -2248,9 +2313,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       };
       if (cancelled) { restore(); return; }
       if (!held.moved) {
-        const view = editable(card.program) && card.program.view === "graph" ? viewOf(held.id, card.node.getBoundingClientRect()) : null;
-        const node = view === null ? null : nodeAt(view, event.clientX, event.clientY);
-        if (view !== null && node !== null) openEditor(held.id, view, node);
+        editAt(held.id, event.clientX, event.clientY);
         return;
       }
       const point = worldPoint(event.clientX, event.clientY);
