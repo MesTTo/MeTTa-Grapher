@@ -825,6 +825,7 @@
     }
   ],
   "optimal-eight-corpus-forms": {
+    "bound": 182384.0519343728,
     "greedyMetrics": {
       "area": 166698,
       "height": 294,
@@ -870,9 +871,11 @@
         40.5,
         231
       ]
-    }
+    },
+    "worst": 220596
   },
   "optimal-half-even-dimensions": {
+    "bound": 116800,
     "greedyMetrics": {
       "area": 59478,
       "height": 184,
@@ -902,9 +905,11 @@
         45.5,
         133.75
       ]
-    }
+    },
+    "worst": 129456
   },
   "optimal-marks": {
+    "bound": 169167.99697342285,
     "greedyMetrics": {
       "area": 123284,
       "height": 238,
@@ -946,9 +951,11 @@
         270.5,
         93.5
       ]
-    }
+    },
+    "worst": 202368
   },
   "optimal-segment-three": {
+    "bound": 267738.31403069675,
     "greedyMetrics": {
       "area": 364760,
       "height": 414.5,
@@ -1018,9 +1025,11 @@
         592.5,
         319
       ]
-    }
+    },
+    "worst": 290400
   },
   "optimal-segment-three-active": {
+    "bound": 267738.31403069675,
     "greedyMetrics": {
       "area": 364760,
       "height": 414.5,
@@ -1090,9 +1099,11 @@
         311.5,
         276
       ]
-    }
+    },
+    "worst": 299200
   },
   "optimal-segment-zero": {
+    "bound": 276727.5454305191,
     "greedyMetrics": {
       "area": 348828,
       "height": 492,
@@ -1150,9 +1161,11 @@
         748.5,
         183
       ]
-    }
+    },
+    "worst": 299200
   },
   "optimal-segment-zero-active": {
+    "bound": 276727.5454305191,
     "greedyMetrics": {
       "area": 348828,
       "height": 492,
@@ -1210,9 +1223,11 @@
         366.5,
         44
       ]
-    }
+    },
+    "worst": 299200
   },
   "optimal-tall-mix": {
+    "bound": 201404.79438186172,
     "greedyMetrics": {
       "area": 278784,
       "height": 792,
@@ -1250,9 +1265,11 @@
         226.5,
         535
       ]
-    }
+    },
+    "worst": 223040
   },
   "optimal-thirty-corpus-forms": {
+    "bound": 390225.5347872561,
     "greedyMetrics": {
       "area": 702900,
       "height": 550,
@@ -1386,9 +1403,11 @@
         914,
         144
       ]
-    }
+    },
+    "worst": 438216
   },
   "optimal-three-corpus-forms": {
+    "bound": 167666.89834311363,
     "greedyMetrics": {
       "area": 89194,
       "height": 161,
@@ -1414,9 +1433,11 @@
         181,
         186
       ]
-    }
+    },
+    "worst": 215760
   },
   "optimal-two-corpus-forms": {
+    "bound": 115200,
     "greedyMetrics": {
       "area": 33394,
       "height": 118,
@@ -1438,9 +1459,11 @@
         554.5,
         186
       ]
-    }
+    },
+    "worst": 115200
   },
   "optimal-wide-mix": {
+    "bound": 189761.3237727857,
     "greedyMetrics": {
       "area": 185504,
       "height": 272,
@@ -1478,7 +1501,8 @@
         40.5,
         44
       ]
-    }
+    },
+    "worst": 208800
   },
   "pack-corpus-thin-string": {
     "head": [

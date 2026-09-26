@@ -1,12 +1,14 @@
 /**
  * Purpose: solve every field fixture in `fixtures/field.json` and write the
  *   answers in the shape of `fixtures/field-solved.json`; and rebuild the packing
- *   objective and metrics independently of `src/field.ts`, so a test can grade
- *   the search without asking the search to grade itself.
+ *   objective, its lower bound and the metrics independently of `src/field.ts`,
+ *   so a test can grade the search without asking the search to grade itself.
  * Assumes: `fixtures/field.json` follows `FieldFixture` below.
  * Guarantees: importing this module solves nothing; a recorded answer holds maps
  *   as objects and numbers as the doubles they are, so an exact comparison is
- *   bit for bit.
+ *   bit for bit; `packingBound` is at most the `worst` of every placement
+ *   `packingObjective` accepts [tested 2026-09-26T20:59:39+10:00: test/field.test.ts "no placement
+ *   the rounded model accepts goes below the lower bound"].
  * Fails when: a required fixture field is absent or has the wrong shape.
  */
 
@@ -168,6 +170,58 @@ export interface PackingObjective {
   score: number;
 }
 
+/**
+ * The integer model the search places forms in: the room rounded half to even,
+ * each form's size with its gap rounded the same way, and how far a form may be
+ * placed from the origin.
+ */
+interface PackingModel {
+  roomX: number;
+  roomY: number;
+  widths: number[];
+  heights: number[];
+  limitX: number;
+  limitY: number;
+}
+
+function packingModel(forms: readonly Form[], rect: Bounds): PackingModel {
+  const roomX = Math.max(1, roundHalfEven(rect[2] - rect[0]));
+  const roomY = Math.max(1, roundHalfEven(rect[3] - rect[1]));
+  const widths = forms.map((form) => roundHalfEven(form.width + FORM_GAP));
+  const heights = forms.map((form) => roundHalfEven(form.height + FORM_GAP));
+  return {
+    roomX,
+    roomY,
+    widths,
+    heights,
+    limitX: Math.max(roomX * PACK_SPREAD, Math.max(...widths) + 1),
+    limitY: Math.max(roomY * PACK_SPREAD, Math.max(...heights) + 1),
+  };
+}
+
+/**
+ * A value `worst` cannot go below, whatever the placement of these forms.
+ *
+ * `worst` is `max(extentX * roomY, extentY * roomX)`. The extents hold every
+ * form without overlap, so `extentX * extentY` is at least the forms' total
+ * area and each extent is at least the widest or tallest form; hence `worst` is
+ * at least `sqrt(area * roomX * roomY)`, `widest * roomY` and `tallest * roomX`.
+ * A placement whose `worst` is `r` times the bound is within a factor `r` of
+ * the least `worst` any placement has.
+ * [source 2026-09-26T20:48:56+10:00: https://github.com/MesTTo/AgenticMind/blob/8bbbd9bd6a7f96fdba727b4cd6411ae31c7c99d3/web/src/bin.ts#L84-L88,
+ *   packBin's bisection starts from this area and largest-box bound for a
+ *   container of a given aspect]
+ */
+export function packingBound(forms: readonly Form[], rect: Bounds): number {
+  const { roomX, roomY, widths, heights } = packingModel(forms, rect);
+  const area = widths.reduce((sum, width, index) => sum + width * (heights[index] as number), 0);
+  return Math.max(
+    Math.sqrt(area * roomX * roomY),
+    Math.max(...widths) * roomY,
+    Math.max(...heights) * roomX,
+  );
+}
+
 function centredPenalty(centres: readonly number[], extent: number, maximum: number): number {
   if (centres.length === 0) return 0;
   const sorted = [...centres].sort((left, right) => left - right);
@@ -176,6 +230,19 @@ function centredPenalty(centres: readonly number[], extent: number, maximum: num
   const offset = Math.max(0, extent - target);
   const used = target + 2 * offset;
   return centres.reduce((total, centre) => total + Math.abs(centre + 2 * offset - used), 0);
+}
+
+/** Whether two placements put every form at the same point. */
+export function samePlacement(
+  forms: readonly Form[],
+  left: ReadonlyMap<string, Point>,
+  right: ReadonlyMap<string, Point>,
+): boolean {
+  return forms.every((form) => {
+    const a = left.get(form.cell);
+    const b = right.get(form.cell);
+    return a !== undefined && b !== undefined && a[0] === b[0] && a[1] === b[1];
+  });
 }
 
 /**
@@ -194,12 +261,7 @@ export function packingObjective(
   activeCells: Iterable<string>,
   hint: boolean,
 ): PackingObjective {
-  const roomX = Math.max(1, roundHalfEven(rect[2] - rect[0]));
-  const roomY = Math.max(1, roundHalfEven(rect[3] - rect[1]));
-  const widths = forms.map((form) => roundHalfEven(form.width + FORM_GAP));
-  const heights = forms.map((form) => roundHalfEven(form.height + FORM_GAP));
-  const limitX = Math.max(roomX * PACK_SPREAD, Math.max(...widths) + 1);
-  const limitY = Math.max(roomY * PACK_SPREAD, Math.max(...heights) + 1);
+  const { roomX, roomY, widths, heights, limitX, limitY } = packingModel(forms, rect);
   let lefts: number[];
   let tops: number[];
   if (hint) {
@@ -427,17 +489,15 @@ export function solveFixture(each: FieldFixture): unknown {
   if (each.kind === "optimalPack") {
     const forms = need(each.forms, `${each.name}.forms`).map(makeForm);
     const rect = need(each.rect, `${each.name}.rect`);
-    const packed = optimalPack(
-      forms,
-      rect,
-      need(each.active, `${each.name}.active`),
-      need(each.effort, `${each.name}.effort`),
-    );
+    const active = need(each.active, `${each.name}.active`);
+    const packed = optimalPack(forms, rect, active, need(each.effort, `${each.name}.effort`));
     const greedy = pack(forms, rect);
     return {
       positions: packed,
       metrics: packingMetrics(forms, packed, rect),
       greedyMetrics: packingMetrics(forms, greedy, rect),
+      worst: packingObjective(forms, packed, rect, active, samePlacement(forms, packed, greedy)).worst,
+      bound: packingBound(forms, rect),
     };
   }
   throw new RangeError(`unknown fixture kind ${each.kind}`);

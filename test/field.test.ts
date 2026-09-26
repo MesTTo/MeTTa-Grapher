@@ -3,13 +3,16 @@
  *   feasibility, determinism, anytime and separation properties it promises.
  * Assumes: `fixtures/field.json` is the input and `fixtures/field-solved.json`
  *   what `field-record.ts` answered for it when `npm run record` last ran.
- * Guarantees: every fixture, packing included, is compared as exact doubles; the
- *   packing search is also held to the greedy placement it starts from and to
- *   more effort never scoring worse.
+ * Guarantees: every fixture, packing included, is compared as exact doubles, and
+ *   a packing fixture records its search's `worst` beside the lower bound on
+ *   it, so a change in packing quality is a reviewed fixture diff; the packing
+ *   search is also held to the greedy placement it starts from, to more effort
+ *   never scoring worse, and to the bound over generated forms and rooms.
  */
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import fc from "fast-check";
 import {
   FORM_GAP,
   Form,
@@ -27,9 +30,11 @@ import { SEPARATION_SLACK } from "../src/vpsc.js";
 import {
   CASES,
   makeForm,
+  packingBound,
   packingMetrics,
   packingObjective,
   plain,
+  samePlacement,
   solveFixture,
   type FieldFixture,
   type PackingMetrics,
@@ -89,18 +94,6 @@ function modelOverlap(
   ) / 2;
   return Math.abs(leftAt[0] - rightAt[0]) < reachX
     && Math.abs(leftAt[1] - rightAt[1]) < reachY;
-}
-
-function samePlacement(
-  forms: readonly Form[],
-  left: ReadonlyMap<string, Point>,
-  right: ReadonlyMap<string, Point>,
-): boolean {
-  return forms.every((form) => {
-    const a = left.get(form.cell);
-    const b = right.get(form.cell);
-    return a !== undefined && b !== undefined && a[0] === b[0] && a[1] === b[1];
-  });
 }
 
 describe("every fixture solves exactly as recorded", () => {
@@ -220,6 +213,46 @@ describe("deterministic anytime packing", () => {
         previous = objective;
       }
     }
+  });
+
+  test("no placement the rounded model accepts goes below the lower bound", () => {
+    // A room is sized from the forms it holds, since one much smaller has no
+    // placement in the rounded model at all. The search then returns the raw
+    // greedy placement, which the model refuses and the bound says nothing
+    // about; a placement the search found is never refused.
+    const side = fc.double({ min: 0, max: 600, noNaN: true });
+    const corner = fc.double({ min: -1000, max: 1000, noNaN: true });
+    const share = fc.double({ min: 0.35, max: 3, noNaN: true });
+    fc.assert(
+      fc.property(
+        fc.array(fc.tuple(side, side, fc.boolean()), { minLength: 1, maxLength: 8 }),
+        fc.tuple(corner, corner, share, share),
+        fc.constantFrom(0, 1 / 4096, 0.002, 0.05, 0.25),
+        (shapes, [x, y, shareX, shareY], effort) => {
+          const forms = shapes.map(([width, height], index) => new Form(`f${index}`, "r", width, height));
+          const active = forms.filter((_form, index) => (shapes[index] as [number, number, boolean])[2])
+            .map((form) => form.cell);
+          const span = Math.sqrt(forms.reduce(
+            (area, form) => area + (form.width + FORM_GAP) * (form.height + FORM_GAP),
+            0,
+          ));
+          const rect: Bounds = [x, y, x + shareX * span, y + shareY * span];
+          const placed = optimalPack(forms, rect, active, effort);
+          const hint = samePlacement(forms, placed, pack(forms, rect));
+          const scored = (() => {
+            try {
+              return packingObjective(forms, placed, rect, active, hint);
+            } catch (error) {
+              assert.ok(hint && error instanceof RangeError, `a searched placement was refused: ${String(error)}`);
+              return null;
+            }
+          })();
+          fc.pre(scored !== null);
+          const bound = packingBound(forms, rect);
+          assert.ok(scored.worst >= bound, `worst ${scored.worst} is below the bound ${bound}`);
+        },
+      ),
+    );
   });
 
   test("the rounded greedy hint is a scored incumbent", () => {
