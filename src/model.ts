@@ -48,13 +48,12 @@ export interface GraphNode {
   at: readonly number[];
 }
 
-/**
- * Two finite graph coordinates, refused TOGETHER, by one message that names
- * neither.
- */
+/** Two finite graph coordinates; a refusal names the one that is not and what it was. */
 function coordinates(x: number, y: number): [number, number] {
-  if (!Number.isFinite(x) || !Number.isFinite(y)) {
-    throw new TypeError("node coordinates must be finite numbers");
+  for (const [axis, value] of [["x", x], ["y", y]] as const) {
+    if (!Number.isFinite(value)) {
+      throw new TypeError(`node ${axis} must be a finite number, got ${quoted(value)}`);
+    }
   }
   return [x, y];
 }

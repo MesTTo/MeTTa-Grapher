@@ -304,7 +304,7 @@ export function directiveSources(name: string, atoms: readonly Atom[]): string[]
       const size = numberOf(atom.items[2]);
       if (size === null || !Number.isFinite(size)) {
         throw new RangeError(
-          `${name} size directive must use a finite number: ${text(atom)}`,
+          `${name} ${operation} directive must use a finite number: ${text(atom)}`,
         );
       }
     }

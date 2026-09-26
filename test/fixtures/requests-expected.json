@@ -42,7 +42,7 @@
       ]
     },
     "[\"(shade node inf)\"]": {
-      "error": "&pg-directives-6 size directive must use a finite number: (shade node inf)"
+      "error": "&pg-directives-6 shade directive must use a finite number: (shade node inf)"
     },
     "[\"(shade-by heat)\",\"(size-by mass)\"]": {
       "error": null,
