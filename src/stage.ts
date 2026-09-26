@@ -8,13 +8,16 @@
  *   turns does not: how the stage divides between the spaces, how much room each
  *   form reserves, and how far everything is scaled. Only positions move, and
  *   only as far as the call taking the middle makes them. Every frame comes back
- *   new; nothing here writes into what it was given.
+ *   new; nothing here writes into what it was given. `hugged` draws every box
+ *   inside the room it was allocated, covering the padded span of what it holds
+ *   there [tested 2026-09-26T21:04:51+10:00: test/stage.test.ts "a box is drawn
+ *   inside the room it was allocated, round everything it holds there"].
  * Decides: a form is measured at the biggest it gets during a call, and its ROOT
  *   is what holds still inside that, because a term grows out of its root and
  *   pinning anything else slides the whole form sideways as leaves appear.
  * [source: pettagrapher/anim.py `_stage`, the Python this was ported from;
  *   commit=c338a8c0bee4e88392d52a39892e88f0134e5331]
- * [tested: build/test/stage.test.js; commit=c338a8c0bee4e88392d52a39892e88f0134e5331]
+ * [tested 2026-09-26T21:04:51+10:00: test/stage.test.ts]
  */
 
 import { CANVAS_BG, lerpColor } from "./color.js";
@@ -375,14 +378,17 @@ export function hugged(
       empty.add(record.key);
       continue;
     }
-    const left = Math.max(room[0], held[0] - REGION_PAD);
-    const top = Math.max(room[1], held[2] - REGION_PAD - REGION_LABEL);
-    const right = Math.min(room[2], held[1] + REGION_PAD);
-    const bottom = Math.min(room[3], held[3] + REGION_PAD);
+    // Every edge is clamped into the room, so contents that overflow it are cut
+    // at its side, and contents lying wholly beyond it leave a box of no width
+    // or height on its nearest edge rather than one drawn outside it.
+    const left = Math.min(room[2], Math.max(room[0], held[0] - REGION_PAD));
+    const top = Math.min(room[3], Math.max(room[1], held[2] - REGION_PAD - REGION_LABEL));
+    const right = Math.max(left, Math.min(room[2], held[1] + REGION_PAD));
+    const bottom = Math.max(top, Math.min(room[3], held[3] + REGION_PAD));
     record.x = left;
     record.y = top;
-    record.width = Math.max(0, right - left);
-    record.height = Math.max(0, bottom - top);
+    record.width = right - left;
+    record.height = bottom - top;
     rooms.set(record.key, [left, top, right, bottom]);
   }
   const drawn = records.filter((record) => !empty.has(record.key));
