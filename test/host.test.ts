@@ -86,18 +86,16 @@ describe("what differs between Node and a browser", () => {
   });
 
   test("what a platform cannot install is absent rather than fatal", async () => {
-    // The three predicates `analysis.pl` defines are the engine's reader token
-    // classes and the relative-import base. Without them a literal reads as the
-    // drawing's own fallback makes it and an import resolves where it did
-    // before, which is a smaller drawing rather than no drawing.
+    // The predicate `analysis.pl` defines answers the engine's reader token
+    // classes. Without it a literal reads as the drawing's own fallback makes
+    // it, which is a smaller drawing rather than no drawing.
     const real = host();
     const engine = await open();
     useHost({ root: real.root, install: () => ({ directory: null, question: "" }) });
     try {
-      const { readerTokens, relativeTo } = await import("../src/analysis.js");
+      const { readerTokens } = await import("../src/analysis.js");
 
       assert.deepEqual(readerTokens(engine), []);
-      assert.equal(relativeTo(engine, "/somewhere", () => "ran"), "ran");
     } finally {
       useHost(real);
       engine.dispose();

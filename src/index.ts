@@ -18,7 +18,6 @@ export {
   generated,
   readerTokens,
   register,
-  relativeTo,
   rewrites,
   sites,
   type Rewrite,

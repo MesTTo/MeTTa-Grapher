@@ -40,8 +40,6 @@ const ASK = "pettagrapher-fired";
 const ORIGIN = "origin-of";
 const GENERATED_ORIGIN = "specialization";
 const TOKENS = "pettagrapher_reader_tokens";
-const PUSH_DIR = "pettagrapher_push_working_dir";
-const POP_DIR = "pettagrapher_pop_working_dir";
 
 /** The matcher could not be registered, so nothing may be said about a step. */
 export class MatcherUnavailable extends Error {
@@ -192,12 +190,11 @@ export function register(engine: MeTTa): void {
     // [source: tsmetta@0.0.1-alpha.1 _runtime/lib/minimal_metta_lib/pkg.metta]
     run(`(import! ${ANALYSIS_SPACE} (library ${MATCHER_LIBRARY}))`);
     // Only where a platform can hand the engine a FILE. A browser cannot, and
-    // says so with a null directory; the three predicates below are then simply
-    // absent, which `readerTokens` and `relativeTo` both allow for.
+    // says so with a null directory; the predicate below is then simply
+    // absent, which `readerTokens` allows for.
     if (installed.directory !== null) {
       run(
-        `(import_prolog_functions_from_file ${installed.directory}analysis.pl ` +
-          `(${TOKENS} ${PUSH_DIR} ${POP_DIR}))`,
+        `(import_prolog_functions_from_file ${installed.directory}analysis.pl (${TOKENS}))`,
       );
     }
     // Added rather than run: `analysis.metta` carries no `&self`, so there is
@@ -327,51 +324,6 @@ export function generated(engine: MeTTa, names: Iterable<string>): Set<string> {
     if (wrote) made.add(name);
   }
   return made;
-}
-
-/**
- * Run `body` with the program's own relative imports resolved against ITS
- * directory.
- *
- * A program reaches pettagrapher as source text, and text has no directory, so
- * `!(import! &self 03-fibsmart)` resolves against wherever the renderer was
- * started rather than beside the program that wrote it.
- *
- * `null` is a program with no file behind it, which is what the editor holds,
- * and the engine's own default is then the right answer and is left alone.
- *
- * Known issue: on TSMeTTa 0.0.1-alpha.2 the base is never set. The engine
- * compiles `working_dir/1` as a static context reader
- * [source 2026-09-26T22:45:46+10:00: tsmetta@0.0.1-alpha.2
- * _runtime/engine/filereader.pl:521], so the push `analysis.pl` defines raises
- * a permission error, the catch below falls back, and a relative import
- * refuses exactly as it does without this [tested 2026-09-26T22:45:45+10:00:
- * ai-tmp/comments-proof/ai-comments-relative.mjs].
- */
-export function relativeTo<T>(engine: MeTTa, directory: string | null, body: () => T): T {
-  if (directory === null) return body();
-  try {
-    register(engine);
-    // The base is set by a predicate `analysis.pl` defines, so a platform that
-    // could not install it resolves relative imports where it resolved them
-    // before this existed.
-    if (host().install(engine).directory === null) return body();
-    answers(engine, engine.parse(`(${PUSH_DIR} "${directory}")`), ANALYSIS_SPACE);
-  } catch {
-    // The base could not be set, so relative imports resolve where they
-    // resolved before this existed. That costs those imports and nothing else,
-    // and the import's own refusal is what reports it.
-    return body();
-  }
-  try {
-    return body();
-  } finally {
-    try {
-      answers(engine, engine.parse(`(${POP_DIR})`), ANALYSIS_SPACE);
-    } catch {
-      // Nothing to do about a base that will not pop; the next push replaces it.
-    }
-  }
 }
 
 /** One term's atoms, itself first, in child order. */
