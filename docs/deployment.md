@@ -5,7 +5,7 @@ The site is a static build of the TSMeTTa workspace. It needs no application ser
 ```sh
 npm ci
 npm run site
-python3 -m http.server 8733 --directory dist/site
+node tools/serve.mjs dist/site 8733
 ```
 
 `dist/site` contains `index.html`, `workspace.js`, `workspace-worker.js`, TSMeTTa's matching `_runtime` directory, and licence notices. Keep them together. Runtime URLs resolve relative to the page, including under `/mettagrapher/`. A custom content security policy must allow the same-origin worker and WebAssembly runtime.
@@ -20,8 +20,6 @@ To validate the published layout locally, run `node tools/workspace-page.mjs --c
 
 To roll back a deployment, revert the affected commit on `main` and let the workflow rebuild. Changing repository visibility does not replace the built artifact; the deployment job does.
 
-# Imports
+# Package name
 
-Python now installs and imports as `mettagrapher`. Change `import pettagrapher` and `from pettagrapher...` to `mettagrapher`, then reinstall the package. Submodule names and rendering calls are unchanged. The native Python library still requires PeTTa's Python runtime.
-
-The Node package and command are also named `mettagrapher`. Build with `npm run build` before importing the checkout. Neither package has been published to a package registry by this change.
+The Node package and its command are named `mettagrapher`. Build with `npm run build` before importing the checkout. The package has not been published to a registry.

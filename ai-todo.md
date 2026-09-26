@@ -1,9 +1,9 @@
 # Open work
 
 Every reported item, with what is known about each. Struck through when done and
-verified. The gate is `PY=/home/user/Dev/.venv-pypetta/bin/python bash
-tools/differential.sh`; the engine is the release `package.json` pins, put on
-disk by `npm run pin-engine`, and nothing needs `METTA_PATH` any more.
+verified. The gate is `npm test`, run in a battery worktree, and
+`node tools/workspace-page.mjs --check` for the workspace in Chrome; the engine
+is the TSMeTTa release `package.json` pins, installed by `npm ci`.
 
 ## Block lane
 
