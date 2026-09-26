@@ -23,5 +23,5 @@
     "types": ["node"],
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["src/**/*.ts", "test/**/*.ts", "probe/**/*.ts"]
+  "include": ["src/**/*.ts", "test/**/*.ts"]
 }

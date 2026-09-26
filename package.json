@@ -27,16 +27,10 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "bundle": "node tools/bundle-browser.mjs",
     "page": "node tools/browser-page.mjs",
-    "pin-reference": "node tools/pin-reference.mjs",
     "workspace": "npm run build --silent && node tools/bundle-workspace.mjs && node tools/workspace-page.mjs",
     "serve": "python3 -m http.server 8733 --bind 127.0.0.1 --directory build/browser",
     "site": "npm run workspace && node tools/build-site.mjs",
     "docs:gifs": "npm run build --silent && node tools/readme-gifs.mjs"
-  },
-  "referenceKernel": {
-    "release": "v0.8.0",
-    "repository": "https://github.com/MesTTo/MeTTa-Kernel.git",
-    "checkout": "repos/petta-v0.8.0"
   },
   "dependencies": {
     "@resvg/resvg-js": "^2.6.2",

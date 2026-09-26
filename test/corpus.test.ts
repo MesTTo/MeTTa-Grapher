@@ -1,44 +1,23 @@
 /**
  * Purpose: the corpus index names every program and every head it offers, and
  *   names them the same way twice.
- * Assumes: PeTTa's examples are in the checkout `METTA_PATH` names, or in the
- *   reference release `package.json` pins, which `npm run pin-reference` puts on disk.
+ * Assumes: `fixtures/corpus/` is a corpus built to reach every case `scan`
+ *   decides, and `examples/` holds the programs the workspace offers.
  */
 
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { after, before, describe, test } from "node:test";
-import { dirname, join } from "node:path";
 import { bySlug, read, scan, summary, type Example } from "../src/corpus.js";
 import { completionsFor, knownSymbols, STDLIB } from "../src/completions.js";
 import { open } from "../src/engine.js";
 import { completionAnswers } from "./completions-record.js";
 import { readFixture } from "./fixture.js";
 
-/**
- * The kernel checkout whose `examples/` this corpus is.
- *
- * Not `engineRoot()`, which since metta-node 0.8.0 answers the `_runtime/`
- * INSIDE the installed package: that carries the engine and the library, which
- * is everything needed to boot, and no example programs at all. The programs
- * live in a checkout, so this asks for one -- `METTA_PATH` when it is set, and
- * otherwise the release `package.json` pins.
- */
-function corpusRoot(): string {
-  const named = process.env["METTA_PATH"];
-  if (named !== undefined && named !== "") return named;
-  // Up to the directory holding `package.json`, which is where Node's own
-  // resolution stops too, so this works from `build/test` and from `test`.
-  let here = dirname(fileURLToPath(import.meta.url));
-  while (!existsSync(join(here, "package.json"))) {
-    const up = dirname(here);
-    if (up === here) throw new Error("no package.json above the corpus test");
-    here = up;
-  }
-  const pin = JSON.parse(readFileSync(join(here, "package.json"), "utf8")).referenceKernel;
-  return join(here, pin.checkout);
-}
+/** The corpus committed beside the tests, and the repository's own examples. */
+const CORPUS = fileURLToPath(new URL("./fixtures/corpus/", import.meta.url));
+const EXAMPLES = fileURLToPath(new URL("../../examples/", import.meta.url));
 
 describe("indexing a directory of programs", () => {
   let engine: Awaited<ReturnType<typeof open>>;
@@ -46,32 +25,81 @@ describe("indexing a directory of programs", () => {
 
   before(async () => {
     engine = await open();
-    examples = await scan(engine, join(corpusRoot(), "examples"));
+    examples = await scan(engine, CORPUS);
   });
 
   after(() => {
     engine.dispose();
   });
 
-  test("every program is listed, with the claim each head is about", () => {
-    assert.ok(examples.length > 200, `only ${examples.length} programs`);
-    const facts = examples.find((each) => each.slug.endsWith("13-patrick_iterate_quad.metta"));
-    assert.ok(facts !== undefined);
-    assert.ok(facts.heads.length > 0);
-    assert.equal(facts.refusal, null);
+  test("every program is listed in code point order, and a _fixtures directory is not", () => {
+    // U+E000 comes before U+1D518 by code point and after it by UTF-16 unit,
+    // so the last two slugs are in this order only if paths sort by code point.
+    assert.deepEqual(
+      examples.map((each) => each.slug),
+      [
+        "a-root.metta",
+        "ch01-basics/01-facts.metta",
+        "ch01-basics/02-defines-only.metta",
+        "ch01-basics/03-unbalanced.metta",
+        "ch02-control/nested/05-branch.metta",
+        "ch03-order/.metta",
+        "ch03-order/\u{1d518}.metta",
+      ],
+    );
+  });
+
+  test("a chapter is the whole directory a program sits in, and empty at the root", () => {
+    assert.deepEqual(
+      examples.map((each) => [each.chapter, each.name]),
+      [
+        ["", "a-root.metta"],
+        ["ch01-basics", "01-facts.metta"],
+        ["ch01-basics", "02-defines-only.metta"],
+        ["ch01-basics", "03-unbalanced.metta"],
+        ["ch02-control/nested", "05-branch.metta"],
+        ["ch03-order", ".metta"],
+        ["ch03-order", "\u{1d518}.metta"],
+      ],
+    );
   });
 
   test("a head reads as the claim it is about, not the assertion around it", () => {
-    // `!(test (fact 5) 120)` is a program about `(fact 5)`.
-    const written = read(engine, "/nowhere.metta", "nowhere.metta");
-    assert.match(written.refusal ?? "", /ENOENT|no such file/i);
+    // `!(test (fact 5) 120)` is a program about `(fact 5)`; an author's own
+    // variable keeps the name it was written with.
+    const facts = bySlug(examples, "ch01-basics/01-facts.metta");
+    assert.deepEqual(facts.heads, ["(fact 5)", "(match &self (parent $who bob) $who)"]);
+    assert.equal(facts.refusal, null);
+    assert.deepEqual(bySlug(examples, "a-root.metta").heads, ["(double 21)"]);
+  });
+
+  test("a program that cannot be read, parsed or reduced carries its refusal", () => {
+    const missing = read(engine, "/nowhere.metta", "nowhere.metta");
+    assert.match(missing.refusal ?? "", /ENOENT|no such file/i);
+    assert.equal(
+      bySlug(examples, "ch01-basics/02-defines-only.metta").refusal,
+      "the program only defines, so it has no head to reduce",
+    );
+    const unbalanced = bySlug(examples, "ch01-basics/03-unbalanced.metta");
+    assert.ok(unbalanced.refusal !== null && unbalanced.refusal.length > 0);
+    assert.deepEqual(unbalanced.heads, []);
+  });
+
+  test("every program the workspace offers indexes with a head and no refusal", async () => {
+    const offered = await scan(engine, EXAMPLES);
+    const files = readdirSync(EXAMPLES).filter((name) => name.endsWith(".metta"));
+    assert.equal(offered.length, files.length);
+    for (const one of offered) {
+      assert.equal(one.refusal, null, one.slug);
+      assert.ok(one.heads.length > 0, `${one.slug} offers no head`);
+    }
   });
 
   test("the index says the same thing twice", async () => {
     // A variable the ENGINE named is numbered by how much work the process has
     // done, so an index that carried those numbers would depend on how many
     // programs were scanned before this one.
-    const again = await scan(engine, join(corpusRoot(), "examples"));
+    const again = await scan(engine, CORPUS);
     assert.deepEqual(again.map((each) => each.heads), examples.map((each) => each.heads));
   });
 

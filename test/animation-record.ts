@@ -178,7 +178,8 @@ export function pacingOf(record: PacingRecord): Pacing {
  * before it draws anything (`src/workspace/service.ts`), so a block is coloured
  * by what the engine says each head is. A replay that skips it draws `bind!`,
  * `add-atom` and `superpose` as plain symbols where the run drew them as
- * operators, which was 311 of the 2,026 frames across these cases.
+ * operators, which is 339 of the 2,167 frames across these cases
+ * [measured 2026-09-26T18:28:34+10:00: node ai-tmp/ai-probe-teach.mjs].
  */
 export function teachPalette(engine: MeTTa): void {
   learnHeads(engineHeads(engine));

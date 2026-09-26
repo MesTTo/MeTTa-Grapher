@@ -481,11 +481,9 @@ export function reductionTrace(
     // instead drew `!(add-atom &self (learned 7))` as
     // `(add-atom &pg-program (learned 7))` for exactly the frames in which it
     // was running, while the same call waiting its turn beside it still said
-    // `&self`: one call, two spellings, and neither of them the program's
-    // [measured 2026-09-05, ai-tmp/port/program_py.py against
-    // build/probe/program.js: 6 differences across two of its fifteen programs,
-    // and 0 with this]. It is the identity for a caller that passes no space,
-    // which is every reduction the corpus sweep and the fixtures record.
+    // `&self`: one call, two spellings, and neither of them the program's. It
+    // is the identity for a caller that passes no space, which is every
+    // reduction the corpus sweep and the fixtures record.
     const home = engine.self;
     return {
       query,

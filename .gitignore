@@ -16,9 +16,5 @@ repos
 # TypeScript port
 node_modules
 build/
-# Scratch probes. `ai-` marks a file as this session's own, and one of them
-# was committed by a `git add -A` and then broke the gate's own source check
-# when it was deleted [2026-09-06].
-probe/ai-*
 agenticmind.json
 ai-battery-*/

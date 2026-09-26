@@ -134,10 +134,9 @@ describe("what the animation promises whatever it is given", () => {
   });
 
   test("the camera release is obeyed", () => {
-    // It reaches `blockStage` through the pacing, which is the repair this port
-    // carries: at 1.5 rather than the shipped 1.06, 1,282 of the 2,026 frames
-    // are framed differently. Every captured pacing is at the shipped value, so
-    // the repair changes nothing about what these cases record.
+    // It reaches `blockStage` through the pacing, so a release other than the
+    // shipped one reframes most frames. Every captured pacing is at the shipped
+    // value, so these cases record the shipped framing.
     let moved = 0;
     let total = 0;
     for (const one of Object.values(CASES)) {

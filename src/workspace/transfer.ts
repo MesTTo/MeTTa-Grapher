@@ -5,7 +5,7 @@
  *   Inactive fragments are comments, so a plain MeTTa runner also skips them.
  *   putGraph returns the inserted slot and structural path for both renderers.
  * [tested: test/space-placement.test.ts inserted identity; commit=0c8215d338fc897fec4857e55c53c5213b3859c4]
- * [source: repos/petta-v0.8.0/extensions/python/metta/_source_forms.py; commit=25688ea0aeeb8437e26cc73f9e5475def94f82e6]
+ * [source: https://github.com/MesTTo/MeTTa/blob/749f5864a9cd84863fb177e0c1e985b14ab3772e/extensions/python/metta/_source_forms.py]
  */
 import { Expression, Sym, alphaEqual, exprOf, sym, type Atom, type MeTTa } from "tsmetta";
 import { text } from "../engine.js";

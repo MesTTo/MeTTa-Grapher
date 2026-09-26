@@ -44,27 +44,17 @@
  *   where a drawing is 18,524 characters of SVG;
  *   command=`node ai-tmp/an-timing.mjs` and `node --expose-gc ai-tmp/an-memory.mjs`;
  *   fixture=test/fixtures/animation-cases.json `a recursive call`; commit=b3a16c331043c09c2d490155a1191abe49699ae5]
- * [measured: 1366 of the 2167 frames are framed differently at a camera release
- *   of 1.5 rather than the shipped 1.06, which the block lane used to ignore
- *   because nothing passed `pacing.camera_release` to `block_stage`, and the two
- *   languages agree on all 2167 at either setting;
- *   command=`ai-tmp/port/animation_py.py --camera-release 1.5` against
- *   `probe/animation.ts --camera-release 1.5`;
- *   fixture=test/fixtures/animation-cases.json; commit=b3a16c331043c09c2d490155a1191abe49699ae5]
- * [measured: 0 of 2167 frames differ at packing effort 0 against the shipped
- *   effort 2, on either side, because this lane has no packer to search;
- *   command=`ai-tmp/port/animation_py.py --pack-effort 0` against
- *   `probe/animation.ts --pack-effort 0`;
- *   fixture=test/fixtures/animation-cases.json; commit=b3a16c331043c09c2d490155a1191abe49699ae5]
- * [measured: `tokenWidth` counts code points, and the run
- *   `(= (hold $a) (kept $a))` `!(hold <three astral glyphs>)` compares at 0
- *   differences with that count. It is the record's fourteenth case since the
- *   five UTF-16 measurements at `src/substitution.ts` 464, 466, 858 and 892 and
- *   `src/frames.ts` 232 were corrected to `codePoints`; before that it differed
- *   on 50 of its 141 frames, all of them the travelling pill's own width;
- *   command=`ai-tmp/port/animation_py.py` against `probe/animation.ts`;
- *   fixture=test/fixtures/animation-cases.json `an astral symbol bound into an
- *   equation`; commit=b3a16c331043c09c2d490155a1191abe49699ae5]
+ * [measured 2026-09-26T18:24:42+10:00: 1,337 of the 2,167 frames across the
+ *   animation cases are framed differently at a camera release of 1.5 than at
+ *   the shipped 1.06, and 0 change at packing effort 0 against the shipped
+ *   effort, because this lane has no packer to search;
+ *   command=`node ai-tmp/ai-probe-animation-policies.mjs`;
+ *   fixture=test/fixtures/animation-cases.json]
+ * `tokenWidth` measures a travelling value in code points, and the case
+ *   `an astral symbol bound into an equation` in
+ *   `test/fixtures/animation-cases.json` draws one whose glyphs are astral
+ *   [tested 2026-09-26T18:25:28+10:00: test/animation.test.ts "a travelling
+ *   value is measured in code points"].
  */
 
 import type { ActivationGlow } from "./activation.js";
