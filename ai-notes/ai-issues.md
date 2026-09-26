@@ -4,6 +4,25 @@ One entry per defect met in passing, whether or not it was fixed here. Newest
 first. A fixed entry keeps its diagnosis, because the diagnosis is the part that
 is expensive to redo and the part a port has to carry across.
 
+## `npm ci` through a symlinked `node_modules` empties the link's target
+
+Status: repaired, 2026-09-26. The procedure is the fix.
+
+Worktrees here share one install by making `node_modules` a symlink to another
+checkout's. `npm ci` (npm 9.2.0, Ubuntu's) run in a worktree whose
+`node_modules` is such a link deletes the CONTENTS of the directory it points
+at, then replaces the link with a directory of its own and installs there,
+saying only `npm WARN reify Removing non-directory <path>/node_modules`. Every
+other checkout sharing the target is left with an empty install. Run in
+`ai-battery-0`, whose link resolved to the main checkout's install, it emptied
+that install, which `npm ci` in the main checkout then restored from its own
+lockfile. Reproduced on its own: a link to a directory holding one file, and
+`npm ci` over an empty lockfile leaves that directory empty and no link
+[tested 2026-09-26T20:51:17+10:00: ai-tmp/ai-npm-symlink-probe].
+
+Before installing in a worktree, `rm node_modules` to drop the link, then
+`npm ci`, which reuses the npm cache.
+
 ## `git add -A` swept another agent's in-flight file into a commit
 
 Status: accepted, 2026-09-05. Not repaired, deliberately.
