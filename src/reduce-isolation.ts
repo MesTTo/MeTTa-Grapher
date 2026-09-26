@@ -14,6 +14,7 @@
  *   the order it held them, and is never cleared; `&metta` gives back the
  *   declarations a walk made and keeps the facts it published; a space that
  *   inherits keeps its own front store and gains none of its parent's rows;
+ *   the reader's custom classes come back in the order it tries them;
  *   restoration runs outside any inference budget; spaces a walk creates are
  *   released; derivation and trace results keep engine order.
  *   [tested 2026-09-27T00:48:32+10:00: test/reduction.test.ts]
@@ -24,8 +25,9 @@
  *   cells where the program makes one [measured 2026-09-27T00:37:54+10:00: 2
  *   cells against 1, ai-tmp/ai-probe-isolation-statecount.mjs]. A
  *   photographed space cannot be put back, which is raised rather than drawn
- *   over. `traceSync` refuses an atom without a lossless MeTTa source
- *   spelling. A registry the transport
+ *   over, and so is a program that removed or replaced a reader class its host
+ *   registered, which only the host can register again. `traceSync` refuses
+ *   an atom without a lossless MeTTa source spelling. A registry the transport
  *   cannot list is reported in the notes `restored` is handed, since a space
  *   the photograph cannot see is one it cannot promise to put back.
  * Owns resources: each speculative and inference scope it opens, released in a
@@ -43,6 +45,7 @@
 import {
   EffectClass,
   Expression,
+  G,
   MettaError,
   TransportError,
   alphaKey,
@@ -50,6 +53,7 @@ import {
   effectRank,
   exprOf,
   sym,
+  tokens,
   variable,
   type Atom,
   type Derivation,
@@ -57,9 +61,10 @@ import {
   type MeTTa,
   type Space,
   type SpaceIdentity,
+  type Sym,
   type Trace,
 } from "tsmetta";
-import { ANALYSIS_SPACE, register as registerAnalysis } from "./analysis.js";
+import { ANALYSIS_SPACE, readerTokens, register as registerAnalysis } from "./analysis.js";
 import { storedAtoms } from "./engine.js";
 
 const BUILTIN_SPACE = "&metta";
@@ -373,6 +378,96 @@ function restoreSnapshot(engine: MeTTa, before: SpaceSnapshot): void {
   else putBack(engine, space, before);
 }
 
+/** A class the reader holds beyond its shipped ones: a full-token pattern and what it builds. */
+type CustomClass = readonly [pattern: string, constructor: Sym];
+
+/** The reader's custom classes, in the order it tries them, newest first. */
+function customClasses(engine: MeTTa): CustomClass[] {
+  return readerTokens(engine)
+    .filter(([, , origin]) => origin === "custom")
+    .map(([pattern, constructor]): CustomClass => [pattern, constructor]);
+}
+
+function sameClass(left: CustomClass, right: CustomClass): boolean {
+  return left[0] === right[0] && left[1].name === right[1].name;
+}
+
+function classesText(classes: readonly CustomClass[]): string {
+  return classes.map(([pattern, constructor]) => `${pattern} ${constructor.name}`).join(", ");
+}
+
+/**
+ * Give the reader back the classes it held.
+ *
+ * There is one reader per engine rather than per space
+ * [source: tsmetta@0.0.1-alpha.2 dist/tokens.d.ts lines 16-18], so a class a
+ * program registers outlives the program: in the workspace's one engine, after
+ * a program ran `!(register-token! "[0-9]+" nat)`, the next program's
+ * `!(+ 1 2)` read as `(+ (nat "1") (nat "2"))` and drew an `Error` where it
+ * drew `3` [tested 2026-09-27T00:50:13+10:00: test/reduction.test.ts "a program's reader class
+ * does not outlive it in the workspace's one engine"]. The engine's own
+ * builtins put a class back the way a program sets one, `unregister-token!`
+ * and `register-token!`, which reach the same mapping a host's registration
+ * does [source: tsmetta@0.0.1-alpha.2 _runtime/engine/metta.pl lines 261-263].
+ * `tsmetta/tokens` cannot: it lists and forgets only its host's classes, and
+ * `unregisterToken` answers `false` for a program's and leaves it in place
+ * [measured 2026-09-26T23:47:12+10:00: ai-tmp/ai-probe-isolation-tokendoc.mjs].
+ *
+ * The reader tries its custom classes newest first, and `register-token!` puts
+ * a class at the front, so the order is put back from the first difference,
+ * as a space's is: the classes the reader holds ahead of the longest tail it
+ * still shares with its photograph are taken out, and the photograph's
+ * classes ahead of that tail are registered again, last first, so each lands
+ * in front of the one after it.
+ *
+ * A class the HOST registered builds whatever the host's function answers, and
+ * `register-token!` can only name a symbol, so one that a program removed or
+ * replaced is raised rather than put back as something else
+ * [measured 2026-09-27T00:17:23+10:00: ai-tmp/ai-probe-isolation-hostclass.mjs,
+ * where a program's `unregister-token!` removes a host's class and
+ * `register-token!` replaces one]. The host's own list names exactly its
+ * patterns, and is read only then.
+ */
+function restoreReaderClasses(engine: MeTTa, before: readonly CustomClass[]): void {
+  const held = customClasses(engine);
+  const matches = (from: readonly CustomClass[], at: number, to: readonly CustomClass[]): boolean =>
+    sameClass(from[from.length - 1 - at] as CustomClass, to[to.length - 1 - at] as CustomClass);
+  let tail = 0;
+  while (tail < held.length && tail < before.length && matches(held, tail, before)) {
+    tail += 1;
+  }
+  if (tail === held.length && tail === before.length) return;
+  const lost = before.slice(0, before.length - tail);
+  if (lost.length > 0) {
+    // The tokens door takes the engine underneath, as its own documentation
+    // writes it [source: tsmetta@0.0.1-alpha.2 dist/tokens.d.ts line 32].
+    const hosts = tokens(engine.engine);
+    const hostLost = lost.filter(([pattern]) => hosts.has(pattern));
+    if (hostLost.length > 0) {
+      throw new Error(
+        `a program removed or replaced the reader class ${classesText(hostLost)} that ` +
+          "its host registered, which only the host can register again",
+      );
+    }
+  }
+  for (const [pattern] of held.slice(0, held.length - tail)) {
+    engine.evalStatus(exprOf([sym("unregister-token!"), G(pattern)]));
+  }
+  for (const [pattern, constructor] of [...lost].reverse()) {
+    engine.evalStatus(exprOf([sym("register-token!"), G(pattern), constructor]));
+  }
+  const after = customClasses(engine);
+  if (
+    after.length !== before.length ||
+    after.some((one, at) => !sameClass(one, before[at] as CustomClass))
+  ) {
+    throw new Error(
+      `putting the reader's classes back left [${classesText(after)}] where it held ` +
+        `[${classesText(before)}]`,
+    );
+  }
+}
+
 function throwCleanupErrors(errors: readonly unknown[], message: string): void {
   if (errors.length === 1) throw errors[0];
   if (errors.length > 1) throw new AggregateError(errors, message);
@@ -413,9 +508,24 @@ function releaseNewSpaces(
   );
 }
 
-/** Restore all photographed spaces and remove every new program-owned space. */
-function develop(engine: MeTTa, before: ReadonlyMap<string, SpaceSnapshot>): void {
+/**
+ * Put the reader, then every photographed space, back, and release every new
+ * program-owned space.
+ *
+ * The reader goes first because reading a space back parses its question, and
+ * a class the body left could read that question as something else.
+ */
+function develop(
+  engine: MeTTa,
+  before: ReadonlyMap<string, SpaceSnapshot>,
+  classes: readonly CustomClass[],
+): void {
   const errors: unknown[] = [];
+  try {
+    restoreReaderClasses(engine, classes);
+  } catch (error) {
+    errors.push(error);
+  }
   try {
     releaseNewSpaces(engine, before);
   } catch (error) {
@@ -457,7 +567,8 @@ function withCleanup<T>(body: () => T, cleanup: () => void): T {
 }
 
 /**
- * Run a body of several engine jobs, then put every space back as it was.
+ * Run a body of several engine jobs, then put every space and the reader back
+ * as they were.
  *
  * For a walk over a call that writes, and for a whole program the workspace
  * runs: in both, a later job has to see what an earlier one wrote, and nothing
@@ -478,7 +589,8 @@ export function restored<T>(
     throw new Error(`refusing to run a reduction channel in infrastructure space ${working.name}`);
   }
   const before = photograph(engine, [working], notes);
-  return withCleanup(body, () => develop(engine, before));
+  const classes = customClasses(engine);
+  return withCleanup(body, () => develop(engine, before, classes));
 }
 
 /**

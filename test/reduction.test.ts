@@ -30,7 +30,7 @@ import {
   type MeTTa,
 } from "tsmetta";
 import fc from "fast-check";
-import { register } from "../src/analysis.js";
+import { readerTokens, register } from "../src/analysis.js";
 import { open, storedAtoms, text } from "../src/engine.js";
 import { runForEffects, storeForms } from "../src/program.js";
 import { deriveSync, restored, speculated } from "../src/reduce-isolation.js";
@@ -180,6 +180,13 @@ function digests(engine: MeTTa): string {
     })
     .sort()
     .join("\n");
+}
+
+/** The reader's custom classes, in the order it tries them. */
+function customClasses(engine: MeTTa): string[] {
+  return readerTokens(engine)
+    .filter(([, , origin]) => origin === "custom")
+    .map(([pattern, constructor]) => `${pattern} ${constructor.name}`);
 }
 
 /** A walk as text, every atom canonical, so two walks of one call compare. */
@@ -449,6 +456,33 @@ test("a program that imports a library draws the library's answer", async () => 
     for (const reason of refusals) {
       assert.match(reason, /^\(stats-mean \(1 2\)\): derivation: /, reason);
     }
+  });
+});
+
+test("a program's reader class does not outlive it in the workspace's one engine", async () => {
+  await withEngine((engine) => {
+    const drawn = (source: string): string =>
+      JSON.stringify(reduceWorkspace(engine, source).map((item) => item.label));
+    const alone = drawn("!(+ 1 2)");
+    reduceWorkspace(engine, '!(register-token! "[0-9]+" nat)');
+    assert.equal(drawn("!(+ 1 2)"), alone);
+    assert.deepEqual(customClasses(engine), []);
+    assert.equal(text(engine.parse("12")), "12");
+  });
+});
+
+test("the reader's classes come back in the order the reader tries them", async () => {
+  await withEngine((engine) => {
+    engine.runStatus('!(register-token! "[0-9]+" nat)\n!(register-token! "#[a-z]+" tag)');
+    const before = customClasses(engine);
+    assert.deepEqual(before, ["#[a-z]+ tag", "[0-9]+ nat"], "newest first");
+    // A class replaced with another constructor, which also moves it first; a
+    // class added; and a class taken away.
+    reduceWorkspace(
+      engine,
+      '!(register-token! "[0-9]+" num)\n!(register-token! "@[a-z]+" at)\n!(unregister-token! "#[a-z]+")',
+    );
+    assert.deepEqual(customClasses(engine), before);
   });
 });
 
