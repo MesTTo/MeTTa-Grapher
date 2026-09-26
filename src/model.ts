@@ -49,10 +49,8 @@ export interface GraphNode {
 }
 
 /**
- * Two finite graph coordinates, refused TOGETHER.
- *
- * The Python checks both and names neither, which is the message a caller sees,
- * so this does the same rather than saying more.
+ * Two finite graph coordinates, refused TOGETHER, by one message that names
+ * neither.
  */
 function coordinates(x: number, y: number): [number, number] {
   if (!Number.isFinite(x) || !Number.isFinite(y)) {

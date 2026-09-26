@@ -6,7 +6,7 @@
  *   rasterizes to the wrong size is refused rather than written, because a GIF
  *   built from a short buffer is a corrupt file rather than a wrong picture.
  *   Node rasterization composites uncovered pixels over the requested background.
- *   [tested: test/raster.test.ts; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
+ *   [tested 2026-09-26T23:16:32+10:00: test/raster.test.ts]
  * Fails when: there are no frames, or the size is not a positive integer.
  * Decides: 128 colours by default. The palette is per frame, so a drawing that
  *   changes colour mid-run keeps both.
@@ -97,11 +97,6 @@ export async function encodeSvgAnimation(
 
 /**
  * The Node rasterizer, on resvg.
- *
- * resvg rather than any other SVG renderer, because the Python this is being
- * ported from rasterizes with resvg too, so a pixel that differs between the
- * two is a real difference in the drawing rather than a different renderer's
- * idea of a curve.
  *
  * Its rendered image carries the RGBA directly, so nothing goes through PNG.
  */

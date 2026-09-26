@@ -8,7 +8,7 @@
  *   it stopped being; a node the rewrite produced grows out of that same point.
  *   Nothing crosses the picture to a node it has no relation to.
  *   Owned outlines remain inside their nested regions during motion.
- *   [tested: test/rewrite-containment.test.ts; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
+ *   [tested 2026-09-26T23:16:32+10:00: test/rewrite-containment.test.ts]
  * Decides: `DEPARTURE`, how much of a step a node that is leaving gets.
  * [source: MeTTaScript packages/grapher/src/render.ts]
  */
@@ -661,10 +661,8 @@ function activationRedex(
  * [reported 2026-09-05, `(= (fact $n) ...)` `!(fact 3)`, drawings 34-39].
  *
  * Ranked once and walked. Rebuilding the whole product on every pass to take
- * one pair out of it is cubic in the movable nodes, and 400 of them cost 6.055
- * seconds where they now cost 0.060 [measured 2026-09-04]. It takes the same
- * pairs in the same order, because the distances do not change as pairs are
- * consumed.
+ * one pair out of it is cubic in the movable nodes. It takes the same pairs in
+ * the same order, because the distances do not change as pairs are consumed.
  */
 export function rankedPairs(
   sources: readonly Slot[],
@@ -1143,11 +1141,11 @@ function telling(node: Placement): string {
  * One drawn frame, as an SVG.
  *
  * `idPrefix` names the one element this document defines, the activation glow
- * filter. It is empty by default, which is the document the Python writes and
- * what every comparison is against. A page holding MORE THAN ONE drawing needs
- * them apart: an id is document-wide in HTML, so two drawings sharing one would
- * both resolve to whichever was parsed first, and a program that asked for its
- * own glow would silently get its neighbour's.
+ * filter. It is empty by default, which is all a document holding one drawing
+ * needs and what the recorded frames are drawn with. A page holding MORE THAN
+ * ONE drawing needs them apart: an id is document-wide in HTML, so two drawings
+ * sharing one would both resolve to whichever was parsed first, and a program
+ * that asked for its own glow would silently get its neighbour's.
  */
 export function graphFrameSvg(
   frame: DrawnFrame,

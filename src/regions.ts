@@ -12,9 +12,7 @@
  * Decides: a call and the branches it becomes SHARE one box, because they are
  *   the same thing at two moments and giving each its own reserves the same
  *   content twice.
- * [source: pettagrapher/anim.py `program_regions`, the Python this was ported
- *   from; commit=a77a364a3d166c1c81dee28e930b798516a7c1ea]
- * [tested: build/test/regions.test.js; commit=a77a364a3d166c1c81dee28e930b798516a7c1ea]
+ * [tested 2026-09-26T23:16:32+10:00: test/regions.test.ts]
  */
 
 import { byCodePoint } from "tsmetta";
@@ -83,7 +81,7 @@ export function cellOrder(cell: string): readonly [number, number, string] {
   return [1, 0, cell];
 }
 
-/** `cellOrder` as a comparison, in Python's tuple order. */
+/** `cellOrder` as a comparison: element by element, the text by code point. */
 export function compareCells(left: string, right: string): number {
   const a = cellOrder(left);
   const b = cellOrder(right);

@@ -28,33 +28,28 @@
  *   million pixel budget rather than the render being refused. A plan keeps no
  *   drawing that has been made from it: holding every drawing is the cost the
  *   split exists to avoid, and which few to keep is the caller's to decide.
- * [source: pettagrapher/raster.py `_block_animation`, `Pacing`,
- *   `_transition_samples`, `_within_budget`, `_positive_integer`,
- *   `_milliseconds`, `_scale`, and pettagrapher/anim.py `block_stage`,
- *   `binding_groups`; commit=d894278515bae60adeaf3f8d4b373fb5b60f06ba]
- * [tested: build/test/animation.test.js, whose "every drawing of a plan is the
- *   frame the whole animation drew" compares all 2,167 drawings of the record's
- *   fourteen runs through both doors, and whose "a drawing is the same asked for
- *   out of order, and asked for twice" draws `!(fact 3)` backwards, twice over,
- *   and in 200 orders `fast-check` picks; commit=b3a16c331043c09c2d490155a1191abe49699ae5]
- * [measured: `blockPlan` takes 23 ms and one `blockDrawing` 0.4 ms at the median
- *   for `!(fact 3)`, which is 32 turns drawn as 342 drawings of 678x430, so a
- *   whole animation is 181 ms; the plan retains 2.5 MB where the animation
- *   retains 12.5 MB, and the plan grows by 54 characters of JSON per drawing
- *   where a drawing is 18,524 characters of SVG;
- *   command=`node ai-tmp/an-timing.mjs` and `node --expose-gc ai-tmp/an-memory.mjs`;
- *   fixture=test/fixtures/animation-cases.json `a recursive call`; commit=b3a16c331043c09c2d490155a1191abe49699ae5]
- * [measured 2026-09-26T18:24:42+10:00: 1,337 of the 2,167 frames across the
- *   animation cases are framed differently at a camera release of 1.5 than at
- *   the shipped 1.06, and 0 change at packing effort 0 against the shipped
- *   effort, because this lane has no packer to search;
- *   command=`node ai-tmp/ai-probe-animation-policies.mjs`;
- *   fixture=test/fixtures/animation-cases.json]
- * `tokenWidth` measures a travelling value in code points, and the case
- *   `an astral symbol bound into an equation` in
- *   `test/fixtures/animation-cases.json` draws one whose glyphs are astral
- *   [tested 2026-09-26T18:25:28+10:00: test/animation.test.ts "a travelling
- *   value is measured in code points"].
+ * [tested 2026-09-26T23:16:32+10:00: test/animation.test.ts "every drawing of a
+ *   plan is the frame the whole animation drew", through both doors for every
+ *   drawing of every program the record draws, and "a drawing is the same
+ *   asked for out of order, and asked for twice", which draws `!(fact 3)`
+ *   backwards, twice over, and in 200 orders `fast-check` picks]
+ * [measured 2026-09-26T23:13:44+10:00: the record draws 1,785 drawings of twelve
+ *   programs; `blockPlan` takes 46.5 ms and one `blockDrawing` 1.07 ms for
+ *   `!(fact 3)`, which is 32 turns drawn as 342 drawings of 678x430, where the
+ *   whole animation takes 454 ms, each the fastest of five rounds' medians at a
+ *   load average between 67 and 112; the plan retains 2.4 MB where the animation
+ *   retains 12.2 MB, and the plan grows by 54.5 characters of JSON per drawing
+ *   where a drawing is 17,954 characters of SVG; 1,251 of the 1,785 drawings
+ *   are framed differently at a camera release of 1.5 than at the shipped
+ *   1.06, and none changes at packing effort 0, because this lane has no
+ *   packer to search; command=`node --expose-gc
+ *   ai-tmp/comments-proof/ai-comments-animation.mjs`;
+ *   program=test/fixtures/programs/a-recursive-call.metta]
+ * `tokenWidth` measures a travelling value in the UTF-16 units its block
+ *   counts, and `an-astral-symbol-bound-into-an-equation` in
+ *   `test/fixtures/programs/` draws one whose glyphs are astral
+ *   [tested 2026-09-26T23:16:32+10:00: test/animation.test.ts
+ *   "a travelling value is measured in the UTF-16 units its block is"].
  */
 
 import type { ActivationGlow } from "./activation.js";
@@ -447,11 +442,9 @@ export function* transitionSamples(
 /**
  * The largest image of `count` frames that fits the pixel budget.
  *
- * Refusing is what this used to do, and it refuses real programs: two of PeTTa's
- * own examples ask for 254 and 426 million pixels at the shipped settings. A
- * drawing too large for the budget is drawn smaller, which is what a rasteriser
- * does with one; losing the picture entirely is not an improvement on losing
- * some of its pixels.
+ * A drawing too large for the budget is drawn smaller rather than refused,
+ * which is what a rasteriser does with one; losing the picture entirely is not
+ * an improvement on losing some of its pixels.
  *
  * Both axes shrink by the square root of the overshoot, so the aspect holds.
  */
@@ -495,10 +488,8 @@ export function tokenWidth(text: string, scale: number): number {
 /**
  * Every component of a block key that names a position in a term.
  *
- * ASCII digits only. The Python this reproduces asks `str.isdigit()`, which is
- * also true of a Devanagari or a superscript digit, but a block path is built by
- * the layout out of list indices and one cell name, so only ASCII digits ever
- * appear past the root and the two answers are the same.
+ * ASCII digits only: a block path is built by the layout out of list indices
+ * and one cell name, so only ASCII digits ever appear past the root.
  */
 function atomPath(parts: readonly string[]): number[] {
   const at: number[] = [];
@@ -538,8 +529,8 @@ function destinationFill(
  * Everything a run's drawings are made from, computed once.
  *
  * A run is hundreds of drawings and a workspace shows one of them at a time:
- * `!(fact 3)` alone is 342 drawings and 6.3 million characters of SVG, which
- * retain 12.5 MB. So the per-run work -- the layout, the camera each turn asks
+ * `!(fact 3)` alone is 342 drawings and 6.1 million characters of SVG, which
+ * retain 12.2 MB. So the per-run work -- the layout, the camera each turn asks
  * for, the answer belt, the values travelling between blocks, and the size the
  * image comes out at -- is done once here, and `blockDrawing` answers one
  * drawing from it.
@@ -601,9 +592,9 @@ export function blockPlan(
 ): BlockPlan {
   const { perStep, holdMs, morphMs, motion, progressCurve, settleCurve } = paced;
   if (semanticFrames.length === 0) {
-    // An animation opens on a settled frame, so there has to be one. The Python
-    // this was ported from reaches the same wall as `IndexError: list index out
-    // of range` from inside the render, which names nothing.
+    // An animation opens on a settled frame, so there has to be one, and a run
+    // without one is refused here by name rather than failing further in on a
+    // frame that is not there.
     throw new RangeError("an animation needs at least one frame to open on");
   }
   // The SAME placement the hosted player is given. `blockStage` reserves every

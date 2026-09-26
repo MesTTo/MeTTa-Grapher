@@ -3,7 +3,7 @@
  *   settle each animation turn while preserving spatial continuity.
  * Assumes: every form names a declared region and has finite measured
  *   dimensions; region objects form a tree; `removeOverlaps` implements the
- *   deterministic VPSC projection used by the Python oracle.
+ *   deterministic VPSC projection.
  * Guarantees: every traversal and search has a stated order, packing uses a
  *   deterministic step budget, and no path depends on wall-clock time or
  *   ambient randomness. The local-search packer retains the greedy placement
@@ -60,11 +60,8 @@ export const MAX_ZOOM = 2;
 export const CAMERA_RELEASE = 1.06;
 
 /**
- * Below this area share a non-active form is a mark during settling. Applying
- * the rule during opening packing made one corpus program shrink from 0.463 to
- * 0.351, so opening packing continues to reserve every form.
- * [measured: 98 of 3223 form/box pairs; fixture=PeTTa examples;
- *  command=ai-tmp/probe_sizes.py]
+ * Below this area share a non-active form is a mark during settling. Opening
+ * packing does not apply the rule and reserves every form.
  */
 export const OVERLAP_FLOOR = 0.09;
 
@@ -75,7 +72,7 @@ export const BESIDE_GAP = FORM_GAP + REGION_PAD;
 export const PACK_EFFORT = 2;
 /** Packing may use this multiple of the target room on either axis. */
 export const PACK_SPREAD = 3;
-/** The Python oracle's extent weight when active centering is present. */
+/** The weight on the packing objective's extent term when a form is active. */
 export const CENTRE_WEIGHT = 4096;
 
 /** The active form's weight in the overlap-removal quadratic program. */
@@ -128,19 +125,6 @@ function *walkRegionTree(roots: readonly Region[]): IterableIterator<Region> {
   }
 }
 
-/**
- * A number read the way Python's `float` reads one, or null where it refuses.
- *
- * `Number` is not that function. It reads `0x10` as 16, `0b101` as 5, `0o17` as
- * 15, `""` as 0 and `null` as 0, all of which `float` refuses; and it refuses
- * `1_000`, which `float` reads as 1000 because Python allows one underscore
- * between digits. Every one of those can arrive here: a visual directive names
- * a size as an ATOM, and a mapper answers with one.
- *
- * `inf` and `nan` are left unmatched rather than spelled out. Python reads them
- * and every caller then rejects them as not finite, so refusing here reaches the
- * same answer by the same two steps.
- * [source: https://docs.python.org/3/reference/lexical_analysis.html#floating-point-literals
 /** One box drawn tightly around the things it holds. */
 export function hugged(
   room: Bounds,
@@ -848,7 +832,7 @@ function evaluatePair(
   );
 }
 
-/** Score the exact integer hint that the Python model derives from greedy. */
+/** Score the integer hint the rounded model derives from greedy placement. */
 function evaluateGreedyHint(
   forms: readonly Form[],
   seed: ReadonlyMap<string, Point>,
@@ -923,13 +907,12 @@ function initialPair(
  * the best topology, and retains the best placement seen. A larger effort is
  * therefore a strict prefix extension of a smaller effort.
  *
- * The objective is the Python CP-SAT scalar exactly: the larger of
- * usedWidth*roomHeight and usedHeight*roomWidth alone when no form is active;
- * otherwise that value is weighted by `CENTRE_WEIGHT` and the active forms'
- * distance from the packed centre is added. The raw greedy hint is a scored
- * incumbent whenever its rounded model coordinates are feasible. A separate
- * drawn-fit guard prevents rounding from returning a picture that scales
- * smaller than that incumbent.
+ * The objective is the larger of usedWidth*roomHeight and usedHeight*roomWidth
+ * alone when no form is active; otherwise that value is weighted by
+ * `CENTRE_WEIGHT` and the active forms' distance from the packed centre is
+ * added. The raw greedy hint is a scored incumbent whenever its rounded model
+ * coordinates are feasible. A separate drawn-fit guard prevents rounding from
+ * returning a picture that scales smaller than that incumbent.
  */
 export function optimalPack(
   forms: readonly Form[],
@@ -1142,7 +1125,7 @@ function worstEscape(order: readonly Form[], spots: readonly Point[], bounds: Bo
   return worst;
 }
 
-/** CPython's two-dimensional `math.dist` operation order for ordinary sizes. */
+/** The distance between two points, the square root of the summed squares. */
 function distance(left: Point, right: Point): number {
   return Math.sqrt((left[0] - right[0]) ** 2 + (left[1] - right[1]) ** 2);
 }
@@ -1174,8 +1157,9 @@ export function worthMoving(
     const prior = required(before, cell, `prior centre for ${cell}`);
     const size = required(sizes, cell, `size for ${cell}`);
     if (bounds !== undefined && beyond(prior, size, bounds)) continue;
-    // Python stopped the whole scan here. Tolerances depend on each form, so a
-    // large form later in distance order may still be below its own dead band.
+    // The scan goes on past a form outside its dead band: tolerances depend on
+    // each form, so a large form later in distance order may still be below
+    // its own.
     if (distance >= STILL_FRACTION * Math.min(size[0], size[1])) continue;
     let clear = true;
     for (const [other, spot] of settled) {
@@ -1257,8 +1241,8 @@ export function settle(
     const byCell = new Map(forms.map((form) => [form.cell, form]));
     for (const [cell, spot] of insert(missing, placed, byCell, rect, floor)) placed.set(cell, spot);
   }
-  // Active marks must still be separated. Letting an active 1x1 form opt out
-  // allowed it to settle inside a readable neighbour in the Python oracle.
+  // Active marks must still be separated: an active 1x1 form that opted out
+  // could settle inside a readable neighbour.
   const separated = order.filter((form) => live.has(form.cell) || !negligible(form, rect, floor));
   const insists = (cell: string, pull: number): boolean => (
     live.has(cell) && (previous.has(cell) || pull >= 1)
@@ -1769,8 +1753,9 @@ export function arrange(
         required(members, form.region, `member list for ${form.region}`).push(form.cell);
         sizes.set(form.cell, [form.width, form.height]);
       } else {
-        // Width and height are independent obligations. Python compared area,
-        // so 300x20 followed by 20x300 reserved only the first orientation.
+        // Width and height are independent obligations: comparing by area
+        // would let 300x20 followed by 20x300 reserve only the first
+        // orientation.
         sizes.set(form.cell, [Math.max(prior[0], form.width), Math.max(prior[1], form.height)]);
       }
     }

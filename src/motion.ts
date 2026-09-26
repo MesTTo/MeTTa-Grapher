@@ -184,19 +184,21 @@ export function dampedSpring(amount: number): number {
 /**
  * The default travel law, as its 65 samples rather than as the arithmetic.
  *
- * `Math.exp` is not required to be correctly rounded and no two runtimes agree
- * on every argument: `exp(-0.24375)` is `3fe913ef7bd2cd8f` under CPython's libm
- * and `3fe913ef7bd2cd8e` under V8, one unit in the last place apart, and that is
- * sample 4 [measured 2026-09-05]. `cos` and `sin` agree at all 65. A curve
- * derived at load time therefore differs between the two hosts in its last bits,
- * and those samples travel in the editor payload, so a page drawn by one would
- * not compare byte for byte against a page drawn by the other.
+ * `Math.exp` is not required to be correctly rounded, so two runtimes can
+ * disagree in its last place [source 2026-09-26T23:08:52+10:00:
+ * https://tc39.es/ecma262/#sec-math.exp, "implementation-approximated"], and a
+ * curve derived at load time would then differ between them in its last bits.
+ * Those samples travel in the editor payload, so a page drawn in one runtime
+ * would not compare byte for byte against a page drawn in another.
  *
  * A default law is a CONSTANT of the design rather than a computation, so it is
  * written out. `dampedSpring` stays beside it and the test holds the two
- * together, so the table cannot drift from the law it states. The values are the
- * ones CPython gives, because that is what every fixture in this repository was
- * recorded against.
+ * together, so the table cannot drift from the law it states. The values were
+ * computed with CPython's `math.exp`: V8's `dampedSpring` gives the same double
+ * at 64 of the 65 samples and differs in the last place at sample 4, where
+ * `Math.exp(-0.24375)` is `3fe913ef7bd2cd8e`
+ * [measured 2026-09-26T23:07:25+10:00:
+ *   ai-tmp/comments-proof/ai-comments-claims.mjs T12].
  */
 const SETTLE_SAMPLES: readonly number[] = [
   0.0, 0.004124262386402407, 0.015844713954868986, 0.03419286441484003,

@@ -6,39 +6,36 @@
  *   slot it came from; `stageProgram` is given every turn of a run at once, and
  *   a region key for every form it shows; a slot is spelled `h<n>` with ASCII
  *   digits, which is what the animation generates.
- * Guarantees: block metrics, form stacking, colours, path geometry and
- *   primitive ordering are what `pettagrapher/blocks.py` answers, and so is the
- *   transition between two frames: morph what is in both, glide a glyph that
- *   moved, fade what is in one, cross over what cannot flow. A cell keeps one
- *   place and one size for the whole run, every form is inside the region it
- *   names, a block key with no empty component survives a round trip through
- *   `structuralPath`, and no walk here recurses, so a term is as deep as the
- *   program makes it.
+ * Guarantees: the transition between two frames morphs what is in both, glides
+ *   a glyph that moved, fades what is in one and crosses over what cannot flow.
+ *   A cell keeps one place and one size for the whole run, every form is inside
+ *   the region it names, a block key with no empty component survives a round
+ *   trip through `structuralPath`, and no walk here recurses, so a term is as
+ *   deep as the program makes it.
  * Fails when: a turn shows a form no placement names, or a placement names a
  *   region no region tree declares. Both are refused rather than guessed at,
  *   because inventing either puts a form in a box it is not in.
  * Decides: a container is what it holds plus its padding, and its contents flow
  *   down as many columns as the stage's aspect wants.
- * [source: /home/user/Dev/MeTTaLingo (origin MesTTo/MeTTaScript) at unpublished
+ * [source 2026-09-26T23:08:52+10:00: /home/user/Dev/MeTTaLingo (origin MesTTo/MeTTaScript) at unpublished
  *   commit a9a5e7f0c0db3da26af244ba8dcc4762bae8560a, blob 83cb659175ae of
  *   packages/grapher/src/block/layout.ts. Unpublished, so no URL serves it: no
  *   remote branch contains that commit. The published
  *   67534fdf714ce2c481c76ae78b721c8123a49a47 carries the same file with `\\` in
- *   LAMBDA_LIKE where this port, and the Python it was proven against, have
- *   `|->`; commit=adcaff1ed4915122b17ec6c2e219a72bfab64d80]
- * [source: https://github.com/MesTTo/MeTTaScript/blob/264b84125941f467b41b8d202703d2279b1dc182/packages/grapher/src/block/geometry.ts;
- *   commit=adcaff1ed4915122b17ec6c2e219a72bfab64d80]
- * [source: https://github.com/MesTTo/MeTTaScript/blob/93aa0404aa558c34e07c9e29e2c4871c068312a9/packages/grapher/src/block/animate.ts `interpolate`;
- *   commit=adcaff1ed4915122b17ec6c2e219a72bfab64d80]
+ *   LAMBDA_LIKE where this file has `|->`]
+ * [source 2026-09-26T23:08:52+10:00: https://github.com/MesTTo/MeTTaScript/blob/264b84125941f467b41b8d202703d2279b1dc182/packages/grapher/src/block/geometry.ts]
+ * [source 2026-09-26T23:08:52+10:00: https://github.com/MesTTo/MeTTaScript/blob/93aa0404aa558c34e07c9e29e2c4871c068312a9/packages/grapher/src/block/animate.ts `interpolate`]
  * [source: https://github.com/disconcision/fructure/blob/master/src/layout/draw-fruct.rkt `render-menu`,
  *   which sizes a popout from the width and height of its laid-out contents; commit=adcaff1ed4915122b17ec6c2e219a72bfab64d80]
  * [source: https://www.w3.org/TR/css-multicol-1/#pseudo-algorithm; commit=adcaff1ed4915122b17ec6c2e219a72bfab64d80]
- * [measured: `roundedRectPath` differs from the upstream point list in one
- *   field, the first point's incoming pull, which moves the last control point
- *   along a straight edge and changes no drawing; the Python this is proven
- *   against has the same field, so the port keeps it;
- *   command=ai-tmp/port/blocks_questions.py; fixture=5 sizes; commit=adcaff1ed4915122b17ec6c2e219a72bfab64d80]
- * [tested: test/blocks.test.ts, test/animation-continuity.test.ts nested rule promotion; commit=729ce066859b70e6d15ccd0342b33d2e3059dd1c]
+ * `roundedRectPath` differs from the upstream point list in one field, the
+ *   first point's incoming pull, 0.39 here and 0 there. It moves only the last
+ *   control point of the closing left edge, whose four control points lie on
+ *   that edge either way, so the edge and every drawing are the same
+ *   [source 2026-09-26T23:08:52+10:00: `pathOf` below, and
+ *   https://github.com/MesTTo/MeTTaScript/blob/264b84125941f467b41b8d202703d2279b1dc182/packages/grapher/src/block/geometry.ts#L81].
+ * [tested 2026-09-26T23:16:32+10:00: test/blocks.test.ts,
+ *   test/animation-continuity.test.ts nested rule promotion]
  */
 
 import { Expression, Var, byCodePoint, type Atom } from "tsmetta";
@@ -1471,15 +1468,17 @@ function atScale(box: BlockBox, scale: number): void {
 }
 
 /**
- * Two decimals, rounded the way Python rounds, written the shortest way.
+ * Two decimals of the EXACT binary value, a tie going to the even hundredth,
+ * written the shortest way.
  *
- * Python's `round(x, 2)` rounds the EXACT binary value and breaks a tie to even.
- * `toFixed(2)` reads the exact value too, which covers everything but a tie,
- * where the language specifies the larger candidate. `Intl.NumberFormat` does
- * not read the exact value at all: it rounds the shortest decimal that prints
- * the double, so `halfEven` writes 9.865 as 9.86 where Python writes 9.87,
- * because that double is 9.86500000000000021 and not a tie
- * [measured 2026-09-05, 6 numbers across 5 blended paths].
+ * The tie rule is IEEE 754's roundTiesToEven, which `roundHalfEven` applies to
+ * integers. `toFixed(2)` reads the exact value too, which covers everything but
+ * a tie, where the language specifies the larger candidate. `Intl.NumberFormat`
+ * does not read the exact value at all: it rounds the shortest decimal that
+ * prints the double, so `halfEven` writes 9.865 as 9.86, though that double is
+ * 9.86500000000000021 and not a tie, and `toFixed(2)` writes 9.87
+ * [measured 2026-09-26T23:07:25+10:00:
+ * ai-tmp/comments-proof/ai-comments-claims.mjs T11].
  *
  * A tie at two decimals is exactly an odd multiple of an eighth: `odd/200` is a
  * double only when 25 divides the numerator, which leaves `odd/8`. A block
@@ -1499,9 +1498,10 @@ function fmt(value: number): string {
   } else {
     rounded = Number(value.toFixed(2));
   }
-  // A whole number is written whole, through `BigInt` because `String` writes a
-  // large one in exponential where Python writes its digits, and because it
-  // turns a negative zero back into the plain `0`.
+  // A whole number is written as its digits, through `BigInt`, where `String`
+  // writes one of 1e21 or more in exponential; either writes a negative zero as
+  // the plain `0` [source 2026-09-26T23:08:52+10:00:
+  // https://tc39.es/ecma262/#sec-numeric-types-number-tostring].
   return Number.isInteger(rounded) ? BigInt(rounded).toString() : String(rounded);
 }
 
@@ -2003,9 +2003,8 @@ function lerp(first: number, second: number, amount: number): number {
  * Known issue: an EMPTY component is dropped, so `[]` reads back as no path at
  * all rather than as one empty component. The two spell the same key and there
  * is nothing to tell them apart. No cell is spelled that way -- a slot is `h<n>`
- * or `s<n>:<its own text>` -- and the Python this was ported from does the same,
- * so this is left as it stands rather than made a third spelling the editor's
- * reader would also have to learn.
+ * or `s<n>:<its own text>` -- so this is left as it stands rather than made a
+ * second spelling the editor's reader would also have to learn.
  */
 export function structuralPath(key: string): string[] | null {
   if (key.length < 4 || !"btr".includes(key[0] as string) || !key.startsWith(":[", 1)) {

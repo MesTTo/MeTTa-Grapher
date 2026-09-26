@@ -114,10 +114,13 @@ export function splitDirectives(
 /**
  * Assertion forms whose FIRST argument is the computation, not the assertion.
  *
- * PeTTa's own examples are simultaneously its test suite, so 225 of the 236
- * programs end `!(test <form> <expected>)`; the corpus README says outright
- * that "the form on the left is the program and the value on the right is the
- * claim". Animating the wrapper draws the comparison and hides the program.
+ * PeTTa's own examples are "the semantics documentation and the test suite at
+ * the same time" [source 2026-09-26T23:08:52+10:00:
+ * https://github.com/MesTTo/MeTTa/blob/749f5864a9cd84863fb177e0c1e985b14ab3772e/examples/README.md#L3-L5],
+ * and 246 of the 271 of them TSMeTTa reads end on `!(test <form> <expected>)`
+ * [measured 2026-09-26T23:08:49+10:00:
+ *   ai-tmp/comments-proof/ai-comments-corpus.mjs, nothing run]. Animating the
+ * wrapper draws the comparison and hides the program.
  */
 export const ASSERTION_WRAPPERS: readonly string[] = [
   "test",

@@ -15,8 +15,6 @@
  * Decides: a form is measured at the biggest it gets during a call, and its ROOT
  *   is what holds still inside that, because a term grows out of its root and
  *   pinning anything else slides the whole form sideways as leaves appear.
- * [source: pettagrapher/anim.py `_stage`, the Python this was ported from;
- *   commit=c338a8c0bee4e88392d52a39892e88f0134e5331]
  * [tested 2026-09-26T21:04:51+10:00: test/stage.test.ts]
  */
 
