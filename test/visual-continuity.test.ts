@@ -12,6 +12,9 @@ import { blockStage } from "../src/animation.js";
 import { reduceWorkspace } from "../src/workspace/reduce.js";
 import { DEFAULT_GRAPHER_SETTINGS as settings } from "../src/settings.js";
 import type { Frame, FrameNode } from "../src/frames.js";
+import { CATALOG } from "../src/workspace/catalog.js";
+import { frameAt, runOf } from "../src/workspace/run.js";
+import { settledSource } from "./programs.js";
 
 test("a transferred body cannot pull its new caller back to the rule box", () => {
   fc.assert(fc.property(fc.integer({ min: 1, max: 40 }), fc.integer({ min: 100, max: 600 }), (count, distance) => {
@@ -60,4 +63,26 @@ for (const name of ["factorial", "collapse"]) test(`${name}: instantiated body s
     }
     assert.ok(replacements > 0);
   } finally { engine.dispose(); }
+});
+
+test("a hole a value was carried into stays hidden while the rewrite that follows replaces it", async () => {
+  // The step that carries a value ends with its hole hidden under the value.
+  // Shown again in the next step, runtime's $result flashed back at full
+  // strength and faded out under the value that had already landed on it.
+  for (const example of CATALOG) {
+    const run = runOf(await settledSource(example.source), settings);
+    for (let step = 1; step < run.prepared.length; step++) {
+      const first = run.prepared[step - 1]!, second = run.prepared[step]!;
+      if (second.substitutions.length > 0) continue;
+      const staying = new Set(second.slots.map((slot) => slot.key));
+      const holes = first.substitutions.filter((record) => record.drawing && !staying.has(record.targetKey)).map((record) => record.targetKey);
+      for (let within = 1; within <= run.perStep && holes.length > 0; within++) {
+        const drawing = (step - 1) * run.perStep + within;
+        const shown = new Map(frameAt(run, drawing, settings, "run").nodes.map((node) => [node.key, node]));
+        for (const key of holes) {
+          assert.equal(shown.get(key)?.opacity, undefined, `${example.id} drawing ${drawing}: ${key} is drawn after a value landed on it`);
+        }
+      }
+    }
+  }
 });

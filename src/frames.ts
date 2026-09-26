@@ -1094,6 +1094,12 @@ export function interpolate(
     if (target) Object.assign(placement, { targetX: target.x, targetY: target.y });
     if (transfer && target) hide(target, 1 - placement.prepare);
     if (second.substitutions.length === 0) {
+      // The hole a value was carried into ended the step before hidden under
+      // the value, and a hole the rewrite then replaces stays hidden while it
+      // leaves: shown again, runtime's $result came back at full strength on
+      // the first drawing after the value had landed on it [measured
+      // 2026-09-27T04:07:01+10:00: ai-tmp/ai-probe-keys.mjs runtime 283 289].
+      if (target && !secondByKey.has(placement.targetKey)) hide(target, 0);
       const record = first.substitutions.find(record => record.targetKey === placement.targetKey);
       if (record?.targetPath === undefined) continue;
       const root = second.slots.find(slot => slot.cell === record.into && slot.at?.join() === record.targetPath!.join());

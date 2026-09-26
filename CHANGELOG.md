@@ -44,6 +44,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A drawing whose stage had to grow to keep its nodes readable no longer runs
   down into its answer belt: the room above the belt was measured at the
   stage's size before it grew.
+- A hole a value was carried into stays hidden while the next step replaces
+  it. It came back at full strength for a drawing after the value had landed
+  on it, then faded out under the value: runtime's `$result`.
 - A line joining two nodes that both stay is never dropped while a value is
   prepared over one of them; the line from a call to the argument being filled
   blinked out for part of the step.
