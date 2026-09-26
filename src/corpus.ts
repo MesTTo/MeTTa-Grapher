@@ -17,7 +17,13 @@ import { join, posix, relative, sep } from "node:path";
 import { byCodePoint, type MeTTa } from "tsmetta";
 import { canonicalAtom } from "./canonical.js";
 import { quoted, text } from "./engine.js";
-import { parseProgramTops, queryIndexes, tracedClaim, type TopForm } from "./serialize.js";
+import {
+  parseProgramTops,
+  queryIndexes,
+  splitDirectives,
+  tracedClaim,
+  type TopForm,
+} from "./serialize.js";
 
 /** One program in a corpus, and the heads it offers the animator. */
 export interface Example {
@@ -68,7 +74,8 @@ export function read(engine: MeTTa, path: string, slug: string): Example {
   }
   let forms;
   try {
-    forms = parseProgramTops(engine, source);
+    // The program's own forms, which are what the walk numbers its calls over.
+    forms = splitDirectives(parseProgramTops(engine, source)).content;
   } catch (error) {
     return { ...bare, source, heads: [], refusal: (error as Error).message };
   }

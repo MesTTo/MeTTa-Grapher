@@ -12,10 +12,10 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import type { MeTTa } from "tsmetta";
 import { open } from "../src/engine.js";
+import { DIRECTIVE_SPACE } from "../src/serialize.js";
 import {
   type GrapherSettings,
   DEFAULT_GRAPHER_SETTINGS,
-  DEFAULT_SETTINGS_SPACE,
   grapherSettings,
   overrideSettings,
   settingsFromSpace,
@@ -48,8 +48,17 @@ describe("what a program's own equations decide", () => {
       () => settingsFromSpace(engine, "mettagrapher"),
       /must be a MeTTa space name starting with &/,
     );
-    // And the default is the one every renderer reads.
-    assert.equal(DEFAULT_SETTINGS_SPACE, "&mettagrapher");
+  });
+
+  test("the space read by default is the one a program writes its settings to", () => {
+    const space = engine.space(DIRECTIVE_SPACE);
+    space.clear();
+    try {
+      space.add(engine.parse("(= (setting output width) 300)"));
+      assert.equal(settingsFromSpace(engine).width, 300);
+    } finally {
+      space.clear();
+    }
   });
 
   test("a space no program ever wrote to resolves to the defaults themselves", () => {

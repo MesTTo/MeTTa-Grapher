@@ -67,7 +67,19 @@ import {
   pressedAmong,
 } from "./edit.js";
 import { nudged, type Nudge } from "./nudge.js";
-import { DEFAULT_WIDTH, blockAt, blocksOf, drawingOf, drawingSize, frameAt, positionedRun, restoreRun } from "./run.js";
+import {
+  DEFAULT_WIDTH,
+  animationOf,
+  blockAt,
+  blocksOf,
+  drawingOf,
+  drawingSize,
+  exportDrawing,
+  exportSize,
+  frameAt,
+  positionedRun,
+  restoreRun,
+} from "./run.js";
 import { blockSceneAt } from "../animation.js";
 import { structuralPath, type Primitive } from "../blocks.js";
 import type { SpaceOffset } from "../space-placement.js";
@@ -1107,7 +1119,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     const markup = charge(spent.built, () =>
       one.view === "blocks"
         ? blockAt(run, one.cursor, law, "none", (drawn) => { primitives = drawn; })
-        : drawingOf(run, one.cursor, law, `${id}-`, undefined, "none", card.nudges),
+        : drawingOf(run, one.cursor, law, `${id}-`, law.activationGlow, "none", card.nudges),
     );
     charge(spent.painted, () => draw(card.node, markup));
     spaceHandles(card);
@@ -1802,23 +1814,16 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       return;
     }
     try {
-      const plate = (at: number): string =>
-        one.view === "blocks"
-          ? blockAt(run, at, law, CANVAS_BG)
-          : drawingOf(run, at, law, `${id}-`, undefined, CANVAS_BG, card.nudges);
-      const size = drawingSize(run, one.view, law);
+      const plate = { background: CANVAS_BG, idPrefix: `${id}-`, nudges: card.nudges };
       if (kind === "picture") {
-        save(await pictureOf(plate(one.cursor), size.width, size.height), fileName(one.name, "png"));
+        const size = exportSize(run, one.view, law);
+        save(
+          await pictureOf(exportDrawing(run, one.cursor, one.view, law, plate), size.width, size.height),
+          fileName(one.name, "png"),
+        );
         return;
       }
-      const animation = {
-        frames: Array.from({ length: run.count }, (_unused, at) => ({
-          svg: plate(at),
-          delay: run.durations[at] ?? 40,
-        })),
-        ...size,
-        background: CANVAS_BG,
-      };
+      const animation = animationOf(run, one.view, law, plate);
       notice(`${one.name}: writing ${run.count} frames`, "word");
       if (kind === "gif") {
         save(await gifOf(animation), fileName(one.name, "gif"));

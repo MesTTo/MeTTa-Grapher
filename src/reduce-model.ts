@@ -229,3 +229,11 @@ export function pathState(
  * [measured 2026-09-05, tools/bundle-browser.mjs].
  */
 export const DEFAULT_MAX_EVENTS = 10_000;
+
+/**
+ * The engine steps and inferences a reduction may spend by default, beside
+ * `DEFAULT_MAX_EVENTS` for the same reason: the reducer's defaults and the
+ * settings' defaults are one pair of numbers, read by both.
+ */
+export const DEFAULT_MAX_STEPS = 300;
+export const DEFAULT_MAX_INFERENCES = 2_000_000;

@@ -1,38 +1,54 @@
 /**
- * Purpose: run what is ported from a terminal.
+ * Purpose: trace, draw, animate and index MeTTa programs from a terminal.
  * Assumes: the locked TSMeTTa dependency includes its runtime.
  * Guarantees: every command writes to a named file or to standard output and
  *   nothing else; a program that refuses says why and the exit status says so
- *   too.
- * Fails when: the command is unknown, or a file it was given is not there.
+ *   too. [tested 2026-09-26T22:52:44+10:00: test/cli.test.ts]
+ * Fails when: the command or an option is unknown, or a file it was given is
+ *   not there.
  */
 
 import { readFileSync, writeFileSync } from "node:fs";
+import { parseArgs } from "node:util";
 import { open, text, trace } from "./engine.js";
 import { graphPage, graphSvg } from "./graph.js";
+import { renderReductionGif } from "./reduction-gif.js";
 import { programForms } from "./serialize.js";
 import { scan, summary } from "./corpus.js";
+import { OUTPUT_VIEWS, type OutputView } from "./settings.js";
 
 const USAGE = `mettagrapher <command> [arguments]
 
   trace <program.metta>            what the engine did, one line per step
   svg <program.metta> [out.svg]    the program drawn, as one SVG
   page <program.metta> [out.html]  the same, as a self-contained page
+  gif <program.metta> [out.gif] [--view ${OUTPUT_VIEWS.join("|")}]
+                                   the reduction, animated; the view is the
+                                   program's own (setting output view) unless named
   index <directory>                every program under it, and its heads
 
 The engine uses the runtime shipped by the installed TSMeTTa package.`;
 
 /** What may be asked for, checked before anything is asked OF it. */
-const COMMANDS: ReadonlySet<string> = new Set(["trace", "svg", "page", "index"]);
+const COMMANDS: ReadonlySet<string> = new Set(["trace", "svg", "page", "gif", "index"]);
 
 async function main(argv: readonly string[]): Promise<number> {
-  const [command, first, second] = argv;
-  if (command === undefined || command === "--help" || command === "-h") {
+  const { values, positionals } = parseArgs({
+    args: [...argv],
+    options: { view: { type: "string" }, help: { type: "boolean", short: "h" } },
+    allowPositionals: true,
+  });
+  const [command, first, second] = positionals;
+  if (command === undefined || values.help === true) {
     process.stdout.write(`${USAGE}\n`);
     return command === undefined ? 2 : 0;
   }
   // Named as unknown before it is asked for an argument it would never use.
   if (!COMMANDS.has(command)) throw new Error(`unknown command ${command}`);
+  if (values.view !== undefined && command !== "gif") throw new Error("--view is an option of gif alone");
+  if (values.view !== undefined && !(OUTPUT_VIEWS as readonly string[]).includes(values.view)) {
+    throw new Error(`--view must be one of ${OUTPUT_VIEWS.join(", ")}, got ${values.view}`);
+  }
   if (command === "index") {
     if (first === undefined) throw new Error("index wants a directory");
     const engine = await open();
@@ -51,6 +67,13 @@ async function main(argv: readonly string[]): Promise<number> {
   }
   if (first === undefined) throw new Error(`${command} wants a program`);
   const source = readFileSync(first, "utf8");
+  if (command === "gif") {
+    const view = values.view as OutputView | undefined;
+    const bytes = await renderReductionGif(source, view === undefined ? {} : { view });
+    if (second === undefined) process.stdout.write(bytes);
+    else writeFileSync(second, bytes);
+    return 0;
+  }
   const engine = await open();
   try {
     if (command === "trace") {

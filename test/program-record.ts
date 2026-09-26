@@ -36,8 +36,7 @@ export interface ProgramCase {
   readonly showPruned?: boolean;
   readonly maxEvents?: number;
   readonly maxInferences?: number;
-  readonly configuration?: string;
-  /** Whether the four bounds are re-read from the configuration space. */
+  /** Whether the four bounds are re-read from `&mettagrapher` before each call. */
   readonly bounds?: boolean;
 }
 
@@ -62,14 +61,12 @@ export const CASES = JSON.parse(
 
 /** What one case asks the walk for, with the bounds resolver it asked for. */
 export function optionsOf(engine: MeTTa, each: ProgramCase): ProgramOptions {
-  const configuration = each.configuration;
   return {
     ...(each.head === undefined ? {} : { head: each.head }),
     ...(each.maxSteps === undefined ? {} : { maxSteps: each.maxSteps }),
     ...(each.showPruned === undefined ? {} : { showPruned: each.showPruned }),
     ...(each.maxEvents === undefined ? {} : { maxEvents: each.maxEvents }),
     ...(each.maxInferences === undefined ? {} : { maxInferences: each.maxInferences }),
-    ...(configuration === undefined ? {} : { configuration }),
     // The caller's own settings resolver, run again between calls, so a program
     // that writes its own trace policy configures the calls that follow the line
     // that wrote it.
@@ -77,7 +74,7 @@ export function optionsOf(engine: MeTTa, each: ProgramCase): ProgramOptions {
       ? {}
       : {
           bounds: (): ProgramBounds => {
-            const resolved = settingsFromSpace(engine, configuration);
+            const resolved = settingsFromSpace(engine);
             return {
               maxSteps: resolved.maxSteps,
               showPruned: resolved.showPruned,

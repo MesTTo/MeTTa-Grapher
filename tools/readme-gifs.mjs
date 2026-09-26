@@ -15,7 +15,7 @@ import { DEFAULT_GRAPHER_SETTINGS } from "../build/src/settings.js";
 import { encodeGif } from "../build/src/raster.js";
 import { CATALOG } from "../build/src/workspace/catalog.js";
 import { reduceWorkspace } from "../build/src/workspace/reduce.js";
-import { runOf, blockAt, drawingOf, drawingSize } from "../build/src/workspace/run.js";
+import { animationOf, runOf } from "../build/src/workspace/run.js";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const output = join(root, "docs", "media");
@@ -35,16 +35,18 @@ try {
     const semantic = reduceWorkspace(engine, example.source, (refusals) => assert.deepEqual(refusals, []));
     const answers = semantic.at(-1).collected.map(({ atom }) => text(atom));
     const run = runOf(semantic, settings, 720);
-    const size = drawingSize(run, view, settings);
-    const frames = Array.from({ length: run.count }, (_, at) => ({
-      svg: view === "blocks" ? blockAt(run, at, settings, CANVAS_BG) : drawingOf(run, at, settings, `${id}-`, undefined, CANVAS_BG),
-      delay: at === run.count - 1 ? 1200 : at === 0 ? 800 : run.durations[at],
+    const animation = animationOf(run, view, settings, { background: CANVAS_BG, idPrefix: `${id}-` });
+    // The opening and the answer are held longer than the run holds them, so a
+    // reader sees the program before it moves and the answer before it loops.
+    const frames = animation.frames.map((frame, at) => ({
+      ...frame,
+      delay: at === run.count - 1 ? 1200 : at === 0 ? 800 : frame.delay,
     }));
-    const bytes = await encodeGif({ frames, ...size, background: CANVAS_BG });
+    const bytes = await encodeGif({ ...animation, frames });
     const file = `${id}-${view}.gif`;
     await writeFile(join(output, file), bytes);
     records.push({ file, example: id, source: example.source, view, answers, frames: run.count,
-      ...size, bytes: bytes.length,
+      width: animation.width, height: animation.height, bytes: bytes.length,
       sha256: createHash("sha256").update(bytes).digest("hex") });
     console.log(`${file}: ${run.count} frames, ${Math.round(bytes.length / 1024)} KiB`);
   }

@@ -1393,6 +1393,1437 @@
     ],
     "refusals": []
   },
+  "a marked program whose unmarked configuration write never runs": {
+    "answers": [
+      "2"
+    ],
+    "complete": true,
+    "frames": [
+      {
+        "collected": [],
+        "focus": [
+          1,
+          1
+        ],
+        "frontier": [
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "(fact 2)"
+        ],
+        "kind": "query",
+        "label": "evaluate (fact 2)",
+        "matches": [],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "h1"
+        ],
+        "spaces": [
+          [
+            "h1",
+            "&self"
+          ],
+          [
+            "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h1",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [],
+        "focus": [
+          1,
+          2
+        ],
+        "frontier": [
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "(fact 2)",
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
+        ],
+        "kind": "rule",
+        "label": "match against (= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+        "matches": [
+          {
+            "atom": "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "bindings": [],
+            "call": 0,
+            "carried": [],
+            "holes": [],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "h1",
+          "h1~m0"
+        ],
+        "spaces": [
+          [
+            "h1",
+            "&self"
+          ],
+          [
+            "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h1",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [],
+        "focus": [
+          1,
+          2
+        ],
+        "frontier": [
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "(fact 2)",
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
+        ],
+        "kind": "substitute",
+        "label": "move the call's values into the equation's variables",
+        "matches": [
+          {
+            "atom": "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "bindings": [
+              {
+                "name": "a",
+                "path": [
+                  1
+                ],
+                "value": "2"
+              }
+            ],
+            "call": 0,
+            "carried": [
+              {
+                "name": "a",
+                "path": [
+                  1,
+                  1
+                ],
+                "value": "2"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  1
+                ],
+                "value": "2"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  1,
+                  1
+                ],
+                "value": "2"
+              }
+            ],
+            "holes": [
+              {
+                "name": "a",
+                "path": [
+                  1,
+                  1
+                ],
+                "value": "2"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  1,
+                  1
+                ],
+                "value": "2"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  1
+                ],
+                "value": "2"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  2,
+                  1,
+                  1
+                ],
+                "value": "2"
+              }
+            ],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "h1",
+          "h1~m0"
+        ],
+        "spaces": [
+          [
+            "h1",
+            "&self"
+          ],
+          [
+            "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h1",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [],
+        "focus": [
+          1,
+          2
+        ],
+        "frontier": [
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "(fact 2)",
+          "(= (fact 2) (if (> 2 0) (* 2 (fact (- 2 1))) 1))"
+        ],
+        "kind": "bind",
+        "label": "materialize the bound equation",
+        "matches": [
+          {
+            "atom": "(= (fact 2) (if (> 2 0) (* 2 (fact (- 2 1))) 1))",
+            "bindings": [],
+            "call": 0,
+            "carried": [],
+            "holes": [],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "h1",
+          "h1~m0"
+        ],
+        "spaces": [
+          [
+            "h1",
+            "&self"
+          ],
+          [
+            "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h1",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [],
+        "focus": [
+          1,
+          1
+        ],
+        "frontier": [
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "(if (> 2 0) (* 2 (fact (- 2 1))) 1)"
+        ],
+        "kind": "rule",
+        "label": "reduce the bound equation to its body",
+        "matches": [],
+        "moves": [
+          [
+            0,
+            [
+              1
+            ],
+            [
+              1,
+              1
+            ]
+          ],
+          [
+            0,
+            [
+              1
+            ],
+            [
+              2,
+              1
+            ]
+          ],
+          [
+            0,
+            [
+              1
+            ],
+            [
+              2,
+              2,
+              1,
+              1
+            ]
+          ]
+        ],
+        "redexes": [
+          [
+            0,
+            [],
+            null
+          ]
+        ],
+        "slots": [
+          "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "h1"
+        ],
+        "spaces": [
+          [
+            "h1",
+            "&self"
+          ],
+          [
+            "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h1",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [],
+        "focus": [
+          1,
+          1
+        ],
+        "frontier": [
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "(if True (* 2 (fact (- 2 1))) 1)"
+        ],
+        "kind": "reduce",
+        "label": "reduce the active expression",
+        "matches": [],
+        "moves": [],
+        "redexes": [
+          [
+            0,
+            [
+              1
+            ],
+            null
+          ]
+        ],
+        "slots": [
+          "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "h1"
+        ],
+        "spaces": [
+          [
+            "h1",
+            "&self"
+          ],
+          [
+            "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h1",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [],
+        "focus": [
+          1,
+          1
+        ],
+        "frontier": [
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "(* 2 (fact (- 2 1)))"
+        ],
+        "kind": "reduce",
+        "label": "select the active branch",
+        "matches": [],
+        "moves": [],
+        "redexes": [
+          [
+            0,
+            [],
+            [
+              2
+            ]
+          ]
+        ],
+        "slots": [
+          "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "h1"
+        ],
+        "spaces": [
+          [
+            "h1",
+            "&self"
+          ],
+          [
+            "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h1",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [],
+        "focus": [
+          1,
+          1
+        ],
+        "frontier": [
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "(* 2 (fact 1))"
+        ],
+        "kind": "reduce",
+        "label": "reduce the active expression",
+        "matches": [],
+        "moves": [],
+        "redexes": [
+          [
+            0,
+            [
+              2,
+              1
+            ],
+            null
+          ]
+        ],
+        "slots": [
+          "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "h1"
+        ],
+        "spaces": [
+          [
+            "h1",
+            "&self"
+          ],
+          [
+            "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h1",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [],
+        "focus": [
+          1,
+          2
+        ],
+        "frontier": [
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "(* 2 (fact 1))",
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
+        ],
+        "kind": "rule",
+        "label": "match against (= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+        "matches": [
+          {
+            "atom": "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "bindings": [],
+            "call": 0,
+            "carried": [],
+            "holes": [],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "h1",
+          "h1~m0"
+        ],
+        "spaces": [
+          [
+            "h1",
+            "&self"
+          ],
+          [
+            "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h1",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [],
+        "focus": [
+          1,
+          2
+        ],
+        "frontier": [
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "(* 2 (fact 1))",
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
+        ],
+        "kind": "substitute",
+        "label": "move the call's values into the equation's variables",
+        "matches": [
+          {
+            "atom": "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "bindings": [
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  1
+                ],
+                "value": "1"
+              }
+            ],
+            "call": 0,
+            "carried": [
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  1,
+                  1
+                ],
+                "value": "1"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  1
+                ],
+                "value": "1"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  2,
+                  1,
+                  1
+                ],
+                "value": "1"
+              }
+            ],
+            "holes": [
+              {
+                "name": "a",
+                "path": [
+                  1,
+                  1
+                ],
+                "value": "1"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  1,
+                  1
+                ],
+                "value": "1"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  1
+                ],
+                "value": "1"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  2,
+                  1,
+                  1
+                ],
+                "value": "1"
+              }
+            ],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "h1",
+          "h1~m0"
+        ],
+        "spaces": [
+          [
+            "h1",
+            "&self"
+          ],
+          [
+            "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h1",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [],
+        "focus": [
+          1,
+          2
+        ],
+        "frontier": [
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "(* 2 (fact 1))",
+          "(= (fact 1) (if (> 1 0) (* 1 (fact (- 1 1))) 1))"
+        ],
+        "kind": "bind",
+        "label": "materialize the bound equation",
+        "matches": [
+          {
+            "atom": "(= (fact 1) (if (> 1 0) (* 1 (fact (- 1 1))) 1))",
+            "bindings": [],
+            "call": 0,
+            "carried": [],
+            "holes": [],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "h1",
+          "h1~m0"
+        ],
+        "spaces": [
+          [
+            "h1",
+            "&self"
+          ],
+          [
+            "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h1",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [],
+        "focus": [
+          1,
+          1
+        ],
+        "frontier": [
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "(* 2 (if (> 1 0) (* 1 (fact (- 1 1))) 1))"
+        ],
+        "kind": "rule",
+        "label": "reduce the bound equation to its body",
+        "matches": [],
+        "moves": [
+          [
+            0,
+            [
+              2,
+              1
+            ],
+            [
+              2,
+              1,
+              1
+            ]
+          ],
+          [
+            0,
+            [
+              2,
+              1
+            ],
+            [
+              2,
+              2,
+              1
+            ]
+          ],
+          [
+            0,
+            [
+              2,
+              1
+            ],
+            [
+              2,
+              2,
+              2,
+              1,
+              1
+            ]
+          ]
+        ],
+        "redexes": [
+          [
+            0,
+            [
+              2
+            ],
+            null
+          ]
+        ],
+        "slots": [
+          "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "h1"
+        ],
+        "spaces": [
+          [
+            "h1",
+            "&self"
+          ],
+          [
+            "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h1",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [],
+        "focus": [
+          1,
+          1
+        ],
+        "frontier": [
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "(* 2 (if True (* 1 (fact (- 1 1))) 1))"
+        ],
+        "kind": "reduce",
+        "label": "reduce the active expression",
+        "matches": [],
+        "moves": [],
+        "redexes": [
+          [
+            0,
+            [
+              2,
+              1
+            ],
+            null
+          ]
+        ],
+        "slots": [
+          "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "h1"
+        ],
+        "spaces": [
+          [
+            "h1",
+            "&self"
+          ],
+          [
+            "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h1",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [],
+        "focus": [
+          1,
+          1
+        ],
+        "frontier": [
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "(* 2 (* 1 (fact (- 1 1))))"
+        ],
+        "kind": "reduce",
+        "label": "select the active branch",
+        "matches": [],
+        "moves": [],
+        "redexes": [
+          [
+            0,
+            [
+              2
+            ],
+            [
+              2,
+              2
+            ]
+          ]
+        ],
+        "slots": [
+          "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "h1"
+        ],
+        "spaces": [
+          [
+            "h1",
+            "&self"
+          ],
+          [
+            "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h1",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [],
+        "focus": [
+          1,
+          1
+        ],
+        "frontier": [
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "(* 2 (* 1 (fact 0)))"
+        ],
+        "kind": "reduce",
+        "label": "reduce the active expression",
+        "matches": [],
+        "moves": [],
+        "redexes": [
+          [
+            0,
+            [
+              2,
+              2,
+              1
+            ],
+            null
+          ]
+        ],
+        "slots": [
+          "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "h1"
+        ],
+        "spaces": [
+          [
+            "h1",
+            "&self"
+          ],
+          [
+            "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h1",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [],
+        "focus": [
+          1,
+          2
+        ],
+        "frontier": [
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "(* 2 (* 1 (fact 0)))",
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
+        ],
+        "kind": "rule",
+        "label": "match against (= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+        "matches": [
+          {
+            "atom": "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "bindings": [],
+            "call": 0,
+            "carried": [],
+            "holes": [],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "h1",
+          "h1~m0"
+        ],
+        "spaces": [
+          [
+            "h1",
+            "&self"
+          ],
+          [
+            "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h1",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [],
+        "focus": [
+          1,
+          2
+        ],
+        "frontier": [
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "(* 2 (* 1 (fact 0)))",
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
+        ],
+        "kind": "substitute",
+        "label": "move the call's values into the equation's variables",
+        "matches": [
+          {
+            "atom": "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "bindings": [
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  1
+                ],
+                "value": "0"
+              }
+            ],
+            "call": 0,
+            "carried": [
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  1,
+                  1
+                ],
+                "value": "0"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  2,
+                  1
+                ],
+                "value": "0"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  2,
+                  2,
+                  1,
+                  1
+                ],
+                "value": "0"
+              }
+            ],
+            "holes": [
+              {
+                "name": "a",
+                "path": [
+                  1,
+                  1
+                ],
+                "value": "0"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  1,
+                  1
+                ],
+                "value": "0"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  1
+                ],
+                "value": "0"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  2,
+                  1,
+                  1
+                ],
+                "value": "0"
+              }
+            ],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "h1",
+          "h1~m0"
+        ],
+        "spaces": [
+          [
+            "h1",
+            "&self"
+          ],
+          [
+            "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h1",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [],
+        "focus": [
+          1,
+          2
+        ],
+        "frontier": [
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "(* 2 (* 1 (fact 0)))",
+          "(= (fact 0) (if (> 0 0) (* 0 (fact (- 0 1))) 1))"
+        ],
+        "kind": "bind",
+        "label": "materialize the bound equation",
+        "matches": [
+          {
+            "atom": "(= (fact 0) (if (> 0 0) (* 0 (fact (- 0 1))) 1))",
+            "bindings": [],
+            "call": 0,
+            "carried": [],
+            "holes": [],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "h1",
+          "h1~m0"
+        ],
+        "spaces": [
+          [
+            "h1",
+            "&self"
+          ],
+          [
+            "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h1",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [],
+        "focus": [
+          1,
+          1
+        ],
+        "frontier": [
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "(* 2 (* 1 (if (> 0 0) (* 0 (fact (- 0 1))) 1)))"
+        ],
+        "kind": "rule",
+        "label": "reduce the bound equation to its body",
+        "matches": [],
+        "moves": [
+          [
+            0,
+            [
+              2,
+              2,
+              1
+            ],
+            [
+              2,
+              2,
+              1,
+              1
+            ]
+          ],
+          [
+            0,
+            [
+              2,
+              2,
+              1
+            ],
+            [
+              2,
+              2,
+              2,
+              1
+            ]
+          ],
+          [
+            0,
+            [
+              2,
+              2,
+              1
+            ],
+            [
+              2,
+              2,
+              2,
+              2,
+              1,
+              1
+            ]
+          ]
+        ],
+        "redexes": [
+          [
+            0,
+            [
+              2,
+              2
+            ],
+            null
+          ]
+        ],
+        "slots": [
+          "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "h1"
+        ],
+        "spaces": [
+          [
+            "h1",
+            "&self"
+          ],
+          [
+            "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h1",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [],
+        "focus": [
+          1,
+          1
+        ],
+        "frontier": [
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "(* 2 (* 1 (if False (* 0 (fact (- 0 1))) 1)))"
+        ],
+        "kind": "reduce",
+        "label": "reduce the active expression",
+        "matches": [],
+        "moves": [],
+        "redexes": [
+          [
+            0,
+            [
+              2,
+              2,
+              1
+            ],
+            null
+          ]
+        ],
+        "slots": [
+          "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "h1"
+        ],
+        "spaces": [
+          [
+            "h1",
+            "&self"
+          ],
+          [
+            "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h1",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [],
+        "focus": [
+          1,
+          1
+        ],
+        "frontier": [
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "(* 2 (* 1 1))"
+        ],
+        "kind": "reduce",
+        "label": "select the active branch",
+        "matches": [],
+        "moves": [],
+        "redexes": [
+          [
+            0,
+            [
+              2,
+              2
+            ],
+            [
+              2,
+              2,
+              3
+            ]
+          ]
+        ],
+        "slots": [
+          "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "h1"
+        ],
+        "spaces": [
+          [
+            "h1",
+            "&self"
+          ],
+          [
+            "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h1",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [],
+        "focus": [
+          1,
+          1
+        ],
+        "frontier": [
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "(* 2 1)"
+        ],
+        "kind": "reduce",
+        "label": "reduce the active expression",
+        "matches": [],
+        "moves": [],
+        "redexes": [
+          [
+            0,
+            [
+              2
+            ],
+            null
+          ]
+        ],
+        "slots": [
+          "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "h1"
+        ],
+        "spaces": [
+          [
+            "h1",
+            "&self"
+          ],
+          [
+            "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h1",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [],
+        "focus": [
+          1,
+          1
+        ],
+        "frontier": [
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "2"
+        ],
+        "kind": "answer",
+        "label": "completed PeTTa answer frontier",
+        "matches": [],
+        "moves": [],
+        "redexes": [
+          [
+            0,
+            [],
+            null
+          ]
+        ],
+        "slots": [
+          "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "h1"
+        ],
+        "spaces": [
+          [
+            "h1",
+            "&self"
+          ],
+          [
+            "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h1",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [
+          {
+            "atom": "2",
+            "key": "h1#0",
+            "lane": 0,
+            "lanes": 1
+          }
+        ],
+        "focus": [
+          0,
+          0
+        ],
+        "frontier": [
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
+        ],
+        "kind": "answer",
+        "label": "1 answer: 2",
+        "matches": [],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
+        ],
+        "spaces": [
+          [
+            "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "&self"
+          ]
+        ],
+        "turns": []
+      }
+    ],
+    "refusals": []
+  },
   "a program that configures its own bounds": {
     "answers": [
       "6",
@@ -1419,7 +2850,7 @@
         "slots": [
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "h1",
-          "h3"
+          "h2"
         ],
         "spaces": [
           [
@@ -1427,7 +2858,7 @@
             "&self"
           ],
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -1441,7 +2872,7 @@
             0
           ],
           [
-            "h3",
+            "h2",
             1
           ]
         ]
@@ -1476,7 +2907,7 @@
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "h1",
           "h1~m0",
-          "h3"
+          "h2"
         ],
         "spaces": [
           [
@@ -1484,7 +2915,7 @@
             "&self"
           ],
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -1498,7 +2929,7 @@
             0
           ],
           [
-            "h3",
+            "h2",
             1
           ]
         ]
@@ -1606,7 +3037,7 @@
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "h1",
           "h1~m0",
-          "h3"
+          "h2"
         ],
         "spaces": [
           [
@@ -1614,7 +3045,7 @@
             "&self"
           ],
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -1628,7 +3059,7 @@
             0
           ],
           [
-            "h3",
+            "h2",
             1
           ]
         ]
@@ -1663,7 +3094,7 @@
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "h1",
           "h1~m0",
-          "h3"
+          "h2"
         ],
         "spaces": [
           [
@@ -1671,7 +3102,7 @@
             "&self"
           ],
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -1685,7 +3116,7 @@
             0
           ],
           [
-            "h3",
+            "h2",
             1
           ]
         ]
@@ -1748,7 +3179,7 @@
         "slots": [
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "h1",
-          "h3"
+          "h2"
         ],
         "spaces": [
           [
@@ -1756,7 +3187,7 @@
             "&self"
           ],
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -1770,7 +3201,7 @@
             0
           ],
           [
-            "h3",
+            "h2",
             1
           ]
         ]
@@ -1802,7 +3233,7 @@
         "slots": [
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "h1",
-          "h3"
+          "h2"
         ],
         "spaces": [
           [
@@ -1810,7 +3241,7 @@
             "&self"
           ],
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -1824,7 +3255,7 @@
             0
           ],
           [
-            "h3",
+            "h2",
             1
           ]
         ]
@@ -1856,7 +3287,7 @@
         "slots": [
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "h1",
-          "h3"
+          "h2"
         ],
         "spaces": [
           [
@@ -1864,7 +3295,7 @@
             "&self"
           ],
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -1878,7 +3309,7 @@
             0
           ],
           [
-            "h3",
+            "h2",
             1
           ]
         ]
@@ -1911,7 +3342,7 @@
         "slots": [
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "h1",
-          "h3"
+          "h2"
         ],
         "spaces": [
           [
@@ -1919,7 +3350,7 @@
             "&self"
           ],
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -1933,7 +3364,7 @@
             0
           ],
           [
-            "h3",
+            "h2",
             1
           ]
         ]
@@ -1968,7 +3399,7 @@
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "h1",
           "h1~m0",
-          "h3"
+          "h2"
         ],
         "spaces": [
           [
@@ -1976,7 +3407,7 @@
             "&self"
           ],
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -1990,7 +3421,7 @@
             0
           ],
           [
-            "h3",
+            "h2",
             1
           ]
         ]
@@ -2102,7 +3533,7 @@
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "h1",
           "h1~m0",
-          "h3"
+          "h2"
         ],
         "spaces": [
           [
@@ -2110,7 +3541,7 @@
             "&self"
           ],
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -2124,7 +3555,7 @@
             0
           ],
           [
-            "h3",
+            "h2",
             1
           ]
         ]
@@ -2159,7 +3590,7 @@
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "h1",
           "h1~m0",
-          "h3"
+          "h2"
         ],
         "spaces": [
           [
@@ -2167,7 +3598,7 @@
             "&self"
           ],
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -2181,7 +3612,7 @@
             0
           ],
           [
-            "h3",
+            "h2",
             1
           ]
         ]
@@ -2252,7 +3683,7 @@
         "slots": [
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "h1",
-          "h3"
+          "h2"
         ],
         "spaces": [
           [
@@ -2260,7 +3691,7 @@
             "&self"
           ],
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -2274,7 +3705,7 @@
             0
           ],
           [
-            "h3",
+            "h2",
             1
           ]
         ]
@@ -2307,7 +3738,7 @@
         "slots": [
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "h1",
-          "h3"
+          "h2"
         ],
         "spaces": [
           [
@@ -2315,7 +3746,7 @@
             "&self"
           ],
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -2329,7 +3760,7 @@
             0
           ],
           [
-            "h3",
+            "h2",
             1
           ]
         ]
@@ -2364,7 +3795,7 @@
         "slots": [
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "h1",
-          "h3"
+          "h2"
         ],
         "spaces": [
           [
@@ -2372,7 +3803,7 @@
             "&self"
           ],
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -2386,7 +3817,7 @@
             0
           ],
           [
-            "h3",
+            "h2",
             1
           ]
         ]
@@ -2420,7 +3851,7 @@
         "slots": [
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "h1",
-          "h3"
+          "h2"
         ],
         "spaces": [
           [
@@ -2428,7 +3859,7 @@
             "&self"
           ],
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -2442,7 +3873,7 @@
             0
           ],
           [
-            "h3",
+            "h2",
             1
           ]
         ]
@@ -2477,7 +3908,7 @@
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "h1",
           "h1~m0",
-          "h3"
+          "h2"
         ],
         "spaces": [
           [
@@ -2485,7 +3916,7 @@
             "&self"
           ],
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -2499,7 +3930,7 @@
             0
           ],
           [
-            "h3",
+            "h2",
             1
           ]
         ]
@@ -2615,7 +4046,7 @@
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "h1",
           "h1~m0",
-          "h3"
+          "h2"
         ],
         "spaces": [
           [
@@ -2623,7 +4054,7 @@
             "&self"
           ],
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -2637,7 +4068,7 @@
             0
           ],
           [
-            "h3",
+            "h2",
             1
           ]
         ]
@@ -2672,7 +4103,7 @@
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "h1",
           "h1~m0",
-          "h3"
+          "h2"
         ],
         "spaces": [
           [
@@ -2680,7 +4111,7 @@
             "&self"
           ],
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -2694,7 +4125,7 @@
             0
           ],
           [
-            "h3",
+            "h2",
             1
           ]
         ]
@@ -2772,7 +4203,7 @@
         "slots": [
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "h1",
-          "h3"
+          "h2"
         ],
         "spaces": [
           [
@@ -2780,7 +4211,7 @@
             "&self"
           ],
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -2794,7 +4225,7 @@
             0
           ],
           [
-            "h3",
+            "h2",
             1
           ]
         ]
@@ -2828,7 +4259,7 @@
         "slots": [
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "h1",
-          "h3"
+          "h2"
         ],
         "spaces": [
           [
@@ -2836,7 +4267,7 @@
             "&self"
           ],
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -2850,7 +4281,7 @@
             0
           ],
           [
-            "h3",
+            "h2",
             1
           ]
         ]
@@ -2887,7 +4318,7 @@
         "slots": [
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "h1",
-          "h3"
+          "h2"
         ],
         "spaces": [
           [
@@ -2895,7 +4326,7 @@
             "&self"
           ],
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -2909,7 +4340,7 @@
             0
           ],
           [
-            "h3",
+            "h2",
             1
           ]
         ]
@@ -2944,7 +4375,7 @@
         "slots": [
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "h1",
-          "h3"
+          "h2"
         ],
         "spaces": [
           [
@@ -2952,7 +4383,7 @@
             "&self"
           ],
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -2966,7 +4397,7 @@
             0
           ],
           [
-            "h3",
+            "h2",
             1
           ]
         ]
@@ -3001,7 +4432,7 @@
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "h1",
           "h1~m0",
-          "h3"
+          "h2"
         ],
         "spaces": [
           [
@@ -3009,7 +4440,7 @@
             "&self"
           ],
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -3023,7 +4454,7 @@
             0
           ],
           [
-            "h3",
+            "h2",
             1
           ]
         ]
@@ -3143,7 +4574,7 @@
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "h1",
           "h1~m0",
-          "h3"
+          "h2"
         ],
         "spaces": [
           [
@@ -3151,7 +4582,7 @@
             "&self"
           ],
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -3165,7 +4596,7 @@
             0
           ],
           [
-            "h3",
+            "h2",
             1
           ]
         ]
@@ -3200,7 +4631,7 @@
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "h1",
           "h1~m0",
-          "h3"
+          "h2"
         ],
         "spaces": [
           [
@@ -3208,7 +4639,7 @@
             "&self"
           ],
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -3222,7 +4653,7 @@
             0
           ],
           [
-            "h3",
+            "h2",
             1
           ]
         ]
@@ -3307,7 +4738,7 @@
         "slots": [
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "h1",
-          "h3"
+          "h2"
         ],
         "spaces": [
           [
@@ -3315,7 +4746,7 @@
             "&self"
           ],
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -3329,7 +4760,7 @@
             0
           ],
           [
-            "h3",
+            "h2",
             1
           ]
         ]
@@ -3364,7 +4795,7 @@
         "slots": [
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "h1",
-          "h3"
+          "h2"
         ],
         "spaces": [
           [
@@ -3372,7 +4803,7 @@
             "&self"
           ],
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -3386,7 +4817,7 @@
             0
           ],
           [
-            "h3",
+            "h2",
             1
           ]
         ]
@@ -3425,7 +4856,7 @@
         "slots": [
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "h1",
-          "h3"
+          "h2"
         ],
         "spaces": [
           [
@@ -3433,7 +4864,7 @@
             "&self"
           ],
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -3447,7 +4878,7 @@
             0
           ],
           [
-            "h3",
+            "h2",
             1
           ]
         ]
@@ -3480,7 +4911,7 @@
         "slots": [
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "h1",
-          "h3"
+          "h2"
         ],
         "spaces": [
           [
@@ -3488,7 +4919,7 @@
             "&self"
           ],
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -3502,7 +4933,7 @@
             0
           ],
           [
-            "h3",
+            "h2",
             1
           ]
         ]
@@ -3534,7 +4965,7 @@
         "slots": [
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "h1",
-          "h3"
+          "h2"
         ],
         "spaces": [
           [
@@ -3542,7 +4973,7 @@
             "&self"
           ],
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -3556,7 +4987,7 @@
             0
           ],
           [
-            "h3",
+            "h2",
             1
           ]
         ]
@@ -3586,7 +5017,7 @@
         "slots": [
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "h1",
-          "h3"
+          "h2"
         ],
         "spaces": [
           [
@@ -3594,7 +5025,7 @@
             "&self"
           ],
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -3608,7 +5039,7 @@
             0
           ],
           [
-            "h3",
+            "h2",
             1
           ]
         ]
@@ -3637,11 +5068,11 @@
         "redexes": [],
         "slots": [
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
-          "h3"
+          "h2"
         ],
         "spaces": [
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -3651,7 +5082,7 @@
         ],
         "turns": [
           [
-            "h3",
+            "h2",
             0
           ]
         ]
@@ -3680,11 +5111,11 @@
         "redexes": [],
         "slots": [
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
-          "h3"
+          "h2"
         ],
         "spaces": [
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -3694,7 +5125,7 @@
         ],
         "turns": [
           [
-            "h3",
+            "h2",
             0
           ]
         ]
@@ -3733,12 +5164,12 @@
         "redexes": [],
         "slots": [
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
-          "h3",
-          "h3~m0"
+          "h2",
+          "h2~m0"
         ],
         "spaces": [
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -3748,7 +5179,7 @@
         ],
         "turns": [
           [
-            "h3",
+            "h2",
             0
           ]
         ]
@@ -3860,12 +5291,12 @@
         "redexes": [],
         "slots": [
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
-          "h3",
-          "h3~m0"
+          "h2",
+          "h2~m0"
         ],
         "spaces": [
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -3875,7 +5306,7 @@
         ],
         "turns": [
           [
-            "h3",
+            "h2",
             0
           ]
         ]
@@ -3914,12 +5345,12 @@
         "redexes": [],
         "slots": [
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
-          "h3",
-          "h3~m0"
+          "h2",
+          "h2~m0"
         ],
         "spaces": [
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -3929,7 +5360,7 @@
         ],
         "turns": [
           [
-            "h3",
+            "h2",
             0
           ]
         ]
@@ -3958,11 +5389,11 @@
         "redexes": [],
         "slots": [
           "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
-          "h3"
+          "h2"
         ],
         "spaces": [
           [
-            "h3",
+            "h2",
             "&self"
           ],
           [
@@ -3972,7 +5403,7 @@
         ],
         "turns": [
           [
-            "h3",
+            "h2",
             0
           ]
         ]
@@ -3987,7 +5418,7 @@
           },
           {
             "atom": "2",
-            "key": "h3#0",
+            "key": "h2#0",
             "lane": 0,
             "lanes": 1
           }
@@ -4019,6 +5450,1136 @@
     "refusals": [
       "(fact 2): steps: the visual reduction was cut at max_steps=3"
     ]
+  },
+  "a program that marks nothing and configures its own bounds": {
+    "answers": [
+      "2"
+    ],
+    "complete": true,
+    "frames": [
+      {
+        "collected": [],
+        "focus": [
+          1,
+          1
+        ],
+        "frontier": [
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "(fact 2)"
+        ],
+        "kind": "query",
+        "label": "evaluate (fact 2)",
+        "matches": [],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "h1"
+        ],
+        "spaces": [
+          [
+            "h1",
+            "&self"
+          ],
+          [
+            "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h1",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [],
+        "focus": [
+          1,
+          2
+        ],
+        "frontier": [
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "(fact 2)",
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
+        ],
+        "kind": "rule",
+        "label": "match against (= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+        "matches": [
+          {
+            "atom": "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "bindings": [],
+            "call": 0,
+            "carried": [],
+            "holes": [],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "h1",
+          "h1~m0"
+        ],
+        "spaces": [
+          [
+            "h1",
+            "&self"
+          ],
+          [
+            "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h1",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [],
+        "focus": [
+          1,
+          2
+        ],
+        "frontier": [
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "(fact 2)",
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
+        ],
+        "kind": "substitute",
+        "label": "move the call's values into the equation's variables",
+        "matches": [
+          {
+            "atom": "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "bindings": [
+              {
+                "name": "a",
+                "path": [
+                  1
+                ],
+                "value": "2"
+              }
+            ],
+            "call": 0,
+            "carried": [
+              {
+                "name": "a",
+                "path": [
+                  1,
+                  1
+                ],
+                "value": "2"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  1
+                ],
+                "value": "2"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  1,
+                  1
+                ],
+                "value": "2"
+              }
+            ],
+            "holes": [
+              {
+                "name": "a",
+                "path": [
+                  1,
+                  1
+                ],
+                "value": "2"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  1,
+                  1
+                ],
+                "value": "2"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  1
+                ],
+                "value": "2"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  2,
+                  2,
+                  1,
+                  1
+                ],
+                "value": "2"
+              }
+            ],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "h1",
+          "h1~m0"
+        ],
+        "spaces": [
+          [
+            "h1",
+            "&self"
+          ],
+          [
+            "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h1",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [],
+        "focus": [
+          1,
+          2
+        ],
+        "frontier": [
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "(fact 2)",
+          "(= (fact 2) (if (> 2 0) (* 2 (fact (- 2 1))) 1))"
+        ],
+        "kind": "bind",
+        "label": "materialize the bound equation",
+        "matches": [
+          {
+            "atom": "(= (fact 2) (if (> 2 0) (* 2 (fact (- 2 1))) 1))",
+            "bindings": [],
+            "call": 0,
+            "carried": [],
+            "holes": [],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "h1",
+          "h1~m0"
+        ],
+        "spaces": [
+          [
+            "h1",
+            "&self"
+          ],
+          [
+            "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h1",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [],
+        "focus": [
+          1,
+          1
+        ],
+        "frontier": [
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "2"
+        ],
+        "kind": "answer",
+        "label": "completed PeTTa answer frontier",
+        "matches": [],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+          "h1"
+        ],
+        "spaces": [
+          [
+            "h1",
+            "&self"
+          ],
+          [
+            "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h1",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [
+          {
+            "atom": "2",
+            "key": "h1#0",
+            "lane": 0,
+            "lanes": 1
+          }
+        ],
+        "focus": [
+          0,
+          0
+        ],
+        "frontier": [
+          "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
+        ],
+        "kind": "answer",
+        "label": "1 answer: 2",
+        "matches": [],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
+        ],
+        "spaces": [
+          [
+            "s1:(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
+            "&self"
+          ]
+        ],
+        "turns": []
+      }
+    ],
+    "refusals": [
+      "(fact 2): steps: the visual reduction was cut at max_steps=3"
+    ]
+  },
+  "a program whose directives sit between its calls": {
+    "answers": [
+      "2",
+      "4"
+    ],
+    "complete": true,
+    "frames": [
+      {
+        "collected": [],
+        "focus": [
+          1,
+          1
+        ],
+        "frontier": [
+          "(= (f $a) (* $a 2))",
+          "(f 1)",
+          "(f 2)"
+        ],
+        "kind": "query",
+        "label": "evaluate (f 1)",
+        "matches": [],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(= (f $a) (* $a 2))",
+          "h1",
+          "h2"
+        ],
+        "spaces": [
+          [
+            "h1",
+            "&self"
+          ],
+          [
+            "h2",
+            "&self"
+          ],
+          [
+            "s1:(= (f $a) (* $a 2))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h1",
+            0
+          ],
+          [
+            "h2",
+            1
+          ]
+        ]
+      },
+      {
+        "collected": [],
+        "focus": [
+          1,
+          2
+        ],
+        "frontier": [
+          "(= (f $a) (* $a 2))",
+          "(f 1)",
+          "(= (f $a) (* $a 2))",
+          "(f 2)"
+        ],
+        "kind": "rule",
+        "label": "match against (= (f $a) (* $a 2))",
+        "matches": [
+          {
+            "atom": "(= (f $a) (* $a 2))",
+            "bindings": [],
+            "call": 0,
+            "carried": [],
+            "holes": [],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(= (f $a) (* $a 2))",
+          "h1",
+          "h1~m0",
+          "h2"
+        ],
+        "spaces": [
+          [
+            "h1",
+            "&self"
+          ],
+          [
+            "h2",
+            "&self"
+          ],
+          [
+            "s1:(= (f $a) (* $a 2))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h1",
+            0
+          ],
+          [
+            "h2",
+            1
+          ]
+        ]
+      },
+      {
+        "collected": [],
+        "focus": [
+          1,
+          2
+        ],
+        "frontier": [
+          "(= (f $a) (* $a 2))",
+          "(f 1)",
+          "(= (f $a) (* $a 2))",
+          "(f 2)"
+        ],
+        "kind": "substitute",
+        "label": "move the call's values into the equation's variables",
+        "matches": [
+          {
+            "atom": "(= (f $a) (* $a 2))",
+            "bindings": [
+              {
+                "name": "a",
+                "path": [
+                  1
+                ],
+                "value": "1"
+              }
+            ],
+            "call": 0,
+            "carried": [
+              {
+                "name": "a",
+                "path": [
+                  1
+                ],
+                "value": "1"
+              }
+            ],
+            "holes": [
+              {
+                "name": "a",
+                "path": [
+                  1,
+                  1
+                ],
+                "value": "1"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  1
+                ],
+                "value": "1"
+              }
+            ],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(= (f $a) (* $a 2))",
+          "h1",
+          "h1~m0",
+          "h2"
+        ],
+        "spaces": [
+          [
+            "h1",
+            "&self"
+          ],
+          [
+            "h2",
+            "&self"
+          ],
+          [
+            "s1:(= (f $a) (* $a 2))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h1",
+            0
+          ],
+          [
+            "h2",
+            1
+          ]
+        ]
+      },
+      {
+        "collected": [],
+        "focus": [
+          1,
+          2
+        ],
+        "frontier": [
+          "(= (f $a) (* $a 2))",
+          "(f 1)",
+          "(= (f 1) (* 1 2))",
+          "(f 2)"
+        ],
+        "kind": "bind",
+        "label": "materialize the bound equation",
+        "matches": [
+          {
+            "atom": "(= (f 1) (* 1 2))",
+            "bindings": [],
+            "call": 0,
+            "carried": [],
+            "holes": [],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(= (f $a) (* $a 2))",
+          "h1",
+          "h1~m0",
+          "h2"
+        ],
+        "spaces": [
+          [
+            "h1",
+            "&self"
+          ],
+          [
+            "h2",
+            "&self"
+          ],
+          [
+            "s1:(= (f $a) (* $a 2))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h1",
+            0
+          ],
+          [
+            "h2",
+            1
+          ]
+        ]
+      },
+      {
+        "collected": [],
+        "focus": [
+          1,
+          1
+        ],
+        "frontier": [
+          "(= (f $a) (* $a 2))",
+          "(* 1 2)",
+          "(f 2)"
+        ],
+        "kind": "rule",
+        "label": "reduce the bound equation to its body",
+        "matches": [],
+        "moves": [
+          [
+            0,
+            [
+              1
+            ],
+            [
+              1
+            ]
+          ]
+        ],
+        "redexes": [
+          [
+            0,
+            [],
+            null
+          ]
+        ],
+        "slots": [
+          "s1:(= (f $a) (* $a 2))",
+          "h1",
+          "h2"
+        ],
+        "spaces": [
+          [
+            "h1",
+            "&self"
+          ],
+          [
+            "h2",
+            "&self"
+          ],
+          [
+            "s1:(= (f $a) (* $a 2))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h1",
+            0
+          ],
+          [
+            "h2",
+            1
+          ]
+        ]
+      },
+      {
+        "collected": [],
+        "focus": [
+          1,
+          1
+        ],
+        "frontier": [
+          "(= (f $a) (* $a 2))",
+          "2",
+          "(f 2)"
+        ],
+        "kind": "answer",
+        "label": "completed PeTTa answer frontier",
+        "matches": [],
+        "moves": [],
+        "redexes": [
+          [
+            0,
+            [],
+            null
+          ]
+        ],
+        "slots": [
+          "s1:(= (f $a) (* $a 2))",
+          "h1",
+          "h2"
+        ],
+        "spaces": [
+          [
+            "h1",
+            "&self"
+          ],
+          [
+            "h2",
+            "&self"
+          ],
+          [
+            "s1:(= (f $a) (* $a 2))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h1",
+            0
+          ],
+          [
+            "h2",
+            1
+          ]
+        ]
+      },
+      {
+        "collected": [
+          {
+            "atom": "2",
+            "key": "h1#0",
+            "lane": 0,
+            "lanes": 1
+          }
+        ],
+        "focus": [
+          0,
+          0
+        ],
+        "frontier": [
+          "(= (f $a) (* $a 2))",
+          "(f 2)"
+        ],
+        "kind": "answer",
+        "label": "1 answer: 2",
+        "matches": [],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(= (f $a) (* $a 2))",
+          "h2"
+        ],
+        "spaces": [
+          [
+            "h2",
+            "&self"
+          ],
+          [
+            "s1:(= (f $a) (* $a 2))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h2",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [
+          {
+            "atom": "2",
+            "key": "h1#0",
+            "lane": 0,
+            "lanes": 1
+          }
+        ],
+        "focus": [
+          1,
+          1
+        ],
+        "frontier": [
+          "(= (f $a) (* $a 2))",
+          "(f 2)"
+        ],
+        "kind": "query",
+        "label": "evaluate (f 2)",
+        "matches": [],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(= (f $a) (* $a 2))",
+          "h2"
+        ],
+        "spaces": [
+          [
+            "h2",
+            "&self"
+          ],
+          [
+            "s1:(= (f $a) (* $a 2))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h2",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [
+          {
+            "atom": "2",
+            "key": "h1#0",
+            "lane": 0,
+            "lanes": 1
+          }
+        ],
+        "focus": [
+          1,
+          2
+        ],
+        "frontier": [
+          "(= (f $a) (* $a 2))",
+          "(f 2)",
+          "(= (f $a) (* $a 2))"
+        ],
+        "kind": "rule",
+        "label": "match against (= (f $a) (* $a 2))",
+        "matches": [
+          {
+            "atom": "(= (f $a) (* $a 2))",
+            "bindings": [],
+            "call": 0,
+            "carried": [],
+            "holes": [],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(= (f $a) (* $a 2))",
+          "h2",
+          "h2~m0"
+        ],
+        "spaces": [
+          [
+            "h2",
+            "&self"
+          ],
+          [
+            "s1:(= (f $a) (* $a 2))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h2",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [
+          {
+            "atom": "2",
+            "key": "h1#0",
+            "lane": 0,
+            "lanes": 1
+          }
+        ],
+        "focus": [
+          1,
+          2
+        ],
+        "frontier": [
+          "(= (f $a) (* $a 2))",
+          "(f 2)",
+          "(= (f $a) (* $a 2))"
+        ],
+        "kind": "substitute",
+        "label": "move the call's values into the equation's variables",
+        "matches": [
+          {
+            "atom": "(= (f $a) (* $a 2))",
+            "bindings": [
+              {
+                "name": "a",
+                "path": [
+                  1
+                ],
+                "value": "2"
+              }
+            ],
+            "call": 0,
+            "carried": [
+              {
+                "name": "a",
+                "path": [
+                  1
+                ],
+                "value": "2"
+              }
+            ],
+            "holes": [
+              {
+                "name": "a",
+                "path": [
+                  1,
+                  1
+                ],
+                "value": "2"
+              },
+              {
+                "name": "a",
+                "path": [
+                  2,
+                  1
+                ],
+                "value": "2"
+              }
+            ],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(= (f $a) (* $a 2))",
+          "h2",
+          "h2~m0"
+        ],
+        "spaces": [
+          [
+            "h2",
+            "&self"
+          ],
+          [
+            "s1:(= (f $a) (* $a 2))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h2",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [
+          {
+            "atom": "2",
+            "key": "h1#0",
+            "lane": 0,
+            "lanes": 1
+          }
+        ],
+        "focus": [
+          1,
+          2
+        ],
+        "frontier": [
+          "(= (f $a) (* $a 2))",
+          "(f 2)",
+          "(= (f 2) (* 2 2))"
+        ],
+        "kind": "bind",
+        "label": "materialize the bound equation",
+        "matches": [
+          {
+            "atom": "(= (f 2) (* 2 2))",
+            "bindings": [],
+            "call": 0,
+            "carried": [],
+            "holes": [],
+            "path": 0
+          }
+        ],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(= (f $a) (* $a 2))",
+          "h2",
+          "h2~m0"
+        ],
+        "spaces": [
+          [
+            "h2",
+            "&self"
+          ],
+          [
+            "s1:(= (f $a) (* $a 2))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h2",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [
+          {
+            "atom": "2",
+            "key": "h1#0",
+            "lane": 0,
+            "lanes": 1
+          }
+        ],
+        "focus": [
+          1,
+          1
+        ],
+        "frontier": [
+          "(= (f $a) (* $a 2))",
+          "(* 2 2)"
+        ],
+        "kind": "rule",
+        "label": "reduce the bound equation to its body",
+        "matches": [],
+        "moves": [
+          [
+            0,
+            [
+              1
+            ],
+            [
+              1
+            ]
+          ]
+        ],
+        "redexes": [
+          [
+            0,
+            [],
+            null
+          ]
+        ],
+        "slots": [
+          "s1:(= (f $a) (* $a 2))",
+          "h2"
+        ],
+        "spaces": [
+          [
+            "h2",
+            "&self"
+          ],
+          [
+            "s1:(= (f $a) (* $a 2))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h2",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [
+          {
+            "atom": "2",
+            "key": "h1#0",
+            "lane": 0,
+            "lanes": 1
+          }
+        ],
+        "focus": [
+          1,
+          1
+        ],
+        "frontier": [
+          "(= (f $a) (* $a 2))",
+          "4"
+        ],
+        "kind": "answer",
+        "label": "completed PeTTa answer frontier",
+        "matches": [],
+        "moves": [],
+        "redexes": [
+          [
+            0,
+            [],
+            null
+          ]
+        ],
+        "slots": [
+          "s1:(= (f $a) (* $a 2))",
+          "h2"
+        ],
+        "spaces": [
+          [
+            "h2",
+            "&self"
+          ],
+          [
+            "s1:(= (f $a) (* $a 2))",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h2",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [
+          {
+            "atom": "2",
+            "key": "h1#0",
+            "lane": 0,
+            "lanes": 1
+          },
+          {
+            "atom": "4",
+            "key": "h2#0",
+            "lane": 0,
+            "lanes": 1
+          }
+        ],
+        "focus": [
+          0,
+          0
+        ],
+        "frontier": [
+          "(= (f $a) (* $a 2))"
+        ],
+        "kind": "answer",
+        "label": "2 answers: 2, 4",
+        "matches": [],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(= (f $a) (* $a 2))"
+        ],
+        "spaces": [
+          [
+            "s1:(= (f $a) (* $a 2))",
+            "&self"
+          ]
+        ],
+        "turns": []
+      }
+    ],
+    "refusals": []
   },
   "a program whose only call refuses": {
     "refused": "RangeError: (pick 5): RangeError: query does not reduce: (pick 5)"

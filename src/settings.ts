@@ -41,12 +41,16 @@ import {
   compileProgressCurve,
   compileSettleCurve,
 } from "./motion.js";
-import { DEFAULT_MAX_EVENTS } from "./reduce-model.js";
+import { DEFAULT_MAX_EVENTS, DEFAULT_MAX_INFERENCES, DEFAULT_MAX_STEPS } from "./reduce-model.js";
+import { DIRECTIVE_SPACE } from "./serialize.js";
 import { DEFAULT_SUBSTITUTION_MOTION, type SubstitutionMotion } from "./substitution.js";
 
-export const DEFAULT_SETTINGS_SPACE = "&mettagrapher";
+/** The largest a side of a picture may be, which is the most a width is allowed. */
+export const MAX_DIMENSION = 4096;
 
-const MAX_DIMENSION = 4096;
+/** The views a picture of a whole run is written in: either lane alone, or both side by side. */
+export const OUTPUT_VIEWS = ["blocks", "graph", "side-by-side"] as const;
+export type OutputView = (typeof OUTPUT_VIEWS)[number];
 const MAX_FRAMES = 360;
 const MAX_STEPS = 10_000;
 const MAX_EVENTS = 10_000_000;
@@ -60,7 +64,7 @@ const MAX_GROWTH_LIMIT = 16;
 
 /** What a picture of a program is drawn as, and how the run is evaluated. */
 export interface GrapherSettings {
-  readonly gifView: "blocks" | "graph" | "side-by-side";
+  readonly gifView: OutputView;
   readonly editorView: "graph" | "blocks";
   readonly width: number;
   readonly scale: number;
@@ -121,9 +125,9 @@ const DEFAULTS: GrapherSettings = {
   scale: 1,
   framesPerStep: null,
   maxFrames: DEFAULT_MAX_FRAMES,
-  maxSteps: 300,
+  maxSteps: DEFAULT_MAX_STEPS,
   maxEvents: DEFAULT_MAX_EVENTS,
-  maxInferences: 2_000_000,
+  maxInferences: DEFAULT_MAX_INFERENCES,
   showPruned: false,
   packEffort: PACK_EFFORT,
   minScale: MIN_SCALE,
@@ -172,9 +176,9 @@ function inRange(name: string, value: number, least: number, most: number): void
  */
 export function grapherSettings(fields: Partial<GrapherSettings> = {}): GrapherSettings {
   const settings: GrapherSettings = { ...DEFAULTS, ...fields };
-  if (!["blocks", "graph", "side-by-side"].includes(settings.gifView)) {
+  if (!(OUTPUT_VIEWS as readonly string[]).includes(settings.gifView)) {
     throw new RangeError(
-      `gifView must be "blocks", "graph", or "side-by-side", got ${quoted(settings.gifView)}`,
+      `gifView must be one of ${OUTPUT_VIEWS.map((view) => quoted(view)).join(", ")}, got ${quoted(settings.gifView)}`,
     );
   }
   if (!["graph", "blocks"].includes(settings.editorView)) {
@@ -330,7 +334,7 @@ function readOptionalWholeNumber(atom: Atom, path: string): number | null {
 type Reader = (atom: Atom, path: string) => unknown;
 
 const SETTING_SPECS: ReadonlyMap<string, readonly [keyof GrapherSettings, Reader]> = new Map([
-  ["output view", ["gifView", readChoice("blocks", "graph", "side-by-side")]],
+  ["output view", ["gifView", readChoice(...OUTPUT_VIEWS)]],
   ["output width", ["width", readWholeNumber]],
   ["output scale", ["scale", readNumber]],
   ["output max-frames", ["maxFrames", readWholeNumber]],
@@ -451,7 +455,7 @@ function sameCurve(left: { samples: readonly number[] }, right: { samples: reado
  */
 export function settingsFromSpace(
   engine: MeTTa,
-  settingsSpace: string = DEFAULT_SETTINGS_SPACE,
+  settingsSpace: string = DIRECTIVE_SPACE,
   fallback: GrapherSettings = DEFAULT_GRAPHER_SETTINGS,
 ): GrapherSettings {
   if (!settingsSpace.startsWith("&")) {

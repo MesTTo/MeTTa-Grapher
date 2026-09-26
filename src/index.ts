@@ -1,12 +1,11 @@
 /**
  * Purpose: the package's public surface.
  * Assumes: a host is installed, which in Node happens by importing this.
- * Guarantees: everything re-exported here is proven against the Python this
- *   was ported from, program for program over PeTTa's own examples.
  * Decides: that this is `./browser.js` plus the modules a browser cannot hold
- *   -- the analysis channel, the corpus reader, the host seam, the rasterizer,
- *   the request checks and booting an engine -- rather than a second list of
- *   the same names. A browser build takes `./browser.js` as its entry.
+ *   -- the analysis channel, the corpus reader, the host seam, the rasterizer
+ *   and the GIF writer, the request checks and booting an engine -- rather than
+ *   a second list of the same names. A browser build takes `./browser.js` as
+ *   its entry.
  */
 
 export * from "./browser.js";
@@ -64,3 +63,4 @@ export {
   type SvgFrame,
   type SvgRasterizer,
 } from "./raster.js";
+export { renderReductionGif, type ReductionGifOptions } from "./reduction-gif.js";

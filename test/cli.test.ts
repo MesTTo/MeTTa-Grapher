@@ -1,12 +1,12 @@
 /**
  * Purpose: the commands run, write what they say they write, and refuse by
  *   name rather than by stack.
+ * Assumes: each test's files go under `build/cli/`, which every build deletes.
  */
 
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { promisify } from "node:util";
@@ -14,11 +14,21 @@ import { fileURLToPath } from "node:url";
 
 const run = promisify(execFile);
 const CLI = fileURLToPath(new URL("../src/cli.js", import.meta.url));
+const SCRATCH = fileURLToPath(new URL("../cli/", import.meta.url));
 const PROGRAM = "(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n!(fact 3)\n";
+/** A program that sets its own pacing, so a GIF of it is a handful of frames. */
+const QUICK = "!(add-atom &mettagrapher (= (setting animation frames-per-step) 1))\n!(+ 1 2)\n";
 
-/** A directory this test owns, under the system's own temporary root. */
+/** A directory this test owns, under the build's own scratch. */
 function scratch(): string {
-  return mkdtempSync(join(tmpdir(), "pettagrapher-cli-"));
+  mkdirSync(SCRATCH, { recursive: true });
+  return mkdtempSync(join(SCRATCH, "run-"));
+}
+
+/** The logical screen a GIF declares, as its header spells it. */
+function screen(bytes: Buffer): string {
+  assert.equal(bytes.subarray(0, 6).toString("latin1"), "GIF89a");
+  return `${bytes.readUInt16LE(6)}x${bytes.readUInt16LE(8)}`;
 }
 
 describe("the command line", () => {
@@ -44,6 +54,40 @@ describe("the command line", () => {
     assert.match(drawn, /class="mg-node/);
   });
 
+  test("gif writes the reduction as an animation in the view it is given", async () => {
+    const where = scratch();
+    const path = join(where, "sum.metta");
+    writeFileSync(path, QUICK);
+    const screens = new Map<string, string>();
+    for (const view of ["graph", "blocks", "side-by-side"]) {
+      const out = join(where, `${view}.gif`);
+      await run("node", [CLI, "gif", path, out, "--view", view]);
+      screens.set(view, screen(readFileSync(out)));
+    }
+    assert.equal(new Set(screens.values()).size, 3, JSON.stringify([...screens]));
+  });
+
+  test("gif without a file writes the animation to standard output", async () => {
+    const where = scratch();
+    const path = join(where, "sum.metta");
+    writeFileSync(path, QUICK);
+    const { stdout } = await run("node", [CLI, "gif", path], { encoding: "buffer", maxBuffer: 1 << 26 });
+    assert.match(screen(stdout), /^\d+x\d+$/);
+  });
+
+  test("--view is refused where no GIF is drawn, and so is a view gif does not draw", async () => {
+    const where = scratch();
+    const path = join(where, "sum.metta");
+    writeFileSync(path, QUICK);
+    const elsewhere = await run("node", [CLI, "svg", path, "--view", "graph"]).catch((error: unknown) => error);
+    assert.match(String((elsewhere as { stderr?: string }).stderr), /--view is an option of gif alone/);
+    const sideways = await run("node", [CLI, "gif", path, "--view", "sideways"]).catch((error: unknown) => error);
+    assert.match(
+      String((sideways as { stderr?: string }).stderr),
+      /--view must be one of blocks, graph, side-by-side, got sideways/,
+    );
+  });
+
   test("an unknown command is refused by name, with a failing status", async () => {
     const failed = await run("node", [CLI, "flibble"]).catch((error: unknown) => error);
 
@@ -56,7 +100,7 @@ describe("the command line", () => {
     const said = String((failed as { stdout?: string }).stdout);
 
     assert.match(said, /mettagrapher <command>/);
-    for (const command of ["trace", "svg", "page", "index"]) {
+    for (const command of ["trace", "svg", "page", "gif", "index"]) {
       assert.match(said, new RegExp(`\\n  ${command} `));
     }
   });

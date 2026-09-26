@@ -5,6 +5,34 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `renderReductionGif(source, { view, settings, engine })` renders a program's
+  reduction as GIF bytes, and `mettagrapher gif <program> [out.gif] [--view …]`
+  writes one from the command line. The view is the program's own
+  `(setting output view)` unless the caller names one.
+- A side-by-side view draws the graph and block lanes in step, each letterboxed
+  into an equal cell under a caption, and shrinks to fit the pixel budget and
+  4096-pixel sides.
+
+### Fixed
+
+- A program's own `!(add-atom &mettagrapher (= (setting …) …))` lines take
+  effect, in the workspace too. An evaluation bound applies to the calls after
+  the line that sets it; the view, width, scale and pacing apply to the whole
+  drawing, including lines after the last call. An unmarked write in a program
+  that marks its calls stays inert, as MeTTa runs it. Configuration writes and
+  `(style …)` blocks no longer count as heads in a corpus index or shift the
+  numbering of the calls after them.
+
+### Removed
+
+- `ProgramOptions.configuration`, the `configuration` parameter of
+  `queryIndexes` and `headIndex`, the space parameter of `isConfiguration`, and
+  `DEFAULT_SETTINGS_SPACE`. `&mettagrapher` (`DIRECTIVE_SPACE`) is the one
+  configuration space; `settingsFromSpace` still reads settings from any space
+  it is given.
+
 ### Changed
 
 - The workspace dropdown opens Examples by default and includes an Empty workspace.

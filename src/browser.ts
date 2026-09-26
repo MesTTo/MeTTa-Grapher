@@ -279,7 +279,6 @@ export {
 } from "./serialize.js";
 export {
   DEFAULT_GRAPHER_SETTINGS,
-  DEFAULT_SETTINGS_SPACE,
   grapherSettings,
   overrideSettings,
   settingsFromSpace,

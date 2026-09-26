@@ -19,8 +19,18 @@
  },
  "a program that configures its own bounds": {
   "bounds": true,
-  "configuration": "&pg-directives",
-  "source": "(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n!(fact 3)\n!(add-atom &pg-directives (= (setting evaluation max-steps) 3))\n!(fact 2)"
+  "source": "(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n!(fact 3)\n!(add-atom &mettagrapher (= (setting evaluation max-steps) 3))\n!(fact 2)"
+ },
+ "a program that marks nothing and configures its own bounds": {
+  "bounds": true,
+  "source": "(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n(add-atom &mettagrapher (= (setting evaluation max-steps) 3))\n(fact 2)"
+ },
+ "a marked program whose unmarked configuration write never runs": {
+  "bounds": true,
+  "source": "(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n(add-atom &mettagrapher (= (setting evaluation max-steps) 3))\n!(fact 2)"
+ },
+ "a program whose directives sit between its calls": {
+  "source": "(= (f $x) (* $x 2))\n(style (size f 2))\n!(f 1)\n!(add-atom &mettagrapher (= (setting output width) 300))\n!(f 2)"
  },
  "a program whose only call refuses": {
   "source": "!(pick 5)"

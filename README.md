@@ -76,27 +76,38 @@ Grounded calls return type information, state values and a caught refusal.
 
 ## Use the library
 
-Python:
-
-```python
-import mettagrapher
-
-mettagrapher.save_gif(
-    "sum.gif",
-    "!(+ 2 (* 2 20))",
-    view="graph",
-)
-```
-
-Install the native PeTTa Python runtime first, then `python -m pip install -e .`. See the [Python API](docs/python-api.md) for installation, live spaces, rendering settings, and the localhost editor. The Python import changed from `pettagrapher` to `mettagrapher`.
-
-TypeScript / JavaScript, from this built package:
+Render a program's reduction as a GIF from TypeScript or JavaScript:
 
 ```js
-import * as mettagrapher from "mettagrapher";
+import { writeFile } from "node:fs/promises";
+import { renderReductionGif } from "mettagrapher";
+
+const gif = await renderReductionGif("!(+ 2 (* 2 20))", { view: "graph" });
+await writeFile("sum.gif", gif);
+```
+
+Or from the command line, where `--view` is `blocks`, `graph` or `side-by-side`:
+
+```sh
+npx mettagrapher gif sum.metta sum.gif --view side-by-side
+```
+
+A program can choose its own view, size and pacing, and bound its own evaluation, with equations in `&mettagrapher`. A line that sets a bound governs the calls after it. A view or setting passed to `renderReductionGif` overrides the program's own. In the workspace a program's evaluation bounds apply, and the canvas keeps its own view and pacing.
+
+```metta
+!(add-atom &mettagrapher (= (setting output view) side-by-side))
+!(add-atom &mettagrapher (= (setting output width) 480))
+(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))
+!(fact 4)
+```
+
+`graphSvg` draws atoms as one SVG:
+
+```js
+import { graphSvg } from "mettagrapher";
 import { S } from "tsmetta";
 
-const svg = mettagrapher.graphSvg([S.fact(3)]);
+const svg = graphSvg([S.fact(3)]);
 ```
 
 The browser workspace uses TSMeTTa for evaluation and tracing. Its current runtime cannot execute native-thread operations such as `hyperpose`; those are excluded from the runnable example library.

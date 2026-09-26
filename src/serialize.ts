@@ -6,8 +6,11 @@
  *   re-reads the source to work that out.
  * Guarantees: `queryIndexes` is the ONE place that decides which forms are
  *   calls, because a head is addressed by its number and the browser listing
- *   them and the server resolving them must read the same list; composing a
+ *   them and the walk resolving them must read the same list; `splitDirectives`
+ *   is the one place that decides which forms are the program; composing a
  *   graph carries its own stack, so a term is as deep as a program makes it.
+ *   [tested 2026-09-26T22:52:44+10:00: test/corpus.test.ts, "heads are counted
+ *   over the program's own forms, as the walk counts its calls"]
  */
 
 // `exprOf` and `sym` rather than `new`: both intern, so two spellings of the
@@ -17,7 +20,13 @@ import { Expression, Sym, exprOf, sym, type Atom, type MeTTa } from "tsmetta";
 import { text } from "./engine.js";
 import { Graph, atomToGraph, type GraphNode } from "./model.js";
 
-/** The space a program writes its own drawing directives to. */
+/**
+ * The space a program writes its own drawing directives and settings to.
+ *
+ * A fixed name, because the program's own source spells it: the split and the
+ * walk read this one name, so every write the split takes out of the program is
+ * a write the walk performs.
+ */
 export const DIRECTIVE_SPACE = "&mettagrapher";
 
 /** One parsed top-level atom, and whether source prefixed it with `!`. */
@@ -65,16 +74,17 @@ export function isDefinition(atom: Atom): boolean {
  * call runs it several times, because deciding what to draw evaluates the call
  * to answer it, to trace it and to derive it. A program that configured its own
  * output width therefore wrote that width three times and could not read it
- * back.
+ * back. So it is split off the program like any directive, and the walk
+ * performs it once, where the program wrote it.
  */
-export function isConfiguration(atom: Atom, space = DIRECTIVE_SPACE): boolean {
+export function isConfiguration(atom: Atom): boolean {
   if (!(atom instanceof Expression) || atom.items.length !== 3) return false;
   const [head, target] = atom.items as [Atom, Atom, Atom];
   return (
     head instanceof Sym &&
     text(head) === "add-atom" &&
     target instanceof Sym &&
-    text(target) === space
+    text(target) === DIRECTIVE_SPACE
   );
 }
 
@@ -83,8 +93,11 @@ export function isConfiguration(atom: Atom, space = DIRECTIVE_SPACE): boolean {
  *
  * Directives are presentation, not program: the editor keeps them out of the
  * graph, so anything that has to line up with what the editor draws has to
- * split them off the same way. The server and the editor disagreeing here would
- * leave the animation one head out of step with the canvas.
+ * split them off the same way. The walk and the editor disagreeing here would
+ * leave the animation one head out of step with the canvas. A `(style ...)`
+ * block only says how to draw; a configuration write also takes effect, which
+ * `programReduction` sees to without numbering it among the program's forms.
+ * The content forms are the very objects given, in their order.
  */
 export function splitDirectives(
   forms: readonly TopForm[],
@@ -96,13 +109,7 @@ export function splitDirectives(
     const head = items[0];
     if (head instanceof Sym && text(head) === "style") {
       directives.push(...items.slice(1).map((child) => text(child)));
-    } else if (
-      head instanceof Sym &&
-      text(head) === "add-atom" &&
-      items.length === 3 &&
-      items[1] instanceof Sym &&
-      text(items[1] as Atom) === DIRECTIVE_SPACE
-    ) {
+    } else if (isConfiguration(form.atom)) {
       directives.push(text(items[2] as Atom));
     } else {
       content.push(form);
@@ -146,27 +153,33 @@ export function tracedClaim(atom: Atom): Atom {
 }
 
 /**
- * Which forms source-order evaluation runs, and whether `!` marked them.
+ * Whether source-order evaluation runs one form of a program, given whether
+ * `!` marked any form of it.
  *
  * A program that marks anything with `!` is taken at its word: only the marked
  * forms run, and everything else is a definition to load. A program that marks
  * nothing runs every non-definition atom.
- *
- * A configuration write is not among them. It says how to draw rather than what
- * to compute, so it is loaded and run as setup and never counted as a call.
- * This is the ONE place that decides, because a head is addressed by its
- * number: the browser that lists a program's heads and the server that resolves
- * the number a browser sends must be reading the same list.
  */
-export function queryIndexes(
-  forms: readonly TopForm[],
-  configuration = DIRECTIVE_SPACE,
-): { indexes: number[]; explicit: boolean } {
+export function runs(form: TopForm, explicit: boolean): boolean {
+  return form.bang || (!explicit && !isDefinition(form.atom));
+}
+
+/**
+ * Which of a program's forms source-order evaluation runs as calls, and whether
+ * `!` marked them.
+ *
+ * `forms` are the program's own, as `splitDirectives` leaves them, so neither a
+ * directive nor a configuration write is ever counted as a call or decides
+ * whether the program is marked. This is the ONE place that decides, because a
+ * head is addressed by its number: the browser that lists a program's heads and
+ * the walk that resolves the number a browser sends must be reading the same
+ * list.
+ */
+export function queryIndexes(forms: readonly TopForm[]): { indexes: number[]; explicit: boolean } {
   const explicit = forms.some((form) => form.bang);
   const indexes: number[] = [];
   forms.forEach((form, index) => {
-    const runs = form.bang || (!explicit && !isDefinition(form.atom));
-    if (runs && !isConfiguration(form.atom, configuration)) indexes.push(index);
+    if (runs(form, explicit)) indexes.push(index);
   });
   return { indexes, explicit };
 }
@@ -181,9 +194,8 @@ export function queryIndexes(
 export function headIndex(
   forms: readonly TopForm[],
   head?: number,
-  configuration = DIRECTIVE_SPACE,
 ): { index: number; explicit: boolean } {
-  const { indexes, explicit } = queryIndexes(forms, configuration);
+  const { indexes, explicit } = queryIndexes(forms);
   if (indexes.length === 0) {
     throw new RangeError("source has no query; add a non-definition atom");
   }
@@ -198,13 +210,18 @@ export function headIndex(
   return { index: indexes[head] as number, explicit };
 }
 
-/** A program's own forms, with the drawing directives split off. */
-export function programForms(engine: MeTTa, source: string): TopForm[] {
+/** Every top-level form of a program, refusing a source that has none. */
+export function programTops(engine: MeTTa, source: string): TopForm[] {
   const forms = parseProgramTops(engine, source);
   if (forms.length === 0) {
     throw new RangeError("source must contain at least one top-level MeTTa atom");
   }
-  return splitDirectives(forms).content;
+  return forms;
+}
+
+/** A program's own forms, with its directives and configuration writes split off. */
+export function programForms(engine: MeTTa, source: string): TopForm[] {
+  return splitDirectives(programTops(engine, source)).content;
 }
 
 /**

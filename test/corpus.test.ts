@@ -11,7 +11,9 @@ import { fileURLToPath } from "node:url";
 import { after, before, describe, test } from "node:test";
 import { bySlug, read, scan, summary, type Example } from "../src/corpus.js";
 import { completionsFor, knownSymbols, STDLIB } from "../src/completions.js";
-import { open } from "../src/engine.js";
+import { open, text } from "../src/engine.js";
+import { programReduction } from "../src/program.js";
+import { restored } from "../src/reduce-isolation.js";
 import { completionAnswers } from "./completions-record.js";
 import { readFixture } from "./fixture.js";
 
@@ -71,6 +73,25 @@ describe("indexing a directory of programs", () => {
     assert.deepEqual(facts.heads, ["(fact 5)", "(match &self (parent $who bob) $who)"]);
     assert.equal(facts.refusal, null);
     assert.deepEqual(bySlug(examples, "a-root.metta").heads, ["(double 21)"]);
+  });
+
+  test("heads are counted over the program's own forms, as the walk counts its calls", () => {
+    // A configuration write is not the program, so its `!` does not mark the
+    // program, and a `(style ...)` block is not a form of it at all: `(f 3)` is
+    // the one head, and the walk runs it as the one call.
+    const path = fileURLToPath(
+      new URL("./fixtures/corpus/ch01-basics/_fixtures/06-configured.metta", import.meta.url),
+    );
+    const configured = read(engine, path, "ch01-basics/_fixtures/06-configured.metta");
+    assert.deepEqual(configured.heads, ["(f 3)"]);
+    assert.equal(configured.refusal, null);
+    const space = engine.space("&pg-corpus-walk");
+    try {
+      const run = restored(engine, space, () => programReduction(engine, space, configured.source));
+      assert.deepEqual(run.answers.map((answer) => text(answer)), ["6"]);
+    } finally {
+      space.release();
+    }
   });
 
   test("a program that cannot be read, parsed or reduced carries its refusal", () => {

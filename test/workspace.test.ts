@@ -51,6 +51,7 @@ function run(steps: number, perStep: number): Run {
     count,
     width: 720,
     height: 360,
+    layoutWidth: 720,
     drawings: Array.from({ length: count }, () => null),
     blocks: null,
   };

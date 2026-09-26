@@ -54,6 +54,8 @@ export interface Run {
   readonly count: number;
   readonly width: number;
   readonly height: number;
+  /** The width the run was laid out at before its stage grew, which the block lane is laid out at too. */
+  readonly layoutWidth: number;
   /** Every drawing, made when first asked for and kept. */
   readonly drawings: (string | null)[];
   /**

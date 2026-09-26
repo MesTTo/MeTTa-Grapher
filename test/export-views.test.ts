@@ -1,0 +1,301 @@
+/**
+ * Purpose: hold the export views and `renderReductionGif` to what they promise:
+ *   every view draws every drawing of a run, held as the run holds it, at the
+ *   size `exportSize` gives; the side-by-side view embeds the two lanes' own
+ *   drawings of one index and fits the pixel budget and the largest side
+ *   whatever it is given; a program's own settings, written to `&mettagrapher`
+ *   anywhere in it, decide the view, the size and the bounds, and outlive
+ *   nothing.
+ * Assumes: omggif decodes what gifenc encodes, and gifenc 1.0.3 writes a
+ *   frame's delay as its milliseconds in hundredths of a second, rounded
+ *   (`writeFrame`, `Math.round(delay / 10)`).
+ * Owns resources: one engine, disposed after the tests.
+ */
+
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import fc from "fast-check";
+import omggif from "omggif";
+import type { MeTTa } from "tsmetta";
+import { MAX_TOTAL_PIXELS, withinPixelBudget } from "../src/animation.js";
+import { engineHeads, readerTokens } from "../src/analysis.js";
+import { learnHeads, learnTokens } from "../src/color.js";
+import { open } from "../src/engine.js";
+import { renderReductionGif } from "../src/reduction-gif.js";
+import {
+  DEFAULT_GRAPHER_SETTINGS,
+  MAX_DIMENSION,
+  OUTPUT_VIEWS,
+  overrideSettings,
+  settingsFromSpace,
+  type GrapherSettings,
+  type SettingsOverrides,
+} from "../src/settings.js";
+import { reduceProgram } from "../src/workspace/reduce.js";
+import {
+  animationOf,
+  exportDrawing,
+  exportSize,
+  runOf,
+  scaledAnimation,
+  sideBySideLayout,
+  type ExportView,
+} from "../src/workspace/run.js";
+import type { Run } from "../src/workspace/model.js";
+
+const FACT = "(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n";
+/** One frame a step, which is what keeps a GIF of a whole run quick to write. */
+const QUICK: SettingsOverrides = { framesPerStep: 1 };
+
+let engine: MeTTa;
+
+before(async () => {
+  engine = await open();
+  learnHeads(engineHeads(engine));
+  learnTokens(readerTokens(engine));
+});
+
+after(() => {
+  engine.dispose();
+});
+
+/** A program's run as `renderReductionGif` builds it, with the settings it drew at. */
+function built(source: string, overrides: SettingsOverrides = QUICK): { run: Run; settings: GrapherSettings } {
+  const reduced = reduceProgram(engine, source);
+  const settings = overrideSettings(reduced.settings, overrides);
+  return { run: runOf(reduced.frames, settings, settings.width), settings };
+}
+
+/** A GIF's size, frame count and delays, as a decoder reads them. */
+function decoded(bytes: Uint8Array): { width: number; height: number; delays: number[] } {
+  const reader = new omggif.GifReader(bytes);
+  return {
+    width: reader.width,
+    height: reader.height,
+    delays: Array.from({ length: reader.numFrames() }, (_unused, at) => reader.frameInfo(at).delay),
+  };
+}
+
+/** The document an `<image>` embeds, read back out of its data URI. */
+function embeddedDocuments(svg: string): string[] {
+  return [...svg.matchAll(/<image href="data:image\/svg\+xml;charset=utf-8,([^"]*)"/g)].map((match) =>
+    decodeURIComponent(match[1] as string),
+  );
+}
+
+describe("the side-by-side geometry", () => {
+  test("fits the pixel budget and the largest side, or is the smallest picture there is", () => {
+    const size = fc.record({ width: fc.integer({ min: 1, max: 8000 }), height: fc.integer({ min: 1, max: 8000 }) });
+    fc.assert(
+      fc.property(size, size, fc.integer({ min: 1, max: 2000 }), (graph, blocks, count) => {
+        const whole = sideBySideLayout(graph, blocks, count);
+        assert.equal(whole.width, whole.cell * 2 + whole.gap);
+        assert.equal(whole.height, whole.label + whole.panel);
+        for (const part of [whole.cell, whole.panel, whole.gap, whole.label]) {
+          assert.ok(Number.isInteger(part) && part >= 1, `part ${part}`);
+        }
+        assert.ok(whole.fontSize >= 8);
+        const fits =
+          whole.width <= MAX_DIMENSION &&
+          whole.height <= MAX_DIMENSION &&
+          whole.width * whole.height * count <= MAX_TOTAL_PIXELS;
+        assert.ok(fits || (whole.width === 3 && whole.height === 2), JSON.stringify({ graph, blocks, count, whole }));
+      }),
+      { numRuns: 2000 },
+    );
+  });
+
+  test("is shrunk no further than it must be", () => {
+    // The next layout up is at most three pixels wider and two taller, so where
+    // no part is under fifty pixels, a layout that had to shrink presses against
+    // one of its limits to within a few percent.
+    const size = fc.record({ width: fc.integer({ min: 300, max: 3000 }), height: fc.integer({ min: 300, max: 3000 }) });
+    fc.assert(
+      fc.property(size, size, fc.integer({ min: 1, max: 400 }), (graph, blocks, count) => {
+        const whole = sideBySideLayout(graph, blocks, count);
+        if (whole.cell === Math.max(graph.width, blocks.width)) return;
+        fc.pre(Math.min(whole.cell, whole.panel) >= 50);
+        const pressed = Math.max(
+          whole.width / MAX_DIMENSION,
+          whole.height / MAX_DIMENSION,
+          Math.sqrt((whole.width * whole.height * count) / MAX_TOTAL_PIXELS),
+        );
+        assert.ok(pressed >= 0.95, JSON.stringify({ graph, blocks, count, whole, pressed }));
+      }),
+      { numRuns: 1000 },
+    );
+  });
+
+  test("draws a cell as wide as the wider lane when that fits, in the earlier grapher's proportions", () => {
+    // A graph drawn 764 by 382 and blocks 678 by 430 meet at an aspect of
+    // sqrt(2 * 678/430) = 1.7758, so a 764-wide cell stands 430 high, and the
+    // gap, label and captions are 28, 30 and 13 in 340 of that height.
+    assert.deepEqual(sideBySideLayout({ width: 764, height: 382 }, { width: 678, height: 430 }, 1), {
+      cell: 764,
+      panel: 430,
+      gap: 35,
+      label: 38,
+      fontSize: 16,
+      width: 1563,
+      height: 468,
+    });
+  });
+});
+
+describe("a run drawn in each export view", () => {
+  test("draws every drawing, held as the run holds it, at the size exportSize gives", () => {
+    const { run, settings } = built(`${FACT}!(fact 2)`);
+    for (const view of OUTPUT_VIEWS) {
+      const animation = animationOf(run, view, settings);
+      const size = exportSize(run, view, settings);
+      assert.equal(animation.frames.length, run.count, view);
+      assert.deepEqual(animation.frames.map((frame) => frame.delay), run.durations, view);
+      assert.deepEqual({ width: animation.width, height: animation.height }, size, view);
+      for (const frame of animation.frames) {
+        const root = /^<svg[^>]*\swidth="([^"]+)"[^>]*\sheight="([^"]+)"/.exec(frame.svg);
+        assert.ok(root !== null, `${view} frame is an SVG document`);
+        assert.deepEqual([Number(root[1]), Number(root[2])], [size.width, size.height], view);
+      }
+    }
+  });
+
+  test("side by side embeds the two lanes' own drawings of the same index", () => {
+    const { run, settings } = built(`${FACT}!(fact 2)`);
+    const plate = { idPrefix: "export-" };
+    for (const at of [0, Math.floor(run.count / 2), run.count - 1]) {
+      const [graph, blocks] = embeddedDocuments(exportDrawing(run, at, "side-by-side", settings, plate));
+      assert.equal(graph, exportDrawing(run, at, "graph", settings, plate), `graph at ${at}`);
+      assert.equal(blocks, exportDrawing(run, at, "blocks", settings, plate), `blocks at ${at}`);
+    }
+  });
+
+  test("scaled, is the budget's size for the scale, each frame nested whole in the new root", () => {
+    const frames = fc.array(fc.integer({ min: 0, max: 5000 }), { minLength: 1, maxLength: 400 });
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 1, max: 4096 }),
+        fc.integer({ min: 1, max: 4096 }),
+        frames,
+        fc.double({ min: 0.05, max: 4, noNaN: true }),
+        (width, height, delays, scale) => {
+          const animation = {
+            width,
+            height,
+            background: "#000",
+            frames: delays.map((delay, at) => ({ delay, svg: `<svg id="f${at}"/>` })),
+          };
+          const scaled = scaledAnimation(animation, scale);
+          const [wanted, high] = withinPixelBudget(
+            Math.max(1, Math.round(width * scale)),
+            Math.max(1, Math.round(height * scale)),
+            delays.length,
+          );
+          assert.deepEqual([scaled.width, scaled.height], [wanted, high]);
+          assert.ok(scaled.width * scaled.height * delays.length <= MAX_TOTAL_PIXELS);
+          assert.deepEqual(scaled.frames.map((frame) => frame.delay), delays);
+          if (wanted === width && high === height) {
+            assert.equal(scaled, animation);
+            return;
+          }
+          scaled.frames.forEach((frame, at) => {
+            assert.equal(
+              frame.svg,
+              `<svg xmlns="http://www.w3.org/2000/svg" width="${wanted}" height="${high}" ` +
+                `viewBox="0 0 ${width} ${height}"><svg id="f${at}"/></svg>`,
+            );
+          });
+        },
+      ),
+      { numRuns: 500 },
+    );
+  });
+});
+
+describe("a program's own settings", () => {
+  test("decide the view, however late in the program they are written", () => {
+    const reduced = reduceProgram(engine, "!(+ 1 2)\n!(add-atom &mettagrapher (= (setting output view) graph))");
+    assert.equal(reduced.settings.gifView, "graph");
+  });
+
+  test("bound the calls after the line that sets them", () => {
+    const said: string[] = [];
+    const free = reduceProgram(engine, `${FACT}!(fact 3)`);
+    const bounded = reduceProgram(
+      engine,
+      `${FACT}!(add-atom &mettagrapher (= (setting evaluation max-steps) 3))\n!(fact 3)`,
+      (refusals) => said.push(...refusals),
+    );
+    assert.equal(bounded.settings.maxSteps, 3);
+    assert.ok(bounded.frames.length < free.frames.length, `${bounded.frames.length} of ${free.frames.length}`);
+    assert.equal(said.length, 1);
+    assert.match(said[0] as string, /^\(fact 3\): steps: /);
+  });
+
+  test("run in a document with no call when `!` marks them, and not otherwise", () => {
+    const marked = reduceProgram(engine, "!(add-atom &mettagrapher (= (setting output width) 300))\n(= (f) 1)");
+    assert.equal(marked.settings.width, 300);
+    assert.equal(marked.frames.length, 1);
+    assert.equal(marked.frames[0]?.label, "No executable calls");
+    const unmarked = reduceProgram(engine, "(add-atom &mettagrapher (= (setting output width) 300))\n(= (f) 1)");
+    assert.equal(unmarked.settings.width, DEFAULT_GRAPHER_SETTINGS.width);
+  });
+
+  test("outlive nothing, so the same program resolves the same settings every time", () => {
+    const source = "!(add-atom &mettagrapher (= (setting output width) 300))\n!(+ 1 2)";
+    for (let time = 0; time < 2; time += 1) assert.equal(reduceProgram(engine, source).settings.width, 300);
+    assert.equal(settingsFromSpace(engine), DEFAULT_GRAPHER_SETTINGS);
+  });
+
+  test("are refused, path and all, when one is wrong", () => {
+    assert.throws(
+      () => reduceProgram(engine, "!(add-atom &mettagrapher (= (setting output width) 0))\n!(+ 1 2)"),
+      /width must be a whole number from 1 to 4096, got 0/,
+    );
+  });
+});
+
+describe("renderReductionGif", () => {
+  const configured = "!(add-atom &mettagrapher (= (setting output view) graph))\n!(+ 1 2)";
+
+  /** What a program's GIF must decode to in a view: the animation's size, frames and delays. */
+  function expected(source: string, view: ExportView, overrides: SettingsOverrides = QUICK) {
+    const { run, settings } = built(source, overrides);
+    const animation = animationOf(run, view, settings);
+    return {
+      width: Math.round(animation.width * settings.scale),
+      height: Math.round(animation.height * settings.scale),
+      delays: animation.frames.map((frame) => Math.round(frame.delay / 10)),
+    };
+  }
+
+  test("draws the view the program names, frame for frame", async () => {
+    const bytes = await renderReductionGif(configured, { engine, settings: QUICK });
+    assert.deepEqual(decoded(bytes), expected(configured, "graph"));
+  });
+
+  test("draws the view the caller names over the program's", async () => {
+    for (const view of ["blocks", "side-by-side"] as const) {
+      const bytes = await renderReductionGif(configured, { engine, view, settings: QUICK });
+      assert.deepEqual(decoded(bytes), expected(configured, view), view);
+    }
+  });
+
+  test("draws at the scale the program asks for", async () => {
+    const source = "!(add-atom &mettagrapher (= (setting output scale) 1.5))\n!(+ 1 2)";
+    const bytes = await renderReductionGif(source, { engine, settings: QUICK });
+    const plain = expected("!(+ 1 2)", "blocks");
+    const scaled = decoded(bytes);
+    assert.deepEqual([scaled.width, scaled.height], [Math.round(plain.width * 1.5), Math.round(plain.height * 1.5)]);
+  });
+
+  test("refuses a view it does not draw, by name", async () => {
+    await assert.rejects(
+      renderReductionGif("!(+ 1 2)", { engine, view: "sideways" as ExportView }),
+      /view must be one of "blocks", "graph", "side-by-side", got "sideways"/,
+    );
+  });
+
+  test("refuses a program whose only call refuses, with the engine's reason", async () => {
+    await assert.rejects(renderReductionGif("!(pick 5)", { engine }), /query does not reduce: \(pick 5\)/);
+  });
+});

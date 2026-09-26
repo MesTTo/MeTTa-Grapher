@@ -9,7 +9,11 @@
  * Guarantees: every frame is the WHOLE program; a call that refuses comes off
  *   the line with its reason and the calls after it still run; a call's writes
  *   are on screen in the frame that answers rather than a beat later; and
- *   nothing this module draws is a space this port or the engine owns.
+ *   nothing this module draws is a space this port or the engine owns. A write
+ *   to `&mettagrapher` the program runs takes effect where the program wrote
+ *   it, before the calls after it, and is never drawn or numbered among the
+ *   calls. [tested 2026-09-26T22:52:44+10:00: test/program.test.ts over the
+ *   configuration cases in test/fixtures/program-cases.json]
  * Fails when: the source holds no call, or no call in it reduces. Both refuse
  *   rather than answering an empty animation.
  * Owns resources: none. `reductionTrace` borrows and returns the reduction
@@ -43,8 +47,11 @@ import { reductionTrace, type ReductionOptions } from "./reduction.js";
 import {
   DIRECTIVE_SPACE,
   headIndex,
-  programForms,
+  isConfiguration,
+  programTops,
   queryIndexes,
+  runs,
+  splitDirectives,
   tracedClaim,
   type TopForm,
 } from "./serialize.js";
@@ -247,16 +254,13 @@ function definedHeads(engine: MeTTa, names: readonly string[]): Set<string> {
  * labelling boxes with the engine's handle put a different name on the same box
  * every time the same program was drawn.
  */
-function programField(
-  engine: MeTTa,
-  space: Space,
-  configuration: string,
-): FieldEntry[] {
+function programField(engine: MeTTa, space: Space): FieldEntry[] {
   const own = space.name === "" ? "&self" : space.name;
   // The matcher's own space is this library's, not the program's: it holds the
   // declaration a rewrite is read through and nothing a program wrote. So is
-  // every reduction scratch, which `isInfrastructure` is the one word for.
-  const hidden = new Set([LIBRARY_SPACE, ANALYSIS_SPACE, configuration]);
+  // every reduction scratch, which `isInfrastructure` is the one word for, and
+  // so is the grapher's configuration, which says how to draw the rest.
+  const hidden = new Set([LIBRARY_SPACE, ANALYSIS_SPACE, DIRECTIVE_SPACE]);
   if (own !== "&self") {
     // The program is running in a copy, and the copy IS its `&self`. The
     // original is still registered and holds whatever the last program left in
@@ -394,12 +398,10 @@ export interface ProgramOptions {
   readonly showPruned?: boolean;
   readonly maxEvents?: number;
   readonly maxInferences?: number;
-  /** The space a program writes its own drawing directives to. */
-  readonly configuration?: string;
   /**
    * The four bounds, re-read before EACH call, replacing the four above.
    *
-   * A program that writes its own trace policy into a configuration space
+   * A program that writes its own trace policy into `&mettagrapher`
    * configures the calls that follow the line that wrote it. Reading the policy
    * once before the program ran left a program unable to configure itself at
    * all, so this is a callback rather than a value: the caller's own settings
@@ -464,6 +466,24 @@ function sameDigests(left: readonly string[], right: readonly string[]): boolean
 }
 
 /**
+ * Run one form for its effects where the program is running, as its `!` line
+ * runs, answering why it refused, or null when it did not.
+ */
+export function runForEffects(engine: MeTTa, space: Space, form: TopForm): string | null {
+  try {
+    // Rehomed, because TSMeTTa resolves a built term's `&self` against the
+    // engine root rather than against the space it is evaluated in, and
+    // `!(add-atom &self (learned 7))` has to write where the program is
+    // running or the atom it added is drawn nowhere.
+    engine.evalStatus(rehome(form.atom, space, space), space);
+    return null;
+  } catch (error) {
+    if (!(error instanceof MettaError)) throw error;
+    return refusal(form.atom, error);
+  }
+}
+
+/**
  * Reduce a whole program, one `!` call after another, in source order.
  *
  * A program is a sequence of calls, and this walks them the way PeTTa's own
@@ -484,9 +504,16 @@ function sameDigests(left: readonly string[], right: readonly string[]): boolean
  * `reductionTrace` decides answers on a copy, so nothing it did has reached
  * this space.
  *
+ * A configuration write, `!(add-atom &mettagrapher ...)`, is not a call and is
+ * not drawn: it is performed where the program wrote it, so the calls after it
+ * run under what it set, and it is not numbered among the program's forms, so
+ * the calls keep the numbers the editor gives them. One written after the last
+ * call is performed as well, since it changes no call and the drawing's
+ * settings are the whole program's.
+ *
  * The engine and the space are separate arguments because TSMeTTa separates
  * them: a `Space` is a name and a store, and every ask goes through the surface
- * that owns it. Python reaches the engine through `space.metta`.
+ * that owns it.
  */
 export function programReduction(
   engine: MeTTa,
@@ -494,15 +521,14 @@ export function programReduction(
   source: string,
   options: ProgramOptions = {},
 ): ProgramRun {
-  const configuration = options.configuration ?? DIRECTIVE_SPACE;
-  const forms = programForms(engine, source);
-  const { indexes, explicit } = queryIndexes(forms, configuration);
+  const tops = programTops(engine, source);
+  const forms = splitDirectives(tops).content;
+  const { indexes, explicit } = queryIndexes(forms);
   if (indexes.length === 0) {
     throw new RangeError("source has no query; add a non-definition atom");
   }
   const head = options.head ?? null;
-  const chosen =
-    head === null ? indexes : [headIndex(forms, head, configuration).index];
+  const chosen = head === null ? indexes : [headIndex(forms, head).index];
   const last = chosen[chosen.length - 1];
 
   // The CALLS still to run. Everything else a program says is an atom, and an
@@ -538,16 +564,8 @@ export function programReduction(
   const bounds = options.bounds;
 
   const ran = (form: TopForm): void => {
-    try {
-      // Rehomed, because TSMeTTa resolves a built term's `&self` against the
-      // engine root rather than against the space it is evaluated in, and
-      // `!(add-atom &self (learned 7))` has to write where the program is
-      // running or the atom it added is drawn nowhere.
-      engine.evalStatus(rehome(form.atom, space, space), space);
-    } catch (error) {
-      if (!(error instanceof MettaError)) throw error;
-      refusals.push(refusal(form.atom, error));
-    }
+    const why = runForEffects(engine, space, form);
+    if (why !== null) refusals.push(why);
   };
 
   /**
@@ -578,7 +596,18 @@ export function programReduction(
     return seen.sort(byCodePoint);
   };
 
-  for (const [position, form] of forms.entries()) {
+  const program = new Set(forms);
+  let position = -1;
+  let finished = false;
+  for (const form of tops) {
+    if (isConfiguration(form.atom)) {
+      if (runs(form, explicit)) ran(form);
+      continue;
+    }
+    // A `(style ...)` block only says how to draw.
+    if (!program.has(form)) continue;
+    position += 1;
+    if (finished) continue;
     const slot = `h${position}`;
     if (!chosen.includes(position)) {
       if (explicit && form.bang) ran(form);
@@ -589,7 +618,7 @@ export function programReduction(
     if (at < 0) throw new Error(`the program walk lost the call at ${slot}`);
     // The space AS IT STANDS. It grows while the program runs, so the field the
     // calls sit in fills as they add to it.
-    const field = programField(engine, space, configuration);
+    const field = programField(engine, space);
     const query = tracedClaim(form.atom);
     // Read BEFORE the photograph below and outside the refusal path, because a
     // caller's resolver refusing is the caller's refusal and not this call's.
@@ -617,7 +646,7 @@ export function programReduction(
       // Not run again for effects: `reductionTrace` decides answers on a copy,
       // so this call raised without leaving anything behind, and running it a
       // second time would only report the same refusal.
-      if (position === last) break;
+      if (position === last) finished = true;
       continue;
     }
     boundary = boundary || reduction.boundaryOnly;
@@ -638,7 +667,7 @@ export function programReduction(
     // every atom appeared in the frame after the call that added it, and the
     // last call's writes never appeared at all, because the loop broke first.
     if (sameDigests(stored(), held)) ran(form);
-    const settled = programField(engine, space, configuration);
+    const settled = programField(engine, space);
 
     const compose = (
       shown: readonly ReductionFrame[],
@@ -697,10 +726,11 @@ export function programReduction(
       ),
     );
     if (position === last) {
-      // Nothing after the last call being animated runs. A query observes only
-      // the stored forms and earlier query side effects that precede it, so the
-      // calls still on screen are calls that have not run.
-      break;
+      // Nothing after the last call being animated runs but a configuration
+      // write. A query observes only the stored forms and earlier query side
+      // effects that precede it, so the calls still on screen are calls that
+      // have not run.
+      finished = true;
     }
   }
   if (frames.length === 0) {

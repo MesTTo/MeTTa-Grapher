@@ -44,6 +44,8 @@ import {
 } from "./reduce-isolation.js";
 import {
   DEFAULT_MAX_EVENTS,
+  DEFAULT_MAX_INFERENCES,
+  DEFAULT_MAX_STEPS,
   type Collected,
   type Match,
   type PathState,
@@ -110,10 +112,10 @@ interface ResolvedOptions {
 function optionsOf(engine: MeTTa, options: ReductionOptions): ResolvedOptions {
   const resolved: ResolvedOptions = {
     space: options.space ?? engine.self,
-    maxSteps: options.maxSteps ?? 300,
+    maxSteps: options.maxSteps ?? DEFAULT_MAX_STEPS,
     showPruned: options.showPruned ?? false,
     maxEvents: options.maxEvents ?? DEFAULT_MAX_EVENTS,
-    maxInferences: options.maxInferences ?? 2_000_000,
+    maxInferences: options.maxInferences ?? DEFAULT_MAX_INFERENCES,
   };
   if (!(resolved.space instanceof Space)) {
     throw new TypeError(`space must be a TSMeTTa Space, got ${typeof resolved.space}`);

@@ -1,18 +1,22 @@
 /**
  * Purpose: turn a program's settled states into something a transport can play,
- *   and draw one picture of it at a time.
- * Assumes: the settled states came from the same reduction the Python's
- *   `program_reduction` produces, and the settings are a whole
- *   `GrapherSettings`.
- * Guarantees: this is `raster._graph_animation`'s own arithmetic -- the same
- *   pacing, the same stage growth, the same pixel budget -- so a program is
- *   drawn on the canvas at the size its exported GIF is written at, and drawing
- *   `n` here is drawing `n` there. A drawing is made when it is first asked for
- *   and kept, because a run is hundreds of pictures and a canvas shows one.
- *   `drawingSize` selects the dimensions owned by the chosen renderer, including
- *   the block lane's answer area.
- *   layoutOf and restoreRun retain identical drawings across the worker boundary.
- *   [tested: test/catalog.test.ts, test/workspace-worker.test.ts; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
+ *   draw one picture of it at a time, and export a whole run in a view.
+ * Assumes: the settled states are the frames `programReduction` walks a
+ *   program into, and the settings are a whole `GrapherSettings`.
+ * Guarantees: the canvas and every export share one layout, the same pacing
+ *   and the same stage growth, so a program is drawn on the canvas at the size
+ *   the Share export writes it at, and drawing `n` here is drawing `n` there.
+ *   A drawing is made when it is first asked for and kept, because a run is
+ *   hundreds of pictures and a canvas shows one. `drawingSize` selects the
+ *   dimensions owned by the chosen renderer, including the block lane's answer
+ *   area, and layoutOf and restoreRun retain identical drawings across the
+ *   worker boundary. [tested 2026-09-26T22:52:44+10:00: test/catalog.test.ts,
+ *   test/workspace-worker.test.ts]
+ *   `animationOf` draws every drawing of a run in graph, blocks or side-by-side
+ *   at the size `exportSize` gives, the side-by-side view within the pixel
+ *   budget and the largest side; `scaledAnimation` sizes any animation to a
+ *   render scale within the pixel budget.
+ *   [tested 2026-09-26T22:52:44+10:00: test/export-views.test.ts]
  * Fails when: there is no settled state to open on, which is a program that
  *   reduced to nothing and has no animation to play.
  * Decides: the frames are built ONCE for a run and the passes under them are
@@ -21,8 +25,18 @@
  */
 
 import { DEFAULT_ACTIVATION_GLOW, type ActivationGlow } from "../activation.js";
-import type { Primitive } from "../blocks.js";
-import { blockDrawing, blockPlan, pacing, transitionSamples, type BlockPlan, type Pacing } from "../animation.js";
+import { FONT, type Primitive } from "../blocks.js";
+import {
+  MAX_TOTAL_PIXELS,
+  blockDrawing,
+  blockPlan,
+  pacing,
+  transitionSamples,
+  withinPixelBudget,
+  type BlockPlan,
+  type Pacing,
+} from "../animation.js";
+import { CANVAS_BG } from "../color.js";
 import { STAGE_WIDTH } from "../field.js";
 import {
   graphFrameSvg,
@@ -36,9 +50,11 @@ import { reductionGraphFrames, positionGraphSpaces } from "../graph-frames.js";
 import type { SpacePositions } from "../space-placement.js";
 import { positionBlockSpaces } from "./spaces.js";
 import type { ProgressCurve, SettleCurve } from "../motion.js";
+import type { SvgAnimation } from "../raster.js";
 import type { ReductionFrame } from "../reduce-model.js";
-import { DEFAULT_GRAPHER_SETTINGS, type GrapherSettings } from "../settings.js";
+import { DEFAULT_GRAPHER_SETTINGS, MAX_DIMENSION, type GrapherSettings, type OutputView } from "../settings.js";
 import type { SubstitutionMotion } from "../substitution.js";
+import { escapeText } from "../svg.js";
 import type { Run, RunData } from "./model.js";
 import { nudged, type Nudge } from "./nudge.js";
 import { lazyMap } from "./lazy.js";
@@ -119,6 +135,7 @@ export function layoutOf(
     count: durations.length,
     width: drawnWidth,
     height: drawnHeight,
+    layoutWidth: width,
   };
 }
 
@@ -226,10 +243,10 @@ export function blockPacing(run: Run, settings: GrapherSettings, width = DEFAULT
  *
  * The block lane lays a whole run out at once and then draws one frame off that
  * layout, so the plan is made the first time this lane is shown and kept. It is
- * paced from the same settings as the graph lane, so a drawing index means the
- * same picture in either.
+ * paced from the same settings as the graph lane and laid out at the width the
+ * run was, so a drawing index means the same picture in either.
  */
-export function blocksOf(run: Run, settings: GrapherSettings, width = DEFAULT_WIDTH): BlockPlan {
+export function blocksOf(run: Run, settings: GrapherSettings, width = run.layoutWidth): BlockPlan {
   if (run.blocks !== null) return run.blocks as BlockPlan;
   if (run.placement !== undefined) {
     run.blocks = positionBlockSpaces(blocksOf(run.placement.base, settings, width), run.semantic, run.placement.positions, run.placement.cells);
@@ -262,6 +279,188 @@ export function blockAt(
 export function drawingSize(run: Run, view: "graph" | "blocks", settings: GrapherSettings): { width: number; height: number } {
   const layout = view === "blocks" ? blocksOf(run, settings) : run;
   return { width: layout.width, height: layout.height };
+}
+
+/** The views a whole run is exported in: either lane alone, or both side by side, in step. */
+export type ExportView = OutputView;
+
+/** How an exported drawing is dressed. */
+export interface Plate {
+  /** What fills behind the drawing: a file has nothing behind it, so the canvas colour by default. */
+  readonly background?: string;
+  /** Put before the graph lane's ids, so two drawings in one document cannot share one. */
+  readonly idPrefix?: string;
+  /** Nodes a hand has moved, drawn where they were put. */
+  readonly nudges?: ReadonlyMap<string, Nudge>;
+}
+
+/** Where the side-by-side view puts its two cells, and how large the whole is. */
+export interface SideBySide {
+  readonly cell: number;
+  readonly panel: number;
+  readonly gap: number;
+  readonly label: number;
+  readonly fontSize: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * The side-by-side geometry: the graph lane in the left cell and the block lane
+ * in the right, each letterboxed into a cell of the same size under a label.
+ *
+ * Equal cells, so neither view dominates: a graph nests tall and blocks nest
+ * wide, and sizing each by its own aspect at a shared height lets the block
+ * panel run away. The cells' aspect is the geometric mean of the two drawings'
+ * aspects, which keeps the letterbox margin about even on either side. Every
+ * part is one scale of the size the earlier grapher drew it at, a panel 340
+ * high, a gap of 28, a label strip of 30 and 13-point captions, each rounded
+ * and at least a pixel. The scale makes a cell as wide as the wider lane is
+ * drawn, so neither drawing is shrunk to fit it, or else is the largest at
+ * which the whole fits the pixel budget and the largest side, down to three
+ * pixels by two, where every part is its one pixel.
+ * Time: at most 53 + log2(2·W·max(1, 1/aspect)) layouts, W the wider lane's
+ * width: every scale below 1/(680·max(1, aspect)) is the smallest layout, so
+ * the halving starts no further than that from where the fit changes.
+ * [source 2026-09-26T22:16:43+10:00: https://github.com/MesTTo/MeTTaScript/blob/424239aa0e7d1260c859325ba64dc4aa49d34e9f/packages/grapher/src/sidebyside-gif.ts#L127-L146]
+ */
+export function sideBySideLayout(
+  graph: { width: number; height: number },
+  blocks: { width: number; height: number },
+  count: number,
+): SideBySide {
+  const aspect = Math.sqrt((graph.width / graph.height) * (blocks.width / blocks.height));
+  const at = (scale: number): SideBySide => {
+    const cell = Math.max(1, Math.round(340 * aspect * scale));
+    const panel = Math.max(1, Math.round(340 * scale));
+    const gap = Math.max(1, Math.round(28 * scale));
+    const label = Math.max(1, Math.round(30 * scale));
+    return {
+      cell,
+      panel,
+      gap,
+      label,
+      fontSize: Math.max(8, Math.round(13 * scale)),
+      width: cell * 2 + gap,
+      height: label + panel,
+    };
+  };
+  const fits = (whole: SideBySide): boolean =>
+    whole.width <= MAX_DIMENSION &&
+    whole.height <= MAX_DIMENSION &&
+    whole.width * whole.height * Math.max(1, count) <= MAX_TOTAL_PIXELS;
+  const drawn = Math.max(graph.width, blocks.width) / (340 * aspect);
+  if (fits(at(drawn))) return at(drawn);
+  if (!fits(at(0))) return at(0);
+  // Every part grows with the scale, so whether the whole fits changes once
+  // between nothing and `drawn`, and halving the interval finds where until it
+  // cannot be halved.
+  let fitting = 0;
+  let over = drawn;
+  for (;;) {
+    const middle = (fitting + over) / 2;
+    if (middle <= fitting || middle >= over) return at(fitting);
+    if (fits(at(middle))) fitting = middle;
+    else over = middle;
+  }
+}
+
+/** An SVG document as the `href` of an `<image>`, which draws it in isolation. */
+function embedded(svg: string): string {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+/** The size a run is exported at in a view. */
+export function exportSize(run: Run, view: ExportView, settings: GrapherSettings): { width: number; height: number } {
+  if (view !== "side-by-side") return drawingSize(run, view, settings);
+  const { width, height } = sideBySideLayout(drawingSize(run, "graph", settings), drawingSize(run, "blocks", settings), run.count);
+  return { width, height };
+}
+
+/**
+ * One drawing of a run in an export view, on a plate.
+ *
+ * Side by side, the two lanes' own drawings at the same index are embedded as
+ * images, each an isolated document, so the ids one lane defines cannot collide
+ * with the other's.
+ */
+export function exportDrawing(
+  run: Run,
+  drawing: number,
+  view: ExportView,
+  settings: GrapherSettings,
+  plate: Plate = {},
+): string {
+  const background = plate.background ?? CANVAS_BG;
+  const graph = (): string =>
+    drawingOf(run, drawing, settings, plate.idPrefix ?? "", settings.activationGlow, background, plate.nudges ?? new Map());
+  if (view === "graph") return graph();
+  if (view === "blocks") return blockAt(run, drawing, settings, background);
+  const graphSize = drawingSize(run, "graph", settings);
+  const blocksSize = drawingSize(run, "blocks", settings);
+  const { cell, panel, gap, label, fontSize, width, height } = sideBySideLayout(graphSize, blocksSize, run.count);
+  const caption = (x: number, said: string): string =>
+    `<text x="${x}" y="${label / 2}" font-size="${fontSize}" font-weight="600" fill="#8b949e" ` +
+    `text-anchor="middle" dominant-baseline="central" font-family="${FONT}">${escapeText(said)}</text>`;
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">` +
+    `<rect width="${width}" height="${height}" fill="${background}"/>` +
+    caption(cell / 2, "graph") +
+    caption(cell + gap + cell / 2, "blocks") +
+    `<image href="${embedded(graph())}" x="0" y="${label}" width="${cell}" height="${panel}"/>` +
+    `<image href="${embedded(blockAt(run, drawing, settings, background))}" x="${cell + gap}" y="${label}" width="${cell}" height="${panel}"/>` +
+    `</svg>`
+  );
+}
+
+/**
+ * A whole run in an export view: every drawing, each held as long as the run
+ * holds it, at the view's size, which is what a GIF or a video is made from.
+ * Time: one drawing per lane per drawing index, count of them.
+ */
+export function animationOf(
+  run: Run,
+  view: ExportView,
+  settings: GrapherSettings,
+  plate: Plate = {},
+): SvgAnimation {
+  return {
+    frames: Array.from({ length: run.count }, (_unused, at) => ({
+      svg: exportDrawing(run, at, view, settings, plate),
+      delay: run.durations[at] as number,
+    })),
+    ...exportSize(run, view, settings),
+    background: plate.background ?? CANVAS_BG,
+  };
+}
+
+/**
+ * An animation drawn `scale` times its size, shrunk rather than refused until
+ * all its frames together fit the pixel budget.
+ *
+ * Each frame's own document is nested, as it is, inside a root of the new size
+ * whose view box is the old one, so a rasterizer draws it at exactly the pixels
+ * asked for and no frame is written out again. An animation already that size
+ * is returned as it is.
+ */
+export function scaledAnimation(animation: SvgAnimation, scale: number): SvgAnimation {
+  const [width, height] = withinPixelBudget(
+    Math.max(1, Math.round(animation.width * scale)),
+    Math.max(1, Math.round(animation.height * scale)),
+    animation.frames.length,
+  );
+  if (width === animation.width && height === animation.height) return animation;
+  return {
+    ...animation,
+    width,
+    height,
+    frames: animation.frames.map((frame) => ({
+      delay: frame.delay,
+      svg:
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" ` +
+        `viewBox="0 0 ${animation.width} ${animation.height}">${frame.svg}</svg>`,
+    })),
+  };
 }
 
 /** Cache a translated run separately, leaving the measured layout intact. */
