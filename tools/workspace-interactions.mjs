@@ -259,14 +259,20 @@ export async function checkWorkspaceInteractions(page) {
       app.step(200);
       const afterPause = position();
       click();
-      for (let i = 0; i < 200 && distance() > 0.0001; i += 1) { app.step(20); samples.push(distance()); }
+      // Done within the tolerance the assertions below hold it to. Two drawings
+      // placing the node at the same transform measure up to 0.0002 px apart in
+      // Chrome, and a tighter stop let playback carry on to the next step.
+      for (let i = 0; i < 200 && distance() > 0.001; i += 1) { app.step(20); samples.push(distance()); }
       click();
       return { initial, immediate, paused, afterPause, samples, final: position() };
     }, { id, selector, label, optimal });
     assert.deepEqual(result.immediate, result.initial, "Play does not teleport the graph");
     assert.deepEqual(result.afterPause, result.paused, "Pause holds an unfinished return");
     assert.ok(result.samples[1] > 0 && result.samples[1] < result.samples[0], "first frame moves partway toward the layout");
-    for (let i = 1; i < result.samples.length; i += 1) assert.ok(result.samples[i] <= result.samples[i - 1] + 0.001, "return progresses continuously toward layout");
+    for (let i = 1; i < result.samples.length; i += 1) {
+      assert.ok(result.samples[i] <= result.samples[i - 1] + 0.001,
+        `return progresses continuously toward layout: ${label} is ${result.samples[i].toFixed(3)} away at tick ${i} after ${result.samples[i - 1].toFixed(3)} (${result.samples.slice(Math.max(0, i - 6), i + 3).map((v) => v.toExponential(2)).join(", ")})`);
+    }
     assert.ok(result.samples.at(-1) < 0.001, "return reaches the optimal layout");
     assert.deepEqual(await centre(handle("&self")), fixedSpace, "Play preserves the space position");
     assert.equal(await source(), code);

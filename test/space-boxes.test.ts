@@ -1,10 +1,12 @@
 /**
- * Purpose: hold the graph lane's boxes to what they hold. A box is drawn round
- *   its own forms and the
+ * Purpose: hold the graph lane's boxes to what they hold, and a run drawn
+ *   through its own camera still. A box is drawn round its own forms and the
  *   boxes inside it, each weighted by how much of it is drawn, as a continuous
  *   function of those weights that does not depend on their order; a settled
  *   box is exactly that padded extent; a step that leaves everything a box
- *   holds where it was leaves the box where it was at every drawing.
+ *   holds where it was leaves the box where it was at every drawing; and the
+ *   run's camera frames every drawing of both lanes with one view that shows
+ *   every settled frame whole.
  * Assumes: `runOf` lays a run out as the workspace does, under the shipped
  *   settings, and each settled frame's `containment` names every node's box
  *   and every box's container.
@@ -14,12 +16,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import fc from "fast-check";
+import { blockSceneAt } from "../src/animation.js";
 import { boxRound } from "../src/field.js";
 import { fitRegions, interpolate, prepareFrame, type Frame, type Region } from "../src/frames.js";
 import { DEFAULT_GRAPHER_SETTINGS as settings } from "../src/settings.js";
 import { extentOf } from "../src/stage.js";
 import { CATALOG } from "../src/workspace/catalog.js";
-import { frameAt, runOf } from "../src/workspace/run.js";
+import { blocksOf, frameAt, runOf } from "../src/workspace/run.js";
 import type { Run } from "../src/workspace/model.js";
 import { PROGRAMS, settledSource } from "./programs.js";
 
@@ -255,7 +258,7 @@ for (const [name, source] of RUNS) {
           (b.regions ?? []).some((other) => other.key === inner.key && edgesOf(other).every((edge, side) => edge === edgesOf(inner)[side])));
         if (!still || !innerSame) continue;
         for (const drawing of drawingsOf(run, step)) {
-          const drawn = frameAt(run, drawing, settings).regions.find((one) => one.key === region.key);
+          const drawn = frameAt(run, drawing, settings, "run").regions.find((one) => one.key === region.key);
           if (drawn === undefined) { moved.push(`step ${step} drawing ${drawing}: ${region.key} is not drawn`); continue; }
           const off = Math.max(...edgesOf(drawn).map((edge, side) => Math.abs(edge - edgesOf(region)[side]!)));
           if (off > 1e-6) moved.push(`step ${step} drawing ${drawing}: ${region.key} moved ${off.toFixed(2)} with everything it holds still`);
@@ -276,6 +279,51 @@ for (const example of CATALOG) {
       const { panY, scale } = frame.viewport;
       for (const region of frame.regions ?? []) {
         assert.ok(panY + scale * (region.y + region.height) <= frame.tray.y + 1e-6, `frame ${index}: ${region.key} reaches into the belt`);
+      }
+    });
+  });
+}
+
+for (const example of CATALOG) {
+  test(`the ${example.id} example: its own camera frames every drawing of both lanes with one view that shows every frame whole`, async () => {
+    const run = runOf(await settledSource(example.source), settings);
+    const first = frameAt(run, 0, settings, "run").viewport;
+    const stage = run.frames[0]!.stage!;
+    const bottom = Math.min(stage.height, ...run.frames.map((frame) => frame.tray?.y ?? stage.height));
+    for (let drawing = 0; drawing < run.count; drawing++) {
+      assert.deepEqual(frameAt(run, drawing, settings, "run").viewport, first, `drawing ${drawing}`);
+    }
+    const screen = (edges: Edges): Edges => [
+      first.panX + edges[0] * first.scale, first.panY + edges[1] * first.scale,
+      first.panX + edges[2] * first.scale, first.panY + edges[3] * first.scale,
+    ];
+    run.frames.forEach((frame, index) => {
+      for (const region of frame.regions ?? []) {
+        assert.ok(within(screen(edgesOf(region)), [0, 0, stage.width, bottom], 1e-3), `frame ${index}: ${region.key} is cropped`);
+      }
+      for (const node of frame.nodes) {
+        const [left, right, top, bottom_] = extentOf(node);
+        assert.ok(within(screen([left, top, right, bottom_]), [0, 0, stage.width, bottom], 1e-3), `frame ${index}: ${node.text} is cropped`);
+      }
+    });
+    const plan = blocksOf(run, settings);
+    const opening = blockSceneAt(plan, 0, "run");
+    for (let drawing = 0; drawing < plan.count; drawing++) {
+      assert.deepEqual(blockSceneAt(plan, drawing, "run").camera, opening.camera, `blocks drawing ${drawing}`);
+    }
+    const [x, y, width, height] = plan.whole;
+    const view: Edges = [x, y, x + width, y + height];
+    plan.regions.forEach((turn, index) => {
+      for (const region of turn) {
+        assert.ok(within([region.x, region.y, region.x + region.width, region.y + region.height], view, 1e-3),
+          `blocks turn ${index}: ${region.key} is outside the whole view`);
+      }
+    });
+    plan.primitives.forEach((turn, index) => {
+      for (const block of turn) {
+        if (block.kind !== "hit") continue;
+        assert.ok(within([block.x, block.y, block.x + block.w, block.y + block.h], view, 1e-3),
+          `blocks turn ${index}: block ${block.key} is outside the whole view`);
       }
     });
   });

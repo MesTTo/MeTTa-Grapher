@@ -1,7 +1,8 @@
 /**
  * Purpose: draw a run's blocks as an animation -- lay every form out once, fit a
- *   camera to what each turn holds, and answer the SVG of every frame between
- *   the settled ones together with how long each is shown. `blockPlan` does the
+ *   camera to what each turn holds and one to every turn at once, and answer
+ *   the SVG of every frame between the settled ones together with how long
+ *   each is shown. `blockPlan` does the
  *   per-run work, `blockDrawing` answers one frame of it, and `blockAnimation`
  *   is the two together for a lane that wants every frame at once.
  * Assumes: the frames are a whole run in order, each naming its heads through
@@ -87,6 +88,7 @@ import {
   interpolateTray,
   regionsSvg,
   traySvg,
+  type Camera,
   type Region,
 } from "./frames.js";
 import { textUnits } from "./layout.js";
@@ -156,6 +158,8 @@ export interface BlockRecord {
 export interface BlockStaging {
   readonly staged: Staging;
   readonly records: readonly BlockRecord[];
+  /** The one view that frames every turn at once, which `Camera` "run" draws through. */
+  readonly whole: BlockView;
 }
 
 /** How a run's blocks are laid out. */
@@ -280,23 +284,20 @@ export function blockStage(
   // One aspect for the whole run, because the picture is one canvas; only how
   // much of the stage it shows may change.
   const aspect = staged.stage[2] / Math.max(1e-6, staged.stage[3]);
-  const fits = held.map((span) =>
-    Math.min(
-      MAX_ZOOM,
-      staged.stage[2] / Math.max(1e-6, Math.max(span[2], span[3] * aspect)),
-    ),
-  );
-  const eased = released(fits, options.cameraRelease ?? CAMERA_RELEASE);
-  const views: BlockView[] = held.map((span, index) => {
-    const width = staged.stage[2] / Math.max(1e-6, eased[index] as number);
+  const fitting = (span: ViewBox): number =>
+    Math.min(MAX_ZOOM, staged.stage[2] / Math.max(1e-6, Math.max(span[2], span[3] * aspect)));
+  const framing = (span: ViewBox, fit: number): BlockView => {
+    const width = staged.stage[2] / Math.max(1e-6, fit);
     const height = width / Math.max(1e-6, aspect);
-    return {
-      x: span[0] + span[2] / 2 - width / 2,
-      y: span[1] + span[3] / 2 - height / 2,
-      width,
-      height,
-    };
-  });
+    return { x: span[0] + span[2] / 2 - width / 2, y: span[1] + span[3] / 2 - height / 2, width, height };
+  };
+  const fits = held.map(fitting);
+  const eased = released(fits, options.cameraRelease ?? CAMERA_RELEASE);
+  const views: BlockView[] = held.map((span, index) => framing(span, eased[index] as number));
+  // Every turn's span at once, framed as one turn's is: the view a reader who
+  // owns the camera sees the whole run through, which never has to move.
+  const all = held.reduce((whole, span) => union(whole, span), held[0] ?? staged.stage);
+  const whole = framing(all, fitting(all));
 
   const records: BlockRecord[] = staged.frames.map((placed, index) => {
     const cells = named[index] as readonly string[];
@@ -328,7 +329,7 @@ export function blockStage(
       contained,
     };
   });
-  return { staged, records };
+  return { staged, records, whole };
 }
 
 /** The fields a pacing may be given; the rest take the shipped policy. */
@@ -603,6 +604,8 @@ export interface BlockPlan {
   readonly belts: readonly (Tray | null)[];
   /** The room each turn asks the camera for. */
   readonly views: readonly ViewBox[];
+  /** The room every turn asks for at once, which `Camera` "run" frames every drawing with. */
+  readonly whole: ViewBox;
   /**
    * The values travelling on each turn. A value is drawn twice: once on the
    * turn it is READ, where the block it leaves brightens, and once on the turn
@@ -634,7 +637,7 @@ export function blockPlan(
   // form's room over the whole run, so a form nothing touched neither moves nor
   // is redrawn, and it says which box each form is in so the two lanes cannot
   // draw the same space or the same hyperpose differently.
-  const { staged, records } = blockStage(semanticFrames, {
+  const { staged, records, whole } = blockStage(semanticFrames, {
     minScale: paced.minScale,
     maxGrowth: paced.maxGrowth,
     cameraRelease: paced.cameraRelease,
@@ -881,6 +884,7 @@ export function blockPlan(
     regions,
     belts,
     views,
+    whole: [whole.x, whole.y, whole.width, whole.height],
     routed,
   };
 }
@@ -1072,14 +1076,20 @@ function renderFrame(
  * a workspace scrubbing backwards may ask for them in any order and as often as
  * it likes: drawing `n` does not depend on `n - 1` having been drawn.
  */
-export function blockDrawing(plan: BlockPlan, index: number, background?: string, onPrimitives?: (primitives: readonly Primitive[]) => void): string {
+export function blockDrawing(
+  plan: BlockPlan,
+  index: number,
+  background?: string,
+  onPrimitives?: (primitives: readonly Primitive[]) => void,
+  camera: Camera = "turn",
+): string {
   if (!Number.isInteger(index) || index < 0 || index >= plan.count) {
     throw new RangeError(
       `drawing ${quoted(index)} of a run that has ${plan.count}, ` +
         `numbered 0 to ${plan.count - 1}`,
     );
   }
-  const scene = blockSceneAt(plan, index);
+  const scene = blockSceneAt(plan, index, camera);
   if (index === 0) {
     const opening = plan.routed[0] as readonly RouteRecord[];
     const belt = plan.belts[0] ?? null;
@@ -1155,7 +1165,11 @@ export function blockPrimitivesAt(plan: BlockPlan, index: number): readonly Prim
 }
 
 /** The visible region boxes and camera, shared by workspace hit testing. */
-export function blockSceneAt(plan: BlockPlan, index: number): { regions: Region[]; camera: readonly [number, number, number]; view: ViewBox } {
+export function blockSceneAt(
+  plan: BlockPlan,
+  index: number,
+  camera: Camera = "turn",
+): { regions: Region[]; camera: readonly [number, number, number]; view: ViewBox } {
   const sample = index === 0 ? null : plan.samples[index - 1];
   if (index !== 0 && sample === undefined) throw new RangeError(`no drawing ${index}`);
   const turn = sample?.index ?? 0;
@@ -1164,7 +1178,7 @@ export function blockSceneAt(plan: BlockPlan, index: number): { regions: Region[
   const travel = sample == null ? 1 : plan.settleCurve.at(sample.amount);
   const was = plan.views[before]!;
   const now = plan.views[turn]!;
-  const view = was.map((value, i) => value + (now[i]! - value) * travel) as unknown as ViewBox;
+  const view = camera === "run" ? plan.whole : was.map((value, i) => value + (now[i]! - value) * travel) as unknown as ViewBox;
   return { regions: interpolateRegions(plan.regions[before], plan.regions[turn], progress, travel),
     camera: cameraFor(plan.stageWidth, view), view };
 }

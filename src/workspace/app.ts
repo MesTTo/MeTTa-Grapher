@@ -792,8 +792,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   function sceneOf(card: Card): { regions: readonly Region[]; camera: readonly [number, number, number] } | null {
     const run = visibleRun(card);
     if (run === null) return null;
-    const frame = card.program.view === "blocks" ? null : frameAt(run, card.program.cursor, law);
-    const scene = frame === null ? blockSceneAt(blocksOf(run, law), card.program.cursor) :
+    const frame = card.program.view === "blocks" ? null : frameAt(run, card.program.cursor, law, "run");
+    const scene = frame === null ? blockSceneAt(blocksOf(run, law), card.program.cursor, "run") :
       { regions: frame.regions ?? [], camera: [frame.viewport.scale, frame.viewport.panX, frame.viewport.panY] as const };
     if (scene.regions.some((region) => region.key === "space:&self")) return scene;
     // An empty home remains a destination even after its last atom is set aside.
@@ -813,7 +813,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     const [scale, x, y] = scene.camera;
     const handles = svg("g", { transform: `translate(${x} ${y}) scale(${scale})`, class: "ws-space-handles" });
     const run = visibleRun(card)!;
-    const drawn = card.program.view === "blocks" ? blockSceneAt(blocksOf(run, law), card.program.cursor).regions : frameAt(run, card.program.cursor, law).regions;
+    const drawn = card.program.view === "blocks" ? blockSceneAt(blocksOf(run, law), card.program.cursor, "run").regions : frameAt(run, card.program.cursor, law, "run").regions;
     for (const region of scene.regions) {
       if (region.style !== "space" || (region.opacity ?? 1) === 0) continue;
       const label = region.label ?? region.key.slice(6);
@@ -880,7 +880,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       const step = drawingStep(run, card.program.cursor);
       const metadata = new Map([...(run.frames[Math.max(0, step - 1)]?.nodes ?? []), ...run.frames[step]!.nodes].map((node) => [node.key, node]));
       const elements = root.querySelectorAll<SVGGraphicsElement>(".mg-node");
-      nudged(frameAt(run, card.program.cursor, law), card.nudges).nodes.forEach((node, index) => {
+      nudged(frameAt(run, card.program.cursor, law, "run"), card.nudges).nodes.forEach((node, index) => {
         const atom = metadata.get(node.key);
         if (atom === undefined || node.opacity < 0.1) return;
         offer(cellOf(atom), { x: node.x, y: node.y, path: atom.at ?? [], label: atom.text, node: elements[index]! });
@@ -1006,7 +1006,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     const from = into(origins.get(path.join(",")) ?? at);
     const drawn = graphPositions(card, inserted.cell);
     if (card.program.view === "graph") {
-      const positions = new Map(frameAt(run, 0, law).nodes.map((node) => [node.key, node]));
+      const positions = new Map(frameAt(run, 0, law, "run").nodes.map((node) => [node.key, node]));
       const nodes = run.frames[0]!.nodes.filter((node) => cellOf(node) === inserted.cell)
         .map((node) => ({ ...node, ...positions.get(node.key)! }));
       const anchor = nodes.find((node) => (node.at ?? []).join(",") === wanted) ??
@@ -1176,8 +1176,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     let primitives: readonly Primitive[] = [];
     const markup = charge(spent.built, () =>
       one.view === "blocks"
-        ? blockAt(run, one.cursor, law, "none", (drawn) => { primitives = drawn; })
-        : drawingOf(run, one.cursor, law, `${id}-`, law.activationGlow, "none", card.nudges),
+        ? blockAt(run, one.cursor, law, "none", (drawn) => { primitives = drawn; }, "run")
+        : drawingOf(run, one.cursor, law, `${id}-`, law.activationGlow, "none", card.nudges, "run"),
     );
     charge(spent.painted, () => draw(card.node, markup));
     spaceHandles(card);
@@ -2062,7 +2062,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     return {
       run: one.run,
       step: drawingStep(one.run, one.cursor),
-      shown: frameAt(visibleRun(card)!, one.cursor, law),
+      shown: frameAt(visibleRun(card)!, one.cursor, law, "run"),
       rect,
       nudges: card.nudges,
     };

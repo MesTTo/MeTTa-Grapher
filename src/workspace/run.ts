@@ -8,8 +8,12 @@
  * Guarantees: the canvas and every export share one layout, the same pacing
  *   and the same stage growth, so a program is drawn on the canvas at the size
  *   the Share export writes it at, and drawing `n` here is drawing `n` there.
- *   A drawing is made when it is first asked for and kept, because a run is
- *   hundreds of pictures and a canvas shows one. `drawingSize` selects the
+ *   `frameAt`, `drawingOf` and `blockAt` draw through the camera asked for:
+ *   each turn's own, or with `"run"` the one camera that frames the whole run
+ *   and never moves, which is what the workspace draws with [tested
+ *   2026-09-27T04:04:47+10:00: test/space-boxes.test.ts]. A drawing the
+ *   workspace asks for is made when first asked for and kept, because a run
+ *   is hundreds of pictures and a canvas shows one. `drawingSize` selects the
  *   dimensions owned by the chosen renderer, including the block lane's answer
  *   area, and layoutOf and restoreRun retain identical drawings across the
  *   worker boundary. [tested 2026-09-26T23:29:03+10:00: test/catalog.test.ts,
@@ -50,7 +54,9 @@ import {
   interpolate,
   framePreparer,
   preparePositionedFrame,
+  type Camera,
   type DrawnFrame,
+  type Viewport,
 } from "../frames.js";
 import { framesPerStep } from "../gif.js";
 import { reductionGraphFrames, positionGraphSpaces } from "../graph-frames.js";
@@ -167,9 +173,12 @@ function between(
   motion: SubstitutionMotion,
   progress: ProgressCurve,
   settle: SettleCurve,
+  still?: Viewport,
 ): DrawnFrame {
-  const drawn = interpolated(run, drawing, motion, progress, settle);
-  if (run.placement === undefined) return drawn;
+  const drawn = interpolated(run, drawing, motion, progress, settle, still);
+  // A placed run's frames carry its base run's whole-run camera, so only the
+  // per-turn camera needs the base run asked for it.
+  if (still !== undefined || run.placement === undefined) return drawn;
   return { ...drawn, viewport: between(run.placement.base, drawing, motion, progress, settle).viewport };
 }
 
@@ -180,11 +189,12 @@ function interpolated(
   motion: SubstitutionMotion,
   progress: ProgressCurve,
   settle: SettleCurve,
+  still?: Viewport,
 ): DrawnFrame {
   if (drawing <= 0) {
     const opening = run.prepared[0];
     if (opening === undefined) throw new RangeError("a run with no opening frame");
-    return interpolate(opening, opening, 1, motion, 1);
+    return interpolate(opening, opening, 1, motion, 1, still);
   }
   // Which transition this drawing is inside, and how far through it. The
   // opening drawing is index 0, so the samples start one later.
@@ -196,7 +206,7 @@ function interpolated(
   if (first === undefined || second === undefined) {
     throw new RangeError(`drawing ${drawing} names a transition this run does not have`);
   }
-  return interpolate(first, second, progress.at(amount), motion, settle.at(amount));
+  return interpolate(first, second, progress.at(amount), motion, settle.at(amount), still);
 }
 
 /**
@@ -207,15 +217,26 @@ function interpolated(
  * screen right now -- a pointer over it, a sheet of springs picking it up --
  * has to ask this rather than the settled state it is heading for, or it aims
  * at where the node will be when the step finishes.
+ *
+ * `camera` says what frames it; everything that turns a pointer into a place
+ * on the drawing has to ask with the camera the drawing was made with.
  */
-export function frameAt(run: Run, drawing: number, settings: GrapherSettings): DrawnFrame {
+export function frameAt(run: Run, drawing: number, settings: GrapherSettings, camera: Camera = "turn"): DrawnFrame {
   return between(
     run,
     Math.max(0, Math.min(drawing, run.count - 1)),
     settings.substitutionMotion,
     settings.progressCurve,
     settings.settleCurve,
+    camera === "run" ? stillOf(run) : undefined,
   );
+}
+
+/** The camera a run frames every turn with at once, which its layout carries on each frame. */
+function stillOf(run: Run): Viewport {
+  const still = run.frames[0]?.still;
+  if (still === undefined) throw new RangeError("this run was laid out without a camera for the whole run, so none can frame it");
+  return still;
 }
 
 /** One drawing of a run, made if it has not been made before. */
@@ -227,15 +248,17 @@ export function drawingOf(
   activation: ActivationGlow = DEFAULT_ACTIVATION_GLOW,
   background = "none",
   nudges: ReadonlyMap<string, Nudge> = new Map(),
+  camera: Camera = "turn",
 ): string {
   const at = Math.max(0, Math.min(drawing, run.count - 1));
   const held = run.drawings[at];
-  // A drawing is kept only in the shape everything else asks for: the plane's
-  // background, and no node moved. A program someone is dragging a node in is
-  // drawn afresh, which is what the drag needs anyway.
-  const plain = background === "none" && nudges.size === 0;
+  // A drawing is kept only in the shape the workspace asks for: through the
+  // run's own camera, on the plane's background, and no node moved. A program
+  // someone is dragging a node in is drawn afresh, which is what the drag
+  // needs anyway.
+  const plain = camera === "run" && background === "none" && nudges.size === 0;
   if (held !== null && held !== undefined && plain) return held;
-  const frame = frameAt(run, at, settings);
+  const frame = frameAt(run, at, settings, camera);
   const svg = graphFrameSvg(
     nudged(frame, nudges),
     run.width,
@@ -304,9 +327,10 @@ export function blockAt(
   settings: GrapherSettings,
   background = "none",
   onPrimitives?: (primitives: readonly Primitive[]) => void,
+  camera: Camera = "turn",
 ): string {
   const plan = blocksOf(run, settings);
-  return blockDrawing(plan, Math.max(0, Math.min(drawing, plan.count - 1)), background, onPrimitives);
+  return blockDrawing(plan, Math.max(0, Math.min(drawing, plan.count - 1)), background, onPrimitives, camera);
 }
 
 /** Each renderer owns its output dimensions; blocks need room for their belt. */

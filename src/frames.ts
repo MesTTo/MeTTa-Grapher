@@ -15,6 +15,8 @@
  *   [tested 2026-09-27T04:04:47+10:00: test/space-boxes.test.ts, whose
  *   properties fail with a cut-off at 0.02 and with the moving node counted
  *   as its new box's]
+ *   Given a camera, a drawing is framed by it and the belt's arrivals are put
+ *   through it; otherwise by each turn's own.
  * Decides: `DEPARTURE`, how much of a step a node that is leaving gets.
  * [source: MeTTaScript packages/grapher/src/render.ts]
  */
@@ -148,6 +150,12 @@ export interface Frame {
   readonly nodes: readonly FrameNode[];
   readonly edges: readonly FrameEdge[];
   readonly viewport: Viewport;
+  /**
+   * The camera that frames every turn of the run at once, the same on each of
+   * its frames as `stage` is. A drawing the reader frames with a camera of
+   * their own is drawn through this in place of `viewport`.
+   */
+  readonly still?: Viewport;
   readonly stage?: { width: number; height: number };
   readonly regions?: readonly Region[];
   readonly tray?: Tray | null;
@@ -163,6 +171,22 @@ export interface Containment {
   readonly nodes: Readonly<Record<string, string>>;
   readonly parents: Readonly<Record<string, string>>;
 }
+
+/**
+ * Which camera frames a drawing: each turn's own, which centres and zooms on
+ * what that turn holds, or the run's, which frames every turn at once and
+ * never moves.
+ *
+ * The run's is for a view whose reader owns the camera, as the workspace's
+ * reader pans, zooms and locks a program to follow it. There a camera that
+ * moved at every turn moved everything, what the step left alone included:
+ * collapse's drawing panned from 248 to -102 to 162 and zoomed from 1.51 to 2
+ * between steps 29 and 35 while its space's left, top and bottom edges stood
+ * still [measured 2026-09-27T03:24:33+10:00: ai-tmp/ai-probe-window.mjs
+ * collapse 281 341 on e98226b]. A GIF or an export has no reader camera, so
+ * the turn's own frames what is happening.
+ */
+export type Camera = "turn" | "run";
 
 /** Keep an automatic overview around its moving boxes. A deliberately cropped
  * view, one whose own camera leaves a box out, retains its camera; so does a run
@@ -797,6 +821,7 @@ export function interpolate(
   amount: number,
   motion: SubstitutionMotion = DEFAULT_SUBSTITUTION_MOTION,
   travel: number = amount,
+  camera?: Viewport,
 ): DrawnFrame {
   const bindingAmount = amount;
   const transfer = second.substitutions.some(record => record.phase === "transfer" && record.drawing);
@@ -1148,7 +1173,11 @@ export function interpolate(
   });
   const fitted = fitRegions(regions, parents, bounds, false);
   const stage = first.stage ?? second.stage ?? DEFAULT_STAGE;
-  const tray = interpolateTray(first.tray ?? null, second.tray ?? null, amount, travel);
+  // The belt is drawn outside the camera, and an arriving answer's origin was
+  // put into the stage's terms through its settled frame's own camera, so a
+  // drawing framed by another camera puts it through that one instead.
+  const belt = camera === undefined ? second.tray ?? null : reframed(second.tray ?? null, second.viewport, camera);
+  const tray = interpolateTray(first.tray ?? null, belt, amount, travel);
   return {
     // A drawing is a stack, and what is happening belongs on top of it: a node
     // that is leaving is appended last and was drawn over the call that is
@@ -1164,7 +1193,7 @@ export function interpolate(
       )
       .map(([node]) => node),
     edges,
-    viewport: fitViewport(first, second, viewport, fitted, stage, tray),
+    viewport: camera ?? fitViewport(first, second, viewport, fitted, stage, tray),
     // One size for the whole run, so it is carried rather than blended.
     stage,
     substitutions,
@@ -1210,6 +1239,20 @@ export function interpolateRegions(
     if (!following.has(region.key)) output.push({ ...region, opacity: 1 - amount });
   }
   return output;
+}
+
+/** A belt whose arrivals' origins went through one camera, put through another. */
+function reframed(tray: Tray | null, from: Viewport, to: Viewport): Tray | null {
+  if (tray === null) return null;
+  const scale = to.scale / Math.max(1e-9, from.scale);
+  return {
+    ...tray,
+    items: tray.items.map((item) => item.originX === undefined ? item : {
+      ...item,
+      originX: to.panX + (item.originX - from.panX) * scale,
+      originY: to.panY + ((item.originY as number) - from.panY) * scale,
+    }),
+  };
 }
 
 /**

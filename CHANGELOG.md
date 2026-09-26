@@ -27,6 +27,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The workspace draws each program through one camera for its whole run, in
+  both views, so a form no step touches stays where it is on screen. Every
+  step used to re-centre and re-zoom the drawing on the call being reduced,
+  which moved everything in the card: collapse panned 350 units and zoomed
+  from 1.5 to 2 between steps 29 and 35 with its space standing still. GIFs
+  and exports still frame each step on what it holds.
 - A space's box in the graph view is drawn round what it holds and no more.
   It covered the room the layout first gave its forms as well as where they
   ended up, so pattern-equation's space was 593 units wide round 163 units of

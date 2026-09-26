@@ -10,9 +10,9 @@
  *   Matched rule bodies retain identity at the recorded redex [tested
  *   2026-09-26T23:16:32+10:00: test/rewrite-containment.test.ts]. A settled
  *   box is exactly its forms' final extent and the boxes inside it, padded by
- *   `boxRound`, never the room the packer allocated; the cameras and the room
- *   forms are kept in end above the belt's band as the grown stage measures
- *   it [tested
+ *   `boxRound`, never the room the packer allocated; every frame carries
+ *   `wholeCamera`, one camera that frames every frame of the run whole, above
+ *   the belt's band as the grown stage measures it [tested
  *   2026-09-27T04:04:47+10:00: test/space-boxes.test.ts, every settled frame
  *   of the 8 catalog examples and the 16 recorded programs].
  *   No form or box of a laid-out frame lands on another it does not hold: a
@@ -76,6 +76,7 @@ interface WorkFrame {
   nodes: WorkNode[];
   edges: Mutable<FrameEdge>[];
   viewport: Viewport;
+  still?: Viewport;
   stage?: { width: number; height: number };
   regions?: readonly Region[];
   tray?: WorkTray;
@@ -1139,34 +1140,19 @@ export function fittedCameras(
   const working = frames as unknown as WorkFrame[];
   const eased = release === undefined || release === null ? CAMERA_RELEASE : release;
   const usable: [number, number] = [Math.max(1, size[0]), Math.max(1, size[1] - inset)];
-  const fitting = (span: readonly [number, number, number, number]): number =>
-    Math.min(
-      MAX_ZOOM,
-      usable[0] / Math.max(1e-6, span[1] - span[0]),
-      usable[1] / Math.max(1e-6, span[3] - span[2]),
-    );
   const spans: ([number, number, number, number] | null)[] = [];
   const fits: number[] = [];
   // The last framing the action asked for, so a frame with nothing active keeps
   // it instead of showing the whole drawing again.
   let held: [number, number, number, number] | null = null;
   for (const frame of working) {
-    let span: [number, number, number, number] | null = null;
-    for (const record of frame.regions ?? []) {
-      span = widened(span, [
-        record.x,
-        record.x + record.width,
-        record.y,
-        record.y + record.height,
-      ]);
-    }
-    for (const node of frame.nodes) span = widened(span, extentOf(node));
+    let span = drawnSpan(frame);
     if (span === null) {
       spans.push(null);
       fits.push(MAX_ZOOM);
       continue;
     }
-    let whole = fitting(span);
+    let whole = fitting(span, usable);
     // Whole while it can still be read, and only otherwise on the action. A frame
     // with nothing active -- an answer, a pause between calls -- HOLDS the last
     // framing rather than pulling all the way out: pulling out is what the camera
@@ -1178,7 +1164,7 @@ export function fittedCameras(
       if (wanted !== null) {
         held = wanted;
         span = [wanted[0], wanted[1], wanted[2], wanted[3]];
-        whole = fitting(span);
+        whole = fitting(span, usable);
       }
     }
     spans.push(span);
@@ -1191,14 +1177,54 @@ export function fittedCameras(
       frame.viewport = { scale: 1, panX: 0, panY: 0 };
       return;
     }
-    const [left, right, top, bottom] = span;
-    const scale = scales[index] as number;
-    frame.viewport = {
-      scale,
-      panX: (usable[0] - (right - left) * scale) / 2 - left * scale,
-      panY: (usable[1] - (bottom - top) * scale) / 2 - top * scale,
-    };
+    frame.viewport = centred(span, scales[index] as number, usable);
   });
+}
+
+/**
+ * The one camera for the whole run: the union of what every frame draws,
+ * fitted as `fittedCameras` fits one frame's whole drawing and centred in the
+ * same room, so it frames every turn at once and never has to move. `Camera`
+ * "run" draws through it.
+ * Time: O(F (N + R)) for F frames of N nodes and R boxes. Space: O(1).
+ */
+export function wholeCamera(frames: readonly Frame[], size: readonly [number, number], inset: number): Viewport {
+  const usable: [number, number] = [Math.max(1, size[0]), Math.max(1, size[1] - inset)];
+  let span: [number, number, number, number] | null = null;
+  for (const frame of frames as unknown as WorkFrame[]) {
+    const own = drawnSpan(frame);
+    if (own !== null) span = widened(span, own);
+  }
+  return span === null ? { scale: 1, panX: 0, panY: 0 } : centred(span, fitting(span, usable), usable);
+}
+
+/** What a frame draws inside the camera, its boxes and its nodes, as [left, right, top, bottom]. */
+function drawnSpan(frame: WorkFrame): [number, number, number, number] | null {
+  let span: [number, number, number, number] | null = null;
+  for (const record of frame.regions ?? []) {
+    span = widened(span, [record.x, record.x + record.width, record.y, record.y + record.height]);
+  }
+  for (const node of frame.nodes) span = widened(span, extentOf(node));
+  return span;
+}
+
+/** The largest scale, up to MAX_ZOOM, at which a span fits the room. */
+function fitting(span: readonly [number, number, number, number], usable: readonly [number, number]): number {
+  return Math.min(
+    MAX_ZOOM,
+    usable[0] / Math.max(1e-6, span[1] - span[0]),
+    usable[1] / Math.max(1e-6, span[3] - span[2]),
+  );
+}
+
+/** The camera that shows a span at a scale, centred in the room. */
+function centred(span: readonly [number, number, number, number], scale: number, usable: readonly [number, number]): Viewport {
+  const [left, right, top, bottom] = span;
+  return {
+    scale,
+    panX: (usable[0] - (right - left) * scale) / 2 - left * scale,
+    panY: (usable[1] - (bottom - top) * scale) / 2 - top * scale,
+  };
 }
 
 /**
@@ -1476,6 +1502,8 @@ export function reductionGraphFrames(
   // has run, so the belt points at the call as the frame draws it.
   trayOrigins(frames, trays);
   fittedCameras(frames, drawn, below, options.cameraRelease);
+  const still = wholeCamera(frames, drawn, below);
+  for (const frame of frames) frame.still = still;
   // The belt lives in stage coordinates, so an arrival's origin is converted once
   // the camera that will actually be shown is known.
   for (const frame of frames) {
@@ -1536,6 +1564,7 @@ export function positionGraphSpaces(
       return { ...region, x: region.x + offset.x, y: region.y + offset.y };
     });
     const moved: WorkFrame = { nodes, regions, edges: frame.edges.map((edge) => ({ ...edge })), viewport: frame.viewport,
+      ...(frame.still === undefined ? {} : { still: frame.still }),
       ...(frame.stage === undefined ? {} : { stage: frame.stage }),
       ...(frame.emerges === undefined ? {} : { emerges: { ...frame.emerges } }) };
     if (frame.containment !== undefined) {
