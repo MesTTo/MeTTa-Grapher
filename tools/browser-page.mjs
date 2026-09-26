@@ -1,8 +1,8 @@
 // One self-contained page that plays a real reduction, over `file://`.
 //
 // This is the claim the bundler exists to make, made rather than described: a
-// single HTML document, no server, no modules, no network, that runs the ported
-// drawing code and reproduces what this package's own modules drew.
+// single HTML document, no server, no modules, no network, that runs the
+// bundled drawing code and reproduces what this package's own modules drew.
 //
 // What it plays is what the tool actually draws. Three programs are reduced by
 // TSMeTTa in Node and laid out -- that step needs an engine, so it cannot
@@ -88,10 +88,10 @@ const page = `<!doctype html>
 </style>
 </head>
 <body>
-<h1>pettagrapher, drawing in a browser</h1>
+<h1>MeTTaGrapher, drawing in a browser</h1>
 <p class="lede">One file. No server, no modules, no network. Three programs were
 reduced by TSMeTTa and laid out; everything after that is done here,
-by the ported code inlined below — each frame prepared, the frames between two
+by the drawing code inlined below — each frame prepared, the frames between two
 settled ones interpolated on the run's own pacing, and every drawing produced as
 SVG. The page checks all of them against what the package's own modules drew.</p>
 <div id="verdict" class="busy">drawing…</div>
@@ -127,7 +127,8 @@ SVG. The page checks all of them against what the package's own modules drew.</p
     return bytes.length + ":" + value.toString(16).padStart(8, "0");
   }
 
-  // The loop of \`raster._graph_animation\` after the frames are built.
+  // Every drawing of one run: the opening frame held, then each sample
+  // transitionSamples paces between two settled frames.
   function drawingsOf(one) {
     const prepared = one.frames.map(prepareFrame);
     const motion = DEFAULT_SUBSTITUTION_MOTION;

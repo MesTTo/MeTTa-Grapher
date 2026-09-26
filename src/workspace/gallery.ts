@@ -17,7 +17,7 @@ export function openExamples(parent: HTMLElement, choose: (example: Lesson) => v
   const count = element("p", { role: "status" });
   const close = element("button", { type: "button", "aria-label": "Close examples" }, ["Close"]);
   close.addEventListener("click", () => dialog.close());
-  dialog.append(element("header", {}, [element("h2", { id: "examples-title" }, ["PeTTa examples"]), close]),
+  dialog.append(element("header", {}, [element("h2", { id: "examples-title" }, ["MeTTa examples"]), close]),
     element("div", { class: "ws-gallery-filter" }, [search, topic]), count, results);
   const render = (): void => {
     const query = search.value.trim().toLocaleLowerCase();

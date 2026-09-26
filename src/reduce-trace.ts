@@ -76,7 +76,7 @@ export class TraceStructureError extends Error {
 /** Validate one record from the engine-owned trace boundary. */
 function traceEvent(event: unknown, index: number): TraceEvent {
   if (typeof event !== "object" || event === null) {
-    throw new TypeError(`PeTTa trace event ${index} is not a public TraceEvent`);
+    throw new TypeError(`TSMeTTa trace event ${index} is not a public TraceEvent`);
   }
   const candidate = event as {
     readonly depth?: unknown;
@@ -89,20 +89,20 @@ function traceEvent(event: unknown, index: number): TraceEvent {
     !Number.isInteger(candidate.depth) ||
     candidate.depth < 0
   ) {
-    throw new TypeError(`PeTTa trace event ${index} has an invalid depth`);
+    throw new TypeError(`TSMeTTa trace event ${index} has an invalid depth`);
   }
   if (
     (candidate.kind !== "call" && candidate.kind !== "exit" && candidate.kind !== "fail") ||
     !(candidate.term instanceof Atom)
   ) {
-    throw new TypeError(`PeTTa trace event ${index} is not a public TraceEvent`);
+    throw new TypeError(`TSMeTTa trace event ${index} is not a public TraceEvent`);
   }
   if (candidate.kind === "exit") {
     if (!(candidate.answer instanceof Atom)) {
-      throw new TypeError(`PeTTa trace exit event ${index} has no Atom answer`);
+      throw new TypeError(`TSMeTTa trace exit event ${index} has no Atom answer`);
     }
   } else if (candidate.answer !== undefined) {
-    throw new TypeError(`PeTTa trace ${candidate.kind} event ${index} must not carry an answer`);
+    throw new TypeError(`TSMeTTa trace ${candidate.kind} event ${index} must not carry an answer`);
   }
   return event as TraceEvent;
 }
@@ -158,7 +158,7 @@ function observedTrace(
     }
     if (call === undefined) {
       throw new TraceStructureError(
-        `PeTTa trace ${event.kind} event ${index} has no matching open call`,
+        `TSMeTTa trace ${event.kind} event ${index} has no matching open call`,
       );
     }
     if (event.kind === "exit") call.exited = true;

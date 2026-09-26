@@ -317,7 +317,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   }
 
   function sidebarHead(): HTMLElement {
-    const examples = element("button", { type: "button", class: "ws-examples", title: "Browse PeTTa examples" }, ["Examples"]);
+    const examples = element("button", { type: "button", class: "ws-examples", title: "Browse MeTTa examples" }, ["Examples"]);
     examples.addEventListener("click", () => openExamples(shell, chooseExample));
     const open = element("input", { type: "file", accept: ".metta,text/plain", class: "ws-open" });
     open.addEventListener("change", () => {

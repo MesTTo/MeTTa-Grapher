@@ -1862,7 +1862,7 @@
             "6"
           ],
           "kind": "answer",
-          "label": "completed PeTTa answer frontier",
+          "label": "completed answer frontier",
           "matches": [],
           "moves": [],
           "slots": [
@@ -3072,7 +3072,7 @@
             "(done marker)"
           ],
           "kind": "answer",
-          "label": "completed PeTTa answer frontier",
+          "label": "completed answer frontier",
           "matches": [],
           "moves": [
             [
@@ -3879,7 +3879,7 @@
             "42"
           ],
           "kind": "answer",
-          "label": "completed PeTTa answer frontier",
+          "label": "completed answer frontier",
           "matches": [],
           "moves": [],
           "slots": [
@@ -4405,7 +4405,7 @@
             "42"
           ],
           "kind": "answer",
-          "label": "completed PeTTa answer frontier",
+          "label": "completed answer frontier",
           "matches": [],
           "moves": [],
           "slots": [
@@ -4612,7 +4612,7 @@
             "(pick 5)"
           ],
           "kind": "answer",
-          "label": "completed PeTTa answer frontier",
+          "label": "completed answer frontier",
           "matches": [],
           "moves": [],
           "slots": [

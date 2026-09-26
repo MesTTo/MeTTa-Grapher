@@ -165,7 +165,7 @@ export function uniqueAtoms(atoms: readonly Atom[]): Atom[] {
 /** Require one engine result to be an atom. */
 export function answerAtom(answer: unknown): Atom {
   if (!(answer instanceof Atom)) {
-    throw new TypeError(`PeTTa evaluation returned a non-Atom ${typeof answer}`);
+    throw new TypeError(`TSMeTTa evaluation returned a non-Atom ${typeof answer}`);
   }
   return answer;
 }
@@ -1507,7 +1507,7 @@ export function frameLabel(
   widened: boolean,
   final: boolean,
 ): readonly [FrameKind, string] {
-  if (final) return ["answer", "completed PeTTa answer frontier"];
+  if (final) return ["answer", "completed answer frontier"];
   if (widened) return ["branch", `branch into ${states.length} alternatives`];
   const priority: readonly FrameKind[] = [
     "substitute",
@@ -1641,7 +1641,7 @@ export function combinePaths(
   const finalFrontier = answers.map(readable);
   const settled =
     finalFrontier.length > 0
-      ? "completed PeTTa answer frontier"
+      ? "completed answer frontier"
       : "completed with no answers";
   const last = frames.at(-1) as ReductionFrame;
   const alreadySettled =

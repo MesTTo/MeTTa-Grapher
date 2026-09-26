@@ -244,7 +244,7 @@
           "live"
         ],
         "kind": "answer",
-        "label": "completed PeTTa answer frontier",
+        "label": "completed answer frontier",
         "matches": [],
         "moves": [],
         "redexes": [
@@ -666,7 +666,7 @@
           "120"
         ],
         "kind": "answer",
-        "label": "completed PeTTa answer frontier",
+        "label": "completed answer frontier",
         "matches": [],
         "moves": [],
         "redexes": [],
@@ -825,7 +825,7 @@
           "42"
         ],
         "kind": "answer",
-        "label": "completed PeTTa answer frontier",
+        "label": "completed answer frontier",
         "matches": [],
         "moves": [],
         "redexes": [
@@ -1003,7 +1003,7 @@
           "42"
         ],
         "kind": "answer",
-        "label": "completed PeTTa answer frontier",
+        "label": "completed answer frontier",
         "matches": [],
         "moves": [],
         "redexes": [
@@ -1148,7 +1148,7 @@
           "(match &self (learned $v) $v)"
         ],
         "kind": "answer",
-        "label": "completed PeTTa answer frontier",
+        "label": "completed answer frontier",
         "matches": [],
         "moves": [],
         "redexes": [
@@ -1310,7 +1310,7 @@
           "7"
         ],
         "kind": "answer",
-        "label": "completed PeTTa answer frontier",
+        "label": "completed answer frontier",
         "matches": [],
         "moves": [],
         "redexes": [
@@ -2758,7 +2758,7 @@
           "2"
         ],
         "kind": "answer",
-        "label": "completed PeTTa answer frontier",
+        "label": "completed answer frontier",
         "matches": [],
         "moves": [],
         "redexes": [
@@ -5004,7 +5004,7 @@
           "(fact 2)"
         ],
         "kind": "answer",
-        "label": "completed PeTTa answer frontier",
+        "label": "completed answer frontier",
         "matches": [],
         "moves": [],
         "redexes": [
@@ -5383,7 +5383,7 @@
           "2"
         ],
         "kind": "answer",
-        "label": "completed PeTTa answer frontier",
+        "label": "completed answer frontier",
         "matches": [],
         "moves": [],
         "redexes": [],
@@ -5718,7 +5718,7 @@
           "2"
         ],
         "kind": "answer",
-        "label": "completed PeTTa answer frontier",
+        "label": "completed answer frontier",
         "matches": [],
         "moves": [],
         "redexes": [],
@@ -6111,7 +6111,7 @@
           "(f 2)"
         ],
         "kind": "answer",
-        "label": "completed PeTTa answer frontier",
+        "label": "completed answer frontier",
         "matches": [],
         "moves": [],
         "redexes": [
@@ -6509,7 +6509,7 @@
           "4"
         ],
         "kind": "answer",
-        "label": "completed PeTTa answer frontier",
+        "label": "completed answer frontier",
         "matches": [],
         "moves": [],
         "redexes": [
@@ -8465,7 +8465,7 @@
           "6"
         ],
         "kind": "answer",
-        "label": "completed PeTTa answer frontier",
+        "label": "completed answer frontier",
         "matches": [],
         "moves": [],
         "redexes": [
@@ -8677,7 +8677,7 @@
           "(warm cool)"
         ],
         "kind": "answer",
-        "label": "completed PeTTa answer frontier",
+        "label": "completed answer frontier",
         "matches": [],
         "moves": [],
         "redexes": [
@@ -9033,7 +9033,7 @@
           "42"
         ],
         "kind": "answer",
-        "label": "completed PeTTa answer frontier",
+        "label": "completed answer frontier",
         "matches": [],
         "moves": [],
         "redexes": [
@@ -9176,7 +9176,7 @@
           "(match &self (the-answer $v) $v)"
         ],
         "kind": "answer",
-        "label": "completed PeTTa answer frontier",
+        "label": "completed answer frontier",
         "matches": [],
         "moves": [],
         "redexes": [
@@ -9411,7 +9411,7 @@
           "(match &self (the-answer $v) $v)"
         ],
         "kind": "answer",
-        "label": "completed PeTTa answer frontier",
+        "label": "completed answer frontier",
         "matches": [],
         "moves": [],
         "redexes": [
@@ -9573,7 +9573,7 @@
           "42"
         ],
         "kind": "answer",
-        "label": "completed PeTTa answer frontier",
+        "label": "completed answer frontier",
         "matches": [],
         "moves": [],
         "redexes": [
@@ -9735,7 +9735,7 @@
           "42"
         ],
         "kind": "answer",
-        "label": "completed PeTTa answer frontier",
+        "label": "completed answer frontier",
         "matches": [],
         "moves": [],
         "redexes": [
@@ -9910,7 +9910,7 @@
           "(match &self (the-answer $v) $v)"
         ],
         "kind": "answer",
-        "label": "completed PeTTa answer frontier",
+        "label": "completed answer frontier",
         "matches": [],
         "moves": [],
         "redexes": [
@@ -10126,7 +10126,7 @@
           "(match &store (kv key $v) $v)"
         ],
         "kind": "answer",
-        "label": "completed PeTTa answer frontier",
+        "label": "completed answer frontier",
         "matches": [],
         "moves": [],
         "redexes": [
@@ -10283,7 +10283,7 @@
           "(match &store (kv key $v) $v)"
         ],
         "kind": "answer",
-        "label": "completed PeTTa answer frontier",
+        "label": "completed answer frontier",
         "matches": [],
         "moves": [],
         "redexes": [
@@ -10445,7 +10445,7 @@
           "7"
         ],
         "kind": "answer",
-        "label": "completed PeTTa answer frontier",
+        "label": "completed answer frontier",
         "matches": [],
         "moves": [],
         "redexes": [
