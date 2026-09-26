@@ -14,6 +14,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A side-by-side view draws the graph and block lanes in step, each letterboxed
   into an equal cell under a caption, and shrinks to fit the pixel budget and
   4096-pixel sides.
+- `docs/settings.md` lists every setting a program may write, with its range
+  and default; a test holds the list and the defaults to what the parser reads.
+  `SETTING_PATHS` exports the same list.
 
 ### Fixed
 

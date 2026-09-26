@@ -92,7 +92,7 @@ Or from the command line, where `--view` is `blocks`, `graph` or `side-by-side`:
 npx mettagrapher gif sum.metta sum.gif --view side-by-side
 ```
 
-A program can choose its own view, size and pacing, and bound its own evaluation, with equations in `&mettagrapher`. A line that sets a bound governs the calls after it. A view or setting passed to `renderReductionGif` overrides the program's own. In the workspace a program's evaluation bounds apply, and the canvas keeps its own view and pacing.
+A program can choose its own view, size and pacing, and bound its own evaluation, with equations in `&mettagrapher`. A line that sets a bound governs the calls after it. A view or setting passed to `renderReductionGif` overrides the program's own. In the workspace a program's evaluation bounds apply, and the canvas keeps its own view and pacing. [Settings](docs/settings.md) lists every setting with its range and default.
 
 ```metta
 !(add-atom &mettagrapher (= (setting output view) side-by-side))

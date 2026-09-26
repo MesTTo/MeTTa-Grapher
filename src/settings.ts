@@ -396,6 +396,13 @@ const SUBSTITUTION_SPECS: ReadonlyMap<string, keyof SubstitutionMotion> = new Ma
   ["path-samples", "pathSamples"],
 ] as [string, keyof SubstitutionMotion][]);
 
+/** Every `(setting FAMILY KEY)` a program may write, spelled `FAMILY KEY`. */
+export const SETTING_PATHS: readonly string[] = [
+  ...SETTING_SPECS.keys(),
+  ...[...ACTIVATION_SPECS.keys()].map((key) => `activation ${key}`),
+  ...[...SUBSTITUTION_SPECS.keys()].map((key) => `substitution ${key}`),
+];
+
 /**
  * The family and key one stored atom sets, or null if it sets none.
  *
