@@ -25,6 +25,7 @@ import {
   treeOf,
 } from "../src/graph-frames.js";
 import { traceFrame, type TraceFrame, type TraceNode } from "../src/graph.js";
+import { NODE_H } from "../src/layout.js";
 import { reductionFrameRecord } from "../src/reduce-json.js";
 import type { ReductionFrame } from "../src/reduce-model.js";
 import { firingSlots, frameScales } from "../src/stage.js";
@@ -249,6 +250,31 @@ describe("what one frontier flattens to", () => {
       reserved: new Map((plain.nodes as readonly TraceNode[]).map((node) => [node.key, 100])),
     });
     for (const node of scaled.nodes) assert.equal(node.width, 50);
+  });
+
+  test("the fitted camera frames each node at the size it is drawn", () => {
+    // Scaled up, a program's nodes are wider and taller than their own width,
+    // and the frame's own camera has to hold every one of them inside the
+    // 800 by 440 stage it fits to.
+    const atom = engine.parse("(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))");
+    for (const scale of [1, 2.5, 4]) {
+      const frame = traceFrame([atom], {
+        answer: false,
+        active: true,
+        slots: ["h0"],
+        scales: new Map([["h0", scale]]),
+      });
+      const { scale: zoom, panX, panY } = frame.viewport;
+      for (const node of frame.nodes) {
+        const tall = NODE_H * (node.scale ?? 1);
+        const left = panX + zoom * (node.x - node.width / 2);
+        const right = panX + zoom * (node.x + node.width / 2);
+        const top = panY + zoom * (node.y - tall / 2);
+        const bottom = panY + zoom * (node.y + tall / 2);
+        const inside = left >= -1e-9 && right <= 800 + 1e-9 && top >= -1e-9 && bottom <= 440 + 1e-9;
+        assert.ok(inside, `scale ${scale}: ${node.key} spans ${left}..${right} by ${top}..${bottom}`);
+      }
+    }
   });
 });
 

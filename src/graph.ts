@@ -566,21 +566,26 @@ function isAtom(value: unknown): value is Atom {
 /**
  * The camera that frames the whole drawing, in the stage's own coordinates.
  *
- * Measured at each node's OWN width, `nodeWidth`, rather than at the width it
- * is drawn with.
+ * Measured at the width and scale each node is drawn with, so a node a size
+ * directive or a reserved slot widened is inside the frame.
  */
-function fitViewport(graph: Graph): Viewport {
+function fitViewport(
+  graph: Graph,
+  widths: ReadonlyMap<string, number>,
+  scales: ReadonlyMap<string, number>,
+): Viewport {
   if (graph.nodes.size === 0) return { scale: 1, panX: 400, panY: 220 };
   let minimumX = Infinity;
   let maximumX = -Infinity;
   let minimumY = Infinity;
   let maximumY = -Infinity;
   for (const node of graph.nodes.values()) {
-    const half = nodeWidth(node) / 2;
+    const half = (widths.get(node.id) as number) / 2;
+    const halfHeight = (NODE_H * (scales.get(node.id) as number)) / 2;
     minimumX = Math.min(minimumX, node.x - half);
     maximumX = Math.max(maximumX, node.x + half);
-    minimumY = Math.min(minimumY, node.y - NODE_H / 2);
-    maximumY = Math.max(maximumY, node.y + NODE_H / 2);
+    minimumY = Math.min(minimumY, node.y - halfHeight);
+    maximumY = Math.max(maximumY, node.y + halfHeight);
   }
   const scale = Math.min(
     1.5,
@@ -745,5 +750,5 @@ export function traceFrame(
       });
     }
   }
-  return { nodes, edges, viewport: fitViewport(graph) };
+  return { nodes, edges, viewport: fitViewport(graph, widths, scaleOf) };
 }
