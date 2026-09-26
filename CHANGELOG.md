@@ -104,6 +104,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Both lanes write a coordinate by one rule, its exact value rounded half to
+  even: two decimals in the blocks lane, six in the graph lane. The graph lane
+  rounded the shortest decimal that reads back as the value instead, so the
+  lanes disagreed on values such as 9.865, and writing a coordinate is now
+  about three times faster.
 - Reducing a program is about three times faster: the eight examples reduce in
   1.0 s where they took 3.3 s, because an analysis step that asks one question
   runs in TSMeTTa's speculative scope instead of between a photograph of every

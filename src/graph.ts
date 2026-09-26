@@ -29,6 +29,7 @@ import type { Frame, FrameEdge, FrameNode, Viewport } from "./frames.js";
 import { NODE_H, displayText, layout, nodeWidth } from "./layout.js";
 import { Graph, atomToGraph, type GraphNode, type NodeKind } from "./model.js";
 import { composeAtom } from "./serialize.js";
+import { fixedHalfEven } from "./rounding.js";
 import { escapeAttr, escapeText } from "./svg.js";
 
 const GRAPH_STYLE = `
@@ -97,34 +98,18 @@ export interface StaticState {
 }
 
 /**
- * Six decimals, rounded HALF TO EVEN.
- *
- * `toFixed` rounds half away from zero, and a tidy layout produces exact
- * halfway values constantly, because every coordinate is a dyadic rational: a
- * node centre of 1493.5390625 is written `1493.539063` by `toFixed` and
- * `1493.539062` rounded to even, which is IEEE 754's roundTiesToEven
- * [measured 2026-09-26T23:07:25+10:00:
- * ai-tmp/comments-proof/ai-comments-claims.mjs T13].
- */
-const SIX_PLACES = new Intl.NumberFormat("en-US", {
-  minimumFractionDigits: 6,
-  maximumFractionDigits: 6,
-  roundingMode: "halfEven",
-  useGrouping: false,
-});
-
-/**
- * A coordinate, written the shortest way that still says where it is.
- *
- * Whole numbers are written whole so the common case reads plainly, and
- * anything else is written to six decimals with the trailing zeros dropped.
+ * A coordinate, written the shortest way that still says where it is: six
+ * decimals of its exact value, a tie going to the even digit, trailing zeros
+ * dropped, by `fixedHalfEven`, the rule the block lane writes its two by. A
+ * tidy layout's coordinates are dyadic rationals, so ties are constant: a node
+ * centre of 1493.5390625 is `1493.539062`, where `toFixed` writes
+ * `1493.539063`.
  */
 export function number(value: number): string {
   if (!Number.isFinite(value)) {
     throw new RangeError(`SVG coordinate must be finite, got ${quoted(float(value))}`);
   }
-  if (Math.abs(value - Math.round(value)) < 1e-9) return String(Math.round(value));
-  return SIX_PLACES.format(value).replace(/0+$/, "").replace(/\.$/, "");
+  return fixedHalfEven(value, 6);
 }
 
 function atomValueText(atom: Atom): string {

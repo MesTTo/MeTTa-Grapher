@@ -61,7 +61,7 @@ import {
   type Region,
   type RegionBox,
 } from "./field.js";
-import { roundHalfEven } from "./rounding.js";
+import { fixedHalfEven, roundHalfEven } from "./rounding.js";
 import { shorten, textUnits } from "./layout.js";
 import { heads } from "./model.js";
 import { escapeAttr } from "./svg.js";
@@ -1471,41 +1471,16 @@ function atScale(box: BlockBox, scale: number): void {
 }
 
 /**
- * Two decimals of the EXACT binary value, a tie going to the even hundredth,
- * written the shortest way.
- *
- * The tie rule is IEEE 754's roundTiesToEven, which `roundHalfEven` applies to
- * integers. `toFixed(2)` reads the exact value too, which covers everything but
- * a tie, where the language specifies the larger candidate. `Intl.NumberFormat`
- * does not read the exact value at all: it rounds the shortest decimal that
- * prints the double, so `halfEven` writes 9.865 as 9.86, though that double is
- * 9.86500000000000021 and not a tie, and `toFixed(2)` writes 9.87
- * [measured 2026-09-26T23:07:25+10:00:
- * ai-tmp/comments-proof/ai-comments-claims.mjs T11].
- *
- * A tie at two decimals is exactly an odd multiple of an eighth: `odd/200` is a
- * double only when 25 divides the numerator, which leaves `odd/8`. A block
- * layout is all dyadic rationals and a blend halfway through a step lands on the
- * midpoint, so these are constant rather than rare.
+ * A block coordinate: two decimals of its exact value, a tie going to the even
+ * hundredth, by `fixedHalfEven`, the rule the graph lane writes its six by. A
+ * block layout is all dyadic rationals and a blend halfway through a step lands
+ * on a midpoint, so ties are constant rather than rare.
  */
 function fmt(value: number): string {
   if (!Number.isFinite(value)) {
     throw new RangeError(`a block coordinate must be finite, got ${value}`);
   }
-  let rounded: number;
-  if (Number.isInteger(value * 8) && !Number.isInteger(value * 4)) {
-    // Both candidates are whole hundredths, and the even one wins. Scaling by
-    // 200 is exact here, because the value is an eighth.
-    const below = (value * 200 - 1) / 2;
-    rounded = (below % 2 === 0 ? below : below + 1) / 100;
-  } else {
-    rounded = Number(value.toFixed(2));
-  }
-  // A whole number is written as its digits, through `BigInt`, where `String`
-  // writes one of 1e21 or more in exponential; either writes a negative zero as
-  // the plain `0` [source 2026-09-26T23:08:52+10:00:
-  // https://tc39.es/ecma262/#sec-numeric-types-number-tostring].
-  return Number.isInteger(rounded) ? BigInt(rounded).toString() : String(rounded);
+  return fixedHalfEven(value, 2);
 }
 
 /** Rotate and scale a vector, which is a complex multiply by e^(i deg). */
