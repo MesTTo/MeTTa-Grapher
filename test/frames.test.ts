@@ -9,7 +9,7 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { CASES as PLAYER_CASES } from "./player-record.js";
+import { recordedCases } from "./player-record.js";
 import {
   DEPARTURE,
   interpolate,
@@ -24,7 +24,7 @@ import { AMOUNTS, CASES, drawn, frameAnswer, frameKey } from "./frames-record.js
 
 const EXPECTED = readFixture<Record<string, Record<string, unknown>>>("frames-expected.json");
 /** A whole reduction, for the invariants that need one. */
-const PLAYER = PLAYER_CASES as unknown as Record<string, { frames: readonly unknown[] }>;
+const PLAYER = recordedCases() as unknown as Record<string, { frames: readonly unknown[] }>;
 
 describe("the frames between two settled ones", () => {
   test("every frame draws exactly its recorded SVG", () => {
@@ -55,7 +55,7 @@ describe("the frames between two settled ones", () => {
    * hands `3` off four times, which is where it was reported.
    */
   describe("over every transition of a real run", () => {
-    const played = PLAYER["a recursive call"] as { frames: readonly unknown[] };
+    const played = PLAYER["a-recursive-call"] as { frames: readonly unknown[] };
     const prepared = played.frames.map((frame) => prepareFrame(frame as Frame));
     const AT = [0, 0.1, 0.25, 0.5, 0.75, 0.9, 1];
 

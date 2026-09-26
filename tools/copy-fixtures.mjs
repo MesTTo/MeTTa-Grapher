@@ -2,9 +2,10 @@
 // the module that mounts them.
 //
 // `tsc` emits only what it compiles, so a `.json` a test reads through
-// `import.meta.url` is not there when the test runs from `build/`. Copied
-// rather than imported, because these files are records of what another
-// implementation answered and are compared as data, not typed as code.
+// `import.meta.url` is not there when the test runs from `build/`, and neither
+// is a program under `fixtures/programs/`. Copied rather than imported, because
+// these files are inputs and the answers `npm run record` wrote for them, read
+// and compared as data rather than typed as code.
 import { cp, mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";

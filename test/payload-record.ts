@@ -2,8 +2,13 @@
  * Purpose: run the payload layer over the cases in `fixtures/payload-cases.json`
  *   and report what it DECIDED, in the shape of `fixtures/payload-expected.json`.
  * Assumes: the caller hands in a booted engine, because a frame names its terms
- *   as source text; the cases were captured from the Python pipeline this layer
- *   was ported from, so they are what a real run produced.
+ *   as source text. The cases are the arguments the Python pipeline passed this
+ *   layer, captured inside a reduction where no public entry produces them, so
+ *   they are unit inputs rather than what a named program alone produces: the
+ *   capture ran every program in one engine, so every case but `one call` and
+ *   `an equation firing` also holds equations other programs had stored (`a
+ *   recursive call` holds `twice`; `two calls and a stored fact` holds `twice`,
+ *   `fact`, `f3` and `f4`).
  * Guarantees: what is reported is what each function decided rather than what it
  *   echoed. `propagationTrails` returns its input with trails added, `compacted`
  *   returns it with names replaced, and `playerPayload` returns its inputs inside

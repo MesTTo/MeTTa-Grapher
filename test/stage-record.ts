@@ -2,8 +2,11 @@
  * Purpose: run the stage pass over the cases in `fixtures/stage-cases.json` and
  *   report what it made of them, in the shape of `fixtures/stage-expected.json`.
  * Assumes: the caller hands in a booted engine, because a frame's frontier is
- *   named as source text; the cases were captured from the Python pipeline at
- *   its call into the stage pass, so they are frames a real run produced.
+ *   named as source text. The cases were captured from the Python pipeline at
+ *   its call into the stage pass, inside a reduction where no public entry
+ *   produces them, so they are unit inputs; the capture ran every program in
+ *   one engine, so `a conditional` also holds the `(kv key 7)` the program
+ *   before it stored in `&store`.
  */
 
 import { readFileSync } from "node:fs";

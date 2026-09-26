@@ -18,15 +18,17 @@ import { fileURLToPath } from "node:url";
 import { createContext, runInContext } from "node:vm";
 import type { Frame } from "../src/frames.js";
 import {
-  CASES as PLAYER_CASES,
   digest,
+  playerCases,
   playerDrawings,
+  recordedCases,
   type Drawing,
   type PlayerExpectation,
 } from "./player-record.js";
-import { readFixture } from "./fixture.js";
+import { canonicalJson, readFixture } from "./fixture.js";
 
 const PLAYER_EXPECTED = readFixture<Record<string, PlayerExpectation>>("player-expected.json");
+const PLAYER_CASES = recordedCases();
 
 const read = (name: string): string =>
   readFileSync(fileURLToPath(new URL(name, import.meta.url)), "utf8");
@@ -185,6 +187,12 @@ describe("the browser bundle", () => {
     // jumped from itself to its answer with no step between. Walking it draws
     // that step, and the run grew from 225 drawings to 253 [2026-09-06].
     assert.equal(drawn, 764);
+  });
+
+  test("the runs a browser plays are the ones the programs reduce to now", async () => {
+    // A browser has no engine, so it plays the laid-out runs `npm run record`
+    // wrote; this holds that file to the programs reduced and laid out afresh.
+    assert.deepEqual(JSON.parse(canonicalJson(await playerCases())), PLAYER_CASES);
   });
 
   test("booting says what it cannot do rather than failing at it", () => {

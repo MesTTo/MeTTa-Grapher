@@ -4,8 +4,8 @@
  * Assumes: `fixtures/graph-frames-expected.json` is what `graph-frames-record.ts`
  *   answered when `npm run record` last ran.
  * Guarantees: at effort zero, where the packer keeps its greedy placement, and
- *   at the effort each case asked for, where it searches, every node, colour,
- *   box, camera, belt item and routed value is compared to the last digit.
+ *   at the shipped effort, where it searches, every node, colour, box, camera,
+ *   belt item and routed value of every program is compared to the last digit.
  */
 
 import assert from "node:assert/strict";
@@ -14,8 +14,7 @@ import fc from "fast-check";
 import type { MeTTa } from "tsmetta";
 import { canonicalAtom } from "../src/canonical.js";
 import { cellsOf } from "../src/regions.js";
-import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
-import { open, text } from "../src/engine.js";
+import { open } from "../src/engine.js";
 import type { Frame, FrameEdge } from "../src/frames.js";
 import {
   functionNames,
@@ -26,33 +25,39 @@ import {
   treeOf,
 } from "../src/graph-frames.js";
 import { traceFrame, type TraceFrame, type TraceNode } from "../src/graph.js";
+import { reductionFrameRecord } from "../src/reduce-json.js";
 import type { ReductionFrame } from "../src/reduce-model.js";
 import { firingSlots, frameScales } from "../src/stage.js";
 import {
-  CASES,
+  DRAWN,
   EFFORTS,
   graphFramesAnswer,
-  motionOf,
   passAnswer,
   PASSES,
-  semanticOf,
-  teach,
-  type GraphFramesCase,
-  type SemanticRecord,
 } from "./graph-frames-record.js";
 import { readFixture } from "./fixture.js";
+import { settledAll } from "./programs.js";
 
 const EXPECTED = readFixture<Record<string, Record<string, unknown>>>("graph-frames-expected.json");
 
 let engine: MeTTa;
+let SETTLED: ReadonlyMap<string, readonly ReductionFrame[]>;
 
 before(async () => {
   engine = await open();
+  SETTLED = await settledAll(DRAWN);
 });
 
 after(() => {
   engine.dispose();
 });
+
+/** A program's settled frames, refused rather than skipped if it is not drawn. */
+function framesOf(name: string): readonly ReductionFrame[] {
+  const frames = SETTLED.get(name);
+  if (frames === undefined) throw new Error(`the graph lane draws no program named ${name}`);
+  return frames;
+}
 
 /** The frames the builder measures before it reserves any width. */
 function measured(semantic: readonly ReductionFrame[]): Frame[] {
@@ -70,47 +75,12 @@ function measured(semantic: readonly ReductionFrame[]): Frame[] {
   );
 }
 
-/** One semantic frame back in the shape the fixture states it in. */
-function recordOf(semantic: ReductionFrame): SemanticRecord {
-  return {
-    frontier: semantic.frontier.map((atom) => text(atom)),
-    kind: semantic.kind,
-    label: semantic.label,
-    focus: semantic.focus,
-    slots: semantic.slots,
-    collected: semantic.collected.map((item) => ({
-      key: item.key,
-      atom: text(item.atom),
-      lane: item.lane,
-      lanes: item.lanes,
-    })),
-    turns: semantic.turns,
-    spaces: semantic.spaces,
-    matches: semantic.matches.map((match) => ({
-      path: match.path,
-      call: match.call,
-      atom: text(match.atom),
-      bindings: match.bindings.map(
-        (binding) => [binding.name, text(binding.value), binding.path] as const,
-      ),
-      carried: match.carried.map(
-        (binding) => [binding.name, text(binding.value), binding.path] as const,
-      ),
-      holes: match.holes.map(
-        (binding) => [binding.name, text(binding.value), binding.path] as const,
-      ),
-    })),
-    moves: semantic.moves,
-    redexes: semantic.redexes,
-  };
-}
-
 describe("what the graph frame builder makes of a run", () => {
-  for (const [section, effortOf] of Object.entries(EFFORTS)) {
-    for (const [name, each] of Object.entries(CASES)) {
-      test(`${name}, ${section} (effort ${effortOf(each)})`, () => {
+  for (const [section, effort] of Object.entries(EFFORTS)) {
+    for (const name of DRAWN) {
+      test(`${name}, ${section} (effort ${effort})`, () => {
         assert.deepEqual(
-          JSON.parse(JSON.stringify(graphFramesAnswer(engine, each, effortOf(each)))),
+          JSON.parse(JSON.stringify(graphFramesAnswer(framesOf(name), effort))),
           (EXPECTED[section] as Record<string, unknown>)[name],
         );
       });
@@ -120,19 +90,18 @@ describe("what the graph frame builder makes of a run", () => {
 
 describe("what the builder promises whatever it is given", () => {
   test("nothing it was given is written into, and every frame comes back new", () => {
-    for (const [name, each] of Object.entries(CASES)) {
-      const semantic = each.semantic.map((record) => semanticOf(engine, record));
-      const before_ = JSON.stringify(semantic.map(recordOf));
-      teach(engine);
-      const first = graphFramesAnswer(engine, each, 0);
+    for (const name of DRAWN) {
+      const semantic = framesOf(name);
+      const before_ = JSON.stringify(semantic.map(reductionFrameRecord));
+      const first = graphFramesAnswer(semantic, 0);
       assert.equal(
-        JSON.stringify(semantic.map(recordOf)),
+        JSON.stringify(semantic.map(reductionFrameRecord)),
         before_,
         `${name}: the run it was given came back changed`,
       );
       // Built twice from the same run: equal frames, and not one shared object,
       // which is what lets a caller draw the same run twice.
-      const second = graphFramesAnswer(engine, each, 0);
+      const second = graphFramesAnswer(semantic, 0);
       assert.deepEqual(
         JSON.parse(JSON.stringify(first)),
         JSON.parse(JSON.stringify(second)),
@@ -152,8 +121,8 @@ describe("what the builder promises whatever it is given", () => {
   });
 
   test("every edge joins two nodes of its own frame, under the keys it was rekeyed to", () => {
-    for (const [name, each] of Object.entries(CASES)) {
-      const frames = graphFramesAnswer(engine, each, 0);
+    for (const name of DRAWN) {
+      const frames = graphFramesAnswer(framesOf(name), 0);
       frames.forEach((frame, index) => {
         const keys = new Set(frame.nodes.map((node) => node.key));
         assert.equal(
@@ -180,8 +149,8 @@ describe("what the builder promises whatever it is given", () => {
     // One map per TRANSITION, keyed by the ARRIVING node of the next frame and
     // valued by the node of this one it is produced from. Both ends have to be
     // real, or the player draws a node growing out of a point holding nothing.
-    for (const [name, each] of Object.entries(CASES)) {
-      const frames = graphFramesAnswer(engine, each, 0);
+    for (const name of DRAWN) {
+      const frames = graphFramesAnswer(framesOf(name), 0);
       frames.forEach((frame, index) => {
         assert.notEqual(frame.emerges, undefined, `${name} frame ${index}: no emergences`);
         const mine = new Set(frame.nodes.map((node) => node.key));
@@ -204,27 +173,25 @@ describe("what the builder promises whatever it is given", () => {
     // builder rebuilds it, because the reservation is decided on the frames as
     // they measure and nothing downstream still carries that number.
     const reserving: string[] = [];
-    for (const [name, each] of Object.entries(CASES)) {
-      const semantic = each.semantic.map((record) => semanticOf(engine, record));
-      const reservations = reservedWidths(measured(semantic));
+    for (const name of DRAWN) {
+      const reservations = reservedWidths(measured(framesOf(name)));
       if (reservations.some((reservation) => reservation !== null)) reserving.push(name);
     }
     assert.ok(
-      reserving.includes("a recursive call"),
-      `no case reserved a width; only ${reserving.join(", ")} did`,
+      reserving.includes("a-recursive-call"),
+      `the recursive call reserved no width; only ${reserving.join(", ")} did`,
     );
   });
 
   test("a state cell says what it holds only from the frame its write is gone", () => {
-    const each = CASES["a state cell that is written"] as GraphFramesCase;
-    const semantic = each.semantic.map((record) => semanticOf(engine, record));
+    const semantic = framesOf("a-state-cell-that-is-written");
     const held = stateValues(semantic);
     assert.equal(held.length, semantic.length);
     // The first frame is the program before anything ran, so the cell is named
     // and holds what it was made with; the value it is written to arrives later.
     assert.deepEqual([...(held[0] as Map<string, string>)], [["&counter", "0"]]);
     assert.deepEqual([...(held[held.length - 1] as Map<string, string>)], [["&counter", "5"]]);
-    const frames = graphFramesAnswer(engine, each, 0);
+    const frames = graphFramesAnswer(semantic, 0);
     const saying = frames.filter((frame) =>
       frame.nodes.some((node) => node.state !== undefined),
     );
@@ -431,20 +398,7 @@ describe("rekeying, over generated runs", () => {
   });
 });
 
-describe("the captured motion", () => {
-  test("a record that says nothing about a field is refused rather than defaulted", () => {
-    const each = Object.values(CASES)[0] as GraphFramesCase;
-    const short = { ...each.motion };
-    delete short["arrival_stagger"];
-    assert.throws(() => motionOf(short), /says nothing about arrivalStagger/);
-    assert.throws(
-      () => motionOf({ ...each.motion, not_a_field: 1 }),
-      /not a motion field/,
-    );
-  });
-});
-
-describe("the two passes no captured run reaches", () => {
+describe("the two passes no program here reaches", () => {
   for (const [name, each] of Object.entries(PASSES)) {
     test(`${name}, to the last digit`, () => {
       assert.deepEqual(
@@ -520,20 +474,12 @@ describe("what a rewrite may hand on", () => {
    * rewrote, and that says the whole form went.
    */
   test("the node a rewrite produces does not take a child's identity", async () => {
-    const { programReduction } = await import("../src/program.js");
-    const { reductionGraphFrames } = await import("../src/graph-frames.js");
-    const space = engine.space("&pg-produced");
-    space.clear();
-    const walked = programReduction(
-      engine,
-      space,
-      "(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n!(fact 3)",
-    );
-    const frames = reductionGraphFrames(walked.frames, DEFAULT_GRAPHER_SETTINGS.substitutionMotion);
+    const settled = framesOf("a-recursive-call");
+    const frames = graphFramesAnswer(settled, EFFORTS.searched);
 
     let checked = 0;
     for (let index = 1; index < frames.length; index += 1) {
-      const semantic = walked.frames[index] as (typeof walked.frames)[number];
+      const semantic = settled[index] as ReductionFrame;
       if (semantic.redexes.length === 0) continue;
       const before = frames[index - 1] as Frame;
       const now = frames[index] as Frame;

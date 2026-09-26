@@ -2,17 +2,19 @@
 //
 // This is the claim the bundler exists to make, made rather than described: a
 // single HTML document, no server, no modules, no network, that runs the ported
-// drawing code and reproduces what the Python drew.
+// drawing code and reproduces what this package's own modules drew.
 //
-// What it plays is what the tool actually draws. Three programs were reduced by
-// PeTTa and their graph frames captured -- that step needs atoms, so it cannot
-// happen in a browser -- and everything after it is left for the page: prepare
+// What it plays is what the tool actually draws. Three programs are reduced by
+// TSMeTTa in Node and laid out -- that step needs an engine, so it cannot
+// happen in this page -- and everything after it is left for the page: prepare
 // each frame, interpolate between consecutive ones on the run's own pacing, and
-// draw the SVG. That is exactly a player's job. All 736 drawings are checked
-// against the Python's, by digest, with three of each run compared whole.
+// draw the SVG. That is exactly a player's job. Every drawing is checked against
+// the one this package's own modules drew, by digest, with three of each run
+// compared whole.
 //
 // Assumes: `npm run build` has written `build/browser/pettagrapher.min.js`, and
-//   `ai-tmp/port/player_py.py` has written the two player fixtures.
+//   `npm run record` has written `test/fixtures/player-frames.json` and
+//   `player-expected.json` from `test/player-record.ts`.
 // Guarantees: the document holds no reference to anything outside itself, so
 //   opening the file is the whole of running it.
 // Fails when: the bundle or a payload carries a sequence that would end the
@@ -35,7 +37,7 @@ const out = resolve(root, named ?? "build");
  *
  * Every `<` becomes `<`, which is the same string to a JSON reader and
  * cannot begin a tag to an HTML parser. That covers `</script` and `<!--`
- * together, and it is what the Python's `_safe_json` does for the same reason.
+ * together.
  */
 const embedded = (value) => JSON.stringify(value).replaceAll("<", "\\u003c");
 
@@ -48,7 +50,7 @@ for (const forbidden of ["</script", "<!--"]) {
 }
 const fixture = async (name) =>
   JSON.parse(await readFile(join(root, "test", "fixtures", name), "utf8"));
-const cases = await fixture("player-cases.json");
+const cases = await fixture("player-frames.json");
 const expected = await fixture("player-expected.json");
 
 const page = `<!doctype html>
@@ -88,10 +90,10 @@ const page = `<!doctype html>
 <body>
 <h1>pettagrapher, drawing in a browser</h1>
 <p class="lede">One file. No server, no modules, no network. Three programs were
-reduced by PeTTa and their frames captured; everything after that is done here,
+reduced by TSMeTTa and laid out; everything after that is done here,
 by the ported code inlined below — each frame prepared, the frames between two
 settled ones interpolated on the run's own pacing, and every drawing produced as
-SVG. The page checks all of them against what the Python drew.</p>
+SVG. The page checks all of them against what the package's own modules drew.</p>
 <div id="verdict" class="busy">drawing…</div>
 <div id="controls">
   <select id="pick"></select>
@@ -115,10 +117,8 @@ SVG. The page checks all of them against what the Python drew.</p>
   } = pettagrapher;
 
   // FNV-1a over the UTF-8 bytes, with the byte length in front. The same
-  // function as \`test/player-record.ts\` and \`ai-tmp/port/player_py.py\`,
-  // spelled again because a self-contained page carries no imports. Bytes
-  // rather than characters: Python counts code points and JavaScript counts
-  // UTF-16 units, and a drawing can hold a glyph above the BMP.
+  // function as \`test/player-record.ts\`, spelled again because a
+  // self-contained page carries no imports.
   const encoder = new TextEncoder();
   function digest(text) {
     const bytes = encoder.encode(text);
@@ -164,7 +164,7 @@ SVG. The page checks all of them against what the Python drew.</p>
   let checked = 0;
   const wrong = [];
 
-  // After the first paint, so the page is on screen while 736 drawings are
+  // After the first paint, so the page is on screen while the drawings are
   // produced rather than after.
   setTimeout(() => {
     for (const [name, one] of Object.entries(CASES)) {
@@ -182,7 +182,7 @@ SVG. The page checks all of them against what the Python drew.</p>
     }
     verdict.className = wrong.length === 0 ? "pass" : "fail";
     verdict.textContent = wrong.length === 0
-      ? checked + " of " + checked + " drawings are what the Python drew"
+      ? checked + " of " + checked + " drawings are what the package drew"
       : wrong.length + " of " + checked + " differ: " + wrong.slice(0, 4).join(", ");
     // Read by the browser check, which cannot see the styling.
     document.title = "pettagrapher: " + (checked - wrong.length) + "/" + checked;
@@ -293,7 +293,7 @@ if (said === null) {
 }
 const [, matched, checked] = said;
 if (matched !== checked || checked === "0") {
-  console.error(`over file://, ${matched} of ${checked} drawings match what the Python drew`);
+  console.error(`over file://, ${matched} of ${checked} drawings match what the package drew`);
   process.exit(1);
 }
-console.log(`over file:// in a browser, ${matched} of ${checked} drawings are the Python's`);
+console.log(`over file:// in a browser, ${matched} of ${checked} drawings are the package's`);

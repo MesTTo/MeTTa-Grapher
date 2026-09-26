@@ -1,14 +1,13 @@
 /**
  * Purpose: hold the block lane's animation to its recorded drawings, and to what
  *   it promises whatever it is given.
- * Assumes: `fixtures/animation-cases.json` holds frames and pacing a real run
- *   produced; `fixtures/animation-expected.json` is what `animation-record.ts`
- *   drew from them when `npm run record` last ran.
- * Guarantees: every one of the 2,167 frames across the fourteen cases is compared
- *   by SHA-256 of its SVG, so a frame differing by one character fails, and
- *   three whole frames per case are compared as text so a failure can be read;
- *   and every one of them is compared again as the drawing `blockDrawing`
- *   answers for the same index, so the two doors onto the lane cannot part.
+ * Assumes: `fixtures/animation-expected.json` is what `animation-record.ts` drew
+ *   from the programs it names when `npm run record` last ran.
+ * Guarantees: every frame of every program is compared by SHA-256 of its SVG,
+ *   so a frame differing by one character fails, and three whole frames per
+ *   program are compared as text so a failure can be read; and every one of them
+ *   is compared again as the drawing `blockDrawing` answers for the same index,
+ *   so the two doors onto the lane cannot part.
  */
 
 import assert from "node:assert/strict";
@@ -29,56 +28,54 @@ import {
   transitionSamples,
   withinPixelBudget,
   type BlockPlan,
+  type Pacing,
 } from "../src/animation.js";
 import { bindingGroups } from "../src/regions.js";
 import { CAMERA_RELEASE } from "../src/field.js";
 import { open } from "../src/engine.js";
-import { frame } from "../src/reduce-model.js";
-import {
-  CASES,
-  animate,
-  digestOf,
-  frameOf,
-  pacingOf,
-  teachPalette,
-  type AnimationCase,
-  type AnimationDigest,
-} from "./animation-record.js";
+import { reductionFrameRecord } from "../src/reduce-json.js";
+import { frame, type ReductionFrame } from "../src/reduce-model.js";
+import { DEFAULT_GRAPHER_SETTINGS, grapherSettings } from "../src/settings.js";
+import { blockPacing, blocksOf, runOf } from "../src/workspace/run.js";
+import { DRAWN, animate, digestOf, type AnimationDigest } from "./animation-record.js";
 import { readFixture } from "./fixture.js";
+import { settledAll } from "./programs.js";
 
 const EXPECTED = readFixture<Record<string, AnimationDigest>>("animation-expected.json");
 
 let engine: MeTTa;
+let SETTLED: ReadonlyMap<string, readonly ReductionFrame[]>;
 
 before(async () => {
   engine = await open();
-  teachPalette(engine);
+  SETTLED = await settledAll(DRAWN);
 });
 
 after(() => {
   engine.dispose();
 });
 
-/** A case's plan, with the palette taught the way `animate` teaches it. */
-function planOf(each: AnimationCase): BlockPlan {
-  teachPalette(engine);
-  return blockPlan(
-    each.frames.map((record) => frameOf(engine, record)),
-    pacingOf(each.pacing),
-  );
+/** A program's settled frames, refused rather than skipped if it is not drawn. */
+function framesOf(name: string): readonly ReductionFrame[] {
+  const frames = SETTLED.get(name);
+  if (frames === undefined) throw new Error(`the block lane draws no program named ${name}`);
+  return frames;
 }
 
-/** The case under a name, refused rather than skipped if it is not there. */
-function named(name: string): AnimationCase {
-  const each = CASES[name];
-  if (each === undefined) throw new Error(`the record has no case named '${name}'`);
-  return each;
+/** The pacing the workspace draws a program's run at, under the shipped settings. */
+function pacedOf(frames: readonly ReductionFrame[]): Pacing {
+  return blockPacing(runOf(frames, DEFAULT_GRAPHER_SETTINGS), DEFAULT_GRAPHER_SETTINGS);
+}
+
+/** A program's plan, as the workspace makes it. */
+function planOf(name: string): BlockPlan {
+  return blocksOf(runOf(framesOf(name), DEFAULT_GRAPHER_SETTINGS), DEFAULT_GRAPHER_SETTINGS);
 }
 
 describe("what the block lane draws", () => {
-  for (const [name, each] of Object.entries(CASES)) {
+  for (const name of DRAWN) {
     test(`${name}, every frame to the character`, () => {
-      assert.deepEqual(digestOf(animate(engine, each)), EXPECTED[name]);
+      assert.deepEqual(digestOf(animate(framesOf(name))), EXPECTED[name]);
     });
   }
 });
@@ -87,29 +84,30 @@ describe("what the animation promises whatever it is given", () => {
   test("nothing it was given is written into", () => {
     // Every belt item, primitive and placement it changes is rebuilt, so a
     // caller can animate the same frames twice and get the same picture.
-    for (const [name, each] of Object.entries(CASES)) {
-      const frames = each.frames.map((record) => frameOf(engine, record));
-      const paced = pacingOf(each.pacing);
-      const before_ = JSON.stringify(each);
+    for (const name of DRAWN) {
+      const frames = framesOf(name);
+      const paced = pacedOf(frames);
+      const before_ = JSON.stringify(frames.map(reductionFrameRecord));
       const first = blockAnimation(frames, paced);
       const second = blockAnimation(frames, paced);
-      assert.equal(JSON.stringify(each), before_, `${name}: the case was written into`);
+      assert.equal(JSON.stringify(frames.map(reductionFrameRecord)), before_, `${name}: the frames were written into`);
       assert.deepEqual(second.frames, first.frames, `${name}: two runs drew differently`);
     }
   });
 
   test("there is one frame settled and `perStep` for every step after it", () => {
-    for (const [name, each] of Object.entries(CASES)) {
-      const drawn = animate(engine, each);
-      const wanted = 1 + (each.frames.length - 1) * each.pacing.perStep;
+    for (const name of DRAWN) {
+      const frames = framesOf(name);
+      const drawn = animate(frames);
+      const wanted = 1 + (frames.length - 1) * pacedOf(frames).perStep;
       assert.equal(drawn.frames.length, wanted, `${name}: frame count`);
       assert.equal(drawn.durations.length, wanted, `${name}: duration count`);
     }
   });
 
   test("no animation asks for more than the pixel budget", () => {
-    for (const [name, each] of Object.entries(CASES)) {
-      const drawn = animate(engine, each);
+    for (const name of DRAWN) {
+      const drawn = animate(framesOf(name));
       assert.ok(
         drawn.width * drawn.height * drawn.frames.length <= MAX_TOTAL_PIXELS,
         `${name}: ${drawn.width}x${drawn.height} over ${drawn.frames.length} frames`,
@@ -125,24 +123,24 @@ describe("what the animation promises whatever it is given", () => {
   test("a run whose belt never fills draws no belt at all", () => {
     // The `else` branch: no frame collected anything, so the stage is not
     // widened for a belt and no belt furniture is drawn.
-    const each = CASES["a program whose belt is never drawn"];
-    assert.ok(each !== undefined, "the case that has no belt is missing");
-    for (const record of each.frames) assert.deepEqual(record.collected, []);
-    for (const svg of animate(engine, each).frames) {
+    const frames = framesOf("a-program-whose-belt-is-never-drawn");
+    for (const one of frames) assert.deepEqual(one.collected, []);
+    for (const svg of animate(frames).frames) {
       assert.ok(!svg.includes("stroke-dasharray=\"3 4\""), "a belt lane was drawn");
     }
   });
 
   test("the camera release is obeyed", () => {
     // It reaches `blockStage` through the pacing, so a release other than the
-    // shipped one reframes most frames. Every captured pacing is at the shipped
-    // value, so these cases record the shipped framing.
+    // shipped one reframes most frames. Every program is recorded at the shipped
+    // value, so the record holds the shipped framing.
+    assert.equal(DEFAULT_GRAPHER_SETTINGS.cameraRelease, CAMERA_RELEASE);
+    const released = grapherSettings({ cameraRelease: 1.5 });
     let moved = 0;
     let total = 0;
-    for (const one of Object.values(CASES)) {
-      assert.equal(one.pacing.cameraRelease, CAMERA_RELEASE);
-      const settled = animate(engine, one);
-      const opened = animate(engine, one, { cameraRelease: 1.5 });
+    for (const name of DRAWN) {
+      const settled = animate(framesOf(name));
+      const opened = animate(framesOf(name), released);
       total += settled.frames.length;
       settled.frames.forEach((svg, at) => {
         if (svg !== opened.frames[at]) moved += 1;
@@ -169,10 +167,11 @@ describe("what the animation promises whatever it is given", () => {
     // boxes deterministically, so `packEffort` is carried by the pacing for the
     // graph lane and read by nothing on this side. Which is why this layer has
     // no arrangement difference to report, unlike `src/stage.ts`.
-    for (const [name, one] of Object.entries(CASES)) {
+    const unpacked = grapherSettings({ packEffort: 0 });
+    for (const name of DRAWN) {
       assert.deepEqual(
-        animate(engine, one, { packEffort: 0 }).frames,
-        animate(engine, one).frames,
+        animate(framesOf(name), unpacked).frames,
+        animate(framesOf(name)).frames,
         `${name}: the packing effort changed the picture`,
       );
     }
@@ -216,18 +215,16 @@ describe("what the animation promises whatever it is given", () => {
   test("a run of one settled frame draws exactly that frame", () => {
     // No step, so no transition: the animation is the opening frame and the
     // hold it is shown for, and nothing is interpolated with anything.
-    const one = CASES["one call"] as (typeof CASES)[string];
-    const opening = one.frames[0] as (typeof one.frames)[number];
-    const drawn = blockAnimation([frameOf(engine, opening)], pacingOf(one.pacing));
+    const frames = framesOf("one-call");
+    const drawn = blockAnimation([frames[0] as ReductionFrame], pacedOf(frames));
     assert.equal(drawn.frames.length, 1);
     assert.deepEqual(drawn.durations, [120]);
     assert.ok((drawn.frames[0] as string).startsWith("<svg "));
   });
 
   test("a run with no frames at all is refused", () => {
-    const one = Object.values(CASES)[0] as (typeof CASES)[string];
     assert.throws(
-      () => blockAnimation([], pacingOf(one.pacing)),
+      () => blockAnimation([], pacedOf(framesOf("one-call"))),
       /an animation needs at least one frame to open on/,
     );
   });
@@ -244,19 +241,20 @@ describe("one drawing at a time", () => {
   test("every drawing of a plan is the frame the whole animation drew", () => {
     // The two doors onto this lane, over every case: `blockAnimation` for a GIF,
     // which wants all of them at once, and `blockPlan` then `blockDrawing` for a
-    // workspace, which wants one. Every frame of all fourteen runs is compared as
+    // workspace, which wants one. Every frame of every program is compared as
     // the whole string it draws, because the whole string is the only thing that
     // says the split between the two doors changes nothing.
-    for (const [name, each] of Object.entries(CASES)) {
-      const drawn = animate(engine, each);
-      const plan = planOf(each);
+    for (const name of DRAWN) {
+      const frames = framesOf(name);
+      const drawn = animate(frames);
+      const plan = planOf(name);
       assert.equal(plan.count, drawn.frames.length, `${name}: drawing count`);
       assert.deepEqual([...plan.durations], drawn.durations, `${name}: durations`);
       assert.equal(plan.width, drawn.width, `${name}: width`);
       assert.equal(plan.height, drawn.height, `${name}: height`);
       assert.equal(
         plan.count,
-        1 + (each.frames.length - 1) * each.pacing.perStep,
+        1 + (frames.length - 1) * plan.perStep,
         `${name}: one drawing settled and perStep for every step after it`,
       );
       for (let index = 0; index < plan.count; index += 1) {
@@ -274,9 +272,8 @@ describe("one drawing at a time", () => {
     // frame it is already on. The reference is a whole animation, which has its
     // own plan and drew in order, so a plan written into by drawing from it
     // cannot agree with itself and pass.
-    const each = named("a recursive call");
-    const forwards = animate(engine, each).frames;
-    const plan = planOf(each);
+    const forwards = animate(framesOf("a-recursive-call")).frames;
+    const plan = planOf("a-recursive-call");
     assert.equal(plan.count, forwards.length);
 
     // Seven before three, which is the whole of the request.
@@ -303,7 +300,7 @@ describe("one drawing at a time", () => {
     // Rather than clamped. A workspace holds a cursor per program, and answering
     // the last drawing for an index the run does not have would show a picture of
     // something the caller did not ask about.
-    const plan = planOf(named("one call"));
+    const plan = planOf("one-call");
     for (const bad of [-1, plan.count, plan.count + 1, 1.5, Number.NaN]) {
       assert.throws(
         () => blockDrawing(plan, bad),
@@ -316,19 +313,17 @@ describe("one drawing at a time", () => {
 
   test("a plan holds no drawings, and does not grow with how finely it is sampled", () => {
     // The whole point of the split. `!(fact 3)` is 342 drawings and 6.3 million
-    // characters of SVG at the pacing the record captured, and a workspace shows
+    // characters of SVG at the shipped pacing, and a workspace shows
     // one of them: nothing on the plan may be a drawing, and asking for ten times
     // as many drawings must not make the plan ten times the size.
-    const each = named("a recursive call");
-    const plan = planOf(each);
+    const frames = framesOf("a-recursive-call");
+    const plan = planOf("a-recursive-call");
     const held = JSON.stringify(plan);
     assert.ok(!held.includes("<svg "), "a drawing is being kept on the plan");
 
-    const finer = blockPlan(
-      each.frames.map((record) => frameOf(engine, record)),
-      pacing({ ...pacingOf(each.pacing), perStep: each.pacing.perStep * 10 }),
-    );
-    assert.equal(finer.count, 1 + (each.frames.length - 1) * each.pacing.perStep * 10);
+    const paced = pacedOf(frames);
+    const finer = blockPlan(frames, pacing({ ...paced, perStep: paced.perStep * 10 }));
+    assert.equal(finer.count, 1 + (frames.length - 1) * paced.perStep * 10);
     const grown = (JSON.stringify(finer).length - held.length) / (finer.count - plan.count);
     // A duration and one sample each, which measured 54.5 characters against the
     // 18,524 characters of SVG a drawing is.

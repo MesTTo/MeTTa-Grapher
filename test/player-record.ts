@@ -1,9 +1,11 @@
 /**
- * Purpose: replay a captured reduction the way a player does, and say what it
- *   drew, so the same replay can be driven through this package's own modules
- *   or through the browser bundle.
- * Assumes: `fixtures/player-cases.json` holds the graph frames and the pacing of
- *   a real run.
+ * Purpose: lay out each program a player is tested on the way the workspace
+ *   lays out a run, and replay it the way a player does, saying what it drew,
+ *   so the same replay can be driven through this package's own modules or
+ *   through the browser bundle.
+ * Assumes: `programs.ts` reduces each program live, in an engine of its own;
+ *   `fixtures/player-frames.json` is what `playerCases` answered when
+ *   `npm run record` last ran, which is what a browser, having no engine, plays.
  * Guarantees: the loop here is a player's loop once the frames are built: the
  *   first frame drawn settled against itself, then every transition sample
  *   between consecutive frames on the progress and settle laws, as
@@ -14,8 +16,6 @@
  *   records with this package's own modules, which the bundle must match.
  */
 
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import {
   DEFAULT_ACTIVATION_GLOW,
   DEFAULT_PROGRESS_CURVE,
@@ -26,11 +26,17 @@ import {
   prepareFrame,
   transitionSamples,
 } from "../src/browser.js";
-import type { Recorded } from "./fixture.js";
+import type { ReductionFrame } from "../src/reduce-model.js";
+import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
+import { layoutOf } from "../src/workspace/run.js";
+import { readFixture, type Recorded } from "./fixture.js";
+import { settledAll } from "./programs.js";
 
-/** One captured run: what a player is handed, and how fast it plays it. */
+/** The programs in `fixtures/programs/` a player is recorded playing. */
+export const PLAYED = ["a-recursive-call", "an-equation-firing", "two-spaces"] as const;
+
+/** One laid-out run: what a player is handed, and how fast it plays it. */
 export interface PlayerCase {
-  readonly source: string;
   readonly frames: readonly unknown[];
   readonly perStep: number;
   readonly holdMs: number;
@@ -76,10 +82,35 @@ export interface Drawing {
   DEFAULT_ACTIVATION_GLOW: unknown;
 }
 
-const read = (name: string): unknown =>
-  JSON.parse(readFileSync(fileURLToPath(new URL(name, import.meta.url)), "utf8"));
+/** One run's settled frames laid out under the shipped settings, as a player is handed them. */
+export function playerCase(frames: readonly ReductionFrame[]): PlayerCase {
+  const laid = layoutOf(frames, DEFAULT_GRAPHER_SETTINGS);
+  return {
+    frames: laid.frames,
+    perStep: laid.perStep,
+    holdMs: DEFAULT_GRAPHER_SETTINGS.holdMs,
+    morphMs: DEFAULT_GRAPHER_SETTINGS.morphMs,
+    width: laid.width,
+    height: laid.height,
+    durations: laid.durations,
+  };
+}
 
-export const CASES = read("./fixtures/player-cases.json") as Record<string, PlayerCase>;
+/** Every played program, laid out. */
+export async function playerCases(): Promise<Record<string, PlayerCase>> {
+  const cases: Record<string, PlayerCase> = {};
+  for (const [name, frames] of await settledAll(PLAYED)) cases[name] = playerCase(frames);
+  return cases;
+}
+
+/**
+ * The laid-out runs as `npm run record` last wrote them, which a browser plays.
+ * Read when asked, because the recorder imports this module before it has
+ * written the file.
+ */
+export function recordedCases(): Record<string, PlayerCase> {
+  return readFixture<Record<string, PlayerCase>>("player-frames.json");
+}
 
 /**
  * FNV-1a over the UTF-8 BYTES, with the byte length in front.
@@ -131,7 +162,9 @@ export function playerDrawings(one: PlayerCase, from: Drawing): string[] {
  * What every run draws with this package's own modules: a digest per drawing,
  * and the opening, middle and last drawings whole.
  */
-export function playerExpectations(): Record<string, PlayerExpectation> {
+export function playerExpectations(
+  cases: Readonly<Record<string, PlayerCase>>,
+): Record<string, PlayerExpectation> {
   const drawing = {
     prepareFrame,
     interpolate,
@@ -143,7 +176,7 @@ export function playerExpectations(): Record<string, PlayerExpectation> {
     DEFAULT_ACTIVATION_GLOW,
   } as unknown as Drawing;
   const answers: Record<string, PlayerExpectation> = {};
-  for (const [name, one] of Object.entries(CASES)) {
+  for (const [name, one] of Object.entries(cases)) {
     const drawings = playerDrawings(one, drawing);
     const anchors: Record<string, string> = {};
     for (const at of [0, Math.floor(drawings.length / 2), drawings.length - 1]) {
@@ -156,5 +189,6 @@ export function playerExpectations(): Record<string, PlayerExpectation> {
 
 /** The file this module records, for `npm run record`. */
 export const RECORDED: Recorded = {
-  "player-expected.json": () => playerExpectations(),
+  "player-frames.json": () => playerCases(),
+  "player-expected.json": async () => playerExpectations(await playerCases()),
 };

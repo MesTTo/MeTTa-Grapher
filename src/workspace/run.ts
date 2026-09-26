@@ -22,7 +22,7 @@
 
 import { DEFAULT_ACTIVATION_GLOW, type ActivationGlow } from "../activation.js";
 import type { Primitive } from "../blocks.js";
-import { blockDrawing, blockPlan, pacing, transitionSamples, type BlockPlan } from "../animation.js";
+import { blockDrawing, blockPlan, pacing, transitionSamples, type BlockPlan, type Pacing } from "../animation.js";
 import { STAGE_WIDTH } from "../field.js";
 import {
   graphFrameSvg,
@@ -199,6 +199,29 @@ export function drawingOf(
 }
 
 /**
+ * The pacing the block lane draws a run at: the run's own step count, and every
+ * other law from the settings, so a drawing index means the same moment in
+ * either lane.
+ */
+export function blockPacing(run: Run, settings: GrapherSettings, width = DEFAULT_WIDTH): Pacing {
+  return pacing({
+    width,
+    perStep: run.perStep,
+    holdMs: settings.holdMs,
+    morphMs: settings.morphMs,
+    motion: settings.substitutionMotion,
+    activation: settings.activationGlow,
+    progressCurve: settings.progressCurve,
+    settleCurve: settings.settleCurve,
+    cameraRelease: settings.cameraRelease,
+    minScale: settings.minScale,
+    maxGrowth: settings.maxStageGrowth,
+    drift: settings.drift,
+    packEffort: settings.packEffort,
+  });
+}
+
+/**
  * The same run, as blocks.
  *
  * The block lane lays a whole run out at once and then draws one frame off that
@@ -212,24 +235,7 @@ export function blocksOf(run: Run, settings: GrapherSettings, width = DEFAULT_WI
     run.blocks = positionBlockSpaces(blocksOf(run.placement.base, settings, width), run.semantic, run.placement.positions, run.placement.cells);
     return run.blocks as BlockPlan;
   }
-  const plan = blockPlan(
-    run.semantic,
-    pacing({
-      width,
-      perStep: run.perStep,
-      holdMs: settings.holdMs,
-      morphMs: settings.morphMs,
-      motion: settings.substitutionMotion,
-      activation: settings.activationGlow,
-      progressCurve: settings.progressCurve,
-      settleCurve: settings.settleCurve,
-      cameraRelease: settings.cameraRelease,
-      minScale: settings.minScale,
-      maxGrowth: settings.maxStageGrowth,
-      drift: settings.drift,
-      packEffort: settings.packEffort,
-    }),
-  );
+  const plan = blockPlan(run.semantic, blockPacing(run, settings, width));
   run.blocks = plan;
   return plan;
 }
