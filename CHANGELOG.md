@@ -27,6 +27,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A line joining two nodes that both stay is never dropped while a value is
+  prepared over one of them; the line from a call to the argument being filled
+  blinked out for part of the step.
+- A binder whose value has several answers is walked to each answer through
+  that answer's own value: `(chain (superpose (3 4)) $y (got $y))` reaches
+  `(got 4)` through 4, where it went through 3 and jumped.
 - Clicking outside a node's inline editor commits the edit, and Escape cancels
   it. A press on the canvas used to leave the editor open, and dragging could
   select page text.
@@ -129,6 +135,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `let`, `let*`, `chain` and `case` bind inside their own call instead of
+  opening a rule box beside it. Each binding outlines its value where it
+  stands, then forms the outline of the place it goes, then carries it there,
+  and a compound value travels drawn as it was drawn at its source.
+- A rewrite carries every subtree it leaves unchanged as one block with its
+  parent, in both lanes: a rule body promoted into its caller, the parts of a
+  `let*` unfolding into `let`, and the box of the slot a value fills keep their
+  drawing and move, where they faded out and back in.
 - MeTTaGrapher runs on TSMeTTa 0.0.1-alpha.2 from npm. A rule declines with
   `(Refuse Reason)`, and the grapher no longer mounts a host directory itself,
   since the engine already sees every host path under Node.

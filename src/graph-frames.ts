@@ -26,14 +26,14 @@
  */
 
 import { Expression, type Atom } from "tsmetta";
-import { descendants, numbering, pair, transplant, type Tree } from "./align.js";
+import { numbering, pair, transplant, type Tree } from "./align.js";
 import { canonicalAtom } from "./canonical.js";
 import { text } from "./engine.js";
 import { ACTIVE_WEIGHT, CAMERA_RELEASE, FORM_GAP, MAX_ZOOM, STAGE_WIDTH, boxRound, released } from "./field.js";
 import { fitRegions, type Containment, type Frame, type FrameEdge, type FrameNode, type Region, type Viewport } from "./frames.js";
 import { traceFrame, type TraceFrame, type TraceNode } from "./graph.js";
-import type { ReductionFrame } from "./reduce-model.js";
-import { bindingGroups, cellsOf, firings, instancesOf, programRegions } from "./regions.js";
+import type { AtomPath, ReductionFrame } from "./reduce-model.js";
+import { bindingGroups, cellsOf, firings, instancesOf, programRegions, ruleReplacements } from "./regions.js";
 import { cellOf, extentOf, firingSlots, frameScales, stage } from "./stage.js";
 import {
   geometryRecords,
@@ -44,6 +44,7 @@ import {
 import { TRAY_MARGIN, magnifiedTray, trayView, type Tray, type TrayItem } from "./tray.js";
 import { spacePlacement, type SpacePositions } from "./space-placement.js";
 import { separateNested, type Edges, type Move, type Piece } from "./nested.js";
+import { graphBindingDrawing } from "./binding-drawing.js";
 
 /** Every readonly modifier dropped, one level deep. */
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
@@ -178,57 +179,131 @@ export function atPosition(
 }
 
 /**
- * Carry the values a rewrite HELD across the step that moved them.
+ * Pair what the RUN says a step carried, and what it left where it stood.
  *
- * An equation firing replaces a term with a body of a different shape, so
- * nothing in `pair`'s three cases applies to it and every node of the body
- * arrives as new. That is wrong about the values: `(f3 + 1)` matching
- * `(= (f3 $f $n) (if (== $n 0) finish (f4 $f $n)))` writes the SAME `+` into the
- * body, and drawing it as a new node says a `+` appeared out of the rewrite
- * while the one that was there was thrown away.
+ * Read off the run rather than off the two pictures, in three passes.
  *
- * The move is not guessed from the two pictures. `Match.carried` reads it off
- * the equation's own body: the value bound from one position is written at these
- * positions, so the node at the first is the node at the second.
+ * What the step carried: a body promoted out of the form it stood in, every
+ * subterm a rewrite moved (`moves`: a value an equation writes into its body,
+ * the value and body a `let*` hands to the `let` it expands into), and a rule
+ * body replacing the call it matched, which crosses from the rule's cell into
+ * the call's. Imposed over whatever `pair` guessed for the same nodes, and
+ * innermost first so that where two carries claim one node the enclosing one
+ * decides: a rule body entering its call brings its values with it, and they
+ * are then not carried from the call's arguments. A subtree that arrives as
+ * it stood keeps every key under it; one that changed on the way keeps its
+ * own, and its contents follow their own carries. An expression's head has no
+ * node of its own, because the frame draws it as its expression's label, so a
+ * carried head is carried by that node: `($y V)` is a node labelled `$y`
+ * holding `V`, and when a `let*` hands `$y` to its `let` that node becomes the
+ * `$y` standing alone while `V` leaves it.
  *
- * Only a node the pairing left with NO predecessor is claimed, so this adds what
- * `pair` could not find and never overrides what it did.
+ * The form a step rewrote in place, when nothing claimed it, is the form that
+ * replaced it if both are expressions: a `let*` becomes the `let` it expands
+ * into. A form that became a leaf is a value the engine computed, and it grows
+ * out of the form rather than being it [reported 2026-09-06, `(* 1 1)`].
+ *
+ * Outside what the step rewrote a position is the same position, so a node no
+ * pass claimed is the node that stood there, when both are leaves or both are
+ * not: binding `$a` in `($a (upto ...))` turns a node with the head folded in
+ * into a tuple of another arity, and `pair` then called the unchanged `upto`
+ * beneath it new, which faded out and in again [reported 2026-09-27, collapse's
+ * rule instance].
+ *
+ * Time: O(N + C log C + R*D), N nodes, C carries, R redexes, D path length.
  */
-function carryValues(
-  beforeFrame: TraceFrame,
-  afterFrame: TraceFrame,
+function carryOver(
+  beforeFrame: WorkFrame,
+  afterFrame: WorkFrame,
   before: Tree,
   after: Tree,
-  semantic: ReductionFrame,
+  was: ReductionFrame,
+  now: ReductionFrame,
   found: Map<string, string>,
   emerged: Map<string, string>,
+  numbers: readonly Map<string, number>[],
 ): void {
-  const cells = cellsOf(semantic);
-  // A move names a head of the CALLS, and the calls are the focus of the frame
-  // rather than the whole of it: a program frame holds its stored equations
-  // first, so counting from zero landed on an atomspace form. `bindingGroups`
-  // reads a match's own head the same way.
-  const offset = semantic.focus === null ? 0 : semantic.focus[0];
-  for (const [head, origin, landing] of semantic.moves) {
+  const byPlace = (frame: WorkFrame): Map<string, Map<string, WorkNode>> => {
+    const places = new Map<string, Map<string, WorkNode>>();
+    for (const node of frame.nodes) {
+      const cell = cellOf(node);
+      const held = places.get(cell) ?? new Map<string, WorkNode>();
+      held.set((node.at ?? []).join(","), node);
+      places.set(cell, held);
+    }
+    return places;
+  };
+  const stoodAt = byPlace(beforeFrame);
+  const standsAt = byPlace(afterFrame);
+  /** The node drawing the atom at a path: its own, or its expression's when it is a head folded into that node's label. */
+  const drawnAt = (places: Map<string, Map<string, WorkNode>>, cell: string, path: AtomPath): WorkNode | undefined => {
+    const own = places.get(cell)?.get(path.join(","));
+    if (own !== undefined || path.length === 0 || path[path.length - 1] !== 0) return own;
+    return places.get(cell)?.get(path.slice(0, -1).join(","));
+  };
+  const cells = cellsOf(now);
+  // A redex and a move name a head of the CALLS, and the calls are the focus of
+  // the frame rather than the whole of it: a program frame holds its stored
+  // equations first, so counting from zero landed on an atomspace form.
+  const offset = now.focus === null ? 0 : now.focus[0];
+  const carries: [string, AtomPath, string, AtomPath][] = [];
+  for (const [head, at, promoted] of now.redexes) {
+    const cell = cells[offset + head];
+    if (cell !== undefined && promoted !== null) carries.push([cell, promoted, cell, at]);
+  }
+  for (const [head, from, to] of now.moves) {
+    const cell = cells[offset + head];
+    if (cell !== undefined) carries.push([cell, from, cell, to]);
+  }
+  for (const [instance, call, path] of ruleReplacements(was, now)) carries.push([instance, [2], call, path]);
+  carries.sort((left, right) => right[3].length - left[3].length);
+  const moved = new Map<string, string>();
+  for (const [fromCell, from, toCell, to] of carries) {
+    const origin = drawnAt(stoodAt, fromCell, from)?.key;
+    const target = drawnAt(standsAt, toCell, to)?.key;
+    if (origin === undefined || target === undefined) continue;
+    const claims = new Map<string, string>();
+    if (numbers[0]!.get(origin) === numbers[1]!.get(target)) transplant(before, after, origin, target, claims);
+    else claims.set(target, origin);
+    for (const [arriving, source] of claims) moved.set(arriving, source);
+  }
+  const movedFrom = new Set(moved.values());
+  for (const [arriving, source] of [...found]) {
+    if (movedFrom.has(source) && !moved.has(arriving)) found.delete(arriving);
+  }
+  for (const [arriving, source] of moved) {
+    found.set(arriving, source);
+    emerged.delete(arriving);
+  }
+
+  const claimed = new Set(found.values());
+  const rewritten = new Map<string, AtomPath[]>();
+  for (const [head, at] of now.redexes) {
     const cell = cells[offset + head];
     if (cell === undefined) continue;
-    const beforeKey = atPosition(beforeFrame, cell, origin);
-    const afterKey = atPosition(afterFrame, cell, landing);
-    if (beforeKey === null || afterKey === null || found.has(afterKey)) continue;
-    // The pairing already gave this node a successor. A value written twice
-    // keeps the first place it landed rather than being claimed by two nodes at
-    // once, which would make one node the predecessor of two and morph it into
-    // both.
-    let claimed = false;
-    for (const value of found.values()) {
-      if (value === beforeKey) {
-        claimed = true;
-        break;
-      }
-    }
-    if (claimed) continue;
-    transplant(before, after, beforeKey, afterKey, found);
-    for (const key of descendants(after, afterKey)) emerged.delete(key);
+    rewritten.set(cell, [...(rewritten.get(cell) ?? []), at]);
+    const origin = stoodAt.get(cell)?.get(at.join(","));
+    const target = standsAt.get(cell)?.get(at.join(","));
+    if (origin === undefined || target === undefined || found.has(target.key) || claimed.has(origin.key)) continue;
+    if (origin.leaf || target.leaf) continue;
+    found.set(target.key, origin.key);
+    claimed.add(origin.key);
+    emerged.delete(target.key);
+  }
+
+  for (const node of afterFrame.nodes) {
+    if (found.has(node.key)) continue;
+    const cell = cellOf(node);
+    const at = node.at ?? [];
+    const inside = (rewritten.get(cell) ?? []).some(
+      (path) => path.length <= at.length && path.every((step, depth) => at[depth] === step),
+    );
+    if (inside) continue;
+    const origin = stoodAt.get(cell)?.get(at.join(","));
+    if (origin === undefined || claimed.has(origin.key) || origin.leaf !== node.leaf) continue;
+    found.set(node.key, origin.key);
+    claimed.add(origin.key);
+    emerged.delete(node.key);
   }
 }
 
@@ -336,51 +411,9 @@ export function rekey(
       }
     }
     const semantic = semanticFrames[index];
-    if (semantic !== undefined && semantic.moves.length > 0) {
-      carryValues(
-        working[index - 1] as unknown as TraceFrame,
-        frame as unknown as TraceFrame,
-        previous,
-        current,
-        semantic,
-        found,
-        emerged,
-      );
-    }
-    // Exact instantiated bodies take precedence over carried call arguments.
-    // As in blocks.identities, only the recorded redex licenses crossing cells.
-    // Time: O(P + D*R + N), P path components, D instances, R redexes, N nodes.
-    if (semantic !== undefined) {
-      const here = new Set(currentSlots.values());
-      const before = working[index - 1]!;
-      const cells = cellsOf(semantic);
-      const offset = semantic.focus?.[0] ?? 0;
-      const positions = new Map<string, Map<string, string>>();
-      for (const node of frame.nodes) {
-        const cell = cellOf(node);
-        const paths = positions.get(cell) ?? new Map<string, string>();
-        paths.set((node.at ?? []).join("."), node.key); positions.set(cell, paths);
-      }
-      const proposals = new Map<string, string[]>();
-      for (const body of before.nodes) {
-        const cell = cellOf(body);
-        if (here.has(cell) || !cell.includes("~m") || body.at?.length !== 1 || body.at[0] !== 2) continue;
-        const base = cell.split("~")[0]!;
-        const targets = semantic.redexes.flatMap(([head, path]) => {
-          if (cells[offset + head] !== base) return [];
-          const target = positions.get(base)?.get(path.join("."));
-          return target !== undefined && numbers[0]!.get(body.key) === numbers[1]!.get(target) ? [target] : [];
-        });
-        if (targets.length !== 1) continue;
-        const origins = proposals.get(targets[0]!) ?? [];
-        origins.push(body.key); proposals.set(targets[0]!, origins);
-      }
-      for (const [destination, origins] of proposals) {
-        if (origins.length !== 1) continue;
-        const inherited = new Map<string, string>();
-        pair(previous, current, origins[0]!, destination, inherited, new Map(), numbers);
-        for (const [target, source] of inherited) { found.set(target, source); emerged.delete(target); }
-      }
+    const was = semanticFrames[index - 1];
+    if (semantic !== undefined && was !== undefined) {
+      carryOver(working[index - 1] as WorkFrame, frame, previous, current, was, semantic, found, emerged, numbers);
     }
     // Every key the frame before used is spoken for, not just the ones a node was
     // matched through. A key that meant `fact` a moment ago must not be handed to
@@ -1415,6 +1448,18 @@ export function reductionGraphFrames(
   // The room at the top is what the camera frames, the stage less the belt.
   const area = [0, 0, drawn[0], drawn[1] - inset] as const;
   anchored(frames, staged.holders, (frame, index) => separated(frame, owners[index] ?? {}, parents, area));
+  // Reserve the bound layout while values travel. Variables keep their identity
+  // and text, but occupy the root of the subtree they are about to receive.
+  for (let index = 0; index + 1 < frames.length; index++) {
+    if (bindingGroups(semanticFrames[index]!).length === 0 || semanticFrames[index + 1]!.kind !== "bind") continue;
+    const following = new Map(frames[index + 1]!.nodes.map(node => [JSON.stringify([node.cell, node.at]), node]));
+    for (const node of frames[index]!.nodes) {
+      const next = following.get(JSON.stringify([node.cell, node.at]));
+      if (next) { node.x = next.x; node.y = next.y; }
+    }
+    const regions = frames[index + 1]!.regions;
+    if (regions) frames[index]!.regions = regions;
+  }
   frames.forEach((frame, index) => {
     const nodes = owners[index] ?? {};
     frame.containment = { nodes, parents };
@@ -1451,7 +1496,8 @@ function routeFrames(semanticFrames: readonly ReductionFrame[], frames: WorkFram
     frame.substitutions = geometryRecords(
       bindingGroups(semanticFrames[index] as ReductionFrame),
       frame.nodes,
-      { motion, targetFills: fills[index] as Map<string, string> },
+      { motion, targetFills: fills[index] as Map<string, string>,
+        drawing: (cell, path, future) => graphBindingDrawing(frames[future ? Math.min(index + 1, frames.length - 1) : index]! as Frame, cell, path) },
     );
   });
   propagationTrails(semanticFrames, frames);
@@ -1460,7 +1506,9 @@ function routeFrames(semanticFrames: readonly ReductionFrame[], frames: WorkFram
     if (index === 0 || records === undefined || records.length === 0) return;
     const before = frames[index - 1] as WorkFrame;
     if (before.substitutionSources === undefined) before.substitutionSources = [];
-    before.substitutionSources.push(...records);
+    // A local binder reads its value on the step that binds it, so it has no
+    // beat on the turn before; see the same rule in `blockPlan`.
+    before.substitutionSources.push(...records.filter((record) => record.into !== record.cell));
   });
 }
 

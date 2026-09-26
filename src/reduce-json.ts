@@ -73,6 +73,7 @@ export interface ReductionFrameRecord {
   readonly turns: readonly (readonly [string, number])[];
   readonly spaces: readonly (readonly [string, string])[];
   readonly matches: readonly ReductionMatchRecord[];
+  readonly locals?: readonly { call: number; bindings: readonly ReductionBindingRecord[]; holes: readonly ReductionBindingRecord[] }[];
   readonly moves: readonly (readonly [number, readonly number[], readonly number[]])[];
   /**
    * Per advancing head, where inside it the rewrite happened.
@@ -127,6 +128,9 @@ export function reductionFrameRecord(current: ReductionFrame): ReductionFrameRec
     })),
     turns: current.turns.map(([slot, distance]) => [slot, distance]),
     spaces: current.spaces.map(([slot, name]) => [slot, name]),
+    ...(current.locals.length === 0 ? {} : { locals: current.locals.map(local => ({
+      call: local.call, bindings: local.bindings.map(bindingRecord), holes: local.holes.map(bindingRecord),
+    })) }),
     matches: current.matches.map((match) => ({
       path: match.path,
       call: match.call,

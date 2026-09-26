@@ -79,7 +79,10 @@ describe("carrying a value into an equation's holes", () => {
 
     assert.ok(records.length > 1, "the fixture propagates a value through several holes");
     assert.equal(early.length, 1, "only the first hop can be visible before it arrives");
-    assert.ok(early[0]!.progress > 0 && early[0]!.progress < 1);
+    // Under way and not arrived: its arrow is being drawn, and it has not
+    // landed. A hop travels only in the last third of its own time, after its
+    // arrow and its destination, so this early it is still being drawn.
+    assert.ok(early[0]!.reveal > 0 && early[0]!.progress < 1);
   });
 
   test("an already-made hop bends against the live route", () => {

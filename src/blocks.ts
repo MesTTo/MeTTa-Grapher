@@ -42,7 +42,7 @@
  */
 
 import { Expression, Var, byCodePoint, type Atom } from "tsmetta";
-import { numbering, pair, type Tree } from "./align.js";
+import { numbering, pair, transplant, type Tree } from "./align.js";
 import { atomRole, displayGlyph } from "./color.js";
 import { quoted, text as atomText } from "./engine.js";
 import {
@@ -222,12 +222,16 @@ export interface BlockBox {
    */
   identity: string;
   /**
-   * Whether this block keeps a container it is not itself an expression for. A
+   * The container this block keeps though it is not itself an expression for
+   * one, named for the block it is drawn as, or null where it keeps none. A
    * slot that held a term keeps the container that term had once it reduces to
    * a value, so `(if (== 2 0) ...)` becomes `(if (False) ...)` rather than
-   * losing the outline that said where the condition was.
+   * losing the outline that said where the condition was. The container is the
+   * slot's, so it is the term's block reshaping even where the value came from
+   * somewhere else: a rule body replacing its call comes in from the rule while
+   * the call's outline narrows around it.
    */
-  contained: boolean;
+  container: string | null;
 }
 
 interface NewBox {
@@ -246,7 +250,7 @@ interface NewBox {
   readonly rightProfile?: ProfileRow[];
   readonly leftProfile?: ProfileRow[];
   readonly role?: string;
-  readonly contained?: boolean;
+  readonly container?: string | null;
 }
 
 /** One block with everything the layout has not decided left at its default. */
@@ -271,7 +275,7 @@ function makeBox(fields: NewBox): BlockBox {
     role: fields.role ?? "",
     scale: 1,
     identity: "",
-    contained: fields.contained ?? false,
+    container: fields.container ?? null,
   };
 }
 
@@ -305,7 +309,7 @@ export interface Primitive {
 type NewPrimitive = Partial<Primitive> &
   Pick<Primitive, "kind" | "key">;
 
-function makePrimitive(fields: NewPrimitive): Primitive {
+export function makePrimitive(fields: NewPrimitive): Primitive {
   return {
     opacity: 1,
     path: "",
@@ -338,7 +342,7 @@ function glyphColor(atom: Atom, isHead: boolean, s: BlockSettings): string {
   const role = atomRole(atom);
   if (role === "number") return s.literalColor;
   if (role === "string") return s.stringColor;
-  if (role === "operator" || role === "control") return s.operatorColor;
+  if (role === "operator" || role === "control" || role === "binder") return s.operatorColor;
   if (role === "parallel") return "#39c5cf";
   if (role === "join") return "#39c5cf";
   if (role === "async") return s.atColor;
@@ -394,7 +398,7 @@ function alone(
   path: readonly (number | string)[],
   isHead: boolean,
   s: BlockSettings,
-  contained = false,
+  container: string | null = null,
 ): BlockBox | null {
   const unit = s.unitWidth;
   if (atom instanceof Var) {
@@ -415,11 +419,11 @@ function alone(
     const text = shorten(displayGlyph(source));
     // A value standing where a term stood keeps that term's container, so it is
     // drawn with the room a container needs rather than flush.
-    const [fill, outline] = contained ? blockColors(depth, s) : ["", ""];
+    const [fill, outline] = container !== null ? blockColors(depth, s) : ["", ""];
     return makeBox({
       kind: "atom",
       path,
-      w: textUnits(text) * unit + (contained ? unit : 0),
+      w: textUnits(text) * unit + (container !== null ? unit : 0),
       h: s.unitHeight,
       depth,
       text,
@@ -427,7 +431,7 @@ function alone(
       role: atomRole(atom),
       fill,
       outline,
-      contained,
+      container,
     });
   }
   if (atom.items.length > 0) return null;
@@ -589,26 +593,6 @@ export function slotKey(parent: string, index: number | string): string {
 }
 
 /**
- * Name every block by something that survives a rewrite, and say which of those
- * names ever stood for a term.
- *
- * A block was named by its POSITION. Removing a wrapper renumbers everything
- * under it, so `(if False A (if (== 2 0) B finish))` selecting its else arm made
- * every block of the surviving arm a different block, and the transition
- * cross-faded a subtree that nothing had touched. Two turns are aligned by the
- * same reader the graph lane uses, so the two lanes cannot disagree about what
- * survived a step.
- *
- * The second answer is which SLOTS keep a container on each turn, which is what
- * holds a silhouette across a change. A slot is where a term sits rather than
- * what sits there, because the container belongs to the position: `(if (== 2 0)
- * ...)` becoming `(if (False) ...)` keeps the outline that said where the
- * condition was, and it is the same slot although `False` is a different node
- * from `(== 2 0)`. Per TURN, and only the turn after the slot held a term: once
- * the value has settled a bare value needs no box, and leaving one there drew a
- * ring behind every number a program had ever computed.
- */
-/**
  * What the RUN says one turn did to the turn before it, as block POSITIONS.
  *
  * One pair per rewrite: where the block that stands at the rewritten place is
@@ -625,16 +609,40 @@ export interface Rewrite {
 
 export type Rewrites = readonly Rewrite[];
 
+/**
+ * Name every block by something that survives a rewrite, and say which of those
+ * names ever stood for a term.
+ *
+ * A block was named by its POSITION. Removing a wrapper renumbers everything
+ * under it, so `(if False A (if (== 2 0) B finish))` selecting its else arm made
+ * every block of the surviving arm a different block, and the transition
+ * cross-faded a subtree that nothing had touched. Two turns are aligned by the
+ * same reader the graph lane uses, so the two lanes cannot disagree about what
+ * survived a step.
+ *
+ * The second answer is, per turn, which SLOTS keep a container and the block
+ * each container is drawn as, which is what holds a silhouette across a change.
+ * A slot is where a term sits rather than what sits there, because the
+ * container belongs to the position: `(if (== 2 0) ...)` becoming
+ * `(if (False) ...)` keeps the outline that said where the condition was, and
+ * it is the same slot although `False` is a different node from `(== 2 0)`, so
+ * the container is the block of the term that stood there, reshaping, while the
+ * value is named for wherever it came from. Per TURN, and only on the turn that
+ * rewrote the slot's term: once the value has settled a bare value needs no
+ * box, and leaving one there drew a ring behind every number a program had
+ * ever computed.
+ */
 export function identities(
   turns: readonly Turn[],
   rewrites: readonly Rewrites[] = [],
-): readonly [Map<string, string>[], ReadonlySet<string>[]] {
+  carries: readonly Rewrites[] = [],
+): readonly [Map<string, string>[], ReadonlyMap<string, string>[]] {
   const walked = turns.map((turn) => termTree(turn));
   const trees = walked.map(([tree]) => tree);
   const assigned: Map<string, string>[] = [];
   /** Per turn, the slots whose term this turn rewrote, which is the turn each
-   *  keeps its container on. */
-  const holding: Set<string>[] = [];
+   *  keeps its container on, and the block each container is drawn as. */
+  const holding: Map<string, string>[] = [];
   let carried = new Map<string, string>();
   let minted = 0;
   for (let index = 0; index < trees.length; index += 1) {
@@ -648,32 +656,6 @@ export function identities(
       // Numbered once for this pair of turns, not once per form.
       const numbers = numbering(before, tree);
       const found = new Map<string, string>();
-      // A call becoming the body of the equation it matched. The instance is
-      // drawn as `(= <call> <body>)` with its head IDENTICAL to the call,
-      // directly under it, so what replaces the call is the instance's child at
-      // index 2 and nothing has to be guessed. Pairing them lets the body RISE
-      // into the call's place, which is what a substitution is. This is the one
-      // pairing allowed across cells, and it is allowed because the two cells
-      // are one match.
-      //
-      // Only where ONE cell leaves under that base: a hyperpose fans one call
-      // into several branch cells and they all collect on the same turn, so the
-      // base has no single body to have become.
-      const here = new Set((turns[index] as Turn).map(([cell]) => cell));
-      const candidates = new Map<string, string[]>();
-      for (const [cell] of turns[index - 1] as Turn) {
-        if (here.has(cell) || !cell.includes("~")) continue;
-        const body = pathKey([cell, 2]);
-        if (!before.marks.has(body)) continue;
-        const base = pathKey([cell.split("~")[0] as string]);
-        const found_ = candidates.get(base);
-        if (found_ === undefined) candidates.set(base, [body]);
-        else found_.push(body);
-      }
-      const bodies = new Map<string, string>();
-      for (const [base, only] of candidates) {
-        if (only.length === 1) bodies.set(base, only[0] as string);
-      }
       for (const root of roots) {
         const emerged = new Map<string, string>();
         // First pair within one cell. Two forms are independent, and pairing
@@ -681,16 +663,43 @@ export function identities(
         if (!before.marks.has(root)) continue;
         pair(before, tree, root, root, found, emerged, numbers);
       }
-      // A rule body replaces the recorded redex, which may sit inside a call.
-      // Pairing the body with the entire cell matched its children to unrelated
-      // siblings in `(* 3 (fact 2))`. Exact subtree equality discharges identity;
-      // without a redex record only a whole-cell replacement can be established.
-      for (const [root, body] of bodies) {
-        const targets = (rewrites[index] ?? []).filter(({ at }) => pathKey(at.slice(0, 1)) === root).map(({ at }) => pathKey(at));
-        if (targets.length === 0) targets.push(root);
-        const matches = targets.filter((target) => numbers[0]!.get(body) === numbers[1]!.get(target));
-        if (matches.length === 1) pair(before, tree, body, matches[0]!, found, new Map(), numbers);
+      // What the RUN says the step CARRIED, imposed over whatever the alignment
+      // guessed for the same blocks: a body promoted out of its form, a part a
+      // rewrite put elsewhere, a rule body replacing the call it matched. The
+      // run records each, so none is guessed from two pictures, and guessing
+      // failed exactly here: a rule instance's caller read off the spelling of
+      // its cell name was the program slot rather than the branch it replaced,
+      // so at collapse's third `upto` firing no body was paired and the whole
+      // body cross-faded while its glyphs flew loose [reported 2026-09-27]; and
+      // a `let*` expanding into a `let`, which changes the form's arity, was
+      // read as nothing surviving it.
+      //
+      // A subtree that arrives exactly as it stood keeps every identity under
+      // it. One that changed on the way -- the list of pairs a `let*` hands on
+      // short of its first -- keeps its own, and its contents follow their own
+      // carries. Innermost first, so where two carries claim one block the
+      // enclosing one decides: a rule body entering its call brings the values
+      // it holds with it, which are then not carried from the call's arguments.
+      const moved = new Map<string, string>();
+      const once = new Set<string>();
+      for (const { at, from } of [...(carries[index] ?? [])].sort((a, b) => b.at.length - a.at.length)) {
+        const target = pathKey(at);
+        const origin = pathKey(from);
+        const key = `${target}\u0000${origin}`;
+        if (once.has(key) || !marks.has(target) || !before.marks.has(origin)) continue;
+        once.add(key);
+        const claims = new Map<string, string>();
+        if (numbers[0]!.get(origin) === numbers[1]!.get(target)) transplant(before, tree, origin, target, claims);
+        else claims.set(target, origin);
+        for (const [arriving, source] of claims) moved.set(arriving, source);
       }
+      // A block the run carried is not also what the alignment paired with
+      // something else.
+      const movedFrom = new Set(moved.values());
+      for (const [arriving, source] of [...found]) {
+        if (movedFrom.has(source) && !moved.has(arriving)) found.delete(arriving);
+      }
+      for (const [arriving, source] of moved) found.set(arriving, source);
       // What the RUN says happened, wherever the alignment found nothing.
       // `(if (> 3 0) X 1)` becoming `(if True X 1)` rewrites the block at
       // position 1, and an alignment cannot pair a three-child expression with
@@ -721,15 +730,36 @@ export function identities(
           names.set(key, inherited);
         }
       }
-      // A node the alignment did not reach keeps its own position, which is what
-      // naming every block by its path used to do and is right wherever nothing
-      // was renumbered. Minting instead lost pairs that positional naming had:
-      // an arity change makes `pair` call a whole subtree new, and its unchanged
-      // arguments then cross-faded.
+      // A block nothing above claimed is the block that stood in its place a
+      // turn before, which is what naming every block by its path meant and is
+      // right wherever nothing was renumbered. Minting instead lost pairs that
+      // positional naming had: an arity change makes `pair` call a whole
+      // subtree new, and its unchanged arguments then cross-faded.
+      //
+      // Read by POSITION, not by a name spelled like one. Once a promotion has
+      // renamed blocks, the name `[h0,2]` belongs to whichever block carried
+      // it there, and a block paired by the spelling of its own path took the
+      // identity of a block it had nothing to do with. Nor does a leaf take an
+      // expression's place, or the other way about: the `let*` expansion drew
+      // its list of pairs' box stretching into the `$y` pill that stood where
+      // the list had [reported 2026-09-27]. A block with nothing of its kind
+      // before it is new, under a name no block of the turn before had.
+      const had = new Set(carried.values());
       for (const key of marks.keys()) {
         if (names.has(key)) continue;
+        const stood = before.marks.get(key);
+        const was = stood === undefined ? undefined : carried.get(key);
+        if (
+          was !== undefined &&
+          !spokenFor.has(was) &&
+          ((stood as readonly [string, string])[1] === "expr") === ((marks.get(key) as readonly [string, string])[1] === "expr")
+        ) {
+          spokenFor.add(was);
+          names.set(key, was);
+          continue;
+        }
         let free = key;
-        while (spokenFor.has(free)) {
+        while (spokenFor.has(free) || had.has(free)) {
           minted += 1;
           free = `b${minted}`;
         }
@@ -738,6 +768,7 @@ export function identities(
       }
     }
     assigned.push(names);
+    const previous = carried;
     carried = names;
     // A slot keeps its container on the turn its term was REWRITTEN, so the
     // outline is there through the change and gone once the value has settled.
@@ -751,17 +782,25 @@ export function identities(
     // Consulted only where a LEAF now stands -- `alone` is the one caller --
     // so a slot that is still an expression draws its own outline and this
     // says nothing about it.
-    const mine = new Set<string>();
+    //
+    // Drawn as the block of the term that stood in the slot, reshaping around
+    // the value, unless this turn drew that block as something else, when the
+    // container is the value's own and comes with it.
+    const taken = new Set(names.values());
+    const mine = new Map<string, string>();
     for (const rewrite of rewrites[index] ?? []) {
       const at = rewrite.at;
       if (at.length === 0) continue;
-      mine.add(
+      const own = names.get(pathKey(at)) ?? pathKey(at);
+      const stood = previous.get(pathKey(rewrite.from));
+      mine.set(
         at.length === 1
           ? String(at[0])
           : slotKey(
               names.get(pathKey(at.slice(0, -1))) ?? pathKey(at.slice(0, -1)),
               at[at.length - 1] as number | string,
             ),
+        stood !== undefined && (stood === own || !taken.has(stood)) ? stood : own,
       );
     }
     holding.push(mine);
@@ -783,7 +822,7 @@ export function build(
   isHead: boolean,
   s: BlockSettings,
   names: ReadonlyMap<string, string> | null = null,
-  held: ReadonlySet<string> = new Set<string>(),
+  held: ReadonlyMap<string, string> = new Map<string, string>(),
 ): BlockBox {
   const built = new Map<string, BlockBox>();
   const named = (where: readonly (number | string)[]): string => {
@@ -810,7 +849,7 @@ export function build(
       boolean,
     ];
     if (!expanded) {
-      const leaf = alone(current, at, where, heading, s, held.has(slot(where)));
+      const leaf = alone(current, at, where, heading, s, held.get(slot(where)) ?? null);
       if (leaf !== null) {
         leaf.identity = named(where);
         built.set(pathKey(where), leaf);
@@ -1097,6 +1136,7 @@ export function stageProgram(
   regions: readonly Region[],
   options: StageOptions = {},
   rewrites: readonly Rewrites[] = [],
+  carries: readonly Rewrites[] = [],
 ): Staging {
   const width = options.width ?? STAGE_WIDTH;
   const height = options.height ?? STAGE_HEIGHT;
@@ -1125,7 +1165,7 @@ export function stageProgram(
   // passes below, so the size a cell reserves is the size the cell is drawn at:
   // a slot that keeps a container is wider than the bare value in it, and
   // measuring without that reserved a row the drawing then overran.
-  const [names, held] = identities(turns, rewrites);
+  const [names, held] = identities(turns, rewrites, carries);
 
   // Every cell at the largest it ever gets, per axis. Per axis rather than by
   // area, because a row has to hold the widest AND the tallest the cell ever is.
@@ -1141,7 +1181,7 @@ export function stageProgram(
         false,
         s,
         names[index] as Map<string, string>,
-        held[index] as ReadonlySet<string>,
+        held[index] as ReadonlyMap<string, string>,
       );
       const was = reserved.get(cell);
       reserved.set(
@@ -1340,7 +1380,7 @@ export function stageProgram(
         false,
         drawn,
         names[index] as Map<string, string>,
-        held[index] as ReadonlySet<string>,
+        held[index] as ReadonlyMap<string, string>,
       );
       atScale(box, scale);
       const [spotX, spotY] = spots.get(cell) as [number, number];
@@ -1699,7 +1739,7 @@ export function boxMarks(
     const box = stack.pop() as BlockBox;
     const key = pathKey(box.path);
     if (box.identity !== "" && box.identity !== key) names.set(key, box.identity);
-    if (box.contained) contained.push(key);
+    if (box.container !== null) contained.push(key);
     for (const child of box.children) stack.push(child);
   }
   contained.sort(byCodePoint);
@@ -1769,15 +1809,14 @@ export function boxesToPrimitives(
       continue;
     }
     if (box.kind === "hole") {
-      const height = font + 6 * box.scale;
-      const y = box.y + (box.h - height) / 2;
+      const { path, ty } = pill(box.y, box.w, box.h, box.scale, s);
       primitives.push(
         makePrimitive({
           kind: "path",
           key: `b:${key}`,
-          path: roundedRectPath(box.w, height, height / 2),
+          path,
           tx: box.x,
-          ty: y,
+          ty,
           fill: s.holeFill,
           stroke: "none",
           dataPath: where,
@@ -1797,10 +1836,11 @@ export function boxesToPrimitives(
       );
       continue;
     }
-    if (box.contained) {
+    if (box.container !== null) {
       // The container the term that stood here had, kept so the slot does not
       // lose its outline the moment it holds a value. Drawn before the hit rect
-      // and the glyph, so it backs them.
+      // and the glyph, so it backs them, and drawn as the block it is rather
+      // than as the value it holds.
       primitives.push(
         makePrimitive({
           kind: "path",
@@ -1811,7 +1851,7 @@ export function boxesToPrimitives(
           fill: box.fill,
           stroke: box.outline,
           dataPath: where,
-          identity,
+          identity: box.container,
         }),
       );
     }
@@ -1843,6 +1883,25 @@ export function boxesToPrimitives(
 
 /** x, y, width and height: where a drawing is, and how big. */
 export type ViewBox = readonly [number, number, number, number];
+
+/**
+ * The pill a hole is drawn in, for a block `w` wide and `h` high whose top is
+ * at `y`, drawn at `scale`: its outline, and the top it is drawn from.
+ *
+ * As tall as the type and three units of it either side, centred on the
+ * block's row, so it reads as a lozenge round the name rather than as a box
+ * the height of the row.
+ */
+export function pill(
+  y: number,
+  w: number,
+  h: number,
+  scale: number,
+  s: BlockSettings = SITE_SETTINGS,
+): { readonly path: string; readonly ty: number } {
+  const height = s.fontSize * scale + 6 * scale;
+  return { path: roundedRectPath(w, height, height / 2), ty: y + (h - height) / 2 };
+}
 
 /** Everything these boxes cover, with one line of padding round it. */
 export function bounds(
@@ -1881,7 +1940,7 @@ export function union(first: ViewBox, second: ViewBox): ViewBox {
   ];
 }
 
-function primitiveSvg(primitives: readonly Primitive[]): string {
+export function primitiveSvg(primitives: readonly Primitive[], fontFamily = FONT): string {
   const output: string[] = [];
   for (const primitive of primitives) {
     if (primitive.kind === "path") {
@@ -1903,7 +1962,7 @@ function primitiveSvg(primitives: readonly Primitive[]): string {
           `x="${fmt(primitive.x)}" y="${fmt(primitive.y)}" ` +
           `font-size="${fmt(primitive.size)}" fill="${primitive.fill}" ` +
           `opacity="${fmt(primitive.opacity)}" text-anchor="middle" ` +
-          `dominant-baseline="central" font-family="${FONT}"${weight}>` +
+          `dominant-baseline="central" font-family="${escapeAttr(fontFamily)}"${weight}>` +
           `${escapeAttr(primitive.text)}</text>`,
       );
     }
@@ -2142,13 +2201,21 @@ export function interpolate(
     going.add(primitive);
     output.push(primitive);
   };
+  // A key's components are its cell and then its path inside that cell, so the
+  // number of them is the nesting depth and one, and comparing counts compares
+  // nesting.
+  const nesting = (key: string): number => (structuralPath(key) ?? []).length;
+  /** How deep a block moving between two places is painted: the deeper of the two. */
+  const travelling = new Map<Primitive, number>();
   for (const fresh of following) {
     if (fresh.kind === "hit") continue;
     const old = previousByKey.get(named(fresh)) ?? glides.get(named(fresh));
     if (old === undefined) {
       output.push(faded(fresh, amount));
     } else if (morphable(old, fresh)) {
-      output.push(morphed(old, fresh, amount));
+      const drawn = morphed(old, fresh, amount);
+      travelling.set(drawn, Math.max(nesting(old.key), nesting(fresh.key)));
+      output.push(drawn);
     } else {
       output.push(faded(fresh, amount));
       leave(faded({ ...old, key: `${old.key}:x` }, leaving(amount)));
@@ -2171,14 +2238,19 @@ export function interpolate(
   // By DEPTH rather than by whether a block is going. Putting every departing
   // block first instead would bury a leaving CHILD under its own parent's fill,
   // and it would vanish rather than fade.
-  // A key's components are its cell and then its path inside that cell, so the
-  // number of them is the nesting depth and one, and comparing counts compares
-  // nesting.
+  //
+  // A block moving between two places is painted as deep as the deeper of
+  // them, so it passes over the containers it is leaving and the ones it is
+  // entering alike. Painted at its new depth alone, the `$x` and `3` a `let*`
+  // hands up to its `let` ran UNDER the list of pairs they were leaving and
+  // vanished for most of the step [reported 2026-09-27]. A settled drawing is
+  // unchanged by this: there, nothing overlaps but a box and what it holds, and
+  // what it holds is deeper on both sides.
   return output
     .map((primitive, index) => [primitive, index] as const)
     .sort((left, right) => {
-      const under = (structuralPath(left[0].key) ?? []).length;
-      const over = (structuralPath(right[0].key) ?? []).length;
+      const under = travelling.get(left[0]) ?? nesting(left[0].key);
+      const over = travelling.get(right[0]) ?? nesting(right[0].key);
       if (under !== over) return under - over;
       // At the same depth, what is LEAVING goes underneath what is staying, so
       // a container being removed does not paint over the body that replaced

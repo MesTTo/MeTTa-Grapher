@@ -37,6 +37,8 @@ import { quoted } from "./engine.js";
 import { atomToGraph } from "./model.js";
 import { pointsAttr, sampleShape } from "./shapes.js";
 import { escapeAttr, escapeText } from "./svg.js";
+import { interpolate as blendInk, primitiveSvg, type Primitive } from "./blocks.js";
+import type { BindingDrawing } from "./binding-drawing.js";
 
 /**
  * One matched variable: its readable name, the value it took, and WHERE that
@@ -281,6 +283,13 @@ export interface Miniature {
 
 /** One value travelling from its observed origin to one variable hole. */
 export interface SubstitutionPlacement {
+  readonly drawing?: { readonly source: BindingDrawing; readonly target: BindingDrawing };
+  /**
+   * How far this hop is through each third of its own time: its arrow drawn,
+   * its destination shaped, and (as `progress`) the value carried along it.
+   */
+  readonly reveal: number;
+  readonly prepare: number;
   readonly variable: string;
   readonly value: string;
   readonly originX: number;
@@ -296,8 +305,13 @@ export interface SubstitutionPlacement {
   readonly opacity: number;
   readonly tokenOpacity: number | null;
   readonly targetOpacity: number;
+  /**
+   * How strongly the value's source is lit: its outline where the binding
+   * carries its drawing, and its glyph's colour in the block lane where it
+   * does not.
+   */
+  readonly sourceHighlight: number;
   readonly sourceKey: string;
-  readonly phase: string;
   readonly textColor: string;
   /**
    * The value's own semantic role, which is the shape it wears while it
@@ -474,6 +488,9 @@ export interface MatchGroup {
 
 /** One routed value, ready to be interpolated between two frames. */
 export interface RouteRecord extends BindingRecord {
+  readonly into?: string;
+  readonly targetPath?: readonly number[];
+  readonly drawing?: { readonly source: BindingDrawing; readonly target: BindingDrawing };
   readonly cell: string;
   readonly originX: number;
   readonly originY: number;
@@ -555,6 +572,7 @@ export function geometryRecords(
     motion?: SubstitutionMotion;
     targetFills?: ReadonlyMap<string, string>;
     tokenSurface?: TokenSurface;
+    drawing?: (cell: string, path: readonly number[], future: boolean) => BindingDrawing | null;
   } = {},
 ): RouteRecord[] {
   const motion = options.motion ?? DEFAULT_SUBSTITUTION_MOTION;
@@ -585,6 +603,7 @@ export function geometryRecords(
           (node.cell ?? "") === group.from && (node.at ?? []).join(",") === wanted,
       );
       if (origin === undefined) continue;
+      const sourceDrawing = options.drawing?.(group.from, binding.path, false);
       targets.forEach((target, targetIndex) => {
         // The value PROPAGATES: it fills the first hole from the call, and each
         // hole after that from the hole before it, so an arrow comes out of the
@@ -608,6 +627,8 @@ export function geometryRecords(
           // different frames are about the same call rather than about two
           // heads that share a name.
           cell: group.from,
+          into: group.into,
+          targetPath: target.at ?? [],
           originX: from.x,
           originY: from.y,
           targetX: target.x,
@@ -633,7 +654,11 @@ export function geometryRecords(
           fill,
           textColor: semanticTokenTextColor(binding.role, tokenSurface),
         };
-        records.push(routed);
+        const targetDrawing = options.drawing?.(group.into, target.at ?? [], true);
+        const fromDrawing = targetIndex === 0 ? sourceDrawing : options.drawing?.(group.into, targets[targetIndex - 1]!.at ?? [], true);
+        records.push(fromDrawing && targetDrawing ? { ...routed,
+          drawing: { source: fromDrawing, target: targetDrawing },
+        } : routed);
       });
     }
   }
@@ -726,22 +751,42 @@ export function interpolateSubstitutions(
     let routeOpacity: number;
     let tokenOpacity: number;
     let targetOpacity: number;
+    let sourceHighlight: number;
+    let reveal = 0, prepare = 0;
+    // Each quantity ends a beat where the next beat starts it, so a binding
+    // drawn as one step settles is drawn the same as the next step leaves. The
+    // source's light is one of them: it rises through the step that reads the
+    // value, stays on while the arrow is drawn and the value travels, and goes
+    // out with the arrow once the value has landed. Its source beat's strength
+    // ending at one and its transfer's starting from the route's nothing put
+    // the light out for the first drawings of every transfer [measured
+    // 2026-09-27T02:18:41+10:00: ai-tmp/ai-binding-probe-svgtext.mjs, (twice
+    // 21)'s source outline 1.000 at drawing 28, absent at 29 and 30, 0.093 at
+    // 32]. A hop whose source is a hole an earlier hop fills is lit only once
+    // its own arrow starts, since the value is not there before.
     if (afterPhase === "source") {
       progress = 0;
       routeOpacity = 0;
-      tokenOpacity = predecessor.has(id) ? 0 : beforePhase === "source" ? 1 : morphSource ? 0 : amount;
+      // Nothing travels on the beat that reads a value, in either lane.
+      tokenOpacity = 0;
+      sourceHighlight = predecessor.has(id) ? 0 : beforePhase === "" ? amount : 1;
       targetOpacity = 0;
     } else if (afterPhase === "transfer") {
       const continuing = beforePhase === "transfer";
-      progress = continuing ? 1 : local;
+      // Read the source while drawing the route; shape the destination; travel.
+      // These are ordered phases of each dependency-scheduled hop.
+      reveal = continuing ? 1 : Math.min(1, local * 3);
+      prepare = continuing ? 1 : Math.max(0, Math.min(1, local * 3 - 1));
+      progress = continuing ? 1 : Math.max(0, Math.min(1, local * 3 - 2));
       routeOpacity = continuing ? 1 : Math.min(1, local / motion.enterFraction);
+      sourceHighlight = beforePhase === "source" && !predecessor.has(id) ? 1 : routeOpacity;
       // Full brightness only where there is something for the token to be
       // continuous WITH. A token already travelling is one. A token the source
       // phase drew is one too, but only in a lane that drew the source AS a
       // token: the blocks lane brightens the block instead, so a token there
       // starting at full brightness sat on the glyph it came from for the whole
       // first beat of its journey [reported 2026-09-04].
-      tokenOpacity =
+      tokenOpacity = prepare < 1 ? 0 :
         beforePhase === "transfer" || (morphSource && beforePhase === "source" && !predecessor.has(id))
           ? 1
           : routeOpacity *
@@ -751,18 +796,25 @@ export function interpolateSubstitutions(
         Math.max(0, progress - motion.targetGlowStart) / (1 - motion.targetGlowStart),
       );
     } else if (beforePhase === "transfer") {
+      reveal = prepare = 1;
       progress = 1;
       routeOpacity = Math.max(0, 1 - amount / motion.exitFraction);
       tokenOpacity = Math.max(0, 1 - amount);
       targetOpacity = Math.max(0, 1 - amount / motion.targetGlowExitFraction);
+      sourceHighlight = routeOpacity;
     } else {
+      // A source beat no transfer followed: its light goes out, and nothing
+      // had set out to travel.
       progress = 0;
       routeOpacity = 0;
-      tokenOpacity = Math.max(0, 1 - amount);
+      tokenOpacity = 0;
+      sourceHighlight = predecessor.has(id) ? 0 : Math.max(0, 1 - amount);
       targetOpacity = 0;
     }
-    if (Math.max(routeOpacity, tokenOpacity, targetOpacity) <= 0.02) continue;
+    if (Math.max(routeOpacity, tokenOpacity, targetOpacity, sourceHighlight) <= 0.02) continue;
     placements.push({
+      ...(record.drawing ? { drawing: record.drawing } : {}),
+      reveal, prepare,
       variable: record.variable,
       value: record.value,
       shape: record.shape ?? null,
@@ -780,8 +832,8 @@ export function interpolateSubstitutions(
       opacity: routeOpacity,
       tokenOpacity,
       targetOpacity,
+      sourceHighlight,
       sourceKey: record.sourceKey,
-      phase: afterPhase || beforePhase || "transfer",
       textColor: record.textColor,
       role: record.role,
       trail: (record.trail ?? []).map((hop) => ({
@@ -1041,6 +1093,7 @@ export function substitutionOverlaySvg(
     const headPerpendicularX = -endUnitY * headHalfWidth;
     const headPerpendicularY = endUnitX * headHalfWidth;
     const progress = placement.progress;
+    const reveal = placement.reveal;
     const inverse = 1 - progress;
     const x =
       inverse * inverse * placement.originX +
@@ -1058,7 +1111,7 @@ export function substitutionOverlaySvg(
       routeOpacity *
       Math.min(
         1,
-        Math.max(0, (progress - motion.arrowRevealStart) / Math.max(1e-9, 1 - motion.arrowRevealStart)),
+        Math.max(0, (reveal - motion.arrowRevealStart) / Math.max(1e-9, 1 - motion.arrowRevealStart)),
       );
     output.push("<g>");
     // The hops before this one, drawn first so the live route sits over them.
@@ -1100,7 +1153,7 @@ export function substitutionOverlaySvg(
           `${controlX.toFixed(3)} ${controlY.toFixed(3)} ${endX.toFixed(3)} ${endY.toFixed(3)}" ` +
           `fill="none" stroke="#f2cc60" stroke-width="${motion.strokeWidth.toFixed(3)}" ` +
           `stroke-linecap="round" opacity="${routeOpacity.toFixed(3)}" pathLength="1" ` +
-          `stroke-dasharray="1" stroke-dashoffset="${(1 - progress).toFixed(3)}"/>` +
+          `stroke-dasharray="1" stroke-dashoffset="${(1 - reveal).toFixed(3)}"/>` +
           `<polygon class="mg-sub-arrowhead" points="${endX.toFixed(3)},${endY.toFixed(3)} ` +
           `${(headBaseX + headPerpendicularX).toFixed(3)},` +
           `${(headBaseY + headPerpendicularY).toFixed(3)} ` +
@@ -1108,6 +1161,24 @@ export function substitutionOverlaySvg(
           `${(headBaseY - headPerpendicularY).toFixed(3)}" fill="#f2cc60" ` +
           `opacity="${arrowheadOpacity.toFixed(3)}"/>`,
       );
+    }
+    const drawing = placement.drawing;
+    if (drawing) {
+      const outlined = (ink: readonly Primitive[]) => ink.filter(p => p.kind === "path").map(p => ({ ...p,
+        fill: "none", stroke: "#f2cc60", strokeWidth: motion.targetStrokeWidth, opacity: 1 }));
+      const draw = (name: string, ink: readonly Primitive[], px: number, py: number, opacity: number, scale = 1) => {
+        if (opacity <= .02) return;
+        output.push(`<g class="${name}" transform="translate(${px.toFixed(3)} ${py.toFixed(3)}) scale(${scale.toFixed(5)})" opacity="${opacity.toFixed(3)}">${primitiveSvg(ink, fontFamily)}</g>`);
+      };
+      draw("mg-sub-source-outline", outlined(drawing.source.ink), placement.originX, placement.originY,
+        placement.sourceHighlight);
+      const prepare = placement.prepare;
+      draw("mg-sub-target-outline", outlined(drawing.target.ink), placement.targetX, placement.targetY,
+        placement.opacity * prepare, prepare);
+      draw("mg-sub-value", blendInk(drawing.source.ink, drawing.target.ink, progress), x, y,
+        tokenOpacityOf(placement));
+      output.push("</g>");
+      continue;
     }
     tokens.push({
       value: placement.value,

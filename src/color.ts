@@ -23,6 +23,7 @@ export type NodeRole =
   | "boolean"
   | "operator"
   | "control"
+  | "binder"
   | "parallel"
   | "join"
   | "async"
@@ -67,7 +68,7 @@ const OPERATORS: ReadonlySet<string> = new Set([
 ]);
 
 const CONTROL: ReadonlySet<string> = new Set([
-  "if", "case", "cond", "match", "switch", "unify", "let", "let*", "empty",
+  "if", "case", "cond", "match", "switch", "unify", "empty",
   "quote", "sealed", "once", "cut", "prog1", "progn", "transaction",
   "atomically", "with-lock", "with_mutex", "timeout",
 ]);
@@ -75,6 +76,8 @@ const CONTROL: ReadonlySet<string> = new Set([
 const PARALLEL: ReadonlySet<string> = new Set([
   "hyperpose", "par-map", "par-filter", "par-forall", "par-any", "race",
 ]);
+
+const BINDERS: ReadonlySet<string> = new Set(["let", "let*", "chain"]);
 
 const JOIN: ReadonlySet<string> = new Set(["collapse"]);
 
@@ -237,6 +240,7 @@ export const ROLE_STYLES: Readonly<Record<NodeRole, NodeStyle>> = {
   boolean: style("#39c5cf", DARK, "#39c5cf", 0.3, "rounded-tight"),
   operator: style("#ff7b72", DARK, "#ff7b72", 0.3, "diamond"),
   control: style("#f2cc60", DARK, "#f2cc60", 0.3, "diamond"),
+  binder: style("#f2cc60", DARK, "#f2cc60", 0.3, "rounded"),
   parallel: style("#39c5cf", DARK, "#39c5cf", 0.3, "hexagon"),
   // `collapse` gathers what `hyperpose` fans out, so the two are drawn as the
   // pair they are. A `bar` used to be its shape, which is a shape with no room
@@ -361,6 +365,7 @@ export function roleOf(name: string): NodeRole {
   if (BOOLEANS.has(name)) return "boolean";
   if (OPERATORS.has(name)) return "operator";
   if (CONTROL.has(name)) return "control";
+  if (BINDERS.has(name)) return "binder";
   if (PARALLEL.has(name)) return "parallel";
   if (JOIN.has(name)) return "join";
   if (ASYNC.has(name)) return "async";

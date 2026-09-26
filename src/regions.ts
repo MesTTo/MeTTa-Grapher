@@ -36,6 +36,29 @@ export function cellsOf(semantic: ReductionFrame): readonly string[] {
   );
 }
 
+/** Rule instances and the exact call positions they replace, from trace provenance.
+ * Time/space: O(matches + redexes + output); repeated evidence is one destination.
+ * [tested 2026-09-27T03:05:04+10:00: test/visual-continuity.test.ts]
+ */
+export function ruleReplacements(before: ReductionFrame, after: ReductionFrame): [string, string, readonly number[]][] {
+  const was = cellsOf(before), now = cellsOf(after);
+  const [offset, count] = before.focus ?? [0, was.length];
+  const targets = new Map<string, Map<string, readonly number[]>>();
+  for (const [head, path] of after.redexes) {
+    const cell = now[(after.focus?.[0] ?? 0) + head];
+    if (cell === undefined) continue;
+    const paths = targets.get(cell) ?? new Map<string, readonly number[]>();
+    paths.set(JSON.stringify(path), path); targets.set(cell, paths);
+  }
+  const here = new Set(now);
+  return before.matches.flatMap((match, index) => {
+    const instance = was[offset + count - before.matches.length + index];
+    const call = was[offset + match.call];
+    if (instance === undefined || call === undefined || here.has(instance)) return [];
+    return [...(targets.get(call)?.values() ?? [])].map(path => [instance, call, path] as [string, string, readonly number[]]);
+  });
+}
+
 /**
  * The slots the call being reduced occupies in one frame.
  *
@@ -291,7 +314,7 @@ export interface BindingGroup {
  * is the order `framesInProgram` names them in.
  */
 export function bindingGroups(semantic: ReductionFrame): BindingGroup[] {
-  if (semantic.matches.length === 0) return [];
+  if (semantic.matches.length === 0 && semantic.locals.length === 0) return [];
   const cells = cellsOf(semantic);
   const [offset, count] = semantic.focus ?? [0, cells.length];
   const first = offset + count - semantic.matches.length;
@@ -306,6 +329,11 @@ export function bindingGroups(semantic: ReductionFrame): BindingGroup[] {
     return cell;
   };
   const groups: BindingGroup[] = [];
+  for (const local of semantic.locals) {
+    const cell = named(offset + local.call);
+    groups.push({ from: cell, into: cell, bindings: substitutionRecords(local.bindings),
+      carried: [], holes: substitutionRecords(local.holes) });
+  }
   semantic.matches.forEach((match, position) => {
     if (match.bindings.length === 0) return;
     groups.push({

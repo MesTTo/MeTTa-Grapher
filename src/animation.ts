@@ -52,6 +52,7 @@
  *   "a travelling value is measured in the UTF-16 units its block is"].
  */
 
+import type { Atom } from "tsmetta";
 import type { ActivationGlow } from "./activation.js";
 import {
   FONT,
@@ -71,6 +72,7 @@ import {
   type Turn,
   type ViewBox,
 } from "./blocks.js";
+import { canonicalAtom } from "./canonical.js";
 import { lerpColor } from "./color.js";
 import {
   CAMERA_RELEASE,
@@ -91,7 +93,7 @@ import { textUnits } from "./layout.js";
 import { quoted } from "./engine.js";
 import type { ProgressCurve, SettleCurve } from "./motion.js";
 import type { ReductionFrame } from "./reduce-model.js";
-import { bindingGroups, firings, programRegions } from "./regions.js";
+import { bindingGroups, firings, programRegions, ruleReplacements } from "./regions.js";
 import { DEFAULT_GRAPHER_SETTINGS } from "./settings.js";
 import {
   geometryRecords,
@@ -104,6 +106,7 @@ import {
   type SubstitutionPlacement,
 } from "./substitution.js";
 import { TRAY_MARGIN, TRAY_PADDING, trayView, type Tray } from "./tray.js";
+import { beneath, blockBindingDrawing } from "./binding-drawing.js";
 
 /** The colour a block, a hole and a travelling value are all lit up in. */
 const HIGHLIGHT = "#f2cc60";
@@ -189,7 +192,12 @@ export function blockStage(
           `${frame.frontier.length} terms`,
       );
     }
-    return cells.map((cell, at) => [cell, frame.frontier[at]] as const) as Turn;
+    // Each form with the engine's own variable numbering taken off, as the
+    // graph lane draws it: a program's frame reads `(let $_ ...)` as `$_14`
+    // where the call's own frames read `$_0`, and the step between them
+    // relabelled a hole nothing had touched [reported 2026-09-27, the runtime
+    // example].
+    return cells.map((cell, at) => [cell, canonicalAtom(frame.frontier[at] as Atom)] as const) as Turn;
   });
   // What each turn DID to the one before it, as block positions: the block at
   // the rewritten place now, and the block whose place it took. Read off the
@@ -206,6 +214,30 @@ export function blockStage(
     }
     return pairs;
   });
+  // What each turn CARRIED from the one before it: a body promoted out of the
+  // form it stood in, every subterm a rewrite moved (`moves`), and a rule
+  // body replacing the call it matched, which crosses from the rule's cell
+  // into the call's. Each is the block where the subterm stands now and the
+  // block where it stood.
+  const carries: Rewrites[] = frames.map((frame, index) => {
+    const cells = named[index] as readonly string[];
+    const offset = frame.focus === null ? 0 : frame.focus[0];
+    const pairs: Rewrite[] = [];
+    for (const [head, at, promoted] of frame.redexes) {
+      const cell = cells[offset + head];
+      if (cell !== undefined && promoted !== null) pairs.push({ at: [cell, ...at], from: [cell, ...promoted] });
+    }
+    for (const [head, from, to] of frame.moves) {
+      const cell = cells[offset + head];
+      if (cell !== undefined) pairs.push({ at: [cell, ...to], from: [cell, ...from] });
+    }
+    if (index > 0) {
+      for (const [instance, call, path] of ruleReplacements(frames[index - 1] as ReductionFrame, frame)) {
+        pairs.push({ at: [call, ...path], from: [instance, 2] });
+      }
+    }
+    return pairs;
+  });
   const minScale = options.minScale ?? null;
   const maxGrowth = options.maxGrowth ?? null;
   const staged = stageProgram(
@@ -217,6 +249,7 @@ export function blockStage(
       ...(maxGrowth === null ? {} : { maxGrowth }),
     },
     rewrites,
+    carries,
   );
 
   // What each turn HOLDS, which is what the camera frames. The staging lays the
@@ -610,16 +643,44 @@ export function blockPlan(
   const primitives = staged.frames.map((frame) =>
     boxesToPrimitives(frame.boxes, SITE_SETTINGS),
   );
+  // Which turns are drawn in the layout of the turn after them: a turn whose
+  // values are travelling into holes is laid out as the bound turn is, so the
+  // holes already have the room their values need when they land, and its
+  // boxes and camera are that turn's too, or the widened holes ran out of
+  // their space's box and off the edge of the view.
+  const reserved = new Set<number>();
+  for (let index = 0; index + 1 < primitives.length; index++) {
+    const groups = bindingGroups(semanticFrames[index]!);
+    if (groups.length === 0 || semanticFrames[index + 1]!.kind !== "bind") continue;
+    reserved.add(index);
+    const future = primitives[index + 1]!;
+    const byKey = new Map(future.map(p => [p.key, p]));
+    const holes = groups.flatMap(group => group.holes.map(hole => [group.into, ...hole.path]));
+    const current = primitives[index]!;
+    primitives[index] = current.map(p => {
+      const path = structuralPath(p.key) ?? [];
+      const hole = holes.find(hole => beneath(path, hole));
+      if (hole) {
+        const cell = String(hole[0]), at = hole.slice(1) as number[];
+        const before = blockBindingDrawing(current, cell, at), after = blockBindingDrawing(future, cell, at);
+        return before && after ? { ...p, x: p.x + after.x - before.x, y: p.y + after.y - before.y,
+          tx: p.tx + after.x - before.x, ty: p.ty + after.y - before.y } : p;
+      }
+      const next = byKey.get(p.key);
+      return next ? { ...next, identity: p.identity } : p;
+    });
+  }
   // The same count the graph lane says, so a reader switching lanes is told the
   // same fact: which firing of the equation this box is.
-  const regions = records.map((record) => record.regions.map((one) => ({ ...one })));
+  const laid = records.map((record, index) => (reserved.has(index) ? records[index + 1] ?? record : record));
+  const regions = laid.map((record) => record.regions.map((one) => ({ ...one })));
   firings(regions).forEach((turn, index) => {
     for (const region of regions[index] ?? []) {
       const at = turn.get(region.key);
       if (at !== undefined) region.label = `${region.label} ${at}`.trim();
     }
   });
-  const views = records.map(
+  const views = laid.map(
     (record) =>
       [record.view.x, record.view.y, record.view.width, record.view.height] as const,
   );
@@ -754,6 +815,19 @@ export function blockPlan(
         at: atomPath(named.slice(1)),
       });
     }
+    // Compound arguments have a backing rather than a glyph at their own
+    // path. Its first glyph anchors the whole captured block, never a miniature.
+    const positions = new Set(currentNodes.map(n => JSON.stringify([n.cell, n.at])));
+    for (const primitive of framePrimitives) {
+      if (primitive.kind !== "path") continue;
+      const parts = structuralPath(primitive.key);
+      if (!parts?.length) continue;
+      const cell = parts[0]!, at = atomPath(parts.slice(1));
+      if (positions.has(JSON.stringify([cell, at]))) continue;
+      const drawing = blockBindingDrawing(framePrimitives, cell, at);
+      if (drawing) currentNodes.push({ cell, at, key: primitive.key, x: drawing.x, y: drawing.y,
+        fill: primitive.fill, scale: staged.scale });
+    }
     const future = primitives[Math.min(index + 1, primitives.length - 1)] as Primitive[];
     const backings = new Map<string, string>();
     for (const primitive of future) {
@@ -768,19 +842,25 @@ export function blockPlan(
       motion,
       targetFills,
       tokenSurface: "blocks",
+      drawing: (cell, path, later) => blockBindingDrawing(later ? future : framePrimitives, cell, path),
     });
   });
   // A value is drawn twice: once on the turn it is READ, where the block it
   // leaves brightens, and once on the turn it ARRIVES, where it travels. The
   // source copy is appended to the turn before, so the two beats belong to the
-  // frames that show them.
+  // frames that show them. A local binder reads its value on the step that
+  // binds it, which is the arriving turn, so its bindings have no beat on the
+  // turn before: that turn is whatever came before the binder, a `let*`
+  // expanding or another binding settling, and lighting the value there said
+  // it was read by a step that never touched it. Its source is outlined as its
+  // arrow is drawn instead.
   const routed: RouteRecord[][] = substitutions.map((each) =>
     each.map((record) => ({ ...record, phase: "transfer" })),
   );
   substitutions.forEach((each, index) => {
     if (index === 0 || each.length === 0) return;
     (routed[index - 1] as RouteRecord[]).push(
-      ...each.map((record) => ({ ...record, phase: "source" })),
+      ...each.filter((record) => record.into !== record.cell).map((record) => ({ ...record, phase: "source" })),
     );
   });
 
@@ -849,7 +929,10 @@ function alignMaterializing(
  * out while a pill of the same value faded in at the same point, so the middle
  * of every transition drew both and the block read as having two of everything.
  * A block cannot morph into the token the way a graph node does, so it keeps its
- * own glyph and says the value is leaving by brightening.
+ * own glyph and says the value is leaving by brightening, as strongly as the
+ * binding lights its source: the same light a binding carrying its drawing
+ * outlines the source with, so a glyph lit as the step reading it settles is
+ * still lit as the value sets out.
  */
 function withoutOutgoingHoles(
   motion: SubstitutionMotion,
@@ -858,7 +941,7 @@ function withoutOutgoingHoles(
   following: readonly RouteRecord[],
   placements: readonly SubstitutionPlacement[],
 ): Primitive[] {
-  const targets = outgoingSubstitutionTargets(previous, following);
+  const targets = outgoingSubstitutionTargets(previous.filter(record => !record.drawing), following);
   const departed = new Set<string>();
   const backing = new Set<string>();
   for (const target of targets.keys()) {
@@ -867,26 +950,19 @@ function withoutOutgoingHoles(
   }
   const glows = new Map<string, number>();
   const materialization = new Map<string, SubstitutionPlacement>();
-  const sourceOwnership = new Map<string, SubstitutionPlacement>();
+  const lit = new Map<string, number>();
   for (const placement of placements) {
+    if (placement.drawing) continue;
     if (placement.targetKey.startsWith("t:")) {
       glows.set(placement.targetKey.replace("t:", "b:"), placement.targetOpacity);
     }
     if (placement.targetKey !== "") materialization.set(placement.targetKey, placement);
-    if (placement.phase === "source" && placement.sourceKey !== "") {
-      sourceOwnership.set(placement.sourceKey, placement);
+    if (placement.sourceKey !== "") {
+      lit.set(placement.sourceKey, Math.max(lit.get(placement.sourceKey) ?? 0, placement.sourceHighlight));
     }
   }
   const output: Primitive[] = [];
   for (const primitive of framePrimitives) {
-    const source = sourceOwnership.get(primitive.key);
-    if (primitive.kind === "text" && source !== undefined) {
-      output.push({
-        ...primitive,
-        fill: lerpColor(primitive.fill, HIGHLIGHT, source.tokenOpacity ?? 0),
-      });
-      continue;
-    }
     if (departed.has(primitive.key)) continue;
     if (backing.has(primitive.key)) {
       const glow = glows.get(primitive.key) ?? 0;
@@ -918,7 +994,10 @@ function withoutOutgoingHoles(
     }
     output.push(primitive);
   }
-  return output;
+  return output.map((primitive) => {
+    const light = primitive.kind === "text" ? lit.get(primitive.key) : undefined;
+    return light === undefined ? primitive : { ...primitive, fill: lerpColor(primitive.fill, HIGHLIGHT, light) };
+  });
 }
 
 /** Map the room a turn asks for onto the stage. */
@@ -963,11 +1042,7 @@ function renderFrame(
     };
   });
   const overlay = substitutionOverlaySvg(
-    // The source beat brightens the block instead of drawing a pill on top of
-    // the glyph it is leaving, so its token is not drawn at all.
-    placements.map((placement) =>
-      placement.phase === "source" ? { ...placement, tokenOpacity: 0 } : placement,
-    ),
+    placements,
     { fontSize: SITE_SETTINGS.fontSize, fontFamily: FONT, fontWeight: 400, motion },
   );
   onPrimitives?.(highlighted);
@@ -1032,9 +1107,29 @@ export function blockDrawing(plan: BlockPlan, index: number, background?: string
     after,
     interpolateSubstitutions(before, after, progress, plan.motion),
   );
+  let visible = [...interpolated];
+  for (const placement of placements) {
+    if (!placement.drawing) continue;
+    const record = [...after, ...before].find(record => record.targetKey === placement.targetKey);
+    if (!record?.into || !record.targetPath) continue;
+    // Both ends are anchored where the value's own drawing is anchored, its
+    // first glyph, as that glyph is drawn now: the frame under a binding can
+    // still be moving, and a compound value has a backing rather than a glyph
+    // at its own path, so looking its key up among the glyphs left its outline
+    // where the block had been.
+    const from = structuralPath(placement.sourceKey) ?? [];
+    const source = from.length === 0 ? null : blockBindingDrawing(interpolated, from[0] as string, atomPath(from.slice(1)));
+    if (source) Object.assign(placement, { originX: source.x, originY: source.y });
+    const prefix = [record.into, ...record.targetPath];
+    const target = blockBindingDrawing(interpolated, record.into, record.targetPath);
+    if (target) Object.assign(placement, { targetX: target.x, targetY: target.y });
+    const hiding = after.some(record => record.phase === "transfer") ? placement.prepare
+      : after.length === 0 ? (placement.tokenOpacity ?? 0) : 0;
+    visible = visible.map(p => beneath(structuralPath(p.key) ?? [], prefix) ? { ...p, opacity: p.opacity * (1 - hiding) } : p);
+  }
   return renderFrame(
     plan,
-    withoutOutgoingHoles(plan.motion, interpolated, before, after, placements),
+    withoutOutgoingHoles(plan.motion, visible, before, after, placements),
     placements,
     scene.regions,
     interpolateTray(
@@ -1054,7 +1149,9 @@ export function blockPrimitivesAt(plan: BlockPlan, index: number): readonly Prim
   if (index === 0) return plan.primitives[0]!;
   const sample = plan.samples[index - 1];
   if (sample === undefined) throw new RangeError(`no drawing ${index}`);
-  return interpolateBlocks(plan.primitives[sample.index - 1]!, plan.primitives[sample.index]!, plan.progressCurve.at(sample.amount));
+  const progress = plan.progressCurve.at(sample.amount);
+  const transfer = plan.routed[sample.index]!.some(record => record.phase === "transfer" && record.drawing);
+  return interpolateBlocks(plan.primitives[sample.index - 1]!, plan.primitives[sample.index]!, transfer ? Math.min(1, progress * 3) : progress);
 }
 
 /** The visible region boxes and camera, shared by workspace hit testing. */

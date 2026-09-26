@@ -157,10 +157,10 @@ describe("a whole run staged at once", () => {
     // Turn 2 rewrote the condition, so the slot the condition sits in keeps its
     // container while the value arrives in it.
     const parent = (names[2] as Map<string, string>).get("[h0]") as string;
-    assert.ok((kept[2] as ReadonlySet<string>).has(`${parent} 1`), "the condition's slot");
+    assert.ok((kept[2] as ReadonlyMap<string, string>).has(`${parent} 1`), "the condition's slot");
 
     // And a turn that rewrote nothing keeps nothing at all.
-    assert.equal((kept[0] as ReadonlySet<string>).size, 0);
+    assert.equal((kept[0] as ReadonlyMap<string, string>).size, 0);
     const idle = identities(turns, [[], [], [], []])[1];
     for (const [at, one] of idle.entries()) {
       assert.equal(one.size, 0, `turn ${at} kept a container for a step that did nothing`);

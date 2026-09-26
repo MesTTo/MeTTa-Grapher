@@ -36,6 +36,7 @@ import {
   exprOf,
   substitute,
   sym,
+  toAtom,
   variable,
   termVars,
   unifyTerms,
@@ -44,6 +45,7 @@ import {
   type MeTTa,
   type ProofNode,
   type Space,
+  type StatusGroup,
   type Step as DerivationStep,
 } from "tsmetta";
 import * as analysis from "./analysis.js";
@@ -56,6 +58,7 @@ import {
   stepsCut,
   type AtomPath,
   type FrameKind,
+  type LocalMove,
   type Match,
   type PathState,
   type ReductionFrame,
@@ -93,6 +96,20 @@ export interface Successor {
   readonly label: string;
   /** The word used for what is taking values. */
   readonly subject: string;
+  /**
+   * Where an in-place binder keeps the pattern it binds and the body it hands
+   * over, as paths into the whole term, so the binding is drawn inside the
+   * call rather than as a rule instance beside it.
+   */
+  readonly local: readonly [AtomPath, AtomPath] | null;
+  /**
+   * Every subterm the rewrite carried to a new place: where it stood in the
+   * term and where it stands in what the term became. `bindings` and `carried`
+   * pair up into the values an equation carries; this is what a rewrite the
+   * walk builds itself carries, such as a `let*` handing its value and body to
+   * the `let` it expands into.
+   */
+  readonly moves: readonly LocalMove[];
 }
 
 type SuccessorOptions = Partial<Omit<Successor, "atom">>;
@@ -108,6 +125,8 @@ function successor(atom: Atom, options: SuccessorOptions = {}): Successor {
     bound: null,
     label: "reduce the active expression",
     subject: "equation",
+    local: null,
+    moves: [],
     ...options,
   };
 }
@@ -382,7 +401,8 @@ export function collapsePlan(engine: MeTTa, space: Space, query: Atom): Atom | n
 }
 
 /**
- * What one subterm reduces to, or nothing when the engine declines it.
+ * The engine's rows for a term, or none when the term is open or the engine
+ * declines it.
  *
  * An open executable term is a pattern from a rule body, not a reduction the
  * completed run took. Evaluating `(prove $k (: $x $a))` in the backward
@@ -399,26 +419,38 @@ export function collapsePlan(engine: MeTTa, space: Space, query: Atom): Atom | n
  * [tested 2026-09-27T00:48:32+10:00: test/reduction.test.ts "a program that imports a library
  * draws the library's answer"].
  */
+function closedRows(
+  engine: MeTTa,
+  space: Space,
+  atom: Atom,
+  lazyCache: Map<string, ReadonlySet<number>>,
+): StatusGroup {
+  if (openTerm(engine, space, atom, lazyCache)) return [];
+  try {
+    return engine.evalStatus(atom, space);
+  } catch (error) {
+    if (error instanceof ResourceLimitError) throw error;
+    if (error instanceof MettaError) return [];
+    throw error;
+  }
+}
+
+/** What one subterm reduces to in one step, or nothing when the engine declines it. */
 export function evalSuccessors(
   engine: MeTTa,
   space: Space,
   atom: Atom,
   lazyCache: Map<string, ReadonlySet<number>> = new Map(),
 ): Atom[] {
-  if (openTerm(engine, space, atom, lazyCache)) return [];
-  let rows;
-  try {
-    rows = engine.evalStatus(atom, space);
-  } catch (error) {
-    if (error instanceof ResourceLimitError) throw error;
-    if (error instanceof MettaError) return [];
-    throw error;
-  }
   return uniqueAtoms(
-    // `value` alone, unlike `reduction.answersOf`, and deliberately. This asks
-    // what a term reduces TO, and a `not-reducible` row is the term itself,
-    // which the caller drops as a self-successor in any case.
-    rows.filter((row) => row.status === "value").map((row) => answerAtom(row.answer)),
+    // `value` alone, unlike `reduction.answersOf`, and deliberately: a step is
+    // something the term's head applied. A `not-reducible` row applied nothing
+    // there, and what its arguments reduced to, `(wrap (+ 1 2))` answering
+    // `(wrap 3)`, the walk reaches through the arguments, one step each
+    // [measured 2026-09-27T02:53:21+10:00: ai-tmp/ai-binding-probe-status.mjs].
+    closedRows(engine, space, atom, lazyCache)
+      .filter((row) => row.status === "value")
+      .map((row) => answerAtom(row.answer)),
   ).filter(
     (candidate) =>
       !sameAtom(candidate, atom) && !resolvesASpace(space, atom, candidate),
@@ -457,17 +489,71 @@ export function lazyPositions(
   return positions;
 }
 
-/** Binder forms as `[pattern, value, body]` argument positions. */
-const BINDERS = new Map<string, readonly [number, number, number]>([
-  ["let", [1, 2, 3]],
-  // `chain` is `let` with pattern and value exchanged: the engine translates it
-  // through `let`'s own clause and reads its pattern from the second argument
-  // [source: tsmetta@0.0.1-alpha.2 _runtime/engine/translator/special_forms.pl
-  // lines 832-833, `translate_special_dl(chain, Args, ...) :-
-  // translate_let_dl(Args, ...)`, explained at lines 790-794, "CHAIN IS LET";
-  // and line 1806, `lambda_binder_form([chain, _, Pattern, _], Pattern)`].
-  ["chain", [2, 1, 3]],
-]);
+/**
+ * Where a local binder keeps the value it binds, and each pattern it may bind
+ * that value to with the body the binding is for, as paths into the form.
+ *
+ * `let` and `chain` have one pattern. `case` and `switch` have one per row and
+ * bind the first row the engine matches, which is asked of the engine, not
+ * decided here. Every one of them evaluates its value before anything binds,
+ * whatever its type says about the argument: `chain` is `let` with pattern and
+ * value exchanged, which the engine translates through `let`'s own clause and
+ * reads its pattern from the second argument [source: tsmetta@0.0.1-alpha.2
+ * _runtime/engine/translator/special_forms.pl lines 832-833,
+ * `translate_special_dl(chain, Args, ...) :- translate_let_dl(Args, ...)`,
+ * explained at lines 790-794, "CHAIN IS LET"; and line 1806,
+ * `lambda_binder_form([chain, _, Pattern, _], Pattern)`], and `case` and
+ * `switch` translate their key before `translate_case` tries the rows in order,
+ * committing to the first whose pattern matches [source: the same file, lines
+ * 722-747 and 769-778, and _runtime/engine/translator/runtime.pl lines 373-383,
+ * `Goal = (Decide -> Then ; Next)`]. A `case` row whose pattern is `Empty` is
+ * taken out of the rows and answers only for a key with no answers [source:
+ * runtime.pl lines 366-371, `case_default_pair`], which the engine's own choice
+ * of row already says. TSMeTTa 0.0.1-alpha.2 types them `(-> Atom Variable Atom
+ * %Undefined%)` and `(-> Atom Expression %Undefined%)`
+ * [tested 2026-09-27T01:28:15+10:00: ai-tmp/ai-binding-probe-case.mjs].
+ */
+function binderPlaces(
+  atom: Expression,
+): { readonly value: number; readonly rows: readonly (readonly [AtomPath, AtomPath])[] } | null {
+  const name = headName(atom);
+  if (name === "let" && atom.items.length === 4) return { value: 2, rows: [[[1], [3]]] };
+  if (name === "chain" && atom.items.length === 4) return { value: 1, rows: [[[2], [3]]] };
+  const rows = atom.items[2];
+  if ((name !== "case" && name !== "switch") || atom.items.length !== 3 || !(rows instanceof Expression)) {
+    return null;
+  }
+  // A row that is not a (pattern body) pair is not one `translate_case` reads,
+  // so the form is left to the engine whole.
+  if (!rows.items.every((row) => row instanceof Expression && row.items.length === 2)) return null;
+  return { value: 1, rows: rows.items.map((_row, index): readonly [AtomPath, AtomPath] => [[2, index, 0], [2, index, 1]]) };
+}
+
+/** The subterm at a path, which the caller knows is there. */
+function subtermAt(atom: Atom, path: AtomPath): Atom {
+  let current = atom;
+  for (const index of path) current = (current as Expression).items[index] as Atom;
+  return current;
+}
+
+/**
+ * Which argument positions of a form the engine holds unevaluated: every one
+ * but a local binder's value, whose patterns and bodies its own translation
+ * holds whatever its type declares (`binderPlaces`), and otherwise the ones
+ * the head's type declares. `chain` declares its pattern a `Variable`, and
+ * read off the type that position was evaluated, so every `chain` holding its
+ * pattern's variable looked like a question about that variable.
+ */
+function heldPositions(
+  engine: MeTTa,
+  space: Space,
+  form: Expression,
+  cache: Map<string, ReadonlySet<number>>,
+): ReadonlySet<number> {
+  const places = binderPlaces(form);
+  if (places === null) return lazyPositions(engine, space, form.items[0] as Atom, cache);
+  return new Set([...form.items.keys()].filter((index) => index > 0 && index !== places.value));
+}
 
 /** Restate a child successor as a successor of its enclosing expression. */
 function inside(found: Successor, atom: Expression, index: number): Successor {
@@ -477,6 +563,8 @@ function inside(found: Successor, atom: Expression, index: number): Successor {
     ...found,
     atom: exprOf(items),
     at: [index, ...found.at],
+    local: found.local === null ? null : found.local.map(path => [index, ...path]) as [number[], number[]],
+    moves: found.moves.map(([from, to]): LocalMove => [[index, ...from], [index, ...to]]),
     promoted: found.promoted === null ? null : [index, ...found.promoted],
     bindings: found.bindings.map((binding) => ({
       ...binding,
@@ -837,16 +925,31 @@ export function contractions(engine: MeTTa, space: Space, atom: Atom): Successor
   return successors;
 }
 
-/** Expand one `let*` pair into the nested `let` the engine compiles. */
-export function letStarExpansion(atom: Expression): Atom | null {
-  // [source 2026-09-26T22:45:46+10:00:
-  // https://github.com/MesTTo/MeTTa/blob/749f5864a9cd84863fb177e0c1e985b14ab3772e/engine/translator/runtime.pl#L19-L20]
-  // One pair per step keeps each of three bindings visible rather than jumping
-  // directly to the final body.
+/**
+ * Expand one `let*` pair into the nested `let` the engine compiles, and say
+ * where each part of the form went.
+ *
+ * `(let* ((P V) R...) B)` becomes `(let P V (let* (R...) B))`: the pattern,
+ * the value, the body, every later pair and the `let*` itself are the terms
+ * they were at new places, and the list of pairs is the same list short of its
+ * first. That is one unfolding of the engine's own recursive clause
+ * [source: tsmetta@0.0.1-alpha.2 _runtime/engine/translator/runtime.pl lines
+ * 24-25, `letstar_to_rec_let([[Pat,Val]|Rest],Body,[let,Pat,Val,Out]) :-
+ * letstar_to_rec_let(Rest,Body,Out)`]. The rewrite is built here, so where
+ * each part went is known rather than guessed from the two pictures, which is
+ * origin tracking: each subterm
+ * of what a rewrite produced is related to the subterm of the redex it came
+ * from [source: A. van Deursen, P. Klint and F. Tip, "Origin tracking",
+ * J. Symbolic Computation 15 (1993), https://doi.org/10.1016/S0747-7171(06)80004-0].
+ * With no pair left, `(let* () B)` is its body, promoted.
+ */
+export function letStarExpansion(atom: Expression): Successor | null {
+  // One pair per step, where the engine expands them all at once, keeps each
+  // of three bindings visible rather than jumping directly to the final body.
   if (atom.items.length !== 3 || !(atom.items[1] instanceof Expression)) return null;
   const pairs = atom.items[1].items;
   const body = atom.items[2] as Atom;
-  if (pairs.length === 0) return body;
+  if (pairs.length === 0) return successor(body, { promoted: [2], label: "hand over the body" });
   const first = pairs[0];
   if (!(first instanceof Expression) || first.items.length !== 2) return null;
   const rest = exprOf([
@@ -854,73 +957,123 @@ export function letStarExpansion(atom: Expression): Atom | null {
     exprOf(pairs.slice(1)),
     body,
   ]);
-  return exprOf([
-    sym("let"),
-    first.items[0] as Atom,
-    first.items[1] as Atom,
-    rest,
-  ]);
+  return successor(
+    exprOf([sym("let"), first.items[0] as Atom, first.items[1] as Atom, rest]),
+    {
+      label: "expand one binding into a let",
+      moves: [
+        [[1, 0, 0], [1]],
+        [[1, 0, 1], [2]],
+        [[0], [3, 0]],
+        [[1], [3, 1]],
+        ...pairs.slice(1).map((_pair, index): LocalMove => [[1, index + 1], [3, 1, index]]),
+        [[2], [3, 2]],
+      ],
+    },
+  );
 }
 
-/** The single visible bind-and-handover step of `let`, `let*`, or `chain`. */
+/**
+ * Which rows of a `case` or `switch` the engine takes for its settled key.
+ *
+ * Asked of the engine as the same form with each row's body replaced by the
+ * row's number, so the rows are tried with the engine's own pattern matching,
+ * order, commitment and reading of `Empty`, and the answer says which row
+ * fired. A nondeterministic key answers several.
+ */
+function chosenRows(engine: MeTTa, space: Space, atom: Expression, count: number): number[] {
+  const rows = atom.items[2] as Expression;
+  const numbered = rows.items.map((row, index) =>
+    exprOf([(row as Expression).items[0] as Atom, toAtom(index)]),
+  );
+  const query = exprOf([atom.items[0] as Atom, atom.items[1] as Atom, exprOf(numbered)]);
+  let answers;
+  try {
+    answers = engine.evalStatus(query, space);
+  } catch (error) {
+    if (error instanceof ResourceLimitError) throw error;
+    if (error instanceof MettaError) return [];
+    throw error;
+  }
+  const taken: number[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const marker = toAtom(index);
+    if (answers.some((row) => row.status === "value" && row.answer instanceof Atom && sameAtom(row.answer, marker))) {
+      taken.push(index);
+    }
+  }
+  return taken;
+}
+
+/**
+ * The single visible bind-and-handover step of `let`, `let*`, `chain`, `case`
+ * or `switch`, bound inside the form rather than drawn as a rule beside it.
+ */
 export function binderSuccessors(
   engine: MeTTa,
   space: Space,
   atom: Expression,
   lazyCache: Map<string, ReadonlySet<number>>,
 ): Successor[] {
-  const name = headName(atom);
-  if (name === "let*") {
+  if (headName(atom) === "let*") {
     const expansion = letStarExpansion(atom);
-    return expansion === null
-      ? []
-      : [successor(expansion, { label: "expand one binding into a let" })];
+    return expansion === null ? [] : [expansion];
   }
-  const places = BINDERS.get(name ?? "");
-  if (places === undefined || atom.items.length !== 4) return [];
-  const pattern = atom.items[places[0]] as Atom;
-  const value = atom.items[places[1]] as Atom;
-  const body = atom.items[places[2]] as Atom;
-  if (
-    termVars(pattern).length === 0 ||
-    openTerm(engine, space, value, lazyCache)
-  ) {
-    return [];
-  }
-  const [display, names] = machineVariables(pattern);
-  const positional = unifyTerms(pattern, value);
+  const places = binderPlaces(atom);
+  if (places === null) return [];
+  const value = atom.items[places.value] as Atom;
+  if (openTerm(engine, space, value, lazyCache)) return [];
+  const rowed = places.rows.length !== 1 || headName(atom) === "case" || headName(atom) === "switch";
+  const rows = rowed ? chosenRows(engine, space, atom, places.rows.length) : [0];
   const successors: Successor[] = [];
-  for (const bindings of engineBindings(engine, space, pattern, value)) {
-    const agrees =
-      positional !== undefined &&
-      Object.entries(bindings).every(
-        ([variable, bound]) =>
-          Object.hasOwn(positional, variable) &&
-          sameAtom(positional[variable] as Atom, bound),
+  for (const row of rows) {
+    const [patternAt, bodyAt] = places.rows[row] as readonly [AtomPath, AtomPath];
+    const pattern = subtermAt(atom, patternAt);
+    const body = subtermAt(atom, bodyAt);
+    const open = termVars(pattern).length > 0;
+    // A `let` or `chain` whose pattern holds no variable binds nothing, and the
+    // engine evaluates it whole. A row with a ground pattern still takes the
+    // row: the engine chose it, and its body is what the form hands over.
+    if (!open && !rowed) continue;
+    // A row commits to the first way its pattern matches, where `let` answers
+    // every way it does [source: runtime.pl#L368-L376 above, `Decide -> Then`].
+    const solutions = open ? engineBindings(engine, space, pattern, value) : [{}];
+    const [display, names] = machineVariables(pattern);
+    const positional = unifyTerms(pattern, value);
+    for (const bindings of rowed ? solutions.slice(0, 1) : solutions) {
+      const agrees =
+        positional !== undefined &&
+        Object.entries(bindings).every(
+          ([variable, bound]) =>
+            Object.hasOwn(positional, variable) &&
+            sameAtom(positional[variable] as Atom, bound),
+        );
+      const filled = substitute(body, bindings);
+      const held = agrees
+        ? boundValues(
+            analysis.sites(pattern, substitute(pattern, bindings)),
+            names,
+            true,
+          ).map((binding) => ({
+            ...binding,
+            path: [places.value, ...binding.path],
+          }))
+        : [];
+      successors.push(
+        successor(filled, {
+          instance: display,
+          bindings: held,
+          // The landing positions are a fact about the body even when the
+          // engine's list binder cannot name an origin position in the flat
+          // subject.
+          carried: boundValues(analysis.sites(body, filled), names, false),
+          bound: substitute(pattern, bindings),
+          label: "hand the body what the pattern bound",
+          subject: "pattern",
+          local: [patternAt, bodyAt],
+        }),
       );
-    const filled = substitute(body, bindings);
-    const held = agrees
-      ? boundValues(
-          analysis.sites(pattern, substitute(pattern, bindings)),
-          names,
-          true,
-        ).map((binding) => ({
-          ...binding,
-          path: [places[1], ...binding.path],
-        }))
-      : [];
-    successors.push(
-      successor(filled, {
-        instance: display,
-        bindings: held,
-        // The landing positions are a fact about the body even when the engine's
-        // list binder cannot name an origin position in the flat subject.
-        carried: boundValues(analysis.sites(body, filled), names, false),
-        bound: substitute(pattern, bindings),
-        label: "hand the body what the pattern bound",
-        subject: "pattern",
-      }),
-    );
+    }
   }
   return successors;
 }
@@ -953,6 +1106,9 @@ function variablePresence(atom: Atom): Map<Atom, boolean> {
  *
  * A variable in an argument typed `Atom` or `Expression` is data. For example,
  * `(add-atom &self (= (fib $n) ...))` stores a rule and does not narrow `$n`.
+ * So is one a binder holds, `(wrap (let $v 1 (pair $v $v)))` asks about no
+ * variable, and only a variable standing where the engine evaluates, at any
+ * depth, is one it would solve for.
  * The explicit stack carries this quoted-position decision through every
  * nesting level, so the depth of a term is data rather than call stack.
  */
@@ -968,10 +1124,9 @@ export function openTerm(
     const current = stack.pop() as Atom;
     if (present.get(current) !== true) continue;
     if (!(current instanceof Expression) || current.items.length === 0) return true;
-    const lazy = lazyPositions(engine, space, current.items[0] as Atom, lazyCache);
-    if (lazy.size === 0) return true;
+    const held = heldPositions(engine, space, current, lazyCache);
     for (let index = current.items.length - 1; index >= 0; index -= 1) {
-      if (!lazy.has(index)) stack.push(current.items[index] as Atom);
+      if (!held.has(index)) stack.push(current.items[index] as Atom);
     }
   }
   return false;
@@ -1082,7 +1237,7 @@ export function visualSuccessors(
 
     const expression = current.atom as Expression;
     if (current.lazy === null) {
-      current.lazy = lazyPositions(engine, space, expression.items[0] as Atom, lazyCache);
+      current.lazy = heldPositions(engine, space, expression, lazyCache);
     }
     while (current.nextIndex < expression.items.length && current.lazy.has(current.nextIndex)) {
       current.nextIndex += 1;
@@ -1137,11 +1292,15 @@ export function chooseSuccessor(
     if (sameAtom(candidate.atom, answer)) return candidate;
   }
   // This last resort evaluates alternatives to completion, which is why a
-  // single candidate is answered at the top and never reaches it.
+  // single candidate is answered at the top and never reaches it. It asks for
+  // a candidate's answers, every one, as `reduction.answersOf` reads them: a
+  // head that applies nothing still answers with its arguments reduced, and
+  // read as a step, `(wrap (let $v 2 (pair $v $v)))` reached nothing, so the
+  // walk to `(wrap (pair 2 2))` took the first candidate, 1, and jumped.
   for (const candidate of candidates) {
     if (
-      evalSuccessors(engine, space, candidate.atom).some((result) =>
-        sameAtom(result, answer),
+      closedRows(engine, space, candidate.atom, new Map()).some(
+        (row) => row.status !== "empty" && sameAtom(answerAtom(row.answer), answer),
       )
     ) {
       return candidate;
@@ -1156,6 +1315,22 @@ export function rewriteStates(
   current: Atom,
   found: Successor,
 ): void {
+  if (found.local !== null && found.bound !== null) {
+    const [pattern, body] = found.local;
+    // Keep the binder while its value fills the pattern and then the body.
+    // The runtime already supplied the bound pattern and body; no evaluation
+    // or substitution by spelling happens in the drawing.
+    let filledBody = found.atom;
+    for (const index of found.at) filledBody = (filledBody as Expression).items[index]!;
+    const filled = replaceAt(replaceAt(current, pattern, found.bound), body, filledBody);
+    const holes = boundValues(analysis.sites(current, filled), machineVariables(current)[1], false);
+    appendState(states, pathState(current, "substitute", "bind the pattern and propagate into the body", {
+      bindings: found.bindings, holes,
+    }));
+    appendState(states, pathState(filled, "bind", "materialize the local binding"));
+    appendState(states, pathState(found.atom, "reduce", found.label, { redex: found.at, promoted: body }));
+    return;
+  }
   // Every hole of the equation this rewrite fills, in the order it is written.
   // The equation and its filled copy are the same term, so walking one against
   // the other says where each value LANDS -- which the drawing used to look for
@@ -1203,6 +1378,7 @@ export function rewriteStates(
       if (binding.name === carried.name) moves.push([binding.path, carried.path]);
     }
   }
+  moves.push(...found.moves);
   appendState(
     states,
     pathState(
@@ -1331,7 +1507,7 @@ export function walk(
             })),
             // The holes are positions in the equation drawn BESIDE the term,
             // which travels up unchanged, so they are not prefixed.
-            holes: childState.holes,
+            holes: childState.match === null ? childState.holes.map(hole => ({ ...hole, path: [...occurrence, ...hole.path] })) : childState.holes,
             moves: childState.moves.map(([from, to]) => [
               [...occurrence, ...from],
               [...occurrence, ...to],
@@ -1626,7 +1802,9 @@ export function combinePaths(
       frontier.every(
         (atom, index) => atomKey(atom) === atomKey(previous.frontier[index] as Atom),
       );
-    if (sameFrontier && !matches.some((match) => match.bindings.length > 0)) continue;
+    const locals = advanced.filter(state => state.match === null && state.bindings.length > 0)
+      .map(state => ({ call: positionsOf.get(atomKey(state.atom))!, bindings: state.bindings, holes: state.holes }));
+    if (sameFrontier && locals.length === 0 && !matches.some((match) => match.bindings.length > 0)) continue;
 
     const final = paths.every(
       (path, index) => (positions[index] as number) === path.length - 1,
@@ -1645,7 +1823,7 @@ export function combinePaths(
       for (const [from, to] of state.moves) moves.push([head, from, to]);
       if (state.redex !== null) redexes.push([head, state.redex, state.promoted]);
     }
-    frames.push(frame(frontier, kind, label, { matches, moves, redexes }));
+    frames.push(frame(frontier, kind, label, { matches, locals, moves, redexes }));
   }
 
   if (exhausted && missing !== null) {

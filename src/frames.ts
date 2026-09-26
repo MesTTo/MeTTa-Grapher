@@ -28,6 +28,7 @@ import { boxRound } from "./field.js";
 import { sampleShape, type Point } from "./shapes.js";
 import { textUnits } from "./layout.js";
 import { escapeText } from "./svg.js";
+import { beneath } from "./binding-drawing.js";
 import type { Tray, TrayItem } from "./tray.js";
 import {
   DEFAULT_SUBSTITUTION_MOTION,
@@ -736,6 +737,9 @@ export function interpolate(
   motion: SubstitutionMotion = DEFAULT_SUBSTITUTION_MOTION,
   travel: number = amount,
 ): DrawnFrame {
+  const bindingAmount = amount;
+  const transfer = second.substitutions.some(record => record.phase === "transfer" && record.drawing);
+  if (transfer) { amount = Math.min(1, amount * 3); travel = amount; }
   const viewport: Viewport = {
     panX: lerp(first.viewport.panX, second.viewport.panX, amount),
     panY: lerp(first.viewport.panY, second.viewport.panY, amount),
@@ -747,7 +751,7 @@ export function interpolate(
   const matches = new Map<string, Slot>();
   const sourceHandoffs = new Map<string, RouteRecord>();
   for (const record of second.substitutions) {
-    if (record.phase === "source" && record.sourceKey !== "") {
+    if (record.phase === "source" && record.sourceKey !== "" && record.drawing === undefined) {
       sourceHandoffs.set(record.sourceKey, record);
     }
   }
@@ -821,6 +825,27 @@ export function interpolate(
   // Rebase both sampled clocks continuously. Gating travel at DEPARTURE
   // would jump when the spring clock was already ahead of the progress clock.
   const promotedTravel = amount <= DEPARTURE ? 0 : afterDeparture(amount) * travel / amount;
+  // Which node's arc each surviving node rides. A node that kept its parent
+  // moves in that parent's frame, and so on up to the first node that did not,
+  // so a form bows along one arc as one block rather than each node along an
+  // arc of its own. Bowed separately, a form whose settled layout changes by a
+  // shift or a scale of its parts came apart mid-step: two-spaces' stored
+  // `(item away)` by 4.7 units [reported 2026-09-27]. Linear blending is the
+  // same in either frame, so only the bow moves. This is what nested layout
+  // animation does to keep a child undistorted inside a moving parent: the
+  // child is projected through its parent's box rather than animated on its
+  // own [source: https://motion.dev/docs/react-layout-animations, "Fixing child
+  // distortion during layout animations"]. A promoted subtree already rides its
+  // own root, on its own clock, above.
+  const bows = new Map<string, string>();
+  for (const slot of queue) {
+    const old = matches.get(slot.key);
+    if (old === undefined || groups.has(slot.key)) continue;
+    const parent = slot.parent ?? null;
+    const parentWas = parent === null ? undefined : matches.get(parent);
+    const kept = parent !== null && parentWas !== undefined && old.parent === parentWas.key && !groups.has(parent);
+    bows.set(slot.key, kept ? (bows.get(parent) ?? parent) : slot.key);
+  }
 
   const bySecond = new Map<string, Placement>();
   const byFirst = new Map<string, Placement>();
@@ -863,6 +888,15 @@ export function interpolate(
       const [x, y] = arc(was, root, distance);
       placement.x = x + lerp(previous.x - was.x, slot.x - root.x, distance);
       placement.y = y + lerp(previous.y - was.y, slot.y - root.y, distance);
+    } else if (previous !== undefined) {
+      const bow = bows.get(slot.key);
+      if (bow !== undefined && bow !== slot.key) {
+        const root = secondByKey.get(bow)!;
+        const was = matches.get(bow)!;
+        const [x, y] = arc(was, root, travel);
+        placement.x = x + lerp(previous.x - was.x, slot.x - root.x, travel);
+        placement.y = y + lerp(previous.y - was.y, slot.y - root.y, travel);
+      }
     }
     const obsolete = handoffs.get(slot.key);
     if (previous !== undefined && previous.text === obsolete) {
@@ -949,6 +983,43 @@ export function interpolate(
     nodes.push(placement);
   }
 
+  // A value travelling as its own drawing hides the hole it is prepared over
+  // and, as it lands, the nodes it lands as, until it has become them. Done
+  // before the edges are, because an edge is drawn as present as its fainter
+  // end: masked after, the edges inside a compound value arriving were drawn
+  // at full strength while the nodes they join were still hidden behind the
+  // travelling copy, twice over.
+  // An edge with only one end hidden joins the value to what holds it, the
+  // call's line to its own argument, and keeps that end's strength from before
+  // it was hidden: dropped with the hole, the line blinked out while the value
+  // was prepared over it [tested 2026-09-27T03:05:04+10:00: test/frames.test.ts "a line joining two nodes
+  // that stay never blinks out", a-recursive-call step 2].
+  const unmasked = new Map<string, number>();
+  const hide = (node: Placement, share: number): void => {
+    if (!unmasked.has(node.key)) unmasked.set(node.key, node.opacity);
+    node.opacity *= share;
+  };
+  const substitutions = interpolateSubstitutions(first.substitutions, second.substitutions, bindingAmount, motion, true);
+  const here = new Map(nodes.map(node => [node.key, node]));
+  for (const placement of substitutions) {
+    if (!placement.drawing) continue;
+    const source = here.get(placement.sourceKey), target = here.get(placement.targetKey);
+    if (source) Object.assign(placement, { originX: source.x, originY: source.y });
+    if (target) Object.assign(placement, { targetX: target.x, targetY: target.y });
+    if (transfer && target) hide(target, 1 - placement.prepare);
+    if (second.substitutions.length === 0) {
+      const record = first.substitutions.find(record => record.targetKey === placement.targetKey);
+      if (record?.targetPath === undefined) continue;
+      const root = second.slots.find(slot => slot.cell === record.into && slot.at?.join() === record.targetPath!.join());
+      const landing = root && here.get(root.key);
+      if (landing) Object.assign(placement, { targetX: landing.x, targetY: landing.y });
+      for (const slot of second.slots) {
+        if (slot.cell !== record.into || !beneath(slot.at ?? [], record.targetPath)) continue;
+        const node = here.get(slot.key);
+        if (node) hide(node, 1 - (placement.tokenOpacity ?? 0));
+      }
+    }
+  }
   const edges: DrawnEdge[] = [];
   const firstEdges = new Set(first.edges.map((edge) => edge.key));
   const secondEdges = new Set(second.edges.map((edge) => edge.key));
@@ -959,7 +1030,9 @@ export function interpolate(
     presence: number,
   ): void => {
     if (a === undefined || b === undefined) return;
-    const opacity = Math.min(a.opacity, b.opacity, presence);
+    const joining = unmasked.has(a.key) !== unmasked.has(b.key);
+    const strength = (node: Placement): number => (joining ? unmasked.get(node.key) ?? node.opacity : node.opacity);
+    const opacity = Math.min(strength(a), strength(b), presence);
     if (opacity > 0.02) {
       edges.push({
         colorA: edge.colorA,
@@ -1012,13 +1085,7 @@ export function interpolate(
     viewport: fitViewport(first, second, viewport, fitted, stage, tray),
     // One size for the whole run, so it is carried rather than blended.
     stage,
-    substitutions: interpolateSubstitutions(
-      first.substitutions,
-      second.substitutions,
-      amount,
-      motion,
-      true,
-    ),
+    substitutions,
     redex: activationRedex(first, used, secondByKey, amount),
     tray,
     regions: fitted,

@@ -1969,6 +1969,14 @@
           "shape": "rounded",
           "text": "#0d1117"
         },
+        "binder": {
+          "border": "#f2cc60",
+          "borderOpacity": 0.3,
+          "fill": "#f2cc60",
+          "glyphColor": "#f2cc60",
+          "shape": "rounded",
+          "text": "#0d1117"
+        },
         "boolean": {
           "border": "#39c5cf",
           "borderOpacity": 0.3,
@@ -3287,6 +3295,14 @@
           "shape": "rounded",
           "text": "#0d1117"
         },
+        "binder": {
+          "border": "#f2cc60",
+          "borderOpacity": 0.3,
+          "fill": "#f2cc60",
+          "glyphColor": "#f2cc60",
+          "shape": "rounded",
+          "text": "#0d1117"
+        },
         "boolean": {
           "border": "#39c5cf",
           "borderOpacity": 0.3,
@@ -4004,6 +4020,14 @@
           "borderOpacity": 0.3,
           "fill": "#d2a8ff",
           "glyphColor": "#d2a8ff",
+          "shape": "rounded",
+          "text": "#0d1117"
+        },
+        "binder": {
+          "border": "#f2cc60",
+          "borderOpacity": 0.3,
+          "fill": "#f2cc60",
+          "glyphColor": "#f2cc60",
           "shape": "rounded",
           "text": "#0d1117"
         },

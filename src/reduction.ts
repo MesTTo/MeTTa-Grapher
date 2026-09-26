@@ -325,6 +325,11 @@ function spelledAsSelf(reduction: Reduction, space: Space, self: Space): Reducti
       collected: held.collected.map(collected),
       spaces: held.spaces.map(([key, name]) => [key, name === space.name ? self.name : name]),
       matches: held.matches.map(match),
+      locals: held.locals.map((local) => ({
+        ...local,
+        bindings: local.bindings.map(binding),
+        holes: local.holes.map(binding),
+      })),
     })),
     boundaryOnly: reduction.boundaryOnly,
     missing: reduction.missing.map(words),

@@ -55,6 +55,15 @@ export interface RunCase {
     readonly at: readonly (number | string)[];
     readonly from: readonly (number | string)[];
   }[])[];
+  /**
+   * What the run said each turn carried, as block positions: a rule body
+   * replacing its call, a branch promoted out of its form. `blockStage` reads
+   * them off the run's matches, promotions and moves.
+   */
+  readonly carries?: readonly (readonly {
+    readonly at: readonly (number | string)[];
+    readonly from: readonly (number | string)[];
+  }[])[];
 }
 
 export interface Cases {
@@ -91,7 +100,7 @@ function boxRecord(box: BlockBox): unknown {
     role: box.role,
     scale: box.scale,
     identity: box.identity,
-    contained: box.contained,
+    contained: box.container !== null,
   };
 }
 
@@ -157,6 +166,9 @@ export function runAnswer(turns: readonly Turn[], each: RunCase): unknown {
   const rewrites = (each.rewrites ?? []).map((turn) =>
     turn.map((one) => ({ at: [...one.at], from: [...one.from] })),
   );
+  const carries = (each.carries ?? []).map((turn) =>
+    turn.map((one) => ({ at: [...one.at], from: [...one.from] })),
+  );
   const staged = stageProgram(
     turns,
     placesOf(each),
@@ -168,8 +180,9 @@ export function runAnswer(turns: readonly Turn[], each: RunCase): unknown {
       ...(each.maxGrowth === undefined ? {} : { maxGrowth: each.maxGrowth }),
     },
     rewrites,
+    carries,
   );
-  const [names, held] = identities(turns, rewrites);
+  const [names, held] = identities(turns, rewrites, carries);
   const drawings = staged.frames.map((frame) => boxesToPrimitives(frame.boxes));
   const tweens: Record<string, unknown> = {};
   for (let index = 0; index < drawings.length - 1; index += 1) {
@@ -192,7 +205,7 @@ export function runAnswer(turns: readonly Turn[], each: RunCase): unknown {
       primitives: (drawings[index] as Primitive[]).map((one) => ({ ...one })),
     })),
     names: names.map((one) => Object.fromEntries(one)),
-    held: held.map((one) => [...one].sort(byCodePoint)),
+    held: held.map((one) => [...one.keys()].sort(byCodePoint)),
     tweens,
   };
 }

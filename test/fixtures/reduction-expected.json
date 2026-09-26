@@ -498,39 +498,12 @@
         "collected": [],
         "focus": null,
         "frontier": [
-          "(let $x a 2)",
-          "$x"
-        ],
-        "kind": "rule",
-        "label": "match against $x",
-        "matches": [
-          {
-            "atom": "$x",
-            "bindings": [],
-            "call": 0,
-            "carried": [],
-            "holes": [],
-            "path": 0
-          }
-        ],
-        "moves": [],
-        "redexes": [],
-        "slots": null,
-        "spaces": [],
-        "turns": []
-      },
-      {
-        "collected": [],
-        "focus": null,
-        "frontier": [
-          "(let $x a 2)",
-          "$x"
+          "(let $x a 2)"
         ],
         "kind": "substitute",
-        "label": "move the call's values into the pattern's variables",
-        "matches": [
+        "label": "bind the pattern and propagate into the body",
+        "locals": [
           {
-            "atom": "$x",
             "bindings": [
               {
                 "name": "x",
@@ -541,17 +514,18 @@
               }
             ],
             "call": 0,
-            "carried": [],
             "holes": [
               {
                 "name": "x",
-                "path": [],
+                "path": [
+                  1
+                ],
                 "value": "a"
               }
-            ],
-            "path": 0
+            ]
           }
         ],
+        "matches": [],
         "moves": [],
         "redexes": [],
         "slots": null,
@@ -562,21 +536,11 @@
         "collected": [],
         "focus": null,
         "frontier": [
-          "(let $x a 2)",
-          "a"
+          "(let a a 2)"
         ],
         "kind": "bind",
-        "label": "materialize the bound pattern",
-        "matches": [
-          {
-            "atom": "a",
-            "bindings": [],
-            "call": 0,
-            "carried": [],
-            "holes": [],
-            "path": 0
-          }
-        ],
+        "label": "materialize the local binding",
+        "matches": [],
         "moves": [],
         "redexes": [],
         "slots": null,
@@ -597,7 +561,9 @@
           [
             0,
             [],
-            null
+            [
+              3
+            ]
           ]
         ],
         "slots": null,
@@ -2345,39 +2311,12 @@
         "collected": [],
         "focus": null,
         "frontier": [
-          "(let (pair $a $b) (pair 1 2) ($b $a))",
-          "(pair $a $b)"
-        ],
-        "kind": "rule",
-        "label": "match against (pair $a $b)",
-        "matches": [
-          {
-            "atom": "(pair $a $b)",
-            "bindings": [],
-            "call": 0,
-            "carried": [],
-            "holes": [],
-            "path": 0
-          }
-        ],
-        "moves": [],
-        "redexes": [],
-        "slots": null,
-        "spaces": [],
-        "turns": []
-      },
-      {
-        "collected": [],
-        "focus": null,
-        "frontier": [
-          "(let (pair $a $b) (pair 1 2) ($b $a))",
-          "(pair $a $b)"
+          "(let (pair $a $b) (pair 1 2) ($b $a))"
         ],
         "kind": "substitute",
-        "label": "move the call's values into the pattern's variables",
-        "matches": [
+        "label": "bind the pattern and propagate into the body",
+        "locals": [
           {
-            "atom": "(pair $a $b)",
             "bindings": [
               {
                 "name": "a",
@@ -2397,10 +2336,27 @@
               }
             ],
             "call": 0,
-            "carried": [
+            "holes": [
+              {
+                "name": "a",
+                "path": [
+                  1,
+                  1
+                ],
+                "value": "1"
+              },
               {
                 "name": "b",
                 "path": [
+                  1,
+                  2
+                ],
+                "value": "2"
+              },
+              {
+                "name": "b",
+                "path": [
+                  3,
                   0
                 ],
                 "value": "2"
@@ -2408,30 +2364,15 @@
               {
                 "name": "a",
                 "path": [
+                  3,
                   1
                 ],
                 "value": "1"
               }
-            ],
-            "holes": [
-              {
-                "name": "a",
-                "path": [
-                  1
-                ],
-                "value": "1"
-              },
-              {
-                "name": "b",
-                "path": [
-                  2
-                ],
-                "value": "2"
-              }
-            ],
-            "path": 0
+            ]
           }
         ],
+        "matches": [],
         "moves": [],
         "redexes": [],
         "slots": null,
@@ -2442,21 +2383,11 @@
         "collected": [],
         "focus": null,
         "frontier": [
-          "(let (pair $a $b) (pair 1 2) ($b $a))",
-          "(pair 1 2)"
+          "(let (pair 1 2) (pair 1 2) (2 1))"
         ],
         "kind": "bind",
-        "label": "materialize the bound pattern",
-        "matches": [
-          {
-            "atom": "(pair 1 2)",
-            "bindings": [],
-            "call": 0,
-            "carried": [],
-            "holes": [],
-            "path": 0
-          }
-        ],
+        "label": "materialize the local binding",
+        "matches": [],
         "moves": [],
         "redexes": [],
         "slots": null,
@@ -2472,33 +2403,14 @@
         "kind": "answer",
         "label": "completed answer frontier",
         "matches": [],
-        "moves": [
-          [
-            0,
-            [
-              2,
-              1
-            ],
-            [
-              1
-            ]
-          ],
-          [
-            0,
-            [
-              2,
-              2
-            ],
-            [
-              0
-            ]
-          ]
-        ],
+        "moves": [],
         "redexes": [
           [
             0,
             [],
-            null
+            [
+              3
+            ]
           ]
         ],
         "slots": null,

@@ -15,6 +15,13 @@
 import type { Atom } from "tsmetta";
 import type { Binding } from "./substitution.js";
 
+/** A binder's values and holes share the call's coordinate system. */
+export interface LocalBinding {
+  readonly call: number;
+  readonly bindings: readonly Binding[];
+  readonly holes: readonly Binding[];
+}
+
 /** What one visual state says happened. */
 export type FrameKind =
   | "query"
@@ -114,6 +121,7 @@ export interface ReductionFrame {
   readonly spaces: readonly (readonly [string, string])[];
   /** Equations drawn after the call heads in `frontier`. */
   readonly matches: readonly Match[];
+  readonly locals: readonly LocalBinding[];
   /** Where the rewrite which produced this frame moved held values. */
   readonly moves: readonly Move[];
   /**
@@ -152,6 +160,7 @@ export function frame(
     turns: [],
     spaces: [],
     matches: [],
+    locals: [],
     moves: [],
     redexes: [],
     ...options,
