@@ -93,8 +93,18 @@ export const OVERLAP_FLOOR = 0.09;
 export const PACK_EFFORT = 2;
 /** Packing may use this multiple of the target room on either axis. */
 export const PACK_SPREAD = 3;
-/** The weight on the packing objective's extent term when a form is active. */
-export const CENTRE_WEIGHT = 4096;
+/**
+ * The weight the packed extent carries over the active forms' centring penalty:
+ * one more than the largest penalty a placement can have, so the weighted sum
+ * orders placements by extent first and by centring only between equal
+ * extents. Both terms are whole numbers, `worst` an area of whole units and
+ * the penalty a sum over the active forms of distances, in the doubled
+ * coordinates `centredAxis` measures in, of at most twice each axis's limit.
+ * A fixed weight is lexicographic only while every penalty stays below it.
+ */
+export function centreWeight(active: number, limitX: number, limitY: number): number {
+  return 2 * active * (limitX + limitY) + 1;
+}
 
 /** The active form's weight in the overlap-removal quadratic program. */
 export const ACTIVE_WEIGHT = 1e6;
@@ -830,7 +840,7 @@ function evaluateCoordinates(
   });
   const penalty = horizontal.penalty + vertical.penalty;
   return {
-    score: activeX.length === 0 ? worst : worst * CENTRE_WEIGHT + penalty,
+    score: activeX.length === 0 ? worst : worst * centreWeight(activeX.length, limitX, limitY) + penalty,
     placement,
   };
 }
@@ -965,7 +975,7 @@ function initialPair(
  *
  * The objective is the larger of usedWidth*roomHeight and usedHeight*roomWidth
  * alone when no form is active; otherwise that value is weighted by
- * `CENTRE_WEIGHT` and the active forms' distance from the packed centre is
+ * `centreWeight` and the active forms' distance from the packed centre is
  * added. The raw greedy hint is a scored incumbent whenever its rounded model
  * coordinates are feasible. A separate drawn-fit guard prevents rounding from
  * returning a picture that scales smaller than that incumbent.

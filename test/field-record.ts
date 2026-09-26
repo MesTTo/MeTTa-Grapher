@@ -14,7 +14,7 @@
 
 import {
   Arrangement,
-  CENTRE_WEIGHT,
+  centreWeight,
   DRIFT_DAMPING,
   DRIFT_PULL,
   FORM_GAP,
@@ -322,7 +322,7 @@ export function packingObjective(
   return {
     worst,
     penalty,
-    score: activeX.length === 0 ? worst : worst * CENTRE_WEIGHT + penalty,
+    score: activeX.length === 0 ? worst : worst * centreWeight(activeX.length, limitX, limitY) + penalty,
   };
 }
 

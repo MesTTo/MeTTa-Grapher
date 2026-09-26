@@ -274,7 +274,9 @@ describe("deterministic anytime packing", () => {
       active,
       samePlacement(forms, placed, greedy),
     ).score;
-    assert.equal(greedyScore, 671723521);
+    // Extent 163,995 weighted by centreWeight(1 active form, limits 633 and
+    // 1,305), which is 3,877, plus a centring penalty of 1.
+    assert.equal(greedyScore, 163995 * 3877 + 1);
     assert.ok(placedScore <= greedyScore, `${placedScore} exceeds greedy ${greedyScore}`);
   });
 

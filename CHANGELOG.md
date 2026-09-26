@@ -20,6 +20,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Packing weighs the drawing's size over centring the active form by a weight
+  taken from the packing's own bounds, so a smaller drawing always wins over a
+  better-centred one; the fixed weight of 4096 held that only while the
+  centring penalty stayed below it.
 - A program that binds more spaces than fit still has its own space drawn, which
   is where a program that says nothing about spaces puts everything, and spaces
   equally full are chosen in reading order. The answers a call collected are
