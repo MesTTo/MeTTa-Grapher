@@ -27,6 +27,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A step that carries values in sequence is paced by how many hops it takes.
+  It lasts one morph per hop and is drawn over that many times the frames, so
+  each beat, drawing the arrow, preparing the destination and carrying the
+  value, keeps the length a single hop has. Squeezed into one morph, factorial's
+  binding step gave each beat 46 ms, shorter than one of its frames, and the
+  holes a value fills blinked out instead of fading. `animation frames-per-step`
+  counts frames per morph, and runs over `max-frames` share the frames by
+  largest remainders, so steps asking for more get more.
 - The workspace draws each program through one camera for its whole run, in
   both views, so a form no step touches stays where it is on screen. Every
   step used to re-centre and re-zoom the drawing on the call being reduced,

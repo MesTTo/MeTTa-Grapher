@@ -32,7 +32,7 @@ import { cellOf } from "../src/stage.js";
 import { CATALOG } from "../src/workspace/catalog.js";
 import { reduceWorkspace } from "../src/workspace/reduce.js";
 import { blocksOf, frameAt, runOf } from "../src/workspace/run.js";
-import type { Run } from "../src/workspace/model.js";
+import { stepDrawings, type Run } from "../src/workspace/model.js";
 import { PROGRAMS, settledSource } from "./programs.js";
 
 /** A subtree a step carries: where it stood, where it stands, and what says so. */
@@ -191,8 +191,9 @@ function blockBreaks(plan: BlockPlan, turn: number, carried: readonly Carried[])
   const broken: string[] = [];
   const was = plan.primitives[turn - 1] as readonly Primitive[];
   const now = plan.primitives[turn] as readonly Primitive[];
-  for (let step = 1; step <= plan.perStep; step += 1) {
-    const index = (turn - 1) * plan.perStep + step;
+  for (const [at, sample] of plan.samples.entries()) {
+    if (sample.index !== turn) continue;
+    const index = at + 1;
     let visible: readonly Primitive[] = [];
     blockDrawing(plan, index, "none", (primitives) => { visible = primitives; });
     const drawn = new Map(visible.map((primitive) => [primitive.key, primitive]));
@@ -238,8 +239,7 @@ function graphBreaks(run: Run, turn: number, carried: readonly Carried[]): strin
   const under = (slots: typeof was, [cell, path]: readonly [string, AtomPath]) =>
     new Map(slots.filter((slot) => cellOf(slot) === cell && prefixOf(path, slot.at ?? []))
       .map((slot) => [(slot.at ?? []).slice(path.length).join(","), slot] as const));
-  for (let step = 1; step <= run.perStep; step += 1) {
-    const index = (turn - 1) * run.perStep + step;
+  for (const index of stepDrawings(run, turn).slice(1)) {
     const drawn = new Map<string, Placement>(frameAt(run, index, settings).nodes.map((node) => [node.key, node]));
     for (const { from, to, why } of carried) {
       const old = under(was, from);

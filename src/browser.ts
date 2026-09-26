@@ -38,7 +38,6 @@ export {
   positiveInteger,
   renderScale,
   tokenWidth,
-  transitionSamples,
   withinPixelBudget,
   type BlockAnimation,
   type BlockPlan,
@@ -49,7 +48,6 @@ export {
   type BlockView,
   type Pacing,
   type PacingFields,
-  type TransitionSample,
 } from "./animation.js";
 export {
   DEPARTURE as BLOCK_DEPARTURE,
@@ -165,8 +163,11 @@ export {
   DEFAULT_MAX_FRAMES,
   DEFAULT_MORPH_MS,
   DEFAULT_STEP_MS,
-  framesPerStep,
+  stepPaces,
+  transitionSamples,
+  type Pace,
   type PacingOptions,
+  type TransitionSample,
 } from "./gif.js";
 export {
   FOCUS_BELOW,

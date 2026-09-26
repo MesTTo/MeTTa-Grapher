@@ -66,7 +66,10 @@ export interface GrapherSettings {
   readonly editorView: "graph" | "blocks";
   readonly width: number;
   readonly scale: number;
-  /** How many frames one step is drawn over, or null for as many as it needs. */
+  /**
+   * How many frames one morph is drawn over, or null for as many as it needs;
+   * a step whose values propagate through several hops lasts that many morphs.
+   */
   readonly framesPerStep: number | null;
   readonly maxFrames: number;
   readonly maxSteps: number;

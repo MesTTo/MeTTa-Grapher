@@ -23,7 +23,7 @@ import { DEFAULT_GRAPHER_SETTINGS as settings } from "../src/settings.js";
 import { extentOf } from "../src/stage.js";
 import { CATALOG } from "../src/workspace/catalog.js";
 import { blocksOf, frameAt, runOf } from "../src/workspace/run.js";
-import type { Run } from "../src/workspace/model.js";
+import { stepDrawings } from "../src/workspace/model.js";
 import { PROGRAMS, settledSource } from "./programs.js";
 
 type Edges = [number, number, number, number];
@@ -213,10 +213,6 @@ function hugOf(frame: Frame): Map<string, Edges> {
   return found;
 }
 
-/** Every drawing of a step, by index, the settled ends included. */
-const drawingsOf = (run: Run, step: number): number[] =>
-  Array.from({ length: run.perStep + 1 }, (_, within) => (step - 1) * run.perStep + within);
-
 for (const [name, source] of RUNS) {
   test(`${name}: every settled box is exactly what it holds, and a box whose contents stand still stands still`, async () => {
     const run = runOf(await settledSource(source), settings);
@@ -257,7 +253,7 @@ for (const [name, source] of RUNS) {
         const innerSame = [...regionsA.values()].every((inner) => !inside(parents[inner.key], region.key) ||
           (b.regions ?? []).some((other) => other.key === inner.key && edgesOf(other).every((edge, side) => edge === edgesOf(inner)[side])));
         if (!still || !innerSame) continue;
-        for (const drawing of drawingsOf(run, step)) {
+        for (const drawing of stepDrawings(run, step)) {
           const drawn = frameAt(run, drawing, settings, "run").regions.find((one) => one.key === region.key);
           if (drawn === undefined) { moved.push(`step ${step} drawing ${drawing}: ${region.key} is not drawn`); continue; }
           const off = Math.max(...edgesOf(drawn).map((edge, side) => Math.abs(edge - edgesOf(region)[side]!)));

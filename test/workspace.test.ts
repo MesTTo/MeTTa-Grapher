@@ -39,14 +39,14 @@ import type { Nudge } from "../src/workspace/nudge.js";
 import { GAP, apart, organised, rowWidth, type Boxed } from "../src/workspace/pack.js";
 import { CARD_LAW, follow, follows, spring, wobble } from "../src/workspace/spring.js";
 
-/** A run of `steps` settled states drawn at `perStep` frames a step. */
+/** A run of `steps` settled states drawn at `perStep` frames every step. */
 function run(steps: number, perStep: number): Run {
   const count = 1 + (steps - 1) * perStep;
   return {
     semantic: Array.from({ length: steps }, () => ({}) as never),
     frames: [],
     prepared: [],
-    perStep,
+    paces: Array.from({ length: steps - 1 }, () => ({ drawings: perStep, morphMs: 40 * (perStep - 1) })),
     durations: Array.from({ length: count }, (_unused, at) => (at % perStep === 0 ? 900 : 40)),
     count,
     width: 720,

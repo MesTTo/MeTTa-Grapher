@@ -37,7 +37,9 @@ export async function checkWorkspaceTransitions(page) {
       await page.evaluate(({ id, view, turn }) => {
         const app = globalThis.workspaceApp;
         const one = app.workspace.programs.find((one) => one.id === id);
-        one.cursor = turn * one.run.perStep + Math.ceil(one.run.perStep / 2);
+        // The middle of the transition after settled state `turn`, at its own pace.
+        const opens = 1 + one.run.paces.slice(0, turn).reduce((sum, pace) => sum + pace.drawings, 0);
+        one.cursor = opens - 1 + Math.ceil(one.run.paces[turn].drawings / 2);
         one.grain = "frame";
         document.querySelector(`.ws-card[data-id="${id}"] button[title="Draw it as ${view === "graph" ? "a graph" : "nested blocks"}"]`).click();
         document.querySelector(`.ws-card[data-id="${id}"] .ws-play`).click();
@@ -144,7 +146,8 @@ export async function checkWorkspaceTransitions(page) {
     await page.evaluate(({ donor, view }) => {
       const app = globalThis.workspaceApp;
       const one = app.workspace.programs.find((one) => one.id === donor);
-      one.cursor = 8 * one.run.perStep + 2;
+      // The second drawing of the transition after settled state 8.
+      one.cursor = 2 + one.run.paces.slice(0, 8).reduce((sum, pace) => sum + pace.drawings, 0);
       one.grain = "frame";
       document.querySelector(`.ws-card[data-id="${donor}"] button[title="Draw it as ${view === "graph" ? "a graph" : "nested blocks"}"]`).click();
       document.querySelector(`.ws-card[data-id="${donor}"] .ws-play`).click();

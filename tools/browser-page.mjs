@@ -135,9 +135,7 @@ SVG. The page checks all of them against what the package's own modules drew.</p
     const draw = (frame) =>
       graphFrameSvg(frame, one.width, one.height, undefined, motion, DEFAULT_ACTIVATION_GLOW);
     const out = [draw(interpolate(prepared[0], prepared[0], 1, motion, 1))];
-    for (const { index, amount } of transitionSamples(
-      prepared.length, one.perStep, one.holdMs, one.morphMs,
-    )) {
+    for (const { index, amount } of transitionSamples(one.paces, one.holdMs)) {
       out.push(draw(interpolate(
         prepared[index - 1], prepared[index],
         DEFAULT_PROGRESS_CURVE.at(amount), motion, DEFAULT_SETTLE_CURVE.at(amount),

@@ -9,11 +9,11 @@
       "answers": [
         "6"
       ],
-      "frames": 311,
+      "frames": 360,
       "width": 853,
       "height": 427,
-      "bytes": 3814819,
-      "sha256": "21769ba8881f1b287c2067e98e6968300535ce134587f78a2742e93eecd3a5d3"
+      "bytes": 4741678,
+      "sha256": "527761f53c117186778cfb6a4d083859af9f3da4d3f93e568c8cd8680090b1d7"
     },
     {
       "file": "factorial-blocks.gif",
@@ -23,11 +23,11 @@
       "answers": [
         "6"
       ],
-      "frames": 311,
-      "width": 711,
-      "height": 451,
-      "bytes": 3869587,
-      "sha256": "59a061cc2be4f4e879e340aa76ec831d081c80eb92cc23d7ca73ac3ba6930f97"
+      "frames": 360,
+      "width": 661,
+      "height": 419,
+      "bytes": 4328724,
+      "sha256": "b3177a46b886cec76b254b0a19113ab44fb21a5285172ed5c728d16d979e1e98"
     },
     {
       "file": "pattern-equation-graph.gif",
@@ -37,11 +37,11 @@
       "answers": [
         "(pair right left)"
       ],
-      "frames": 51,
+      "frames": 67,
       "width": 720,
       "height": 360,
-      "bytes": 578842,
-      "sha256": "3f6f7a06c335bc89678d38cdc91ee7263726743f987c497a860f9b008d15951c"
+      "bytes": 799536,
+      "sha256": "1cc9d4c9a39549561cf2211c1e70e1484c562dbce9e29e3e06f7d9e5df9d19b1"
     },
     {
       "file": "join-graph.gif",
@@ -66,11 +66,11 @@
         "15",
         "8"
       ],
-      "frames": 181,
+      "frames": 221,
       "width": 720,
       "height": 457,
-      "bytes": 2022389,
-      "sha256": "5fefdf6f66482921bcd843359a6312495e4ca8c8c0afd77f364f3f55313c2c06"
+      "bytes": 2588764,
+      "sha256": "e5f179ac67e5d35cebb5fbdf8f41b4db0bfb0eef0bb990b453522516435fb51f"
     },
     {
       "file": "collapse-graph.gif",
@@ -83,11 +83,11 @@
         "3",
         "(1 2 3)"
       ],
-      "frames": 341,
+      "frames": 360,
       "width": 2252,
       "height": 1126,
-      "bytes": 10547152,
-      "sha256": "547078eacfc7cdd0862d003212b0dba9a41c4c269b8b8c92fb609e03cfa5eed0"
+      "bytes": 11728886,
+      "sha256": "7e427a630bf5b542a9650948e862afeb72d66357ef339369ce66a073760cfe7b"
     },
     {
       "file": "two-spaces-graph.gif",
@@ -117,11 +117,11 @@
       "answers": [
         "36"
       ],
-      "frames": 91,
+      "frames": 111,
       "width": 761,
       "height": 480,
-      "bytes": 860526,
-      "sha256": "fa6c30347f6a7a5348986f4505e571cf3d36baa99c520634fecb144e5fb1bfdd"
+      "bytes": 1104700,
+      "sha256": "1e0e0f728adef0e359e9dda92babcbfbeeabd6003c83318dcfdee64107be6b5f"
     },
     {
       "file": "runtime-graph.gif",
@@ -134,11 +134,11 @@
         "2",
         "refused"
       ],
-      "frames": 231,
+      "frames": 261,
       "width": 1523,
       "height": 762,
-      "bytes": 5452689,
-      "sha256": "275d56b73713838ed8a50344a1c61b3d8c8aa5b7469db159131d28c2e45e930f"
+      "bytes": 6296136,
+      "sha256": "062466f3a4275273898fa6a8b9678be66dd0cc9443f070060a8137bc2af126af"
     }
   ]
 }

@@ -38,9 +38,9 @@ export const PLAYED = ["a-recursive-call", "an-equation-firing", "two-spaces"] a
 /** One laid-out run: what a player is handed, and how fast it plays it. */
 export interface PlayerCase {
   readonly frames: readonly unknown[];
-  readonly perStep: number;
+  /** How each transition is drawn, as `stepPaces` paced it. */
+  readonly paces: readonly { readonly drawings: number; readonly morphMs: number }[];
   readonly holdMs: number;
-  readonly morphMs: number;
   readonly width: number;
   readonly height: number;
   readonly durations: readonly number[];
@@ -71,10 +71,8 @@ export interface Drawing {
     activation: unknown,
   ): string;
   transitionSamples(
-    frameCount: number,
-    perStep: number,
+    paces: readonly { readonly drawings: number; readonly morphMs: number }[],
     holdMs: number,
-    morphMs: number,
   ): Iterable<{ index: number; amount: number; duration: number }>;
   DEFAULT_PROGRESS_CURVE: { at(amount: number): number };
   DEFAULT_SETTLE_CURVE: { at(amount: number): number };
@@ -87,9 +85,8 @@ export function playerCase(frames: readonly ReductionFrame[]): PlayerCase {
   const laid = layoutOf(frames, DEFAULT_GRAPHER_SETTINGS);
   return {
     frames: laid.frames,
-    perStep: laid.perStep,
+    paces: laid.paces,
     holdMs: DEFAULT_GRAPHER_SETTINGS.holdMs,
-    morphMs: DEFAULT_GRAPHER_SETTINGS.morphMs,
     width: laid.width,
     height: laid.height,
     durations: laid.durations,
@@ -140,12 +137,7 @@ export function playerDrawings(one: PlayerCase, from: Drawing): string[] {
   // The first drawing is the opening frame settled against itself, which is
   // what holds it on screen before anything moves.
   const drawings = [draw(from.interpolate(prepared[0], prepared[0], 1, motion, 1))];
-  for (const { index, amount } of from.transitionSamples(
-    prepared.length,
-    one.perStep,
-    one.holdMs,
-    one.morphMs,
-  )) {
+  for (const { index, amount } of from.transitionSamples(one.paces, one.holdMs)) {
     drawings.push(
       draw(
         from.interpolate(

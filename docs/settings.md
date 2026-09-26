@@ -52,10 +52,10 @@ in `&mettagrapher`:
 
 | Setting | Value | Default |
 |---|---|---|
-| `animation frames-per-step` | a whole number from 1 to 360, or `auto` for `morph-ms` over frames of `step-ms` each; either way no more than `max-frames` allows | `auto` |
+| `animation frames-per-step` | a whole number from 1 to 360 of frames per morph, or `auto` for `morph-ms` over frames of `step-ms` each; a step whose values propagate through several hops lasts that many morphs and gets that many times the frames; either way no more than `max-frames` allows | `auto` |
 | `animation hold-ms` | milliseconds from 0 to 60000 that each settled state is held | `120` |
 | `animation step-ms` | milliseconds from 1 to 60000 that automatic pacing gives one frame | `20` |
-| `animation morph-ms` | milliseconds from 0 to 60000 that one transition takes | `550` |
+| `animation morph-ms` | milliseconds from 0 to 60000 that one transition takes, or each hop of one whose values propagate through several | `550` |
 | `animation camera-release` | a number of at least 1: how far the camera may zoom back in from one turn to the next; 1 holds the whole run at its widest moment | `1.06` |
 | `animation drift` | a number from 0 to 1: how far a form that is not the call being reduced drifts toward the middle once a neighbour arrives or leaves; 0 holds everything still | `1` |
 

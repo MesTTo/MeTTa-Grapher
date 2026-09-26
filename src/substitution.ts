@@ -11,6 +11,9 @@
  *   being drawn, so nothing is read out of an earlier camera or arrangement.
  *   Dependent copies wait for their incoming value before leaving its target.
  *   [tested 2026-09-26T23:16:32+10:00: test/animation-continuity.test.ts]
+ *   `scheduleLength` is how many hop-lengths that schedule takes, which the
+ *   pacing gives the step in morphs [tested 2026-09-27T04:45:10+10:00:
+ *   test/gif.test.ts].
  *   A `SubstitutionMotion` that `substitutionMotion` accepts has every field in
  *   its range, each minimum within its maximum and the fan-out opening before
  *   it closes. [tested 2026-09-26T23:10:46+10:00: test/settings.test.ts, "a
@@ -670,23 +673,43 @@ function identity(record: RouteRecord): string {
   return [record.variable, record.value, record.sourceKey, record.targetKey].join("\u0000");
 }
 
-/** Move values into holes, then hand tokens to materialized keyed atoms. */
-export function interpolateSubstitutions(
-  first: readonly RouteRecord[],
-  second: readonly RouteRecord[],
-  amount: number,
-  motion: SubstitutionMotion = DEFAULT_SUBSTITUTION_MOTION,
-  morphSource = false,
-): SubstitutionPlacement[] {
+/** How a step's bindings are timed: each one's start as a share of the step, and the step's length. */
+interface RouteSchedule {
+  readonly firstById: ReadonlyMap<string, RouteRecord>;
+  readonly secondById: ReadonlyMap<string, RouteRecord>;
+  readonly order: readonly string[];
+  /** The hop whose target is each hop's source, which it waits for. */
+  readonly predecessor: ReadonlyMap<string, string>;
+  /** Where in the step each binding setting out begins, from 0 to 1. */
+  readonly starts: ReadonlyMap<string, number>;
+  /** The share of the step one hop takes. */
+  readonly span: number;
+  /** How many hop-lengths the step takes: 1 for one hop or none, more for values propagating in turn. */
+  readonly length: number;
+}
+
+/** A record that is present but says nothing is a transfer; only an absent one has no phase at all. */
+function phaseOf(table: ReadonlyMap<string, RouteRecord>, id: string): string {
+  const held = table.get(id);
+  return held === undefined ? "" : (held.phase ?? "transfer");
+}
+
+/**
+ * When each binding setting out between two frames runs.
+ *
+ * A hop takes one length and waits for the hop that fills its source, and
+ * hops with nothing to wait for start `arrivalStagger` apart in the order the
+ * rule reads them, so values feeding one equation read as propagating rather
+ * than as one flash [reported 2026-09-04]. `length` is what the pacing asks
+ * for: a step whose values propagate through three hop-lengths is given three
+ * times the time and the drawings of one, so every beat of every hop keeps the
+ * length one hop has.
+ * Time/space: O(routes + edges).
+ */
+function routeSchedule(first: readonly RouteRecord[], second: readonly RouteRecord[], motion: SubstitutionMotion): RouteSchedule {
   const firstById = new Map(first.map((record) => [identity(record), record]));
   const secondById = new Map(second.map((record) => [identity(record), record]));
   const order = [...new Set([...firstById.keys(), ...secondById.keys()])];
-  // A record that is present but says nothing is a transfer, which is the
-  // reading the branches below take; only an absent one has no phase at all.
-  const phaseOf = (table: Map<string, RouteRecord>, id: string): string => {
-    const held = table.get(id);
-    return held === undefined ? "" : (held.phase ?? "transfer");
-  };
   // The bindings starting their journey on this frame, in the order the rule
   // reads them, so each can run behind the one before it. A binding already in
   // flight is not part of the sequence: it has arrived and holds.
@@ -695,7 +718,7 @@ export function interpolateSubstitutions(
   );
   // A copy can leave a hole only after the value has reached that hole. This is
   // a precedence schedule, not a visual stagger: arrivalStagger orders unrelated
-  // sources while dependency edges order propagation. Time/space: O(routes + edges).
+  // sources while dependency edges order propagation.
   const byTarget = new Map<string, string>();
   const endpoint = (record: RouteRecord, key: string): string => JSON.stringify([record.variable, record.value, key]);
   for (const id of order) {
@@ -735,6 +758,27 @@ export function interpolateSubstitutions(
   if (ready.length !== settingOut.length) throw new RangeError("cyclic substitution routes cannot propagate a value");
   const span = 1 / duration;
   for (const [id, start] of starts) starts.set(id, start * span);
+  return { firstById, secondById, order, predecessor, starts, span, length: duration };
+}
+
+/** How many hop-lengths the bindings setting out between two frames take, at least 1. */
+export function scheduleLength(
+  first: readonly RouteRecord[],
+  second: readonly RouteRecord[],
+  motion: SubstitutionMotion = DEFAULT_SUBSTITUTION_MOTION,
+): number {
+  return routeSchedule(first, second, motion).length;
+}
+
+/** Move values into holes, then hand tokens to materialized keyed atoms. */
+export function interpolateSubstitutions(
+  first: readonly RouteRecord[],
+  second: readonly RouteRecord[],
+  amount: number,
+  motion: SubstitutionMotion = DEFAULT_SUBSTITUTION_MOTION,
+  morphSource = false,
+): SubstitutionPlacement[] {
+  const { firstById, secondById, order, predecessor, starts, span } = routeSchedule(first, second, motion);
   const placements: SubstitutionPlacement[] = [];
   for (const id of order) {
     const before = firstById.get(id);

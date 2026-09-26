@@ -14,6 +14,7 @@ import { DEFAULT_GRAPHER_SETTINGS as settings } from "../src/settings.js";
 import type { Frame, FrameNode } from "../src/frames.js";
 import { CATALOG } from "../src/workspace/catalog.js";
 import { frameAt, runOf } from "../src/workspace/run.js";
+import { stepDrawings } from "../src/workspace/model.js";
 import { settledSource } from "./programs.js";
 
 test("a transferred body cannot pull its new caller back to the rule box", () => {
@@ -76,8 +77,7 @@ test("a hole a value was carried into stays hidden while the rewrite that follow
       if (second.substitutions.length > 0) continue;
       const staying = new Set(second.slots.map((slot) => slot.key));
       const holes = first.substitutions.filter((record) => record.drawing && !staying.has(record.targetKey)).map((record) => record.targetKey);
-      for (let within = 1; within <= run.perStep && holes.length > 0; within++) {
-        const drawing = (step - 1) * run.perStep + within;
+      for (const drawing of holes.length > 0 ? stepDrawings(run, step).slice(1) : []) {
         const shown = new Map(frameAt(run, drawing, settings, "run").nodes.map((node) => [node.key, node]));
         for (const key of holes) {
           assert.equal(shown.get(key)?.opacity, undefined, `${example.id} drawing ${drawing}: ${key} is drawn after a value landed on it`);

@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { open } from "../src/engine.js";
 import { reduceWorkspace } from "../src/workspace/reduce.js";
 import { runOf, frameAt } from "../src/workspace/run.js";
+import { drawingStep } from "../src/workspace/model.js";
 import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
 import { programRegions } from "../src/regions.js";
 import { DEPARTURE, interpolate, prepareFrame, type Frame, type FrameNode } from "../src/frames.js";
@@ -79,7 +80,7 @@ test("nested equation nodes drawn whole stay inside their rule and space in ever
     const ownership = programRegions(run.semantic);
     let checked = 0;
     for (let drawing = 0; drawing < run.count; drawing++) {
-      const turn = drawing === 0 ? 0 : Math.ceil(drawing / run.perStep);
+      const turn = drawingStep(run, drawing);
       const frame = frameAt(run, drawing, DEFAULT_GRAPHER_SETTINGS);
       const slots = new Map([...run.frames[Math.max(0, turn - 1)]!.nodes, ...run.frames[turn]!.nodes].map((n) => [n.key, n]));
       const places = new Map([...ownership.places[Math.max(0, turn - 1)]!, ...ownership.places[turn]!]);

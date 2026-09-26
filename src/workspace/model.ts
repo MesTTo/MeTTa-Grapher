@@ -1,8 +1,9 @@
 /**
  * Purpose: what a workspace holds, and the arithmetic that turns a run into
  *   something a transport can step through.
- * Assumes: a run's drawings are one settled opening drawing, then `perStep`
- *   samples per transition, the order `transitionSamples` yields them in
+ * Assumes: a run's drawings are one settled opening drawing, then each
+ *   transition's samples at its own pace, the order `transitionSamples` yields
+ *   them in
  *   [source 2026-09-26T23:28:42+10:00: src/workspace/run.ts `layoutOf`,
  *   which counts the opening hold and then one drawing per sample].
  * Guarantees: `stepDrawing` and `drawingStep` are inverses on settled indices,
@@ -17,6 +18,7 @@
  */
 
 import type { Frame, PreparedFrame } from "../frames.js";
+import { transitionSamples, type Pace, type TransitionSample } from "../gif.js";
 import type { ReductionFrame } from "../reduce-model.js";
 import type { SpacePositions } from "../space-placement.js";
 
@@ -48,8 +50,8 @@ export interface Run {
   readonly frames: readonly Frame[];
   /** Those frames prepared for interpolation, which is per-frame work. */
   readonly prepared: readonly PreparedFrame[];
-  /** How many drawings one transition is drawn with. */
-  readonly perStep: number;
+  /** How each transition is drawn: over how many drawings, and for how long. */
+  readonly paces: readonly Pace[];
   /** How long each drawing is held, in milliseconds. */
   readonly durations: readonly number[];
   /** How many drawings there are in all. */
@@ -120,22 +122,55 @@ export interface Workspace {
  * The drawing index a settled state is at.
  *
  * The opening drawing is the first settled state drawn against itself, and each
- * transition after it contributes `perStep` drawings whose LAST one is settled.
+ * transition after it contributes its pace's drawings, whose LAST one is settled.
  */
 export function stepDrawing(run: Run, step: number): number {
   const bounded = Math.max(0, Math.min(step, run.semantic.length - 1));
-  return bounded === 0 ? 0 : bounded * run.perStep;
+  return timeline(run).settledAt[bounded]!;
 }
 
 /** Which settled state a drawing index is at or after. */
 export function drawingStep(run: Run, drawing: number): number {
   if (drawing <= 0) return 0;
-  return Math.min(run.semantic.length - 1, Math.ceil(drawing / run.perStep));
+  const samples = timeline(run).samples;
+  return (samples[Math.min(drawing, samples.length) - 1] as TransitionSample).index;
 }
 
 /** Whether a drawing index is a settled state rather than one in flight. */
 export function settled(run: Run, drawing: number): boolean {
-  return drawing === 0 || drawing % run.perStep === 0;
+  return drawing <= 0 || timeline(run).samples[drawing - 1]?.amount === 1;
+}
+
+/** Which transition a drawing after the opening one is inside, and how far through it. */
+export function sampleAt(run: Run, drawing: number): TransitionSample {
+  const sample = timeline(run).samples[drawing - 1];
+  if (sample === undefined) throw new RangeError(`drawing ${drawing} names a transition this run does not have`);
+  return sample;
+}
+
+/** Every drawing that shows one step's transition, the settled drawings at both ends included. */
+export function stepDrawings(run: Run, step: number): number[] {
+  const from = stepDrawing(run, step - 1), to = stepDrawing(run, step);
+  return Array.from({ length: to - from + 1 }, (_, at) => from + at);
+}
+
+const timelines = new WeakMap<readonly Pace[], { samples: readonly TransitionSample[]; settledAt: readonly number[] }>();
+
+/**
+ * A run's drawings as samples, and the drawing each settled state is at, made
+ * once per run's paces, which a placed run shares with the run it was placed
+ * from. Time: O(D) once, D the drawings; O(1) a lookup after.
+ */
+function timeline(run: Pick<Run, "paces">): { samples: readonly TransitionSample[]; settledAt: readonly number[] } {
+  let made = timelines.get(run.paces);
+  if (made === undefined) {
+    const samples = [...transitionSamples(run.paces, 0)];
+    const settledAt = [0];
+    samples.forEach((sample, at) => { if (sample.amount === 1) settledAt.push(at + 1); });
+    made = { samples, settledAt };
+    timelines.set(run.paces, made);
+  }
+  return made;
 }
 
 /**

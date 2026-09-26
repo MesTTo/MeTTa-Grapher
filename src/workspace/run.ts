@@ -42,7 +42,6 @@ import {
   blockDrawing,
   blockPlan,
   pacing,
-  transitionSamples,
   withinPixelBudget,
   type BlockPlan,
   type Pacing,
@@ -53,12 +52,14 @@ import {
   graphFrameSvg,
   interpolate,
   framePreparer,
+  phasedRoutes,
   preparePositionedFrame,
   type Camera,
   type DrawnFrame,
+  type Frame,
   type Viewport,
 } from "../frames.js";
-import { framesPerStep } from "../gif.js";
+import { stepPaces, transitionSamples, type Pace } from "../gif.js";
 import { reductionGraphFrames, positionGraphSpaces } from "../graph-frames.js";
 import type { SpacePositions } from "../space-placement.js";
 import { positionBlockSpaces } from "./spaces.js";
@@ -66,9 +67,9 @@ import type { ProgressCurve, SettleCurve } from "../motion.js";
 import type { SvgAnimation } from "../raster.js";
 import type { ReductionFrame } from "../reduce-model.js";
 import { DEFAULT_GRAPHER_SETTINGS, MAX_DIMENSION, type GrapherSettings, type OutputView } from "../settings.js";
-import type { SubstitutionMotion } from "../substitution.js";
+import { scheduleLength, type SubstitutionMotion } from "../substitution.js";
 import { escapeText } from "../svg.js";
-import type { Run, RunData } from "./model.js";
+import { sampleAt, type Run, type RunData } from "./model.js";
 import { nudged, type Nudge } from "./nudge.js";
 import { lazyMap } from "./lazy.js";
 
@@ -76,21 +77,24 @@ import { lazyMap } from "./lazy.js";
 export const DEFAULT_WIDTH = 720;
 
 /**
- * The pacing a run of this length asks for.
+ * How each step of a run is drawn.
  *
- * `framesPerStep` chooses it from the number of transitions, so a long run is
- * not drawn at hundreds of frames a step: the program's own frames-per-step
- * setting when it has one, otherwise the morph time over the step time, and
- * never more than the frame cap shares out between the transitions.
+ * A step asks for as many hop-lengths as its bindings take, read off the same
+ * phased routes `interpolate` schedules, and `stepPaces` gives it that many
+ * morphs and the drawings they hold: the program's own frames-per-step per
+ * morph when it has one, otherwise the morph time over the step time, never
+ * more than the frame cap shares out.
  */
-function pacingFor(transitions: number, settings: GrapherSettings): number {
+function pacesFor(frames: readonly Frame[], settings: GrapherSettings): Pace[] {
   const options: { explicit?: number; morphMs: number; stepMs: number; maxFrames: number } = {
     morphMs: settings.morphMs,
     stepMs: settings.stepMs,
     maxFrames: settings.maxFrames,
   };
   if (settings.framesPerStep !== null) options.explicit = settings.framesPerStep;
-  return framesPerStep(transitions, options);
+  const demands = frames.slice(1).map((frame, index) =>
+    scheduleLength(phasedRoutes(frames[index]!), phasedRoutes(frame), settings.substitutionMotion));
+  return stepPaces(demands, options);
 }
 
 /** A run, built from the states a reduction settled through. */
@@ -124,7 +128,7 @@ export function layoutOf(
     drift: settings.drift,
     effort: settings.packEffort,
   });
-  const perStep = pacingFor(Math.max(0, frames.length - 1), settings);
+  const paces = pacesFor(frames, settings);
   // A drawing that had to be magnified to keep its nodes readable is laid out
   // on a larger stage, and the picture grows with it: rendering the larger
   // stage into the same pixels would put the nodes back where they were.
@@ -133,18 +137,13 @@ export function layoutOf(
   const drawnWidth = Math.max(1, Math.round(width * growth));
   const drawnHeight = Math.max(1, Math.round(drawnWidth * 0.5));
   const durations: number[] = [Math.round(settings.holdMs)];
-  for (const sample of transitionSamples(
-    frames.length,
-    perStep,
-    settings.holdMs,
-    settings.morphMs,
-  )) {
+  for (const sample of transitionSamples(paces, settings.holdMs)) {
     durations.push(sample.duration);
   }
   return {
     semantic,
     frames,
-    perStep,
+    paces,
     durations,
     count: durations.length,
     width: drawnWidth,
@@ -198,9 +197,7 @@ function interpolated(
   }
   // Which transition this drawing is inside, and how far through it. The
   // opening drawing is index 0, so the samples start one later.
-  const step = Math.floor((drawing - 1) / run.perStep) + 1;
-  const within = ((drawing - 1) % run.perStep) + 1;
-  const amount = within / run.perStep;
+  const { index: step, amount } = sampleAt(run, drawing);
   const first = run.prepared[step - 1];
   const second = run.prepared[step];
   if (first === undefined || second === undefined) {
@@ -280,9 +277,8 @@ export function drawingOf(
 export function blockPacing(run: Run, settings: GrapherSettings, width = DEFAULT_WIDTH): Pacing {
   return pacing({
     width,
-    perStep: run.perStep,
+    paces: run.paces,
     holdMs: settings.holdMs,
-    morphMs: settings.morphMs,
     motion: settings.substitutionMotion,
     activation: settings.activationGlow,
     progressCurve: settings.progressCurve,

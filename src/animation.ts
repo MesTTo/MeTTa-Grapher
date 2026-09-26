@@ -83,6 +83,7 @@ import {
   type RegionBox,
 } from "./field.js";
 import { roundHalfEven } from "./rounding.js";
+import { transitionSamples, type Pace, type TransitionSample } from "./gif.js";
 import {
   interpolateRegions,
   interpolateTray,
@@ -337,10 +338,9 @@ export interface PacingFields {
   /** The NOMINAL stage width in pixels. A drawing magnified to keep its blocks
    *  readable is rendered larger than this. */
   readonly width: number;
-  /** Morph frames per reduction step. */
-  readonly perStep: number;
+  /** How each step is drawn, one pace per transition, from `stepPaces`. */
+  readonly paces: readonly Pace[];
   readonly holdMs: number;
-  readonly morphMs: number;
   readonly motion: SubstitutionMotion;
   readonly activation: ActivationGlow;
   /** How the transition is timed, and how a form TRAVELS inside it, which is
@@ -369,9 +369,8 @@ export interface PacingFields {
  */
 export interface Pacing {
   readonly width: number;
-  readonly perStep: number;
+  readonly paces: readonly Pace[];
   readonly holdMs: number;
-  readonly morphMs: number;
   readonly motion: SubstitutionMotion;
   readonly activation: ActivationGlow;
   readonly progressCurve: ProgressCurve;
@@ -387,9 +386,8 @@ export interface Pacing {
 export function pacing(fields: PacingFields): Pacing {
   return {
     width: fields.width,
-    perStep: fields.perStep,
+    paces: fields.paces,
     holdMs: fields.holdMs,
-    morphMs: fields.morphMs,
     motion: fields.motion,
     activation: fields.activation,
     progressCurve: fields.progressCurve,
@@ -440,37 +438,6 @@ export function renderScale(value: unknown): number {
     );
   }
   return value;
-}
-
-/** One sample of a transition: which step it is inside, how far, how long. */
-export interface TransitionSample {
-  readonly index: number;
-  readonly amount: number;
-  readonly duration: number;
-}
-
-/**
- * Every frame a run is drawn on beyond its first settled one.
- *
- * The last frame of a step is the settled state, so it is held for `holdMs`
- * while the frames before it share the step's morph between them.
- */
-export function* transitionSamples(
-  frameCount: number,
-  perStep: number,
-  holdMs: number,
-  morphMs: number,
-): Generator<TransitionSample> {
-  const transitionMs = morphMs / Math.max(1, perStep - 1);
-  for (let index = 1; index < frameCount; index += 1) {
-    for (let step = 1; step <= perStep; step += 1) {
-      yield {
-        index,
-        amount: step / perStep,
-        duration: roundHalfEven(step === perStep ? holdMs : transitionMs),
-      };
-    }
-  }
 }
 
 /**
@@ -580,8 +547,6 @@ export interface BlockPlan {
   readonly durations: readonly number[];
   readonly width: number;
   readonly height: number;
-  /** How many drawings one transition is drawn with. */
-  readonly perStep: number;
   /**
    * Which transition each drawing AFTER the opening one is inside, and how far
    * through it: `samples[n - 1]` belongs to drawing `n`. Held rather than
@@ -626,12 +591,15 @@ export function blockPlan(
   semanticFrames: readonly ReductionFrame[],
   paced: Pacing,
 ): BlockPlan {
-  const { perStep, holdMs, morphMs, motion, progressCurve, settleCurve } = paced;
+  const { paces, holdMs, motion, progressCurve, settleCurve } = paced;
   if (semanticFrames.length === 0) {
     // An animation opens on a settled frame, so there has to be one, and a run
     // without one is refused here by name rather than failing further in on a
     // frame that is not there.
     throw new RangeError("an animation needs at least one frame to open on");
+  }
+  if (paces.length !== semanticFrames.length - 1) {
+    throw new RangeError(`${semanticFrames.length - 1} transitions were given ${paces.length} paces`);
   }
   // The SAME placement the hosted player is given. `blockStage` reserves every
   // form's room over the whole run, so a form nothing touched neither moves nor
@@ -792,7 +760,7 @@ export function blockPlan(
   const [width, height] = withinPixelBudget(
     asked,
     Math.max(1, roundHalfEven((asked * canvas[3]) / canvas[2])),
-    1 + (semanticFrames.length - 1) * perStep,
+    1 + paces.reduce((sum, pace) => sum + pace.drawings, 0),
   );
 
   const substitutions: RouteRecord[][] = semanticFrames.map((semantic, index) => {
@@ -867,13 +835,12 @@ export function blockPlan(
     );
   });
 
-  const samples = [...transitionSamples(primitives.length, perStep, holdMs, morphMs)];
+  const samples = [...transitionSamples(paces, holdMs)];
   return {
     count: 1 + samples.length,
     durations: [roundHalfEven(holdMs), ...samples.map((sample) => sample.duration)],
     width,
     height,
-    perStep,
     samples,
     motion,
     progressCurve,
@@ -1069,8 +1036,8 @@ function renderFrame(
  * One drawing of a planned run, by index.
  *
  * Drawing 0 is the opening turn settled against itself, and every transition
- * after it contributes `plan.perStep` drawings whose last one is the next
- * settled turn.
+ * after it contributes its pace's drawings, `plan.samples` saying which, whose
+ * last one is the next settled turn.
  *
  * It reads the plan and the index and nothing else, and writes into neither, so
  * a workspace scrubbing backwards may ask for them in any order and as often as

@@ -397,12 +397,17 @@ function prepare(frame: Frame, outline: (node: FrameNode, index: number) => Pick
   });
   return {
     ...frame,
-    substitutions: [
-      ...(frame.substitutionSources ?? []).map((record) => ({ ...record, phase: "source" })),
-      ...(frame.substitutions ?? []).map((record) => ({ ...record, phase: "transfer" })),
-    ],
+    substitutions: phasedRoutes(frame),
     slots,
   };
+}
+
+/** A frame's routes with their beats named: the values it reads, then the values it carries. */
+export function phasedRoutes(frame: Frame): RouteRecord[] {
+  return [
+    ...(frame.substitutionSources ?? []).map((record) => ({ ...record, phase: "source" })),
+    ...(frame.substitutions ?? []).map((record) => ({ ...record, phase: "transfer" })),
+  ];
 }
 
 function single(slot: Slot, opacity: number): Placement {

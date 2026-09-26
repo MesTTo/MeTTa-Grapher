@@ -25,11 +25,11 @@ import {
   positiveInteger,
   renderScale,
   tokenWidth,
-  transitionSamples,
   withinPixelBudget,
   type BlockPlan,
   type Pacing,
 } from "../src/animation.js";
+import { transitionSamples, type Pace } from "../src/gif.js";
 import { bindingGroups } from "../src/regions.js";
 import { CAMERA_RELEASE } from "../src/field.js";
 import { open } from "../src/engine.js";
@@ -95,11 +95,11 @@ describe("what the animation promises whatever it is given", () => {
     }
   });
 
-  test("there is one frame settled and `perStep` for every step after it", () => {
+  test("there is one frame settled and then each step's own drawings", () => {
     for (const name of DRAWN) {
       const frames = framesOf(name);
       const drawn = animate(frames);
-      const wanted = 1 + (frames.length - 1) * pacedOf(frames).perStep;
+      const wanted = 1 + pacedOf(frames).paces.reduce((sum, pace) => sum + pace.drawings, 0);
       assert.equal(drawn.frames.length, wanted, `${name}: frame count`);
       assert.equal(drawn.durations.length, wanted, `${name}: duration count`);
     }
@@ -216,7 +216,7 @@ describe("what the animation promises whatever it is given", () => {
     // No step, so no transition: the animation is the opening frame and the
     // hold it is shown for, and nothing is interpolated with anything.
     const frames = framesOf("one-call");
-    const drawn = blockAnimation([frames[0] as ReductionFrame], pacedOf(frames));
+    const drawn = blockAnimation([frames[0] as ReductionFrame], pacing({ ...pacedOf(frames), paces: [] }));
     assert.equal(drawn.frames.length, 1);
     assert.deepEqual(drawn.durations, [120]);
     assert.ok((drawn.frames[0] as string).startsWith("<svg "));
@@ -254,8 +254,8 @@ describe("one drawing at a time", () => {
       assert.equal(plan.height, drawn.height, `${name}: height`);
       assert.equal(
         plan.count,
-        1 + (frames.length - 1) * plan.perStep,
-        `${name}: one drawing settled and perStep for every step after it`,
+        1 + pacedOf(frames).paces.reduce((sum, pace) => sum + pace.drawings, 0),
+        `${name}: one drawing settled and then each step's own drawings`,
       );
       for (let index = 0; index < plan.count; index += 1) {
         assert.equal(
@@ -322,8 +322,8 @@ describe("one drawing at a time", () => {
     assert.ok(!held.includes("<svg "), "a drawing is being kept on the plan");
 
     const paced = pacedOf(frames);
-    const finer = blockPlan(frames, pacing({ ...paced, perStep: paced.perStep * 10 }));
-    assert.equal(finer.count, 1 + (frames.length - 1) * paced.perStep * 10);
+    const finer = blockPlan(frames, pacing({ ...paced, paces: paced.paces.map((pace) => ({ ...pace, drawings: pace.drawings * 10 })) }));
+    assert.equal(finer.count, 1 + paced.paces.reduce((sum, pace) => sum + pace.drawings * 10, 0));
     const grown = (JSON.stringify(finer).length - held.length) / (finer.count - plan.count);
     // A duration and one sample each, which measured 54.5 characters against the
     // 18,524 characters of SVG a drawing is.
@@ -421,9 +421,11 @@ describe("the bounds a rendering has to fall inside", () => {
 });
 
 describe("how a step is sampled", () => {
+  const even = (steps: number, drawings: number, morphMs = 550): Pace[] => Array.from({ length: steps }, () => ({ drawings, morphMs }));
+
   test("the last frame of a step is the settled one and is held", () => {
     assert.deepEqual(
-      [...transitionSamples(3, 2, 120, 550)],
+      [...transitionSamples(even(2, 2), 120)],
       [
         { index: 1, amount: 0.5, duration: 550 },
         { index: 1, amount: 1, duration: 120 },
@@ -435,32 +437,41 @@ describe("how a step is sampled", () => {
 
   test("one frame per step is all hold, because there is no morph to share", () => {
     assert.deepEqual(
-      [...transitionSamples(2, 1, 120, 550)],
+      [...transitionSamples(even(1, 1), 120)],
       [{ index: 1, amount: 1, duration: 120 }],
     );
   });
 
   test("a run of one settled frame is sampled not at all", () => {
-    assert.deepEqual([...transitionSamples(1, 8, 120, 550)], []);
+    assert.deepEqual([...transitionSamples([], 120)], []);
   });
 
   test("a duration is rounded half to even, so ties do not drift upward", () => {
     // 550/4 is 137.5 and rounds to 138; 450/4 is 112.5 and rounds to 112.
-    assert.equal([...transitionSamples(2, 5, 0, 550)][0]?.duration, 138);
-    assert.equal([...transitionSamples(2, 5, 0, 450)][0]?.duration, 112);
+    assert.equal([...transitionSamples(even(1, 5, 550), 0)][0]?.duration, 138);
+    assert.equal([...transitionSamples(even(1, 5, 450), 0)][0]?.duration, 112);
   });
 
-  test("every step is sampled the same number of times, in order", () => {
+  test("every step is sampled its own pace's number of times, in order, over its own morph", () => {
     fc.assert(
       fc.property(
-        fc.integer({ min: 1, max: 60 }),
-        fc.integer({ min: 1, max: 30 }),
-        (frameCount, perStep) => {
-          const samples = [...transitionSamples(frameCount, perStep, 120, 550)];
-          assert.equal(samples.length, (frameCount - 1) * perStep);
-          samples.forEach((sample, at) => {
-            assert.equal(sample.index, 1 + Math.floor(at / perStep));
-            assert.equal(sample.amount, ((at % perStep) + 1) / perStep);
+        fc.array(fc.record({ drawings: fc.integer({ min: 1, max: 30 }), morphMs: fc.integer({ min: 0, max: 3000 }) }), { maxLength: 40 }),
+        (paces) => {
+          const samples = [...transitionSamples(paces, 120)];
+          assert.equal(samples.length, paces.reduce((sum, pace) => sum + pace.drawings, 0));
+          let at = 0;
+          paces.forEach((pace, step) => {
+            let morph = 0;
+            for (let within = 1; within <= pace.drawings; within += 1, at += 1) {
+              const sample = samples[at]!;
+              assert.equal(sample.index, step + 1);
+              assert.equal(sample.amount, within / pace.drawings);
+              if (within < pace.drawings) morph += sample.duration;
+              else assert.equal(sample.duration, 120);
+            }
+            // Each frame's share is rounded, so the whole morph is within half a
+            // millisecond a frame of what the pace says.
+            if (pace.drawings > 1) assert.ok(Math.abs(morph - pace.morphMs) <= (pace.drawings - 1) / 2 + 1e-9);
           });
         },
       ),
