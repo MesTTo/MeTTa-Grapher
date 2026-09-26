@@ -68,6 +68,7 @@ import {
   structuralPath,
   union,
   type BlockBox,
+  type Carried,
   type Primitive,
   type Rewrite,
   type Rewrites,
@@ -98,7 +99,7 @@ import { textUnits } from "./layout.js";
 import { quoted } from "./engine.js";
 import type { ProgressCurve, SettleCurve } from "./motion.js";
 import type { ReductionFrame } from "./reduce-model.js";
-import { bindingGroups, firings, programRegions, ruleReplacements } from "./regions.js";
+import { bindingGroups, firings, programRegions, stepCarries } from "./regions.js";
 import { DEFAULT_GRAPHER_SETTINGS } from "./settings.js";
 import {
   geometryRecords,
@@ -226,25 +227,8 @@ export function blockStage(
   // body replacing the call it matched, which crosses from the rule's cell
   // into the call's. Each is the block where the subterm stands now and the
   // block where it stood.
-  const carries: Rewrites[] = frames.map((frame, index) => {
-    const cells = named[index] as readonly string[];
-    const offset = frame.focus === null ? 0 : frame.focus[0];
-    const pairs: Rewrite[] = [];
-    for (const [head, at, promoted] of frame.redexes) {
-      const cell = cells[offset + head];
-      if (cell !== undefined && promoted !== null) pairs.push({ at: [cell, ...at], from: [cell, ...promoted] });
-    }
-    for (const [head, from, to] of frame.moves) {
-      const cell = cells[offset + head];
-      if (cell !== undefined) pairs.push({ at: [cell, ...to], from: [cell, ...from] });
-    }
-    if (index > 0) {
-      for (const [instance, call, path] of ruleReplacements(frames[index - 1] as ReductionFrame, frame)) {
-        pairs.push({ at: [call, ...path], from: [instance, 2] });
-      }
-    }
-    return pairs;
-  });
+  const carries: Carried[][] = frames.map((frame, index) =>
+    stepCarries(frames[index - 1], frame).map(([fromCell, from, toCell, to, whole]): Carried => ({ at: [toCell, ...to], from: [fromCell, ...from], whole })));
   const minScale = options.minScale ?? null;
   const maxGrowth = options.maxGrowth ?? null;
   const staged = stageProgram(

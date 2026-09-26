@@ -6,12 +6,13 @@
  *   slot it came from; `stageProgram` is given every turn of a run at once, and
  *   a region key for every form it shows; a slot is spelled `h<n>` with ASCII
  *   digits, which is what the animation generates.
- * Guarantees: the transition between two frames morphs what is in both, glides
+ * Guarantees: the transition between two frames morphs what is in both, carries
+ *   a glyph spelled anew with its block while the spelling crossfades, glides
  *   a glyph that moved, fades what is in one and crosses over what cannot flow.
  *   A cell keeps one place and one size for the whole run, every form is inside
  *   the region it names, a block key with no empty component survives a round
  *   trip through `structuralPath`, and no walk here recurses, so a term is as
- *   deep as the program makes it [tested 2026-09-26T23:29:03+10:00:
+ *   deep as the program makes it [tested 2026-09-27T06:16:06+10:00:
  *   test/blocks.test.ts, which compares every blend between two turns with
  *   its record and holds the rest in "what the module promises whatever it is
  *   given"].
@@ -610,6 +611,15 @@ export interface Rewrite {
 export type Rewrites = readonly Rewrite[];
 
 /**
+ * A subtree the run carried, and whether the run vouches that it arrives whole,
+ * the same term up to the spelling of its variables, so everything inside it
+ * comes with it; where it does not, the two ends are compared as drawn.
+ */
+export interface Carried extends Rewrite {
+  readonly whole: boolean;
+}
+
+/**
  * Name every block by something that survives a rewrite, and say which of those
  * names ever stood for a term.
  *
@@ -635,7 +645,7 @@ export type Rewrites = readonly Rewrite[];
 export function identities(
   turns: readonly Turn[],
   rewrites: readonly Rewrites[] = [],
-  carries: readonly Rewrites[] = [],
+  carries: readonly (readonly Carried[])[] = [],
 ): readonly [Map<string, string>[], ReadonlyMap<string, string>[]] {
   const walked = turns.map((turn) => termTree(turn));
   const trees = walked.map(([tree]) => tree);
@@ -682,14 +692,14 @@ export function identities(
       // it holds with it, which are then not carried from the call's arguments.
       const moved = new Map<string, string>();
       const once = new Set<string>();
-      for (const { at, from } of [...(carries[index] ?? [])].sort((a, b) => b.at.length - a.at.length)) {
+      for (const { at, from, whole } of [...(carries[index] ?? [])].sort((a, b) => b.at.length - a.at.length)) {
         const target = pathKey(at);
         const origin = pathKey(from);
         const key = `${target}\u0000${origin}`;
         if (once.has(key) || !marks.has(target) || !before.marks.has(origin)) continue;
         once.add(key);
         const claims = new Map<string, string>();
-        if (numbers[0]!.get(origin) === numbers[1]!.get(target)) transplant(before, tree, origin, target, claims);
+        if (whole || numbers[0]!.get(origin) === numbers[1]!.get(target)) transplant(before, tree, origin, target, claims);
         else claims.set(target, origin);
         for (const [arriving, source] of claims) moved.set(arriving, source);
       }
@@ -1136,7 +1146,7 @@ export function stageProgram(
   regions: readonly Region[],
   options: StageOptions = {},
   rewrites: readonly Rewrites[] = [],
-  carries: readonly Rewrites[] = [],
+  carries: readonly (readonly Carried[])[] = [],
 ): Staging {
   const width = options.width ?? STAGE_WIDTH;
   const height = options.height ?? STAGE_HEIGHT;
@@ -2216,6 +2226,18 @@ export function interpolate(
       const drawn = morphed(old, fresh, amount);
       travelling.set(drawn, Math.max(nesting(old.key), nesting(fresh.key)));
       output.push(drawn);
+    } else if (old.kind === "text" && fresh.kind === "text") {
+      // The same glyph spelled anew, as a variable renamed on its way into a
+      // space is: it goes where its block goes, the old spelling fading out
+      // and the new one in, where it stood it went on without its block.
+      const at = morphed(old, fresh, amount);
+      const depth = Math.max(nesting(old.key), nesting(fresh.key));
+      const arriving = faded(at, amount);
+      const departing = faded({ ...old, key: `${old.key}:x`, x: at.x, y: at.y, size: at.size }, leaving(amount));
+      travelling.set(arriving, depth);
+      travelling.set(departing, depth);
+      output.push(arriving);
+      leave(departing);
     } else {
       output.push(faded(fresh, amount));
       leave(faded({ ...old, key: `${old.key}:x` }, leaving(amount)));

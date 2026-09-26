@@ -5,8 +5,8 @@
  *   inside its own call without ever opening a rule box.
  * Assumes: the run says what each step did, independently of either lane's
  *   identity code: `redexes` where it rewrote (below a redex a position is no
- *   longer the same position), `promoted` and `moves` which subterms it carried
- *   and to where, `ruleReplacements` which rule body replaced which call, and
+ *   longer the same position), `stepCarries` which subterms it carried and to
+ *   where, within a cell and across cells, and
  *   the binding groups whose holes the substitution lane animates by design.
  * Owns resources: an engine of its own for each catalog example and recorded
  *   program, through `settledSource`, and one engine shared by the generated
@@ -26,7 +26,7 @@ import { learnHeads, learnTokens } from "../src/color.js";
 import { open, text } from "../src/engine.js";
 import type { Placement } from "../src/frames.js";
 import type { AtomPath, ReductionFrame } from "../src/reduce-model.js";
-import { bindingGroups, cellsOf, ruleReplacements } from "../src/regions.js";
+import { bindingGroups, cellsOf, stepCarries } from "../src/regions.js";
 import { DEFAULT_GRAPHER_SETTINGS as settings } from "../src/settings.js";
 import { cellOf } from "../src/stage.js";
 import { CATALOG } from "../src/workspace/catalog.js";
@@ -142,18 +142,12 @@ function carriedBy(was: ReductionFrame, now: ReductionFrame, next: ReductionFram
       for (let index = 1; index < pairs.items.length; index += 1) part([1, index], [3, 1, index - 1]);
     }
   }
-  const carry = (from: readonly [string, AtomPath], to: readonly [string, AtomPath], why: string): void => {
-    if (same(subterm(termWas.get(from[0]), from[1]), subterm(termNow.get(to[0]), to[1]))) found.push({ from, to, why });
-  };
-  for (const [head, at, promoted] of now.redexes) {
-    const cell = cellsNow[offset + head];
-    if (cell !== undefined && promoted !== null) carry([cell, promoted], [cell, at], "promoted");
+  // What the run says the step carried: promotions, the walk's moves, a rule
+  // body replacing its call, a branch, a join and a store, each held here
+  // where it arrives whole, which is where both lanes carry everything inside.
+  for (const [fromCell, from, toCell, to, whole] of stepCarries(was, now)) {
+    if (whole) found.push({ from: [fromCell, from], to: [toCell, to], why: fromCell === toCell ? "carried" : `carried from ${fromCell}` });
   }
-  for (const [head, from, to] of now.moves) {
-    const cell = cellsNow[offset + head];
-    if (cell !== undefined) carry([cell, from], [cell, to], "moved");
-  }
-  for (const [instance, call, path] of ruleReplacements(was, now)) carry([instance, [2]], [call, path], "rule body");
   return found.filter(({ from, to }) => !holds(from) && !holds(to));
 }
 
@@ -207,12 +201,20 @@ function blockBreaks(plan: BlockPlan, turn: number, carried: readonly Carried[])
         const shown = drawn.get(arriving.key);
         if (leaving === undefined) { broken.push(`${where}: ${part} has nothing it came from`); continue; }
         if (shown === undefined) { broken.push(`${where}: ${part} is not drawn`); continue; }
-        if (shown.opacity < 1 - 1e-9) broken.push(`${where}: ${part} fades to ${shown.opacity.toFixed(3)}`);
-        if (drawn.has(`${arriving.key}:x`)) broken.push(`${where}: ${part} crosses over rather than moving`);
+        // A glyph spelled anew, a variable renamed on the way, crossfades its
+        // spelling, and both spellings travel with the rest.
+        const respelled = shown.kind === "text" && leaving.kind === "text" && shown.text !== leaving.text;
+        const companion = drawn.get(`${leaving.key}:x`);
+        if (!respelled && shown.opacity < 1 - 1e-9) broken.push(`${where}: ${part} fades to ${shown.opacity.toFixed(3)}`);
+        if (!respelled && drawn.has(`${arriving.key}:x`)) broken.push(`${where}: ${part} crosses over rather than moving`);
         if (shown.kind === "path" && shown.path !== leaving.path) broken.push(`${where}: ${part} changes shape`);
         const [x0, y0] = spot(leaving);
         const [x1, y1] = spot(shown);
         const moved: readonly [number, number] = [x1 - x0, y1 - y0];
+        if (respelled && companion !== undefined) {
+          const [x2, y2] = spot(companion);
+          if (Math.abs(x2 - x1) > 1e-6 || Math.abs(y2 - y1) > 1e-6) broken.push(`${where}: ${part}'s old spelling stays behind`);
+        }
         if (delta === null) delta = moved;
         else if (Math.abs(moved[0] - delta[0]) > 1e-6 || Math.abs(moved[1] - delta[1]) > 1e-6) {
           broken.push(`${where}: ${part} moves by ${moved.map((v) => v.toFixed(2))} where the rest move by ${delta.map((v) => v.toFixed(2))}`);

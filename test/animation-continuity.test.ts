@@ -121,7 +121,7 @@ test("nested rule bodies travel intact while their wrappers fade and parents exp
       const [names] = identities(
         turns,
         [[], [{ at: destination, from: destination }]],
-        [[], [{ at: destination, from: ["h1~m0", 2] }]],
+        [[], [{ at: destination, from: ["h1~m0", 2], whole: true }]],
       );
       const drawn = turns.map((turn, index) => turn.flatMap(([cell, atom], position) => {
         const box = build(atom, 0, [cell], false, SITE_SETTINGS, names[index]);
@@ -164,7 +164,7 @@ test("a value replacing its call keeps the call's outline while it travels in fr
         const [names, held] = identities(
           turns,
           [[], [{ at: destination, from: destination }]],
-          [[], [{ at: destination, from: ["h1~m0", 2] }]],
+          [[], [{ at: destination, from: ["h1~m0", 2], whole: true }]],
         );
         const drawn = turns.map((turn, index) => turn.flatMap(([cell, atom], position) => {
           const box = build(atom, 0, [cell], false, SITE_SETTINGS, names[index], held[index]);

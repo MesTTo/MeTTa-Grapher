@@ -58,11 +58,14 @@ export interface RunCase {
   /**
    * What the run said each turn carried, as block positions: a rule body
    * replacing its call, a branch promoted out of its form. `blockStage` reads
-   * them off the run's matches, promotions and moves.
+   * them off the run's matches, promotions and moves. `whole` says the run
+   * vouches the subtree arrives as it stood; unsaid, the two ends are compared
+   * as drawn.
    */
   readonly carries?: readonly (readonly {
     readonly at: readonly (number | string)[];
     readonly from: readonly (number | string)[];
+    readonly whole?: boolean;
   }[])[];
 }
 
@@ -167,7 +170,7 @@ export function runAnswer(turns: readonly Turn[], each: RunCase): unknown {
     turn.map((one) => ({ at: [...one.at], from: [...one.from] })),
   );
   const carries = (each.carries ?? []).map((turn) =>
-    turn.map((one) => ({ at: [...one.at], from: [...one.from] })),
+    turn.map((one) => ({ at: [...one.at], from: [...one.from], whole: one.whole ?? false })),
   );
   const staged = stageProgram(
     turns,

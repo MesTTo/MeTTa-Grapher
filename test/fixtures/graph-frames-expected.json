@@ -396,6 +396,8 @@
       {
         "containment": {
           "nodes": {
+            "h1.1": "space:&self",
+            "h1.1.0": "space:&self",
             "h2": "space:&self",
             "h2.0": "space:&self",
             "h2.1": "space:&self",
@@ -403,9 +405,7 @@
             "h2.2": "space:&self",
             "new1": "space:&self",
             "s1:(base 1)": "space:&self",
-            "s1:(base 1).0": "space:&self",
-            "s1:(learned 7)": "space:&self",
-            "s1:(learned 7).0": "space:&self"
+            "s1:(base 1).0": "space:&self"
           },
           "parents": {}
         },
@@ -418,11 +418,11 @@
             "key": "s1:(base 1)>s1:(base 1).0"
           },
           {
-            "a": "s1:(learned 7)",
-            "b": "s1:(learned 7).0",
+            "a": "h1.1",
+            "b": "h1.1.0",
             "colorA": "#252930",
             "colorB": "#324355",
-            "key": "s1:(learned 7)>s1:(learned 7).0"
+            "key": "h1.1>h1.1.0"
           },
           {
             "a": "h2",
@@ -514,7 +514,7 @@
             "control": false,
             "fill": "#252930",
             "hollow": false,
-            "key": "s1:(learned 7)",
+            "key": "h1.1",
             "kind": "symbol",
             "label": "",
             "leaf": false,
@@ -540,12 +540,12 @@
             "control": false,
             "fill": "#324355",
             "hollow": false,
-            "key": "s1:(learned 7).0",
+            "key": "h1.1.0",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "7",
-            "parent": "s1:(learned 7)",
+            "parent": "h1.1",
             "role": "number",
             "scale": 1.1155385992181244,
             "slot": "s1:(learned 7)",
@@ -740,15 +740,15 @@
       {
         "containment": {
           "nodes": {
+            "h1.1": "space:&self",
+            "h1.1.0": "space:&self",
             "h2": "space:&self",
             "h2.0": "space:&self",
             "h2.1": "space:&self",
             "h2.1.0": "space:&self",
             "h2.2": "space:&self",
             "s1:(base 1)": "space:&self",
-            "s1:(base 1).0": "space:&self",
-            "s1:(learned 7)": "space:&self",
-            "s1:(learned 7).0": "space:&self"
+            "s1:(base 1).0": "space:&self"
           },
           "parents": {}
         },
@@ -761,11 +761,11 @@
             "key": "s1:(base 1)>s1:(base 1).0"
           },
           {
-            "a": "s1:(learned 7)",
-            "b": "s1:(learned 7).0",
+            "a": "h1.1",
+            "b": "h1.1.0",
             "colorA": "#252930",
             "colorB": "#324355",
-            "key": "s1:(learned 7)>s1:(learned 7).0"
+            "key": "h1.1>h1.1.0"
           },
           {
             "a": "h2",
@@ -857,7 +857,7 @@
             "control": false,
             "fill": "#252930",
             "hollow": false,
-            "key": "s1:(learned 7)",
+            "key": "h1.1",
             "kind": "symbol",
             "label": "",
             "leaf": false,
@@ -883,12 +883,12 @@
             "control": false,
             "fill": "#324355",
             "hollow": false,
-            "key": "s1:(learned 7).0",
+            "key": "h1.1.0",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "7",
-            "parent": "s1:(learned 7)",
+            "parent": "h1.1",
             "role": "number",
             "scale": 1.1155385992181244,
             "slot": "s1:(learned 7)",
@@ -1084,15 +1084,15 @@
       {
         "containment": {
           "nodes": {
+            "h1.1": "space:&self",
+            "h1.1.0": "space:&self",
             "h2": "space:&self",
             "h2.0": "space:&self",
             "h2.1": "space:&self",
             "h2.1.0": "space:&self",
             "h2.2": "space:&self",
             "s1:(base 1)": "space:&self",
-            "s1:(base 1).0": "space:&self",
-            "s1:(learned 7)": "space:&self",
-            "s1:(learned 7).0": "space:&self"
+            "s1:(base 1).0": "space:&self"
           },
           "parents": {}
         },
@@ -1105,11 +1105,11 @@
             "key": "s1:(base 1)>s1:(base 1).0"
           },
           {
-            "a": "s1:(learned 7)",
-            "b": "s1:(learned 7).0",
+            "a": "h1.1",
+            "b": "h1.1.0",
             "colorA": "#252930",
             "colorB": "#324355",
-            "key": "s1:(learned 7)>s1:(learned 7).0"
+            "key": "h1.1>h1.1.0"
           },
           {
             "a": "h2",
@@ -1203,7 +1203,7 @@
             "control": false,
             "fill": "#252930",
             "hollow": false,
-            "key": "s1:(learned 7)",
+            "key": "h1.1",
             "kind": "symbol",
             "label": "",
             "leaf": false,
@@ -1229,12 +1229,12 @@
             "control": false,
             "fill": "#324355",
             "hollow": false,
-            "key": "s1:(learned 7).0",
+            "key": "h1.1.0",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "7",
-            "parent": "s1:(learned 7)",
+            "parent": "h1.1",
             "role": "number",
             "scale": 1.1155385992181244,
             "slot": "s1:(learned 7)",
@@ -1432,11 +1432,11 @@
       {
         "containment": {
           "nodes": {
+            "h1.1": "space:&self",
+            "h1.1.0": "space:&self",
             "new2": "space:&self",
             "s1:(base 1)": "space:&self",
-            "s1:(base 1).0": "space:&self",
-            "s1:(learned 7)": "space:&self",
-            "s1:(learned 7).0": "space:&self"
+            "s1:(base 1).0": "space:&self"
           },
           "parents": {}
         },
@@ -1449,11 +1449,11 @@
             "key": "s1:(base 1)>s1:(base 1).0"
           },
           {
-            "a": "s1:(learned 7)",
-            "b": "s1:(learned 7).0",
+            "a": "h1.1",
+            "b": "h1.1.0",
             "colorA": "#252930",
             "colorB": "#324355",
-            "key": "s1:(learned 7)>s1:(learned 7).0"
+            "key": "h1.1>h1.1.0"
           }
         ],
         "emerges": {},
@@ -1517,7 +1517,7 @@
             "control": false,
             "fill": "#252930",
             "hollow": false,
-            "key": "s1:(learned 7)",
+            "key": "h1.1",
             "kind": "symbol",
             "label": "",
             "leaf": false,
@@ -1543,12 +1543,12 @@
             "control": false,
             "fill": "#324355",
             "hollow": false,
-            "key": "s1:(learned 7).0",
+            "key": "h1.1.0",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "7",
-            "parent": "s1:(learned 7)",
+            "parent": "h1.1",
             "role": "number",
             "scale": 1.1155385992181244,
             "slot": "s1:(learned 7)",
@@ -1638,10 +1638,10 @@
       {
         "containment": {
           "nodes": {
+            "h1.1": "space:&self",
+            "h1.1.0": "space:&self",
             "s1:(base 1)": "space:&self",
-            "s1:(base 1).0": "space:&self",
-            "s1:(learned 7)": "space:&self",
-            "s1:(learned 7).0": "space:&self"
+            "s1:(base 1).0": "space:&self"
           },
           "parents": {}
         },
@@ -1654,11 +1654,11 @@
             "key": "s1:(base 1)>s1:(base 1).0"
           },
           {
-            "a": "s1:(learned 7)",
-            "b": "s1:(learned 7).0",
+            "a": "h1.1",
+            "b": "h1.1.0",
             "colorA": "#252930",
             "colorB": "#324355",
-            "key": "s1:(learned 7)>s1:(learned 7).0"
+            "key": "h1.1>h1.1.0"
           }
         ],
         "emerges": {},
@@ -1722,7 +1722,7 @@
             "control": false,
             "fill": "#252930",
             "hollow": false,
-            "key": "s1:(learned 7)",
+            "key": "h1.1",
             "kind": "symbol",
             "label": "",
             "leaf": false,
@@ -1748,12 +1748,12 @@
             "control": false,
             "fill": "#324355",
             "hollow": false,
-            "key": "s1:(learned 7).0",
+            "key": "h1.1.0",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "7",
-            "parent": "s1:(learned 7)",
+            "parent": "h1.1",
             "role": "number",
             "scale": 1.1155385992181244,
             "slot": "s1:(learned 7)",
@@ -39334,8 +39334,8 @@
       {
         "containment": {
           "nodes": {
-            "h2": "space:&self",
-            "h2.0": "space:&self",
+            "h2~c0": "space:&self",
+            "h2~c1": "space:&self",
             "s1:(= (colour blue) cool)": "space:&self",
             "s1:(= (colour blue) cool).0": "space:&self",
             "s1:(= (colour blue) cool).0.0": "space:&self",
@@ -39391,11 +39391,11 @@
             "key": "s1:(= (colour blue) cool).0>s1:(= (colour blue) cool).0.0"
           },
           {
-            "a": "h2",
-            "b": "h2.0",
+            "a": "h2~c0",
+            "b": "h2~c1",
             "colorA": "#454c5a",
             "colorB": "#454c5a",
-            "key": "h2>h2.0"
+            "key": "h2~c0>h2~c1"
           }
         ],
         "emerges": {},
@@ -39615,7 +39615,7 @@
             "control": false,
             "fill": "#454c5a",
             "hollow": false,
-            "key": "h2",
+            "key": "h2~c0",
             "kind": "symbol",
             "label": "",
             "leaf": false,
@@ -39642,12 +39642,12 @@
             "control": false,
             "fill": "#454c5a",
             "hollow": false,
-            "key": "h2.0",
+            "key": "h2~c1",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "cool",
-            "parent": "h2",
+            "parent": "h2~c0",
             "role": "symbol",
             "scale": 1.4672897196261683,
             "slot": "h2",
@@ -39688,8 +39688,8 @@
       {
         "containment": {
           "nodes": {
-            "h2": "space:&self",
-            "h2.0": "space:&self",
+            "h2~c0": "space:&self",
+            "h2~c1": "space:&self",
             "s1:(= (colour blue) cool)": "space:&self",
             "s1:(= (colour blue) cool).0": "space:&self",
             "s1:(= (colour blue) cool).0.0": "space:&self",
@@ -39745,11 +39745,11 @@
             "key": "s1:(= (colour blue) cool).0>s1:(= (colour blue) cool).0.0"
           },
           {
-            "a": "h2",
-            "b": "h2.0",
+            "a": "h2~c0",
+            "b": "h2~c1",
             "colorA": "#f85149",
             "colorB": "#454c5a",
-            "key": "h2>h2.0"
+            "key": "h2~c0>h2~c1"
           }
         ],
         "emerges": {},
@@ -39969,7 +39969,7 @@
             "control": false,
             "fill": "#f85149",
             "hollow": false,
-            "key": "h2",
+            "key": "h2~c0",
             "kind": "symbol",
             "label": "answer",
             "leaf": false,
@@ -39996,12 +39996,12 @@
             "control": false,
             "fill": "#454c5a",
             "hollow": false,
-            "key": "h2.0",
+            "key": "h2~c1",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "cool",
-            "parent": "h2",
+            "parent": "h2~c0",
             "role": "symbol",
             "scale": 1.4672897196261683,
             "slot": "h2",
@@ -72358,33 +72358,33 @@
       {
         "containment": {
           "nodes": {
+            "h1.1": "space:&self",
+            "h1.1.0": "space:&self",
+            "h1.1.1": "space:&self",
             "h2": "space:&store",
             "h2.0": "space:&store",
             "h2.1": "space:&store",
             "h2.1.0": "space:&store",
             "h2.1.1": "space:&store",
             "h2.2": "space:&store",
-            "new3": "space:&store",
-            "s1:(kv key 7)": "space:&self",
-            "s1:(kv key 7).0": "space:&self",
-            "s1:(kv key 7).1": "space:&self"
+            "new3": "space:&store"
           },
           "parents": {}
         },
         "edges": [
           {
-            "a": "s1:(kv key 7)",
-            "b": "s1:(kv key 7).0",
+            "a": "h1.1",
+            "b": "h1.1.0",
             "colorA": "#252930",
             "colorB": "#252930",
-            "key": "s1:(kv key 7)>s1:(kv key 7).0"
+            "key": "h1.1>h1.1.0"
           },
           {
-            "a": "s1:(kv key 7)",
-            "b": "s1:(kv key 7).1",
+            "a": "h1.1",
+            "b": "h1.1.1",
             "colorA": "#252930",
             "colorB": "#324355",
-            "key": "s1:(kv key 7)>s1:(kv key 7).1"
+            "key": "h1.1>h1.1.1"
           },
           {
             "a": "h2",
@@ -72433,7 +72433,7 @@
             "control": false,
             "fill": "#252930",
             "hollow": false,
-            "key": "s1:(kv key 7)",
+            "key": "h1.1",
             "kind": "symbol",
             "label": "",
             "leaf": false,
@@ -72459,12 +72459,12 @@
             "control": false,
             "fill": "#252930",
             "hollow": false,
-            "key": "s1:(kv key 7).0",
+            "key": "h1.1.0",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "key",
-            "parent": "s1:(kv key 7)",
+            "parent": "h1.1",
             "role": "symbol",
             "scale": 0.8155504542504869,
             "slot": "s1:(kv key 7)",
@@ -72485,12 +72485,12 @@
             "control": false,
             "fill": "#324355",
             "hollow": false,
-            "key": "s1:(kv key 7).1",
+            "key": "h1.1.1",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "7",
-            "parent": "s1:(kv key 7)",
+            "parent": "h1.1",
             "role": "number",
             "scale": 0.8155504542504869,
             "slot": "s1:(kv key 7)",
@@ -72745,32 +72745,32 @@
       {
         "containment": {
           "nodes": {
+            "h1.1": "space:&self",
+            "h1.1.0": "space:&self",
+            "h1.1.1": "space:&self",
             "h2": "space:&store",
             "h2.0": "space:&store",
             "h2.1": "space:&store",
             "h2.1.0": "space:&store",
             "h2.1.1": "space:&store",
-            "h2.2": "space:&store",
-            "s1:(kv key 7)": "space:&self",
-            "s1:(kv key 7).0": "space:&self",
-            "s1:(kv key 7).1": "space:&self"
+            "h2.2": "space:&store"
           },
           "parents": {}
         },
         "edges": [
           {
-            "a": "s1:(kv key 7)",
-            "b": "s1:(kv key 7).0",
+            "a": "h1.1",
+            "b": "h1.1.0",
             "colorA": "#252930",
             "colorB": "#252930",
-            "key": "s1:(kv key 7)>s1:(kv key 7).0"
+            "key": "h1.1>h1.1.0"
           },
           {
-            "a": "s1:(kv key 7)",
-            "b": "s1:(kv key 7).1",
+            "a": "h1.1",
+            "b": "h1.1.1",
             "colorA": "#252930",
             "colorB": "#324355",
-            "key": "s1:(kv key 7)>s1:(kv key 7).1"
+            "key": "h1.1>h1.1.1"
           },
           {
             "a": "h2",
@@ -72819,7 +72819,7 @@
             "control": false,
             "fill": "#252930",
             "hollow": false,
-            "key": "s1:(kv key 7)",
+            "key": "h1.1",
             "kind": "symbol",
             "label": "",
             "leaf": false,
@@ -72845,12 +72845,12 @@
             "control": false,
             "fill": "#252930",
             "hollow": false,
-            "key": "s1:(kv key 7).0",
+            "key": "h1.1.0",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "key",
-            "parent": "s1:(kv key 7)",
+            "parent": "h1.1",
             "role": "symbol",
             "scale": 0.8155504542504869,
             "slot": "s1:(kv key 7)",
@@ -72871,12 +72871,12 @@
             "control": false,
             "fill": "#324355",
             "hollow": false,
-            "key": "s1:(kv key 7).1",
+            "key": "h1.1.1",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "7",
-            "parent": "s1:(kv key 7)",
+            "parent": "h1.1",
             "role": "number",
             "scale": 0.8155504542504869,
             "slot": "s1:(kv key 7)",
@@ -73116,32 +73116,32 @@
       {
         "containment": {
           "nodes": {
+            "h1.1": "space:&store",
+            "h1.1.0": "space:&store",
+            "h1.1.1": "space:&store",
             "h2": "space:&store",
             "h2.0": "space:&store",
             "h2.1": "space:&store",
             "h2.1.0": "space:&store",
             "h2.1.1": "space:&store",
-            "h2.2": "space:&store",
-            "s1:(kv key 7)": "space:&store",
-            "s1:(kv key 7).0": "space:&store",
-            "s1:(kv key 7).1": "space:&store"
+            "h2.2": "space:&store"
           },
           "parents": {}
         },
         "edges": [
           {
-            "a": "s1:(kv key 7)",
-            "b": "s1:(kv key 7).0",
+            "a": "h1.1",
+            "b": "h1.1.0",
             "colorA": "#252930",
             "colorB": "#252930",
-            "key": "s1:(kv key 7)>s1:(kv key 7).0"
+            "key": "h1.1>h1.1.0"
           },
           {
-            "a": "s1:(kv key 7)",
-            "b": "s1:(kv key 7).1",
+            "a": "h1.1",
+            "b": "h1.1.1",
             "colorA": "#252930",
             "colorB": "#324355",
-            "key": "s1:(kv key 7)>s1:(kv key 7).1"
+            "key": "h1.1>h1.1.1"
           },
           {
             "a": "h2",
@@ -73192,7 +73192,7 @@
             "control": false,
             "fill": "#252930",
             "hollow": false,
-            "key": "s1:(kv key 7)",
+            "key": "h1.1",
             "kind": "symbol",
             "label": "",
             "leaf": false,
@@ -73218,12 +73218,12 @@
             "control": false,
             "fill": "#252930",
             "hollow": false,
-            "key": "s1:(kv key 7).0",
+            "key": "h1.1.0",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "key",
-            "parent": "s1:(kv key 7)",
+            "parent": "h1.1",
             "role": "symbol",
             "scale": 0.6826132995049741,
             "slot": "s1:(kv key 7)",
@@ -73244,12 +73244,12 @@
             "control": false,
             "fill": "#324355",
             "hollow": false,
-            "key": "s1:(kv key 7).1",
+            "key": "h1.1.1",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "7",
-            "parent": "s1:(kv key 7)",
+            "parent": "h1.1",
             "role": "number",
             "scale": 0.6826132995049741,
             "slot": "s1:(kv key 7)",
@@ -73483,27 +73483,27 @@
       {
         "containment": {
           "nodes": {
-            "new4": "space:&store",
-            "s1:(kv key 7)": "space:&store",
-            "s1:(kv key 7).0": "space:&store",
-            "s1:(kv key 7).1": "space:&store"
+            "h1.1": "space:&store",
+            "h1.1.0": "space:&store",
+            "h1.1.1": "space:&store",
+            "new4": "space:&store"
           },
           "parents": {}
         },
         "edges": [
           {
-            "a": "s1:(kv key 7)",
-            "b": "s1:(kv key 7).0",
+            "a": "h1.1",
+            "b": "h1.1.0",
             "colorA": "#252930",
             "colorB": "#252930",
-            "key": "s1:(kv key 7)>s1:(kv key 7).0"
+            "key": "h1.1>h1.1.0"
           },
           {
-            "a": "s1:(kv key 7)",
-            "b": "s1:(kv key 7).1",
+            "a": "h1.1",
+            "b": "h1.1.1",
             "colorA": "#252930",
             "colorB": "#324355",
-            "key": "s1:(kv key 7)>s1:(kv key 7).1"
+            "key": "h1.1>h1.1.1"
           }
         ],
         "emerges": {},
@@ -73517,7 +73517,7 @@
             "control": false,
             "fill": "#252930",
             "hollow": false,
-            "key": "s1:(kv key 7)",
+            "key": "h1.1",
             "kind": "symbol",
             "label": "",
             "leaf": false,
@@ -73543,12 +73543,12 @@
             "control": false,
             "fill": "#252930",
             "hollow": false,
-            "key": "s1:(kv key 7).0",
+            "key": "h1.1.0",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "key",
-            "parent": "s1:(kv key 7)",
+            "parent": "h1.1",
             "role": "symbol",
             "scale": 0.6826132995049741,
             "slot": "s1:(kv key 7)",
@@ -73569,12 +73569,12 @@
             "control": false,
             "fill": "#324355",
             "hollow": false,
-            "key": "s1:(kv key 7).1",
+            "key": "h1.1.1",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "7",
-            "parent": "s1:(kv key 7)",
+            "parent": "h1.1",
             "role": "number",
             "scale": 0.6826132995049741,
             "slot": "s1:(kv key 7)",
@@ -73672,26 +73672,26 @@
       {
         "containment": {
           "nodes": {
-            "s1:(kv key 7)": "space:&store",
-            "s1:(kv key 7).0": "space:&store",
-            "s1:(kv key 7).1": "space:&store"
+            "h1.1": "space:&store",
+            "h1.1.0": "space:&store",
+            "h1.1.1": "space:&store"
           },
           "parents": {}
         },
         "edges": [
           {
-            "a": "s1:(kv key 7)",
-            "b": "s1:(kv key 7).0",
+            "a": "h1.1",
+            "b": "h1.1.0",
             "colorA": "#252930",
             "colorB": "#252930",
-            "key": "s1:(kv key 7)>s1:(kv key 7).0"
+            "key": "h1.1>h1.1.0"
           },
           {
-            "a": "s1:(kv key 7)",
-            "b": "s1:(kv key 7).1",
+            "a": "h1.1",
+            "b": "h1.1.1",
             "colorA": "#252930",
             "colorB": "#324355",
-            "key": "s1:(kv key 7)>s1:(kv key 7).1"
+            "key": "h1.1>h1.1.1"
           }
         ],
         "emerges": {},
@@ -73705,7 +73705,7 @@
             "control": false,
             "fill": "#252930",
             "hollow": false,
-            "key": "s1:(kv key 7)",
+            "key": "h1.1",
             "kind": "symbol",
             "label": "",
             "leaf": false,
@@ -73731,12 +73731,12 @@
             "control": false,
             "fill": "#252930",
             "hollow": false,
-            "key": "s1:(kv key 7).0",
+            "key": "h1.1.0",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "key",
-            "parent": "s1:(kv key 7)",
+            "parent": "h1.1",
             "role": "symbol",
             "scale": 0.6826132995049741,
             "slot": "s1:(kv key 7)",
@@ -73757,12 +73757,12 @@
             "control": false,
             "fill": "#324355",
             "hollow": false,
-            "key": "s1:(kv key 7).1",
+            "key": "h1.1.1",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "7",
-            "parent": "s1:(kv key 7)",
+            "parent": "h1.1",
             "role": "number",
             "scale": 0.6826132995049741,
             "slot": "s1:(kv key 7)",
@@ -74374,6 +74374,8 @@
       {
         "containment": {
           "nodes": {
+            "h1.1": "space:&self",
+            "h1.1.0": "space:&self",
             "h2": "space:&self",
             "h2.0": "space:&self",
             "h2.1": "space:&self",
@@ -74381,9 +74383,7 @@
             "h2.2": "space:&self",
             "new1": "space:&self",
             "s1:(base 1)": "space:&self",
-            "s1:(base 1).0": "space:&self",
-            "s1:(learned 7)": "space:&self",
-            "s1:(learned 7).0": "space:&self"
+            "s1:(base 1).0": "space:&self"
           },
           "parents": {}
         },
@@ -74396,11 +74396,11 @@
             "key": "s1:(base 1)>s1:(base 1).0"
           },
           {
-            "a": "s1:(learned 7)",
-            "b": "s1:(learned 7).0",
+            "a": "h1.1",
+            "b": "h1.1.0",
             "colorA": "#252930",
             "colorB": "#324355",
-            "key": "s1:(learned 7)>s1:(learned 7).0"
+            "key": "h1.1>h1.1.0"
           },
           {
             "a": "h2",
@@ -74492,7 +74492,7 @@
             "control": false,
             "fill": "#252930",
             "hollow": false,
-            "key": "s1:(learned 7)",
+            "key": "h1.1",
             "kind": "symbol",
             "label": "",
             "leaf": false,
@@ -74518,12 +74518,12 @@
             "control": false,
             "fill": "#324355",
             "hollow": false,
-            "key": "s1:(learned 7).0",
+            "key": "h1.1.0",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "7",
-            "parent": "s1:(learned 7)",
+            "parent": "h1.1",
             "role": "number",
             "scale": 1.24,
             "slot": "s1:(learned 7)",
@@ -74718,15 +74718,15 @@
       {
         "containment": {
           "nodes": {
+            "h1.1": "space:&self",
+            "h1.1.0": "space:&self",
             "h2": "space:&self",
             "h2.0": "space:&self",
             "h2.1": "space:&self",
             "h2.1.0": "space:&self",
             "h2.2": "space:&self",
             "s1:(base 1)": "space:&self",
-            "s1:(base 1).0": "space:&self",
-            "s1:(learned 7)": "space:&self",
-            "s1:(learned 7).0": "space:&self"
+            "s1:(base 1).0": "space:&self"
           },
           "parents": {}
         },
@@ -74739,11 +74739,11 @@
             "key": "s1:(base 1)>s1:(base 1).0"
           },
           {
-            "a": "s1:(learned 7)",
-            "b": "s1:(learned 7).0",
+            "a": "h1.1",
+            "b": "h1.1.0",
             "colorA": "#252930",
             "colorB": "#324355",
-            "key": "s1:(learned 7)>s1:(learned 7).0"
+            "key": "h1.1>h1.1.0"
           },
           {
             "a": "h2",
@@ -74835,7 +74835,7 @@
             "control": false,
             "fill": "#252930",
             "hollow": false,
-            "key": "s1:(learned 7)",
+            "key": "h1.1",
             "kind": "symbol",
             "label": "",
             "leaf": false,
@@ -74861,12 +74861,12 @@
             "control": false,
             "fill": "#324355",
             "hollow": false,
-            "key": "s1:(learned 7).0",
+            "key": "h1.1.0",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "7",
-            "parent": "s1:(learned 7)",
+            "parent": "h1.1",
             "role": "number",
             "scale": 1.24,
             "slot": "s1:(learned 7)",
@@ -75062,15 +75062,15 @@
       {
         "containment": {
           "nodes": {
+            "h1.1": "space:&self",
+            "h1.1.0": "space:&self",
             "h2": "space:&self",
             "h2.0": "space:&self",
             "h2.1": "space:&self",
             "h2.1.0": "space:&self",
             "h2.2": "space:&self",
             "s1:(base 1)": "space:&self",
-            "s1:(base 1).0": "space:&self",
-            "s1:(learned 7)": "space:&self",
-            "s1:(learned 7).0": "space:&self"
+            "s1:(base 1).0": "space:&self"
           },
           "parents": {}
         },
@@ -75083,11 +75083,11 @@
             "key": "s1:(base 1)>s1:(base 1).0"
           },
           {
-            "a": "s1:(learned 7)",
-            "b": "s1:(learned 7).0",
+            "a": "h1.1",
+            "b": "h1.1.0",
             "colorA": "#252930",
             "colorB": "#324355",
-            "key": "s1:(learned 7)>s1:(learned 7).0"
+            "key": "h1.1>h1.1.0"
           },
           {
             "a": "h2",
@@ -75181,7 +75181,7 @@
             "control": false,
             "fill": "#252930",
             "hollow": false,
-            "key": "s1:(learned 7)",
+            "key": "h1.1",
             "kind": "symbol",
             "label": "",
             "leaf": false,
@@ -75207,12 +75207,12 @@
             "control": false,
             "fill": "#324355",
             "hollow": false,
-            "key": "s1:(learned 7).0",
+            "key": "h1.1.0",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "7",
-            "parent": "s1:(learned 7)",
+            "parent": "h1.1",
             "role": "number",
             "scale": 1.24,
             "slot": "s1:(learned 7)",
@@ -75410,11 +75410,11 @@
       {
         "containment": {
           "nodes": {
+            "h1.1": "space:&self",
+            "h1.1.0": "space:&self",
             "new2": "space:&self",
             "s1:(base 1)": "space:&self",
-            "s1:(base 1).0": "space:&self",
-            "s1:(learned 7)": "space:&self",
-            "s1:(learned 7).0": "space:&self"
+            "s1:(base 1).0": "space:&self"
           },
           "parents": {}
         },
@@ -75427,11 +75427,11 @@
             "key": "s1:(base 1)>s1:(base 1).0"
           },
           {
-            "a": "s1:(learned 7)",
-            "b": "s1:(learned 7).0",
+            "a": "h1.1",
+            "b": "h1.1.0",
             "colorA": "#252930",
             "colorB": "#324355",
-            "key": "s1:(learned 7)>s1:(learned 7).0"
+            "key": "h1.1>h1.1.0"
           }
         ],
         "emerges": {},
@@ -75495,7 +75495,7 @@
             "control": false,
             "fill": "#252930",
             "hollow": false,
-            "key": "s1:(learned 7)",
+            "key": "h1.1",
             "kind": "symbol",
             "label": "",
             "leaf": false,
@@ -75521,12 +75521,12 @@
             "control": false,
             "fill": "#324355",
             "hollow": false,
-            "key": "s1:(learned 7).0",
+            "key": "h1.1.0",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "7",
-            "parent": "s1:(learned 7)",
+            "parent": "h1.1",
             "role": "number",
             "scale": 1.24,
             "slot": "s1:(learned 7)",
@@ -75616,10 +75616,10 @@
       {
         "containment": {
           "nodes": {
+            "h1.1": "space:&self",
+            "h1.1.0": "space:&self",
             "s1:(base 1)": "space:&self",
-            "s1:(base 1).0": "space:&self",
-            "s1:(learned 7)": "space:&self",
-            "s1:(learned 7).0": "space:&self"
+            "s1:(base 1).0": "space:&self"
           },
           "parents": {}
         },
@@ -75632,11 +75632,11 @@
             "key": "s1:(base 1)>s1:(base 1).0"
           },
           {
-            "a": "s1:(learned 7)",
-            "b": "s1:(learned 7).0",
+            "a": "h1.1",
+            "b": "h1.1.0",
             "colorA": "#252930",
             "colorB": "#324355",
-            "key": "s1:(learned 7)>s1:(learned 7).0"
+            "key": "h1.1>h1.1.0"
           }
         ],
         "emerges": {},
@@ -75700,7 +75700,7 @@
             "control": false,
             "fill": "#252930",
             "hollow": false,
-            "key": "s1:(learned 7)",
+            "key": "h1.1",
             "kind": "symbol",
             "label": "",
             "leaf": false,
@@ -75726,12 +75726,12 @@
             "control": false,
             "fill": "#324355",
             "hollow": false,
-            "key": "s1:(learned 7).0",
+            "key": "h1.1.0",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "7",
-            "parent": "s1:(learned 7)",
+            "parent": "h1.1",
             "role": "number",
             "scale": 1.24,
             "slot": "s1:(learned 7)",
@@ -113312,8 +113312,8 @@
       {
         "containment": {
           "nodes": {
-            "h2": "space:&self",
-            "h2.0": "space:&self",
+            "h2~c0": "space:&self",
+            "h2~c1": "space:&self",
             "s1:(= (colour blue) cool)": "space:&self",
             "s1:(= (colour blue) cool).0": "space:&self",
             "s1:(= (colour blue) cool).0.0": "space:&self",
@@ -113369,11 +113369,11 @@
             "key": "s1:(= (colour blue) cool).0>s1:(= (colour blue) cool).0.0"
           },
           {
-            "a": "h2",
-            "b": "h2.0",
+            "a": "h2~c0",
+            "b": "h2~c1",
             "colorA": "#454c5a",
             "colorB": "#454c5a",
-            "key": "h2>h2.0"
+            "key": "h2~c0>h2~c1"
           }
         ],
         "emerges": {},
@@ -113593,7 +113593,7 @@
             "control": false,
             "fill": "#454c5a",
             "hollow": false,
-            "key": "h2",
+            "key": "h2~c0",
             "kind": "symbol",
             "label": "",
             "leaf": false,
@@ -113620,12 +113620,12 @@
             "control": false,
             "fill": "#454c5a",
             "hollow": false,
-            "key": "h2.0",
+            "key": "h2~c1",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "cool",
-            "parent": "h2",
+            "parent": "h2~c0",
             "role": "symbol",
             "scale": 1.4672897196261683,
             "slot": "h2",
@@ -113666,8 +113666,8 @@
       {
         "containment": {
           "nodes": {
-            "h2": "space:&self",
-            "h2.0": "space:&self",
+            "h2~c0": "space:&self",
+            "h2~c1": "space:&self",
             "s1:(= (colour blue) cool)": "space:&self",
             "s1:(= (colour blue) cool).0": "space:&self",
             "s1:(= (colour blue) cool).0.0": "space:&self",
@@ -113723,11 +113723,11 @@
             "key": "s1:(= (colour blue) cool).0>s1:(= (colour blue) cool).0.0"
           },
           {
-            "a": "h2",
-            "b": "h2.0",
+            "a": "h2~c0",
+            "b": "h2~c1",
             "colorA": "#f85149",
             "colorB": "#454c5a",
-            "key": "h2>h2.0"
+            "key": "h2~c0>h2~c1"
           }
         ],
         "emerges": {},
@@ -113947,7 +113947,7 @@
             "control": false,
             "fill": "#f85149",
             "hollow": false,
-            "key": "h2",
+            "key": "h2~c0",
             "kind": "symbol",
             "label": "answer",
             "leaf": false,
@@ -113974,12 +113974,12 @@
             "control": false,
             "fill": "#454c5a",
             "hollow": false,
-            "key": "h2.0",
+            "key": "h2~c1",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "cool",
-            "parent": "h2",
+            "parent": "h2~c0",
             "role": "symbol",
             "scale": 1.4672897196261683,
             "slot": "h2",
@@ -146336,33 +146336,33 @@
       {
         "containment": {
           "nodes": {
+            "h1.1": "space:&self",
+            "h1.1.0": "space:&self",
+            "h1.1.1": "space:&self",
             "h2": "space:&store",
             "h2.0": "space:&store",
             "h2.1": "space:&store",
             "h2.1.0": "space:&store",
             "h2.1.1": "space:&store",
             "h2.2": "space:&store",
-            "new3": "space:&store",
-            "s1:(kv key 7)": "space:&self",
-            "s1:(kv key 7).0": "space:&self",
-            "s1:(kv key 7).1": "space:&self"
+            "new3": "space:&store"
           },
           "parents": {}
         },
         "edges": [
           {
-            "a": "s1:(kv key 7)",
-            "b": "s1:(kv key 7).0",
+            "a": "h1.1",
+            "b": "h1.1.0",
             "colorA": "#252930",
             "colorB": "#252930",
-            "key": "s1:(kv key 7)>s1:(kv key 7).0"
+            "key": "h1.1>h1.1.0"
           },
           {
-            "a": "s1:(kv key 7)",
-            "b": "s1:(kv key 7).1",
+            "a": "h1.1",
+            "b": "h1.1.1",
             "colorA": "#252930",
             "colorB": "#324355",
-            "key": "s1:(kv key 7)>s1:(kv key 7).1"
+            "key": "h1.1>h1.1.1"
           },
           {
             "a": "h2",
@@ -146411,7 +146411,7 @@
             "control": false,
             "fill": "#252930",
             "hollow": false,
-            "key": "s1:(kv key 7)",
+            "key": "h1.1",
             "kind": "symbol",
             "label": "",
             "leaf": false,
@@ -146437,12 +146437,12 @@
             "control": false,
             "fill": "#252930",
             "hollow": false,
-            "key": "s1:(kv key 7).0",
+            "key": "h1.1.0",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "key",
-            "parent": "s1:(kv key 7)",
+            "parent": "h1.1",
             "role": "symbol",
             "scale": 0.8155504542504869,
             "slot": "s1:(kv key 7)",
@@ -146463,12 +146463,12 @@
             "control": false,
             "fill": "#324355",
             "hollow": false,
-            "key": "s1:(kv key 7).1",
+            "key": "h1.1.1",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "7",
-            "parent": "s1:(kv key 7)",
+            "parent": "h1.1",
             "role": "number",
             "scale": 0.8155504542504869,
             "slot": "s1:(kv key 7)",
@@ -146723,32 +146723,32 @@
       {
         "containment": {
           "nodes": {
+            "h1.1": "space:&self",
+            "h1.1.0": "space:&self",
+            "h1.1.1": "space:&self",
             "h2": "space:&store",
             "h2.0": "space:&store",
             "h2.1": "space:&store",
             "h2.1.0": "space:&store",
             "h2.1.1": "space:&store",
-            "h2.2": "space:&store",
-            "s1:(kv key 7)": "space:&self",
-            "s1:(kv key 7).0": "space:&self",
-            "s1:(kv key 7).1": "space:&self"
+            "h2.2": "space:&store"
           },
           "parents": {}
         },
         "edges": [
           {
-            "a": "s1:(kv key 7)",
-            "b": "s1:(kv key 7).0",
+            "a": "h1.1",
+            "b": "h1.1.0",
             "colorA": "#252930",
             "colorB": "#252930",
-            "key": "s1:(kv key 7)>s1:(kv key 7).0"
+            "key": "h1.1>h1.1.0"
           },
           {
-            "a": "s1:(kv key 7)",
-            "b": "s1:(kv key 7).1",
+            "a": "h1.1",
+            "b": "h1.1.1",
             "colorA": "#252930",
             "colorB": "#324355",
-            "key": "s1:(kv key 7)>s1:(kv key 7).1"
+            "key": "h1.1>h1.1.1"
           },
           {
             "a": "h2",
@@ -146797,7 +146797,7 @@
             "control": false,
             "fill": "#252930",
             "hollow": false,
-            "key": "s1:(kv key 7)",
+            "key": "h1.1",
             "kind": "symbol",
             "label": "",
             "leaf": false,
@@ -146823,12 +146823,12 @@
             "control": false,
             "fill": "#252930",
             "hollow": false,
-            "key": "s1:(kv key 7).0",
+            "key": "h1.1.0",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "key",
-            "parent": "s1:(kv key 7)",
+            "parent": "h1.1",
             "role": "symbol",
             "scale": 0.8155504542504869,
             "slot": "s1:(kv key 7)",
@@ -146849,12 +146849,12 @@
             "control": false,
             "fill": "#324355",
             "hollow": false,
-            "key": "s1:(kv key 7).1",
+            "key": "h1.1.1",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "7",
-            "parent": "s1:(kv key 7)",
+            "parent": "h1.1",
             "role": "number",
             "scale": 0.8155504542504869,
             "slot": "s1:(kv key 7)",
@@ -147094,32 +147094,32 @@
       {
         "containment": {
           "nodes": {
+            "h1.1": "space:&store",
+            "h1.1.0": "space:&store",
+            "h1.1.1": "space:&store",
             "h2": "space:&store",
             "h2.0": "space:&store",
             "h2.1": "space:&store",
             "h2.1.0": "space:&store",
             "h2.1.1": "space:&store",
-            "h2.2": "space:&store",
-            "s1:(kv key 7)": "space:&store",
-            "s1:(kv key 7).0": "space:&store",
-            "s1:(kv key 7).1": "space:&store"
+            "h2.2": "space:&store"
           },
           "parents": {}
         },
         "edges": [
           {
-            "a": "s1:(kv key 7)",
-            "b": "s1:(kv key 7).0",
+            "a": "h1.1",
+            "b": "h1.1.0",
             "colorA": "#252930",
             "colorB": "#252930",
-            "key": "s1:(kv key 7)>s1:(kv key 7).0"
+            "key": "h1.1>h1.1.0"
           },
           {
-            "a": "s1:(kv key 7)",
-            "b": "s1:(kv key 7).1",
+            "a": "h1.1",
+            "b": "h1.1.1",
             "colorA": "#252930",
             "colorB": "#324355",
-            "key": "s1:(kv key 7)>s1:(kv key 7).1"
+            "key": "h1.1>h1.1.1"
           },
           {
             "a": "h2",
@@ -147170,7 +147170,7 @@
             "control": false,
             "fill": "#252930",
             "hollow": false,
-            "key": "s1:(kv key 7)",
+            "key": "h1.1",
             "kind": "symbol",
             "label": "",
             "leaf": false,
@@ -147196,12 +147196,12 @@
             "control": false,
             "fill": "#252930",
             "hollow": false,
-            "key": "s1:(kv key 7).0",
+            "key": "h1.1.0",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "key",
-            "parent": "s1:(kv key 7)",
+            "parent": "h1.1",
             "role": "symbol",
             "scale": 0.6826132995049741,
             "slot": "s1:(kv key 7)",
@@ -147222,12 +147222,12 @@
             "control": false,
             "fill": "#324355",
             "hollow": false,
-            "key": "s1:(kv key 7).1",
+            "key": "h1.1.1",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "7",
-            "parent": "s1:(kv key 7)",
+            "parent": "h1.1",
             "role": "number",
             "scale": 0.6826132995049741,
             "slot": "s1:(kv key 7)",
@@ -147461,27 +147461,27 @@
       {
         "containment": {
           "nodes": {
-            "new4": "space:&store",
-            "s1:(kv key 7)": "space:&store",
-            "s1:(kv key 7).0": "space:&store",
-            "s1:(kv key 7).1": "space:&store"
+            "h1.1": "space:&store",
+            "h1.1.0": "space:&store",
+            "h1.1.1": "space:&store",
+            "new4": "space:&store"
           },
           "parents": {}
         },
         "edges": [
           {
-            "a": "s1:(kv key 7)",
-            "b": "s1:(kv key 7).0",
+            "a": "h1.1",
+            "b": "h1.1.0",
             "colorA": "#252930",
             "colorB": "#252930",
-            "key": "s1:(kv key 7)>s1:(kv key 7).0"
+            "key": "h1.1>h1.1.0"
           },
           {
-            "a": "s1:(kv key 7)",
-            "b": "s1:(kv key 7).1",
+            "a": "h1.1",
+            "b": "h1.1.1",
             "colorA": "#252930",
             "colorB": "#324355",
-            "key": "s1:(kv key 7)>s1:(kv key 7).1"
+            "key": "h1.1>h1.1.1"
           }
         ],
         "emerges": {},
@@ -147495,7 +147495,7 @@
             "control": false,
             "fill": "#252930",
             "hollow": false,
-            "key": "s1:(kv key 7)",
+            "key": "h1.1",
             "kind": "symbol",
             "label": "",
             "leaf": false,
@@ -147521,12 +147521,12 @@
             "control": false,
             "fill": "#252930",
             "hollow": false,
-            "key": "s1:(kv key 7).0",
+            "key": "h1.1.0",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "key",
-            "parent": "s1:(kv key 7)",
+            "parent": "h1.1",
             "role": "symbol",
             "scale": 0.6826132995049741,
             "slot": "s1:(kv key 7)",
@@ -147547,12 +147547,12 @@
             "control": false,
             "fill": "#324355",
             "hollow": false,
-            "key": "s1:(kv key 7).1",
+            "key": "h1.1.1",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "7",
-            "parent": "s1:(kv key 7)",
+            "parent": "h1.1",
             "role": "number",
             "scale": 0.6826132995049741,
             "slot": "s1:(kv key 7)",
@@ -147650,26 +147650,26 @@
       {
         "containment": {
           "nodes": {
-            "s1:(kv key 7)": "space:&store",
-            "s1:(kv key 7).0": "space:&store",
-            "s1:(kv key 7).1": "space:&store"
+            "h1.1": "space:&store",
+            "h1.1.0": "space:&store",
+            "h1.1.1": "space:&store"
           },
           "parents": {}
         },
         "edges": [
           {
-            "a": "s1:(kv key 7)",
-            "b": "s1:(kv key 7).0",
+            "a": "h1.1",
+            "b": "h1.1.0",
             "colorA": "#252930",
             "colorB": "#252930",
-            "key": "s1:(kv key 7)>s1:(kv key 7).0"
+            "key": "h1.1>h1.1.0"
           },
           {
-            "a": "s1:(kv key 7)",
-            "b": "s1:(kv key 7).1",
+            "a": "h1.1",
+            "b": "h1.1.1",
             "colorA": "#252930",
             "colorB": "#324355",
-            "key": "s1:(kv key 7)>s1:(kv key 7).1"
+            "key": "h1.1>h1.1.1"
           }
         ],
         "emerges": {},
@@ -147683,7 +147683,7 @@
             "control": false,
             "fill": "#252930",
             "hollow": false,
-            "key": "s1:(kv key 7)",
+            "key": "h1.1",
             "kind": "symbol",
             "label": "",
             "leaf": false,
@@ -147709,12 +147709,12 @@
             "control": false,
             "fill": "#252930",
             "hollow": false,
-            "key": "s1:(kv key 7).0",
+            "key": "h1.1.0",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "key",
-            "parent": "s1:(kv key 7)",
+            "parent": "h1.1",
             "role": "symbol",
             "scale": 0.6826132995049741,
             "slot": "s1:(kv key 7)",
@@ -147735,12 +147735,12 @@
             "control": false,
             "fill": "#324355",
             "hollow": false,
-            "key": "s1:(kv key 7).1",
+            "key": "h1.1.1",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "7",
-            "parent": "s1:(kv key 7)",
+            "parent": "h1.1",
             "role": "number",
             "scale": 0.6826132995049741,
             "slot": "s1:(kv key 7)",

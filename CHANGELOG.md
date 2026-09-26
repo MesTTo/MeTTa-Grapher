@@ -27,6 +27,20 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A subterm a step carries into another cell keeps its identity in both lanes,
+  where it faded out where it stood and back in where it went: an atom
+  `add-atom` stores, its variables renamed and all; a `superpose` alternative
+  becoming a branch, of one call or of one among several; a call's value
+  handed to the `collapse` alternative holding it; and the alternatives
+  `collapse` gathers into its list. A glyph whose spelling changes while its
+  block moves, as a renamed variable's does, travels with the block. A new
+  atom the engine writes of its own accord, such as a specialised equation,
+  arrives as new rather than taking a call's leaves that happen to be spelled
+  alike.
+- The walk records what each step did only in that step: a path that had
+  reached its answer recorded its last rewrite again in every later frame,
+  and in `collapse` labelled later steps with a branch selection that had
+  happened frames before.
 - The workspace draws every step at `step-ms`, 20 ms a drawing, however many
   steps a program takes, and no node is cut in or out between two drawings.
   The 360-frame budget belongs to GIF and video files, which pace the same

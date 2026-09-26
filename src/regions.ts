@@ -1,6 +1,7 @@
 /**
- * Purpose: say which box every form of a run belongs in, so both lanes draw the
- *   same containment from the same frames.
+ * Purpose: say which box every form of a run belongs in, and which subterms
+ *   each step carries from one cell into another, so both lanes draw the same
+ *   containment and keep the same identities from the same frames.
  * Assumes: a frame names its heads through `slots`, or has them numbered `h0`,
  *   `h1` here; a cell's branch is written after a `~` and a matched equation's
  *   mark begins with `m`.
@@ -13,14 +14,21 @@
  *   the same thing at two moments and giving each its own reserves the same
  *   content twice.
  * [tested 2026-09-26T23:16:32+10:00: test/regions.test.ts]
+ * `stepCarries` answers what the walk records and pairs each other cell a step
+ *   made with what the step used up only where the two terms bear it out,
+ *   uniquely and whole on one side, up to the spelling of variables
+ *   [tested 2026-09-27T06:16:06+10:00: test/step-carries.test.ts, every step
+ *   of the 8 catalog examples and the 16 recorded programs and 1,200
+ *   generated steps].
  */
 
-import { byCodePoint } from "tsmetta";
+import { byCodePoint, Expression, type Atom } from "tsmetta";
+import { alphaKey } from "tsmetta/matching";
 import {
   Region,
 } from "./field.js";
 import { atomKey } from "./canonical.js";
-import type { ReductionFrame } from "./reduce-model.js";
+import type { AtomPath, ReductionFrame } from "./reduce-model.js";
 import { substitutionRecords, type BindingRecord } from "./substitution.js";
 
 /**
@@ -57,6 +65,230 @@ export function ruleReplacements(before: ReductionFrame, after: ReductionFrame):
     if (instance === undefined || call === undefined || here.has(instance)) return [];
     return [...(targets.get(call)?.values() ?? [])].map(path => [instance, call, path] as [string, string, readonly number[]]);
   });
+}
+
+/**
+ * One subterm a step carries: the cell and path it stood at, the cell and path
+ * it stands at, and whether it arrives whole, the same term up to the spelling
+ * of its variables, so that everything inside it is carried with it.
+ */
+export type Carry = readonly [string, AtomPath, string, AtomPath, boolean];
+
+/** The subterm at a path, or undefined where the path leaves the term. */
+function subtermAt(atom: Atom | undefined, path: AtomPath): Atom | undefined {
+  let current = atom;
+  for (const index of path) {
+    if (!(current instanceof Expression)) return undefined;
+    current = current.items[index];
+  }
+  return current;
+}
+
+/** The equations a frame draws beside its calls: the last heads of its focus, one per match. */
+function equationCells(frame: ReductionFrame): Set<string> {
+  const cells = cellsOf(frame);
+  const [offset, count] = frame.focus ?? [0, cells.length];
+  return new Set(cells.slice(offset + count - frame.matches.length, offset + count));
+}
+
+/** One subtree of a cell's term: where it stands, what it is up to the spelling of its variables, and how tall it is. */
+interface Subtree {
+  readonly cell: string;
+  readonly path: AtomPath;
+  readonly key: string;
+  readonly height: number;
+}
+
+/**
+ * Every subtree of some cells' terms, in document order: the cells as given,
+ * a parent before its children, a leaf 1 tall. Depth as data, since a term is
+ * as deep as a program makes it.
+ * Time: O(N·h) for N nodes of height at most h, `alphaKey` being linear in
+ * the subtree it keys.
+ */
+function subtreesOf(cells: readonly (readonly [string, Atom])[]): Subtree[] {
+  const found: Subtree[] = [];
+  for (const [cell, term] of cells) {
+    const order: { atom: Atom; path: AtomPath; parent: number }[] = [];
+    const stack: [Atom, AtomPath, number][] = [[term, [], -1]];
+    while (stack.length > 0) {
+      const [atom, path, parent] = stack.pop()!;
+      const at = order.length;
+      order.push({ atom, path, parent });
+      if (atom instanceof Expression) {
+        for (let index = atom.items.length - 1; index >= 0; index -= 1) stack.push([atom.items[index]!, [...path, index], at]);
+      }
+    }
+    // A child is after its parent in document order, so walking backwards
+    // settles every child's height before its parent's.
+    const heights = order.map(() => 1);
+    for (let at = order.length - 1; at > 0; at -= 1) {
+      const parent = order[at]!.parent;
+      heights[parent] = Math.max(heights[parent]!, heights[at]! + 1);
+    }
+    order.forEach(({ atom, path }, at) => found.push({ cell, path, key: alphaKey(atom), height: heights[at]! }));
+  }
+  return found;
+}
+
+/**
+ * The subtrees a step made that are subtrees it used up, each pair a carry.
+ *
+ * GumTree's top-down phase [source: Falleri et al., "Fine-grained and accurate
+ * source code differencing", ASE 2014, Algorithm 1]: subtrees are taken
+ * greatest height first, two are paired only where the pairing is not
+ * ambiguous, and nothing inside a paired subtree is paired again. The same
+ * here is the same up to the spelling of variables, TSMeTTa's `alphaKey`, since
+ * a stored atom is its argument renamed. Where GumTree hands several equal
+ * candidates to a later phase, they are left unpaired here, and what they name
+ * fades rather than flies to a guess. A carry moves a used cell whole or fills a made cell
+ * whole, where GumTree keeps leaves out of this phase altogether: a part of one
+ * term equal to a part of another is a coincidence of spelling, as when the
+ * engine stored `(= (f3_Spec_[+] $a $b) (if ...))` beside a call holding an
+ * `if` of its own, while a join's items and a hand-over are leaves whole. A
+ * subtree still held by the cell it was used up in stayed there.
+ * Time: O(N·h) over the N nodes of both sides, h their height.
+ */
+function sameSubtrees(
+  used: readonly (readonly [string, Atom, Atom | undefined])[],
+  made: readonly (readonly [string, Atom])[],
+): (readonly [string, AtomPath, string, AtomPath])[] {
+  const kept = new Map(used.map(([cell, , after]) => [cell, new Set(after === undefined ? [] : subtreesOf([[cell, after]]).map((tree) => tree.key))]));
+  const place = (tree: Subtree, length = tree.path.length): string => `${tree.cell}\u0000${tree.path.slice(0, length).join(".")}`;
+  const byHeight = (trees: readonly Subtree[]): Map<number, Subtree[]> => {
+    const grouped = new Map<number, Subtree[]>();
+    for (const tree of trees) grouped.set(tree.height, [...(grouped.get(tree.height) ?? []), tree]);
+    return grouped;
+  };
+  const from = byHeight(subtreesOf(used.map(([cell, term]) => [cell, term] as const)).filter((tree) => !kept.get(tree.cell)!.has(tree.key)));
+  const to = byHeight(subtreesOf(made));
+  const pairedFrom = new Set<string>(), pairedTo = new Set<string>();
+  const inside = (paired: ReadonlySet<string>, tree: Subtree): boolean => {
+    for (let length = 0; length <= tree.path.length; length += 1) if (paired.has(place(tree, length))) return true;
+    return false;
+  };
+  const byKey = (trees: readonly Subtree[], paired: ReadonlySet<string>): Map<string, Subtree[]> => {
+    const grouped = new Map<string, Subtree[]>();
+    for (const tree of trees) if (!inside(paired, tree)) grouped.set(tree.key, [...(grouped.get(tree.key) ?? []), tree]);
+    return grouped;
+  };
+  const found: (readonly [string, AtomPath, string, AtomPath])[] = [];
+  for (const height of [...from.keys()].filter((height) => to.has(height)).sort((a, b) => b - a)) {
+    const targets = byKey(to.get(height)!, pairedTo);
+    for (const [key, sources] of byKey(from.get(height)!, pairedFrom)) {
+      const matching = targets.get(key);
+      if (matching === undefined || matching.length !== 1 || sources.length !== 1) continue;
+      if (!sources.every((tree) => tree.path.length === 0) && !matching.every((tree) => tree.path.length === 0)) continue;
+      sources.forEach((source, index) => {
+        const target = matching[index]!;
+        found.push([source.cell, source.path, target.cell, target.path]);
+        pairedFrom.add(place(source));
+        pairedTo.add(place(target));
+      });
+    }
+  }
+  return found;
+}
+
+/**
+ * Every subterm a step carries to a new place, whichever lane draws it.
+ *
+ * Identity across a rewrite is what the run says the rewrite did, never a
+ * guess from spelling: a shared-element transition names the element on both
+ * sides, as Framer Motion's `layoutId` and Flutter's `Hero` do, and pairing by
+ * text alone flew an unrelated atom across the picture (the graph lane refuses
+ * it for that). What the run records is taken as it stands, even where the two
+ * subterms differ, as a rule body does once its holes are filled, since the
+ * lanes pair the roots of what differs:
+ * - within a cell, a redex promoting a subterm to where the redex stood, and a
+ *   move the walk recorded (a `let*` unfolding, a binder handing over its body,
+ *   `case` choosing a row);
+ * - a rule body replacing the call it matched (`ruleReplacements`);
+ * - a branch the step made, promoted from the path the walk recorded of the one
+ *   call the step before focused on, or of the one call among several that
+ *   holds there what the branch holds.
+ * Read off the frames' structure where the terms bear it out: the calls the
+ * step before focused on becoming, in order, the items of one list the step
+ * made, as `collapse` gathers its alternatives, alike ones included. Any other
+ * cell the step made (an alternative handed its call's value, an atom
+ * `add-atom` stored) is matched against the calls the step used up,
+ * `sameSubtrees`, and takes only what the two terms bear out. A cell whose
+ * root the walk says was computed is new, and an equation the step drew beside
+ * its call is the match rather than a carry, on either side.
+ * Without these, two-spaces' `(item away)` and collapse's `upto` branch faded
+ * out where they stood and back in where they went [measured
+ * 2026-09-27T05:07:48+10:00: ai-tmp/ai-probe-readded.mjs].
+ * Time: O(C + R + M + N·h): C cells, R redexes, M moves, and the N nodes, h
+ * tall, of the calls the step used up and the cells it made.
+ */
+export function stepCarries(before: ReductionFrame | undefined, after: ReductionFrame): Carry[] {
+  if (before === undefined) return [];
+  const was = cellsOf(before), now = cellsOf(after);
+  const termWas = new Map(was.map((cell, at) => [cell, before.frontier[at] as Atom]));
+  const termNow = new Map(now.map((cell, at) => [cell, after.frontier[at] as Atom]));
+  const found: Carry[] = [];
+  const seen = new Set<string>();
+  const carry = (fromCell: string, from: AtomPath, toCell: string, to: AtomPath): void => {
+    const key = JSON.stringify([fromCell, from, toCell, to]);
+    if (!termWas.has(fromCell) || !termNow.has(toCell) || seen.has(key)) return;
+    seen.add(key);
+    const stood = subtermAt(termWas.get(fromCell), from), stands = subtermAt(termNow.get(toCell), to);
+    found.push([fromCell, from, toCell, to, stood !== undefined && stands !== undefined && alphaKey(stood) === alphaKey(stands)]);
+  };
+  const offset = after.focus?.[0] ?? 0;
+  const focusedBefore = before.focus === null ? [] : was.slice(before.focus[0], before.focus[0] + before.focus[1]);
+  const existed = new Set(was);
+  // A cell the step made whose content the walk accounts for.
+  const accounted = new Set<string>();
+  for (const [head, at, promoted] of after.redexes) {
+    const cell = now[offset + head];
+    if (cell === undefined) continue;
+    if (existed.has(cell)) {
+      if (promoted !== null) carry(cell, promoted, cell, at);
+      continue;
+    }
+    if (promoted === null) {
+      if (at.length === 0) accounted.add(cell);
+      continue;
+    }
+    const branched = subtermAt(termNow.get(cell), at);
+    const parents = focusedBefore.length === 1 ? focusedBefore
+      : focusedBefore.filter((parent) => {
+        const held = subtermAt(termWas.get(parent), promoted);
+        return held !== undefined && branched !== undefined && alphaKey(held) === alphaKey(branched);
+      });
+    if (parents.length !== 1) continue;
+    carry(parents[0]!, promoted, cell, at);
+    accounted.add(cell);
+  }
+  for (const [head, from, to] of after.moves) {
+    const cell = now[offset + head];
+    if (cell !== undefined) carry(cell, from, cell, to);
+  }
+  for (const [instance, call, path] of ruleReplacements(before, after)) carry(instance, [2], call, path);
+  const rules = equationCells(before), instances = equationCells(after);
+  const reduced = after.redexes.map(([head]) => now[offset + head]).filter((cell): cell is string => cell !== undefined && existed.has(cell));
+  const used = [...new Set([...focusedBefore, ...reduced])].filter((cell) => !rules.has(cell));
+  let made = now.filter((cell) => !existed.has(cell) && !instances.has(cell) && !accounted.has(cell));
+  if (focusedBefore.length > 1) {
+    for (const cell of made) {
+      const list = termNow.get(cell);
+      if (!(list instanceof Expression) || list.items.length !== focusedBefore.length) continue;
+      focusedBefore.forEach((from, index) => {
+        const stood = termWas.get(from);
+        if (stood !== undefined && alphaKey(stood) === alphaKey(list.items[index]!)) carry(from, [], cell, [index]);
+      });
+      accounted.add(cell);
+    }
+    made = made.filter((cell) => !accounted.has(cell));
+  }
+  if (made.length > 0) {
+    for (const [fromCell, from, toCell, to] of sameSubtrees(
+      used.map((cell) => [cell, termWas.get(cell)!, termNow.get(cell)] as const),
+      made.map((cell) => [cell, termNow.get(cell)!] as const),
+    )) carry(fromCell, from, toCell, to);
+  }
+  return found;
 }
 
 /**

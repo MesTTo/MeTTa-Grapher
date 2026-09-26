@@ -8,7 +8,10 @@
  *   into nothing it was given, so the same run may be drawn twice. Every pass
  *   below it takes frames from that build and writes into them.
  *   Matched rule bodies retain identity at the recorded redex [tested
- *   2026-09-26T23:16:32+10:00: test/rewrite-containment.test.ts]. A settled
+ *   2026-09-26T23:16:32+10:00: test/rewrite-containment.test.ts].
+ *   Every subterm a step carries between cells keeps its identity, and one
+ *   that arrives whole moves as one block, in this lane and the block lane
+ *   [tested 2026-09-27T06:16:06+10:00: test/rigid-subtrees.test.ts]. A settled
  *   box is exactly its forms' final extent and the boxes inside it, padded by
  *   `boxRound`, never the room the packer allocated; every frame carries
  *   `wholeCamera`, one camera that frames every frame of the run whole, above
@@ -38,7 +41,7 @@ import { ACTIVE_WEIGHT, CAMERA_RELEASE, FORM_GAP, MAX_ZOOM, STAGE_WIDTH, boxRoun
 import { fitRegions, type Containment, type Frame, type FrameEdge, type FrameNode, type Region, type Viewport } from "./frames.js";
 import { traceFrame, type TraceFrame, type TraceNode } from "./graph.js";
 import type { AtomPath, ReductionFrame } from "./reduce-model.js";
-import { bindingGroups, cellsOf, firings, instancesOf, programRegions, ruleReplacements } from "./regions.js";
+import { bindingGroups, cellsOf, firings, instancesOf, programRegions, stepCarries } from "./regions.js";
 import { cellOf, extentOf, firingSlots, frameScales, stage } from "./stage.js";
 import {
   geometryRecords,
@@ -252,24 +255,17 @@ function carryOver(
   // the frame rather than the whole of it: a program frame holds its stored
   // equations first, so counting from zero landed on an atomspace form.
   const offset = now.focus === null ? 0 : now.focus[0];
-  const carries: [string, AtomPath, string, AtomPath][] = [];
-  for (const [head, at, promoted] of now.redexes) {
-    const cell = cells[offset + head];
-    if (cell !== undefined && promoted !== null) carries.push([cell, promoted, cell, at]);
-  }
-  for (const [head, from, to] of now.moves) {
-    const cell = cells[offset + head];
-    if (cell !== undefined) carries.push([cell, from, cell, to]);
-  }
-  for (const [instance, call, path] of ruleReplacements(was, now)) carries.push([instance, [2], call, path]);
-  carries.sort((left, right) => right[3].length - left[3].length);
+  const carries = [...stepCarries(was, now)].sort((left, right) => right[3].length - left[3].length);
   const moved = new Map<string, string>();
-  for (const [fromCell, from, toCell, to] of carries) {
+  for (const [fromCell, from, toCell, to, whole] of carries) {
     const origin = drawnAt(stoodAt, fromCell, from)?.key;
     const target = drawnAt(standsAt, toCell, to)?.key;
     if (origin === undefined || target === undefined) continue;
+    // Whole, everything inside comes along, unless an end is a head drawn in
+    // its expression's label, where the node carried holds more than the head.
+    const drawnWhole = whole && stoodAt.get(fromCell)?.get(from.join(",")) !== undefined && standsAt.get(toCell)?.get(to.join(",")) !== undefined;
     const claims = new Map<string, string>();
-    if (numbers[0]!.get(origin) === numbers[1]!.get(target)) transplant(before, after, origin, target, claims);
+    if (drawnWhole || numbers[0]!.get(origin) === numbers[1]!.get(target)) transplant(before, after, origin, target, claims);
     else claims.set(target, origin);
     for (const [arriving, source] of claims) moved.set(arriving, source);
   }

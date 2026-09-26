@@ -86,8 +86,8 @@
       "frames": 360,
       "width": 2252,
       "height": 1126,
-      "bytes": 11728886,
-      "sha256": "7e427a630bf5b542a9650948e862afeb72d66357ef339369ce66a073760cfe7b"
+      "bytes": 11770968,
+      "sha256": "ade925254a5f9cf41bdd65aca538b3a57e2e2a42678b2bdcfa6a82463d5b3a0b"
     },
     {
       "file": "two-spaces-graph.gif",
@@ -106,8 +106,8 @@
       "frames": 211,
       "width": 2045,
       "height": 1023,
-      "bytes": 7146377,
-      "sha256": "002e4bb7db9bbb6e4f92021f360ff88b42bed459bbf0799a75aaefab056fc27c"
+      "bytes": 7153487,
+      "sha256": "fb92344bb2ba952450630c7bda6f7208f61c10b343c900158bb656731e1da87b"
     },
     {
       "file": "fold-blocks.gif",

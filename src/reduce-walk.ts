@@ -8,6 +8,11 @@
  * Guarantees: evaluation candidates follow MeTTa's leftmost-innermost order;
  *   lazy arguments are never forced; every final frontier is reconciled with
  *   the authoritative answers; all term-depth walks use explicit stacks.
+ *   A frame's redexes, moves, matches and bindings are what the paths that
+ *   stepped into it did, each redex and move recorded once, and a promotion
+ *   names a subterm that stood in the frame before and stands where the redex
+ *   was [tested 2026-09-27T06:16:06+10:00: test/step-carries.test.ts "each
+ *   promotion the walk records", every step of the 24 runs].
  * Fails when: the matcher bridge is unavailable, a resource limit interrupts
  *   analysis, or a derivation names an equation which cannot remain an
  *   expression. Ordinary engine refusal means no visual successor.
@@ -1752,14 +1757,24 @@ export function combinePaths(
     }
     const previous = frames.at(-1) as ReductionFrame;
     const previousCalls = previous.frontier.length - previous.matches.length;
+    // Every path's state stands on the frontier, but only a path that took a
+    // step this iteration says what happened in it. A path already at its
+    // answer stays where it is, and what its last step did was drawn frames
+    // ago: taking that again recorded its redex, moves, match and bindings in
+    // every later frame (collapse's finished 1 "promoted" [1,0] at each step
+    // after it settled).
     const advanced: PathState[] = [];
+    const stepped = new Set<number>();
     for (let index = 0; index < paths.length; index += 1) {
       const path = paths[index] as readonly PathState[];
-      let position = positions[index] as number;
-      if (position < path.length - 1) position += 1;
-      positions[index] = position;
-      advanced.push(path[position] as PathState);
+      const position = positions[index] as number;
+      if (position < path.length - 1) {
+        positions[index] = position + 1;
+        stepped.add(index);
+      }
+      advanced.push(path[positions[index] as number] as PathState);
     }
+    const steps = advanced.filter((_, index) => stepped.has(index));
 
     const calls = uniqueAtoms(advanced.map((state) => readable(state.atom)));
     const positionsOf = new Map<string, number>();
@@ -1772,7 +1787,7 @@ export function combinePaths(
     const instances = new Map<string, Set<string>>();
     for (let pathIndex = 0; pathIndex < advanced.length; pathIndex += 1) {
       const state = advanced[pathIndex] as PathState;
-      if (state.match === null) continue;
+      if (state.match === null || !stepped.has(pathIndex)) continue;
       const callKey = atomKey(state.atom);
       const equationKey = atomKey(state.match);
       let equations = instances.get(callKey);
@@ -1802,7 +1817,7 @@ export function combinePaths(
       frontier.every(
         (atom, index) => atomKey(atom) === atomKey(previous.frontier[index] as Atom),
       );
-    const locals = advanced.filter(state => state.match === null && state.bindings.length > 0)
+    const locals = steps.filter(state => state.match === null && state.bindings.length > 0)
       .map(state => ({ call: positionsOf.get(atomKey(state.atom))!, bindings: state.bindings, holes: state.holes }));
     if (sameFrontier && locals.length === 0 && !matches.some((match) => match.bindings.length > 0)) continue;
 
@@ -1811,17 +1826,25 @@ export function combinePaths(
     );
     // Widening counts calls only. An equation arriving beside one call adds a
     // frontier head without branching the computation.
-    const [kind, label] = frameLabel(advanced, calls.length > previousCalls, final);
+    const [kind, label] = frameLabel(steps, calls.length > previousCalls, final);
     const moves: (readonly [number, AtomPath, AtomPath])[] = [];
     // Where each advancing head was rewritten, which the walk knew and used to
     // throw away. It is what says which subterm became which without anything
-    // downstream aligning two trees to work it out.
+    // downstream aligning two trees to work it out. Paths sharing a call took
+    // the same step, and it is recorded once.
     const redexes: (readonly [number, AtomPath, AtomPath | null])[] = [];
-    for (const state of advanced) {
+    const recorded = new Set<string>();
+    const once = (record: readonly unknown[]): boolean => {
+      const key = JSON.stringify(record);
+      if (recorded.has(key)) return false;
+      recorded.add(key);
+      return true;
+    };
+    for (const state of steps) {
       const head = positionsOf.get(atomKey(state.atom));
       if (head === undefined) continue;
-      for (const [from, to] of state.moves) moves.push([head, from, to]);
-      if (state.redex !== null) redexes.push([head, state.redex, state.promoted]);
+      for (const [from, to] of state.moves) if (once(["move", head, from, to])) moves.push([head, from, to]);
+      if (state.redex !== null && once(["redex", head, state.redex, state.promoted])) redexes.push([head, state.redex, state.promoted]);
     }
     frames.push(frame(frontier, kind, label, { matches, locals, moves, redexes }));
   }
