@@ -4,8 +4,10 @@
  *   `fixtures/animation-expected.json`.
  * Assumes: `programs.ts` reduces each program live, in an engine of its own.
  * Guarantees: a run is drawn at `blockPacing`, the pacing `blocksOf` gives the
- *   workspace, under the settings the caller names, so what is recorded is what
- *   the workspace draws; the digest of a frame is the SHA-256 of its SVG in UTF-8.
+ *   workspace, under the settings the caller names, so what is recorded is the
+ *   file the workspace writes of a run in the block lane, whose moments the
+ *   canvas draws at its own pace; the digest of a frame is the SHA-256 of its
+ *   SVG in UTF-8.
  */
 
 import { createHash } from "node:crypto";

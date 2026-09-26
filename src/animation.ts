@@ -26,25 +26,27 @@
  *   rather than the nearest one it has.
  * Decides: the image is `width` scaled by how far the stage had to be magnified,
  *   and both axes come down by the square root of any overshoot of the hundred
- *   million pixel budget rather than the render being refused. A plan keeps no
+ *   million pixel budget over every frame the plan draws, rather than the
+ *   render being refused, so what `blockAnimation` answers is a file within the
+ *   budget whatever pacing it is given. A plan keeps no
  *   drawing that has been made from it: holding every drawing is the cost the
  *   split exists to avoid, and which few to keep is the caller's to decide.
- * [tested 2026-09-26T23:16:32+10:00: test/animation.test.ts "every drawing of a
+ * [tested 2026-09-27T05:32:24+10:00: test/animation.test.ts "every drawing of a
  *   plan is the frame the whole animation drew", through both doors for every
  *   drawing of every program the record draws, and "a drawing is the same
  *   asked for out of order, and asked for twice", which draws `!(fact 3)`
  *   backwards, twice over, and in 200 orders `fast-check` picks]
- * [measured 2026-09-26T23:13:44+10:00: the record draws 1,785 drawings of twelve
- *   programs; `blockPlan` takes 46.5 ms and one `blockDrawing` 1.07 ms for
- *   `!(fact 3)`, which is 32 turns drawn as 342 drawings of 678x430, where the
- *   whole animation takes 454 ms, each the fastest of five rounds' medians at a
- *   load average between 67 and 112; the plan retains 2.4 MB where the animation
- *   retains 12.2 MB, and the plan grows by 54.5 characters of JSON per drawing
- *   where a drawing is 17,954 characters of SVG; 1,251 of the 1,785 drawings
- *   are framed differently at a camera release of 1.5 than at the shipped
- *   1.06, and none changes at packing effort 0, because this lane has no
- *   packer to search; command=`node --expose-gc
- *   ai-tmp/comments-proof/ai-comments-animation.mjs`;
+ * [measured 2026-09-27T05:31:37+10:00: the record draws 1,960 drawings of twelve
+ *   programs; `blockPlan` takes 42.8 ms and one `blockDrawing` 0.61 ms for
+ *   `!(fact 3)`, which is 32 turns drawn as 360 drawings of 661x419, where the
+ *   whole animation takes 294 ms, each the fastest of five rounds' medians at a
+ *   load average between 17.6 and 18.3; the plan retains 2.4 MB where the
+ *   animation retains 14 MB, and the plan grows by 47.7 characters of JSON per
+ *   drawing where a drawing is 20,133 characters of SVG; 1,224 of the 1,960
+ *   drawings are framed differently at a camera release of 1.5 than at the
+ *   shipped 1.06, and none changes at packing effort 0, because this lane has
+ *   no packer to search; command=`node --expose-gc
+ *   ai-tmp/comments-proof/ai-comments-animation.mjs <checkout>`;
  *   program=test/fixtures/programs/a-recursive-call.metta]
  * `tokenWidth` measures a travelling value in the UTF-16 units its block
  *   counts, and `an-astral-symbol-bound-into-an-equation` in
@@ -755,7 +757,9 @@ export function blockPlan(
 
   // A drawing magnified to keep its type readable is drawn on a larger stage,
   // and the image grows with it, exactly as the graph lane does: the requested
-  // width is the width of the NOMINAL stage.
+  // width is the width of the NOMINAL stage. The pixel budget is shared among
+  // every frame the plan draws; a view drawing the plan's moments at a pace of
+  // its own, as the canvas does, draws them at this size.
   const asked = Math.max(1, roundHalfEven((paced.width * staged.stage[2]) / STAGE_WIDTH));
   const [width, height] = withinPixelBudget(
     asked,
@@ -1050,14 +1054,36 @@ export function blockDrawing(
   onPrimitives?: (primitives: readonly Primitive[]) => void,
   camera: Camera = "turn",
 ): string {
+  return blockDrawingAt(plan, sampleOf(plan, index), background, onPrimitives, camera);
+}
+
+/** Which transition a drawing of the plan is inside and how far, or null for the opening one. */
+function sampleOf(plan: BlockPlan, index: number): TransitionSample | null {
   if (!Number.isInteger(index) || index < 0 || index >= plan.count) {
     throw new RangeError(
       `drawing ${quoted(index)} of a run that has ${plan.count}, ` +
         `numbered 0 to ${plan.count - 1}`,
     );
   }
-  const scene = blockSceneAt(plan, index, camera);
-  if (index === 0) {
+  return index === 0 ? null : (plan.samples[index - 1] as TransitionSample);
+}
+
+/**
+ * The drawing a sample of a transition shows, or the opening one for none.
+ *
+ * The plan's own samples are its file's; a view paced apart from the file, as
+ * the canvas is by time alone, asks for its own and gets the same picture of
+ * the same moment.
+ */
+export function blockDrawingAt(
+  plan: BlockPlan,
+  sample: TransitionSample | null,
+  background?: string,
+  onPrimitives?: (primitives: readonly Primitive[]) => void,
+  camera: Camera = "turn",
+): string {
+  const scene = blockSceneAt(plan, sample, camera);
+  if (sample === null) {
     const opening = plan.routed[0] as readonly RouteRecord[];
     const belt = plan.belts[0] ?? null;
     return renderFrame(
@@ -1071,12 +1097,12 @@ export function blockDrawing(
       onPrimitives,
     );
   }
-  const { index: turn, amount } = plan.samples[index - 1] as TransitionSample;
+  const { index: turn, amount } = sample;
   const progress = plan.progressCurve.at(amount);
   const travel = plan.settleCurve.at(amount);
   const before = plan.routed[turn - 1] as readonly RouteRecord[];
   const after = plan.routed[turn] as readonly RouteRecord[];
-  const interpolated = blockPrimitivesAt(plan, index);
+  const interpolated = primitivesAt(plan, sample);
   const placements = alignMaterializing(
     plan.motion,
     interpolated,
@@ -1122,23 +1148,22 @@ export function blockDrawing(
 }
 
 /** Interpolated block geometry before the renderer applies visibility masks. */
-export function blockPrimitivesAt(plan: BlockPlan, index: number): readonly Primitive[] {
-  if (index === 0) return plan.primitives[0]!;
-  const sample = plan.samples[index - 1];
-  if (sample === undefined) throw new RangeError(`no drawing ${index}`);
+function primitivesAt(plan: BlockPlan, sample: TransitionSample | null): readonly Primitive[] {
+  if (sample === null) return plan.primitives[0]!;
   const progress = plan.progressCurve.at(sample.amount);
   const transfer = plan.routed[sample.index]!.some(record => record.phase === "transfer" && record.drawing);
   return interpolateBlocks(plan.primitives[sample.index - 1]!, plan.primitives[sample.index]!, transfer ? Math.min(1, progress * 3) : progress);
 }
 
-/** The visible region boxes and camera, shared by workspace hit testing. */
+/**
+ * The visible region boxes and camera at a sample of a transition, or at the
+ * opening for none, shared by workspace hit testing.
+ */
 export function blockSceneAt(
   plan: BlockPlan,
-  index: number,
+  sample: TransitionSample | null,
   camera: Camera = "turn",
 ): { regions: Region[]; camera: readonly [number, number, number]; view: ViewBox } {
-  const sample = index === 0 ? null : plan.samples[index - 1];
-  if (index !== 0 && sample === undefined) throw new RangeError(`no drawing ${index}`);
   const turn = sample?.index ?? 0;
   const before = Math.max(0, turn - 1);
   const progress = sample == null ? 1 : plan.progressCurve.at(sample.amount);
@@ -1156,7 +1181,8 @@ export function blockSceneAt(
  *
  * This is the GIF lane's shape, where every frame is wanted at once and is
  * about to be handed to an encoder. A caller that shows one drawing at a time
- * takes `blockPlan` and asks `blockDrawing` for the one it needs.
+ * takes `blockPlan` and asks `blockDrawing` for the one it needs, or
+ * `blockDrawingAt` for a moment of a pace of its own.
  */
 export function blockAnimation(
   semanticFrames: readonly ReductionFrame[],

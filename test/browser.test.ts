@@ -187,8 +187,9 @@ describe("the browser bundle", () => {
     // jumped from itself to its answer with no step between. Walking it draws
     // that step, and the run grew from 225 drawings to 253 [2026-09-06]. It was
     // 764 until a step whose values propagate through several hops was paced
-    // by them, a morph and its frames for each hop-length [2026-09-27].
-    assert.equal(drawn, 809);
+    // by them, and 809 until the canvas was paced by time alone, a drawing
+    // every step-ms, rather than by a GIF's frame budget [2026-09-27].
+    assert.equal(drawn, 1646);
   });
 
   test("the runs a browser plays are the ones the programs reduce to now", async () => {

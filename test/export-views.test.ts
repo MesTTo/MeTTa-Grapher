@@ -18,6 +18,7 @@ import fc from "fast-check";
 import omggif from "omggif";
 import type { MeTTa } from "tsmetta";
 import { MAX_TOTAL_PIXELS, withinPixelBudget } from "../src/animation.js";
+import { transitionSamples } from "../src/gif.js";
 import { engineHeads, readerTokens } from "../src/analysis.js";
 import { learnHeads, learnTokens } from "../src/color.js";
 import { open } from "../src/engine.js";
@@ -34,6 +35,7 @@ import {
 import { reduceProgram } from "../src/workspace/reduce.js";
 import {
   animationOf,
+  animationPaces,
   exportDrawing,
   exportSize,
   runOf,
@@ -143,13 +145,14 @@ describe("the side-by-side geometry", () => {
 });
 
 describe("a run drawn in each export view", () => {
-  test("draws every drawing, held as the run holds it, at the size exportSize gives", () => {
+  test("draws every step at its file's pace, held as that pace holds it, at the size exportSize gives that many frames", () => {
     const { run, settings } = built(`${FACT}!(fact 2)`);
+    const samples = [...transitionSamples(animationPaces(run, settings), settings.holdMs)];
     for (const view of OUTPUT_VIEWS) {
       const animation = animationOf(run, view, settings);
-      const size = exportSize(run, view, settings);
-      assert.equal(animation.frames.length, run.count, view);
-      assert.deepEqual(animation.frames.map((frame) => frame.delay), run.durations, view);
+      const size = exportSize(run, view, settings, animation.frames.length);
+      assert.equal(animation.frames.length, 1 + samples.length, view);
+      assert.deepEqual(animation.frames.map((frame) => frame.delay), [Math.round(settings.holdMs), ...samples.map((sample) => sample.duration)], view);
       assert.deepEqual({ width: animation.width, height: animation.height }, size, view);
       for (const frame of animation.frames) {
         const root = /^<svg[^>]*\swidth="([^"]+)"[^>]*\sheight="([^"]+)"/.exec(frame.svg);
@@ -157,6 +160,20 @@ describe("a run drawn in each export view", () => {
         assert.deepEqual([Number(root[1]), Number(root[2])], [size.width, size.height], view);
       }
     }
+  });
+
+  test("a file keeps within its frame budget while the canvas draws every step at step-ms", () => {
+    // A factorial long enough that its canvas holds more frames than a file may,
+    // under the shipped settings.
+    const { run, settings } = built(`${FACT}!(fact 5)`, {});
+    const file = animationPaces(run, settings);
+    assert.ok(1 + file.reduce((sum, pace) => sum + pace.drawings, 0) <= settings.maxFrames);
+    const perMorph = settings.morphMs / settings.stepMs;
+    run.paces.forEach((pace, at) => {
+      assert.equal(pace.drawings, Math.max(1, Math.floor(perMorph * run.demands[at]! + 0.5)), `step ${at + 1}`);
+      assert.ok(pace.drawings >= file[at]!.drawings, `step ${at + 1}: the canvas draws at least as many as the file`);
+    });
+    assert.ok(run.count > settings.maxFrames, "a run this long is drawn with more frames than a file holds");
   });
 
   test("side by side embeds the two lanes' own drawings of the same index", () => {

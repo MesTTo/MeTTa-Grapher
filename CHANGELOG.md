@@ -27,6 +27,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The workspace draws every step at `step-ms`, 20 ms a drawing, however many
+  steps a program takes, and no node is cut in or out between two drawings.
+  The 360-frame budget belongs to GIF and video files, which pace the same
+  steps within it on their own; applied to the canvas, it drew a program as
+  long as factorial at eight or nine drawings a step, about fourteen a second.
+  A still export is exactly the picture on screen, and only the settled
+  drawings, one a step, are kept, where every drawing was.
 - A step that carries values in sequence is paced by how many hops it takes.
   It lasts one morph per hop and is drawn over that many times the frames, so
   each beat, drawing the arrow, preparing the destination and carrying the

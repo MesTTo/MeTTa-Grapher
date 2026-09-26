@@ -50,7 +50,9 @@ export interface Run {
   readonly frames: readonly Frame[];
   /** Those frames prepared for interpolation, which is per-frame work. */
   readonly prepared: readonly PreparedFrame[];
-  /** How each transition is drawn: over how many drawings, and for how long. */
+  /** What each transition asks for: how many hop-lengths its bindings take, at least 1. */
+  readonly demands: readonly number[];
+  /** How each transition is drawn on the canvas: over how many drawings, and for how long. */
   readonly paces: readonly Pace[];
   /** How long each drawing is held, in milliseconds. */
   readonly durations: readonly number[];
@@ -141,9 +143,15 @@ export function settled(run: Run, drawing: number): boolean {
   return drawing <= 0 || timeline(run).samples[drawing - 1]?.amount === 1;
 }
 
-/** Which transition a drawing after the opening one is inside, and how far through it. */
-export function sampleAt(run: Run, drawing: number): TransitionSample {
-  const sample = timeline(run).samples[drawing - 1];
+/**
+ * The moment the canvas draws at a drawing: none for the opening one, else which
+ * transition it is inside and how far through; an index past either end of the
+ * run is the drawing at that end.
+ */
+export function sampleAt(run: Run, drawing: number): TransitionSample | null {
+  const at = Math.max(0, Math.min(drawing, run.count - 1));
+  if (at === 0) return null;
+  const sample = timeline(run).samples[at - 1];
   if (sample === undefined) throw new RangeError(`drawing ${drawing} names a transition this run does not have`);
   return sample;
 }

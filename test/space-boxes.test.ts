@@ -16,13 +16,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import fc from "fast-check";
-import { blockSceneAt } from "../src/animation.js";
 import { boxRound } from "../src/field.js";
 import { fitRegions, interpolate, prepareFrame, type Frame, type Region } from "../src/frames.js";
 import { DEFAULT_GRAPHER_SETTINGS as settings } from "../src/settings.js";
 import { extentOf } from "../src/stage.js";
 import { CATALOG } from "../src/workspace/catalog.js";
-import { blocksOf, frameAt, runOf } from "../src/workspace/run.js";
+import { blockSceneOf, blocksOf, frameAt, runOf } from "../src/workspace/run.js";
 import { stepDrawings } from "../src/workspace/model.js";
 import { PROGRAMS, settledSource } from "./programs.js";
 
@@ -303,9 +302,9 @@ for (const example of CATALOG) {
       }
     });
     const plan = blocksOf(run, settings);
-    const opening = blockSceneAt(plan, 0, "run");
-    for (let drawing = 0; drawing < plan.count; drawing++) {
-      assert.deepEqual(blockSceneAt(plan, drawing, "run").camera, opening.camera, `blocks drawing ${drawing}`);
+    const opening = blockSceneOf(run, 0, settings, "run");
+    for (let drawing = 0; drawing < run.count; drawing++) {
+      assert.deepEqual(blockSceneOf(run, drawing, settings, "run").camera, opening.camera, `blocks drawing ${drawing}`);
     }
     const [x, y, width, height] = plan.whole;
     const view: Edges = [x, y, x + width, y + height];

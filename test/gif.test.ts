@@ -1,8 +1,9 @@
 /**
  * Purpose: hold `stepPaces` to its contract: a step lasts its demand in morphs
  *   and is drawn over the frames that time holds, the whole run within its frame
- *   budget, with the frames the budget cannot give shared out by largest
- *   remainders.
+ *   budget when it has one, with the frames the budget cannot give shared out
+ *   by largest remainders; with none, as the canvas paces, every step gets what
+ *   it asks for.
  */
 
 import assert from "node:assert/strict";
@@ -15,7 +16,7 @@ const demands = fc.array(fc.oneof(fc.constant(1), fc.double({ min: 1, max: 6, no
 const options = fc.record({
   morphMs: fc.integer({ min: 0, max: 2000 }),
   stepMs: fc.integer({ min: 1, max: 100 }),
-  maxFrames: fc.integer({ min: 61, max: 2000 }),
+  maxFrames: fc.oneof(fc.integer({ min: 61, max: 2000 }), fc.constant(Number.POSITIVE_INFINITY)),
   explicit: fc.option(fc.integer({ min: 1, max: 60 }), { nil: undefined }),
 });
 const asked = (demand: number, o: { morphMs: number; stepMs: number; explicit: number | undefined }): number =>

@@ -30,6 +30,7 @@ export interface PacingOptions {
   stepMs?: number;
   /** Frames per morph the caller insists on, whatever the timings work out to. */
   explicit?: number | undefined;
+  /** The most frames the whole run may hold, or unbounded for a view that draws on demand. */
   maxFrames?: number;
 }
 
@@ -52,7 +53,9 @@ export interface Pace {
  * ai-tmp/ai-probe-flicker.mjs, 46 drawings across the catalog losing or
  * gaining more than half their opacity in one frame].
  *
- * The run stays within `maxFrames`. Every step keeps its settled frame, and the
+ * A file of frames stays within `maxFrames`; a view that draws each frame as it
+ * is shown has no such budget and passes it unbounded, so its sampling is set
+ * by time alone. Within a budget every step keeps its settled frame, and the
  * frames left over are shared among the steps in proportion to what each asked
  * for beyond that, by largest remainders, Hamilton's apportionment method
  * [source: M. L. Balinski and H. P. Young, "Fair Representation", 2nd ed.,
@@ -71,8 +74,8 @@ export function stepPaces(demands: readonly number[], options: PacingOptions = {
   if (!Number.isFinite(stepMs) || stepMs <= 0) {
     throw new RangeError("stepMs must be a positive finite number");
   }
-  if (!Number.isInteger(maxFrames) || maxFrames < 1) {
-    throw new RangeError("maxFrames must be a positive integer");
+  if (maxFrames !== Number.POSITIVE_INFINITY && (!Number.isInteger(maxFrames) || maxFrames < 1)) {
+    throw new RangeError("maxFrames must be a positive integer, or unbounded");
   }
   if (explicit !== undefined && (!Number.isInteger(explicit) || explicit < 1)) {
     throw new RangeError("explicit frames per step must be a positive integer");

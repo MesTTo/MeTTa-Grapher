@@ -46,6 +46,7 @@ function run(steps: number, perStep: number): Run {
     semantic: Array.from({ length: steps }, () => ({}) as never),
     frames: [],
     prepared: [],
+    demands: Array.from({ length: steps - 1 }, () => 1),
     paces: Array.from({ length: steps - 1 }, () => ({ drawings: perStep, morphMs: 40 * (perStep - 1) })),
     durations: Array.from({ length: count }, (_unused, at) => (at % perStep === 0 ? 900 : 40)),
     count,

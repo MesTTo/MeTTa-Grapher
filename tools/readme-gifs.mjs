@@ -40,15 +40,15 @@ try {
     // reader sees the program before it moves and the answer before it loops.
     const frames = animation.frames.map((frame, at) => ({
       ...frame,
-      delay: at === run.count - 1 ? 1200 : at === 0 ? 800 : frame.delay,
+      delay: at === animation.frames.length - 1 ? 1200 : at === 0 ? 800 : frame.delay,
     }));
     const bytes = await encodeGif({ ...animation, frames });
     const file = `${id}-${view}.gif`;
     await writeFile(join(output, file), bytes);
-    records.push({ file, example: id, source: example.source, view, answers, frames: run.count,
+    records.push({ file, example: id, source: example.source, view, answers, frames: animation.frames.length,
       width: animation.width, height: animation.height, bytes: bytes.length,
       sha256: createHash("sha256").update(bytes).digest("hex") });
-    console.log(`${file}: ${run.count} frames, ${Math.round(bytes.length / 1024)} KiB`);
+    console.log(`${file}: ${animation.frames.length} frames, ${Math.round(bytes.length / 1024)} KiB`);
   }
 } finally { engine.dispose(); }
 await writeFile(join(output, "manifest.json"), JSON.stringify({ generator: "npm run docs:gifs", records }, null, 2) + "\n");

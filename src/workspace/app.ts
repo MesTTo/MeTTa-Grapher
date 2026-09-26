@@ -77,6 +77,7 @@ import {
   animationOf,
   blockAt,
   blocksOf,
+  blockSceneOf,
   drawingOf,
   drawingSize,
   exportDrawing,
@@ -85,7 +86,6 @@ import {
   positionedRun,
   restoreRun,
 } from "./run.js";
-import { blockSceneAt } from "../animation.js";
 import { structuralPath, type Primitive } from "../blocks.js";
 import type { SpaceOffset } from "../space-placement.js";
 import { CARD_LAW, centred, follows, wobble, type Wobble } from "./spring.js";
@@ -793,7 +793,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     const run = visibleRun(card);
     if (run === null) return null;
     const frame = card.program.view === "blocks" ? null : frameAt(run, card.program.cursor, law, "run");
-    const scene = frame === null ? blockSceneAt(blocksOf(run, law), card.program.cursor, "run") :
+    const scene = frame === null ? blockSceneOf(run, card.program.cursor, law, "run") :
       { regions: frame.regions ?? [], camera: [frame.viewport.scale, frame.viewport.panX, frame.viewport.panY] as const };
     if (scene.regions.some((region) => region.key === "space:&self")) return scene;
     // An empty home remains a destination even after its last atom is set aside.
@@ -813,7 +813,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     const [scale, x, y] = scene.camera;
     const handles = svg("g", { transform: `translate(${x} ${y}) scale(${scale})`, class: "ws-space-handles" });
     const run = visibleRun(card)!;
-    const drawn = card.program.view === "blocks" ? blockSceneAt(blocksOf(run, law), card.program.cursor, "run").regions : frameAt(run, card.program.cursor, law, "run").regions;
+    const drawn = card.program.view === "blocks" ? blockSceneOf(run, card.program.cursor, law, "run").regions : frameAt(run, card.program.cursor, law, "run").regions;
     for (const region of scene.regions) {
       if (region.style !== "space" || (region.opacity ?? 1) === 0) continue;
       const label = region.label ?? region.key.slice(6);
@@ -1933,7 +1933,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         return;
       }
       const animation = animationOf(run, one.view, law, plate);
-      notice(`${one.name}: writing ${run.count} frames`, "word");
+      notice(`${one.name}: writing ${animation.frames.length} frames`, "word");
       if (kind === "gif") {
         save(await gifOf(animation), fileName(one.name, "gif"));
       } else {
