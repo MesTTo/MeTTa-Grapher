@@ -7,7 +7,15 @@
  */
 
 import type { MeTTa } from "tsmetta";
-import { bindingsOf, carriedOf, readerTokens, register, rewrites, sites } from "../src/analysis.js";
+import {
+  bindingsOf,
+  carriedOf,
+  readerTokens,
+  register,
+  rewrites,
+  sites,
+  type ReaderClass,
+} from "../src/analysis.js";
 import { canonicalText } from "../src/canonical.js";
 import { text } from "../src/engine.js";
 import { readFixture, type Recorded } from "./fixture.js";
@@ -36,6 +44,10 @@ const show = (site: readonly [unknown, unknown, readonly number[]]): unknown[] =
   [...site[2]],
 ];
 
+/** Reader classes as the recorded file holds them: the constructor as its name. */
+export const shownClasses = (classes: readonly ReaderClass[]): unknown[] =>
+  classes.map(([pattern, constructor, origin]) => [pattern, constructor.name, origin]);
+
 /** Every answer, in the shape the recorded file is written in. */
 export function analysisAnswers(engine: MeTTa): AnalysisAnswers {
   register(engine);
@@ -58,7 +70,7 @@ export function analysisAnswers(engine: MeTTa): AnalysisAnswers {
       carried: carriedOf(r).map(show),
     }));
   }
-  return { sites: siteAnswers, rewrites: rewriteAnswers, tokens: readerTokens(engine) };
+  return { sites: siteAnswers, rewrites: rewriteAnswers, tokens: shownClasses(readerTokens(engine)) };
 }
 
 /** The file this module records, for `npm run record`. */

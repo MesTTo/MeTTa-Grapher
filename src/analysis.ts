@@ -1,20 +1,22 @@
 /**
  * Purpose: ask the ENGINE about the language it is running -- what one rewrite
- *   of a term does, and what it knows each head as -- and read every position
- *   the animation draws off its own answers.
+ *   of a term does, what it knows each head as, and what its reader calls a
+ *   literal -- and read every position the animation draws off its own answers.
  * Assumes: the runtime can register `unify-mod` from PeTTa's
  *   `minimal_metta_lib`, which is minimal MeTTa's own one-way matcher and takes
- *   all four arguments unevaluated. The question itself is `analysis.metta`,
- *   beside this file; what is here is the loading of it, one call to it per
- *   candidate, and the reading of its answers.
+ *   all four arguments unevaluated. The questions themselves are
+ *   `analysis.metta` and `analysis.pl`, which `./sources.js` bundles as text;
+ *   what is here is the registering of them, one call per candidate, and the
+ *   reading of the answers.
  * Guarantees: the matching decision is the engine's, not the host's; an
  *   equation whose head the engine declines produces no rewrite; the term and
  *   the equation come back with their structure intact; and the space holding
  *   the program is neither read for the match nor written to, because the
- *   equations are handed in as literals.
- * Fails when: the runtime cannot register the matcher. The refusal names the
- *   library, because a silently absent matcher would answer "nothing reduces"
- *   for every program.
+ *   equations are handed in as literals. Registration reads no file, so a
+ *   browser registers exactly what Node does.
+ * Fails when: the runtime cannot register the matcher, the reader question or
+ *   the step question. The refusal names which, because a silently absent
+ *   matcher would answer "nothing reduces" for every program.
  * Owns resources: one analysis space per engine, `&pettagrapher-analysis`,
  *   held for that engine's life.
  * Decides: `unify-mod` rather than the host `unify`. The question a step asks
@@ -25,9 +27,9 @@
  *   would never have fired.
  */
 
-import { Expression, Var, exprOf, type Atom, type MeTTa } from "tsmetta";
+import { Expression, Grounded, Sym, Var, exprOf, type Atom, type MeTTa } from "tsmetta";
 import { text } from "./engine.js";
-import { host } from "./host.js";
+import { ANALYSIS_METTA, ANALYSIS_PL } from "./sources.js";
 
 /** The space the matcher and the question are loaded into. */
 export const ANALYSIS_SPACE = "&pettagrapher-analysis";
@@ -160,55 +162,46 @@ function answers(engine: MeTTa, term: Atom, space: string): Atom[] {
 const ready = new WeakSet<MeTTa>();
 
 /**
- * The analysis space for one engine, with the matcher in it.
+ * The analysis space for one engine, with the matcher and both questions in it.
  *
- * Three things have to happen, and the order matters. The engine's filesystem
- * is VIRTUAL under swipl-wasm, so this package's own directory is mounted
- * before anything in it can be imported: an import of a host path does nothing
- * and reports nothing [2026-09-05]. Then `unify-mod` is registered from PeTTa's
- * own library. Then the question itself is added.
- *
- * The Prolog goes in through the MeTTa-level
- * `import_prolog_functions_from_file`, which reads it from a FILE, so a
- * platform that cannot hand the engine a file goes without it.
+ * Three registrations, each from text rather than from a file: `unify-mod` from
+ * PeTTa's own library; `analysis.pl`'s reader question through
+ * `MeTTa.registerProlog({ source })`, the door TSMeTTa takes in Node and in a
+ * browser alike [tested 2026-09-27T00:10:45+10:00:
+ * ai-tmp/ai-analysis-chromium-worker.mjs, in Chromium, in the workspace's own
+ * worker and in a module Web Worker]; and `analysis.metta`'s step question,
+ * added as atoms. The text is what `tools/bundle-sources.mjs` wrote from those
+ * two files at build time.
  */
 export function register(engine: MeTTa): void {
   if (ready.has(engine)) return;
-  try {
-    // The one call that knows what platform this is. In Node it mounts this
-    // package's directory; in a browser it writes the two sources into the
-    // wasm filesystem. Either way the engine can then read them.
-    const installed = host().install(engine);
-    const run = (source: string): void => {
-      answers(engine, engine.parse(source), ANALYSIS_SPACE);
-    };
-    // Named rather than `&self`. Opening a space does not make it the ambient
-    // one, so `(import! &self ...)` here imported into WHATEVER space was
-    // ambient: the library's atoms landed in the program being drawn and
-    // appeared on the canvas beside its own forms.
-    // The package manifest owns its backing path and the Atom declaration.
-    // [source: tsmetta@0.0.1-alpha.1 _runtime/lib/minimal_metta_lib/pkg.metta]
-    run(`(import! ${ANALYSIS_SPACE} (library ${MATCHER_LIBRARY}))`);
-    // Only where a platform can hand the engine a FILE. A browser cannot, and
-    // says so with a null directory; the predicate below is then simply
-    // absent, which `readerTokens` allows for.
-    if (installed.directory !== null) {
-      run(
-        `(import_prolog_functions_from_file ${installed.directory}analysis.pl (${TOKENS}))`,
+  const install = (what: string, action: () => void): void => {
+    try {
+      action();
+    } catch (error) {
+      throw new MatcherUnavailable(
+        `pettagrapher registers ${what}, and this runtime could not: ` +
+          `${(error as Error).name}: ${(error as Error).message}`,
       );
     }
-    // Added rather than run: `analysis.metta` carries no `&self`, so there is
-    // no equation whose home has to be the space it fires in.
-    engine
-      .space(ANALYSIS_SPACE)
-      .add(...engine.forms(installed.question).map((form) => form.atom));
-  } catch (error) {
-    throw new MatcherUnavailable(
-      `pettagrapher reads a rewrite with ${MATCHER} from PeTTa's ` +
-        `${MATCHER_LIBRARY}, and this runtime could not register it: ` +
-        `${(error as Error).name}: ${(error as Error).message}`,
-    );
-  }
+  };
+  // Named rather than `&self`. Opening a space does not make it the ambient
+  // one, so `(import! &self ...)` here imported into WHATEVER space was
+  // ambient: the library's atoms landed in the program being drawn and
+  // appeared on the canvas beside its own forms.
+  // The package manifest owns its backing path and the Atom declaration.
+  // [source: tsmetta@0.0.1-alpha.1 _runtime/lib/minimal_metta_lib/pkg.metta]
+  install(`${MATCHER} from PeTTa's ${MATCHER_LIBRARY}`, () => {
+    answers(engine, engine.parse(`(import! ${ANALYSIS_SPACE} (library ${MATCHER_LIBRARY}))`), ANALYSIS_SPACE);
+  });
+  install(`analysis.pl's ${TOKENS}`, () => {
+    engine.registerProlog({ source: ANALYSIS_PL }, [TOKENS]);
+  });
+  // Added rather than run: `analysis.metta` carries no `&self`, so there is
+  // no equation whose home has to be the space it fires in.
+  install("analysis.metta's step question", () => {
+    engine.space(ANALYSIS_SPACE).add(...engine.forms(ANALYSIS_METTA).map((form) => form.atom));
+  });
   ready.add(engine);
 }
 
@@ -249,24 +242,41 @@ export function engineHeads(engine: MeTTa): Map<string, string> {
 }
 
 /**
- * What the engine's READER calls a literal, as (pattern, constructor).
- *
- * A token class is a full-token regular expression, and the shipped number and
- * string rows are declared in the same registry a program writes to with
- * `register-token!`, so asking answers for both, and a literal is drawn as the
- * reader reads it: `1.0e-9` is a number and `42.` a symbol
- * [tested 2026-09-26T22:50:45+10:00: test/analysis.test.ts "every class the
- *   engine gives is one this host can match with"].
+ * Whether the engine ships a reader class, or something registered it since:
+ * a program with `register-token!`, or a host through `tsmetta/tokens`.
  */
-export function readerTokens(engine: MeTTa): [string, string][] {
+export type ReaderOrigin = "shipped" | "custom";
+
+/**
+ * One class the engine's reader turns a token into an atom by.
+ *
+ * `pattern` is the full-token regular expression as the engine holds it, in
+ * its own PCRE syntax. `constructor` is the symbol the engine answers for what
+ * the class builds: `number` or `string` for a shipped class; for a program's
+ * class, the symbol it gave `register-token!`, which builds the expression
+ * `(constructor "token")`; for a host's, the key `tsmetta/tokens` keeps the
+ * host's function under, `token:` and the pattern
+ * [tested 2026-09-26T23:55:15+10:00: ai-tmp/ai-analysis-probe-class-kinds.mjs].
+ */
+export type ReaderClass = readonly [pattern: string, constructor: Sym, origin: ReaderOrigin];
+
+/**
+ * Every class the engine's reader resolves a token by, in the order it tries
+ * them: the custom classes newest first, then the shipped ones. The reader
+ * takes the FIRST class whose pattern matches the whole token, so the order is
+ * part of the answer: a program's class shadows a shipped one wherever both
+ * match [tested 2026-09-27T00:06:57+10:00: test/analysis.test.ts "the
+ * engine's reader classes come back in the order the reader tries them"].
+ *
+ * A pattern arrives as a symbol for a shipped class and as the string a
+ * program or host registered for a custom one; both are read as the text they
+ * hold, never as their printed form, whose escapes would double a backslash.
+ */
+export function readerTokens(engine: MeTTa): ReaderClass[] {
   register(engine);
-  // Absent rather than broken where the platform could not install the Prolog.
-  // A literal then reads as whatever the drawing's own fallback makes of it,
-  // which is what it read as before the engine was asked at all.
-  if (host().install(engine).directory === null) return [];
-  let first: Atom | undefined;
+  let listed: Atom | undefined;
   try {
-    first = answers(engine, engine.parse(`(${TOKENS})`), ANALYSIS_SPACE)[0];
+    listed = answers(engine, engine.parse(`(${TOKENS})`), ANALYSIS_SPACE)[0];
   } catch (error) {
     throw new MatcherUnavailable(
       `pettagrapher reads what a literal looks like from the engine's own ` +
@@ -274,20 +284,33 @@ export function readerTokens(engine: MeTTa): [string, string][] {
         `${(error as Error).name}: ${(error as Error).message}`,
     );
   }
-  if (!(first instanceof Expression)) return [];
-  const rows: [string, string][] = [];
-  for (const row of first.items) {
-    if (!(row instanceof Expression) || row.items.length !== 2) continue;
-    let pattern = text(row.items[0] as Atom);
-    const constructor = text(row.items[1] as Atom);
-    // A custom class arrives as the STRING a program registered, quotes and
-    // all; a shipped one is a bare symbol.
-    if (pattern.length > 1 && pattern.startsWith('"') && pattern.endsWith('"')) {
-      pattern = pattern.slice(1, -1);
-    }
-    rows.push([pattern, constructor]);
+  if (!(listed instanceof Expression)) {
+    throw new MatcherUnavailable(
+      `${TOKENS} answered ${listed === undefined ? "nothing" : text(listed)}, ` +
+        `which is not a list of reader classes`,
+    );
   }
-  return rows;
+  return listed.items.map((row) => readerClass(row));
+}
+
+/** One row of the reader question's answer, or a refusal naming it. */
+function readerClass(row: Atom): ReaderClass {
+  if (row instanceof Expression && row.items.length === 3) {
+    const [pattern, constructor, origin] = row.items as readonly [Atom, Atom, Atom];
+    const held =
+      pattern instanceof Sym
+        ? pattern.name
+        : pattern instanceof Grounded && typeof pattern.value === "string"
+          ? pattern.value
+          : null;
+    const from = origin instanceof Sym ? origin.name : null;
+    if (held !== null && constructor instanceof Sym && (from === "shipped" || from === "custom")) {
+      return [held, constructor, from];
+    }
+  }
+  throw new MatcherUnavailable(
+    `${TOKENS} answered ${text(row)}, which is not (pattern constructor origin)`,
+  );
 }
 
 /**
