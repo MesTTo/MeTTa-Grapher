@@ -17,8 +17,7 @@
 
 import { Expression, Sym, byCodePoint, type Atom, type MeTTa } from "tsmetta";
 import { bySlug, type Example } from "./corpus.js";
-import { text } from "./engine.js";
-import { parseNumber } from "./text.js";
+import { numberOf, text } from "./engine.js";
 import { parseProgramTops } from "./serialize.js";
 
 /** The visual directives a program may write, and how many parts each takes. */
@@ -274,7 +273,7 @@ export function mapperRequest(engine: MeTTa, value: unknown): MapperRequest {
  */
 export function firstFiniteNumber(answers: readonly Atom[]): number | null {
   for (const answer of answers) {
-    const value = parseNumber(text(answer));
+    const value = numberOf(answer);
     if (value !== null && Number.isFinite(value)) return value;
   }
   return null;
@@ -306,7 +305,7 @@ export function directiveSources(name: string, atoms: readonly Atom[]): string[]
       );
     }
     if (operation === "size" || operation === "shade") {
-      const size = parseNumber(text(atom.items[2] as Atom));
+      const size = numberOf(atom.items[2]);
       if (size === null || !Number.isFinite(size)) {
         throw new RangeError(
           `${name} size directive must use a finite number: ${text(atom)}`,

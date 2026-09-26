@@ -12,6 +12,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import type { Atom, MeTTa } from "tsmetta";
 import { open } from "../src/engine.js";
+import { DIRECTIVE_NAMES } from "../src/graph.js";
 import { CASES, directiveAnswers, directiveProgram } from "./directives-record.js";
 import { readFixture } from "./fixture.js";
 
@@ -38,23 +39,30 @@ describe("what a program may ask a drawing to look like", () => {
     assert.deepEqual(answers, EXPECTED);
   });
 
-  test("the record covers both drawing and refusing", () => {
+  test("the record draws every directive the drawing reads, and refuses some", () => {
+    // The drawing's own vocabulary, `DIRECTIVE_NAMES` with `background` read
+    // beside it; `shade-by` and `size-by` are mapper directives a request
+    // resolves, and the drawing refuses them.
     const refused = Object.values(EXPECTED).filter((one) => one.error !== null);
-    const drawn = Object.values(EXPECTED).filter((one) => one.error === null);
+    const drawn = Object.entries(EXPECTED).filter(([, one]) => one.error === null);
     assert.equal(Object.keys(EXPECTED).length, CASES.directives.length);
-    assert.ok(refused.length >= 15, `only ${refused.length} refusals`);
-    assert.ok(drawn.length >= 15, `only ${drawn.length} drawings`);
+    assert.ok(refused.length > 0, "no case is refused");
+    for (const name of ["background", ...DIRECTIVE_NAMES]) {
+      assert.ok(drawn.some(([source]) => source.startsWith(`(${name} `)), `no case draws ${name}`);
+    }
     // Not every drawing is the same drawing, or a directive that changed
     // nothing would pass.
-    assert.ok(new Set(drawn.map((one) => one.svg)).size > 1);
+    assert.ok(new Set(drawn.map(([, one]) => one.svg)).size > 1);
   });
 
-  test("a size reads an underscore between digits and refuses hexadecimal", () => {
-    // `parseNumber` in `src/text.ts` refuses `0x10` and reads `1_000` as 1000,
-    // where `Number` would take the first and refuse the second.
-    const refuses = EXPECTED["(size heat 0x10)"];
-    const draws = EXPECTED["(size heat 1_000)"];
-    assert.ok(refuses?.error?.includes("must be a finite number"), "0x10 is refused");
-    assert.equal(draws?.error, null, "1_000 is a number");
+  test("a size is a number only where the MeTTa reader reads one", () => {
+    // `numberOf` in `src/engine.ts` takes the number the reader made: `4`, `4.5`
+    // and `1e3` are numbers, `0x10` and `1_000` are symbols, and `"7"` a string.
+    for (const draws of ["(size heat 4)", "(size heat 4.5)", "(size heat 1e3)"]) {
+      assert.equal(EXPECTED[draws]?.error, null, `${draws} draws`);
+    }
+    for (const refused of ["(size heat 0x10)", "(size heat 1_000)", '(size heat "7")']) {
+      assert.match(EXPECTED[refused]?.error ?? "", /must be a finite number/, `${refused} is refused`);
+    }
   });
 });

@@ -26,9 +26,8 @@ import {
   nodeRole,
   type NodeRole,
 } from "./color.js";
-import { quoted, text as atomText } from "./engine.js";
+import { numberOf, quoted, text as atomText } from "./engine.js";
 import type { Frame, FrameEdge, FrameNode, Viewport } from "./frames.js";
-import { parseNumber } from "./text.js";
 import { NODE_H, displayText, layout, nodeWidth } from "./layout.js";
 import { Graph, atomToGraph, type GraphNode, type NodeKind } from "./model.js";
 import { composeAtom } from "./serialize.js";
@@ -148,27 +147,18 @@ function colorValue(atom: Atom, where: string): string {
 }
 
 /**
- * The number a directive names, read the way the Python reads it.
+ * The number a directive names, as the MeTTa reader read it.
  *
- * `float(atom.value)` for a grounded host value and `float(str(atom))` for
- * anything else, which is `pythonFloat` here: `Number` would read `0x10` as 16
- * and `null` as 0, both of which `float` refuses, and would refuse `1_000` and
- * `\u0661\u0662\u0663`, which it accepts. A grounded host value that is neither a
- * number nor a string is what `float` raises a `TypeError` on, which the Python
- * catches as this same refusal.
+ * A directive's arguments are atoms the engine's reader already made, so a size
+ * written `12` or `1.5e3` arrives as a number atom, and anything else, a symbol
+ * such as `0x10` or `1_000`, a string or a boolean, is refused.
  */
 function finiteValue(atom: Atom, where: string): number {
-  const refuse = (): never => {
+  const value = numberOf(atom);
+  if (value === null || !Number.isFinite(value)) {
     throw new RangeError(`${where} must be a finite number, got ${atomText(atom)}`);
-  };
-  if (atom instanceof Grounded && typeof atom.value === "boolean") refuse();
-  let value: number | null;
-  if (!(atom instanceof Grounded)) value = parseNumber(atomText(atom));
-  else if (typeof atom.value === "number") value = atom.value;
-  else if (typeof atom.value === "string") value = parseNumber(atom.value);
-  else value = null;
-  if (value === null || !Number.isFinite(value)) refuse();
-  return value as number;
+  }
+  return value;
 }
 
 /**
@@ -219,7 +209,8 @@ function mergeOverlay(
 }
 
 const ARITY_TWO: ReadonlySet<string> = new Set(["highlight", "focus"]);
-const DIRECTIVE_NAMES: ReadonlySet<string> = new Set([
+/** The directives a drawing reads per node; `background` is read beside them. */
+export const DIRECTIVE_NAMES: ReadonlySet<string> = new Set([
   "color",
   "highlight",
   "focus",

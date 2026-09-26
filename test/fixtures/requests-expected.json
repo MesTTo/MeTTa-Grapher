@@ -258,7 +258,7 @@
     },
     "[\".5\"]": {
       "error": null,
-      "value": 0.5
+      "value": null
     },
     "[\"0b101\"]": {
       "error": null,
@@ -290,11 +290,11 @@
     },
     "[\"1_0.5\"]": {
       "error": null,
-      "value": 10.5
+      "value": null
     },
     "[\"1_000\"]": {
       "error": null,
-      "value": 1000
+      "value": null
     },
     "[\"1__0\"]": {
       "error": null,
@@ -310,7 +310,7 @@
     },
     "[\"5.\"]": {
       "error": null,
-      "value": 5
+      "value": null
     },
     "[\"Infinity\"]": {
       "error": null,
@@ -342,23 +342,23 @@
     },
     "[\"١2\"]": {
       "error": null,
-      "value": 12
+      "value": null
     },
     "[\"١_٢\"]": {
       "error": null,
-      "value": 12
+      "value": null
     },
     "[\"١٢٣\"]": {
       "error": null,
-      "value": 123
+      "value": null
     },
     "[\"٣.٥\"]": {
       "error": null,
-      "value": 3.5
+      "value": null
     },
     "[\"१२३\"]": {
       "error": null,
-      "value": 123
+      "value": null
     },
     "[\"①\"]": {
       "error": null,
@@ -370,15 +370,15 @@
     },
     "[\"１２３\"]": {
       "error": null,
-      "value": 123
+      "value": null
     },
     "[\"𑛐𑛑\"]": {
       "error": null,
-      "value": 1
+      "value": null
     },
     "[\"𝟎𝟏\"]": {
       "error": null,
-      "value": 1
+      "value": null
     },
     "[]": {
       "error": null,

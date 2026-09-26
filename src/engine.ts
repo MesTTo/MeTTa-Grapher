@@ -4,9 +4,10 @@
  *   a path or an environment variable, so this module is the same in Node and
  *   in a browser.
  * Guarantees: `text` renders an atom the way MeTTa spells it rather than the
- *   way JavaScript does, and `quoted` spells a host value the same way; `open`
- *   resolves the engine root explicitly; a booted engine is disposed by `using`
- *   or by the caller.
+ *   way JavaScript does, and `quoted` spells a host value the same way;
+ *   `numberOf` answers a number only for an atom the MeTTa reader made a number;
+ *   `open` resolves the engine root explicitly; a booted engine is disposed by
+ *   `using` or by the caller.
  * Fails when: the installed runtime is missing or the requested root cannot boot.
  * Owns resources: the `MeTTa` instance `open` returns. The caller disposes it.
  */
@@ -14,6 +15,7 @@
 import {
   Expression,
   Grounded,
+  Rational,
   metta,
   toAtom,
   type Atom,
@@ -107,6 +109,23 @@ export function text(atom: unknown): string {
  */
 export function quoted(value: unknown): string {
   return text(toAtom(value as Term));
+}
+
+/**
+ * The number a number atom holds, or null for any other atom.
+ *
+ * The MeTTa reader decides what a number is: `12`, `-3` and `1.5e3` are
+ * numbers, and `0x10`, `1_000` and `.5` are symbols, as a string such as `"12"`
+ * is a string. An integer past a double's exact range and a rational, `3r2`
+ * from `stats-mean`, are numbers by their value.
+ */
+export function numberOf(atom: unknown): number | null {
+  if (!(atom instanceof Grounded)) return null;
+  const value: unknown = atom.value;
+  if (typeof value === "number") return value;
+  if (typeof value === "bigint") return Number(value);
+  if (value instanceof Rational) return value.valueOf();
+  return null;
 }
 
 /**
