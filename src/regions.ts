@@ -24,6 +24,7 @@
 
 import { byCodePoint, Expression, type Atom } from "tsmetta";
 import { alphaKey } from "tsmetta/matching";
+import { callCell, compareMarks } from "./cells.js";
 import {
   Region,
 } from "./field.js";
@@ -328,21 +329,20 @@ export function focusSlots(semantic: ReductionFrame): Set<string> {
  * what makes it read in the order the program is written in.
  */
 export function cellOrder(cell: string): readonly [number, number, string] {
-  const at = cell.indexOf("~");
-  const slot = at < 0 ? cell : cell.slice(0, at);
-  const branch = at < 0 ? "" : cell.slice(at + 1);
-  const digits = slot.startsWith("h") ? slot.slice(1) : "";
-  if (digits !== "" && /^[0-9]+$/.test(digits)) return [0, Number(digits), branch];
-  return [1, 0, cell];
+  const call = callCell(cell);
+  return call === null ? [1, 0, cell] : [0, call[0], call[1]];
 }
 
-/** `cellOrder` as a comparison: element by element, the text by code point. */
+/**
+ * `cellOrder` as a comparison: element by element, a call's marks in the order
+ * they were made and any other cell's text by code point.
+ */
 export function compareCells(left: string, right: string): number {
   const a = cellOrder(left);
   const b = cellOrder(right);
   if (a[0] !== b[0]) return a[0] - b[0];
   if (a[1] !== b[1]) return a[1] - b[1];
-  return byCodePoint(a[2], b[2]);
+  return a[0] === 0 ? compareMarks(a[2], b[2]) : byCodePoint(a[2], b[2]);
 }
 
 /**

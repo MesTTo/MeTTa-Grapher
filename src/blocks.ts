@@ -54,6 +54,7 @@
 
 import { Expression, Var, byCodePoint, type Atom } from "tsmetta";
 import { numbering, pair, transplant, type Tree } from "./align.js";
+import { callCell, compareMarks } from "./cells.js";
 import { atomRole, displayGlyph } from "./color.js";
 import { quoted, text as atomText } from "./engine.js";
 import {
@@ -1090,13 +1091,8 @@ function slotOrder(
   cell: string,
   firstSeen: ReadonlyMap<string, number>,
 ): readonly [number, number, string] {
-  const at = cell.indexOf("~");
-  const slot = at < 0 ? cell : cell.slice(0, at);
-  const branch = at < 0 ? "" : cell.slice(at + 1);
-  if (slot.startsWith("h") && /^[0-9]+$/.test(slot.slice(1))) {
-    return [1, Number(slot.slice(1)), branch];
-  }
-  return [0, firstSeen.get(cell) ?? 0, cell];
+  const call = callCell(cell);
+  return call === null ? [0, firstSeen.get(cell) ?? 0, cell] : [1, call[0], call[1]];
 }
 
 function compareSlots(
@@ -1105,7 +1101,7 @@ function compareSlots(
 ): number {
   if (left[0] !== right[0]) return left[0] - right[0];
   if (left[1] !== right[1]) return left[1] - right[1];
-  return byCodePoint(left[2], right[2]);
+  return left[0] === 1 ? compareMarks(left[2], right[2]) : byCodePoint(left[2], right[2]);
 }
 
 /** How a whole run is staged. */

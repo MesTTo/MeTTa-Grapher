@@ -27,6 +27,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A call with more than ten heads draws them in the block lane in the order
+  they were made: a twelve-way `superpose` stacked its answers `a1 a10 a11 a2`
+  because a head's mark was ordered as text, and it is now ordered with each
+  run of digits read as its number.
 - A form the engine reduces itself, with no equation to draw, hands over the
   part it selects in both lanes, where the graph lane faded that part out of
   the form and back in where the form stood: the runtime example's
