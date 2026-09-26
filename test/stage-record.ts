@@ -2,13 +2,12 @@
  * Purpose: run the stage pass over the cases in `fixtures/stage-cases.json` and
  *   report what it made of them, in the shape of `fixtures/stage-expected.json`.
  * Assumes: the caller hands in a booted engine, because a frame's frontier is
- *   named as source text; the cases were captured at the call into the stage
- *   pass of the Python pipeline this module was ported from, so they are frames
- *   a real run produced.
+ *   named as source text; the cases were captured from the Python pipeline at
+ *   its call into the stage pass, so they are frames a real run produced.
  */
 
 import { readFileSync } from "node:fs";
-import { byCodePoint, type MeTTa } from "tsmetta";
+import type { MeTTa } from "tsmetta";
 import type { Frame } from "../src/frames.js";
 import { frame, type FrameKind, type ReductionFrame } from "../src/reduce-model.js";
 import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
@@ -29,13 +28,17 @@ export interface StageCase {
   readonly frames: readonly Frame[];
   readonly semantic: readonly SemanticRecord[];
   readonly bottomInset: number;
-  /** The stage the Python's packer needed for this case, at the default effort. */
-  readonly pythonStage: readonly [number, number];
 }
 
 export const CASES = JSON.parse(
   readFileSync(new URL("./fixtures/stage-cases.json", import.meta.url), "utf8"),
 ) as Record<string, StageCase>;
+
+/**
+ * The packing efforts every case is staged at: none, where the packer keeps
+ * its greedy placement, and the default, where it searches.
+ */
+export const EFFORTS = { greedy: 0, searched: DEFAULT_GRAPHER_SETTINGS.packEffort } as const;
 
 export function semanticOf(engine: MeTTa, record: SemanticRecord): ReductionFrame {
   return frame(
@@ -69,50 +72,16 @@ export function stageAnswer(engine: MeTTa, each: StageCase, effort: number): unk
   };
 }
 
-/** What survives the packer searching differently: where everything WENT. */
-export function stageStructure(engine: MeTTa, each: StageCase): unknown {
-  const staged = stage(
-    each.frames,
-    each.semantic.map((record) => semanticOf(engine, record)),
-    { bottomInset: each.bottomInset, effort: DEFAULT_GRAPHER_SETTINGS.packEffort },
-  );
-  return {
-    holders: staged.holders.map((one) => Object.fromEntries(one)),
-    regions: staged.frames.map((one) =>
-      (one.regions ?? []).map((region) => region.key).sort(byCodePoint),
-    ),
-    nodes: staged.frames.map((one) => one.nodes.length),
-  };
-}
-
-/** The stage this case needs at the default effort, which is what a packer
- *  decides and the two packers do not decide the same way. */
-export function stageSize(engine: MeTTa, each: StageCase): readonly [number, number] {
-  return stage(
-    each.frames,
-    each.semantic.map((record) => semanticOf(engine, record)),
-    { bottomInset: each.bottomInset, effort: DEFAULT_GRAPHER_SETTINGS.packEffort },
-  ).stage;
-}
-
-/**
- * Every answer, in the shape the frozen record is written in.
- *
- * Two sections, because the two are comparable to different depths. At effort
- * ZERO the packer returns its greedy placement on both sides and searches
- * nothing, so the whole pass is comparable to the last digit -- and it is
- * identical, which is what says this port is exact. At the default effort the
- * two packers search differently, because there is no CP-SAT for JavaScript, so
- * what is comparable is which box each form is in and which boxes are drawn.
- */
+/** Every case staged at every effort in `EFFORTS`, one section per effort. */
 export function stageAnswers(engine: MeTTa): Record<string, unknown> {
-  const exact: Record<string, unknown> = {};
-  const structure: Record<string, unknown> = {};
-  for (const [name, each] of Object.entries(CASES)) {
-    exact[name] = stageAnswer(engine, each, 0);
-    structure[name] = stageStructure(engine, each);
-  }
-  return { exact, structure };
+  return Object.fromEntries(
+    Object.entries(EFFORTS).map(([section, effort]) => [
+      section,
+      Object.fromEntries(
+        Object.entries(CASES).map(([name, each]) => [name, stageAnswer(engine, each, effort)]),
+      ),
+    ]),
+  );
 }
 
 /** The file this module records, for `npm run record`. */

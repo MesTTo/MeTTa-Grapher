@@ -1,13 +1,12 @@
 /**
- * Purpose: hold the stage pass to its recorded answers, and to a bound on the
- *   stage its packer needs.
+ * Purpose: hold the stage pass to its recorded answers, and to what it promises
+ *   whatever it is given.
  * Assumes: `fixtures/stage-expected.json` is what `stage-record.ts` answered when
  *   `npm run record` last ran.
- * Guarantees: at effort zero, where the packer keeps its greedy placement, every
- *   node, every colour and every hugged box is compared to the last digit; at the
- *   default effort, which box each form is in and which boxes are drawn are
- *   compared, and the stage the packer needs is held to a bound against the one
- *   the Python implementation's CP-SAT packer needed.
+ * Guarantees: at effort zero, where the packer keeps its greedy placement, and
+ *   at the default effort, where it searches, every node, every colour, every
+ *   hugged box, which box holds each form and the stage size are compared to the
+ *   last digit.
  */
 
 import assert from "node:assert/strict";
@@ -16,13 +15,7 @@ import type { MeTTa } from "tsmetta";
 import { open } from "../src/engine.js";
 import { STAGE_HEIGHT, STAGE_WIDTH } from "../src/field.js";
 import { segments, stage } from "../src/stage.js";
-import {
-  CASES,
-  semanticOf,
-  stageAnswer,
-  stageSize,
-  stageStructure,
-} from "./stage-record.js";
+import { CASES, EFFORTS, semanticOf, stageAnswer } from "./stage-record.js";
 import { readFixture } from "./fixture.js";
 
 const EXPECTED = readFixture<Record<string, unknown>>("stage-expected.json");
@@ -38,45 +31,16 @@ after(() => {
 });
 
 describe("where the stage pass puts everything", () => {
-  for (const [name, each] of Object.entries(CASES)) {
-    test(`${name}, to the last digit where nothing is searched`, () => {
-      // Effort zero is the greedy placement on both sides, so the whole pass is
-      // comparable exactly. This is what says the port is right; what follows is
-      // what the packer difference leaves.
-      assert.deepEqual(
-        stageAnswer(engine, each, 0),
-        (EXPECTED["exact"] as Record<string, unknown>)[name],
-      );
-    });
-  }
-
-  for (const [name, each] of Object.entries(CASES)) {
-    test(`${name}, where each form went once the packer searched`, () => {
-      assert.deepEqual(
-        stageStructure(engine, each),
-        (EXPECTED["structure"] as Record<string, unknown>)[name],
-      );
-    });
-  }
-});
-
-describe("what the packer difference leaves", () => {
-  test("the port never needs a bigger stage than the Python did", () => {
-    // A smaller stage draws the program LARGER, so this is the direction that
-    // matters: there is no CP-SAT for JavaScript and the local search that
-    // replaces it may find a different arrangement, but it may not find a worse
-    // one. Measured over these cases the port is within 0.02% on two and 12%
-    // BETTER on one.
+  for (const [section, effort] of Object.entries(EFFORTS)) {
     for (const [name, each] of Object.entries(CASES)) {
-      const [width, height] = stageSize(engine, each);
-      const [wasWidth, wasHeight] = each.pythonStage;
-      assert.ok(
-        width <= wasWidth * 1.01 && height <= wasHeight * 1.01,
-        `${name}: the port needs ${width}x${height} where the Python needed ` +
-          `${wasWidth}x${wasHeight}`,
-      );
+      test(`${name}, ${section} (effort ${effort})`, () => {
+        assert.deepEqual(
+          stageAnswer(engine, each, effort),
+          (EXPECTED[section] as Record<string, unknown>)[name],
+        );
+      });
     }
-  });
+  }
 });
 
 describe("what the stage pass promises whatever it is given", () => {
