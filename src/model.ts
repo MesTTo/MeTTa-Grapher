@@ -10,8 +10,7 @@
  */
 
 import { Expression, Grounded, type Atom } from "tsmetta";
-import { text } from "./engine.js";
-import { quoted } from "./text.js";
+import { quoted, text } from "./engine.js";
 
 /** What a node stands for: an atom, a bare list, or a pair's dot. */
 export type NodeKind = "symbol" | "list" | "dot";

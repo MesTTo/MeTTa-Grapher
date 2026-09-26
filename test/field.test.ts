@@ -375,8 +375,8 @@ describe("input boundaries", () => {
       ),
       {
         name: "RangeError",
-        // The names are quoted the way `quoted` in src/text.ts quotes a string.
-        message: "form 'orphan' names region 'missing', which is not declared",
+        // The names are MeTTa strings, the way `quoted` in src/engine.ts spells them.
+        message: 'form "orphan" names region "missing", which is not declared',
       },
     );
   });

@@ -30,7 +30,7 @@ import {
   type TokenSurface,
 } from "./color.js";
 import { ROW, codePoints, displayText, layout, nodeWidth, shorten } from "./layout.js";
-import { quoted } from "./text.js";
+import { quoted } from "./engine.js";
 import { atomToGraph } from "./model.js";
 import { pointsAttr, sampleShape } from "./shapes.js";
 import { escapeAttr, escapeText } from "./svg.js";

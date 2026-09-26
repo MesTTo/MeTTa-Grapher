@@ -368,13 +368,12 @@ describe("the bounds a rendering has to fall inside", () => {
   });
 
   test("a refusal names what it was actually handed", () => {
-    // Named through `quoted` in `src/text.ts`: not-a-number is written `nan`
-    // and a string keeps single quotes, so it cannot be read as the number it
-    // looks like.
-    assert.throws(() => positiveInteger("width", Number.NaN, 4096), /got nan$/);
-    assert.throws(() => positiveInteger("width", "720", 4096), /got '720'$/);
-    assert.throws(() => milliseconds("hold_ms", Number.NaN), /got nan$/);
-    assert.throws(() => renderScale(Number.NaN), /got nan$/);
+    // Named through `quoted` in `src/engine.ts`, in MeTTa's spelling: a string
+    // keeps its quotes, so it cannot be read as the number it looks like.
+    assert.throws(() => positiveInteger("width", Number.NaN, 4096), /got NaN$/);
+    assert.throws(() => positiveInteger("width", "720", 4096), /got "720"$/);
+    assert.throws(() => milliseconds("hold_ms", Number.NaN), /got NaN$/);
+    assert.throws(() => renderScale(Number.NaN), /got NaN$/);
   });
 
   test("a scale greater than zero", () => {

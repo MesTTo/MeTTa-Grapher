@@ -22,7 +22,7 @@
 
 import { byCodePoint } from "tsmetta";
 import { DEFAULT_SETTLE_CURVE } from "./motion.js";
-import { quoted } from "./text.js";
+import { quoted } from "./engine.js";
 import { roundHalfEven } from "./rounding.js";
 import { removeOverlaps, type Rect } from "./vpsc.js";
 

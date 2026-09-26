@@ -10,8 +10,7 @@
  */
 
 import { Expression, Grounded, Var, type Atom } from "tsmetta";
-import { text as atomText } from "./engine.js";
-import { quoted } from "./text.js";
+import { quoted, text as atomText } from "./engine.js";
 import type { GraphNode } from "./model.js";
 
 /** What a node is, for drawing. */

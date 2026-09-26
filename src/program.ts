@@ -29,9 +29,8 @@
 import { Expression, MettaError, byCodePoint, type Atom, type MeTTa, type Space } from "tsmetta";
 import { ANALYSIS_SPACE, generated } from "./analysis.js";
 import { canonicalAtom } from "./canonical.js";
-import { storedAtoms, text } from "./engine.js";
+import { quoted, storedAtoms, text } from "./engine.js";
 import { framesInProgram, laneCount } from "./payload.js";
-import { quoted } from "./text.js";
 import { isInfrastructure, rehome } from "./reduce-isolation.js";
 import {
   frame,

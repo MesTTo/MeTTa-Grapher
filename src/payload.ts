@@ -24,6 +24,7 @@ import {
   regionStyleRecords,
   roleStyleRecords,
 } from "./color.js";
+import { quoted } from "./engine.js";
 import {
   STAGE_HEIGHT,
   STAGE_WIDTH,
@@ -429,7 +430,7 @@ export function requireTraceEvent(event: TraceEvent, index: number): TraceEvent 
   }
   if (event.kind !== "call" && event.kind !== "exit" && event.kind !== "fail") {
     throw new RangeError(
-      `trace event ${index} kind must be 'call', 'exit' or 'fail', got '${String(event.kind)}'`,
+      `trace event ${index} kind must be "call", "exit" or "fail", got ${quoted(event.kind)}`,
     );
   }
   const answer = event.answer ?? null;

@@ -243,7 +243,7 @@ export {
   type PlayerPayload,
   type TraceEvent,
 } from "./payload.js";
-export { parseNumber, quoted } from "./text.js";
+export { parseNumber } from "./text.js";
 export { roundHalfEven } from "./rounding.js";
 export {
   activeSlots,
@@ -374,4 +374,4 @@ export {
   removeOverlaps,
   type Rect,
 } from "./vpsc.js";
-export { text } from "./engine.js";
+export { quoted, text } from "./engine.js";

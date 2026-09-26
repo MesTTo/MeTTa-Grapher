@@ -4,8 +4,9 @@
  *   a path or an environment variable, so this module is the same in Node and
  *   in a browser.
  * Guarantees: `text` renders an atom the way MeTTa spells it rather than the
- *   way JavaScript does; `open` resolves the engine root explicitly; a booted
- *   engine is disposed by `using` or by the caller.
+ *   way JavaScript does, and `quoted` spells a host value the same way; `open`
+ *   resolves the engine root explicitly; a booted engine is disposed by `using`
+ *   or by the caller.
  * Fails when: the installed runtime is missing or the requested root cannot boot.
  * Owns resources: the `MeTTa` instance `open` returns. The caller disposes it.
  */
@@ -14,9 +15,11 @@ import {
   Expression,
   Grounded,
   metta,
+  toAtom,
   type Atom,
   type MeTTa,
   type Space,
+  type Term,
   type TraceEvent,
 } from "tsmetta";
 import { host } from "./host.js";
@@ -90,6 +93,20 @@ export function text(atom: unknown): string {
     );
   }
   return out.join("");
+}
+
+/**
+ * A host value as MeTTa writes it, for a refusal to name what it was handed.
+ *
+ * Made an atom by TSMeTTa's `toAtom`, so a string is a MeTTa string literal and
+ * an array an expression, then spelled by `text`: `"720"` is the string and
+ * `720` the number, and a float the host cannot tell from an integer is passed
+ * as `float(value)`. `toAtom` rather than `tsmetta/convert`'s `project`, which
+ * would also spell a plain object by its fields, because `project` is not part
+ * of the atom algebra the browser bundle carries (`tools/browser/tsmetta.js`).
+ */
+export function quoted(value: unknown): string {
+  return text(toAtom(value as Term));
 }
 
 /**

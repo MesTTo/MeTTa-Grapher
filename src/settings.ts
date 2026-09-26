@@ -19,7 +19,7 @@
 
 import { Expression, Grounded, Sym, byCodePoint, type Atom, type MeTTa, type Space } from "tsmetta";
 import { DEFAULT_ACTIVATION_GLOW, activationGlow, type ActivationGlow } from "./activation.js";
-import { answers, storedAtoms, text } from "./engine.js";
+import { answers, quoted, storedAtoms, text } from "./engine.js";
 import {
   MAX_STAGE_GROWTH,
   MAX_ZOOM,
@@ -27,7 +27,6 @@ import {
   PACK_EFFORT,
   CAMERA_RELEASE,
 } from "./field.js";
-import { quoted } from "./text.js";
 import {
   DEFAULT_HOLD_MS,
   DEFAULT_MAX_FRAMES,
@@ -175,11 +174,11 @@ export function grapherSettings(fields: Partial<GrapherSettings> = {}): GrapherS
   const settings: GrapherSettings = { ...DEFAULTS, ...fields };
   if (!["blocks", "graph", "side-by-side"].includes(settings.gifView)) {
     throw new RangeError(
-      `gifView must be 'blocks', 'graph', or 'side-by-side', got '${settings.gifView}'`,
+      `gifView must be "blocks", "graph", or "side-by-side", got ${quoted(settings.gifView)}`,
     );
   }
   if (!["graph", "blocks"].includes(settings.editorView)) {
-    throw new RangeError(`editorView must be 'graph' or 'blocks', got '${settings.editorView}'`);
+    throw new RangeError(`editorView must be "graph" or "blocks", got ${quoted(settings.editorView)}`);
   }
   wholeNumber("width", settings.width, MAX_DIMENSION);
   if (!Number.isFinite(settings.scale) || settings.scale <= 0) {
@@ -458,7 +457,7 @@ export function settingsFromSpace(
 ): GrapherSettings {
   if (!settingsSpace.startsWith("&")) {
     throw new RangeError(
-      `a settings space must be a MeTTa space name starting with &, got '${settingsSpace}'`,
+      `a settings space must be a MeTTa space name starting with &, got ${quoted(settingsSpace)}`,
     );
   }
   const declared: (readonly [string, string])[] = [];
@@ -551,8 +550,8 @@ export type SettingsOverrides = {
  * Explicit values over resolved ones.
  *
  * An override left out is `undefined` and changes nothing. `null` is a VALUE
- * here, which is how `framesPerStep` is set back to automatic; the Python this
- * came from dropped `None` along with "not given" and so could not say it.
+ * here, which is how `framesPerStep` is set back to automatic, so leaving an
+ * override out and setting it to `null` are two different requests.
  */
 export function overrideSettings(
   settings: GrapherSettings,

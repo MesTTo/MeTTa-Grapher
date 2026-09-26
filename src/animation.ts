@@ -93,7 +93,7 @@ import {
   type Region,
 } from "./frames.js";
 import { codePoints } from "./layout.js";
-import { quoted } from "./text.js";
+import { quoted } from "./engine.js";
 import type { ProgressCurve, SettleCurve } from "./motion.js";
 import type { ReductionFrame } from "./reduce-model.js";
 import { bindingGroups, firings, programRegions } from "./regions.js";

@@ -79676,7 +79676,7 @@
     }
   },
   "settings refused": {
-    "error": "palette must be 'site' or 'teal', got 'sepia'"
+    "error": "palette must be \"site\" or \"teal\", got \"sepia\""
   },
   "union": [
     [

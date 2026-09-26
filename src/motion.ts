@@ -11,9 +11,8 @@
  * [source: https://www.w3.org/TR/2024/WD-css-easing-2-20240829/#linear-easing-function-output]
  */
 
-import { Expression, Sym, type Atom, type MeTTa } from "tsmetta";
-import { quoted } from "./text.js";
-import { storedAtoms, text } from "./engine.js";
+import { Expression, Sym, float, type Atom, type MeTTa } from "tsmetta";
+import { quoted, storedAtoms, text } from "./engine.js";
 
 /** The law that times a step: how far through it the drawing is. */
 export const ANIMATION_PROGRESS = "animation-progress";
@@ -57,7 +56,7 @@ function validated(
     if (value < low - ENDPOINT_TOLERANCE || value > high + ENDPOINT_TOLERANCE) {
       throw new RangeError(
         `${name} sample ${index} must be from ${low} to ${high}, ` +
-          `got ${quoted(value, "float")}`,
+          `got ${quoted(float(value))}`,
       );
     }
     return Math.min(high, Math.max(low, value));
@@ -65,10 +64,10 @@ function validated(
   const first = normalized[0] as number;
   const last = normalized[normalized.length - 1] as number;
   if (Math.abs(first) > ENDPOINT_TOLERANCE) {
-    throw new RangeError(`the first ${name} sample must be 0, got ${quoted(first, "float")}`);
+    throw new RangeError(`the first ${name} sample must be 0, got ${quoted(float(first))}`);
   }
   if (Math.abs(last - 1) > ENDPOINT_TOLERANCE) {
-    throw new RangeError(`the last ${name} sample must be 1, got ${quoted(last, "float")}`);
+    throw new RangeError(`the last ${name} sample must be 1, got ${quoted(float(last))}`);
   }
   normalized[0] = 0;
   normalized[normalized.length - 1] = 1;
@@ -120,8 +119,8 @@ export class ProgressCurve extends SampledCurve {
       if (current + ENDPOINT_TOLERANCE < previous) {
         throw new RangeError(
           `progress samples must not move backwards; sample ${index - 1} is ` +
-            `${quoted(previous, "float")} and sample ${index} is ` +
-            `${quoted(current, "float")}`,
+            `${quoted(float(previous))} and sample ${index} is ` +
+            `${quoted(float(current))}`,
         );
       }
     }

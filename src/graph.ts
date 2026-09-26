@@ -13,7 +13,7 @@
  * [tested: build/test/graph-frames.test.js; commit=6d247bbc0974c2164cb4686734c2b57e0809898b]
  */
 
-import { Expression, Grounded, type Atom } from "tsmetta";
+import { Expression, Grounded, float, type Atom } from "tsmetta";
 import {
   ANSWER_COLOR,
   CANVAS_BG,
@@ -26,9 +26,9 @@ import {
   nodeRole,
   type NodeRole,
 } from "./color.js";
-import { text as atomText } from "./engine.js";
+import { quoted, text as atomText } from "./engine.js";
 import type { Frame, FrameEdge, FrameNode, Viewport } from "./frames.js";
-import { parseNumber, quoted } from "./text.js";
+import { parseNumber } from "./text.js";
 import { NODE_H, displayText, layout, nodeWidth } from "./layout.js";
 import { Graph, atomToGraph, type GraphNode, type NodeKind } from "./model.js";
 import { composeAtom } from "./serialize.js";
@@ -124,7 +124,7 @@ const SIX_PLACES = new Intl.NumberFormat("en-US", {
  */
 export function number(value: number): string {
   if (!Number.isFinite(value)) {
-    throw new RangeError(`SVG coordinate must be finite, got ${quoted(value, "float")}`);
+    throw new RangeError(`SVG coordinate must be finite, got ${quoted(float(value))}`);
   }
   if (Math.abs(value - Math.round(value)) < 1e-9) return String(Math.round(value));
   return SIX_PLACES.format(value).replace(/0+$/, "").replace(/\.$/, "");

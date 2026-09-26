@@ -44,7 +44,7 @@
 import { Expression, Var, byCodePoint, type Atom } from "tsmetta";
 import { numbering, pair, type Tree } from "./align.js";
 import { atomRole, displayGlyph } from "./color.js";
-import { text as atomText } from "./engine.js";
+import { quoted, text as atomText } from "./engine.js";
 import {
   FORM_GAP,
   MAX_ZOOM,
@@ -331,7 +331,7 @@ function makePrimitive(fields: NewPrimitive): Primitive {
 export function settings(palette = "site"): BlockSettings {
   if (palette === "site") return SITE_SETTINGS;
   if (palette === "teal") return TEAL_SETTINGS;
-  throw new RangeError(`palette must be 'site' or 'teal', got '${palette}'`);
+  throw new RangeError(`palette must be "site" or "teal", got ${quoted(palette)}`);
 }
 
 function glyphColor(atom: Atom, isHead: boolean, s: BlockSettings): string {

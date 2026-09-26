@@ -15,9 +15,8 @@ import { readFileSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { join, posix, relative, sep } from "node:path";
 import { byCodePoint, type MeTTa } from "tsmetta";
-import { quoted } from "./text.js";
 import { canonicalAtom } from "./canonical.js";
-import { text } from "./engine.js";
+import { quoted, text } from "./engine.js";
 import { parseProgramTops, queryIndexes, tracedClaim, type TopForm } from "./serialize.js";
 
 /** One program in a corpus, and the heads it offers the animator. */
