@@ -21,13 +21,12 @@
 import { CANVAS_BG, lerpColor } from "./color.js";
 import {
   Form,
-  REGION_LABEL,
-  REGION_PAD,
   STAGE_HEIGHT,
   STAGE_WIDTH,
   Step,
   arrange,
   beside,
+  boxRound,
   type Arrangement,
   type RegionBox,
   type Size,
@@ -41,6 +40,7 @@ import {
   fanFrames,
   fannedCells,
   focusSlots,
+  programRegions,
   regionOf,
   regionsOf,
 } from "./regions.js";
@@ -379,10 +379,11 @@ export function hugged(
     // Every edge is clamped into the room, so contents that overflow it are cut
     // at its side, and contents lying wholly beyond it leave a box of no width
     // or height on its nearest edge rather than one drawn outside it.
-    const left = Math.min(room[2], Math.max(room[0], held[0] - REGION_PAD));
-    const top = Math.min(room[3], Math.max(room[1], held[2] - REGION_PAD - REGION_LABEL));
-    const right = Math.max(left, Math.min(room[2], held[1] + REGION_PAD));
-    const bottom = Math.max(top, Math.min(room[3], held[3] + REGION_PAD));
+    const round = boxRound([held[0], held[2], held[1], held[3]]);
+    const left = Math.min(room[2], Math.max(room[0], round[0]));
+    const top = Math.min(room[3], Math.max(room[1], round[1]));
+    const right = Math.max(left, Math.min(room[2], round[2]));
+    const bottom = Math.max(top, Math.min(room[3], round[3]));
     record.x = left;
     record.y = top;
     record.width = right - left;
@@ -403,6 +404,7 @@ function applied(
   segment: readonly number[],
   measured: Measured,
   placed: Arrangement,
+  parents: ReadonlyMap<string, string>,
 ): Map<number, { frame: Frame; holders: Map<string, string> }> {
   const { step, box, anchor } = measured;
   // Beside the call, before anything is drawn from these centres. Every position
@@ -410,7 +412,7 @@ function applied(
   // to, the ends of every substitution arc, and what the camera frames -- so
   // moving the centre moves the whole picture of the equation with it and
   // nothing else has to be told.
-  beside(placed, box, new Map(step.forms.map((form) => [form.cell, form.region])));
+  beside(placed, box, new Map(step.forms.map((form) => [form.cell, form.region])), parents);
   const zoomOf = new Map(
     step.forms.map((form) => [form.cell, placed.zooms.get(form.region) ?? 1]),
   );
@@ -602,12 +604,23 @@ export function stage(
     },
   );
   const moved = new Map<number, { frame: Frame; holders: Map<string, string> }>();
+  // The boxes as they are DRAWN: a rule's and a hyperpose's inside the space of
+  // the call they belong to. The tree `arrange` allocates rooms by stands a
+  // rule's box on the stage, since `beside` seats it afterwards; the one the
+  // drawing hugs and keeps clear is this one.
+  const drawnParents = new Map<string, string>();
+  for (const root of programRegions(semanticFrames).regions) {
+    for (const region of root.walk()) {
+      for (const child of region.children) drawnParents.set(child.key, region.key);
+    }
+  }
   grouped.forEach((segment, at) => {
     for (const [index, made] of applied(
       frames,
       segment,
       measured[at] as Measured,
       placements[at] as Arrangement,
+      drawnParents,
     )) {
       moved.set(index, made);
     }

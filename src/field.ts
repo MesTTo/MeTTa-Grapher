@@ -8,6 +8,15 @@
  *   deterministic step budget, and no path depends on wall-clock time or
  *   ambient randomness. The local-search packer retains the greedy placement
  *   and therefore never returns an arrangement that draws smaller than it.
+ *   `beside` measures every box it keeps clear as `refit` draws it,
+ *   `boxRound` round what it holds, so a rule's box, label included, stands
+ *   FORM_GAP from the forms around it wherever the stage has room [measured
+ *   2026-09-27T01:49:48+10:00: ai-tmp/ai-probe-disjoint2.mjs with anchoring and
+ *   separated() switched off, over the 8 catalog examples and 16 recorded
+ *   programs: a node lies in a box that does not hold it 3 times, all in
+ *   a-program-that-has-to-be-magnified, whose stage is full; measuring the rule
+ *   by its contents alone, it did 15 times in a-value-carried-through-two-
+ *   rewrites and 93 in that one].
  * Fails when: the stage is non-positive, packing effort is not a finite
  *   non-negative step budget, a form names an undeclared region, or region
  *   objects do not form a tree.
@@ -23,6 +32,7 @@
 import { byCodePoint } from "tsmetta";
 import { DEFAULT_SETTLE_CURVE } from "./motion.js";
 import { quoted } from "./engine.js";
+import { separateNested, type Piece } from "./nested.js";
 import { roundHalfEven } from "./rounding.js";
 import { removeOverlaps, type Rect } from "./vpsc.js";
 
@@ -41,6 +51,20 @@ export const FORM_GAP = 26;
 export const REGION_PAD = 18;
 /** Room at the top of a region for its label. */
 export const REGION_LABEL = 22;
+
+/**
+ * The box drawn round these edges: REGION_PAD clear of them on every side,
+ * and the label's height more above.
+ */
+export function boxRound(edges: readonly [number, number, number, number]): Bounds {
+  return [
+    edges[0] - REGION_PAD,
+    edges[1] - REGION_PAD - REGION_LABEL,
+    edges[2] + REGION_PAD,
+    edges[3] + REGION_PAD,
+  ];
+}
+
 /** A smaller drawn region is a smudge rather than a readable box. */
 export const REGION_MIN = 90;
 
@@ -64,9 +88,6 @@ export const CAMERA_RELEASE = 1.06;
  * packing does not apply the rule and reserves every form.
  */
 export const OVERLAP_FLOOR = 0.09;
-
-/** How far an equation is seated from the call it matches. */
-export const BESIDE_GAP = FORM_GAP + REGION_PAD;
 
 /** Default deterministic search effort. */
 export const PACK_EFFORT = 2;
@@ -263,11 +284,22 @@ export function settleOvershoot(): number {
   return Math.max(0, highest - 1);
 }
 
-/** Move equation cells beside the calls they match, then separate all forms. */
+/**
+ * Move equation cells beside the calls they match, then keep every form and
+ * box clear of every other.
+ *
+ * A rule's cells are drawn inside the box `refit` hugs round them, so the box
+ * is what has to stand clear: separated on the cells alone, a rule box's label
+ * sat 14 units over the form above it, and one seated below its call sat 4
+ * units from it. So the separation runs box by box through `parents`, the
+ * stage's own region tree, each box measured as `refit` draws it, and the call
+ * and its rule weigh ACTIVE_WEIGHT.
+ */
 export function beside(
   placed: Arrangement,
   sizes: ReadonlyMap<string, Size>,
   regions: ReadonlyMap<string, string>,
+  parents: ReadonlyMap<string, string>,
 ): void {
   const pairs = new Map<string, string>();
   for (const [cell, region] of regions) {
@@ -297,20 +329,28 @@ export function beside(
   const held = new Set<string>(moving.keys());
   for (const match of moving.keys()) held.add(required(pairs, match, `pair for ${match}`));
   const order = [...drawn.keys()].sort(byCodePoint);
-  const rects: Rect[] = order.map((cell) => {
+  const pieces: Piece[] = order.map((cell) => {
     const spot = required(placed.centres, cell, `centre for ${cell}`);
     const size = required(drawn, cell, `drawn size for ${cell}`);
     return {
-      x: spot[0],
-      y: spot[1],
-      width: size[0],
-      height: size[1],
+      edges: [spot[0] - size[0] / 2, spot[1] - size[1] / 2, spot[0] + size[0] / 2, spot[1] + size[1] / 2],
+      box: regions.get(cell),
       weight: held.has(cell) ? ACTIVE_WEIGHT : 1,
     };
   });
-  const settled = removeOverlaps(rects, FORM_GAP, [0, 0, placed.stage[0], placed.stage[1]]);
-  order.forEach((cell, index) => placed.centres.set(cell, settled[index] as Point));
-  refit(placed, drawn, regions);
+  const stage: Bounds = [0, 0, placed.stage[0], placed.stage[1]];
+  const boxes = [...new Set([...regions.values(), ...parents.keys(), ...parents.values()])].sort(byCodePoint);
+  const moved = separateNested(pieces, boxes, {
+    parent: (box) => parents.get(box),
+    drawn: (_box, inside) => (inside === null ? null : boxRound(inside)),
+    room: () => stage,
+  }, FORM_GAP);
+  order.forEach((cell, index) => {
+    const [dx, dy] = moved.pieces[index] as readonly [number, number];
+    const spot = required(placed.centres, cell, `centre for ${cell}`);
+    if (dx !== 0 || dy !== 0) placed.centres.set(cell, [spot[0] + dx, spot[1] + dy]);
+  });
+  refit(placed, drawn, regions, parents);
 }
 
 function room(
@@ -323,17 +363,26 @@ function room(
   return [box.x, box.y, box.x + box.width, box.y + box.height];
 }
 
+/**
+ * Where a rule's cell is seated beside its call: on the side with the most room
+ * between its box and `bounds`, the box FORM_GAP clear of the call.
+ *
+ * Measured to the box `refit` draws round the cell, whose label makes it taller
+ * above than below, so seated under the call the cell sits the label's height
+ * further down than seated over it.
+ */
 function roomiestSide(call: Point, callSize: Size, size: Size, bounds: Bounds): Point | null {
-  const stepX = callSize[0] / 2 + BESIDE_GAP + size[0] / 2;
-  const stepY = callSize[1] / 2 + BESIDE_GAP + size[1] / 2;
-  const edgeX = size[0] / 2 + REGION_PAD;
-  const topEdge = size[1] / 2 + REGION_PAD + REGION_LABEL;
-  const bottomEdge = size[1] / 2 + REGION_PAD;
+  // The box's edges from the cell's centre.
+  const [left, top, right, bottom] = boxRound([-size[0] / 2, -size[1] / 2, size[0] / 2, size[1] / 2]);
+  const east = call[0] + callSize[0] / 2 + FORM_GAP - left;
+  const west = call[0] - callSize[0] / 2 - FORM_GAP - right;
+  const south = call[1] + callSize[1] / 2 + FORM_GAP - top;
+  const north = call[1] - callSize[1] / 2 - FORM_GAP - bottom;
   const candidates: [Point, number][] = [
-    [[call[0] + stepX, call[1]], bounds[2] - (call[0] + stepX) - edgeX],
-    [[call[0] - stepX, call[1]], call[0] - stepX - bounds[0] - edgeX],
-    [[call[0], call[1] + stepY], bounds[3] - (call[1] + stepY) - bottomEdge],
-    [[call[0], call[1] - stepY], call[1] - stepY - bounds[1] - topEdge],
+    [[east, call[1]], bounds[2] - (east + right)],
+    [[west, call[1]], west + left - bounds[0]],
+    [[call[0], south], bounds[3] - (south + bottom)],
+    [[call[0], north], north + top - bounds[1]],
   ];
   let best: [Point, number] | null = null;
   for (const candidate of candidates) {
@@ -342,10 +391,16 @@ function roomiestSide(call: Point, callSize: Size, size: Size, bounds: Bounds): 
   return best?.[0] ?? null;
 }
 
+/**
+ * Every box hugged round what it holds: its own cells, and each box inside it
+ * as drawn, innermost first through `parents`, the stage's region tree, and
+ * clipped to the stage.
+ */
 function refit(
   placed: Arrangement,
   drawn: ReadonlyMap<string, Size>,
   regions: ReadonlyMap<string, string>,
+  parents: ReadonlyMap<string, string>,
 ): void {
   const spans = new Map<string, Bounds>();
   const hold = (region: string, edges: Bounds): void => {
@@ -368,26 +423,27 @@ function refit(
       centre[1] + size[1] / 2,
     ]);
   }
-  for (const [region, inner] of [...spans]) {
-    if (region.startsWith("space:")) continue;
-    const colon = region.indexOf(":");
-    const call = colon < 0 ? "" : region.slice(colon + 1);
-    const parent = regions.get(call);
-    if (parent === undefined || !parent.startsWith("space:")) continue;
-    hold(parent, [
-      inner[0] - REGION_PAD,
-      inner[1] - REGION_PAD - REGION_LABEL,
-      inner[2] + REGION_PAD,
-      inner[3] + REGION_PAD,
-    ]);
+  const depth = (region: string): number => {
+    let count = 0;
+    for (let at = parents.get(region); at !== undefined; at = parents.get(at)) count += 1;
+    return count;
+  };
+  // Every region the cells or the tree name, deepest first, so a box that holds
+  // only other boxes has its span by the time it hands it up.
+  const nested = [...new Set([...spans.keys(), ...parents.keys()])];
+  for (const region of nested.sort((left, right) => depth(right) - depth(left))) {
+    const span = spans.get(region);
+    const parent = parents.get(region);
+    if (span !== undefined && parent !== undefined) hold(parent, boxRound(span));
   }
   for (const box of placed.boxes) {
     const span = spans.get(box.key);
     if (span === undefined) continue;
-    const left = Math.max(0, span[0] - REGION_PAD);
-    const top = Math.max(0, span[1] - REGION_PAD - REGION_LABEL);
-    const right = Math.min(placed.stage[0], span[2] + REGION_PAD);
-    const bottom = Math.min(placed.stage[1], span[3] + REGION_PAD);
+    const hugged = boxRound(span);
+    const left = Math.max(0, hugged[0]);
+    const top = Math.max(0, hugged[1]);
+    const right = Math.min(placed.stage[0], hugged[2]);
+    const bottom = Math.min(placed.stage[1], hugged[3]);
     box.x = left;
     box.y = top;
     box.width = Math.max(0, right - left);

@@ -14,7 +14,7 @@
  *   form held still by `anchored` gives way, by the least distance, to keep
  *   FORM_GAP clear of every other at its level of the containment tree, and
  *   nothing is pushed further out of the room holding it than it already was.
- *   [tested 2026-09-27T00:55:13+10:00: test/disjoint-frames.test.ts, every
+ *   [tested 2026-09-27T01:51:21+10:00: test/disjoint-frames.test.ts, every
  *   settled frame of the 8 catalog examples and the 16 recorded programs]
  * Fails when: an edge names a node its own frame does not draw, which is
  *   refused rather than left dangling. A key holding a `>` is read correctly,
@@ -29,7 +29,7 @@ import { Expression, type Atom } from "tsmetta";
 import { descendants, numbering, pair, transplant, type Tree } from "./align.js";
 import { canonicalAtom } from "./canonical.js";
 import { text } from "./engine.js";
-import { ACTIVE_WEIGHT, CAMERA_RELEASE, FORM_GAP, MAX_ZOOM, STAGE_WIDTH, released } from "./field.js";
+import { ACTIVE_WEIGHT, CAMERA_RELEASE, FORM_GAP, MAX_ZOOM, STAGE_WIDTH, boxRound, released } from "./field.js";
 import { fitRegions, type Containment, type Frame, type FrameEdge, type FrameNode, type Region, type Viewport } from "./frames.js";
 import { traceFrame, type TraceFrame, type TraceNode } from "./graph.js";
 import type { ReductionFrame } from "./reduce-model.js";
@@ -43,7 +43,7 @@ import {
 } from "./substitution.js";
 import { TRAY_MARGIN, magnifiedTray, trayView, type Tray, type TrayItem } from "./tray.js";
 import { spacePlacement, type SpacePositions } from "./space-placement.js";
-import { removeOverlaps, type Rect } from "./vpsc.js";
+import { separateNested, type Edges, type Move, type Piece } from "./nested.js";
 
 /** Every readonly modifier dropped, one level deep. */
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
@@ -898,12 +898,13 @@ function positionsByKey(frame: WorkFrame): Map<string, [number, number, string]>
  * rule box in collapse, and the stored atoms of two-spaces over each other and
  * over the call). So each container, innermost first, has what it holds -- its
  * own forms, and its boxes carrying everything inside them -- moved the least
- * that leaves them FORM_GAP apart, by the VPSC solve `stage` packs with, the
- * call being reduced weighing ACTIVE_WEIGHT as it does there. A box is measured
- * as `fitRegions` draws it, so a form clears the padding and label of a box it
- * is not in, not only the nodes inside. A box that gives way takes its own room
- * and every box inside it along, because `fitRegions` grows a box from its room
- * and a room left behind would keep the box drawn where it was.
+ * that leaves them FORM_GAP apart, by `separateNested`, which `beside` packs
+ * with too, the call being reduced weighing ACTIVE_WEIGHT as it does there. A
+ * box is measured as `fitRegions` draws it, grown from its room round what it
+ * holds, so a form clears the padding and label of a box it is not in, not only
+ * the nodes inside. A box that gives way takes its own room and every box inside
+ * it along, because `fitRegions` grows a box from its room and a room left
+ * behind would keep the box drawn where it was.
  *
  * `owner` names each node's box and `parents` each box's container; a box whose
  * container is not drawn in this frame counts as at the top.
@@ -915,8 +916,8 @@ function positionsByKey(frame: WorkFrame): Map<string, [number, number, string]>
  * pushed it out again, a few units further each time. The room is widened to
  * wherever the items already are, so a form `anchored` left overhanging is not
  * pulled in either: with nothing overlapping, nothing moves.
- * Time: per container, one fit of every box, O(R + N), and one solve over its
- * I items when two of them are closer than FORM_GAP; N nodes, R boxes.
+ * Time: O(D (N + R)) to measure and one solve per container holding two or more
+ * items; N nodes, R boxes, D the depth of their nesting.
  */
 function separated(
   frame: WorkFrame,
@@ -924,99 +925,62 @@ function separated(
   parents: Readonly<Record<string, string>>,
   area: readonly [number, number, number, number],
 ): void {
-  const rooms = new Map((frame.regions ?? []).map((region) => [region.key, { ...region }]));
-  const present = new Set(rooms.keys());
-  const containerOf = (key: string | undefined): string | undefined => {
-    if (key === undefined) return undefined;
-    const parent = parents[key];
-    return parent !== undefined && present.has(parent) ? parent : undefined;
-  };
-  // Every node and every box under a box, and the forms each container holds
-  // directly.
-  const under = new Map<string, WorkNode[]>();
-  const inside = new Map<string, string[]>();
-  const forms = new Map<string | undefined, Map<string, WorkNode[]>>();
+  const rooms = new Map((frame.regions ?? []).map((region) => [region.key, region]));
+  // One piece per form: the nodes of one cell under one box.
+  const grouped = new Map<string | undefined, Map<string, WorkNode[]>>();
   for (const node of frame.nodes) {
     const holder = owner[node.key];
-    const box = holder !== undefined && present.has(holder) ? holder : undefined;
-    const cells = forms.get(box) ?? new Map<string, WorkNode[]>();
+    const box = holder !== undefined && rooms.has(holder) ? holder : undefined;
+    const cells = grouped.get(box) ?? new Map<string, WorkNode[]>();
     const cell = cellOf(node);
     cells.set(cell, [...(cells.get(cell) ?? []), node]);
-    forms.set(box, cells);
-    for (let at = box; at !== undefined; at = containerOf(at)) {
-      under.set(at, [...(under.get(at) ?? []), node]);
-    }
+    grouped.set(box, cells);
   }
-  for (const key of present) {
-    for (let at: string | undefined = key; at !== undefined; at = containerOf(at)) {
-      inside.set(at, [...(inside.get(at) ?? []), key]);
-    }
-  }
-  const depth = (key: string | undefined): number => {
-    let count = 0;
-    for (let at = key; at !== undefined; at = containerOf(at)) count += 1;
-    return count;
-  };
-  const containers: (string | undefined)[] = [...present, undefined];
-  containers.sort((left, right) => depth(right) - depth(left));
-  for (const container of containers) {
-    const drawn = new Map(
-      fitRegions([...rooms.values()], parents, frame.nodes.map((node) => {
-        const [left, right, top, bottom] = extentOf(node);
-        return [owner[node.key], [left, top, right, bottom]] as const;
-      })).map((region) => [region.key, region]),
-    );
-    const items: { nodes: WorkNode[]; boxes: string[]; edges: [number, number, number, number] }[] = [];
-    for (const nodes of forms.get(container)?.values() ?? []) {
+  const forms: WorkNode[][] = [];
+  const pieces: Piece[] = [];
+  for (const [box, cells] of grouped) {
+    for (const nodes of cells.values()) {
       let edges: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
       for (const node of nodes) {
         const [left, right, top, bottom] = extentOf(node);
         edges = [Math.min(edges[0], left), Math.min(edges[1], top), Math.max(edges[2], right), Math.max(edges[3], bottom)];
       }
-      items.push({ nodes, boxes: [], edges });
+      forms.push(nodes);
+      pieces.push({ edges, box, weight: nodes.some((node) => node.active) ? ACTIVE_WEIGHT : 1 });
     }
-    for (const key of present) {
-      const box = drawn.get(key);
-      const nodes = under.get(key);
-      if (containerOf(key) !== container || box === undefined || nodes === undefined) continue;
-      if ((box.opacity ?? 1) <= 0.02) continue;
-      items.push({ nodes, boxes: inside.get(key) ?? [key], edges: [box.x, box.y, box.x + box.width, box.y + box.height] });
-    }
-    if (items.length < 2) continue;
-    const holding = container === undefined ? undefined : rooms.get(container);
-    const bounds: [number, number, number, number] = holding === undefined
-      ? [...area]
-      : [holding.x, holding.y, holding.x + holding.width, holding.y + holding.height];
-    for (const { edges } of items) {
-      bounds[0] = Math.min(bounds[0], edges[0]);
-      bounds[1] = Math.min(bounds[1], edges[1]);
-      bounds[2] = Math.max(bounds[2], edges[2]);
-      bounds[3] = Math.max(bounds[3], edges[3]);
-    }
-    const rects: Rect[] = items.map(({ nodes, edges }) => ({
-      x: (edges[0] + edges[2]) / 2,
-      y: (edges[1] + edges[3]) / 2,
-      width: edges[2] - edges[0],
-      height: edges[3] - edges[1],
-      weight: nodes.some((node) => node.active) ? ACTIVE_WEIGHT : 1,
-    }));
-    removeOverlaps(rects, FORM_GAP, bounds).forEach(([x, y], index) => {
-      const rect = rects[index] as Rect;
-      const dx = x - rect.x;
-      const dy = y - rect.y;
-      if (dx === 0 && dy === 0) return;
-      const item = items[index] as (typeof items)[number];
-      for (const node of item.nodes) {
-        node.x += dx;
-        node.y += dy;
-      }
-      for (const key of item.boxes) {
-        const room = rooms.get(key);
-        if (room !== undefined) Object.assign(room, { x: room.x + dx, y: room.y + dy });
-      }
-    });
   }
-  frame.regions = [...rooms.values()];
+  const record = (key: string, moved: Move): Edges => {
+    const room = rooms.get(key) as Region;
+    return [room.x + moved[0], room.y + moved[1], room.x + room.width + moved[0], room.y + room.height + moved[1]];
+  };
+  const moved = separateNested(pieces, [...rooms.keys()], {
+    parent: (box) => parents[box],
+    drawn: (box, inside, shift) => {
+      if (((rooms.get(box) as Region).opacity ?? 1) <= 0.02) return null;
+      const grown = record(box, shift);
+      if (inside === null) return grown;
+      const round = boxRound(inside);
+      return [
+        Math.min(grown[0], round[0]),
+        Math.min(grown[1], round[1]),
+        Math.max(grown[2], round[2]),
+        Math.max(grown[3], round[3]),
+      ];
+    },
+    room: (box, shift) => (box === undefined ? area : record(box, shift)),
+  }, FORM_GAP);
+  forms.forEach((nodes, index) => {
+    const [dx, dy] = moved.pieces[index] as Move;
+    if (dx === 0 && dy === 0) return;
+    for (const node of nodes) {
+      node.x += dx;
+      node.y += dy;
+    }
+  });
+  frame.regions = (frame.regions ?? []).map((region) => {
+    const [dx, dy] = moved.boxes.get(region.key) ?? [0, 0];
+    return dx === 0 && dy === 0 ? region : { ...region, x: region.x + dx, y: region.y + dy };
+  });
 }
 
 /**

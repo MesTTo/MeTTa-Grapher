@@ -100,6 +100,8 @@ export interface FieldFixture {
   active?: string[];
   bounds?: Bounds;
   regions?: RegionSpec[] | [string, string][];
+  /** For a `beside` case: each inner box and the box it is drawn inside. */
+  parents?: [string, string][];
   steps?: StepSpec[];
   options?: ArrangeOptions;
   arrangement?: ArrangementSpec;
@@ -421,6 +423,7 @@ export function solveFixture(each: FieldFixture): unknown {
       placed,
       new Map(need(each.sizes, `${each.name}.sizes`)),
       new Map(need(each.regions, `${each.name}.regions`) as [string, string][]),
+      new Map(need(each.parents, `${each.name}.parents`)),
     );
     return arrangementValue(placed);
   }

@@ -24,7 +24,7 @@ import {
   semanticGlyphColor,
 } from "./color.js";
 import { DEFAULT_PROGRESS_CURVE } from "./motion.js";
-import { REGION_PAD, REGION_LABEL } from "./field.js";
+import { boxRound } from "./field.js";
 import { sampleShape, type Point } from "./shapes.js";
 import { textUnits } from "./layout.js";
 import { escapeText } from "./svg.js";
@@ -191,13 +191,14 @@ export function fitViewport(first: Frame, second: Frame, viewport: Viewport,
 export function fitRegions(regions: readonly Region[], parents: Readonly<Record<string, string>>,
   contents: Iterable<readonly [string | undefined, readonly [number, number, number, number]]>): Region[] {
   const boxes = new Map(regions.map((region) => [region.key, { ...region }]));
-  const include = (key: string | undefined, edges: readonly number[]): void => {
+  const include = (key: string | undefined, edges: readonly [number, number, number, number]): void => {
     const box = key === undefined ? undefined : boxes.get(key);
     if (box === undefined) return;
-    const left = Math.min(box.x, edges[0]! - REGION_PAD);
-    const top = Math.min(box.y, edges[1]! - REGION_PAD - REGION_LABEL);
-    const right = Math.max(box.x + box.width, edges[2]! + REGION_PAD);
-    const bottom = Math.max(box.y + box.height, edges[3]! + REGION_PAD);
+    const round = boxRound(edges);
+    const left = Math.min(box.x, round[0]);
+    const top = Math.min(box.y, round[1]);
+    const right = Math.max(box.x + box.width, round[2]);
+    const bottom = Math.max(box.y + box.height, round[3]);
     Object.assign(box, { x: left, y: top, width: right - left, height: bottom - top });
   };
   for (const [key, edges] of contents) include(key, edges);

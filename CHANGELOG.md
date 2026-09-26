@@ -56,6 +56,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   caller no longer drags the caller onto the rule box, and whatever still
   lands on another form gives way the least distance that clears it, inside
   its own space.
+- A rule opening beside its call keeps its box, padding and label included,
+  clear of the forms around it, and the call and its neighbours no longer
+  shift to make room. The layout measured a rule by its contents alone, so its
+  label could sit over the form above, and the step that keeps frames apart
+  then moved the call or a stored equation out of the way. In
+  an-equation-firing the stored equation no longer moves at all, and in
+  a-value-carried-through-two-rewrites the forms that stay put between steps
+  move 16 units in all where they moved 548.
 - A graph grabbed partway through a step moves exactly with the pointer. A
   graph the reader has placed is drawn with the camera it had before it was
   placed; it used to swap to an unfitted camera as the drag began and slide a
