@@ -890,7 +890,7 @@
       }
     ],
     "refusals": [
-      "(pick 5): <refusal>: query does not reduce: (pick 5)"
+      "(pick 5): RangeError: query does not reduce: (pick 5)"
     ]
   },
   "a call the head skipped refuses on its own": {
@@ -1079,7 +1079,7 @@
       }
     ],
     "refusals": [
-      "(assertEqual 1 2): <refusal>: assertEqual: MeTTa assertion failed: (assertEqual 1 2)\n  missing: (2)\n  excess: (1) (MeTTa assertion failed)"
+      "(assertEqual 1 2): AssertionError: assertEqual: MeTTa assertion failed: (assertEqual 1 2)\n  missing: (2)\n  excess: (1) (MeTTa assertion failed)"
     ]
   },
   "a later call sees what an earlier one stored": {
@@ -4021,10 +4021,10 @@
     ]
   },
   "a program whose only call refuses": {
-    "refused": "<refusal>: (pick 5): <refusal>: query does not reduce: (pick 5)"
+    "refused": "RangeError: (pick 5): RangeError: query does not reduce: (pick 5)"
   },
   "a program with no call at all": {
-    "refused": "<refusal>: source has no query; add a non-definition atom"
+    "refused": "RangeError: source has no query; add a non-definition atom"
   },
   "a recursive call": {
     "answers": [

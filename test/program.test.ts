@@ -168,7 +168,7 @@ describe("what every frame of a walk promises", () => {
   test("a call that refuses comes off the line and the program carries on", () => {
     const record = walked("a call that refuses, and the program carries on");
     assert.deepEqual(record.refusals, [
-      "(pick 5): <refusal>: query does not reduce: (pick 5)",
+      "(pick 5): RangeError: query does not reduce: (pick 5)",
     ]);
     // The refused call is still drawn, waiting, in the frames of the call that
     // ran after it, and it never becomes the focus of one.

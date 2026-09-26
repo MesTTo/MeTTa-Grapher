@@ -60,33 +60,6 @@ export const CASES = JSON.parse(
   readFileSync(new URL("./fixtures/program-cases.json", import.meta.url), "utf8"),
 ) as Record<string, ProgramCase>;
 
-// The spellings in a refusal that are not facts about the run. Two keep the
-// record the same from one machine and one run to the next: the engine's mount
-// point and its own Prolog variable numbers. The other three reconcile
-// spellings the Python implementation used with this one's: the refusal's class
-// name (a `ValueError` there is a `RangeError` here), a classifier clause only
-// that implementation wrote, and the two sentences the two wrote when the same
-// inference bound stops a walk. The bound itself is kept, so a different bound
-// is still a difference.
-const CLASS = /\b[A-Z][A-Za-z]*(?:Error|Failure|Interrupted|Exception)\b/g;
-const ROOT = /\/home\/user\/Dev\/PyPeTTa1\/PeTTa|\/metta(?=\/)/g;
-const PROLOG_VARIABLE = /\b_\d+\b/g;
-const CLASSIFIER = /; the assertion classifier failed:[^"]*/g;
-const INFERENCE_BOUND =
-  /the (\d+) inference limit was reached|metta: the evaluation passed its (\d+) inference bound and was stopped \(inference_limit\)(?:\s*\nrunning [^\n]*)?/g;
-
-/** One refusal with every normalised host spelling replaced. */
-export function settle(value: string): string {
-  return value
-    .replace(CLASS, "<refusal>")
-    .replace(ROOT, "<engine>")
-    .replace(PROLOG_VARIABLE, "_N")
-    .replace(CLASSIFIER, "")
-    .replace(INFERENCE_BOUND, (_whole, limit: string | undefined, bound: string | undefined) =>
-      `the ${limit ?? bound ?? ""} inference bound stopped it`,
-    );
-}
-
 /** What one case asks the walk for, with the bounds resolver it asked for. */
 export function optionsOf(engine: MeTTa, each: ProgramCase): ProgramOptions {
   const configuration = each.configuration;
@@ -126,12 +99,15 @@ export function programRun(engine: MeTTa, each: ProgramCase): ProgramRun {
   );
 }
 
-/** One walk as text and numbers, atoms spelled MeTTa's way. */
+/**
+ * One walk as text and numbers, atoms spelled MeTTa's way, and each refusal as
+ * the engine gave it with only its own variable numbering taken off.
+ */
 export function runRecord(run: ProgramRun): ProgramRunRecord {
   return {
     frames: run.frames.map(reductionFrameRecord),
     answers: run.answers.map(reductionAtomText),
-    refusals: run.refusals.map((one) => settle(canonicalText(one))),
+    refusals: run.refusals.map(canonicalText),
     complete: run.complete,
   };
 }
@@ -139,7 +115,7 @@ export function runRecord(run: ProgramRun): ProgramRunRecord {
 /** The refusal that stopped a walk: its class name and its message. */
 export function refusalRecord(error: unknown): ProgramRefusalRecord {
   const named = error instanceof Error ? error : new Error(String(error));
-  return { refused: settle(canonicalText(`${named.name}: ${named.message}`)) };
+  return { refused: canonicalText(`${named.name}: ${named.message}`) };
 }
 
 /** One case, in an engine of its own, walked or refused. */
