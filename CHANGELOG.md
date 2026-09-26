@@ -27,6 +27,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A glyph in the block view no longer flies on its own to wherever a glyph
+  spelled like it arrives. The view paired glyphs by spelling where nothing
+  else paired them, which flew a call's `if`, `0` and `f4` into the equations
+  the engine specialised beside it, and a nested call's answer into the next
+  call's argument. What a step carries keeps its identity, and anything else
+  fades with its block.
 - A subterm a step carries into another cell keeps its identity in both lanes,
   where it faded out where it stood and back in where it went: an atom
   `add-atom` stores, its variables renamed and all; a `superpose` alternative

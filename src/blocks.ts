@@ -7,12 +7,12 @@
  *   a region key for every form it shows; a slot is spelled `h<n>` with ASCII
  *   digits, which is what the animation generates.
  * Guarantees: the transition between two frames morphs what is in both, carries
- *   a glyph spelled anew with its block while the spelling crossfades, glides
- *   a glyph that moved, fades what is in one and crosses over what cannot flow.
+ *   a glyph spelled anew with its block while the spelling crossfades, fades
+ *   what is in one and crosses over what cannot flow, pairing by identity alone.
  *   A cell keeps one place and one size for the whole run, every form is inside
  *   the region it names, a block key with no empty component survives a round
  *   trip through `structuralPath`, and no walk here recurses, so a term is as
- *   deep as the program makes it [tested 2026-09-27T06:16:06+10:00:
+ *   deep as the program makes it [tested 2026-09-27T06:38:24+10:00:
  *   test/blocks.test.ts, which compares every blend between two turns with
  *   its record and holds the rest in "what the module promises whatever it is
  *   given"].
@@ -2159,15 +2159,26 @@ function morphed(old: Primitive, fresh: Primitive, amount: number): Primitive {
  * The frame between two block drawings, at an already-eased `amount`.
  *
  * Four rules, and no more, ported from the renderer this view comes from.
+ * Primitives are paired by identity alone.
  *
  * A primitive in both frames MORPHS: its backing blends coordinate by coordinate
- * and its glyph slides straight to its new slot. A glyph that persists but MOVED
- * -- its path, and so its key, changed -- glides from where it was, the way a
- * matching part of an equation travels to its new position, and is matched only
- * when the text is unique on both sides so there is no question which went
- * where. A primitive in only one frame fades, in over `amount` or out over what
- * is left of it. A pair that cannot flow into each other CROSSES OVER: the new
- * one fades in while the old one fades out over the same span.
+ * and its glyph slides straight to its new slot. A glyph in both frames spelled
+ * anew, as a renamed variable is, TRAVELS with its block while its spelling
+ * cross-fades. A primitive in only one frame fades, in over `amount` or out over
+ * what is left of it. A pair that cannot flow into each other CROSSES OVER: the
+ * new one fades in while the old one fades out over the same span.
+ *
+ * The renderer also glided a glyph whose key changed to wherever the one glyph
+ * spelled like it arrived. Matching by spelling paired a call's `if`, `0` and
+ * `f4` with equations the engine specialised beside it, and a nested call's
+ * answer `1` with the argument of the next call, and flew a head as bare text
+ * while its block cross-faded. What the run carries keeps its identity,
+ * `stepCarries`, and what it does not is not paired by a guess [measured
+ * 2026-09-27T06:36:58+10:00: ai-tmp/ai-probe-glides.mjs, the seven such glides
+ * left in the 24 runs once cross-cell carries were recorded: three onto the
+ * engine's specialised equations, three from a nested call's answer into the
+ * next call's argument, and collapse's `4` across a nested evaluation the walk
+ * draws as one jump].
  */
 export function interpolate(
   previous: readonly Primitive[],
@@ -2177,32 +2188,6 @@ export function interpolate(
   const previousByKey = new Map<string, Primitive>();
   for (const primitive of previous) previousByKey.set(named(primitive), primitive);
   const followingKeys = new Set(following.map((primitive) => named(primitive)));
-
-  const exiting = new Map<string, Primitive[]>();
-  const entering = new Map<string, Primitive[]>();
-  for (const primitive of previous) {
-    if (primitive.kind !== "text" || primitive.weight) continue;
-    if (followingKeys.has(named(primitive))) continue;
-    const group = exiting.get(primitive.text);
-    if (group === undefined) exiting.set(primitive.text, [primitive]);
-    else group.push(primitive);
-  }
-  for (const primitive of following) {
-    if (primitive.kind !== "text" || primitive.weight) continue;
-    if (previousByKey.has(named(primitive))) continue;
-    const group = entering.get(primitive.text);
-    if (group === undefined) entering.set(primitive.text, [primitive]);
-    else group.push(primitive);
-  }
-  const glides = new Map<string, Primitive>();
-  const glided = new Set<string>();
-  for (const [text, arrivals] of entering) {
-    const departures = exiting.get(text);
-    if (arrivals.length === 1 && departures !== undefined && departures.length === 1) {
-      glides.set(named(arrivals[0] as Primitive), departures[0] as Primitive);
-      glided.add(named(departures[0] as Primitive));
-    }
-  }
 
   const output: Primitive[] = [];
   /** Which of them are on their way out, which decides what covers what. */
@@ -2219,7 +2204,7 @@ export function interpolate(
   const travelling = new Map<Primitive, number>();
   for (const fresh of following) {
     if (fresh.kind === "hit") continue;
-    const old = previousByKey.get(named(fresh)) ?? glides.get(named(fresh));
+    const old = previousByKey.get(named(fresh));
     if (old === undefined) {
       output.push(faded(fresh, amount));
     } else if (morphable(old, fresh)) {
@@ -2245,9 +2230,7 @@ export function interpolate(
   }
   for (const old of previous) {
     if (old.kind === "hit") continue;
-    if (!followingKeys.has(named(old)) && !glided.has(named(old))) {
-      leave(faded(old, leaving(amount)));
-    }
+    if (!followingKeys.has(named(old))) leave(faded(old, leaving(amount)));
   }
   // A drawing is a stack of NESTED boxes, and the deeper a box is the later it
   // is painted, because a container's fill covers everything inside it. A block
