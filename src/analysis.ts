@@ -3,8 +3,8 @@
  *   of a term does, what it knows each head as, and what its reader calls a
  *   literal -- and read every position the animation draws off its own answers.
  * Assumes: the runtime can register `unify-mod` from PeTTa's
- *   `minimal_metta_lib`, which is minimal MeTTa's own one-way matcher and takes
- *   all four arguments unevaluated. The questions themselves are
+ *   `minimal_metta_lib`, minimal MeTTa's own matcher, which takes all four
+ *   arguments unevaluated. The questions themselves are
  *   `analysis.metta` and `analysis.pl`, which `./sources.js` bundles as text;
  *   what is here is the registering of them, one call per candidate, and the
  *   reading of the answers.
@@ -19,12 +19,18 @@
  *   matcher would answer "nothing reduces" for every program.
  * Owns resources: one analysis space per engine, `&pettagrapher-analysis`,
  *   held for that engine's life.
- * Decides: `unify-mod` rather than the host `unify`. The question a step asks
- *   is "does this stored equation apply to this call", which is ONE-WAY
- *   matching: an equation's head is the pattern and the call is the data.
- *   Two-way unification answers a different question and answers it wrongly
- *   here, because it will bind the CALL's variables to make a match the engine
- *   would never have fired.
+ * Decides: `unify-mod` rather than the host `unify` to say whether a stored
+ *   equation applies to a call, with the equation's head as the pattern and the
+ *   call as the data. It is not a one-way match. A variable in the call is
+ *   bound where the head holds an atom, so `(f $x)` against the head `(f 1)`
+ *   comes back matched as `(f 1)`, and refused where the head holds an
+ *   expression, so `(f $y)` against `(f (g $a))` does not apply, where `unify`
+ *   would bind it [tested 2026-09-27T00:15:12+10:00:
+ *   ai-tmp/ai-analysis-probe-unifymod.mjs and ai-analysis-probe-matcher2.mjs].
+ *   The matcher binds an atomic pattern with Prolog `=` and asks an expression
+ *   pattern for a list [source 2026-09-27T00:15:54+10:00: tsmetta@0.0.1-alpha.2
+ *   _runtime/lib/minimal_metta_lib/minimal_metta_lib.pl, `'unify-mod'` at
+ *   lines 255-259 and `metta_mm_match/2` at lines 268-279].
  */
 
 import { Expression, Grounded, Sym, Var, exprOf, type Atom, type MeTTa } from "tsmetta";

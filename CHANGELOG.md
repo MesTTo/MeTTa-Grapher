@@ -86,7 +86,8 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   which its worker registers from `analysis.pl`'s text, where it used a copy of
   them. A class a program registers with `register-token!` shadows the shipped
   ones where the reader's does, so a token it claims is no longer coloured as a
-  number or string.
+  number or string. A source field is recoloured once the engine's classes
+  arrive, rather than when its program first runs.
 - A timing law or a number setting is read as MeTTa reads a number: a rational
   such as `(math-rational 3 2)` is accepted at its value, and a symbol spelled
   like a number, such as `.5` or `0x0`, is refused.
