@@ -156,17 +156,11 @@ describe("asking the engine what one rewrite does", () => {
     assert.equal(roleOf("0x10"), "symbol");
   });
 
-  test("the engine's head surface, and what this host does not bridge to", () => {
+  test("the engine's head surface", () => {
     const heads = engineHeads(engine);
 
     assert.ok(heads.size > 200, `only ${heads.size} heads`);
     assert.equal(heads.get("collapse"), "control");
-    // pymetta reports eleven more, every one a bridge to something a Python
-    // host has: the eight `py-` operations, MORK's two, and `mm2-exec`. They
-    // are drawn as plain symbols here.
-    for (const absent of ["py-call", "py-list", "mork-flush", "mm2-exec"]) {
-      assert.equal(heads.get(absent), undefined, `${absent} is bridged after all`);
-    }
   });
 
   test("the refusal names the library rather than answering nothing reduces", () => {

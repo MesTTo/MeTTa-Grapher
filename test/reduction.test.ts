@@ -532,23 +532,25 @@ test("a channel gives back an engine declaration and keeps a published fact", as
     );
 
     // A published FACT. No kind row governs it and the engine publishes it once,
-    // so taking it back would lose it for the rest of the process.
-    engine.run("(: strength (-> Atom Atom %Undefined%))");
+    // so taking it back would lose it for the rest of the process. A rule body
+    // declines with `(Refuse Reason)`, the constructor TSMeTTa 0.0.1-alpha.2
+    // spells with a capital; the lower-case form is an ordinary expression.
+    engine.run("(: size (-> Atom Atom %Undefined%))");
     engine.run(
-      '(= (strength (dose $n) (unit mg)) (if (> $n 1000) (refuse "too strong") (noeval (mg $n))))',
+      '(= (size (box $n) (unit cm)) (if (> $n 1000) (Refuse "too big") (noeval (cm $n))))',
     );
-    engine.run("(= (strength (dose $n) (unit mg)) (noeval (grams (/ $n 1000))))");
-    engine.run("!(add-translator-rule! strength)");
+    engine.run("(= (size (box $n) (unit cm)) (noeval (meters (/ $n 100))))");
+    engine.run("!(add-translator-rule! size)");
     engine.drainOutput();
     engine.drainStderr();
 
-    reductionTrace(engine, engine.parse("(strength (dose 5000) (unit mg))"));
+    reductionTrace(engine, engine.parse("(size (box 5000) (unit cm))"));
     engine.drainOutput();
     engine.drainStderr();
     assert.ok(
       storedAtoms(engine, "&metta")
         .map(text)
-        .some((held) => held.startsWith("(translator-rule-refusal strength")),
+        .some((held) => held.startsWith("(translator-rule-refusal size")),
       "the refusal the run published is still readable from &metta",
     );
   });
