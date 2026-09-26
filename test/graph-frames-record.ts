@@ -1,17 +1,11 @@
 /**
  * Purpose: run the graph frame builder over the cases in
- *   `fixtures/graph-frames-cases.json` and report what it made of them, in one
- *   shape, so the test and the probe that compared this against the Python ask
- *   for exactly the same things.
+ *   `fixtures/graph-frames-cases.json` and report what it made of them, in the
+ *   shape of `fixtures/graph-frames-expected.json`.
  * Assumes: the caller hands in a booted engine, because a case names its atoms
- *   as source text; the cases were captured at the moment the Python's own
- *   `reduction_graph_frames` was called, so they are the frames the real
- *   pipeline produces.
- * Guarantees: the shape here is the shape of `fixtures/graph-frames-expected.json`,
- *   which is what the Python answered for the same records.
- * [source: ai-tmp/port/graphframes_py.py, which spies on
- *   `anim.reduction_graph_frames` to capture both sides of the same call;
- *   commit=6d247bbc0974c2164cb4686734c2b57e0809898b]
+ *   as source text; the cases were captured at the call into the graph frame
+ *   builder of the Python pipeline this module was ported from, so they are
+ *   frames a real run produced.
  */
 
 import { readFileSync } from "node:fs";
@@ -28,6 +22,7 @@ import {
   type Binding,
   type SubstitutionMotion,
 } from "../src/substitution.js";
+import type { Recorded } from "./fixture.js";
 
 /** One binding as the record spells it: name, value, and where the value sat. */
 type BindingRecord = readonly [string, string, readonly number[]];
@@ -62,7 +57,7 @@ export interface SemanticRecord {
 /** One captured run: what it meant, how it moves, and what it asked the packer. */
 export interface GraphFramesCase {
   readonly semantic: readonly SemanticRecord[];
-  /** The motion the pipeline used, in the Python's own field names. */
+  /** The motion the pipeline used, under the field names the case records. */
   readonly motion: Readonly<Record<string, number>>;
   readonly options: {
     readonly minScale: number | null;
@@ -76,11 +71,6 @@ export interface GraphFramesCase {
 export const CASES = JSON.parse(
   readFileSync(new URL("./fixtures/graph-frames-cases.json", import.meta.url), "utf8"),
 ) as Record<string, GraphFramesCase>;
-
-/** What the Python answered for all of them, frozen. */
-export const EXPECTED = JSON.parse(
-  readFileSync(new URL("./fixtures/graph-frames-expected.json", import.meta.url), "utf8"),
-) as Record<string, Record<string, unknown>>;
 
 function bindingsOf(engine: MeTTa, records: readonly BindingRecord[]): Binding[] {
   return records.map(([name, value, path]) => ({
@@ -256,10 +246,10 @@ const taught = new WeakSet<MeTTa>();
 /**
  * Ask the engine what it calls each head it knows, once per engine.
  *
- * `program_reduction` does this on the way past, so by the time the Python
- * builds a frame it knows that `add-atom` is a control form rather than a plain
- * symbol. A case replayed from the record skips the reduction, so the question
- * has to be asked here or the same node comes out grey.
+ * The workspace teaches the palette before it draws (`src/workspace/service.ts`),
+ * so by the time a frame is built it knows that `add-atom` is a control form
+ * rather than a plain symbol. A case replayed from the record skips that, so the
+ * question has to be asked here or the same node comes out grey.
  */
 export function teach(engine: MeTTa): void {
   if (taught.has(engine)) return;
@@ -345,3 +335,8 @@ export function graphFramesAnswers(engine: MeTTa): Record<string, unknown> {
   for (const [name, each] of Object.entries(PASSES)) passes[name] = passAnswer(each);
   return { exact, structure, passes };
 }
+
+/** The file this module records, for `npm run record`. */
+export const RECORDED: Recorded = {
+  "graph-frames-expected.json": (engine) => graphFramesAnswers(engine),
+};

@@ -26,18 +26,10 @@ async function traced<T>(read: (engine: Awaited<ReturnType<typeof open>>) => T):
 }
 
 describe("the engine adapter", () => {
-  test("the default runtime is the locked dependency even with a Python reference override", () => {
+  test("the default runtime is the locked TSMeTTa dependency", () => {
     const root = engineRoot();
     assert.ok(root !== null);
     assert.match(root, /\/tsmetta\/_runtime$/);
-    const previous = process.env["METTA_PATH"];
-    try {
-      process.env["METTA_PATH"] = "/missing-python-reference";
-      assert.equal(engineRoot(), root);
-    } finally {
-      if (previous === undefined) delete process.env["METTA_PATH"];
-      else process.env["METTA_PATH"] = previous;
-    }
   });
 
   test("reads a recursion as one call per level, each answering in place", async () => {

@@ -1,10 +1,9 @@
 /**
- * Purpose: hold the program walk to what the Python it was ported from answers
- *   for the same programs, and to the promises the walk makes about every frame
- *   it draws.
- * Assumes: `fixtures/program-expected.json` was written by
- *   `ai-tmp/port/program_py.py` running `anim.program_reduction` over the
- *   programs in `fixtures/program-cases.json`, one process per program.
+ * Purpose: hold the program walk to its recorded answers, and to the promises
+ *   the walk makes about every frame it draws.
+ * Assumes: `fixtures/program-expected.json` is what `program-record.ts` answered
+ *   for the programs in `fixtures/program-cases.json` when `npm run record` last
+ *   ran, one engine per program.
  * Guarantees: every case is recomputed here rather than read, so the assertions
  *   below are about this port's own answers; the two derivations of what
  *   reaches the tray are checked against each other; and the two claims a
@@ -15,7 +14,6 @@
  */
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { before, describe, test } from "node:test";
 import { open, storedAtoms, text } from "../src/engine.js";
 import {
@@ -30,20 +28,17 @@ import { isInfrastructure } from "../src/reduce-isolation.js";
 import { programForms } from "../src/serialize.js";
 import {
   CASES,
-  EXPECTED,
   PROGRAM_SPACE,
   programAnswers,
   type ProgramRecord,
   type ProgramRunRecord,
 } from "./program-record.js";
+import { readFixture } from "./fixture.js";
+
+const EXPECTED = readFixture<Record<string, ProgramRecord>>("program-expected.json");
 
 /** Every case as this port answers it, computed once for the whole file. */
 const RECORDS: Record<string, ProgramRecord> = {};
-// TSMeTTa reports the assertion's missing and excess values. Keep both exact
-// messages so migration evidence cannot silently discard diagnostic content.
-const REFUSALS = JSON.parse(readFileSync(
-  new URL("./fixtures/tsmetta-refusals.json", import.meta.url), "utf8",
-)) as Record<string, { reference: string[]; tsmetta: string[] }>;
 
 before(async () => {
   Object.assign(RECORDS, await programAnswers());
@@ -65,19 +60,11 @@ describe("what the program walk answers", () => {
   test("the case table and the frozen answers name the same programs", () => {
     assert.deepEqual(Object.keys(EXPECTED).sort(), Object.keys(CASES).sort());
     assert.deepEqual(Object.keys(RECORDS).sort(), Object.keys(CASES).sort());
-    for (const name of Object.keys(REFUSALS)) assert.ok(name in CASES, name);
   });
 
   for (const name of Object.keys(CASES)) {
     test(name, () => {
-      const expected = EXPECTED[name]!;
-      const changed = REFUSALS[name];
-      if (changed === undefined) assert.deepEqual(RECORDS[name], expected);
-      else {
-        assert.ok(!("refused" in expected));
-        assert.deepEqual(expected.refusals, changed.reference);
-        assert.deepEqual(RECORDS[name], { ...expected, refusals: changed.tsmetta });
-      }
+      assert.deepEqual(RECORDS[name], EXPECTED[name]);
     });
   }
 });

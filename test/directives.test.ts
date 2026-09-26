@@ -1,8 +1,8 @@
 /**
- * Purpose: hold every visual directive to what the Python draws for it, or
- *   refuses it with.
- * Assumes: `fixtures/directive-expected.json` was written by
- *   `ai-tmp/port/directives_py.py` against `pettagrapher/graph.py`.
+ * Purpose: hold every visual directive to what it was recorded drawing, or
+ *   being refused with.
+ * Assumes: `fixtures/directive-expected.json` is what `directives-record.ts`
+ *   answered when `npm run record` last ran.
  * Guarantees: each directive is compared by the whole SVG it drew or by the
  *   whole message it was refused with, and the record is checked for covering
  *   both.
@@ -12,7 +12,12 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import type { Atom, MeTTa } from "tsmetta";
 import { open } from "../src/engine.js";
-import { CASES, EXPECTED, directiveAnswers, directiveProgram } from "./directives-record.js";
+import { CASES, directiveAnswers, directiveProgram } from "./directives-record.js";
+import { readFixture } from "./fixture.js";
+
+const EXPECTED = readFixture<Record<string, { error: string | null; svg?: string }>>(
+  "directive-expected.json",
+);
 
 let engine: MeTTa;
 let atoms: Atom[];
@@ -29,7 +34,7 @@ after(() => {
 });
 
 describe("what a program may ask a drawing to look like", () => {
-  test("every directive draws or is refused exactly as the Python does", () => {
+  test("every directive draws or is refused exactly as recorded", () => {
     assert.deepEqual(answers, EXPECTED);
   });
 
@@ -44,9 +49,9 @@ describe("what a program may ask a drawing to look like", () => {
     assert.ok(new Set(drawn.map((one) => one.svg)).size > 1);
   });
 
-  test("a number is read the way Python reads one", () => {
-    // The whole reason this layer exists. `Number` would take the first and
-    // refuse the second; `float` does the opposite, and the drawing follows.
+  test("a size reads an underscore between digits and refuses hexadecimal", () => {
+    // `parseNumber` in `src/text.ts` refuses `0x10` and reads `1_000` as 1000,
+    // where `Number` would take the first and refuse the second.
     const refuses = EXPECTED["(size heat 0x10)"];
     const draws = EXPECTED["(size heat 1_000)"];
     assert.ok(refuses?.error?.includes("must be a finite number"), "0x10 is refused");

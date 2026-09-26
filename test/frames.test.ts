@@ -1,22 +1,17 @@
 /**
- * Purpose: hold the animation between two frames to what the Python it was
- *   ported from produces, and to the things a step is supposed to say.
- * Assumes: `test/fixtures/frames.json` is the input and `frames-expected.json`
- *   what the Python answered for it.
- * Guarantees: the DRAWN SVG is compared character for character; the raw
- *   sampled outlines are compared to a tolerance, because V8's cosine and the
- *   platform's libm disagree in the last bit and a coordinate is written to
- *   three decimals.
+ * Purpose: hold the animation between two frames to its recorded frames, and to
+ *   the things a step is supposed to say.
+ * Assumes: `fixtures/frames.json` is the input and `fixtures/frames-expected.json`
+ *   what `frames-record.ts` drew for it when `npm run record` last ran.
+ * Guarantees: the drawn SVG is compared character for character and every
+ *   placement to the last bit.
  */
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import { CASES as PLAYER_CASES } from "./player-record.js";
-import { fileURLToPath } from "node:url";
 import {
   DEPARTURE,
-  graphFrameSvg,
   interpolate,
   leaving,
   prepareFrame,
@@ -24,85 +19,30 @@ import {
   rankedPairs,
   type Frame,
 } from "../src/frames.js";
+import { readFixture } from "./fixture.js";
+import { AMOUNTS, CASES, drawn, frameAnswer, frameKey } from "./frames-record.js";
 
-const read = (name: string): unknown =>
-  JSON.parse(readFileSync(fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url)), "utf8"));
-
-const CASES = read("frames.json") as { name: string; first: Frame; second: Frame }[];
-const EXPECTED = read("frames-expected.json") as Record<string, { svg: string; nodes: unknown[] }>;
-const AMOUNTS = [0.0, 0.2, 0.45, 0.5, 0.8, 1.0];
+const EXPECTED = readFixture<Record<string, Record<string, unknown>>>("frames-expected.json");
 /** A whole reduction, for the invariants that need one. */
 const PLAYER = PLAYER_CASES as unknown as Record<string, { frames: readonly unknown[] }>;
 
-/**
- * Numbers within a tolerance, everything else exactly.
- *
- * The tolerance is for the sampled outlines only: V8's `Math.cos` and the
- * platform's libm disagree in the 16th significant digit, which moves 287 of
- * the coordinates across these 30 frames and none of the drawings.
- */
-function close(left: unknown, right: unknown, where: string): void {
-  if (typeof left === "number" && typeof right === "number") {
-    assert.ok(
-      Math.abs(left - right) <= 1e-9 * Math.max(1, Math.abs(left)),
-      `${where}: ${left} vs ${right}`,
-    );
-    return;
-  }
-  if (Array.isArray(left) && Array.isArray(right)) {
-    assert.equal(left.length, right.length, `${where}: length`);
-    left.forEach((item, index) => close(item, right[index], `${where}[${index}]`));
-    return;
-  }
-  if (left !== null && right !== null && typeof left === "object" && typeof right === "object") {
-    const a = left as Record<string, unknown>;
-    const b = right as Record<string, unknown>;
-    assert.deepEqual(Object.keys(a).sort(), Object.keys(b).sort(), `${where}: keys`);
-    for (const key of Object.keys(a)) close(a[key], b[key], `${where}.${key}`);
-    return;
-  }
-  assert.deepEqual(left, right, where);
-}
-
-const drawn = (each: { first: Frame; second: Frame }, amount: number) =>
-  interpolate(prepareFrame(each.first), prepareFrame(each.second), amount, undefined, amount);
-
 describe("the frames between two settled ones", () => {
-  test("every frame draws exactly the SVG the Python draws", () => {
+  test("every frame draws exactly its recorded SVG", () => {
     for (const each of CASES) {
       for (const amount of AMOUNTS) {
-        const key = `${each.name}@${amount.toFixed(2)}`;
-        assert.equal(
-          graphFrameSvg(drawn(each, amount), 800, 440),
-          (EXPECTED[key] as { svg: string }).svg,
-          key,
-        );
+        const key = frameKey(each, amount);
+        assert.equal(frameAnswer(each, amount)["svg"], EXPECTED[key]?.["svg"], key);
       }
     }
   });
 
-  test("every placement matches, outlines to the last bit the drawing can show", () => {
+  test("every placement matches its recorded one to the last bit", () => {
     for (const each of CASES) {
       for (const amount of AMOUNTS) {
-        const key = `${each.name}@${amount.toFixed(2)}`;
-        const frame = drawn(each, amount);
-        close(
-          JSON.parse(
-            JSON.stringify({
-              nodes: frame.nodes,
-              edges: frame.edges,
-              viewport: frame.viewport,
-              regions: frame.regions,
-              tray: frame.tray,
-              redex: frame.redex,
-            }),
-          ),
-          (() => {
-            const { svg: _svg, ...rest } = EXPECTED[key] as Record<string, unknown>;
-            return rest;
-          })(),
-          key,
-        );
+        const key = frameKey(each, amount);
+        const { svg: _drawn, ...placed } = frameAnswer(each, amount);
+        const { svg: _recorded, ...recorded } = EXPECTED[key] ?? {};
+        assert.deepEqual(placed, recorded, key);
       }
     }
   });

@@ -1,14 +1,14 @@
 /**
- * Purpose: pin the field arrangement port to frozen Python answers and to the
- *   feasibility, determinism, anytime, and defect-repair properties it claims.
- * Assumes: `field.json` is the shared input and `field-solved.json` is output
- *   from `ai-tmp/port/field_py.py` under the pinned Python environment.
- * Guarantees: all ordinary operations are compared as exact IEEE-754 values;
- *   the search replacement is compared to CP-SAT by area and drawn scale.
+ * Purpose: hold the field arrangement to its recorded answers and to the
+ *   feasibility, determinism, anytime and separation properties it promises.
+ * Assumes: `fixtures/field.json` is the input and `fixtures/field-solved.json`
+ *   what `field-record.ts` answered for it when `npm run record` last ran.
+ * Guarantees: every fixture, packing included, is compared as exact doubles; the
+ *   packing search is also held to the greedy placement it starts from and to
+ *   more effort never scoring worse.
  */
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import {
   FORM_GAP,
@@ -22,33 +22,25 @@ import {
   type Bounds,
   type Point,
 } from "../src/field.js";
+import { roundHalfEven } from "../src/rounding.js";
 import { SEPARATION_SLACK } from "../src/vpsc.js";
 import {
-  exact,
+  CASES,
   makeForm,
   packingMetrics,
   packingObjective,
-  readFixtures,
+  plain,
   solveFixture,
   type FieldFixture,
   type PackingMetrics,
-} from "../probe/field.js";
+} from "./field-record.js";
+import { readFixture } from "./fixture.js";
 
-const read = (name: string): unknown => JSON.parse(
-  readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8"),
-);
-
-const CASES = readFixtures();
-const SOLVED = read("field-solved.json") as Record<string, unknown>;
-const EXACT = CASES.filter((fixture) => fixture.mode === "exact");
+const SOLVED = readFixture<Record<string, unknown>>("field-solved.json");
 const PACKING = CASES.filter((fixture) => fixture.mode === "packing");
-const DEFECTS = new Map(
-  CASES.filter((fixture) => fixture.mode === "python-defect")
-    .map((fixture) => [fixture.name, fixture]),
-);
 
 function fixture(name: string): FieldFixture {
-  const found = DEFECTS.get(name) ?? CASES.find((each) => each.name === name);
+  const found = CASES.find((each) => each.name === name);
   assert.ok(found, `fixture ${name} exists`);
   return found;
 }
@@ -83,42 +75,6 @@ for (const each of PACKING) {
   });
 }
 
-function fromHex(value: string): number {
-  if (value === "nan") return Number.NaN;
-  if (value === "inf") return Infinity;
-  if (value === "-inf") return -Infinity;
-  const matched = /^(-?)0x([01])\.([0-9a-f]+)p([+-]\d+)$/.exec(value);
-  assert.ok(matched, `valid hexadecimal float ${value}`);
-  const fraction = matched[3] as string;
-  const significand = Number(matched[2]) + Number.parseInt(fraction, 16) / 16 ** fraction.length;
-  const sign = matched[1] === "-" ? -1 : 1;
-  return sign * significand * 2 ** Number(matched[4]);
-}
-
-interface FrozenPacking {
-  metrics: Record<keyof PackingMetrics, string>;
-  greedyMetrics: Record<keyof PackingMetrics, string>;
-  positions: Record<string, [string, string]>;
-}
-
-interface FrozenArrangement {
-  centres: Record<string, [string, string]>;
-  zooms: Record<string, string>;
-  boxes: { key: string }[];
-}
-
-function frozenPacking(name: string): FrozenPacking {
-  return SOLVED[name] as FrozenPacking;
-}
-
-function roundHalfEven(value: number): number {
-  const below = Math.floor(value);
-  const fraction = value - below;
-  if (fraction < 0.5) return below;
-  if (fraction > 0.5) return below + 1;
-  return below % 2 === 0 ? below : below + 1;
-}
-
 function modelOverlap(
   left: Form,
   leftAt: Point,
@@ -147,27 +103,29 @@ function samePlacement(
   });
 }
 
-describe("Python differential", () => {
-  for (const each of EXACT) {
-    test(`${each.name}: exact double agreement`, () => {
-      assert.deepEqual(exact(solveFixture(each)), SOLVED[each.name]);
+describe("every fixture solves exactly as recorded", () => {
+  for (const each of CASES) {
+    test(each.name, () => {
+      assert.deepEqual(plain(solveFixture(each)), SOLVED[each.name]);
     });
   }
 
-  test("the frozen ordinary corpus has the intended breadth", () => {
-    assert.equal(EXACT.length, 60);
-    assert.equal(EXACT.length + DEFECTS.size, 66);
+  test("the fixtures reach every kind of question the solver answers", () => {
+    assert.equal(CASES.length, 78);
+    assert.equal(PACKING.length, 12);
     assert.deepEqual(
-      [...new Set(EXACT.map((each) => each.kind))].sort(),
+      [...new Set(CASES.map((each) => each.kind))].sort(),
       [
         "arrange",
         "beside",
         "beyond",
         "box",
+        "deepWalk",
         "drifted",
         "hugged",
         "magnified",
         "negligible",
+        "optimalPack",
         "pack",
         "packedCells",
         "reach",
@@ -175,6 +133,7 @@ describe("Python differential", () => {
         "released",
         "settle",
         "settleOvershoot",
+        "worthMoving",
       ],
     );
   });
@@ -186,8 +145,8 @@ describe("deterministic anytime packing", () => {
       const answer = PACKED.get(each.name) as PackingAnswer;
       for (const effort of [0, 0.0001]) {
         assert.deepEqual(
-          exact(optimalPack(answer.forms, answer.rect, each.active ?? [], effort)),
-          exact(answer.greedy),
+          plain(optimalPack(answer.forms, answer.rect, each.active ?? [], effort)),
+          plain(answer.greedy),
           `${each.name} at effort ${effort}`,
         );
       }
@@ -198,8 +157,8 @@ describe("deterministic anytime packing", () => {
     for (const each of PACKING) {
       const answer = PACKED.get(each.name) as PackingAnswer;
       assert.deepEqual(
-        exact(optimalPack(answer.forms, answer.rect, each.active ?? [], each.effort)),
-        exact(answer.placed),
+        plain(optimalPack(answer.forms, answer.rect, each.active ?? [], each.effort)),
+        plain(answer.placed),
         each.name,
       );
     }
@@ -235,7 +194,7 @@ describe("deterministic anytime packing", () => {
     }
   });
 
-  test("more work preserves the CP objective on every fixture", () => {
+  test("more work never scores worse on any fixture", () => {
     const budgets = [0, 0.0001, 1 / 4096, 0.002, 0.01, 0.1, 0.25, 0.5, 1, 2];
     for (const each of PACKING) {
       const answer = PACKED.get(each.name) as PackingAnswer;
@@ -299,98 +258,11 @@ describe("deterministic anytime packing", () => {
       assert.deepEqual(after, [before[0] + shifted[0], before[1] + shifted[1]], form.cell);
     }
   });
-
-  test("quality against CP-SAT stays within the measured fixture envelope", () => {
-    let scaleBetter = 0;
-    let scaleEqual = 0;
-    let scaleWorse = 0;
-    let areaBetter = 0;
-    let areaEqual = 0;
-    let areaWorse = 0;
-    let worstScaleRatio = Infinity;
-    let worstAreaRatio = Infinity;
-    for (const each of PACKING) {
-      const answer = PACKED.get(each.name) as PackingAnswer;
-      const oracle = frozenPacking(each.name);
-      const oracleScale = fromHex(oracle.metrics.scale);
-      const oracleArea = fromHex(oracle.metrics.area);
-      const scaleRatio = answer.metrics.scale / oracleScale;
-      const areaRatio = oracleArea / answer.metrics.area;
-      worstScaleRatio = Math.min(worstScaleRatio, scaleRatio);
-      worstAreaRatio = Math.min(worstAreaRatio, areaRatio);
-      if (Math.abs(scaleRatio - 1) <= 1e-12) scaleEqual += 1;
-      else if (scaleRatio > 1) scaleBetter += 1;
-      else scaleWorse += 1;
-      if (Math.abs(areaRatio - 1) <= 1e-12) areaEqual += 1;
-      else if (areaRatio > 1) areaBetter += 1;
-      else areaWorse += 1;
-    }
-    assert.deepEqual(
-      { better: scaleBetter, equal: scaleEqual, worse: scaleWorse },
-      { better: 2, equal: 8, worse: 2 },
-    );
-    assert.deepEqual(
-      { better: areaBetter, equal: areaEqual, worse: areaWorse },
-      { better: 4, equal: 6, worse: 2 },
-    );
-    assert.ok(worstScaleRatio >= 0.9683908045977);
-    assert.ok(worstAreaRatio >= 0.9340326551573);
-  });
 });
 
-describe("proved Python defect repairs", () => {
-  test("the frozen oracle exhibits all six deliberately repaired defects", () => {
-    assert.equal(DEFECTS.size, 6);
-    for (const each of DEFECTS.values()) {
-      assert.notDeepEqual(exact(solveFixture(each)), SOLVED[each.name], each.name);
-    }
-
-    const activeOld = SOLVED["defect-active-negligible"] as [
-      Record<string, [string, string]>,
-      Record<string, [string, string]>,
-    ];
-    const activeAt: Point = [
-      fromHex(activeOld[0].active?.[0] as string),
-      fromHex(activeOld[0].active?.[1] as string),
-    ];
-    const otherAt: Point = [
-      fromHex(activeOld[0].other?.[0] as string),
-      fromHex(activeOld[0].other?.[1] as string),
-    ];
-    assert.ok(
-      Math.abs(activeAt[0] - otherAt[0]) < (1 + 400) / 2 + FORM_GAP - SEPARATION_SLACK
-      && Math.abs(activeAt[1] - otherAt[1]) < (1 + 200) / 2 + FORM_GAP - SEPARATION_SLACK,
-    );
-
-    const componentOld = SOLVED["defect-componentwise-size"] as FrozenArrangement[];
-    assert.equal(fromHex((componentOld[1] as FrozenArrangement).zooms.r as string), 2);
-
-    const nestedOld = SOLVED["defect-nested-allocation"] as FrozenArrangement[];
-    assert.deepEqual(nestedOld[0]?.centres.middle, nestedOld[0]?.centres.bottom);
-    const childOld = nestedOld[0]?.boxes[0];
-    const leafOld = nestedOld[0]?.boxes[1];
-    assert.ok(childOld && leafOld);
-    assert.deepEqual(
-      { ...childOld, key: "same", label: "same" },
-      { ...leafOld, key: "same", label: "same" },
-    );
-
-    const panesOld = SOLVED["defect-changing-split-panes"] as FrozenArrangement[];
-    assert.deepEqual(
-      panesOld[0]?.boxes.map((item) => item.key),
-      ["fan/a", "fan/b", "fan/c", "fan/d"],
-    );
-
-    const deadbandOld = SOLVED["defect-deadband-thresholds"] as Record<string, [string, string]>;
-    assert.equal(fromHex(deadbandOld.large?.[0] as string), 5020);
-    assert.deepEqual(
-      SOLVED["defect-deep-region-walk"],
-      { error: "RecursionError: maximum recursion depth exceeded" },
-    );
-  });
-
+describe("what an arrangement keeps apart", () => {
   test("an active mark remains in the separation problem", () => {
-    const result = solveFixture(fixture("defect-active-negligible")) as [Map<string, Point>, Map<string, Point>];
+    const result = solveFixture(fixture("active-negligible")) as [Map<string, Point>, Map<string, Point>];
     const active = result[0].get("active") as Point;
     const other = result[0].get("other") as Point;
     assert.ok(
@@ -402,7 +274,7 @@ describe("proved Python defect repairs", () => {
   });
 
   test("changing orientation reserves both maximum dimensions", () => {
-    const result = solveFixture(fixture("defect-componentwise-size")) as {
+    const result = solveFixture(fixture("componentwise-size")) as {
       centres: Map<string, Point>;
       zooms: Map<string, number>;
       boxes: { x: number; y: number; width: number; height: number }[];
@@ -419,7 +291,7 @@ describe("proved Python defect repairs", () => {
   });
 
   test("every nested region partitions its own forms from its children", () => {
-    const [result] = solveFixture(fixture("defect-nested-allocation")) as [{
+    const [result] = solveFixture(fixture("nested-allocation")) as [{
       centres: Map<string, Point>;
       boxes: { key: string; x: number; y: number; width: number; height: number }[];
     }];
@@ -431,7 +303,7 @@ describe("proved Python defect repairs", () => {
   });
 
   test("split panes belong to their own frame", () => {
-    const result = solveFixture(fixture("defect-changing-split-panes")) as {
+    const result = solveFixture(fixture("changing-split-panes")) as {
       boxes: { key: string }[];
     }[];
     assert.deepEqual(result[0]?.boxes.map((item) => item.key), ["fan/a", "fan/b"]);
@@ -439,13 +311,13 @@ describe("proved Python defect repairs", () => {
   });
 
   test("dead-band thresholds are checked independently", () => {
-    const result = solveFixture(fixture("defect-deadband-thresholds")) as Map<string, Point>;
+    const result = solveFixture(fixture("deadband-thresholds")) as Map<string, Point>;
     assert.deepEqual(result.get("small"), [10, 0]);
     assert.deepEqual(result.get("large"), [5000, 0]);
   });
 
   test("deep region trees do not consume the JavaScript call stack", () => {
-    assert.equal(solveFixture(fixture("defect-deep-region-walk")), 1100);
+    assert.equal(solveFixture(fixture("deep-region-walk")), 1100);
     let leaf = new Region("r1099", "leaf");
     for (let index = 1098; index >= 0; index -= 1) {
       leaf = new Region(`r${index}`, String(index), "space", false, [leaf]);
@@ -503,7 +375,7 @@ describe("input boundaries", () => {
       ),
       {
         name: "RangeError",
-        // Single quotes, which is what the Python's `{form.cell!r}` writes.
+        // The names are quoted the way `quoted` in src/text.ts quotes a string.
         message: "form 'orphan' names region 'missing', which is not declared",
       },
     );

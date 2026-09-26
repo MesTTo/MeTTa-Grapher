@@ -1,15 +1,11 @@
 /**
  * Purpose: derive every answer the editor's transform and the variable nets give
- *   for the cases in `fixtures/viewport-cases.json`, in one shape, so the test
- *   and the probe that compared this against the Python ask for the same things.
+ *   for the cases in `fixtures/viewport-cases.json`, in the shape of
+ *   `fixtures/viewport-expected.json`.
  * Assumes: the caller hands in a booted engine, because a program is named as
  *   source text.
- * Guarantees: the shape here is the shape of `fixtures/viewport-expected.json`,
- *   which is what the Python answered. A refusal is recorded as a BOOLEAN: a
- *   `ValueError` in Python is a `RangeError` here, and that is a language
- *   spelling rather than a difference in what was refused.
- * [source: ai-tmp/port/viewport_py.py, which writes the same document from
- *   `pettagrapher/viewport.py` and `pettagrapher/variables.py`; commit=65a9fc32472b90a44867369a7cb0d0f704604f61]
+ * Guarantees: a refusal is recorded as whether the case was refused, not as its
+ *   message.
  */
 
 import { readFileSync } from "node:fs";
@@ -26,6 +22,7 @@ import {
   viewport,
   zoomAt,
 } from "../src/viewport.js";
+import type { Recorded } from "./fixture.js";
 
 export interface Cases {
   readonly views: readonly (readonly [number, number, number])[];
@@ -38,11 +35,6 @@ export interface Cases {
 export const CASES = JSON.parse(
   readFileSync(new URL("./fixtures/viewport-cases.json", import.meta.url), "utf8"),
 ) as Cases;
-
-/** What the Python answered for all of them, frozen. */
-export const EXPECTED = JSON.parse(
-  readFileSync(new URL("./fixtures/viewport-expected.json", import.meta.url), "utf8"),
-) as Record<string, unknown>;
 
 function refusal(body: () => unknown): { refused: boolean; value: unknown } {
   try {
@@ -111,3 +103,8 @@ export function viewportAnswers(engine: MeTTa): Record<string, unknown> {
     nets,
   };
 }
+
+/** The file this module records, for `npm run record`. */
+export const RECORDED: Recorded = {
+  "viewport-expected.json": (engine) => viewportAnswers(engine),
+};

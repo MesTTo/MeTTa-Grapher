@@ -1,15 +1,10 @@
 /**
  * Purpose: walk every program in `fixtures/program-cases.json` and report what
- *   the walk made of it, in one shape, so the test and the probe that compared
- *   this against the Python ask for exactly the same things.
+ *   the walk made of it, in the shape of `fixtures/program-expected.json`.
  * Assumes: each case gets an ENGINE of its own, because `bind!` and `new-space`
  *   register names for the whole surface and the field draws every space a run
- *   can see; the Python oracle runs one process per case for the same reason.
- * Guarantees: the shape here is the shape of `fixtures/program-expected.json`,
- *   which is what the Python answered for the same programs.
+ *   can see.
  * Owns resources: one engine per case, disposed however the case ends.
- * [source: ai-tmp/port/program_py.py, which writes the same document from
- *   `pettagrapher/anim.py`; commit=b3a16c331043c09c2d490155a1191abe49699ae5]
  */
 
 import { readFileSync } from "node:fs";
@@ -28,8 +23,9 @@ import {
   type ReductionFrameRecord,
 } from "../src/reduce-json.js";
 import { settingsFromSpace } from "../src/settings.js";
+import type { Recorded } from "./fixture.js";
 
-/** The space every case is walked in, as `ai-tmp/port/program_py.py` names it. */
+/** The space every case is walked in. */
 export const PROGRAM_SPACE = "&pg-program";
 
 /** One program and what the walk is asked for it. */
@@ -64,21 +60,14 @@ export const CASES = JSON.parse(
   readFileSync(new URL("./fixtures/program-cases.json", import.meta.url), "utf8"),
 ) as Record<string, ProgramCase>;
 
-/** What the Python answered for all of them, frozen. */
-export const EXPECTED = JSON.parse(
-  readFileSync(new URL("./fixtures/program-expected.json", import.meta.url), "utf8"),
-) as Record<string, ProgramRecord>;
-
-// The host spellings that are not differences in what a run did, as
-// `ai-tmp/port/normalise.py` lists them and as the reduction lane's comparison
-// already normalises them. A refusal's exception CLASS is the one that reaches
-// this layer: pymetta raises `ValueError` where this port raises `RangeError`,
-// with the same sentence after it. The other four are here because a refusal
-// carries whatever the engine said, and the engine says the same thing in two
-// spellings: its mount point, its own Prolog variable numbers, pymetta's extra
-// classifier clause, and the sentence each binding writes when the SAME
-// inference bound stops the same walk. The bound itself is kept, so a different
-// bound is still a difference.
+// The spellings in a refusal that are not facts about the run. Two keep the
+// record the same from one machine and one run to the next: the engine's mount
+// point and its own Prolog variable numbers. The other three reconcile
+// spellings the Python implementation used with this one's: the refusal's class
+// name (a `ValueError` there is a `RangeError` here), a classifier clause only
+// that implementation wrote, and the two sentences the two wrote when the same
+// inference bound stops a walk. The bound itself is kept, so a different bound
+// is still a difference.
 const CLASS = /\b[A-Z][A-Za-z]*(?:Error|Failure|Interrupted|Exception)\b/g;
 const ROOT = /\/home\/user\/Dev\/PyPeTTa1\/PeTTa|\/metta(?=\/)/g;
 const PROLOG_VARIABLE = /\b_\d+\b/g;
@@ -108,10 +97,9 @@ export function optionsOf(engine: MeTTa, each: ProgramCase): ProgramOptions {
     ...(each.maxEvents === undefined ? {} : { maxEvents: each.maxEvents }),
     ...(each.maxInferences === undefined ? {} : { maxInferences: each.maxInferences }),
     ...(configuration === undefined ? {} : { configuration }),
-    // Exactly what `server._play` and `raster._reduction_frames` pass in the
-    // Python: the caller's own settings resolver, run again between calls, so a
-    // program that writes its own trace policy configures the calls that follow
-    // the line that wrote it.
+    // The caller's own settings resolver, run again between calls, so a program
+    // that writes its own trace policy configures the calls that follow the line
+    // that wrote it.
     ...(each.bounds !== true
       ? {}
       : {
@@ -148,7 +136,7 @@ export function runRecord(run: ProgramRun): ProgramRunRecord {
   };
 }
 
-/** The refusal that stopped a walk, spelled the way the Python spells one. */
+/** The refusal that stopped a walk: its class name and its message. */
 export function refusalRecord(error: unknown): ProgramRefusalRecord {
   const named = error instanceof Error ? error : new Error(String(error));
   return { refused: settle(canonicalText(`${named.name}: ${named.message}`)) };
@@ -160,8 +148,8 @@ export async function programAnswer(each: ProgramCase): Promise<ProgramRecord> {
   try {
     return runRecord(programRun(engine, each));
   } catch (error) {
-    // A walk that refuses is an ANSWER here: the Python raises for a program
-    // with no call and for one whose every call refuses, and both are cases.
+    // A walk that refuses is an ANSWER here: the walk raises for a program with
+    // no call and for one whose every call refuses, and both are cases.
     // Anything the walk did not mean to say is still a failure, so only the two
     // classes it refuses with are caught.
     if (!(error instanceof RangeError) && !(error instanceof TypeError)) throw error;
@@ -179,3 +167,8 @@ export async function programAnswers(): Promise<Record<string, ProgramRecord>> {
   }
   return answers;
 }
+
+/** The file this module records, for `npm run record`. */
+export const RECORDED: Recorded = {
+  "program-expected.json": () => programAnswers(),
+};

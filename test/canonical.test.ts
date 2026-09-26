@@ -9,11 +9,11 @@ import { canonicalAtom, canonicalText } from "../src/canonical.js";
 import { open, text } from "../src/engine.js";
 
 describe("taking the engine's numbering off a variable", () => {
-  test("the same program reads the same under either host binding", async () => {
-    // pymetta numbers a `$_` from its own counter and metta-node from its own,
-    // so one program's anonymous variable read `$_7` on one side and `$_4` on
-    // the other, on 13 of 241 corpus programs [measured 2026-09-05]. The number
-    // means nothing; which occurrences are the same variable does.
+  test("the same program reads the same whatever the engine has counted", async () => {
+    // The engine numbers a `$_` from its own counter, so one program's anonymous
+    // variable reads `$_7` in an engine that has done more work and `$_4` in one
+    // that has done less. The number means nothing; which occurrences are the
+    // same variable does.
     const engine = await open();
     try {
       const [form] = engine.forms("(= (visit alpha) (let $_ (remove-atom &self (item beta)) alpha))");

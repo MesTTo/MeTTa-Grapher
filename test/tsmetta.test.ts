@@ -6,7 +6,6 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readFileSync } from "node:fs";
 import fc from "fast-check";
 import { S, sym, type TraceEvent } from "tsmetta";
 import { open, text } from "../src/engine.js";
@@ -14,10 +13,11 @@ import { programReduction } from "../src/program.js";
 import { failedTraceCalls, traceFrames } from "../src/reduce-trace.js";
 import { reductionTrace } from "../src/reduction.js";
 import { CATALOG } from "../src/workspace/catalog.js";
+import { readFixture } from "./fixture.js";
 
 test("every opening example reduces on one shared TSMeTTa engine", async () => {
   const engine = await open();
-  const expected = JSON.parse(readFileSync(new URL("./fixtures/showcase-answers.json", import.meta.url), "utf8")) as Record<string, string[]>;
+  const expected = readFixture<Record<string, string[]>>("showcase-answers.json");
   try {
     for (const [index, { id, title: name, source }] of CATALOG.entries()) {
       const space = engine.space(`&opening-${index}`);

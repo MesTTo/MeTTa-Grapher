@@ -1,10 +1,9 @@
 /**
- * Purpose: hold the block lane's animation to what the Python it was ported from
- *   answered, and to what it promises whatever it is given.
- * Assumes: `fixtures/animation-cases.json` was written by
- *   `ai-tmp/port/animation_py.py --capture` spying on `raster._block_animation`,
- *   so the frames and the pacing are the ones the real pipeline produces;
- *   `fixtures/animation-expected.json` is what the Python drew from them.
+ * Purpose: hold the block lane's animation to its recorded drawings, and to what
+ *   it promises whatever it is given.
+ * Assumes: `fixtures/animation-cases.json` holds frames and pacing a real run
+ *   produced; `fixtures/animation-expected.json` is what `animation-record.ts`
+ *   drew from them when `npm run record` last ran.
  * Guarantees: every one of the 2,167 frames across the fourteen cases is compared
  *   by SHA-256 of its SVG, so a frame differing by one character fails, and
  *   three whole frames per case are compared as text so a failure can be read;
@@ -37,14 +36,17 @@ import { open } from "../src/engine.js";
 import { frame } from "../src/reduce-model.js";
 import {
   CASES,
-  EXPECTED,
   animate,
   digestOf,
   frameOf,
   pacingOf,
   teachPalette,
   type AnimationCase,
+  type AnimationDigest,
 } from "./animation-record.js";
+import { readFixture } from "./fixture.js";
+
+const EXPECTED = readFixture<Record<string, AnimationDigest>>("animation-expected.json");
 
 let engine: MeTTa;
 
@@ -150,14 +152,11 @@ describe("what the animation promises whatever it is given", () => {
     assert.ok(moved > total / 2, `only ${moved} of ${total} frames moved`);
   });
 
-  test("a travelling value is measured in CODE POINTS, the way Python is", () => {
-    // Python's `len` counts code points and JavaScript's `String.length` counts
-    // UTF-16 units, so an astral glyph is where the two spellings of "how long
-    // is this text" come apart. There is no end-to-end case for this in the
-    // fixture, because the only program that would show it also reaches five
-    // expressions in `src/substitution.ts` and `src/frames.ts` that still
-    // measure a travelling value in UTF-16 units; `ai-tmp/ai-animation-notes.md`
-    // reports them.
+  test("a travelling value is measured in code points", () => {
+    // `tokenWidth` counts code points where `String.length` counts UTF-16 units,
+    // so an astral glyph costs one where the length says two. A block's own
+    // width is measured in UTF-16 units by `textUnits` instead; `src/layout.ts`
+    // keeps the two counts apart.
     assert.equal(tokenWidth("abc", 1), 40);
     assert.equal(tokenWidth("abc", 2), 80);
     // Three astral glyphs are three code points and six UTF-16 units.
@@ -249,8 +248,8 @@ describe("one drawing at a time", () => {
     // The two doors onto this lane, over every case: `blockAnimation` for a GIF,
     // which wants all of them at once, and `blockPlan` then `blockDrawing` for a
     // workspace, which wants one. Every frame of all fourteen runs is compared as
-    // the whole string it draws, because that is what the differential against
-    // the Python compares and it is the only thing that says the split is free.
+    // the whole string it draws, because the whole string is the only thing that
+    // says the split between the two doors changes nothing.
     for (const [name, each] of Object.entries(CASES)) {
       const drawn = animate(engine, each);
       const plan = planOf(each);
@@ -369,11 +368,10 @@ describe("the bounds a rendering has to fall inside", () => {
     }
   });
 
-  test("a refusal names what it was actually handed, the way Python names it", () => {
-    // Named through `pythonRepr`, because the Python this reproduces writes
-    // `{value!r}` and a refusal is compared by its message: not-a-number is
-    // `nan` rather than `NaN`, and a string keeps quotes -- single ones -- so
-    // it cannot be read as the number it looks like.
+  test("a refusal names what it was actually handed", () => {
+    // Named through `quoted` in `src/text.ts`: not-a-number is written `nan`
+    // and a string keeps single quotes, so it cannot be read as the number it
+    // looks like.
     assert.throws(() => positiveInteger("width", Number.NaN, 4096), /got nan$/);
     assert.throws(() => positiveInteger("width", "720", 4096), /got '720'$/);
     assert.throws(() => milliseconds("hold_ms", Number.NaN), /got nan$/);
@@ -455,7 +453,7 @@ describe("how a step is sampled", () => {
     assert.deepEqual([...transitionSamples(1, 8, 120, 550)], []);
   });
 
-  test("a duration is rounded half to EVEN, the way Python rounds", () => {
+  test("a duration is rounded half to even, so ties do not drift upward", () => {
     // 550/4 is 137.5 and rounds to 138; 450/4 is 112.5 and rounds to 112.
     assert.equal([...transitionSamples(2, 5, 0, 550)][0]?.duration, 138);
     assert.equal([...transitionSamples(2, 5, 0, 450)][0]?.duration, 112);

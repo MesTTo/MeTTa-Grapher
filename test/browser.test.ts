@@ -1,13 +1,14 @@
 /**
  * Purpose: hold the browser bundle to the boundary it claims and to the
- *   drawing the Python produced, by running the bundle itself.
+ *   drawings recorded from this package's own modules, by running the bundle
+ *   itself.
  * Assumes: `npm run build` has written `build/browser/`, which it does as its
  *   last step; the fixtures are `test/fixtures/frames.json` and
  *   `frames-expected.json`, the same pair `frames.test.ts` compares against.
  * Guarantees: the bundle is executed in a context with no `require`, no
  *   `process` and no `module`, so a Node API it had picked up would throw
  *   rather than pass; and the 180 drawings it produces there are compared
- *   character for character against what the Python drew.
+ *   character for character against the recorded ones.
  */
 
 import assert from "node:assert/strict";
@@ -18,11 +19,14 @@ import { createContext, runInContext } from "node:vm";
 import type { Frame } from "../src/frames.js";
 import {
   CASES as PLAYER_CASES,
-  EXPECTED as PLAYER_EXPECTED,
   digest,
   playerDrawings,
   type Drawing,
+  type PlayerExpectation,
 } from "./player-record.js";
+import { readFixture } from "./fixture.js";
+
+const PLAYER_EXPECTED = readFixture<Record<string, PlayerExpectation>>("player-expected.json");
 
 const read = (name: string): string =>
   readFileSync(fileURLToPath(new URL(name, import.meta.url)), "utf8");
@@ -119,7 +123,7 @@ describe("the browser bundle", () => {
     assert.equal(text("plain"), "plain");
   });
 
-  test("every frame draws exactly the SVG the Python draws", () => {
+  test("every frame draws exactly its recorded SVG", () => {
     const bundle = loaded();
     const prepareFrame = bundle["prepareFrame"] as (frame: Frame) => Frame;
     const interpolate = bundle["interpolate"] as (
@@ -157,7 +161,7 @@ describe("the browser bundle", () => {
     // two nodes and a step. This is what the tool actually draws -- three
     // programs reduced for real, their frames handed to the bundle the way a
     // player is handed a payload, and every drawing of the resulting animation
-    // compared against the one the Python drew.
+    // compared against the one this package's own modules drew.
     const bundle = loaded() as unknown as Drawing;
     let drawn = 0;
     for (const [name, one] of Object.entries(PLAYER_CASES)) {

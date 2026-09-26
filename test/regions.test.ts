@@ -1,9 +1,8 @@
 /**
- * Purpose: hold the region layer to what the Python it was ported from answers,
- *   and prove that what it says composes with what the block lane asks for.
- * Assumes: `fixtures/regions-expected.json` was written by
- *   `ai-tmp/port/regions_py.py` against `pettagrapher/anim.py`, and is the
- *   record of it.
+ * Purpose: hold the region layer to its recorded answers, and prove that what it
+ *   says composes with what the block lane asks for.
+ * Assumes: `fixtures/regions-expected.json` is what `regions-record.ts` answered
+ *   when `npm run record` last ran.
  * Guarantees: every box tree, every per-frame placement, every cell name and
  *   every ordering is compared; and the placement handed to `stageProgram` is
  *   one it accepts, which is the whole reason both lanes ask this of one
@@ -16,7 +15,10 @@ import type { Atom, MeTTa } from "tsmetta";
 import { stageProgram, type Turn } from "../src/blocks.js";
 import { open } from "../src/engine.js";
 import { cellsOf, firings, programRegions, regionsOf } from "../src/regions.js";
-import { CASES, EXPECTED, frameOf, regionAnswers, runAnswer } from "./regions-record.js";
+import { CASES, frameOf, regionAnswers, runAnswer } from "./regions-record.js";
+import { readFixture } from "./fixture.js";
+
+const EXPECTED = readFixture<Record<string, unknown>>("regions-expected.json");
 
 let engine: MeTTa;
 let answers: Record<string, unknown>;

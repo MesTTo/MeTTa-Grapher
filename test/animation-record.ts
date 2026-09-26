@@ -1,18 +1,14 @@
 /**
  * Purpose: run the block lane's animation over the cases in
- *   `fixtures/animation-cases.json` and report what it drew, in one shape, so
- *   the test and the probe that compared this against the Python ask for
- *   exactly the same things.
+ *   `fixtures/animation-cases.json` and report what it drew, in the shape of
+ *   `fixtures/animation-expected.json`.
  * Assumes: the caller hands in a booted engine, because every term, answer and
  *   bound value in a case is named as source text; the cases were captured at
- *   the moment the Python's own `_block_animation` was called, so they are the
- *   frames and the pacing the real pipeline produces.
+ *   the call into the block animation of the Python pipeline this lane was
+ *   ported from, so they are frames and pacing a real run produced.
  * Guarantees: `animationAnswers` and `animationDigests` come from ONE call to
- *   `blockAnimation` per case, so the probe cannot compare something the test
- *   does not assert; the digest of a frame is the SHA-256 of its SVG in UTF-8,
- *   which is the same bytes the Python hashed.
- * [source: ai-tmp/port/animation_py.py, which spies on `raster._block_animation`
- *   to capture both sides of the same call; commit=d894278515bae60adeaf3f8d4b373fb5b60f06ba]
+ *   `blockAnimation` per case, so what is recorded is what the test asserts;
+ *   the digest of a frame is the SHA-256 of its SVG in UTF-8.
  */
 
 import { createHash } from "node:crypto";
@@ -32,8 +28,9 @@ import {
   type ReductionFrame,
 } from "../src/reduce-model.js";
 import { DEFAULT_SUBSTITUTION_MOTION, type Binding, type SubstitutionMotion } from "../src/substitution.js";
+import type { Recorded } from "./fixture.js";
 
-/** One binding as the Python wrote it: name, the value's text, its position. */
+/** One binding as a case records it: name, the value's text, its position. */
 export type BindingRecord = readonly [string, string, readonly number[]];
 
 export interface CollectedRecord {
@@ -89,11 +86,6 @@ export interface AnimationCase {
 export const CASES = JSON.parse(
   readFileSync(new URL("./fixtures/animation-cases.json", import.meta.url), "utf8"),
 ) as Record<string, AnimationCase>;
-
-/** What the Python answered for all of them, frozen. */
-export const EXPECTED = JSON.parse(
-  readFileSync(new URL("./fixtures/animation-expected.json", import.meta.url), "utf8"),
-) as Record<string, AnimationDigest>;
 
 function bindingOf(engine: MeTTa, record: BindingRecord): Binding {
   return { name: record[0], value: engine.parse(record[1]), path: [...record[2]] };
@@ -182,14 +174,11 @@ export function pacingOf(record: PacingRecord): Pacing {
 /**
  * Take the engine's own answer for what each head and each literal is.
  *
- * The Python reads this once per runtime, in `analysis.prepare`, before any
- * program is drawn, so the palette is TAUGHT by the time a block is coloured. A
- * replay that skips it draws `bind!`, `add-atom` and `superpose` as plain
- * symbols where the run drew them as operators, which is 311 of the 2,026
- * frames across these cases.
- *
- * Cheap enough to do per case: the whole twelve-case probe takes under two
- * seconds with it.
+ * The workspace teaches the palette from the engine's heads and reader tokens
+ * before it draws anything (`src/workspace/service.ts`), so a block is coloured
+ * by what the engine says each head is. A replay that skips it draws `bind!`,
+ * `add-atom` and `superpose` as plain symbols where the run drew them as
+ * operators, which was 311 of the 2,026 frames across these cases.
  */
 export function teachPalette(engine: MeTTa): void {
   learnHeads(engineHeads(engine));
@@ -199,8 +188,7 @@ export function teachPalette(engine: MeTTa): void {
 /**
  * What a case may be re-paced with, which is what the two policy questions the
  * comparison asks need: does the lane obey the camera release, and does the
- * packing effort reach it at all. `ai-tmp/port/animation_py.py` takes the same
- * two as `--camera-release` and `--pack-effort`.
+ * packing effort reach it at all.
  */
 export interface Repacing {
   readonly cameraRelease?: number;
@@ -283,3 +271,8 @@ export function animationDigests(engine: MeTTa): Record<string, AnimationDigest>
   }
   return answers;
 }
+
+/** The file this module records, for `npm run record`. */
+export const RECORDED: Recorded = {
+  "animation-expected.json": (engine) => animationDigests(engine),
+};

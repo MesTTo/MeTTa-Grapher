@@ -11,10 +11,12 @@ import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
 import { CATALOG, CHAPTERS } from "../src/workspace/catalog.js";
 import { reduceWorkspace } from "../src/workspace/reduce.js";
 import { blockAt, drawingOf, drawingSize, runOf } from "../src/workspace/run.js";
+import { CASES } from "./catalog-record.js";
+import { readFixture } from "./fixture.js";
 
-const expected = JSON.parse(readFileSync(new URL("./fixtures/catalog-answers.json", import.meta.url), "utf8")) as Record<string, string[]>;
-const cases = JSON.parse(readFileSync(new URL("./fixtures/catalog-cases.json", import.meta.url), "utf8")) as typeof CATALOG;
-const showcase = JSON.parse(readFileSync(new URL("./fixtures/showcase-answers.json", import.meta.url), "utf8")) as Record<string, string[]>;
+const expected = readFixture<Record<string, string[]>>("catalog-answers.json");
+const cases = CASES;
+const showcase = readFixture<Record<string, string[]>>("showcase-answers.json");
 
 test("the browser catalog is exactly the executable example folder", () => {
   const folder = new URL("../../examples/", import.meta.url);

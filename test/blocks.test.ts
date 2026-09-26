@@ -1,9 +1,8 @@
 /**
- * Purpose: hold the block lane to what the Python it was ported from answers,
- *   and to the four things this module's header promises.
- * Assumes: `fixtures/blocks-expected.json` was written by
- *   `ai-tmp/port/blocks_py.py` against `pettagrapher/blocks.py`, and is the
- *   record of it.
+ * Purpose: hold the block lane to its recorded answers, and to the four things
+ *   this module's header promises.
+ * Assumes: `fixtures/blocks-expected.json` is what `blocks-record.ts` answered
+ *   when `npm run record` last ran.
  * Guarantees: every box, every primitive, every SVG, every staged frame, every
  *   name a rewrite carried and every blend between two turns is compared, so a
  *   drift anywhere in the module fails here rather than in a picture.
@@ -25,7 +24,6 @@ import {
 } from "../src/blocks.js";
 import {
   CASES,
-  EXPECTED,
   blockAnswers,
   placesOf,
   programAnswer,
@@ -34,6 +32,9 @@ import {
   turnsOf,
 } from "./blocks-record.js";
 import { open } from "../src/engine.js";
+import { readFixture } from "./fixture.js";
+
+const EXPECTED = readFixture<Record<string, Record<string, unknown>>>("blocks-expected.json");
 
 let engine: MeTTa;
 let answers: Record<string, unknown>;
@@ -47,15 +48,15 @@ after(() => {
   engine.dispose();
 });
 
-describe("the drawing the Python decided", () => {
+describe("the drawing each case records", () => {
   test("both palettes, field by field", () => {
     assert.deepEqual(answers["settings"], EXPECTED["settings"]);
     assert.deepEqual(answers["settings refused"], EXPECTED["settings refused"]);
   });
 
   test("a rounded rectangle at fifteen sizes, radii on the half unit included", () => {
-    // Where the two languages part: the radius is `round(r)` and a block layout
-    // makes exact halves constantly, so `Math.round` and Python's round-to-even
+    // The radius is rounded half to even, and a block layout makes exact halves
+    // constantly, which is where `Math.round`, rounding every half up, would
     // answer differently.
     assert.deepEqual(answers["rects"], EXPECTED["rects"]);
   });
@@ -213,8 +214,7 @@ describe("what the module promises whatever it is given", () => {
     // component does not survive, and cannot: `[]` is both the empty path and
     // the path of one empty component, which is why `structuralPath` drops the
     // empty parts rather than answering one of the two. No cell is ever spelled
-    // that way -- a slot is `h<n>` or `s<n>:<its own text>` -- and the Python
-    // this is proven against answers the same.
+    // that way: a slot is `h<n>` or `s<n>:<its own text>`.
     for (const path of [
       ["h0"],
       ["s1:(f a, b)", 0, 2],
@@ -252,9 +252,8 @@ describe("what the module promises whatever it is given", () => {
   });
 
   test("a term as deep as a program makes it is laid out and drawn", () => {
-    // Every walk here carries its own stack. Recursing per level raised between
-    // depth 500 and 1,000 in the Python this came from, and that is what the
-    // whole file's shape is for.
+    // Every walk here carries its own stack rather than recursing per level, so
+    // how deep a term can be is bounded by memory and not by the call stack.
     const depth = 2500;
     const atom = engine.parse(`${"(S ".repeat(depth)}Z${")".repeat(depth)}`);
     const boxes = placeProgram([atom]);

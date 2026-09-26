@@ -1,8 +1,8 @@
 /**
- * Purpose: hold the request checks to what the Python they were ported from
- *   answers and refuses.
- * Assumes: `fixtures/requests-expected.json` was written by
- *   `ai-tmp/port/requests_py.py` against `pettagrapher/server.py`.
+ * Purpose: hold the request checks to what they were recorded answering and
+ *   refusing.
+ * Assumes: `fixtures/requests-expected.json` is what `requests-record.ts`
+ *   answered when `npm run record` last ran.
  * Guarantees: every request in the record is compared by what it answered or by
  *   the message it was refused with, and the two bounds a mapper request lives
  *   inside are checked at their edges rather than only in the middle.
@@ -19,7 +19,12 @@ import {
   mapperRequest,
   strictJson,
 } from "../src/requests.js";
-import { CASES, EXPECTED, requestAnswers } from "./requests-record.js";
+import { CASES, requestAnswers } from "./requests-record.js";
+import { readFixture } from "./fixture.js";
+
+const EXPECTED = readFixture<
+  Record<string, Record<string, { error: string | null; value?: unknown }>>
+>("requests-expected.json");
 
 let engine: MeTTa;
 let answers: Record<string, unknown>;

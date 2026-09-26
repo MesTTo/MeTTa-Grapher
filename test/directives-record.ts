@@ -1,16 +1,14 @@
 /**
  * Purpose: draw every visual directive in `fixtures/directive-cases.json` and
- *   say what came out, in one shape, so the test and the probe ask for exactly
- *   the same things.
+ *   say what came out, in the shape of `fixtures/directive-expected.json`.
  * Assumes: a booted engine, because each directive is named as MeTTa source.
- * Guarantees: the shape here is the shape of `fixtures/directive-expected.json`,
- *   which is what the Python answered.
  */
 
 import { readFileSync } from "node:fs";
 import type { Atom, MeTTa } from "tsmetta";
 import { graphSvg } from "../src/graph.js";
 import { parseProgramTops } from "../src/serialize.js";
+import type { Recorded } from "./fixture.js";
 
 export interface Cases {
   readonly program: string;
@@ -21,10 +19,6 @@ const read = (name: string): unknown =>
   JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8"));
 
 export const CASES = read("./fixtures/directive-cases.json") as Cases;
-export const EXPECTED = read("./fixtures/directive-expected.json") as Record<
-  string,
-  { error: string | null; svg?: string }
->;
 
 /** What each directive draws, or the message it was refused with. */
 export function directiveAnswers(
@@ -48,3 +42,8 @@ export function directiveAnswers(
 export function directiveProgram(engine: MeTTa): Atom[] {
   return parseProgramTops(engine, CASES.program).map((form) => form.atom);
 }
+
+/** The file this module records, for `npm run record`. */
+export const RECORDED: Recorded = {
+  "directive-expected.json": (engine) => directiveAnswers(engine, directiveProgram(engine)),
+};

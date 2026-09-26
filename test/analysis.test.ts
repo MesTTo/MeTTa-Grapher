@@ -1,55 +1,33 @@
 /**
  * Purpose: the engine answers which equation applies to a call, and where every
- *   value in the answer came from, and it answers the same as the Python.
- * Assumes: `test/fixtures/analysis.json` is the input and
- *   `analysis-expected.json` what the Python answered for it.
+ *   value in the answer came from, and it answers as recorded.
+ * Assumes: `fixtures/analysis.json` is the input and
+ *   `fixtures/analysis-expected.json` what `analysis-record.ts` answered for it
+ *   when `npm run record` last ran.
  */
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { after, before, describe, test } from "node:test";
-import { fileURLToPath } from "node:url";
 import {
   MatcherUnavailable,
-  bindingsOf,
-  carriedOf,
   engineHeads,
   readerTokens,
-  register,
   rewrites,
-  sites,
 } from "../src/analysis.js";
-import { canonicalText } from "../src/canonical.js";
 import { learnTokens, readerClasses, roleOf } from "../src/color.js";
 import { open, text } from "../src/engine.js";
+import { CASES, analysisAnswers, type AnalysisAnswers } from "./analysis-record.js";
+import { readFixture } from "./fixture.js";
 
-interface Fixtures {
-  sites: { name: string; pattern: string; filled: string }[];
-  rewrites: { name: string; call: string; equations: [string, string][] }[];
-}
-
-const read = (name: string): unknown =>
-  JSON.parse(readFileSync(fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url)), "utf8"));
-
-const FIXTURES = read("analysis.json") as Fixtures;
-const EXPECTED = read("analysis-expected.json") as {
-  sites: Record<string, unknown>;
-  rewrites: Record<string, unknown>;
-  tokens: [string, string][];
-};
-
-const show = (site: readonly [unknown, unknown, readonly number[]]): unknown[] => [
-  canonicalText(text(site[0])),
-  canonicalText(text(site[1])),
-  [...site[2]],
-];
+const EXPECTED = readFixture<AnalysisAnswers>("analysis-expected.json");
 
 describe("asking the engine what one rewrite does", () => {
   let engine: Awaited<ReturnType<typeof open>>;
+  let answers: AnalysisAnswers;
 
   before(async () => {
     engine = await open();
-    register(engine);
+    answers = analysisAnswers(engine);
   });
 
   after(() => {
@@ -57,33 +35,14 @@ describe("asking the engine what one rewrite does", () => {
   });
 
   test("where every value in a filled pattern came from", () => {
-    for (const each of FIXTURES.sites) {
-      assert.deepEqual(
-        sites(engine.parse(each.pattern), engine.parse(each.filled)).map(show),
-        EXPECTED.sites[each.name],
-        each.name,
-      );
+    for (const each of CASES.sites) {
+      assert.deepEqual(answers.sites[each.name], EXPECTED.sites[each.name], each.name);
     }
   });
 
   test("which equations apply, and what they bound", () => {
-    for (const each of FIXTURES.rewrites) {
-      const equations = each.equations.map(
-        ([lhs, rhs]) => [engine.parse(lhs), engine.parse(rhs)] as const,
-      );
-      assert.deepEqual(
-        rewrites(engine, engine.parse(each.call), equations).map((r) => ({
-          index: r.index,
-          lhs: canonicalText(text(r.lhs)),
-          rhs: canonicalText(text(r.rhs)),
-          matched: canonicalText(text(r.matched)),
-          contractum: canonicalText(text(r.contractum)),
-          bindings: bindingsOf(r).map(show),
-          carried: carriedOf(r).map(show),
-        })),
-        EXPECTED.rewrites[each.name],
-        each.name,
-      );
+    for (const each of CASES.rewrites) {
+      assert.deepEqual(answers.rewrites[each.name], EXPECTED.rewrites[each.name], each.name);
     }
   });
 
@@ -117,6 +76,7 @@ describe("asking the engine what one rewrite does", () => {
   test("what the engine's own reader calls a literal", () => {
     // Kept nowhere here: a program may teach the reader a new class with
     // `register-token!` and the drawing has to follow.
+    assert.deepEqual(answers.tokens, EXPECTED.tokens);
     assert.deepEqual(readerTokens(engine), EXPECTED.tokens);
   });
 
@@ -142,7 +102,7 @@ describe("asking the engine what one rewrite does", () => {
    * The engine writes Prolog regular expressions and its string class opens
    * with `(?s)`, which JavaScript takes only as a flag on the whole expression.
    * Compiling it whole threw and the class was dropped without a word, so a
-   * quoted string answered `symbol` here while the Python answered `string`
+   * quoted string answered `symbol` rather than `string`
    * [measured 2026-09-06].
    */
   test("every class the engine gives is one this host can match with", () => {

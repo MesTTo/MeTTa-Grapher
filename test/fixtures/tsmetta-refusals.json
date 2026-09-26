@@ -1,6 +1,0 @@
-{
-  "a call the head skipped refuses on its own": {
-    "reference": ["(assertEqual 1 2): <refusal>: assert/2: MeTTa assertion failed: false (MeTTa assertion failed)"],
-    "tsmetta": ["(assertEqual 1 2): <refusal>: assertEqual: MeTTa assertion failed: (assertEqual 1 2)\n  missing: (2)\n  excess: (1) (MeTTa assertion failed)"]
-  }
-}

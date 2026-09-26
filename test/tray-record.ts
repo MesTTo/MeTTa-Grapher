@@ -1,13 +1,8 @@
 /**
  * Purpose: derive every answer the belt gives for the cases in
- *   `fixtures/tray-cases.json`, in one shape, so the test and the probe that
- *   compared this against the Python ask for exactly the same things.
+ *   `fixtures/tray-cases.json`, in the shape of `fixtures/tray-expected.json`.
  * Assumes: the caller hands in a booted engine, because an answer is named as
  *   source text.
- * Guarantees: the shape here is the shape of `fixtures/tray-expected.json`,
- *   which is what the Python answered.
- * [source: ai-tmp/port/tray_py.py, which writes the same document from
- *   `pettagrapher/anim.py`; commit=c568b7aab1052238009960a966be6b62a57d97bf]
  */
 
 import { readFileSync } from "node:fs";
@@ -22,6 +17,7 @@ import {
   type Tray,
   type TrayOptions,
 } from "../src/tray.js";
+import type { Recorded } from "./fixture.js";
 
 export interface TrayCase extends TrayOptions {
   readonly items: readonly (readonly [string, string, number, number])[];
@@ -37,12 +33,7 @@ export const CASES = JSON.parse(
   readFileSync(new URL("./fixtures/tray-cases.json", import.meta.url), "utf8"),
 ) as Cases;
 
-/** What the Python answered for all of them, frozen. */
-export const EXPECTED = JSON.parse(
-  readFileSync(new URL("./fixtures/tray-expected.json", import.meta.url), "utf8"),
-) as Record<string, Record<string, unknown>>;
-
-/** A number spelled the way Python spells it in a dictionary key. */
+/** A number as a key; a whole number is written with `.0`, as the recorded keys spell it. */
 function numberKey(value: number): string {
   return Number.isInteger(value) ? value.toFixed(1) : String(value);
 }
@@ -107,3 +98,8 @@ export function beltAnswers(engine: MeTTa): Record<string, unknown> {
     ),
   };
 }
+
+/** The file this module records, for `npm run record`. */
+export const RECORDED: Recorded = {
+  "tray-expected.json": (engine) => beltAnswers(engine),
+};

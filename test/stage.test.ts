@@ -1,14 +1,13 @@
 /**
- * Purpose: hold the stage pass to what the Python it was ported from answers,
- *   and to the bound the packer difference leaves.
- * Assumes: `fixtures/stage-expected.json` was written by `ai-tmp/port/stage_py.py`
- *   spying on `anim._stage`, so the cases are the frames the real pipeline
- *   produces rather than a re-derivation of them.
- * Guarantees: at effort ZERO, where neither packer searches, every node, every
- *   colour and every hugged box is compared to the last digit; at the default
- *   effort, where the two packers search differently, which box each form is in
- *   and which boxes are drawn are compared, and the stage the port needs is held
- *   to a bound against the one the Python needed.
+ * Purpose: hold the stage pass to its recorded answers, and to a bound on the
+ *   stage its packer needs.
+ * Assumes: `fixtures/stage-expected.json` is what `stage-record.ts` answered when
+ *   `npm run record` last ran.
+ * Guarantees: at effort zero, where the packer keeps its greedy placement, every
+ *   node, every colour and every hugged box is compared to the last digit; at the
+ *   default effort, which box each form is in and which boxes are drawn are
+ *   compared, and the stage the packer needs is held to a bound against the one
+ *   the Python implementation's CP-SAT packer needed.
  */
 
 import assert from "node:assert/strict";
@@ -19,12 +18,14 @@ import { STAGE_HEIGHT, STAGE_WIDTH } from "../src/field.js";
 import { segments, stage } from "../src/stage.js";
 import {
   CASES,
-  EXPECTED,
   semanticOf,
   stageAnswer,
   stageSize,
   stageStructure,
 } from "./stage-record.js";
+import { readFixture } from "./fixture.js";
+
+const EXPECTED = readFixture<Record<string, unknown>>("stage-expected.json");
 
 let engine: MeTTa;
 

@@ -1,1 +1,170 @@
-{"heads": {"count": 276, "sample": [["!=", "operator"], ["#*", "operator"], ["#+", "operator"], ["#-", "operator"], ["#//", "operator"], ["#<", "operator"]]}, "rewrites": {"a space handle is carried": [{"bindings": [["$p", "tom", [1]]], "carried": [["$p", "tom", [2, 1]], ["$c", "$_0", [2, 2]], ["$c", "$_0", [3]]], "contractum": "(match &self (parent tom $_0) $_0)", "index": 0, "lhs": "(children-of $p)", "matched": "(children-of tom)", "rhs": "(match &self (parent $p $c) $c)"}], "no candidates": [], "none fires": [], "one equation fires": [{"bindings": [["$n", "3", [1]]], "carried": [["$n", "3", [1]], ["$n", "3", [2, 1, 1]]], "contractum": "(* 3 (fact (- 3 1)))", "index": 0, "lhs": "(fact $n)", "matched": "(fact 3)", "rhs": "(* $n (fact (- $n 1)))"}], "one of three fires": [{"bindings": [], "carried": [], "contractum": "Heads", "index": 0, "lhs": "(coin)", "matched": "(coin)", "rhs": "Heads"}, {"bindings": [], "carried": [], "contractum": "Tails", "index": 2, "lhs": "(coin)", "matched": "(coin)", "rhs": "Tails"}]}, "sites": {"nested": [["$h", "7", [1, 1]], ["$t", "()", [1, 2]]], "no variable": [], "one hole": [["$a", "3", [1]]], "shapes disagree": [], "twice": [["$a", "1", [1]], ["$a", "2", [2]]]}, "tokens": [["(?s)^\".*\"$", "string"], ["[+-]?[0-9]+", "number"], ["[+-]?[0-9]+([.][0-9]+)?[eE][+-]?[0-9]+", "number"], ["[+-]?[0-9]+[.][0-9]+", "number"]]}
+{
+  "rewrites": {
+    "a space handle is carried": [
+      {
+        "bindings": [
+          [
+            "$p",
+            "tom",
+            [
+              1
+            ]
+          ]
+        ],
+        "carried": [
+          [
+            "$p",
+            "tom",
+            [
+              2,
+              1
+            ]
+          ],
+          [
+            "$c",
+            "$_0",
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            "$c",
+            "$_0",
+            [
+              3
+            ]
+          ]
+        ],
+        "contractum": "(match &self (parent tom $_0) $_0)",
+        "index": 0,
+        "lhs": "(children-of $p)",
+        "matched": "(children-of tom)",
+        "rhs": "(match &self (parent $p $c) $c)"
+      }
+    ],
+    "no candidates": [],
+    "none fires": [],
+    "one equation fires": [
+      {
+        "bindings": [
+          [
+            "$n",
+            "3",
+            [
+              1
+            ]
+          ]
+        ],
+        "carried": [
+          [
+            "$n",
+            "3",
+            [
+              1
+            ]
+          ],
+          [
+            "$n",
+            "3",
+            [
+              2,
+              1,
+              1
+            ]
+          ]
+        ],
+        "contractum": "(* 3 (fact (- 3 1)))",
+        "index": 0,
+        "lhs": "(fact $n)",
+        "matched": "(fact 3)",
+        "rhs": "(* $n (fact (- $n 1)))"
+      }
+    ],
+    "one of three fires": [
+      {
+        "bindings": [],
+        "carried": [],
+        "contractum": "Heads",
+        "index": 0,
+        "lhs": "(coin)",
+        "matched": "(coin)",
+        "rhs": "Heads"
+      },
+      {
+        "bindings": [],
+        "carried": [],
+        "contractum": "Tails",
+        "index": 2,
+        "lhs": "(coin)",
+        "matched": "(coin)",
+        "rhs": "Tails"
+      }
+    ]
+  },
+  "sites": {
+    "nested": [
+      [
+        "$h",
+        "7",
+        [
+          1,
+          1
+        ]
+      ],
+      [
+        "$t",
+        "()",
+        [
+          1,
+          2
+        ]
+      ]
+    ],
+    "no variable": [],
+    "one hole": [
+      [
+        "$a",
+        "3",
+        [
+          1
+        ]
+      ]
+    ],
+    "shapes disagree": [],
+    "twice": [
+      [
+        "$a",
+        "1",
+        [
+          1
+        ]
+      ],
+      [
+        "$a",
+        "2",
+        [
+          2
+        ]
+      ]
+    ]
+  },
+  "tokens": [
+    [
+      "(?s)^\".*\"$",
+      "string"
+    ],
+    [
+      "[+-]?[0-9]+",
+      "number"
+    ],
+    [
+      "[+-]?[0-9]+([.][0-9]+)?[eE][+-]?[0-9]+",
+      "number"
+    ],
+    [
+      "[+-]?[0-9]+[.][0-9]+",
+      "number"
+    ]
+  ]
+}

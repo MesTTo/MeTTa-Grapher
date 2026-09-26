@@ -1,15 +1,15 @@
 /**
- * Purpose: solve the shared field fixtures with TypeScript and print results
- *   in the same exact-double representation as the Python oracle.
- * Assumes: `test/fixtures/field.json` follows the fixture schema below.
- * Guarantees: imported use is side-effect free; direct execution writes one
- *   deterministic JSON object to standard output.
+ * Purpose: solve every field fixture in `fixtures/field.json` and write the
+ *   answers in the shape of `fixtures/field-solved.json`; and rebuild the packing
+ *   objective and metrics independently of `src/field.ts`, so a test can grade
+ *   the search without asking the search to grade itself.
+ * Assumes: `fixtures/field.json` follows `FieldFixture` below.
+ * Guarantees: importing this module solves nothing; a recorded answer holds maps
+ *   as objects and numbers as the doubles they are, so an exact comparison is
+ *   bit for bit.
  * Fails when: a required fixture field is absent or has the wrong shape.
  */
 
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import {
   Arrangement,
   CENTRE_WEIGHT,
@@ -45,6 +45,8 @@ import {
   type RegionBox,
   type Size,
 } from "../src/field.js";
+import { roundHalfEven } from "../src/rounding.js";
+import { readFixture, type Recorded } from "./fixture.js";
 
 export type FormSpec = [string, string, number, number, number?];
 
@@ -68,7 +70,7 @@ export interface ArrangementSpec {
   boxes: RegionBox[];
 }
 
-export type FixtureMode = "exact" | "packing" | "python-defect";
+export type FixtureMode = "exact" | "packing";
 
 /** Broad structural schema shared by the small operation-specific fixtures. */
 export interface FieldFixture {
@@ -166,14 +168,6 @@ export interface PackingObjective {
   score: number;
 }
 
-function roundHalfEven(value: number): number {
-  const below = Math.floor(value);
-  const fraction = value - below;
-  if (fraction < 0.5) return below;
-  if (fraction > 0.5) return below + 1;
-  return below % 2 === 0 ? below : below + 1;
-}
-
 function centredPenalty(centres: readonly number[], extent: number, maximum: number): number {
   if (centres.length === 0) return 0;
   const sorted = [...centres].sort((left, right) => left - right);
@@ -185,9 +179,13 @@ function centredPenalty(centres: readonly number[], extent: number, maximum: num
 }
 
 /**
- * Reconstruct the CP objective for a returned placement.
- * `hint` selects Python's raw-greedy normalization; searched placements already
- * contain centres of the rounded padded intervals.
+ * The packing objective of a returned placement, rebuilt here rather than read
+ * from `src/field.ts`, so the search is not graded by its own scorer.
+ *
+ * `hint` scores a raw greedy placement the way `evaluateGreedyHint` in
+ * `src/field.ts` does: each form's left and top edge, shifted so the least is
+ * zero, is rounded half to even and clamped inside the limit. A searched
+ * placement already holds the centres of the rounded, gap-padded intervals.
  */
 export function packingObjective(
   forms: readonly Form[],
@@ -445,55 +443,35 @@ export function solveFixture(each: FieldFixture): unknown {
   throw new RangeError(`unknown fixture kind ${each.kind}`);
 }
 
-/** Python-compatible hexadecimal representation of every IEEE-754 double. */
-export function hex(value: number): string {
-  if (Number.isNaN(value)) return "nan";
-  if (value === Infinity) return "inf";
-  if (value === -Infinity) return "-inf";
-  const view = new DataView(new ArrayBuffer(8));
-  view.setFloat64(0, value);
-  const bits = view.getBigUint64(0);
-  const negative = (bits >> 63n) !== 0n;
-  const sign = negative ? "-" : "";
-  const exponentBits = Number((bits >> 52n) & 0x7ffn);
-  const mantissa = (bits & 0xfffffffffffffn).toString(16).padStart(13, "0");
-  if (exponentBits === 0) {
-    if (mantissa === "0000000000000") return `${sign}0x0.0p+0`;
-    return `${sign}0x0.${mantissa}p-1022`;
-  }
-  const exponent = exponentBits - 1023;
-  return `${sign}0x1.${mantissa}p${exponent >= 0 ? "+" : ""}${exponent}`;
-}
-
-/** Recursively make maps JSON-shaped and numbers exact. */
-export function exact(value: unknown): unknown {
+/**
+ * An answer as JSON can hold it: maps become objects, and everything else keeps
+ * its value, so a number is the double it was.
+ */
+export function plain(value: unknown): unknown {
   if (value === null || typeof value === "string" || typeof value === "boolean") return value;
-  if (typeof value === "number") return hex(value);
-  if (Array.isArray(value)) return value.map(exact);
+  if (typeof value === "number") return value;
+  if (Array.isArray(value)) return value.map(plain);
   if (value instanceof Map) {
     const answer: Record<string, unknown> = {};
-    for (const [key, item] of value) answer[String(key)] = exact(item);
+    for (const [key, item] of value) answer[String(key)] = plain(item);
     return answer;
   }
   if (typeof value === "object") {
     const answer: Record<string, unknown> = {};
-    for (const [key, item] of Object.entries(value)) answer[key] = exact(item);
+    for (const [key, item] of Object.entries(value)) answer[key] = plain(item);
     return answer;
   }
   throw new TypeError(`cannot encode ${typeof value}`);
 }
 
-export function readFixtures(): FieldFixture[] {
-  return JSON.parse(
-    readFileSync(new URL("../test/fixtures/field.json", import.meta.url), "utf8"),
-  ) as FieldFixture[];
-}
+export const CASES = readFixture<FieldFixture[]>("field.json");
 
+/** Every fixture solved, or the refusal it was answered with. */
 export function solveFixtures(fixtures: readonly FieldFixture[]): Record<string, unknown> {
   const answers: Record<string, unknown> = {};
   for (const each of fixtures) {
     try {
-      answers[each.name] = exact(solveFixture(each));
+      answers[each.name] = plain(solveFixture(each));
     } catch (error) {
       const problem = error instanceof Error ? error : new Error(String(error));
       answers[each.name] = { error: `${problem.name}: ${problem.message}` };
@@ -502,7 +480,7 @@ export function solveFixtures(fixtures: readonly FieldFixture[]): Record<string,
   return answers;
 }
 
-const invoked = process.argv[1];
-if (invoked !== undefined && import.meta.url === pathToFileURL(resolve(invoked)).href) {
-  console.log(JSON.stringify(solveFixtures(readFixtures()), null, 2));
-}
+/** The file this module records, for `npm run record`. */
+export const RECORDED: Recorded = {
+  "field-solved.json": () => solveFixtures(CASES),
+};

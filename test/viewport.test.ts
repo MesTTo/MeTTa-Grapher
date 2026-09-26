@@ -1,9 +1,8 @@
 /**
- * Purpose: hold the editor's transform and the variable nets to what the Python
- *   they were ported from answers, and to the two things a view has to be.
- * Assumes: `fixtures/viewport-expected.json` was written by
- *   `ai-tmp/port/viewport_py.py` against `pettagrapher/viewport.py` and
- *   `pettagrapher/variables.py`, and is the record of them.
+ * Purpose: hold the editor's transform and the variable nets to their recorded
+ *   answers, and to the two things a view has to be.
+ * Assumes: `fixtures/viewport-expected.json` is what `viewport-record.ts`
+ *   answered when `npm run record` last ran.
  * Guarantees: every transform, every pan, every zoom and every chain is
  *   compared, and the two laws a view lives by are checked over the cases
  *   rather than assumed.
@@ -25,7 +24,10 @@ import {
   viewport,
   zoomAt,
 } from "../src/viewport.js";
-import { CASES, EXPECTED, viewportAnswers } from "./viewport-record.js";
+import { CASES, viewportAnswers } from "./viewport-record.js";
+import { readFixture } from "./fixture.js";
+
+const EXPECTED = readFixture<Record<string, unknown>>("viewport-expected.json");
 
 let engine: MeTTa;
 let answers: Record<string, unknown>;

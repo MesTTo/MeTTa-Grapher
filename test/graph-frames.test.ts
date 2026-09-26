@@ -1,17 +1,12 @@
 /**
- * Purpose: hold the graph frame builder to what the Python it was ported from
- *   answers, and to the promises it makes whatever it is given.
- * Assumes: `fixtures/graph-frames-expected.json` was written by
- *   `tools/reference/graph-frames.py` replaying `anim.reduction_graph_frames`, so
- *   the cases are the frames the real pipeline produces rather than a
- *   re-derivation of them. [tested: npm test; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
- * Guarantees: at effort ZERO, where neither packer searches, every node, colour,
- *   box, camera, belt item and routed value is compared to the last digit; at
- *   the effort the pipeline asks for, where the two packers search differently,
- *   everything a placement does not decide is compared.
- * [source: ai-tmp/port/graphframes_py.py, which spies on
- *   `anim.reduction_graph_frames` to capture both sides of the same call;
- *   commit=6d247bbc0974c2164cb4686734c2b57e0809898b]
+ * Purpose: hold the graph frame builder to its recorded frames, and to the
+ *   promises it makes whatever it is given.
+ * Assumes: `fixtures/graph-frames-expected.json` is what `graph-frames-record.ts`
+ *   answered when `npm run record` last ran.
+ * Guarantees: at effort zero, where the packer keeps its greedy placement, every
+ *   node, colour, box, camera, belt item and routed value is compared to the
+ *   last digit; at the effort the pipeline asks for, everything a placement does
+ *   not decide is compared.
  */
 
 import assert from "node:assert/strict";
@@ -36,7 +31,6 @@ import type { ReductionFrame } from "../src/reduce-model.js";
 import { firingSlots, frameScales } from "../src/stage.js";
 import {
   CASES,
-  EXPECTED,
   graphFramesAnswer,
   graphFramesStructure,
   motionOf,
@@ -47,6 +41,9 @@ import {
   type GraphFramesCase,
   type SemanticRecord,
 } from "./graph-frames-record.js";
+import { readFixture } from "./fixture.js";
+
+const EXPECTED = readFixture<Record<string, Record<string, unknown>>>("graph-frames-expected.json");
 
 let engine: MeTTa;
 
@@ -299,15 +296,13 @@ describe("what one frontier flattens to", () => {
   });
 });
 
-describe("repaired: an edge key that holds a > kept its edges here", () => {
+describe("an edge key that holds a > keeps its edges", () => {
   test("a form whose slot names a term with a > is still one tree", () => {
-    // `treeOf` reads each edge's own two ends. The Python split `edge.key` at its
-    // first `>`, and a slot is named for the form it holds, so
-    // `(= (fact $a) (if (> $a 0) ...))` puts a `>` inside every key of that form:
-    // neither half of the split then names a node, the edge is dropped, and every
-    // node reads as a root. 4,097 edges over eight of thirty sampled corpus
-    // programs, and no value of the drawing changes either way
-    // [measured 2026-09-05, ai-tmp/port/graphframes_treefix_corpus.py].
+    // `treeOf` reads each edge's own two ends rather than splitting `edge.key`
+    // at its first `>`. A slot is named for the form it holds, so
+    // `(= (fact $a) (if (> $a 0) ...))` puts a `>` inside every key of that form,
+    // and a split at the first `>` would name no node, drop the edge, and leave
+    // every node reading as a root.
     const node = (key: string, parent: string | null): TraceNode => ({
       key,
       slot: "s0:(> $a 0)",
@@ -348,7 +343,7 @@ describe("repaired: an edge key that holds a > kept its edges here", () => {
     const read = treeOf(holding);
     assert.deepEqual(read.roots, ["s0:(> $a 0)"]);
     assert.deepEqual(read.children.get("s0:(> $a 0)"), ["s0:(> $a 0).0"]);
-    // The split the Python does, spelled out, so what is repaired is stated.
+    // What a split at the first `>` would take, spelled out.
     const at = "s0:(> $a 0)>s0:(> $a 0).0".indexOf(">");
     assert.equal("s0:(> $a 0)>s0:(> $a 0).0".slice(0, at), "s0:(");
   });

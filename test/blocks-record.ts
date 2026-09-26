@@ -1,15 +1,8 @@
 /**
  * Purpose: derive every answer the block lane gives for the cases in
- *   `fixtures/blocks-cases.json`, in one shape, so the test and the probe that
- *   compared this against the Python ask for exactly the same things.
+ *   `fixtures/blocks-cases.json`, in the shape of `fixtures/blocks-expected.json`.
  * Assumes: the caller hands in a booted engine, because every case names its
  *   forms as source text.
- * Guarantees: the shape here is the shape of `fixtures/blocks-expected.json`,
- *   which is what the Python answered; a field name that differs only in case
- *   would read as a difference in what was drawn, so the Python probe writes
- *   these names too.
- * [source: ai-tmp/port/blocks_py.py, which writes the same document from
- *   `pettagrapher/blocks.py`; commit=adcaff1ed4915122b17ec6c2e219a72bfab64d80]
  */
 
 import { readFileSync } from "node:fs";
@@ -40,6 +33,7 @@ import {
   Region,
 } from "../src/field.js";
 import { compareText } from "../src/text.js";
+import type { Recorded } from "./fixture.js";
 
 export interface RegionRecord {
   readonly key: string;
@@ -77,12 +71,7 @@ export const CASES = JSON.parse(
   readFileSync(new URL("./fixtures/blocks-cases.json", import.meta.url), "utf8"),
 ) as Cases;
 
-/** What the Python answered for all of them, frozen. */
-export const EXPECTED = JSON.parse(
-  readFileSync(new URL("./fixtures/blocks-expected.json", import.meta.url), "utf8"),
-) as Record<string, Record<string, unknown>>;
-
-/** A number spelled the way Python spells it in a dictionary key. */
+/** A number as a key; a whole number is written with `.0`, as the recorded keys spell it. */
 function numberKey(value: number): string {
   return Number.isInteger(value) ? value.toFixed(1) : String(value);
 }
@@ -268,3 +257,8 @@ export function blockAnswers(engine: MeTTa): Record<string, unknown> {
   out["empty bounds"] = [...bounds([])];
   return out;
 }
+
+/** The file this module records, for `npm run record`. */
+export const RECORDED: Recorded = {
+  "blocks-expected.json": (engine) => blockAnswers(engine),
+};

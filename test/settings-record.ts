@@ -1,15 +1,10 @@
 /**
- * Purpose: resolve every case in `fixtures/settings-cases.json` into one shape,
- *   so the test and the probe that compared this against the Python ask for
- *   exactly the same things.
+ * Purpose: resolve every case in `fixtures/settings-cases.json`, in the shape of
+ *   `fixtures/settings-expected.json`.
  * Assumes: the caller hands in a booted engine; each case is read from its own
  *   named space, cleared before and after, so no case sees another's equations.
- * Guarantees: the shape here is the shape of `fixtures/settings-expected.json`,
- *   which is what the Python answered. The refusal MESSAGE is not part of it:
- *   the two languages word a refusal differently on purpose, and what is
- *   compared is that the same equations are refused.
- * [source: ai-tmp/port/settings_py.py, which writes the same document from
- *   `pettagrapher/settings.py`; commit=228de8d576428e0ced7e0086d4a2b7e8ca69c522]
+ * Guarantees: a refusal is recorded as the fact that the case was refused, not
+ *   as its message.
  */
 
 import { readFileSync } from "node:fs";
@@ -22,17 +17,13 @@ import {
   settingsFromSpace,
   settingsToJson,
 } from "../src/settings.js";
+import type { Recorded } from "./fixture.js";
 
 export const CASES = (
   JSON.parse(
     readFileSync(new URL("./fixtures/settings-cases.json", import.meta.url), "utf8"),
   ) as { cases: Record<string, readonly string[]> }
 ).cases;
-
-/** What the Python answered for all of them, frozen. */
-export const EXPECTED = JSON.parse(
-  readFileSync(new URL("./fixtures/settings-expected.json", import.meta.url), "utf8"),
-) as Record<string, unknown>;
 
 export interface SettingsAnswer {
   readonly stored: readonly string[];
@@ -90,3 +81,8 @@ export function settingsAnswers(engine: MeTTa): Record<string, SettingsAnswer> {
   }
   return out;
 }
+
+/** The file this module records, for `npm run record`. */
+export const RECORDED: Recorded = {
+  "settings-expected.json": (engine) => settingsAnswers(engine),
+};

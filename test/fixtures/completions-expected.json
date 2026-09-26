@@ -1,1 +1,379 @@
-{"&/1": ["&self"], "&/1+names": ["&self"], "&/3": ["&self"], "&/3+names": ["&self"], "&/9": ["&self"], "&/9+names": ["&self"], "+/1": ["+"], "+/1+names": ["+"], "+/3": ["+"], "+/3+names": ["+"], "+/9": ["+"], "+/9+names": ["+"], "=/1": ["=="], "=/1+names": ["=="], "=/3": ["==", "!=", "<="], "=/3+names": ["==", "!=", "<="], "=/9": ["==", "!=", "<=", ">="], "=/9+names": ["==", "!=", "<=", ">="], "ATOM/1": ["add-atom"], "ATOM/1+names": ["add-atom"], "ATOM/3": ["add-atom", "car-atom", "cdr-atom"], "ATOM/3+names": ["add-atom", "car-atom", "cdr-atom"], "ATOM/9": ["add-atom", "car-atom", "cdr-atom", "cons-atom", "decons-atom", "remove-atom"], "ATOM/9+names": ["add-atom", "car-atom", "cdr-atom", "cons-atom", "decons-atom", "remove-atom"], "a/1": ["and"], "a/1+names": ["and"], "a/3": ["and", "add-atom", "assertEqual"], "a/3+names": ["and", "add-atom", "assertEqual"], "a/9": ["and", "add-atom", "assertEqual", "assertAlphaEqual", "case", "match", "sealed", "car-atom", "cdr-atom"], "a/9+names": ["and", "add-atom", "assertEqual", "assertAlphaEqual", "case", "fact", "match", "sealed", "myState"], "col/1": ["collapse"], "col/1+names": ["collapse"], "col/3": ["collapse"], "col/3+names": ["collapse", "factorial"], "col/9": ["collapse"], "col/9+names": ["collapse", "factorial"], "get/1": ["get-type"], "get/1+names": ["get-type"], "get/3": ["get-type", "get-metatype"], "get/3+names": ["get-type", "get-metatype"], "get/9": ["get-type", "get-metatype"], "get/9+names": ["get-type", "get-metatype"], "if/1": ["if"], "if/1+names": ["if"], "if/3": ["if", "unify"], "if/3+names": ["if", "unify"], "if/9": ["if", "unify"], "if/9+names": ["if", "unify"], "le/1": ["let"], "le/1+names": ["let"], "le/3": ["let", "let*", "sealed"], "le/3+names": ["let", "let*", "let-me"], "le/9": ["let", "let*", "sealed", "collapse", "assertAlphaEqual"], "le/9+names": ["let", "let*", "let-me", "sealed", "collapse", "assertAlphaEqual"], "let/1": ["let"], "let/1+names": ["let"], "let/3": ["let", "let*"], "let/3+names": ["let", "let*", "let-me"], "let/9": ["let", "let*"], "let/9+names": ["let", "let*", "let-me"], "ma/1": ["match"], "ma/1+names": ["match"], "ma/3": ["match", "remove-atom", "get-metatype"], "ma/3+names": ["match", "myState", "remove-atom"], "ma/9": ["match", "remove-atom", "get-metatype"], "ma/9+names": ["match", "myState", "remove-atom", "get-metatype"], "not/1": ["not"], "not/1+names": ["not"], "not/3": ["not"], "not/3+names": ["not"], "not/9": ["not"], "not/9+names": ["not"], "sp/1": ["new-space"], "sp/1+names": ["new-space"], "sp/3": ["new-space", "superpose", "assertAlphaEqual"], "sp/3+names": ["new-space", "superpose", "assertAlphaEqual"], "sp/9": ["new-space", "superpose", "assertAlphaEqual"], "sp/9+names": ["new-space", "superpose", "assertAlphaEqual"], "st/1": ["cons-atom"], "st/1+names": ["myState"], "st/3": ["cons-atom", "assertEqual", "decons-atom"], "st/3+names": ["myState", "cons-atom", "assertEqual"], "st/9": ["cons-atom", "assertEqual", "decons-atom", "assertAlphaEqual"], "st/9+names": ["myState", "cons-atom", "assertEqual", "decons-atom", "assertAlphaEqual"], "sup/1": ["superpose"], "sup/1+names": ["superpose"], "sup/3": ["superpose"], "sup/3+names": ["superpose"], "sup/9": ["superpose"], "sup/9+names": ["superpose"], "xyz/1": [], "xyz/1+names": [], "xyz/3": [], "xyz/3+names": [], "xyz/9": [], "xyz/9+names": []}
+{
+  "&/1": [
+    "&self"
+  ],
+  "&/1+names": [
+    "&self"
+  ],
+  "&/3": [
+    "&self"
+  ],
+  "&/3+names": [
+    "&self"
+  ],
+  "&/9": [
+    "&self"
+  ],
+  "&/9+names": [
+    "&self"
+  ],
+  "+/1": [
+    "+"
+  ],
+  "+/1+names": [
+    "+"
+  ],
+  "+/3": [
+    "+"
+  ],
+  "+/3+names": [
+    "+"
+  ],
+  "+/9": [
+    "+"
+  ],
+  "+/9+names": [
+    "+"
+  ],
+  "=/1": [
+    "=="
+  ],
+  "=/1+names": [
+    "=="
+  ],
+  "=/3": [
+    "==",
+    "!=",
+    "<="
+  ],
+  "=/3+names": [
+    "==",
+    "!=",
+    "<="
+  ],
+  "=/9": [
+    "==",
+    "!=",
+    "<=",
+    ">="
+  ],
+  "=/9+names": [
+    "==",
+    "!=",
+    "<=",
+    ">="
+  ],
+  "ATOM/1": [
+    "add-atom"
+  ],
+  "ATOM/1+names": [
+    "add-atom"
+  ],
+  "ATOM/3": [
+    "add-atom",
+    "car-atom",
+    "cdr-atom"
+  ],
+  "ATOM/3+names": [
+    "add-atom",
+    "car-atom",
+    "cdr-atom"
+  ],
+  "ATOM/9": [
+    "add-atom",
+    "car-atom",
+    "cdr-atom",
+    "cons-atom",
+    "decons-atom",
+    "remove-atom"
+  ],
+  "ATOM/9+names": [
+    "add-atom",
+    "car-atom",
+    "cdr-atom",
+    "cons-atom",
+    "decons-atom",
+    "remove-atom"
+  ],
+  "a/1": [
+    "and"
+  ],
+  "a/1+names": [
+    "and"
+  ],
+  "a/3": [
+    "and",
+    "add-atom",
+    "assertEqual"
+  ],
+  "a/3+names": [
+    "and",
+    "add-atom",
+    "assertEqual"
+  ],
+  "a/9": [
+    "and",
+    "add-atom",
+    "assertEqual",
+    "assertAlphaEqual",
+    "case",
+    "match",
+    "sealed",
+    "car-atom",
+    "cdr-atom"
+  ],
+  "a/9+names": [
+    "and",
+    "add-atom",
+    "assertEqual",
+    "assertAlphaEqual",
+    "case",
+    "fact",
+    "match",
+    "sealed",
+    "myState"
+  ],
+  "col/1": [
+    "collapse"
+  ],
+  "col/1+names": [
+    "collapse"
+  ],
+  "col/3": [
+    "collapse"
+  ],
+  "col/3+names": [
+    "collapse",
+    "factorial"
+  ],
+  "col/9": [
+    "collapse"
+  ],
+  "col/9+names": [
+    "collapse",
+    "factorial"
+  ],
+  "get/1": [
+    "get-type"
+  ],
+  "get/1+names": [
+    "get-type"
+  ],
+  "get/3": [
+    "get-type",
+    "get-metatype"
+  ],
+  "get/3+names": [
+    "get-type",
+    "get-metatype"
+  ],
+  "get/9": [
+    "get-type",
+    "get-metatype"
+  ],
+  "get/9+names": [
+    "get-type",
+    "get-metatype"
+  ],
+  "if/1": [
+    "if"
+  ],
+  "if/1+names": [
+    "if"
+  ],
+  "if/3": [
+    "if",
+    "unify"
+  ],
+  "if/3+names": [
+    "if",
+    "unify"
+  ],
+  "if/9": [
+    "if",
+    "unify"
+  ],
+  "if/9+names": [
+    "if",
+    "unify"
+  ],
+  "le/1": [
+    "let"
+  ],
+  "le/1+names": [
+    "let"
+  ],
+  "le/3": [
+    "let",
+    "let*",
+    "sealed"
+  ],
+  "le/3+names": [
+    "let",
+    "let*",
+    "let-me"
+  ],
+  "le/9": [
+    "let",
+    "let*",
+    "sealed",
+    "collapse",
+    "assertAlphaEqual"
+  ],
+  "le/9+names": [
+    "let",
+    "let*",
+    "let-me",
+    "sealed",
+    "collapse",
+    "assertAlphaEqual"
+  ],
+  "let/1": [
+    "let"
+  ],
+  "let/1+names": [
+    "let"
+  ],
+  "let/3": [
+    "let",
+    "let*"
+  ],
+  "let/3+names": [
+    "let",
+    "let*",
+    "let-me"
+  ],
+  "let/9": [
+    "let",
+    "let*"
+  ],
+  "let/9+names": [
+    "let",
+    "let*",
+    "let-me"
+  ],
+  "ma/1": [
+    "match"
+  ],
+  "ma/1+names": [
+    "match"
+  ],
+  "ma/3": [
+    "match",
+    "remove-atom",
+    "get-metatype"
+  ],
+  "ma/3+names": [
+    "match",
+    "myState",
+    "remove-atom"
+  ],
+  "ma/9": [
+    "match",
+    "remove-atom",
+    "get-metatype"
+  ],
+  "ma/9+names": [
+    "match",
+    "myState",
+    "remove-atom",
+    "get-metatype"
+  ],
+  "not/1": [
+    "not"
+  ],
+  "not/1+names": [
+    "not"
+  ],
+  "not/3": [
+    "not"
+  ],
+  "not/3+names": [
+    "not"
+  ],
+  "not/9": [
+    "not"
+  ],
+  "not/9+names": [
+    "not"
+  ],
+  "sp/1": [
+    "new-space"
+  ],
+  "sp/1+names": [
+    "new-space"
+  ],
+  "sp/3": [
+    "new-space",
+    "superpose",
+    "assertAlphaEqual"
+  ],
+  "sp/3+names": [
+    "new-space",
+    "superpose",
+    "assertAlphaEqual"
+  ],
+  "sp/9": [
+    "new-space",
+    "superpose",
+    "assertAlphaEqual"
+  ],
+  "sp/9+names": [
+    "new-space",
+    "superpose",
+    "assertAlphaEqual"
+  ],
+  "st/1": [
+    "cons-atom"
+  ],
+  "st/1+names": [
+    "myState"
+  ],
+  "st/3": [
+    "cons-atom",
+    "assertEqual",
+    "decons-atom"
+  ],
+  "st/3+names": [
+    "myState",
+    "cons-atom",
+    "assertEqual"
+  ],
+  "st/9": [
+    "cons-atom",
+    "assertEqual",
+    "decons-atom",
+    "assertAlphaEqual"
+  ],
+  "st/9+names": [
+    "myState",
+    "cons-atom",
+    "assertEqual",
+    "decons-atom",
+    "assertAlphaEqual"
+  ],
+  "sup/1": [
+    "superpose"
+  ],
+  "sup/1+names": [
+    "superpose"
+  ],
+  "sup/3": [
+    "superpose"
+  ],
+  "sup/3+names": [
+    "superpose"
+  ],
+  "sup/9": [
+    "superpose"
+  ],
+  "sup/9+names": [
+    "superpose"
+  ],
+  "xyz/1": [],
+  "xyz/1+names": [],
+  "xyz/3": [],
+  "xyz/3+names": [],
+  "xyz/9": [],
+  "xyz/9+names": []
+}

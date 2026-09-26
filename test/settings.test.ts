@@ -1,9 +1,8 @@
 /**
- * Purpose: hold the settings layer to what the Python it was ported from
- *   resolves, and to what it refuses.
- * Assumes: `fixtures/settings-expected.json` was written by
- *   `ai-tmp/port/settings_py.py` against `pettagrapher/settings.py`, and is the
- *   record of it.
+ * Purpose: hold the settings layer to what it was recorded resolving and
+ *   refusing.
+ * Assumes: `fixtures/settings-expected.json` is what `settings-record.ts`
+ *   answered when `npm run record` last ran.
  * Guarantees: every case is compared as stored atoms, as accepted or refused,
  *   and as the whole resolved policy, so a drift anywhere in this module fails
  *   here rather than in a picture.
@@ -22,7 +21,10 @@ import {
   settingsFromSpace,
   settingsToJson,
 } from "../src/settings.js";
-import { CASES, EXPECTED, settingsAnswer } from "./settings-record.js";
+import { CASES, settingsAnswer } from "./settings-record.js";
+import { readFixture } from "./fixture.js";
+
+const EXPECTED = readFixture<Record<string, unknown>>("settings-expected.json");
 
 let engine: MeTTa;
 
@@ -130,8 +132,8 @@ describe("explicit values over resolved ones", () => {
   });
 
   test("null is a value here, which is how automatic is asked for", () => {
-    // The Python this came from dropped `None` along with "not given" and so
-    // could not say this at all.
+    // `null` asks for automatic, which is not the same as leaving the setting
+    // out: an override of `null` replaces a value that was set.
     const eight = grapherSettings({ framesPerStep: 8 });
     assert.equal(overrideSettings(eight, { framesPerStep: null }).framesPerStep, null);
   });

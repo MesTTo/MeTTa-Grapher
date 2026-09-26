@@ -1,6 +1,6 @@
 /**
- * Purpose: the timing laws are the ones the Python compiled, and a law a
- *   program states is read from the engine rather than assumed.
+ * Purpose: the timing laws are the written ones, and a law a program states is
+ *   read from the engine rather than assumed.
  */
 
 import assert from "node:assert/strict";
@@ -28,10 +28,12 @@ describe("how a step is timed", () => {
 
   test("the written settle samples are the law they say they are", () => {
     // The samples are written out rather than derived, because `Math.exp` is not
-    // correctly rounded and CPython and V8 disagree by one unit in the last
-    // place at sample 4, which would put two different curves in two payloads of
-    // the same program. This holds the table to the law, so it cannot drift from
-    // what it claims to be; the tolerance is a few of those last places.
+    // correctly rounded: ECMA-262 leaves its precision to the implementation, so
+    // two engines can disagree in the last place and put two different curves in
+    // two payloads of the same program. This holds the table to the law, so it
+    // cannot drift from what it claims to be; the tolerance is a few of those
+    // last places.
+    // [source: https://tc39.es/ecma262/#sec-math.exp, "implementation-approximated"]
     for (let index = 0; index < CURVE_SAMPLE_COUNT; index += 1) {
       const amount = index / (CURVE_SAMPLE_COUNT - 1);
       const written = DEFAULT_SETTLE_CURVE.samples[index] as number;

@@ -13,6 +13,8 @@ import { dirname, join } from "node:path";
 import { bySlug, read, scan, summary, type Example } from "../src/corpus.js";
 import { completionsFor, knownSymbols, STDLIB } from "../src/completions.js";
 import { open } from "../src/engine.js";
+import { completionAnswers } from "./completions-record.js";
+import { readFixture } from "./fixture.js";
 
 /**
  * The kernel checkout whose `examples/` this corpus is.
@@ -85,23 +87,11 @@ describe("indexing a directory of programs", () => {
 });
 
 describe("completing a name", () => {
-  test("exactly what the Python answers, over sixteen prefixes at three limits", () => {
-    const expected = JSON.parse(
-      readFileSync(
-        fileURLToPath(new URL("./fixtures/completions-expected.json", import.meta.url)),
-        "utf8",
-      ),
-    ) as Record<string, string[]>;
-    const drawn: Record<string, string[]> = {};
-    for (const prefix of ["le","let","if","col","sup","a","sp","xyz","&","=","ma","get","ATOM","+","not","st"]) {
-      for (const limit of [1, 3, 9]) {
-        drawn[`${prefix}/${limit}`] = completionsFor(prefix, { limit });
-        drawn[`${prefix}/${limit}+names`] = completionsFor(prefix, {
-          limit, names: ["fact", "factorial", "myState", "let-me"],
-        });
-      }
-    }
-    assert.deepEqual(drawn, expected);
+  test("the recorded completions, over sixteen prefixes at three limits", () => {
+    assert.deepEqual(
+      completionAnswers(),
+      readFixture<Record<string, string[]>>("completions-expected.json"),
+    );
   });
 
   test("ranked by kind of match, then by length, then by the alphabet", () => {

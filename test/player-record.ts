@@ -2,22 +2,31 @@
  * Purpose: replay a captured reduction the way a player does, and say what it
  *   drew, so the same replay can be driven through this package's own modules
  *   or through the browser bundle.
- * Assumes: `fixtures/player-cases.json` holds the frames
- *   `reduction_graph_frames` produced and the pacing the run chose, and
- *   `player-expected.json` what the Python drew for them.
- * Guarantees: the loop here is `raster._graph_animation`'s loop after the
- *   frames are built -- the first frame drawn against itself, then every
- *   transition sample between consecutive frames on the progress and settle
- *   laws -- so a difference is a difference in the DRAWING and not in the
- *   pacing.
- * Decides: the drawing functions arrive as an argument rather than by import,
- *   because the point of the exercise is to run the ones inside the bundle.
- * [source: pettagrapher/raster.py `_graph_animation`, lines 821-851;
- *   commit=150ad661e0b813b7bbd253806d41b782b31f806d]
+ * Assumes: `fixtures/player-cases.json` holds the graph frames and the pacing of
+ *   a real run.
+ * Guarantees: the loop here is a player's loop once the frames are built: the
+ *   first frame drawn settled against itself, then every transition sample
+ *   between consecutive frames on the progress and settle laws, as
+ *   `transitionSamples` in `src/animation.ts` gives them, so a difference is a
+ *   difference in the DRAWING and not in the pacing.
+ * Decides: `playerDrawings` takes the drawing functions as an argument, because
+ *   the browser test runs the ones inside the bundle; `playerExpectations`
+ *   records with this package's own modules, which the bundle must match.
  */
 
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import {
+  DEFAULT_ACTIVATION_GLOW,
+  DEFAULT_PROGRESS_CURVE,
+  DEFAULT_SETTLE_CURVE,
+  DEFAULT_SUBSTITUTION_MOTION,
+  graphFrameSvg,
+  interpolate,
+  prepareFrame,
+  transitionSamples,
+} from "../src/browser.js";
+import type { Recorded } from "./fixture.js";
 
 /** One captured run: what a player is handed, and how fast it plays it. */
 export interface PlayerCase {
@@ -31,7 +40,7 @@ export interface PlayerCase {
   readonly durations: readonly number[];
 }
 
-/** What the Python drew: one digest per drawing, and three whole ones. */
+/** What a run draws: one digest per drawing, and three whole ones. */
 export interface PlayerExpectation {
   readonly digests: readonly string[];
   readonly anchors: Readonly<Record<string, string>>;
@@ -71,18 +80,12 @@ const read = (name: string): unknown =>
   JSON.parse(readFileSync(fileURLToPath(new URL(name, import.meta.url)), "utf8"));
 
 export const CASES = read("./fixtures/player-cases.json") as Record<string, PlayerCase>;
-export const EXPECTED = read("./fixtures/player-expected.json") as Record<
-  string,
-  PlayerExpectation
->;
 
 /**
  * FNV-1a over the UTF-8 BYTES, with the byte length in front.
  *
- * Bytes rather than characters because the two languages count characters
- * differently -- Python's `len` is code points, `String.length` is UTF-16
- * units -- and a drawing can hold a glyph above the BMP. Written again in
- * `ai-tmp/port/player_py.py` and inside the page, which carries no imports.
+ * Written again inside the page `tools/browser-page.mjs` builds, which carries
+ * no imports.
  */
 export function digest(text: string): string {
   const bytes = new TextEncoder().encode(text);
@@ -123,3 +126,35 @@ export function playerDrawings(one: PlayerCase, from: Drawing): string[] {
   }
   return drawings;
 }
+
+/**
+ * What every run draws with this package's own modules: a digest per drawing,
+ * and the opening, middle and last drawings whole.
+ */
+export function playerExpectations(): Record<string, PlayerExpectation> {
+  const drawing = {
+    prepareFrame,
+    interpolate,
+    graphFrameSvg,
+    transitionSamples,
+    DEFAULT_PROGRESS_CURVE,
+    DEFAULT_SETTLE_CURVE,
+    DEFAULT_SUBSTITUTION_MOTION,
+    DEFAULT_ACTIVATION_GLOW,
+  } as unknown as Drawing;
+  const answers: Record<string, PlayerExpectation> = {};
+  for (const [name, one] of Object.entries(CASES)) {
+    const drawings = playerDrawings(one, drawing);
+    const anchors: Record<string, string> = {};
+    for (const at of [0, Math.floor(drawings.length / 2), drawings.length - 1]) {
+      anchors[String(at)] = drawings[at] as string;
+    }
+    answers[name] = { digests: drawings.map(digest), anchors };
+  }
+  return answers;
+}
+
+/** The file this module records, for `npm run record`. */
+export const RECORDED: Recorded = {
+  "player-expected.json": () => playerExpectations(),
+};

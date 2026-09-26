@@ -23,6 +23,7 @@
     "prebuild": "node -e \"require('node:fs').rmSync('build', { recursive: true, force: true })\"",
     "build": "node tools/bundle-sources.mjs && tsc -p tsconfig.json && node tools/copy-fixtures.mjs && node tools/bundle-browser.mjs",
     "test": "npm run build --silent && node --test \"build/test/*.test.js\"",
+    "record": "npm run build --silent && node tools/record-fixtures.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "bundle": "node tools/bundle-browser.mjs",
     "page": "node tools/browser-page.mjs",

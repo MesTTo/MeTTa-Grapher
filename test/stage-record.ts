@@ -1,14 +1,10 @@
 /**
  * Purpose: run the stage pass over the cases in `fixtures/stage-cases.json` and
- *   report what it made of them, in one shape, so the test and the probe that
- *   compared this against the Python ask for exactly the same things.
+ *   report what it made of them, in the shape of `fixtures/stage-expected.json`.
  * Assumes: the caller hands in a booted engine, because a frame's frontier is
- *   named as source text; the cases were captured at the moment the Python's own
- *   `_stage` was called, so they are the frames the real pipeline produces.
- * Guarantees: the shape here is the shape of `fixtures/stage-expected.json`,
- *   which is what the Python answered.
- * [source: ai-tmp/port/stage_py.py, which spies on `anim._stage` to capture both
- *   sides of the same call; commit=c338a8c0bee4e88392d52a39892e88f0134e5331]
+ *   named as source text; the cases were captured at the call into the stage
+ *   pass of the Python pipeline this module was ported from, so they are frames
+ *   a real run produced.
  */
 
 import { readFileSync } from "node:fs";
@@ -18,6 +14,7 @@ import { frame, type FrameKind, type ReductionFrame } from "../src/reduce-model.
 import { compareText } from "../src/text.js";
 import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
 import { stage } from "../src/stage.js";
+import type { Recorded } from "./fixture.js";
 
 export interface SemanticRecord {
   readonly frontier: readonly string[];
@@ -40,11 +37,6 @@ export interface StageCase {
 export const CASES = JSON.parse(
   readFileSync(new URL("./fixtures/stage-cases.json", import.meta.url), "utf8"),
 ) as Record<string, StageCase>;
-
-/** What the Python answered for all of them, frozen. */
-export const EXPECTED = JSON.parse(
-  readFileSync(new URL("./fixtures/stage-expected.json", import.meta.url), "utf8"),
-) as Record<string, unknown>;
 
 export function semanticOf(engine: MeTTa, record: SemanticRecord): ReductionFrame {
   return frame(
@@ -123,3 +115,8 @@ export function stageAnswers(engine: MeTTa): Record<string, unknown> {
   }
   return { exact, structure };
 }
+
+/** The file this module records, for `npm run record`. */
+export const RECORDED: Recorded = {
+  "stage-expected.json": (engine) => stageAnswers(engine),
+};

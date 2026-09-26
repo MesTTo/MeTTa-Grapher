@@ -1,9 +1,8 @@
 /**
- * Purpose: hold the payload layer to what the Python it was ported from decides,
- *   and to the identities that let the record store the decisions alone.
- * Assumes: `fixtures/payload-expected.json` was written by
- *   `ai-tmp/port/payload_py.py` spying on `anim`'s own functions, so the cases
- *   are what the real pipeline produces.
+ * Purpose: hold the payload layer to its recorded decisions, and to the
+ *   identities that let the record store the decisions alone.
+ * Assumes: `fixtures/payload-expected.json` is what `payload-record.ts` answered
+ *   when `npm run record` last ran.
  * Guarantees: what each function decided is compared against the record, and
  *   what it merely CARRIES THROUGH is asserted to be carried through unchanged,
  *   so the two together say as much as storing the whole answer would.
@@ -26,7 +25,10 @@ import {
 } from "../src/payload.js";
 import { bindingGroups } from "../src/regions.js";
 import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
-import { CASES, EXPECTED, payloadAnswer, semanticOf } from "./payload-record.js";
+import { CASES, payloadAnswer, semanticOf } from "./payload-record.js";
+import { readFixture } from "./fixture.js";
+
+const EXPECTED = readFixture<Record<string, Record<string, unknown>>>("payload-expected.json");
 
 let engine: MeTTa;
 

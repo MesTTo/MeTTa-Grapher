@@ -1,15 +1,10 @@
 /**
  * Purpose: check every request in `fixtures/requests-cases.json` and report what
- *   was answered or refused, in one shape, so the test and the probe that
- *   compared this against the Python ask for exactly the same things.
+ *   was answered or refused, in the shape of `fixtures/requests-expected.json`.
  * Assumes: the caller hands in a booted engine, because a mapper function and a
  *   directive are named as source text.
- * Guarantees: the shape here is the shape of `fixtures/requests-expected.json`,
- *   which is what the Python answered. A refusal is recorded as its MESSAGE,
- *   because that is what a client is told; the exception class is not, since a
- *   `ValueError` in Python is a `RangeError` or a `SyntaxError` here.
- * [source: ai-tmp/port/requests_py.py, which writes the same document from
- *   `pettagrapher/server.py`; commit=9158e4002e1c9ca5c397aa5633d484dafac3fcf6]
+ * Guarantees: a refusal is recorded as its message, which is what a client is
+ *   told.
  */
 
 import { readFileSync } from "node:fs";
@@ -25,6 +20,7 @@ import {
   strictJson,
   traceRequest,
 } from "../src/requests.js";
+import type { Recorded } from "./fixture.js";
 
 export interface Cases {
   readonly json: readonly string[];
@@ -40,11 +36,6 @@ export interface Cases {
 export const CASES = JSON.parse(
   readFileSync(new URL("./fixtures/requests-cases.json", import.meta.url), "utf8"),
 ) as Cases;
-
-/** What the Python answered for all of them, frozen. */
-export const EXPECTED = JSON.parse(
-  readFileSync(new URL("./fixtures/requests-expected.json", import.meta.url), "utf8"),
-) as Record<string, Record<string, { error: string | null; value?: unknown }>>;
 
 /**
  * A malformed body is refused by the language's own JSON reader, and the two
@@ -63,7 +54,7 @@ function answered(body: () => unknown): { error: string | null; value?: unknown 
   }
 }
 
-/** The key the Python writes for a case, which is its JSON with sorted keys. */
+/** A case's key: its JSON, with every object's keys sorted. */
 function sortedJson(value: unknown): string {
   const sorted = (one: unknown): unknown => {
     if (Array.isArray(one)) return one.map((each) => sorted(each));
@@ -143,3 +134,8 @@ export function requestAnswers(engine: MeTTa): Record<string, unknown> {
     ),
   };
 }
+
+/** The file this module records, for `npm run record`. */
+export const RECORDED: Recorded = {
+  "requests-expected.json": (engine) => requestAnswers(engine),
+};

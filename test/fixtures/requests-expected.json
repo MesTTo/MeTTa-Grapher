@@ -145,7 +145,7 @@
     "{\"n\": 1.5e10}": {
       "error": null,
       "value": {
-        "n": 15000000000.0
+        "n": 15000000000
       }
     },
     "{\"nested\": {\"x\": 1}, \"x\": 2}": {
@@ -238,19 +238,19 @@
   "numbers": {
     "[\"  7  \"]": {
       "error": null,
-      "value": 7.0
+      "value": 7
     },
     "[\"(f 1)\",\"7\"]": {
       "error": null,
-      "value": 7.0
+      "value": 7
     },
     "[\"+3\"]": {
       "error": null,
-      "value": 3.0
+      "value": 3
     },
     "[\"-3\"]": {
       "error": null,
-      "value": -3.0
+      "value": -3
     },
     "[\"-inf\"]": {
       "error": null,
@@ -270,7 +270,7 @@
     },
     "[\"0x10\",\"3\"]": {
       "error": null,
-      "value": 3.0
+      "value": 3
     },
     "[\"0x10\"]": {
       "error": null,
@@ -278,7 +278,7 @@
     },
     "[\"1\",\"2\"]": {
       "error": null,
-      "value": 1.0
+      "value": 1
     },
     "[\"1.5\"]": {
       "error": null,
@@ -294,7 +294,7 @@
     },
     "[\"1_000\"]": {
       "error": null,
-      "value": 1000.0
+      "value": 1000
     },
     "[\"1__0\"]": {
       "error": null,
@@ -302,7 +302,7 @@
     },
     "[\"1e3\"]": {
       "error": null,
-      "value": 1000.0
+      "value": 1000
     },
     "[\"1​2\"]": {
       "error": null,
@@ -310,7 +310,7 @@
     },
     "[\"5.\"]": {
       "error": null,
-      "value": 5.0
+      "value": 5
     },
     "[\"Infinity\"]": {
       "error": null,
@@ -322,7 +322,7 @@
     },
     "[\"a\",\"2\"]": {
       "error": null,
-      "value": 2.0
+      "value": 2
     },
     "[\"a\",\"b\"]": {
       "error": null,
@@ -342,15 +342,15 @@
     },
     "[\"١2\"]": {
       "error": null,
-      "value": 12.0
+      "value": 12
     },
     "[\"١_٢\"]": {
       "error": null,
-      "value": 12.0
+      "value": 12
     },
     "[\"١٢٣\"]": {
       "error": null,
-      "value": 123.0
+      "value": 123
     },
     "[\"٣.٥\"]": {
       "error": null,
@@ -358,7 +358,7 @@
     },
     "[\"१२३\"]": {
       "error": null,
-      "value": 123.0
+      "value": 123
     },
     "[\"①\"]": {
       "error": null,
@@ -370,15 +370,15 @@
     },
     "[\"１２３\"]": {
       "error": null,
-      "value": 123.0
+      "value": 123
     },
     "[\"𑛐𑛑\"]": {
       "error": null,
-      "value": 1.0
+      "value": 1
     },
     "[\"𝟎𝟏\"]": {
       "error": null,
-      "value": 1.0
+      "value": 1
     },
     "[]": {
       "error": null,

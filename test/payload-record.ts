@@ -1,18 +1,15 @@
 /**
  * Purpose: run the payload layer over the cases in `fixtures/payload-cases.json`
- *   and report what it DECIDED, in one shape, so the test and the probe that
- *   compared this against the Python ask for exactly the same things.
+ *   and report what it DECIDED, in the shape of `fixtures/payload-expected.json`.
  * Assumes: the caller hands in a booted engine, because a frame names its terms
- *   as source text; the cases were captured by spying on the Python's own
- *   functions, so they are what the real pipeline produces.
+ *   as source text; the cases were captured from the Python pipeline this layer
+ *   was ported from, so they are what a real run produced.
  * Guarantees: what is reported is what each function decided rather than what it
  *   echoed. `propagationTrails` returns its input with trails added, `compacted`
  *   returns it with names replaced, and `playerPayload` returns its inputs inside
  *   a fixed envelope, so reporting the whole answer three times would report the
- *   same graph frames three times: 4.5 MB where the decisions are 64 KB. What is
- *   echoed is asserted as an identity by the test instead.
- * [source: ai-tmp/port/payload_py.py, which writes the same document from
- *   `pettagrapher/anim.py`; commit=b59670748a2369e6b80f120bcd1f6fe0fa35c061]
+ *   same graph frames three times. What is echoed is asserted as an identity by
+ *   the test instead.
  */
 
 import { readFileSync } from "node:fs";
@@ -30,6 +27,8 @@ import {
 import { bindingGroups } from "../src/regions.js";
 import { frame, type FrameKind, type Match, type ReductionFrame } from "../src/reduce-model.js";
 import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
+import { text } from "../src/engine.js";
+import type { Recorded } from "./fixture.js";
 
 export interface BindingRecordCase {
   readonly name: string;
@@ -94,11 +93,6 @@ export const CASES = JSON.parse(
   readFileSync(new URL("./fixtures/payload-cases.json", import.meta.url), "utf8"),
 ) as Record<string, PayloadCase>;
 
-/** What the Python answered for all of them, frozen. */
-export const EXPECTED = JSON.parse(
-  readFileSync(new URL("./fixtures/payload-expected.json", import.meta.url), "utf8"),
-) as Record<string, Record<string, unknown>>;
-
 function matchOf(engine: MeTTa, record: MatchCase): Match {
   const binding = (one: BindingRecordCase): { name: string; value: Atom; path: number[] } => ({
     name: one.name,
@@ -137,7 +131,7 @@ export function semanticOf(engine: MeTTa, record: SemanticCase): ReductionFrame 
   );
 }
 
-/** The same record shape the Python probe writes, so the two can be compared. */
+/** One frame in the shape the recorded file writes it. */
 function semanticRecord(one: ReductionFrame, text: (atom: Atom) => string): SemanticCase {
   return {
     frontier: one.frontier.map((atom) => text(atom)),
@@ -277,3 +271,8 @@ export function payloadAnswers(
 }
 
 export { bindingGroups };
+
+/** The file this module records, for `npm run record`. */
+export const RECORDED: Recorded = {
+  "payload-expected.json": (engine) => payloadAnswers(engine, text),
+};

@@ -1,13 +1,8 @@
 /**
  * Purpose: derive every answer the region layer gives for the cases in
- *   `fixtures/regions-cases.json`, in one shape, so the test and the probe that
- *   compared this against the Python ask for exactly the same things.
+ *   `fixtures/regions-cases.json`, in the shape of `fixtures/regions-expected.json`.
  * Assumes: the caller hands in a booted engine, because a frame names its
  *   frontier as source text.
- * Guarantees: the shape here is the shape of `fixtures/regions-expected.json`,
- *   which is what the Python answered.
- * [source: ai-tmp/port/regions_py.py, which writes the same document from
- *   `pettagrapher/anim.py`; commit=a77a364a3d166c1c81dee28e930b798516a7c1ea]
  */
 
 import { readFileSync } from "node:fs";
@@ -25,6 +20,7 @@ import {
   regionsOf,
 } from "../src/regions.js";
 import { compareText } from "../src/text.js";
+import type { Recorded } from "./fixture.js";
 
 export interface FrameRecord {
   readonly frontier: readonly string[];
@@ -48,11 +44,6 @@ export interface Cases {
 export const CASES = JSON.parse(
   readFileSync(new URL("./fixtures/regions-cases.json", import.meta.url), "utf8"),
 ) as Cases;
-
-/** What the Python answered for all of them, frozen. */
-export const EXPECTED = JSON.parse(
-  readFileSync(new URL("./fixtures/regions-expected.json", import.meta.url), "utf8"),
-) as Record<string, unknown>;
 
 function regionRecord(region: Region): unknown {
   return {
@@ -110,3 +101,8 @@ export function regionAnswers(engine: MeTTa): Record<string, unknown> {
     cellsSorted: [...CASES.cells].sort(compareCells),
   };
 }
+
+/** The file this module records, for `npm run record`. */
+export const RECORDED: Recorded = {
+  "regions-expected.json": (engine) => regionAnswers(engine),
+};

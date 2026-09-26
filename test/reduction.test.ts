@@ -1,19 +1,17 @@
 /**
- * Purpose: pin the TypeScript reduction semantics to the frozen Python oracle
- *   and exercise the structural, resource-bound, and isolation contracts the
- *   frame stream relies on.
- * Assumes: `test/fixtures/reduction.json` and
- *   `reduction-expected.json` were produced together by the Python oracle, and
- *   `METTA_PATH` names the reference PeTTa checkout when it is set.
- * Guarantees: every oracle case runs in a fresh engine; canonical JSON includes
+ * Purpose: pin the reduction semantics to their recorded frame streams and
+ *   exercise the structural, resource-bound, and isolation contracts the frame
+ *   stream relies on.
+ * Assumes: `fixtures/reduction.json` is the input and
+ *   `fixtures/reduction-expected.json` what `reduction-record.ts` answered for
+ *   it when `npm run record` last ran.
+ * Guarantees: every recorded case runs in a fresh engine; canonical JSON includes
  *   every public field; deep replacement is stack-safe; isolation restores
  *   successful and failed callbacks; repeated source variables are realigned.
- * Fails when: the reference engine checkout is unavailable.
  * Owns resources: each engine is disposed in a `finally` path.
  */
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   Expression,
@@ -29,7 +27,6 @@ import fc from "fast-check";
 import { open, storedAtoms, text } from "../src/engine.js";
 import {
   reductionRecord,
-  type ReductionFixtures,
   type ReductionFrameRecord,
   type ReductionRecord,
 } from "../src/reduce-json.js";
@@ -47,17 +44,10 @@ import {
   isolated,
   reductionTrace,
 } from "../src/reduction.js";
+import { readFixture } from "./fixture.js";
+import { FIXTURES, reductionAnswer } from "./reduction-record.js";
 
-function readJson<T>(name: string): T {
-  return JSON.parse(
-    readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8"),
-  ) as T;
-}
-
-const FIXTURES = readJson<ReductionFixtures>("reduction.json");
-const EXPECTED = readJson<Record<string, ReductionRecord>>(
-  "reduction-expected.json",
-);
+const EXPECTED = readFixture<Record<string, ReductionRecord>>("reduction-expected.json");
 
 async function withEngine<T>(body: (engine: MeTTa) => T): Promise<T> {
   const engine = await open();
@@ -155,25 +145,16 @@ function nested(depth: number, leaf: Atom): readonly [Atom, readonly number[]] {
   return [atom, path];
 }
 
-test("every fixed reduction is identical to the frozen Python value", async () => {
+test("every recorded reduction is reproduced exactly", async () => {
   assert.deepEqual(
     Object.keys(EXPECTED).sort(),
     FIXTURES.cases.map((fixture) => fixture.name).sort(),
-    "fixture and oracle case names",
+    "case names and recorded names",
   );
   for (const fixture of FIXTURES.cases) {
-    const actual = await withEngine((engine) => {
-      if (fixture.program.length > 0) engine.run(fixture.program);
-      return reductionRecord(
-        reductionTrace(
-          engine,
-          engine.parse(fixture.query),
-          fixture.options,
-        ),
-      );
-    });
+    const actual = await reductionAnswer(fixture);
     const expected = EXPECTED[fixture.name];
-    assert.ok(expected !== undefined, `${fixture.name}: no Python answer`);
+    assert.ok(expected !== undefined, `${fixture.name}: nothing recorded`);
     assert.deepEqual(actual, expected, fixture.name);
     assertReductionInvariants(actual, fixture.name);
   }

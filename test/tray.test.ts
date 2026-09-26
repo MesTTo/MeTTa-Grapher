@@ -1,8 +1,8 @@
 /**
- * Purpose: hold the answer belt to what the Python it was ported from decides,
- *   and to the three things it promises whatever it is given.
- * Assumes: `fixtures/tray-expected.json` was written by `ai-tmp/port/tray_py.py`
- *   against `pettagrapher/anim.py`, and is the record of it.
+ * Purpose: hold the answer belt to what it was recorded deciding, and to the
+ *   three things it promises whatever it is given.
+ * Assumes: `fixtures/tray-expected.json` is what `tray-record.ts` answered when
+ *   `npm run record` last ran.
  * Guarantees: every belt, every item's place, every squeeze and every dropped
  *   lane is compared, so a drift here fails against the record rather than in a
  *   picture.
@@ -22,12 +22,14 @@ import {
 } from "../src/tray.js";
 import {
   CASES,
-  EXPECTED,
   beltAnswers,
   collectedOf,
   optionsOf,
   trayAnswers,
 } from "./tray-record.js";
+import { readFixture } from "./fixture.js";
+
+const EXPECTED = readFixture<Record<string, Record<string, unknown>>>("tray-expected.json");
 
 let engine: MeTTa;
 let answers: Record<string, unknown>;
@@ -120,8 +122,8 @@ describe("what the belt promises whatever it is given", () => {
   });
 
   test("a lane that is not a position on the belt is refused", () => {
-    // The Python read a negative index from the END of its rows, so an answer
-    // claiming lane -1 quietly landed on the last track drawn.
+    // A lane is an index into the belt's rows, so a negative, fractional or
+    // not-a-number lane names no row and is refused rather than drawn somewhere.
     for (const lane of [-1, -3, 1.5, Number.NaN]) {
       assert.throws(
         () => trayView([{ key: "a0", atom: engine.parse("42"), lane, lanes: 1 }]),

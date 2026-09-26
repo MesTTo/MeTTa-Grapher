@@ -1,10 +1,39 @@
 {
-  "factorial": ["6"],
-  "pattern-equation": ["(pair right left)"],
-  "join": ["ann"],
-  "let-star": ["15", "8"],
-  "collapse": ["1", "2", "3", "(1 2 3)"],
-  "two-spaces": ["True", "True", "away", "True", "14", "True", "home"],
-  "fold": ["36"],
-  "runtime": ["Fruit", "Expression", "2", "refused"]
+  "collapse": [
+    "1",
+    "2",
+    "3",
+    "(1 2 3)"
+  ],
+  "factorial": [
+    "6"
+  ],
+  "fold": [
+    "36"
+  ],
+  "join": [
+    "ann"
+  ],
+  "let-star": [
+    "15",
+    "8"
+  ],
+  "pattern-equation": [
+    "(pair right left)"
+  ],
+  "runtime": [
+    "Fruit",
+    "Expression",
+    "2",
+    "refused"
+  ],
+  "two-spaces": [
+    "True",
+    "True",
+    "away",
+    "True",
+    "14",
+    "True",
+    "home"
+  ]
 }
