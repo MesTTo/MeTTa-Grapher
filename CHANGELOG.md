@@ -69,7 +69,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `!(import! &self (library lib_statistics))` then `!(stats-mean (1 2))` draws
   `3r2` where it was refused. The analysis asks the program's own space rather
   than a copy of it. In the browser workspace the rational still stops at the
-  worker's wire (`ts-metta-issues.md` entry 1).
+  worker's wire: TSMeTTa carries an exact rational only on a host's own engine
+  transport, which also mints live host references, so no documented door
+  carries one between the page and its worker.
 - A program's `register-token!` no longer changes how the workspace reads the
   next program: after one program registered `[0-9]+`, another's `!(+ 1 2)`
   drew an error where it drew `3`.

@@ -465,7 +465,8 @@ test("a program that imports a library draws the library's answer", async () => 
 
     // The workspace reduces a document the same way, in a space of its own. In
     // a browser the answer still stops at the worker's wire, whose codec cannot
-    // carry a rational: ts-metta-issues.md entry 1, paused on a decision.
+    // carry a rational: TSMeTTa carries one only on a host's own engine
+    // transport, not between two realms, and how to cross waits on a decision.
     const refusals: string[] = [];
     const frames = reduceWorkspace(
       engine,

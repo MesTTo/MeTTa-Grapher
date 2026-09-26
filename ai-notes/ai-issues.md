@@ -292,8 +292,8 @@ Status: half closed, 2026-09-27. TSMeTTa 0.0.1-alpha.2's
 `registerProlog({ source })` takes a Prolog file's text, and both hosts now
 register `analysis.pl` from its bundled text (`2fb4d15`), so the browser reads
 literals by the engine's own reader classes. The relative-import base is still
-missing, and now in Node too: source given as text cannot be told where its
-imports resolve (`ts-metta-issues.md` entry 13), `relativeTo` went because it
+missing, and now in Node too: TSMeTTa gives `run` and `trace` of source text no
+directory its relative imports resolve against, `relativeTo` went because it
 had done nothing since the port (`0882bcf`), and the CLI exits 1 on a program
 importing a sibling by a bare name. The account below is why it was open.
 

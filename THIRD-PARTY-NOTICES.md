@@ -146,4 +146,7 @@ SWI-Prolog is covered by the Simplified BSD license:
     POSSIBILITY OF SUCH DAMAGE.
 
 SWI-Prolog's own license/0 names no further component in this build.
-The libraries TSMeTTa links into it are listed in ts-metta-issues.md, entry 15.
+TSMeTTa's `_host/README.md` says the build also links SWI-Prolog's archive,
+utf8proc and yaml packages and clib's uuid binding, over zlib 1.3.2,
+PCRE2 10.48, libarchive, utf8proc 2.10.0, libyaml 0.2.5 and OSSP UUID. The
+package ships no notice for those libraries.
