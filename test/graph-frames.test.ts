@@ -2,10 +2,14 @@
  * Purpose: hold the graph frame builder to its recorded frames, and to the
  *   promises it makes whatever it is given.
  * Assumes: `fixtures/graph-frames-expected.json` is what `graph-frames-record.ts`
- *   answered when `npm run record` last ran.
+ *   answered when `npm run record` last ran [tested 2026-09-27T12:26:52+10:00:
+ *   every comparison here passed against the file that run rewrote at
+ *   2026-09-27T11:40:54+10:00].
  * Guarantees: at effort zero, where the packer keeps its greedy placement, and
  *   at the shipped effort, where it searches, every node, colour, box, camera,
- *   belt item and routed value of every program is compared to the last digit.
+ *   belt item and routed value of every program is compared to the last digit
+ *   [tested 2026-09-27T12:26:52+10:00: "what the graph frame builder makes of
+ *   a run", each drawn program at each of `EFFORTS`].
  */
 
 import assert from "node:assert/strict";
@@ -26,9 +30,13 @@ import {
 } from "../src/graph-frames.js";
 import { traceFrame, type TraceFrame, type TraceNode } from "../src/graph.js";
 import { NODE_H } from "../src/layout.js";
+import { propagationTrails as playerTrails } from "../src/browser.js";
+import { programReduction } from "../src/program.js";
 import { reductionFrameRecord } from "../src/reduce-json.js";
 import type { ReductionFrame } from "../src/reduce-model.js";
 import { firingSlots, frameScales } from "../src/stage.js";
+import { OPENING } from "../src/workspace/examples.js";
+import { runOf } from "../src/workspace/run.js";
 import {
   DRAWN,
   EFFORTS,
@@ -485,6 +493,43 @@ describe("what is refused rather than left dangling", () => {
       () => propagationTrails([], [synthetic(["h0"], ["a"])]),
       /1 frames and 0 of what they mean/,
     );
+  });
+});
+
+describe("the one copy of the trails", () => {
+  test("a value a rule body carries on is trailed from where it was picked up, and a player is handed the graph lane's trails", async () => {
+    // `upto`'s body keeps its keys as it enters the call, so the next firing
+    // binds a value out of the very node an earlier binding landed on. The
+    // player's own copy of `propagationTrails` followed a value only from the
+    // node it was first picked up from, and drew no trail there.
+    const engine = await open();
+    try {
+      const source = (OPENING.find(([title]) => title.startsWith("Generate, prune")) as readonly [string, string])[1];
+      const semantic = programReduction(engine, engine.space("&trails"), source).frames;
+      const run = runOf(semantic);
+      const bare = run.frames.map((frame) => ({
+        ...frame,
+        substitutions: (frame.substitutions ?? []).map(({ trail: _trail, ...record }) => record),
+      }));
+      // What the browser bundle hands a player, which was the player's own copy.
+      const trailed = playerTrails(semantic, bare);
+      assert.deepEqual(
+        trailed.map((frame) => frame.substitutions ?? []),
+        run.frames.map((frame) => frame.substitutions ?? []),
+      );
+      const landed = new Set<string>();
+      let fromLanded = 0;
+      for (const frame of trailed) {
+        const records = frame.substitutions ?? [];
+        fromLanded += records.filter((record) => record.trail !== undefined && landed.has(record.sourceKey)).length;
+        for (const record of records) {
+          if ((record.phase ?? "transfer") === "transfer" && record.targetKey !== "") landed.add(record.targetKey);
+        }
+      }
+      assert.ok(fromLanded > 0, "no trail leaves a node a binding landed on");
+    } finally {
+      engine.dispose();
+    }
   });
 });
 

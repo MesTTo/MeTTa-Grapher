@@ -27,6 +27,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The trails a player is handed are the graph lane's. The browser bundle's
+  `propagationTrails` was a second copy, in `src/payload.ts`, that followed a
+  carried value only from the node it was first picked up from, so where a
+  rule body keeps its keys as it enters the call, as `upto`'s does in the
+  catalog's collapse example, it drew no trail on the binding that leaves the
+  node an earlier binding landed on. It is now the graph lane's one copy,
+  answering new frames and writing into nothing it is given.
 - A collapse draws each answer as its argument gives it, beside the collapse:
   `!(collapse (upto 1 4))` keeps `(collapse (upto 1 4))` in view while
   `(upto 2 4)` and `(upto 3 4)` run beside it, and `1`, `2` and `3` gather one

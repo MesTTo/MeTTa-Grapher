@@ -8,24 +8,28 @@
  *   capture ran every program in one engine, so every case but `one call` and
  *   `an equation firing` also holds equations other programs had stored (`a
  *   recursive call` holds `twice`; `two calls and a stored fact` holds `twice`,
- *   `fact`, `f3` and `f4`).
+ *   `fact`, `f3` and `f4`) [source 2026-09-27T12:28:30+10:00:
+ *   test/fixtures/payload-cases.json; `semanticOf` parses each term with the
+ *   engine it is handed].
  * Guarantees: what is reported is what each function decided rather than what it
- *   echoed. `propagationTrails` returns its input with trails added, `compacted`
- *   returns it with names replaced, and `playerPayload` returns its inputs inside
- *   a fixed envelope, so reporting the whole answer three times would report the
- *   same graph frames three times. What is echoed is asserted as an identity by
- *   the test instead.
+ *   echoed. `propagationTrails` (src/graph-frames.ts) returns its input with
+ *   trails added, `compacted` returns it with names replaced, and
+ *   `playerPayload` returns its inputs inside a fixed envelope, so reporting the
+ *   whole answer three times would report the same graph frames three times.
+ *   What is echoed is asserted as an identity by the test instead [source
+ *   2026-09-27T12:28:30+10:00: test/payload-record.ts `payloadAnswer`;
+ *   docs/journal/2026-09-05-porting-onto-metta-node.md, "the payload layer"].
  */
 
 import { readFileSync } from "node:fs";
 import type { Atom, MeTTa } from "tsmetta";
 import type { Frame } from "../src/frames.js";
+import { propagationTrails } from "../src/graph-frames.js";
 import {
   compacted,
   framesInProgram,
   laneCount,
   playerPayload,
-  propagationTrails,
   safeJson,
   type PlayerPayload,
 } from "../src/payload.js";

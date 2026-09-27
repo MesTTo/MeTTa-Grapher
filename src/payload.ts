@@ -1,22 +1,15 @@
 /**
- * Purpose: encode a completed reduction for the shared player, and say the two
- *   things about a run that a renderer holding one turn's terms cannot work out.
+ * Purpose: encode a completed reduction for the shared player, and say how many
+ *   ways a call ran at once, which a renderer holding one turn's terms cannot
+ *   work out. The trails a player's frames carry are src/graph-frames.ts
+ *   `propagationTrails`, the one copy.
  * Assumes: frames arrive already composed, each naming its heads by the program
- *   slot they came from; a substitution record carries the key of the node its
- *   value left, which is the key the frames were reconciled under [source
- *   2026-09-27T09:16:12+10:00: src/program.ts, which names every call's heads
- *   through `framesInProgram`, and src/graph-frames.ts `routeFrames`, which
- *   makes each frame's substitution records from its nodes once they are
- *   rekeyed].
- * Guarantees: nothing here writes into what it was given; a value the last
- *   rewrite carried on is linked to the binding that takes it only when BOTH
- *   claims hold, so a hop is never drawn between two values that merely spell
- *   the same; and shortening the payload takes only source text, leaving the
+ *   slot they came from [source 2026-09-27T09:16:12+10:00: src/program.ts,
+ *   which names every call's heads through `framesInProgram`].
+ * Guarantees: shortening the payload takes only source text, leaving the
  *   leading letter and the dotted tail that readers split on [tested
- *   2026-09-27T09:12:48+10:00: test/payload.test.ts "nothing it was given is
- *   written into", "shortening a payload changes names and nothing else", and
- *   the propagation trails of test/fixtures/payload-expected.json, a value
- *   carried through two rewrites among them].
+ *   2026-09-27T09:12:48+10:00: test/payload.test.ts "shortening a payload
+ *   changes names and nothing else"].
  * Fails when: a trace event is not a call or an exit, carries an answer on a
  *   call, or carries none on an exit. All three are refused rather than drawn.
  *   `framesInProgram` refuses a frame that names more or fewer heads than it
@@ -42,17 +35,12 @@ import {
 } from "./field.js";
 import { roundHalfEven } from "./rounding.js";
 import type { Frame } from "./frames.js";
-import { bindingGroups } from "./regions.js";
 import type { Collected, ReductionFrame } from "./reduce-model.js";
 import {
   DEFAULT_GRAPHER_SETTINGS,
   settingsToJson,
   type GrapherSettings,
 } from "./settings.js";
-import {
-  type RouteRecord,
-  type TrailHop,
-} from "./substitution.js";
 import { byCodePoint, type Atom } from "tsmetta";
 
 /**
@@ -75,94 +63,6 @@ export function safeJson(value: unknown): string {
     .replaceAll("&", "\\u0026")
     .replaceAll("<", "\\u003c")
     .replaceAll(">", "\\u003e");
-}
-
-/**
- * Link a value the last rewrite CARRIED ON to the binding that takes it.
- *
- * A binding is not always the first thing that happened to its value. An
- * equation's body can leave a value standing inside the next call, and the step
- * after binds it from there. Drawn as two unrelated transfers that reads as the
- * value appearing twice; drawn as a hop and then another hop, it reads as the
- * propagation it is.
- *
- * Two separate claims have to hold, and the link is drawn only when both do. The
- * earlier rewrite must have CARRIED the value on, which is read off the
- * equation's own body rather than searched for. And the node the later binding
- * leaves must be the node the earlier one left, which is the key the frames were
- * reconciled under. Together those say the value reached here by being carried:
- * a node inside a redex survives the rewrite only by being written into the
- * body, and one that did not survive gets a new key and no hop.
- *
- * The node's POSITION is deliberately not the link. Between the two rewrites the
- * term reduces around the value, so it moves while remaining the same value.
- * Keying on the path found two of these in the whole corpus; keying on the
- * identity the animation already maintains finds them where they are.
- *
- * One hop back, not the whole history. A value threaded through a fold
- * propagates at every step, and a frame carrying thirty ghosts says less than a
- * frame carrying one.
- */
-export function propagationTrails(
-  semanticFrames: readonly ReductionFrame[],
-  frames: readonly Frame[],
-): Frame[] {
-  if (semanticFrames.length !== frames.length) {
-    throw new RangeError(
-      `propagationTrails was given ${frames.length} frames and ` +
-        `${semanticFrames.length} of what they mean`,
-    );
-  }
-  let carriedOn = new Map<string, TrailHop>();
-  return frames.map((frame, index) => {
-    const semantic = semanticFrames[index] as ReductionFrame;
-    const drawn = new Set(frame.nodes.map((node) => node.key));
-    // A node the frame stopped drawing ends its chain. Keeping the entry would
-    // let a key minted again later inherit a hop from a node that is not the one
-    // it names.
-    carriedOn = new Map([...carriedOn].filter(([key]) => drawn.has(key)));
-    const transfers: RouteRecord[] = [];
-    const substitutions = (frame.substitutions ?? []).map((record) => {
-      if ((record.phase ?? "transfer") !== "transfer") return record;
-      const hop = carriedOn.get(record.sourceKey);
-      const made: RouteRecord =
-        hop !== undefined && hop.value === record.value
-          ? { ...record, trail: [hop] }
-          : record;
-      transfers.push(made);
-      return made;
-    });
-    if (transfers.length === 0) return { ...frame, substitutions };
-    // What this frame's rewrites carry on, held at the ORIGIN of the same match:
-    // the ghost is drawn where the value was picked up, which is the place it
-    // will have left by the time the next hop is drawn.
-    // The FIRST hop of each value, which is the one whose source names the node
-    // in the call it was picked up from. Every hop after it leaves the hole that
-    // first hop bound, so its source is a hole rather than the place the value
-    // came from, and a ghost left there points at the wrong thing.
-    const origins = new Map<string, RouteRecord>();
-    for (const record of transfers) {
-      const key = JSON.stringify([record.cell, record.variable]);
-      if (!origins.has(key)) origins.set(key, record);
-    }
-    const next = new Map(carriedOn);
-    for (const group of bindingGroups(semantic)) {
-      for (const entry of group.carried) {
-        const record = origins.get(JSON.stringify([group.from, entry.variable]));
-        if (record === undefined || record.sourceKey === "") continue;
-        next.set(record.sourceKey, {
-          x: record.originX,
-          y: record.originY,
-          value: record.value,
-          role: record.role,
-          width: record.originWidth,
-          scale: record.scale,
-        });
-      }
-    }
-    carriedOn = next;
-    return { ...frame, substitutions };
-  });
 }
 
 /**

@@ -48,3 +48,23 @@ hole that one fills, with every fill at the same progress at 21 points across
 the step and none moving before the binding has landed. `test/gif.test.ts` holds
 the schedule: a binding with five fills takes 2 hop-lengths (2.4 before), and two
 variables each bound and filled take 2 plus one stagger.
+
+## 2026-09-27, one copy of the trails
+
+The 2026-09-05 journal left `propagationTrails` open as a function written in
+more than one builder, and said the copy in `graph-frames.ts` was the one to
+keep, since `framesPayload` calls `reductionGraphFrames` and not the other way.
+Two copies were left, the graph lane's and the player's in `payload.ts`, and
+they had drifted: the graph lane's hands a carried value's origin on to every
+copy that landed where the rule body kept its keys, and the player's did not.
+Over the eight catalog examples the two disagree in one, the collapse, at two
+frames, where the binding of `$b` to 4 leaves the node an earlier binding
+landed on (`ai-tmp/ai-probe-trails.mjs`).
+
+Decided: one copy, in `graph-frames.ts`, pure. It answers new frames that share
+everything but their substitution records, which is what the player's copy
+promised and the payload tests hold, and `routeFrames` takes the records from
+its answer where it used to be written into. The browser bundle exports it, and
+`test/graph-frames.test.ts` holds what the bundle exports to the graph lane's
+trails over the collapse example, with a trail leaving a landed node among them;
+the test fails on the tree before this change.

@@ -4,19 +4,27 @@
  * Assumes: a bundler resolves `./host.default.js` to `./host.browser.js`
  *   through `package.json`'s `browser` field, and hands `tsmetta` the atom
  *   algebra rather than the whole package. `tools/bundle-browser.mjs` does
- *   both and checks that it did.
+ *   both and checks that it did [source 2026-09-27T12:28:30+10:00:
+ *   package.json `browser`; tools/bundle-browser.mjs `browserView` and its
+ *   refusal when host.browser.js is missing or host.default.js is in].
  * Guarantees: nothing reachable from here reads a file, a path or an
  *   environment, and nothing reachable from here boots an engine. That is not a
- *   claim about intent: `test/browser.test.ts` bundles this entry and fails on
- *   any input outside `build/src`, the two browser shims and TSMeTTa's
- *   atom modules.
+ *   claim about intent: `tools/bundle-browser.mjs` refuses to write a bundle
+ *   holding any input outside `build/src`, the browser shims, TSMeTTa's
+ *   browser build and the drawing's own packages (`tools/bundle-inputs.mjs`),
+ *   and `test/browser.test.ts` runs the bundle where no Node API is in scope
+ *   and checks that the engine-side modules stayed out [tested
+ *   2026-09-27T12:26:52+10:00: test/browser.test.ts "nothing from Node is in
+ *   scope where it runs" and "only the modules a browser can hold went in"].
  * Fails when: a module added here reaches the reducer, the corpus reader, the
  *   rasterizer or the request checks. The bundle refuses to build rather than
- *   carrying a `require` a browser cannot run.
+ *   carrying a `require` a browser cannot run [source
+ *   2026-09-27T12:28:30+10:00: tools/bundle-browser.mjs `unexpected` and
+ *   `FORBIDDEN`].
  * Decides: that the package surface is this plus the engine-side modules, so
  *   there is one list of exports and `index.js` re-exports it whole. A name
  *   here is a name there.
- * [tested: build/test/browser.test.js; commit=25688ea0aeeb8437e26cc73f9e5475def94f82e6]
+ * [tested 2026-09-27T12:26:52+10:00: test/browser.test.ts]
  */
 
 export { activationGlow, DEFAULT_ACTIVATION_GLOW, type ActivationGlow } from "./activation.js";
@@ -175,6 +183,7 @@ export {
   atPosition,
   fittedCameras,
   functionNames,
+  propagationTrails,
   reductionGraphFrames,
   rekey,
   reservedWidths,
@@ -237,7 +246,6 @@ export {
   framesInProgram,
   laneCount,
   playerPayload,
-  propagationTrails,
   requireTraceEvent,
   safeJson,
   type PlayerPayload,

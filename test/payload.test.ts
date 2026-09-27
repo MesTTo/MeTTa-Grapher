@@ -2,10 +2,14 @@
  * Purpose: hold the payload layer to its recorded decisions, and to the
  *   identities that let the record store the decisions alone.
  * Assumes: `fixtures/payload-expected.json` is what `payload-record.ts` answered
- *   when `npm run record` last ran.
+ *   when `npm run record` last ran [tested 2026-09-27T12:26:52+10:00: every
+ *   comparison here passed against the file, which the run at
+ *   2026-09-27T11:40:54+10:00 left unchanged].
  * Guarantees: what each function decided is compared against the record, and
  *   what it merely CARRIES THROUGH is asserted to be carried through unchanged,
- *   so the two together say as much as storing the whole answer would.
+ *   so the two together say as much as storing the whole answer would [tested
+ *   2026-09-27T12:26:52+10:00: "what the payload layer decides" and "what the
+ *   payload layer carries through unchanged"].
  */
 
 import assert from "node:assert/strict";
@@ -13,12 +17,12 @@ import { after, before, describe, test } from "node:test";
 import type { MeTTa } from "tsmetta";
 import { open, text } from "../src/engine.js";
 import type { Frame } from "../src/frames.js";
+import { propagationTrails } from "../src/graph-frames.js";
 import {
   compacted,
   framesInProgram,
   laneCount,
   playerPayload,
-  propagationTrails,
   requireTraceEvent,
   safeJson,
   type TraceEvent,
@@ -153,17 +157,6 @@ describe("what the payload layer carries through unchanged", () => {
 });
 
 describe("what the payload layer refuses", () => {
-  test("a run and what its frames mean have to be the same length", () => {
-    assert.throws(
-      () =>
-        propagationTrails(
-          [],
-          [{ nodes: [], edges: [], viewport: { panX: 0, panY: 0, scale: 1 } }],
-        ),
-      /1 frames and 0 of what they mean/,
-    );
-  });
-
   test("a trace event says what it is, and carries an answer only on an exit", () => {
     const term = engine.parse("(f 1)");
     const good: TraceEvent = { depth: 0, kind: "call", term };

@@ -6,9 +6,21 @@
  *   each states the slots of its own heads [tested 2026-09-27T12:01:45+10:00:
  *   test/program.test.ts "each frame names one slot per head and focuses
  *   inside its own calls"].
+ *   A substitution record carries the key of the node its value left, which is
+ *   the key the frames were reconciled under [source 2026-09-27T12:13:31+10:00:
+ *   src/graph-frames.ts `routeFrames`, which makes each frame's records from
+ *   its nodes once they are rekeyed].
  * Guarantees: `reductionGraphFrames` answers frames it built itself and writes
  *   into nothing it was given, so the same run may be drawn twice. Every pass
  *   below it takes frames from that build and writes into them.
+ *   `propagationTrails` links a value the last rewrite carried on to the
+ *   binding that takes it only when both claims it names hold, so a hop is
+ *   never drawn between two values that merely spell the same, and it writes
+ *   into nothing it is given [tested 2026-09-27T12:26:52+10:00: test/payload.test.ts
+ *   "nothing it was given is written into", "adding trails leaves every other
+ *   field of every record alone", and the propagation trails of
+ *   test/fixtures/payload-expected.json, a value carried through two rewrites
+ *   among them].
  *   Matched rule bodies retain identity at the recorded redex [tested
  *   2026-09-26T23:16:32+10:00: test/rewrite-containment.test.ts].
  *   Every subterm a step carries between cells keeps its identity, and one
@@ -689,20 +701,27 @@ export function stateValues(
  * propagates at every step, and a frame carrying thirty ghosts says less than a
  * frame carrying one. Each frame shows the hop it just made, so following the
  * animation still follows the whole chain.
+ *
+ * Answered as new frames sharing everything but their substitution records, and
+ * nothing it is given is written into. This is the one copy: the graph lane
+ * takes its records from here, and the browser bundle exports it for a player.
+ * The player's own copy lacked the landed copies' origins below and had drifted
+ * from this one.
+ * Time: O(N + S + C·T) per frame, for N nodes, S substitution records, C carried
+ * values and T transfers. Space: O(N) for the keys a frame draws.
  */
 export function propagationTrails(
   semanticFrames: readonly ReductionFrame[],
   frames: readonly Frame[],
-): void {
+): Frame[] {
   if (semanticFrames.length !== frames.length) {
     throw new RangeError(
       `propagationTrails was given ${frames.length} frames and ` +
         `${semanticFrames.length} of what they mean`,
     );
   }
-  const working = frames as unknown as WorkFrame[];
   let carriedOn = new Map<string, TrailHop>();
-  working.forEach((frame, index) => {
+  return frames.map((frame, index) => {
     const semantic = semanticFrames[index] as ReductionFrame;
     const drawn = new Set(frame.nodes.map((node) => node.key));
     // A node the frame stopped drawing ends its chain. Keeping the entry would
@@ -710,7 +729,7 @@ export function propagationTrails(
     // it names.
     carriedOn = new Map([...carriedOn].filter(([key]) => drawn.has(key)));
     const transfers: RouteRecord[] = [];
-    frame.substitutions = (frame.substitutions ?? []).map((record) => {
+    const substitutions = (frame.substitutions ?? []).map((record) => {
       if ((record.phase ?? "transfer") !== "transfer") return record;
       const hop = carriedOn.get(record.sourceKey);
       const made =
@@ -718,7 +737,7 @@ export function propagationTrails(
       transfers.push(made);
       return made;
     });
-    if (transfers.length === 0) return;
+    if (transfers.length === 0) return { ...frame, substitutions };
     // What this frame's rewrites carry on, held at the ORIGIN of the same match:
     // the ghost is drawn where the value was picked up, which is the place it
     // will have left by the time the next hop is drawn.
@@ -758,6 +777,7 @@ export function propagationTrails(
       }
     }
     carriedOn = next;
+    return { ...frame, substitutions };
   });
 }
 
@@ -1532,7 +1552,9 @@ function routeFrames(semanticFrames: readonly ReductionFrame[], frames: WorkFram
         drawing: (cell, path, future) => graphBindingDrawing(frames[future ? Math.min(index + 1, frames.length - 1) : index]! as Frame, cell, path) },
     );
   });
-  propagationTrails(semanticFrames, frames);
+  propagationTrails(semanticFrames, frames).forEach((trailed, index) => {
+    (frames[index] as WorkFrame).substitutions = [...(trailed.substitutions ?? [])];
+  });
   frames.forEach((frame, index) => {
     const records = frame.substitutions;
     if (index === 0 || records === undefined || records.length === 0) return;
