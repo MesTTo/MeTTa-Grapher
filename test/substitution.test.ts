@@ -122,6 +122,9 @@ describe("carrying a value into an equation's holes", () => {
       (OPENING.find(([title]) => title.startsWith("Factorial")) as readonly [string, string])[1],
       (OPENING.find(([title]) => title.startsWith("Sequential and pattern")) as readonly [string, string])[1],
       "!(let $y (+ 1 2) (* $y (- $y 1)))",
+      // `chain` is `let` with its pattern and value exchanged, so its first
+      // hole is the pattern in its second place.
+      "!(chain (+ 1 2) $y (chain (* $y 2) $z (+ $y (* $z $y))))",
     ];
     let fanned = 0;
     let local = 0;

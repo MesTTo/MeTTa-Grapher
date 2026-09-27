@@ -4,10 +4,10 @@
  * Assumes: every binding carries the POSITION its value occupied in the call,
  *   every drawn node states its own cell and the position of its atom, and the
  *   caller names the cell holding the call and the cell holding the equation
- *   instance, both drawn in the same frame [tested 2026-09-27T12:01:45+10:00:
+ *   instance, both drawn in the same frame [tested 2026-09-27T12:32:41+10:00:
  *   test/substitution.test.ts "a value binds its variable first, then fills
  *   every other hole of it at once", whose binding hops leave the call's node
- *   at that position in both lanes of three real runs].
+ *   at that position in both lanes of four real runs].
  * Guarantees: a value travels FROM the node at the position the match bound it
  *   from, INTO the first hole of its variable in that same equation instance or
  *   binder, where it binds, and from there into every other hole of the
