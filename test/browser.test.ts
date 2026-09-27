@@ -4,11 +4,17 @@
  *   itself.
  * Assumes: `npm run build` has written `build/browser/`, which it does as its
  *   last step; the fixtures are `test/fixtures/frames.json` and
- *   `frames-expected.json`, the same pair `frames.test.ts` compares against.
+ *   `frames-expected.json`, the same pair `frames.test.ts` compares against
+ *   [source 2026-09-27T12:03:02+10:00: package.json `build` ends with
+ *   tools/bundle-browser.mjs; `CASES` and `EXPECTED` below].
  * Guarantees: the bundle is executed in a context with no `require`, no
  *   `process` and no `module`, so a Node API it had picked up would throw
- *   rather than pass; and the 180 drawings it produces there are compared
- *   character for character against the recorded ones.
+ *   rather than pass; the 30 drawings of the recorded frame cases are compared
+ *   character for character against the recorded ones, and the 1,426 of the
+ *   recorded player runs by digest, three of each run whole [tested
+ *   2026-09-27T12:01:45+10:00: "nothing from Node is in scope where it runs",
+ *   "every frame draws exactly its recorded SVG" and "a real reduction plays
+ *   in the bundle, drawing for drawing"].
  */
 
 import assert from "node:assert/strict";
@@ -188,8 +194,11 @@ describe("the browser bundle", () => {
     // that step, and the run grew from 225 drawings to 253 [2026-09-06]. It was
     // 764 until a step whose values propagate through several hops was paced
     // by them, and 809 until the canvas was paced by time alone, a drawing
-    // every step-ms, rather than by a GIF's frame budget [2026-09-27].
-    assert.equal(drawn, 1646);
+    // every step-ms, rather than by a GIF's frame budget [2026-09-27]. It was
+    // 1646 until a binding landed once and then filled every hole at once,
+    // which took each of factorial's four binding steps from four hop-lengths
+    // to two and its run from 1197 drawings to 977 [2026-09-27].
+    assert.equal(drawn, 1426);
   });
 
   test("the runs a browser plays are the ones the programs reduce to now", async () => {

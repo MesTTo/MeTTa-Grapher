@@ -9,11 +9,11 @@
       "answers": [
         "6"
       ],
-      "frames": 360,
+      "frames": 351,
       "width": 853,
       "height": 427,
-      "bytes": 4741678,
-      "sha256": "527761f53c117186778cfb6a4d083859af9f3da4d3f93e568c8cd8680090b1d7"
+      "bytes": 4455955,
+      "sha256": "58b8a374f846b9c488739c53aacb35f8dae696e92dc3d7cbe827843e6b564669"
     },
     {
       "file": "factorial-blocks.gif",
@@ -23,11 +23,11 @@
       "answers": [
         "6"
       ],
-      "frames": 360,
-      "width": 661,
-      "height": 419,
-      "bytes": 4341011,
-      "sha256": "01ff268c9147a90d5254f4294aec649176e56212ab5c00eba238444531dbc6cd"
+      "frames": 351,
+      "width": 669,
+      "height": 425,
+      "bytes": 4170717,
+      "sha256": "3fc545c32833538162704908e9d1db0f307f89a64a24a3f6e2af9790539423cd"
     },
     {
       "file": "pattern-equation-graph.gif",
@@ -37,11 +37,11 @@
       "answers": [
         "(pair right left)"
       ],
-      "frames": 67,
+      "frames": 64,
       "width": 720,
       "height": 360,
-      "bytes": 799536,
-      "sha256": "1cc9d4c9a39549561cf2211c1e70e1484c562dbce9e29e3e06f7d9e5df9d19b1"
+      "bytes": 758192,
+      "sha256": "dd322e628f464041fe8fbc669c31894331c6e7f7f069fe0687bd64fa44c6a0ea"
     },
     {
       "file": "join-graph.gif",
@@ -66,11 +66,11 @@
         "15",
         "8"
       ],
-      "frames": 221,
+      "frames": 211,
       "width": 720,
       "height": 457,
-      "bytes": 2582657,
-      "sha256": "78f6de2a92ed2ff6944c7f7ea30e7761190769a314013f3e9a9d6a19a90704dc"
+      "bytes": 2421562,
+      "sha256": "cc1d0052bc5af90c59fa725b82a26c494bfb37070ffc7c5264078cc69b956a4e"
     },
     {
       "file": "collapse-graph.gif",
@@ -86,8 +86,8 @@
       "frames": 360,
       "width": 2252,
       "height": 1126,
-      "bytes": 11890284,
-      "sha256": "a90cf33d9481d8a77ac0cb3b9441fe2303dc1bfb2e8954a1a2742b4986a67077"
+      "bytes": 11683639,
+      "sha256": "ea3dba5515e103deed3f5a6c9892c52c71b41a39f5ba46394a5b9b31ab1322ce"
     },
     {
       "file": "two-spaces-graph.gif",
@@ -134,11 +134,11 @@
         "2",
         "refused"
       ],
-      "frames": 261,
+      "frames": 251,
       "width": 1523,
       "height": 762,
-      "bytes": 6288554,
-      "sha256": "b69fc0dc43a09c59c873fbe0630a73e9b9d16bb2b164334178026a4929d3d2f8"
+      "bytes": 5995370,
+      "sha256": "00b50f3c06c7524cc725e287179745da343ec4a51c65848b7b58d00371f77f98"
     }
   ]
 }

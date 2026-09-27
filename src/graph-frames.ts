@@ -3,7 +3,9 @@
  *   the nodes, the boxes, the belt, the camera, the identities two frames are
  *   paired under, and where each bound value travels.
  * Assumes: `semanticFrames` are the frames `reduction` inferred, in order, and
- *   each states the slots of its own heads.
+ *   each states the slots of its own heads [tested 2026-09-27T12:01:45+10:00:
+ *   test/program.test.ts "each frame names one slot per head and focuses
+ *   inside its own calls"].
  * Guarantees: `reductionGraphFrames` answers frames it built itself and writes
  *   into nothing it was given, so the same run may be drawn twice. Every pass
  *   below it takes frames from that build and writes into them.
@@ -27,7 +29,10 @@
  * Fails when: an edge names a node its own frame does not draw, which is
  *   refused rather than left dangling. A key holding a `>` is read correctly,
  *   because an edge's two ends are read off the edge rather than out of its
- *   key; see `treeOf`.
+ *   key; see `treeOf` [tested 2026-09-27T12:01:45+10:00:
+ *   test/graph-frames.test.ts "an edge naming a node its frame does not draw
+ *   stops the rekeying" and "a form whose slot names a term with a > is still
+ *   one tree"].
  * Decides: `FOCUS_BELOW`, the size at which framing the whole drawing stops
  *   being worth doing, and `ROW_HALF`, the half-height a form is measured by.
  * [tested 2026-09-26T23:16:32+10:00: test/graph-frames.test.ts]
@@ -722,10 +727,9 @@ export function propagationTrails(
     // program can write, and no separator is safe against that.
     const origins = new Map<string, Map<string, RouteRecord>>();
     // The FIRST hop of each value, which is the one whose source names the node
-    // in the call it was picked up from. A value now fills the equation's holes
-    // one after another, each hop leaving the hole the one before it filled, so
-    // the last hop's source is a hole rather than the place the value came from
-    // and a ghost left there points at the wrong thing.
+    // in the call it was picked up from. Every hop after it leaves the hole that
+    // first hop bound, so its source is a hole rather than the place the value
+    // came from, and a ghost left there points at the wrong thing.
     for (const record of transfers) {
       const held = origins.get(record.cell);
       if (held === undefined) origins.set(record.cell, new Map([[record.variable, record]]));

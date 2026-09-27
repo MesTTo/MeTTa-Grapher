@@ -52,10 +52,10 @@ in `&mettagrapher`:
 
 | Setting | Value | Default |
 |---|---|---|
-| `animation frames-per-step` | a whole number from 1 to 360 of frames per morph, or `auto` for `morph-ms` over frames of `step-ms` each; a step whose values propagate through several hops lasts that many morphs and gets that many times the frames; either way no more than `max-frames` allows | `auto` |
+| `animation frames-per-step` | a whole number from 1 to 360 of frames per morph, or `auto` for `morph-ms` over frames of `step-ms` each; a step whose values take several hop-lengths, a binding and then the holes it fills, lasts that many morphs and gets that many times the frames; either way no more than `max-frames` allows | `auto` |
 | `animation hold-ms` | milliseconds from 0 to 60000 that each settled state is held | `120` |
 | `animation step-ms` | milliseconds from 1 to 60000 that automatic pacing gives one frame | `20` |
-| `animation morph-ms` | milliseconds from 0 to 60000 that one transition takes, or each hop of one whose values propagate through several | `550` |
+| `animation morph-ms` | milliseconds from 0 to 60000 that one transition takes, or each hop-length of one whose values take several | `550` |
 | `animation camera-release` | a number of at least 1: how far the camera may zoom back in from one turn to the next; 1 holds the whole run at its widest moment | `1.06` |
 | `animation drift` | a number from 0 to 1: how far a form that is not the call being reduced drifts toward the middle once a neighbour arrives or leaves; 0 holds everything still | `1` |
 
@@ -107,7 +107,7 @@ minimum may not pass its maximum, and a fan-out has to open before it closes.
 | `substitution curve-distance-ratio` | a number of at least 0 | `0.06` |
 | `substitution curve-min-bend` | a number of at least 0 | `6` |
 | `substitution curve-max-bend` | a number greater than 0 | `18` |
-| `substitution fan-spacing` | a number of at least 0 | `1.5` |
+| `substitution fan-spacing` | a number of at least 0: how far apart the arrows filling one variable's holes from its binding are bent | `1.5` |
 | `substitution overlap-padding` | a number of at least 0 | `6` |
 | `substitution stroke-width` | a number greater than 0 | `1.35` |
 | `substitution target-stroke-width` | a number greater than 0 | `2.2` |
@@ -129,5 +129,5 @@ minimum may not pass its maximum, and a fan-out has to open before it closes.
 | `substitution trail-ghost-opacity` | a number from 0 through 1: the value where it stood before this frame | `0.3` |
 | `substitution enter-fraction` | a number greater than 0 and at most 1 | `0.5` |
 | `substitution exit-fraction` | a number greater than 0 and at most 1 | `(/ 1 3)` |
-| `substitution arrival-stagger` | a number from 0 through 1: how long each binding waits behind the one before it, as a share of one binding's span | `0.28` |
+| `substitution arrival-stagger` | a number from 0 through 1: how long each value setting out waits behind the one before it, as a share of one hop; a variable's other holes fill together once its binding lands | `0.28` |
 | `substitution path-samples` | a whole number of at least 2 | `12` |

@@ -4,15 +4,21 @@
  * Assumes: every binding carries the POSITION its value occupied in the call,
  *   every drawn node states its own cell and the position of its atom, and the
  *   caller names the cell holding the call and the cell holding the equation
- *   instance, both drawn in the same frame.
+ *   instance, both drawn in the same frame [tested 2026-09-27T12:01:45+10:00:
+ *   test/substitution.test.ts "a value binds its variable first, then fills
+ *   every other hole of it at once", whose binding hops leave the call's node
+ *   at that position in both lanes of three real runs].
  * Guarantees: a value travels FROM the node at the position the match bound it
- *   from, INTO the matching hollow variables of that same equation instance,
- *   and keeps one visual identity the whole way. Both ends belong to the frame
- *   being drawn, so nothing is read out of an earlier camera or arrangement.
- *   Dependent copies wait for their incoming value before leaving its target.
- *   [tested 2026-09-26T23:16:32+10:00: test/animation-continuity.test.ts]
+ *   from, INTO the first hole of its variable in that same equation instance or
+ *   binder, where it binds, and from there into every other hole of the
+ *   variable on one beat, keeping one visual identity the whole way. Both ends
+ *   belong to the frame being drawn, so nothing is read out of an earlier
+ *   camera or arrangement. A fill waits for its binding to land and starts as it
+ *   does. [tested 2026-09-27T12:01:45+10:00: test/substitution.test.ts "a
+ *   value binds its variable first, then fills every other hole of it at
+ *   once", in both lanes, and test/animation-continuity.test.ts]
  *   `scheduleLength` is how many hop-lengths that schedule takes, which the
- *   pacing gives the step in morphs [tested 2026-09-27T04:45:10+10:00:
+ *   pacing gives the step in morphs [tested 2026-09-27T12:01:45+10:00:
  *   test/gif.test.ts].
  *   A `SubstitutionMotion` that `substitutionMotion` accepts has every field in
  *   its range, each minimum within its maximum and the fan-out opening before
@@ -20,7 +26,11 @@
  *   substitution motion out of its range is refused by name"]
  * Fails when: a binding's argument is not drawn. Then there is no record at
  *   all, because an arrow from an invented point claims a propagation the run
- *   never performed. Cyclic propagation routes raise RangeError.
+ *   never performed. Cyclic propagation routes raise RangeError [tested
+ *   2026-09-27T12:01:45+10:00: test/substitution.test.ts "a binding whose
+ *   argument is not drawn produces no record at all";
+ *   test/animation-continuity.test.ts "generated propagation trees respect
+ *   dependencies despite route order"].
  *
  * There is one copy of `interpolate` and `fanout`, and both the browser and the
  * GIF call it.
@@ -102,12 +112,13 @@ export interface SubstitutionMotion {
   readonly enterFraction: number;
   readonly exitFraction: number;
   /**
-   * How long each binding waits behind the one before it, as a fraction of the
-   * span one binding takes. A rule binds its variables in the order they are
-   * read, so drawing them on one beat says they happened at once when what
-   * happened was a sequence: `(f3 + 1)` fed four values into an equation body
-   * on a single frame and read as one flash rather than as anything
-   * propagating [reported 2026-09-04]. 0 restores the one beat.
+   * How long each value setting out waits behind the one before it, as a
+   * fraction of the span one hop takes. Only a hop that waits on nothing is
+   * spaced: a variable's other holes fill the moment its binding lands, all
+   * of them on that one beat. Drawn on one beat, the values of `(f3 + 1)` went
+   * into an equation body on a single frame and read as one flash rather than
+   * as anything happening in turn [reported 2026-09-04]. 0 restores the one
+   * beat.
    */
   readonly arrivalStagger: number;
   readonly pathSamples: number;
@@ -607,21 +618,32 @@ export function geometryRecords(
       );
       if (origin === undefined) continue;
       const sourceDrawing = options.drawing?.(group.from, binding.path, false);
+      // The value BINDS, then SUBSTITUTES. It goes from the call into the first
+      // hole, which is where the match binds it: `holes` lists them in the order
+      // the term is written, and an equation's head and the pattern of a `let`,
+      // `case` or `chain` are written before the scope they bind. From that hole
+      // it fills every other occurrence of the variable at once, which is what
+      // applying a substitution does. Filling each hole from the hole before it
+      // drew factorial's 0 travelling from `(> 0 0)` into the multiplication and
+      // on into `(- $a 1)`, a propagation the run never performs [reported
+      // 2026-09-27: "Let $y $x, $y <- $x, THEN it substitutes to the rest"];
+      // the fan from the call before that said the value appeared everywhere
+      // without being bound anywhere [reported 2026-09-06].
+      const bound = targets[0];
+      const boundDrawing =
+        bound === undefined || targets.length < 2
+          ? undefined
+          : options.drawing?.(group.into, bound.at ?? [], true);
+      const fills = targets.length - 1;
       targets.forEach((target, targetIndex) => {
-        // The value PROPAGATES: it fills the first hole from the call, and each
-        // hole after that from the hole before it, so an arrow comes out of the
-        // place the value has just landed and carries it further down. Drawn as
-        // a fan from the call instead, every occurrence was fed from one point
-        // at once, which says the value appeared everywhere rather than
-        // spreading [reported 2026-09-06, "it needs to start from the top and
-        // then it substitutes downwards"].
-        const from = targetIndex === 0 ? origin : (targets[targetIndex - 1] as DrawnNode);
+        const from = targetIndex === 0 ? origin : (bound as DrawnNode);
         const targetKey = target.key ?? "";
         const distance = distanceBetween(target.x - from.x, target.y - from.y);
         const direction = target.x < from.x ? -1 : 1;
-        // No fan. Each hop has its own two ends now, and spreading them apart
-        // was what kept several arrows from one point readable.
-        const spread = 0;
+        // The fills leave one point together, so their arrows are bent apart by
+        // `fanSpacing` either side of the middle one. The binding hop is alone.
+        const spread =
+          targetIndex === 0 ? 0 : (targetIndex - 1 - (fills - 1) / 2) * motion.fanSpacing;
         const fill =
           options.targetFills?.get(targetKey) ?? from.fill ?? origin.fill ?? "#58a6ff";
         const routed: RouteRecord = {
@@ -658,7 +680,7 @@ export function geometryRecords(
           textColor: semanticTokenTextColor(binding.role, tokenSurface),
         };
         const targetDrawing = options.drawing?.(group.into, target.at ?? [], true);
-        const fromDrawing = targetIndex === 0 ? sourceDrawing : options.drawing?.(group.into, targets[targetIndex - 1]!.at ?? [], true);
+        const fromDrawing = targetIndex === 0 ? sourceDrawing : boundDrawing;
         records.push(fromDrawing && targetDrawing ? { ...routed,
           drawing: { source: fromDrawing, target: targetDrawing },
         } : routed);
@@ -684,7 +706,11 @@ interface RouteSchedule {
   readonly starts: ReadonlyMap<string, number>;
   /** The share of the step one hop takes. */
   readonly span: number;
-  /** How many hop-lengths the step takes: 1 for one hop or none, more for values propagating in turn. */
+  /**
+   * How many hop-lengths the step takes: 1 for one hop or none, 2 for a value
+   * that binds and then fills, and a stagger more for each value set out behind
+   * another.
+   */
   readonly length: number;
 }
 
@@ -697,13 +723,15 @@ function phaseOf(table: ReadonlyMap<string, RouteRecord>, id: string): string {
 /**
  * When each binding setting out between two frames runs.
  *
- * A hop takes one length and waits for the hop that fills its source, and
- * hops with nothing to wait for start `arrivalStagger` apart in the order the
- * rule reads them, so values feeding one equation read as propagating rather
- * than as one flash [reported 2026-09-04]. `length` is what the pacing asks
- * for: a step whose values propagate through three hop-lengths is given three
- * times the time and the drawings of one, so every beat of every hop keeps the
- * length one hop has.
+ * A hop takes one length and waits for the hop that fills its source, starting
+ * the moment that one lands, together with every other hop waiting on it: a
+ * variable's binding and then all its other holes at once. Only hops with
+ * nothing to wait for start `arrivalStagger` apart, in the order the rule reads
+ * them, so different values feeding one equation read as happening in turn
+ * rather than as one flash [reported 2026-09-04]. `length` is what the pacing
+ * asks for: a step whose values take two hop-lengths is given twice the time
+ * and the drawings of one, so every beat of every hop keeps the length one hop
+ * has.
  * Time/space: O(routes + edges).
  */
 function routeSchedule(first: readonly RouteRecord[], second: readonly RouteRecord[], motion: SubstitutionMotion): RouteSchedule {
@@ -718,7 +746,7 @@ function routeSchedule(first: readonly RouteRecord[], second: readonly RouteReco
   );
   // A copy can leave a hole only after the value has reached that hole. This is
   // a precedence schedule, not a visual stagger: arrivalStagger orders unrelated
-  // sources while dependency edges order propagation.
+  // sources while dependency edges order a binding before its fills.
   const byTarget = new Map<string, string>();
   const endpoint = (record: RouteRecord, key: string): string => JSON.stringify([record.variable, record.value, key]);
   for (const id of order) {
@@ -735,11 +763,16 @@ function routeSchedule(first: readonly RouteRecord[], second: readonly RouteReco
   const starts = new Map<string, number>();
   const children = new Map<string, string[]>();
   const ready: string[] = [];
-  for (const [index, id] of settingOut.entries()) {
-    starts.set(id, index * motion.arrivalStagger);
+  // Only a hop waiting on nothing takes a place in the stagger. Giving every hop
+  // its place in the rule's order as a floor started the fifth fill of one
+  // variable at 4 x 0.28, after the binding had landed and its siblings had
+  // left.
+  for (const id of settingOut) {
     const parent = predecessor.get(id);
-    if (parent === undefined || !pending.has(parent)) ready.push(id);
-    else {
+    if (parent === undefined || !pending.has(parent)) {
+      starts.set(id, ready.length * motion.arrivalStagger);
+      ready.push(id);
+    } else {
       const followers = children.get(parent) ?? [];
       followers.push(id);
       children.set(parent, followers);
@@ -751,7 +784,7 @@ function routeSchedule(first: readonly RouteRecord[], second: readonly RouteReco
     const finish = starts.get(id)! + 1;
     duration = Math.max(duration, finish);
     for (const child of children.get(id) ?? []) {
-      starts.set(child, Math.max(starts.get(child)!, finish));
+      starts.set(child, finish);
       ready.push(child);
     }
   }

@@ -137,10 +137,9 @@ export function propagationTrails(
     // the ghost is drawn where the value was picked up, which is the place it
     // will have left by the time the next hop is drawn.
     // The FIRST hop of each value, which is the one whose source names the node
-    // in the call it was picked up from. A value now fills the equation's holes
-    // one after another, each hop leaving the hole the one before it filled, so
-    // the last hop's source is a hole rather than the place the value came from
-    // and a ghost left there points at the wrong thing.
+    // in the call it was picked up from. Every hop after it leaves the hole that
+    // first hop bound, so its source is a hole rather than the place the value
+    // came from, and a ghost left there points at the wrong thing.
     const origins = new Map<string, RouteRecord>();
     for (const record of transfers) {
       const key = JSON.stringify([record.cell, record.variable]);

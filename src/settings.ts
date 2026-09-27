@@ -3,13 +3,20 @@
  *   space, so a program states how it is drawn in the language it is written in.
  * Assumes: a setting is an equation with the head `(setting FAMILY KEY)`, stored
  *   directly in the named space; the space is read through the engine rather
- *   than through a host door, so what is resolved is what the engine holds.
+ *   than through a host door, so what is resolved is what the engine holds
+ *   [source 2026-09-27T12:03:02+10:00: src/settings.ts `settingsFromSpace`
+ *   reads the space's stored atoms and evaluates each setting in the engine].
  * Guarantees: only equations in the selected space override the typed defaults;
  *   a missing setting falls back, and an empty, ambiguous, unknown or ill-typed
  *   one is refused with the setting path in the message. Every value returned
- *   has been through the same checks the defaults were.
+ *   has been through the same checks the defaults were [tested
+ *   2026-09-27T12:01:45+10:00: test/settings.test.ts over
+ *   test/fixtures/settings-cases.json, each case compared as the answer or the
+ *   refusal it recorded, and "an override is checked like anything else"].
  * Fails when: a setting evaluates to no answer or to more than one, names a
- *   family or key nothing reads, or evaluates to the wrong kind of value.
+ *   family or key nothing reads, or evaluates to the wrong kind of value
+ *   [tested 2026-09-27T12:01:45+10:00: test/settings.test.ts, the cases of
+ *   test/fixtures/settings-cases.json and the "is refused by name" tests].
  * Decides: the bounds a resolved setting must fall inside, which are what stops
  *   a program asking for an image nobody can look at.
  * [tested 2026-09-26T23:54:46+10:00: test/settings.test.ts]
@@ -68,7 +75,8 @@ export interface GrapherSettings {
   readonly scale: number;
   /**
    * How many frames one morph is drawn over, or null for as many as it needs;
-   * a step whose values propagate through several hops lasts that many morphs.
+   * a step whose values take several hop-lengths, a binding and then the holes
+   * it fills, lasts that many morphs.
    */
   readonly framesPerStep: number | null;
   readonly maxFrames: number;

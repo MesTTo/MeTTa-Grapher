@@ -74,16 +74,27 @@ test("a budget that cannot hold every settled state, or a step asking for less t
   assert.throws(() => stepPaces([Number.NaN]), /at least 1/);
 });
 
-test("a step asks for the length of its binding schedule: one hop-length, plus a stagger for each value set out beside another, plus a length for each hop waiting on one", async () => {
+test("a step asks for the length of its binding schedule: one hop-length, a stagger for each value set out behind another, and a length for each hop that waits for another to land, however many wait on it together", async () => {
   const { scheduleLength, DEFAULT_SUBSTITUTION_MOTION } = await import("../src/substitution.js");
   const hop = (sourceKey: string, targetKey: string, phase?: string) =>
     ({ variable: "$x", value: "3", sourceKey, targetKey, ...(phase === undefined ? {} : { phase }) }) as never;
+  const other = (sourceKey: string, targetKey: string) =>
+    ({ variable: "$y", value: "4", sourceKey, targetKey }) as never;
   const stagger = DEFAULT_SUBSTITUTION_MOTION.arrivalStagger;
   assert.equal(scheduleLength([], []), 1);
   assert.equal(scheduleLength([], [hop("a", "b")]), 1);
   assert.equal(scheduleLength([], [hop("a", "b"), hop("c", "d")]), 1 + stagger);
   // The second copy leaves the hole the first fills, so it waits for it.
   assert.equal(scheduleLength([], [hop("a", "b"), hop("b", "c")]), 2);
+  // A binding and the holes it fills: every fill waits for the binding, and
+  // they all leave together however many there are. Spaced by their place in
+  // the rule, the fifth left 1.12 lengths in and the step took 2.4.
+  assert.equal(scheduleLength([], [hop("a", "b"), ...["c", "d", "e", "f", "g"].map((hole) => hop("b", hole))]), 2);
+  // Two variables, each bound and then filled: only the bindings are spaced.
+  assert.equal(
+    scheduleLength([], [hop("a", "b"), hop("b", "c"), other("p", "q"), other("q", "r"), other("q", "s")]),
+    2 + stagger,
+  );
   // A value already carried on the step before is in flight, not setting out.
   assert.equal(scheduleLength([hop("a", "b")], [hop("a", "b")]), 1);
   // A value read on the step before sets out now.

@@ -276,6 +276,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- A binding is drawn as the language performs it, in both lanes: the value goes
+  from the call into the one hole where it binds, the equation's head or the
+  binder's pattern, and from there into every other occurrence of its variable
+  at once. Each occurrence was filled from the one before it, which drew
+  factorial's value travelling out of `(> $a 0)` into the multiplication and on
+  into `(- $a 1)`. A step that binds takes two hop-lengths, where factorial's
+  took four; `arrival-stagger` now spaces only values that wait on nothing, and
+  `fan-spacing` bends apart the arrows leaving a binding together.
 - A label is measured in the cells a monospace face draws it in, by
   `string-width`: a wide East Asian character or an emoji takes two cells, a
   combining mark none, and an astral letter such as `𝔘` one. MeTTaGrapher
