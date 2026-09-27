@@ -106,7 +106,7 @@ OR OTHER DEALINGS IN THE SOFTWARE.
 
 # string-width, get-east-asian-width, strip-ansi and ansi-regex
 
-The text measure bundled into workspace.js and pettagrapher.js is string-width
+The text measure bundled into workspace.js and mettagrapher.js is string-width
 8.3.0, https://github.com/sindresorhus/string-width, with the packages it
 depends on: get-east-asian-width 1.7.0,
 https://github.com/sindresorhus/get-east-asian-width; strip-ansi 7.2.0,

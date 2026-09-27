@@ -10,13 +10,15 @@
 %
 % Assumes: SWI's compiled calling convention, inputs first and one output last,
 %   so a question with nothing to ask is spelled
-%   `(pettagrapher_reader_tokens)`.
-% Guarantees: `pettagrapher_reader_tokens` answers exactly once, with every
+%   `(mettagrapher_reader_tokens)` [tested 2026-09-27T12:10:05+10:00: test/analysis.test.ts
+%   "the engine's reader classes come back in the order the reader tries
+%   them", which asks it so].
+% Guarantees: `mettagrapher_reader_tokens` answers exactly once, with every
 %   class the reader resolves a token by, each as `[Pattern, Constructor,
 %   Origin]`, in the order the reader tries them: the classes registered since
 %   the engine started, newest first, then the ones it ships. If the service
 %   raises, so does this, rather than answering no classes
-%   [tested 2026-09-27T00:06:57+10:00: test/analysis.test.ts "the engine's
+%   [tested 2026-09-27T12:10:05+10:00: test/analysis.test.ts "the engine's
 %   reader classes come back in the order the reader tries them"].
 
 % The reader's own token classes, as the service reports them: a full-token
@@ -38,7 +40,7 @@
 % the shipped rows; its llms.txt names metta_reader_token_class/3 in the
 % service list, which is the surface an extension may call,
 % https://github.com/MesTTo/MeTTa/blob/749f5864a9cd84863fb177e0c1e985b14ab3772e/llms.txt#L1012-L1020].
-pettagrapher_reader_tokens(Rows) :-
+mettagrapher_reader_tokens(Rows) :-
     findall([Pattern, Constructor, Origin],
             metta_reader_token_class(Pattern, Constructor, Origin),
             Rows).

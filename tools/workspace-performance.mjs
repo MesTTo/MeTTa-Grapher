@@ -27,7 +27,7 @@ export async function measureWorkspace(page, profiler, output, sizes = [4, 16, 6
   rows.push(await page.evaluate(() => ({ workload: "startup", elapsed: performance.now(), costs: globalThis.workspaceApp.costs,
     programs: globalThis.workspaceApp.workspace.programs.length, ready: globalThis.workspaceApp.workspace.programs.filter((one) => one.run !== null).length,
     longTasks: globalThis.__startupLongTasks, paints: globalThis.__startupPaints,
-    mainThreadEngines: globalThis.__pettagrapherBoots })));
+    mainThreadEngines: globalThis.__mettagrapherBoots })));
   await profile("startup");
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => {

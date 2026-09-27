@@ -3,7 +3,9 @@
  *   value in the answer came from, and it answers as recorded.
  * Assumes: `fixtures/analysis.json` is the input and
  *   `fixtures/analysis-expected.json` what `analysis-record.ts` answered for it
- *   when `npm run record` last ran.
+ *   when `npm run record` last ran [tested 2026-09-27T12:10:05+10:00: every comparison here
+ *   passed against the file, which npm run record left unchanged at
+ *   2026-09-27T11:40:54+10:00].
  */
 
 import assert from "node:assert/strict";
@@ -64,7 +66,7 @@ describe("asking the engine what one rewrite does", () => {
 
   test("a space handle comes back as the one the question carried", () => {
     // `&self` is a HANDLE whose name is the space it is rendered in, so an
-    // answer built in the analysis space would otherwise address pettagrapher's
+    // answer built in the analysis space would otherwise address MeTTaGrapher's
     // own space and the walk would ask it a question only the program's space
     // can answer.
     const [found] = rewrites(engine, engine.parse("(children-of tom)"), [
@@ -76,7 +78,7 @@ describe("asking the engine what one rewrite does", () => {
 
     assert.ok(found !== undefined);
     assert.match(text(found.contractum), /&self/);
-    assert.doesNotMatch(text(found.contractum), /pettagrapher-analysis/);
+    assert.doesNotMatch(text(found.contractum), /mettagrapher-analysis/);
   });
 
   test("what the engine's own reader calls a literal", () => {

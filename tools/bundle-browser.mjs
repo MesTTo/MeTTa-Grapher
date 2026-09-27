@@ -14,8 +14,8 @@
 // `<script>` element it is going to be pasted into.
 //
 // Assumes: `tsc` has already emitted the tree being bundled.
-// Guarantees: `pettagrapher.js` and `pettagrapher.min.js` define the global
-//   `pettagrapher` and reach no Node API; `pettagrapher.meta.json` says what
+// Guarantees: `mettagrapher.js` and `mettagrapher.min.js` define the global
+//   `mettagrapher` and reach no Node API; `mettagrapher.meta.json` says what
 //   went in, so a test can hold the boundary without bundling again.
 // Fails when: any of the checks below. It exits 1 and names what it found.
 
@@ -126,7 +126,7 @@ async function bundled(minify) {
       write: false,
       metafile: true,
       format: "iife",
-      globalName: "pettagrapher",
+      globalName: "mettagrapher",
       // `browser` is not decoration: it is what makes esbuild read the
       // `browser` field, and what makes it write `</script>` as `<\/script`.
       platform: "browser",
@@ -170,8 +170,8 @@ if (!has("host.browser.js") || has("host.default.js")) {
   failed = true;
 }
 for (const [name, built] of [
-  ["pettagrapher.js", readable],
-  ["pettagrapher.min.js", minified],
+  ["mettagrapher.js", readable],
+  ["mettagrapher.min.js", minified],
 ]) {
   const text = built.outputFiles[0].text;
   for (const forbidden of FORBIDDEN) {
@@ -187,10 +187,10 @@ for (const [name, built] of [
 if (failed) process.exit(1);
 
 await mkdir(join(out, "browser"), { recursive: true });
-await writeFile(join(out, "browser", "pettagrapher.js"), readable.outputFiles[0].text);
-await writeFile(join(out, "browser", "pettagrapher.min.js"), minified.outputFiles[0].text);
+await writeFile(join(out, "browser", "mettagrapher.js"), readable.outputFiles[0].text);
+await writeFile(join(out, "browser", "mettagrapher.min.js"), minified.outputFiles[0].text);
 await writeFile(
-  join(out, "browser", "pettagrapher.meta.json"),
+  join(out, "browser", "mettagrapher.meta.json"),
   JSON.stringify(
     {
       inputs: inputs.map((input) => relative(root, resolve(root, input))),

@@ -12,7 +12,7 @@
 // the one this package's own modules drew, by digest, with three of each run
 // compared whole.
 //
-// Assumes: `npm run build` has written `build/browser/pettagrapher.min.js`, and
+// Assumes: `npm run build` has written `build/browser/mettagrapher.min.js`, and
 //   `npm run record` has written `test/fixtures/player-frames.json` and
 //   `player-expected.json` from `test/player-record.ts`.
 // Guarantees: the document holds no reference to anything outside itself, so
@@ -41,7 +41,7 @@ const out = resolve(root, named ?? "build");
  */
 const embedded = (value) => JSON.stringify(value).replaceAll("<", "\\u003c");
 
-const bundle = await readFile(join(out, "browser", "pettagrapher.min.js"), "utf8");
+const bundle = await readFile(join(out, "browser", "mettagrapher.min.js"), "utf8");
 for (const forbidden of ["</script", "<!--"]) {
   if (bundle.includes(forbidden)) {
     console.error(`the bundle carries ${JSON.stringify(forbidden)}, so it cannot be inlined`);
@@ -58,7 +58,7 @@ const page = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>pettagrapher in a browser</title>
+<title>MeTTaGrapher in a browser</title>
 <style>
   :root { color-scheme: dark; }
   body {
@@ -114,7 +114,7 @@ SVG. The page checks all of them against what the package's own modules drew.</p
     prepareFrame, interpolate, graphFrameSvg, transitionSamples,
     DEFAULT_PROGRESS_CURVE, DEFAULT_SETTLE_CURVE,
     DEFAULT_SUBSTITUTION_MOTION, DEFAULT_ACTIVATION_GLOW,
-  } = pettagrapher;
+  } = mettagrapher;
 
   // FNV-1a over the UTF-8 bytes, with the byte length in front. The same
   // function as \`test/player-record.ts\`, spelled again because a
@@ -184,7 +184,7 @@ SVG. The page checks all of them against what the package's own modules drew.</p
       ? checked + " of " + checked + " drawings are what the package drew"
       : wrong.length + " of " + checked + " differ: " + wrong.slice(0, 4).join(", ");
     // Read by the browser check, which cannot see the styling.
-    document.title = "pettagrapher: " + (checked - wrong.length) + "/" + checked;
+    document.title = "MeTTaGrapher: " + (checked - wrong.length) + "/" + checked;
     play.disabled = false;
     scrub.disabled = false;
     show(0);
@@ -245,7 +245,7 @@ SVG. The page checks all of them against what the package's own modules drew.</p
 </html>
 `;
 
-const written = join(out, "browser", "pettagrapher.html");
+const written = join(out, "browser", "mettagrapher.html");
 await writeFile(written, page);
 console.log(`${written}  ${(page.length / 1024).toFixed(0)} KiB, ${Object.keys(cases).length} runs`);
 
@@ -259,16 +259,16 @@ if (!process.argv.includes("--check")) process.exit(0);
  * title, which survives the dump; the styling does not.
  *
  * A browser has to be found for this to mean anything, so not finding one is a
- * failure rather than a skip. `PETTAGRAPHER_CHROME` names one directly.
+ * failure rather than a skip. `METTAGRAPHER_CHROME` names one directly.
  */
 const chrome =
-  process.env["PETTAGRAPHER_CHROME"] ??
+  process.env["METTAGRAPHER_CHROME"] ??
   ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"].find((path) =>
     existsSync(path),
   );
 if (chrome === undefined) {
   console.error(
-    "--check needs a browser and found none. Set PETTAGRAPHER_CHROME to a " +
+    "--check needs a browser and found none. Set METTAGRAPHER_CHROME to a " +
       "Chrome or Chromium executable.",
   );
   process.exit(1);
@@ -285,7 +285,7 @@ const dom = execFileSync(
   ],
   { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 1 << 28 },
 );
-const said = /<title>pettagrapher: (\d+)\/(\d+)<\/title>/.exec(dom);
+const said = /<title>MeTTaGrapher: (\d+)\/(\d+)<\/title>/.exec(dom);
 if (said === null) {
   console.error("the page did not run: no verdict in the document it produced");
   process.exit(1);

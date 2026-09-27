@@ -649,12 +649,12 @@ function effectsOf(space: Space, call: Atom): EffectPlan | null {
  * that only keeps more calls out of the scope.
  */
 function hostOperations(engine: MeTTa): Set<string> {
-  const name = variable("pettagrapher-operation");
+  const name = variable("mettagrapher-operation");
   const rows = engine.evalStatus(
     exprOf([
       sym("match"),
       engine.space(BUILTIN_SPACE).handle,
-      exprOf([sym("effect"), name, variable("pettagrapher-class")]),
+      exprOf([sym("effect"), name, variable("mettagrapher-class")]),
       name,
     ]),
   );

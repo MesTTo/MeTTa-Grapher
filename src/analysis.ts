@@ -26,7 +26,7 @@
  *   matcher would answer "nothing reduces" for every program [tested
  *   2026-09-27T09:39:47+10:00: test/analysis.test.ts "the refusal names the
  *   library rather than answering nothing reduces"].
- * Owns resources: one analysis space per engine, `&pettagrapher-analysis`,
+ * Owns resources: one analysis space per engine, `&mettagrapher-analysis`,
  *   held for that engine's life [source 2026-09-27T09:39:47+10:00:
  *   src/analysis.ts `register`, which its `ready` set runs once per engine,
  *   opens `ANALYSIS_SPACE` to import the matcher and add the questions, and
@@ -50,16 +50,16 @@ import { text } from "./engine.js";
 import { ANALYSIS_METTA, ANALYSIS_PL } from "./sources.js";
 
 /** The space the matcher and the question are loaded into. */
-export const ANALYSIS_SPACE = "&pettagrapher-analysis";
+export const ANALYSIS_SPACE = "&mettagrapher-analysis";
 
 const MATCHER_LIBRARY = "minimal_metta_lib";
 const MATCHER = "unify-mod";
 const SURFACE_LIBRARY = "lib_reflect";
-const STEP = "pettagrapher-step";
-const ASK = "pettagrapher-fired";
+const STEP = "mettagrapher-step";
+const ASK = "mettagrapher-fired";
 const ORIGIN = "origin-of";
 const GENERATED_ORIGIN = "specialization";
-const TOKENS = "pettagrapher_reader_tokens";
+const TOKENS = "mettagrapher_reader_tokens";
 
 /** The matcher could not be registered, so nothing may be said about a step. */
 export class MatcherUnavailable extends Error {
@@ -198,7 +198,7 @@ export function register(engine: MeTTa): void {
       action();
     } catch (error) {
       throw new MatcherUnavailable(
-        `pettagrapher registers ${what}, and this runtime could not: ` +
+        `MeTTaGrapher registers ${what}, and this runtime could not: ` +
           `${(error as Error).name}: ${(error as Error).message}`,
       );
     }
@@ -252,7 +252,7 @@ export function engineHeads(engine: MeTTa): Map<string, string> {
     return heads;
   } catch (error) {
     throw new MatcherUnavailable(
-      `pettagrapher reads the engine's own head surface from ` +
+      `MeTTaGrapher reads the engine's own head surface from ` +
         `${SURFACE_LIBRARY}, and this runtime could not answer it: ` +
         `${(error as Error).name}: ${(error as Error).message}`,
     );
@@ -297,7 +297,7 @@ export function readerTokens(engine: MeTTa): ReaderClass[] {
     listed = answers(engine, engine.parse(`(${TOKENS})`), ANALYSIS_SPACE)[0];
   } catch (error) {
     throw new MatcherUnavailable(
-      `pettagrapher reads what a literal looks like from the engine's own ` +
+      `MeTTaGrapher reads what a literal looks like from the engine's own ` +
         `reader classes, and this runtime could not answer it: ` +
         `${(error as Error).name}: ${(error as Error).message}`,
     );
@@ -392,9 +392,9 @@ function homeOf(...atoms: readonly Atom[]): Atom | null {
  *
  * `&self` is a SPACE HANDLE whose name is the space it is rendered in, not a
  * symbol, so an answer built in the analysis space carries
- * `&pettagrapher-analysis` where the equation carries `&self`, and
+ * `&mettagrapher-analysis` where the equation carries `&self`, and
  * `(= (children-of $p) (match &self (parent $p $c) $c))` would come back
- * addressing pettagrapher's own space: the picture would say so, and the walk
+ * addressing MeTTaGrapher's own space: the picture would say so, and the walk
  * would go on to ask that space a question only the program's space can
  * answer. Put back, the handle is `&self` again
  * [tested 2026-09-26T22:50:45+10:00: test/analysis.test.ts "a space handle
@@ -473,7 +473,7 @@ export function rewrites(
     // it refused the whole call instead ((fact 3) under 1,600 inferences).
     if (error instanceof ResourceLimitError) throw error;
     throw new MatcherUnavailable(
-      `pettagrapher asked ${MATCHER} which equations apply to ${text(call)} ` +
+      `MeTTaGrapher asked ${MATCHER} which equations apply to ${text(call)} ` +
         `and the engine refused: ${(error as Error).name}: ${(error as Error).message}`,
     );
   }

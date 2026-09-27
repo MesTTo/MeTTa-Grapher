@@ -2,7 +2,9 @@
  * Purpose: the corpus index names every program and every head it offers, and
  *   names them the same way twice.
  * Assumes: `fixtures/corpus/` is a corpus built to reach every case `scan`
- *   decides, and `examples/` holds the programs the workspace offers.
+ *   decides, and `examples/` holds the programs the workspace offers [assumed
+ *   2026-09-27T12:07:34+10:00: its directories were written for the cases the
+ *   tests below name; nothing measures which of scan's branches they reach].
  */
 
 import assert from "node:assert/strict";
@@ -162,7 +164,7 @@ describe("completing a name", () => {
   test("the symbols a space holds are offered too", async () => {
     const engine = await open();
     try {
-      const space = "&pettagrapher-completion-test";
+      const space = "&mettagrapher-completion-test";
       engine.space(space).add(engine.parse("(mysteriousThing 1)"));
 
       assert.ok(knownSymbols(engine, space).has("mysteriousThing"));

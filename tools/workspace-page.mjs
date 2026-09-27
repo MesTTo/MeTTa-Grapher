@@ -78,10 +78,10 @@ if (!process.argv.includes("--check") && !measuring) process.exit(0);
  * page rendered all programs under Playwright [tested: workspace browser gate;
  * commit=25688ea0aeeb8437e26cc73f9e5475def94f82e6]. Waiting on DOM state also reports application failures.
  */
-const chrome = process.env["PETTAGRAPHER_CHROME"] ??
+const chrome = process.env["METTAGRAPHER_CHROME"] ??
   ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"]
     .find((path) => existsSync(path));
-if (chrome === undefined) throw new Error("--check needs Chrome; set PETTAGRAPHER_CHROME");
+if (chrome === undefined) throw new Error("--check needs Chrome; set METTAGRAPHER_CHROME");
 
 const TYPES = {
   ".html": "text/html", ".js": "text/javascript", ".json": "application/json",
@@ -132,7 +132,7 @@ try {
   // since cached assets make request counts unable to detect duplicate boots.
   // [source: tsmetta@0.0.1-alpha.1 src/platform-browser.ts instantiateWasm]
   await page.addInitScript(() => {
-    globalThis.__pettagrapherBoots = 0;
+    globalThis.__mettagrapherBoots = 0;
     globalThis.__startupErrors = [];
     globalThis.__startupLongTasks = [];
     globalThis.__startupPaints = [];
@@ -158,7 +158,7 @@ try {
     }).observe(document, { childList: true, subtree: true });
     WebAssembly.Instance = new Proxy(WebAssembly.Instance, {
       construct(target, args) {
-        globalThis.__pettagrapherBoots += 1;
+        globalThis.__mettagrapherBoots += 1;
         return Reflect.construct(target, args);
       },
     });
@@ -174,7 +174,7 @@ try {
     drawn: document.querySelectorAll(".ws-graph > svg").length,
     failures: [...document.querySelectorAll(".ws-failed, .ws-boot-failed")]
       .map((element) => element.textContent),
-    boots: globalThis.__pettagrapherBoots,
+    boots: globalThis.__mettagrapherBoots,
     notices: globalThis.__startupErrors,
     diagnostics: [...document.querySelectorAll(".ws-diagnostics")].map((node) => node.textContent),
   }));

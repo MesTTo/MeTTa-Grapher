@@ -5,7 +5,7 @@
  *   answers which stored equations the engine's matcher, `unify-mod`, accepted;
  *   `evalStatus` is synchronous and its status distinguishes a value, an empty
  *   branch, and an unreduced term; no program's space gives a meaning to a
- *   symbol spelled `pettagrapher-mark-<n>`, which `standIns` stands in a
+ *   symbol spelled `mettagrapher-mark-<n>`, which `standIns` stands in a
  *   form's parts, choosing names the form does not spell [assumed].
  * Guarantees: evaluation candidates follow MeTTa's leftmost-innermost order,
  *   an operator that is itself an expression first; lazy arguments are never
@@ -903,14 +903,14 @@ export function equationsOf(engine: MeTTa, space: Space, lhs: Atom): Atom[] {
   let holes: Var[];
   if (lhs instanceof Expression && lhs.items.length > 0) {
     head = lhs.items[0] as Atom;
-    holes = lhs.items.slice(1).map((_item, index) => variable(`pettagrapher-argument-${index}`));
+    holes = lhs.items.slice(1).map((_item, index) => variable(`mettagrapher-argument-${index}`));
     shape = exprOf([head, ...holes]);
   } else {
     head = lhs;
     holes = [];
     shape = lhs;
   }
-  const body = variable("pettagrapher-body");
+  const body = variable("mettagrapher-body");
   const pattern = exprOf([sym("="), shape, body]);
   const template = exprOf([sym("quote"), exprOf([...holes, body])]);
   const query = exprOf([sym("match"), space.handle, pattern, template]);
@@ -1397,7 +1397,7 @@ function standIns(form: Atom, count: number): Sym[] {
   const taken = spelled(form);
   const found: Sym[] = [];
   for (let index = 0; found.length < count; index += 1) {
-    const name = `pettagrapher-mark-${index}`;
+    const name = `mettagrapher-mark-${index}`;
     if (!taken.has(name)) found.push(sym(name));
   }
   return found;

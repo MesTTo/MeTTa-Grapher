@@ -634,7 +634,7 @@ export async function checkWorkspaceInteractions(page) {
   await dragGraph(plus, { x: 2050, y: 1350 });
   const fragment = page.locator(`.ws-fragment[data-program="${id}"]`);
   await fragment.waitFor();
-  assert.match(await source(), /@pettagrapher-aside/);
+  assert.match(await source(), /@mettagrapher-aside/);
   // Off its root a set-aside fragment has no drag of its own either.
   const aside = await source();
   await panFromOn(page, fragment.locator(".mg-node:not(.ws-fragment-root)"), { x: -30, y: 18 }, "a drag from a set-aside fragment off its root");
@@ -656,7 +656,7 @@ export async function checkWorkspaceInteractions(page) {
   await dragGraph(fragment, { x: home.x, y: home.y + 60 });
   await fragment.waitFor({ state: "detached" });
   await page.waitForFunction((id) => globalThis.workspaceApp.workspace.programs.find((one) => one.id === id).source.includes("evalc"), id, { polling: 100 });
-  assert.doesNotMatch(await source(), /@pettagrapher-aside/);
+  assert.doesNotMatch(await source(), /@mettagrapher-aside/);
   await landing(plus, { x: home.x, y: home.y + 60 });
 
   await page.locator(`.ws-card[data-id="${id}"] button[title="Draw it as nested blocks"]`).click();

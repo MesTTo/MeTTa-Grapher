@@ -72,7 +72,7 @@ describe("how a step is timed", () => {
   test("a program that states its own law has that law compiled from the engine", async () => {
     const engine = await open();
     try {
-      const policy = "&pettagrapher-motion-test";
+      const policy = "&mettagrapher-motion-test";
       engine.space(policy).add(engine.parse("(= (animation-progress $t) (* $t $t))"));
       const stated = compileProgressCurve(engine, policy);
 
@@ -95,7 +95,7 @@ describe("how a step is timed", () => {
     const engine = await open();
     try {
       const stated = (name: string, body: string) => {
-        const policy = `&pettagrapher-motion-${name}`;
+        const policy = `&mettagrapher-motion-${name}`;
         engine.runStatus(
           `!(import! &self (library lib_math))\n(= (animation-progress $t) ${body})`,
           engine.space(policy),

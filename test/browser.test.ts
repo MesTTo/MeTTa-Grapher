@@ -39,8 +39,8 @@ const PLAYER_CASES = recordedCases();
 const read = (name: string): string =>
   readFileSync(fileURLToPath(new URL(name, import.meta.url)), "utf8");
 
-const BUNDLE = read("../browser/pettagrapher.js");
-const META = JSON.parse(read("../browser/pettagrapher.meta.json")) as {
+const BUNDLE = read("../browser/mettagrapher.js");
+const META = JSON.parse(read("../browser/mettagrapher.meta.json")) as {
   inputs: string[];
   bytes: { readable: number; minified: number };
 };
@@ -65,8 +65,8 @@ const AMOUNTS = [0.0, 0.2, 0.45, 0.5, 0.8, 1.0];
  */
 function loaded(): Record<string, unknown> {
   const context = createContext({});
-  runInContext(BUNDLE, context, { filename: "pettagrapher.js" });
-  return (context as { pettagrapher: Record<string, unknown> }).pettagrapher;
+  runInContext(BUNDLE, context, { filename: "mettagrapher.js" });
+  return (context as { mettagrapher: Record<string, unknown> }).mettagrapher;
 }
 
 describe("the browser bundle", () => {
@@ -211,9 +211,9 @@ describe("the browser bundle", () => {
     // `open` is not on the browser surface, so this reaches the shim the only
     // way a browser can: through a module that still imports it.
     const context = createContext({});
-    runInContext(BUNDLE, context, { filename: "pettagrapher.js" });
+    runInContext(BUNDLE, context, { filename: "mettagrapher.js" });
     assert.equal(
-      runInContext("typeof pettagrapher.open", context),
+      runInContext("typeof mettagrapher.open", context),
       "undefined",
       "booting an engine is not part of the browser surface",
     );

@@ -276,6 +276,20 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Everything MeTTaGrapher ships, and everything a program or a saved source can
+  meet, carries its name rather than the working name `pettagrapher`: the
+  browser bundle is `mettagrapher.js`, `mettagrapher.min.js` and
+  `mettagrapher.meta.json`, defining the global `mettagrapher`; the page check
+  writes `mettagrapher.html` and finds Chrome through `METTAGRAPHER_CHROME`; the
+  analysis runs in `&mettagrapher-analysis` as `mettagrapher-fired`,
+  `mettagrapher-step` and `mettagrapher_reader_tokens`; the walk's stand-ins
+  and variables are `mettagrapher-mark-<n>`, `mettagrapher-argument-<n>`,
+  `mettagrapher-body`, `mettagrapher-operation` and `mettagrapher-class`; and a
+  form set aside on the canvas is saved as a `; @mettagrapher-aside` comment.
+  A source saved before this change keeps its set-aside forms as
+  `; @pettagrapher-aside` comments, which now read as ordinary comments;
+  renaming the marker to `@mettagrapher-aside` brings them back. Entries below
+  name what shipped when they were written.
 - A binding is drawn as the language performs it, in both lanes: the value goes
   from the call into the one hole where it binds, the equation's head or the
   binder's pattern, and from there into every other occurrence of its variable

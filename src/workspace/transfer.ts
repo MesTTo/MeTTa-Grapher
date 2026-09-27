@@ -22,7 +22,7 @@ export interface Aside extends Fragment { readonly id: string; readonly x: numbe
 interface Located extends TopForm { readonly start: number; readonly end: number }
 export interface Taken { readonly fragment: Fragment; readonly source: string; readonly at: number }
 export interface Inserted { readonly source: string; readonly cell: string; readonly prefix: readonly number[] }
-const ASIDE = "; @pettagrapher-aside ";
+const ASIDE = "; @mettagrapher-aside ";
 
 /** Skip only inter-form trivia; the engine remains the parser. Time: O(source length). */
 function skip(source: string, at: number): number {

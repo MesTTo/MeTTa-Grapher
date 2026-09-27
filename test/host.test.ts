@@ -101,7 +101,7 @@ describe("what differs between Node and a browser", () => {
           readerTokens(engine).some(([, constructor, origin]) => constructor.name === "number" && origin === "shipped"),
           "and the reader's own classes came back",
         );
-        assert.equal(ANALYSIS_SPACE, "&pettagrapher-analysis");
+        assert.equal(ANALYSIS_SPACE, "&mettagrapher-analysis");
       } finally {
         engine.dispose();
       }

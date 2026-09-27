@@ -1,5 +1,6 @@
 /** Purpose: verify rigid space motion and source-backed graph transfers.
- * Owns resources: the shared test engine is disposed after the suite.
+ * Owns resources: the shared test engine is disposed after the suite [source
+ *   2026-09-27T12:07:34+10:00: test/space-placement.test.ts `after`].
  */
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
@@ -180,7 +181,7 @@ test("aside encoding round trips arbitrary source text and is never parsed from 
     assert.deepEqual(asides(asideComment(aside)), [aside]);
     assert.deepEqual(asides(JSON.stringify(asideComment(aside))), []);
   }), { numRuns: 100, seed: 23 });
-  assert.throws(() => asides('; @pettagrapher-aside {"id":"x"}'), /invalid/);
+  assert.throws(() => asides('; @mettagrapher-aside {"id":"x"}'), /invalid/);
 });
 
 test("inserted identity locates the moved atom in both drawings across spaces and wrappers", () => {

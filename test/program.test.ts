@@ -136,7 +136,7 @@ describe("what every frame of a walk promises", () => {
           assert.notEqual(space, LIBRARY_SPACE, `${name}: ${slot} is in the library`);
           assert.ok(!isInfrastructure(space), `${name}: ${slot} is engine infrastructure`);
           assert.ok(
-            !space.startsWith("&pettagrapher-"),
+            !space.startsWith("&mettagrapher-"),
             `${name}: ${slot} is in ${space}, which is this port's own`,
           );
         }
