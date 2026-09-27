@@ -773,6 +773,36 @@ function heldPositions(
   return new Set([...form.items.keys()].filter((index) => index > 0 && !places.values.includes(index)));
 }
 
+/**
+ * Every argument a form inside `atom` takes as written, as its path in `atom`:
+ * the positions `heldPositions` says the walk leaves to their form rather than
+ * reducing first, for every form at every depth, so a drawing can tell which
+ * parts wait for the form around them. `(if (> $a 0) (* $a 2) 1)` holds
+ * `[2]` and `[3]`, its two branches, and nothing inside them.
+ * Time: O(n) over the n subterms of `atom`, plus one `get-type` per distinct
+ * head, which `cache` keeps.
+ */
+export function heldArguments(
+  engine: MeTTa,
+  space: Space,
+  atom: Atom,
+  cache: Map<string, ReadonlySet<number>>,
+): AtomPath[] {
+  const held: AtomPath[] = [];
+  const pending: [Atom, AtomPath][] = [[atom, []]];
+  while (pending.length > 0) {
+    const [current, path] = pending.pop() as [Atom, AtomPath];
+    if (!(current instanceof Expression) || current.items.length === 0) continue;
+    const positions = heldPositions(engine, space, current, cache);
+    current.items.forEach((item, index) => {
+      const at = [...path, index];
+      if (positions.has(index)) held.push(at);
+      pending.push([item, at]);
+    });
+  }
+  return held;
+}
+
 /** Restate a child successor as a successor of its enclosing expression. */
 function inside(found: Successor, atom: Expression, index: number): Successor {
   const items = [...atom.items];

@@ -330,7 +330,7 @@ export interface SubstitutionPlacement {
   /**
    * The value's own semantic role, which is the shape it wears while it
    * travels. A token drawn as one shape for every value made a `+` cross the
-   * picture as a pill and land back in the diamond it left.
+   * picture as a pill and land back in the operator's outline it left.
    */
   readonly role: string;
   /** How large the trees this value is moving between are drawn. */

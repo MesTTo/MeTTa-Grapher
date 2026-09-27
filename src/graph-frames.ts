@@ -1394,6 +1394,7 @@ export function reductionGraphFrames(
           slots: semantic.slots,
           scales: frameScales(semantic, fires),
           functions,
+          held: semantic.held,
         }) as unknown as WorkFrame,
     );
 

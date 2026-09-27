@@ -20,6 +20,12 @@
  *   in `missing`, and never the call.
  *   [tested 2026-09-27T01:24:10+10:00: test/reduction.test.ts "an inference bound costs the
  *   analysis its detail and never the call", bounds 1 to 16,384]
+ *   Each frame's `held` names every argument its calls take as written, and
+ *   of a rule's instance only its body's, by the walk's own `heldArguments`,
+ *   read after the walk with the types the call ran under [tested
+ *   2026-09-27T18:38:33+10:00: test/held-edges.test.ts "is held exactly where
+ *   its frame says a form holds that argument" and "into an if's branches and
+ *   a let's pattern and body"].
  * Fails when: the authoritative evaluation refuses, which TSMeTTa's own limits
  *   also end in, or the query is unreduced and is not already a value. No bound
  *   of this module's stops the evaluation: it runs first and unbounded
@@ -66,6 +72,7 @@ import {
   DEFAULT_MAX_EVENTS,
   DEFAULT_MAX_INFERENCES,
   DEFAULT_MAX_STEPS,
+  type AtomPath,
   type Collected,
   type Match,
   type PathState,
@@ -88,6 +95,7 @@ import {
   collapsePlan,
   combinePaths,
   enginePath,
+  heldArguments,
   hyperposePlan,
   isValue,
   proofPath,
@@ -295,6 +303,32 @@ function selfAsHandle(query: Atom, space: Space): Atom {
   return mapTerm(query, (leaf) =>
     leaf.kind === "space" && leaf.text === "&self" ? space.handle : leaf,
   );
+}
+
+/**
+ * Every argument a frame's calls take as written, as `[head, path]` with the
+ * head counted from the first head in focus (`ReductionFrame.held`), by the
+ * walk's own `heldArguments`. A rule's instance, one of the last
+ * `matches.length` heads, is `(= Call Body)`, and only its body is evaluated
+ * next, so only the body's are counted.
+ * Time: O(n) over the n subterms in focus, plus the `get-type`s `cache` keeps.
+ */
+function heldIn(
+  engine: MeTTa,
+  space: Space,
+  made: ReductionFrame,
+  cache: Map<string, ReadonlySet<number>>,
+): (readonly [number, AtomPath])[] {
+  const [offset, count] = made.focus ?? [0, made.frontier.length];
+  const held: (readonly [number, AtomPath])[] = [];
+  for (let head = 0; head < count; head += 1) {
+    const atom = made.frontier[offset + head];
+    const rule = head >= count - made.matches.length;
+    const term = rule ? (atom instanceof Expression ? atom.items[2] : undefined) : atom;
+    if (term === undefined) continue;
+    for (const path of heldArguments(engine, space, term, cache)) held.push([head, rule ? [2, ...path] : path]);
+  }
+  return held;
 }
 
 /**
@@ -581,5 +615,9 @@ export function reductionTrace(
   // `(add-atom &pg-program (learned 7))` for exactly the frames in which it
   // was running, while the same call waiting its turn beside it still said
   // `&self`: one call, two spellings, and neither of them the program's.
-  return { ...spelledAsSelf(reduction, space, engine.self), query };
+  // What each frame's forms take as written is read here, with the types
+  // the call ran under.
+  const lazy = new Map<string, ReadonlySet<number>>();
+  const frames = reduction.frames.map((made) => ({ ...made, held: heldIn(engine, space, made, lazy) }));
+  return { ...spelledAsSelf({ ...reduction, frames }, space, engine.self), query };
 }

@@ -2,11 +2,17 @@
  * Purpose: draw atoms as the connected node graph, as one SVG, and flatten one
  *   reduction frontier to the keyed graph slots the animated lane draws.
  * Assumes: the graph has already been laid out, or is laid out again here when
- *   a directive or a reserved width changes a node's size.
+ *   a directive or a reserved width changes a node's size [source
+ *   2026-09-27T18:38:00+10:00: src/graph.ts `renderGraph` and `traceFrame`,
+ *   which call `layout` again when a size or a reserved width is given].
  * Guarantees: every coordinate written is finite; every label is escaped and
- *   XML-safe; the shape drawn for a role is the shape `shapes` samples for it.
+ *   XML-safe; the outline drawn for a role is the polygon `outline` in
+ *   src/shapes.ts builds for it, which the animated lane samples.
  *   `traceFrame` builds a new frame each call and writes into nothing it was
- *   given.
+ *   given, and marks `held` the line into every argument the frame's `held`
+ *   names, and no other [tested 2026-09-27T18:38:33+10:00:
+ *   test/held-edges.test.ts "is held exactly where its frame says a form holds
+ *   that argument"].
  * Decides: the drawing's own stylesheet, and the padding around what it frames.
  * [tested 2026-09-26T23:16:32+10:00: test/graph-frames.test.ts]
  */
@@ -30,6 +36,7 @@ import { NODE_H, displayText, layout, nodeWidth } from "./layout.js";
 import { Graph, atomToGraph, type GraphNode, type NodeKind } from "./model.js";
 import { composeAtom } from "./serialize.js";
 import { fixedHalfEven } from "./rounding.js";
+import { outline } from "./shapes.js";
 import { escapeAttr, escapeText } from "./svg.js";
 
 const GRAPH_STYLE = `
@@ -303,41 +310,15 @@ function blendEdge(
 
 /** One node's outline, as the element its role is drawn with. */
 function shapeOf(node: GraphNode, width: number, fill: string): string {
-  const halfWidth = width / 2;
-  const halfHeight = NODE_H / 2;
-  const style = ROLE_STYLES[nodeRole(node) as NodeRole] ?? ROLE_STYLES.symbol;
+  const role = nodeRole(node);
+  const style = ROLE_STYLES[role as NodeRole] ?? ROLE_STYLES.symbol;
   const border =
     `stroke="${fill}" stroke-opacity="${number(style.borderOpacity)}" ` +
     'stroke-width="1.6"';
-  if (style.shape === "diamond") {
-    const points =
-      `0,${number(-halfHeight)} ${number(halfWidth)},0 ` +
-      `0,${number(halfHeight)} ${number(-halfWidth)},0`;
-    return `<polygon class="box" points="${points}" fill="${fill}" ${border}/>`;
-  }
-  if (style.shape === "hexagon") {
-    const points = [
-      `${number(-halfWidth + 6)},${number(-halfHeight)}`,
-      `${number(halfWidth - 6)},${number(-halfHeight)}`,
-      `${number(halfWidth)},0`,
-      `${number(halfWidth - 6)},${number(halfHeight)}`,
-      `${number(-halfWidth + 6)},${number(halfHeight)}`,
-      `${number(-halfWidth)},0`,
-    ].join(" ");
-    return `<polygon class="box" points="${points}" fill="${fill}" ${border}/>`;
-  }
-  if (style.shape === "ellipse") {
-    return (
-      '<ellipse class="var" cx="0" cy="0" ' +
-      `rx="${number(halfWidth)}" ry="${number(halfHeight)}" ${border}/>`
-    );
-  }
-  const radius = style.shape === "pill" ? halfHeight : style.shape === "rounded-tight" ? 3 : 5;
-  return (
-    `<rect class="box" x="${number(-halfWidth)}" y="${number(-halfHeight)}" ` +
-    `width="${number(width)}" height="${NODE_H}" rx="${number(radius)}" ` +
-    `fill="${fill}" ${border}/>`
-  );
+  const points = outline(role, width).map(([x, y]) => `${number(x)},${number(y)}`).join(" ");
+  // A variable is drawn hollow, its colour on its outline and its label.
+  const paint = role === "variable" ? 'class="var"' : `class="box" fill="${fill}"`;
+  return `<polygon ${paint} points="${points}" ${border}/>`;
 }
 
 /** What the drawing has to cover: everything, or only what is focused. */
@@ -541,6 +522,12 @@ export interface TraceFrameOptions {
   readonly scales?: ReadonlyMap<string, number> | null;
   /** Every name the program writes an equation for, drawn as a function. */
   readonly functions?: Iterable<string>;
+  /**
+   * Every argument a form takes as written, as `[head, path]`, the head counted
+   * from the first head in focus (`ReductionFrame.held`); the line into each
+   * is drawn held.
+   */
+  readonly held?: readonly (readonly [number, readonly number[]])[];
 }
 
 /** An Atom states its own `kind`; a list of them does not. */
@@ -720,18 +707,25 @@ export function traceFrame(
   // plain symbol, so the blend along the line said the wrong thing about both
   // of its ends [reported 2026-09-06, `fact`].
   const drawn = new Map(nodes.map((node) => [node.key, node.fill] as const));
+  // Which head each node's term is in, counted as `held` counts heads, so an
+  // argument is found by its head and its path in that head's term.
+  const first = focus?.[0] ?? 0;
+  const headAt = new Map(graph.heads().map((head, index) => [head.id, index - first] as const));
+  const held = new Set((options.held ?? []).map(([head, path]) => `${head}|${path.join(",")}`));
   for (const parent of graph.nodes.values()) {
     const parentKey = keyOf(parent.id);
     const parentColor = drawn.get(parentKey) ?? colorFor(parent).fill;
     for (const childId of graph.childrenOf(parent.id)) {
       const child = graph.nodes.get(childId) as GraphNode;
       const childKey = keyOf(child.id);
+      const holds = held.has(`${headAt.get(headOf.get(child.id) as string)}|${child.at.join(",")}`);
       edges.push({
         key: `${parentKey}>${childKey}`,
         a: parentKey,
         b: childKey,
         colorA: parentColor,
         colorB: drawn.get(childKey) ?? colorFor(child).fill,
+        ...(holds ? { held: true } : {}),
       });
     }
   }

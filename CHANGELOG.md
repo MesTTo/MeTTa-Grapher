@@ -7,6 +7,16 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- A dotted line in the graph view leads to an argument its form takes as
+  written: an `if`'s branches, a `let`'s pattern and body, and anything a
+  parameter typed `Atom` receives. A solid line leads to one evaluated before
+  its form acts. A call waiting its turn shows its dotted lines while it
+  waits, and a line a step changes eases between the two. Each
+  `ReductionFrame` lists these arguments in `held`, as `[head, path]`, and a
+  recorded frame carries them where it has any.
+- A key to the graph view, `docs/media/legend.svg`, drawn by the view's own
+  outline and line code, sits in the README, and the workspace guide says what
+  outlines and dotted lines mean.
 - `renderReductionGif(source, { view, settings, engine })` renders a program's
   reduction as GIF bytes, and `mettagrapher gif <program> [out.gif] [--view …]`
   writes one from the command line. The view is the program's own
@@ -314,6 +324,17 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- In the graph view an operator, a control form, a binder and the parallel
+  pair each have an outline of their own, and a long name no longer stretches
+  one. An operator the engine computes is chamfered, a control form such as
+  `if` or `superpose` is pointed, a binder such as `let` is notched,
+  `hyperpose` and `collapse` lean, and a list is square. Every
+  outline is built from two ends sized by the node's height, so
+  `get-metatype` or `remove-atom` lengthens only the flat middle, where a
+  diamond flattened into a sliver its own label spilled out of. A variable's
+  oval keeps round ends the same way, where a long name reached past an
+  ellipse. The static `graphSvg` drawing draws the same outlines as the
+  animation, where it kept its own copy of them.
 - Everything MeTTaGrapher ships, and everything a program or a saved source can
   meet, carries its name rather than the working name `pettagrapher`: the
   browser bundle is `mettagrapher.js`, `mettagrapher.min.js` and

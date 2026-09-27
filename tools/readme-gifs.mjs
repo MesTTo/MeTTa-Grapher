@@ -13,6 +13,7 @@ import { engineHeads, readerTokens } from "../build/src/analysis.js";
 import { learnHeads, learnTokens, CANVAS_BG } from "../build/src/color.js";
 import { DEFAULT_GRAPHER_SETTINGS } from "../build/src/settings.js";
 import { encodeGif } from "../build/src/raster.js";
+import { legendSvg } from "../build/src/legend.js";
 import { CATALOG } from "../build/src/workspace/catalog.js";
 import { reduceWorkspace } from "../build/src/workspace/reduce.js";
 import { animationOf, runOf } from "../build/src/workspace/run.js";
@@ -52,6 +53,8 @@ try {
   }
 } finally { engine.dispose(); }
 await writeFile(join(output, "manifest.json"), JSON.stringify({ generator: "npm run docs:gifs", records }, null, 2) + "\n");
+// The key to the graph view, drawn by the graph view's own writers.
+await writeFile(join(output, "legend.svg"), legendSvg());
 const readmePath = join(root, "README.md");
 const readme = await readFile(readmePath, "utf8");
 const start = "<!-- examples:start -->", end = "<!-- examples:end -->";

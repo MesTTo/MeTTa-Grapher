@@ -164,6 +164,16 @@ export interface ReductionFrame {
    * operand and is not one -- so the walk says which it was.
    */
   readonly redexes: readonly (readonly [number, AtomPath, AtomPath | null])[];
+  /**
+   * Every argument a form in the frame's calls takes as written, as the
+   * frontier position of the term it is in and its path there: what a form
+   * receives unreduced, as MeTTa hands over an argument whose parameter is
+   * typed `Atom` or `Expression`, and as a binder holds its pattern and body.
+   * In a rule's instance, only its body is counted, the part that replaces the
+   * call and is evaluated next; stored atoms are evaluated nowhere, so none of
+   * theirs is.
+   */
+  readonly held: readonly (readonly [number, AtomPath])[];
 }
 
 /** Build a frame, with every field it is not given at its default. */
@@ -187,6 +197,7 @@ export function frame(
     locals: [],
     moves: [],
     redexes: [],
+    held: [],
     ...options,
   };
 }

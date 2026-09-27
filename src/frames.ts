@@ -16,6 +16,11 @@
  *   while what leaves it goes [tested 2026-09-27T17:29:10+10:00:
  *   test/rearranging.test.ts, the four tests of "a rewrite that rearranges its
  *   form", each of which fails on 5f3a19c].
+ *   A line into an argument its form takes as written is drawn dotted, and a
+ *   step that changes whether it is eases it between dotted and solid on its
+ *   child's clock, never back [tested 2026-09-27T18:38:33+10:00:
+ *   test/held-edges.test.ts "is drawn dotted" and "that a step makes held
+ *   eases from solid to dotted, never back"].
  *   An outline drawn whole stays inside its box and every box holding that
  *   one; an outline fading in or out holds its box in proportion to how much
  *   of it is drawn, so a box is a continuous function of what it holds, and a
@@ -132,6 +137,8 @@ export interface FrameEdge {
   readonly b: string;
   readonly colorA: string;
   readonly colorB: string;
+  /** Whether `b` is an argument its form takes as written (`ReductionFrame.held`). */
+  readonly held?: boolean;
 }
 
 /** The camera the frame is seen through. */
@@ -361,6 +368,8 @@ export interface DrawnEdge {
   readonly x2: number;
   readonly y2: number;
   readonly opacity: number;
+  /** How far the line is drawn as a held argument's, dotted, from 0 to 1; absent is 0. */
+  readonly held?: number;
 }
 
 /** A frame part way between two settled ones. */
@@ -460,8 +469,8 @@ function single(slot: Slot, opacity: number): Placement {
  * Morph one keyed source node into the value it is handing over.
  *
  * The token wears the VALUE'S OWN shape. Every token used to be one rounded
- * pill, so a `+` left an operator diamond, crossed the picture as a pill and
- * landed back in a diamond: the frame after the transfer then had nothing to
+ * pill, so a `+` left its operator's outline, crossed the picture as a pill and
+ * landed back in that outline: the frame after the transfer then had nothing to
  * say but the shape coming back, which reads as the same binding being
  * substituted twice [reported 2026-09-03]. With the value's own shape at both
  * ends and in between, the handoff and the arrival are shape no-ops and only
@@ -1150,19 +1159,27 @@ export function interpolate(
     }
   }
   const edges: DrawnEdge[] = [];
-  const firstEdges = new Set(first.edges.map((edge) => edge.key));
+  const firstEdges = new Map(first.edges.map((edge) => [edge.key, edge] as const));
   const secondEdges = new Set(second.edges.map((edge) => edge.key));
-  /** Draw one line from `a` to `b`, as strong as its fainter end and its own presence. */
+  const heldOf = (edge: FrameEdge | null | undefined): number => (edge?.held === true ? 1 : 0);
+  /**
+   * Draw one line from `a` to `b`, as strong as its fainter end and its own
+   * presence, and as held as `held` says.
+   */
   const line = (
     a: { readonly x: number; readonly y: number; readonly strength: number },
     b: Placement,
     colorA: string,
     colorB: string,
     presence: number,
+    held: number,
   ): void => {
     const opacity = Math.min(a.strength, b.opacity, presence);
     if (opacity > 0.02) {
-      edges.push({ into: b.key, colorA, colorB, x1: a.x, y1: a.y, x2: b.x, y2: b.y, opacity });
+      edges.push({
+        into: b.key, colorA, colorB, x1: a.x, y1: a.y, x2: b.x, y2: b.y, opacity,
+        ...(held > 0 ? { held } : {}),
+      });
     }
   };
   const push = (
@@ -1170,11 +1187,12 @@ export function interpolate(
     a: Placement | undefined,
     b: Placement | undefined,
     presence: number,
+    held: number,
   ): void => {
     if (a === undefined || b === undefined) return;
     const joining = unmasked.has(a.key) !== unmasked.has(b.key);
     const strength = (node: Placement): number => (joining ? unmasked.get(node.key) ?? node.opacity : node.opacity);
-    line({ x: a.x, y: a.y, strength: strength(a) }, { ...b, opacity: strength(b) }, edge.colorA, edge.colorB, presence);
+    line({ x: a.x, y: a.y, strength: strength(a) }, { ...b, opacity: strength(b) }, edge.colorA, edge.colorB, presence, held);
   };
   // A line is the line INTO the node it leads to, and in a tree a node has one
   // parent, so a node a step gives a new parent keeps its one line, whose parent
@@ -1219,14 +1237,25 @@ export function interpolate(
         lerpColor(before.colorA, edge.colorA, moved),
         lerpColor(before.colorB, edge.colorB, moved),
         1,
+        lerp(heldOf(before), heldOf(edge), moved),
       );
       continue;
     }
-    push(edge, bySecond.get(edge.a), child, firstEdges.has(edge.key) ? 1 : Math.min(phase(edge.a), phase(edge.b)));
+    // A line both frames draw eases between what each says of its argument
+    // on the child's own clock, as its end does; an arriving one is what it
+    // arrives as.
+    const kept = firstEdges.get(edge.key);
+    push(
+      edge,
+      bySecond.get(edge.a),
+      child,
+      kept !== undefined ? 1 : Math.min(phase(edge.a), phase(edge.b)),
+      kept === undefined ? heldOf(edge) : lerp(heldOf(kept), heldOf(edge), phase(edge.b)),
+    );
   }
   for (const edge of first.edges) {
     if (!secondEdges.has(edge.key) && !reparented.has(edge.b)) {
-      push(edge, byFirst.get(edge.a), byFirst.get(edge.b), 1 - amount);
+      push(edge, byFirst.get(edge.a), byFirst.get(edge.b), 1 - amount, heldOf(edge));
     }
   }
   // A node pulls on every box that holds it on both sides of the step, or on
@@ -1445,6 +1474,97 @@ function telling(node: Placement): string {
 }
 
 /**
+ * A held argument's line is dotted: a dot `HELD_DOT` long every `HELD_PERIOD`,
+ * in the units the nodes are drawn in. Part way to held, the dashes are longer
+ * and the gaps shorter, closing to solid at 0, so a line a step changes eases
+ * between the two rather than switching. Each of a line's colour segments is
+ * offset by how far along the line it starts, so the dots run on across them.
+ * A dot is shorter than the line is wide, 1.6, so it reads as a dot beside the
+ * binding routes' dashes (`substitution.ts`, 3 on 2.5).
+ */
+const HELD_PERIOD = 4.5;
+const HELD_DOT = 1.4;
+
+/**
+ * One line as drawn: eight segments blending the colour of the node it leaves
+ * into the colour of the node it reaches, dotted as far as it is held.
+ * Time: O(1), eight elements.
+ */
+export function edgeSvg(edge: DrawnEdge): string {
+  const held = edge.held ?? 0;
+  const length = Math.hypot(edge.x2 - edge.x1, edge.y2 - edge.y1);
+  const dash = lerp(HELD_PERIOD, HELD_DOT, held);
+  const output: string[] = [];
+  for (let index = 0; index < 8; index += 1) {
+    const start = index / 8;
+    const end = (index + 1) / 8;
+    output.push(
+      `<line x1="${number(lerp(edge.x1, edge.x2, start))}" ` +
+        `y1="${number(lerp(edge.y1, edge.y2, start))}" ` +
+        `x2="${number(lerp(edge.x1, edge.x2, end))}" ` +
+        `y2="${number(lerp(edge.y1, edge.y2, end))}" ` +
+        `stroke="${lerpColor(edge.colorA, edge.colorB, (index + 0.5) / 8)}" ` +
+        `stroke-width="1.6" opacity="${number(edge.opacity)}"` +
+        (held > 0
+          ? ` stroke-dasharray="${number(dash)} ${number(HELD_PERIOD - dash)}" ` +
+            `stroke-dashoffset="${number(start * length)}"`
+          : "") +
+        "/>",
+    );
+  }
+  return output.join("");
+}
+
+/**
+ * One node as drawn: its outline, its label and its answer caption, its
+ * border lit toward a binding target's yellow and widened toward `glowWidth`
+ * as far as `glow` says.
+ */
+export function nodeSvg(node: Placement, glow: number, glowWidth: number): string {
+  const border = lerpColor(node.border, "#f2cc60", glow);
+  const borderOpacity = lerp(node.borderOpacity, 1, glow);
+  const borderWidth = lerp(1.6, glowWidth, glow);
+  const output: string[] = [
+    `<g class="mg-node mg-${node.role}" ` +
+      `transform="translate(${number(node.x)} ${number(node.y)})" ` +
+      `opacity="${number(node.opacity)}">`,
+  ];
+  const told = telling(node);
+  if (told !== "") output.push(`<title>${escapeText(told)}</title>`);
+  output.push(
+    `<polygon points="${pointsAttr(node.points)}" fill="${node.fill}" ` +
+      `fill-opacity="${number(node.fillOpacity)}" stroke="${border}" ` +
+      `stroke-opacity="${number(borderOpacity)}" stroke-width="${number(borderWidth)}"/>`,
+  );
+  for (const text of node.texts) {
+    output.push(
+      `<text x="0" y="0" font-size="${number(12 * node.scale)}" fill="${text.color}" ` +
+        `opacity="${number(text.opacity)}" text-anchor="middle" ` +
+        'dominant-baseline="central" font-family="ui-monospace,monospace">' +
+        `${escapeText(text.text)}</text>`,
+    );
+  }
+  // The answer caption, sized with its node. The hosted player has always
+  // drawn this and the GIF never did, so a reduction exported to a GIF was
+  // missing the one word that says a term has finished.
+  if (node.label !== "" && node.labelOpacity > 0.02) {
+    const size = node.scale;
+    const bottom = Math.max(...node.points.map(([, y]) => y));
+    output.push(
+      '<text class="mg-answer-label" x="0" ' +
+        `y="${number(bottom + 14 * size)}" ` +
+        `font-size="${number(11 * size)}" fill="#f87171" ` +
+        `opacity="${number(node.labelOpacity)}" text-anchor="middle" ` +
+        'dominant-baseline="central" ' +
+        'font-family="ui-monospace,monospace">' +
+        `${escapeText(node.label)}</text>`,
+    );
+  }
+  output.push("</g>");
+  return output.join("");
+}
+
+/**
  * One drawn frame, as an SVG.
  *
  * `idPrefix` names the one element this document defines, the activation glow
@@ -1497,19 +1617,7 @@ export function graphFrameSvg(
     }
   }
   for (const edge of frame.edges) {
-    if (edge.colorA === "") continue;
-    for (let index = 0; index < 8; index += 1) {
-      const start = index / 8;
-      const end = (index + 1) / 8;
-      output.push(
-        `<line x1="${number(lerp(edge.x1, edge.x2, start))}" ` +
-          `y1="${number(lerp(edge.y1, edge.y2, start))}" ` +
-          `x2="${number(lerp(edge.x1, edge.x2, end))}" ` +
-          `y2="${number(lerp(edge.y1, edge.y2, end))}" ` +
-          `stroke="${lerpColor(edge.colorA, edge.colorB, (index + 0.5) / 8)}" ` +
-          `stroke-width="1.6" opacity="${number(edge.opacity)}"/>`,
-      );
-    }
+    if (edge.colorA !== "") output.push(edgeSvg(edge));
   }
   const substitutionTargets = new Map<string, number>();
   for (const placement of frame.substitutions) {
@@ -1521,47 +1629,7 @@ export function graphFrameSvg(
     }
   }
   for (const node of frame.nodes) {
-    const glow = substitutionTargets.get(node.key) ?? 0;
-    const border = lerpColor(node.border, "#f2cc60", glow);
-    const borderOpacity = lerp(node.borderOpacity, 1, glow);
-    const borderWidth = lerp(1.6, motion.targetStrokeWidth, glow);
-    output.push(
-      `<g class="mg-node mg-${node.role}" ` +
-        `transform="translate(${number(node.x)} ${number(node.y)})" ` +
-        `opacity="${number(node.opacity)}">`,
-    );
-    const told = telling(node);
-    if (told !== "") output.push(`<title>${escapeText(told)}</title>`);
-    output.push(
-      `<polygon points="${pointsAttr(node.points)}" fill="${node.fill}" ` +
-        `fill-opacity="${number(node.fillOpacity)}" stroke="${border}" ` +
-        `stroke-opacity="${number(borderOpacity)}" stroke-width="${number(borderWidth)}"/>`,
-    );
-    for (const text of node.texts) {
-      output.push(
-        `<text x="0" y="0" font-size="${number(12 * node.scale)}" fill="${text.color}" ` +
-          `opacity="${number(text.opacity)}" text-anchor="middle" ` +
-          'dominant-baseline="central" font-family="ui-monospace,monospace">' +
-          `${escapeText(text.text)}</text>`,
-      );
-    }
-    // The answer caption, sized with its node. The hosted player has always
-    // drawn this and the GIF never did, so a reduction exported to a GIF was
-    // missing the one word that says a term has finished.
-    if (node.label !== "" && node.labelOpacity > 0.02) {
-      const size = node.scale;
-      const bottom = Math.max(...node.points.map(([, y]) => y));
-      output.push(
-        '<text class="mg-answer-label" x="0" ' +
-          `y="${number(bottom + 14 * size)}" ` +
-          `font-size="${number(11 * size)}" fill="#f87171" ` +
-          `opacity="${number(node.labelOpacity)}" text-anchor="middle" ` +
-          'dominant-baseline="central" ' +
-          'font-family="ui-monospace,monospace">' +
-          `${escapeText(node.label)}</text>`,
-      );
-    }
-    output.push("</g>");
+    output.push(nodeSvg(node, substitutionTargets.get(node.key) ?? 0, motion.targetStrokeWidth));
   }
   output.push(substitutionOverlaySvg(frame.substitutions, { motion }));
   // The belt closes the camera group first: it is drawn in stage coordinates so

@@ -58,3 +58,37 @@ them calls an `Expression`-typed builtin or folds a computed list. The
 closure example gains the step `(foldl-atom (11 12 13) 0 $sum $x (+ $sum $x))`
 between the `let`s handing over and the answer, and the docs GIF of it is
 regenerated.
+
+## Drawing it
+
+Reported beside the outlines: "perhaps also the connections, they could have
+different strokes to represent something". With the walk's mask the engine's
+own, a line into an argument its form takes as written is dotted, and every
+other line solid. TSMeTTa has no door for a special form's arguments
+(`ts-metta-issues.md` entry 29), so what is dotted is exactly what the walk
+leaves to the form: an `if`'s branches, a `let`'s pattern and body, `quote`'s
+and `catch`'s argument, `get-type`'s and `get-metatype`'s.
+
+Where it is read. `reductionTrace` reads each frame's `held` after the walk,
+with the types the call ran under, by the walk's own `heldArguments`: every
+argument of every call in focus, and of a rule's instance only its body's,
+since the instance's head is the call it rewrites. Counted from the first head
+in focus, as `redexes` are, it survives `framesInProgram` putting the call
+into the program's field. A call waiting its turn would otherwise have turned
+dotted the moment its turn came, a change nothing caused, so `programReduction`
+adds each waiting call's, read before the call's effects for the frames it ran
+in and after them for the frames it leaves, since an effect can declare a
+type. A stored atom is evaluated nowhere and has none.
+
+How it is drawn. A dot 1.4 long every 4.5 (`HELD_DOT`, `HELD_PERIOD` in
+`src/frames.ts`), shorter than the line is wide, so it reads as dots beside
+the binding routes' 3-on-2.5 dashes. Each of a line's eight colour segments is
+offset by where it starts, so the dots run on across the blend. Part way to
+held the dashes lengthen and the gaps close, so a line a step changes eases
+between dotted and solid on its child's clock rather than switching.
+
+Verification: `test/held-edges.test.ts` holds every held line in both catalog
+runs to exactly the frame's `held` by cell and path, every `if`'s branches and
+`let`'s pattern and body to held and their other arguments to solid, a
+waiting call to the same held arguments as in its turn, and a line a step
+makes held to easing from solid to dotted without going back.

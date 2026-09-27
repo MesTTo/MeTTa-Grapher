@@ -20,6 +20,12 @@
  *   lambda it was made from wherever one of the program's walks met that
  *   lambda, through one table the calls share, while `answers` keeps the
  *   engine's own atoms [tested 2026-09-27T05:36:59+10:00: test/closure-drawing.test.ts].
+ *   A frame's `held` names what every call on screen takes as written, a call
+ *   waiting its turn as when its turn comes, read with the types in force
+ *   before the call's effects for the frames it ran in and after them for the
+ *   frames it leaves, and nothing of a stored atom's [tested
+ *   2026-09-27T18:38:33+10:00: test/held-edges.test.ts "is held while its call
+ *   waits as when its turn comes" and "nowhere else"].
  * Fails when: the source holds no call, or no call in it reduces. Both refuse
  *   rather than answering an empty animation [tested 2026-09-27T11:19:08+10:00:
  *   test/program.test.ts "a program with no call at all" and "a program whose
@@ -46,11 +52,12 @@ import { framesInProgram, laneCount } from "./payload.js";
 import { isInfrastructure } from "./reduce-isolation.js";
 import {
   frame,
+  type AtomPath,
   type Collected,
   type Reduction,
   type ReductionFrame,
 } from "./reduce-model.js";
-import { atomKey, machineVariables } from "./reduce-walk.js";
+import { atomKey, heldArguments, machineVariables } from "./reduce-walk.js";
 import { reductionTrace, type ReductionOptions } from "./reduction.js";
 import {
   DIRECTIVE_SPACE,
@@ -693,6 +700,26 @@ export function programReduction(
       const key = `h${other}`;
       if (standing.some(([standingKey]) => standingKey === key)) turns.set(key, distance);
     });
+    // What each call still waiting its turn takes as written, so a call's
+    // lines are held while it waits as they are once its turn comes; the call
+    // reducing has its own, from `reductionTrace`, and a stored atom is
+    // evaluated nowhere and has none. Read before this call's effects for the
+    // frames it ran in and after them for the frames it leaves, since an
+    // effect can declare a type.
+    const heldWhileWaiting = (): ReadonlyMap<string, readonly AtomPath[]> => {
+      const lazy = new Map<string, ReadonlySet<number>>();
+      return new Map(standing.map(([key, atom]) => [key, heldArguments(engine, space, atom, lazy)] as const));
+    };
+    const withWaiting = (made: ReductionFrame, waiting: ReadonlyMap<string, readonly AtomPath[]>): ReductionFrame => {
+      const [offset, count] = made.focus ?? [0, made.frontier.length];
+      const added = (made.slots ?? []).flatMap((key, index) =>
+        index >= offset && index < offset + count
+          ? []
+          : (waiting.get(key) ?? []).map((path): readonly [number, AtomPath] => [index - offset, path]),
+      );
+      return added.length === 0 ? made : { ...made, held: [...made.held, ...added] };
+    };
+    const waitingBefore = heldWhileWaiting();
     // The call has answered, so its EFFECTS have happened. `reductionTrace`
     // left nothing it did in this space; running the call here is what makes
     // `!(add-atom &self (parent tom bob))` put an atom in the field. Reading
@@ -701,10 +728,12 @@ export function programReduction(
     // last call's writes never appeared at all, because the loop broke first.
     if (sameDigests(stored(), held)) ran(form);
     const settled = programField(engine, space, closures);
+    const waitingAfter = heldWhileWaiting();
 
     const compose = (
       shown: readonly ReductionFrame[],
       around: readonly FieldEntry[],
+      waiting: ReadonlyMap<string, readonly AtomPath[]>,
     ): ReductionFrame[] =>
       framesInProgram(
         shown,
@@ -714,7 +743,7 @@ export function programReduction(
         collected,
         turns,
         spacesOf(around, standing, [slot, form.atom]),
-      );
+      ).map((made) => withWaiting(made, waiting));
 
     // The field the call ran IN, and then the field it LEAVES. A call that
     // writes to a space has done so by the time it answers, so the atom it
@@ -723,8 +752,8 @@ export function programReduction(
     // canvas and produce the atom only once the call had come off the line.
     // Most calls write nothing and the two fields are the same, so nothing
     // moves.
-    frames.push(...compose(reduction.frames.slice(0, -1), field));
-    frames.push(...compose(reduction.frames.slice(-1), settled));
+    frames.push(...compose(reduction.frames.slice(0, -1), field, waitingBefore));
+    frames.push(...compose(reduction.frames.slice(-1), settled, waitingAfter));
     const lanes = laneCount(reduction.frames);
     reduction.answers.forEach((answer, index) => {
       collected.push({ key: `${slot}#${index}`, atom: closures.drawn(answer), lane: index % lanes, lanes });
@@ -738,7 +767,7 @@ export function programReduction(
       if (standing.some(([standingKey]) => standingKey === key)) waiting.push([key, distance]);
     });
     frames.push(
-      frame(
+      withWaiting(frame(
         [
           ...settled.map(([, atom]) => atom),
           ...standing.map(([, atom]) => atom),
@@ -757,7 +786,7 @@ export function programReduction(
           ),
           spaces: spacesOf(settled, standing, null),
         },
-      ),
+      ), waitingAfter),
     );
     if (position === last) {
       // Nothing after the last call being animated runs but a configuration

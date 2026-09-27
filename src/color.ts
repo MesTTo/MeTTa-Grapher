@@ -3,11 +3,21 @@
  *   colours perceptually.
  * Assumes: what a bare token is comes from the ENGINE's own reader classes,
  *   taught here by `learnTokens`, rather than from a pattern kept in this file;
- *   until something teaches it, no bare token reads as a literal by its text.
+ *   until something teaches it, no bare token reads as a literal by its text
+ *   [source 2026-09-27T18:38:00+10:00: src/color.ts `learnTokens` and
+ *   `literalRole`, which reads `engineTokens`, empty until taught].
  * Guarantees: one role-style table supplies fill, text, border, opacity and
- *   shape to every renderer, so a node cannot be drawn two ways.
- * Decides: the palette, and which names are drawn as operators, control,
- *   parallel, join and async.
+ *   outline to every renderer, so a node cannot be drawn two ways; an
+ *   operator, a control form, a binder and the parallel pair each have an
+ *   outline no other role has [source
+ *   2026-09-27T18:38:00+10:00: `ROLE_STYLES`, which src/shapes.ts `outline`,
+ *   src/graph.ts `shapeOf` and `traceFrame` and src/legend.ts all read;
+ *   tested 2026-09-27T18:35:27+10:00: test/legend.test.ts draws each role
+ *   once from it].
+ * Decides: the palette, each role's outline, and which names are drawn as
+ *   operators, control, parallel, join and async [source
+ *   2026-09-27T18:38:00+10:00: src/color.ts `ROLE_STYLES` and the name sets
+ *   `roleOf` reads].
  */
 
 import { Expression, Grounded, Var, type Atom } from "tsmetta";
@@ -231,24 +241,45 @@ function style(
   return { fill, text, border, borderOpacity, shape };
 }
 
+/**
+ * What each role is drawn as.
+ *
+ * An operator, a control form, a binder and the parallel pair each have an
+ * outline no other role has, so the outline says what kind of head it is
+ * without its colour: an operator the engine computes is chamfered, a control
+ * form that decides what is evaluated is pointed, a binder is notched as a
+ * name tag is, and the fan and the gathering of parallel answers lean, the
+ * pair sharing one outline as `collapse` and `hyperpose` share a colour. A
+ * function keeps a symbol's outline, being the name it is, and an async head
+ * a value's pill; their colours tell them apart. A diamond was both the operator's
+ * and the control form's, and a hexagon was the list's, the parallel form's
+ * and `collapse`'s, so only colour told them apart; a notation that gives one
+ * symbol to two constructs leaves the reader to tell them apart by something
+ * else [source: D. Moody, "The Physics of Notations", IEEE Transactions on
+ * Software Engineering, 2009, https://doi.org/10.1109/TSE.2009.67, the
+ * principle of semiotic clarity].
+ * A list is square, as a bracket is. The outlines are drawn in
+ * `src/shapes.ts`, whose ends are sized by the node's height so a long name
+ * such as `get-metatype` lengthens only the flat middle.
+ */
 export const ROLE_STYLES: Readonly<Record<NodeRole, NodeStyle>> = {
-  variable: style("#ffa657", "#ffa657", "#ffa657", 1, "ellipse"),
+  variable: style("#ffa657", "#ffa657", "#ffa657", 1, "oval"),
   spaceref: style("#ffa657", DARK, "#ffa657", 0.3, "rounded"),
   at: style("#d2a8ff", DARK, "#d2a8ff", 0.3, "rounded"),
   number: style("#79c0ff", DARK, "#79c0ff", 0.3, "pill"),
   string: style("#a5d6ff", DARK, "#a5d6ff", 0.3, "pill"),
   boolean: style("#39c5cf", DARK, "#39c5cf", 0.3, "rounded-tight"),
-  operator: style("#ff7b72", DARK, "#ff7b72", 0.3, "diamond"),
-  control: style("#f2cc60", DARK, "#f2cc60", 0.3, "diamond"),
-  binder: style("#f2cc60", DARK, "#f2cc60", 0.3, "rounded"),
-  parallel: style("#39c5cf", DARK, "#39c5cf", 0.3, "hexagon"),
+  operator: style("#ff7b72", DARK, "#ff7b72", 0.3, "chamfered"),
+  control: style("#f2cc60", DARK, "#f2cc60", 0.3, "pointed"),
+  binder: style("#f2cc60", DARK, "#f2cc60", 0.3, "notched"),
+  parallel: style("#39c5cf", DARK, "#39c5cf", 0.3, "slanted"),
   // `collapse` gathers what `hyperpose` fans out, so the two are drawn as the
   // pair they are. A `bar` used to be its shape, which is a shape with no room
   // for a label: `collapse` was drawn 8 units tall with its name at font-size 9
   // spilling out of both ends.
-  join: style("#39c5cf", DARK, "#39c5cf", 0.3, "hexagon"),
+  join: style("#39c5cf", DARK, "#39c5cf", 0.3, "slanted"),
   async: style("#d2a8ff", DARK, "#d2a8ff", 0.3, "pill"),
-  paren: style("#7ee787", DARK, "#7ee787", 0.3, "hexagon"),
+  paren: style("#7ee787", DARK, "#7ee787", 0.3, "square"),
   // A name the program writes equations for. It is a symbol in every other way
   // and keeps a symbol's shape, so only the colour says that this one is a
   // thing the program can DO rather than a thing it holds. Purple because the

@@ -4,7 +4,8 @@
  * Assumes: a DOM, and a `Bench` that can turn source into the states a
  *   reduction settles through. The reducer is a parameter rather than an
  *   import so that this file is the same whether the engine is in the page or
- *   behind a request.
+ *   behind a request [source 2026-09-27T18:38:00+10:00: src/workspace/app.ts
+ *   `start`, which takes the `Bench` it reduces through].
  * Guarantees: programs have independent transports. Space handles change
  *   placement; graph transfers rewrite source, and fragments on the open
  *   canvas are serialized as inactive comments. A transfer prepares both
@@ -29,12 +30,17 @@
  *   Factorial's numbers coloured at a median 979 ms after load, where 1323 ms
  *   when only its first run repainted them, 5 interleaved runs each].
  * Fails when: a reduction cannot produce a run, its sidebar entry is marked
- *   and an error notice explains why. Refusals in a drawn run remain inline.
+ *   and an error notice explains why. Refusals in a drawn run remain inline
+ *   [source 2026-09-27T18:38:00+10:00: src/workspace/app.ts, the entry's
+ *   `ws-failed` class and `notice(..., "error")` for a run that fails].
  * Owns resources: per-workspace listeners live with the tab; setActive suspends
- *   its animation loop and resize observer while its panel is detached.
+ *   its animation loop and resize observer while its panel is detached [source
+ *   2026-09-27T18:38:00+10:00: src/workspace/app.ts `App.setActive`].
  * Decides: one animation loop for the whole workspace rather than a timer per
  *   program. A timer each drifts against the others and keeps waking a tab that
- *   has nothing moving in it.
+ *   has nothing moving in it [source 2026-09-27T18:38:00+10:00:
+ *   src/workspace/app.ts `start`, which runs the one `requestAnimationFrame`
+ *   loop].
  */
 
 import type { Atom } from "tsmetta";
@@ -1780,7 +1786,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
    * size, in the node's own place, with the caret inside it. The outline comes
    * from `sampleShape`, the same function the drawing samples, so what is typed
    * into is what was pointed at -- and because the outline is resampled on every
-   * keystroke, a `+` typed over a number turns from a pill into a diamond while
+   * keystroke, a `+` typed over a number turns from a pill into an operator while
    * the reader watches, which is what a role IS.
    */
   function openEditor(id: string, view: Drawn, node: TraceNode): void {

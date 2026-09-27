@@ -31,7 +31,14 @@ test("local binding never spawns a pattern rule and its arrows stay in the call"
       const answers = engine.evalStatus(engine.parse(query)).map(row => text(row.answer));
       assert.deepEqual(frames.at(-1)!.collected.map(answer => text(answer.atom)), answers);
     }
-    for (const binder of ["let", "let*", "chain"]) assert.equal(ROLE_STYLES[roleOf(binder)].shape, "rounded");
+    // A binder is drawn as a binder, never as the control form that decides
+    // what is evaluated, and never as an operator.
+    for (const binder of ["let", "let*", "chain"]) {
+      const shape = ROLE_STYLES[roleOf(binder)].shape;
+      assert.equal(shape, ROLE_STYLES.binder.shape, binder);
+      assert.notEqual(shape, ROLE_STYLES.control.shape, binder);
+      assert.notEqual(shape, ROLE_STYLES.operator.shape, binder);
+    }
   } finally { engine.dispose(); }
 });
 

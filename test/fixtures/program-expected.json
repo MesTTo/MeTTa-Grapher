@@ -59,6 +59,15 @@
           "(choose)",
           "(= (choose) (superpose ((dead) live)))"
         ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              1
+            ]
+          ]
+        ],
         "kind": "rule",
         "label": "match against (= (choose) (superpose ((dead) live)))",
         "matches": [
@@ -111,6 +120,14 @@
           "(= (dead) (empty))",
           "(superpose ((dead) live))"
         ],
+        "held": [
+          [
+            0,
+            [
+              1
+            ]
+          ]
+        ],
         "kind": "rule",
         "label": "reduce the bound equation to its body",
         "matches": [],
@@ -160,6 +177,14 @@
           "(superpose ((dead) live))",
           "(dead)"
         ],
+        "held": [
+          [
+            0,
+            [
+              1
+            ]
+          ]
+        ],
         "kind": "query",
         "label": "call depth 1: (dead)",
         "matches": [],
@@ -203,6 +228,14 @@
           "(= (dead) (empty))",
           "(superpose ((dead) live))",
           "(pruned (dead))"
+        ],
+        "held": [
+          [
+            0,
+            [
+              1
+            ]
+          ]
         ],
         "kind": "prune",
         "label": "pruned branch (dead) produced no answer",
@@ -380,6 +413,22 @@
           "(fact 5)",
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
         ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
+        ],
         "kind": "rule",
         "label": "match against (= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
         "matches": [
@@ -426,6 +475,22 @@
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(fact 5)",
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
+        ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
         ],
         "kind": "substitute",
         "label": "move the call's values into the equation's variables",
@@ -547,6 +612,22 @@
           "(fact 5)",
           "(= (fact 5) (if (> 5 0) (* 5 (fact (- 5 1))) 1))"
         ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
+        ],
         "kind": "bind",
         "label": "materialize the bound equation",
         "matches": [
@@ -592,6 +673,20 @@
         "frontier": [
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(if (> 5 0) (* 5 (fact (- 5 1))) 1)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              3
+            ]
+          ]
         ],
         "kind": "rule",
         "label": "reduce the bound equation to its body",
@@ -913,6 +1008,20 @@
           "(assertEqual 1 2)",
           "(+ 2 (* 2 20))"
         ],
+        "held": [
+          [
+            -1,
+            [
+              1
+            ]
+          ],
+          [
+            -1,
+            [
+              2
+            ]
+          ]
+        ],
         "kind": "query",
         "label": "evaluate (+ 2 (* 2 20))",
         "matches": [],
@@ -954,6 +1063,20 @@
           "(the-answer 42)",
           "(assertEqual 1 2)",
           "(+ 2 40)"
+        ],
+        "held": [
+          [
+            -1,
+            [
+              1
+            ]
+          ],
+          [
+            -1,
+            [
+              2
+            ]
+          ]
         ],
         "kind": "reduce",
         "label": "reduce the active expression",
@@ -1004,6 +1127,20 @@
           "(the-answer 42)",
           "(assertEqual 1 2)",
           "42"
+        ],
+        "held": [
+          [
+            -1,
+            [
+              1
+            ]
+          ],
+          [
+            -1,
+            [
+              2
+            ]
+          ]
         ],
         "kind": "answer",
         "label": "completed answer frontier",
@@ -1059,6 +1196,20 @@
           "(the-answer 42)",
           "(assertEqual 1 2)"
         ],
+        "held": [
+          [
+            1,
+            [
+              1
+            ]
+          ],
+          [
+            1,
+            [
+              2
+            ]
+          ]
+        ],
         "kind": "answer",
         "label": "1 answer: 42",
         "matches": [],
@@ -1102,6 +1253,26 @@
           "(base 1)",
           "(add-atom &self (learned 7))",
           "(match &self (learned $v) $v)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              3
+            ]
+          ]
         ],
         "kind": "query",
         "label": "evaluate (add-atom &self (learned 7))",
@@ -1149,6 +1320,20 @@
           "(learned 7)",
           "True",
           "(match &self (learned $v) $v)"
+        ],
+        "held": [
+          [
+            1,
+            [
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              3
+            ]
+          ]
         ],
         "kind": "answer",
         "label": "completed answer frontier",
@@ -1214,6 +1399,20 @@
           "(learned 7)",
           "(match &self (learned $v) $v)"
         ],
+        "held": [
+          [
+            2,
+            [
+              2
+            ]
+          ],
+          [
+            2,
+            [
+              3
+            ]
+          ]
+        ],
         "kind": "answer",
         "label": "1 answer: True",
         "matches": [],
@@ -1262,6 +1461,20 @@
           "(base 1)",
           "(learned 7)",
           "(match &self (learned $v) $v)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              3
+            ]
+          ]
         ],
         "kind": "query",
         "label": "evaluate (match &self (learned $v) $v)",
@@ -1449,6 +1662,22 @@
           "(fact 2)",
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
         ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
+        ],
         "kind": "rule",
         "label": "match against (= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
         "matches": [
@@ -1495,6 +1724,22 @@
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(fact 2)",
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
+        ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
         ],
         "kind": "substitute",
         "label": "move the call's values into the equation's variables",
@@ -1616,6 +1861,22 @@
           "(fact 2)",
           "(= (fact 2) (if (> 2 0) (* 2 (fact (- 2 1))) 1))"
         ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
+        ],
         "kind": "bind",
         "label": "materialize the bound equation",
         "matches": [
@@ -1661,6 +1922,20 @@
         "frontier": [
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(if (> 2 0) (* 2 (fact (- 2 1))) 1)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              3
+            ]
+          ]
         ],
         "kind": "rule",
         "label": "reduce the bound equation to its body",
@@ -1736,6 +2011,20 @@
         "frontier": [
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(if True (* 2 (fact (- 2 1))) 1)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              3
+            ]
+          ]
         ],
         "kind": "reduce",
         "label": "reduce the active expression",
@@ -1871,6 +2160,22 @@
           "(* 2 (fact 1))",
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
         ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
+        ],
         "kind": "rule",
         "label": "match against (= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
         "matches": [
@@ -1917,6 +2222,22 @@
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(* 2 (fact 1))",
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
+        ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
         ],
         "kind": "substitute",
         "label": "move the call's values into the equation's variables",
@@ -2042,6 +2363,22 @@
           "(* 2 (fact 1))",
           "(= (fact 1) (if (> 1 0) (* 1 (fact (- 1 1))) 1))"
         ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
+        ],
         "kind": "bind",
         "label": "materialize the bound equation",
         "matches": [
@@ -2087,6 +2424,22 @@
         "frontier": [
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(* 2 (if (> 1 0) (* 1 (fact (- 1 1))) 1))"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              2,
+              3
+            ]
+          ]
         ],
         "kind": "rule",
         "label": "reduce the bound equation to its body",
@@ -2170,6 +2523,22 @@
         "frontier": [
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(* 2 (if True (* 1 (fact (- 1 1))) 1))"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              2,
+              3
+            ]
+          ]
         ],
         "kind": "reduce",
         "label": "reduce the active expression",
@@ -2310,6 +2679,22 @@
           "(* 2 (* 1 (fact 0)))",
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
         ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
+        ],
         "kind": "rule",
         "label": "match against (= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
         "matches": [
@@ -2356,6 +2741,22 @@
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(* 2 (* 1 (fact 0)))",
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
+        ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
         ],
         "kind": "substitute",
         "label": "move the call's values into the equation's variables",
@@ -2485,6 +2886,22 @@
           "(* 2 (* 1 (fact 0)))",
           "(= (fact 0) (if (> 0 0) (* 0 (fact (- 0 1))) 1))"
         ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
+        ],
         "kind": "bind",
         "label": "materialize the bound equation",
         "matches": [
@@ -2530,6 +2947,24 @@
         "frontier": [
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(* 2 (* 1 (if (> 0 0) (* 0 (fact (- 0 1))) 1)))"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2,
+              2,
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              2,
+              2,
+              3
+            ]
+          ]
         ],
         "kind": "rule",
         "label": "reduce the bound equation to its body",
@@ -2620,6 +3055,24 @@
         "frontier": [
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(* 2 (* 1 (if False (* 0 (fact (- 0 1))) 1)))"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2,
+              2,
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              2,
+              2,
+              3
+            ]
+          ]
         ],
         "kind": "reduce",
         "label": "reduce the active expression",
@@ -2892,6 +3345,22 @@
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(fact 2)"
         ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
+        ],
         "kind": "rule",
         "label": "match against (= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
         "matches": [
@@ -2948,6 +3417,22 @@
           "(fact 3)",
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(fact 2)"
+        ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
         ],
         "kind": "substitute",
         "label": "move the call's values into the equation's variables",
@@ -3079,6 +3564,22 @@
           "(= (fact 3) (if (> 3 0) (* 3 (fact (- 3 1))) 1))",
           "(fact 2)"
         ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
+        ],
         "kind": "bind",
         "label": "materialize the bound equation",
         "matches": [
@@ -3134,6 +3635,20 @@
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(if (> 3 0) (* 3 (fact (- 3 1))) 1)",
           "(fact 2)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              3
+            ]
+          ]
         ],
         "kind": "rule",
         "label": "reduce the bound equation to its body",
@@ -3219,6 +3734,20 @@
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(if True (* 3 (fact (- 3 1))) 1)",
           "(fact 2)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              3
+            ]
+          ]
         ],
         "kind": "reduce",
         "label": "reduce the active expression",
@@ -3384,6 +3913,22 @@
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(fact 2)"
         ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
+        ],
         "kind": "rule",
         "label": "match against (= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
         "matches": [
@@ -3440,6 +3985,22 @@
           "(* 3 (fact 2))",
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(fact 2)"
+        ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
         ],
         "kind": "substitute",
         "label": "move the call's values into the equation's variables",
@@ -3575,6 +4136,22 @@
           "(= (fact 2) (if (> 2 0) (* 2 (fact (- 2 1))) 1))",
           "(fact 2)"
         ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
+        ],
         "kind": "bind",
         "label": "materialize the bound equation",
         "matches": [
@@ -3630,6 +4207,22 @@
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(* 3 (if (> 2 0) (* 2 (fact (- 2 1))) 1))",
           "(fact 2)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              2,
+              3
+            ]
+          ]
         ],
         "kind": "rule",
         "label": "reduce the bound equation to its body",
@@ -3723,6 +4316,22 @@
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(* 3 (if True (* 2 (fact (- 2 1))) 1))",
           "(fact 2)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              2,
+              3
+            ]
+          ]
         ],
         "kind": "reduce",
         "label": "reduce the active expression",
@@ -3893,6 +4502,22 @@
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(fact 2)"
         ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
+        ],
         "kind": "rule",
         "label": "match against (= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
         "matches": [
@@ -3949,6 +4574,22 @@
           "(* 3 (* 2 (fact 1)))",
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(fact 2)"
+        ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
         ],
         "kind": "substitute",
         "label": "move the call's values into the equation's variables",
@@ -4088,6 +4729,22 @@
           "(= (fact 1) (if (> 1 0) (* 1 (fact (- 1 1))) 1))",
           "(fact 2)"
         ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
+        ],
         "kind": "bind",
         "label": "materialize the bound equation",
         "matches": [
@@ -4143,6 +4800,24 @@
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(* 3 (* 2 (if (> 1 0) (* 1 (fact (- 1 1))) 1)))",
           "(fact 2)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2,
+              2,
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              2,
+              2,
+              3
+            ]
+          ]
         ],
         "kind": "rule",
         "label": "reduce the bound equation to its body",
@@ -4243,6 +4918,24 @@
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(* 3 (* 2 (if True (* 1 (fact (- 1 1))) 1)))",
           "(fact 2)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2,
+              2,
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              2,
+              2,
+              3
+            ]
+          ]
         ],
         "kind": "reduce",
         "label": "reduce the active expression",
@@ -4417,6 +5110,22 @@
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(fact 2)"
         ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
+        ],
         "kind": "rule",
         "label": "match against (= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
         "matches": [
@@ -4473,6 +5182,22 @@
           "(* 3 (* 2 (* 1 (fact 0))))",
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(fact 2)"
+        ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
         ],
         "kind": "substitute",
         "label": "move the call's values into the equation's variables",
@@ -4616,6 +5341,22 @@
           "(= (fact 0) (if (> 0 0) (* 0 (fact (- 0 1))) 1))",
           "(fact 2)"
         ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
+        ],
         "kind": "bind",
         "label": "materialize the bound equation",
         "matches": [
@@ -4671,6 +5412,26 @@
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(* 3 (* 2 (* 1 (if (> 0 0) (* 0 (fact (- 0 1))) 1))))",
           "(fact 2)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2,
+              2,
+              2,
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              2,
+              2,
+              2,
+              3
+            ]
+          ]
         ],
         "kind": "rule",
         "label": "reduce the bound equation to its body",
@@ -4778,6 +5539,26 @@
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(* 3 (* 2 (* 1 (if False (* 0 (fact (- 0 1))) 1))))",
           "(fact 2)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2,
+              2,
+              2,
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              2,
+              2,
+              2,
+              3
+            ]
+          ]
         ],
         "kind": "reduce",
         "label": "reduce the active expression",
@@ -5151,6 +5932,22 @@
           "(fact 2)",
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
         ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
+        ],
         "kind": "rule",
         "label": "match against (= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
         "matches": [
@@ -5204,6 +6001,22 @@
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(fact 2)",
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
+        ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
         ],
         "kind": "substitute",
         "label": "move the call's values into the equation's variables",
@@ -5331,6 +6144,22 @@
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(fact 2)",
           "(= (fact 2) (if (> 2 0) (* 2 (fact (- 2 1))) 1))"
+        ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
         ],
         "kind": "bind",
         "label": "materialize the bound equation",
@@ -5507,6 +6336,22 @@
           "(fact 2)",
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
         ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
+        ],
         "kind": "rule",
         "label": "match against (= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
         "matches": [
@@ -5553,6 +6398,22 @@
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(fact 2)",
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
+        ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
         ],
         "kind": "substitute",
         "label": "move the call's values into the equation's variables",
@@ -5673,6 +6534,22 @@
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(fact 2)",
           "(= (fact 2) (if (> 2 0) (* 2 (fact (- 2 1))) 1))"
+        ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
         ],
         "kind": "bind",
         "label": "materialize the bound equation",
@@ -6643,6 +7520,22 @@
           "(fact 3)",
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
         ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
+        ],
         "kind": "rule",
         "label": "match against (= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
         "matches": [
@@ -6689,6 +7582,22 @@
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(fact 3)",
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
+        ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
         ],
         "kind": "substitute",
         "label": "move the call's values into the equation's variables",
@@ -6810,6 +7719,22 @@
           "(fact 3)",
           "(= (fact 3) (if (> 3 0) (* 3 (fact (- 3 1))) 1))"
         ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
+        ],
         "kind": "bind",
         "label": "materialize the bound equation",
         "matches": [
@@ -6855,6 +7780,20 @@
         "frontier": [
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(if (> 3 0) (* 3 (fact (- 3 1))) 1)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              3
+            ]
+          ]
         ],
         "kind": "rule",
         "label": "reduce the bound equation to its body",
@@ -6930,6 +7869,20 @@
         "frontier": [
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(if True (* 3 (fact (- 3 1))) 1)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              3
+            ]
+          ]
         ],
         "kind": "reduce",
         "label": "reduce the active expression",
@@ -7065,6 +8018,22 @@
           "(* 3 (fact 2))",
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
         ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
+        ],
         "kind": "rule",
         "label": "match against (= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
         "matches": [
@@ -7111,6 +8080,22 @@
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(* 3 (fact 2))",
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
+        ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
         ],
         "kind": "substitute",
         "label": "move the call's values into the equation's variables",
@@ -7236,6 +8221,22 @@
           "(* 3 (fact 2))",
           "(= (fact 2) (if (> 2 0) (* 2 (fact (- 2 1))) 1))"
         ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
+        ],
         "kind": "bind",
         "label": "materialize the bound equation",
         "matches": [
@@ -7281,6 +8282,22 @@
         "frontier": [
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(* 3 (if (> 2 0) (* 2 (fact (- 2 1))) 1))"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              2,
+              3
+            ]
+          ]
         ],
         "kind": "rule",
         "label": "reduce the bound equation to its body",
@@ -7364,6 +8381,22 @@
         "frontier": [
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(* 3 (if True (* 2 (fact (- 2 1))) 1))"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              2,
+              3
+            ]
+          ]
         ],
         "kind": "reduce",
         "label": "reduce the active expression",
@@ -7504,6 +8537,22 @@
           "(* 3 (* 2 (fact 1)))",
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
         ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
+        ],
         "kind": "rule",
         "label": "match against (= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
         "matches": [
@@ -7550,6 +8599,22 @@
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(* 3 (* 2 (fact 1)))",
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
+        ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
         ],
         "kind": "substitute",
         "label": "move the call's values into the equation's variables",
@@ -7679,6 +8744,22 @@
           "(* 3 (* 2 (fact 1)))",
           "(= (fact 1) (if (> 1 0) (* 1 (fact (- 1 1))) 1))"
         ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
+        ],
         "kind": "bind",
         "label": "materialize the bound equation",
         "matches": [
@@ -7724,6 +8805,24 @@
         "frontier": [
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(* 3 (* 2 (if (> 1 0) (* 1 (fact (- 1 1))) 1)))"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2,
+              2,
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              2,
+              2,
+              3
+            ]
+          ]
         ],
         "kind": "rule",
         "label": "reduce the bound equation to its body",
@@ -7814,6 +8913,24 @@
         "frontier": [
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(* 3 (* 2 (if True (* 1 (fact (- 1 1))) 1)))"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2,
+              2,
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              2,
+              2,
+              3
+            ]
+          ]
         ],
         "kind": "reduce",
         "label": "reduce the active expression",
@@ -7958,6 +9075,22 @@
           "(* 3 (* 2 (* 1 (fact 0))))",
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
         ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
+        ],
         "kind": "rule",
         "label": "match against (= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
         "matches": [
@@ -8004,6 +9137,22 @@
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(* 3 (* 2 (* 1 (fact 0))))",
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))"
+        ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
         ],
         "kind": "substitute",
         "label": "move the call's values into the equation's variables",
@@ -8137,6 +9286,22 @@
           "(* 3 (* 2 (* 1 (fact 0))))",
           "(= (fact 0) (if (> 0 0) (* 0 (fact (- 0 1))) 1))"
         ],
+        "held": [
+          [
+            1,
+            [
+              2,
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2,
+              3
+            ]
+          ]
+        ],
         "kind": "bind",
         "label": "materialize the bound equation",
         "matches": [
@@ -8182,6 +9347,26 @@
         "frontier": [
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(* 3 (* 2 (* 1 (if (> 0 0) (* 0 (fact (- 0 1))) 1))))"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2,
+              2,
+              2,
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              2,
+              2,
+              2,
+              3
+            ]
+          ]
         ],
         "kind": "rule",
         "label": "reduce the bound equation to its body",
@@ -8279,6 +9464,26 @@
         "frontier": [
           "(= (fact $a) (if (> $a 0) (* $a (fact (- $a 1))) 1))",
           "(* 3 (* 2 (* 1 (if False (* 0 (fact (- 0 1))) 1))))"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2,
+              2,
+              2,
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              2,
+              2,
+              2,
+              3
+            ]
+          ]
         ],
         "kind": "reduce",
         "label": "reduce the active expression",
@@ -8551,6 +9756,21 @@
           "(= (colour blue) cool)",
           "(collapse (superpose ((colour red) (colour blue))))"
         ],
+        "held": [
+          [
+            0,
+            [
+              1
+            ]
+          ],
+          [
+            0,
+            [
+              1,
+              1
+            ]
+          ]
+        ],
         "kind": "query",
         "label": "evaluate (collapse (superpose ((colour red) (colour blue))))",
         "matches": [],
@@ -8593,6 +9813,21 @@
           "(= (colour blue) cool)",
           "(collapse (superpose ((colour red) (colour blue))))",
           "warm"
+        ],
+        "held": [
+          [
+            0,
+            [
+              1
+            ]
+          ],
+          [
+            0,
+            [
+              1,
+              1
+            ]
+          ]
         ],
         "kind": "reduce",
         "label": "gather warm from (colour red)",
@@ -8638,6 +9873,21 @@
           "(collapse (superpose ((colour red) (colour blue))))",
           "warm",
           "cool"
+        ],
+        "held": [
+          [
+            0,
+            [
+              1
+            ]
+          ],
+          [
+            0,
+            [
+              1,
+              1
+            ]
+          ]
         ],
         "kind": "reduce",
         "label": "gather cool from (colour blue)",
@@ -9206,6 +10456,20 @@
           "(+ 2 (* 2 20))",
           "(match &self (the-answer $v) $v)"
         ],
+        "held": [
+          [
+            2,
+            [
+              2
+            ]
+          ],
+          [
+            2,
+            [
+              3
+            ]
+          ]
+        ],
         "kind": "query",
         "label": "evaluate (+ 1 2)",
         "matches": [],
@@ -9261,6 +10525,20 @@
           "3",
           "(+ 2 (* 2 20))",
           "(match &self (the-answer $v) $v)"
+        ],
+        "held": [
+          [
+            2,
+            [
+              2
+            ]
+          ],
+          [
+            2,
+            [
+              3
+            ]
+          ]
         ],
         "kind": "answer",
         "label": "completed answer frontier",
@@ -9330,6 +10608,20 @@
           "(+ 2 (* 2 20))",
           "(match &self (the-answer $v) $v)"
         ],
+        "held": [
+          [
+            2,
+            [
+              2
+            ]
+          ],
+          [
+            2,
+            [
+              3
+            ]
+          ]
+        ],
         "kind": "answer",
         "label": "1 answer: 3",
         "matches": [],
@@ -9383,6 +10675,20 @@
           "(+ 2 (* 2 20))",
           "(match &self (the-answer $v) $v)"
         ],
+        "held": [
+          [
+            1,
+            [
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              3
+            ]
+          ]
+        ],
         "kind": "query",
         "label": "evaluate (+ 2 (* 2 20))",
         "matches": [],
@@ -9435,6 +10741,20 @@
           "(the-answer 42)",
           "(+ 2 40)",
           "(match &self (the-answer $v) $v)"
+        ],
+        "held": [
+          [
+            1,
+            [
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              3
+            ]
+          ]
         ],
         "kind": "reduce",
         "label": "reduce the active expression",
@@ -9497,6 +10817,20 @@
           "42",
           "(match &self (the-answer $v) $v)"
         ],
+        "held": [
+          [
+            1,
+            [
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              3
+            ]
+          ]
+        ],
         "kind": "answer",
         "label": "completed answer frontier",
         "matches": [],
@@ -9561,6 +10895,20 @@
           "(the-answer 42)",
           "(match &self (the-answer $v) $v)"
         ],
+        "held": [
+          [
+            1,
+            [
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              3
+            ]
+          ]
+        ],
         "kind": "answer",
         "label": "2 answers: 3, 42",
         "matches": [],
@@ -9609,6 +10957,20 @@
         "frontier": [
           "(the-answer 42)",
           "(match &self (the-answer $v) $v)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              3
+            ]
+          ]
         ],
         "kind": "query",
         "label": "evaluate (match &self (the-answer $v) $v)",
@@ -9892,6 +11254,20 @@
           "(+ 2 (* 2 20))",
           "(match &self (the-answer $v) $v)"
         ],
+        "held": [
+          [
+            1,
+            [
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              3
+            ]
+          ]
+        ],
         "kind": "query",
         "label": "evaluate (+ 2 (* 2 20))",
         "matches": [],
@@ -9939,6 +11315,20 @@
           "(+ 1 2)",
           "(+ 2 40)",
           "(match &self (the-answer $v) $v)"
+        ],
+        "held": [
+          [
+            1,
+            [
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              3
+            ]
+          ]
         ],
         "kind": "reduce",
         "label": "reduce the active expression",
@@ -9995,6 +11385,20 @@
           "(+ 1 2)",
           "42",
           "(match &self (the-answer $v) $v)"
+        ],
+        "held": [
+          [
+            1,
+            [
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              3
+            ]
+          ]
         ],
         "kind": "answer",
         "label": "completed answer frontier",
@@ -10056,6 +11460,20 @@
           "(+ 1 2)",
           "(match &self (the-answer $v) $v)"
         ],
+        "held": [
+          [
+            2,
+            [
+              2
+            ]
+          ],
+          [
+            2,
+            [
+              3
+            ]
+          ]
+        ],
         "kind": "answer",
         "label": "1 answer: 42",
         "matches": [],
@@ -10103,6 +11521,26 @@
           "(bind! &store (new-space))",
           "(add-atom &store (kv key 7))",
           "(match &store (kv key $v) $v)"
+        ],
+        "held": [
+          [
+            1,
+            [
+              2
+            ]
+          ],
+          [
+            2,
+            [
+              2
+            ]
+          ],
+          [
+            2,
+            [
+              3
+            ]
+          ]
         ],
         "kind": "query",
         "label": "evaluate (bind! &store (new-space))",
@@ -10153,6 +11591,26 @@
           "(bind! &store &metta-space-4)",
           "(add-atom &store (kv key 7))",
           "(match &store (kv key $v) $v)"
+        ],
+        "held": [
+          [
+            1,
+            [
+              2
+            ]
+          ],
+          [
+            2,
+            [
+              2
+            ]
+          ],
+          [
+            2,
+            [
+              3
+            ]
+          ]
         ],
         "kind": "reduce",
         "label": "reduce the active expression",
@@ -10212,6 +11670,26 @@
           "(add-atom &store (kv key 7))",
           "(match &store (kv key $v) $v)"
         ],
+        "held": [
+          [
+            1,
+            [
+              2
+            ]
+          ],
+          [
+            2,
+            [
+              2
+            ]
+          ],
+          [
+            2,
+            [
+              3
+            ]
+          ]
+        ],
         "kind": "answer",
         "label": "completed answer frontier",
         "matches": [],
@@ -10274,6 +11752,26 @@
           "(add-atom &store (kv key 7))",
           "(match &store (kv key $v) $v)"
         ],
+        "held": [
+          [
+            0,
+            [
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              3
+            ]
+          ]
+        ],
         "kind": "answer",
         "label": "1 answer: True",
         "matches": [],
@@ -10320,6 +11818,26 @@
         "frontier": [
           "(add-atom &store (kv key 7))",
           "(match &store (kv key $v) $v)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              3
+            ]
+          ]
         ],
         "kind": "query",
         "label": "evaluate (add-atom &store (kv key 7))",
@@ -10368,6 +11886,20 @@
           "(kv key 7)",
           "True",
           "(match &store (kv key $v) $v)"
+        ],
+        "held": [
+          [
+            1,
+            [
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              3
+            ]
+          ]
         ],
         "kind": "answer",
         "label": "completed answer frontier",
@@ -10433,6 +11965,20 @@
           "(kv key 7)",
           "(match &store (kv key $v) $v)"
         ],
+        "held": [
+          [
+            1,
+            [
+              2
+            ]
+          ],
+          [
+            1,
+            [
+              3
+            ]
+          ]
+        ],
         "kind": "answer",
         "label": "2 answers: True, True",
         "matches": [],
@@ -10481,6 +12027,20 @@
         "frontier": [
           "(kv key 7)",
           "(match &store (kv key $v) $v)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              3
+            ]
+          ]
         ],
         "kind": "query",
         "label": "evaluate (match &store (kv key $v) $v)",

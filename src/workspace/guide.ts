@@ -1,5 +1,8 @@
 /** Purpose: walk through the live workspace without changing its programs.
- * Owns resources: one dialog, highlight and event subscription group, released on close.
+ * Owns resources: one dialog, highlight and event subscription group, released on close
+ *   [source 2026-09-27T18:38:00+10:00: src/workspace/guide.ts `openGuide`, whose
+ *   dialog's close handler aborts the events, disconnects both observers and
+ *   removes the highlight and the dialog].
  * Guarantees: Escape dismisses and restores focus; the workspace stays interactive.
  * [source: https://html.spec.whatwg.org/multipage/interactive-elements.html#dom-dialog-show; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
  * [tested: tools/workspace-interactions.mjs; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
@@ -11,7 +14,7 @@ const STEPS = [
   ["Explore a program", "Each sidebar entry is a MeTTa program. Select one to edit its source and control its animation. You can try the controls while this guide stays open.", ".ws-side"],
   ["Write MeTTa", "Edit the selected program’s code. Expressions beginning with ! run; other atoms are stored in a space. The drawing updates from the code you write.", ".ws-selected .ws-code"],
   ["Follow the evaluation", "Press Play to watch the computation. Pause, use the step buttons, or drag the timeline to inspect a particular frame. The speed slider changes playback speed.", ".ws-selected .ws-transport"],
-  ["Switch the view", "Graph shows atoms and their connections. Blocks shows the same computation as nested expressions. Switch views at any point in the animation.", ".ws-selected .ws-grains"],
+  ["Switch the view", "Graph shows atoms and their connections: a node's outline says what kind of atom it is, and a dotted line leads to an argument its form takes as written. Blocks shows the same computation as nested expressions. Switch views at any point in the animation.", ".ws-selected .ws-grains"],
   ["Move a space", "Drag a space by its labelled grip. Its graphs move with it. Drag empty canvas to pan, and use the zoom controls to look closer.", ".ws-space-handle"],
   ["Move a graph", "Drag its topmost parent node or block. Drop it in another space to update the code and rerun the original call there. A drag during playback pauses that exact drawing.", ".ws-graph-root"],
   ["Set something aside", "Drop a graph outside every space to leave it inactive. Drag it back into a space to include it again. Within a space it stays where you put it; Play smoothly returns it to its layout.", ".ws-canvas"],

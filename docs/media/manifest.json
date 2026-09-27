@@ -12,8 +12,8 @@
       "frames": 351,
       "width": 853,
       "height": 427,
-      "bytes": 4415943,
-      "sha256": "edac5fefa4ace9b1a61e9b87bf84d567f496f0706812a62b114066b754b913de"
+      "bytes": 4382609,
+      "sha256": "352dc96f915b044b2e3476213f08f371088f50fea3c8d821bcbb26581ef7e454"
     },
     {
       "file": "factorial-blocks.gif",
@@ -40,8 +40,8 @@
       "frames": 64,
       "width": 720,
       "height": 360,
-      "bytes": 756790,
-      "sha256": "63ff515eb366125a6a20d454f8086da26e42daab46e9a2db14e1e8ad3cb1c24c"
+      "bytes": 754492,
+      "sha256": "db38e3d319827c000d4c53ecc411b54473be09c8a2345c8b5fd378e2551ebfde"
     },
     {
       "file": "join-graph.gif",
@@ -54,8 +54,8 @@
       "frames": 21,
       "width": 720,
       "height": 360,
-      "bytes": 137648,
-      "sha256": "f581851c4ce09c636e244327cd4d65bc230f94091b0a9741d1168b36884da8f3"
+      "bytes": 137156,
+      "sha256": "55bce907591d7ba126c88e43ad5cdaf70acc30480789cd78789318eb0638cbaa"
     },
     {
       "file": "let-star-blocks.gif",
@@ -86,8 +86,8 @@
       "frames": 360,
       "width": 2252,
       "height": 1126,
-      "bytes": 11413566,
-      "sha256": "f396f9077297c67e9ae41c4087b753582df29c00370a7c0aa9c6de47e039abef"
+      "bytes": 11372910,
+      "sha256": "c72671162088f06e9eb4faf42a03085c7b0ded5f839d5f8436adff90d3e40579"
     },
     {
       "file": "two-spaces-graph.gif",
@@ -106,8 +106,8 @@
       "frames": 211,
       "width": 2045,
       "height": 1023,
-      "bytes": 7110846,
-      "sha256": "8f75057108807588618df67181635c342057c7412f887213afd7b01dfc15c829"
+      "bytes": 6999196,
+      "sha256": "88c76efd6de21684868b0e06ef4ade10b26729840756350442a98b23f8a53dc6"
     },
     {
       "file": "fold-blocks.gif",
@@ -137,8 +137,8 @@
       "frames": 251,
       "width": 1523,
       "height": 762,
-      "bytes": 5966200,
-      "sha256": "3eaf7b87a96467c63c8b132d70f749d73aa90a60dab974e7c6a8de045179ef60"
+      "bytes": 5808910,
+      "sha256": "357314b0661df471ffde76fca5a2c7aa457da563b95122a562b2cb3d025c6515"
     }
   ]
 }

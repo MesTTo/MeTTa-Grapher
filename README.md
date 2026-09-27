@@ -18,6 +18,10 @@ The **?** button beside the GitHub icon opens an interactive walkthrough. Follow
 
 Drag a graph by its root, or a space by its label. Moving a graph into another space updates the code and reruns its original call there. Moving it onto the open canvas sets it aside. **Play** eases moved graphs back into their layout. The sidebar's Share icon exports source, PNG, GIF, or video.
 
+In the graph view a node's outline says what it is, and a dotted line leads to an argument its form takes as written rather than evaluating it first, such as an `if`'s two branches:
+
+![What each outline and each line in the graph view means](docs/media/legend.svg)
+
 The eight programs below are the same files in [examples/](examples/README.md) and the app’s chooser. The browser evaluates viewed programs in a worker so evaluation leaves the controls responsive.
 
 <!-- examples:start -->

@@ -1974,7 +1974,7 @@
           "borderOpacity": 0.3,
           "fill": "#f2cc60",
           "glyphColor": "#f2cc60",
-          "shape": "rounded",
+          "shape": "notched",
           "text": "#0d1117"
         },
         "boolean": {
@@ -1990,7 +1990,7 @@
           "borderOpacity": 0.3,
           "fill": "#f2cc60",
           "glyphColor": "#f2cc60",
-          "shape": "diamond",
+          "shape": "pointed",
           "text": "#0d1117"
         },
         "function": {
@@ -2006,7 +2006,7 @@
           "borderOpacity": 0.3,
           "fill": "#39c5cf",
           "glyphColor": "#39c5cf",
-          "shape": "hexagon",
+          "shape": "slanted",
           "text": "#0d1117"
         },
         "number": {
@@ -2022,7 +2022,7 @@
           "borderOpacity": 0.3,
           "fill": "#ff7b72",
           "glyphColor": "#ff7b72",
-          "shape": "diamond",
+          "shape": "chamfered",
           "text": "#0d1117"
         },
         "parallel": {
@@ -2030,7 +2030,7 @@
           "borderOpacity": 0.3,
           "fill": "#39c5cf",
           "glyphColor": "#39c5cf",
-          "shape": "hexagon",
+          "shape": "slanted",
           "text": "#0d1117"
         },
         "paren": {
@@ -2038,7 +2038,7 @@
           "borderOpacity": 0.3,
           "fill": "#7ee787",
           "glyphColor": "#7ee787",
-          "shape": "hexagon",
+          "shape": "square",
           "text": "#0d1117"
         },
         "spaceref": {
@@ -2070,7 +2070,7 @@
           "borderOpacity": 1,
           "fill": "#ffa657",
           "glyphColor": "#ffa657",
-          "shape": "ellipse",
+          "shape": "oval",
           "text": "#ffa657"
         }
       },
@@ -3300,7 +3300,7 @@
           "borderOpacity": 0.3,
           "fill": "#f2cc60",
           "glyphColor": "#f2cc60",
-          "shape": "rounded",
+          "shape": "notched",
           "text": "#0d1117"
         },
         "boolean": {
@@ -3316,7 +3316,7 @@
           "borderOpacity": 0.3,
           "fill": "#f2cc60",
           "glyphColor": "#f2cc60",
-          "shape": "diamond",
+          "shape": "pointed",
           "text": "#0d1117"
         },
         "function": {
@@ -3332,7 +3332,7 @@
           "borderOpacity": 0.3,
           "fill": "#39c5cf",
           "glyphColor": "#39c5cf",
-          "shape": "hexagon",
+          "shape": "slanted",
           "text": "#0d1117"
         },
         "number": {
@@ -3348,7 +3348,7 @@
           "borderOpacity": 0.3,
           "fill": "#ff7b72",
           "glyphColor": "#ff7b72",
-          "shape": "diamond",
+          "shape": "chamfered",
           "text": "#0d1117"
         },
         "parallel": {
@@ -3356,7 +3356,7 @@
           "borderOpacity": 0.3,
           "fill": "#39c5cf",
           "glyphColor": "#39c5cf",
-          "shape": "hexagon",
+          "shape": "slanted",
           "text": "#0d1117"
         },
         "paren": {
@@ -3364,7 +3364,7 @@
           "borderOpacity": 0.3,
           "fill": "#7ee787",
           "glyphColor": "#7ee787",
-          "shape": "hexagon",
+          "shape": "square",
           "text": "#0d1117"
         },
         "spaceref": {
@@ -3396,7 +3396,7 @@
           "borderOpacity": 1,
           "fill": "#ffa657",
           "glyphColor": "#ffa657",
-          "shape": "ellipse",
+          "shape": "oval",
           "text": "#ffa657"
         }
       },
@@ -4028,7 +4028,7 @@
           "borderOpacity": 0.3,
           "fill": "#f2cc60",
           "glyphColor": "#f2cc60",
-          "shape": "rounded",
+          "shape": "notched",
           "text": "#0d1117"
         },
         "boolean": {
@@ -4044,7 +4044,7 @@
           "borderOpacity": 0.3,
           "fill": "#f2cc60",
           "glyphColor": "#f2cc60",
-          "shape": "diamond",
+          "shape": "pointed",
           "text": "#0d1117"
         },
         "function": {
@@ -4060,7 +4060,7 @@
           "borderOpacity": 0.3,
           "fill": "#39c5cf",
           "glyphColor": "#39c5cf",
-          "shape": "hexagon",
+          "shape": "slanted",
           "text": "#0d1117"
         },
         "number": {
@@ -4076,7 +4076,7 @@
           "borderOpacity": 0.3,
           "fill": "#ff7b72",
           "glyphColor": "#ff7b72",
-          "shape": "diamond",
+          "shape": "chamfered",
           "text": "#0d1117"
         },
         "parallel": {
@@ -4084,7 +4084,7 @@
           "borderOpacity": 0.3,
           "fill": "#39c5cf",
           "glyphColor": "#39c5cf",
-          "shape": "hexagon",
+          "shape": "slanted",
           "text": "#0d1117"
         },
         "paren": {
@@ -4092,7 +4092,7 @@
           "borderOpacity": 0.3,
           "fill": "#7ee787",
           "glyphColor": "#7ee787",
-          "shape": "hexagon",
+          "shape": "square",
           "text": "#0d1117"
         },
         "spaceref": {
@@ -4124,7 +4124,7 @@
           "borderOpacity": 1,
           "fill": "#ffa657",
           "glyphColor": "#ffa657",
-          "shape": "ellipse",
+          "shape": "oval",
           "text": "#ffa657"
         }
       },
