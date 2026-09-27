@@ -36,6 +36,11 @@
  *   drawing of the catalog"; measured 2026-09-28T00:23:21+10:00: every line
  *   02ee12c drew ended off its node's border, 31,896 of them, by
  *   ai-tmp/ai-borders/ai-probe-edge-ends.mjs].
+ *   The glow of the form a step rewrites lights the forms the step names
+ *   (`Frame.lit`) where it names any, so a lambda taking its argument lights
+ *   with it; and a lambda a value is carried into from outside it glows as
+ *   strongly as the crossing (`DrawnFrame.captures`) [tested
+ *   2026-09-28T01:23:42+10:00: test/swallow.test.ts].
  *   Given a camera, a drawing is framed by it and the belt's arrivals are put
  *   through it; otherwise by each turn's own.
  * Decides: `DEPARTURE`, how much of a step a node that is leaving gets.
@@ -181,9 +186,21 @@ export interface Frame {
   readonly tray?: Tray | null;
   readonly substitutions?: readonly RouteRecord[];
   readonly substitutionSources?: readonly RouteRecord[];
+  /**
+   * The values the step into this frame tries against a pattern that refuses
+   * them, each carried out to that pattern and back (`probing`).
+   */
+  readonly probes?: readonly RouteRecord[];
   /** For each arriving node, the node it was produced from. */
   readonly emerges?: Readonly<Record<string, string>>;
   readonly containment?: Containment;
+  /**
+   * The nodes of the frame before this one whose forms the step into this
+   * one lights of its own accord, by key: the lambda application whose
+   * argument a swallow takes in, the `case` row and key a miss tries. Absent
+   * where the step lights whatever it changes.
+   */
+  readonly lit?: readonly string[];
 }
 
 /** Semantic ownership survives motion; user-detached nodes have no entry. */
@@ -388,6 +405,12 @@ export interface DrawnFrame {
     /** Each node's silhouette, as strong as its node is drawn. */
     shapes: readonly { x: number; y: number; points: readonly Point[]; color: string; strength: number }[];
   } | null;
+  /**
+   * Each lambda a fill is crossing into from outside it, as its nodes'
+   * silhouettes, lit as the activation glow is and as strong as the crossing:
+   * rising while the value travels toward the hole and falling as it lands.
+   */
+  readonly captures: readonly { x: number; y: number; points: readonly Point[]; color: string; strength: number }[];
   readonly tray: Tray | null;
   readonly regions: readonly Region[];
 }
@@ -435,11 +458,12 @@ function prepare(frame: Frame, outline: (node: FrameNode, index: number) => Pick
   };
 }
 
-/** A frame's routes with their beats named: the values it reads, then the values it carries. */
+/** A frame's routes with their beats named: the values it reads, the values it carries, and the values it tries. */
 export function phasedRoutes(frame: Frame): RouteRecord[] {
   return [
     ...(frame.substitutionSources ?? []).map((record) => ({ ...record, phase: "source" })),
     ...(frame.substitutions ?? []).map((record) => ({ ...record, phase: "transfer" })),
+    ...(frame.probes ?? []).map((record) => ({ ...record, phase: "probe" })),
   ];
 }
 
@@ -742,6 +766,12 @@ function emerge(slot: Slot, origin: Slot, amount: number, travel: number): Place
  * silhouette behind while its nodes moved away from it, and a node already gone
  * kept its silhouette at the glow's own strength [reported 2026-09-27, the
  * catalog's let* example].
+ *
+ * The forms are the ones the step says it lights, where it says (`lit`), else
+ * the subtree of the shallowest node the step changes. A swallow changes
+ * nothing but the parameter the argument lands in, and lighting that alone
+ * said nothing of the lambda taking its argument, which is the pair the step
+ * is about.
  */
 function activationRedex(
   first: PreparedFrame,
@@ -749,29 +779,33 @@ function activationRedex(
   targets: ReadonlyMap<string, Slot>,
   amount: number,
   drawn: ReadonlyMap<string, Placement>,
+  lit: readonly string[] = [],
 ): DrawnFrame["redex"] {
   const opacity = Math.max(0, 1 - amount * 1.7);
   if (opacity <= 0.01) return null;
   const byKey = new Map(first.slots.map((slot) => [slot.key, slot]));
-  let root: Slot | null = null;
-  let depth = Infinity;
-  for (const slot of first.slots) {
-    const target = targets.get(slot.key);
-    const changed = !used.has(slot.key) || (target !== undefined && target.text !== slot.text);
-    const candidate = slotDepth(slot, byKey);
-    if (changed && candidate < depth) {
-      depth = candidate;
-      root = slot;
+  const roots = lit.filter((key) => byKey.has(key));
+  if (roots.length === 0) {
+    let root: Slot | null = null;
+    let depth = Infinity;
+    for (const slot of first.slots) {
+      const target = targets.get(slot.key);
+      const changed = !used.has(slot.key) || (target !== undefined && target.text !== slot.text);
+      const candidate = slotDepth(slot, byKey);
+      if (changed && candidate < depth) {
+        depth = candidate;
+        root = slot;
+      }
     }
+    if (root === null) return null;
+    roots.push(root.key);
   }
-  if (root === null) return null;
-  const rootKey = root.key;
   return {
     opacity,
     shapes: first.slots
       // A node the drawing leaves out, which it does at 0.02 and below, has no
       // silhouette either.
-      .filter((slot) => under(slot, rootKey, byKey) && (drawn.get(slot.key)?.opacity ?? 1) > 0.02)
+      .filter((slot) => roots.some((root) => under(slot, root, byKey)) && (drawn.get(slot.key)?.opacity ?? 1) > 0.02)
       .map((slot) => {
         const at = drawn.get(slot.key);
         return at === undefined
@@ -779,6 +813,34 @@ function activationRedex(
           : { x: at.x, y: at.y, points: at.points, color: slot.fill, strength: at.opacity };
       }),
   };
+}
+
+/**
+ * The lambdas the bindings on this drawing are carrying a value into from
+ * outside them (`SubstitutionPlacement.captures`), each as the silhouettes of
+ * its nodes where they are drawn now, as strong as the crossing: nothing before
+ * the value sets out or after it lands, most while it is halfway there.
+ */
+function captureGlows(
+  first: PreparedFrame,
+  placements: readonly SubstitutionPlacement[],
+  drawn: ReadonlyMap<string, Placement>,
+): DrawnFrame["captures"] {
+  const shapes: { x: number; y: number; points: readonly Point[]; color: string; strength: number }[] = [];
+  for (const placement of placements) {
+    if (placement.captures === undefined) continue;
+    const strength = Math.sin(Math.PI * placement.progress) * placement.opacity;
+    if (strength <= 0.02) continue;
+    const [cell, scope] = placement.captures;
+    for (const slot of first.slots) {
+      const at = slot.at ?? [];
+      if (slot.cell !== cell || at.length < scope.length || !scope.every((step, depth) => at[depth] === step)) continue;
+      const node = drawn.get(slot.key);
+      if (node === undefined || node.opacity <= 0.02) continue;
+      shapes.push({ x: node.x, y: node.y, points: node.points, color: slot.fill, strength: strength * node.opacity });
+    }
+  }
+  return shapes;
 }
 
 /**
@@ -1348,7 +1410,8 @@ export function interpolate(
     // One size for the whole run, so it is carried rather than blended.
     stage,
     substitutions,
-    redex: activationRedex(first, used, secondByKey, amount, byFirst),
+    redex: activationRedex(first, used, secondByKey, amount, byFirst, second.lit),
+    captures: captureGlows(first, substitutions, byFirst),
     tray,
     regions: fitted,
   };
@@ -1646,6 +1709,16 @@ export function graphFrameSvg(
           `filter="url(#${glow})"/>`,
       );
     }
+  }
+  for (const shape of frame.captures) {
+    const strength = activation.opacity * shape.strength;
+    if (strength <= 0.005) continue;
+    output.push(
+      `<polygon class="mg-capture-silhouette" points="${pointsAttr(shape.points)}" ` +
+        `transform="translate(${number(shape.x)} ${number(shape.y)})" ` +
+        `fill="${shape.color}" opacity="${number(strength)}" ` +
+        `filter="url(#${glow})"/>`,
+    );
   }
   for (const edge of frame.edges) {
     if (edge.colorA !== "") output.push(edgeSvg(edge));

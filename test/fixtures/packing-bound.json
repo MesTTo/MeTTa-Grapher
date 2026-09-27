@@ -36,16 +36,16 @@
       "term": "width",
       "turn": 5
     },
-    "bound": 286068,
-    "overRun": 1.1024057217165149,
-    "ratio": 1.1024057217165149,
+    "bound": 347448,
+    "overRun": 1.071132226980728,
+    "ratio": 1.071132226980728,
     "turnRatio": 1,
-    "turns": 10,
+    "turns": 16,
     "union": [
-      821.75,
-      320
+      974.4375,
+      368
     ],
-    "worst": 315363
+    "worst": 372162.75
   },
   "catalog/join": {
     "binding": {
@@ -72,7 +72,7 @@
     "overRun": 1,
     "ratio": 1,
     "turnRatio": 1,
-    "turns": 19,
+    "turns": 22,
     "union": [
       603.0581425598335,
       310.6283963463984

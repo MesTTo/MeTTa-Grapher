@@ -33,7 +33,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import fc from "fast-check";
-import { Expression, Var, alphaEqual, substitute, type Atom, type MeTTa } from "tsmetta";
+import { Expression, Var, alphaEqual, exprOf, substitute, type Atom, type MeTTa } from "tsmetta";
 import { engineHeads, readerTokens } from "../src/analysis.js";
 import { learnHeads, learnTokens } from "../src/color.js";
 import { open, text } from "../src/engine.js";
@@ -272,31 +272,50 @@ function lambdasIn(atoms: readonly Atom[]): HeldLambda[] {
   return found;
 }
 
-/** A lambda form with each parameter that is a variable replaced by the argument at its place. */
-function withArguments(lambda: Expression, args: readonly Atom[]): Atom | null {
+/**
+ * A lambda form with each parameter that is a variable replaced by the
+ * argument at its place: in its parameters and its body where `body` says, as
+ * the step binding them draws it, and in its parameters alone otherwise, as the
+ * step taking the arguments in draws it before they fill the body.
+ */
+function withArguments(lambda: Expression, args: readonly Atom[], body = true): Atom | null {
   const parameters = lambda.items[1];
   if (!(parameters instanceof Expression) || parameters.items.length !== args.length) return null;
   const bindings: Record<string, Atom> = {};
   parameters.items.forEach((parameter, at) => {
     if (parameter instanceof Var) bindings[parameter.name] = args[at] as Atom;
   });
-  return substitute(lambda, bindings);
+  return body
+    ? substitute(lambda, bindings)
+    : exprOf([lambda.items[0] as Atom, substitute(parameters, bindings), lambda.items[2] as Atom]);
 }
 
 /**
  * Whether a drawing may hold a lambda: one the program wrote or makes by
- * filling in `$k`, or, where it is being applied, such a lambda with its
- * parameters filled by the arguments, since the step applying a lambda binds
- * its parameters in place as `let` binds its pattern:
+ * filling in `$k`, or such a lambda with its parameters filled by arguments the
+ * program applies a lambda to, since the step applying a lambda binds its
+ * parameters in place as `let` binds its pattern:
  * `((|-> ($z) (|-> ($x) (+ $x $z))) 0)` passes through
- * `((|-> (0) (|-> ($x) (+ $x 0))) 0)`.
+ * `((|-> (0) (|-> ($x) (+ 0 $x))))`. Before that, the step taking the
+ * arguments in draws them in the parameters' places with the body as written,
+ * the arguments gone from after the lambda:
+ * `((|-> ($x) (+ $x 1)) 5)` passes through `((|-> (5) (+ $x 1)))`. The
+ * arguments are the ones the drawing applies some lambda to, which is where
+ * those steps took them from.
  */
-function allowedIn(allowed: readonly Expression[], { lambda, applied }: HeldLambda): boolean {
+function allowedIn(allowed: readonly Expression[], applications: readonly (readonly Atom[])[], { lambda }: HeldLambda): boolean {
   return allowed.some((one) => {
     if (alphaEqual(lambda, one)) return true;
-    const filled = applied === null ? null : withArguments(one, applied);
-    return filled !== null && alphaEqual(lambda, filled);
+    return applications.some((args) => [true, false].some((body) => {
+      const filled = withArguments(one, args, body);
+      return filled !== null && alphaEqual(lambda, filled);
+    }));
   });
+}
+
+/** The arguments every lambda a drawing applies is applied to. */
+function applicationsIn(lambdas: readonly HeldLambda[]): (readonly Atom[])[] {
+  return lambdas.flatMap(({ applied }) => (applied === null || applied.length === 0 ? [] : [applied]));
 }
 
 /** Every lambda form a frame draws, in its terms, its equations and its belt. */
@@ -417,17 +436,20 @@ for (const place of Object.keys(PLACES)) {
     const named = NAMED[reading];
     test(`a closure ${reading}, is drawn as its lambda`, refused === undefined ? {} : { todo: refused }, async () => {
       for (const { program, drawn, allowed, lambdas, answers, expected } of await drawnPrograms(place, captures)) {
+        const applications = applicationsIn(lambdas);
         for (const held of lambdas) {
           assert.ok(
-            allowedIn(allowed, held),
+            allowedIn(allowed, applications, held),
             `${program.source} drew ${text(held.lambda)}, which the program neither wrote nor makes by filling in $k or the arguments it is applied to`,
           );
         }
         assert.ok(
-          lambdas.some(({ lambda, applied }) => {
+          lambdas.some(({ lambda }) => {
             if (program.held) return alphaEqual(lambda, drawn);
-            const filled = applied === null ? null : withArguments(drawn, applied);
-            return filled !== null && alphaEqual(lambda, filled);
+            return applications.some((args) => {
+              const filled = withArguments(drawn, args);
+              return filled !== null && alphaEqual(lambda, filled);
+            });
           }),
           `${program.source} never drew ${program.drawn} ${program.held ? "as a value" : "applied with its parameters filled"}`,
         );

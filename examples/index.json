@@ -34,7 +34,7 @@
     "views": [
       "blocks"
     ],
-    "shows": "Let* passes values to later bindings; case carries a matched pattern into its chosen branch."
+    "shows": "Let* passes values to later bindings; case tries its key against each row in turn and takes it into the pattern of the first that matches."
   },
   {
     "id": "collapse",
@@ -61,7 +61,7 @@
     "views": [
       "blocks"
     ],
-    "shows": "A closure captures a value; map and fold transform an expression."
+    "shows": "A closure captures a value and, applied, takes its argument into its parameter and opens onto its body; map and fold transform a list with it."
   },
   {
     "id": "runtime",

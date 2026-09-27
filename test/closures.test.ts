@@ -11,7 +11,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import fc from "fast-check";
 import { Expression, G, Var, alphaEqual, exprOf, sym, variable, type Atom } from "tsmetta";
-import { Closures, isLambda, solvesFor } from "../src/closures.js";
+import { Closures, solvesFor } from "../src/closures.js";
+import { isLambda } from "../src/lambda.js";
 import { open } from "../src/engine.js";
 import { replaceAt } from "../src/reduce-walk.js";
 

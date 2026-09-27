@@ -60,17 +60,17 @@
     {
       "file": "let-star-blocks.gif",
       "example": "let-star",
-      "source": "; Purpose: Compare sequential bindings with bindings from a selected pattern.\n!(let* (($x 3) ($y (* $x 4))) (+ $x $y))\n!(case (some 7) (((some $x) (+ $x 1)) (none 0)))\n",
+      "source": "; Purpose: Compare sequential bindings with bindings from a selected pattern:\n; case tries its key against each row in turn, and the first row refuses it.\n!(let* (($x 3) ($y (* $x 4))) (+ $x $y))\n!(case (some 7) ((none 0) ((some $x) (+ $x 1))))\n",
       "view": "blocks",
       "answers": [
         "15",
         "8"
       ],
-      "frames": 211,
+      "frames": 231,
       "width": 720,
       "height": 457,
-      "bytes": 2427251,
-      "sha256": "e59d56a4604ddfb61d49a8bb74684a4b1cff2d7f05f4a65e3e5c4a1d6e1f2a65"
+      "bytes": 2560151,
+      "sha256": "58b05ecb9d4f5ee3d2ab0ab029fe137b1dc1a0ae8eb6f1f04e4f1244539dbb3d"
     },
     {
       "file": "collapse-graph.gif",
@@ -112,16 +112,16 @@
     {
       "file": "fold-blocks.gif",
       "example": "fold",
-      "source": "; Purpose: A closure captures a value; map and fold transform an expression.\n!(let $offset 10\n   (let $f (|-> ($x) (+ $x $offset))\n     (foldl-atom (map-atom (1 2 3) $f)\n       0 $sum $x (+ $sum $x))))\n",
+      "source": "; Purpose: A closure captures a value and, applied, takes its argument into its\n; parameter and opens onto its body; map and fold transform a list with it.\n!(let $offset 10\n   (let $f (|-> ($x) (+ $x $offset))\n     (+ ($f 0)\n        (foldl-atom (map-atom (1 2 3) $f)\n          0 $sum $x (+ $sum $x)))))\n",
       "view": "blocks",
       "answers": [
-        "36"
+        "46"
       ],
-      "frames": 111,
-      "width": 720,
-      "height": 457,
-      "bytes": 1130105,
-      "sha256": "f778a888697f858f25f2d006034d130f943db1cd10753b8a2e51c508a9d44d2d"
+      "frames": 171,
+      "width": 815,
+      "height": 509,
+      "bytes": 1738184,
+      "sha256": "d92adb4e1d320f5f20ae60ecd16673da830b3d5e8bbce1baae3ae0f6abea6b8b"
     },
     {
       "file": "runtime-graph.gif",

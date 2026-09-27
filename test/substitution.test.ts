@@ -154,10 +154,28 @@ describe("carrying a value into an equation's holes", () => {
                 const hops = transfers.filter(
                   (hop) => hop.cell === group.from && hop.into === group.into && hop.variable === binding.variable,
                 );
-                assert.equal(hops.length, wanted.length, `${where}: ${hops.length} hops for ${wanted.length} holes`);
+                // A value a binder took into its pattern on the step before, a
+                // lambda's argument or a case's key, already stands in its first
+                // hole, so only its fills are hops, and they leave from there.
+                const took = semantic[step - 1]!.kind === "reduce" && semantic[step - 1]!.lit.length > 0;
+                const standing = took && !hops.some((hop) => hop.targetPath?.join() === wanted[0]?.path.join());
+                assert.equal(hops.length, wanted.length - (standing ? 1 : 0), `${where}: ${hops.length} hops for ${wanted.length} holes`);
                 if (hops.length === 0) continue;
                 const holes = new Set(hops.map((hop) => hop.targetKey));
                 const binds = hops.filter((hop) => !holes.has(hop.sourceKey));
+                if (standing) {
+                  const from = new Set(hops.map((hop) => hop.sourceKey));
+                  assert.equal(from.size, 1, `${where}: its fills leave from ${from.size} places`);
+                  for (let tick = 0; tick <= 20; tick += 1) {
+                    const drawn = interpolateSubstitutions(first, second, tick / 20);
+                    const moving = new Set(hops.map((hop) =>
+                      drawn.find((placement) => placement.sourceKey === hop.sourceKey && placement.targetKey === hop.targetKey)?.progress ?? 0));
+                    assert.ok(moving.size <= 1, `${where}, at ${tick / 20}: its fills stand at ${[...moving].join(", ")}`);
+                  }
+                  if (hops.length > 1) fanned += 1;
+                  local += 1;
+                  continue;
+                }
                 assert.equal(binds.length, 1, `${where}: ${binds.length} hops come from outside its holes`);
                 const bind = binds[0]!;
                 assert.deepEqual(bind.targetPath, wanted[0]!.path, `${where}: the value enters at a hole other than its first`);

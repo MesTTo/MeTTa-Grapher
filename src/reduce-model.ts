@@ -174,6 +174,19 @@ export interface ReductionFrame {
    * theirs is.
    */
   readonly held: readonly (readonly [number, AtomPath])[];
+  /**
+   * What the step into this frame lights, as `[head, path]` into the frame
+   * before it, the head counted as a redex's is: the binder form whose value
+   * a swallow takes in, the `case` row a miss tries. Empty where the drawing
+   * lights whatever the step changed.
+   */
+  readonly lit: readonly (readonly [number, AtomPath])[];
+  /**
+   * A value the step into this frame tried against a pattern that refused it,
+   * as `[head, value, pattern]` into the frame before it, so the drawing can
+   * carry the value out to the pattern and back.
+   */
+  readonly tried: readonly (readonly [number, AtomPath, AtomPath])[];
 }
 
 /** Build a frame, with every field it is not given at its default. */
@@ -198,6 +211,8 @@ export function frame(
     moves: [],
     redexes: [],
     held: [],
+    lit: [],
+    tried: [],
     ...options,
   };
 }
@@ -237,6 +252,18 @@ export interface PathState {
    * so a drawing does not have to align two trees and guess.
    */
   readonly redex: AtomPath | null;
+  /**
+   * What the step into this state lights, as paths into the state before it:
+   * the binder form whose value it takes in, the row it tries. Empty leaves the
+   * drawing to light whatever the step changed.
+   */
+  readonly lit: readonly AtomPath[];
+  /**
+   * A value the step into this state tried against a pattern that refused it,
+   * as the value's path and the pattern's in the state before it: a `case`
+   * row the key does not match.
+   */
+  readonly tried: readonly (readonly [value: AtomPath, pattern: AtomPath])[];
 }
 
 /** Build a path state, with every field it is not given at its default. */
@@ -257,6 +284,8 @@ export function pathState(
     moves: [],
     redex: null,
     promoted: null,
+    lit: [],
+    tried: [],
     ...options,
   };
 }

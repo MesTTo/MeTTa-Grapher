@@ -23,6 +23,12 @@
  *   among them].
  *   Matched rule bodies retain identity at the recorded redex [tested
  *   2026-09-26T23:16:32+10:00: test/rewrite-containment.test.ts].
+ *   Each frame names by key the nodes of the frame before it that its step
+ *   lights (`Frame.lit`), carries each value its step tried against a pattern
+ *   out to that pattern and back (`Frame.probes`), and marks each fill that
+ *   crosses into a lambda from outside it (`RouteRecord.captures`); an argument
+ *   a lambda takes into its parameter keeps its node's key [tested
+ *   2026-09-28T01:23:42+10:00: test/swallow.test.ts].
  *   Every subterm a step carries between cells keeps its identity, and one
  *   that arrives whole moves as one block, in this lane and the block lane
  *   [tested 2026-09-27T06:16:06+10:00: test/rigid-subtrees.test.ts]. A settled
@@ -66,10 +72,11 @@ import { fitRegions, type Containment, type Frame, type FrameEdge, type FrameNod
 import { traceFrame, type TraceFrame, type TraceNode } from "./graph.js";
 import { drawnAt } from "./model.js";
 import type { AtomPath, ReductionFrame } from "./reduce-model.js";
-import { bindingGroups, cellsOf, firings, instancesOf, programRegions, stepCarries } from "./regions.js";
+import { bindingGroups, cellsOf, firings, instancesOf, lambdaAround, litPlaces, probeGroups, programRegions, stepCarries } from "./regions.js";
 import { cellOf, extentOf, firingSlots, frameScales, segments, stage, type Packing, type StagedRun } from "./stage.js";
 import {
   geometryRecords,
+  probing,
   type RouteRecord,
   type SubstitutionMotion,
   type TrailHop,
@@ -110,8 +117,10 @@ interface WorkFrame {
   tray?: WorkTray;
   substitutions?: RouteRecord[];
   substitutionSources?: RouteRecord[];
+  probes?: RouteRecord[];
   emerges?: Record<string, string>;
   containment?: Containment;
+  lit?: string[];
 }
 
 /**
@@ -1362,6 +1371,19 @@ export function reductionGraphFrames(
   }
 
   routeFrames(semanticFrames, frames, motion);
+  // What each step lights of its own accord, as the keys of the nodes of the
+  // frame before it that stood where the walk says (`ReductionFrame.lit`); a
+  // head a step keeps is the same cell on both sides of it. Read after every
+  // key is final, since the frame before names its nodes by them.
+  semanticFrames.forEach((semantic, index) => {
+    if (index === 0) return;
+    const before = frames[index - 1] as unknown as TraceFrame;
+    const lit = litPlaces(semantic).flatMap(([cell, at]) => {
+      const key = atPosition(before, cell, at);
+      return key === null ? [] : [key];
+    });
+    if (lit.length > 0) (frames[index] as WorkFrame).lit = lit;
+  });
   return frames as unknown as Frame[];
 }
 
@@ -1373,8 +1395,16 @@ function routeFrames(semanticFrames: readonly ReductionFrame[], frames: WorkFram
       bindingGroups(semanticFrames[index] as ReductionFrame),
       frame.nodes,
       { motion, targetFills: fills[index] as Map<string, string>,
-        drawing: (cell, path, future) => graphBindingDrawing(frames[future ? Math.min(index + 1, frames.length - 1) : index]! as Frame, cell, path) },
+        drawing: (cell, path, future) => graphBindingDrawing(frames[future ? Math.min(index + 1, frames.length - 1) : index]! as Frame, cell, path),
+        lambdaAround: lambdaAround(semanticFrames[index] as ReductionFrame) },
     );
+    // A value tried against a pattern goes out as its own drawing and comes
+    // back as it, so both ends are drawn from where it stands.
+    frame.probes = probeGroups(semanticFrames[index] as ReductionFrame).flatMap((group) => probing(geometryRecords(
+      [group],
+      frame.nodes,
+      { motion, drawing: (cell) => graphBindingDrawing(frame as unknown as Frame, cell, (group.bindings[0] as { path: readonly number[] }).path) },
+    )));
   });
   propagationTrails(semanticFrames, frames).forEach((trailed, index) => {
     (frames[index] as WorkFrame).substitutions = [...(trailed.substitutions ?? [])];

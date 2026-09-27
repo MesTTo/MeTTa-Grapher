@@ -12,13 +12,23 @@
  *   forced, and nothing in a `let*` is evaluated before it expands into `let`;
  *   every final frontier is reconciled with the authoritative answers; all
  *   term-depth walks use explicit stacks; a lambda form is a value the walk
- *   never asks the engine to reduce, a lambda applied to its arguments binds
- *   its parameters in place as `let` binds its pattern, every atom the engine
- *   hands the walk is drawn through `Closures` first, so a state holds the
- *   lambda where the engine holds the closure it compiled, and a walk stops on
- *   a term that is its answer up to how a closure is spelled
- *   [tested 2026-09-27T08:00:08+10:00: test/closure-drawing.test.ts,
- *   test/local-binding.test.ts].
+ *   never asks the engine to reduce, every atom the engine hands the walk is
+ *   drawn through `Closures` first, so a state holds the lambda where the
+ *   engine holds the closure it compiled, and a walk stops on a term that is
+ *   its answer up to a closure the engine made from a lambda the term holds,
+ *   never where a name the program wrote stands in the lambda's place
+ *   [tested 2026-09-28T01:23:42+10:00: test/closure-drawing.test.ts,
+ *   test/local-binding.test.ts, test/swallow.test.ts, whose data-bodied
+ *   lambdas 02ee12c answered unreduced].
+ *   A binder whose value stands outside the scope it binds, a lambda's
+ *   arguments beside it and a `case`'s key beside its rows, first takes the
+ *   value into its pattern on a step of its own (`swallowStates`), lighting
+ *   the form, and then binds, fills and opens onto its body as `let` does; a
+ *   `case` first tries its key against each row before the one the engine
+ *   took, each on a step that changes no term and records what it tried
+ *   (`PathState.tried`), and drops that row on the next [tested
+ *   2026-09-28T01:23:42+10:00: test/swallow.test.ts, generated applications
+ *   of one to three arguments and cases with none to three refusing rows].
  *   An argument is left to its form exactly where TSMeTTa passes it as
  *   written: a call's by the engine's rule for parameter types, a special
  *   form's as its own translation takes it, and a collection form's list is
@@ -102,7 +112,8 @@ import {
 import { readable as lettered } from "tsmetta/derivation";
 import * as analysis from "./analysis.js";
 import { atomKey, canonicalAtom } from "./canonical.js";
-import { Closures, holdsLambda, isLambda, solvesFor, type Learned } from "./closures.js";
+import { Closures, holdsLambda, solvesFor, type Learned } from "./closures.js";
+import { isLambda } from "./lambda.js";
 import { text } from "./engine.js";
 import { heads } from "./model.js";
 import { speculated } from "./reduce-isolation.js";
@@ -164,6 +175,33 @@ export interface Successor {
    * the `let` it expands into.
    */
   readonly moves: readonly LocalMove[];
+  /**
+   * How a binder whose values stand outside the scope they are bound in takes
+   * them in, relative to the binder form at `at`, and null for any other step.
+   * `inside` leaves it as it is, since `at` carries the prefix.
+   */
+  readonly swallow: Swallow | null;
+}
+
+/**
+ * How a binder takes in values standing outside the scope they are bound in,
+ * relative to the binder form: a lambda's arguments, which stand beside the
+ * lambda they are applied to, and a `case` key, which stands beside the rows it
+ * is tried against. Each value is taken into its pattern and leaves its slot,
+ * as Alligator Eggs' alligator eats the family beside her and Visual Lambda's
+ * bubble covers its argument (the 2026-09-27 lambda survey, design A, which
+ * the user chose). A `let` or `chain` binds a value its own form holds, and
+ * takes nothing in.
+ */
+interface Swallow {
+  /** Each pattern and the argument position of the value it takes, as `binderPlaces` pairs them. */
+  readonly pairs: readonly (readonly [pattern: AtomPath, value: number])[];
+  /** Where rows tried in turn stand, or null. */
+  readonly list: AtomPath | null;
+  /** The rows the engine tried and refused before the one it took, first to last. */
+  readonly refused: readonly number[];
+  /** What the step that takes the values in says it did. */
+  readonly label: string;
 }
 
 type SuccessorOptions = Partial<Omit<Successor, "atom">>;
@@ -181,6 +219,7 @@ function successor(atom: Atom, options: SuccessorOptions = {}): Successor {
     subject: "equation",
     local: null,
     moves: [],
+    swallow: null,
     ...options,
   };
 }
@@ -257,8 +296,9 @@ function appendState(states: PathState[], state: PathState): void {
       : sameAtom(previous.match, state.match);
   const unchanged = sameMatch && sameAtom(previous.atom, state.atom);
   // A substitution changes the semantic relation beside a stationary call,
-  // even when the two atoms themselves have not changed.
-  if (!unchanged || state.kind === "substitute") states.push(state);
+  // and a tried pattern refuses a value, even when the two atoms themselves
+  // have not changed.
+  if (!unchanged || state.kind === "substitute" || state.tried.length > 0) states.push(state);
 }
 
 /**
@@ -665,16 +705,20 @@ function binderPlaces(atom: Expression): BinderPlaces | null {
         region: [0, 1],
         body: [0, 2],
       }],
+      list: null,
       label: "apply the lambda to its arguments",
+      taking: parameters.items.length === 1
+        ? "take the argument into the parameter"
+        : "take the arguments into the parameters",
     };
   }
   const name = headName(atom);
   const binding = "hand the body what the pattern bound";
   if (name === "let" && atom.items.length === 4) {
-    return { values: [2], rows: [{ pairs: [[[1], 2]], region: [1], body: [3] }], label: binding };
+    return { values: [2], rows: [{ pairs: [[[1], 2]], region: [1], body: [3] }], list: null, label: binding, taking: "" };
   }
   if (name === "chain" && atom.items.length === 4) {
-    return { values: [1], rows: [{ pairs: [[[2], 1]], region: [2], body: [3] }], label: binding };
+    return { values: [1], rows: [{ pairs: [[[2], 1]], region: [2], body: [3] }], list: null, label: binding, taking: "" };
   }
   const rows = atom.items[2];
   if ((name !== "case" && name !== "switch") || atom.items.length !== 3 || !(rows instanceof Expression)) {
@@ -690,7 +734,9 @@ function binderPlaces(atom: Expression): BinderPlaces | null {
       region: [2, index, 0],
       body: [2, index, 1],
     })),
+    list: [2],
     label: binding,
+    taking: "take the key into the pattern of the row it matches",
   };
 }
 
@@ -709,8 +755,12 @@ interface BinderPlaces {
   /** The argument positions evaluated before anything binds, whatever the rows. */
   readonly values: readonly number[];
   readonly rows: readonly BinderRow[];
+  /** Where rows tried in turn stand, for `case` and `switch`; null for a binder of one row. */
+  readonly list: AtomPath | null;
   /** What the step that hands the body over says it did. */
   readonly label: string;
+  /** What the step that takes values in from outside the scope says it did (`Swallow`). */
+  readonly taking: string;
 }
 
 /**
@@ -734,6 +784,83 @@ function subtermAt(atom: Atom, path: AtomPath): Atom {
   let current = atom;
   for (const index of path) current = (current as Expression).items[index] as Atom;
   return current;
+}
+
+/** The longest path both paths start with. Time: O(min(|left|, |right|)). */
+function commonPrefix(left: AtomPath, right: AtomPath): AtomPath {
+  let depth = 0;
+  while (depth < left.length && depth < right.length && left[depth] === right[depth]) depth += 1;
+  return left.slice(0, depth);
+}
+
+/** Whether `path` is `prefix` or lies under it. */
+function under(path: AtomPath, prefix: AtomPath): boolean {
+  return prefix.length <= path.length && prefix.every((step, depth) => path[depth] === step);
+}
+
+/**
+ * The binder form with each value taken into its pattern and out of its slot,
+ * where every path of the form went, and what the step carries.
+ *
+ * `relocate` is total over the form: a path under a taken value goes where the
+ * value lands, a path at or under a pattern is gone, since the value replaces
+ * it, and every other path keeps its place, less one index for each taken slot
+ * before it. The moves are read off it: each value into its pattern; each
+ * largest part no pattern lies in whose place the removal shifts, which
+ * `stepCarries` carries whole since it is unchanged; and each shifted part a
+ * pattern lies in, the list of a `case`'s rows and the row taken, which it
+ * carries by its root alone since its content changed, so the list keeps its
+ * identity without claiming the place of the pattern the value replaced
+ * (`carryOver` takes a whole carry's every node and a changed one's root).
+ * Time: O(n) over the form's n subterms.
+ */
+function swallowed(
+  form: Expression,
+  pairs: readonly (readonly [pattern: AtomPath, value: number])[],
+): { readonly atom: Expression; readonly relocate: (path: AtomPath) => AtomPath | null; readonly moves: LocalMove[] } {
+  const taken = new Map(pairs.map(([pattern, value]) => [value, pattern] as const));
+  const patterns = pairs.map(([pattern]) => pattern);
+  const shift = (index: number): number => index - [...taken.keys()].filter((value) => value < index).length;
+  const shifted = (path: AtomPath): AtomPath => (path.length === 0 ? path : [shift(path[0] as number), ...path.slice(1)]);
+  const relocate = (path: AtomPath): AtomPath | null => {
+    if (path.length === 0) return path;
+    const pattern = taken.get(path[0] as number);
+    if (pattern !== undefined) return [...shifted(pattern), ...path.slice(1)];
+    if (patterns.some((one) => under(path, one))) return null;
+    return shifted(path);
+  };
+  let filled: Atom = form;
+  for (const [pattern, value] of pairs) filled = replaceAt(filled, pattern, form.items[value] as Atom);
+  const atom = exprOf((filled as Expression).items.filter((_item, index) => !taken.has(index)));
+  const moves: LocalMove[] = pairs.map(([pattern, value]): LocalMove => [[value], shifted(pattern)]);
+  const pending: AtomPath[] = form.items
+    .map((_item, index): AtomPath => [index])
+    .filter(([index]) => !taken.has(index as number) && shift(index as number) !== index);
+  while (pending.length > 0) {
+    const path = pending.pop() as AtomPath;
+    if (!patterns.some((one) => under(one, path))) {
+      moves.push([path, shifted(path)]);
+      continue;
+    }
+    if (patterns.some((one) => under(path, one))) continue;
+    moves.push([path, shifted(path)]);
+    (subtermAt(form, path) as Expression).items.forEach((_item, index) => pending.push([...path, index]));
+  }
+  return { atom, relocate, moves };
+}
+
+/**
+ * The binder form with the row at `row` of the list at `list` dropped, and each
+ * later row moved up a place, as whole moves.
+ * Time: O(r) over the list's r rows.
+ */
+function withoutRow(form: Expression, list: AtomPath, row: number): { readonly atom: Expression; readonly moves: LocalMove[] } {
+  const rows = subtermAt(form, list) as Expression;
+  const atom = replaceAt(form, list, exprOf(rows.items.filter((_one, index) => index !== row))) as Expression;
+  const moves = rows.items
+    .slice(row + 1)
+    .map((_one, offset): LocalMove => [[...list, row + 1 + offset], [...list, row + offset]]);
+  return { atom, moves };
 }
 
 /**
@@ -907,10 +1034,21 @@ function drawnBindings(bindings: Bindings, closures: Closures): Bindings {
  * when `held` does not stand for it. A term holding a lambda aligns through
  * `Closures.alignment`; any other stands for `value` exactly when the two are
  * the same term, which is the comparison the walk made before it met lambdas.
+ * Each lambda `held` holds is met first, so the alignment knows the closure
+ * the engine makes from it and tells it from a name the program wrote.
  */
-function standing(held: Atom, value: Atom, closures: Closures): Learned[] | null {
+function standing(
+  engine: MeTTa,
+  space: Space,
+  held: Atom,
+  value: Atom,
+  lazyCache: Map<string, ReadonlySet<number>>,
+  closures: Closures,
+): Learned[] | null {
   if (sameAtom(held, value)) return [];
-  return holdsLambda(held) ? closures.alignment(held, value) : null;
+  if (!holdsLambda(held)) return null;
+  meetLambdas(engine, space, held, lazyCache, closures);
+  return closures.alignment(held, value);
 }
 
 interface StructuralFrame {
@@ -1333,6 +1471,32 @@ export function binderSuccessors(
     const pattern = subtermAt(atom, region);
     const body = subtermAt(atom, bodyAt);
     const open = termVars(pattern).length > 0;
+    // A value standing outside the scope it is bound in, the common prefix of
+    // the row's patterns and body, is taken in: a lambda's arguments beside it
+    // and a `case` key beside its rows are, a `let`'s own value is not. The
+    // rows the engine refused first are every row before the one it took but
+    // an `Empty` one, which it takes out of the rows as the answer for a key
+    // with none (`case_default_pair`, above), and none at all when that one
+    // is taken: TSMeTTa tries the rows in order and commits to the first that
+    // matches [source: tsmetta@0.0.1-alpha.2 _runtime/engine/translator/
+    // runtime.pl lines 373-383, `Goal = (Decide -> Then ; Next)`].
+    const scope = commonPrefix(region, bodyAt);
+    const empty = (index: number): boolean => {
+      const one = subtermAt(atom, (places.rows[index] as BinderRow).region);
+      return one instanceof Sym && one.name === "Empty";
+    };
+    // An `Empty` row is taken because the key has no result, not because the
+    // key matches it, so nothing is taken into it.
+    const swallow: Swallow | null = scope.length > 0 && pairs.every(([, value]) => value !== scope[0]) && !empty(row)
+      ? {
+        pairs,
+        list: places.list,
+        refused: places.list === null
+          ? []
+          : Array.from({ length: row }, (_unused, index) => index).filter((index) => !empty(index)),
+        label: places.taking,
+      }
+      : null;
     // A `let`, `chain` or lambda whose patterns hold no variable binds
     // nothing, and the engine evaluates it whole. A row with a ground pattern
     // still takes the row: the engine chose it, and its body is what the form
@@ -1353,7 +1517,7 @@ export function binderSuccessors(
           positional === undefined || !Object.hasOwn(positional, variable)
             ? undefined
             : (positional[variable] as Atom);
-        const aligned = placed === undefined ? null : standing(placed, bound, closures);
+        const aligned = placed === undefined ? null : standing(engine, space, placed, bound, lazyCache, closures);
         if (placed !== undefined && aligned !== null) {
           closures.learn(aligned);
           bindings[variable] = placed;
@@ -1387,6 +1551,7 @@ export function binderSuccessors(
           label: places.label,
           subject: "pattern",
           local: [region, bodyAt],
+          swallow,
         }),
       );
     }
@@ -2032,6 +2197,10 @@ export function rewriteStates(
   current: Atom,
   found: Successor,
 ): void {
+  if (found.local !== null && found.bound !== null && found.swallow !== null) {
+    swallowStates(states, current, found, found.local, found.swallow);
+    return;
+  }
   if (found.local !== null && found.bound !== null) {
     const [pattern, body] = found.local;
     // Keep the binder while its value fills the pattern and then the body.
@@ -2108,6 +2277,91 @@ export function rewriteStates(
       { moves, redex: found.at, promoted: found.promoted },
     ),
   );
+}
+
+/**
+ * The steps of a binder that takes its values in from outside its scope.
+ *
+ * First each row the engine refused, tried and dropped in turn, the way HtDP's
+ * `cond` drops a false first clause in a step of its own and DrRacket's stepper
+ * draws it [source: https://htdp.org/2020-8-1/Book/i1-2.html, rule condfalse,
+ * "the first cond-line disappears, leaving the rest of the lines intact"]; the
+ * step lights the row and the key and records the key tried against the row's
+ * pattern. Then the values taken into their patterns, each leaving its slot,
+ * with the binder form lit; then the fills, which leave each pattern for every
+ * other occurrence at once, since each variable's first hole is now where its
+ * value already stands; the bound form; and the body handed over. Every path
+ * after the taking is read off `swallowed`'s one relocation, so the fills, the
+ * body and the moves cannot disagree about where anything went.
+ */
+function swallowStates(
+  states: PathState[],
+  current: Atom,
+  found: Successor,
+  [, bodyAt]: readonly [AtomPath, AtomPath],
+  swallow: Swallow,
+): void {
+  const at = found.at;
+  const whole = (path: AtomPath): AtomPath => [...at, ...path];
+  let form = subtermAt(current, at) as Expression;
+  let before = current;
+  let dropped = 0;
+  const list = swallow.list;
+  // A row's index once the rows before it that were dropped are gone.
+  const lift = (path: AtomPath): AtomPath =>
+    list !== null && path.length > list.length && under(path, list)
+      ? [...list, (path[list.length] as number) - dropped, ...path.slice(list.length + 1)]
+      : path;
+  for (const row of swallow.refused) {
+    if (list === null) break;
+    const now = row - dropped;
+    const pattern: AtomPath = [...list, now, 0];
+    const value = (swallow.pairs[0] as readonly [AtomPath, number])[1];
+    const refused = atomKey(subtermAt(form, pattern));
+    // The key is tried against the row's pattern on a step of its own, the
+    // term standing still while a copy of the key goes out to the pattern and
+    // back, and the row falls away on the next: on one step the row faded out
+    // before the copy came back.
+    appendState(states, pathState(before, "reduce", `try the key against ${refused}`, {
+      lit: [whole([...list, now]), whole([value])],
+      tried: [[whole([value]), whole(pattern)]],
+    }));
+    const next = withoutRow(form, list, now);
+    const after = replaceAt(before, at, next.atom);
+    appendState(states, pathState(after, "reduce", `${refused} does not match: drop its row`, {
+      moves: next.moves.map(([from, to]): LocalMove => [whole(from), whole(to)]),
+    }));
+    form = next.atom;
+    before = after;
+    dropped += 1;
+  }
+  const taking = swallowed(form, swallow.pairs.map(([pattern, value]) => [lift(pattern), value] as const));
+  const taken = replaceAt(before, at, taking.atom);
+  appendState(states, pathState(taken, "reduce", swallow.label, {
+    moves: taking.moves.map(([from, to]): LocalMove => [whole(from), whole(to)]),
+    lit: [at],
+  }));
+  const moved = (path: AtomPath): AtomPath => {
+    const place = taking.relocate(lift(path.slice(at.length)));
+    if (place === null) throw new Error(`a binder's value or body at ${JSON.stringify(path)} went nowhere`);
+    return whole(place);
+  };
+  const bindings = found.bindings.map((binding) => ({ ...binding, path: moved(binding.path) }));
+  const body = moved(bodyAt);
+  let filledBody = found.atom;
+  for (const index of at) filledBody = (filledBody as Expression).items[index]!;
+  const filled = replaceAt(taken, body, filledBody);
+  // Each variable's first hole is where its value now stands, so its fills
+  // leave from there; the rest are the body's.
+  const holes = [
+    ...bindings,
+    ...boundValues(analysis.sites(taken, filled), machineVariables(taken)[1], false),
+  ];
+  appendState(states, pathState(taken, "substitute", "bind the pattern and propagate into the body", {
+    bindings, holes,
+  }));
+  appendState(states, pathState(filled, "bind", "materialize the local binding"));
+  appendState(states, pathState(found.atom, "reduce", found.label, { redex: at, promoted: body }));
 }
 
 /** Record superpose branches for which this space answers nothing. */
@@ -2200,7 +2454,7 @@ export function walk(
   // both.
   const reached = (): boolean => {
     if (sameAtom(current, target())) return true;
-    const aligned = standing(current, answer, closures);
+    const aligned = standing(engine, space, current, answer, lazyCache, closures);
     if (aligned === null) return false;
     if (aligned.length > 0 && options.only()) closures.learn(aligned);
     return true;
@@ -2611,7 +2865,10 @@ export function combinePaths(
       );
     const locals = steps.filter(state => state.match === null && state.bindings.length > 0)
       .map(state => ({ call: positionsOf.get(atomKey(state.atom))!, bindings: state.bindings, holes: state.holes }));
-    if (sameFrontier && locals.length === 0 && !matches.some((match) => match.bindings.length > 0)) continue;
+    // A frame that changes no term still says something where it binds a value
+    // or tries one against a pattern that refuses it.
+    const refusals = steps.some((state) => state.tried.length > 0);
+    if (sameFrontier && locals.length === 0 && !refusals && !matches.some((match) => match.bindings.length > 0)) continue;
 
     const final = paths.every(
       (path, index) => (positions[index] as number) === path.length - 1,
@@ -2625,6 +2882,10 @@ export function combinePaths(
     // downstream aligning two trees to work it out. Paths sharing a call took
     // the same step, and it is recorded once.
     const redexes: (readonly [number, AtomPath, AtomPath | null])[] = [];
+    // What each step lights and what it tried and refused, read into the frame
+    // before it under the head a move's is read under.
+    const lit: (readonly [number, AtomPath])[] = [];
+    const tried: (readonly [number, AtomPath, AtomPath])[] = [];
     const recorded = new Set<string>();
     const once = (record: readonly unknown[]): boolean => {
       const key = JSON.stringify(record);
@@ -2637,8 +2898,10 @@ export function combinePaths(
       if (head === undefined) continue;
       for (const [from, to] of state.moves) if (once(["move", head, from, to])) moves.push([head, from, to]);
       if (state.redex !== null && once(["redex", head, state.redex, state.promoted])) redexes.push([head, state.redex, state.promoted]);
+      for (const path of state.lit) if (once(["lit", head, path])) lit.push([head, path]);
+      for (const [value, pattern] of state.tried) if (once(["tried", head, value, pattern])) tried.push([head, value, pattern]);
     }
-    frames.push(frame(frontier, kind, label, { matches, locals, moves, redexes }));
+    frames.push(frame(frontier, kind, label, { matches, locals, moves, redexes, lit, tried }));
   }
 
   if (exhausted && missing !== null) {

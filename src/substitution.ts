@@ -29,6 +29,10 @@
  *   border, and `substitutionLayers` draws the routes, what travels and the
  *   yellow round each end as three layers, bottom to top [tested
  *   2026-09-28T00:31:35+10:00: test/borders.test.ts "a route"].
+ *   A probe (`probing`) goes out to a pattern that refuses its value and
+ *   back on one hop-length, and lands nowhere: nothing is shaped, lit or
+ *   hidden where it turns [tested 2026-09-28T01:23:42+10:00:
+ *   test/swallow.test.ts, in both lanes].
  * Fails when: a binding's argument is not drawn. Then there is no record at
  *   all, because an arrow from an invented point claims a propagation the run
  *   never performed. Cyclic propagation routes raise RangeError [tested
@@ -354,6 +358,8 @@ export interface SubstitutionPlacement {
    * recent last. Empty for a value that was where it was found.
    */
   readonly trail: readonly TrailHop[];
+  /** The lambda form this fill crosses into from outside it (`RouteRecord.captures`). */
+  readonly captures?: readonly [cell: string, at: readonly number[]];
   /**
    * The hole a value that has landed in the block lane widens over: from its
    * own right edge (`from`) to the hole's (`to`), left to right, by `expand`
@@ -547,6 +553,12 @@ export interface RouteRecord extends BindingRecord {
   readonly textColor: string;
   readonly phase?: string;
   readonly trail?: readonly TrailHop[];
+  /**
+   * The lambda form a fill crosses into from outside it, by its cell and path:
+   * the value it carries is one the closure captures, and the lambda lights
+   * while the value crosses its edge.
+   */
+  readonly captures?: readonly [cell: string, at: readonly number[]];
 }
 
 /**
@@ -610,6 +622,8 @@ export function geometryRecords(
     targetFills?: ReadonlyMap<string, string>;
     tokenSurface?: TokenSurface;
     drawing?: (cell: string, path: readonly number[], future: boolean) => BindingDrawing | null;
+    /** The path of the innermost lambda form holding a position of a cell, or null where none does. */
+    lambdaAround?: (cell: string, at: readonly number[]) => readonly number[] | null;
   } = {},
 ): RouteRecord[] {
   const motion = options.motion ?? DEFAULT_SUBSTITUTION_MOTION;
@@ -666,6 +680,10 @@ export function geometryRecords(
       const fills = targets.length - 1;
       targets.forEach((target, targetIndex) => {
         const from = targetIndex === 0 ? origin : (bound as DrawnNode);
+        // A value already standing where it binds, as one a lambda or a `case`
+        // took into its pattern the step before, has no hop to make: its fills
+        // leave from where it stands.
+        if (targetIndex === 0 && target.key !== undefined && target.key === origin.key) return;
         const targetKey = target.key ?? "";
         const distance = distanceBetween(target.x - from.x, target.y - from.y);
         const direction = target.x < from.x ? -1 : 1;
@@ -710,9 +728,17 @@ export function geometryRecords(
         };
         const targetDrawing = options.drawing?.(group.into, target.at ?? [], true);
         const fromDrawing = targetIndex === 0 ? sourceDrawing : boundDrawing;
-        records.push(fromDrawing && targetDrawing ? { ...routed,
+        // A hole inside a lambda that the value comes into from outside it is
+        // one the closure captures: `$offset`'s 10 filling the body of
+        // `(|-> ($x) (+ $x $offset))`. A value that stands inside the lambda
+        // already, its own argument taken into its parameter, captures nothing.
+        const scope = options.lambdaAround?.(group.into, target.at ?? []) ?? null;
+        const inside = scope !== null && (from.cell ?? group.from) === group.into &&
+          (from.at ?? []).length >= scope.length && scope.every((step, depth) => (from.at ?? [])[depth] === step);
+        const captured = scope !== null && !inside ? { captures: [group.into, scope] as const } : {};
+        records.push(fromDrawing && targetDrawing ? { ...routed, ...captured,
           drawing: { source: fromDrawing, target: targetDrawing },
-        } : routed);
+        } : { ...routed, ...captured });
       });
     }
   }
@@ -750,6 +776,23 @@ function phaseOf(table: ReadonlyMap<string, RouteRecord>, id: string): string {
 }
 
 /**
+ * The phases in which a value sets out along its route: a transfer, which
+ * lands, and a probe, which goes out to a pattern that refuses the value and
+ * comes back.
+ */
+const SETTING_OUT: ReadonlySet<string> = new Set(["transfer", "probe"]);
+
+/**
+ * Records carried out to a pattern that refuses their value and back: a `case`
+ * key tried against a row that does not match it. Built as a binding into that
+ * pattern is, with the value's own drawing at both ends, since it lands
+ * nowhere.
+ */
+export function probing(records: readonly RouteRecord[]): RouteRecord[] {
+  return records.map((record) => ({ ...record, phase: "probe" }));
+}
+
+/**
  * When each binding setting out between two frames runs.
  *
  * A hop takes one length and waits for the hop that fills its source, starting
@@ -771,7 +814,7 @@ function routeSchedule(first: readonly RouteRecord[], second: readonly RouteReco
   // reads them, so each can run behind the one before it. A binding already in
   // flight is not part of the sequence: it has arrived and holds.
   const settingOut = order.filter(
-    (id) => phaseOf(secondById, id) === "transfer" && phaseOf(firstById, id) !== "transfer",
+    (id) => SETTING_OUT.has(phaseOf(secondById, id)) && phaseOf(firstById, id) !== phaseOf(secondById, id),
   );
   // A copy can leave a hole only after the value has reached that hole. This is
   // a precedence schedule, not a visual stagger: arrivalStagger orders unrelated
@@ -792,6 +835,10 @@ function routeSchedule(first: readonly RouteRecord[], second: readonly RouteReco
   const starts = new Map<string, number>();
   const children = new Map<string, string[]>();
   const ready: string[] = [];
+  // Hops carrying one value out of one place leave together: a variable's
+  // fills from the hole it stands in, which on a step after a binder took the
+  // value in wait on no hop of their own.
+  const beats = new Map<string, number>();
   // Only a hop waiting on nothing takes a place in the stagger. Giving every hop
   // its place in the rule's order as a floor started the fifth fill of one
   // variable at 4 x 0.28, after the binding had landed and its siblings had
@@ -799,7 +846,14 @@ function routeSchedule(first: readonly RouteRecord[], second: readonly RouteReco
   for (const id of settingOut) {
     const parent = predecessor.get(id);
     if (parent === undefined || !pending.has(parent)) {
-      starts.set(id, ready.length * motion.arrivalStagger);
+      const record = (secondById.get(id) ?? firstById.get(id))!;
+      const place = endpoint(record, record.sourceKey);
+      let beat = beats.get(place);
+      if (beat === undefined) {
+        beat = beats.size * motion.arrivalStagger;
+        beats.set(place, beat);
+      }
+      starts.set(id, beat);
       ready.push(id);
     } else {
       const followers = children.get(parent) ?? [];
@@ -901,6 +955,25 @@ export function interpolateSubstitutions(
         1,
         Math.max(0, progress - motion.targetGlowStart) / (1 - motion.targetGlowStart),
       );
+    } else if (afterPhase === "probe") {
+      // Out to the pattern that refuses it and back on its own clock, as one
+      // smooth swing: the arrow is drawn on the way out and fades on the way
+      // back, nothing is shaped or lit where it turns, since it lands nowhere,
+      // and its source is lit while it is out.
+      const out = Math.sin(Math.PI * local);
+      progress = out * out;
+      reveal = Math.min(1, local * 2);
+      routeOpacity = out;
+      tokenOpacity = Math.min(1, out * 3);
+      targetOpacity = 0;
+      sourceHighlight = out;
+    } else if (beforePhase === "probe") {
+      // It came back on the step before, and nothing of it is left.
+      progress = 0;
+      routeOpacity = 0;
+      tokenOpacity = 0;
+      targetOpacity = 0;
+      sourceHighlight = 0;
     } else if (beforePhase === "transfer") {
       reveal = prepare = 1;
       progress = 1;
@@ -942,6 +1015,7 @@ export function interpolateSubstitutions(
       sourceKey: record.sourceKey,
       textColor: record.textColor,
       role: record.role,
+      ...(record.captures === undefined ? {} : { captures: record.captures }),
       trail: (record.trail ?? []).map((hop) => ({
         x: hop.x,
         y: hop.y,
@@ -963,7 +1037,8 @@ export function outgoingSubstitutionTargets(
   if (second.length > 0) return new Map();
   return new Map(
     first
-      .filter((record) => record.targetKey !== "")
+      // A probe comes back, and leaves nothing in the pattern it tried.
+      .filter((record) => record.targetKey !== "" && record.phase !== "probe")
       .map((record) => [record.targetKey, record.variable]),
   );
 }

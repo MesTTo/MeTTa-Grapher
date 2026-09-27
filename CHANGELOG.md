@@ -7,6 +7,21 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- A lambda applied to its arguments has an animation of its own in both
+  views. The application lights, then each argument leaves its place and
+  moves into its parameter; the value fills every occurrence in the body at
+  once, binds, and the lambda opens onto its body. A lambda that a value is
+  carried into from outside it, the value it captures, glows while the value
+  crosses. The closure example now applies its closure, `($f 0)`, where the
+  walk draws it, as well as mapping it.
+- A `case` has an animation of its own in both views. Its key is tried
+  against each row in turn: a copy of the key goes out to a row's pattern and
+  comes back while the row and the key are lit, and a row that refuses it
+  falls away before the next is tried. The row that matches takes the key
+  into its pattern, and the case opens onto that row's body. The
+  sequential-bindings example's `case` now has a row that refuses its key
+  first. Each `ReductionFrame` records what its step lights (`lit`) and what
+  it tried (`tried`).
 - `stage()` reports what its placement held (`StagedRun.packing`): each
   turn's forms and boxes with the pad their space keeps round them, and the
   union the stage is fitted to. `test/fixtures/packing-bound.json` records
@@ -43,6 +58,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A lambda whose body is data, `((|-> ($a $b) (pair $a $b)) 1 2)`, is walked
+  and answered as the engine answers it, `(pair 1 2)`. The walk took the name
+  `pair` for the closure of the lambda standing where it stood, stopped before
+  its first step, and drew the application unreduced as its answer; a value
+  now stands for a lambda only as the closure the engine made from it.
 - Every line in the graph view ends on the borders of the nodes it joins. A
   line used to run from centre to centre and rely on the nodes painted over
   it, so it showed through every node drawn without a fill, reaching `$x`'s

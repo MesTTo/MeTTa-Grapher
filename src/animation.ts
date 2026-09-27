@@ -39,6 +39,10 @@
  *   measured 2026-09-28T00:24:46+10:00: 02ee12c drew it under the value in all
  *   206 such drawings of the catalog, by
  *   ai-tmp/ai-borders/ai-probe-block-layers.mjs].
+ *   What a step lights of its own accord (`BlockPlan.lit`), a lambda a value
+ *   crosses into from outside it, and each value a `case` tries against a row
+ *   that refuses it, carried out and back, are drawn in this lane as in the
+ *   graph lane [tested 2026-09-28T01:23:42+10:00: test/swallow.test.ts].
  *   Between two turns every box is fitted to the blocks drawn in it, as the
  *   graph lane's are, so a block drawn whole is inside its box and every box
  *   holding that one at every drawing, and a settled drawing's boxes are the
@@ -138,9 +142,10 @@ import { textUnits } from "./layout.js";
 import { quoted } from "./engine.js";
 import type { ProgressCurve, SettleCurve } from "./motion.js";
 import type { ReductionFrame } from "./reduce-model.js";
-import { bindingGroups, firings, programRegions, stepCarries } from "./regions.js";
+import { bindingGroups, firings, lambdaAround, litPlaces, probeGroups, programRegions, stepCarries } from "./regions.js";
 import {
   geometryRecords,
+  probing,
   interpolateSubstitutions,
   outgoingSubstitutionTargets,
   substitutionOverlaySvg,
@@ -587,6 +592,12 @@ export interface BlockPlan {
   readonly stageWidth: number;
   /** One turn's blocks, in the shape a transition interpolates. */
   readonly primitives: readonly (readonly Primitive[])[];
+  /**
+   * The cell and path of each form the step into each turn lights of its own
+   * accord (`litPlaces`): the lambda application taking its arguments in, the
+   * `case` row and key being tried.
+   */
+  readonly lit: readonly (readonly (readonly [string, readonly number[]])[])[];
   /** The space and hyperpose outlines each turn draws under its blocks. */
   readonly regions: readonly (readonly RegionBox[])[];
   /** Each turn's answer belt, or null on a run that collects nothing. */
@@ -842,6 +853,9 @@ export function blockPlan(
     1 + paces.reduce((sum, pace) => sum + pace.drawings, 0),
   );
 
+  // Each turn's bindings, and the values it tries against a pattern that
+  // refuses them, each carried out to that pattern and back as its own glyph.
+  const probes: RouteRecord[][] = [];
   const substitutions: RouteRecord[][] = semanticFrames.map((semantic, index) => {
     const framePrimitives = primitives[index] as Primitive[];
     const currentNodes: DrawnNode[] = [];
@@ -888,11 +902,17 @@ export function blockPlan(
       const key = node.key as string;
       targetFills.set(key, destinationFill(key, backings));
     }
+    probes.push(probeGroups(semantic).flatMap((group) => probing(geometryRecords([group], currentNodes, {
+      motion,
+      tokenSurface: "blocks",
+      drawing: (cell) => blockBindingDrawing(framePrimitives, cell, (group.bindings[0] as { path: readonly number[] }).path),
+    }))));
     return geometryRecords(bindingGroups(semantic), currentNodes, {
       motion,
       targetFills,
       tokenSurface: "blocks",
       drawing: (cell, path, later) => blockBindingDrawing(later ? future : framePrimitives, cell, path),
+      lambdaAround: lambdaAround(semantic),
     });
   });
   // A value is drawn twice: once on the turn it is READ, where the block it
@@ -904,9 +924,10 @@ export function blockPlan(
   // expanding or another binding settling, and lighting the value there said
   // it was read by a step that never touched it. Its source is outlined as its
   // arrow is drawn instead.
-  const routed: RouteRecord[][] = substitutions.map((each) =>
-    each.map((record) => ({ ...record, phase: "transfer" })),
-  );
+  const routed: RouteRecord[][] = substitutions.map((each, index) => [
+    ...each.map((record) => ({ ...record, phase: "transfer" })),
+    ...(probes[index] ?? []),
+  ]);
   substitutions.forEach((each, index) => {
     if (index === 0 || each.length === 0) return;
     (routed[index - 1] as RouteRecord[]).push(
@@ -927,6 +948,7 @@ export function blockPlan(
     canvas,
     stageWidth: staged.stage[2],
     primitives,
+    lit: semanticFrames.map(litPlaces),
     regions,
     belts,
     views,
@@ -1510,6 +1532,36 @@ export function blockDrawingAt(
     };
   });
   const { primitives: shown, lit } = withoutOutgoingHoles(plan.motion, interpolated, before, after, placements);
+  // What the step lights of its own accord, fading over the step as the graph
+  // lane's glow of the form being rewritten does (`activationRedex`), and each
+  // lambda a value is crossing into from outside it, as strong as the crossing
+  // (`captureGlows`): each form's block stroked with the highlight a binding's
+  // destination takes.
+  const lights: (readonly [string, readonly number[], number])[] = [
+    ...(plan.lit[turn] ?? []).map(([cell, at]) => [cell, at, Math.max(0, 1 - progress * 1.7)] as const),
+    ...placements.flatMap((placement) => placement.captures === undefined ? [] : [
+      [...placement.captures, Math.sin(Math.PI * placement.progress) * placement.opacity] as const,
+    ]),
+  ];
+  const lighting = shown.flatMap((primitive): Primitive[] => {
+    if (primitive.kind !== "path") return [];
+    const parts = structuralPath(primitive.key);
+    if (parts === null) return [];
+    const at = atomPath(parts.slice(1)).join();
+    const strength = Math.max(0, ...lights.filter(([cell, path]) => parts[0] === cell && path.join() === at).map(([, , one]) => one));
+    if (strength <= 0.02) return [];
+    const bare = primitive.stroke === "" || primitive.stroke === "none";
+    const base = bare ? 0 : primitive.strokeWidth;
+    return [{
+      ...primitive,
+      key: `${primitive.key}:lit`,
+      fill: "none",
+      stroke: HIGHLIGHT,
+      strokeWidth: base + (plan.motion.targetStrokeWidth - base) * strength,
+      opacity: primitive.opacity * strength,
+      dataPath: null,
+    }];
+  });
   return renderFrame(
     plan,
     shown,
@@ -1524,7 +1576,7 @@ export function blockDrawingAt(
     scene.view,
     background,
     onPrimitives,
-    lit,
+    [...lit, ...lighting],
   );
 }
 

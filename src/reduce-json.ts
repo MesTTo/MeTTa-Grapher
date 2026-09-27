@@ -17,10 +17,11 @@
  *   [source 2026-09-27T09:16:12+10:00: src/reduce-json.ts
  *   `reductionFrameRecord`, which reads every field as given].
  * Decides: JSON uses `null` for absent frame focus and slots rather than
- *   omitting them. `locals`, `names` and `held` are left out where a frame has
- *   no binder, names its heads by position and holds no argument, so a record
- *   of such a frame reads as it did before any of them existed [source
- *   2026-09-27T18:36:00+10:00: src/reduce-json.ts `reductionFrameRecord`].
+ *   omitting them. `locals`, `names`, `held`, `lit` and `tried` are left out
+ *   where a frame has no binder, names its heads by position, holds no
+ *   argument, lights nothing of its own and tried nothing, so a record of such
+ *   a frame reads as it did before any of them existed [source
+ *   2026-09-28T00:43:00+10:00: src/reduce-json.ts `reductionFrameRecord`].
  */
 
 import type { Atom } from "tsmetta";
@@ -93,6 +94,10 @@ export interface ReductionFrameRecord {
   readonly redexes: readonly (readonly [number, readonly number[], readonly number[] | null])[];
   /** Every argument a form in the frame takes as written, as `[head, path]`. */
   readonly held?: readonly (readonly [number, readonly number[]])[];
+  /** What the step into the frame lights, as `[head, path]` into the frame before it. */
+  readonly lit?: readonly (readonly [number, readonly number[]])[];
+  /** Each value the step tried against a pattern that refused it, as `[head, value, pattern]`. */
+  readonly tried?: readonly (readonly [number, readonly number[], readonly number[]])[];
 }
 
 export interface ReductionRecord {
@@ -162,6 +167,10 @@ export function reductionFrameRecord(current: ReductionFrame): ReductionFrameRec
       promoted === null ? null : [...promoted],
     ]),
     ...(current.held.length === 0 ? {} : { held: current.held.map(([head, path]) => [head, [...path]]) }),
+    ...(current.lit.length === 0 ? {} : { lit: current.lit.map(([head, path]) => [head, [...path]]) }),
+    ...(current.tried.length === 0 ? {} : {
+      tried: current.tried.map(([head, value, pattern]) => [head, [...value], [...pattern]]),
+    }),
   };
 }
 

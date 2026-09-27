@@ -22,6 +22,11 @@
  *   [tested 2026-09-27T09:12:48+10:00: test/step-carries.test.ts, every step
  *   of the 8 catalog examples and the 16 recorded programs and 1,200
  *   generated steps].
+ * `probeGroups`, `litPlaces` and `lambdaAround` read what both lanes draw of a
+ *   step from its frame alone: each value a `case` tried against a row that
+ *   refused it, the forms the step lights, and the lambda a fill crosses into
+ *   [tested 2026-09-28T01:23:42+10:00: test/swallow.test.ts, the probe, the
+ *   lit forms and the capture drawn in both lanes].
  */
 
 import { byCodePoint, Expression, type Atom } from "tsmetta";
@@ -31,6 +36,7 @@ import {
   Region,
 } from "./field.js";
 import { atomKey } from "./canonical.js";
+import { isLambda } from "./lambda.js";
 import type { AtomPath, ReductionFrame } from "./reduce-model.js";
 import { substitutionRecords, type BindingRecord } from "./substitution.js";
 
@@ -579,6 +585,60 @@ export function bindingGroups(semantic: ReductionFrame): BindingGroup[] {
     });
   });
   return groups;
+}
+
+/**
+ * Each value the step into this frame tried against a pattern that refused it
+ * (`ReductionFrame.tried`), as a group of that one value whose one hole is the
+ * pattern, in the cell it was tried in: a drawing carries a copy of the value
+ * out to the pattern and back. The step that tries changes no term, so the
+ * paths it read in the frame before are this frame's too.
+ */
+export function probeGroups(semantic: ReductionFrame): BindingGroup[] {
+  if (semantic.tried.length === 0) return [];
+  const cells = cellsOf(semantic);
+  const offset = semantic.focus?.[0] ?? 0;
+  return semantic.tried.flatMap(([head, value, pattern]): BindingGroup[] => {
+    const cell = cells[offset + head];
+    const term = semantic.frontier[offset + head];
+    const atom = term === undefined ? undefined : subtermAt(term, value);
+    if (cell === undefined || atom === undefined) return [];
+    const [tried] = substitutionRecords([{ name: "tried", value: atom, path: value }]) as [BindingRecord];
+    return [{ from: cell, into: cell, bindings: [tried], carried: [], holes: [{ ...tried, path: pattern }] }];
+  });
+}
+
+/**
+ * The cell and path of each form the step into this frame lights of its own
+ * accord (`ReductionFrame.lit`), read into the frame before it: a head a step
+ * keeps is the same cell on both sides of it.
+ */
+export function litPlaces(semantic: ReductionFrame): (readonly [string, AtomPath])[] {
+  if (semantic.lit.length === 0) return [];
+  const cells = cellsOf(semantic);
+  const offset = semantic.focus?.[0] ?? 0;
+  return semantic.lit.flatMap(([head, at]): (readonly [string, AtomPath])[] => {
+    const cell = cells[offset + head];
+    return cell === undefined ? [] : [[cell, at]];
+  });
+}
+
+/**
+ * Where in a frame the innermost lambda form holding a position of a cell
+ * stands, or null where no lambda holds it: what a fill into that position
+ * crosses into, read from the frame's own terms.
+ * Time: O(depth of the position) per ask.
+ */
+export function lambdaAround(semantic: ReductionFrame): (cell: string, at: AtomPath) => AtomPath | null {
+  const terms = new Map(cellsOf(semantic).map((cell, index) => [cell, semantic.frontier[index]] as const));
+  return (cell, at) => {
+    for (let depth = at.length - 1; depth >= 0; depth -= 1) {
+      const prefix = at.slice(0, depth);
+      const form = subtermAt(terms.get(cell), prefix);
+      if (form !== undefined && isLambda(form)) return prefix;
+    }
+    return null;
+  };
 }
 
 /**

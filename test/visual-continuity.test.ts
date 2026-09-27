@@ -78,7 +78,11 @@ test("a hole a value was carried into stays hidden while the rewrite that follow
       const first = run.prepared[step - 1]!, second = run.prepared[step]!;
       if (second.substitutions.length > 0) continue;
       const staying = new Set(second.slots.map((slot) => slot.key));
-      const holes = first.substitutions.filter((record) => record.drawing && !staying.has(record.targetKey)).map((record) => record.targetKey);
+      // Only a transfer carries a value into a hole: a probe goes out to a
+      // pattern and comes back, and the pattern is dropped as a row is.
+      const holes = first.substitutions
+        .filter((record) => record.drawing && record.phase === "transfer" && !staying.has(record.targetKey))
+        .map((record) => record.targetKey);
       for (const drawing of holes.length > 0 ? stepDrawings(run, step).slice(1) : []) {
         const shown = new Map(frameAt(run, drawing, settings, "run").nodes.map((node) => [node.key, node]));
         for (const key of holes) {

@@ -17,8 +17,12 @@
  *   the form answered the value (`meet`) or because the value is the one answer
  *   of a term the walk reconstructed to the form (`alignment`, which the caller
  *   commits only then); `alignment` answers null rather than any entry when the
- *   two terms differ anywhere but at a lambda form.
- *   [tested 2026-09-27T05:36:59+10:00: test/closures.test.ts]
+ *   two terms differ anywhere but at a lambda form, and at one where the value
+ *   is neither the closure the engine made from it, which `meet` has put in
+ *   the table, nor TSMeTTa's `(partial Name (Values))` of one that captured
+ *   values: a name the program wrote stands for no lambda.
+ *   [tested 2026-09-28T01:23:42+10:00: test/closures.test.ts,
+ *   test/closure-drawing.test.ts, test/swallow.test.ts]
  * Fails when: nothing ties a closure to one form the walk held: a closure with
  *   a capture that a space stores or a trace calls, or one of several such
  *   closures one call answers, where each answer aligns with either lambda.
@@ -42,12 +46,21 @@
  */
 
 import { Expression, Sym, Var, alphaCanonical, alphaEqual, exprOf, isGround, type Atom } from "tsmetta";
+import { isLambda } from "./lambda.js";
 
-/** Whether an atom is a lambda form, `(|-> Params Body)`. */
-export function isLambda(atom: Atom): atom is Expression {
+/**
+ * Whether an atom is a function value that captured arguments, as TSMeTTa
+ * spells one when it reaches the host: `(partial Name (Values))`, a lambda
+ * compiled with the values it captured or a function applied to fewer
+ * arguments than it takes [source: tsmetta@0.0.1-alpha.2
+ *   _runtime/engine/translator/special_forms.pl line 1063, `( Captured == []
+ *   -> Out = Function ; Out = partial(Function, Captured) )`, and line 1970,
+ *   `Out = partial(Fun, AVs)` for an incomplete application].
+ */
+function captured(atom: Atom): boolean {
   if (!(atom instanceof Expression) || atom.items.length !== 3) return false;
-  const head = atom.items[0];
-  return head instanceof Sym && head.name === "|->";
+  const [head, name, values] = atom.items;
+  return head instanceof Sym && head.name === "partial" && name instanceof Sym && values instanceof Expression;
 }
 
 /**
@@ -245,8 +258,17 @@ export class Closures {
         // different term, never a closure of this one.
         if (isLambda(answered)) {
           if (!alphaEqual(walked, answered)) return null;
-        } else {
+        } else if (captured(answered)) {
+          // A closure that captured values, which no door of the engine reads
+          // back to the lambda it came from, stands for this one on its shape.
           learned.push([answered, walked]);
+        } else {
+          // Any other closure of this lambda is the one the engine made from
+          // this form, which `meet` puts in the table and the lookup above
+          // finds. What reaches here is not one: a name the program wrote,
+          // `pair` in `(pair 1 2)`, where the walk still holds the
+          // application `((|-> ($a $b) (pair $a $b)) 1 2)` that makes it.
+          return null;
         }
         continue;
       }
