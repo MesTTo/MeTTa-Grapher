@@ -28,7 +28,14 @@
  *   of every frame fits the stage above the belt, magnified as `magnified`
  *   says when that falls below minScale, and every box keeps at least the pad
  *   it is drawn with round what it holds at that scale. Every frame comes back
- *   new; nothing here writes into what it was given.
+ *   new; nothing here writes into what it was given. `packing` reports what
+ *   the placement held: at every turn each form, rule box and hyperpose it
+ *   drew, never a box holding others, with the pad its space's box keeps round
+ *   it, the boxes of that turn's spaces together, and the union the stage is
+ *   fitted to, all in the units forms are placed in. For every catalog example
+ *   and recorded program the union is at least the lower bound those units
+ *   set on any stage that holds them [tested 2026-09-27T21:20:20+10:00:
+ *   test/packing.test.ts against test/fixtures/packing-bound.json].
  * Fails when: a frame draws a cell no region of the run holds, or the boxes'
  *   pads alone leave no room on the stage at any scale; both are refused
  *   [source: src/stage.ts `stage`, its two RangeErrors].
@@ -902,6 +909,35 @@ export interface StagedRun {
   /** The stage the arrangement needed, which is the nominal one unless it had
    *  to be magnified to keep a node readable. */
   readonly stage: readonly [number, number];
+  /** What the placement had to hold at each turn and the union it came to. */
+  readonly packing: Packing;
+}
+
+/** One unit a turn draws: a form, a rule box or a hyperpose, never a box holding others. */
+export interface PackedUnit {
+  /** Where it stands, in the placement's units and the union's coordinates. */
+  readonly edges: Edges;
+  /** What its space's box adds round everything the space holds, across and down. */
+  readonly pad: Point;
+}
+
+/** What one turn draws, and the boxes of its spaces together, which is what it alone needs. */
+export interface PackedTurn {
+  readonly units: readonly PackedUnit[];
+  readonly extent: Edges | null;
+}
+
+/**
+ * A run's placement as a packing: every turn's units, pairwise at least `gap`
+ * apart and each inside its space's box, and the union over the run the
+ * stage is fitted to, all in the units forms are placed in; `room` is the
+ * stage above the belt the union is fitted into.
+ */
+export interface Packing {
+  readonly union: Edges | null;
+  readonly room: Point;
+  readonly gap: number;
+  readonly turns: readonly PackedTurn[];
 }
 
 /**
@@ -930,14 +966,15 @@ export function stage(
       `stage was given ${frames.length} frames and ${semanticFrames.length} of what they mean`,
     );
   }
+  const available = Math.max(120, STAGE_HEIGHT - (options.bottomInset ?? 0));
   if (!frames.some((frame) => frame.nodes.length > 0)) {
     return {
       frames: frames.map((frame) => ({ ...frame })),
       holders: frames.map(() => new Map<string, string>()),
       stage: [STAGE_WIDTH, STAGE_HEIGHT],
+      packing: { union: null, room: [STAGE_WIDTH, available], gap: FORM_GAP, turns: frames.map(() => ({ units: [], extent: null })) },
     };
   }
-  const available = Math.max(120, STAGE_HEIGHT - (options.bottomInset ?? 0));
   const drawings = stillDrawings(frames, semanticFrames);
   reserveBindings(frames, semanticFrames, drawings);
   const ownership = programRegions(semanticFrames);
@@ -1030,6 +1067,7 @@ export function stage(
     }
   }
   const { spaces, topAnchors, whole, growth, scale } = chosen;
+  const padding: Padding = { side: REGION_PAD / chosen.padFor, label: REGION_LABEL / chosen.padFor };
   const centre: Point = [(whole[0] + whole[2]) / 2, (whole[1] + whole[3]) / 2];
   const toStage = (x: number, y: number): Point => [
     (STAGE_WIDTH * growth) / 2 + scale * (x - centre[0]),
@@ -1043,22 +1081,29 @@ export function stage(
 
   const placedFrames: Frame[] = [];
   const holders: Map<string, string>[] = [];
+  const turns: PackedTurn[] = [];
   frames.forEach((frame, index) => {
     const origins = new Map<string, Point>();
     const regions: DrawnRegion[] = [];
     const holding = new Map<string, string>();
+    const units: PackedUnit[] = [];
+    let extent: Edges | null = null;
     for (const { space, placed } of spaces) {
       const anchor = topAnchors.get(space.key);
       const box = placed.box.get(index);
       if (anchor === undefined || box === undefined) continue;
       const drawsOwn = space.style === "space";
+      const own = drawsOwn ? padding : UNPADDED;
+      const pad: Point = [2 * own.side, 2 * own.side + own.label];
+      extent = joined(extent, moved(box, anchor));
       if (drawsOwn) regions.push(drawnBox(space.key, moved(box, anchor), space.label, space.style));
       for (const unit of placed.units) {
         const laid = placed.laid.get(unit.key) as Laid;
-        const own = laid.extents.get(index);
-        if (own === undefined) continue;
+        const drawn = laid.extents.get(index);
+        if (drawn === undefined) continue;
         const at = placed.anchors.get(unit.key) as Point;
         const base: Point = [anchor[0] + at[0], anchor[1] + at[1]];
+        units.push({ edges: moved(drawn, base), pad });
         const present = [...unit.holds].filter(([, frames]) => frames.includes(index)).map(([cell]) => cell);
         for (const cell of present) {
           const inner = laid.inner.get(cell) ?? [0, 0];
@@ -1066,7 +1111,7 @@ export function stage(
         }
         const region = unit.region;
         if (unit.kind === "rule" && region !== null) {
-          regions.push(drawnBox(region.key, moved(own, base), region.label, region.style));
+          regions.push(drawnBox(region.key, moved(drawn, base), region.label, region.style));
           for (const cell of present) holding.set(cell, region.key);
         } else if (unit.kind === "panes" && region !== null) {
           // A hyperpose is drawn as its panes, and only once it has two.
@@ -1090,10 +1135,12 @@ export function stage(
     });
     placedFrames.push({ ...frame, nodes, regions });
     holders.push(holding);
+    turns.push({ units, extent });
   });
   return {
     frames: receded(placedFrames, semanticFrames, fires),
     holders,
     stage: [STAGE_WIDTH * growth, STAGE_HEIGHT * growth],
+    packing: { union: whole, room: [STAGE_WIDTH, available], gap: FORM_GAP, turns },
   };
 }

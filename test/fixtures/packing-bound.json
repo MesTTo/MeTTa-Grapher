@@ -1,0 +1,386 @@
+{
+  "catalog/collapse": {
+    "binding": {
+      "term": "height",
+      "turn": 1
+    },
+    "bound": 361600,
+    "overRun": 1,
+    "ratio": 1.2602654867256637,
+    "turnRatio": 1.2602654867256637,
+    "turns": 38,
+    "union": [
+      1167.8600000000001,
+      543.64
+    ],
+    "worst": 455712
+  },
+  "catalog/factorial": {
+    "binding": {
+      "term": "height",
+      "turn": 25
+    },
+    "bound": 353600,
+    "overRun": 1,
+    "ratio": 1.0331192731900452,
+    "turnRatio": 1.0331192731900452,
+    "turns": 32,
+    "union": [
+      956.01875,
+      416
+    ],
+    "worst": 365310.975
+  },
+  "catalog/fold": {
+    "binding": {
+      "term": "width",
+      "turn": 5
+    },
+    "bound": 286068,
+    "overRun": 1.1024057217165149,
+    "ratio": 1.1024057217165149,
+    "turnRatio": 1,
+    "turns": 10,
+    "union": [
+      821.75,
+      320
+    ],
+    "worst": 315363
+  },
+  "catalog/join": {
+    "binding": {
+      "term": "height",
+      "turn": 0
+    },
+    "bound": 178212.82689154195,
+    "overRun": 1,
+    "ratio": 1,
+    "turnRatio": 1,
+    "turns": 3,
+    "union": [
+      415.01615879516186,
+      196.76603361442744
+    ],
+    "worst": 178212.82689154195
+  },
+  "catalog/let-star": {
+    "binding": {
+      "term": "height",
+      "turn": 1
+    },
+    "bound": 269302.7170771187,
+    "overRun": 1,
+    "ratio": 1,
+    "turnRatio": 1,
+    "turns": 19,
+    "union": [
+      603.0581425598335,
+      310.6283963463984
+    ],
+    "worst": 269302.7170771187
+  },
+  "catalog/pattern-equation": {
+    "binding": {
+      "term": "height",
+      "turn": 1
+    },
+    "bound": 214764.2263323375,
+    "overRun": 1,
+    "ratio": 1,
+    "turnRatio": 1,
+    "turns": 6,
+    "union": [
+      522.9350031888825,
+      242.45528291542186
+    ],
+    "worst": 214764.2263323375
+  },
+  "catalog/runtime": {
+    "binding": {
+      "term": "width",
+      "turn": 20
+    },
+    "bound": 624216,
+    "overRun": 1,
+    "ratio": 1,
+    "turnRatio": 1,
+    "turns": 24,
+    "union": [
+      1652,
+      416
+    ],
+    "worst": 624216
+  },
+  "catalog/two-spaces": {
+    "binding": {
+      "term": "area",
+      "turn": 0
+    },
+    "bound": 232210.2110829754,
+    "overRun": 1,
+    "ratio": 1.5974710942726342,
+    "turnRatio": 1.5974710942726342,
+    "turns": 22,
+    "union": [
+      971.1750000000002,
+      320
+    ],
+    "worst": 370949.1000000001
+  },
+  "program/a-belt-that-has-to-hide-answers": {
+    "binding": {
+      "term": "area",
+      "turn": 1
+    },
+    "bound": 253046.66750621307,
+    "overRun": 1,
+    "ratio": 1.291651074567006,
+    "turnRatio": 1.291651074567006,
+    "turns": 3,
+    "union": [
+      804.8999999999999,
+      382.56
+    ],
+    "worst": 326848
+  },
+  "program/a-conditional": {
+    "binding": {
+      "term": "height",
+      "turn": 0
+    },
+    "bound": 138400,
+    "overRun": 1,
+    "ratio": 1,
+    "turnRatio": 1,
+    "turns": 4,
+    "union": [
+      167,
+      147
+    ],
+    "worst": 138400
+  },
+  "program/a-fact-written-during-the-run": {
+    "binding": {
+      "term": "height",
+      "turn": 0
+    },
+    "bound": 138400,
+    "overRun": 1,
+    "ratio": 1.0880462427745663,
+    "turnRatio": 1.0880462427745663,
+    "turns": 6,
+    "union": [
+      378.79999999999995,
+      147
+    ],
+    "worst": 150585.59999999998
+  },
+  "program/a-program-that-has-to-be-magnified": {
+    "binding": {
+      "term": "height",
+      "turn": 32
+    },
+    "bound": 392000,
+    "overRun": 1.0137853702132815,
+    "ratio": 1.195108125,
+    "turnRatio": 1.1788571428571428,
+    "turns": 129,
+    "union": [
+      1233.36125,
+      551.64
+    ],
+    "worst": 468482.38499999995
+  },
+  "program/a-program-whose-belt-is-never-drawn": {
+    "binding": {
+      "term": "height",
+      "turn": 0
+    },
+    "bound": 138400,
+    "overRun": 1,
+    "ratio": 1.1808092485549133,
+    "turnRatio": 1.1808092485549133,
+    "turns": 3,
+    "union": [
+      252.5,
+      178.28
+    ],
+    "worst": 163424
+  },
+  "program/a-recursive-call": {
+    "binding": {
+      "term": "height",
+      "turn": 25
+    },
+    "bound": 353600,
+    "overRun": 1,
+    "ratio": 1.0331192731900452,
+    "turnRatio": 1.0331192731900452,
+    "turns": 32,
+    "union": [
+      956.01875,
+      416
+    ],
+    "worst": 365310.975
+  },
+  "program/a-state-cell-that-is-written": {
+    "binding": {
+      "term": "height",
+      "turn": 0
+    },
+    "bound": 139507.655,
+    "overRun": 1,
+    "ratio": 1.1848933461751616,
+    "turnRatio": 1.1848933461751616,
+    "turns": 10,
+    "union": [
+      418.3593875,
+      148.38456875
+    ],
+    "worst": 165301.69215000002
+  },
+  "program/a-superpose-that-fans-and-collects": {
+    "binding": {
+      "term": "height",
+      "turn": 0
+    },
+    "bound": 223678.9370888797,
+    "overRun": 1,
+    "ratio": 1,
+    "turnRatio": 1,
+    "turns": 7,
+    "union": [
+      475.13848567240666,
+      253.5986713610996
+    ],
+    "worst": 223678.9370888797
+  },
+  "program/a-value-carried-through-two-rewrites": {
+    "binding": {
+      "term": "height",
+      "turn": 1
+    },
+    "bound": 246400,
+    "overRun": 1,
+    "ratio": 1.4663636363636363,
+    "turnRatio": 1.4663636363636363,
+    "turns": 19,
+    "union": [
+      826.1800000000001,
+      425.64
+    ],
+    "worst": 361312
+  },
+  "program/an-astral-symbol-bound-into-an-equation": {
+    "binding": {
+      "term": "height",
+      "turn": 1
+    },
+    "bound": 161600,
+    "overRun": 1,
+    "ratio": 1,
+    "turnRatio": 1,
+    "turns": 6,
+    "union": [
+      285.6,
+      176
+    ],
+    "worst": 161600
+  },
+  "program/an-equation-firing": {
+    "binding": {
+      "term": "height",
+      "turn": 1
+    },
+    "bound": 161600,
+    "overRun": 1,
+    "ratio": 1,
+    "turnRatio": 1,
+    "turns": 7,
+    "union": [
+      356.14,
+      176
+    ],
+    "worst": 161600
+  },
+  "program/answers-filling-the-belt": {
+    "binding": {
+      "term": "area",
+      "turn": 2
+    },
+    "bound": 296319.984444924,
+    "overRun": 1,
+    "ratio": 1.3273218839315362,
+    "turnRatio": 1.3273218839315362,
+    "turns": 8,
+    "union": [
+      950.28,
+      465.64
+    ],
+    "worst": 393312
+  },
+  "program/answers-so-long-the-stage-grows": {
+    "binding": {
+      "term": "width",
+      "turn": 0
+    },
+    "bound": 543864,
+    "overRun": 1,
+    "ratio": 1,
+    "turnRatio": 1,
+    "turns": 3,
+    "union": [
+      1436,
+      176
+    ],
+    "worst": 543864
+  },
+  "program/one-call": {
+    "binding": {
+      "term": "height",
+      "turn": 0
+    },
+    "bound": 138400,
+    "overRun": 1,
+    "ratio": 1,
+    "turnRatio": 1,
+    "turns": 4,
+    "union": [
+      120,
+      147
+    ],
+    "worst": 138400
+  },
+  "program/several-calls-and-a-stored-fact": {
+    "binding": {
+      "term": "height",
+      "turn": 0
+    },
+    "bound": 138400,
+    "overRun": 1,
+    "ratio": 1,
+    "turnRatio": 1,
+    "turns": 4,
+    "union": [
+      262.84,
+      147
+    ],
+    "worst": 138400
+  },
+  "program/two-spaces": {
+    "binding": {
+      "term": "area",
+      "turn": 0
+    },
+    "bound": 152263.68706950452,
+    "overRun": 1,
+    "ratio": 1.4690235169911254,
+    "turnRatio": 1.4690235169911254,
+    "turns": 10,
+    "union": [
+      543.9534856724067,
+      253.5986713610996
+    ],
+    "worst": 223678.9370888797
+  }
+}

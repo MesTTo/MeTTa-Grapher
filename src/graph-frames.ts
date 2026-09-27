@@ -41,6 +41,9 @@
  *   in view (`tautString` in src/taut.ts) [tested 2026-09-27T20:34:00+10:00:
  *   test/graph-frames.test.ts "the camera branch no program here reaches" and
  *   test/taut.test.ts].
+ *   `stagedPacking` stages a run exactly as `reductionGraphFrames` stages it
+ *   and answers what the placement held [source: src/graph-frames.ts
+ *   `staging`, which both call].
  * Fails when: an edge names a node its own frame does not draw, which is
  *   refused rather than left dangling. A key holding a `>` is read correctly,
  *   because an edge's two ends are read off the edge rather than out of its
@@ -64,7 +67,7 @@ import { traceFrame, type TraceFrame, type TraceNode } from "./graph.js";
 import { drawnAt } from "./model.js";
 import type { AtomPath, ReductionFrame } from "./reduce-model.js";
 import { bindingGroups, cellsOf, firings, instancesOf, programRegions, stepCarries } from "./regions.js";
-import { cellOf, extentOf, firingSlots, frameScales, segments, stage } from "./stage.js";
+import { cellOf, extentOf, firingSlots, frameScales, segments, stage, type Packing, type StagedRun } from "./stage.js";
 import {
   geometryRecords,
   type RouteRecord,
@@ -1185,19 +1188,14 @@ function markRewrites(
 }
 
 /**
- * Build a run's graph frames with value origins and variable-hole destinations.
- *
- * Takes the FRAMES rather than the reduction, because the direct GIF path
- * animates a list of frames and used to carry its own copy of this whole body.
- * The copy drifted the moment either side changed: widths were reserved, keys
- * became identities and a rewrite grew its added half in one renderer while the
- * other still morphed by path.
+ * A run's frames built, measured, keyed and staged: everything
+ * `reductionGraphFrames` does before it fits the belt, labels the firings and
+ * points the cameras, with the belts each frame shows and the band they keep.
  */
-export function reductionGraphFrames(
+function staging(
   semanticFrames: readonly ReductionFrame[],
-  motion: SubstitutionMotion,
-  options: GraphFramesOptions = {},
-): Frame[] {
+  options: GraphFramesOptions,
+): { readonly staged: StagedRun; readonly trays: (Tray | null)[]; readonly inset: number } {
   // Which forms ever fire, so the ones that never do can be laid out as the space
   // the calls run in rather than as calls waiting their turn.
   const fires = firingSlots(semanticFrames);
@@ -1241,7 +1239,7 @@ export function reductionGraphFrames(
   // The belt is drawn outside the camera and owns the bottom of the stage, so the
   // program above it is packed and then fitted into what is left rather than
   // behind it.
-  let trays = semanticFrames.map((semantic) => trayView(semantic.collected));
+  const trays = semanticFrames.map((semantic) => trayView(semantic.collected));
   let band = 0;
   for (const tray of trays) if (tray !== null) band = Math.max(band, tray.height);
   const inset = band === 0 ? 0 : band + 2 * TRAY_MARGIN;
@@ -1260,7 +1258,35 @@ export function reductionGraphFrames(
     ...(options.minScale === undefined ? {} : { minScale: options.minScale }),
     ...(options.maxGrowth === undefined ? {} : { maxGrowth: options.maxGrowth }),
   });
-  frames = staged.frames as unknown as WorkFrame[];
+  return { staged, trays, inset };
+}
+
+/**
+ * What the staging of a run had to hold at each turn and the union it came to
+ * (`Packing` in src/stage.ts), staged exactly as `reductionGraphFrames` stages
+ * it, for grading the placement against a bound it does not compute itself.
+ */
+export function stagedPacking(semanticFrames: readonly ReductionFrame[], options: GraphFramesOptions = {}): Packing {
+  return staging(semanticFrames, options).staged.packing;
+}
+
+/**
+ * Build a run's graph frames with value origins and variable-hole destinations.
+ *
+ * Takes the FRAMES rather than the reduction, because the direct GIF path
+ * animates a list of frames and used to carry its own copy of this whole body.
+ * The copy drifted the moment either side changed: widths were reserved, keys
+ * became identities and a rewrite grew its added half in one renderer while the
+ * other still morphed by path.
+ */
+export function reductionGraphFrames(
+  semanticFrames: readonly ReductionFrame[],
+  motion: SubstitutionMotion,
+  options: GraphFramesOptions = {},
+): Frame[] {
+  const { staged, trays: laid, inset } = staging(semanticFrames, options);
+  let trays = laid;
+  const frames = staged.frames as unknown as WorkFrame[];
   const drawn = staged.stage;
   const growth = drawn[0] / STAGE_WIDTH;
   if (growth > 1) {

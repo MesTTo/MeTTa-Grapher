@@ -7,6 +7,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `stage()` reports what its placement held (`StagedRun.packing`): each
+  turn's forms and boxes with the pad their space keeps round them, and the
+  union the stage is fitted to. `test/fixtures/packing-bound.json` records
+  every catalog example's and recorded program's stage against the lower bound
+  those turns set on any stage, so a change in how compact the placement is
+  shows as a reviewed diff.
 - A dotted line in the graph view leads to an argument its form takes as
   written: an `if`'s branches, a `let`'s pattern and body, and anything a
   parameter typed `Atom` receives. A solid line leads to one evaluated before
