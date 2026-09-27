@@ -3,19 +3,28 @@
  *   the walk makes about every frame it draws.
  * Assumes: `fixtures/program-expected.json` is what `program-record.ts` answered
  *   for the programs in `fixtures/program-cases.json` when `npm run record` last
- *   ran, one engine per program.
+ *   ran, one engine per program [tested 2026-09-27T11:19:08+10:00: every case
+ *   here matched the file, which the run at 2026-09-27T11:11:47+10:00 left
+ *   unchanged].
  * Guarantees: every case is recomputed here rather than read, so the assertions
  *   below are about this package's own answers; the two derivations of what
  *   reaches the tray are checked against each other; and the two claims a
  *   frozen record cannot make -- that a call's effects are applied, and that a
- *   definition is stored where it fires -- are made against a live engine.
+ *   definition is stored where it fires -- are made against a live engine
+ *   [tested 2026-09-27T11:19:08+10:00: `before` fills the records from
+ *   `programAnswers`; "the belt only grows, and the run's answers are what is
+ *   on it"; "each call's effects are applied, so the next call can see them"
+ *   and "a definition is stored where it fires, and a call is stored as data"].
  * Owns resources: one engine per case in `before`, each disposed by
- *   `programAnswers`, and two more disposed in their own `finally`.
+ *   `programAnswers`, and one for each test that opens its own, disposed in
+ *   that test's `finally` [source 2026-09-27T11:25:47+10:00:
+ *   test/program-record.ts `programAnswers`; each `await open()` here].
  */
 
 import assert from "node:assert/strict";
 import { before, describe, test } from "node:test";
 import { open, storedAtoms, text } from "../src/engine.js";
+import { graphemes, textUnits } from "../src/layout.js";
 import {
   COLLECTED_UNITS,
   FIELD_LIMIT,
@@ -212,20 +221,25 @@ describe("what a frozen record cannot say", () => {
     }
   });
 
-  test("the status line spells a call's answers in at most its width of UTF-16 units", async () => {
-    // Forty astral characters are eighty units; counted by code point they fit
-    // in sixty and drew a line a third longer than the others.
+  test("the status line spells a call's answers in at most its width of cells, never cutting a character", async () => {
+    // Forty wide characters are eighty cells, and forty families forty ZWJ
+    // sequences of five code points each; counted by code point either would
+    // be cut where the line is not full, or through a character.
     const engine = await open();
     try {
-      const astral = "\u{1d518}".repeat(40);
-      const run = programReduction(engine, engine.space(PROGRAM_SPACE), `!(superpose ("${astral}" "${astral}"))`);
-      const labels = run.frames.map((frame) => frame.label).filter((label) => label.startsWith("2 answers"));
-      assert.ok(labels.length > 0, "no frame names the answers");
-      for (const label of labels) {
-        const listed = label.slice(label.indexOf(": ") + 2);
-        assert.ok(listed.length <= COLLECTED_UNITS, `${listed.length} units: ${listed}`);
-        assert.ok(listed.endsWith("…"), listed);
-        assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(listed), "a surrogate pair was cut");
+      for (const answer of ["漢".repeat(40), "👨‍👩‍👧".repeat(40), "\u{1d518}".repeat(70)]) {
+        const run = programReduction(engine, engine.space(PROGRAM_SPACE), `!(superpose ("${answer}" "${answer}"))`);
+        const labels = run.frames.map((frame) => frame.label).filter((label) => label.startsWith("2 answers"));
+        assert.ok(labels.length > 0, "no frame names the answers");
+        const spelled = graphemes(`"${answer}", "${answer}"`);
+        for (const label of labels) {
+          const listed = label.slice(label.indexOf(": ") + 2);
+          assert.ok(textUnits(listed) <= COLLECTED_UNITS, `${textUnits(listed)} cells: ${listed}`);
+          assert.ok(listed.endsWith("…"), listed);
+          const kept = graphemes(listed.slice(0, -1));
+          assert.deepEqual(kept, spelled.slice(0, kept.length), "a character was cut");
+          assert.ok(textUnits(listed.slice(0, -1)) + textUnits(spelled[kept.length] as string) > COLLECTED_UNITS - 1, "the line stopped short of its width");
+        }
       }
     } finally {
       engine.dispose();

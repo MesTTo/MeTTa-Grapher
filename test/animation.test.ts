@@ -2,12 +2,17 @@
  * Purpose: hold the block lane's animation to its recorded drawings, and to what
  *   it promises whatever it is given.
  * Assumes: `fixtures/animation-expected.json` is what `animation-record.ts` drew
- *   from the programs it names when `npm run record` last ran.
+ *   from the programs it names when `npm run record` last ran [tested
+ *   2026-09-27T11:19:08+10:00: every program here matched the file that run
+ *   rewrote at 2026-09-27T11:11:47+10:00].
  * Guarantees: every frame of every program is compared by SHA-256 of its SVG,
  *   so a frame differing by one character fails, and three whole frames per
  *   program are compared as text so a failure can be read; and every one of them
  *   is compared again as the drawing `blockDrawing` answers for the same index,
- *   so the two doors onto the lane cannot part.
+ *   so the two doors onto the lane cannot part [tested
+ *   2026-09-27T11:19:08+10:00: "<program>, every frame to the character" over
+ *   test/animation-record.ts `digestOf`, and "every drawing of a plan is the
+ *   frame the whole animation drew"].
  */
 
 import assert from "node:assert/strict";
@@ -149,14 +154,15 @@ describe("what the animation promises whatever it is given", () => {
     assert.ok(moved > total / 2, `only ${moved} of ${total} frames moved`);
   });
 
-  test("a travelling value is measured in the UTF-16 units its block is", () => {
+  test("a travelling value is measured in the cells its block is", () => {
     // `tokenWidth` counts what a block's `textUnits` counts, so a value takes as
     // much room in its pill as in the block it leaves or lands in.
     assert.equal(tokenWidth("abc", 1), 40);
     assert.equal(tokenWidth("abc", 2), 80);
-    // Three astral glyphs are six UTF-16 units, the room six narrow characters take.
-    assert.equal(tokenWidth("\u{1d518}\u{1d518}\u{1d518}", 1), 70);
-    assert.equal(tokenWidth("\u{1d518}\u{1d518}\u{1d518}", 1), tokenWidth("abcdef", 1));
+    // Three astral letters are three cells, the room three narrow characters
+    // take, and two wide characters are four.
+    assert.equal(tokenWidth("\u{1d518}\u{1d518}\u{1d518}", 1), tokenWidth("abc", 1));
+    assert.equal(tokenWidth("漢字", 1), tokenWidth("abcd", 1));
     // And nothing narrower than the floor, whatever the text.
     assert.equal(tokenWidth("", 1), 26);
     assert.equal(tokenWidth("a", 1), 26);

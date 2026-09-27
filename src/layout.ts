@@ -1,21 +1,35 @@
 /**
  * Purpose: give graph nodes the tidy-tree geometry, from fixed-width text
  *   measurement.
- * Assumes: text is drawn in a monospace face at `CHAR_W` units per UTF-16 unit.
+ * Assumes: text is drawn in a monospace face at `CHAR_W` units a cell, where a
+ *   grapheme cluster takes one cell, a wide East Asian character or an emoji
+ *   two, and a mark or a zero-width character none [source
+ *   2026-09-27T11:04:16+10:00: string-width 8.3.0 index.js, the rule it
+ *   measures a monospace terminal by; src/blocks.ts FONT, Iosevka first, and
+ *   the graph lane's ui-monospace in src/frames.ts and src/graph.ts].
  * Guarantees: a node reserves its OWN width, so a node wider than the subtree
  *   under it never hangs over what sits beside it; no walk recurses, so a term
  *   is as deep as the program makes it. `textUnits` is the one way this package
  *   counts text, so a node, a block and a value travelling between them reserve
- *   the same room for the same text.
- * Decides: `MAX_TEXT`, the widest a single label is drawn.
+ *   the same room for the same text, and nothing shortened is cut inside a
+ *   grapheme cluster [tested 2026-09-27T11:19:08+10:00: test/pure.test.ts
+ *   "shortened text fits its limit in cells, keeps a head and a tail of whole
+ *   clusters, and fills its room", 2,000 generated labels, and
+ *   test/animation.test.ts "a travelling value is measured in the cells its
+ *   block is"].
+ * Decides: `MAX_TEXT`, the widest in cells a single label is drawn [source
+ *   2026-09-27T11:25:47+10:00: every label a lane or the belt draws goes
+ *   through `shorten` at its default limit, in src/layout.ts `displayText`,
+ *   src/blocks.ts, src/tray.ts and src/substitution.ts].
  */
 
+import stringWidth from "string-width";
 import { displayGlyph } from "./color.js";
 import type { Graph, GraphNode, ScaleOf } from "./model.js";
 
 /** How tall one node is. */
 export const NODE_H = 22;
-/** How wide one UTF-16 unit of label is. */
+/** How wide one cell of label is. */
 export const CHAR_W = 7;
 /** Label padding, both sides together. */
 export const PAD_X = 12;
@@ -23,15 +37,15 @@ export const PAD_X = 12;
 export const MIN_W = 24;
 
 /**
- * The widest a single node is drawn, in UTF-16 units.
+ * The widest a single node is drawn, in cells.
  *
  * A node holding a long string is not read as text at that width, it is read
  * as a horizontal line, and it sets the scale for everything else: PeTTa's
- * examples hold an atom of 1,319 UTF-16 units, which is a node 9,245 units wide
+ * examples hold an atom of 1,319 cells, which is a node 9,245 units wide
  * against an 800-unit stage, so a whole program is drawn at a tenth of its size
- * to fit one label nobody can read anyway. 48 units is 348, under half the
- * stage, and 99% of the corpus's atoms are 23 units or fewer, so it shortens
- * 73 of 27,302 of them [measured 2026-09-26T23:08:49+10:00: p50 3, p90 10,
+ * to fit one label nobody can read anyway. 48 cells is 348 units, under half
+ * the stage, and 99% of the corpus's atoms are 23 cells or fewer, so it
+ * shortens 73 of 27,302 of them [measured 2026-09-27T11:16:10+10:00: p50 3, p90 10,
  * p99 23, max 1,319 over the leaf atoms TSMeTTa's reader makes of the PeTTa
  * v0.8.0 examples, nothing run;
  * command=`node ai-tmp/comments-proof/ai-comments-corpus.mjs`].
@@ -64,41 +78,58 @@ export function displayText(node: GraphNode): string {
 }
 
 /**
- * Text measured the way the width formula measures it, in UTF-16 units.
+ * Text measured in the cells a monospace face draws it in: `abc` takes three,
+ * `漢字` four, `👍` two, `e` with a combining acute one, and an astral letter
+ * such as `\u{1d518}` one, where counting UTF-16 units gave it two and a
+ * wide character one. Counting cells replaced counting what `String.length`
+ * counts, which MeTTaGrapher did only to draw a node as wide as MeTTaLingo's
+ * grapher does, a parity it no longer keeps.
  *
- * Which is what `String.length` counts, and what MeTTaLingo's grapher sizes a
- * node by, so the two draw a node of the same text at the same width. An
- * astral glyph such as `\u{1d518}` counts two.
- * [source 2026-09-26T21:19:52+10:00: https://github.com/MesTTo/MeTTaScript/blob/264b84125941f467b41b8d202703d2279b1dc182/packages/grapher/src/measure.ts#L25-L28]
+ * An escape sequence is counted as it is drawn, its ESC nothing and the rest
+ * as the text it is, where `string-width` would drop the sequence as a
+ * terminal does.
+ * Time: O(n) in the text's length.
  */
 export function textUnits(text: string): number {
-  return text.length;
+  return stringWidth(text, { countAnsiEscapeCodes: true });
+}
+
+const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+/**
+ * The text's grapheme clusters, each what a reader sees as one character: `e`
+ * and a combining acute are one, and so are the three people and two joiners
+ * of `👨‍👩‍👧`. Unicode's extended grapheme clusters [source: UAX #29], which
+ * `string-width` measures by too.
+ */
+export function graphemes(text: string): string[] {
+  return Array.from(segmenter.segment(text), ({ segment }) => segment);
 }
 
 /**
- * The leading characters of `characters` that fit in `budget` UTF-16 units,
- * whole code points only, so a surrogate pair is never cut in half.
+ * The leading clusters of `clusters` that fit in `budget` cells, whole
+ * clusters only, so no character is ever cut in two.
  */
-export function fitting(characters: Iterable<string>, budget: number): string[] {
+export function fitting(clusters: Iterable<string>, budget: number): string[] {
   const kept: string[] = [];
   let used = 0;
-  for (const character of characters) {
-    const cost = textUnits(character);
+  for (const cluster of clusters) {
+    const cost = textUnits(cluster);
     if (used + cost > budget) break;
-    kept.push(character);
+    kept.push(cluster);
     used += cost;
   }
   return kept;
 }
 
 /**
- * Text cut to `limit` units wide, elided in the MIDDLE.
+ * Text cut to `limit` cells wide, elided in the MIDDLE.
  *
- * Budgeted in UTF-16 units rather than characters, because that is what the
- * width is measured in: counting characters instead would leave 48 astral
- * characters measuring 96 units and drawing a 684-unit node, which is the very
- * thing the limit exists to prevent. Slicing is still by code point, so a
- * surrogate pair is never cut in half.
+ * Budgeted in cells rather than characters, because that is what the width is
+ * measured in: counting characters instead would leave 48 wide characters
+ * measuring 96 cells and drawing a 684-unit node, which is the very thing the
+ * limit exists to prevent. Slicing is by grapheme cluster, so no character is
+ * cut in two.
  *
  * Two thirds head and one third tail: the head says what the atom is and the
  * tail carries its closing delimiter, so a quoted string still reads as one.
@@ -112,8 +143,8 @@ export function shorten(text: string, limit: number = MAX_TEXT): string {
   if (textUnits(text) <= limit) return text;
   const head = Math.floor(((limit - 1) * 2) / 3);
   const budgets = [head, limit - 1 - head] as const;
-  const points = [...text];
-  const ends = [points, [...points].reverse()].map((characters, side) => fitting(characters, budgets[side] as number));
+  const clusters = graphemes(text);
+  const ends = [clusters, [...clusters].reverse()].map((side, at) => fitting(side, budgets[at] as number));
   const tail = (ends[1] as string[]).slice().reverse().join("");
   return `${(ends[0] as string[]).join("")}…${tail}`;
 }

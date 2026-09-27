@@ -21,11 +21,15 @@
  *   lambda, through one table the calls share, while `answers` keeps the
  *   engine's own atoms [tested 2026-09-27T05:36:59+10:00: test/closure-drawing.test.ts].
  * Fails when: the source holds no call, or no call in it reduces. Both refuse
- *   rather than answering an empty animation.
+ *   rather than answering an empty animation [tested 2026-09-27T11:19:08+10:00:
+ *   test/program.test.ts "a program with no call at all" and "a program whose
+ *   only call refuses"].
  * Owns resources: none. The per-engine field cache below is keyed weakly by
  *   engine [source: src/program.ts `readings`, a WeakMap keyed by engine].
  * Guarded by: JavaScript run-to-completion. The field cache is read and written
- *   inside one synchronous walk, and nothing here awaits.
+ *   inside one synchronous walk, and nothing here awaits [source
+ *   2026-09-27T11:25:47+10:00: src/program.ts holds no await, and `readings`
+ *   is read and written only in `heldAtoms`].
  * Decides: `FIELD_LIMIT`, `FIELD_SPACES` and `LIBRARY_SPACE` are the drawing's
  *   own bounds on how much of an atomspace reaches a finite canvas, and
  *   `COLLECTED_UNITS` how much of a call's answers the status line spells out.
@@ -37,7 +41,7 @@ import { ANALYSIS_SPACE, generated } from "./analysis.js";
 import { canonicalAtom } from "./canonical.js";
 import { Closures } from "./closures.js";
 import { quoted, storedAtoms, text } from "./engine.js";
-import { fitting, textUnits } from "./layout.js";
+import { fitting, graphemes, textUnits } from "./layout.js";
 import { framesInProgram, laneCount } from "./payload.js";
 import { isInfrastructure } from "./reduce-isolation.js";
 import {
@@ -82,8 +86,8 @@ export const LIBRARY_SPACE = "&metta";
 export const FIELD_SPACES = 4;
 
 /**
- * How long the status line's list of a call's answers may run, in UTF-16
- * units, the ellipsis included.
+ * How long the status line's list of a call's answers may run, in cells, the
+ * ellipsis included.
  */
 export const COLLECTED_UNITS = 60;
 
@@ -373,12 +377,12 @@ function spacesOf(
 /** What the status line says once a call has come off the line. */
 function collectedLabel(collected: readonly Collected[]): string {
   const count = collected.length;
-  // Measured in the UTF-16 units every text width is, and cut on a code point
-  // so an astral answer is never cut through its surrogate pair.
+  // Measured in the cells every text width is, and cut between grapheme
+  // clusters so no answer is cut through a character.
   const spelled = collected.map((item) => atomKey(item.atom)).join(", ");
   const joined =
     textUnits(spelled) > COLLECTED_UNITS
-      ? `${fitting(spelled, COLLECTED_UNITS - 1).join("")}…`
+      ? `${fitting(graphemes(spelled), COLLECTED_UNITS - 1).join("")}…`
       : spelled;
   // At least one lane by construction: `laneCount` answers `max(1, ...)`.
   let lanes = 1;

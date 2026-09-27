@@ -276,6 +276,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- A label is measured in the cells a monospace face draws it in, by
+  `string-width`: a wide East Asian character or an emoji takes two cells, a
+  combining mark none, and an astral letter such as `𝔘` one. MeTTaGrapher
+  counted UTF-16 units, as MeTTaLingo's grapher does, so `漢字` was given the
+  room of two narrow characters and overflowed its box while `𝔘` was given
+  two. A label is shortened between grapheme clusters, so no character, a
+  family emoji or an accented letter included, is cut in two.
 - The engine's own variable names are taken off, and a term moved between
   spaces is respelled, by TSMeTTa's `renameVariables`, `readable` and
   `mapTerm` in place of the grapher's copies of them. Every drawing is the

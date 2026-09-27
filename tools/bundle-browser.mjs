@@ -24,6 +24,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { DRAWING_PACKAGES, installedClosure } from "./bundle-inputs.mjs";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 // Which tree was emitted, so a build to a scratch directory bundles the same
@@ -84,6 +85,8 @@ function unexpected(inputs) {
     // not come with them is `FORBIDDEN` below, which refuses the text `swipl`,
     // and the module count and size this prints on every run.
     join(tsmetta, "browser") + "/",
+    // What the drawing measures text with, and what that depends on.
+    ...installedClosure(root, DRAWING_PACKAGES).map((directory) => directory + "/"),
   ];
   return inputs.filter((input) => {
     const path = resolve(root, input);

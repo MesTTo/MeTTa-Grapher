@@ -7,7 +7,10 @@
  *   is the two together for a lane that wants every frame at once.
  * Assumes: the frames are a whole run in order, each naming its heads through
  *   `slots` (or being numbered `h<n>` when it names none), and each frame's
- *   `slots` is exactly as long as its `frontier`.
+ *   `slots` is exactly as long as its `frontier` [tested
+ *   2026-09-27T11:19:08+10:00: test/program.test.ts "each frame names one slot
+ *   per head and focuses inside its own calls", over every frame the program
+ *   walk makes; src/regions.ts numbers the `h<n>`].
  * Guarantees: the placement is the one `blockStage` decides, which is the same
  *   one the hosted player is given, so the two renderers cannot draw the same
  *   space or the same hyperpose differently. Nothing here writes into what it
@@ -29,7 +32,11 @@
  *   what they mean have come apart, and drawing them anyway puts a form in
  *   another form's box. An empty run is refused too: an animation opens on a
  *   settled frame, so there has to be one. So is a drawing the plan has not got,
- *   rather than the nearest one it has.
+ *   rather than the nearest one it has [tested 2026-09-27T11:19:08+10:00:
+ *   test/animation.test.ts "a frame naming a different number of heads from
+ *   its terms is refused", "a match naming a head the frame has not got is
+ *   refused", "a run with no frames at all is refused" and "a drawing the plan
+ *   has not got is refused"].
  * Decides: the image is `width` scaled by how far the stage had to be magnified,
  *   and both axes come down by the square root of any overshoot of the hundred
  *   million pixel budget over every frame the plan draws, rather than the
@@ -57,11 +64,10 @@
  *   no packer to search; command=`node --expose-gc
  *   ai-tmp/comments-proof/ai-comments-animation.mjs <checkout>`;
  *   program=test/fixtures/programs/a-recursive-call.metta]
- * `tokenWidth` measures a travelling value in the UTF-16 units its block
- *   counts, and `an-astral-symbol-bound-into-an-equation` in
- *   `test/fixtures/programs/` draws one whose glyphs are astral
- *   [tested 2026-09-26T23:16:32+10:00: test/animation.test.ts
- *   "a travelling value is measured in the UTF-16 units its block is"].
+ * `tokenWidth` measures a travelling value in the cells its block counts, and
+ *   `an-astral-symbol-bound-into-an-equation` in `test/fixtures/programs/`
+ *   draws one whose glyphs are astral [tested 2026-09-27T11:19:08+10:00: test/animation.test.ts
+ *   "a travelling value is measured in the cells its block is"].
  */
 
 import type { Atom } from "tsmetta";
@@ -488,8 +494,8 @@ export interface BlockAnimation {
  * is, so a binding travelling into a block drawn at a third of its design size
  * arrives the size of the hole it lands in.
  *
- * Counted in the UTF-16 units a block's own width formula counts, so a value
- * takes as much room in its pill as in the block it leaves or lands in.
+ * Counted in the cells a block's own width formula counts, so a value takes as
+ * much room in its pill as in the block it leaves or lands in.
  */
 export function tokenWidth(text: string, scale: number): number {
   return scale * Math.max(26, textUnits(text) * SITE_SETTINGS.unitWidth + 10);

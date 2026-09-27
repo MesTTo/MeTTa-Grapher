@@ -29214,7 +29214,7 @@
       "bounds": [
         -26,
         -26,
-        172,
+        162,
         78
       ],
       "boxes": [
@@ -29266,7 +29266,7 @@
               "role": "string",
               "scale": 1,
               "text": "\"πΔ𝔘\"",
-              "w": 60,
+              "w": 50,
               "x": 30,
               "y": 0
             },
@@ -29292,7 +29292,7 @@
               "scale": 1,
               "text": "λ",
               "w": 10,
-              "x": 100,
+              "x": 90,
               "y": 0
             }
           ],
@@ -29318,13 +29318,13 @@
           "rightProfile": [
             {
               "h": 26,
-              "x": 120
+              "x": 110
             }
           ],
           "role": "",
           "scale": 1,
           "text": "",
-          "w": 120,
+          "w": 110,
           "x": 0,
           "y": 0
         }
@@ -29378,7 +29378,7 @@
               "role": "string",
               "scale": 1,
               "text": "\"πΔ𝔘\"",
-              "w": 60,
+              "w": 50,
               "x": 30,
               "y": 0
             },
@@ -29404,7 +29404,7 @@
               "scale": 1,
               "text": "λ",
               "w": 10,
-              "x": 100,
+              "x": 90,
               "y": 0
             }
           ],
@@ -29430,13 +29430,13 @@
           "rightProfile": [
             {
               "h": 26,
-              "x": 120
+              "x": 110
             }
           ],
           "role": "",
           "scale": 1,
           "text": "",
-          "w": 120,
+          "w": 110,
           "x": 0,
           "y": 0
         }
@@ -29454,7 +29454,7 @@
           "key": "b:[0]",
           "kind": "path",
           "opacity": 1,
-          "path": "M 0 12 C 0 5.38 5.38 0 12 0 C 12 0 108 0 108 0 C 114.62 0 120 5.38 120 12 C 120 12 120 14 120 14 C 120 20.62 114.62 26 108 26 C 108 26 12 26 12 26 C 5.38 26 0 20.62 0 14 C 0 13.22 0 12.78 0 12 Z",
+          "path": "M 0 12 C 0 5.38 5.38 0 12 0 C 12 0 98 0 98 0 C 104.62 0 110 5.38 110 12 C 110 12 110 14 110 14 C 110 20.62 104.62 26 98 26 C 98 26 12 26 12 26 C 5.38 26 0 20.62 0 14 C 0 13.22 0 12.78 0 12 Z",
           "size": 0,
           "stroke": "#3d444d",
           "strokeWidth": 1,
@@ -29521,7 +29521,7 @@
           "text": "",
           "tx": 0,
           "ty": 0,
-          "w": 60,
+          "w": 50,
           "weight": false,
           "x": 30,
           "y": 0
@@ -29543,7 +29543,7 @@
           "ty": 0,
           "w": 0,
           "weight": false,
-          "x": 60,
+          "x": 55,
           "y": 13
         },
         {
@@ -29563,7 +29563,7 @@
           "ty": 0,
           "w": 10,
           "weight": false,
-          "x": 100,
+          "x": 90,
           "y": 0
         },
         {
@@ -29583,17 +29583,17 @@
           "ty": 0,
           "w": 0,
           "weight": false,
-          "x": 105,
+          "x": 95,
           "y": 13
         }
       ],
-      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"172\" height=\"78\" viewBox=\"-26 -26 172 78\"><rect x=\"-26\" y=\"-26\" width=\"172\" height=\"78\" fill=\"#1b1d23\"/><path class=\"blk-block\" d=\"M 0 12 C 0 5.38 5.38 0 12 0 C 12 0 108 0 108 0 C 114.62 0 120 5.38 120 12 C 120 12 120 14 120 14 C 120 20.62 114.62 26 108 26 C 108 26 12 26 12 26 C 5.38 26 0 20.62 0 14 C 0 13.22 0 12.78 0 12 Z\" transform=\"translate(0 0)\" fill=\"#2b313b\" stroke=\"#3d444d\" stroke-width=\"1\" opacity=\"1\" data-path=\"[0]\"/><text class=\"blk-glyph\" x=\"15\" y=\"13\" font-size=\"17\" fill=\"#e6edf3\" opacity=\"1\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"Iosevka, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace\">f</text><text class=\"blk-glyph\" x=\"60\" y=\"13\" font-size=\"17\" fill=\"#a5d6ff\" opacity=\"1\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"Iosevka, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace\">&quot;πΔ𝔘&quot;</text><text class=\"blk-glyph\" x=\"105\" y=\"13\" font-size=\"17\" fill=\"#e6edf3\" opacity=\"1\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"Iosevka, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace\">λ</text></svg>"
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"162\" height=\"78\" viewBox=\"-26 -26 162 78\"><rect x=\"-26\" y=\"-26\" width=\"162\" height=\"78\" fill=\"#1b1d23\"/><path class=\"blk-block\" d=\"M 0 12 C 0 5.38 5.38 0 12 0 C 12 0 98 0 98 0 C 104.62 0 110 5.38 110 12 C 110 12 110 14 110 14 C 110 20.62 104.62 26 98 26 C 98 26 12 26 12 26 C 5.38 26 0 20.62 0 14 C 0 13.22 0 12.78 0 12 Z\" transform=\"translate(0 0)\" fill=\"#2b313b\" stroke=\"#3d444d\" stroke-width=\"1\" opacity=\"1\" data-path=\"[0]\"/><text class=\"blk-glyph\" x=\"15\" y=\"13\" font-size=\"17\" fill=\"#e6edf3\" opacity=\"1\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"Iosevka, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace\">f</text><text class=\"blk-glyph\" x=\"55\" y=\"13\" font-size=\"17\" fill=\"#a5d6ff\" opacity=\"1\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"Iosevka, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace\">&quot;πΔ𝔘&quot;</text><text class=\"blk-glyph\" x=\"95\" y=\"13\" font-size=\"17\" fill=\"#e6edf3\" opacity=\"1\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"Iosevka, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace\">λ</text></svg>"
     },
     "unicode@teal": {
       "bounds": [
         -26,
         -26,
-        172,
+        162,
         78
       ],
       "boxes": [
@@ -29645,7 +29645,7 @@
               "role": "string",
               "scale": 1,
               "text": "\"πΔ𝔘\"",
-              "w": 60,
+              "w": 50,
               "x": 30,
               "y": 0
             },
@@ -29671,7 +29671,7 @@
               "scale": 1,
               "text": "λ",
               "w": 10,
-              "x": 100,
+              "x": 90,
               "y": 0
             }
           ],
@@ -29697,13 +29697,13 @@
           "rightProfile": [
             {
               "h": 26,
-              "x": 120
+              "x": 110
             }
           ],
           "role": "",
           "scale": 1,
           "text": "",
-          "w": 120,
+          "w": 110,
           "x": 0,
           "y": 0
         }
@@ -29757,7 +29757,7 @@
               "role": "string",
               "scale": 1,
               "text": "\"πΔ𝔘\"",
-              "w": 60,
+              "w": 50,
               "x": 30,
               "y": 0
             },
@@ -29783,7 +29783,7 @@
               "scale": 1,
               "text": "λ",
               "w": 10,
-              "x": 100,
+              "x": 90,
               "y": 0
             }
           ],
@@ -29809,13 +29809,13 @@
           "rightProfile": [
             {
               "h": 26,
-              "x": 120
+              "x": 110
             }
           ],
           "role": "",
           "scale": 1,
           "text": "",
-          "w": 120,
+          "w": 110,
           "x": 0,
           "y": 0
         }
@@ -29833,7 +29833,7 @@
           "key": "b:[0]",
           "kind": "path",
           "opacity": 1,
-          "path": "M 0 12 C 0 5.38 5.38 0 12 0 C 12 0 108 0 108 0 C 114.62 0 120 5.38 120 12 C 120 12 120 14 120 14 C 120 20.62 114.62 26 108 26 C 108 26 12 26 12 26 C 5.38 26 0 20.62 0 14 C 0 13.22 0 12.78 0 12 Z",
+          "path": "M 0 12 C 0 5.38 5.38 0 12 0 C 12 0 98 0 98 0 C 104.62 0 110 5.38 110 12 C 110 12 110 14 110 14 C 110 20.62 104.62 26 98 26 C 98 26 12 26 12 26 C 5.38 26 0 20.62 0 14 C 0 13.22 0 12.78 0 12 Z",
           "size": 0,
           "stroke": "#005A65",
           "strokeWidth": 1,
@@ -29900,7 +29900,7 @@
           "text": "",
           "tx": 0,
           "ty": 0,
-          "w": 60,
+          "w": 50,
           "weight": false,
           "x": 30,
           "y": 0
@@ -29922,7 +29922,7 @@
           "ty": 0,
           "w": 0,
           "weight": false,
-          "x": 60,
+          "x": 55,
           "y": 13
         },
         {
@@ -29942,7 +29942,7 @@
           "ty": 0,
           "w": 10,
           "weight": false,
-          "x": 100,
+          "x": 90,
           "y": 0
         },
         {
@@ -29962,11 +29962,11 @@
           "ty": 0,
           "w": 0,
           "weight": false,
-          "x": 105,
+          "x": 95,
           "y": 13
         }
       ],
-      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"172\" height=\"78\" viewBox=\"-26 -26 172 78\"><rect x=\"-26\" y=\"-26\" width=\"172\" height=\"78\" fill=\"#002F36\"/><path class=\"blk-block\" d=\"M 0 12 C 0 5.38 5.38 0 12 0 C 12 0 108 0 108 0 C 114.62 0 120 5.38 120 12 C 120 12 120 14 120 14 C 120 20.62 114.62 26 108 26 C 108 26 12 26 12 26 C 5.38 26 0 20.62 0 14 C 0 13.22 0 12.78 0 12 Z\" transform=\"translate(0 0)\" fill=\"#003A42\" stroke=\"#005A65\" stroke-width=\"1\" opacity=\"1\" data-path=\"[0]\"/><text class=\"blk-glyph\" x=\"15\" y=\"13\" font-size=\"17\" fill=\"#0082D6\" opacity=\"1\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"Iosevka, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace\">f</text><text class=\"blk-glyph\" x=\"60\" y=\"13\" font-size=\"17\" fill=\"#79E7B0\" opacity=\"1\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"Iosevka, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace\">&quot;πΔ𝔘&quot;</text><text class=\"blk-glyph\" x=\"105\" y=\"13\" font-size=\"17\" fill=\"#30A1B6\" opacity=\"1\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"Iosevka, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace\">λ</text></svg>"
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"162\" height=\"78\" viewBox=\"-26 -26 162 78\"><rect x=\"-26\" y=\"-26\" width=\"162\" height=\"78\" fill=\"#002F36\"/><path class=\"blk-block\" d=\"M 0 12 C 0 5.38 5.38 0 12 0 C 12 0 98 0 98 0 C 104.62 0 110 5.38 110 12 C 110 12 110 14 110 14 C 110 20.62 104.62 26 98 26 C 98 26 12 26 12 26 C 5.38 26 0 20.62 0 14 C 0 13.22 0 12.78 0 12 Z\" transform=\"translate(0 0)\" fill=\"#003A42\" stroke=\"#005A65\" stroke-width=\"1\" opacity=\"1\" data-path=\"[0]\"/><text class=\"blk-glyph\" x=\"15\" y=\"13\" font-size=\"17\" fill=\"#0082D6\" opacity=\"1\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"Iosevka, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace\">f</text><text class=\"blk-glyph\" x=\"55\" y=\"13\" font-size=\"17\" fill=\"#79E7B0\" opacity=\"1\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"Iosevka, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace\">&quot;πΔ𝔘&quot;</text><text class=\"blk-glyph\" x=\"95\" y=\"13\" font-size=\"17\" fill=\"#30A1B6\" opacity=\"1\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"Iosevka, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace\">λ</text></svg>"
     },
     "wide-row@site": {
       "bounds": [

@@ -27,6 +27,7 @@ import { cp, mkdir, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { DRAWING_PACKAGES, installedClosure } from "./bundle-inputs.mjs";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 /**
@@ -108,6 +109,8 @@ function unexpected(inputs) {
     // The GIF encoder, which is the same one the command line writes with: only
     // the RASTERIZER differs between the two sides, and a browser's is a canvas.
     join(root, "node_modules", "gifenc"),
+    // What the drawing measures text with, and what that depends on.
+    ...installedClosure(root, DRAWING_PACKAGES),
   ];
   if (entryFlag !== null) allowed.push(dirname(resolve(root, entryFlag)));
   const places = allowed.map((each) => where(each) + "/");

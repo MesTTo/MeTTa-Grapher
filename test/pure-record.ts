@@ -3,7 +3,9 @@
  *   alignment modules are asked in `pure.test.ts`, in the shape of
  *   `fixtures/pure.json`.
  * Guarantees: the answer is JSON data, as the recorded file holds it; nothing
- *   here needs an engine.
+ *   here needs an engine [source 2026-09-27T11:25:47+10:00: it imports
+ *   src/align, src/color, src/layout and src/shapes, and from test/fixture.ts
+ *   only a type].
  */
 
 import { numbering, pair, type Tree } from "../src/align.js";
@@ -77,6 +79,9 @@ const LABELS: readonly (readonly [string, string])[] = [
   ["quoted", `"${"x".repeat(70)}"`],
   ["greek", "π".repeat(60)],
   ["astral", "𝔘".repeat(40)],
+  ["wide", "漢".repeat(40)],
+  ["family", "👨‍👩‍👧".repeat(30)],
+  ["marked", "é".repeat(60)],
 ];
 
 /**
@@ -134,7 +139,7 @@ export function pureAnswers(): PureAnswers {
     for (const limit of [48, 10, 4]) shortened[`${name}:${limit}`] = shorten(text, limit);
   }
   const units: Record<string, number> = {};
-  for (const text of ["abc", "π", "𝔘", "a𝔘b"]) units[text] = textUnits(text);
+  for (const text of ["abc", "π", "𝔘", "a𝔘b", "漢字", "👍", "👨‍👩‍👧", "é", "×−≡…•", "\u001b[31mred"]) units[text] = textUnits(text);
   const roles: Record<string, string> = {};
   for (const name of NAMES) roles[name] = roleOf(name);
   return {
