@@ -2082,7 +2082,6 @@
         },
         "animation": {
           "cameraRelease": 1.06,
-          "drift": 1,
           "framesPerStep": null,
           "holdMs": 120,
           "morphMs": 550,
@@ -2233,7 +2232,6 @@
         },
         "output": {
           "maxFrames": 360,
-          "packEffort": 2,
           "scale": 1,
           "view": "blocks",
           "width": 720
@@ -3408,7 +3406,6 @@
         },
         "animation": {
           "cameraRelease": 1.06,
-          "drift": 1,
           "framesPerStep": null,
           "holdMs": 120,
           "morphMs": 550,
@@ -3559,7 +3556,6 @@
         },
         "output": {
           "maxFrames": 360,
-          "packEffort": 2,
           "scale": 1,
           "view": "blocks",
           "width": 720
@@ -4136,7 +4132,6 @@
         },
         "animation": {
           "cameraRelease": 1.06,
-          "drift": 1,
           "framesPerStep": null,
           "holdMs": 120,
           "morphMs": 550,
@@ -4287,7 +4282,6 @@
         },
         "output": {
           "maxFrames": 360,
-          "packEffort": 2,
           "scale": 1,
           "view": "blocks",
           "width": 720

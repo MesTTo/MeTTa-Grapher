@@ -110,18 +110,20 @@ test("manual cell placement composes with space movement in both renderers", () 
     const owners = spacePlacement(base.semantic, spaces);
     const graph = positionGraphSpaces(base.frames, base.semantic, settings.substitutionMotion, spaces, cells);
     const moved = positionBlockSpaces(blocks, base.semantic, spaces, cells);
+    // Summed as the passes sum them, the offsets first, since placed positions
+    // are not whole numbers and addition in floating point does not associate.
     graph.forEach((frame, index) => frame.nodes.forEach((node, j) => {
       const before = base.frames[index]!.nodes[j]!;
       const owner = owners.cell(index, cellOf(before));
-      assert.equal(node.x, before.x + owner.x + (cellOf(before) === key ? x : 0));
-      assert.equal(node.y, before.y + owner.y + (cellOf(before) === key ? y : 0));
+      assert.equal(node.x, before.x + (owner.x + (cellOf(before) === key ? x : 0)));
+      assert.equal(node.y, before.y + (owner.y + (cellOf(before) === key ? y : 0)));
     }));
     moved.primitives.forEach((frame, index) => frame.forEach((one, j) => {
       const before = blocks.primitives[index]![j]!;
       const cell = structuralPath(one.key)?.[0] ?? "";
       const owner = owners.cell(index, cell);
-      assert.equal(one.x, before.x + owner.x + (cell === key ? x : 0));
-      assert.equal(one.y, before.y + owner.y + (cell === key ? y : 0));
+      assert.equal(one.x, before.x + (owner.x + (cell === key ? x : 0)));
+      assert.equal(one.y, before.y + (owner.y + (cell === key ? y : 0)));
     }));
     assert.deepEqual(moved.regions, positionBlockSpaces(blocks, base.semantic, spaces).regions, "moving a cell leaves its container fixed");
   }), { numRuns: 40, seed: 987 });

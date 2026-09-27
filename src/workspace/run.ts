@@ -14,11 +14,12 @@
  *   2026-09-27T05:32:24+10:00: test/no-flicker.test.ts, every drawing of the
  *   8 catalog examples and the 16 recorded programs]. The block lane's plan
  *   is paced as that file, and the canvas draws either lane at the moment its
- *   own timeline gives a drawing, `sampleAt` [source: `frameAt`, `blockAt`
- *   and `blockSceneOf` below].
+ *   own timeline gives a drawing, `sampleAt` [source: src/workspace/run.ts
+ *   `frameAt`, `blockAt` and `blockSceneOf`].
  *   `frameAt`, `drawingOf` and `blockAt` draw through the camera asked for:
- *   each turn's own, or with `"run"` the one camera that frames the whole run
- *   and never moves, which is what the workspace draws with [tested
+ *   the export camera, which frames each call on everything it draws, or with
+ *   `"run"` the one camera that frames the whole run and never moves, which is
+ *   what the workspace draws with [tested
  *   2026-09-27T05:32:24+10:00: test/space-boxes.test.ts]. A settled drawing the
  *   workspace asks for is made once and kept; one in flight is made each time
  *   it is shown. `drawingSize` selects the
@@ -37,10 +38,12 @@
  *   [tested 2026-09-27T01:19:36+10:00: test/space-placement.test.ts "a placed
  *   run is drawn with its unplaced run's camera"]
  * Fails when: there is no settled state to open on, which is a program that
- *   reduced to nothing and has no animation to play.
+ *   reduced to nothing and has no animation to play [source:
+ *   src/workspace/run.ts `layoutOf`, its RangeError].
  * Decides: the frames are built ONCE for a run and the passes under them are
  *   allowed to write into them, which is what `reductionGraphFrames` promises;
- *   nothing here hands the same frames to two players.
+ *   nothing here hands the same frames to two players [source:
+ *   src/graph-frames.ts header, Guarantees].
  */
 
 import { DEFAULT_ACTIVATION_GLOW, type ActivationGlow } from "../activation.js";
@@ -141,8 +144,6 @@ export function layoutOf(
     minScale: settings.minScale,
     maxGrowth: settings.maxStageGrowth,
     cameraRelease: settings.cameraRelease,
-    drift: settings.drift,
-    effort: settings.packEffort,
   });
   const demands = demandsOf(frames, settings.substitutionMotion);
   const paces = pacesFor(demands, settings, Number.POSITIVE_INFINITY);
@@ -310,8 +311,6 @@ export function blockPacing(run: Run, settings: GrapherSettings, width = DEFAULT
     cameraRelease: settings.cameraRelease,
     minScale: settings.minScale,
     maxGrowth: settings.maxStageGrowth,
-    drift: settings.drift,
-    packEffort: settings.packEffort,
   });
 }
 

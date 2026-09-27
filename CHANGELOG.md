@@ -308,6 +308,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Removed
 
+- The settings `(setting output pack-effort)` and `(setting animation drift)`,
+  which nothing reads now that every form is placed once and never settles; a
+  program stating either is refused as it is for any unknown setting. With
+  them go the packer's exports `arrange`, `Arrangement`, `Form`,
+  `ArrangementStep`, `ArrangeOptions` and `PACK_EFFORT`.
 - The Python package `mettagrapher/`, its pytest suite, `pyproject.toml`, the
   Python API guide `docs/python-api.md`, and everything that held the
   TypeScript to the Python: `tools/differential.sh`, `tools/reference/`,
@@ -324,6 +329,23 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The graph lane places every form once, beside what it came out of, and
+  leaves it there for as long as it is drawn: a branch where the subterm it
+  was carried out of stood, a rule box beside the call it fires for, an answer
+  where its call stood. A form a step does not rewrite no longer moves; every
+  form used to be re-seated round the call being reduced whenever the turn
+  passed and drift toward the middle when a neighbour came or went. The whole
+  run is drawn at one zoom, every box at the padding it is drawn with. In the
+  Generate, prune and collect example the forms now cover 19.4% of the
+  workspace view where they covered 7.8%, its nodes stand 2.7% of the view
+  high rather than 1.6%, its rule boxes open 2.2% of the view's width from
+  their calls rather than 24.1%, and its answers are gathered from 21.1% of
+  the width apart rather than 31.5%.
+- An exported animation frames each call on everything that call draws and
+  holds that frame while the call reduces, zooming only as the turn passes to
+  the next call, where it used to fit and re-centre every turn on its own:
+  Generate, prune and collect's export camera pans 4.0% of the view over the
+  whole run rather than 122.9%, and zooms 7.6% rather than 101.8%.
 - In the graph view an operator, a control form, a binder and the parallel
   pair each have an outline of their own, and a long name no longer stretches
   one. An operator the engine computes is chamfered, a control form such as

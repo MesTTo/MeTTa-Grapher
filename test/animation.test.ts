@@ -171,21 +171,6 @@ describe("what the animation promises whatever it is given", () => {
     assert.equal(tokenWidth("a", 1), 26);
   });
 
-  test("the packing effort does not reach this lane at all", () => {
-    // There is no packer here to search: `blockStage` flows its rows and its
-    // boxes deterministically, so `packEffort` is carried by the pacing for the
-    // graph lane and read by nothing on this side. Which is why this layer has
-    // no arrangement difference to report, unlike `src/stage.ts`.
-    const unpacked = grapherSettings({ packEffort: 0 });
-    for (const name of DRAWN) {
-      assert.deepEqual(
-        animate(framesOf(name), unpacked).frames,
-        animate(framesOf(name)).frames,
-        `${name}: the packing effort changed the picture`,
-      );
-    }
-  });
-
   test("a frame naming a different number of heads from its terms is refused", () => {
     assert.throws(
       () =>

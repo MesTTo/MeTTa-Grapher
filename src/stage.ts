@@ -1,50 +1,71 @@
 /**
- * Purpose: put every form of a run in the box it belongs to, with the call being
- *   reduced holding the middle, and say how big a stage that needed.
+ * Purpose: put every form of a run where it stays for as long as it is drawn,
+ *   beside what it came out of, with each box drawn round what it holds, and
+ *   say how big a stage that needed.
  * Assumes: a frame's nodes each name the cell they belong to, through `cell`,
  *   `slot`, or the part of the key before its first dot; a node with no parent
- *   is its form's root.
- * Guarantees: the whole run is arranged ONCE, so what must not change between
- *   turns does not: how the stage divides between the spaces, how much room each
- *   form reserves, and how far everything is scaled. Only positions move, and
- *   only as far as the call taking the middle makes them. Every frame comes back
- *   new; nothing here writes into what it was given. `hugged` draws every box
- *   inside the room it was allocated, covering the padded span of what it holds
- *   there [tested 2026-09-26T21:04:51+10:00: test/stage.test.ts "a box is drawn
- *   inside the room it was allocated, round everything it holds there"].
- * Decides: a form is measured at the biggest it gets during a call, and its ROOT
- *   is what holds still inside that, because a term grows out of its root and
- *   pinning anything else slides the whole form sideways as leaves appear.
- * [tested 2026-09-26T21:04:51+10:00: test/stage.test.ts]
+ *   is its form's root; a node that survives from one frame to the next keeps
+ *   its key, which `rekey` in src/graph-frames.ts gives before this runs; the
+ *   boxes are drawn round what they hold once the run is scaled, padded by
+ *   `boxRound` in stage units [source: src/graph-frames.ts
+ *   `reductionGraphFrames`, which rekeys before `stage` and hands its frames to
+ *   `fitRegions` in src/frames.ts after].
+ * Guarantees: a form is placed once, for its whole life, and never moves
+ *   afterwards: what moves between two frames is what its own drawing does,
+ *   and each form's drawing holds the nodes the step did not rewrite where
+ *   they were (`stillDrawings`), so a form whose term a step leaves as it was,
+ *   and that no binding lands in, is drawn where it was [tested 2026-09-27T20:34:00+10:00:
+ *   test/untouched-forms.test.ts over the 8 catalog examples and the 16
+ *   recorded programs]. No two forms, and no form and a box it is not in,
+ *   come within FORM_GAP of each other at any frame, since each is placed
+ *   clear of everything placed before it at every frame both are drawn at
+ *   (`place` in src/placement.ts) [tested 2026-09-27T20:34:00+10:00:
+ *   test/disjoint-frames.test.ts, every settled frame of the same runs]. A new
+ *   form is placed nearest where its content stood the frame before (the
+ *   subterm it was carried from, by `stepCarries`), a rule box nearest the
+ *   call it fires for, a head a trace or a join makes nearest the form of its
+ *   slot. The whole run is drawn at one scale, the largest at which the union
+ *   of every frame fits the stage above the belt, magnified as `magnified`
+ *   says when that falls below minScale, and every box keeps at least the pad
+ *   it is drawn with round what it holds at that scale. Every frame comes back
+ *   new; nothing here writes into what it was given.
+ * Fails when: a frame draws a cell no region of the run holds, or the boxes'
+ *   pads alone leave no room on the stage at any scale; both are refused
+ *   [source: src/stage.ts `stage`, its two RangeErrors].
+ * Decides: a form is anchored at its root as it stood on the frame it first
+ *   appears, because a term grows out of its root; the forms of a space's first
+ *   frame are placed round its middle, the call being reduced first, and a
+ *   form with no origin where the frames it is drawn at stay most compact; a
+ *   rule box is placed once per set of calls it fires for, so a recursion that
+ *   fires one call again keeps one box and different calls get their own; the
+ *   scale the pads are counted at is settled once another pass could gain less
+ *   than a stage unit across a space and the rule box in it.
+ * [source: Diehl and Goerg, "Graphs, They Are Changing", GD 2002, foresighted
+ *  layout: what is drawn never moves, and what never coexists shares room;
+ *  https://doi.org/10.1007/3-540-36151-0_3]
+ * [source: van Deursen, Klint and Tip, "Origin Tracking", JSC 15, 1993: a
+ *  contractum's subterms relate to the redex subterms they come from, which
+ *  `stepCarries` answers; https://doi.org/10.1016/s0747-7171(06)80004-0]
  */
 
+import { byCodePoint } from "tsmetta";
 import { CANVAS_BG, lerpColor } from "./color.js";
 import {
-  Form,
+  FORM_GAP,
+  MAX_ZOOM,
+  REGION_LABEL,
+  REGION_PAD,
   STAGE_HEIGHT,
   STAGE_WIDTH,
-  Step,
-  arrange,
-  beside,
-  boxRound,
-  type Arrangement,
-  type RegionBox,
-  type Size,
+  Region,
+  magnified,
 } from "./field.js";
 import type { Frame, FrameEdge, FrameNode, Region as DrawnRegion } from "./frames.js";
 import { NODE_H } from "./layout.js";
+import { drawnAt } from "./model.js";
+import { place, type Edges, type Occupant, type Point, type Room, type Target } from "./placement.js";
 import type { ReductionFrame } from "./reduce-model.js";
-import {
-  activeSlots,
-  compareCells,
-  fanFrames,
-  fannedCells,
-  focusSlots,
-  programRegions,
-  regionOf,
-  regionsOf,
-} from "./regions.js";
-import { DEFAULT_GRAPHER_SETTINGS } from "./settings.js";
+import { activeSlots, bindingGroups, cellsOf, compareCells, fanFrames, programRegions, stepCarries } from "./regions.js";
 
 /**
  * How far a static atom is faded. The banner this borrows from calls the same
@@ -61,10 +82,10 @@ export const PENDING_DIM = 0.72;
 export const PENDING_STEP = 0.12;
 /**
  * A call is a call, whether it is reducing now or waiting its turn: they are all
- * drawn the same size, and which one is live is said by its brightness and by
- * its holding the middle. Drawing a waiting call at 0.78 and growing it to 1.0
- * when its turn came resized it by 28%, which is big enough to notice and small
- * enough to read as a wobble rather than as an event.
+ * drawn the same size, and which one is live is said by its brightness. Drawing
+ * a waiting call at 0.78 and growing it to 1.0 when its turn came resized it by
+ * 28%, which is big enough to notice and small enough to read as a wobble
+ * rather than as an event.
  *
  * The atomspace IS smaller, because it is not a call. Only somewhat: scaling a
  * form scales the gaps between its nodes too, so shrinking it hard turns
@@ -75,10 +96,10 @@ export const CALL_SCALE = 1;
 export const STATIC_SCALE = 0.62;
 
 /**
- * How hard each kind of form seeks the middle of its space. The call being
- * reduced is the thing that is happening, so it takes the centre and pushes
- * everything else out of the way; a call whose turn is coming still wants it
- * more than a stored atom does.
+ * Which form of a space's first frame is placed first, and so nearest its
+ * middle: the call being reduced, then a call whose turn is coming, the sooner
+ * the more, then a stored atom. Only forms that appear on the same frame are
+ * ordered by this; a form appearing later is placed after everything before it.
  */
 export const ACTIVE_PULL = 1;
 export const PENDING_PULL = 0.45;
@@ -98,10 +119,9 @@ export function firingSlots(frames: readonly ReductionFrame[]): Set<string> {
 /**
  * How big each form is drawn.
  *
- * A call is a call. Which one is reducing is said by its brightness and by its
- * holding the middle of its space, not by its size, so nothing resizes when the
- * turn passes from one call to the next. What is smaller is the atomspace,
- * because it is not a call at all.
+ * A call is a call. Which one is reducing is said by its brightness, not by its
+ * size, so nothing resizes when the turn passes from one call to the next. What
+ * is smaller is the atomspace, because it is not a call at all.
  */
 export function frameScales(
   semantic: ReductionFrame,
@@ -115,55 +135,31 @@ export function frameScales(
   return scales;
 }
 
-/** How hard each slot seeks the middle during one call. */
-export function pullsFor(
-  frames: readonly ReductionFrame[],
-  segment: readonly number[],
-  fires: ReadonlySet<string>,
-): Map<string, number> {
-  const semantic = frames[segment[0] as number] as ReductionFrame;
-  const active = new Set<string>();
-  for (const index of segment) {
-    for (const slot of activeSlots(frames[index] as ReductionFrame)) active.add(slot);
-  }
-  const turns = new Map(semantic.turns);
-  const pulls = new Map<string, number>();
-  for (const cell of semantic.slots ?? []) {
-    const slot = cell.split("~")[0] as string;
-    if (active.has(slot)) {
-      pulls.set(slot, ACTIVE_PULL);
-    } else if (fires.has(slot)) {
-      pulls.set(
-        slot,
-        Math.max(
-          STATIC_PULL,
-          PENDING_PULL - PENDING_PULL_STEP * Math.max(0, (turns.get(slot) ?? 1) - 1),
-        ),
-      );
-    } else {
-      pulls.set(slot, STATIC_PULL);
-    }
-  }
-  return pulls;
+/** How hard a slot's form claims the middle on one frame. */
+function pullAt(semantic: ReductionFrame, fires: ReadonlySet<string>, cell: string): number {
+  const slot = cell.split("~")[0] as string;
+  if (activeSlots(semantic).has(slot)) return ACTIVE_PULL;
+  if (!fires.has(slot)) return STATIC_PULL;
+  const turn = new Map(semantic.turns).get(slot) ?? 1;
+  return Math.max(STATIC_PULL, PENDING_PULL - PENDING_PULL_STEP * Math.max(0, turn - 1));
 }
 
 /**
  * The frames grouped by which CALL they are about.
  *
- * A call is the unit that holds still: the picture is composed once for a call
- * and holds for as long as that call is reducing, and it is recomposed when the
- * next one takes over. That is the one moment the arrangement may move, because
- * it is the moment the picture is changing anyway.
+ * A call is the unit the export camera frames: each turn is framed on
+ * everything its call draws, so the camera makes room for a call's rule boxes
+ * and branches before they open, holds still while the call reduces rather
+ * than breathing out and in round each, and takes up the next call afresh.
  *
  * The beat where a call comes off the line into the belt has no active call of
- * its own. It belongs to the call that just finished, not to a segment of its
- * own: composing it separately made every call end on a frame arranged
- * differently from the one before it, so the whole picture shifted and shifted
- * back on the way past.
+ * its own. It belongs to the call that just finished, not to a group of its
+ * own, or every call would end on a frame framed differently from the one
+ * before it.
  *
- * A call that FANS OUT is composed separately from the same call before it
- * fanned, because those are two different pictures: one term, then a branch per
- * way it ran. Holding them in one arrangement reserves room for both at once.
+ * A call that FANS OUT is grouped apart from the same call before it fanned,
+ * because those are two different pictures: one term, then a branch per way it
+ * ran.
  */
 export function segments(frames: readonly ReductionFrame[]): number[][] {
   const shows = fanFrames(frames);
@@ -201,263 +197,632 @@ export function cellOf(node: FrameNode): string {
   return node.cell || node.slot || (node.key.split(".")[0] as string);
 }
 
-/** What one call's frames hold, how big it gets, and where its roots sit. */
-export interface Measured {
-  readonly step: Step;
-  readonly box: Map<string, Size>;
-  readonly anchor: Map<string, Size>;
+/** The median: the middle, or the mean of the two middles. */
+function median(values: readonly number[]): number {
+  const sorted = [...values].sort((left, right) => left - right);
+  const middle = Math.floor(sorted.length / 2);
+  if (sorted.length % 2 === 1) return sorted[middle] as number;
+  return ((sorted[middle - 1] as number) + (sorted[middle] as number)) / 2;
+}
+
+/** Two rectangles' union, or the second when there is no first. */
+function joined(left: Edges | null, right: Edges): Edges {
+  if (left === null) return right;
+  return [Math.min(left[0], right[0]), Math.min(left[1], right[1]), Math.max(left[2], right[2]), Math.max(left[3], right[3])];
+}
+
+/** A rectangle moved by a point. */
+function moved(edges: Edges, by: Point): Edges {
+  return [edges[0] + by[0], edges[1] + by[1], edges[2] + by[0], edges[3] + by[1]];
 }
 
 /**
- * A form is measured at the biggest it gets during the call, and the ROOT is
- * what holds still inside that.
+ * How far a box's outline stands off what it holds, in the units forms are
+ * placed in: REGION_PAD at each side and REGION_LABEL more above, over the
+ * scale the run is drawn at, since the boxes are drawn padded in stage units
+ * once the run is scaled (`fitRegions` in src/frames.ts pads with `boxRound`).
  */
-export function measure(
-  frames: readonly Frame[],
-  semanticFrames: readonly ReductionFrame[],
-  segment: readonly number[],
-  fires: ReadonlySet<string>,
-): Measured {
-  const fan = fannedCells(semanticFrames);
-  const box = new Map<string, Size>();
-  const anchor = new Map<string, Size>();
-  const largest = new Map<string, number>();
-  for (const index of segment) {
-    const frame = frames[index] as Frame;
-    const spans = new Map<string, [number, number, number, number]>();
-    const roots = new Map<string, Size>();
+interface Padding {
+  readonly side: number;
+  readonly label: number;
+}
+
+/** A box that draws no outline of its own, as a stage wrapping a lone box does. */
+const UNPADDED: Padding = { side: 0, label: 0 };
+
+/** The box drawn round these edges at a padding, as `boxRound` draws it once scaled. */
+function padded(edges: Edges, padding: Padding): Edges {
+  return [edges[0] - padding.side, edges[1] - padding.side - padding.label, edges[2] + padding.side, edges[3] + padding.side];
+}
+
+/** Where each node of each form stands, in that form's own coordinates: cell, frame, node key. */
+type Drawings = Map<string, Map<number, Map<string, Point>>>;
+
+/**
+ * Every form drawn in its own coordinates, holding still what the rewrite did
+ * not move.
+ *
+ * Every frame is laid out on its own, and a tidy layout centres a node over its
+ * children, so rewriting one subtree moves its ancestors and everything under
+ * them with it; and a frame lays its heads out side by side, so a form moves
+ * when one before it grows. Each form is therefore put back where the context
+ * of the step's rewrite stood: the nodes that stayed in it and lay outside
+ * every redex the step rewrote in it, by the MEDIAN of their moves, so a form
+ * where half the context was re-laid follows the half that stayed. A form the
+ * step rewrote at its root has no context, and keeps its root where its root
+ * was, because the contractum takes the redex's place [source: van Deursen,
+ * Klint and Tip, origin tracking]: holding the promoted body still instead
+ * walked factorial's call a row down at every level, 502 units tall over its
+ * run where the view is 372 [measured 2026-09-27T18:32:04+10:00:
+ * ai-tmp/probes/units.mjs].
+ * Only a node that was in the same cell the last time the cell was drawn
+ * counts as staying: a rule body promoted into its caller keeps its
+ * identities, and counted by key alone its old place in the rule box pulled
+ * the caller onto it. A form's first frame puts its root at the origin, which
+ * is where the form is anchored.
+ * Time: O(N log N) over the run's N nodes. Space: O(N).
+ */
+export function stillDrawings(frames: readonly Frame[], semanticFrames: readonly ReductionFrame[] = []): Drawings {
+  const drawings: Drawings = new Map();
+  const last = new Map<string, {
+    readonly frame: number;
+    readonly at: Map<string, Point>;
+    readonly paths: Map<string, readonly number[]>;
+    readonly root: Point;
+  }>();
+  frames.forEach((frame, index) => {
+    // Where the step into this frame rewrote, by cell.
+    const rewritten = new Map<string, (readonly number[])[]>();
+    const semantic = semanticFrames[index];
+    if (semantic !== undefined) {
+      const heads = cellsOf(semantic);
+      const offset = semantic.focus === null ? 0 : semantic.focus[0];
+      for (const [head, path] of semantic.redexes) {
+        const cell = heads[offset + head];
+        if (cell !== undefined) rewritten.set(cell, [...(rewritten.get(cell) ?? []), path]);
+      }
+    }
+    const cells = new Map<string, FrameNode[]>();
     for (const node of frame.nodes) {
       const cell = cellOf(node);
-      const [left, right, top, bottom] = extentOf(node);
-      const was = spans.get(cell);
-      spans.set(
-        cell,
-        was === undefined
-          ? [left, right, top, bottom]
-          : [
-              Math.min(was[0], left),
-              Math.max(was[1], right),
-              Math.min(was[2], top),
-              Math.max(was[3], bottom),
-            ],
-      );
-      if ((node.parent ?? null) === null) roots.set(cell, [node.x, node.y]);
+      const held = cells.get(cell);
+      if (held === undefined) cells.set(cell, [node]);
+      else held.push(node);
     }
-    for (const [cell, [left, right, top, bottom]] of spans) {
-      const was = box.get(cell) ?? [0, 0];
-      box.set(cell, [Math.max(was[0], right - left), Math.max(was[1], bottom - top)]);
-      const area = (right - left) * (bottom - top);
-      const root = roots.get(cell);
-      if (area >= (largest.get(cell) ?? -1) && root !== undefined) {
-        largest.set(cell, area);
-        anchor.set(cell, [root[0] - left, root[1] - top]);
+    for (const [cell, nodes] of cells) {
+      const root = nodes.find((node) => (node.parent ?? null) === null) ?? (nodes[0] as FrameNode);
+      const before = last.get(cell);
+      let shift: Point = [root.x, root.y];
+      if (before !== undefined) {
+        const redexes = before.frame === index - 1 ? (rewritten.get(cell) ?? []) : [];
+        const inside = (path: readonly number[] | undefined): boolean =>
+          path !== undefined &&
+          redexes.some((redex) => redex.length <= path.length && redex.every((step, depth) => path[depth] === step));
+        const xs: number[] = [];
+        const ys: number[] = [];
+        for (const node of nodes) {
+          const was = before.at.get(node.key);
+          if (was === undefined || inside(before.paths.get(node.key))) continue;
+          xs.push(node.x - was[0]);
+          ys.push(node.y - was[1]);
+        }
+        shift = xs.length > 0 ? [median(xs), median(ys)] : [root.x - before.root[0], root.y - before.root[1]];
       }
+      const at = new Map<string, Point>(nodes.map((node) => [node.key, [node.x - shift[0], node.y - shift[1]]]));
+      let track = drawings.get(cell);
+      if (track === undefined) {
+        track = new Map();
+        drawings.set(cell, track);
+      }
+      track.set(index, at);
+      last.set(cell, {
+        frame: index,
+        at,
+        paths: new Map(nodes.map((node) => [node.key, node.at ?? []])),
+        root: at.get(root.key) as Point,
+      });
     }
-  }
-
-  const first = semanticFrames[segment[0] as number] as ReductionFrame;
-  const spaces = new Map(first.spaces);
-  const pulls = pullsFor(semanticFrames, segment, fires);
-  const active = new Set<string>();
-  for (const index of segment) {
-    for (const cell of focusSlots(semanticFrames[index] as ReductionFrame)) {
-      if (box.has(cell)) active.add(cell);
-    }
-  }
-  const forms = [...box.keys()]
-    .sort(compareCells)
-    .filter((cell) => anchor.has(cell))
-    .map((cell) => {
-      const size = box.get(cell) as Size;
-      return new Form(
-        cell,
-        regionOf(cell, spaces, fan),
-        size[0],
-        size[1],
-        pulls.get(cell.split("~")[0] as string) ?? STATIC_PULL,
-      );
-    });
-  return { step: new Step(forms, active), box, anchor };
+  });
+  return drawings;
 }
 
 /**
- * Each box drawn round WHAT IT HOLDS this frame, inside the room it got.
- *
- * A container is its contents plus its padding, which is Fructure's idiom and
- * what the block lane already does; the allocation decides how much room a box
- * may take, not how much of it to draw. It is also what gives the camera
- * something to frame: boxes that fill the stage ARE the stage.
- *
- * Answers the boxes AND which one each cell is in, because the cell-to-box map
- * is a fact the step carries and nothing downstream can recover it: a box is
- * clipped to the room it was allocated, so a form that overflows its own
- * container is inside no box by geometry.
+ * Reserve the bound layout while values travel: on the frame before a binding
+ * lands, a node takes the place the same position of its form has once bound,
+ * so the variables it will fill already stand where their values go and a form
+ * is not widened under a value in flight.
  */
-export function hugged(
-  boxes: readonly RegionBox[],
-  step: Step,
-  nodes: readonly FrameNode[],
-): readonly [DrawnRegion[], Map<string, string>] {
-  const records = boxes.map((record) => ({ ...record }));
-  if (records.length === 0) return [records, new Map()];
-  const keys = new Set(records.map((record) => record.key));
-  // A split region draws one record per pane, keyed `region/cell`.
-  const holder = new Map<string, string>();
-  for (const form of step.forms) {
-    const pane = `${form.region}/${form.cell}`;
-    holder.set(form.cell, keys.has(pane) ? pane : form.region);
-  }
-  const span = new Map<string, [number, number, number, number]>();
-  for (const node of nodes) {
-    const key = holder.get(cellOf(node));
-    if (key === undefined || !keys.has(key)) continue;
-    const [left, right, top, bottom] = extentOf(node);
-    const was = span.get(key);
-    span.set(
-      key,
-      was === undefined
-        ? [left, right, top, bottom]
-        : [
-            Math.min(was[0], left),
-            Math.max(was[1], right),
-            Math.min(was[2], top),
-            Math.max(was[3], bottom),
-          ],
-    );
-  }
-  const empty = new Set<string>();
-  // Innermost first, so a box that holds another box holds it at the size it
-  // ended up rather than at the room it was allocated.
-  const order = [...records].sort(
-    (left, right) => left.width * left.height - right.width * right.height,
-  );
-  const rooms = new Map<string, [number, number, number, number]>(
-    records.map((record) => [
-      record.key,
-      [record.x, record.y, record.x + record.width, record.y + record.height],
-    ]),
-  );
-  for (const record of order) {
-    const room = rooms.get(record.key) as [number, number, number, number];
-    let held = span.get(record.key) ?? null;
-    for (const other of order) {
-      const inner = rooms.get(other.key) as [number, number, number, number];
-      if (
-        other.key === record.key ||
-        !(
-          room[0] <= inner[0] &&
-          room[1] <= inner[1] &&
-          inner[2] <= room[2] &&
-          inner[3] <= room[3]
-        )
-      ) {
-        continue;
-      }
-      const edges: [number, number, number, number] = [
-        other.x,
-        other.x + other.width,
-        other.y,
-        other.y + other.height,
-      ];
-      held =
-        held === null
-          ? edges
-          : [
-              Math.min(held[0], edges[0]),
-              Math.max(held[1], edges[1]),
-              Math.min(held[2], edges[2]),
-              Math.max(held[3], edges[3]),
-            ];
+function reserveBindings(frames: readonly Frame[], semanticFrames: readonly ReductionFrame[], drawings: Drawings): void {
+  for (let index = 0; index + 1 < frames.length; index += 1) {
+    if (bindingGroups(semanticFrames[index] as ReductionFrame).length === 0) continue;
+    if ((semanticFrames[index + 1] as ReductionFrame).kind !== "bind") continue;
+    const following = new Map<string, Point>();
+    for (const node of (frames[index + 1] as Frame).nodes) {
+      const cell = cellOf(node);
+      const at = drawings.get(cell)?.get(index + 1)?.get(node.key);
+      if (at !== undefined) following.set(JSON.stringify([cell, node.at ?? []]), at);
     }
-    if (held === null) {
-      // A box holding NOTHING this frame is not drawn. Leaving it at the room it
-      // was allocated draws an empty outline the size of its whole allocation,
-      // which is the useless space this hugging exists to remove.
-      empty.add(record.key);
+    for (const node of (frames[index] as Frame).nodes) {
+      const cell = cellOf(node);
+      const next = following.get(JSON.stringify([cell, node.at ?? []]));
+      const here = drawings.get(cell)?.get(index);
+      if (next !== undefined && here !== undefined) here.set(node.key, next);
+    }
+  }
+}
+
+/** Each form's extent at each frame it is drawn at, in its own coordinates: cell, frame. */
+function extentsOf(frames: readonly Frame[], drawings: Drawings): Map<string, Map<number, Edges>> {
+  const extents = new Map<string, Map<number, Edges>>();
+  frames.forEach((frame, index) => {
+    for (const node of frame.nodes) {
+      const cell = cellOf(node);
+      const at = drawings.get(cell)?.get(index)?.get(node.key) as Point;
+      const half = (NODE_H * (node.scale ?? 1)) / 2;
+      const edges: Edges = [at[0] - node.width / 2, at[1] - half, at[0] + node.width / 2, at[1] + half];
+      let track = extents.get(cell);
+      if (track === undefined) {
+        track = new Map();
+        extents.set(cell, track);
+      }
+      track.set(index, joined(track.get(index) ?? null, edges));
+    }
+  });
+  return extents;
+}
+
+/** What one unit placed in a space holds, and how it is drawn. */
+interface Unit {
+  readonly key: string;
+  readonly kind: "form" | "rule" | "panes";
+  /** The region the unit's box is drawn as, for a rule or a hyperpose. */
+  readonly region: Region | null;
+  /** Each cell the unit holds, and the frames it holds it at. */
+  readonly holds: Map<string, number[]>;
+  readonly birth: number;
+  readonly pull: number;
+  readonly area: number;
+  /** For a rule, the call each cell it holds fires for, at the cell's first frame in it. */
+  readonly calls: Map<string, string>;
+}
+
+/** A unit's extents once it is laid out, and each held cell's anchor inside it. */
+interface Laid {
+  readonly extents: Map<number, Edges>;
+  readonly inner: Map<string, Point>;
+  /** For a hyperpose, each held cell's pane, inside the unit. */
+  readonly panes: Map<string, Edges>;
+}
+
+/** Everything placed in one space, in the space's coordinates. */
+interface Placed {
+  readonly units: Unit[];
+  readonly anchors: Map<string, Point>;
+  readonly laid: Map<string, Laid>;
+  /** The space's own box at each frame it holds anything, drawn round all of it. */
+  readonly box: Map<number, Edges>;
+  /** Which unit holds each cell at each frame: cell, frame, unit key. */
+  readonly holder: Map<string, Map<number, string>>;
+}
+
+/** How the run's frames and regions are read while placing. */
+interface Reading {
+  readonly frames: readonly Frame[];
+  readonly semanticFrames: readonly ReductionFrame[];
+  readonly drawings: Drawings;
+  readonly extents: Map<string, Map<number, Edges>>;
+  readonly places: readonly Map<string, string>[];
+  readonly fires: ReadonlySet<string>;
+  readonly scale: Point;
+  /** The stage above the belt, which a space's forms are fitted into less the space's own box. */
+  readonly size: Point;
+  /** How far a box stands off what it holds, at the scale this placement is made for. */
+  readonly padding: Padding;
+}
+
+/** A cell's root node at a frame, as its position in the cell's own coordinates. */
+function rootAt(reading: Reading, cell: string, frame: number): Point | null {
+  const nodes = (reading.frames[frame] as Frame).nodes;
+  const root = nodes.find((node) => cellOf(node) === cell && (node.parent ?? null) === null);
+  if (root === undefined) return null;
+  return reading.drawings.get(cell)?.get(frame)?.get(root.key) ?? null;
+}
+
+/** The node drawing a path of a cell at a frame, as its position in the cell's own coordinates. */
+function pathAt(reading: Reading, cell: string, frame: number, path: readonly number[]): Point | null {
+  const places = new Map<string, FrameNode>();
+  for (const node of (reading.frames[frame] as Frame).nodes) {
+    if (cellOf(node) === cell) places.set((node.at ?? []).join(","), node);
+  }
+  const node = drawnAt(places, path);
+  if (node === undefined) return null;
+  return reading.drawings.get(cell)?.get(frame)?.get(node.key) ?? null;
+}
+
+/**
+ * The units one space holds: each of its own cells, each rule box once per set
+ * of calls it fires for, and each hyperpose.
+ *
+ * A rule region is drawn while an equation is being applied, and the frames it
+ * is drawn at fall into firings, runs of consecutive frames. The firings that
+ * serve the same calls are one unit, so a recursion that fires one call again
+ * keeps one box, which is the side chosen once per call [journal 2026-09-03,
+ * ninth thread; 2026-09-06, which firing a rule box is], and a firing that
+ * serves other calls is placed beside those.
+ */
+function unitsOf(space: Region, reading: Reading): Unit[] {
+  const { semanticFrames, extents, places, fires } = reading;
+  const units: Unit[] = [];
+  const presence = (region: string): Map<string, number[]> => {
+    const held = new Map<string, number[]>();
+    places.forEach((mapping, index) => {
+      for (const [cell, key] of mapping) {
+        if (key !== region || !(extents.get(cell)?.has(index) ?? false)) continue;
+        const frames = held.get(cell);
+        if (frames === undefined) held.set(cell, [index]);
+        else frames.push(index);
+      }
+    });
+    return held;
+  };
+  const area = (cell: string, at: readonly number[]): number => {
+    let largest = 0;
+    for (const index of at) {
+      const edges = extents.get(cell)?.get(index) as Edges;
+      largest = Math.max(largest, (edges[2] - edges[0]) * (edges[3] - edges[1]));
+    }
+    return largest;
+  };
+  for (const [cell, at] of presence(space.key)) {
+    const birth = at[0] as number;
+    units.push({
+      key: `form ${cell}`,
+      kind: "form",
+      region: null,
+      holds: new Map([[cell, at]]),
+      birth,
+      pull: pullAt(semanticFrames[birth] as ReductionFrame, fires, cell),
+      area: area(cell, at),
+      calls: new Map(),
+    });
+  }
+  for (const region of space.children) {
+    const held = presence(region.key);
+    if (held.size === 0) continue;
+    if (region.split) {
+      const birth = Math.min(...[...held.values()].map((at) => at[0] as number));
+      units.push({
+        key: `panes ${region.key}`,
+        kind: "panes",
+        region,
+        holds: held,
+        birth,
+        pull: ACTIVE_PULL,
+        area: Math.max(...[...held].map(([cell, at]) => area(cell, at))),
+        calls: new Map(),
+      });
       continue;
     }
-    // Every edge is clamped into the room, so contents that overflow it are cut
-    // at its side, and contents lying wholly beyond it leave a box of no width
-    // or height on its nearest edge rather than one drawn outside it.
-    const round = boxRound([held[0], held[2], held[1], held[3]]);
-    const left = Math.min(room[2], Math.max(room[0], round[0]));
-    const top = Math.min(room[3], Math.max(room[1], round[1]));
-    const right = Math.max(left, Math.min(room[2], round[2]));
-    const bottom = Math.max(top, Math.min(room[3], round[3]));
-    record.x = left;
-    record.y = top;
-    record.width = right - left;
-    record.height = bottom - top;
-    rooms.set(record.key, [left, top, right, bottom]);
+    // The call each instance fires for, frame by frame, from the frame's matches.
+    const callAt = new Map<string, Map<number, string>>();
+    semanticFrames.forEach((semantic, index) => {
+      const cells = cellsOf(semantic);
+      const [offset, count] = semantic.focus ?? [0, cells.length];
+      const first = offset + count - semantic.matches.length;
+      semantic.matches.forEach((match, position) => {
+        const instance = cells[first + position];
+        const call = cells[offset + match.call];
+        if (instance === undefined || call === undefined) return;
+        const calls = callAt.get(instance) ?? new Map<number, string>();
+        calls.set(index, call);
+        callAt.set(instance, calls);
+      });
+    });
+    const drawnAtFrame = new Set<number>();
+    for (const at of held.values()) for (const index of at) drawnAtFrame.add(index);
+    const runs: number[][] = [];
+    for (const index of [...drawnAtFrame].sort((left, right) => left - right)) {
+      const run = runs[runs.length - 1];
+      if (run !== undefined && run[run.length - 1] === index - 1) run.push(index);
+      else runs.push([index]);
+    }
+    const grouped = new Map<string, { frames: Set<number>; calls: Map<string, string> }>();
+    for (const run of runs) {
+      const calls = new Map<string, string>();
+      for (const [cell, at] of held) {
+        let call: string | undefined;
+        for (const index of at) {
+          if (!run.includes(index)) continue;
+          call = callAt.get(cell)?.get(index) ?? call ?? cell.split("~")[0];
+          if (!calls.has(cell)) calls.set(cell, call as string);
+        }
+      }
+      const name = [...new Set(calls.values())].sort(compareCells).join(" ");
+      const group = grouped.get(name) ?? { frames: new Set<number>(), calls: new Map<string, string>() };
+      for (const index of run) group.frames.add(index);
+      for (const [cell, call] of calls) if (!group.calls.has(cell)) group.calls.set(cell, call);
+      grouped.set(name, group);
+    }
+    for (const [name, group] of grouped) {
+      const holds = new Map<string, number[]>();
+      for (const [cell, at] of held) {
+        const mine = at.filter((index) => group.frames.has(index));
+        if (mine.length > 0) holds.set(cell, mine);
+      }
+      units.push({
+        key: `rule ${region.key} ${name}`,
+        kind: "rule",
+        region,
+        holds,
+        birth: Math.min(...group.frames),
+        pull: ACTIVE_PULL,
+        area: Math.max(...[...holds].map(([cell, at]) => area(cell, at))),
+        calls: group.calls,
+      });
+    }
   }
-  const drawn = records.filter((record) => !empty.has(record.key));
-  const placed = new Map<string, string>();
-  for (const [cell, key] of holder) {
-    if (keys.has(key) && !empty.has(key)) placed.set(cell, key);
-  }
-  return [drawn, placed];
+  const rank = { form: 0, rule: 1, panes: 2 } as const;
+  return units.sort((left, right) =>
+    left.birth - right.birth ||
+    right.pull - left.pull ||
+    right.area - left.area ||
+    rank[left.kind] - rank[right.kind] ||
+    (left.kind === "form" && right.kind === "form"
+      ? compareCells([...left.holds.keys()][0] as string, [...right.holds.keys()][0] as string)
+      : byCodePoint(left.key, right.key)),
+  );
 }
 
-/** One call's frames, moved to where the arrangement put them. */
-function applied(
-  frames: readonly Frame[],
-  segment: readonly number[],
-  measured: Measured,
-  placed: Arrangement,
-  parents: ReadonlyMap<string, string>,
-): Map<number, { frame: Frame; holders: Map<string, string> }> {
-  const { step, box, anchor } = measured;
-  // Beside the call, before anything is drawn from these centres. Every position
-  // downstream is derived from them -- the nodes, the box each region is hugged
-  // to, the ends of every substitution arc, and what the camera frames -- so
-  // moving the centre moves the whole picture of the equation with it and
-  // nothing else has to be told.
-  beside(placed, box, new Map(step.forms.map((form) => [form.cell, form.region])), parents);
-  const zoomOf = new Map(
-    step.forms.map((form) => [form.cell, placed.zooms.get(form.region) ?? 1]),
-  );
-  const made = new Map<number, { frame: Frame; holders: Map<string, string> }>();
-  for (const index of segment) {
-    const frame = frames[index] as Frame;
-    const roots = new Map<string, Size>();
-    for (const node of frame.nodes) {
-      if ((node.parent ?? null) === null) roots.set(cellOf(node), [node.x, node.y]);
+/**
+ * Place everything one space holds, each unit in turn, in the space's own
+ * coordinates, and draw the space's box round it at every frame.
+ *
+ * Each unit is wanted somewhere relative to one unit before it (`whence`), and
+ * the units are placed family by family: a unit, then everything wanted beside
+ * it, depth first, so a call's rule box and the branches it splits into claim
+ * the room beside it before a form with nothing to do with it does. Placed in
+ * order of appearance instead, collapse's waiting `(collapse (upto 1 4))` took
+ * the room beside `(upto 1 4)` and pushed its rule boxes a box's width away,
+ * 18.2% of the view from their calls against 2.2% family by family [measured
+ * 2026-09-27T18:38:45+10:00: ai-tmp/probes/measure.mjs]. A unit is made when it is
+ * reached, once everything before it is placed, so a rule box can lay its
+ * instances out as the calls they fire for are laid out.
+ */
+function placeSpace(space: Region, reading: Reading): Placed {
+  const { extents, semanticFrames } = reading;
+  const units = unitsOf(space, reading);
+  const holder = new Map<string, Map<number, string>>();
+  for (const unit of units) {
+    for (const [cell, at] of unit.holds) {
+      const frames = holder.get(cell) ?? new Map<number, string>();
+      for (const index of at) frames.set(index, unit.key);
+      holder.set(cell, frames);
     }
-    const nodes = frame.nodes.map((node) => {
-      const cell = cellOf(node);
-      const centre = placed.centres.get(cell);
-      const root = roots.get(cell);
-      const span = box.get(cell);
-      const offset = anchor.get(cell);
-      if (
-        centre === undefined ||
-        root === undefined ||
-        span === undefined ||
-        offset === undefined
-      ) {
-        // A node whose cell was not measured is left where the layout put it
-        // rather than taking the drawing down with it. This cannot happen while
-        // a call names its heads consistently, and a naming that did not aborted
-        // a whole render for one misplaced node.
-        return node;
-      }
-      const zoom = zoomOf.get(cell) ?? 1;
-      // Where this form's root goes: the top-left of the room reserved for it,
-      // plus the root's own place inside that room.
-      const rootX = centre[0] - (span[0] * zoom) / 2 + offset[0] * zoom;
-      const rootY = centre[1] - (span[1] * zoom) / 2 + offset[1] * zoom;
-      return {
-        ...node,
-        x: rootX + (node.x - root[0]) * zoom,
-        y: rootY + (node.y - root[1]) * zoom,
-        width: node.width * zoom,
-        scale: (node.scale ?? 1) * zoom,
-      };
-    });
-    const [regions, holders] = hugged(placed.boxes, step, nodes);
-    made.set(index, { frame: { ...frame, nodes, regions }, holders });
   }
-  return made;
+  const anchors = new Map<string, Point>();
+  const laid = new Map<string, Laid>();
+  /** Where a cell's own origin stands, as a unit placed already and a point from its anchor. */
+  const locate = (cell: string, frame: number): { unit: string; at: Point } | null => {
+    const unit = holder.get(cell)?.get(frame);
+    if (unit === undefined || !anchors.has(unit)) return null;
+    return { unit, at: laid.get(unit)?.inner.get(cell) ?? [0, 0] };
+  };
+  /** Where a cell's root stands at a frame, in the space's coordinates, once its unit is placed. */
+  const rootInSpace = (cell: string, frame: number): Point | null => {
+    const found = locate(cell, frame);
+    const root = rootAt(reading, cell, frame);
+    if (found === null || root === null) return null;
+    const anchor = anchors.get(found.unit) as Point;
+    return [anchor[0] + found.at[0] + root[0], anchor[1] + found.at[1] + root[1]];
+  };
+  const origin: Target = { of: null, at: [0, 0] };
+
+  /**
+   * Where a unit is wanted, decided before anything is placed: at a node of a
+   * cell of the frame it names, the root when no path is named, less where the
+   * unit's own node lands when one is named. A new form is wanted where the
+   * subterm it was carried out of stood (`stepCarries`), else at the root of
+   * the form of its slot, as the heads a trace or a join makes beside their
+   * call are; a rule box at the root of the call it fires for; a hyperpose at
+   * the root of the call that fanned. A unit wanted nowhere is a root of the
+   * placement, wanted at the space's middle.
+   */
+  interface Whence {
+    readonly cell: string;
+    readonly frame: number;
+    readonly from: readonly number[] | null;
+    readonly lands: { readonly cell: string; readonly frame: number; readonly path: readonly number[] } | null;
+  }
+  const whence = new Map<string, Whence>();
+  const parent = new Map<string, string>();
+  const holds = (cell: string, frame: number): string | undefined => holder.get(cell)?.get(frame);
+  for (const unit of units) {
+    let found: Whence | null = null;
+    const [firstCell, firstAt] = [...unit.holds].sort(([leftCell, left], [rightCell, right]) =>
+      (left[0] as number) - (right[0] as number) || compareCells(leftCell, rightCell))[0] as [string, number[]];
+    const first = firstAt[0] as number;
+    if (unit.kind === "rule") {
+      const call = unit.calls.get(firstCell);
+      if (call !== undefined && holds(call, first) !== undefined && rootAt(reading, call, first) !== null) {
+        found = { cell: call, frame: first, from: null, lands: null };
+      }
+    } else if (unit.birth > 0) {
+      const before = unit.birth - 1;
+      if (unit.kind === "form") {
+        const carries = stepCarries(semanticFrames[before] as ReductionFrame, semanticFrames[unit.birth] as ReductionFrame)
+          .filter(([, , to]) => to === firstCell)
+          .sort((left, right) => left[3].length - right[3].length || left[1].length - right[1].length);
+        for (const [fromCell, from, , to] of carries) {
+          if (holds(fromCell, before) === undefined) continue;
+          if (pathAt(reading, fromCell, before, from) === null || pathAt(reading, firstCell, unit.birth, to) === null) continue;
+          found = { cell: fromCell, frame: before, from, lands: { cell: firstCell, frame: unit.birth, path: to } };
+          break;
+        }
+      }
+      if (found === null) {
+        const slot = firstCell.split("~")[0] as string;
+        const kin = cellsOf(semanticFrames[before] as ReductionFrame)
+          .filter((other) => other.split("~")[0] === slot && holds(other, before) !== undefined && rootAt(reading, other, before) !== null)
+          .sort((left, right) => Number(right === slot) - Number(left === slot) || compareCells(left, right));
+        if (kin[0] !== undefined) found = { cell: kin[0], frame: before, from: null, lands: null };
+      }
+    }
+    if (found === null) continue;
+    const over = holds(found.cell, found.frame) as string;
+    if (over === unit.key) continue;
+    whence.set(unit.key, found);
+    parent.set(unit.key, over);
+  }
+  // Family by family, depth first, in the order `unitsOf` sorted them.
+  const children = new Map<string, Unit[]>();
+  for (const unit of units) {
+    const over = parent.get(unit.key);
+    if (over === undefined) continue;
+    children.set(over, [...(children.get(over) ?? []), unit]);
+  }
+  const ordered: Unit[] = [];
+  const visited = new Set<string>();
+  const visit = (unit: Unit): void => {
+    if (visited.has(unit.key)) return;
+    visited.add(unit.key);
+    ordered.push(unit);
+    for (const child of children.get(unit.key) ?? []) visit(child);
+  };
+  for (const unit of units) if (!parent.has(unit.key)) visit(unit);
+  for (const unit of units) visit(unit);
+
+  /** Where a unit is wanted, once the unit it is wanted beside is placed. */
+  const targetOf = (unit: Unit): Target => {
+    const wanted = whence.get(unit.key);
+    if (wanted === undefined) return origin;
+    const found = locate(wanted.cell, wanted.frame);
+    const stood = wanted.from === null ? rootAt(reading, wanted.cell, wanted.frame) : pathAt(reading, wanted.cell, wanted.frame, wanted.from);
+    const lands = wanted.lands === null ? [0, 0] : pathAt(reading, wanted.lands.cell, wanted.lands.frame, wanted.lands.path);
+    if (found === null || stood === null || lands === null) {
+      throw new RangeError(`${unit.key} is wanted beside ${wanted.cell}, which is not placed before it`);
+    }
+    return { of: found.unit, at: [found.at[0] + stood[0] - lands[0], found.at[1] + stood[1] - lands[1]] };
+  };
+
+  /** A rule box: its instances laid out as their calls are, and the box beside the first call. */
+  const ruleOccupant = (unit: Unit): Occupant => {
+    const members = [...unit.holds].sort(([leftCell, left], [rightCell, right]) =>
+      (left[0] as number) - (right[0] as number) || compareCells(leftCell, rightCell));
+    const callRoots = new Map<string, Point>();
+    for (const [cell, at] of members) {
+      const call = unit.calls.get(cell);
+      const root = call === undefined ? null : rootInSpace(call, at[0] as number);
+      if (root !== null) callRoots.set(cell, root);
+    }
+    const first = members[0] as [string, number[]];
+    const firstRoot = callRoots.get(first[0]) ?? null;
+    const inner = place(
+      members.map(([cell, at]): Occupant => {
+        const own = callRoots.get(cell);
+        const at0: Point = own === undefined || firstRoot === null ? [0, 0] : [own[0] - firstRoot[0], own[1] - firstRoot[1]];
+        const mine = new Map<number, Edges>();
+        for (const index of at) mine.set(index, extents.get(cell)?.get(index) as Edges);
+        return { key: cell, extents: mine, target: { of: null, at: at0 } };
+      }),
+      FORM_GAP,
+      reading.scale,
+    );
+    const boxes = new Map<number, Edges | null>();
+    for (const [cell, at] of members) {
+      const anchor = inner.get(cell) as Point;
+      for (const index of at) {
+        boxes.set(index, joined(boxes.get(index) ?? null, moved(extents.get(cell)?.get(index) as Edges, anchor)));
+      }
+    }
+    const drawn = new Map<number, Edges>();
+    for (const [index, edges] of boxes) drawn.set(index, padded(edges as Edges, reading.padding));
+    laid.set(unit.key, { extents: drawn, inner, panes: new Map() });
+    return { key: unit.key, extents: drawn, target: targetOf(unit) };
+  };
+
+  /**
+   * A hyperpose: its branches in a grid of equal panes, as many columns as
+   * fill the grid closest to the stage's shape, each branch centred in its pane.
+   */
+  const panesOccupant = (unit: Unit): Occupant => {
+    const { side, label } = reading.padding;
+    const members = [...unit.holds.keys()].sort(compareCells);
+    let width = 0;
+    let height = 0;
+    const envelope = new Map<string, Edges>();
+    for (const cell of members) {
+      let whole: Edges | null = null;
+      for (const index of unit.holds.get(cell) as number[]) whole = joined(whole, extents.get(cell)?.get(index) as Edges);
+      envelope.set(cell, whole as Edges);
+      width = Math.max(width, (whole as Edges)[2] - (whole as Edges)[0]);
+      height = Math.max(height, (whole as Edges)[3] - (whole as Edges)[1]);
+    }
+    const pane = padded([0, 0, width, height], reading.padding);
+    const paneWidth = pane[2] - pane[0];
+    const paneHeight = pane[3] - pane[1];
+    const want = reading.scale[0] / reading.scale[1];
+    let columns = 1;
+    let best: [number, number] | null = null;
+    for (let candidate = 1; candidate <= members.length; candidate += 1) {
+      const rows = Math.ceil(members.length / candidate);
+      const rank: [number, number] = [
+        candidate * rows - members.length,
+        Math.abs(Math.log((candidate * paneWidth + (candidate - 1) * FORM_GAP) / (rows * paneHeight + (rows - 1) * FORM_GAP) / want)),
+      ];
+      if (best === null || rank[0] < best[0] || (rank[0] === best[0] && rank[1] < best[1])) {
+        best = rank;
+        columns = candidate;
+      }
+    }
+    const inner = new Map<string, Point>();
+    const panes = new Map<string, Edges>();
+    members.forEach((cell, index) => {
+      const left = (index % columns) * (paneWidth + FORM_GAP);
+      const top = Math.floor(index / columns) * (paneHeight + FORM_GAP);
+      const own = envelope.get(cell) as Edges;
+      panes.set(cell, [left, top, left + paneWidth, top + paneHeight]);
+      inner.set(cell, [
+        left + paneWidth / 2 - (own[0] + own[2]) / 2,
+        top + side + label + (paneHeight - 2 * side - label) / 2 - (own[1] + own[3]) / 2,
+      ]);
+    });
+    const drawn = new Map<number, Edges>();
+    for (const cell of members) {
+      for (const index of unit.holds.get(cell) as number[]) drawn.set(index, joined(drawn.get(index) ?? null, panes.get(cell) as Edges));
+    }
+    laid.set(unit.key, { extents: drawn, inner, panes });
+    return { key: unit.key, extents: drawn, target: targetOf(unit) };
+  };
+
+  const occupants = function* (): Generator<Occupant> {
+    for (const unit of ordered) {
+      if (unit.kind === "rule") {
+        yield ruleOccupant(unit);
+        continue;
+      }
+      if (unit.kind === "panes") {
+        yield panesOccupant(unit);
+        continue;
+      }
+      const [cell, at] = [...unit.holds][0] as [string, number[]];
+      const mine = new Map<number, Edges>();
+      for (const index of at) mine.set(index, extents.get(cell)?.get(index) as Edges);
+      laid.set(unit.key, { extents: mine, inner: new Map([[cell, [0, 0]]]), panes: new Map() });
+      yield { key: unit.key, extents: mine, target: targetOf(unit) };
+    }
+  };
+  const own = space.style === "space" ? reading.padding : UNPADDED;
+  const room: Room = { size: reading.size, pad: [2 * own.side, 2 * own.side + own.label] };
+  place(occupants(), FORM_GAP, reading.scale, anchors, room);
+
+  const held = new Map<number, Edges | null>();
+  for (const unit of units) {
+    const anchor = anchors.get(unit.key) as Point;
+    for (const [index, edges] of (laid.get(unit.key) as Laid).extents) held.set(index, joined(held.get(index) ?? null, moved(edges, anchor)));
+  }
+  const box = new Map<number, Edges>();
+  for (const [index, edges] of held) box.set(index, padded(edges as Edges, own));
+  return { units, anchors, laid, box, holder };
 }
 
 /**
@@ -527,8 +892,6 @@ export interface StageOptions {
   readonly bottomInset?: number;
   readonly minScale?: number;
   readonly maxGrowth?: number;
-  readonly drift?: number;
-  readonly effort?: number;
 }
 
 /** A whole run, arranged. */
@@ -542,18 +905,20 @@ export interface StagedRun {
 }
 
 /**
- * Put every form in the box it belongs to, with the active call centred.
+ * Put every form where it stays for as long as it is drawn.
  *
  * A program's data and definitions are the space its calls run in. Nothing
- * rewrites them, so they must not move while a call reduces, and they are not
- * what to look at, so they must not hold the middle either: a stored fact
- * sitting in the centre of the frame took the attention of a step that never
- * touched it. They are therefore drawn inside the box of the space they live in,
- * faded the way the field behind a diagram is faded rather than cut away, and
- * pushed out of the middle by the call that is reducing.
+ * rewrites them, so they must not move while a call reduces; nor must a call
+ * that is waiting, nor an answer that has come in. A form therefore gets one
+ * place for its life, chosen when it first appears, clear of everything else
+ * for as long as both are drawn, and nearest what it came out of. A space and
+ * a rule box are drawn round what they hold at each frame, and the spaces are
+ * placed on the stage by the same rule.
  *
- * The whole run is handed to `arrange` at once rather than a turn at a time,
- * because what must not change between turns is decided from all of them.
+ * The whole run is read at once, because where a form may go depends on what
+ * every other form will do while it is drawn.
+ * Time: O(N log N) for the drawings over the run's N nodes, plus placing U
+ * units at O(F_u U + B_u^2 + L_u B_u log B_u) each (src/placement.ts `place`).
  */
 export function stage(
   frames: readonly Frame[],
@@ -565,79 +930,169 @@ export function stage(
       `stage was given ${frames.length} frames and ${semanticFrames.length} of what they mean`,
     );
   }
-  const fires = firingSlots(semanticFrames);
-  const available = Math.max(120, STAGE_HEIGHT - (options.bottomInset ?? 0));
-  const grouped = segments(semanticFrames);
-  const measured = grouped.map((segment) =>
-    measure(frames, semanticFrames, segment, fires),
-  );
-  if (!measured.some(({ step }) => step.forms.length > 0)) {
+  if (!frames.some((frame) => frame.nodes.length > 0)) {
     return {
       frames: frames.map((frame) => ({ ...frame })),
       holders: frames.map(() => new Map<string, string>()),
       stage: [STAGE_WIDTH, STAGE_HEIGHT],
     };
   }
-  const spaces = new Map<string, string>();
-  grouped.forEach((segment, at) => {
-    const own = new Map((semanticFrames[segment[0] as number] as ReductionFrame).spaces);
-    for (const form of (measured[at] as Measured).step.forms) {
-      if (!form.region.startsWith("parallel:")) continue;
-      spaces.set(
-        form.region,
-        `space:${own.get(form.cell.split("~")[0] as string) ?? "&self"}`,
-      );
+  const available = Math.max(120, STAGE_HEIGHT - (options.bottomInset ?? 0));
+  const drawings = stillDrawings(frames, semanticFrames);
+  reserveBindings(frames, semanticFrames, drawings);
+  const ownership = programRegions(semanticFrames);
+  frames.forEach((frame, index) => {
+    const mapping = ownership.places[index] as Map<string, string>;
+    for (const node of frame.nodes) {
+      if (!mapping.has(cellOf(node))) {
+        throw new RangeError(`frame ${index} draws ${cellOf(node)}, which no region of the run holds`);
+      }
     }
   });
-  const keys = new Set<string>();
-  for (const { step } of measured) for (const form of step.forms) keys.add(form.region);
-  const placements = arrange(
-    measured.map(({ step }) => step),
-    regionsOf(keys, spaces),
-    {
-      width: STAGE_WIDTH,
-      height: available,
-      ...(options.minScale === undefined ? {} : { minScale: options.minScale }),
-      ...(options.maxGrowth === undefined ? {} : { maxGrowth: options.maxGrowth }),
-      drift: options.drift ?? DEFAULT_GRAPHER_SETTINGS.drift,
-      effort: options.effort ?? DEFAULT_GRAPHER_SETTINGS.packEffort,
-    },
-  );
-  const moved = new Map<number, { frame: Frame; holders: Map<string, string> }>();
-  // The boxes as they are DRAWN: a rule's and a hyperpose's inside the space of
-  // the call they belong to. The tree `arrange` allocates rooms by stands a
-  // rule's box on the stage, since `beside` seats it afterwards; the one the
-  // drawing hugs and keeps clear is this one.
-  const drawnParents = new Map<string, string>();
-  for (const root of programRegions(semanticFrames).regions) {
-    for (const region of root.walk()) {
-      for (const child of region.children) drawnParents.set(child.key, region.key);
+  const extents = extentsOf(frames, drawings);
+  const fires = firingSlots(semanticFrames);
+  // A box whose space is not known stands on the stage: drawn as a space
+  // holding it alone, so it is placed and drawn like any other.
+  const tops = ownership.regions.map((region) =>
+    region.style === "space" ? region : new Region(`stage ${region.key}`, "", "stage", false, [region]));
+  /** Everything placed with the boxes padded for one scale, and the scale that comes to. */
+  const layOut = (padFor: number) => {
+    const reading: Reading = {
+      frames,
+      semanticFrames,
+      drawings,
+      extents,
+      places: ownership.places,
+      fires,
+      // Distances count as fractions of the room they are drawn in, so a form
+      // wanted somewhere is moved no further up or down than the stage's shape
+      // makes as far as sideways.
+      scale: [STAGE_WIDTH, available],
+      size: [STAGE_WIDTH, available],
+      padding: { side: REGION_PAD / padFor, label: REGION_LABEL / padFor },
+    };
+    const spaces = tops.map((space) => ({ space, placed: placeSpace(space, reading) }));
+    const topAnchors = place(
+      spaces
+        .filter(({ placed }) => placed.box.size > 0)
+        .sort((left, right) =>
+          Math.min(...left.placed.box.keys()) - Math.min(...right.placed.box.keys()) ||
+          byCodePoint(left.space.key, right.space.key))
+        .map(({ space, placed }): Occupant => ({ key: space.key, extents: placed.box, target: { of: null, at: [0, 0] } })),
+      FORM_GAP,
+      reading.scale,
+      new Map(),
+      { size: reading.size, pad: [0, 0] },
+    );
+    let union: Edges | null = null;
+    for (const { space, placed } of spaces) {
+      const anchor = topAnchors.get(space.key);
+      if (anchor === undefined) continue;
+      for (const edges of placed.box.values()) union = joined(union, moved(edges, anchor));
+    }
+    const whole = union as Edges;
+    const zoom = Math.min(
+      MAX_ZOOM,
+      STAGE_WIDTH / Math.max(1e-6, whole[2] - whole[0]),
+      available / Math.max(1e-6, whole[3] - whole[1]),
+    );
+    const growth = magnified(new Map([["run", zoom]]), options.minScale, options.maxGrowth);
+    return { padFor, spaces, topAnchors, whole, growth, scale: zoom * growth };
+  };
+  // A layout padded for scale t and drawn at scale s keeps every box clear of
+  // what stands beside it when s >= t, since each pad it kept, REGION_PAD / t,
+  // is then drawn at least REGION_PAD wide. Pads counted at scale 1 drew every
+  // run above scale 1 smaller than it fitted: an-equation-firing kept a union
+  // 234 units tall at scale 1.59 where its frames draw at most 191 [measured
+  // 2026-09-27T19:20:21+10:00: ai-tmp/probes/units-prog.mjs]. So each pass pads
+  // for the scale the pass before came to. From 1 the scale grows while a pass
+  // reaches at least what it was padded for, and the last such pass is drawn;
+  // a pass that falls short of 1 needs larger pads, and the search goes down,
+  // twice as far in the exponent each time, until one does not. It stops once
+  // another pass could gain less than a stage unit across the deepest pair of
+  // boxes, a space and a rule box in it, top and bottom.
+  const chain = 2 * (2 * REGION_PAD + REGION_LABEL);
+  let padFor = 1;
+  let reach = 1;
+  let chosen: ReturnType<typeof layOut> | null = null;
+  for (;;) {
+    const layout = layOut(padFor);
+    if (layout.scale >= padFor) {
+      chosen = layout;
+      if ((layout.scale / padFor - 1) * chain < 1) break;
+      padFor = layout.scale;
+    } else if (chosen !== null) {
+      break;
+    } else {
+      reach *= 2;
+      padFor *= (layout.scale / padFor) ** reach;
+      if (!(padFor > 0)) throw new RangeError("the boxes' pads alone do not fit the stage at any scale");
     }
   }
-  grouped.forEach((segment, at) => {
-    for (const [index, made] of applied(
-      frames,
-      segment,
-      measured[at] as Measured,
-      placements[at] as Arrangement,
-      drawnParents,
-    )) {
-      moved.set(index, made);
+  const { spaces, topAnchors, whole, growth, scale } = chosen;
+  const centre: Point = [(whole[0] + whole[2]) / 2, (whole[1] + whole[3]) / 2];
+  const toStage = (x: number, y: number): Point => [
+    (STAGE_WIDTH * growth) / 2 + scale * (x - centre[0]),
+    (available * growth) / 2 + scale * (y - centre[1]),
+  ];
+  const drawnBox = (key: string, edges: Edges, label: string, style: string): DrawnRegion => {
+    const [left, top] = toStage(edges[0], edges[1]);
+    const [right, bottom] = toStage(edges[2], edges[3]);
+    return { key, x: left, y: top, width: right - left, height: bottom - top, label, style };
+  };
+
+  const placedFrames: Frame[] = [];
+  const holders: Map<string, string>[] = [];
+  frames.forEach((frame, index) => {
+    const origins = new Map<string, Point>();
+    const regions: DrawnRegion[] = [];
+    const holding = new Map<string, string>();
+    for (const { space, placed } of spaces) {
+      const anchor = topAnchors.get(space.key);
+      const box = placed.box.get(index);
+      if (anchor === undefined || box === undefined) continue;
+      const drawsOwn = space.style === "space";
+      if (drawsOwn) regions.push(drawnBox(space.key, moved(box, anchor), space.label, space.style));
+      for (const unit of placed.units) {
+        const laid = placed.laid.get(unit.key) as Laid;
+        const own = laid.extents.get(index);
+        if (own === undefined) continue;
+        const at = placed.anchors.get(unit.key) as Point;
+        const base: Point = [anchor[0] + at[0], anchor[1] + at[1]];
+        const present = [...unit.holds].filter(([, frames]) => frames.includes(index)).map(([cell]) => cell);
+        for (const cell of present) {
+          const inner = laid.inner.get(cell) ?? [0, 0];
+          origins.set(cell, [base[0] + inner[0], base[1] + inner[1]]);
+        }
+        const region = unit.region;
+        if (unit.kind === "rule" && region !== null) {
+          regions.push(drawnBox(region.key, moved(own, base), region.label, region.style));
+          for (const cell of present) holding.set(cell, region.key);
+        } else if (unit.kind === "panes" && region !== null) {
+          // A hyperpose is drawn as its panes, and only once it has two.
+          if (present.length < 2) continue;
+          [...present].sort(byCodePoint).forEach((cell, at) => {
+            const key = `${region.key}/${cell}`;
+            regions.push(drawnBox(key, moved(laid.panes.get(cell) as Edges, base), `${region.label} ${at + 1}`, region.style));
+            holding.set(cell, key);
+          });
+        } else if (drawsOwn) {
+          for (const cell of present) holding.set(cell, space.key);
+        }
+      }
     }
+    const nodes = frame.nodes.map((node) => {
+      const cell = cellOf(node);
+      const origin = origins.get(cell) as Point;
+      const at = drawings.get(cell)?.get(index)?.get(node.key) as Point;
+      const [x, y] = toStage(origin[0] + at[0], origin[1] + at[1]);
+      return { ...node, x, y, width: node.width * scale, scale: (node.scale ?? 1) * scale };
+    });
+    placedFrames.push({ ...frame, nodes, regions });
+    holders.push(holding);
   });
-  const placed = frames.map(
-    (frame, index) => moved.get(index)?.frame ?? { ...frame },
-  );
-  const holders = frames.map(
-    (_frame, index) => moved.get(index)?.holders ?? new Map<string, string>(),
-  );
-  // Reported as the whole stage rather than the part the graph got, so
-  // everything drawn on it -- the belt included -- is magnified by the same one
-  // number.
-  const growth =
-    placements.length > 0 ? (placements[0] as Arrangement).stage[0] / STAGE_WIDTH : 1;
   return {
-    frames: receded(placed, semanticFrames, fires),
+    frames: receded(placedFrames, semanticFrames, fires),
     holders,
     stage: [STAGE_WIDTH * growth, STAGE_HEIGHT * growth],
   };

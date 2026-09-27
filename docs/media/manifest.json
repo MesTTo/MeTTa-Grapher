@@ -10,10 +10,10 @@
         "6"
       ],
       "frames": 351,
-      "width": 853,
-      "height": 427,
-      "bytes": 4382609,
-      "sha256": "352dc96f915b044b2e3476213f08f371088f50fea3c8d821bcbb26581ef7e454"
+      "width": 860,
+      "height": 430,
+      "bytes": 3862623,
+      "sha256": "b9a40240bb5e9cd8a79ac2a2036095079658d2898ba4de727486de1e324a13fc"
     },
     {
       "file": "factorial-blocks.gif",
@@ -40,8 +40,8 @@
       "frames": 64,
       "width": 720,
       "height": 360,
-      "bytes": 754492,
-      "sha256": "db38e3d319827c000d4c53ecc411b54473be09c8a2345c8b5fd378e2551ebfde"
+      "bytes": 745027,
+      "sha256": "9f6879e58de13784481dc347195e671b47099f6fc3b00e5b3a21fd86eb9a30e8"
     },
     {
       "file": "join-graph.gif",
@@ -54,8 +54,8 @@
       "frames": 21,
       "width": 720,
       "height": 360,
-      "bytes": 137156,
-      "sha256": "55bce907591d7ba126c88e43ad5cdaf70acc30480789cd78789318eb0638cbaa"
+      "bytes": 128143,
+      "sha256": "4436eb29ad3f3ec0632f7c47468543578d408458d6d30a8c02e3aa275f151d0c"
     },
     {
       "file": "let-star-blocks.gif",
@@ -84,10 +84,10 @@
         "(1 2 3)"
       ],
       "frames": 360,
-      "width": 2252,
-      "height": 1126,
-      "bytes": 11372910,
-      "sha256": "c72671162088f06e9eb4faf42a03085c7b0ded5f839d5f8436adff90d3e40579"
+      "width": 1052,
+      "height": 526,
+      "bytes": 4898198,
+      "sha256": "50e466a22d25448cfe7a7cecbe4b7904a7a00e25cabaffb75e812f94cacf838e"
     },
     {
       "file": "two-spaces-graph.gif",
@@ -104,10 +104,10 @@
         "home"
       ],
       "frames": 211,
-      "width": 2045,
-      "height": 1023,
-      "bytes": 6999196,
-      "sha256": "88c76efd6de21684868b0e06ef4ade10b26729840756350442a98b23f8a53dc6"
+      "width": 874,
+      "height": 437,
+      "bytes": 2718020,
+      "sha256": "f33f70f51c5f37a637f20084b827f2ae1526a33dcfef05fd66056fe37eeef5a0"
     },
     {
       "file": "fold-blocks.gif",
@@ -135,10 +135,10 @@
         "refused"
       ],
       "frames": 251,
-      "width": 1523,
-      "height": 762,
-      "bytes": 5808910,
-      "sha256": "357314b0661df471ffde76fca5a2c7aa457da563b95122a562b2cb3d025c6515"
+      "width": 1487,
+      "height": 744,
+      "bytes": 5467054,
+      "sha256": "9a351c3e799f96496de6336d275baf7d0d4ea0fa541e5ff58fd871d33669c351"
     }
   ]
 }

@@ -27,17 +27,20 @@
  *   that arrives whole moves as one block, in this lane and the block lane
  *   [tested 2026-09-27T06:16:06+10:00: test/rigid-subtrees.test.ts]. A settled
  *   box is exactly its forms' final extent and the boxes inside it, padded by
- *   `boxRound`, never the room the packer allocated; every frame carries
- *   `wholeCamera`, one camera that frames every frame of the run whole, above
- *   the belt's band as the grown stage measures it [tested
- *   2026-09-27T04:04:47+10:00: test/space-boxes.test.ts, every settled frame
- *   of the 8 catalog examples and the 16 recorded programs].
- *   No form or box of a laid-out frame lands on another it does not hold: a
- *   form held still by `anchored` gives way, by the least distance, to keep
- *   FORM_GAP clear of every other at its level of the containment tree, and
- *   nothing is pushed further out of the room holding it than it already was.
- *   [tested 2026-09-27T01:51:21+10:00: test/disjoint-frames.test.ts, every
- *   settled frame of the 8 catalog examples and the 16 recorded programs]
+ *   `boxRound`; every frame carries `wholeCamera`, one camera that frames
+ *   every frame of the run whole, above the belt's band as the grown stage
+ *   measures it [tested 2026-09-27T20:34:00+10:00: test/space-boxes.test.ts, every settled
+ *   frame of the 8 catalog examples and the 16 recorded programs].
+ *   No form or box of a laid-out frame lands on another it does not hold,
+ *   since `stage` in src/stage.ts places each clear of everything drawn at
+ *   the frames it is drawn at [tested 2026-09-27T20:34:00+10:00: test/disjoint-frames.test.ts,
+ *   the same frames].
+ *   `fittedCameras` frames every turn of a call on everything that call draws,
+ *   so the export camera holds still while a call reduces, eases its scale by
+ *   `released` only between calls, and pans no further than keeps each turn
+ *   in view (`tautString` in src/taut.ts) [tested 2026-09-27T20:34:00+10:00:
+ *   test/graph-frames.test.ts "the camera branch no program here reaches" and
+ *   test/taut.test.ts].
  * Fails when: an edge names a node its own frame does not draw, which is
  *   refused rather than left dangling. A key holding a `>` is read correctly,
  *   because an edge's two ends are read off the edge rather than out of its
@@ -46,7 +49,8 @@
  *   stops the rekeying" and "a form whose slot names a term with a > is still
  *   one tree"].
  * Decides: `FOCUS_BELOW`, the size at which framing the whole drawing stops
- *   being worth doing, and `ROW_HALF`, the half-height a form is measured by.
+ *   being worth doing, and that the export camera's unit is the call, as
+ *   `segments` in src/stage.ts groups the turns.
  * [tested 2026-09-26T23:16:32+10:00: test/graph-frames.test.ts]
  */
 
@@ -54,13 +58,13 @@ import { Expression, type Atom } from "tsmetta";
 import { numbering, pair, transplant, type Tree } from "./align.js";
 import { canonicalAtom } from "./canonical.js";
 import { text } from "./engine.js";
-import { ACTIVE_WEIGHT, CAMERA_RELEASE, FORM_GAP, MAX_ZOOM, STAGE_WIDTH, boxRound, released } from "./field.js";
+import { CAMERA_RELEASE, MAX_ZOOM, STAGE_WIDTH, released } from "./field.js";
 import { fitRegions, type Containment, type Frame, type FrameEdge, type FrameNode, type Region, type Viewport } from "./frames.js";
 import { traceFrame, type TraceFrame, type TraceNode } from "./graph.js";
 import { drawnAt } from "./model.js";
 import type { AtomPath, ReductionFrame } from "./reduce-model.js";
 import { bindingGroups, cellsOf, firings, instancesOf, programRegions, stepCarries } from "./regions.js";
-import { cellOf, extentOf, firingSlots, frameScales, stage } from "./stage.js";
+import { cellOf, extentOf, firingSlots, frameScales, segments, stage } from "./stage.js";
 import {
   geometryRecords,
   type RouteRecord,
@@ -69,8 +73,8 @@ import {
 } from "./substitution.js";
 import { TRAY_MARGIN, magnifiedTray, trayView, type Tray, type TrayItem } from "./tray.js";
 import { spacePlacement, type SpacePositions } from "./space-placement.js";
-import { separateNested, type Edges, type Move, type Piece } from "./nested.js";
 import { graphBindingDrawing } from "./binding-drawing.js";
+import { tautString } from "./taut.js";
 
 /** Every readonly modifier dropped, one level deep. */
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
@@ -778,266 +782,13 @@ export function propagationTrails(
   });
 }
 
-/** Half the height a node occupies, for measuring what a form covers. */
-const ROW_HALF = 11;
-
-/** The median: the middle, or the mean of the two middles. */
-function median(values: readonly number[]): number {
-  const sorted = [...values].sort((left, right) => left - right);
-  const middle = Math.floor(sorted.length / 2);
-  if (sorted.length % 2 === 1) return sorted[middle] as number;
-  return ((sorted[middle - 1] as number) + (sorted[middle] as number)) / 2;
-}
-
-/**
- * `wanted` on one axis, kept between the two edges of the box.
- *
- * The offset is subtracted, so it may not exceed `near - low` without pushing the
- * near edge out of the box, nor fall below `far - high` without pushing the far
- * edge out.
- *
- * A form WIDER than its box has those two the wrong way round: no offset keeps
- * both edges in. It is centred on the box instead, which is the midpoint of the
- * impossible interval, so a form that overflows its container overflows it evenly
- * rather than being jammed against one edge.
- */
-function kept(wanted: number, near: number, far: number, low: number, high: number): number {
-  const lowest = far - high;
-  const highest = near - low;
-  if (lowest > highest) return (lowest + highest) / 2;
-  return Math.min(Math.max(wanted, lowest), highest);
-}
-
-/**
- * As much of `wanted` as leaves this form inside the box holding it.
- *
- * A form with no box to be held in is left where the layout put it, which is an
- * offset of NOTHING. Answering `wanted` there is what took a form off the stage:
- * the offset is subtracted from every node in the form, so handing back the full
- * offset is the largest move available, not the absence of one.
- */
-function within(
-  wanted: readonly [number, number],
-  extent: readonly number[] | undefined,
-  box: readonly number[] | undefined,
-): [number, number] {
-  if (extent === undefined || box === undefined) return [0, 0];
-  return [
-    kept(wanted[0], extent[0] as number, extent[2] as number, box[0] as number, box[2] as number),
-    kept(wanted[1], extent[1] as number, extent[3] as number, box[1] as number, box[3] as number),
-  ];
-}
-
-/**
- * Hold a form still where the rewrite did not move it.
- *
- * Every frame is laid out on its own, and a tidy layout centres a node over its
- * children, so rewriting one subtree moves its ancestors and everything under
- * them with it: the whole form slides although nothing inside it rearranged.
- * Each form is therefore put back where its surviving nodes were, and what
- * still moves is what the rewrite really did move.
- *
- * The MEDIAN offset, not the mean: a form where half the nodes were replaced
- * should follow the half that stayed rather than being dragged halfway toward
- * the ones that arrived.
- *
- * Only a node that was in the same cell a frame ago counts as staying. A rule
- * body promoted into its caller keeps its identities, so counted by key alone
- * its old place in the rule box pulled the caller onto the rule box; the next
- * firing then opened its rule box where the caller stood, and the two drew on
- * top of each other (factorial's second to fourth firings did).
- *
- * Each frame is anchored to the frame before it AFTER that one was anchored, so
- * the whole run holds one thread rather than each step correcting against a
- * position the drawing never showed.
- *
- * Bounded by the box the form is in, because holding still is a preference and
- * staying inside your own space is not: chained unbounded, the offsets carry a
- * form away from where it started and take its nodes outside every region.
- *
- * The box is the one the step SAYS the form is in, which is what `stage` answers
- * as `holders`, not the smallest box the form is seen to sit inside. A box is
- * clipped to the room it was allocated, so a form overflowing its container sits
- * inside no box at all, and reading the bound off geometry would leave such a
- * form unbounded.
- *
- * `settle` runs on each frame once it is anchored and before the next is
- * anchored against it, so a pass that moves nodes after anchoring moves the
- * positions the next frame holds still to.
- */
-export function anchored(
-  frames: readonly Frame[],
-  holders: readonly ReadonlyMap<string, string>[],
-  settle: (frame: WorkFrame, index: number) => void = () => {},
-): void {
-  const working = frames as unknown as WorkFrame[];
-  if (working.length > 0) settle(working[0] as WorkFrame, 0);
-  if (working.length < 2) return;
-  let previous = positionsByKey(working[0] as WorkFrame);
-  for (let index = 1; index < working.length; index += 1) {
-    const frame = working[index] as WorkFrame;
-    const holder = holders[index] ?? new Map<string, string>();
-    const staying = new Map<string, [number, number][]>();
-    const extents = new Map<string, [number, number, number, number]>();
-    for (const node of frame.nodes) {
-      const cell = node.cell ?? "";
-      const was = previous.get(node.key);
-      if (was !== undefined && was[2] === cell) {
-        const move: [number, number] = [node.x - was[0], node.y - was[1]];
-        const moves = staying.get(cell);
-        if (moves === undefined) staying.set(cell, [move]);
-        else moves.push(move);
-      }
-      const half = node.width / 2;
-      const edges: [number, number, number, number] = [
-        node.x - half,
-        node.y - ROW_HALF,
-        node.x + half,
-        node.y + ROW_HALF,
-      ];
-      const box = extents.get(cell);
-      if (box === undefined) {
-        extents.set(cell, edges);
-      } else {
-        box[0] = Math.min(box[0], edges[0]);
-        box[1] = Math.min(box[1], edges[1]);
-        box[2] = Math.max(box[2], edges[2]);
-        box[3] = Math.max(box[3], edges[3]);
-      }
-    }
-    const rooms = new Map<string, [number, number, number, number]>();
-    for (const record of frame.regions ?? []) {
-      rooms.set(record.key, [
-        record.x,
-        record.y,
-        record.x + record.width,
-        record.y + record.height,
-      ]);
-    }
-    const offsets = new Map<string, [number, number]>();
-    for (const [cell, moves] of staying) {
-      const wanted: [number, number] = [
-        median(moves.map(([dx]) => dx)),
-        median(moves.map(([, dy]) => dy)),
-      ];
-      offsets.set(
-        cell,
-        within(wanted, extents.get(cell), rooms.get(holder.get(cell) ?? "")),
-      );
-    }
-    for (const node of frame.nodes) {
-      const offset = offsets.get(node.cell ?? "");
-      if (offset === undefined) continue;
-      node.x -= offset[0];
-      node.y -= offset[1];
-    }
-    settle(frame, index);
-    previous = positionsByKey(frame);
-  }
-}
-
-/** Where each node stands in one frame, and the cell it stands in. */
-function positionsByKey(frame: WorkFrame): Map<string, [number, number, string]> {
-  const positions = new Map<string, [number, number, string]>();
-  for (const node of frame.nodes) positions.set(node.key, [node.x, node.y, node.cell ?? ""]);
-  return positions;
-}
-
-/**
- * Keep the forms and boxes of one frame clear of each other once `anchored` has
- * held them still.
- *
- * `stage` packs every form FORM_GAP clear of every other, and `anchored` then
- * puts each form back where its surviving nodes stood. Holding still is a
- * preference; landing on another form is not, and a form held on the place the
- * packer gave another drew the two on top of each other (the caller over its
- * rule box in collapse, and the stored atoms of two-spaces over each other and
- * over the call). So each container, innermost first, has what it holds -- its
- * own forms, and its boxes carrying everything inside them -- moved the least
- * that leaves them FORM_GAP apart, by `separateNested`, which `beside` packs
- * with too, the call being reduced weighing ACTIVE_WEIGHT as it does there. A
- * box is measured as `fitRegions` draws a settled frame's, round what it holds,
- * so a form clears the padding and label of a box it is not in, not only the
- * nodes inside; a box holding nothing is measured as its room. A box that gives
- * way takes its own room and every box inside it along, because the room is
- * what bounds this solve and `anchored` on the next frame.
- *
- * `owner` names each node's box and `parents` each box's container; a box whose
- * container is not drawn in this frame counts as at the top.
- *
- * The solve is bounded by the container's room, the box `anchored` keeps the
- * same forms inside, and at the top by `area`. Unbounded, it pushed the
- * equation of a-value-carried-through-two-rewrites 50 units above its space to
- * clear a rule box; `anchored` put it back inside on the next frame and this
- * pushed it out again, a few units further each time. The room is widened to
- * wherever the items already are, so a form `anchored` left overhanging is not
- * pulled in either: with nothing overlapping, nothing moves.
- * Time: O(D (N + R)) to measure and one solve per container holding two or more
- * items; N nodes, R boxes, D the depth of their nesting.
- */
-function separated(
-  frame: WorkFrame,
-  owner: Readonly<Record<string, string>>,
-  parents: Readonly<Record<string, string>>,
-  area: readonly [number, number, number, number],
-): void {
-  const rooms = new Map((frame.regions ?? []).map((region) => [region.key, region]));
-  // One piece per form: the nodes of one cell under one box.
-  const grouped = new Map<string | undefined, Map<string, WorkNode[]>>();
-  for (const node of frame.nodes) {
-    const holder = owner[node.key];
-    const box = holder !== undefined && rooms.has(holder) ? holder : undefined;
-    const cells = grouped.get(box) ?? new Map<string, WorkNode[]>();
-    const cell = cellOf(node);
-    cells.set(cell, [...(cells.get(cell) ?? []), node]);
-    grouped.set(box, cells);
-  }
-  const forms: WorkNode[][] = [];
-  const pieces: Piece[] = [];
-  for (const [box, cells] of grouped) {
-    for (const nodes of cells.values()) {
-      let edges: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
-      for (const node of nodes) {
-        const [left, right, top, bottom] = extentOf(node);
-        edges = [Math.min(edges[0], left), Math.min(edges[1], top), Math.max(edges[2], right), Math.max(edges[3], bottom)];
-      }
-      forms.push(nodes);
-      pieces.push({ edges, box, weight: nodes.some((node) => node.active) ? ACTIVE_WEIGHT : 1 });
-    }
-  }
-  const record = (key: string, moved: Move): Edges => {
-    const room = rooms.get(key) as Region;
-    return [room.x + moved[0], room.y + moved[1], room.x + room.width + moved[0], room.y + room.height + moved[1]];
-  };
-  const moved = separateNested(pieces, [...rooms.keys()], {
-    parent: (box) => parents[box],
-    drawn: (box, inside, shift) => {
-      if (((rooms.get(box) as Region).opacity ?? 1) <= 0.02) return null;
-      return inside === null ? record(box, shift) : boxRound(inside);
-    },
-    room: (box, shift) => (box === undefined ? area : record(box, shift)),
-  }, FORM_GAP);
-  forms.forEach((nodes, index) => {
-    const [dx, dy] = moved.pieces[index] as Move;
-    if (dx === 0 && dy === 0) return;
-    for (const node of nodes) {
-      node.x += dx;
-      node.y += dy;
-    }
-  });
-  frame.regions = (frame.regions ?? []).map((region) => {
-    const [dx, dy] = moved.boxes.get(region.key) ?? [0, 0];
-    return dx === 0 && dy === 0 ? region : { ...region, x: region.x + dx, y: region.y + dy };
-  });
-}
-
 /**
  * Note where each newly arriving answer was standing a frame ago.
  *
  * An answer comes off the line: it travels from the call it came out of down into
  * the belt. The call is the head whose SLOT the item is named for, which is why
  * the search is by slot and not by key: a key is renamed by `rekey` and moved by
- * `anchored`, and a slot is neither, so this reads the same call whenever it
+ * `stage`, and a slot is neither, so this reads the same call whenever it
  * runs. It runs last, once positions are final, because an origin read before
  * those passes names a point the drawing never shows.
  */
@@ -1131,70 +882,143 @@ function acting(frame: WorkFrame): [number, number, number, number] | null {
 }
 
 /**
- * Frame each turn on what it holds, pulling out at once and easing in.
+ * Frame each call's turns on everything the call draws, holding the frame
+ * still while the call reduces and easing only between calls.
  *
- * The arrangement is ONE drawing for the whole run -- the boxes divide the stage
- * once and a form keeps its place -- so this is a camera over it rather than a
- * second layout. Everything it does is a similarity: nothing moves relative to
+ * The staging is ONE drawing for the whole run -- every form is placed once
+ * and keeps its place -- so this is a camera over it rather than a second
+ * layout. Everything it does is a similarity: nothing moves relative to
  * anything else, the picture is simply framed closer or wider.
  *
- * Fitting every frame exactly is what jitters: a run whose frames alternate
- * between showing the matched equation beside the call and not showing it
- * would snap the camera out and in at every crossing. Easing only the way IN
- * turns that into one pull-back as the term grows and one push-in as it
- * collapses, and the pull-out stays instant because a camera that eased
- * outward would crop.
+ * `calls` groups the turns (`segments` in src/stage.ts), and every turn of a
+ * call is framed on the union of what all of them draw, so a rule box opening
+ * beside the call and closing again moves nothing, and neither does a call's
+ * content finishing. Fitted turn by turn, with forms that never move, the
+ * camera breathes round every box that opens beside its call: 399% of zoom
+ * summed over a-program-that-has-to-be-magnified against 3% on d73c5b0, whose
+ * spread layout kept every turn's span the same; framed on what the call
+ * still draws, it zooms in as the call empties, 47.9% over two-spaces against
+ * 37.2% held on the union [measured 2026-09-27T19:59:42+10:00:
+ * ai-tmp/probes/camtable2.mjs over the 8 catalog examples and 16 recorded
+ * programs]. A call too large to read whole is framed turn by turn on its
+ * action instead. Between calls the scale eases as `released` eases it, the
+ * pull-out at once because a camera that eased outward would crop.
+ *
+ * The pan moves as little as the framing allows: each turn keeps the world
+ * point the turn before had at the view's centre where it was, at the turn's
+ * own scale, and moves only as far as keeps what the turn holds inside the
+ * view, which is the camera window of a side-scrolling game with the window
+ * the view itself [source: Keren, "Scroll Back: The Theory and Practice of
+ * Cameras in Side-Scrollers", GDC 2015]. At the same scale the turn's content
+ * is the same size and wholly in view either way, so the share of the view it
+ * covers is what centring gave; centring every turn panned collapse's camera
+ * 15 to 20% of the view whenever a rule box opened beside its call [measured
+ * 2026-09-27T18:41:43+10:00: ai-tmp/probes/measure.mjs]. The first turn, and
+ * the first after a turn that holds nothing, is centred. Without `calls` the
+ * whole run is one call.
  *
  * The belt owns the bottom of the stage and is drawn outside the camera, so the
  * room to frame in is the stage less its band.
+ * Time: O(F (N + R)) for F frames of N nodes and R boxes. Space: O(F).
  */
 export function fittedCameras(
   frames: readonly Frame[],
   size: readonly [number, number],
   inset: number,
   release?: number | null,
+  calls: readonly (readonly number[])[] = [frames.map((_frame, index) => index)],
 ): void {
   const working = frames as unknown as WorkFrame[];
   const eased = release === undefined || release === null ? CAMERA_RELEASE : release;
   const usable: [number, number] = [Math.max(1, size[0]), Math.max(1, size[1] - inset)];
-  const spans: ([number, number, number, number] | null)[] = [];
-  const fits: number[] = [];
+  // What each turn has to keep in view, and the scale it can be drawn at: the
+  // largest at which everything its call draws fits.
+  const spans: ([number, number, number, number] | null)[] = working.map(() => null);
+  const fits: number[] = working.map(() => MAX_ZOOM);
+  const framed: ([number, number, number, number] | null)[] = working.map(() => null);
+  for (const call of calls) {
+    let whole: [number, number, number, number] | null = null;
+    for (const index of call) {
+      const own = drawnSpan(working[index] as WorkFrame);
+      if (own !== null) whole = widened(whole, own);
+    }
+    for (const index of call) framed[index] = whole;
+  }
   // The last framing the action asked for, so a frame with nothing active keeps
   // it instead of showing the whole drawing again.
   let held: [number, number, number, number] | null = null;
-  for (const frame of working) {
+  working.forEach((frame, index) => {
     let span = drawnSpan(frame);
-    if (span === null) {
-      spans.push(null);
-      fits.push(MAX_ZOOM);
-      continue;
-    }
-    let whole = fitting(span, usable);
+    if (span === null) return;
+    let fit = fitting(framed[index] as [number, number, number, number], usable);
     // Whole while it can still be read, and only otherwise on the action. A frame
     // with nothing active -- an answer, a pause between calls -- HOLDS the last
     // framing rather than pulling all the way out: pulling out is what the camera
     // does when a drawing outgrows the view, and doing it the moment a call
     // answers threw the picture away at exactly the moment there was something to
     // see [reported 2026-09-05].
-    if (whole < FOCUS_BELOW) {
+    if (fit < FOCUS_BELOW) {
       const wanted: [number, number, number, number] | null = acting(frame) ?? held;
       if (wanted !== null) {
         held = wanted;
         span = [wanted[0], wanted[1], wanted[2], wanted[3]];
-        whole = fitting(span, usable);
       }
+      fit = fitting(span, usable);
     }
-    spans.push(span);
-    fits.push(whole);
-  }
+    spans[index] = span;
+    fits[index] = fit;
+  });
   const scales = released(fits, eased);
-  working.forEach((frame, index) => {
-    const span = spans[index] as [number, number, number, number] | null;
-    if (span === null) {
-      frame.viewport = { scale: 1, panX: 0, panY: 0 };
-      return;
+  // The camera's centre, one axis at a time, over each run of turns with
+  // something to frame: inside what keeps the turn's span in view at its
+  // scale, and moving as little as that allows (`tautString`).
+  const centres: [number, number][] = working.map(() => [0, 0]);
+  for (let start = 0; start < working.length; start += 1) {
+    if (spans[start] === null) continue;
+    let end = start;
+    while (end + 1 < working.length && spans[end + 1] !== null) end += 1;
+    const run = spans.slice(start, end + 1) as [number, number, number, number][];
+    let whole: [number, number, number, number] | null = null;
+    for (const span of run) whole = widened(whole, span);
+    for (const axis of [0, 1] as const) {
+      const lows: number[] = [];
+      const highs: number[] = [];
+      run.forEach((span, at) => {
+        const low = span[2 * axis] as number;
+        const high = span[2 * axis + 1] as number;
+        const half = usable[axis] / 2 / (scales[start + at] as number);
+        // A span too big for the view at its scale, or filling it exactly, has
+        // at most one centre keeping it in view, and is centred on its middle:
+        // judged on the two ends themselves, since a span fitted to the view
+        // gives ends a rounding apart in either order.
+        if (high - half >= low + half) {
+          lows.push((low + high) / 2);
+          highs.push((low + high) / 2);
+        } else {
+          lows.push(high - half);
+          highs.push(low + half);
+        }
+      });
+      const rest = ((whole as [number, number, number, number])[2 * axis]! + (whole as [number, number, number, number])[2 * axis + 1]!) / 2;
+      tautString(lows, highs, rest).forEach((centre, at) => {
+        (centres[start + at] as [number, number])[axis] = centre;
+      });
     }
-    frame.viewport = centred(span, scales[index] as number, usable);
+    start = end;
+  }
+  // A turn with nothing to frame keeps the camera the turn before had, so what
+  // leaves on the way into it fades where it was drawn; resetting to the
+  // identity zoomed let-star's last answer out by a third as it went [measured
+  // 2026-09-27T18:53:25+10:00: ai-tmp/probes/measure.mjs, let-star's largest
+  // export zoom step 1.36 with the reset against 1.06 without].
+  let kept: Viewport = { scale: 1, panX: 0, panY: 0 };
+  working.forEach((frame, index) => {
+    if (spans[index] !== null) {
+      const scale = scales[index] as number;
+      const [x, y] = centres[index] as [number, number];
+      kept = { scale, panX: usable[0] / 2 - scale * x, panY: usable[1] / 2 - scale * y };
+    }
+    frame.viewport = kept;
   });
 }
 
@@ -1286,8 +1110,6 @@ export interface GraphFramesOptions {
   readonly minScale?: number;
   readonly maxGrowth?: number;
   readonly cameraRelease?: number;
-  readonly drift?: number;
-  readonly effort?: number;
 }
 
 
@@ -1424,15 +1246,19 @@ export function reductionGraphFrames(
   for (const tray of trays) if (tray !== null) band = Math.max(band, tray.height);
   const inset = band === 0 ? 0 : band + 2 * TRAY_MARGIN;
 
-  // While keys are still paths, because a path is what says which head a node
-  // belongs to, and a head's slot has to be reserved before the camera is fitted
-  // to what the frames will actually show.
+  // While a key is still a PATH, which is the only window where the run's record
+  // of where it rewrote can be matched against one, and before `stage` reads
+  // keys: `stage` holds each form still by the nodes that stayed in it, which
+  // it finds by the identities `rekey` mints.
+  markRewrites(frames, semanticFrames);
+  rekey(frames as unknown as TraceFrame[], semanticFrames);
+  // After it, because this adds to what `rekey` wrote and has to speak in the
+  // identities `rekey` minted.
+  grownFromEquations(frames, semanticFrames);
   const staged = stage(frames, semanticFrames, {
     bottomInset: inset,
     ...(options.minScale === undefined ? {} : { minScale: options.minScale }),
     ...(options.maxGrowth === undefined ? {} : { maxGrowth: options.maxGrowth }),
-    ...(options.drift === undefined ? {} : { drift: options.drift }),
-    ...(options.effort === undefined ? {} : { effort: options.effort }),
   });
   frames = staged.frames as unknown as WorkFrame[];
   const drawn = staged.stage;
@@ -1464,18 +1290,7 @@ export function reductionGraphFrames(
     if (tray !== undefined && tray !== null) frame.tray = tray as unknown as WorkTray;
   });
 
-  // While a key is still a PATH, which is the only window where the run's record
-  // of where it rewrote can be matched against one: `stage` hands back frames of
-  // its own, and `rekey` below turns every key into a minted identity.
-  markRewrites(frames, semanticFrames);
-  // Before anything below reads a key: the passes that follow pair frames by key,
-  // and a path is only a key while the shape holds still.
-  rekey(frames as unknown as TraceFrame[], semanticFrames);
-  // After it, because this adds to what `rekey` wrote and has to speak in the
-  // identities `rekey` minted.
-  grownFromEquations(frames, semanticFrames);
-  // Which box holds each node and which box holds each box, known before
-  // anchoring so each frame can be kept clear of itself as it is anchored.
+  // Which box holds each node and which box holds each box.
   const ownership = programRegions(semanticFrames);
   const parents: Record<string, string> = {};
   for (const root of ownership.regions) for (const region of root.walk()) {
@@ -1493,21 +1308,6 @@ export function reductionGraphFrames(
     }
     return nodes;
   });
-  // The room at the top is what the camera frames, the stage less the belt.
-  const area = [0, 0, drawn[0], drawn[1] - below] as const;
-  anchored(frames, staged.holders, (frame, index) => separated(frame, owners[index] ?? {}, parents, area));
-  // Reserve the bound layout while values travel. Variables keep their identity
-  // and text, but occupy the root of the subtree they are about to receive.
-  for (let index = 0; index + 1 < frames.length; index++) {
-    if (bindingGroups(semanticFrames[index]!).length === 0 || semanticFrames[index + 1]!.kind !== "bind") continue;
-    const following = new Map(frames[index + 1]!.nodes.map(node => [JSON.stringify([node.cell, node.at]), node]));
-    for (const node of frames[index]!.nodes) {
-      const next = following.get(JSON.stringify([node.cell, node.at]));
-      if (next) { node.x = next.x; node.y = next.y; }
-    }
-    const regions = frames[index + 1]!.regions;
-    if (regions) frames[index]!.regions = regions;
-  }
   frames.forEach((frame, index) => {
     const nodes = owners[index] ?? {};
     frame.containment = { nodes, parents };
@@ -1519,7 +1319,7 @@ export function reductionGraphFrames(
   // Where each arriving answer comes FROM, read once every pass that moves a node
   // has run, so the belt points at the call as the frame draws it.
   trayOrigins(frames, trays);
-  fittedCameras(frames, drawn, below, options.cameraRelease);
+  fittedCameras(frames, drawn, below, options.cameraRelease, segments(semanticFrames));
   const still = wholeCamera(frames, drawn, below);
   for (const frame of frames) frame.still = still;
   // The belt lives in stage coordinates, so an arrival's origin is converted once

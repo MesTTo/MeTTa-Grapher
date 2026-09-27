@@ -240,8 +240,8 @@ export function fitViewport(first: Frame, second: Frame, viewport: Viewport,
  *
  * `hug` says what a box grows from. A settled frame hugs: a box is exactly
  * what it holds at full weight, and keeps the box it was given only when it
- * holds nothing, so the room the packer allocated is never drawn as empty
- * space round the forms (pattern-equation's space was 593 units wide round
+ * holds nothing, so the room a box was given is never drawn as empty space
+ * round the forms (pattern-equation's space was 593 units wide round
  * 163 units of forms, fold's 48 times its forms' area [measured
  * 2026-09-27T03:22:31+10:00: ai-tmp/ai-probe-spaces.mjs on e98226b]). A drawing
  * between two frames grows each box from the one `interpolateRegions` blended.

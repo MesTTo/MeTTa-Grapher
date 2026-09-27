@@ -7,7 +7,8 @@ import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import fc from "fast-check";
 import { open } from "../src/engine.js";
-import { anchored, reductionGraphFrames } from "../src/graph-frames.js";
+import { reductionGraphFrames } from "../src/graph-frames.js";
+import { stillDrawings } from "../src/stage.js";
 import { blockStage } from "../src/animation.js";
 import { reduceWorkspace } from "../src/workspace/reduce.js";
 import { DEFAULT_GRAPHER_SETTINGS as settings } from "../src/settings.js";
@@ -28,8 +29,9 @@ test("a transferred body cannot pull its new caller back to the rule box", () =>
       regions: [{ key: "space", style: "space", x: 0, y: 0, width: 2000, height: 1000 }] });
     const before = frame([node("caller", "call", 100), ...body]);
     const after = frame([node("caller", "call", 100), ...body.map(n => ({ ...n, cell: "call", x: n.x - distance }))]);
-    anchored([before, after], [new Map(), new Map([["call", "space"]])]);
-    assert.equal(after.nodes[0]!.x, 100, "only survivors already owned by this cell anchor it");
+    const held = stillDrawings([before, after]);
+    assert.deepEqual(held.get("call")?.get(1)?.get("caller"), held.get("call")?.get(0)?.get("caller"),
+      "only survivors already owned by this cell anchor it");
   }), { seed: 924, numRuns: 50 });
 });
 

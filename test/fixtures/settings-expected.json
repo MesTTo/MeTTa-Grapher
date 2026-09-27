@@ -7,14 +7,6 @@
       "(= (setting animation camera-release) 0.5)"
     ]
   },
-  "a drift outside zero to one": {
-    "isDefault": false,
-    "refused": "RangeError: drift must be a number from 0 to 1, got 2",
-    "settings": null,
-    "stored": [
-      "(= (setting animation drift) 2)"
-    ]
-  },
   "a floor above the zoom cap": {
     "isDefault": false,
     "refused": "RangeError: minScale must be a number from 0 to 2, got 5",
@@ -79,14 +71,6 @@
       "(= (setting evaluation max-steps) 2.5)"
     ]
   },
-  "a negative packing effort": {
-    "isDefault": false,
-    "refused": "RangeError: packEffort must be a number of at least 0, got -1",
-    "settings": null,
-    "stored": [
-      "(= (setting output pack-effort) -1)"
-    ]
-  },
   "a program's own motion law": {
     "isDefault": false,
     "refused": null,
@@ -98,7 +82,6 @@
       },
       "animation": {
         "cameraRelease": 1.06,
-        "drift": 1,
         "framesPerStep": null,
         "holdMs": 120,
         "morphMs": 550,
@@ -249,7 +232,6 @@
       },
       "output": {
         "maxFrames": 360,
-        "packEffort": 2,
         "scale": 1,
         "view": "blocks",
         "width": 720
@@ -303,7 +285,6 @@
       },
       "animation": {
         "cameraRelease": 1.06,
-        "drift": 1,
         "framesPerStep": null,
         "holdMs": 120,
         "morphMs": 550,
@@ -454,7 +435,6 @@
       },
       "output": {
         "maxFrames": 360,
-        "packEffort": 2,
         "scale": 1,
         "view": "blocks",
         "width": 720
@@ -644,7 +624,6 @@
       },
       "animation": {
         "cameraRelease": 1.06,
-        "drift": 1,
         "framesPerStep": null,
         "holdMs": 120,
         "morphMs": 550,
@@ -795,7 +774,6 @@
       },
       "output": {
         "maxFrames": 360,
-        "packEffort": 2,
         "scale": 1,
         "view": "blocks",
         "width": 720
@@ -879,7 +857,6 @@
       },
       "animation": {
         "cameraRelease": 1.06,
-        "drift": 1,
         "framesPerStep": null,
         "holdMs": 120,
         "morphMs": 550,
@@ -1030,7 +1007,6 @@
       },
       "output": {
         "maxFrames": 360,
-        "packEffort": 2,
         "scale": 1,
         "view": "blocks",
         "width": 640
@@ -1086,7 +1062,6 @@
       },
       "animation": {
         "cameraRelease": 1.06,
-        "drift": 1,
         "framesPerStep": null,
         "holdMs": 120,
         "morphMs": 550,
@@ -1237,7 +1212,6 @@
       },
       "output": {
         "maxFrames": 360,
-        "packEffort": 2,
         "scale": 1,
         "view": "blocks",
         "width": 800
@@ -1294,7 +1268,6 @@
       },
       "animation": {
         "cameraRelease": 1.25,
-        "drift": 0,
         "framesPerStep": 8,
         "holdMs": 400,
         "morphMs": 700,
@@ -1445,7 +1418,6 @@
       },
       "output": {
         "maxFrames": 120,
-        "packEffort": 0,
         "scale": 1.5,
         "view": "side-by-side",
         "width": 900
@@ -1486,7 +1458,6 @@
     },
     "stored": [
       "(= (setting animation camera-release) 1.25)",
-      "(= (setting animation drift) 0)",
       "(= (setting animation frames-per-step) 8)",
       "(= (setting animation hold-ms) 400)",
       "(= (setting animation morph-ms) 700)",
@@ -1499,7 +1470,6 @@
       "(= (setting output max-frames) 120)",
       "(= (setting output max-stage-growth) 3)",
       "(= (setting output min-scale) 0.75)",
-      "(= (setting output pack-effort) 0)",
       "(= (setting output scale) 1.5)",
       "(= (setting output view) side-by-side)",
       "(= (setting output width) 900)",
@@ -1518,7 +1488,6 @@
       },
       "animation": {
         "cameraRelease": 1.06,
-        "drift": 1,
         "framesPerStep": null,
         "holdMs": 120,
         "morphMs": 550,
@@ -1669,7 +1638,6 @@
       },
       "output": {
         "maxFrames": 360,
-        "packEffort": 2,
         "scale": 1,
         "view": "blocks",
         "width": 720
@@ -1723,7 +1691,6 @@
       },
       "animation": {
         "cameraRelease": 1.06,
-        "drift": 1,
         "framesPerStep": null,
         "holdMs": 120,
         "morphMs": 550,
@@ -1874,7 +1841,6 @@
       },
       "output": {
         "maxFrames": 360,
-        "packEffort": 2,
         "scale": 1,
         "view": "blocks",
         "width": 720
@@ -1941,7 +1907,6 @@
       },
       "animation": {
         "cameraRelease": 1.06,
-        "drift": 1,
         "framesPerStep": null,
         "holdMs": 120,
         "morphMs": 550,
@@ -2092,7 +2057,6 @@
       },
       "output": {
         "maxFrames": 360,
-        "packEffort": 2,
         "scale": 1.5,
         "view": "blocks",
         "width": 320
@@ -2149,7 +2113,6 @@
       },
       "animation": {
         "cameraRelease": 1.06,
-        "drift": 1,
         "framesPerStep": null,
         "holdMs": 120,
         "morphMs": 550,
@@ -2300,7 +2263,6 @@
       },
       "output": {
         "maxFrames": 360,
-        "packEffort": 2,
         "scale": 1,
         "view": "blocks",
         "width": 720
@@ -2343,6 +2305,22 @@
       "(= (setting activation blur) 1.25)",
       "(= (setting activation expansion) 3.5)",
       "(= (setting activation opacity) 0.4)"
+    ]
+  },
+  "the drift setting, which nothing reads now that no form moves once placed": {
+    "isDefault": false,
+    "refused": "RangeError: unsupported &pg-settings-31 setting (setting animation drift)",
+    "settings": null,
+    "stored": [
+      "(= (setting animation drift) 1)"
+    ]
+  },
+  "the packing effort, which nothing reads now that nothing packs": {
+    "isDefault": false,
+    "refused": "RangeError: unsupported &pg-settings-33 setting (setting output pack-effort)",
+    "settings": null,
+    "stored": [
+      "(= (setting output pack-effort) 2)"
     ]
   }
 }

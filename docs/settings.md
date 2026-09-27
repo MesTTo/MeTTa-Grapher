@@ -40,7 +40,6 @@ in `&mettagrapher`:
 | `output max-frames` | a whole number from 1 to 360: the most frames a run is drawn in, which paces every step shorter when needed; a run with more settled states than this is refused | `360` |
 | `output min-scale` | a number from 0 to 2: the smallest a node is drawn; a stage that would draw smaller grows instead, and 0 turns the floor off | `1` |
 | `output max-stage-growth` | a number from 1 to 16: how many times its width a stage may grow to keep nodes at `min-scale` | `4` |
-| `output pack-effort` | a number of at least 0: how long the packer searches for the arrangement that draws the forms largest, in deterministic steps rather than seconds; 0 takes the greedy placement | `2` |
 
 ## editor
 
@@ -56,8 +55,7 @@ in `&mettagrapher`:
 | `animation hold-ms` | milliseconds from 0 to 60000 that each settled state is held | `120` |
 | `animation step-ms` | milliseconds from 1 to 60000 that automatic pacing gives one frame | `20` |
 | `animation morph-ms` | milliseconds from 0 to 60000 that one transition takes, or each hop-length of one whose values take several | `550` |
-| `animation camera-release` | a number of at least 1: how far the camera may zoom back in from one turn to the next; 1 holds the whole run at its widest moment | `1.06` |
-| `animation drift` | a number from 0 to 1: how far a form that is not the call being reduced drifts toward the middle once a neighbour arrives or leaves; 0 holds everything still | `1` |
+| `animation camera-release` | a number of at least 1: how far the export camera may zoom back in from one turn to the next as the turn passes from call to call; 1 holds the whole run at its widest call | `1.06` |
 
 Two timing laws are equations rather than settings, written into
 `&mettagrapher` the same way. Each is asked for its value at 65 points from

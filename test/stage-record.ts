@@ -2,7 +2,8 @@
  * Purpose: run the stage pass over the cases in `fixtures/stage-cases.json` and
  *   report what it made of them, in the shape of `fixtures/stage-expected.json`.
  * Assumes: the caller hands in a booted engine, because a frame's frontier is
- *   named as source text. The cases were captured from the Python pipeline at
+ *   named as source text [source: test/stage-record.ts `semanticOf`, which
+ *   parses each frontier in it]. The cases were captured from the Python pipeline at
  *   its call into the stage pass, inside a reduction where no public entry
  *   produces them, so they are unit inputs; the capture ran every program in
  *   one engine, so `a conditional` also holds the `(kv key 7)` the program
@@ -13,7 +14,6 @@ import { readFileSync } from "node:fs";
 import type { MeTTa } from "tsmetta";
 import type { Frame } from "../src/frames.js";
 import { frame, type FrameKind, type ReductionFrame } from "../src/reduce-model.js";
-import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
 import { stage } from "../src/stage.js";
 import type { Recorded } from "./fixture.js";
 
@@ -37,12 +37,6 @@ export const CASES = JSON.parse(
   readFileSync(new URL("./fixtures/stage-cases.json", import.meta.url), "utf8"),
 ) as Record<string, StageCase>;
 
-/**
- * The packing efforts every case is staged at: none, where the packer keeps
- * its greedy placement, and the default, where it searches.
- */
-export const EFFORTS = { greedy: 0, searched: DEFAULT_GRAPHER_SETTINGS.packEffort } as const;
-
 export function semanticOf(engine: MeTTa, record: SemanticRecord): ReductionFrame {
   return frame(
     record.frontier.map((source) => engine.parse(source)),
@@ -57,12 +51,12 @@ export function semanticOf(engine: MeTTa, record: SemanticRecord): ReductionFram
   );
 }
 
-/** One case staged at one packing effort. */
-export function stageAnswer(engine: MeTTa, each: StageCase, effort: number): unknown {
+/** One case staged. */
+export function stageAnswer(engine: MeTTa, each: StageCase): unknown {
   const staged = stage(
     each.frames,
     each.semantic.map((record) => semanticOf(engine, record)),
-    { bottomInset: each.bottomInset, effort },
+    { bottomInset: each.bottomInset },
   );
   return {
     frames: staged.frames.map((one) => ({
@@ -75,15 +69,10 @@ export function stageAnswer(engine: MeTTa, each: StageCase, effort: number): unk
   };
 }
 
-/** Every case staged at every effort in `EFFORTS`, one section per effort. */
+/** Every case staged, by name. */
 export function stageAnswers(engine: MeTTa): Record<string, unknown> {
   return Object.fromEntries(
-    Object.entries(EFFORTS).map(([section, effort]) => [
-      section,
-      Object.fromEntries(
-        Object.entries(CASES).map(([name, each]) => [name, stageAnswer(engine, each, effort)]),
-      ),
-    ]),
+    Object.entries(CASES).map(([name, each]) => [name, stageAnswer(engine, each)]),
   );
 }
 

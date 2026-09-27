@@ -1,16 +1,24 @@
 /**
  * Purpose: put the programs where they can all be read, and keep a program
  *   being dragged from landing on top of another.
- * Assumes: each program reports the box its drawing occupies at REST.
+ * Assumes: each program reports the box its drawing occupies at REST [source:
+ *   src/workspace/app.ts `organise` and `boxOf`, which hand in `drawingSize`,
+ *   one size for the whole run].
  * Guarantees: `organised` answers a position for every box it was given, in the
  *   order it was given them, and never overlaps two boxes. `apart` moves boxes
  *   the least distance that separates them, which is what keeps a nudge from
- *   rearranging the canvas.
- * Fails when: never. An empty workspace organises to an empty workspace.
- * Decides: the box a program claims is the one its FIRST drawing needs, not the
- *   one it needs right now. A program that is animating grows and shrinks, and
- *   packing against what it happens to be doing this frame would shove its
- *   neighbours around for the length of the run.
+ *   rearranging the canvas [tested 2026-09-27T20:40:34+10:00: test/workspace.test.ts
+ *   "organising answers one place per program, in the order it was given
+ *   them", "organising never overlaps two programs" and "separating leaves the
+ *   one being dragged exactly where it is"].
+ * Fails when: never. An empty workspace organises to an empty workspace
+ *   [tested 2026-09-27T20:40:34+10:00: test/workspace.test.ts "one program organises to
+ *   itself and none to nothing"].
+ * Decides: the box a program claims is the one its drawing is laid out on for
+ *   the whole run, not the one it needs right now. A program that is animating
+ *   grows and shrinks, and packing against what it happens to be doing this
+ *   frame would shove its neighbours around for the length of the run [source:
+ *   src/workspace/app.ts `boxOf`].
  */
 
 import { removeOverlaps, type Rect } from "../vpsc.js";
@@ -47,8 +55,8 @@ const PINNED = 10_000;
  * width, then a new shelf opens below at the height of the tallest so far.
  * Sorting by height first is what keeps a shelf from being one tall box and a
  * lot of air. It is the standard first-fit-decreasing-height shelf, and for a
- * dozen programs on a canvas it is the right amount of machinery: the packer in
- * `field.ts` searches, and there is nothing here worth searching for.
+ * dozen programs on a canvas it is the right amount of machinery: there is
+ * nothing here worth searching for.
  */
 /**
  * How wide to fill a row so the block of programs ends up the shape of the

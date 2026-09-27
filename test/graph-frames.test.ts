@@ -5,11 +5,9 @@
  *   answered when `npm run record` last ran [tested 2026-09-27T12:26:52+10:00:
  *   every comparison here passed against the file that run rewrote at
  *   2026-09-27T11:40:54+10:00].
- * Guarantees: at effort zero, where the packer keeps its greedy placement, and
- *   at the shipped effort, where it searches, every node, colour, box, camera,
- *   belt item and routed value of every program is compared to the last digit
- *   [tested 2026-09-27T12:26:52+10:00: "what the graph frame builder makes of
- *   a run", each drawn program at each of `EFFORTS`].
+ * Guarantees: every node, colour, box, camera, belt item and routed value of
+ *   every drawn program is compared to the last digit ("what the graph frame
+ *   builder makes of a run") [tested 2026-09-27T20:34:00+10:00: test/graph-frames.test.ts].
  */
 
 import assert from "node:assert/strict";
@@ -39,7 +37,6 @@ import { OPENING } from "../src/workspace/examples.js";
 import { runOf } from "../src/workspace/run.js";
 import {
   DRAWN,
-  EFFORTS,
   graphFramesAnswer,
   passAnswer,
   PASSES,
@@ -85,15 +82,13 @@ function measured(semantic: readonly ReductionFrame[]): Frame[] {
 }
 
 describe("what the graph frame builder makes of a run", () => {
-  for (const [section, effort] of Object.entries(EFFORTS)) {
-    for (const name of DRAWN) {
-      test(`${name}, ${section} (effort ${effort})`, () => {
-        assert.deepEqual(
-          JSON.parse(JSON.stringify(graphFramesAnswer(framesOf(name), effort))),
-          (EXPECTED[section] as Record<string, unknown>)[name],
-        );
-      });
-    }
+  for (const name of DRAWN) {
+    test(name, () => {
+      assert.deepEqual(
+        JSON.parse(JSON.stringify(graphFramesAnswer(framesOf(name)))),
+        (EXPECTED["runs"] as Record<string, unknown>)[name],
+      );
+    });
   }
 });
 
@@ -102,7 +97,7 @@ describe("what the builder promises whatever it is given", () => {
     for (const name of DRAWN) {
       const semantic = framesOf(name);
       const before_ = JSON.stringify(semantic.map(reductionFrameRecord));
-      const first = graphFramesAnswer(semantic, 0);
+      const first = graphFramesAnswer(semantic);
       assert.equal(
         JSON.stringify(semantic.map(reductionFrameRecord)),
         before_,
@@ -110,7 +105,7 @@ describe("what the builder promises whatever it is given", () => {
       );
       // Built twice from the same run: equal frames, and not one shared object,
       // which is what lets a caller draw the same run twice.
-      const second = graphFramesAnswer(semantic, 0);
+      const second = graphFramesAnswer(semantic);
       assert.deepEqual(
         JSON.parse(JSON.stringify(first)),
         JSON.parse(JSON.stringify(second)),
@@ -131,7 +126,7 @@ describe("what the builder promises whatever it is given", () => {
 
   test("every edge joins two nodes of its own frame, under the keys it was rekeyed to", () => {
     for (const name of DRAWN) {
-      const frames = graphFramesAnswer(framesOf(name), 0);
+      const frames = graphFramesAnswer(framesOf(name));
       frames.forEach((frame, index) => {
         const keys = new Set(frame.nodes.map((node) => node.key));
         assert.equal(
@@ -159,7 +154,7 @@ describe("what the builder promises whatever it is given", () => {
     // valued by the node of this one it is produced from. Both ends have to be
     // real, or the player draws a node growing out of a point holding nothing.
     for (const name of DRAWN) {
-      const frames = graphFramesAnswer(framesOf(name), 0);
+      const frames = graphFramesAnswer(framesOf(name));
       frames.forEach((frame, index) => {
         assert.notEqual(frame.emerges, undefined, `${name} frame ${index}: no emergences`);
         const mine = new Set(frame.nodes.map((node) => node.key));
@@ -200,7 +195,7 @@ describe("what the builder promises whatever it is given", () => {
     // and holds what it was made with; the value it is written to arrives later.
     assert.deepEqual([...(held[0] as Map<string, string>)], [["&counter", "0"]]);
     assert.deepEqual([...(held[held.length - 1] as Map<string, string>)], [["&counter", "5"]]);
-    const frames = graphFramesAnswer(semantic, 0);
+    const frames = graphFramesAnswer(semantic);
     const saying = frames.filter((frame) =>
       frame.nodes.some((node) => node.state !== undefined),
     );
@@ -432,7 +427,7 @@ describe("rekeying, over generated runs", () => {
   });
 });
 
-describe("the two passes no program here reaches", () => {
+describe("the camera branch no program here reaches", () => {
   for (const [name, each] of Object.entries(PASSES)) {
     test(`${name}, to the last digit`, () => {
       assert.deepEqual(
@@ -449,26 +444,11 @@ describe("the two passes no program here reaches", () => {
     // The first frame cannot be read whole, so the camera goes to the call and
     // the equation beside it; the second has nothing active and KEEPS that
     // framing rather than pulling out to show the whole drawing again; the third
-    // holds nothing at all and is shown flat.
+    // holds nothing at all and keeps it too, so what leaves on the way into it
+    // fades where it was drawn.
     assert.deepEqual(answered.viewports[0], answered.viewports[1]);
     assert.ok((answered.viewports[0] as { scale: number }).scale > 0.6);
-    assert.deepEqual(answered.viewports[2], { scale: 1, panX: 0, panY: 0 });
-  });
-
-  test("a form wider than its box is centred on it, by the median of what stayed", () => {
-    const answered = passAnswer(
-      PASSES["a form wider than the box holding it is centred on it"] as never,
-    ) as { nodes: [string, number, number][][] };
-    const moved = new Map((answered.nodes[1] as [string, number, number][]).map(
-      ([key, x, y]) => [key, [x, y]] as const,
-    ));
-    // Three nodes of `h1` moved by 0, 10 and 100. The MEDIAN is 10 and the mean
-    // is 36.67, and neither is what lands: the form is 220 wide inside a 100-wide
-    // box, so no offset keeps both edges in and it is centred on the impossible
-    // interval instead, which is 240.
-    assert.deepEqual(moved.get("h1"), [60, 189]);
-    // A cell no box holds is left exactly where the layout put it.
-    assert.deepEqual(moved.get("h2"), [900, 250]);
+    assert.deepEqual(answered.viewports[2], answered.viewports[1]);
   });
 });
 
@@ -546,7 +526,7 @@ describe("what a rewrite may hand on", () => {
    */
   test("the node a rewrite produces does not take a child's identity", async () => {
     const settled = framesOf("a-recursive-call");
-    const frames = graphFramesAnswer(settled, EFFORTS.searched);
+    const frames = graphFramesAnswer(settled);
 
     let checked = 0;
     for (let index = 1; index < frames.length; index += 1) {

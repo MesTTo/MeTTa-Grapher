@@ -2,7 +2,8 @@
  * Purpose: move a set of rectangles the SHORTEST distance that leaves none of
  *   them overlapping, holding chosen ones still.
  * Assumes: rectangles are axis aligned and given as centre plus size; a weight
- *   says how hard one resists being moved, and a weight of zero is refused.
+ *   says how hard one resists being moved, and a weight of zero is refused
+ *   [source: src/vpsc.ts `Variable`'s constructor, its RangeError].
  * Guarantees: each pass moves the rectangles along one axis the least it can,
  *   by weighted sum of squared displacements, under separation constraints
  *   generated from where they stand -- a quadratic program the block solver
@@ -16,7 +17,8 @@
  *   along one axis only" in test/vpsc.test.ts].
  * Fails when: the constraints are cyclic, which separation constraints
  *   generated from a real arrangement are not; such a constraint is marked
- *   unsatisfiable and dropped rather than looping.
+ *   unsatisfiable and dropped rather than looping [source: src/vpsc.ts, where
+ *   the solver sets `unsatisfiable` on the constraint it cannot satisfy].
  * Decides: SEPARATION_SLACK, how far under the asked-for gap a pair may sit
  *   before it counts as an overlap worth solving; EXTRA_GAP, how far past that
  *   gap a pass separates a pair; ROUNDS, how many passes before giving up.
@@ -24,7 +26,7 @@
  *   rectangles are held still is the caller's choice.
  * [source: Dwyer, Marriott, Stuckey, "Fast Node Overlap Removal", Graph
  *  Drawing 2005, LNCS 3843, pp 153-164 -- the VPSC algorithm and its block
- *  solver]
+ *  solver; https://doi.org/10.1007/11618058_15]
  * [source: https://github.com/tgdwyer/WebCola/blob/master/src/vpsc.ts]
  * [source: https://github.com/tgdwyer/WebCola/blob/master/src/rectangle.ts]
  */
@@ -616,8 +618,7 @@ function escape(
  * How far under the asked-for gap a pair may sit before it counts as an overlap
  * worth solving.
  *
- * The arrangements handed here come from a packer that states its geometry in
- * whole units, so a pair can land a fraction short of the nominal gap, and
+ * A pair a fraction short of the nominal gap is one rounding put there, and
  * running the solver to recover that fraction would be chasing rounding.
  */
 export const SEPARATION_SLACK = 1;

@@ -2,10 +2,12 @@
  * Purpose: hold the settings layer to what it was recorded resolving and
  *   refusing.
  * Assumes: `fixtures/settings-expected.json` is what `settings-record.ts`
- *   answered when `npm run record` last ran.
+ *   answered when `npm run record` last ran [source: tools/record-fixtures.mjs,
+ *   which writes every file a record module claims].
  * Guarantees: every case is compared as stored atoms, as the refusal it was
  *   answered with if any, and as the whole resolved policy, so a drift anywhere
- *   in this module fails here rather than in a picture.
+ *   in this module fails here rather than in a picture [tested 2026-09-27T20:34:00+10:00:
+ *   test/settings.test.ts].
  */
 
 import assert from "node:assert/strict";
@@ -96,19 +98,21 @@ describe("what a program's own equations decide", () => {
   test("a number setting is the number MeTTa made, of every kind, and nothing spelled like one", () => {
     const name = "&pg-settings-number-kinds";
     const space = engine.space(name);
-    const head = engine.parse("(setting output pack-effort)");
+    // The camera release is read as a number with no upper bound, so every
+    // number of at least 1 is answered as itself.
+    const head = engine.parse("(setting animation camera-release)");
     const read = (value: Atom): number => {
       space.clear();
       space.add(exprOf([sym("="), head, value]));
-      return settingsFromSpace(engine, name).packEffort;
+      return settingsFromSpace(engine, name).cameraRelease;
     };
     const numbers: fc.Arbitrary<readonly [Atom, number]> = fc.oneof(
-      fc.integer({ min: 0, max: 1_000_000 }).map((whole) => [G(whole), whole] as const),
+      fc.integer({ min: 1, max: 1_000_000 }).map((whole) => [G(whole), whole] as const),
       fc.bigInt({ min: 2n ** 53n + 1n, max: 2n ** 80n }).map((big) => [G(big), Number(big)] as const),
-      fc.double({ min: 0, max: 1e6, noNaN: true }).map((real) => [float(real), real] as const),
+      fc.double({ min: 1, max: 1e6, noNaN: true }).map((real) => [float(real), real] as const),
       fc
         .tuple(fc.integer({ min: 0, max: 10_000 }), fc.integer({ min: 1, max: 10_000 }))
-        .map(([top, bottom]) => [G(new Rational(top, bottom)), top / bottom] as const),
+        .map(([top, bottom]) => [G(new Rational(top + bottom, bottom)), (top + bottom) / bottom] as const),
     );
     const others: fc.Arbitrary<Atom> = fc.oneof(
       fc.constantFrom(".5", "+.5", "0x10", "0b1", "0o7", "1_000", "Infinity").map((spelled) => sym(spelled)),
@@ -129,7 +133,7 @@ describe("what a program's own equations decide", () => {
         fc.property(others, (value) => {
           assert.throws(() => read(value), {
             name: "TypeError",
-            message: `(setting output pack-effort) must evaluate to a number, got ${text(value)}`,
+            message: `(setting animation camera-release) must evaluate to a number, got ${text(value)}`,
           });
         }),
         { seed: 2609, numRuns: 150 },
@@ -154,8 +158,6 @@ describe("the bounds a resolved policy has to fall inside", () => {
     holdMs: [-1, 60_001, Number.NaN],
     stepMs: [0, 60_001, Number.NaN],
     morphMs: [-1, 60_001],
-    packEffort: [-1, Number.NaN, Number.POSITIVE_INFINITY],
-    drift: [-0.1, 1.1, Number.NaN],
     cameraRelease: [0.5, 0, Number.NaN, Number.POSITIVE_INFINITY],
   };
   for (const [name, values] of Object.entries(refused)) {
@@ -174,8 +176,6 @@ describe("the bounds a resolved policy has to fall inside", () => {
     assert.equal(grapherSettings({ minScale: 0 }).minScale, 0);
     assert.equal(grapherSettings({ maxStageGrowth: 1 }).maxStageGrowth, 1);
     assert.equal(grapherSettings({ holdMs: 0 }).holdMs, 0);
-    assert.equal(grapherSettings({ packEffort: 0 }).packEffort, 0);
-    assert.equal(grapherSettings({ drift: 0 }).drift, 0);
     assert.equal(grapherSettings({ framesPerStep: null }).framesPerStep, null);
   });
 

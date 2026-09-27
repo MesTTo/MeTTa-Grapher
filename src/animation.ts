@@ -71,8 +71,7 @@
  *   animation retains 14 MB, and the plan grows by 47.7 characters of JSON per
  *   drawing where a drawing is 20,133 characters of SVG; 1,224 of the 1,960
  *   drawings are framed differently at a camera release of 1.5 than at the
- *   shipped 1.06, and none changes at packing effort 0, because this lane has
- *   no packer to search; command=`node --expose-gc
+ *   shipped 1.06; command=`node --expose-gc
  *   ai-tmp/comments-proof/ai-comments-animation.mjs <checkout>`;
  *   program=test/fixtures/programs/a-recursive-call.metta]
  * `tokenWidth` measures a travelling value in the cells its block counts, and
@@ -132,7 +131,6 @@ import { quoted } from "./engine.js";
 import type { ProgressCurve, SettleCurve } from "./motion.js";
 import type { ReductionFrame } from "./reduce-model.js";
 import { bindingGroups, firings, programRegions, stepCarries } from "./regions.js";
-import { DEFAULT_GRAPHER_SETTINGS } from "./settings.js";
 import {
   geometryRecords,
   interpolateSubstitutions,
@@ -377,11 +375,6 @@ export interface PacingFields {
   readonly cameraRelease?: number;
   readonly minScale?: number | null;
   readonly maxGrowth?: number | null;
-  /** How much a form that is not the call being reduced drifts once a
-   *  neighbour arrives or leaves. */
-  readonly drift?: number;
-  /** How long the packer may search, in deterministic time. */
-  readonly packEffort?: number;
 }
 
 /**
@@ -404,8 +397,6 @@ export interface Pacing {
   readonly cameraRelease: number;
   readonly minScale: number | null;
   readonly maxGrowth: number | null;
-  readonly drift: number;
-  readonly packEffort: number;
 }
 
 /** A pacing with everything unsaid at the shipped policy. */
@@ -421,8 +412,6 @@ export function pacing(fields: PacingFields): Pacing {
     cameraRelease: fields.cameraRelease ?? CAMERA_RELEASE,
     minScale: fields.minScale ?? null,
     maxGrowth: fields.maxGrowth ?? null,
-    drift: fields.drift ?? DEFAULT_GRAPHER_SETTINGS.drift,
-    packEffort: fields.packEffort ?? DEFAULT_GRAPHER_SETTINGS.packEffort,
   };
 }
 

@@ -29,7 +29,6 @@ import {
   MAX_STAGE_GROWTH,
   MAX_ZOOM,
   MIN_SCALE,
-  PACK_EFFORT,
   CAMERA_RELEASE,
 } from "./field.js";
 import {
@@ -90,14 +89,6 @@ export interface GrapherSettings {
    */
   readonly maxInferences: number;
   readonly showPruned: boolean;
-  /**
-   * How long the packer may search for the arrangement that draws the forms
-   * largest, in DETERMINISTIC steps rather than seconds, so the same program
-   * packs the same way on a fast machine and a slow one. The greedy placement is
-   * the incumbent, so a smaller budget costs how large the drawing is and never
-   * the drawing itself; 0 takes the greedy answer.
-   */
-  readonly packEffort: number;
   /** The smallest a node is drawn, and how far the stage may grow to reach it. */
   readonly minScale: number;
   readonly maxStageGrowth: number;
@@ -105,19 +96,12 @@ export interface GrapherSettings {
   readonly stepMs: number;
   readonly morphMs: number;
   /**
-   * How much the camera may zoom back IN from one turn to the next. It pulls OUT
-   * at once, because not pulling out crops. 1 holds the whole run at its widest
-   * moment; a large number is a raw per-turn fit, which snaps.
+   * How much the export camera may zoom back IN from one turn to the next as
+   * the turn passes from call to call. It pulls OUT at once, because not
+   * pulling out crops. 1 holds the whole run at its widest call; a large number
+   * fits each call the moment it starts, which snaps.
    */
   readonly cameraRelease: number;
-  /**
-   * How much a form that is NOT the call being reduced drifts toward the middle
-   * of what is on screen once a neighbour arrives or leaves. 1 is the damped
-   * settling `field.drifted` describes; 0 holds everything still and moves only
-   * what the active call lands on, so the gap a call leaves when it answers
-   * stands open for the rest of the run.
-   */
-  readonly drift: number;
   readonly autoplay: boolean;
   readonly loop: boolean;
   readonly progressCurve: ProgressCurve;
@@ -138,14 +122,12 @@ const DEFAULTS: GrapherSettings = {
   maxEvents: DEFAULT_MAX_EVENTS,
   maxInferences: DEFAULT_MAX_INFERENCES,
   showPruned: false,
-  packEffort: PACK_EFFORT,
   minScale: MIN_SCALE,
   maxStageGrowth: MAX_STAGE_GROWTH,
   holdMs: DEFAULT_HOLD_MS,
   stepMs: DEFAULT_STEP_MS,
   morphMs: DEFAULT_MORPH_MS,
   cameraRelease: CAMERA_RELEASE,
-  drift: 1,
   autoplay: true,
   loop: false,
   progressCurve: DEFAULT_PROGRESS_CURVE,
@@ -220,12 +202,6 @@ export function grapherSettings(fields: Partial<GrapherSettings> = {}): GrapherS
   milliseconds("holdMs", settings.holdMs);
   milliseconds("stepMs", settings.stepMs, true);
   milliseconds("morphMs", settings.morphMs);
-  if (!Number.isFinite(settings.packEffort) || settings.packEffort < 0) {
-    throw new RangeError(
-      `packEffort must be a number of at least 0, got ${settings.packEffort}`,
-    );
-  }
-  inRange("drift", settings.drift, 0, 1);
   if (!Number.isFinite(settings.cameraRelease) || settings.cameraRelease < 1) {
     throw new RangeError(
       `cameraRelease must be a finite number of at least 1, got ${settings.cameraRelease}`,
@@ -258,7 +234,6 @@ export function settingsToJson(settings: GrapherSettings): Record<string, unknow
       width: settings.width,
       scale: settings.scale,
       maxFrames: settings.maxFrames,
-      packEffort: settings.packEffort,
     },
     editor: { view: settings.editorView },
     animation: {
@@ -267,7 +242,6 @@ export function settingsToJson(settings: GrapherSettings): Record<string, unknow
       stepMs: settings.stepMs,
       morphMs: settings.morphMs,
       cameraRelease: settings.cameraRelease,
-      drift: settings.drift,
       progressCurve: [...settings.progressCurve.samples],
       settleCurve: [...settings.settleCurve.samples],
     },
@@ -359,14 +333,12 @@ const SETTING_SPECS: ReadonlyMap<string, readonly [keyof GrapherSettings, Reader
   ["output max-frames", ["maxFrames", readWholeNumber]],
   ["output min-scale", ["minScale", readNumber]],
   ["output max-stage-growth", ["maxStageGrowth", readNumber]],
-  ["output pack-effort", ["packEffort", readNumber]],
   ["editor view", ["editorView", readChoice("graph", "blocks")]],
   ["animation frames-per-step", ["framesPerStep", readOptionalWholeNumber]],
   ["animation hold-ms", ["holdMs", readNumber]],
   ["animation step-ms", ["stepMs", readNumber]],
   ["animation morph-ms", ["morphMs", readNumber]],
   ["animation camera-release", ["cameraRelease", readNumber]],
-  ["animation drift", ["drift", readNumber]],
   ["evaluation max-steps", ["maxSteps", readWholeNumber]],
   ["evaluation max-events", ["maxEvents", readWholeNumber]],
   ["evaluation max-inferences", ["maxInferences", readWholeNumber]],
