@@ -96,7 +96,7 @@ export function legendSvg(): string {
     counts[column] = count + 1;
     const y = TOP + ROW * count + ROW / 2;
     const left = LEFT + COLUMN * column;
-    parts.push(nodeSvg(sample(role, label, left, y), 0, 1.6));
+    parts.push(nodeSvg(sample(role, label, left, y)));
     parts.push(caption(meaning, left + 110, y, TEXT));
   }
   const below = TOP + ROW * Math.max(...counts) + ROW / 2;

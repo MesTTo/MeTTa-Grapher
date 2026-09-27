@@ -43,6 +43,21 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Every line in the graph view ends on the borders of the nodes it joins. A
+  line used to run from centre to centre and rely on the nodes painted over
+  it, so it showed through every node drawn without a fill, reaching `$x`'s
+  middle, and the yellow outline of a value being bound, drawn over the
+  nodes, crossed the face of every node in it. A binding's arrow now leaves
+  the border of the value it carries, where it used to start at the value's
+  centre, and its point touches the border of the place the value lands,
+  morphing from the hole to the value's outline as the destination is
+  shaped; the block view's arrows end on the blocks drawn round their glyphs.
+  An arrow, and every line, passes under the nodes it crosses.
+- A value landing in a node is drawn under the yellow lit round that node,
+  which fades once it has landed. The yellow was the node's own border, so the
+  value arriving over the node covered it; in the block view the lit hole was
+  recoloured among the blocks and the value landing in it covered it the same
+  way.
 - The walk reduces an argument before its form exactly where TSMeTTa does.
   An argument of a call declared `Expression` is evaluated first, so
   `(car-atom (cdr-atom ((a) (b))))` passes through `(car-atom ((b)))`, and the
@@ -314,6 +329,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Removed
 
+- The setting `(setting substitution source-anchor-ratio)`: an arrow now
+  always starts on the border of the value it carries. A program stating it is
+  refused as it is for any unknown setting. `substitution overlap-padding` now
+  says how much of an arrow has to lie outside the two outlines it joins for it
+  to be drawn at all.
 - The settings `(setting output pack-effort)` and `(setting animation drift)`,
   which nothing reads now that every form is placed once and never settles; a
   program stating either is refused as it is for any unknown setting. With

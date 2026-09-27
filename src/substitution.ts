@@ -24,6 +24,11 @@
  *   its range, each minimum within its maximum and the fan-out opening before
  *   it closes. [tested 2026-09-26T23:10:46+10:00: test/settings.test.ts, "a
  *   substitution motion out of its range is refused by name"]
+ *   A route runs from the border of what is drawn where its value stands to
+ *   the border of what is drawn where it lands, its arrowhead's point on that
+ *   border, and `substitutionLayers` draws the routes, what travels and the
+ *   yellow round each end as three layers, bottom to top [tested
+ *   2026-09-28T00:31:35+10:00: test/borders.test.ts "a route"].
  * Fails when: a binding's argument is not drawn. Then there is no record at
  *   all, because an arrow from an invented point claims a propagation the run
  *   never performed. Cyclic propagation routes raise RangeError [tested
@@ -48,7 +53,18 @@ import {
 import { ROW, displayText, layout, nodeWidth, shorten, textUnits } from "./layout.js";
 import { quoted } from "./engine.js";
 import { atomToGraph, drawnAt } from "./model.js";
-import { pointsAttr, sampleShape } from "./shapes.js";
+import {
+  SHAPE_POINTS,
+  clipLine,
+  clipQuadratic,
+  pointsAttr,
+  sampleShape,
+  silhouettePoints,
+  type Outlined,
+  type Point,
+  type Quadratic,
+  type Silhouette,
+} from "./shapes.js";
 import { escapeAttr, escapeText } from "./svg.js";
 import { interpolate as blendInk, primitiveSvg, type Primitive } from "./blocks.js";
 import type { BindingDrawing } from "./binding-drawing.js";
@@ -67,18 +83,17 @@ export interface Binding {
   readonly path: readonly number[];
 }
 
-/**
- * How finely a travelling token's outline is sampled. The same count the frame
- * renderers sample a node at, so a handoff morphs point for point.
- */
-const TOKEN_POINTS = 40;
-
 /** The geometry and timing every renderer of this motion shares. */
 export interface SubstitutionMotion {
   readonly curveDistanceRatio: number;
   readonly curveMinBend: number;
   readonly curveMaxBend: number;
   readonly fanSpacing: number;
+  /**
+   * The least of a route that has to lie outside the two outlines it joins for
+   * it to be drawn at all, so two nodes almost touching are not joined by a
+   * stub shorter than its own arrowhead.
+   */
   readonly overlapPadding: number;
   readonly strokeWidth: number;
   readonly targetStrokeWidth: number;
@@ -86,7 +101,6 @@ export interface SubstitutionMotion {
   readonly targetGlowExitFraction: number;
   readonly routeOpacity: number;
   readonly sourceOpacity: number;
-  readonly sourceAnchorRatio: number;
   readonly materializeScaleStart: number;
   readonly materializeMoveStart: number;
   readonly fanoutSplitStartRatio: number;
@@ -163,7 +177,6 @@ const MOTION_RANGES: { readonly [Field in keyof SubstitutionMotion]: MotionRange
   targetGlowExitFraction: SHARE,
   routeOpacity: UNIT,
   sourceOpacity: UNIT,
-  sourceAnchorRatio: UNIT,
   materializeScaleStart: UNIT,
   materializeMoveStart: START,
   fanoutSplitStartRatio: NON_NEGATIVE,
@@ -236,7 +249,6 @@ export const DEFAULT_SUBSTITUTION_MOTION: SubstitutionMotion = substitutionMotio
   targetGlowExitFraction: 1 / 3,
   routeOpacity: 0.68,
   sourceOpacity: 0.82,
-  sourceAnchorRatio: 0,
   materializeScaleStart: 0,
   materializeMoveStart: 0.55,
   fanoutSplitStartRatio: 0.12,
@@ -1079,7 +1091,7 @@ function tokenBody(
   if (token.shape === null) {
     return (
       `<polygon points="` +
-      `${pointsAttr(sampleShape(token.role, token.width, TOKEN_POINTS, token.scale))}" ` +
+      `${pointsAttr(sampleShape(token.role, token.width, SHAPE_POINTS, token.scale))}" ` +
       `fill="${escapeAttr(token.fill)}" ` +
       'stroke="#d29922" stroke-width="0.8"/>' +
       glyph
@@ -1088,21 +1100,27 @@ function tokenBody(
   const parts: string[] = [];
   const places = token.shape.nodes;
   const scale = token.scale;
-  // The lines first, so a node sits over the line reaching it.
+  const outlines = places.map((place) => sampleShape(place.role, place.w, SHAPE_POINTS, scale));
+  // The lines first, each from border to border of the nodes it joins.
   for (const [left, right] of token.shape.edges) {
     const start = places[left] as (typeof places)[number];
     const end = places[right] as (typeof places)[number];
+    const ends = clipLine(
+      { x: start.x * scale, y: start.y * scale, points: outlines[left] as Point[] },
+      { x: end.x * scale, y: end.y * scale, points: outlines[right] as Point[] },
+    );
+    if (ends === null) continue;
     parts.push(
-      `<line x1="${(start.x * scale).toFixed(3)}" y1="${(start.y * scale).toFixed(3)}" ` +
-        `x2="${(end.x * scale).toFixed(3)}" y2="${(end.y * scale).toFixed(3)}" ` +
+      `<line x1="${ends[0].toFixed(3)}" y1="${ends[1].toFixed(3)}" ` +
+        `x2="${ends[2].toFixed(3)}" y2="${ends[3].toFixed(3)}" ` +
         'stroke="#d29922" stroke-width="1" opacity="0.8"/>',
     );
   }
-  for (const place of places) {
+  places.forEach((place, index) => {
     parts.push(
       `<g transform="translate(${(place.x * scale).toFixed(3)} ${(place.y * scale).toFixed(3)})">` +
         `<polygon points="` +
-        `${pointsAttr(sampleShape(place.role, place.w, TOKEN_POINTS, scale))}" ` +
+        `${pointsAttr(outlines[index] as Point[])}" ` +
         `fill="${escapeAttr(token.fill)}" ` +
         'stroke="#d29922" stroke-width="0.8"/>' +
         `<text x="0" y="0" font-size="${(fontSize * scale * 0.72).toFixed(3)}" ` +
@@ -1112,80 +1130,146 @@ function tokenBody(
         `font-weight="${fontWeight}">` +
         `${escapeText(place.text)}</text></g>`,
     );
-  }
+  });
   return parts.join("");
 }
 
-/** Draw boundary-clipped curved routes and one moving value per target. */
-export function substitutionOverlaySvg(
+/**
+ * What is drawn at one end of a route, by the key of the node or glyph drawn
+ * there: its outline, sampled at `SHAPE_POINTS` even angles about its centre.
+ * A lane that has no answer for a key leaves the value's own token outline to
+ * stand in at the origin, and a hole's at the destination.
+ */
+export type OutlineAt = (key: string) => readonly Point[] | undefined;
+
+/** How a step's bindings are drawn: its type, and what each end is drawn as. */
+export interface SubstitutionDrawingOptions {
+  readonly fontSize?: number;
+  readonly fontFamily?: string;
+  readonly fontWeight?: number;
+  readonly motion?: SubstitutionMotion;
+  readonly outlineAt?: OutlineAt;
+}
+
+/**
+ * A step's bindings as three layers, which a lane stacks bottom to top with
+ * its own drawing between them where it needs to.
+ */
+export interface SubstitutionLayers {
+  /** Each route with its arrowhead, and the hops before it, cut to the outlines they join. */
+  readonly lines: string;
+  /** What travels: a value's drawing or token, the cover widening under it, and its faded copies where it stood before. */
+  readonly values: string;
+  /** The yellow a binding lights round the value it reads and round the place it lands. */
+  readonly outlines: string;
+}
+
+/** A sampled outline, or nothing where it has no points. */
+function drawn(points: readonly Point[] | undefined): readonly Point[] | undefined {
+  return points !== undefined && points.length > 0 ? points : undefined;
+}
+
+/** A drawing's silhouette sampled as every outline is, or nothing where it has none. */
+function sampled(silhouette: Silhouette | null | undefined): readonly Point[] | undefined {
+  return silhouette === null || silhouette === undefined ? undefined : silhouettePoints(silhouette);
+}
+
+/**
+ * The two outlines a routed value's route runs between, where each is drawn.
+ *
+ * At the origin, the silhouette the value is outlined with where it carries
+ * its drawing, else whatever is drawn under its key there, else the token it
+ * travels as. At the destination, the hole, morphing into the silhouette the
+ * value lands as while the destination is shaped (`prepare`), since those are
+ * what is drawn there: the hole until the destination is shaped, the value's
+ * outline once it is. Both are sampled alike about the destination, so they
+ * morph point for point.
+ */
+function routeEnds(placement: SubstitutionPlacement, outlineAt?: OutlineAt): readonly [Outlined, Outlined] {
+  const scale = placement.scale || 1;
+  const source =
+    sampled(placement.drawing?.source.outline) ??
+    drawn(outlineAt?.(placement.sourceKey)) ??
+    sampleShape(placement.role, placement.originWidth, SHAPE_POINTS, scale);
+  const hole =
+    drawn(outlineAt?.(placement.targetKey)) ??
+    sampleShape("variable", placement.targetWidth, SHAPE_POINTS, scale);
+  const landing = sampled(placement.drawing?.target.outline);
+  const target =
+    landing === undefined || landing.length !== hole.length
+      ? hole
+      : hole.map(([x, y], index): Point => {
+        const [toX, toY] = landing[index] as Point;
+        return [x + (toX - x) * placement.prepare, y + (toY - y) * placement.prepare];
+      });
+  return [
+    { x: placement.originX, y: placement.originY, points: source },
+    { x: placement.targetX, y: placement.targetY, points: target },
+  ];
+}
+
+/** A quadratic curve's length, summed over `samples` chords. Time: O(samples). */
+function curveLength({ start, control, end }: Quadratic, samples: number): number {
+  let length = 0;
+  let [previousX, previousY] = start;
+  for (let sample = 1; sample <= samples; sample += 1) {
+    const at = sample / samples;
+    const rest = 1 - at;
+    const x = rest * rest * start[0] + 2 * rest * at * control[0] + at * at * end[0];
+    const y = rest * rest * start[1] + 2 * rest * at * control[1] + at * at * end[1];
+    length += distanceBetween(x - previousX, y - previousY);
+    previousX = x;
+    previousY = y;
+  }
+  return length;
+}
+
+/** A quadratic curve as an SVG path. */
+function curvePath({ start, control, end }: Quadratic): string {
+  return `M ${start[0].toFixed(3)} ${start[1].toFixed(3)} Q ` +
+    `${control[0].toFixed(3)} ${control[1].toFixed(3)} ${end[0].toFixed(3)} ${end[1].toFixed(3)}`;
+}
+
+/**
+ * A step's bindings, drawn: each route cut to the borders of what it joins,
+ * what travels along it, and the yellow round each end, as the three layers a
+ * lane stacks.
+ *
+ * A route runs from the border of what is drawn at its origin to the border of
+ * what is drawn at its destination, its arrowhead's point on that border, and
+ * no part of it is drawn inside either [reported 2026-09-27: "the yellow arrow
+ * should not be on the actual node, it should be outside of the node, and when
+ * pointing to a node, it points to the border of the node"]. Started at the
+ * origin's centre, a route was drawn across the face of the value it left; a
+ * route with less than `overlapPadding` of it outside both is not drawn. The
+ * value itself still travels from the centre of where it stands to the centre
+ * of where it lands, along the whole curve.
+ * Time: O(p (k log L + s)) for p placements, outlines of k points, routes L
+ * long and `pathSamples` s, and O(t^2) for t tokens leaving one place.
+ */
+export function substitutionLayers(
   placements: readonly SubstitutionPlacement[],
-  options: {
-    fontSize?: number;
-    fontFamily?: string;
-    fontWeight?: number;
-    motion?: SubstitutionMotion;
-  } = {},
-): string {
-  if (placements.length === 0) return "";
+  options: SubstitutionDrawingOptions = {},
+): SubstitutionLayers {
   const fontSize = options.fontSize ?? 12;
   const fontFamily = options.fontFamily ?? "ui-monospace,monospace";
   const fontWeight = options.fontWeight ?? 650;
   const motion = options.motion ?? DEFAULT_SUBSTITUTION_MOTION;
-  const output = ['<g class="mg-substitutions" aria-label="substitution motion">'];
+  const lines: string[] = [];
+  const values: string[] = [];
+  const outlines: string[] = [];
   const ghosts: TokenVisual[] = [];
   const tokens: TokenVisual[] = [];
   const groups: (readonly [string, number, number, string])[] = [];
+  const shown = (curve: Quadratic | null): curve is Quadratic =>
+    curve !== null && curveLength(curve, motion.pathSamples) >= motion.overlapPadding;
   for (const placement of placements) {
+    const [origin, target] = routeEnds(placement, options.outlineAt);
     const dx = placement.targetX - placement.originX;
     const dy = placement.targetY - placement.originY;
     const distance = Math.max(1, distanceBetween(dx, dy));
-    const overlapLimit =
-      Math.max(placement.originWidth / 2, 11) +
-      Math.max(placement.targetWidth / 2, 11) +
-      motion.overlapPadding;
-    const perpendicularX = -dy / distance;
-    const perpendicularY = dx / distance;
-    const controlX = (placement.originX + placement.targetX) / 2 + perpendicularX * placement.bend;
-    const controlY = (placement.originY + placement.targetY) / 2 + perpendicularY * placement.bend;
-    const startDx = controlX - placement.originX;
-    const startDy = controlY - placement.originY;
-    const startLength = Math.max(1, distanceBetween(startDx, startDy));
-    const endDx = placement.targetX - controlX;
-    const endDy = placement.targetY - controlY;
-    const endLength = Math.max(1, distanceBetween(endDx, endDy));
-    const startUnitX = startDx / startLength;
-    const startUnitY = startDy / startLength;
-    const endUnitX = endDx / endLength;
-    const endUnitY = endDy / endLength;
-    const sourceRx = Math.max(14, placement.originWidth / 2);
-    const sourceRadius = 1 / Math.sqrt((startUnitX / sourceRx) ** 2 + (startUnitY / 11) ** 2);
-    const startX = placement.originX + startUnitX * sourceRadius * motion.sourceAnchorRatio;
-    const startY = placement.originY + startUnitY * sourceRadius * motion.sourceAnchorRatio;
-    const targetRx = Math.max(13, placement.targetWidth / 2);
-    const targetRadius = 1 / Math.sqrt((endUnitX / targetRx) ** 2 + (endUnitY / 11) ** 2);
-    const endX = placement.targetX - endUnitX * targetRadius;
-    const endY = placement.targetY - endUnitY * targetRadius;
-    let routeLength = 0;
-    let previousX = startX;
-    let previousY = startY;
-    for (let sample = 1; sample <= motion.pathSamples; sample += 1) {
-      const at = sample / motion.pathSamples;
-      const inverse = 1 - at;
-      const routeX = inverse * inverse * startX + 2 * inverse * at * controlX + at * at * endX;
-      const routeY = inverse * inverse * startY + 2 * inverse * at * controlY + at * at * endY;
-      routeLength += distanceBetween(routeX - previousX, routeY - previousY);
-      previousX = routeX;
-      previousY = routeY;
-    }
-    const headSize = Math.min(
-      motion.arrowMaxLength,
-      Math.max(motion.arrowMinLength, routeLength * motion.arrowLengthRatio),
-    );
-    const headHalfWidth = headSize * motion.arrowWidthRatio;
-    const headBaseX = endX - endUnitX * headSize;
-    const headBaseY = endY - endUnitY * headSize;
-    const headPerpendicularX = -endUnitY * headHalfWidth;
-    const headPerpendicularY = endUnitX * headHalfWidth;
+    const controlX = (placement.originX + placement.targetX) / 2 + (-dy / distance) * placement.bend;
+    const controlY = (placement.originY + placement.targetY) / 2 + (dx / distance) * placement.bend;
     const progress = placement.progress;
     const reveal = placement.reveal;
     const inverse = 1 - progress;
@@ -1207,23 +1291,24 @@ export function substitutionOverlaySvg(
         1,
         Math.max(0, (reveal - motion.arrowRevealStart) / Math.max(1e-9, 1 - motion.arrowRevealStart)),
       );
-    output.push("<g>");
     // The hops before this one, drawn first so the live route sits over them.
     // Each is complete rather than running: it happened in an earlier frame and
     // is here to say where the value came in from.
     const trailOpacity = routeOpacity * motion.trailOpacity;
     for (const hop of placement.trail) {
-      const [hopControlX, hopControlY, hopDistance] = trailArc(
-        hop,
-        placement.originX,
-        placement.originY,
-        placement.bend,
-      );
-      if (hopDistance <= overlapLimit || trailOpacity <= 0.02) continue;
-      output.push(
-        `<path class="mg-sub-trail" d="M ${hop.x.toFixed(3)} ${hop.y.toFixed(3)} Q ` +
-          `${hopControlX.toFixed(3)} ${hopControlY.toFixed(3)} ` +
-          `${placement.originX.toFixed(3)} ${placement.originY.toFixed(3)}" fill="none" ` +
+      const [hopControlX, hopControlY] = trailArc(hop, placement.originX, placement.originY, placement.bend);
+      const arc = trailOpacity > 0.02
+        ? clipQuadratic(
+          { x: hop.x, y: hop.y, points: sampleShape(hop.role, hop.width, SHAPE_POINTS, hop.scale) },
+          [hopControlX, hopControlY],
+          origin,
+        )
+        : null;
+      // A hop too short to draw outside the two outlines, or too faint, is
+      // left out with the copy of the value that stood at its start.
+      if (!shown(arc)) continue;
+      lines.push(
+        `<path class="mg-sub-trail" d="${curvePath(arc)}" fill="none" ` +
           `stroke="#f2cc60" stroke-width="${motion.strokeWidth.toFixed(3)}" ` +
           'stroke-linecap="round" stroke-dasharray="3 2.5" ' +
           `opacity="${trailOpacity.toFixed(3)}"/>`,
@@ -1241,10 +1326,25 @@ export function substitutionOverlaySvg(
         shape: null,
       });
     }
-    if (distance > overlapLimit && routeOpacity > 0.02) {
-      output.push(
-        `<path class="mg-sub-arrow" d="M ${startX.toFixed(3)} ${startY.toFixed(3)} Q ` +
-          `${controlX.toFixed(3)} ${controlY.toFixed(3)} ${endX.toFixed(3)} ${endY.toFixed(3)}" ` +
+    const route = routeOpacity > 0.02 ? clipQuadratic(origin, [controlX, controlY], target) : null;
+    if (shown(route)) {
+      const routeLength = curveLength(route, motion.pathSamples);
+      const headSize = Math.min(
+        motion.arrowMaxLength,
+        Math.max(motion.arrowMinLength, routeLength * motion.arrowLengthRatio),
+      );
+      const [endX, endY] = route.end;
+      // The arrowhead points along the curve where it arrives.
+      const arriving = Math.max(1e-9, distanceBetween(endX - route.control[0], endY - route.control[1]));
+      const endUnitX = (endX - route.control[0]) / arriving;
+      const endUnitY = (endY - route.control[1]) / arriving;
+      const headHalfWidth = headSize * motion.arrowWidthRatio;
+      const headBaseX = endX - endUnitX * headSize;
+      const headBaseY = endY - endUnitY * headSize;
+      const headPerpendicularX = -endUnitY * headHalfWidth;
+      const headPerpendicularY = endUnitX * headHalfWidth;
+      lines.push(
+        `<path class="mg-sub-arrow" d="${curvePath(route)}" ` +
           `fill="none" stroke="#f2cc60" stroke-width="${motion.strokeWidth.toFixed(3)}" ` +
           `stroke-linecap="round" opacity="${routeOpacity.toFixed(3)}" pathLength="1" ` +
           `stroke-dasharray="1" stroke-dashoffset="${(1 - reveal).toFixed(3)}"/>` +
@@ -1260,26 +1360,28 @@ export function substitutionOverlaySvg(
     if (drawing) {
       const outlined = (ink: readonly Primitive[]) => ink.filter(p => p.kind === "path").map(p => ({ ...p,
         fill: "none", stroke: "#f2cc60", strokeWidth: motion.targetStrokeWidth, opacity: 1 }));
-      const draw = (name: string, ink: readonly Primitive[], px: number, py: number, opacity: number, scale = 1) => {
+      const draw = (layer: string[], name: string, ink: readonly Primitive[], px: number, py: number, opacity: number, scale = 1) => {
         if (opacity <= .02) return;
-        output.push(`<g class="${name}" transform="translate(${px.toFixed(3)} ${py.toFixed(3)}) scale(${scale.toFixed(5)})" opacity="${opacity.toFixed(3)}">${primitiveSvg(ink, fontFamily)}</g>`);
+        layer.push(`<g class="${name}" transform="translate(${px.toFixed(3)} ${py.toFixed(3)}) scale(${scale.toFixed(5)})" opacity="${opacity.toFixed(3)}">${primitiveSvg(ink, fontFamily)}</g>`);
       };
-      draw("mg-sub-source-outline", outlined(drawing.source.ink), placement.originX, placement.originY,
-        placement.sourceHighlight);
-      const prepare = placement.prepare;
-      draw("mg-sub-target-outline", outlined(drawing.target.ink), placement.targetX, placement.targetY,
-        placement.opacity * prepare, prepare);
       const cover = placement.cover;
       if (cover !== undefined && tokenOpacityOf(placement) > 0.02) {
         const right = cover.from + (cover.to - cover.from) * cover.expand;
         const height = cover.bottom - cover.top;
-        output.push(`<rect class="mg-sub-cover" x="${cover.left.toFixed(3)}" y="${cover.top.toFixed(3)}" ` +
+        values.push(`<rect class="mg-sub-cover" x="${cover.left.toFixed(3)}" y="${cover.top.toFixed(3)}" ` +
           `width="${Math.max(0, right - cover.left).toFixed(3)}" height="${height.toFixed(3)}" ` +
           `rx="${(height / 2).toFixed(3)}" fill="${cover.fill}" opacity="${tokenOpacityOf(placement).toFixed(3)}"/>`);
       }
-      draw("mg-sub-value", blendInk(drawing.source.ink, drawing.target.ink, progress), x, y,
+      draw(values, "mg-sub-value", blendInk(drawing.source.ink, drawing.target.ink, progress), x, y,
         tokenOpacityOf(placement));
-      output.push("</g>");
+      // Over what travels, so a value arriving is drawn inside the yellow it
+      // lands in rather than over it [reported 2026-09-27: "the yellow border
+      // should be on top, and THEN fade out"].
+      draw(outlines, "mg-sub-source-outline", outlined(drawing.source.ink), placement.originX, placement.originY,
+        placement.sourceHighlight);
+      const prepare = placement.prepare;
+      draw(outlines, "mg-sub-target-outline", outlined(drawing.target.ink), placement.targetX, placement.targetY,
+        placement.opacity * prepare, prepare);
       continue;
     }
     tokens.push({
@@ -1295,16 +1397,28 @@ export function substitutionOverlaySvg(
       shape: placement.shape,
     });
     groups.push([placement.sourceKey, placement.originX, placement.originY, placement.value]);
-    output.push("</g>");
   }
   for (const token of [...ghosts, ...fanoutTokens(tokens, groups, motion)]) {
-    output.push(
+    values.push(
       `<g class="mg-sub-token" transform="translate(${token.x.toFixed(3)} ${token.y.toFixed(3)})" ` +
         `opacity="${token.opacity.toFixed(3)}">` +
         tokenBody(token, fontSize, fontFamily, fontWeight) +
         "</g>",
     );
   }
-  output.push("</g>");
-  return output.join("");
+  return { lines: lines.join(""), values: values.join(""), outlines: outlines.join("") };
+}
+
+/**
+ * A step's bindings as one drawing laid over everything else: its routes,
+ * then what travels, then the yellow round each end. The graph lane draws the
+ * three layers apart instead, its routes under its nodes.
+ */
+export function substitutionOverlaySvg(
+  placements: readonly SubstitutionPlacement[],
+  options: SubstitutionDrawingOptions = {},
+): string {
+  if (placements.length === 0) return "";
+  const { lines, values, outlines } = substitutionLayers(placements, options);
+  return `<g class="mg-substitutions" aria-label="substitution motion">${lines}${values}${outlines}</g>`;
 }

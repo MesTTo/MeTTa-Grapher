@@ -1,0 +1,387 @@
+/**
+ * Purpose: hold every line drawn between two outlines to the borders of those
+ *   outlines, in the geometry and in every drawing of the catalog, and the
+ *   yellow a binding lights to lie over the value it carries.
+ * Assumes: nothing of src/shapes.ts's own geometry: whether a point is inside
+ *   an outline and how far it is from its border are measured here, by the
+ *   even-odd rule and the nearest side, so a fault the clipping shares with
+ *   its ray test cannot pass for correct.
+ * Owns resources: one engine, disposed after the suite.
+ */
+
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import fc from "fast-check";
+import type { MeTTa } from "tsmetta";
+import { makePrimitive } from "../src/blocks.js";
+import { ROLE_STYLES } from "../src/color.js";
+import { open } from "../src/engine.js";
+import type { DrawnFrame } from "../src/frames.js";
+import { graphFrameSvg, interpolate, prepareFrame } from "../src/frames.js";
+import { CHAR_W, MAX_TEXT, MIN_W, PAD_X } from "../src/layout.js";
+import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
+import {
+  SHAPE_POINTS,
+  boxSilhouette,
+  clipLine,
+  clipQuadratic,
+  sampleOutline,
+  sampleShape,
+  silhouettePoints,
+  silhouettePolygon,
+  type Outlined,
+  type Point,
+} from "../src/shapes.js";
+import { substitutionLayers, type SubstitutionPlacement } from "../src/substitution.js";
+import { CATALOG } from "../src/workspace/catalog.js";
+import type { Run } from "../src/workspace/model.js";
+import { reduceWorkspace } from "../src/workspace/reduce.js";
+import { animationOf, frameAt, runOf } from "../src/workspace/run.js";
+import { real, unit } from "./arbitraries.js";
+
+/** The distance from a point to the nearest side of a polygon. Time: O(n) in its points. */
+function toBorder(polygon: readonly Point[], [x, y]: Point): number {
+  let nearest = Infinity;
+  for (let index = 0; index < polygon.length; index += 1) {
+    const [x1, y1] = polygon[index] as Point;
+    const [x2, y2] = polygon[(index + 1) % polygon.length] as Point;
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const length = dx * dx + dy * dy;
+    const along = length === 0 ? 0 : Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / length));
+    nearest = Math.min(nearest, Math.hypot(x - (x1 + along * dx), y - (y1 + along * dy)));
+  }
+  return nearest;
+}
+
+/**
+ * Whether a point is inside a polygon, counting crossings of a ray to its
+ * right, as the even-odd rule fills it. Time: O(n) in its points.
+ */
+function inside(polygon: readonly Point[], [x, y]: Point): boolean {
+  let crossings = 0;
+  for (let index = 0; index < polygon.length; index += 1) {
+    const [x1, y1] = polygon[index] as Point;
+    const [x2, y2] = polygon[(index + 1) % polygon.length] as Point;
+    if (y1 > y === y2 > y) continue;
+    if (x < x1 + ((y - y1) * (x2 - x1)) / (y2 - y1)) crossings += 1;
+  }
+  return crossings % 2 === 1;
+}
+
+/** Whether a point lies inside an outline by more than `slack`, rather than on its border or outside it. */
+function deepInside(outlined: Outlined, [x, y]: Point, slack: number): boolean {
+  const relative: Point = [x - outlined.x, y - outlined.y];
+  return inside(outlined.points, relative) && toBorder(outlined.points, relative) > slack;
+}
+
+/**
+ * How near a route's cut end comes to the border: `clipQuadratic` halves until
+ * its two points are 0.05 apart, and a route is written to three places.
+ */
+const CUT = 0.06;
+
+/**
+ * A block's rounded box about a glyph inside it: anywhere the rounded corners
+ * leave inside, which is all a glyph can be, since a block pads what it holds.
+ */
+const boxes = fc.record({ w: real(10, 300), h: real(10, 120), r: real(0, 30), across: unit, down: unit })
+  .map(({ w, h, r, across, down }) => {
+    const corner = Math.min(r, w / 2, h / 2);
+    return boxSilhouette(w, h, r, -(across - 0.5) * (w - 2 * corner), -(down - 0.5) * (h - 2 * corner));
+  });
+
+/** A role's node outline or a block's box, sampled as a drawing samples them. */
+const outlines: fc.Arbitrary<readonly Point[]> = fc.oneof(
+  fc.record({
+    role: fc.constantFrom(...Object.keys(ROLE_STYLES)),
+    cells: fc.integer({ min: 1, max: MAX_TEXT }),
+    scale: real(0.3, 2),
+  }).map(({ role, cells, scale }) =>
+    sampleShape(role, scale * Math.max(MIN_W, cells * CHAR_W + PAD_X), SHAPE_POINTS, scale)),
+  boxes.map(silhouettePoints),
+);
+
+/** Two outlines placed apart, a line's or a curve's worth of room between their centres. */
+const pairs = fc.record({
+  from: outlines,
+  to: outlines,
+  x: real(-400, 400),
+  y: real(-300, 300),
+});
+
+describe("a line between two outlines", () => {
+  test("ends on the border of each, with nothing of it inside either", () => {
+    fc.assert(
+      fc.property(pairs, ({ from, to, x, y }) => {
+        const a: Outlined = { x: 0, y: 0, points: from };
+        const b: Outlined = { x, y, points: to };
+        const ends = clipLine(a, b);
+        if (ends === null) {
+          // Nothing of the line lies outside both: every point of it is in one.
+          for (let step = 0; step <= 200; step += 1) {
+            const point: Point = [(x * step) / 200, (y * step) / 200];
+            const covered = [a, b].some((one) =>
+              inside(one.points, [point[0] - one.x, point[1] - one.y]) ||
+              toBorder(one.points, [point[0] - one.x, point[1] - one.y]) < 1e-6);
+            assert.ok(covered, `nothing was drawn, yet (${point.join(", ")}) lies outside both`);
+          }
+          return;
+        }
+        const [x1, y1, x2, y2] = ends;
+        // Each end lies on the line between the two centres, between them, so
+        // a border point found on the wrong side of either outline fails.
+        for (const [px, py] of [[x1, y1], [x2, y2]] as const) {
+          const across = Math.abs(px * y - py * x) / Math.hypot(x, y);
+          const along = (px * x + py * y) / (x * x + y * y);
+          assert.ok(across < 1e-6 && along >= -1e-9 && along <= 1 + 1e-9, `(${px}, ${py}) is off the line between the centres`);
+        }
+        assert.ok(toBorder(from, [x1, y1]) < 1e-6, `starts ${toBorder(from, [x1, y1])} off the border`);
+        assert.ok(toBorder(to, [x2 - x, y2 - y]) < 1e-6, `ends ${toBorder(to, [x2 - x, y2 - y])} off the border`);
+        for (let step = 1; step < 20; step += 1) {
+          const point: Point = [x1 + ((x2 - x1) * step) / 20, y1 + ((y2 - y1) * step) / 20];
+          assert.ok(!deepInside(a, point, 1e-6) && !deepInside(b, point, 1e-6), `(${point.join(", ")}) is inside`);
+        }
+      }),
+      { numRuns: 3000 },
+    );
+  });
+});
+
+describe("a curve between two outlines", () => {
+  test("ends on the border of each, with nothing of it inside either", () => {
+    // Bent no more than a fifth of the way between the centres, as a route is:
+    // its bend is at most `curveMaxBend` and its fan spread either side.
+    fc.assert(
+      fc.property(pairs, real(-0.2, 0.2), ({ from, to, x, y }, bent) => {
+        const distance = Math.hypot(x, y);
+        fc.pre(distance > 1);
+        const a: Outlined = { x: 0, y: 0, points: from };
+        const b: Outlined = { x, y, points: to };
+        const control: Point = [x / 2 - (y / distance) * bent * distance, y / 2 + (x / distance) * bent * distance];
+        const curve = clipQuadratic(a, control, b);
+        if (curve === null) return;
+        const { start, control: middle, end } = curve;
+        assert.ok(toBorder(from, start) < 0.2, `starts ${toBorder(from, start)} off the border`);
+        assert.ok(toBorder(to, [end[0] - x, end[1] - y]) < 0.2, `ends ${toBorder(to, [end[0] - x, end[1] - y])} off the border`);
+        for (let step = 1; step < 20; step += 1) {
+          const t = step / 20;
+          const rest = 1 - t;
+          const point: Point = [
+            rest * rest * start[0] + 2 * rest * t * middle[0] + t * t * end[0],
+            rest * rest * start[1] + 2 * rest * t * middle[1] + t * t * end[1],
+          ];
+          assert.ok(!deepInside(a, point, 0.2) && !deepInside(b, point, 0.2), `(${point.join(", ")}) is inside`);
+        }
+      }),
+      { numRuns: 3000 },
+    );
+  });
+
+  test("keeps the curve it was cut from", () => {
+    // The part kept is the same curve, not one drawn through its ends: each of
+    // its points lies on the curve from centre to centre.
+    fc.assert(
+      fc.property(pairs, real(-0.2, 0.2), ({ from, to, x, y }, bent) => {
+        const distance = Math.hypot(x, y);
+        fc.pre(distance > 1);
+        const control: Point = [x / 2 - (y / distance) * bent * distance, y / 2 + (x / distance) * bent * distance];
+        const curve = clipQuadratic({ x: 0, y: 0, points: from }, control, { x, y, points: to });
+        if (curve === null) return;
+        const whole = (t: number): Point => [2 * (1 - t) * t * control[0] + t * t * x, 2 * (1 - t) * t * control[1] + t * t * y];
+        const kept = (s: number): Point => {
+          const rest = 1 - s;
+          return [
+            rest * rest * curve.start[0] + 2 * rest * s * curve.control[0] + s * s * curve.end[0],
+            rest * rest * curve.start[1] + 2 * rest * s * curve.control[1] + s * s * curve.end[1],
+          ];
+        };
+        for (const s of [0.2, 0.5, 0.8]) {
+          const [px, py] = kept(s);
+          let nearest = Infinity;
+          for (let step = 0; step <= 4000; step += 1) {
+            const [wx, wy] = whole(step / 4000);
+            nearest = Math.min(nearest, Math.hypot(px - wx, py - wy));
+          }
+          assert.ok(nearest < 0.5 + distance / 4000, `the kept curve leaves the whole one by ${nearest}`);
+        }
+      }),
+      { numRuns: 300 },
+    );
+  });
+});
+
+describe("a silhouette", () => {
+  test("samples the outline it builds, every sampled point on that outline", () => {
+    // What a drawing carries is the few numbers an outline is built from, and
+    // the points a route ends on are sampled from it.
+    fc.assert(
+      fc.property(boxes, (silhouette) => {
+        const polygon = silhouettePolygon(silhouette);
+        for (const point of silhouettePoints(silhouette)) {
+          assert.ok(toBorder(polygon, point) < 1e-6, `(${point.join(", ")}) is off the outline`);
+        }
+      }),
+      { numRuns: 500 },
+    );
+  });
+});
+
+let engine: MeTTa;
+const graphRuns = new Map<string, Run>();
+
+before(async () => {
+  engine = await open();
+  for (const lesson of CATALOG) {
+    const semantic = reduceWorkspace(engine, lesson.source, () => {});
+    graphRuns.set(lesson.id, runOf(semantic, DEFAULT_GRAPHER_SETTINGS));
+  }
+});
+
+after(() => {
+  engine.dispose();
+});
+
+/** Every third drawing of a run, as the page and the GIFs draw it. */
+function* drawings(run: Run): Generator<[number, DrawnFrame]> {
+  for (let index = 0; index < run.count; index += 3) {
+    yield [index, frameAt(run, index, DEFAULT_GRAPHER_SETTINGS)];
+  }
+}
+
+describe("every drawing of the catalog", () => {
+  test("ends each line on the borders of the nodes it joins", () => {
+    // A line ran from centre to centre and showed through every node drawn
+    // without a fill, reaching `$x`'s middle [reported 2026-09-27].
+    // In every drawing the end a line leads into is on its node's border. Its
+    // other end is on its parent's, except while a step moves it from one
+    // parent to the next, when it is between the two; so that end is held in
+    // the frames the run settles on, each drawn settled against itself, and
+    // there neither end lies inside a node drawn without a fill, which a line
+    // would show through. (Mid-step, a subtree growing out of one point draws
+    // its nodes over each other, and the lines into them with them.)
+    let checked = 0;
+    for (const [id, run] of graphRuns) {
+      for (const [index, frame] of drawings(run)) {
+        const byKey = new Map(frame.nodes.map((node) => [node.key, node]));
+        for (const edge of frame.edges) {
+          const child = byKey.get(edge.into);
+          // A line into a hole a value is prepared over keeps its strength
+          // while the hole is hidden, so its node is not drawn.
+          if (child === undefined) continue;
+          const off = toBorder(child.points, [edge.x2 - child.x, edge.y2 - child.y]);
+          assert.ok(off < 1e-6, `${id} ${index}: the line into ${edge.into} ends ${off} off its border`);
+          checked += 1;
+        }
+      }
+      run.frames.forEach((settled, index) => {
+        const prepared = prepareFrame(settled);
+        const frame = interpolate(prepared, prepared, 1);
+        const hollow = frame.nodes
+          .filter((node) => node.fillOpacity === 0)
+          .map((node): Outlined => ({ x: node.x, y: node.y, points: node.points }));
+        for (const edge of frame.edges) {
+          const parent = frame.nodes.some((node) => toBorder(node.points, [edge.x1 - node.x, edge.y1 - node.y]) < 1e-6);
+          assert.ok(parent, `${id} frame ${index}: the line into ${edge.into} starts on no node's border`);
+          for (const end of [[edge.x1, edge.y1], [edge.x2, edge.y2]] as const) {
+            const within = hollow.find((face) => deepInside(face, end, 1e-6));
+            assert.ok(within === undefined, `${id} frame ${index}: the line into ${edge.into} ends inside a hollow node`);
+          }
+        }
+      });
+    }
+    assert.ok(checked > 1000, `only ${checked} lines were checked`);
+  });
+
+  test("draws a binding's routes under the nodes and its yellow over what it carries", () => {
+    // A value arriving covered the yellow border of the node it landed in
+    // [reported 2026-09-27: "the yellow border should be on top, and THEN fade
+    // out"], and a route ran over the faces of the nodes it passed.
+    let carried = 0;
+    for (const [id, run] of graphRuns) {
+      for (const [index, frame] of drawings(run)) {
+        const svg = graphFrameSvg(frame, 400, 220);
+        const firstNode = svg.indexOf('class="mg-node');
+        const lines = svg.indexOf('class="mg-substitution-lines"');
+        const values = svg.indexOf('class="mg-substitutions"');
+        const lit = svg.indexOf('class="mg-binding-outlines"');
+        if (lines >= 0) assert.ok(lines < firstNode, `${id} ${index}: a route is drawn over the nodes`);
+        if (values >= 0 && lit >= 0) {
+          assert.ok(values < lit, `${id} ${index}: the yellow is drawn under what the binding carries`);
+          carried += 1;
+        }
+      }
+    }
+    assert.ok(carried > 10, `only ${carried} drawings carried a value under a lit outline`);
+  });
+
+  test("draws the yellow lit round a hole in the block lane over the value landing in it", () => {
+    // The block lane lit a hole by recolouring its own stroke among the
+    // blocks, so the value landing in it, drawn over the blocks, covered it.
+    let lit = 0;
+    for (const lesson of CATALOG.filter(({ views }) => views.includes("blocks"))) {
+      const run = graphRuns.get(lesson.id) as Run;
+      animationOf(run, "blocks", DEFAULT_GRAPHER_SETTINGS).frames.forEach(({ svg }, index) => {
+        const yellow = [...svg.matchAll(/<path class="blk-block"[^>]* stroke="#f2cc60"/g)].map((match) => match.index);
+        const carried = svg.lastIndexOf('class="mg-sub-value"');
+        if (yellow.length === 0 || carried < 0) return;
+        assert.ok(Math.min(...yellow) > carried, `${lesson.id} ${index}: a lit block is drawn under the value landing in it`);
+        lit += 1;
+      });
+    }
+    assert.ok(lit > 10, `only ${lit} block drawings lit a hole a value was landing in`);
+  });
+});
+
+describe("a route", () => {
+  /** A square silhouette 18 by 12 about its drawing's origin, as its ink draws it. */
+  const square = boxSilhouette(18, 12, 0);
+  const squarePoints = sampleOutline(silhouettePolygon(square), SHAPE_POINTS);
+  const ink = [makePrimitive({ kind: "path", key: "path:", identity: "path:", path: "M -9 -6 L 9 -6 L 9 6 L -9 6 Z",
+    fill: "none", stroke: "#000000", strokeWidth: 1 })];
+  const placement = (fields: Partial<SubstitutionPlacement>): SubstitutionPlacement => ({
+    reveal: 1, prepare: 1, variable: "$a", value: "5", originX: 0, originY: 0, targetX: 120, targetY: 40,
+    targetKey: "hole", originWidth: 28, targetWidth: 28, bend: 12, fill: "#79c0ff", progress: 0.5, opacity: 1,
+    tokenOpacity: 1, targetOpacity: 0, sourceHighlight: 1, sourceKey: "value", textColor: "#000000",
+    role: "number", scale: 1, shape: null, trail: [], ...fields,
+  });
+  /** The route one placement draws, as its path's two ends and its arrowhead's point. */
+  const drawnRoute = (one: SubstitutionPlacement, outlineAt?: (key: string) => readonly Point[] | undefined) => {
+    const { lines } = substitutionLayers([one], outlineAt === undefined ? {} : { outlineAt });
+    const path = /class="mg-sub-arrow" d="M ([-\d.]+) ([-\d.]+) Q [-\d.]+ [-\d.]+ ([-\d.]+) ([-\d.]+)"/.exec(lines);
+    const head = /class="mg-sub-arrowhead" points="([-\d.]+),([-\d.]+) /.exec(lines);
+    assert.ok(path !== null && head !== null, `no route was drawn: ${lines}`);
+    return {
+      start: [Number(path[1]), Number(path[2])] as Point,
+      end: [Number(path[3]), Number(path[4])] as Point,
+      tip: [Number(head[1]), Number(head[2])] as Point,
+    };
+  };
+
+  test("leaves the border of the value it carries and points at the border it lands in", () => {
+    const { start, end, tip } = drawnRoute(placement({ drawing: {
+      source: { x: 0, y: 0, ink, outline: square },
+      target: { x: 120, y: 40, ink, outline: square },
+    } }));
+    assert.ok(toBorder(squarePoints, start) < CUT, `starts ${toBorder(squarePoints, start)} off the value's border`);
+    const landing = toBorder(squarePoints, [end[0] - 120, end[1] - 40]);
+    assert.ok(landing < CUT, `ends ${landing} off the landing's border`);
+    assert.deepEqual(tip, end);
+  });
+
+  test("ends on the node drawn where it lands, and on the hole until the landing is shaped", () => {
+    const node = sampleShape("variable", 40, SHAPE_POINTS);
+    const at = (key: string): readonly Point[] | undefined => (key === "hole" ? node : undefined);
+    const { end } = drawnRoute(placement({ prepare: 0, drawing: {
+      source: { x: 0, y: 0, ink, outline: square },
+      target: { x: 120, y: 40, ink, outline: square },
+    } }), at);
+    const hole = toBorder(node, [end[0] - 120, end[1] - 40]);
+    assert.ok(hole < CUT, `ends ${hole} off the hole's border before the landing is shaped`);
+    const token = drawnRoute(placement({}), at);
+    const reached = toBorder(node, [token.end[0] - 120, token.end[1] - 40]);
+    assert.ok(reached < CUT, `a token's route ends ${reached} off the hole's border`);
+    const own = sampleShape("number", 28, SHAPE_POINTS);
+    assert.ok(toBorder(own, token.start) < CUT, `a token's route starts ${toBorder(own, token.start)} off the token's own border`);
+  });
+});

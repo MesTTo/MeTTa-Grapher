@@ -15,6 +15,7 @@ import { programReduction } from "../src/program.js";
 import { runOf } from "../src/workspace/run.js";
 import { OPENING } from "../src/workspace/examples.js";
 import { interpolateSubstitutions, substitutionOverlaySvg, type RouteRecord, type SubstitutionPlacement } from "../src/substitution.js";
+import { boxSilhouette } from "../src/shapes.js";
 import { real } from "./arbitraries.js";
 
 test("recursive argument reaches each source before its copies depart in both views", async () => {
@@ -67,11 +68,13 @@ test("a binding is drawn the same on both sides of the turn it settles on", () =
   // the arrow.
   const ink = [makePrimitive({ kind: "path", key: "b:", identity: "b:", path: "M -9 -6 L 9 -6 L 9 6 L -9 6 Z",
     fill: "none", stroke: "#000000", strokeWidth: 1 })];
+  // The silhouette the drawing is outlined with, the square its ink draws.
+  const outline = boxSilhouette(18, 12, 0);
   const route = (value: string, source: string, target: string, drawn: boolean): RouteRecord => ({
     variable: "$a", value, sourceKey: source, targetKey: target, cell: "call", path: [], glyphColor: "#000000",
     originX: 0, originY: 0, targetX: 120, targetY: 40, originWidth: 28, targetWidth: 28,
     scale: 1, bend: 6, fill: "#79c0ff", textColor: "#000000", role: "number",
-    ...(drawn ? { drawing: { source: { x: 0, y: 0, ink }, target: { x: 120, y: 40, ink } } } : {}),
+    ...(drawn ? { drawing: { source: { x: 0, y: 0, ink, outline }, target: { x: 120, y: 40, ink, outline } } } : {}),
   });
   // What one placement puts on the page, part by part, and how strongly it
   // lights its source where no outline is drawn.

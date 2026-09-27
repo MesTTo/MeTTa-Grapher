@@ -307,8 +307,14 @@ export interface Primitive {
   readonly text: string;
   readonly size: number;
   readonly weight: boolean;
+  /**
+   * A hit's box, and a path's: the rectangle it draws from `(tx, ty)`, its
+   * corners rounded by `radius`, which for a backing of several rows is the
+   * rectangle round its rows. What a line reaching the block ends on.
+   */
   readonly w: number;
   readonly h: number;
+  readonly radius: number;
   readonly dataPath: string | null;
   /**
    * The identity of the block this came from, which is what a transition pairs
@@ -337,6 +343,7 @@ export function makePrimitive(fields: NewPrimitive): Primitive {
     weight: false,
     w: 0,
     h: 0,
+    radius: 0,
     dataPath: null,
     identity: "",
     ...fields,
@@ -1804,6 +1811,9 @@ export function boxesToPrimitives(
               : roundedBackingPath(box, radius),
           tx: box.x,
           ty: box.y,
+          w: box.w,
+          h: box.h,
+          radius,
           fill: box.fill,
           stroke: box.outline,
           dataPath: where,
@@ -1830,7 +1840,7 @@ export function boxesToPrimitives(
       continue;
     }
     if (box.kind === "hole") {
-      const { path, ty } = pill(box.y, box.w, box.h, box.scale, s);
+      const { path, ty, height } = pill(box.y, box.w, box.h, box.scale, s);
       primitives.push(
         makePrimitive({
           kind: "path",
@@ -1838,6 +1848,9 @@ export function boxesToPrimitives(
           path,
           tx: box.x,
           ty,
+          w: box.w,
+          h: height,
+          radius: height / 2,
           fill: s.holeFill,
           stroke: "none",
           dataPath: where,
@@ -1869,6 +1882,9 @@ export function boxesToPrimitives(
           path: roundedRectPath(box.w, box.h, radius),
           tx: box.x,
           ty: box.y,
+          w: box.w,
+          h: box.h,
+          radius,
           fill: box.fill,
           stroke: box.outline,
           dataPath: where,
@@ -1919,9 +1935,9 @@ export function pill(
   h: number,
   scale: number,
   s: BlockSettings = SITE_SETTINGS,
-): { readonly path: string; readonly ty: number } {
+): { readonly path: string; readonly ty: number; readonly height: number } {
   const height = s.fontSize * scale + 6 * scale;
-  return { path: roundedRectPath(w, height, height / 2), ty: y + (h - height) / 2 };
+  return { path: roundedRectPath(w, height, height / 2), ty: y + (h - height) / 2, height };
 }
 
 /** Everything these boxes cover, with one line of padding round it. */

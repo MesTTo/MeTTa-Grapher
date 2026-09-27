@@ -34,10 +34,10 @@ import {
   stepMesh,
   type Mesh,
 } from "../src/workspace/mesh.js";
-import { SHAPE_POINTS, type Frame } from "../src/frames.js";
+import { type Frame } from "../src/frames.js";
 import { ROLE_STYLES } from "../src/color.js";
 import { MIN_W } from "../src/layout.js";
-import { sampleShape } from "../src/shapes.js";
+import { SHAPE_POINTS, sampleShape } from "../src/shapes.js";
 import type { Nudge } from "../src/workspace/nudge.js";
 import { GAP, apart, organised, rowWidth, type Boxed } from "../src/workspace/pack.js";
 import { CARD_LAW, follow, follows, spring, wobble } from "../src/workspace/spring.js";

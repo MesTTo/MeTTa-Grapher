@@ -106,14 +106,13 @@ minimum may not pass its maximum, and a fan-out has to open before it closes.
 | `substitution curve-min-bend` | a number of at least 0 | `6` |
 | `substitution curve-max-bend` | a number greater than 0 | `18` |
 | `substitution fan-spacing` | a number of at least 0: how far apart the arrows filling one variable's holes from its binding are bent | `1.5` |
-| `substitution overlap-padding` | a number of at least 0 | `6` |
+| `substitution overlap-padding` | a number of at least 0: how much of a route has to lie outside the two outlines it joins for it to be drawn | `6` |
 | `substitution stroke-width` | a number greater than 0 | `1.35` |
 | `substitution target-stroke-width` | a number greater than 0 | `2.2` |
 | `substitution target-glow-start` | a number of at least 0 and less than 1 | `0.72` |
 | `substitution target-glow-exit-fraction` | a number greater than 0 and at most 1 | `(/ 1 3)` |
 | `substitution route-opacity` | a number from 0 through 1 | `0.68` |
 | `substitution source-opacity` | a number from 0 through 1 | `0.82` |
-| `substitution source-anchor-ratio` | a number from 0 through 1 | `0` |
 | `substitution materialize-scale-start` | a number from 0 through 1 | `0` |
 | `substitution materialize-move-start` | a number of at least 0 and less than 1 | `0.55` |
 | `substitution fanout-split-start-ratio` | a number of at least 0 | `0.12` |

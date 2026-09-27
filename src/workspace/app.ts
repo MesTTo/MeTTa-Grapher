@@ -71,11 +71,11 @@ import {
 import { GAP, apart, organised, rowWidth, type Boxed } from "./pack.js";
 import { CANVAS_BG, ROLE_STYLES, atomRole, type NodeRole } from "../color.js";
 import type { Region } from "../frames.js";
-import { SHAPE_POINTS, graphFrameSvg, prepareFrame, interpolate } from "../frames.js";
+import { graphFrameSvg, prepareFrame, interpolate } from "../frames.js";
 import { functionNames } from "../graph-frames.js";
 import { text } from "../engine.js";
 import { CHAR_W, MIN_W, NODE_H, PAD_X, textUnits } from "../layout.js";
-import { pointsAttr, sampleShape } from "../shapes.js";
+import { SHAPE_POINTS, pointsAttr, sampleShape } from "../shapes.js";
 import { traceFrame, type TraceNode } from "../graph.js";
 import { cellOf } from "../stage.js";
 import { asideComment, asides, changeAside, type Aside, type Inserted } from "./transfer.js";

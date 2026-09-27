@@ -29,6 +29,13 @@
  *   [tested 2026-09-27T04:04:47+10:00: test/space-boxes.test.ts, whose
  *   properties fail with a cut-off at 0.02 and with the moving node counted
  *   as its new box's]
+ *   A line ends on the border of the node it leads into, and on its parent's
+ *   wherever the frame is settled; a binding's routes are drawn under the
+ *   nodes, what it carries over them, and the yellow it lights over what it
+ *   carries [tested 2026-09-28T00:31:35+10:00: test/borders.test.ts "every
+ *   drawing of the catalog"; measured 2026-09-28T00:23:21+10:00: every line
+ *   02ee12c drew ended off its node's border, 31,896 of them, by
+ *   ai-tmp/ai-borders/ai-probe-edge-ends.mjs].
  *   Given a camera, a drawing is framed by it and the belt's arrivals are put
  *   through it; otherwise by each turn's own.
  * Decides: `DEPARTURE`, how much of a step a node that is leaving gets.
@@ -47,7 +54,7 @@ import {
 } from "./color.js";
 import { DEFAULT_PROGRESS_CURVE } from "./motion.js";
 import { boxRound, type Bounds } from "./field.js";
-import { sampleShape, type Point } from "./shapes.js";
+import { SHAPE_POINTS, clipLine, sampleShape, type Point } from "./shapes.js";
 import { textUnits } from "./layout.js";
 import { escapeText } from "./svg.js";
 import { beneath } from "./binding-drawing.js";
@@ -56,14 +63,11 @@ import {
   DEFAULT_SUBSTITUTION_MOTION,
   interpolateSubstitutions,
   outgoingSubstitutionTargets,
-  substitutionOverlaySvg,
+  substitutionLayers,
   type RouteRecord,
   type SubstitutionMotion,
   type SubstitutionPlacement,
 } from "./substitution.js";
-
-/** How finely a node's outline is sampled, so two outlines morph point for point. */
-export const SHAPE_POINTS = 40;
 
 const lerp = (first: number, second: number, amount: number): number =>
   first + (second - first) * amount;
@@ -1164,10 +1168,11 @@ export function interpolate(
   const heldOf = (edge: FrameEdge | null | undefined): number => (edge?.held === true ? 1 : 0);
   /**
    * Draw one line from `a` to `b`, as strong as its fainter end and its own
-   * presence, and as held as `held` says.
+   * presence, and as held as `held` says, from `a`'s border to `b`'s: two
+   * outlines overlapping along it leave nothing of it to draw.
    */
   const line = (
-    a: { readonly x: number; readonly y: number; readonly strength: number },
+    a: { readonly x: number; readonly y: number; readonly strength: number; readonly points: readonly Point[] },
     b: Placement,
     colorA: string,
     colorB: string,
@@ -1175,12 +1180,14 @@ export function interpolate(
     held: number,
   ): void => {
     const opacity = Math.min(a.strength, b.opacity, presence);
-    if (opacity > 0.02) {
-      edges.push({
-        into: b.key, colorA, colorB, x1: a.x, y1: a.y, x2: b.x, y2: b.y, opacity,
-        ...(held > 0 ? { held } : {}),
-      });
-    }
+    if (opacity <= 0.02) return;
+    const ends = clipLine(a, b);
+    if (ends === null) return;
+    const [x1, y1, x2, y2] = ends;
+    edges.push({
+      into: b.key, colorA, colorB, x1, y1, x2, y2, opacity,
+      ...(held > 0 ? { held } : {}),
+    });
   };
   const push = (
     edge: FrameEdge,
@@ -1192,7 +1199,7 @@ export function interpolate(
     if (a === undefined || b === undefined) return;
     const joining = unmasked.has(a.key) !== unmasked.has(b.key);
     const strength = (node: Placement): number => (joining ? unmasked.get(node.key) ?? node.opacity : node.opacity);
-    line({ x: a.x, y: a.y, strength: strength(a) }, { ...b, opacity: strength(b) }, edge.colorA, edge.colorB, presence, held);
+    line({ x: a.x, y: a.y, strength: strength(a), points: a.points }, { ...b, opacity: strength(b) }, edge.colorA, edge.colorB, presence, held);
   };
   // A line is the line INTO the node it leads to, and in a tree a node has one
   // parent, so a node a step gives a new parent keeps its one line, whose parent
@@ -1232,6 +1239,12 @@ export function interpolate(
           x: lerp(was.x, now.x, moved),
           y: lerp(was.y, now.y, moved),
           strength: lerp(was.opacity, now.opacity, moved),
+          // Both outlines are sampled at the same angles, so the end the line
+          // leaves morphs point for point from the old parent's to the new's.
+          points: was.points.map(([x, y], index): Point => {
+            const [toX, toY] = now.points[index] ?? [x, y];
+            return [lerp(x, toX, moved), lerp(y, toY, moved)];
+          }),
         },
         child,
         lerpColor(before.colorA, edge.colorA, moved),
@@ -1516,14 +1529,9 @@ export function edgeSvg(edge: DrawnEdge): string {
 }
 
 /**
- * One node as drawn: its outline, its label and its answer caption, its
- * border lit toward a binding target's yellow and widened toward `glowWidth`
- * as far as `glow` says.
+ * One node as drawn: its outline, its label and its answer caption.
  */
-export function nodeSvg(node: Placement, glow: number, glowWidth: number): string {
-  const border = lerpColor(node.border, "#f2cc60", glow);
-  const borderOpacity = lerp(node.borderOpacity, 1, glow);
-  const borderWidth = lerp(1.6, glowWidth, glow);
+export function nodeSvg(node: Placement): string {
   const output: string[] = [
     `<g class="mg-node mg-${node.role}" ` +
       `transform="translate(${number(node.x)} ${number(node.y)})" ` +
@@ -1533,8 +1541,8 @@ export function nodeSvg(node: Placement, glow: number, glowWidth: number): strin
   if (told !== "") output.push(`<title>${escapeText(told)}</title>`);
   output.push(
     `<polygon points="${pointsAttr(node.points)}" fill="${node.fill}" ` +
-      `fill-opacity="${number(node.fillOpacity)}" stroke="${border}" ` +
-      `stroke-opacity="${number(borderOpacity)}" stroke-width="${number(borderWidth)}"/>`,
+      `fill-opacity="${number(node.fillOpacity)}" stroke="${node.border}" ` +
+      `stroke-opacity="${number(node.borderOpacity)}" stroke-width="1.6"/>`,
   );
   for (const text of node.texts) {
     output.push(
@@ -1565,7 +1573,30 @@ export function nodeSvg(node: Placement, glow: number, glowWidth: number): strin
 }
 
 /**
+ * The yellow a binding lights round the node it lands in, as strong as `glow`
+ * and widening toward `glowWidth`: drawn over the node, and over whatever is
+ * travelling into it, so a value arriving is seen inside the border it lands
+ * in [reported 2026-09-27: "the yellow border should be on top, and THEN fade
+ * out"; drawn as the node's own border, it went under the value covering the
+ * node].
+ */
+export function litBorderSvg(node: Placement, glow: number, glowWidth: number): string {
+  return (
+    `<polygon class="mg-lit-border" points="${pointsAttr(node.points)}" ` +
+    `transform="translate(${number(node.x)} ${number(node.y)})" fill="none" stroke="#f2cc60" ` +
+    `stroke-width="${number(lerp(1.6, glowWidth, glow))}" stroke-linejoin="round" ` +
+    `opacity="${number(node.opacity * glow)}"/>`
+  );
+}
+
+/**
  * One drawn frame, as an SVG.
+ *
+ * Drawn bottom to top: the boxes; the glow of the form a step rewrites; the
+ * lines, the edges and every binding's route, under the nodes so a line
+ * passing a node goes behind it; the nodes; what a binding carries, over the
+ * node it replaces; and the yellow each binding lights, over what it carries;
+ * then the belt. Every line ends on the borders of the nodes it joins.
  *
  * `idPrefix` names the one element this document defines, the activation glow
  * filter. It is empty by default, which is all a document holding one drawing
@@ -1619,6 +1650,9 @@ export function graphFrameSvg(
   for (const edge of frame.edges) {
     if (edge.colorA !== "") output.push(edgeSvg(edge));
   }
+  const drawnAt = new Map(frame.nodes.map((node) => [node.key, node.points] as const));
+  const bindings = substitutionLayers(frame.substitutions, { motion, outlineAt: (key) => drawnAt.get(key) });
+  if (bindings.lines !== "") output.push(`<g class="mg-substitution-lines">${bindings.lines}</g>`);
   const substitutionTargets = new Map<string, number>();
   for (const placement of frame.substitutions) {
     if (placement.targetKey !== "") {
@@ -1628,10 +1662,18 @@ export function graphFrameSvg(
       );
     }
   }
-  for (const node of frame.nodes) {
-    output.push(nodeSvg(node, substitutionTargets.get(node.key) ?? 0, motion.targetStrokeWidth));
+  for (const node of frame.nodes) output.push(nodeSvg(node));
+  if (bindings.values !== "") {
+    output.push(`<g class="mg-substitutions" aria-label="substitution motion">${bindings.values}</g>`);
   }
-  output.push(substitutionOverlaySvg(frame.substitutions, { motion }));
+  const lit: string[] = [];
+  for (const node of frame.nodes) {
+    const glow = substitutionTargets.get(node.key) ?? 0;
+    if (glow > 0.02) lit.push(litBorderSvg(node, glow, motion.targetStrokeWidth));
+  }
+  if (lit.length > 0 || bindings.outlines !== "") {
+    output.push(`<g class="mg-binding-outlines">${lit.join("")}${bindings.outlines}</g>`);
+  }
   // The belt closes the camera group first: it is drawn in stage coordinates so
   // it holds still while the program above it is panned and scaled.
   output.push("</g>");

@@ -32,6 +32,13 @@
  *   fills and widens over it, the hole standing whole until it does";
  *   test/no-flicker.test.ts, no block cut in or out across the catalog and
  *   the recorded programs].
+ *   The yellow a binding lights round a hole is drawn over the value landing
+ *   in it, and a route to or from a glyph ends on the block drawn round it
+ *   [tested 2026-09-28T00:31:35+10:00: test/borders.test.ts "draws the
+ *   yellow lit round a hole in the block lane over the value landing in it";
+ *   measured 2026-09-28T00:24:46+10:00: 02ee12c drew it under the value in all
+ *   206 such drawings of the catalog, by
+ *   ai-tmp/ai-borders/ai-probe-block-layers.mjs].
  *   Between two turns every box is fitted to the blocks drawn in it, as the
  *   graph lane's are, so a block drawn whole is inside its box and every box
  *   holding that one at every drawing, and a settled drawing's boxes are the
@@ -90,6 +97,7 @@ import {
   interpolate as interpolateBlocks,
   frameSvg as blockFrameSvg,
   pathBounds,
+  primitiveSvg,
   stageProgram,
   structuralPath,
   union,
@@ -142,7 +150,8 @@ import {
   type SubstitutionPlacement,
 } from "./substitution.js";
 import { TRAY_MARGIN, TRAY_PADDING, trayView, type Tray } from "./tray.js";
-import { beneath, blockBindingDrawing } from "./binding-drawing.js";
+import { beneath, blockBindingDrawing, blockSilhouette } from "./binding-drawing.js";
+import { silhouettePoints, type Point } from "./shapes.js";
 
 /** The colour a block, a hole and a travelling value are all lit up in. */
 const HIGHLIGHT = "#f2cc60";
@@ -1196,6 +1205,9 @@ function alignMaterializing(
  * binding lights its source: the same light a binding carrying its drawing
  * outlines the source with, so a glyph lit as the step reading it settles is
  * still lit as the value sets out.
+ *
+ * A hole left lit as its value materializes is outlined in `lit` rather than
+ * among the primitives, so the renderer draws it over what travels.
  */
 function withoutOutgoingHoles(
   motion: SubstitutionMotion,
@@ -1203,7 +1215,7 @@ function withoutOutgoingHoles(
   previous: readonly RouteRecord[],
   following: readonly RouteRecord[],
   placements: readonly SubstitutionPlacement[],
-): Primitive[] {
+): { readonly primitives: Primitive[]; readonly lit: Primitive[] } {
   const targets = outgoingSubstitutionTargets(previous.filter(record => !record.drawing), following);
   const departed = new Set<string>();
   const backing = new Set<string>();
@@ -1225,12 +1237,13 @@ function withoutOutgoingHoles(
     }
   }
   const output: Primitive[] = [];
+  const outlined: Primitive[] = [];
   for (const primitive of framePrimitives) {
     if (departed.has(primitive.key)) continue;
     if (backing.has(primitive.key)) {
       const glow = glows.get(primitive.key) ?? 0;
       if (glow > 0.02) {
-        output.push({
+        outlined.push({
           ...primitive,
           key: `${primitive.key}:glow`,
           fill: "none",
@@ -1257,10 +1270,11 @@ function withoutOutgoingHoles(
     }
     output.push(primitive);
   }
-  return output.map((primitive) => {
+  const primitives = output.map((primitive) => {
     const light = primitive.kind === "text" ? lit.get(primitive.key) : undefined;
     return light === undefined ? primitive : { ...primitive, fill: lerpColor(primitive.fill, HIGHLIGHT, light) };
   });
+  return { primitives, lit: outlined };
 }
 
 /** Map the room a turn asks for onto the stage. */
@@ -1272,7 +1286,14 @@ function cameraFor(
   return [scale, -view[0] * scale, -view[1] * scale];
 }
 
-/** One drawing, from everything that goes on it. */
+/**
+ * One drawing, from everything that goes on it: the boxes, the blocks, then
+ * what the bindings carry and the routes they travel, and over them the
+ * yellow each binding lights, `lit` among it, so a value arriving is seen
+ * inside the border it lands in [reported 2026-09-27: "the yellow border
+ * should be on top, and THEN fade out"]. A route to or from a glyph ends on
+ * the block drawn round it.
+ */
 function renderFrame(
   plan: BlockPlan,
   framePrimitives: readonly Primitive[],
@@ -1285,6 +1306,7 @@ function renderFrame(
   // none, so the grid shows through.
   background: string = SITE_SETTINGS.canvas,
   onPrimitives?: (primitives: readonly Primitive[]) => void,
+  lit: readonly Primitive[] = [],
 ): string {
   const motion = plan.motion;
   const targetPaths = new Map<string, number>();
@@ -1293,24 +1315,39 @@ function renderFrame(
     const path = placement.targetKey.replace("t:", "b:");
     targetPaths.set(path, Math.max(targetPaths.get(path) ?? 0, placement.targetOpacity));
   }
-  const highlighted = framePrimitives.map((primitive) => {
+  const strokes: Primitive[] = [...lit];
+  const glyphs = new Map<string, Primitive>();
+  const backings = new Map<string, Primitive>();
+  for (const primitive of framePrimitives) {
+    if (primitive.kind === "text") glyphs.set(primitive.key, primitive);
+    if (primitive.kind === "path") backings.set(primitive.key, primitive);
     const glow = targetPaths.get(primitive.key);
-    if (glow === undefined) return primitive;
+    if (glow === undefined || glow <= 0.02) continue;
     const bare = primitive.stroke === "" || primitive.stroke === "none";
     const base = bare ? 0 : primitive.strokeWidth;
-    return {
+    strokes.push({
       ...primitive,
-      stroke: bare ? HIGHLIGHT : lerpColor(primitive.stroke, HIGHLIGHT, glow),
+      key: `${primitive.key}:lit`,
+      fill: "none",
+      stroke: HIGHLIGHT,
       strokeWidth: base + (motion.targetStrokeWidth - base) * glow,
-    };
-  });
+      opacity: primitive.opacity * glow,
+      dataPath: null,
+    });
+  }
+  const outlineAt = (key: string): Point[] | undefined => {
+    const glyph = glyphs.get(key);
+    const backing = backings.get(key.replace("t:", "b:"));
+    const silhouette = glyph === undefined || backing === undefined ? null : blockSilhouette(backing, glyph.x, glyph.y);
+    return silhouette === null ? undefined : silhouettePoints(silhouette);
+  };
   const overlay = substitutionOverlaySvg(
     placements,
-    { fontSize: SITE_SETTINGS.fontSize, fontFamily: FONT, fontWeight: 400, motion },
-  );
-  onPrimitives?.(highlighted);
+    { fontSize: SITE_SETTINGS.fontSize, fontFamily: FONT, fontWeight: 400, motion, outlineAt },
+  ) + primitiveSvg(strokes);
+  onPrimitives?.(framePrimitives);
   return blockFrameSvg(
-    highlighted,
+    framePrimitives,
     plan.canvas,
     plan.width,
     plan.height,
@@ -1472,9 +1509,10 @@ export function blockDrawingAt(
       ...(landedBefore && !setting ? { tokenOpacity: 0 } : {}),
     };
   });
+  const { primitives: shown, lit } = withoutOutgoingHoles(plan.motion, interpolated, before, after, placements);
   return renderFrame(
     plan,
-    withoutOutgoingHoles(plan.motion, interpolated, before, after, placements),
+    shown,
     placements,
     scene.regions,
     interpolateTray(
@@ -1486,6 +1524,7 @@ export function blockDrawingAt(
     scene.view,
     background,
     onPrimitives,
+    lit,
   );
 }
 

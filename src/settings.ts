@@ -368,7 +368,6 @@ const SUBSTITUTION_SPECS: ReadonlyMap<string, keyof SubstitutionMotion> = new Ma
   ["target-glow-exit-fraction", "targetGlowExitFraction"],
   ["route-opacity", "routeOpacity"],
   ["source-opacity", "sourceOpacity"],
-  ["source-anchor-ratio", "sourceAnchorRatio"],
   ["materialize-scale-start", "materializeScaleStart"],
   ["materialize-move-start", "materializeMoveStart"],
   ["fanout-split-start-ratio", "fanoutSplitStartRatio"],

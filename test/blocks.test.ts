@@ -345,7 +345,7 @@ describe("what covers what", () => {
     kind: "path", key, identity: "", opacity: 1,
     path: "M 0 0 L 40 0 L 40 20 L 0 20 Z", tx: 0, ty: 0,
     fill: "#2b313b", stroke: "#3d444d", strokeWidth: 1,
-    x: 0, y: 0, text: "", size: 0, weight: false, w: 0, h: 0, dataPath: null,
+    x: 0, y: 0, text: "", size: 0, weight: false, w: 40, h: 20, radius: 0, dataPath: null,
   });
 
   /**
