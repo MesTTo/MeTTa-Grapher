@@ -78,11 +78,17 @@ function decoded(bytes: Uint8Array): { width: number; height: number; delays: nu
   };
 }
 
-/** The document an `<image>` embeds, read back out of its data URI. */
-function embeddedDocuments(svg: string): string[] {
-  return [...svg.matchAll(/<image href="data:image\/svg\+xml;charset=utf-8,([^"]*)"/g)].map((match) =>
-    decodeURIComponent(match[1] as string),
-  );
+/**
+ * The two lanes' documents a side-by-side drawing nests, in the order drawn:
+ * each whole document after the drawing's own root, which runs to its first
+ * closing tag since neither lane nests an `<svg>` of its own.
+ */
+function nestedDocuments(svg: string): string[] {
+  const lanes: string[] = [];
+  for (let from = svg.indexOf("<svg xmlns=", 1); from >= 0; from = svg.indexOf("<svg xmlns=", from + 1)) {
+    lanes.push(svg.slice(from, svg.indexOf("</svg>", from) + "</svg>".length));
+  }
+  return lanes;
 }
 
 describe("the side-by-side geometry", () => {
@@ -162,6 +168,20 @@ describe("a run drawn in each export view", () => {
     }
   });
 
+  test("every frame of an animation names its ids apart from every other frame's", () => {
+    // Which is what lets the canvas rasterizer draw many frames from one
+    // document: an id is document-wide, so a frame's glow resolving to another
+    // frame's filter would be drawn with that frame's.
+    const { run, settings } = built(`${FACT}!(fact 2)`);
+    for (const view of OUTPUT_VIEWS) {
+      const ids = animationOf(run, view, settings, { idPrefix: "p-" }).frames.flatMap((frame) =>
+        [...frame.svg.matchAll(/\sid="([^"]+)"/g)].map((found) => found[1] as string));
+      assert.equal(new Set(ids).size, ids.length, `${view} gives two frames one id`);
+      if (view !== "blocks") assert.ok(ids.length > 1, `${view} frames define ${ids.length} ids`);
+      for (const id of ids) assert.ok(id.startsWith("p-"), `${view} frame id ${id} drops the plate's prefix`);
+    }
+  });
+
   test("a file keeps within its frame budget while the canvas draws every step at step-ms", () => {
     // A factorial long enough that its canvas holds more frames than a file may,
     // under the shipped settings.
@@ -176,11 +196,15 @@ describe("a run drawn in each export view", () => {
     assert.ok(run.count > settings.maxFrames, "a run this long is drawn with more frames than a file holds");
   });
 
-  test("side by side embeds the two lanes' own drawings of the same index", () => {
+  test("side by side nests the two lanes' own drawings of the same index", () => {
     const { run, settings } = built(`${FACT}!(fact 2)`);
     const plate = { idPrefix: "export-" };
     for (const at of [0, Math.floor(run.count / 2), run.count - 1]) {
-      const [graph, blocks] = embeddedDocuments(exportDrawing(run, at, "side-by-side", settings, plate));
+      const drawing = exportDrawing(run, at, "side-by-side", settings, plate);
+      const lanes = nestedDocuments(drawing);
+      assert.equal(lanes.length, 2, `two lanes at ${at}`);
+      assert.ok(!drawing.includes("<image"), "the lanes are nested, not embedded as images");
+      const [graph, blocks] = lanes;
       assert.equal(graph, exportDrawing(run, at, "graph", settings, plate), `graph at ${at}`);
       assert.equal(blocks, exportDrawing(run, at, "blocks", settings, plate), `blocks at ${at}`);
     }

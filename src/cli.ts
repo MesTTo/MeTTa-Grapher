@@ -3,7 +3,9 @@
  * Assumes: the locked TSMeTTa dependency includes its runtime.
  * Guarantees: every command writes to a named file or to standard output and
  *   nothing else; a program that refuses says why and the exit status says so
- *   too. [tested 2026-09-26T22:52:44+10:00: test/cli.test.ts]
+ *   too; an SVG or a page carries the faces its text is set in, so it draws in
+ *   them wherever it is opened. [tested 2026-09-28T02:10:00+10:00:
+ *   test/cli.test.ts]
  * Fails when: the command or an option is unknown, or a file it was given is
  *   not there.
  */
@@ -11,6 +13,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { open, text, trace } from "./engine.js";
+import { standalone } from "./fonts-node.js";
 import { graphPage, graphSvg } from "./graph.js";
 import { renderReductionGif } from "./reduction-gif.js";
 import { programForms } from "./serialize.js";
@@ -90,7 +93,7 @@ async function main(argv: readonly string[]): Promise<number> {
       return 0;
     }
     const atoms = programForms(engine, source).map((form) => form.atom);
-    const drawn = command === "svg" ? graphSvg(atoms) : graphPage(atoms, first);
+    const drawn = standalone(command === "svg" ? graphSvg(atoms) : graphPage(atoms, first));
     if (second === undefined) process.stdout.write(`${drawn}\n`);
     else writeFileSync(second, drawn);
     return 0;

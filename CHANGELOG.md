@@ -34,6 +34,22 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   sequential-bindings example's `case` now has a row that refuses its key
   first. Each `ReductionFrame` records what its step lights (`lit`) and what
   it tried (`tried`).
+- Every drawing is set in typefaces bundled with the package: seven cuts of
+  GitHub Next's Monaspace v1.400 in `fonts/`, under the SIL Open Font License
+  1.1, unmodified. Each kind of atom has a face of its own, from three rules:
+  the family says what a name belongs to (Krypton for the engine's operations
+  and special forms, Radon for a variable and the form that binds it, Xenon
+  for a number, string or truth value, Argon for a name the program writes
+  equations for, Neon for any other name and every caption), a special form
+  is bold, and a variable is italic. Both lanes, the travelling values, the
+  answer belt, the key in the README, the editor and every export use the
+  same faces, and a character the faces lack is drawn in the system's own
+  monospace.
+- `|->`, TSMeTTa's lambda, is drawn as λ, and drawn as a binder, since
+  applying it binds its parameters as `let` binds its pattern. `implies` is
+  drawn ⇒, `forall` ∀, `empty` ∅ and `sqrt-math` √. A node is as wide as the
+  sign it draws, and keeps the name the program wrote: hovering it shows that
+  name, and editing it edits that name.
 - `stage()` reports what its placement held (`StagedRun.packing`): each
   turn's forms and boxes with the pad their space keeps round them, and the
   union the stage is fitted to. `test/fixtures/packing-bound.json` records
@@ -102,6 +118,19 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   value arriving over the node covered it; in the block view the lit hole was
   recoloured among the blocks and the value landing in it covered it the same
   way.
+- The node editor started from the label a node draws, so editing a
+  shortened label or a sign such as × for `*` would have written the label
+  into the program. It starts from the atom's own text.
+- A value on the answer belt or travelling into a hole was spelled as the
+  engine prints it, `*`, while the node it came from drew ×. Both now draw a
+  name the way its node does.
+- A stacked block whose header and a body row end at one edge could be drawn
+  with a notch a corner's radius deep where they join, and a form whose
+  children exactly fill the stacking cutoff could be left flat, each at some
+  scales and not others: two sums of the same whole number of cells rounded
+  apart, 2e-14 at the staged scale, and were compared exactly. Rows are now
+  one edge when they differ by less than a billionth of their length, and a
+  form's children are counted in whole cells.
 - The walk reduces an argument before its form exactly where TSMeTTa does.
   An argument of a call declared `Expression` is evaluated first, so
   `(car-atom (cdr-atom ((a) (b))))` passes through `(car-atom ((b)))`, and the
@@ -396,6 +425,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   it is given.
 - `relativeTo`, which has set no import base since the port to TSMeTTa; the
   `Host` seam's `install` and the `Installed` type; `readerClasses()`.
+- `FONT`, the one family list the block lane set its text in, the
+  `fontFamily` and `fontWeight` of `SubstitutionDrawingOptions`, which
+  `substitutionLayers` and `substitutionOverlaySvg` take, and the
+  `fontFamily` argument of `primitiveSvg`: a text's face is its role's. A
+  block primitive's `weight` flag is gone with them; a text primitive carries
+  its `role`, and a variable's text is a hole's.
 
 ### Changed
 
@@ -404,6 +439,26 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   into a library, `(stats-mean (1 2))` over `lib_statistics`, is drawn in 389.
   The bound stops a drawing that would not end; the engine's inference bound
   stops a run that would not.
+- A cell is what a glyph of the bundled faces advances at the size the text is
+  drawn: `CHAR_W` is 7.44 at a node's 12 units, where it was 7, and the block
+  lane's `unitWidth` 10.54 at its 17, where it was 10, so a label never runs
+  to its box's edge. A node's text takes 6.3 percent more room, and a block,
+  counted wholly in cells, is 5.4 percent wider.
+- `SvgRasterizer` takes every frame of an animation at once and yields each
+  raster as it is drawn. The workspace draws up to 64 frames from one image,
+  which carries the faces once, so a 360-frame GIF does not load the faces
+  360 times: a frame of the factorial's GIF takes 15 ms to draw where it would
+  take 207 carrying them alone. Every frame of an animation names its ids
+  apart from the others', so frames can share a document. A video asks for
+  each frame at the moment its pace says, so a frame that took longer to draw
+  no longer makes the video longer.
+- The side-by-side view nests each lane as an SVG viewport of its cell, where
+  it embedded each as an image, so the one set of faces the document carries
+  serves both lanes.
+- `mettagrapher svg` and `mettagrapher page` write a document that carries the
+  faces its text names, so it draws in them wherever it is opened, and
+  `docs/media/legend.svg` carries its text as outlines in those faces, since
+  GitHub shows an SVG as an image, which loads no font.
 - The graph lane places every form once, beside what it came out of, and
   leaves it there for as long as it is drawn: a branch where the subterm it
   was carried out of stood, a rule box beside the call it fires for, an answer

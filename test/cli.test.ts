@@ -11,6 +11,8 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
+import { FACES } from "../src/color.js";
+import { facesIn } from "../src/typefaces.js";
 
 const run = promisify(execFile);
 const CLI = fileURLToPath(new URL("../src/cli.js", import.meta.url));
@@ -52,6 +54,11 @@ describe("the command line", () => {
     const drawn = readFileSync(out, "utf8");
     assert.match(drawn, /^<svg /);
     assert.match(drawn, /class="mg-node/);
+    // It stands alone: every face its text is set in travels inside it.
+    for (const face of facesIn(drawn, FACES)) {
+      assert.ok(drawn.includes(`@font-face{font-family:"${face.family}";font-weight:${face.weight};font-style:${face.style};src:url(data:font/otf;base64,`), face.file);
+    }
+    assert.ok(facesIn(drawn, FACES).length > 0, "the drawing names no bundled face");
   });
 
   test("gif writes the reduction as an animation in the view it is given", async () => {

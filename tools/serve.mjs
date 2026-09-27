@@ -28,6 +28,7 @@ const TYPES = {
   ".svg": "image/svg+xml",
   ".gif": "image/gif",
   ".png": "image/png",
+  ".otf": "font/otf",
   ".wasm": "application/wasm",
   ".metta": "text/plain; charset=utf-8",
 };

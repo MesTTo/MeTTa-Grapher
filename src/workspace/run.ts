@@ -47,7 +47,7 @@
  */
 
 import { DEFAULT_ACTIVATION_GLOW, type ActivationGlow } from "../activation.js";
-import { FONT, type Primitive } from "../blocks.js";
+import type { Primitive } from "../blocks.js";
 import {
   MAX_TOTAL_PIXELS,
   blockDrawingAt,
@@ -58,7 +58,7 @@ import {
   type BlockPlan,
   type Pacing,
 } from "../animation.js";
-import { CANVAS_BG } from "../color.js";
+import { CANVAS_BG, PLAIN_FACE } from "../color.js";
 import { STAGE_WIDTH } from "../field.js";
 import {
   graphFrameSvg,
@@ -81,6 +81,7 @@ import type { ReductionFrame } from "../reduce-model.js";
 import { DEFAULT_GRAPHER_SETTINGS, MAX_DIMENSION, type GrapherSettings, type OutputView } from "../settings.js";
 import { scheduleLength, type SubstitutionMotion } from "../substitution.js";
 import { escapeText } from "../svg.js";
+import { faceAttributes } from "../typefaces.js";
 import { sampleAt, settled, type Run, type RunData } from "./model.js";
 import { nudged, type Nudge } from "./nudge.js";
 import { lazyMap } from "./lazy.js";
@@ -448,11 +449,6 @@ export function sideBySideLayout(
   }
 }
 
-/** An SVG document as the `href` of an `<image>`, which draws it in isolation. */
-function embedded(svg: string): string {
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-}
-
 /**
  * The size a run is exported at in a view: one picture, or `count` frames of
  * one animation, which the side-by-side view shares its pixel budget among.
@@ -481,9 +477,13 @@ export function exportDrawing(
  * The picture of one sample of a transition, or of the opening for none, in an
  * export view, on a plate; `count` is how many frames the file holds.
  *
- * Side by side, the two lanes' own drawings of the same moment are embedded as
- * images, each an isolated document, so the ids one lane defines cannot collide
- * with the other's.
+ * Side by side, the two lanes' own drawings of the same moment are nested,
+ * each the document it is, in a viewport the size of its cell. The graph
+ * lane's one id, its glow filter, carries the plate's prefix and the block lane
+ * defines none, so nothing one lane names resolves to the other; and nested
+ * rather than embedded as images, because an image is a document of its own
+ * that would have to carry the faces again, where these share the ones the
+ * whole document carries.
  */
 function exportAt(
   run: Run,
@@ -511,15 +511,18 @@ function exportAt(
   const blocksSize = drawingSize(run, "blocks", settings);
   const { cell, panel, gap, label, fontSize, width, height } = sideBySideLayout(graphSize, blocksSize, count);
   const caption = (x: number, said: string): string =>
-    `<text x="${x}" y="${label / 2}" font-size="${fontSize}" font-weight="600" fill="#8b949e" ` +
-    `text-anchor="middle" dominant-baseline="central" font-family="${FONT}">${escapeText(said)}</text>`;
+    `<text x="${x}" y="${label / 2}" font-size="${fontSize}" fill="#8b949e" ` +
+    `text-anchor="middle" dominant-baseline="central" ${faceAttributes(PLAIN_FACE)}>${escapeText(said)}</text>`;
+  const lane = (x: number, size: { width: number; height: number }, drawn: string): string =>
+    `<svg x="${x}" y="${label}" width="${cell}" height="${panel}" ` +
+    `viewBox="0 0 ${size.width} ${size.height}">${drawn}</svg>`;
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">` +
     `<rect width="${width}" height="${height}" fill="${background}"/>` +
     caption(cell / 2, "graph") +
     caption(cell + gap + cell / 2, "blocks") +
-    `<image href="${embedded(graph())}" x="0" y="${label}" width="${cell}" height="${panel}"/>` +
-    `<image href="${embedded(blocks())}" x="${cell + gap}" y="${label}" width="${cell}" height="${panel}"/>` +
+    lane(0, graphSize, graph()) +
+    lane(cell + gap, blocksSize, blocks()) +
     `</svg>`
   );
 }
@@ -539,8 +542,10 @@ export function animationOf(
 ): SvgAnimation {
   const samples: (TransitionSample | null)[] = [null, ...transitionSamples(animationPaces(run, settings), settings.holdMs)];
   return {
-    frames: samples.map((sample) => ({
-      svg: exportAt(run, sample, view, settings, plate, samples.length),
+    frames: samples.map((sample, index) => ({
+      // Each frame names its ids apart from every other frame's, so any number
+      // of them can share one document, as the canvas rasterizer stacks them.
+      svg: exportAt(run, sample, view, settings, { ...plate, idPrefix: `${plate.idPrefix ?? ""}${index}-` }, samples.length),
       delay: sample === null ? Math.round(settings.holdMs) : sample.duration,
     })),
     ...exportSize(run, view, settings, samples.length),

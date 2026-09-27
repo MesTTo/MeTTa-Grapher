@@ -2,17 +2,18 @@
  * Purpose: draw the key to the graph view, what each outline and each kind of
  *   line means, with the drawing's own outlines, colours and writers.
  * Guarantees: every role `ROLE_STYLES` names has a row, its node drawn by
- *   `nodeSvg` with the role's own outline and style, and both kinds of line are
- *   drawn by `edgeSvg`, so the key shows exactly what a drawing shows; the
- *   answer is the same string on every call [tested 2026-09-27T18:35:27+10:00:
- *   test/legend.test.ts].
+ *   `nodeSvg` with the role's own outline, style and face, and both kinds of
+ *   line are drawn by `edgeSvg`, so the key shows exactly what a drawing
+ *   shows; its captions are in the plain face; the answer is the same string
+ *   on every call [tested 2026-09-28T02:10:00+10:00: test/legend.test.ts].
  */
 
-import { CANVAS_BG, PALETTE, ROLE_STYLES, type NodeRole } from "./color.js";
+import { CANVAS_BG, PALETTE, PLAIN_FACE, ROLE_STYLES, type NodeRole } from "./color.js";
 import { edgeSvg, nodeSvg, type Placement } from "./frames.js";
 import { CHAR_W, MIN_W, PAD_X, textUnits } from "./layout.js";
 import { outline } from "./shapes.js";
 import { escapeText } from "./svg.js";
+import { faceAttributes } from "./typefaces.js";
 
 /**
  * What each role is, once: the column it is listed in, a label it is drawn
@@ -49,7 +50,6 @@ const TOP = 34;
 const LEFT = 16;
 const TEXT = "#c9d1d9";
 const HEADING = "#8b949e";
-const FONT = 'font-family="ui-monospace,monospace"';
 
 /** One role's node, placed with its left edge at `left`. */
 function sample(role: NodeRole, label: string, left: number, y: number): Placement {
@@ -78,7 +78,7 @@ function sample(role: NodeRole, label: string, left: number, y: number): Placeme
 
 /** A caption beside a sample, or a column's heading. */
 function caption(text: string, x: number, y: number, color: string): string {
-  return `<text x="${x}" y="${y}" font-size="12" fill="${color}" ${FONT} dominant-baseline="central">${escapeText(text)}</text>`;
+  return `<text x="${x}" y="${y}" font-size="12" fill="${color}" ${faceAttributes(PLAIN_FACE)} dominant-baseline="central">${escapeText(text)}</text>`;
 }
 
 /**

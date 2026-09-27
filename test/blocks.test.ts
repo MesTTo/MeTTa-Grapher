@@ -10,17 +10,23 @@
 
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
+import fc from "fast-check";
 import type { MeTTa } from "tsmetta";
 import {
+  SITE_SETTINGS,
+  build,
   boxesToPrimitives,
   identities,
   pathKey,
   placeProgram,
+  resized,
+  roundedBackingPath,
   stageProgram,
   interpolate,
   structuralPath,
   type Primitive,
   type BlockBox,
+  type ProfileRow,
 } from "../src/blocks.js";
 import {
   CASES,
@@ -268,6 +274,63 @@ describe("what the module promises whatever it is given", () => {
     assert.equal(levels, depth);
   });
 
+  test("a form stacks exactly when its children fill the cutoff, at any scale", () => {
+    // Every child is a whole number of cells, so whether a form stacks is a
+    // question about integers however a cell's width rounds: fourteen cells
+    // of 10.54 once added up to 13.999999999999996 and left flat a form the
+    // rule stacks, at one scale and not another.
+    const headerItems: Record<string, number> = { if: 2, let: 2, case: 1 };
+    fc.assert(fc.property(
+      fc.constantFrom("if", "let", "case"),
+      fc.array(fc.integer({ min: 1, max: 9 }), { minLength: 1, maxLength: 6 }),
+      fc.double({ min: 0.05, max: 4, noNaN: true }),
+      (head, lengths, scale) => {
+        const atom = engine.parse(`(${head} ${lengths.map((length) => "x".repeat(length)).join(" ")})`);
+        const cells = head.length + lengths.reduce((sum, length) => sum + length, 0);
+        const stacks = cells >= SITE_SETTINGS.cutoff && 1 + lengths.length > (headerItems[head] as number);
+        const box = build(atom, 0, ["f"], false, resized(SITE_SETTINGS, scale));
+        assert.equal(box.orient, stacks ? "v" : "h", `${cells} cells at scale ${scale}`);
+      },
+    ), { seed: 928, numRuns: 1000 });
+  });
+
+  test("a block's backing is drawn from its rows' whole cells, at any scale", () => {
+    // Every row of a stacked form ends a whole number of cells out, reached by
+    // different sums: the header's widths and gaps, a body row's indent and
+    // width. Two rows at one count are one straight edge, and read 2e-14 apart
+    // as a step they cut a notch a corner's radius deep into the join.
+    const term: fc.Arbitrary<string> = fc.letrec<{ term: string }>((tie) => ({
+      term: fc.oneof(
+        { depthSize: "small", withCrossShrink: true },
+        fc.integer({ min: 1, max: 12 }).map((length) => "x".repeat(length)),
+        fc.integer({ min: 1, max: 6 }).map((length) => `$${"v".repeat(length)}`),
+        fc.tuple(fc.constantFrom("if", "let", "case", "f"), fc.array(tie("term"), { minLength: 1, maxLength: 4 }))
+          .map(([head, items]) => `(${head} ${items.join(" ")})`),
+      ),
+    })).term;
+    const numbers = (path: string): number[] => (path.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+    let stacked = 0;
+    fc.assert(fc.property(term, fc.double({ min: 0.05, max: 4, noNaN: true }), (source, scale) => {
+      const s = resized(SITE_SETTINGS, scale);
+      const cells = (rows: readonly ProfileRow[]): ProfileRow[] =>
+        rows.map((row) => ({ ...row, x: Math.round(row.x / s.unitWidth) * s.unitWidth }));
+      const pending = [build(engine.parse(source), 0, ["f"], false, s)];
+      while (pending.length > 0) {
+        const box = pending.pop() as BlockBox;
+        pending.push(...box.children);
+        if (box.orient !== "v") continue;
+        stacked += 1;
+        const drawn = numbers(roundedBackingPath(box, s.radius));
+        const whole = numbers(roundedBackingPath({ ...box, rightProfile: cells(box.rightProfile), leftProfile: cells(box.leftProfile) }, s.radius));
+        assert.equal(drawn.length, whole.length);
+        // A path is written to the hundredth, so the two may round a tie apart.
+        const off = Math.max(...drawn.map((value, at) => Math.abs(value - (whole[at] as number))));
+        assert.ok(off <= 0.01 + 1e-9, `${source} at scale ${scale}: the backing is ${off} off its rows' whole cells`);
+      }
+    }), { seed: 928, numRuns: 1000 });
+    assert.ok(stacked > 100, `only ${stacked} stacked forms were drawn`);
+  });
+
   test("every form a turn shows is inside the region it names", () => {
     for (const [name, each] of Object.entries(CASES.runs)) {
       const turns = turnsOf(engine, each);
@@ -345,7 +408,7 @@ describe("what covers what", () => {
     kind: "path", key, identity: "", opacity: 1,
     path: "M 0 0 L 40 0 L 40 20 L 0 20 Z", tx: 0, ty: 0,
     fill: "#2b313b", stroke: "#3d444d", strokeWidth: 1,
-    x: 0, y: 0, text: "", size: 0, weight: false, w: 40, h: 20, radius: 0, dataPath: null,
+    x: 0, y: 0, text: "", size: 0, role: "", w: 40, h: 20, radius: 0, dataPath: null,
   });
 
   /**

@@ -59,7 +59,6 @@ export {
 } from "./animation.js";
 export {
   DEPARTURE as BLOCK_DEPARTURE,
-  FONT,
   SITE_SETTINGS,
   TEAL_SETTINGS,
   blockSvg,

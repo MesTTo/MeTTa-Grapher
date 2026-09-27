@@ -174,7 +174,7 @@ function blocksUnder(primitives: readonly Primitive[], [cell, path]: readonly [s
     const at = structuralPath(primitive.key);
     if (at === null || at.length < root.length || !root.every((part, index) => at[index] === part)) continue;
     const glyph = glyphs.get(primitive.key.slice(2));
-    if (primitive.kind === "path" && glyph !== undefined && !glyph.weight && glyph.text !== "()") continue;
+    if (primitive.kind === "path" && glyph !== undefined && glyph.role !== "variable" && glyph.text !== "()") continue;
     found.set(`${primitive.kind} ${at.slice(root.length).join(",")}`, primitive);
   }
   return found;

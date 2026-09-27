@@ -1,11 +1,13 @@
 /**
- * Purpose: the four things every element in this workspace is built with.
+ * Purpose: the five things every element in this workspace is built with.
  * Assumes: a DOM.
  * Guarantees: `element` sets attributes and text without ever parsing markup,
  *   so a program's NAME cannot become part of the page. Only a drawing this
  *   package produced is written as markup, through `draw`.
  * Fails when: never.
  */
+
+import { faceProperties, type Face } from "../typefaces.js";
 
 /** One element, with its attributes and children. */
 export function element<K extends keyof HTMLElementTagNameMap>(
@@ -58,4 +60,9 @@ export function only<E extends Element>(root: ParentNode, selector: string): E {
   const found = root.querySelector<E>(selector);
   if (found === null) throw new RangeError(`the page has no ${selector}`);
   return found;
+}
+
+/** An element's text set in a face, as a drawing sets the same text. */
+export function setFace(node: HTMLElement, face: Face): void {
+  for (const [name, value] of Object.entries(faceProperties(face))) node.style.setProperty(name, value);
 }

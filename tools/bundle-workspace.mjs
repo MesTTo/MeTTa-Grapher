@@ -19,6 +19,8 @@
 //   browser build and nothing else. It refuses rather than writing a bundle
 //   that reached something unexpected, and the runtime the page fetches is
 //   copied from the same installed package the bundle was built against.
+//   The bundled faces are copied beside the page as fonts/, with their licence,
+//   which is where the page's @font-face rules and the exports fetch them.
 // Fails when: any of that, naming what it found.
 
 import * as esbuild from "esbuild";
@@ -180,9 +182,13 @@ await writeFile(
 const runtime = join(out, "browser", "_runtime");
 await rm(runtime, { recursive: true, force: true });
 await cp(join(tsmetta, "_runtime"), runtime, { recursive: true });
+// The faces every drawing is set in, served beside the page.
+const fonts = join(out, "browser", "fonts");
+await rm(fonts, { recursive: true, force: true });
+await cp(join(root, "fonts"), fonts, { recursive: true });
 console.log(
   `${join(out, "browser", `${nameFlag}.js`)}  ${inputs.length} inputs, ` +
-    `${(text.length / 1048576).toFixed(1)} MB, and _runtime/ beside it`,
+    `${(text.length / 1048576).toFixed(1)} MB, and _runtime/ and fonts/ beside it`,
 );
 
 // Same engine and runtime in a dedicated worker; no second instance on the UI thread.

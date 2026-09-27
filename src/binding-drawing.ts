@@ -1,5 +1,6 @@
 /** Purpose: capture an actual value drawing for binding highlights and transfers.
- * Guarantees: text metrics and subtree geometry come from the rendered frame.
+ * Guarantees: text metrics and subtree geometry come from the rendered frame,
+ *   and a node's text keeps its role, so it is set in the face it was drawn in.
  *   A graph drawing's lines run from border to border of the nodes they join,
  *   as the frame's own edges do, so a drawing outlined in yellow crosses no
  *   node's face; and every drawing carries its root's silhouette sampled about
@@ -17,6 +18,7 @@
  */
 import { SITE_SETTINGS, makePrimitive, pill, roundedRectPath, structuralPath, type Primitive } from "./blocks.js";
 import type { Frame, FrameNode } from "./frames.js";
+import { NODE_FONT } from "./layout.js";
 import {
   SHAPE_POINTS,
   boxSilhouette,
@@ -132,7 +134,7 @@ export function graphBindingDrawing(frame: Frame, cell: string, path: readonly n
       path: points.map(([px, py], i) => `${i ? "L" : "M"} ${px} ${py}`).join(" ") + " Z",
       fill: node.hollow ? "none" : node.fill, stroke: node.border, strokeWidth: 1.6 }));
     ink.push(makePrimitive({ kind: "text", key: `t:${key}`, identity: `t:${key}`, x, y,
-      text: node.text, size: 12 * (node.scale ?? 1), fill: node.textColor }));
+      text: node.text, size: NODE_FONT * (node.scale ?? 1), fill: node.textColor, role: node.role }));
   }
   return { x: root.x, y: root.y, ink, outline };
 }

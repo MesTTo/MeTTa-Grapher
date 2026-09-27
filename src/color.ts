@@ -7,23 +7,32 @@
  *   [source 2026-09-27T18:38:00+10:00: src/color.ts `learnTokens` and
  *   `literalRole`, which reads `engineTokens`, empty until taught].
  * Guarantees: one role-style table supplies fill, text, border, opacity and
- *   outline to every renderer, so a node cannot be drawn two ways; an
+ *   outline and face to every renderer, so a node cannot be drawn two ways; an
  *   operator, a control form, a binder and the parallel pair each have an
  *   outline no other role has [source
  *   2026-09-27T18:38:00+10:00: `ROLE_STYLES`, which src/shapes.ts `outline`,
  *   src/graph.ts `shapeOf` and `traceFrame` and src/legend.ts all read;
  *   tested 2026-09-27T18:35:27+10:00: test/legend.test.ts draws each role
  *   once from it].
- * Decides: the palette, each role's outline, and which names are drawn as
- *   operators, control, parallel, join and async [source
- *   2026-09-27T18:38:00+10:00: src/color.ts `ROLE_STYLES` and the name sets
- *   `roleOf` reads].
+ *   Every role has a face, bold exactly for a special form and italic exactly
+ *   for a variable, and the seven kinds the palette names each have one no
+ *   other kind has [tested 2026-09-28T02:10:00+10:00: test/typefaces.test.ts
+ *   "every role is set in the face its three rules give it"].
+ *   `displayGlyph` draws no two names alike: no glyph is another glyph, a name
+ *   the table maps, or the spelling of a head the engine defines [tested
+ *   2026-09-28T02:10:00+10:00: test/glyphs.test.ts "no two names are drawn
+ *   alike, and every name mapped is one the engine defines"].
+ * Decides: the palette, each role's outline and face, which names are drawn
+ *   as operators, control, parallel, join and async, and in which notation
+ *   [source 2026-09-27T18:38:00+10:00: src/color.ts `ROLE_STYLES` and the name
+ *   sets `roleOf` reads].
  */
 
 import { Expression, Grounded, Var, type Atom } from "tsmetta";
 import type { ReaderClass } from "./analysis.js";
 import { quoted, text as atomText } from "./engine.js";
 import type { GraphNode } from "./model.js";
+import { face, type Face, type Family } from "./typefaces.js";
 
 /** What a node is, for drawing. */
 export type NodeRole =
@@ -53,7 +62,36 @@ export const ANSWER_COLOR = "#f85149";
 /** The answer belt's well, drawn behind the answers a program has produced. */
 export const TRAY_BORDER = "#3d444d";
 
-/** An operator's name, and the glyph it is drawn as. */
+/**
+ * A head's name, and the notation mathematics writes it in.
+ *
+ * Only whole names, as Emacs composes only a whole symbol [source:
+ * https://github.com/emacs-mirror/emacs/blob/bde4e21f3eec3cfdab5600b0987b4f590e3997c4/lisp/progmodes/prog-mode.el#L222-L234,
+ * `prettify-symbols-default-compose-p`], so `and` is ∧ while `band` stays
+ * itself. Every name is a head the engine defines, `analysis.engineHeads`,
+ * but `->`, the arrow the engine's own types are written with, and every glyph
+ * is one character every bundled face draws.
+ *
+ * `|->` is TSMeTTa's lambda, drawn as the λ it stands for, as lhs2TeX draws
+ * Haskell's `\` and Emacs draws Lisp's `lambda` [source:
+ * https://github.com/kosmikus/lhs2tex/blob/031efb894d4ded0151438b24faaa45c1d6dccd1e/lhs2TeX.fmt.lit#L308,
+ * `%format \ = "\lambda "`; https://github.com/emacs-mirror/emacs/blob/bde4e21f3eec3cfdab5600b0987b4f590e3997c4/lisp/emacs-lisp/lisp-mode.el#L187].
+ * `implies` is material implication, `(implies True False)` False and every
+ * other pair True, drawn ⇒; `forall` answers whether its test holds of every
+ * value its generator gives, drawn ∀; `empty` has no answer at all, the empty
+ * set of answers, drawn ∅; and `sqrt-math` is the square root, drawn √
+ * [source: node_modules/tsmetta/_runtime/engine/metta/operators.pl `implies/3`,
+ * `empty/1` and `'sqrt-math'/2`, and translator/special_forms.pl
+ * `translate_special_dl('forall', ...)`, tsmetta 0.0.1-alpha.2; the notation is
+ * HTML's own named references &Implies;, &ForAll;, &emptyset; and &Sqrt;,
+ * https://html.spec.whatwg.org/entities.json].
+ *
+ * Left as their names: `union`, `intersection` and `member`, each of which has a
+ * twin over expressions (`union-atom`, `intersection-atom`, `is-member`) that
+ * one glyph would draw alike; `subtraction`, whose ∖ no bundled face has; `==`,
+ * because = is the spelling of MeTTa's own `=`; and `pow-math`, which
+ * mathematics writes as a superscript rather than a sign.
+ */
 export const GLYPHS: ReadonlyMap<string, string> = new Map([
   ["*", "×"],
   ["-", "−"],
@@ -70,6 +108,11 @@ export const GLYPHS: ReadonlyMap<string, string> = new Map([
   ["xor", "⊕"],
   ["superpose", "∪"],
   ["hyperpose", "∥"],
+  ["|->", "λ"],
+  ["implies", "⇒"],
+  ["forall", "∀"],
+  ["empty", "∅"],
+  ["sqrt-math", "√"],
 ]);
 
 const OPERATORS: ReadonlySet<string> = new Set([
@@ -87,7 +130,16 @@ const PARALLEL: ReadonlySet<string> = new Set([
   "hyperpose", "par-map", "par-filter", "par-forall", "par-any", "race",
 ]);
 
-const BINDERS: ReadonlySet<string> = new Set(["let", "let*", "chain"]);
+/**
+ * The forms that bind a pattern and then hand over a body. `|->` is one: the
+ * engine calls it a special form, as it calls `let` one, and applying it binds
+ * its parameters to the arguments exactly as `let` binds its pattern, which is
+ * how the walk draws the application [measured 2026-09-27T23:54:27+10:00:
+ * ai-tmp/ai-probe-heads.mjs lists `|->` and `let` among the engine's 61 special
+ * forms; source: src/reduce-walk.ts `binderPlaces`, which applies
+ * `((|-> Params Body) Args...)` as `let` with the parameters for the pattern].
+ */
+const BINDERS: ReadonlySet<string> = new Set(["let", "let*", "chain", "|->"]);
 
 const JOIN: ReadonlySet<string> = new Set(["collapse"]);
 
@@ -229,6 +281,8 @@ export interface NodeStyle extends NodeColor {
   readonly border: string;
   readonly borderOpacity: number;
   readonly shape: string;
+  /** The face the role's text is set in. */
+  readonly face: Face;
 }
 
 function style(
@@ -237,8 +291,82 @@ function style(
   border: string,
   borderOpacity: number,
   shape: string,
-): NodeStyle {
+): Omit<NodeStyle, "face"> {
   return { fill, text, border, borderOpacity, shape };
+}
+
+/**
+ * Which Monaspace family sets a role: what the name belongs to.
+ *
+ * The engine's machinery, what it computes and the forms that decide what it
+ * evaluates, is Krypton, the family Monaspace gives the machine's own voice;
+ * the binding structure, a variable and the form that binds it, is Radon, the
+ * handwriting Monaspace gives what is tentative, as a hole is until its value
+ * arrives; literal data is Xenon, the slab serif of the typewriter class WEB,
+ * lhs2TeX and Fortress set a program's literals in; the program's own
+ * definitions are Argon, the one family Monaspace gives no voice, for the one
+ * kind a person defines; and a name nothing gives meaning to, like every
+ * caption that is not an atom, is Neon, the family Monaspace sets the rest of
+ * the code in [source: https://monaspace.githubnext.com, "What if tentative
+ * ideas looked handwritten?" in Radon, "the voice of Copilot" in Krypton, "the
+ * rest of the code is set in a more traditional monospace font";
+ * https://mmix.cs.hm.edu/doc/cwebman.pdf, `\.` "typewriter type for strings";
+ * https://github.com/kosmikus/lhs2tex/blob/031efb894d4ded0151438b24faaa45c1d6dccd1e/lhs2TeX.fmt.lit#L296,
+ * `%subst string` in `\ttfamily`; the Fortress 1.0 specification section
+ * 4.16.4, string literals in monospace]. Typed over every role, so a role with
+ * no family does not compile.
+ */
+const FAMILY: Readonly<Record<NodeRole, Family>> = {
+  operator: "Krypton",
+  control: "Krypton",
+  parallel: "Krypton",
+  join: "Krypton",
+  async: "Krypton",
+  variable: "Radon",
+  binder: "Radon",
+  number: "Xenon",
+  string: "Xenon",
+  boolean: "Xenon",
+  function: "Argon",
+  symbol: "Neon",
+  spaceref: "Neon",
+  at: "Neon",
+  paren: "Neon",
+};
+
+/**
+ * The special forms, the names the language itself reserves, set bold as a
+ * reserved word is [source: https://mmix.cs.hm.edu/doc/cwebman.pdf, `\&`
+ * "boldface type for reserved words"; https://github.com/kosmikus/lhs2tex/blob/031efb894d4ded0151438b24faaa45c1d6dccd1e/lhs2TeX.fmt.lit#L292,
+ * `%subst keyword a = "\mathbf{" a "}"`; A. Sale, "Pascal stylistics and
+ * reserved words", Software: Practice and Experience 9(10), 1979,
+ * https://doi.org/10.1002/spe.4380091004].
+ */
+const RESERVED: ReadonlySet<NodeRole> = new Set<NodeRole>([
+  "control", "binder", "parallel", "join", "async",
+]);
+
+/**
+ * The face a role is set in: its family, bold for a special form, italic for a
+ * variable and for nothing else, as every program typography gives a variable
+ * [source: https://mmix.cs.hm.edu/doc/cwebman.pdf, `\\` "italic type for
+ * identifiers"; lhs2TeX.fmt.lit's `\Varid` in `\mathit`; the Fortress 1.0
+ * specification section 4.16.3, "simple variables are usually italic"; A. Marcus
+ * and R. Baecker, "On the Graphic Design of Program Text", Graphics Interface
+ * '82, pp. 303-311, https://escholarship.org/uc/item/5pg2h27n, "Variables
+ * appear as italic"].
+ */
+function roleFace(role: NodeRole): Face {
+  return face(FAMILY[role], RESERVED.has(role), role === "variable");
+}
+
+/** Each role's style with the face its role gives it. */
+function faced(
+  rows: Readonly<Record<NodeRole, Omit<NodeStyle, "face">>>,
+): Readonly<Record<NodeRole, NodeStyle>> {
+  return Object.fromEntries(
+    Object.entries(rows).map(([role, row]) => [role, { ...row, face: roleFace(role as NodeRole) }]),
+  ) as Record<NodeRole, NodeStyle>;
 }
 
 /**
@@ -262,7 +390,7 @@ function style(
  * `src/shapes.ts`, whose ends are sized by the node's height so a long name
  * such as `get-metatype` lengthens only the flat middle.
  */
-export const ROLE_STYLES: Readonly<Record<NodeRole, NodeStyle>> = {
+export const ROLE_STYLES: Readonly<Record<NodeRole, NodeStyle>> = faced({
   variable: style("#ffa657", "#ffa657", "#ffa657", 1, "oval"),
   spaceref: style("#ffa657", DARK, "#ffa657", 0.3, "rounded"),
   at: style("#d2a8ff", DARK, "#d2a8ff", 0.3, "rounded"),
@@ -287,7 +415,24 @@ export const ROLE_STYLES: Readonly<Record<NodeRole, NodeStyle>> = {
   // something rather than storing it.
   function: style("#a371f7", DARK, "#a371f7", 0.3, "rounded"),
   symbol: style("#454c5a", "#e6edf3", "#454c5a", 0.3, "rounded"),
-};
+});
+
+/**
+ * The face everything that is not an atom is set in: a caption, a label, a
+ * note, a list's brackets. The face of a name nothing gives meaning to.
+ */
+export const PLAIN_FACE: Face = ROLE_STYLES.symbol.face;
+
+/** Every face a drawing sets text in, once each: the files fonts/ bundles. */
+export const FACES: readonly Face[] = [...new Set(Object.values(ROLE_STYLES).map((each) => each.face))];
+
+/**
+ * The face a drawn role is set in. A role a drawing names that the palette does
+ * not, a list or a dot, is set as a symbol is, as its style is.
+ */
+export function faceOf(role: string): Face {
+  return Object.hasOwn(ROLE_STYLES, role) ? ROLE_STYLES[role as NodeRole].face : PLAIN_FACE;
+}
 
 export const PALETTE: Readonly<Record<NodeRole, NodeColor>> = Object.fromEntries(
   Object.entries(ROLE_STYLES).map(([role, each]) => [
@@ -328,6 +473,7 @@ export function roleStyleRecords(editorAliases = false): Record<string, RoleReco
       border: "#6e7681",
       borderOpacity: 0.3,
       shape: "rounded",
+      face: PLAIN_FACE,
       glyphColor: (styles["symbol"] as RoleRecord).glyphColor,
     };
   }
@@ -381,7 +527,7 @@ export function regionStyleRecords(): Record<string, RegionStyle> {
   );
 }
 
-/** An operator's name replaced with the glyph it is drawn as. */
+/** A head's name replaced with the notation it is drawn in, and any other name as itself. */
 export function displayGlyph(name: string): string {
   return GLYPHS.get(name) ?? name;
 }

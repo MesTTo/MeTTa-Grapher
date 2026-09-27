@@ -1956,6 +1956,12 @@
         "async": {
           "border": "#d2a8ff",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Krypton",
+            "file": "MonaspaceKrypton-Bold.otf",
+            "style": "normal",
+            "weight": 700
+          },
           "fill": "#d2a8ff",
           "glyphColor": "#d2a8ff",
           "shape": "pill",
@@ -1964,6 +1970,12 @@
         "at": {
           "border": "#d2a8ff",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Neon",
+            "file": "MonaspaceNeon-Regular.otf",
+            "style": "normal",
+            "weight": 400
+          },
           "fill": "#d2a8ff",
           "glyphColor": "#d2a8ff",
           "shape": "rounded",
@@ -1972,6 +1984,12 @@
         "binder": {
           "border": "#f2cc60",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Radon",
+            "file": "MonaspaceRadon-Bold.otf",
+            "style": "normal",
+            "weight": 700
+          },
           "fill": "#f2cc60",
           "glyphColor": "#f2cc60",
           "shape": "notched",
@@ -1980,6 +1998,12 @@
         "boolean": {
           "border": "#39c5cf",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Xenon",
+            "file": "MonaspaceXenon-Regular.otf",
+            "style": "normal",
+            "weight": 400
+          },
           "fill": "#39c5cf",
           "glyphColor": "#39c5cf",
           "shape": "rounded-tight",
@@ -1988,6 +2012,12 @@
         "control": {
           "border": "#f2cc60",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Krypton",
+            "file": "MonaspaceKrypton-Bold.otf",
+            "style": "normal",
+            "weight": 700
+          },
           "fill": "#f2cc60",
           "glyphColor": "#f2cc60",
           "shape": "pointed",
@@ -1996,6 +2026,12 @@
         "function": {
           "border": "#a371f7",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Argon",
+            "file": "MonaspaceArgon-Regular.otf",
+            "style": "normal",
+            "weight": 400
+          },
           "fill": "#a371f7",
           "glyphColor": "#a371f7",
           "shape": "rounded",
@@ -2004,6 +2040,12 @@
         "join": {
           "border": "#39c5cf",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Krypton",
+            "file": "MonaspaceKrypton-Bold.otf",
+            "style": "normal",
+            "weight": 700
+          },
           "fill": "#39c5cf",
           "glyphColor": "#39c5cf",
           "shape": "slanted",
@@ -2012,6 +2054,12 @@
         "number": {
           "border": "#79c0ff",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Xenon",
+            "file": "MonaspaceXenon-Regular.otf",
+            "style": "normal",
+            "weight": 400
+          },
           "fill": "#79c0ff",
           "glyphColor": "#79c0ff",
           "shape": "pill",
@@ -2020,6 +2068,12 @@
         "operator": {
           "border": "#ff7b72",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Krypton",
+            "file": "MonaspaceKrypton-Regular.otf",
+            "style": "normal",
+            "weight": 400
+          },
           "fill": "#ff7b72",
           "glyphColor": "#ff7b72",
           "shape": "chamfered",
@@ -2028,6 +2082,12 @@
         "parallel": {
           "border": "#39c5cf",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Krypton",
+            "file": "MonaspaceKrypton-Bold.otf",
+            "style": "normal",
+            "weight": 700
+          },
           "fill": "#39c5cf",
           "glyphColor": "#39c5cf",
           "shape": "slanted",
@@ -2036,6 +2096,12 @@
         "paren": {
           "border": "#7ee787",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Neon",
+            "file": "MonaspaceNeon-Regular.otf",
+            "style": "normal",
+            "weight": 400
+          },
           "fill": "#7ee787",
           "glyphColor": "#7ee787",
           "shape": "square",
@@ -2044,6 +2110,12 @@
         "spaceref": {
           "border": "#ffa657",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Neon",
+            "file": "MonaspaceNeon-Regular.otf",
+            "style": "normal",
+            "weight": 400
+          },
           "fill": "#ffa657",
           "glyphColor": "#ffa657",
           "shape": "rounded",
@@ -2052,6 +2124,12 @@
         "string": {
           "border": "#a5d6ff",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Xenon",
+            "file": "MonaspaceXenon-Regular.otf",
+            "style": "normal",
+            "weight": 400
+          },
           "fill": "#a5d6ff",
           "glyphColor": "#a5d6ff",
           "shape": "pill",
@@ -2060,6 +2138,12 @@
         "symbol": {
           "border": "#454c5a",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Neon",
+            "file": "MonaspaceNeon-Regular.otf",
+            "style": "normal",
+            "weight": 400
+          },
           "fill": "#454c5a",
           "glyphColor": "#e6edf3",
           "shape": "rounded",
@@ -2068,6 +2152,12 @@
         "variable": {
           "border": "#ffa657",
           "borderOpacity": 1,
+          "face": {
+            "family": "Monaspace Radon",
+            "file": "MonaspaceRadon-Italic.otf",
+            "style": "italic",
+            "weight": 400
+          },
           "fill": "#ffa657",
           "glyphColor": "#ffa657",
           "shape": "oval",
@@ -3278,6 +3368,12 @@
         "async": {
           "border": "#d2a8ff",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Krypton",
+            "file": "MonaspaceKrypton-Bold.otf",
+            "style": "normal",
+            "weight": 700
+          },
           "fill": "#d2a8ff",
           "glyphColor": "#d2a8ff",
           "shape": "pill",
@@ -3286,6 +3382,12 @@
         "at": {
           "border": "#d2a8ff",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Neon",
+            "file": "MonaspaceNeon-Regular.otf",
+            "style": "normal",
+            "weight": 400
+          },
           "fill": "#d2a8ff",
           "glyphColor": "#d2a8ff",
           "shape": "rounded",
@@ -3294,6 +3396,12 @@
         "binder": {
           "border": "#f2cc60",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Radon",
+            "file": "MonaspaceRadon-Bold.otf",
+            "style": "normal",
+            "weight": 700
+          },
           "fill": "#f2cc60",
           "glyphColor": "#f2cc60",
           "shape": "notched",
@@ -3302,6 +3410,12 @@
         "boolean": {
           "border": "#39c5cf",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Xenon",
+            "file": "MonaspaceXenon-Regular.otf",
+            "style": "normal",
+            "weight": 400
+          },
           "fill": "#39c5cf",
           "glyphColor": "#39c5cf",
           "shape": "rounded-tight",
@@ -3310,6 +3424,12 @@
         "control": {
           "border": "#f2cc60",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Krypton",
+            "file": "MonaspaceKrypton-Bold.otf",
+            "style": "normal",
+            "weight": 700
+          },
           "fill": "#f2cc60",
           "glyphColor": "#f2cc60",
           "shape": "pointed",
@@ -3318,6 +3438,12 @@
         "function": {
           "border": "#a371f7",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Argon",
+            "file": "MonaspaceArgon-Regular.otf",
+            "style": "normal",
+            "weight": 400
+          },
           "fill": "#a371f7",
           "glyphColor": "#a371f7",
           "shape": "rounded",
@@ -3326,6 +3452,12 @@
         "join": {
           "border": "#39c5cf",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Krypton",
+            "file": "MonaspaceKrypton-Bold.otf",
+            "style": "normal",
+            "weight": 700
+          },
           "fill": "#39c5cf",
           "glyphColor": "#39c5cf",
           "shape": "slanted",
@@ -3334,6 +3466,12 @@
         "number": {
           "border": "#79c0ff",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Xenon",
+            "file": "MonaspaceXenon-Regular.otf",
+            "style": "normal",
+            "weight": 400
+          },
           "fill": "#79c0ff",
           "glyphColor": "#79c0ff",
           "shape": "pill",
@@ -3342,6 +3480,12 @@
         "operator": {
           "border": "#ff7b72",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Krypton",
+            "file": "MonaspaceKrypton-Regular.otf",
+            "style": "normal",
+            "weight": 400
+          },
           "fill": "#ff7b72",
           "glyphColor": "#ff7b72",
           "shape": "chamfered",
@@ -3350,6 +3494,12 @@
         "parallel": {
           "border": "#39c5cf",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Krypton",
+            "file": "MonaspaceKrypton-Bold.otf",
+            "style": "normal",
+            "weight": 700
+          },
           "fill": "#39c5cf",
           "glyphColor": "#39c5cf",
           "shape": "slanted",
@@ -3358,6 +3508,12 @@
         "paren": {
           "border": "#7ee787",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Neon",
+            "file": "MonaspaceNeon-Regular.otf",
+            "style": "normal",
+            "weight": 400
+          },
           "fill": "#7ee787",
           "glyphColor": "#7ee787",
           "shape": "square",
@@ -3366,6 +3522,12 @@
         "spaceref": {
           "border": "#ffa657",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Neon",
+            "file": "MonaspaceNeon-Regular.otf",
+            "style": "normal",
+            "weight": 400
+          },
           "fill": "#ffa657",
           "glyphColor": "#ffa657",
           "shape": "rounded",
@@ -3374,6 +3536,12 @@
         "string": {
           "border": "#a5d6ff",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Xenon",
+            "file": "MonaspaceXenon-Regular.otf",
+            "style": "normal",
+            "weight": 400
+          },
           "fill": "#a5d6ff",
           "glyphColor": "#a5d6ff",
           "shape": "pill",
@@ -3382,6 +3550,12 @@
         "symbol": {
           "border": "#454c5a",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Neon",
+            "file": "MonaspaceNeon-Regular.otf",
+            "style": "normal",
+            "weight": 400
+          },
           "fill": "#454c5a",
           "glyphColor": "#e6edf3",
           "shape": "rounded",
@@ -3390,6 +3564,12 @@
         "variable": {
           "border": "#ffa657",
           "borderOpacity": 1,
+          "face": {
+            "family": "Monaspace Radon",
+            "file": "MonaspaceRadon-Italic.otf",
+            "style": "italic",
+            "weight": 400
+          },
           "fill": "#ffa657",
           "glyphColor": "#ffa657",
           "shape": "oval",
@@ -4002,6 +4182,12 @@
         "async": {
           "border": "#d2a8ff",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Krypton",
+            "file": "MonaspaceKrypton-Bold.otf",
+            "style": "normal",
+            "weight": 700
+          },
           "fill": "#d2a8ff",
           "glyphColor": "#d2a8ff",
           "shape": "pill",
@@ -4010,6 +4196,12 @@
         "at": {
           "border": "#d2a8ff",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Neon",
+            "file": "MonaspaceNeon-Regular.otf",
+            "style": "normal",
+            "weight": 400
+          },
           "fill": "#d2a8ff",
           "glyphColor": "#d2a8ff",
           "shape": "rounded",
@@ -4018,6 +4210,12 @@
         "binder": {
           "border": "#f2cc60",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Radon",
+            "file": "MonaspaceRadon-Bold.otf",
+            "style": "normal",
+            "weight": 700
+          },
           "fill": "#f2cc60",
           "glyphColor": "#f2cc60",
           "shape": "notched",
@@ -4026,6 +4224,12 @@
         "boolean": {
           "border": "#39c5cf",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Xenon",
+            "file": "MonaspaceXenon-Regular.otf",
+            "style": "normal",
+            "weight": 400
+          },
           "fill": "#39c5cf",
           "glyphColor": "#39c5cf",
           "shape": "rounded-tight",
@@ -4034,6 +4238,12 @@
         "control": {
           "border": "#f2cc60",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Krypton",
+            "file": "MonaspaceKrypton-Bold.otf",
+            "style": "normal",
+            "weight": 700
+          },
           "fill": "#f2cc60",
           "glyphColor": "#f2cc60",
           "shape": "pointed",
@@ -4042,6 +4252,12 @@
         "function": {
           "border": "#a371f7",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Argon",
+            "file": "MonaspaceArgon-Regular.otf",
+            "style": "normal",
+            "weight": 400
+          },
           "fill": "#a371f7",
           "glyphColor": "#a371f7",
           "shape": "rounded",
@@ -4050,6 +4266,12 @@
         "join": {
           "border": "#39c5cf",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Krypton",
+            "file": "MonaspaceKrypton-Bold.otf",
+            "style": "normal",
+            "weight": 700
+          },
           "fill": "#39c5cf",
           "glyphColor": "#39c5cf",
           "shape": "slanted",
@@ -4058,6 +4280,12 @@
         "number": {
           "border": "#79c0ff",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Xenon",
+            "file": "MonaspaceXenon-Regular.otf",
+            "style": "normal",
+            "weight": 400
+          },
           "fill": "#79c0ff",
           "glyphColor": "#79c0ff",
           "shape": "pill",
@@ -4066,6 +4294,12 @@
         "operator": {
           "border": "#ff7b72",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Krypton",
+            "file": "MonaspaceKrypton-Regular.otf",
+            "style": "normal",
+            "weight": 400
+          },
           "fill": "#ff7b72",
           "glyphColor": "#ff7b72",
           "shape": "chamfered",
@@ -4074,6 +4308,12 @@
         "parallel": {
           "border": "#39c5cf",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Krypton",
+            "file": "MonaspaceKrypton-Bold.otf",
+            "style": "normal",
+            "weight": 700
+          },
           "fill": "#39c5cf",
           "glyphColor": "#39c5cf",
           "shape": "slanted",
@@ -4082,6 +4322,12 @@
         "paren": {
           "border": "#7ee787",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Neon",
+            "file": "MonaspaceNeon-Regular.otf",
+            "style": "normal",
+            "weight": 400
+          },
           "fill": "#7ee787",
           "glyphColor": "#7ee787",
           "shape": "square",
@@ -4090,6 +4336,12 @@
         "spaceref": {
           "border": "#ffa657",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Neon",
+            "file": "MonaspaceNeon-Regular.otf",
+            "style": "normal",
+            "weight": 400
+          },
           "fill": "#ffa657",
           "glyphColor": "#ffa657",
           "shape": "rounded",
@@ -4098,6 +4350,12 @@
         "string": {
           "border": "#a5d6ff",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Xenon",
+            "file": "MonaspaceXenon-Regular.otf",
+            "style": "normal",
+            "weight": 400
+          },
           "fill": "#a5d6ff",
           "glyphColor": "#a5d6ff",
           "shape": "pill",
@@ -4106,6 +4364,12 @@
         "symbol": {
           "border": "#454c5a",
           "borderOpacity": 0.3,
+          "face": {
+            "family": "Monaspace Neon",
+            "file": "MonaspaceNeon-Regular.otf",
+            "style": "normal",
+            "weight": 400
+          },
           "fill": "#454c5a",
           "glyphColor": "#e6edf3",
           "shape": "rounded",
@@ -4114,6 +4378,12 @@
         "variable": {
           "border": "#ffa657",
           "borderOpacity": 1,
+          "face": {
+            "family": "Monaspace Radon",
+            "file": "MonaspaceRadon-Italic.otf",
+            "style": "italic",
+            "weight": 400
+          },
           "fill": "#ffa657",
           "glyphColor": "#ffa657",
           "shape": "oval",

@@ -1,6 +1,8 @@
 // Purpose: export the README demonstrations from live catalog evaluations.
 // Owns resources: one TSMeTTa engine, disposed even if rendering fails.
-// Guarantees: GIFs use the workspace renderer and every frame of each run.
+// Guarantees: GIFs use the workspace renderer and every frame of each run, set
+//   in the bundled faces by resvg; the key to the graph view is written with
+//   its text outlined in those faces, so GitHub's image of it draws them.
 // [tested 2026-09-26T22:04:34+10:00: npm run docs:check, decoding every docs/media GIF against
 //   the manifest this wrote]
 import assert from "node:assert/strict";
@@ -14,6 +16,7 @@ import { learnHeads, learnTokens, CANVAS_BG } from "../build/src/color.js";
 import { DEFAULT_GRAPHER_SETTINGS } from "../build/src/settings.js";
 import { encodeGif } from "../build/src/raster.js";
 import { legendSvg } from "../build/src/legend.js";
+import { outlined } from "../build/src/fonts-node.js";
 import { CATALOG } from "../build/src/workspace/catalog.js";
 import { reduceWorkspace } from "../build/src/workspace/reduce.js";
 import { animationOf, runOf } from "../build/src/workspace/run.js";
@@ -53,8 +56,9 @@ try {
   }
 } finally { engine.dispose(); }
 await writeFile(join(output, "manifest.json"), JSON.stringify({ generator: "npm run docs:gifs", records }, null, 2) + "\n");
-// The key to the graph view, drawn by the graph view's own writers.
-await writeFile(join(output, "legend.svg"), legendSvg());
+// The key to the graph view, drawn by the graph view's own writers, its text
+// outlined in the faces it is set in so GitHub's image of it draws them.
+await writeFile(join(output, "legend.svg"), await outlined(legendSvg()));
 const readmePath = join(root, "README.md");
 const readme = await readFile(readmePath, "utf8");
 const start = "<!-- examples:start -->", end = "<!-- examples:end -->";

@@ -54,6 +54,10 @@
  *   staged ones [tested 2026-09-27T07:09:33+10:00: test/space-boxes.test.ts
  *   "in the block lane", every drawing of the 8 catalog examples, the 16
  *   recorded programs and a compound value bound twice].
+ *   A block of a name the run writes equations for is set in a function's face,
+ *   as the graph lane draws the name a function [tested
+ *   2026-09-28T02:10:00+10:00: test/typefaces.test.ts "a name the run writes
+ *   equations for is set in a function's face in both lanes"].
  * Fails when: a frame names a different number of heads from the terms it holds,
  *   or a match names a head the frame does not have. Both mean the frames and
  *   what they mean have come apart, and drawing them anyway puts a form in
@@ -99,7 +103,6 @@
 import type { Atom } from "tsmetta";
 import type { ActivationGlow } from "./activation.js";
 import {
-  FONT,
   SITE_SETTINGS,
   boxMarks,
   boxesToPrimitives,
@@ -145,6 +148,7 @@ import {
 } from "./frames.js";
 import { textUnits } from "./layout.js";
 import { quoted } from "./engine.js";
+import { functionNames } from "./graph-frames.js";
 import type { ProgressCurve, SettleCurve } from "./motion.js";
 import type { ReductionFrame } from "./reduce-model.js";
 import { bindingGroups, firings, lambdaAround, litPlaces, probeGroups, programRegions, stepCarries } from "./regions.js";
@@ -295,6 +299,9 @@ export function blockStage(
     {
       ...(minScale === null ? {} : { minScale }),
       ...(maxGrowth === null ? {} : { maxGrowth }),
+      // The names the run writes equations for, which the graph lane draws as
+      // functions, so a block sets them in a function's face as a node does.
+      functions: functionNames(frames),
     },
     rewrites,
     carries,
@@ -1410,7 +1417,7 @@ function renderFrame(
   };
   const overlay = substitutionOverlaySvg(
     placements,
-    { fontSize: SITE_SETTINGS.fontSize, fontFamily: FONT, fontWeight: 400, motion, outlineAt },
+    { fontSize: SITE_SETTINGS.fontSize, motion, outlineAt },
   ) + primitiveSvg(strokes);
   onPrimitives?.(framePrimitives);
   return blockFrameSvg(

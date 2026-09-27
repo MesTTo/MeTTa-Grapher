@@ -25,6 +25,11 @@
  * palette -- #79c0ff for a number, #7ee787 for a form, #f85149 for an answer --
  * so the chrome takes its surfaces, rules and text from the same set rather
  * than introducing a second one for the panel to be in.
+ *
+ * `--mono`, the face program text is set in, is not here: the page writes it,
+ * with the @font-face rule for every bundled face, from the face table the
+ * drawings are set by (tools/workspace-page.mjs), so the source a reader types
+ * is in the face its names are drawn in.
  */
 :root {
   color-scheme: dark;
@@ -41,7 +46,6 @@
   --ui: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --bad: #f85149;
   --plane: #1b1d23;
-  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }
 * { box-sizing: border-box; }
 /*
@@ -187,7 +191,9 @@ textarea.ws-name { resize: none; overflow: hidden; white-space: pre-wrap; overfl
  * A coloured code field: the colour is a PRE behind, and the field itself
  * is transparent with a visible caret. The two carry IDENTICAL metrics -- font,
  * size, line height, padding, border, wrapping -- or the text behind drifts
- * out of the text in front a character at a time.
+ * out of the text in front a character at a time. A piece behind is set in its
+ * own role's face, and every bundled face advances the same, so it still stands
+ * over its characters.
  */
 .ws-code { position: relative; display: grid; }
 .ws-ink, .ws-source {

@@ -7,7 +7,12 @@
  *   which call `layout` again when a size or a reserved width is given].
  * Guarantees: every coordinate written is finite; every label is escaped and
  *   XML-safe; the outline drawn for a role is the polygon `outline` in
- *   src/shapes.ts builds for it, which the animated lane samples.
+ *   src/shapes.ts builds for it, which the animated lane samples; a node's
+ *   text is set in its role's face, and everything else, a directive's label,
+ *   a result and the page's own text, in the plain face [tested
+ *   2026-09-28T02:10:00+10:00: test/typefaces.test.ts "every text the static
+ *   drawing sets names a bundled face, and its page carries the face its title
+ *   is in"].
  *   `traceFrame` builds a new frame each call and writes into nothing it was
  *   given, and marks `held` the line into every argument the frame's `held`
  *   names, and no other [tested 2026-09-27T18:38:33+10:00:
@@ -23,8 +28,10 @@ import {
   CANVAS_BG,
   DARK,
   PALETTE,
+  PLAIN_FACE,
   ROLE_STYLES,
   colorFor,
+  faceOf,
   heatColor,
   lerpColor,
   nodeRole,
@@ -38,10 +45,11 @@ import { composeAtom } from "./serialize.js";
 import { fixedHalfEven } from "./rounding.js";
 import { outline } from "./shapes.js";
 import { escapeAttr, escapeText } from "./svg.js";
+import { faceAttributes, faceDeclarations } from "./typefaces.js";
 
 const GRAPH_STYLE = `
 .mg-svg { display: block; overflow: hidden; user-select: none;
-  font-family: ui-monospace, monospace; }
+  ${faceDeclarations(PLAIN_FACE)} }
 .mg-edge { stroke-width: 1.6; }
 .mg-node text { font-size: 12px; text-anchor: middle; dominant-baseline: central;
   pointer-events: none; }
@@ -58,7 +66,7 @@ const GRAPH_STYLE = `
 const PAGE_STYLE = `
 html, body { min-height: 100%; }
 body { margin: 0; padding: 24px; box-sizing: border-box; background: #0d1117;
-  color: #e6edf3; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  color: #e6edf3; ${faceDeclarations(PLAIN_FACE)} }
 h1 { margin: 0 0 16px; font-size: 1.1rem; font-weight: 600; }
 .mg-frame { max-width: 100%; overflow: auto; }
 .mg-frame > svg { max-width: 100%; height: auto; }
@@ -413,14 +421,20 @@ function renderGraph(graph: Graph, directives: Directives, state: StaticState): 
       );
     }
     parts.push(shapeOf(node, widthForNode, overlay.color ?? base.fill));
-    parts.push(`<text x="0" y="0" fill="${base.text}">${escapeText(displayText(node))}</text>`);
+    parts.push(
+      `<text x="0" y="0" fill="${base.text}" ${faceAttributes(faceOf(nodeRole(node)))}>` +
+        `${escapeText(displayText(node))}</text>`,
+    );
     if (overlay.label !== undefined) {
-      parts.push(`<text class="mg-viz-label" x="0" y="-21">${escapeText(overlay.label)}</text>`);
+      parts.push(
+        `<text class="mg-viz-label" x="0" y="-21" ${faceAttributes(PLAIN_FACE)}>` +
+          `${escapeText(overlay.label)}</text>`,
+      );
     }
     const result = state.labels.get(node.id);
     if (result !== undefined && result[0] !== "") {
       parts.push(
-        `<text class="${result[1] ? "mg-result error" : "mg-result"}" x="0" y="24">` +
+        `<text class="${result[1] ? "mg-result error" : "mg-result"}" x="0" y="24" ${faceAttributes(PLAIN_FACE)}>` +
           `${escapeText(result[0])}</text>`,
       );
     }

@@ -16,7 +16,8 @@
 //   `npm run record` has written `test/fixtures/player-frames.json` and
 //   `player-expected.json` from `test/player-record.ts`.
 // Guarantees: the document holds no reference to anything outside itself, so
-//   opening the file is the whole of running it.
+//   opening the file is the whole of running it; the faces its drawings are set
+//   in are carried in it as `data:` URLs, from the same face table.
 // Fails when: the bundle or a payload carries a sequence that would end the
 //   `<script>` element it is pasted into.
 
@@ -25,6 +26,9 @@ import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { FACES, PLAIN_FACE } from "../build/src/color.js";
+import { faceData } from "../build/src/fonts-node.js";
+import { fontFaceRules, fontStack } from "../build/src/typefaces.js";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 // Which tree was emitted, the way `copy-fixtures.mjs` takes it, with the flags
@@ -60,6 +64,7 @@ const page = `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MeTTaGrapher in a browser</title>
 <style>
+  ${fontFaceRules(FACES, faceData)}
   :root { color-scheme: dark; }
   body {
     margin: 0; padding: 22px 24px 40px; background: #14181f; color: #e6e9ef;
@@ -81,7 +86,7 @@ const page = `<!doctype html>
   #stage { border: 1px solid #2a313c; border-radius: 10px; background: #0f1319; overflow: hidden; }
   #stage svg { display: block; max-width: 100%; height: auto; }
   #source {
-    margin-top: 14px; color: #8e98a6; font: 13px/1.5 ui-monospace, monospace;
+    margin-top: 14px; color: #8e98a6; font: 13px/1.5 ${fontStack(PLAIN_FACE)};
     white-space: pre-wrap; border-left: 2px solid #2a313c; padding-left: 12px;
   }
   #where { color: #97a1b0; font-variant-numeric: tabular-nums; min-width: 12ch; }

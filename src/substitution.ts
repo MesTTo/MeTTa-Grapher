@@ -20,6 +20,9 @@
  *   `scheduleLength` is how many hop-lengths that schedule takes, which the
  *   pacing gives the step in morphs [tested 2026-09-27T12:01:45+10:00:
  *   test/gif.test.ts].
+ *   A travelling value reads as the node it leaves reads, each name in its
+ *   notation, and is set in its role's face [tested 2026-09-28T02:10:00+10:00:
+ *   test/glyphs.test.ts "a travelling value is drawn as the node it leaves"].
  *   A `SubstitutionMotion` that `substitutionMotion` accepts has every field in
  *   its range, each minimum within its maximum and the fan-out opening before
  *   it closes. [tested 2026-09-26T23:10:46+10:00: test/settings.test.ts, "a
@@ -58,12 +61,13 @@ import { Expression, type Atom } from "tsmetta";
 import { canonicalAtom } from "./canonical.js";
 import {
   atomRole,
+  faceOf,
   semanticGlyphColor,
   semanticTokenTextColor,
   type NodeRole,
   type TokenSurface,
 } from "./color.js";
-import { ROW, displayText, layout, nodeWidth, shorten, textUnits } from "./layout.js";
+import { CHAR_W, ROW, displayText, drawnText, layout, nodeWidth, textUnits } from "./layout.js";
 import { quoted } from "./engine.js";
 import { atomToGraph, drawnAt } from "./model.js";
 import {
@@ -79,8 +83,9 @@ import {
   type Silhouette,
 } from "./shapes.js";
 import { escapeAttr, escapeText } from "./svg.js";
-import { interpolate as blendInk, primitiveSvg, type Primitive } from "./blocks.js";
+import { interpolate as blendInk, primitiveSvg, SITE_SETTINGS, type Primitive } from "./blocks.js";
 import { spanPaths, type BindingDrawing } from "./binding-drawing.js";
+import { ADVANCE, faceAttributes } from "./typefaces.js";
 
 /**
  * One matched variable: its readable name, the value it took, and WHERE that
@@ -517,9 +522,10 @@ export function substitutionRecords(bindings: readonly Binding[]): BindingRecord
       path: [...binding.path],
       ...(binding.run === undefined ? {} : { run: binding.run }),
       ...(binding.at === undefined ? {} : { at: [...binding.at] }),
-      // Shortened the same way the node that carries it is, so the token and
-      // the node it leaves read the same.
-      value: shorten(canonicalText(canonical)),
+      // Drawn the way the node that carries it is, each name in its notation
+      // and shortened as a label is, so the token and the node it leaves read
+      // the same.
+      value: drawnText(canonical),
       role,
       glyphColor: semanticGlyphColor(role),
     };
@@ -531,9 +537,6 @@ export function substitutionRecords(bindings: readonly Binding[]): BindingRecord
     return shape === null ? record : { ...record, shape };
   });
 }
-
-// The atom's own spelling, through the one function that spells MeTTa's way.
-import { text as canonicalText } from "./engine.js";
 
 /** One drawn node, as much of it as this module reads. */
 export interface DrawnNode {
@@ -798,9 +801,9 @@ export function geometryRecords(
           // was nearly three times the height of the nodes it was travelling
           // between.
           scale: target.scale ?? from.scale ?? 1,
-          originWidth: from.width ?? Math.max(28, textUnits(binding.value) * 7.44 + 14),
+          originWidth: from.width ?? Math.max(28, textUnits(binding.value) * CHAR_W + 14),
           targetWidth:
-            target.width ?? Math.max(26, textUnits(binding.variable) * 10 + 10),
+            target.width ?? Math.max(26, (textUnits(binding.variable) + 1) * SITE_SETTINGS.unitWidth),
           bend:
             direction *
               Math.min(
@@ -1238,15 +1241,12 @@ export function trailArc(
 function tokenBody(
   token: TokenVisual,
   fontSize: number,
-  fontFamily: string,
-  fontWeight: number,
 ): string {
   const glyph =
     `<text x="0" y="0" font-size="${(fontSize * token.scale).toFixed(3)}" ` +
     `fill="${escapeAttr(token.textColor)}" ` +
     'text-anchor="middle" dominant-baseline="central" ' +
-    `font-family="${escapeAttr(fontFamily)}" ` +
-    `font-weight="${fontWeight}">` +
+    `${faceAttributes(faceOf(token.role))}>` +
     `${escapeText(token.value)}</text>`;
   if (token.shape === null) {
     return (
@@ -1286,8 +1286,7 @@ function tokenBody(
         `<text x="0" y="0" font-size="${(fontSize * scale * 0.72).toFixed(3)}" ` +
         `fill="${escapeAttr(token.textColor)}" ` +
         'text-anchor="middle" dominant-baseline="central" ' +
-        `font-family="${escapeAttr(fontFamily)}" ` +
-        `font-weight="${fontWeight}">` +
+        `${faceAttributes(faceOf(place.role))}>` +
         `${escapeText(place.text)}</text></g>`,
     );
   });
@@ -1302,11 +1301,12 @@ function tokenBody(
  */
 export type OutlineAt = (key: string) => readonly Point[] | undefined;
 
-/** How a step's bindings are drawn: its type, and what each end is drawn as. */
+/**
+ * How a step's bindings are drawn: the size their text is set at, each text in
+ * its role's face, and what each end is drawn as.
+ */
 export interface SubstitutionDrawingOptions {
   readonly fontSize?: number;
-  readonly fontFamily?: string;
-  readonly fontWeight?: number;
   readonly motion?: SubstitutionMotion;
   readonly outlineAt?: OutlineAt;
 }
@@ -1412,8 +1412,6 @@ export function substitutionLayers(
   options: SubstitutionDrawingOptions = {},
 ): SubstitutionLayers {
   const fontSize = options.fontSize ?? 12;
-  const fontFamily = options.fontFamily ?? "ui-monospace,monospace";
-  const fontWeight = options.fontWeight ?? 650;
   const motion = options.motion ?? DEFAULT_SUBSTITUTION_MOTION;
   const lines: string[] = [];
   const values: string[] = [];
@@ -1443,7 +1441,7 @@ export function substitutionLayers(
       progress * progress * placement.targetY;
     // Measured unscaled and then scaled as a whole, so the pill, its text and
     // its padding stay in the proportions they were designed in.
-    const width = placement.scale * Math.max(28, textUnits(placement.value) * fontSize * 0.62 + 14);
+    const width = placement.scale * Math.max(28, textUnits(placement.value) * fontSize * ADVANCE + 14);
     const routeOpacity = placement.opacity * motion.routeOpacity;
     const arrowheadOpacity =
       routeOpacity *
@@ -1478,7 +1476,7 @@ export function substitutionLayers(
         fill: placement.fill,
         x: hop.x,
         y: hop.y,
-        width: hop.scale * Math.max(28, textUnits(hop.value) * fontSize * 0.62 + 14),
+        width: hop.scale * Math.max(28, textUnits(hop.value) * fontSize * ADVANCE + 14),
         opacity: tokenOpacityOf(placement) * motion.trailGhostOpacity,
         textColor: placement.textColor,
         role: hop.role,
@@ -1522,7 +1520,7 @@ export function substitutionLayers(
         fill: "none", stroke: "#f2cc60", strokeWidth: motion.targetStrokeWidth, opacity: 1 }));
       const draw = (layer: string[], name: string, ink: readonly Primitive[], px: number, py: number, opacity: number, scale = 1) => {
         if (opacity <= .02) return;
-        layer.push(`<g class="${name}" transform="translate(${px.toFixed(3)} ${py.toFixed(3)}) scale(${scale.toFixed(5)})" opacity="${opacity.toFixed(3)}">${primitiveSvg(ink, fontFamily)}</g>`);
+        layer.push(`<g class="${name}" transform="translate(${px.toFixed(3)} ${py.toFixed(3)}) scale(${scale.toFixed(5)})" opacity="${opacity.toFixed(3)}">${primitiveSvg(ink)}</g>`);
       };
       const cover = placement.cover;
       if (cover !== undefined && tokenOpacityOf(placement) > 0.02) {
@@ -1562,7 +1560,7 @@ export function substitutionLayers(
     values.push(
       `<g class="mg-sub-token" transform="translate(${token.x.toFixed(3)} ${token.y.toFixed(3)})" ` +
         `opacity="${token.opacity.toFixed(3)}">` +
-        tokenBody(token, fontSize, fontFamily, fontWeight) +
+        tokenBody(token, fontSize) +
         "</g>",
     );
   }

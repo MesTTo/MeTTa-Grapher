@@ -229,17 +229,19 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "one",
-          "width": 33,
-          "x": 35.5,
+          "width": 34.32,
+          "x": 36.16,
           "y": 409.5
         },
         {
           "key": "a1",
           "lane": 0,
+          "role": "symbol",
           "text": "two",
-          "width": 33,
-          "x": 75.5,
+          "width": 34.32,
+          "x": 77.48,
           "y": 409.5
         }
       ],
@@ -261,17 +263,19 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "one",
-          "width": 33,
-          "x": 35.5,
+          "width": 34.32,
+          "x": 36.16,
           "y": 409.5
         },
         {
           "key": "a1",
           "lane": 0,
+          "role": "symbol",
           "text": "two",
-          "width": 33,
-          "x": 75.5,
+          "width": 34.32,
+          "x": 77.48,
           "y": 409.5
         }
       ],
@@ -293,17 +297,19 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "one",
-          "width": 49.5,
-          "x": 53.25,
+          "width": 51.480000000000004,
+          "x": 54.239999999999995,
           "y": 614.25
         },
         {
           "key": "a1",
           "lane": 0,
+          "role": "symbol",
           "text": "two",
-          "width": 49.5,
-          "x": 113.25,
+          "width": 51.480000000000004,
+          "x": 116.22,
           "y": 614.25
         }
       ],
@@ -325,17 +331,19 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "one",
-          "width": 90.75,
-          "x": 97.625,
+          "width": 94.38,
+          "x": 99.44,
           "y": 1126.125
         },
         {
           "key": "a1",
           "lane": 0,
+          "role": "symbol",
           "text": "two",
-          "width": 90.75,
-          "x": 207.625,
+          "width": 94.38,
+          "x": 213.07000000000002,
           "y": 1126.125
         }
       ],
@@ -357,17 +365,19 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "one",
-          "width": 33,
-          "x": 63.5,
+          "width": 34.32,
+          "x": 64.16,
           "y": 278
         },
         {
           "key": "a1",
           "lane": 0,
+          "role": "symbol",
           "text": "two",
-          "width": 33,
-          "x": 103.5,
+          "width": 34.32,
+          "x": 105.47999999999999,
           "y": 278
         }
       ],
@@ -389,17 +399,19 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "one",
-          "width": 33,
-          "x": 63.5,
+          "width": 34.32,
+          "x": 64.16,
           "y": 278
         },
         {
           "key": "a1",
           "lane": 0,
+          "role": "symbol",
           "text": "two",
-          "width": 33,
-          "x": 103.5,
+          "width": 34.32,
+          "x": 105.47999999999999,
           "y": 278
         }
       ],
@@ -421,17 +433,19 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "one",
-          "width": 49.5,
-          "x": 95.25,
+          "width": 51.480000000000004,
+          "x": 96.24,
           "y": 417
         },
         {
           "key": "a1",
           "lane": 0,
+          "role": "symbol",
           "text": "two",
-          "width": 49.5,
-          "x": 155.25,
+          "width": 51.480000000000004,
+          "x": 158.21999999999997,
           "y": 417
         }
       ],
@@ -453,17 +467,19 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "one",
-          "width": 90.75,
-          "x": 174.625,
+          "width": 94.38,
+          "x": 176.44,
           "y": 764.5
         },
         {
           "key": "a1",
           "lane": 0,
+          "role": "symbol",
           "text": "two",
-          "width": 90.75,
-          "x": 284.625,
+          "width": 94.38,
+          "x": 290.07,
           "y": 764.5
         }
       ],
@@ -485,17 +501,19 @@
         {
           "key": "a1",
           "lane": 0,
+          "role": "symbol",
           "text": "beta",
-          "width": 40,
-          "x": 39,
+          "width": 41.76,
+          "x": 39.879999999999995,
           "y": 406
         },
         {
           "key": "a2",
           "lane": 0,
+          "role": "symbol",
           "text": "gamma",
-          "width": 47,
-          "x": 89.5,
+          "width": 49.199999999999996,
+          "x": 92.35999999999999,
           "y": 406
         }
       ],
@@ -517,17 +535,19 @@
         {
           "key": "a1",
           "lane": 0,
+          "role": "symbol",
           "text": "beta",
-          "width": 40,
-          "x": 39,
+          "width": 41.76,
+          "x": 39.879999999999995,
           "y": 406
         },
         {
           "key": "a2",
           "lane": 0,
+          "role": "symbol",
           "text": "gamma",
-          "width": 47,
-          "x": 89.5,
+          "width": 49.199999999999996,
+          "x": 92.35999999999999,
           "y": 406
         }
       ],
@@ -549,17 +569,19 @@
         {
           "key": "a1",
           "lane": 0,
+          "role": "symbol",
           "text": "beta",
-          "width": 60,
-          "x": 58.5,
+          "width": 62.64,
+          "x": 59.81999999999999,
           "y": 609
         },
         {
           "key": "a2",
           "lane": 0,
+          "role": "symbol",
           "text": "gamma",
-          "width": 70.5,
-          "x": 134.25,
+          "width": 73.8,
+          "x": 138.53999999999996,
           "y": 609
         }
       ],
@@ -581,17 +603,19 @@
         {
           "key": "a1",
           "lane": 0,
+          "role": "symbol",
           "text": "beta",
-          "width": 110,
-          "x": 107.25,
+          "width": 114.83999999999999,
+          "x": 109.66999999999999,
           "y": 1116.5
         },
         {
           "key": "a2",
           "lane": 0,
+          "role": "symbol",
           "text": "gamma",
-          "width": 129.25,
-          "x": 246.125,
+          "width": 135.29999999999998,
+          "x": 253.98999999999995,
           "y": 1116.5
         }
       ],
@@ -613,49 +637,55 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-0",
-          "width": 68,
-          "x": 53,
+          "width": 71.52,
+          "x": 54.76,
           "y": 317.5
         },
         {
           "key": "a1",
           "lane": 1,
+          "role": "symbol",
           "text": "answer-1",
-          "width": 68,
-          "x": 53,
+          "width": 71.52,
+          "x": 54.76,
           "y": 340.5
         },
         {
           "key": "a2",
           "lane": 2,
+          "role": "symbol",
           "text": "answer-2",
-          "width": 68,
-          "x": 53,
+          "width": 71.52,
+          "x": 54.76,
           "y": 363.5
         },
         {
           "key": "a3",
           "lane": 3,
+          "role": "symbol",
           "text": "answer-3",
-          "width": 68,
-          "x": 53,
+          "width": 71.52,
+          "x": 54.76,
           "y": 386.5
         },
         {
           "key": "a4",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-4",
-          "width": 68,
-          "x": 53,
+          "width": 71.52,
+          "x": 54.76,
           "y": 409.5
         },
         {
           "key": "a5",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-5",
-          "width": 68,
-          "x": 128,
+          "width": 71.52,
+          "x": 133.28,
           "y": 409.5
         }
       ],
@@ -677,49 +707,55 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-0",
-          "width": 68,
-          "x": 53,
+          "width": 71.52,
+          "x": 54.76,
           "y": 317.5
         },
         {
           "key": "a1",
           "lane": 1,
+          "role": "symbol",
           "text": "answer-1",
-          "width": 68,
-          "x": 53,
+          "width": 71.52,
+          "x": 54.76,
           "y": 340.5
         },
         {
           "key": "a2",
           "lane": 2,
+          "role": "symbol",
           "text": "answer-2",
-          "width": 68,
-          "x": 53,
+          "width": 71.52,
+          "x": 54.76,
           "y": 363.5
         },
         {
           "key": "a3",
           "lane": 3,
+          "role": "symbol",
           "text": "answer-3",
-          "width": 68,
-          "x": 53,
+          "width": 71.52,
+          "x": 54.76,
           "y": 386.5
         },
         {
           "key": "a4",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-4",
-          "width": 68,
-          "x": 53,
+          "width": 71.52,
+          "x": 54.76,
           "y": 409.5
         },
         {
           "key": "a5",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-5",
-          "width": 68,
-          "x": 128,
+          "width": 71.52,
+          "x": 133.28,
           "y": 409.5
         }
       ],
@@ -741,49 +777,55 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-0",
-          "width": 102,
-          "x": 79.5,
+          "width": 107.28,
+          "x": 82.14,
           "y": 476.25
         },
         {
           "key": "a1",
           "lane": 1,
+          "role": "symbol",
           "text": "answer-1",
-          "width": 102,
-          "x": 79.5,
+          "width": 107.28,
+          "x": 82.14,
           "y": 510.75
         },
         {
           "key": "a2",
           "lane": 2,
+          "role": "symbol",
           "text": "answer-2",
-          "width": 102,
-          "x": 79.5,
+          "width": 107.28,
+          "x": 82.14,
           "y": 545.25
         },
         {
           "key": "a3",
           "lane": 3,
+          "role": "symbol",
           "text": "answer-3",
-          "width": 102,
-          "x": 79.5,
+          "width": 107.28,
+          "x": 82.14,
           "y": 579.75
         },
         {
           "key": "a4",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-4",
-          "width": 102,
-          "x": 79.5,
+          "width": 107.28,
+          "x": 82.14,
           "y": 614.25
         },
         {
           "key": "a5",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-5",
-          "width": 102,
-          "x": 192,
+          "width": 107.28,
+          "x": 199.92000000000002,
           "y": 614.25
         }
       ],
@@ -805,49 +847,55 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-0",
-          "width": 187,
-          "x": 145.75,
+          "width": 196.67999999999998,
+          "x": 150.59,
           "y": 873.125
         },
         {
           "key": "a1",
           "lane": 1,
+          "role": "symbol",
           "text": "answer-1",
-          "width": 187,
-          "x": 145.75,
+          "width": 196.67999999999998,
+          "x": 150.59,
           "y": 936.375
         },
         {
           "key": "a2",
           "lane": 2,
+          "role": "symbol",
           "text": "answer-2",
-          "width": 187,
-          "x": 145.75,
+          "width": 196.67999999999998,
+          "x": 150.59,
           "y": 999.625
         },
         {
           "key": "a3",
           "lane": 3,
+          "role": "symbol",
           "text": "answer-3",
-          "width": 187,
-          "x": 145.75,
+          "width": 196.67999999999998,
+          "x": 150.59,
           "y": 1062.875
         },
         {
           "key": "a4",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-4",
-          "width": 187,
-          "x": 145.75,
+          "width": 196.67999999999998,
+          "x": 150.59,
           "y": 1126.125
         },
         {
           "key": "a5",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-5",
-          "width": 187,
-          "x": 352,
+          "width": 196.67999999999998,
+          "x": 366.52,
           "y": 1126.125
         }
       ],
@@ -869,33 +917,37 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-0",
-          "width": 68,
-          "x": 53,
+          "width": 71.52,
+          "x": 54.76,
           "y": 409.5
         },
         {
           "key": "a1",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-1",
-          "width": 68,
-          "x": 128,
+          "width": 71.52,
+          "x": 133.28,
           "y": 409.5
         },
         {
           "key": "a2",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-2",
-          "width": 68,
-          "x": 203,
+          "width": 71.52,
+          "x": 211.79999999999998,
           "y": 409.5
         },
         {
           "key": "a3",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-3",
-          "width": 68,
-          "x": 278,
+          "width": 71.52,
+          "x": 290.32,
           "y": 409.5
         }
       ],
@@ -917,33 +969,37 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-0",
-          "width": 68,
-          "x": 53,
+          "width": 71.52,
+          "x": 54.76,
           "y": 409.5
         },
         {
           "key": "a1",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-1",
-          "width": 68,
-          "x": 128,
+          "width": 71.52,
+          "x": 133.28,
           "y": 409.5
         },
         {
           "key": "a2",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-2",
-          "width": 68,
-          "x": 203,
+          "width": 71.52,
+          "x": 211.79999999999998,
           "y": 409.5
         },
         {
           "key": "a3",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-3",
-          "width": 68,
-          "x": 278,
+          "width": 71.52,
+          "x": 290.32,
           "y": 409.5
         }
       ],
@@ -965,33 +1021,37 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-0",
-          "width": 102,
-          "x": 79.5,
+          "width": 107.28,
+          "x": 82.14,
           "y": 614.25
         },
         {
           "key": "a1",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-1",
-          "width": 102,
-          "x": 192,
+          "width": 107.28,
+          "x": 199.92000000000002,
           "y": 614.25
         },
         {
           "key": "a2",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-2",
-          "width": 102,
-          "x": 304.5,
+          "width": 107.28,
+          "x": 317.7,
           "y": 614.25
         },
         {
           "key": "a3",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-3",
-          "width": 102,
-          "x": 417,
+          "width": 107.28,
+          "x": 435.48,
           "y": 614.25
         }
       ],
@@ -1013,33 +1073,37 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-0",
-          "width": 187,
-          "x": 145.75,
+          "width": 196.67999999999998,
+          "x": 150.59,
           "y": 1126.125
         },
         {
           "key": "a1",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-1",
-          "width": 187,
-          "x": 352,
+          "width": 196.67999999999998,
+          "x": 366.52,
           "y": 1126.125
         },
         {
           "key": "a2",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-2",
-          "width": 187,
-          "x": 558.25,
+          "width": 196.67999999999998,
+          "x": 582.4499999999999,
           "y": 1126.125
         },
         {
           "key": "a3",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-3",
-          "width": 187,
-          "x": 764.5,
+          "width": 196.67999999999998,
+          "x": 798.38,
           "y": 1126.125
         }
       ],
@@ -1061,97 +1125,109 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-0",
-          "width": 68,
-          "x": 53,
+          "width": 71.52,
+          "x": 54.76,
           "y": 317.5
         },
         {
           "key": "a1",
           "lane": 1,
+          "role": "symbol",
           "text": "answer-1",
-          "width": 68,
-          "x": 53,
+          "width": 71.52,
+          "x": 54.76,
           "y": 340.5
         },
         {
           "key": "a2",
           "lane": 2,
+          "role": "symbol",
           "text": "answer-2",
-          "width": 68,
-          "x": 53,
+          "width": 71.52,
+          "x": 54.76,
           "y": 363.5
         },
         {
           "key": "a3",
           "lane": 3,
+          "role": "symbol",
           "text": "answer-3",
-          "width": 68,
-          "x": 53,
+          "width": 71.52,
+          "x": 54.76,
           "y": 386.5
         },
         {
           "key": "a4",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-4",
-          "width": 68,
-          "x": 53,
+          "width": 71.52,
+          "x": 54.76,
           "y": 409.5
         },
         {
           "key": "a5",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-5",
-          "width": 68,
-          "x": 128,
+          "width": 71.52,
+          "x": 133.28,
           "y": 409.5
         },
         {
           "key": "a6",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-6",
-          "width": 68,
-          "x": 203,
+          "width": 71.52,
+          "x": 211.79999999999998,
           "y": 409.5
         },
         {
           "key": "a7",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-7",
-          "width": 68,
-          "x": 278,
+          "width": 71.52,
+          "x": 290.32,
           "y": 409.5
         },
         {
           "key": "a8",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-8",
-          "width": 68,
-          "x": 353,
+          "width": 71.52,
+          "x": 368.84,
           "y": 409.5
         },
         {
           "key": "a9",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-9",
-          "width": 68,
-          "x": 428,
+          "width": 71.52,
+          "x": 447.35999999999996,
           "y": 409.5
         },
         {
           "key": "a10",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-10",
-          "width": 75,
-          "x": 506.5,
+          "width": 78.96,
+          "x": 529.5999999999999,
           "y": 409.5
         },
         {
           "key": "a11",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-11",
-          "width": 75,
-          "x": 588.5,
+          "width": 78.96,
+          "x": 615.56,
           "y": 409.5
         }
       ],
@@ -1173,97 +1249,109 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-0",
-          "width": 68,
-          "x": 53,
+          "width": 71.52,
+          "x": 54.76,
           "y": 317.5
         },
         {
           "key": "a1",
           "lane": 1,
+          "role": "symbol",
           "text": "answer-1",
-          "width": 68,
-          "x": 53,
+          "width": 71.52,
+          "x": 54.76,
           "y": 340.5
         },
         {
           "key": "a2",
           "lane": 2,
+          "role": "symbol",
           "text": "answer-2",
-          "width": 68,
-          "x": 53,
+          "width": 71.52,
+          "x": 54.76,
           "y": 363.5
         },
         {
           "key": "a3",
           "lane": 3,
+          "role": "symbol",
           "text": "answer-3",
-          "width": 68,
-          "x": 53,
+          "width": 71.52,
+          "x": 54.76,
           "y": 386.5
         },
         {
           "key": "a4",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-4",
-          "width": 68,
-          "x": 53,
+          "width": 71.52,
+          "x": 54.76,
           "y": 409.5
         },
         {
           "key": "a5",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-5",
-          "width": 68,
-          "x": 128,
+          "width": 71.52,
+          "x": 133.28,
           "y": 409.5
         },
         {
           "key": "a6",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-6",
-          "width": 68,
-          "x": 203,
+          "width": 71.52,
+          "x": 211.79999999999998,
           "y": 409.5
         },
         {
           "key": "a7",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-7",
-          "width": 68,
-          "x": 278,
+          "width": 71.52,
+          "x": 290.32,
           "y": 409.5
         },
         {
           "key": "a8",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-8",
-          "width": 68,
-          "x": 353,
+          "width": 71.52,
+          "x": 368.84,
           "y": 409.5
         },
         {
           "key": "a9",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-9",
-          "width": 68,
-          "x": 428,
+          "width": 71.52,
+          "x": 447.35999999999996,
           "y": 409.5
         },
         {
           "key": "a10",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-10",
-          "width": 75,
-          "x": 506.5,
+          "width": 78.96,
+          "x": 529.5999999999999,
           "y": 409.5
         },
         {
           "key": "a11",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-11",
-          "width": 75,
-          "x": 588.5,
+          "width": 78.96,
+          "x": 615.56,
           "y": 409.5
         }
       ],
@@ -1285,97 +1373,109 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-0",
-          "width": 102,
-          "x": 79.5,
+          "width": 107.28,
+          "x": 82.14,
           "y": 476.25
         },
         {
           "key": "a1",
           "lane": 1,
+          "role": "symbol",
           "text": "answer-1",
-          "width": 102,
-          "x": 79.5,
+          "width": 107.28,
+          "x": 82.14,
           "y": 510.75
         },
         {
           "key": "a2",
           "lane": 2,
+          "role": "symbol",
           "text": "answer-2",
-          "width": 102,
-          "x": 79.5,
+          "width": 107.28,
+          "x": 82.14,
           "y": 545.25
         },
         {
           "key": "a3",
           "lane": 3,
+          "role": "symbol",
           "text": "answer-3",
-          "width": 102,
-          "x": 79.5,
+          "width": 107.28,
+          "x": 82.14,
           "y": 579.75
         },
         {
           "key": "a4",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-4",
-          "width": 102,
-          "x": 79.5,
+          "width": 107.28,
+          "x": 82.14,
           "y": 614.25
         },
         {
           "key": "a5",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-5",
-          "width": 102,
-          "x": 192,
+          "width": 107.28,
+          "x": 199.92000000000002,
           "y": 614.25
         },
         {
           "key": "a6",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-6",
-          "width": 102,
-          "x": 304.5,
+          "width": 107.28,
+          "x": 317.7,
           "y": 614.25
         },
         {
           "key": "a7",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-7",
-          "width": 102,
-          "x": 417,
+          "width": 107.28,
+          "x": 435.48,
           "y": 614.25
         },
         {
           "key": "a8",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-8",
-          "width": 102,
-          "x": 529.5,
+          "width": 107.28,
+          "x": 553.26,
           "y": 614.25
         },
         {
           "key": "a9",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-9",
-          "width": 102,
-          "x": 642,
+          "width": 107.28,
+          "x": 671.04,
           "y": 614.25
         },
         {
           "key": "a10",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-10",
-          "width": 112.5,
-          "x": 759.75,
+          "width": 118.44,
+          "x": 794.3999999999999,
           "y": 614.25
         },
         {
           "key": "a11",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-11",
-          "width": 112.5,
-          "x": 882.75,
+          "width": 118.44,
+          "x": 923.3399999999999,
           "y": 614.25
         }
       ],
@@ -1397,97 +1497,109 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-0",
-          "width": 187,
-          "x": 145.75,
+          "width": 196.67999999999998,
+          "x": 150.59,
           "y": 873.125
         },
         {
           "key": "a1",
           "lane": 1,
+          "role": "symbol",
           "text": "answer-1",
-          "width": 187,
-          "x": 145.75,
+          "width": 196.67999999999998,
+          "x": 150.59,
           "y": 936.375
         },
         {
           "key": "a2",
           "lane": 2,
+          "role": "symbol",
           "text": "answer-2",
-          "width": 187,
-          "x": 145.75,
+          "width": 196.67999999999998,
+          "x": 150.59,
           "y": 999.625
         },
         {
           "key": "a3",
           "lane": 3,
+          "role": "symbol",
           "text": "answer-3",
-          "width": 187,
-          "x": 145.75,
+          "width": 196.67999999999998,
+          "x": 150.59,
           "y": 1062.875
         },
         {
           "key": "a4",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-4",
-          "width": 187,
-          "x": 145.75,
+          "width": 196.67999999999998,
+          "x": 150.59,
           "y": 1126.125
         },
         {
           "key": "a5",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-5",
-          "width": 187,
-          "x": 352,
+          "width": 196.67999999999998,
+          "x": 366.52,
           "y": 1126.125
         },
         {
           "key": "a6",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-6",
-          "width": 187,
-          "x": 558.25,
+          "width": 196.67999999999998,
+          "x": 582.4499999999999,
           "y": 1126.125
         },
         {
           "key": "a7",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-7",
-          "width": 187,
-          "x": 764.5,
+          "width": 196.67999999999998,
+          "x": 798.38,
           "y": 1126.125
         },
         {
           "key": "a8",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-8",
-          "width": 187,
-          "x": 970.75,
+          "width": 196.67999999999998,
+          "x": 1014.31,
           "y": 1126.125
         },
         {
           "key": "a9",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-9",
-          "width": 187,
-          "x": 1177,
+          "width": 196.67999999999998,
+          "x": 1230.2399999999998,
           "y": 1126.125
         },
         {
           "key": "a10",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-10",
-          "width": 206.25,
-          "x": 1392.875,
+          "width": 217.14,
+          "x": 1456.3999999999996,
           "y": 1126.125
         },
         {
           "key": "a11",
           "lane": 4,
+          "role": "symbol",
           "text": "answer-11",
-          "width": 206.25,
-          "x": 1618.375,
+          "width": 217.14,
+          "x": 1692.79,
           "y": 1126.125
         }
       ],
@@ -1509,17 +1621,19 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "left",
-          "width": 40,
-          "x": 39,
+          "width": 41.76,
+          "x": 39.879999999999995,
           "y": 376
         },
         {
           "key": "a1",
           "lane": 1,
+          "role": "symbol",
           "text": "right",
-          "width": 47,
-          "x": 42.5,
+          "width": 49.199999999999996,
+          "x": 43.599999999999994,
           "y": 406
         }
       ],
@@ -1541,17 +1655,19 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "left",
-          "width": 40,
-          "x": 39,
+          "width": 41.76,
+          "x": 39.879999999999995,
           "y": 376
         },
         {
           "key": "a1",
           "lane": 1,
+          "role": "symbol",
           "text": "right",
-          "width": 47,
-          "x": 42.5,
+          "width": 49.199999999999996,
+          "x": 43.599999999999994,
           "y": 406
         }
       ],
@@ -1573,17 +1689,19 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "left",
-          "width": 60,
-          "x": 58.5,
+          "width": 62.64,
+          "x": 59.81999999999999,
           "y": 564
         },
         {
           "key": "a1",
           "lane": 1,
+          "role": "symbol",
           "text": "right",
-          "width": 70.5,
-          "x": 63.75,
+          "width": 73.8,
+          "x": 65.39999999999999,
           "y": 609
         }
       ],
@@ -1605,17 +1723,19 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "left",
-          "width": 110,
-          "x": 107.25,
+          "width": 114.83999999999999,
+          "x": 109.66999999999999,
           "y": 1034
         },
         {
           "key": "a1",
           "lane": 1,
+          "role": "symbol",
           "text": "right",
-          "width": 129.25,
-          "x": 116.875,
+          "width": 135.29999999999998,
+          "x": 119.89999999999998,
           "y": 1116.5
         }
       ],
@@ -1637,9 +1757,10 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "paren",
           "text": "(holds $x $x)",
-          "width": 103,
-          "x": 70.5,
+          "width": 108.72,
+          "x": 73.36,
           "y": 406
         }
       ],
@@ -1661,9 +1782,10 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "paren",
           "text": "(holds $x $x)",
-          "width": 103,
-          "x": 70.5,
+          "width": 108.72,
+          "x": 73.36,
           "y": 406
         }
       ],
@@ -1685,9 +1807,10 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "paren",
           "text": "(holds $x $x)",
-          "width": 154.5,
-          "x": 105.75,
+          "width": 163.07999999999998,
+          "x": 110.03999999999999,
           "y": 609
         }
       ],
@@ -1709,9 +1832,10 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "paren",
           "text": "(holds $x $x)",
-          "width": 283.25,
-          "x": 193.875,
+          "width": 298.98,
+          "x": 201.74,
           "y": 1116.5
         }
       ],
@@ -1733,9 +1857,10 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "a-single-symbol-that-is-far-lon…ght-unit-cut-off",
-          "width": 348,
-          "x": 193,
+          "width": 369.12,
+          "x": 203.56,
           "y": 406
         }
       ],
@@ -1757,9 +1882,10 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "a-single-symbol-that-is-far-lon…ght-unit-cut-off",
-          "width": 348,
-          "x": 193,
+          "width": 369.12,
+          "x": 203.56,
           "y": 406
         }
       ],
@@ -1781,9 +1907,10 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "a-single-symbol-that-is-far-lon…ght-unit-cut-off",
-          "width": 522,
-          "x": 289.5,
+          "width": 553.6800000000001,
+          "x": 305.34000000000003,
           "y": 609
         }
       ],
@@ -1805,9 +1932,10 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "a-single-symbol-that-is-far-lon…ght-unit-cut-off",
-          "width": 957,
-          "x": 530.75,
+          "width": 1015.08,
+          "x": 559.79,
           "y": 1116.5
         }
       ],
@@ -1829,161 +1957,181 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "a0",
-          "width": 26,
-          "x": 32,
+          "width": 26.88,
+          "x": 32.44,
           "y": 317.5
         },
         {
           "key": "a1",
           "lane": 1,
+          "role": "symbol",
           "text": "a1",
-          "width": 26,
-          "x": 32,
+          "width": 26.88,
+          "x": 32.44,
           "y": 340.5
         },
         {
           "key": "a2",
           "lane": 2,
+          "role": "symbol",
           "text": "a2",
-          "width": 26,
-          "x": 32,
+          "width": 26.88,
+          "x": 32.44,
           "y": 363.5
         },
         {
           "key": "a3",
           "lane": 3,
+          "role": "symbol",
           "text": "a3",
-          "width": 26,
-          "x": 32,
+          "width": 26.88,
+          "x": 32.44,
           "y": 386.5
         },
         {
           "key": "a4",
           "lane": 4,
+          "role": "symbol",
           "text": "a4",
-          "width": 26,
-          "x": 32,
+          "width": 26.88,
+          "x": 32.44,
           "y": 409.5
         },
         {
           "key": "a5",
           "lane": 4,
+          "role": "symbol",
           "text": "a5",
-          "width": 26,
-          "x": 65,
+          "width": 26.88,
+          "x": 66.32,
           "y": 409.5
         },
         {
           "key": "a6",
           "lane": 4,
+          "role": "symbol",
           "text": "a6",
-          "width": 26,
-          "x": 98,
+          "width": 26.88,
+          "x": 100.19999999999999,
           "y": 409.5
         },
         {
           "key": "a7",
           "lane": 4,
+          "role": "symbol",
           "text": "a7",
-          "width": 26,
-          "x": 131,
+          "width": 26.88,
+          "x": 134.07999999999998,
           "y": 409.5
         },
         {
           "key": "a8",
           "lane": 4,
+          "role": "symbol",
           "text": "a8",
-          "width": 26,
-          "x": 164,
+          "width": 26.88,
+          "x": 167.95999999999998,
           "y": 409.5
         },
         {
           "key": "a9",
           "lane": 4,
+          "role": "symbol",
           "text": "a9",
-          "width": 26,
-          "x": 197,
+          "width": 26.88,
+          "x": 201.83999999999997,
           "y": 409.5
         },
         {
           "key": "a10",
           "lane": 4,
+          "role": "symbol",
           "text": "a10",
-          "width": 33,
-          "x": 233.5,
+          "width": 34.32,
+          "x": 239.43999999999997,
           "y": 409.5
         },
         {
           "key": "a11",
           "lane": 4,
+          "role": "symbol",
           "text": "a11",
-          "width": 33,
-          "x": 273.5,
+          "width": 34.32,
+          "x": 280.76,
           "y": 409.5
         },
         {
           "key": "a12",
           "lane": 4,
+          "role": "symbol",
           "text": "a12",
-          "width": 33,
-          "x": 313.5,
+          "width": 34.32,
+          "x": 322.08,
           "y": 409.5
         },
         {
           "key": "a13",
           "lane": 4,
+          "role": "symbol",
           "text": "a13",
-          "width": 33,
-          "x": 353.5,
+          "width": 34.32,
+          "x": 363.4,
           "y": 409.5
         },
         {
           "key": "a14",
           "lane": 4,
+          "role": "symbol",
           "text": "a14",
-          "width": 33,
-          "x": 393.5,
+          "width": 34.32,
+          "x": 404.71999999999997,
           "y": 409.5
         },
         {
           "key": "a15",
           "lane": 4,
+          "role": "symbol",
           "text": "a15",
-          "width": 33,
-          "x": 433.5,
+          "width": 34.32,
+          "x": 446.03999999999996,
           "y": 409.5
         },
         {
           "key": "a16",
           "lane": 4,
+          "role": "symbol",
           "text": "a16",
-          "width": 33,
-          "x": 473.5,
+          "width": 34.32,
+          "x": 487.35999999999996,
           "y": 409.5
         },
         {
           "key": "a17",
           "lane": 4,
+          "role": "symbol",
           "text": "a17",
-          "width": 33,
-          "x": 513.5,
+          "width": 34.32,
+          "x": 528.68,
           "y": 409.5
         },
         {
           "key": "a18",
           "lane": 4,
+          "role": "symbol",
           "text": "a18",
-          "width": 33,
-          "x": 553.5,
+          "width": 34.32,
+          "x": 569.9999999999999,
           "y": 409.5
         },
         {
           "key": "a19",
           "lane": 4,
+          "role": "symbol",
           "text": "a19",
-          "width": 33,
-          "x": 593.5,
+          "width": 34.32,
+          "x": 611.3199999999999,
           "y": 409.5
         }
       ],
@@ -2005,161 +2153,181 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "a0",
-          "width": 26,
-          "x": 32,
+          "width": 26.88,
+          "x": 32.44,
           "y": 317.5
         },
         {
           "key": "a1",
           "lane": 1,
+          "role": "symbol",
           "text": "a1",
-          "width": 26,
-          "x": 32,
+          "width": 26.88,
+          "x": 32.44,
           "y": 340.5
         },
         {
           "key": "a2",
           "lane": 2,
+          "role": "symbol",
           "text": "a2",
-          "width": 26,
-          "x": 32,
+          "width": 26.88,
+          "x": 32.44,
           "y": 363.5
         },
         {
           "key": "a3",
           "lane": 3,
+          "role": "symbol",
           "text": "a3",
-          "width": 26,
-          "x": 32,
+          "width": 26.88,
+          "x": 32.44,
           "y": 386.5
         },
         {
           "key": "a4",
           "lane": 4,
+          "role": "symbol",
           "text": "a4",
-          "width": 26,
-          "x": 32,
+          "width": 26.88,
+          "x": 32.44,
           "y": 409.5
         },
         {
           "key": "a5",
           "lane": 4,
+          "role": "symbol",
           "text": "a5",
-          "width": 26,
-          "x": 65,
+          "width": 26.88,
+          "x": 66.32,
           "y": 409.5
         },
         {
           "key": "a6",
           "lane": 4,
+          "role": "symbol",
           "text": "a6",
-          "width": 26,
-          "x": 98,
+          "width": 26.88,
+          "x": 100.19999999999999,
           "y": 409.5
         },
         {
           "key": "a7",
           "lane": 4,
+          "role": "symbol",
           "text": "a7",
-          "width": 26,
-          "x": 131,
+          "width": 26.88,
+          "x": 134.07999999999998,
           "y": 409.5
         },
         {
           "key": "a8",
           "lane": 4,
+          "role": "symbol",
           "text": "a8",
-          "width": 26,
-          "x": 164,
+          "width": 26.88,
+          "x": 167.95999999999998,
           "y": 409.5
         },
         {
           "key": "a9",
           "lane": 4,
+          "role": "symbol",
           "text": "a9",
-          "width": 26,
-          "x": 197,
+          "width": 26.88,
+          "x": 201.83999999999997,
           "y": 409.5
         },
         {
           "key": "a10",
           "lane": 4,
+          "role": "symbol",
           "text": "a10",
-          "width": 33,
-          "x": 233.5,
+          "width": 34.32,
+          "x": 239.43999999999997,
           "y": 409.5
         },
         {
           "key": "a11",
           "lane": 4,
+          "role": "symbol",
           "text": "a11",
-          "width": 33,
-          "x": 273.5,
+          "width": 34.32,
+          "x": 280.76,
           "y": 409.5
         },
         {
           "key": "a12",
           "lane": 4,
+          "role": "symbol",
           "text": "a12",
-          "width": 33,
-          "x": 313.5,
+          "width": 34.32,
+          "x": 322.08,
           "y": 409.5
         },
         {
           "key": "a13",
           "lane": 4,
+          "role": "symbol",
           "text": "a13",
-          "width": 33,
-          "x": 353.5,
+          "width": 34.32,
+          "x": 363.4,
           "y": 409.5
         },
         {
           "key": "a14",
           "lane": 4,
+          "role": "symbol",
           "text": "a14",
-          "width": 33,
-          "x": 393.5,
+          "width": 34.32,
+          "x": 404.71999999999997,
           "y": 409.5
         },
         {
           "key": "a15",
           "lane": 4,
+          "role": "symbol",
           "text": "a15",
-          "width": 33,
-          "x": 433.5,
+          "width": 34.32,
+          "x": 446.03999999999996,
           "y": 409.5
         },
         {
           "key": "a16",
           "lane": 4,
+          "role": "symbol",
           "text": "a16",
-          "width": 33,
-          "x": 473.5,
+          "width": 34.32,
+          "x": 487.35999999999996,
           "y": 409.5
         },
         {
           "key": "a17",
           "lane": 4,
+          "role": "symbol",
           "text": "a17",
-          "width": 33,
-          "x": 513.5,
+          "width": 34.32,
+          "x": 528.68,
           "y": 409.5
         },
         {
           "key": "a18",
           "lane": 4,
+          "role": "symbol",
           "text": "a18",
-          "width": 33,
-          "x": 553.5,
+          "width": 34.32,
+          "x": 569.9999999999999,
           "y": 409.5
         },
         {
           "key": "a19",
           "lane": 4,
+          "role": "symbol",
           "text": "a19",
-          "width": 33,
-          "x": 593.5,
+          "width": 34.32,
+          "x": 611.3199999999999,
           "y": 409.5
         }
       ],
@@ -2181,161 +2349,181 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "a0",
-          "width": 39,
-          "x": 48,
+          "width": 40.32,
+          "x": 48.66,
           "y": 476.25
         },
         {
           "key": "a1",
           "lane": 1,
+          "role": "symbol",
           "text": "a1",
-          "width": 39,
-          "x": 48,
+          "width": 40.32,
+          "x": 48.66,
           "y": 510.75
         },
         {
           "key": "a2",
           "lane": 2,
+          "role": "symbol",
           "text": "a2",
-          "width": 39,
-          "x": 48,
+          "width": 40.32,
+          "x": 48.66,
           "y": 545.25
         },
         {
           "key": "a3",
           "lane": 3,
+          "role": "symbol",
           "text": "a3",
-          "width": 39,
-          "x": 48,
+          "width": 40.32,
+          "x": 48.66,
           "y": 579.75
         },
         {
           "key": "a4",
           "lane": 4,
+          "role": "symbol",
           "text": "a4",
-          "width": 39,
-          "x": 48,
+          "width": 40.32,
+          "x": 48.66,
           "y": 614.25
         },
         {
           "key": "a5",
           "lane": 4,
+          "role": "symbol",
           "text": "a5",
-          "width": 39,
-          "x": 97.5,
+          "width": 40.32,
+          "x": 99.47999999999999,
           "y": 614.25
         },
         {
           "key": "a6",
           "lane": 4,
+          "role": "symbol",
           "text": "a6",
-          "width": 39,
-          "x": 147,
+          "width": 40.32,
+          "x": 150.29999999999998,
           "y": 614.25
         },
         {
           "key": "a7",
           "lane": 4,
+          "role": "symbol",
           "text": "a7",
-          "width": 39,
-          "x": 196.5,
+          "width": 40.32,
+          "x": 201.11999999999998,
           "y": 614.25
         },
         {
           "key": "a8",
           "lane": 4,
+          "role": "symbol",
           "text": "a8",
-          "width": 39,
-          "x": 246,
+          "width": 40.32,
+          "x": 251.93999999999997,
           "y": 614.25
         },
         {
           "key": "a9",
           "lane": 4,
+          "role": "symbol",
           "text": "a9",
-          "width": 39,
-          "x": 295.5,
+          "width": 40.32,
+          "x": 302.76,
           "y": 614.25
         },
         {
           "key": "a10",
           "lane": 4,
+          "role": "symbol",
           "text": "a10",
-          "width": 49.5,
-          "x": 350.25,
+          "width": 51.480000000000004,
+          "x": 359.15999999999997,
           "y": 614.25
         },
         {
           "key": "a11",
           "lane": 4,
+          "role": "symbol",
           "text": "a11",
-          "width": 49.5,
-          "x": 410.25,
+          "width": 51.480000000000004,
+          "x": 421.14,
           "y": 614.25
         },
         {
           "key": "a12",
           "lane": 4,
+          "role": "symbol",
           "text": "a12",
-          "width": 49.5,
-          "x": 470.25,
+          "width": 51.480000000000004,
+          "x": 483.12,
           "y": 614.25
         },
         {
           "key": "a13",
           "lane": 4,
+          "role": "symbol",
           "text": "a13",
-          "width": 49.5,
-          "x": 530.25,
+          "width": 51.480000000000004,
+          "x": 545.0999999999999,
           "y": 614.25
         },
         {
           "key": "a14",
           "lane": 4,
+          "role": "symbol",
           "text": "a14",
-          "width": 49.5,
-          "x": 590.25,
+          "width": 51.480000000000004,
+          "x": 607.0799999999999,
           "y": 614.25
         },
         {
           "key": "a15",
           "lane": 4,
+          "role": "symbol",
           "text": "a15",
-          "width": 49.5,
-          "x": 650.25,
+          "width": 51.480000000000004,
+          "x": 669.06,
           "y": 614.25
         },
         {
           "key": "a16",
           "lane": 4,
+          "role": "symbol",
           "text": "a16",
-          "width": 49.5,
-          "x": 710.25,
+          "width": 51.480000000000004,
+          "x": 731.04,
           "y": 614.25
         },
         {
           "key": "a17",
           "lane": 4,
+          "role": "symbol",
           "text": "a17",
-          "width": 49.5,
-          "x": 770.25,
+          "width": 51.480000000000004,
+          "x": 793.02,
           "y": 614.25
         },
         {
           "key": "a18",
           "lane": 4,
+          "role": "symbol",
           "text": "a18",
-          "width": 49.5,
-          "x": 830.25,
+          "width": 51.480000000000004,
+          "x": 854.9999999999998,
           "y": 614.25
         },
         {
           "key": "a19",
           "lane": 4,
+          "role": "symbol",
           "text": "a19",
-          "width": 49.5,
-          "x": 890.25,
+          "width": 51.480000000000004,
+          "x": 916.9799999999999,
           "y": 614.25
         }
       ],
@@ -2357,161 +2545,181 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "a0",
-          "width": 71.5,
-          "x": 88,
+          "width": 73.92,
+          "x": 89.21,
           "y": 873.125
         },
         {
           "key": "a1",
           "lane": 1,
+          "role": "symbol",
           "text": "a1",
-          "width": 71.5,
-          "x": 88,
+          "width": 73.92,
+          "x": 89.21,
           "y": 936.375
         },
         {
           "key": "a2",
           "lane": 2,
+          "role": "symbol",
           "text": "a2",
-          "width": 71.5,
-          "x": 88,
+          "width": 73.92,
+          "x": 89.21,
           "y": 999.625
         },
         {
           "key": "a3",
           "lane": 3,
+          "role": "symbol",
           "text": "a3",
-          "width": 71.5,
-          "x": 88,
+          "width": 73.92,
+          "x": 89.21,
           "y": 1062.875
         },
         {
           "key": "a4",
           "lane": 4,
+          "role": "symbol",
           "text": "a4",
-          "width": 71.5,
-          "x": 88,
+          "width": 73.92,
+          "x": 89.21,
           "y": 1126.125
         },
         {
           "key": "a5",
           "lane": 4,
+          "role": "symbol",
           "text": "a5",
-          "width": 71.5,
-          "x": 178.75,
+          "width": 73.92,
+          "x": 182.38,
           "y": 1126.125
         },
         {
           "key": "a6",
           "lane": 4,
+          "role": "symbol",
           "text": "a6",
-          "width": 71.5,
-          "x": 269.5,
+          "width": 73.92,
+          "x": 275.54999999999995,
           "y": 1126.125
         },
         {
           "key": "a7",
           "lane": 4,
+          "role": "symbol",
           "text": "a7",
-          "width": 71.5,
-          "x": 360.25,
+          "width": 73.92,
+          "x": 368.71999999999997,
           "y": 1126.125
         },
         {
           "key": "a8",
           "lane": 4,
+          "role": "symbol",
           "text": "a8",
-          "width": 71.5,
-          "x": 451,
+          "width": 73.92,
+          "x": 461.88999999999993,
           "y": 1126.125
         },
         {
           "key": "a9",
           "lane": 4,
+          "role": "symbol",
           "text": "a9",
-          "width": 71.5,
-          "x": 541.75,
+          "width": 73.92,
+          "x": 555.06,
           "y": 1126.125
         },
         {
           "key": "a10",
           "lane": 4,
+          "role": "symbol",
           "text": "a10",
-          "width": 90.75,
-          "x": 642.125,
+          "width": 94.38,
+          "x": 658.4599999999999,
           "y": 1126.125
         },
         {
           "key": "a11",
           "lane": 4,
+          "role": "symbol",
           "text": "a11",
-          "width": 90.75,
-          "x": 752.125,
+          "width": 94.38,
+          "x": 772.0899999999999,
           "y": 1126.125
         },
         {
           "key": "a12",
           "lane": 4,
+          "role": "symbol",
           "text": "a12",
-          "width": 90.75,
-          "x": 862.125,
+          "width": 94.38,
+          "x": 885.7199999999999,
           "y": 1126.125
         },
         {
           "key": "a13",
           "lane": 4,
+          "role": "symbol",
           "text": "a13",
-          "width": 90.75,
-          "x": 972.125,
+          "width": 94.38,
+          "x": 999.3499999999999,
           "y": 1126.125
         },
         {
           "key": "a14",
           "lane": 4,
+          "role": "symbol",
           "text": "a14",
-          "width": 90.75,
-          "x": 1082.125,
+          "width": 94.38,
+          "x": 1112.98,
           "y": 1126.125
         },
         {
           "key": "a15",
           "lane": 4,
+          "role": "symbol",
           "text": "a15",
-          "width": 90.75,
-          "x": 1192.125,
+          "width": 94.38,
+          "x": 1226.61,
           "y": 1126.125
         },
         {
           "key": "a16",
           "lane": 4,
+          "role": "symbol",
           "text": "a16",
-          "width": 90.75,
-          "x": 1302.125,
+          "width": 94.38,
+          "x": 1340.2399999999998,
           "y": 1126.125
         },
         {
           "key": "a17",
           "lane": 4,
+          "role": "symbol",
           "text": "a17",
-          "width": 90.75,
-          "x": 1412.125,
+          "width": 94.38,
+          "x": 1453.87,
           "y": 1126.125
         },
         {
           "key": "a18",
           "lane": 4,
+          "role": "symbol",
           "text": "a18",
-          "width": 90.75,
-          "x": 1522.125,
+          "width": 94.38,
+          "x": 1567.4999999999998,
           "y": 1126.125
         },
         {
           "key": "a19",
           "lane": 4,
+          "role": "symbol",
           "text": "a19",
-          "width": 90.75,
-          "x": 1632.125,
+          "width": 94.38,
+          "x": 1681.1299999999999,
           "y": 1126.125
         }
       ],
@@ -2533,9 +2741,10 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "paren",
           "text": "(pair (f 1) (g 2))",
-          "width": 138,
-          "x": 88,
+          "width": 145.92,
+          "x": 91.96,
           "y": 406
         }
       ],
@@ -2557,9 +2766,10 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "paren",
           "text": "(pair (f 1) (g 2))",
-          "width": 138,
-          "x": 88,
+          "width": 145.92,
+          "x": 91.96,
           "y": 406
         }
       ],
@@ -2581,9 +2791,10 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "paren",
           "text": "(pair (f 1) (g 2))",
-          "width": 207,
-          "x": 132,
+          "width": 218.88,
+          "x": 137.94,
           "y": 609
         }
       ],
@@ -2605,9 +2816,10 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "paren",
           "text": "(pair (f 1) (g 2))",
-          "width": 379.5,
-          "x": 242,
+          "width": 401.28,
+          "x": 252.89,
           "y": 1116.5
         }
       ],
@@ -2629,17 +2841,19 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "string",
           "text": "\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…xxxxxxxxxxxxxxx\"",
-          "width": 348,
-          "x": 193,
+          "width": 369.12,
+          "x": 203.56,
           "y": 406
         },
         {
           "key": "a1",
           "lane": 0,
+          "role": "string",
           "text": "\"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyy…yyyyyyyyyyyyyyy\"",
-          "width": 348,
-          "x": 548,
+          "width": 369.12,
+          "x": 579.6800000000001,
           "y": 406
         }
       ],
@@ -2661,17 +2875,19 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "string",
           "text": "\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…xxxxxxxxxxxxxxx\"",
-          "width": 348,
-          "x": 193,
+          "width": 369.12,
+          "x": 203.56,
           "y": 406
         },
         {
           "key": "a1",
           "lane": 0,
+          "role": "string",
           "text": "\"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyy…yyyyyyyyyyyyyyy\"",
-          "width": 348,
-          "x": 548,
+          "width": 369.12,
+          "x": 579.6800000000001,
           "y": 406
         }
       ],
@@ -2693,17 +2909,19 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "string",
           "text": "\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…xxxxxxxxxxxxxxx\"",
-          "width": 522,
-          "x": 289.5,
+          "width": 553.6800000000001,
+          "x": 305.34000000000003,
           "y": 609
         },
         {
           "key": "a1",
           "lane": 0,
+          "role": "string",
           "text": "\"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyy…yyyyyyyyyyyyyyy\"",
-          "width": 522,
-          "x": 822,
+          "width": 553.6800000000001,
+          "x": 869.5200000000001,
           "y": 609
         }
       ],
@@ -2725,17 +2943,19 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "string",
           "text": "\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…xxxxxxxxxxxxxxx\"",
-          "width": 957,
-          "x": 530.75,
+          "width": 1015.08,
+          "x": 559.79,
           "y": 1116.5
         },
         {
           "key": "a1",
           "lane": 0,
+          "role": "string",
           "text": "\"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyy…yyyyyyyyyyyyyyy\"",
-          "width": 957,
-          "x": 1507,
+          "width": 1015.08,
+          "x": 1594.1200000000001,
           "y": 1116.5
         }
       ],
@@ -2757,17 +2977,19 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "string",
           "text": "\"𝔘𝔘𝔘\"",
-          "width": 47,
-          "x": 42.5,
+          "width": 49.199999999999996,
+          "x": 43.599999999999994,
           "y": 406
         },
         {
           "key": "a1",
           "lane": 0,
+          "role": "string",
           "text": "\"ππ\"",
-          "width": 40,
-          "x": 93,
+          "width": 41.76,
+          "x": 96.07999999999998,
           "y": 406
         }
       ],
@@ -2789,17 +3011,19 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "string",
           "text": "\"𝔘𝔘𝔘\"",
-          "width": 47,
-          "x": 42.5,
+          "width": 49.199999999999996,
+          "x": 43.599999999999994,
           "y": 406
         },
         {
           "key": "a1",
           "lane": 0,
+          "role": "string",
           "text": "\"ππ\"",
-          "width": 40,
-          "x": 93,
+          "width": 41.76,
+          "x": 96.07999999999998,
           "y": 406
         }
       ],
@@ -2821,17 +3045,19 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "string",
           "text": "\"𝔘𝔘𝔘\"",
-          "width": 70.5,
-          "x": 63.75,
+          "width": 73.8,
+          "x": 65.39999999999999,
           "y": 609
         },
         {
           "key": "a1",
           "lane": 0,
+          "role": "string",
           "text": "\"ππ\"",
-          "width": 60,
-          "x": 139.5,
+          "width": 62.64,
+          "x": 144.11999999999998,
           "y": 609
         }
       ],
@@ -2853,17 +3079,19 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "string",
           "text": "\"𝔘𝔘𝔘\"",
-          "width": 129.25,
-          "x": 116.875,
+          "width": 135.29999999999998,
+          "x": 119.89999999999998,
           "y": 1116.5
         },
         {
           "key": "a1",
           "lane": 0,
+          "role": "string",
           "text": "\"ππ\"",
-          "width": 110,
-          "x": 255.75,
+          "width": 114.83999999999999,
+          "x": 264.21999999999997,
           "y": 1116.5
         }
       ],
@@ -2885,41 +3113,46 @@
         {
           "key": "a35",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-number-35",
-          "width": 124,
-          "x": 81,
+          "width": 131.04,
+          "x": 84.52,
           "y": 406
         },
         {
           "key": "a36",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-number-36",
-          "width": 124,
-          "x": 212,
+          "width": 131.04,
+          "x": 222.56,
           "y": 406
         },
         {
           "key": "a37",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-number-37",
-          "width": 124,
-          "x": 343,
+          "width": 131.04,
+          "x": 360.59999999999997,
           "y": 406
         },
         {
           "key": "a38",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-number-38",
-          "width": 124,
-          "x": 474,
+          "width": 131.04,
+          "x": 498.64,
           "y": 406
         },
         {
           "key": "a39",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-number-39",
-          "width": 124,
-          "x": 605,
+          "width": 131.04,
+          "x": 636.68,
           "y": 406
         }
       ],
@@ -2941,41 +3174,46 @@
         {
           "key": "a35",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-number-35",
-          "width": 124,
-          "x": 81,
+          "width": 131.04,
+          "x": 84.52,
           "y": 406
         },
         {
           "key": "a36",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-number-36",
-          "width": 124,
-          "x": 212,
+          "width": 131.04,
+          "x": 222.56,
           "y": 406
         },
         {
           "key": "a37",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-number-37",
-          "width": 124,
-          "x": 343,
+          "width": 131.04,
+          "x": 360.59999999999997,
           "y": 406
         },
         {
           "key": "a38",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-number-38",
-          "width": 124,
-          "x": 474,
+          "width": 131.04,
+          "x": 498.64,
           "y": 406
         },
         {
           "key": "a39",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-number-39",
-          "width": 124,
-          "x": 605,
+          "width": 131.04,
+          "x": 636.68,
           "y": 406
         }
       ],
@@ -2997,41 +3235,46 @@
         {
           "key": "a35",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-number-35",
-          "width": 186,
-          "x": 121.5,
+          "width": 196.56,
+          "x": 126.78,
           "y": 609
         },
         {
           "key": "a36",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-number-36",
-          "width": 186,
-          "x": 318,
+          "width": 196.56,
+          "x": 333.84000000000003,
           "y": 609
         },
         {
           "key": "a37",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-number-37",
-          "width": 186,
-          "x": 514.5,
+          "width": 196.56,
+          "x": 540.9,
           "y": 609
         },
         {
           "key": "a38",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-number-38",
-          "width": 186,
-          "x": 711,
+          "width": 196.56,
+          "x": 747.96,
           "y": 609
         },
         {
           "key": "a39",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-number-39",
-          "width": 186,
-          "x": 907.5,
+          "width": 196.56,
+          "x": 955.02,
           "y": 609
         }
       ],
@@ -3053,41 +3296,46 @@
         {
           "key": "a35",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-number-35",
-          "width": 341,
-          "x": 222.75,
+          "width": 360.35999999999996,
+          "x": 232.42999999999998,
           "y": 1116.5
         },
         {
           "key": "a36",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-number-36",
-          "width": 341,
-          "x": 583,
+          "width": 360.35999999999996,
+          "x": 612.04,
           "y": 1116.5
         },
         {
           "key": "a37",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-number-37",
-          "width": 341,
-          "x": 943.25,
+          "width": 360.35999999999996,
+          "x": 991.6499999999999,
           "y": 1116.5
         },
         {
           "key": "a38",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-number-38",
-          "width": 341,
-          "x": 1303.5,
+          "width": 360.35999999999996,
+          "x": 1371.26,
           "y": 1116.5
         },
         {
           "key": "a39",
           "lane": 0,
+          "role": "symbol",
           "text": "answer-number-39",
-          "width": 341,
-          "x": 1663.75,
+          "width": 360.35999999999996,
+          "x": 1750.87,
           "y": 1116.5
         }
       ],
@@ -3110,9 +3358,10 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "number",
           "text": "42",
-          "width": 26,
-          "x": 32,
+          "width": 26.88,
+          "x": 32.44,
           "y": 406
         }
       ],
@@ -3134,9 +3383,10 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "number",
           "text": "42",
-          "width": 26,
-          "x": 32,
+          "width": 26.88,
+          "x": 32.44,
           "y": 406
         }
       ],
@@ -3158,9 +3408,10 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "number",
           "text": "42",
-          "width": 39,
-          "x": 48,
+          "width": 40.32,
+          "x": 48.66,
           "y": 609
         }
       ],
@@ -3182,9 +3433,10 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "number",
           "text": "42",
-          "width": 71.5,
-          "x": 88,
+          "width": 73.92,
+          "x": 89.21,
           "y": 1116.5
         }
       ],
@@ -3206,25 +3458,28 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "one",
-          "width": 33,
-          "x": 35.5,
+          "width": 34.32,
+          "x": 36.16,
           "y": 406
         },
         {
           "key": "a1",
           "lane": 0,
+          "role": "symbol",
           "text": "two",
-          "width": 33,
-          "x": 75.5,
+          "width": 34.32,
+          "x": 77.48,
           "y": 406
         },
         {
           "key": "a2",
           "lane": 0,
+          "role": "symbol",
           "text": "three",
-          "width": 47,
-          "x": 122.5,
+          "width": 49.199999999999996,
+          "x": 126.24,
           "y": 406
         }
       ],
@@ -3246,25 +3501,28 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "one",
-          "width": 33,
-          "x": 35.5,
+          "width": 34.32,
+          "x": 36.16,
           "y": 406
         },
         {
           "key": "a1",
           "lane": 0,
+          "role": "symbol",
           "text": "two",
-          "width": 33,
-          "x": 75.5,
+          "width": 34.32,
+          "x": 77.48,
           "y": 406
         },
         {
           "key": "a2",
           "lane": 0,
+          "role": "symbol",
           "text": "three",
-          "width": 47,
-          "x": 122.5,
+          "width": 49.199999999999996,
+          "x": 126.24,
           "y": 406
         }
       ],
@@ -3286,25 +3544,28 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "one",
-          "width": 49.5,
-          "x": 53.25,
+          "width": 51.480000000000004,
+          "x": 54.239999999999995,
           "y": 609
         },
         {
           "key": "a1",
           "lane": 0,
+          "role": "symbol",
           "text": "two",
-          "width": 49.5,
-          "x": 113.25,
+          "width": 51.480000000000004,
+          "x": 116.22,
           "y": 609
         },
         {
           "key": "a2",
           "lane": 0,
+          "role": "symbol",
           "text": "three",
-          "width": 70.5,
-          "x": 183.75,
+          "width": 73.8,
+          "x": 189.35999999999999,
           "y": 609
         }
       ],
@@ -3326,25 +3587,28 @@
         {
           "key": "a0",
           "lane": 0,
+          "role": "symbol",
           "text": "one",
-          "width": 90.75,
-          "x": 97.625,
+          "width": 94.38,
+          "x": 99.44,
           "y": 1116.5
         },
         {
           "key": "a1",
           "lane": 0,
+          "role": "symbol",
           "text": "two",
-          "width": 90.75,
-          "x": 207.625,
+          "width": 94.38,
+          "x": 213.07000000000002,
           "y": 1116.5
         },
         {
           "key": "a2",
           "lane": 0,
+          "role": "symbol",
           "text": "three",
-          "width": 129.25,
-          "x": 336.875,
+          "width": 135.29999999999998,
+          "x": 347.15999999999997,
           "y": 1116.5
         }
       ],
@@ -3366,41 +3630,46 @@
         {
           "key": "a1",
           "lane": 0,
+          "role": "symbol",
           "text": "two",
-          "width": 33,
-          "x": 35.5,
+          "width": 34.32,
+          "x": 36.16,
           "y": 346
         },
         {
           "key": "a2",
           "lane": 1,
+          "role": "symbol",
           "text": "three",
-          "width": 47,
-          "x": 42.5,
+          "width": 49.199999999999996,
+          "x": 43.599999999999994,
           "y": 376
         },
         {
           "key": "a3",
           "lane": 2,
+          "role": "symbol",
           "text": "four",
-          "width": 40,
-          "x": 39,
+          "width": 41.76,
+          "x": 39.879999999999995,
           "y": 406
         },
         {
           "key": "a4",
           "lane": 2,
+          "role": "symbol",
           "text": "five",
-          "width": 40,
-          "x": 86,
+          "width": 41.76,
+          "x": 88.63999999999999,
           "y": 406
         },
         {
           "key": "a5",
           "lane": 2,
+          "role": "symbol",
           "text": "six",
-          "width": 33,
-          "x": 129.5,
+          "width": 34.32,
+          "x": 133.67999999999998,
           "y": 406
         }
       ],
@@ -3422,41 +3691,46 @@
         {
           "key": "a1",
           "lane": 0,
+          "role": "symbol",
           "text": "two",
-          "width": 33,
-          "x": 35.5,
+          "width": 34.32,
+          "x": 36.16,
           "y": 346
         },
         {
           "key": "a2",
           "lane": 1,
+          "role": "symbol",
           "text": "three",
-          "width": 47,
-          "x": 42.5,
+          "width": 49.199999999999996,
+          "x": 43.599999999999994,
           "y": 376
         },
         {
           "key": "a3",
           "lane": 2,
+          "role": "symbol",
           "text": "four",
-          "width": 40,
-          "x": 39,
+          "width": 41.76,
+          "x": 39.879999999999995,
           "y": 406
         },
         {
           "key": "a4",
           "lane": 2,
+          "role": "symbol",
           "text": "five",
-          "width": 40,
-          "x": 86,
+          "width": 41.76,
+          "x": 88.63999999999999,
           "y": 406
         },
         {
           "key": "a5",
           "lane": 2,
+          "role": "symbol",
           "text": "six",
-          "width": 33,
-          "x": 129.5,
+          "width": 34.32,
+          "x": 133.67999999999998,
           "y": 406
         }
       ],
@@ -3478,41 +3752,46 @@
         {
           "key": "a1",
           "lane": 0,
+          "role": "symbol",
           "text": "two",
-          "width": 49.5,
-          "x": 53.25,
+          "width": 51.480000000000004,
+          "x": 54.239999999999995,
           "y": 519
         },
         {
           "key": "a2",
           "lane": 1,
+          "role": "symbol",
           "text": "three",
-          "width": 70.5,
-          "x": 63.75,
+          "width": 73.8,
+          "x": 65.39999999999999,
           "y": 564
         },
         {
           "key": "a3",
           "lane": 2,
+          "role": "symbol",
           "text": "four",
-          "width": 60,
-          "x": 58.5,
+          "width": 62.64,
+          "x": 59.81999999999999,
           "y": 609
         },
         {
           "key": "a4",
           "lane": 2,
+          "role": "symbol",
           "text": "five",
-          "width": 60,
-          "x": 129,
+          "width": 62.64,
+          "x": 132.95999999999998,
           "y": 609
         },
         {
           "key": "a5",
           "lane": 2,
+          "role": "symbol",
           "text": "six",
-          "width": 49.5,
-          "x": 194.25,
+          "width": 51.480000000000004,
+          "x": 200.51999999999998,
           "y": 609
         }
       ],
@@ -3534,41 +3813,46 @@
         {
           "key": "a1",
           "lane": 0,
+          "role": "symbol",
           "text": "two",
-          "width": 90.75,
-          "x": 97.625,
+          "width": 94.38,
+          "x": 99.44,
           "y": 951.5
         },
         {
           "key": "a2",
           "lane": 1,
+          "role": "symbol",
           "text": "three",
-          "width": 129.25,
-          "x": 116.875,
+          "width": 135.29999999999998,
+          "x": 119.89999999999998,
           "y": 1034
         },
         {
           "key": "a3",
           "lane": 2,
+          "role": "symbol",
           "text": "four",
-          "width": 110,
-          "x": 107.25,
+          "width": 114.83999999999999,
+          "x": 109.66999999999999,
           "y": 1116.5
         },
         {
           "key": "a4",
           "lane": 2,
+          "role": "symbol",
           "text": "five",
-          "width": 110,
-          "x": 236.5,
+          "width": 114.83999999999999,
+          "x": 243.75999999999996,
           "y": 1116.5
         },
         {
           "key": "a5",
           "lane": 2,
+          "role": "symbol",
           "text": "six",
-          "width": 90.75,
-          "x": 356.125,
+          "width": 94.38,
+          "x": 367.61999999999995,
           "y": 1116.5
         }
       ],
@@ -3584,9 +3868,9 @@
   "widths": {
     "": 24,
     "a": 24,
-    "abc": 33,
-    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx": 432,
-    "ππ": 26,
+    "abc": 34.32,
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx": 458.4,
+    "ππ": 26.88,
     "𝔘": 24
   }
 }

@@ -34,7 +34,7 @@ import {
   type BlockPlan,
   type Pacing,
 } from "../src/animation.js";
-import { pathBounds, type Primitive } from "../src/blocks.js";
+import { SITE_SETTINGS, pathBounds, type Primitive } from "../src/blocks.js";
 import { transitionSamples, type Pace } from "../src/gif.js";
 import { programReduction } from "../src/program.js";
 import { bindingGroups } from "../src/regions.js";
@@ -159,9 +159,10 @@ describe("what the animation promises whatever it is given", () => {
 
   test("a travelling value is measured in the cells its block is", () => {
     // `tokenWidth` counts what a block's `textUnits` counts, so a value takes as
-    // much room in its pill as in the block it leaves or lands in.
-    assert.equal(tokenWidth("abc", 1), 40);
-    assert.equal(tokenWidth("abc", 2), 80);
+    // much room in its pill as in the block it leaves or lands in: three
+    // cells of the block lane's and its padding.
+    assert.equal(tokenWidth("abc", 1), 3 * SITE_SETTINGS.unitWidth + 10);
+    assert.equal(tokenWidth("abc", 2), 2 * (3 * SITE_SETTINGS.unitWidth + 10));
     // Three astral letters are three cells, the room three narrow characters
     // take, and two wide characters are four.
     assert.equal(tokenWidth("\u{1d518}\u{1d518}\u{1d518}", 1), tokenWidth("abc", 1));

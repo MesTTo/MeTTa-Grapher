@@ -7,6 +7,10 @@
  * Guarantees: every lane shares one window, so the belt scrolls as one belt; an
  *   answer whose lane is not drawn moves to the last lane that is rather than
  *   being lost; and the belt never takes more of the stage than its budget.
+ *   An answer is drawn as a node would draw it, each name in its notation, and
+ *   carries its role, so the belt sets it in its role's face [tested
+ *   2026-09-28T02:10:00+10:00: test/glyphs.test.ts "the belt draws an answer
+ *   as its nodes draw it, in the answer's role"].
  * Fails when: an answer names a lane that is not a whole number of at least 0.
  *   A negative lane read as an index from the end would put the answer on the
  *   last track drawn, which is not where it came off.
@@ -16,9 +20,9 @@
  */
 
 import { canonicalAtom } from "./canonical.js";
-import { text } from "./engine.js";
+import { atomRole } from "./color.js";
 import { STAGE_HEIGHT, STAGE_WIDTH } from "./field.js";
-import { CHAR_W, MIN_W, PAD_X, shorten, textUnits } from "./layout.js";
+import { CHAR_W, MIN_W, PAD_X, drawnText, textUnits } from "./layout.js";
 import type { Collected } from "./reduce-model.js";
 
 export const TRAY_MARGIN = 12;
@@ -54,6 +58,8 @@ export const TRAY_TEXT_SIZE = 12;
 export interface TrayItem {
   readonly key: string;
   readonly text: string;
+  /** What the answer is, which picks the face its text is set in. */
+  readonly role: string;
   readonly x: number;
   readonly y: number;
   readonly width: number;
@@ -80,9 +86,9 @@ export interface Tray {
   readonly items: readonly TrayItem[];
 }
 
-/** The text a belt item draws, shortened the way a node's label is. */
+/** The text a belt item draws: the answer as its nodes draw it, shortened as a label is. */
 export function trayLabel(item: Collected): string {
-  return shorten(text(canonicalAtom(item.atom)));
+  return drawnText(canonicalAtom(item.atom));
 }
 
 /** Measure a belt item the way a node is measured, so the two agree. */
@@ -242,6 +248,7 @@ export function trayView(
       items.push({
         key: item.key,
         text: label,
+        role: atomRole(item.atom),
         x: cursor + itemWidth / 2,
         y: centre,
         width: itemWidth,

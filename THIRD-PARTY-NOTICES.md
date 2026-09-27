@@ -171,3 +171,27 @@ TSMeTTa's `_host/README.md` says the build also links SWI-Prolog's archive,
 utf8proc and yaml packages and clib's uuid binding, over zlib 1.3.2,
 PCRE2 10.48, libarchive, utf8proc 2.10.0, libyaml 0.2.5 and OSSP UUID. The
 package ships no notice for those libraries.
+
+
+# Monaspace
+
+The seven typefaces in fonts/ are GitHub Next's Monaspace, release v1.400
+(tag v1.400, commit f31794b6e9e65698a062262e2f826f679dcb7070), copied
+unmodified from the release's monaspace-static-v1.400.zip:
+
+    0daf2cd6cbd780b1a9426cb25c17e80f22844051f988a5133ad54b2751b0b8af  MonaspaceNeon-Regular.otf
+    a7e654dc999fc368bf9721f9c1369606503b3ce278874b1aa161e6ee6c1706ad  MonaspaceArgon-Regular.otf
+    59535a868f21a992ff2c86daea6927ed255d1dbf77aac022491fa77d63732345  MonaspaceXenon-Regular.otf
+    badc7671caab45646fae5665c307c99fe87efc5e99a5e5b54246de0cdb27b30f  MonaspaceRadon-Italic.otf
+    22b144cf8308b1ad78cd3c56d9a5d3aa939d51efe293b65898c18504a527c87e  MonaspaceRadon-Bold.otf
+    eb8fcc2eb3fef3a8c1f5428e52379fc9badede6eb1f08c4f6d152fc496965e92  MonaspaceKrypton-Regular.otf
+    e5003e900643f1661fac362e71fd8be6ad04c0ff22af6ccf73a85c56235cf463  MonaspaceKrypton-Bold.otf
+
+Copyright (c) 2023, GitHub https://github.com/githubnext/monaspace
+with Reserved Font Name "Monaspace", including subfamilies: "Argon", "Neon",
+"Xenon", "Radon", and "Krypton".
+
+They are licensed under the SIL Open Font License, Version 1.1, whose full
+text is fonts/LICENSE, beside them. Because the names are reserved, the files
+are shipped as released and never subset or otherwise changed; a document this
+package writes carries a face whole.

@@ -49,6 +49,10 @@
  *   the let-star and fold examples].
  *   Given a camera, a drawing is framed by it and the belt's arrivals are put
  *   through it; otherwise by each turn's own.
+ *   A node's label is set in its role's face and every caption in the plain
+ *   face, an answer on the belt in its own role's [tested
+ *   2026-09-28T02:10:00+10:00: test/typefaces.test.ts "every text a drawing of
+ *   either lane sets names a bundled face"].
  * Decides: `DEPARTURE`, how much of a step a node that is leaving gets.
  * [source: MeTTaScript packages/grapher/src/render.ts]
  */
@@ -58,16 +62,19 @@ import { DEFAULT_ACTIVATION_GLOW, type ActivationGlow } from "./activation.js";
 import {
   ANSWER_COLOR,
   CANVAS_BG,
+  PLAIN_FACE,
   REGION_STYLES,
   TRAY_BORDER,
+  faceOf,
   lerpColor,
   semanticGlyphColor,
 } from "./color.js";
 import { DEFAULT_PROGRESS_CURVE } from "./motion.js";
 import { boxRound, type Bounds } from "./field.js";
 import { SHAPE_POINTS, clipLine, sampleShape, type Point } from "./shapes.js";
-import { textUnits } from "./layout.js";
+import { NODE_FONT, textUnits } from "./layout.js";
 import { escapeText } from "./svg.js";
+import { faceAttributes } from "./typefaces.js";
 import { beneath, beneathSpan, spanPaths } from "./binding-drawing.js";
 import type { Tray, TrayItem } from "./tray.js";
 import {
@@ -1636,9 +1643,9 @@ export function nodeSvg(node: Placement): string {
   );
   for (const text of node.texts) {
     output.push(
-      `<text x="0" y="0" font-size="${number(12 * node.scale)}" fill="${text.color}" ` +
+      `<text x="0" y="0" font-size="${number(NODE_FONT * node.scale)}" fill="${text.color}" ` +
         `opacity="${number(text.opacity)}" text-anchor="middle" ` +
-        'dominant-baseline="central" font-family="ui-monospace,monospace">' +
+        `dominant-baseline="central" ${faceAttributes(faceOf(node.role))}>` +
         `${escapeText(text.text)}</text>`,
     );
   }
@@ -1654,7 +1661,7 @@ export function nodeSvg(node: Placement): string {
         `font-size="${number(11 * size)}" fill="#f87171" ` +
         `opacity="${number(node.labelOpacity)}" text-anchor="middle" ` +
         'dominant-baseline="central" ' +
-        'font-family="ui-monospace,monospace">' +
+        `${faceAttributes(PLAIN_FACE)}>` +
         `${escapeText(node.label)}</text>`,
     );
   }
@@ -1801,7 +1808,7 @@ export function regionsSvg(regions: readonly Region[] | undefined): string {
     output.push(
       `<text x="${number(region.x + 12)}" y="${number(region.y + 12)}" ` +
         `font-size="11" fill="${style.label}" text-anchor="start" ` +
-        'dominant-baseline="central" font-family="ui-monospace,monospace" ' +
+        `dominant-baseline="central" ${faceAttributes(PLAIN_FACE)} ` +
         `opacity="${number(style.labelOpacity * opacity)}">` +
         `${escapeText(region.label)}</text>`,
     );
@@ -1831,7 +1838,7 @@ export function traySvg(tray: Tray | null, background: string): string {
     output.push(
       `<text x="${number(tray.x + 5)}" y="${number(tray.y - 4)}" ` +
         `font-size="9" fill="${TRAY_BORDER}" text-anchor="start" ` +
-        `font-family="ui-monospace,monospace">${escapeText(note)}</text>`,
+        `${faceAttributes(PLAIN_FACE)}>${escapeText(note)}</text>`,
     );
   }
   const height = tray.itemHeight;
@@ -1847,7 +1854,7 @@ export function traySvg(tray: Tray | null, background: string): string {
         `<text x="${number(item.x)}" y="${number(item.y)}" ` +
         `font-size="${number(tray.fontSize ?? 12)}" ` +
         `fill="${background}" text-anchor="middle" dominant-baseline="central" ` +
-        `font-family="ui-monospace,monospace">${escapeText(item.text)}</text>` +
+        `${faceAttributes(faceOf(item.role))}>${escapeText(item.text)}</text>` +
         "</g>",
     );
   }

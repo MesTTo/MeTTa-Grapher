@@ -4,7 +4,8 @@
  *   a path or an environment variable, so this module is the same in Node and
  *   in a browser.
  * Guarantees: `text` renders an atom the way MeTTa spells it rather than the
- *   way JavaScript does, and `quoted` spells a host value the same way;
+ *   way JavaScript does, `spelledText` the same with each leaf through the
+ *   speller its caller gives, and `quoted` spells a host value the same way;
  *   `numberOf` answers a number only for an atom the MeTTa reader made a number;
  *   `open` resolves the engine root explicitly; a booted engine is disposed by
  *   `using` or by the caller.
@@ -13,12 +14,12 @@
  */
 
 import {
+  Atom,
   Expression,
   Grounded,
   Rational,
   metta,
   toAtom,
-  type Atom,
   type MeTTa,
   type Space,
   type Term,
@@ -65,11 +66,23 @@ export async function open(root: string | null = engineRoot()): Promise<MeTTa> {
  * Depth as DATA, like every other walk over a term here.
  */
 export function text(atom: unknown): string {
+  return spelledText(atom, (_leaf, spelled) => spelled);
+}
+
+/**
+ * An atom as MeTTa spells it, with every leaf written as `spell` answers for
+ * it, being handed the leaf and its spelling. A drawing writes a name in its
+ * notation through this, so there is no second printer to disagree with `text`
+ * about the rest.
+ */
+export function spelledText(
+  atom: unknown,
+  spell: (leaf: Atom, spelled: string) => string,
+): string {
   if (typeof atom === "boolean") return atom ? "True" : "False";
-  if (atom instanceof Grounded && typeof atom.value === "boolean") {
-    return atom.value ? "True" : "False";
+  if (!(atom instanceof Expression)) {
+    return atom instanceof Atom ? spell(atom, leafText(atom)) : String(atom);
   }
-  if (!(atom instanceof Expression)) return String(atom);
   // A string on the stack is a literal to emit, an atom is one to render.
   const out: string[] = [];
   const work: (Atom | string)[] = [atom];
@@ -88,15 +101,18 @@ export function text(atom: unknown): string {
       }
       continue;
     }
-    out.push(
-      step instanceof Grounded && typeof step.value === "boolean"
-        ? step.value
-          ? "True"
-          : "False"
-        : String(step),
-    );
+    out.push(spell(step, leafText(step)));
   }
   return out.join("");
+}
+
+/** One atom that is not an expression, as MeTTa spells it. */
+function leafText(atom: Atom): string {
+  return atom instanceof Grounded && typeof atom.value === "boolean"
+    ? atom.value
+      ? "True"
+      : "False"
+    : String(atom);
 }
 
 /**

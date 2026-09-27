@@ -29,6 +29,10 @@
  *   [measured 2026-09-27T00:25:06+10:00: ai-tmp/ai-analysis-page-colours-ab.mjs,
  *   Factorial's numbers coloured at a median 979 ms after load, where 1323 ms
  *   when only its first run repainted them, 5 interleaved runs each].
+ *   Each piece of a source field is set in its role's face and stands over
+ *   its character of the field in front of it, and the node editor opens on
+ *   the atom's own text in the node's face [tested 2026-09-28T02:10:00+10:00:
+ *   node tools/workspace-page.mjs --check, tools/workspace-typography.mjs].
  * Fails when: a reduction cannot produce a run, its sidebar entry is marked
  *   and an error notice explains why. Refusals in a drawn run remain inline
  *   [source 2026-09-27T18:38:00+10:00: src/workspace/app.ts, the entry's
@@ -48,7 +52,7 @@ import { learnHeads, learnTokens } from "../color.js";
 import type { Bench, Result } from "./service.js";
 export type { Bench } from "./service.js";
 import { DEFAULT_GRAPHER_SETTINGS, type GrapherSettings } from "../settings.js";
-import { draw, element, only, svg } from "./dom.js";
+import { draw, element, only, setFace, svg } from "./dom.js";
 import { gridOf } from "./grid.js";
 import { icon, type IconName } from "./icons.js";
 import { openExamples } from "./gallery.js";
@@ -69,12 +73,12 @@ import {
   type Workspace,
 } from "./model.js";
 import { GAP, apart, organised, rowWidth, type Boxed } from "./pack.js";
-import { CANVAS_BG, ROLE_STYLES, atomRole, type NodeRole } from "../color.js";
+import { CANVAS_BG, PLAIN_FACE, ROLE_STYLES, atomRole, faceOf, type NodeRole } from "../color.js";
 import type { Region } from "../frames.js";
 import { graphFrameSvg, prepareFrame, interpolate } from "../frames.js";
 import { functionNames } from "../graph-frames.js";
 import { text } from "../engine.js";
-import { CHAR_W, MIN_W, NODE_H, PAD_X, textUnits } from "../layout.js";
+import { CHAR_W, MIN_W, NODE_FONT, NODE_H, PAD_X, textUnits } from "../layout.js";
 import { SHAPE_POINTS, pointsAttr, sampleShape } from "../shapes.js";
 import { traceFrame, type TraceNode } from "../graph.js";
 import { cellOf } from "../stage.js";
@@ -106,6 +110,7 @@ import { structuralPath, type Primitive } from "../blocks.js";
 import type { SpaceOffset } from "../space-placement.js";
 import { CARD_LAW, centred, follows, wobble, type Wobble } from "./spring.js";
 import { pieces } from "./syntax.js";
+import { faceProperties } from "../typefaces.js";
 import { awaited, charge, clearCosts, costs, type Costs } from "./cost.js";
 
 /** The two greys MeTTaLingo's structural editor rules its plane with. */
@@ -839,13 +844,15 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       }));
       const title = svg("title");
       title.textContent = `Move ${label} and its contents`;
-      const text = svg("text", { x: "27", y: "17", fill: "#c7cdd6", "font-size": "12" });
+      // The space's name, set as the drawing sets a name and measured in its cells.
+      const text = svg("text", { x: "27", y: "17", fill: "#c7cdd6", "font-size": String(NODE_FONT),
+        ...faceProperties(PLAIN_FACE) });
       text.textContent = label;
       const handle = svg("g", { class: "ws-space-handle", "data-space": region.key,
         role: "button", tabindex: "0", "aria-label": `Move ${label} space`,
         transform: `translate(${region.x + 5} ${region.y + 3})` }, [
         title,
-        svg("rect", { width: String(Math.max(90, label.length * 8 + 38)), height: "26", rx: "5", fill: "#282f3a", stroke: "#566172" }),
+        svg("rect", { width: String(Math.max(90, textUnits(label) * CHAR_W + 38)), height: "26", rx: "5", fill: "#282f3a", stroke: "#566172" }),
         svg("path", { d: "M10 8h2m4 0h2M10 13h2m4 0h2M10 18h2m4 0h2", stroke: "#aab5c6", "stroke-width": "2" }), text,
       ]);
       handle.addEventListener("keydown", (event) => {
@@ -1422,9 +1429,12 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
    *   both use; CodeJar's contenteditable is the other way and brings the
    *   caret bugs a contenteditable brings].
    *
-   * The colours are `ROLE_STYLES`, so a name is the same colour in the text as
-   * in the drawing, and `roleOf` reads the engine's own head surface: `if` is
-   * the yellow it is drawn in because the engine says it is a control form.
+   * The colours and faces are `ROLE_STYLES`, so a name is the same colour and
+   * face in the text as in the drawing, and `roleOf` reads the engine's own
+   * head surface: `if` is the yellow bold it is drawn in because the engine
+   * says it is a control form. Every face advances the same, so a piece set in
+   * its own face stays over the characters of the field in front of it; only
+   * the spelling is the source's, never a glyph, for the same reason.
    */
   function sourceField(id: string, one: Program): HTMLElement {
     const mirror = element("pre", { class: "ws-ink", "aria-hidden": "true" });
@@ -1445,6 +1455,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
               : piece.ink === "bracket"
                 ? (RAINBOW[piece.depth % RAINBOW.length] as string)
                 : ROLE_STYLES[piece.ink].fill;
+          setFace(part, faceOf(piece.ink));
           return part;
         }),
         // A trailing newline is not a line to the browser unless something
@@ -1804,9 +1815,14 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     const scale = where.scale * (node.scale ?? 1);
     const outline = svg("polygon", { "stroke-width": "1.6" });
     const sheet = svg("svg", { class: "ws-node-shape", preserveAspectRatio: "none" }, [outline]);
+    // The atom's own text, which is what an edit writes back: the drawn label
+    // may be shortened or in a notation the program does not spell, `λ` for
+    // `|->`, and writing that back would change the program. A node with no
+    // text of its own, a list, starts from what it draws.
+    const own = node.name !== undefined && node.name !== "" ? node.name : node.text;
     const input = element("input", {
       class: "ws-node-input",
-      value: node.text,
+      value: own,
       spellcheck: "false",
     });
     const box = element("div", { class: "ws-node-editor" }, [sheet, input]);
@@ -1830,7 +1846,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       outline.setAttribute("stroke", style.border);
       outline.setAttribute("stroke-opacity", String(style.borderOpacity));
       input.style.color = style.text;
-      input.style.fontSize = `${12 * scale}px`;
+      input.style.fontSize = `${NODE_FONT * scale}px`;
+      setFace(input, style.face);
     };
     dress();
     canvas.append(box);
@@ -1839,7 +1856,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       if (editor !== box) return;
       const said = input.value;
       closeEditor();
-      if (said !== node.text) void commit(id, node, said);
+      if (said !== own) void commit(id, node, said);
     };
     finishEditor = finish;
     input.focus();

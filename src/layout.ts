@@ -1,12 +1,13 @@
 /**
  * Purpose: give graph nodes the tidy-tree geometry, from fixed-width text
  *   measurement.
- * Assumes: text is drawn in a monospace face at `CHAR_W` units a cell, where a
- *   grapheme cluster takes one cell, a wide East Asian character or an emoji
- *   two, and a mark or a zero-width character none [source
- *   2026-09-27T11:04:16+10:00: string-width 8.3.0 index.js, the rule it
- *   measures a monospace terminal by; src/blocks.ts FONT, Iosevka first, and
- *   the graph lane's ui-monospace in src/frames.ts and src/graph.ts].
+ * Assumes: text is drawn in the bundled faces at `NODE_FONT`, whose every glyph
+ *   advances `ADVANCE` ems, so a cell is `CHAR_W` units, where a grapheme
+ *   cluster takes one cell, a wide East Asian character or an emoji two, and a
+ *   mark or a zero-width character none [source 2026-09-27T11:04:16+10:00:
+ *   string-width 8.3.0 index.js, the rule it measures a monospace terminal by;
+ *   tested 2026-09-28T02:10:00+10:00: test/typefaces.test.ts "every glyph of
+ *   every bundled face advances ADVANCE ems"].
  * Guarantees: a node reserves its OWN width, so a node wider than the subtree
  *   under it never hangs over what sits beside it; no walk recurses, so a term
  *   is as deep as the program makes it. `textUnits` is the one way this package
@@ -17,6 +18,11 @@
  *   clusters, and fills its room", 2,000 generated labels, and
  *   test/animation.test.ts "a travelling value is measured in the cells its
  *   block is"].
+ *   `displayText` and `drawnText` are the text a node and a whole atom are drawn
+ *   as: each name in the notation `displayGlyph` gives it, shortened, and a
+ *   node is measured by exactly that text [tested 2026-09-28T02:10:00+10:00:
+ *   test/glyphs.test.ts "|-> is drawn as λ in both lanes and measured by the
+ *   text it draws"].
  * Decides: `MAX_TEXT`, the widest in cells a single label is drawn [source
  *   2026-09-27T11:25:47+10:00: every label a lane or the belt draws goes
  *   through `shorten` at its default limit, in src/layout.ts `displayText`,
@@ -24,13 +30,24 @@
  */
 
 import stringWidth from "string-width";
+import { Sym, type Atom } from "tsmetta";
 import { displayGlyph } from "./color.js";
+import { spelledText } from "./engine.js";
 import type { Graph, GraphNode, ScaleOf } from "./model.js";
+import { ADVANCE } from "./typefaces.js";
 
 /** How tall one node is. */
 export const NODE_H = 22;
-/** How wide one cell of label is. */
-export const CHAR_W = 7;
+/** The size a node's label is drawn at. */
+export const NODE_FONT = 12;
+/**
+ * How wide one cell of label is: what a glyph of the bundled faces advances at
+ * the size a label is drawn, 7.44. It was 7 while the face was whichever
+ * monospace the reader had, about 7.2 wide, so a long label ran up to its box's
+ * edge; the parity with MeTTaLingo's grapher that kept it at 7 was dropped by
+ * the user on 2026-09-27.
+ */
+export const CHAR_W = NODE_FONT * ADVANCE;
 /** Label padding, both sides together. */
 export const PAD_X = 12;
 /** The narrowest a node is drawn. */
@@ -75,6 +92,17 @@ export function displayText(node: GraphNode): string {
   if (node.kind === "dot") return "•";
   if (node.name === "") return "?";
   return shorten(displayGlyph(node.name));
+}
+
+/**
+ * The exact text drawn for a whole atom, a belt's answer or a value on its way
+ * into a hole: the engine's own spelling with each symbol in it in the notation
+ * a node draws it in, so `(|-> ($x) (* $x 2))` reads `(λ ($x) (× $x 2))`, and
+ * shortened as a node's label is. A string, a number or a variable is spelled
+ * as it is, so `"and"` stays a string.
+ */
+export function drawnText(atom: Atom): string {
+  return shorten(spelledText(atom, (leaf, spelled) => (leaf instanceof Sym ? displayGlyph(spelled) : spelled)));
 }
 
 /**

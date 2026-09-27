@@ -177,6 +177,13 @@ the editor to write back out.
 
 ### The reserved width per character is slightly narrower than the font
 
+Resolved on 2026-09-28: every drawing is set in the bundled Monaspace faces,
+whose every glyph advances 0.62 em, and `CHAR_W` is `NODE_FONT * ADVANCE`,
+7.44, computed from them (src/layout.ts), with the block lane's cell likewise
+(src/blocks.ts `SITE_SETTINGS`). The MeTTaLingo parity below was dropped by the
+user on 2026-09-27, and test/typefaces.test.ts holds every bundled glyph to
+the advance. The note as it stood:
+
 `CHAR_W` is 7 and node text is drawn at `font-size: 12px` in `ui-monospace`,
 whose advance is about 0.6em, so about 7.2. A box is `characters * 7 + 12`, so
 the padding left over is `6 - 0.1 * characters` per side: 4.5 units at ten

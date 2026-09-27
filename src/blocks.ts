@@ -24,6 +24,14 @@
  *   replacing its call keeps the call's outline while it travels in from the
  *   rule", "a leaf a form hands over keeps the form's outline while it rises
  *   into the form's place"].
+ *   Every text a block draws is set in the face of its role, a name the run
+ *   writes equations for being a function as the graph lane has it, each name
+ *   in the notation `displayGlyph` gives it; the cell every length is built
+ *   from, `unitWidth`, is what a glyph of the bundled faces advances at the
+ *   size a block's text is drawn [tested 2026-09-28T02:10:00+10:00:
+ *   test/glyphs.test.ts "|-> is drawn as λ in both lanes and measured by the
+ *   text it draws", test/typefaces.test.ts "a node's cell and a block's
+ *   are the faces' advance at the size each is drawn"].
  * Fails when: a turn shows a form no placement names, or a placement names a
  *   region no region tree declares. Both are refused rather than guessed at,
  *   because inventing either puts a form in a box it is not in [tested
@@ -55,7 +63,7 @@
 import { Expression, Var, byCodePoint, type Atom } from "tsmetta";
 import { numbering, pair, transplant, type Tree } from "./align.js";
 import { callCell, compareMarks } from "./cells.js";
-import { atomRole, displayGlyph } from "./color.js";
+import { atomRole, faceOf } from "./color.js";
 import { quoted, text as atomText } from "./engine.js";
 import {
   FORM_GAP,
@@ -74,11 +82,10 @@ import {
   type RegionBox,
 } from "./field.js";
 import { fixedHalfEven, roundHalfEven } from "./rounding.js";
-import { shorten, textUnits } from "./layout.js";
+import { drawnText, textUnits } from "./layout.js";
 import { heads } from "./model.js";
 import { escapeAttr } from "./svg.js";
-
-export const FONT = "Iosevka, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+import { ADVANCE, faceAttributes } from "./typefaces.js";
 
 /** Branching forms: head and first argument on line one, the rest indented. */
 const IF_LIKE: ReadonlySet<string> = new Set(["if", "and", "or"]);
@@ -127,6 +134,10 @@ const STAGE_ASPECT = STAGE_WIDTH / STAGE_HEIGHT;
 /** One palette, and every length the block layout is built from. */
 export interface BlockSettings {
   readonly fontSize: number;
+  /**
+   * The cell: what one glyph of the bundled faces advances at `fontSize`, and
+   * the unit every width and gap of the layout is counted in.
+   */
   readonly unitWidth: number;
   readonly unitHeight: number;
   readonly radius: number;
@@ -149,9 +160,15 @@ export interface BlockSettings {
   readonly selectedAtomColor: string;
 }
 
+/** The size a block's text is drawn at. */
+const BLOCK_FONT = 17;
+
 export const SITE_SETTINGS: BlockSettings = {
-  fontSize: 17,
-  unitWidth: 10,
+  fontSize: BLOCK_FONT,
+  // 10.54, where it was 10 while the face was whichever monospace the reader
+  // had, about 10.2 wide at this size, so a long glyph ran up to its block's
+  // edge.
+  unitWidth: BLOCK_FONT * ADVANCE,
   unitHeight: 26,
   radius: 12,
   radiusAdj: 9,
@@ -306,7 +323,11 @@ export interface Primitive {
   readonly y: number;
   readonly text: string;
   readonly size: number;
-  readonly weight: boolean;
+  /**
+   * What a text's atom is, which picks the face it is set in, and marks a
+   * variable's text as a hole's; empty for a backing or a hit area.
+   */
+  readonly role: string;
   /**
    * A hit's box, and a path's: the rectangle it draws from `(tx, ty)`, its
    * corners rounded by `radius`, which for a backing of several rows is the
@@ -340,7 +361,7 @@ export function makePrimitive(fields: NewPrimitive): Primitive {
     y: 0,
     text: "",
     size: 0,
-    weight: false,
+    role: "",
     w: 0,
     h: 0,
     radius: 0,
@@ -418,12 +439,13 @@ function alone(
   isHead: boolean,
   s: BlockSettings,
   container: string | null = null,
+  functions: ReadonlySet<string> = NO_FUNCTIONS,
 ): BlockBox | null {
   const unit = s.unitWidth;
   if (atom instanceof Var) {
     // Cut to the same limit as a graph node, so a block is never wider than its
     // text can be read at and the two views agree on what they show.
-    const text = shorten(atomText(atom));
+    const text = drawnText(atom);
     return makeBox({
       kind: "hole",
       path,
@@ -431,11 +453,12 @@ function alone(
       h: s.unitHeight,
       depth,
       text,
+      role: "variable",
     });
   }
   if (!(atom instanceof Expression)) {
-    const source = atomText(atom);
-    const text = shorten(displayGlyph(source));
+    const text = drawnText(atom);
+    const role = atomRole(atom);
     // A value standing where a term stood keeps that term's container, so it is
     // drawn with the room a container needs rather than flush.
     const [fill, outline] = container !== null ? blockColors(depth, s) : ["", ""];
@@ -447,7 +470,9 @@ function alone(
       depth,
       text,
       color: glyphColor(atom, isHead, s),
-      role: atomRole(atom),
+      // A name the run writes equations for is a function, as the graph lane
+      // has it, and only a plain symbol becomes one.
+      role: role === "symbol" && functions.has(atomText(atom)) ? "function" : role,
       fill,
       outline,
       container,
@@ -464,10 +489,14 @@ function alone(
     depth,
     fill,
     outline,
+    role: "paren",
     rightProfile: [{ x: width, h: s.unitHeight }],
     leftProfile: [{ x: 0, h: s.unitHeight }],
   });
 }
+
+/** No names a run writes equations for, which is what a drawing of bare atoms knows. */
+const NO_FUNCTIONS: ReadonlySet<string> = new Set<string>();
 
 /** One expression, laid out once every child under it is built. */
 function assembled(
@@ -483,7 +512,14 @@ function assembled(
   const headed = items.length >= 2 && heads(items[0] as Atom);
   let totalWidth = 0;
   for (const child of children) totalWidth += child.w;
-  const totalChars = totalWidth / unit;
+  // Every block is a whole number of cells wide, so the count is the integer
+  // the sum's rounding hides: fourteen cells of 10.54 add up to
+  // 13.999999999999996 cells, which would leave flat a form the rule stacks,
+  // at one scale and not another [measured 2026-09-28T01:14:05+10:00:
+  // ai-tmp/ai-probe-cutoff.mjs; tested 2026-09-28T02:10:00+10:00:
+  // test/blocks.test.ts "a form stacks exactly when its children fill the
+  // cutoff, at any scale"].
+  const totalChars = Math.round(totalWidth / unit);
   const classification =
     headed && children.length >= 2 ? classify(atomText(items[0] as Atom), unit) : null;
   const stacks =
@@ -856,6 +892,7 @@ export function build(
   s: BlockSettings,
   names: ReadonlyMap<string, string> | null = null,
   held: ReadonlyMap<string, string> = new Map<string, string>(),
+  functions: ReadonlySet<string> = NO_FUNCTIONS,
 ): BlockBox {
   const built = new Map<string, BlockBox>();
   const named = (where: readonly (number | string)[]): string => {
@@ -882,7 +919,7 @@ export function build(
       boolean,
     ];
     if (!expanded) {
-      const leaf = alone(current, at, where, heading, s, held.get(slot(where)) ?? null);
+      const leaf = alone(current, at, where, heading, s, held.get(slot(where)) ?? null, functions);
       if (leaf !== null) {
         leaf.identity = named(where);
         built.set(pathKey(where), leaf);
@@ -1118,6 +1155,8 @@ export interface StageOptions {
   readonly minScale?: number;
   readonly maxGrowth?: number;
   readonly settings?: BlockSettings;
+  /** The names the run writes equations for, drawn as functions. */
+  readonly functions?: ReadonlySet<string>;
 }
 
 interface Packed {
@@ -1169,6 +1208,7 @@ export function stageProgram(
   const width = options.width ?? STAGE_WIDTH;
   const height = options.height ?? STAGE_HEIGHT;
   const s = options.settings ?? SITE_SETTINGS;
+  const functions = options.functions ?? NO_FUNCTIONS;
   if (turns.length !== places.length) {
     throw new RangeError(
       `stageProgram was given ${turns.length} turns and ${places.length} placements`,
@@ -1210,6 +1250,7 @@ export function stageProgram(
         s,
         names[index] as Map<string, string>,
         held[index] as ReadonlyMap<string, string>,
+        functions,
       );
       const was = reserved.get(cell);
       reserved.set(
@@ -1409,6 +1450,7 @@ export function stageProgram(
         drawn,
         names[index] as Map<string, string>,
         held[index] as ReadonlyMap<string, string>,
+        functions,
       );
       atScale(box, scale);
       const [spotX, spotY] = spots.get(cell) as [number, number];
@@ -1517,7 +1559,7 @@ function scaledBox(
  * these five fields scales the whole box tree exactly and decides every stacking
  * question the same way.
  */
-function resized(s: BlockSettings, scale: number): BlockSettings {
+export function resized(s: BlockSettings, scale: number): BlockSettings {
   return {
     ...s,
     unitWidth: s.unitWidth * scale,
@@ -1615,12 +1657,34 @@ export function roundedRectPath(
   ]);
 }
 
-/** `polarity` if the first is larger, 0 if they are equal, else its negation. */
+/**
+ * `polarity` if the first is larger, 0 if they are equal, else its negation.
+ *
+ * Equal up to the rounding of the sums the two were added up from: rows that
+ * end at one edge are reached by different sums, a header's widths against a
+ * body row's indent and width, and at a cell of 10.54 those land 2e-14 apart,
+ * which read as a step and drew a notch a corner's radius deep at the join
+ * [measured 2026-09-28T01:22:40+10:00: ai-tmp/ai-probe-reserve-width.mjs, the
+ * rows 198.75428571428571 and 198.75428571428569; tested
+ * 2026-09-28T02:10:00+10:00: test/blocks.test.ts "a block's backing is
+ * drawn from its rows' whole cells, at any scale"]. A real step is a whole
+ * cell, many orders above `ROUNDING` of a row's length. The tolerance is
+ * taken of the shorter length, so the `Infinity` the left profile is seeded
+ * with is never equal to a row, as it never was.
+ */
 function sign3(first: number, second: number, polarity: number): number {
-  if (first > second) return polarity;
   if (first === second) return 0;
-  return -polarity;
+  if (Math.abs(first - second) <= ROUNDING * Math.min(Math.abs(first), Math.abs(second))) return 0;
+  return first > second ? polarity : -polarity;
 }
+
+/**
+ * How far apart, relative to their length, two lengths added up in different
+ * orders can land: a double carries 16 digits and a row is a sum of a few
+ * hundred terms at most, so a billionth is far above that rounding, and far
+ * below a cell, which a row would have to be a billion cells long to fall under.
+ */
+const ROUNDING = 1e-9;
 
 /**
  * Tag each row with whether it is longer than the row before and after it, so a
@@ -1830,6 +1894,7 @@ export function boxesToPrimitives(
             text: "()",
             fill: s.identifierColor,
             size: font,
+            role: box.role,
             identity,
           }),
         );
@@ -1864,7 +1929,7 @@ export function boxesToPrimitives(
           text: box.text,
           fill: s.holeText,
           size: font,
-          weight: true,
+          role: box.role,
           identity,
         }),
       );
@@ -1911,6 +1976,7 @@ export function boxesToPrimitives(
         text: box.text,
         fill: box.color,
         size: font,
+        role: box.role,
         identity,
       }),
     );
@@ -1977,7 +2043,11 @@ export function union(first: ViewBox, second: ViewBox): ViewBox {
   ];
 }
 
-export function primitiveSvg(primitives: readonly Primitive[], fontFamily = FONT): string {
+/**
+ * Primitives as SVG, every text set in the face of its role, and a variable's
+ * text classed as a hole's, which is what hit-testing reads.
+ */
+export function primitiveSvg(primitives: readonly Primitive[]): string {
   const output: string[] = [];
   for (const primitive of primitives) {
     if (primitive.kind === "path") {
@@ -1993,13 +2063,12 @@ export function primitiveSvg(primitives: readonly Primitive[], fontFamily = FONT
           `opacity="${fmt(primitive.opacity)}"${data}/>`,
       );
     } else if (primitive.kind === "text") {
-      const weight = primitive.weight ? ' font-weight="600"' : "";
       output.push(
-        `<text class="${primitive.weight ? "blk-hole-text" : "blk-glyph"}" ` +
+        `<text class="${primitive.role === "variable" ? "blk-hole-text" : "blk-glyph"}" ` +
           `x="${fmt(primitive.x)}" y="${fmt(primitive.y)}" ` +
           `font-size="${fmt(primitive.size)}" fill="${primitive.fill}" ` +
           `opacity="${fmt(primitive.opacity)}" text-anchor="middle" ` +
-          `dominant-baseline="central" font-family="${escapeAttr(fontFamily)}"${weight}>` +
+          `dominant-baseline="central" ${faceAttributes(faceOf(primitive.role))}>` +
           `${escapeAttr(primitive.text)}</text>`,
       );
     }

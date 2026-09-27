@@ -9,7 +9,6 @@ import { readFileSync } from "node:fs";
 import { byCodePoint, type Atom, type MeTTa } from "tsmetta";
 import {
   DEPARTURE,
-  FONT,
   SITE_SETTINGS,
   blockSvg,
   boxMarks,
@@ -257,7 +256,6 @@ export function blockAnswers(engine: MeTTa): Record<string, unknown> {
     CASES.amounts.map((amount) => [String(amount), leaving(amount)]),
   );
   out["departure"] = DEPARTURE;
-  out["font"] = FONT;
   const view = (values: readonly [number, number, number, number]): ViewBox => values;
   out["union"] = [
     [...union(view([0, 0, 10, 10]), view([5, 5, 10, 10]))],

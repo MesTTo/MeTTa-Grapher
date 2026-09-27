@@ -7,8 +7,10 @@
 // served.
 //
 // Assumes: `tools/bundle-workspace.mjs` has written both workspace bundles and copied
-//   `_runtime/` beside where this writes.
+//   `_runtime/` and `fonts/` beside where this writes.
 // Guarantees: the page has no reference to anything outside its own directory.
+//   Its @font-face rules are written from the same face table the drawings are
+//   set by, each face fetched from fonts/ beside it.
 //   With `--check`, one worker boots the engine and each example draws when selected.
 //   [tested: node tools/workspace-page.mjs --check; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
 // Fails when: the bundle is not there, which says so rather than writing a page
@@ -26,6 +28,9 @@ import { checkWorkspaceInteractions } from "./workspace-interactions.mjs";
 import { checkWorkspaceTransitions } from "./workspace-transitions.mjs";
 import { checkWorkspacePresentation } from "./workspace-presentation.mjs";
 import { checkWorkspaceContinuity } from "./workspace-continuity.mjs";
+import { checkWorkspaceTypography } from "./workspace-typography.mjs";
+import { FACES, PLAIN_FACE } from "../build/src/color.js";
+import { fontFaceRules, fontStack, servedFace } from "../build/src/typefaces.js";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const named = process.argv.slice(2).find((one) => !one.startsWith("--"));
@@ -47,6 +52,8 @@ try {
 }
 
 const STYLE = await readFile(join(root, "src", "workspace", "style.css"), "utf8");
+// The faces, and `--mono`, the one program text is set in, from the face table.
+const FONTS = `${fontFaceRules(FACES, servedFace)}:root{--mono:${fontStack(PLAIN_FACE)}}`;
 
 const page = `<!doctype html>
 <html lang="en">
@@ -54,7 +61,7 @@ const page = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MeTTaGrapher</title>
-<style>${STYLE}</style>
+<style>${FONTS}${STYLE}</style>
 </head>
 <body>
 <div id="root"></div>
@@ -86,7 +93,7 @@ if (chrome === undefined) throw new Error("--check needs Chrome; set METTAGRAPHE
 const TYPES = {
   ".html": "text/html", ".js": "text/javascript", ".json": "application/json",
   ".wasm": "application/wasm", ".data": "application/octet-stream",
-  ".pl": "text/plain", ".metta": "text/plain",
+  ".pl": "text/plain", ".metta": "text/plain", ".otf": "font/otf",
 };
 const site = process.argv.includes("--site");
 const served = site ? join(root, "dist", "site") : join(out, "browser");
@@ -206,6 +213,7 @@ try {
     await checkWorkspaceTransitions(page);
     await checkWorkspacePresentation(page, scratch);
     await checkWorkspaceContinuity(page);
+    await checkWorkspaceTypography(page, scratch);
   }
   assert.deepEqual(errors, [], "browser interaction errors");
 } finally {

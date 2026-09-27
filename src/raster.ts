@@ -1,17 +1,26 @@
 /**
  * Purpose: turn drawn frames into an animated GIF.
  * Assumes: every frame is the same size, which the stage guarantees, and the
- *   rasterizer answers exactly `width * height * 4` bytes of RGBA.
+ *   rasterizer answers exactly `width * height * 4` bytes of RGBA per frame,
+ *   one raster for every frame it is handed.
  * Guarantees: the same frames encode to the same bytes every time; a frame that
  *   rasterizes to the wrong size is refused rather than written, because a GIF
- *   built from a short buffer is a corrupt file rather than a wrong picture.
- *   Node rasterization composites uncovered pixels over the requested background.
- *   [tested 2026-09-26T23:16:32+10:00: test/raster.test.ts]
+ *   built from a short buffer is a corrupt file rather than a wrong picture, and
+ *   so is a rasterizer that answers more or fewer rasters than frames.
+ *   Node rasterization composites uncovered pixels over the requested background
+ *   [tested 2026-09-28T02:10:00+10:00: test/raster.test.ts]. Node draws text in
+ *   the bundled faces from fonts/, and in the system's fonts for a character
+ *   they lack [tested 2026-09-28T02:10:00+10:00: test/raster.test.ts "resvg
+ *   draws the bundled faces, and a system face for a character they lack"].
  * Fails when: there are no frames, or the size is not a positive integer.
+ * Owns resources: none held: resvg reads the face files each time it is made.
  * Decides: 128 colours by default. The palette is per frame, so a drawing that
  *   changes colour mid-run keeps both.
  * [source: MeTTaScript packages/grapher/src/svg-gif.ts, the same encoder shape]
  */
+
+import { FACES, PLAIN_FACE } from "./color.js";
+import { faceFile } from "./fonts-node.js";
 
 /** One self-contained animation frame, and how long it is shown. */
 export interface SvgFrame {
@@ -29,18 +38,22 @@ export interface SvgAnimation {
 }
 
 /**
- * One SVG frame as `width * height * 4` bytes of RGBA.
+ * Frames as `width * height * 4` bytes of RGBA each, in order.
  *
  * Supplied rather than imported, because this is the one part of encoding that
  * differs by platform: Node rasterizes with resvg, a browser draws into a
  * canvas. Everything else about a GIF is the same either side.
+ *
+ * Handed every frame at once, because a browser pays for the faces an SVG
+ * image carries once per image and can draw many frames from one; each raster
+ * is yielded as soon as it is drawn, so an encoder holds one at a time.
  */
 export type SvgRasterizer = (
-  svg: string,
+  svgs: readonly string[],
   width: number,
   height: number,
   background: string,
-) => Promise<Uint8Array | Uint8ClampedArray>;
+) => AsyncIterable<Uint8Array | Uint8ClampedArray>;
 
 /** The part of `gifenc` this uses, named so a caller may supply its own. */
 export interface GifEncoderLib {
@@ -75,8 +88,13 @@ export async function encodeSvgAnimation(
   }
   const expected = width * height * 4;
   const gif = lib.GIFEncoder();
-  for (const frame of frames) {
-    const rgba = await rasterize(frame.svg, width, height, background);
+  let at = 0;
+  for await (const rgba of rasterize(frames.map((frame) => frame.svg), width, height, background)) {
+    const frame = frames[at];
+    if (frame === undefined) {
+      throw new RangeError(`the rasterizer answered more than the ${frames.length} frames it was handed`);
+    }
+    at += 1;
     // A short buffer would be written as a picture made of whatever followed it
     // in memory, so it is refused here rather than encoded.
     if (rgba.byteLength !== expected) {
@@ -91,6 +109,9 @@ export async function encodeSvgAnimation(
       delay: frame.delay,
     });
   }
+  if (at !== frames.length) {
+    throw new RangeError(`the rasterizer answered ${at} of the ${frames.length} frames it was handed`);
+  }
   gif.finish();
   return gif.bytes();
 }
@@ -98,24 +119,30 @@ export async function encodeSvgAnimation(
 /**
  * The Node rasterizer, on resvg.
  *
- * Its rendered image carries the RGBA directly, so nothing goes through PNG.
+ * Its rendered image carries the RGBA directly, so nothing goes through PNG. It
+ * is given the bundled faces' files, which resvg matches by the family, weight
+ * and style a text asks for, and loads the system's fonts too, which resvg
+ * falls back to for a character the bundled face has no glyph for.
  */
 export async function nodeSvgRasterizer(): Promise<SvgRasterizer> {
   const { Resvg } = await import("@resvg/resvg-js");
-  return (svg, width, height, background) => {
-    const rendered = new Resvg(svg, {
-      fitTo: { mode: "width", value: width },
-      // SVG viewBox letterboxing lies outside the SVG's own background rect.
-      // Resvg 2.6.2's background option composites the whole output surface.
-      background,
-      font: { defaultFontFamily: "monospace", loadSystemFonts: true },
-    }).render();
-    if (rendered.width !== width || rendered.height !== height) {
-      throw new RangeError(
-        `resvg rendered ${rendered.width}x${rendered.height} for a ${width}x${height} frame`,
-      );
+  const fontFiles = FACES.map((face) => faceFile(face));
+  return async function* rasterize(svgs, width, height, background) {
+    for (const svg of svgs) {
+      const rendered = new Resvg(svg, {
+        fitTo: { mode: "width", value: width },
+        // SVG viewBox letterboxing lies outside the SVG's own background rect.
+        // Resvg 2.6.2's background option composites the whole output surface.
+        background,
+        font: { fontFiles, loadSystemFonts: true, defaultFontFamily: PLAIN_FACE.family },
+      }).render();
+      if (rendered.width !== width || rendered.height !== height) {
+        throw new RangeError(
+          `resvg rendered ${rendered.width}x${rendered.height} for a ${width}x${height} frame`,
+        );
+      }
+      yield rendered.pixels;
     }
-    return Promise.resolve(rendered.pixels);
   };
 }
 
