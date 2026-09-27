@@ -7,11 +7,15 @@
  *   identity code: `redexes` where it rewrote (below a redex a position is no
  *   longer the same position), `stepCarries` which subterms it carried and to
  *   where, within a cell and across cells, and
- *   the binding groups whose holes the substitution lane animates by design.
+ *   the binding groups whose holes the substitution lane animates by design
+ *   [source 2026-09-27T17:29:20+10:00: src/reduce-model.ts `redexes` and
+ *   `moves`; src/regions.ts `stepCarries` and `bindingGroups`].
  * Owns resources: an engine of its own for each catalog example and recorded
  *   program, through `settledSource`, and one engine shared by the generated
  *   binder programs, which register nothing a later program could read;
- *   each is disposed however its programs end.
+ *   each is disposed however its programs end [source
+ *   2026-09-27T17:29:20+10:00: test/programs.ts `settledSource` and this
+ *   file's `after`].
  */
 
 import assert from "node:assert/strict";
@@ -68,7 +72,10 @@ const prefixOf = (prefix: AtomPath, path: AtomPath): boolean =>
  * failure this has to catch: `(let* ((P V) R...) B)` becomes
  * `(let P V (let* (R...) B))`, one unfolding of the engine's recursive clause
  * [source: tsmetta@0.0.1-alpha.2 _runtime/engine/translator/runtime.pl lines
- * 24-25, `letstar_to_rec_let`].
+ * 24-25, `letstar_to_rec_let`]. `P`, `V`, every later pair and `B` are the
+ * parts carried; the form itself becomes the `let`, and the inner `let*` is a
+ * form the rewrite built around the rest, so its head is new rather than the
+ * `let*` carried down.
  *
  * Two things change a subtree without the step having changed it, and a
  * subtree holding either is left to the rule deciding it, while what stands
@@ -135,7 +142,6 @@ function carriedBy(was: ReductionFrame, now: ReductionFrame, next: ReductionFram
         const carried: Carried = { from: [cell, [...redex, ...from]], to: [cell, [...redex, ...to]], why: "let* expansion" };
         if (same(subterm(before, carried.from[1]), subterm(after, carried.to[1]))) found.push(carried);
       };
-      part([0], [3, 0]);
       part([1, 0, 0], [1]);
       part([1, 0, 1], [2]);
       part([2], [3, 2]);

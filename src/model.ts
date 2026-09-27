@@ -1,15 +1,26 @@
 /**
  * Purpose: a deterministic acyclic graph of named nodes, and the import that
  *   turns MeTTa atoms into one.
- * Assumes: a node that retains an atom displays that atom's own text.
+ * Assumes: a node that retains an atom displays that atom's own text [source
+ *   2026-09-27T17:29:20+10:00: src/model.ts `build`, which names each node by
+ *   `text` of the atom it keeps].
  * Guarantees: node identities are stable and explicit; every edge keeps the
  *   order it was added in; no walk here recurses, so a term is as deep as the
- *   program makes it.
+ *   program makes it [source 2026-09-27T17:29:20+10:00: `Graph.connect`
+ *   appends to each end's list in order, and `build` walks on an explicit
+ *   stack]. A variable heads nothing, so a hole always has a node of its own,
+ *   and `drawnAt` finds the node drawing any path, a head folded into its
+ *   expression's node included [tested 2026-09-27T17:29:10+10:00:
+ *   test/substitution.test.ts "a value binds its variable first, then fills
+ *   every other hole of it at once", whose lambda and swap-head programs route
+ *   values into and out of head positions, and which fails on 5f3a19c].
  * Fails when: an edge would close a cycle or name a node that is not there,
- *   which is refused rather than drawn.
+ *   which is refused rather than drawn [source 2026-09-27T17:29:20+10:00:
+ *   `Graph.connect`, which answers false for either, and `build`, which throws
+ *   on a false answer].
  */
 
-import { Expression, Grounded, type Atom } from "tsmetta";
+import { Expression, Grounded, Var, type Atom } from "tsmetta";
 import { quoted, text } from "./engine.js";
 
 /** What a node stands for: an atom, a bare list, or a pair's dot. */
@@ -370,12 +381,22 @@ export class Graph {
  * A space handle never heads. A space, a stream and a state cell are runtime
  * objects a program passes around, not functions it applies.
  *
+ * A variable never heads. It is a hole a binding fills, and what fills it
+ * decides whether the expression is a call: `($f 3)` is one once `$f` holds a
+ * function and data once it holds a number. Drawn as a function position, the
+ * expression changed shape when its variable was bound: `($k (upto ...))` was a
+ * node `$k` over `(upto ...)` and became a list over `1` and `(upto ...)`, so
+ * everything under it was drawn anew, and a value bound to a head had no node
+ * of its own to travel into (docs/journal/2026-09-27-bindings-fill-at-once.md,
+ * "a variable heads nothing").
+ *
  * Both lanes and the browser ask this one question, so they cannot answer it
  * differently.
  */
 export function heads(atom: Atom): boolean {
   if (atom.kind === "expression") return false;
   if (atom.kind === "space") return false;
+  if (atom instanceof Var) return false;
   if (atom instanceof Grounded) {
     const value = atom.value;
     return !(
@@ -386,6 +407,21 @@ export function heads(atom: Atom): boolean {
     );
   }
   return true;
+}
+
+/**
+ * The node drawing the atom at `path`, from one cell's nodes keyed by the path
+ * each draws (`at.join(",")`): its own, or, for an expression's head that
+ * `build` folds into the expression's node, that node, whose label the head
+ * is. `(swap-head (double 5))` draws `double` as the node at `[1]`, so the
+ * `double` a binding took from `[1,0]` is drawn there. A lane that draws every
+ * item finds its own node and never reaches the second answer.
+ * Time: O(|path|) for the two keys.
+ */
+export function drawnAt<T>(places: ReadonlyMap<string, T> | undefined, path: readonly number[]): T | undefined {
+  const own = places?.get(path.join(","));
+  if (own !== undefined || path.length === 0 || path[path.length - 1] !== 0) return own;
+  return places?.get(path.slice(0, -1).join(","));
 }
 
 /**

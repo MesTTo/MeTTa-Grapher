@@ -34,7 +34,9 @@ import {
   type BlockPlan,
   type Pacing,
 } from "../src/animation.js";
+import { pathBounds, type Primitive } from "../src/blocks.js";
 import { transitionSamples, type Pace } from "../src/gif.js";
+import { programReduction } from "../src/program.js";
 import { bindingGroups } from "../src/regions.js";
 import { CAMERA_RELEASE } from "../src/field.js";
 import { open } from "../src/engine.js";
@@ -42,6 +44,7 @@ import { reductionFrameRecord } from "../src/reduce-json.js";
 import { frame, type ReductionFrame } from "../src/reduce-model.js";
 import { DEFAULT_GRAPHER_SETTINGS, grapherSettings } from "../src/settings.js";
 import { blockPacing, blocksOf, runOf } from "../src/workspace/run.js";
+import { OPENING } from "../src/workspace/examples.js";
 import { DRAWN, animate, digestOf, type AnimationDigest } from "./animation-record.js";
 import { readFixture } from "./fixture.js";
 import { settledAll } from "./programs.js";
@@ -240,6 +243,44 @@ describe("what the animation promises whatever it is given", () => {
       bindingGroups(frame([engine.parse("(f 1)")], "reduce", "one", { slots: ["h0"] })),
       [],
     );
+  });
+
+  test("a value lands at the left edge of the hole it fills and widens over it, the hole standing whole until it does", () => {
+    // The catalog's closure example binds `$offset` to 10, a hole wider than
+    // its value. Laid out as the bound turn, the hole was squeezed into the
+    // value's room and slid left over `let` before anything had arrived.
+    const source = (OPENING.find(([title]) => title.startsWith("Map a closure")) as readonly [string, string])[1];
+    const plan = blocksOf(runOf(programReduction(engine, engine.space("&landing"), source).frames), DEFAULT_GRAPHER_SETTINGS);
+    const turn = plan.routed.findIndex((records) =>
+      records.some((one) => one.phase === "transfer" && one.drawing !== undefined && one.into === "h0" && one.targetPath?.join() === "1"));
+    assert.ok(turn > 0, "no value lands in $offset");
+    const hole = plan.primitives[turn - 1]!.find((primitive) => primitive.key === "b:[h0,1]");
+    assert.ok(hole !== undefined && hole.kind === "path", "the hole has no pill");
+    const [left, , right] = pathBounds(hole);
+    const covers: number[] = [];
+    plan.samples.forEach((sample, at) => {
+      if (sample.index !== turn) return;
+      let drawn: readonly Primitive[] = [];
+      const svg = blockDrawing(plan, at + 1, undefined, (primitives) => {
+        drawn = primitives;
+      });
+      const standing = drawn.find((primitive) => primitive.key === "b:[h0,1]" && primitive.opacity > 0.02);
+      if (standing !== undefined) {
+        assert.ok(Math.abs(pathBounds(standing)[0] - left) < 1e-6, `drawing ${at + 1}: the hole's left edge moved from ${left} to ${pathBounds(standing)[0]}`);
+      }
+      const cover = /class="mg-sub-cover" x="([-\d.]+)" y="[-\d.]+" width="([\d.]+)"/.exec(svg);
+      if (cover === null) return;
+      assert.ok(Math.abs(Number(cover[1]) - left) < 1e-3, `drawing ${at + 1}: the value widens from ${cover[1]}, not the hole's left edge ${left}`);
+      covers.push(Number(cover[1]) + Number(cover[2]));
+    });
+    assert.ok(covers.length > 1, "the value never widened over the hole");
+    covers.slice(1).forEach((reach, at) => assert.ok(reach >= covers[at]! - 1e-6, `the value drew back from ${covers[at]} to ${reach}`));
+    assert.ok(Math.abs(covers[covers.length - 1]! - right) < 1e-3, `the value widened to ${covers[covers.length - 1]}, not the hole's right edge ${right}`);
+    // At rest it stands where it landed, and where the bound turn draws it.
+    const rest = plan.primitives[turn]!.find((primitive) => primitive.key === "r:[h0,1]");
+    const bound = plan.primitives[turn + 1]!.find((primitive) => primitive.key === "r:[h0,1]");
+    assert.ok(rest !== undefined && Math.abs(rest.x - left) < 1e-6, `the value rests at ${rest?.x}, not the hole's left edge ${left}`);
+    assert.ok(bound !== undefined && Math.abs(bound.x - rest.x) < 1e-6, `the bound turn moves the value from ${rest.x} to ${bound?.x}`);
   });
 });
 

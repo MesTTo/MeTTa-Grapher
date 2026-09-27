@@ -47,7 +47,7 @@ import {
 } from "./color.js";
 import { ROW, displayText, layout, nodeWidth, shorten, textUnits } from "./layout.js";
 import { quoted } from "./engine.js";
-import { atomToGraph } from "./model.js";
+import { atomToGraph, drawnAt } from "./model.js";
 import { pointsAttr, sampleShape } from "./shapes.js";
 import { escapeAttr, escapeText } from "./svg.js";
 import { interpolate as blendInk, primitiveSvg, type Primitive } from "./blocks.js";
@@ -342,6 +342,21 @@ export interface SubstitutionPlacement {
    * recent last. Empty for a value that was where it was found.
    */
   readonly trail: readonly TrailHop[];
+  /**
+   * The hole a value that has landed in the block lane widens over: from its
+   * own right edge (`from`) to the hole's (`to`), left to right, by `expand`
+   * from 0 to 1, in the colour of what holds the hole. The value's glyph is
+   * drawn over it.
+   */
+  readonly cover?: {
+    readonly left: number;
+    readonly top: number;
+    readonly bottom: number;
+    readonly from: number;
+    readonly to: number;
+    readonly expand: number;
+    readonly fill: string;
+  };
 }
 
 /** One rendered token after keyed source copies have visibly separated. */
@@ -558,6 +573,7 @@ function holesOf(
   group: MatchGroup,
   binding: BindingRecord,
   currentNodes: readonly DrawnNode[],
+  places: ReadonlyMap<string, ReadonlyMap<string, DrawnNode>>,
 ): DrawnNode[] {
   const told = group.holes;
   if (told === undefined) {
@@ -565,15 +581,10 @@ function holesOf(
       (node) => node.text === binding.variable && (node.cell ?? "") === group.into,
     );
   }
-  const inside = new Map(
-    currentNodes
-      .filter((node) => (node.cell ?? "") === group.into)
-      .map((node) => [(node.at ?? []).join(","), node] as const),
-  );
   const found: DrawnNode[] = [];
   for (const hole of told) {
     if (hole.variable !== binding.variable) continue;
-    const node = inside.get(hole.path.join(","));
+    const node = drawnAt(places.get(group.into), hole.path);
     if (node !== undefined) found.push(node);
   }
   return found;
@@ -595,6 +606,16 @@ export function geometryRecords(
     throw new RangeError(`unknown token surface ${quoted(tokenSurface)}`);
   }
   const records: RouteRecord[] = [];
+  // Each cell's nodes by the path each draws, so a hole or an origin is looked
+  // up rather than searched for, a head folded into its expression's node
+  // included (`drawnAt`).
+  const places = new Map<string, Map<string, DrawnNode>>();
+  for (const node of currentNodes) {
+    const cell = node.cell ?? "";
+    const held = places.get(cell) ?? new Map<string, DrawnNode>();
+    held.set((node.at ?? []).join(","), node);
+    places.set(cell, held);
+  }
   for (const group of groups) {
     for (const binding of group.bindings) {
       // Where this value LANDS, said by the run: `holes` is every occurrence of
@@ -604,18 +625,14 @@ export function geometryRecords(
       // picture instead of the run and returned the holes in painting order, so
       // a value filled them in whatever order the boxes happened to be laid out
       // in rather than from the top down [reported 2026-09-06].
-      const targets = holesOf(group, binding, currentNodes);
+      const targets = holesOf(group, binding, currentNodes, places);
       // A value comes from WHERE IT SAT in the call. Unification is positional,
       // so the binding carries that position and the node is looked up rather
       // than searched for: a node that merely carries the same text is a
       // different value spelled the same way, and an invented point is not a
       // place in the program at all. Both drew an arrow claiming a propagation
       // the run never performed.
-      const wanted = binding.path.join(",");
-      const origin = currentNodes.find(
-        (node) =>
-          (node.cell ?? "") === group.from && (node.at ?? []).join(",") === wanted,
-      );
+      const origin = drawnAt(places.get(group.from), binding.path);
       if (origin === undefined) continue;
       const sourceDrawing = options.drawing?.(group.from, binding.path, false);
       // The value BINDS, then SUBSTITUTES. It goes from the call into the first
@@ -1252,6 +1269,14 @@ export function substitutionOverlaySvg(
       const prepare = placement.prepare;
       draw("mg-sub-target-outline", outlined(drawing.target.ink), placement.targetX, placement.targetY,
         placement.opacity * prepare, prepare);
+      const cover = placement.cover;
+      if (cover !== undefined && tokenOpacityOf(placement) > 0.02) {
+        const right = cover.from + (cover.to - cover.from) * cover.expand;
+        const height = cover.bottom - cover.top;
+        output.push(`<rect class="mg-sub-cover" x="${cover.left.toFixed(3)}" y="${cover.top.toFixed(3)}" ` +
+          `width="${Math.max(0, right - cover.left).toFixed(3)}" height="${height.toFixed(3)}" ` +
+          `rx="${(height / 2).toFixed(3)}" fill="${cover.fill}" opacity="${tokenOpacityOf(placement).toFixed(3)}"/>`);
+      }
       draw("mg-sub-value", blendInk(drawing.source.ink, drawing.target.ink, progress), x, y,
         tokenOpacityOf(placement));
       output.push("</g>");

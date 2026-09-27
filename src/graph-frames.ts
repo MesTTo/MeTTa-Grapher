@@ -57,6 +57,7 @@ import { text } from "./engine.js";
 import { ACTIVE_WEIGHT, CAMERA_RELEASE, FORM_GAP, MAX_ZOOM, STAGE_WIDTH, boxRound, released } from "./field.js";
 import { fitRegions, type Containment, type Frame, type FrameEdge, type FrameNode, type Region, type Viewport } from "./frames.js";
 import { traceFrame, type TraceFrame, type TraceNode } from "./graph.js";
+import { drawnAt } from "./model.js";
 import type { AtomPath, ReductionFrame } from "./reduce-model.js";
 import { bindingGroups, cellsOf, firings, instancesOf, programRegions, stepCarries } from "./regions.js";
 import { cellOf, extentOf, firingSlots, frameScales, stage } from "./stage.js";
@@ -261,12 +262,8 @@ function carryOver(
   };
   const stoodAt = byPlace(beforeFrame);
   const standsAt = byPlace(afterFrame);
-  /** The node drawing the atom at a path: its own, or its expression's when it is a head folded into that node's label. */
-  const drawnAt = (places: Map<string, Map<string, WorkNode>>, cell: string, path: AtomPath): WorkNode | undefined => {
-    const own = places.get(cell)?.get(path.join(","));
-    if (own !== undefined || path.length === 0 || path[path.length - 1] !== 0) return own;
-    return places.get(cell)?.get(path.slice(0, -1).join(","));
-  };
+  const drawnAtIn = (places: Map<string, Map<string, WorkNode>>, cell: string, path: AtomPath): WorkNode | undefined =>
+    drawnAt(places.get(cell), path);
   const cells = cellsOf(now);
   // A redex and a move name a head of the CALLS, and the calls are the focus of
   // the frame rather than the whole of it: a program frame holds its stored
@@ -275,8 +272,8 @@ function carryOver(
   const carries = [...stepCarries(was, now)].sort((left, right) => right[3].length - left[3].length);
   const moved = new Map<string, string>();
   for (const [fromCell, from, toCell, to, whole] of carries) {
-    const origin = drawnAt(stoodAt, fromCell, from)?.key;
-    const target = drawnAt(standsAt, toCell, to)?.key;
+    const origin = drawnAtIn(stoodAt, fromCell, from)?.key;
+    const target = drawnAtIn(standsAt, toCell, to)?.key;
     if (origin === undefined || target === undefined) continue;
     // Whole, everything inside comes along, unless an end is a head drawn in
     // its expression's label, where the node carried holds more than the head.

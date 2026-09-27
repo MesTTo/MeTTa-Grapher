@@ -27,6 +27,27 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A `let*` is drawn as the recursive `let` it is. In the graph lane
+  `(let* (($x 3) ($y (* $x 4))) (+ $x $y))` turns into the `let` binding `$x`
+  around a smaller `let*`: the `let*` node becomes the `let`, drawn whole
+  while its name changes, and the inner `let*` grows out of it. The `let*` used
+  to slide down into the inner one while a `let` grew out of nothing above it,
+  and `$x` hung from the list it was leaving and from the `let` it was going to
+  at once. Across every rewrite in the graph lane, a node the run keeps is one
+  node whatever its text now says; a node given a new parent keeps one line,
+  whose parent end moves from the old parent to the new; the glow of the form
+  being rewritten is drawn where its nodes are and fades with them; and a box
+  keeps its extent while what leaves it fades, where the `let` handing back its
+  body, its pattern and its value were drawn outside the box already refitted
+  round the body.
+- An expression headed by a variable, such as `($f 3)` or the collapse
+  example's `($k (upto ...))`, is drawn as a list whose variable has a node of
+  its own, so the graph lane carries a value into it as the block lane does,
+  and the drawing keeps its shape when the variable is bound: `($k (upto ...))`
+  was a node `$k` over `(upto ...)` that became a list over `1` and
+  `(upto ...)`. A value taken from the head of an expression, as
+  `(= (swap-head ($f $a)) ($a $f))` takes `double` from
+  `(swap-head (double 5))`, leaves from the node that draws that head.
 - The trails a player is handed are the graph lane's. The browser bundle's
   `propagationTrails` was a second copy, in `src/payload.ts`, that followed a
   carried value only from the node it was first picked up from, so where a
@@ -305,6 +326,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   into `(- $a 1)`. A step that binds takes two hop-lengths, where factorial's
   took four; `arrival-stagger` now spaces only values that wait on nothing, and
   `fan-spacing` bends apart the arrows leaving a binding together.
+- In the block lane a value lands at the left edge of the hole it fills and
+  widens over it from left to right, the hole standing whole where it is until
+  the value covers it: the closure example's 10 goes into `$offset`, then
+  covers it. The hole used to be squeezed to the value's width and slid left
+  over `let` before anything had arrived. A turn is laid out as the bound turn
+  only where a value is wider than its hole, so the room is there when it
+  lands.
 - A label is measured in the cells a monospace face draws it in, by
   `string-width`: a wide East Asian character or an emoji takes two cells, a
   combining mark none, and an astral letter such as `𝔘` one. MeTTaGrapher

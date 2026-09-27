@@ -68,3 +68,83 @@ its answer where it used to be written into. The browser bundle exports it, and
 `test/graph-frames.test.ts` holds what the bundle exports to the graph lane's
 trails over the collapse example, with a trail leaving a landed node among them;
 the test fails on the tree before this change.
+
+## 2026-09-27, a variable heads nothing
+
+Holding every binding to one hop per hole over a lambda and a closure found
+holes the graph lane never routed: the binding of `$x` into the parameter list
+`($x $y)` at `[0,1,0]`, and the fills of `$f` into `($f 3)` at `[3,0]` and of
+`$make` into `($make 10)` at `[3,0,0]`. The block lane routed all three. The
+graph lane folds an expression's head into the expression's own node, labelled
+by the head, so a hole at a head position had no node to travel into, and the
+value appeared there by rekey instead.
+
+`heads` answered yes for a variable, as for any symbol, and that is the wrong
+answer for a hole: what fills it decides whether the expression is a call.
+`($f 3)` is one once `$f` holds a function, and `(1 (upto 2 4))`, which the
+collapse example's `($k (upto (+ $k 1) $n))` becomes, is data. So the drawing
+changed shape when the variable was bound: a node `$k` over `(upto ...)` became
+a list over `1` and `(upto ...)`, and everything under it was drawn anew.
+
+Decided: a variable heads nothing, so an expression headed by one is drawn as a
+list and the variable has a node of its own. A symbol head is still folded, and
+a value can still be taken from one: `(= (swap-head ($f $a)) ($a $f))` binds
+`$f` to the `double` at `[1,0]` of `(swap-head (double 5))`, which the graph lane
+draws as the node at `[1]`. One `drawnAt` in `src/model.ts` answers the node
+drawing any path, its own or, for a folded head, its expression's. `carryOver`
+had a copy of it, and the substitution lane looked up only a path's own node, so
+the `double` had no origin in the graph lane; `carryOver`, `holesOf` and
+`geometryRecords` now all ask the one function.
+
+`isValue` in `src/reduce-walk.ts` read "does not head" as "is a value", so it
+names a variable itself now: a variable answering itself is a name that did not
+reduce.
+
+`test/substitution.test.ts` counts each binding's hops against the holes the
+frame names, so a hole drawn with no hop fails it, and runs the lambda, closure
+and swap-head programs; it fails on 5f3a19c. `npm run record` moved the block
+lane's empty-and-hole and nested-lambda cases and the viewport's two nets, and
+no recorded reduction.
+
+## 2026-09-27, a value lands in its hole, then covers it
+
+Reported over the closure example's first `let`, where 10 binds `$offset`: "it
+should be the 10 going into the offset, then it expands to cover the
+background, it goes to the offset, and then from left to right it just expands
+horizontally". Drawings 12 to 24 of the block lane showed the `$offset` pill
+squeezed left over `let` and emptied to an outline before 10 arrived.
+
+The block lane laid out a turn whose values travel into holes as the turn after
+it, where each value stands bound: the reservation 6081ce5 brought in, so that a
+value wider than its hole has room when it lands. A hole wider than its value
+was squeezed to the value's width from the step's first drawing, centred on
+where the value's glyph would be, and hidden as its outline formed.
+
+Decided: a turn keeps its own layout while every value fits its hole, and is
+laid out as the bound turn only where a value is wider than its hole. Each hole
+stands whole where it is (`holdingHoles`). A hop's three thirds are its arrow,
+the value carried to the hole's left edge, and the value widening: a cover in the
+fill the hole stands on reaches from the hole's left edge and grows from the
+value's right edge to the hole's, left to right, while the hole fades out under
+it and the value's own block fades in. At rest the turn shows each value at its
+hole's left edge (`landedPrimitives`), and the bind step after shrinks the room
+to the value. There is no destination outline, since the hole is the
+destination.
+
+Where a value lands is measured on the slot's own primitive, the backing of a
+hole pill or a form (`b:`) or the hit box of a leaf (`r:`), both starting at the
+slot's left edge. Measured through `blockBindingDrawing`, which makes a pill up
+round a bare leaf, the value landed half a unit right of where the bound turn
+draws it (81.6 against 76.0) and jumped at the step's end; measured on the slot,
+both are 76.0.
+
+Swapping the held hole for the landed value at the step's end cut a block in
+and out between drawings 55 and 56, which `test/no-flicker.test.ts` caught. The
+hole now fades out and the value in as the cover widens, and a value that landed
+in an earlier step is no longer carried by a token.
+
+Verification: `test/animation.test.ts` holds the closure example's `$offset` to
+its hole's left edge standing still while the hole is drawn, the value widening
+from that edge and never drawing back until it reaches the hole's right edge,
+and the value at rest standing at the hole's left edge, where the bound turn
+draws it too. It fails on 5f3a19c.

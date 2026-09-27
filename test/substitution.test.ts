@@ -17,6 +17,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { open } from "../src/engine.js";
 import { programReduction } from "../src/program.js";
+import { bindingGroups } from "../src/regions.js";
 import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
 import {
   DEFAULT_SUBSTITUTION_MOTION,
@@ -36,18 +37,6 @@ import {
 } from "./substitution-record.js";
 
 const EXPECTED = readFixture<SubstitutionAnswers>("substitution-expected.json");
-
-/** One step's hops, a list for each value: the call it left, the form it went into, its variable and itself. */
-function byValue(records: readonly RouteRecord[]): RouteRecord[][] {
-  const values = new Map<string, RouteRecord[]>();
-  for (const record of records) {
-    const key = JSON.stringify([record.cell, record.into ?? "", record.variable, record.value]);
-    const held = values.get(key);
-    if (held === undefined) values.set(key, [record]);
-    else held.push(record);
-  }
-  return [...values.values()];
-}
 
 describe("carrying a value into an equation's holes", () => {
   // One engine for the suite, because the only thing asked of it here is
@@ -114,10 +103,14 @@ describe("carrying a value into an equation's holes", () => {
   });
 
   test("a value binds its variable first, then fills every other hole of it at once", async () => {
-    // It goes from the call into the one hole where it is bound, the head of an
-    // equation or the pattern of a binder, and from there into every other hole
-    // of its variable on one beat. Filling each hole from the one before drew
-    // factorial's 0 travelling out of `(> 0 0)` into the multiplication.
+    // It goes from the call into the one hole where it is bound, the first of
+    // its variable's holes as the term is written, which is in an equation's
+    // head or a binder's pattern, and from there into every other hole of its
+    // variable on one beat, leaving none out. Filling each hole from the one
+    // before drew factorial's 0 travelling out of `(> 0 0)` into the
+    // multiplication; a hole at the head of an expression, which the graph lane
+    // drew folded into the expression's own node, was left out, and the value
+    // entered at the next hole instead.
     const programs = [
       (OPENING.find(([title]) => title.startsWith("Factorial")) as readonly [string, string])[1],
       (OPENING.find(([title]) => title.startsWith("Sequential and pattern")) as readonly [string, string])[1],
@@ -125,13 +118,22 @@ describe("carrying a value into an equation's holes", () => {
       // `chain` is `let` with its pattern and value exchanged, so its first
       // hole is the pattern in its second place.
       "!(chain (+ 1 2) $y (chain (* $y 2) $z (+ $y (* $z $y))))",
+      // A lambda binds its parameters, the first of which stands at the head of
+      // its parameter list, and a closure bound to a name travels into the head
+      // of the call it makes.
+      "!((|-> ($x $y) (+ $x (* $x $y))) 2 3)",
+      "!(let $f (|-> ($x) (* $x 2)) ($f ($f 3)))",
+      // A value taken from the head of an expression in the call, which the
+      // graph lane draws folded into that expression's node.
+      "(= (swap-head ($f $a)) ($a $f))\n!(swap-head (double 5))",
     ];
     let fanned = 0;
     let local = 0;
     for (const source of programs) {
       const engine = await open();
       try {
-        const run = runOf(programReduction(engine, engine.space("&fan-out"), source).frames);
+        const semantic = programReduction(engine, engine.space("&fan-out"), source).frames;
+        const run = runOf(semantic);
         const plan = blocksOf(run, DEFAULT_GRAPHER_SETTINGS);
         assert.equal(plan.routed.length, run.frames.length);
         const lanes: readonly (readonly [string, (step: number) => readonly RouteRecord[]])[] = [
@@ -143,27 +145,38 @@ describe("carrying a value into an equation's holes", () => {
             const first = routes(step - 1);
             const second = routes(step);
             const transfers = second.filter((record) => (record.phase ?? "transfer") === "transfer");
-            for (const hops of byValue(transfers)) {
-              const where = `${lane} step ${step}, ${hops[0]!.variable} = ${hops[0]!.value}`;
-              const holes = new Set(hops.map((hop) => hop.targetKey));
-              const binds = hops.filter((hop) => !holes.has(hop.sourceKey));
-              assert.equal(binds.length, 1, `${where}: ${binds.length} hops come from outside its holes`);
-              const bind = binds[0]!;
-              const fills = hops.filter((hop) => hop !== bind);
-              for (const fill of fills) {
-                assert.equal(fill.sourceKey, bind.targetKey, `${where}: a hole is filled from another fill`);
-              }
-              if (fills.length > 1) fanned += 1;
-              if (fills.length > 0 && bind.cell === bind.into) local += 1;
-              for (let tick = 0; tick <= 20; tick += 1) {
-                const drawn = interpolateSubstitutions(first, second, tick / 20);
-                const progress = (hop: RouteRecord): number =>
-                  drawn.find((placement) => placement.sourceKey === hop.sourceKey && placement.targetKey === hop.targetKey)
-                    ?.progress ?? 0;
-                const moving = new Set(fills.map(progress));
-                assert.ok(moving.size <= 1, `${where}, at ${tick / 20}: its fills stand at ${[...moving].join(", ")}`);
-                if (fills.length > 0 && progress(fills[0]!) > 0) {
-                  assert.equal(progress(bind), 1, `${where}, at ${tick / 20}: a fill set out before the binding landed`);
+            // Every binding the frame says happened, so one drawn with no hop
+            // at all is caught too.
+            for (const group of bindingGroups(semantic[step]!)) {
+              for (const binding of group.bindings) {
+                const where = `${lane} step ${step}, ${binding.variable} = ${binding.value}`;
+                const wanted = group.holes.filter((hole) => hole.variable === binding.variable);
+                const hops = transfers.filter(
+                  (hop) => hop.cell === group.from && hop.into === group.into && hop.variable === binding.variable,
+                );
+                assert.equal(hops.length, wanted.length, `${where}: ${hops.length} hops for ${wanted.length} holes`);
+                if (hops.length === 0) continue;
+                const holes = new Set(hops.map((hop) => hop.targetKey));
+                const binds = hops.filter((hop) => !holes.has(hop.sourceKey));
+                assert.equal(binds.length, 1, `${where}: ${binds.length} hops come from outside its holes`);
+                const bind = binds[0]!;
+                assert.deepEqual(bind.targetPath, wanted[0]!.path, `${where}: the value enters at a hole other than its first`);
+                const fills = hops.filter((hop) => hop !== bind);
+                for (const fill of fills) {
+                  assert.equal(fill.sourceKey, bind.targetKey, `${where}: a hole is filled from another fill`);
+                }
+                if (fills.length > 1) fanned += 1;
+                if (fills.length > 0 && bind.cell === bind.into) local += 1;
+                for (let tick = 0; tick <= 20; tick += 1) {
+                  const drawn = interpolateSubstitutions(first, second, tick / 20);
+                  const progress = (hop: RouteRecord): number =>
+                    drawn.find((placement) => placement.sourceKey === hop.sourceKey && placement.targetKey === hop.targetKey)
+                      ?.progress ?? 0;
+                  const moving = new Set(fills.map(progress));
+                  assert.ok(moving.size <= 1, `${where}, at ${tick / 20}: its fills stand at ${[...moving].join(", ")}`);
+                  if (fills.length > 0 && progress(fills[0]!) > 0) {
+                    assert.equal(progress(bind), 1, `${where}, at ${tick / 20}: a fill set out before the binding landed`);
+                  }
                 }
               }
             }

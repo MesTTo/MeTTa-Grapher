@@ -184,11 +184,13 @@ export type PrunedCalls = Map<string, Atom>;
 
 /** Whether an atom answers itself because it is already a value. */
 export function isValue(atom: Atom): boolean {
-  // A number, string, boolean or space handle is a value. A symbol or call is
-  // a name, and answering itself means no reduction happened. `heads` is the
-  // one predicate shared by both drawing lanes. This distinction keeps the
-  // one-line `ch01/02-string.metta` visible rather than rejecting its subject.
-  return !(atom instanceof Expression) && !heads(atom);
+  // A number, string, boolean or space handle is a value. A symbol, a variable
+  // or a call is a name, and answering itself means no reduction happened.
+  // `heads` is the one predicate shared by both drawing lanes, and a variable
+  // heads nothing there, so a variable is named here rather than left to it.
+  // This distinction keeps the one-line `ch01/02-string.metta` visible rather
+  // than rejecting its subject.
+  return !(atom instanceof Expression) && !(atom instanceof Var) && !heads(atom);
 }
 
 /** Validate the semantic-analysis and public-trace resource controls. */
@@ -1077,9 +1079,16 @@ export function contractions(
  * where each part of the form went.
  *
  * `(let* ((P V) R...) B)` becomes `(let P V (let* (R...) B))`: the pattern,
- * the value, the body, every later pair and the `let*` itself are the terms
- * they were at new places, and the list of pairs is the same list short of its
- * first. That is one unfolding of the engine's own recursive clause
+ * the value, the body and every later pair are the terms they were at new
+ * places, and the list of pairs is the same list short of its first. The form
+ * itself is the `let` it became, not the `let*` inside it: origin tracking
+ * relates the root of what a rewrite made to the root of what it rewrote, and
+ * the inner `let*` is a form the rewrite built around the rest. Sending the
+ * `let*` down to it drew a `let` growing out of nothing over a `let*` sliding
+ * away beneath it, where a `let*` is a recursive `let` and is read as turning
+ * into one [reported 2026-09-27: "a let* is just a recursive let, and so it
+ * should show off that way, the let* rewriting to let, to then do it"]. That
+ * is one unfolding of the engine's own recursive clause
  * [source: tsmetta@0.0.1-alpha.2 _runtime/engine/translator/runtime.pl lines
  * 24-25, `letstar_to_rec_let([[Pat,Val]|Rest],Body,[let,Pat,Val,Out]) :-
  * letstar_to_rec_let(Rest,Body,Out)`]. The rewrite is built here, so where
@@ -1111,7 +1120,6 @@ export function letStarExpansion(atom: Expression): Successor | null {
       moves: [
         [[1, 0, 0], [1]],
         [[1, 0, 1], [2]],
-        [[0], [3, 0]],
         [[1], [3, 1]],
         ...pairs.slice(1).map((_pair, index): LocalMove => [[1, index + 1], [3, 1, index]]),
         [[2], [3, 2]],

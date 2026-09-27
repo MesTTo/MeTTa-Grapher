@@ -2,11 +2,20 @@
  * Purpose: turn two settled frames into every frame between them, and draw one.
  * Assumes: a frame states its nodes with keys that outlive a rewrite, its
  *   edges, its camera, and which of its nodes each arriving node was produced
- *   from.
+ *   from [source 2026-09-27T17:29:20+10:00: src/graph-frames.ts `rekey` and
+ *   `carryOver`, which give a node the run kept its key, and `emerges`].
  * Guarantees: a node that survives a rewrite morphs into itself rather than
  *   being drawn twice; a node the rewrite consumed travels into the point where
  *   it stopped being; a node the rewrite produced grows out of that same point.
  *   Nothing crosses the picture to a node it has no relation to.
+ *   A node both frames draw under one key is one node whatever its text now
+ *   says, and only what the run left unidentified is paired by look; a node a
+ *   step gives a new parent keeps one line into it, whose parent end moves on
+ *   the node's own clock; the glow of the form a step rewrites is drawn where
+ *   its nodes are and only while they are drawn; and a box keeps its extent
+ *   while what leaves it goes [tested 2026-09-27T17:29:10+10:00:
+ *   test/rearranging.test.ts, the four tests of "a rewrite that rearranges its
+ *   form", each of which fails on 5f3a19c].
  *   An outline drawn whole stays inside its box and every box holding that
  *   one; an outline fading in or out holds its box in proportion to how much
  *   of it is drawn, so a box is a continuous function of what it holds, and a
@@ -343,6 +352,8 @@ export interface Placement {
 
 /** One edge as it is drawn part way through a step. */
 export interface DrawnEdge {
+  /** The node the edge leads into, its child. */
+  readonly into: string;
   readonly colorA: string;
   readonly colorB: string;
   readonly x1: number;
@@ -359,7 +370,11 @@ export interface DrawnFrame {
   readonly viewport: Viewport;
   readonly stage: { width: number; height: number };
   readonly substitutions: readonly SubstitutionPlacement[];
-  readonly redex: { opacity: number; shapes: readonly { x: number; y: number; points: readonly Point[]; color: string }[] } | null;
+  readonly redex: {
+    opacity: number;
+    /** Each node's silhouette, as strong as its node is drawn. */
+    shapes: readonly { x: number; y: number; points: readonly Point[]; color: string; strength: number }[];
+  } | null;
   readonly tray: Tray | null;
   readonly regions: readonly Region[];
 }
@@ -706,12 +721,21 @@ function emerge(slot: Slot, origin: Slot, amount: number, travel: number): Place
   return placement;
 }
 
-/** The changing expression, as its actual node silhouettes. */
+/**
+ * The changing expression, as its actual node silhouettes, each drawn where its
+ * node is drawn at this point of the step and as strong as it. Drawn where the
+ * nodes stood before the step, a form rewritten in place and rearranged, as a
+ * `let*` becoming the `let` around a smaller `let*` is, left its whole
+ * silhouette behind while its nodes moved away from it, and a node already gone
+ * kept its silhouette at the glow's own strength [reported 2026-09-27, the
+ * catalog's let* example].
+ */
 function activationRedex(
   first: PreparedFrame,
   used: ReadonlySet<string>,
   targets: ReadonlyMap<string, Slot>,
   amount: number,
+  drawn: ReadonlyMap<string, Placement>,
 ): DrawnFrame["redex"] {
   const opacity = Math.max(0, 1 - amount * 1.7);
   if (opacity <= 0.01) return null;
@@ -732,8 +756,15 @@ function activationRedex(
   return {
     opacity,
     shapes: first.slots
-      .filter((slot) => under(slot, rootKey, byKey))
-      .map((slot) => ({ x: slot.x, y: slot.y, points: slot.points, color: slot.fill })),
+      // A node the drawing leaves out, which it does at 0.02 and below, has no
+      // silhouette either.
+      .filter((slot) => under(slot, rootKey, byKey) && (drawn.get(slot.key)?.opacity ?? 1) > 0.02)
+      .map((slot) => {
+        const at = drawn.get(slot.key);
+        return at === undefined
+          ? { x: slot.x, y: slot.y, points: slot.points, color: slot.fill, strength: 1 }
+          : { x: at.x, y: at.y, points: at.points, color: slot.fill, strength: at.opacity };
+      }),
   };
 }
 
@@ -867,33 +898,29 @@ export function interpolate(
     used.add(previous.key);
   };
 
+  // A node both frames draw under one key is one node, whatever its text now
+  // says: the run decided that, where each node went and which form a rewrite
+  // turned into (src/graph-frames.ts `carryOver` and `rekey`), and a leaf never
+  // becomes a form. Kept only where the text was unchanged, and paired by look
+  // before the rest, the `let*` a step rewrote into a `let` was claimed by the
+  // new inner `let*` for its old text, which then stood where the form had been
+  // while the `let` grew out of nothing above it [reported 2026-09-27, the
+  // catalog's let* example].
   for (const slot of second.slots) {
     const previous = firstByKey.get(slot.key);
-    if (
-      previous !== undefined &&
-      available(previous) &&
-      previous.text === slot.text &&
-      previous.role === slot.role &&
-      previous.leaf === slot.leaf
-    ) {
+    if (previous !== undefined && available(previous) && !(previous.leaf && !slot.leaf)) {
       retain(slot, previous);
     }
   }
 
+  // Then what the run left unidentified, paired by what it looks like, closest
+  // first.
   const movableTargets = second.slots.filter((slot) => !matches.has(slot.key) && !slot.leaf);
   const movableSources = first.slots.filter((slot) => !slot.leaf && available(slot));
   const sourcesByKey = new Map(movableSources.map((slot) => [slot.key, slot]));
   const targetsByKey = new Map(movableTargets.map((slot) => [slot.key, slot]));
   for (const [sourceKey, targetKey] of rankedPairs(movableSources, movableTargets)) {
     retain(targetsByKey.get(targetKey) as Slot, sourcesByKey.get(sourceKey) as Slot);
-  }
-
-  for (const slot of second.slots) {
-    if (matches.has(slot.key)) continue;
-    const previous = firstByKey.get(slot.key);
-    if (previous !== undefined && available(previous) && !(previous.leaf && !slot.leaf)) {
-      retain(slot, previous);
-    }
   }
 
   // A promoted subtree waits for its obsolete parent to collapse. Chaining
@@ -1125,6 +1152,19 @@ export function interpolate(
   const edges: DrawnEdge[] = [];
   const firstEdges = new Set(first.edges.map((edge) => edge.key));
   const secondEdges = new Set(second.edges.map((edge) => edge.key));
+  /** Draw one line from `a` to `b`, as strong as its fainter end and its own presence. */
+  const line = (
+    a: { readonly x: number; readonly y: number; readonly strength: number },
+    b: Placement,
+    colorA: string,
+    colorB: string,
+    presence: number,
+  ): void => {
+    const opacity = Math.min(a.strength, b.opacity, presence);
+    if (opacity > 0.02) {
+      edges.push({ into: b.key, colorA, colorB, x1: a.x, y1: a.y, x2: b.x, y2: b.y, opacity });
+    }
+  };
   const push = (
     edge: FrameEdge,
     a: Placement | undefined,
@@ -1134,24 +1174,58 @@ export function interpolate(
     if (a === undefined || b === undefined) return;
     const joining = unmasked.has(a.key) !== unmasked.has(b.key);
     const strength = (node: Placement): number => (joining ? unmasked.get(node.key) ?? node.opacity : node.opacity);
-    const opacity = Math.min(strength(a), strength(b), presence);
-    if (opacity > 0.02) {
-      edges.push({
-        colorA: edge.colorA,
-        colorB: edge.colorB,
-        x1: a.x,
-        y1: a.y,
-        x2: b.x,
-        y2: b.y,
-        opacity,
-      });
-    }
+    line({ x: a.x, y: a.y, strength: strength(a) }, { ...b, opacity: strength(b) }, edge.colorA, edge.colorB, presence);
   };
+  // A line is the line INTO the node it leads to, and in a tree a node has one
+  // parent, so a node a step gives a new parent keeps its one line, whose parent
+  // end travels from where the old parent is drawn to where the new one is.
+  // Keyed by both ends instead, the old line faded out and the new one faded in
+  // while every node moved, and the middle of a `let*` expanding drew `$x`
+  // hanging from the list it was leaving and from the `let` it was going to at
+  // once [reported 2026-09-27, drawing 11 of the catalog's let* example]. This
+  // is how a tree's links are animated when its nodes change parents: each link
+  // is keyed by its child, and its source moves [source:
+  // https://observablehq.com/@d3/tree-transitions, the `link` join keyed by
+  // `d.target.id`]. The end moves on the child's own clock, `phase`, so a child
+  // promoted out of a parent that is going stays joined to that parent until it
+  // has gone, as its node does: a parent completes its handoff before its
+  // descendants reconnect [reported 2026-09-23, the recursive example].
+  const into = (frame: Frame): Map<string, FrameEdge | null> => {
+    const found = new Map<string, FrameEdge | null>();
+    for (const edge of frame.edges) found.set(edge.b, found.has(edge.b) ? null : edge);
+    return found;
+  };
+  const intoFirst = into(first);
+  const intoSecond = into(second);
+  const reparented = new Set<string>();
   for (const edge of second.edges) {
-    push(edge, bySecond.get(edge.a), bySecond.get(edge.b), firstEdges.has(edge.key) ? 1 : Math.min(phase(edge.a), phase(edge.b)));
+    const before = intoFirst.get(edge.b);
+    const child = bySecond.get(edge.b);
+    const was = before == null ? undefined : byFirst.get(before.a);
+    const now = bySecond.get(edge.a);
+    if (
+      !firstEdges.has(edge.key) && before != null && intoSecond.get(edge.b) === edge &&
+      child !== undefined && byFirst.get(before.b) === child && was !== undefined && now !== undefined
+    ) {
+      reparented.add(edge.b);
+      const moved = phase(edge.b);
+      line(
+        {
+          x: lerp(was.x, now.x, moved),
+          y: lerp(was.y, now.y, moved),
+          strength: lerp(was.opacity, now.opacity, moved),
+        },
+        child,
+        lerpColor(before.colorA, edge.colorA, moved),
+        lerpColor(before.colorB, edge.colorB, moved),
+        1,
+      );
+      continue;
+    }
+    push(edge, bySecond.get(edge.a), child, firstEdges.has(edge.key) ? 1 : Math.min(phase(edge.a), phase(edge.b)));
   }
   for (const edge of first.edges) {
-    if (!secondEdges.has(edge.key)) {
+    if (!secondEdges.has(edge.key) && !reparented.has(edge.b)) {
       push(edge, byFirst.get(edge.a), byFirst.get(edge.b), 1 - amount);
     }
   }
@@ -1178,7 +1252,26 @@ export function interpolate(
     const before = new Set(holding(was[key]));
     ownership[key] = holding(now[key]).find((box) => before.has(box));
   }
-  const regions = interpolateRegions(first.regions, second.regions, amount, travel);
+  // A box waits for what is leaving it. Everything that leaves does so in the
+  // first part of the step (`leaving`, `DEPARTURE`), and only then does a box it
+  // left take its new extent, on the clock a promoted body moves on, which is
+  // the order a layout transition runs in: what is removed goes, then bounds
+  // change, then what is added comes [source: Android's AutoTransition,
+  // https://developer.android.com/reference/android/transition/AutoTransition,
+  // "fades out targets that are removed, moves and resizes existing targets,
+  // and fades in targets that are added", in sequence]. Refitted from the
+  // step's first drawing, the box around a `let` handing over its body shrank
+  // away from the `let`, its pattern and its value while they were still
+  // fading, and drew them outside it [reported 2026-09-27, the catalog's let*
+  // example].
+  const waiting = new Map<string, number>();
+  for (const slot of first.slots) {
+    if (used.has(slot.key)) continue;
+    const handoff = sourceHandoffs.get(slot.key);
+    if (handoff !== undefined && handoff.value === slot.text) continue;
+    for (const box of holding(was[slot.key])) waiting.set(box, promotedTravel);
+  }
+  const regions = interpolateRegions(first.regions, second.regions, amount, travel, waiting);
   const bounds = nodes.map((node) => {
     let left = node.x, top = node.y, right = node.x, bottom = node.y;
     for (const [x, y] of node.points) {
@@ -1213,7 +1306,7 @@ export function interpolate(
     // One size for the whole run, so it is carried rather than blended.
     stage,
     substitutions,
-    redex: activationRedex(first, used, secondByKey, amount),
+    redex: activationRedex(first, used, secondByKey, amount, byFirst),
     tray,
     regions: fitted,
   };
@@ -1226,12 +1319,16 @@ export function interpolate(
  * that survives a recomposition glides to its new size rather than being torn
  * down and drawn again somewhere else. A box only one side has fades, because a
  * space a program has just bound did not exist a frame ago.
+ *
+ * `waiting` gives a box its own clock in place of `travel`: a box something is
+ * leaving keeps its extent until what leaves it has gone.
  */
 export function interpolateRegions(
   first: readonly Region[] | undefined,
   second: readonly Region[] | undefined,
   amount: number,
   travel: number = amount,
+  waiting: ReadonlyMap<string, number> = new Map(),
 ): Region[] {
   const previous = new Map((first ?? []).map((region) => [region.key, region]));
   const following = new Set((second ?? []).map((region) => region.key));
@@ -1242,12 +1339,13 @@ export function interpolateRegions(
       output.push({ ...region, opacity: amount });
       continue;
     }
+    const clock = waiting.get(region.key) ?? travel;
     output.push({
       ...region,
-      x: lerp(was.x, region.x, travel),
-      y: lerp(was.y, region.y, travel),
-      width: lerp(was.width, region.width, travel),
-      height: lerp(was.height, region.height, travel),
+      x: lerp(was.x, region.x, clock),
+      y: lerp(was.y, region.y, clock),
+      width: lerp(was.width, region.width, clock),
+      height: lerp(was.height, region.height, clock),
       opacity: 1,
     });
   }
@@ -1388,10 +1486,12 @@ export function graphFrameSvg(
   output.push(regionsSvg(frame.regions));
   if (frame.redex !== null) {
     for (const shape of frame.redex.shapes) {
+      const strength = frame.redex.opacity * activation.opacity * shape.strength;
+      if (strength <= 0.005) continue;
       output.push(
         `<polygon class="mg-activation-silhouette" points="${pointsAttr(shape.points)}" ` +
           `transform="translate(${number(shape.x)} ${number(shape.y)})" ` +
-          `fill="${shape.color}" opacity="${number(frame.redex.opacity * activation.opacity)}" ` +
+          `fill="${shape.color}" opacity="${number(strength)}" ` +
           `filter="url(#${glow})"/>`,
       );
     }
