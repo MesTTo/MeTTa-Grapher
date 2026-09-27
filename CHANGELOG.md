@@ -27,6 +27,16 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The walk reduces an argument before its form exactly where TSMeTTa does.
+  An argument of a call declared `Expression` is evaluated first, so
+  `(car-atom (cdr-atom ((a) (b))))` passes through `(car-atom ((b)))`, and the
+  collection forms evaluate their list first, so the closure example's
+  `foldl-atom` folds `(11 12 13)` after its `map-atom` has made it; both used
+  to jump from the call to its answer. An argument declared `(:Atom T)`,
+  `(:Expression T)`, `(Annotated Atom ...)` or a type declared `DontEvalType`
+  is left to its call as the engine leaves it, where it used to be reduced
+  first. A special form keeps the arguments its own translation keeps:
+  `superpose` still branches over its list without reducing it whole.
 - A `let*` is drawn as the recursive `let` it is. In the graph lane
   `(let* (($x 3) ($y (* $x 4))) (+ $x $y))` turns into the `let` binding `$x`
   around a smaller `let*`: the `let*` node becomes the `let`, drawn whole

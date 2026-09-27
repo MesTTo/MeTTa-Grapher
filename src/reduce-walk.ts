@@ -19,6 +19,12 @@
  *   a term that is its answer up to how a closure is spelled
  *   [tested 2026-09-27T08:00:08+10:00: test/closure-drawing.test.ts,
  *   test/local-binding.test.ts].
+ *   An argument is left to its form exactly where TSMeTTa passes it as
+ *   written: a call's by the engine's rule for parameter types, a special
+ *   form's as its own translation takes it, and a collection form's list is
+ *   evaluated first [tested 2026-09-27T18:13:28+10:00:
+ *   test/held-arguments.test.ts, the engine's own answers for fifteen
+ *   parameter types and the steps drawn for three queries].
  *   A frame's redexes, moves, matches and bindings are what the paths that
  *   stepped into it did, each redex and move recorded once, and a promotion
  *   names a subterm that stood in the frame before and stands where the redex
@@ -504,7 +510,86 @@ export function resolvesASpace(space: Space, atom: Atom, candidate: Atom): boole
   return text(candidate) === space.name;
 }
 
-/** Which argument positions a head consumes unevaluated. */
+/**
+ * Whether TSMeTTa passes an argument whose parameter is declared `type` as
+ * written rather than evaluating it first.
+ *
+ * Its rule, `non_evaluated_parameter_type`, holds `Atom`; a refinement
+ * `(Annotated T ...)` of a type it holds; a two-item type-position modifier,
+ * `(:Atom T)` or `(:Expression T)`; and a type declared `DontEvalType`
+ * [source: tsmetta@0.0.1-alpha.2 _runtime/engine/translator/typing.pl lines
+ * 903-915, and _runtime/engine/metta/terms.pl lines 415-422 for the
+ * modifiers]. That is the rule for a CALL, a function the program or the
+ * engine defines. `Expression` itself is evaluated there, which the walk read
+ * the other way, as an earlier reference semantics did: it drew no step for a
+ * `car-atom`'s argument the engine reduced, and reduced a `(:Atom Number)`
+ * argument the engine hands over as written [tested 2026-09-27T18:01:30+10:00:
+ * test/held-arguments.test.ts, the engine answering `!(f (+ 1 2))` for a
+ * `(-> T Atom)` declaration of each].
+ *
+ * A special form is translated by a clause of its own, which is what decides
+ * its arguments, and every special form declaring an `Expression` parameter
+ * takes it as written: `superpose` and `hyperpose` make a branch of each
+ * element of their list, which is never evaluated whole, and `|->` and
+ * `sealed` keep theirs as data [source: tsmetta@0.0.1-alpha.2
+ * _runtime/engine/translator/special_forms.pl, `translate_special_dl` for
+ * each; and runtime.pl lines 514-519, `build_superpose_branches`]. Read as a
+ * call's, `(superpose ((dead) live))` was drawn reducing `(dead)` inside the
+ * list, a step the engine never takes. The collection forms, whose clauses
+ * evaluate their list first although it is declared `Expression`, are named
+ * with the binders in `heldPositions`.
+ */
+function passedAsWritten(engine: MeTTa, space: Space, type: Atom, special: boolean): boolean {
+  let declared = type;
+  while (
+    declared instanceof Expression &&
+    declared.items.length >= 2 &&
+    declared.items[0] instanceof Sym &&
+    declared.items[0].name === "Annotated"
+  ) {
+    declared = declared.items[1] as Atom;
+  }
+  if (declared instanceof Sym && (declared.name === "Atom" || (special && declared.name === "Expression"))) return true;
+  if (declared instanceof Expression && declared.items.length === 2) {
+    const modifier = declared.items[0];
+    if (modifier instanceof Sym && (modifier.name === ":Atom" || modifier.name === ":Expression")) return true;
+  }
+  if (declared instanceof Var) return false;
+  return evalSuccessors(engine, space, exprOf([sym("get-type"), declared])).some(
+    (kind) => kind instanceof Sym && kind.name === "DontEvalType",
+  );
+}
+
+const specialForms = new WeakMap<MeTTa, ReadonlySet<string>>();
+
+/**
+ * The engine's own special forms, `(special-forms)` as `analysis.engineHeads`
+ * reads it, asked once per engine and kept.
+ *
+ * Asked before a walk rather than in the middle of one: reading them imports
+ * `lib_reflect` into the analysis space, and done part way through a walk
+ * that changed what the walk drew next, `(superpose ((dead) live))` reducing
+ * `(dead)` inside its list, where asked first it changed nothing [measured
+ * 2026-09-27T18:10:11+10:00: ai-tmp/ai-probe-choose.mjs and
+ * ai-probe-choose-heads.mjs in the wt-held worktree]. `reductionTrace` asks
+ * on entry, which every walk goes through.
+ */
+export function specialFormsOf(engine: MeTTa): ReadonlySet<string> {
+  let names = specialForms.get(engine);
+  if (names === undefined) {
+    names = new Set([...analysis.engineHeads(engine)].filter(([, role]) => role === "control").map(([name]) => name));
+    specialForms.set(engine, names);
+  }
+  return names;
+}
+
+/**
+ * Which argument positions a head consumes unevaluated, by the first type the
+ * engine gives the head, each parameter held where `passedAsWritten` says the
+ * engine holds it.
+ * Time: one `get-type` for the head and one per parameter type that is not
+ * held by its shape, once per head, which `cache` keeps.
+ */
 export function lazyPositions(
   engine: MeTTa,
   space: Space,
@@ -520,9 +605,9 @@ export function lazyPositions(
   if (first instanceof Expression) {
     const typeHead = first.items[0];
     if (typeHead instanceof Sym && typeHead.name === "->") {
+      const special = head instanceof Sym && specialFormsOf(engine).has(head.name);
       for (let index = 1; index < first.items.length - 1; index += 1) {
-        const item = first.items[index] as Atom;
-        if (text(item) === "Atom" || text(item) === "Expression") positions.add(index);
+        if (passedAsWritten(engine, space, first.items[index] as Atom, special)) positions.add(index);
       }
     }
   }
@@ -628,6 +713,22 @@ interface BinderPlaces {
   readonly label: string;
 }
 
+/**
+ * The special forms that evaluate an argument declared `Expression` before
+ * they act, by the number of arguments their clause takes and which it
+ * evaluates: each translates its list, and `foldl-atom` its seed after it,
+ * then closes over its variables and body [source: tsmetta@0.0.1-alpha.2
+ * _runtime/engine/translator/special_forms.pl lines 953-968, the
+ * `translate_special_dl` clauses for `foldl-atom`, `map-atom` and
+ * `filter-atom`, and the comment above them, measured there on 2026-08-30:
+ * `(map-atom (cdr-atom (a b)) $y (q $y))` answers `((q b))`].
+ */
+const COLLECTING: ReadonlyMap<string, { readonly arity: number; readonly evaluated: readonly number[] }> = new Map([
+  ["map-atom", { arity: 3, evaluated: [1] }],
+  ["filter-atom", { arity: 3, evaluated: [1] }],
+  ["foldl-atom", { arity: 5, evaluated: [1, 2] }],
+]);
+
 /** The subterm at a path, which the caller knows is there. */
 function subtermAt(atom: Atom, path: AtomPath): Atom {
   let current = atom;
@@ -651,6 +752,10 @@ function subtermAt(atom: Atom, path: AtomPath): Atom {
  * ai-tmp/ai-probe-lambda-types.mjs], which holds nothing, so the walk reduced
  * a value inside the list of pairs in place [measured
  * 2026-09-27T05:26:51+10:00: ai-tmp/ai-probe-lambda-letstar.mjs].
+ *
+ * A collection form, `map-atom`, `filter-atom` or `foldl-atom`, evaluates its
+ * list first, and `foldl-atom` its seed after it, and holds the variables and
+ * body it closes over (`COLLECTING`).
  */
 function heldPositions(
   engine: MeTTa,
@@ -659,6 +764,10 @@ function heldPositions(
   cache: Map<string, ReadonlySet<number>>,
 ): ReadonlySet<number> {
   if (headName(form) === "let*") return new Set([...form.items.keys()].filter((index) => index > 0));
+  const collecting = COLLECTING.get(headName(form) ?? "");
+  if (collecting !== undefined && form.items.length === collecting.arity + 1) {
+    return new Set([...form.items.keys()].filter((index) => index > 0 && !collecting.evaluated.includes(index)));
+  }
   const places = binderPlaces(form);
   if (places === null) return lazyPositions(engine, space, form.items[0] as Atom, cache);
   return new Set([...form.items.keys()].filter((index) => index > 0 && !places.values.includes(index)));

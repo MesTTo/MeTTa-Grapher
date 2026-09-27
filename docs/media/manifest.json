@@ -117,11 +117,11 @@
       "answers": [
         "36"
       ],
-      "frames": 101,
+      "frames": 111,
       "width": 720,
       "height": 457,
-      "bytes": 1057494,
-      "sha256": "1a360b0462255d71cef5ffaf8f17a7c0616fe5ede3d6ac05496b313ec27b24a2"
+      "bytes": 1131517,
+      "sha256": "218c25cad5c632094e9f3b55a9cad5e8138926f03b7dac1bccc54b2d8a941446"
     },
     {
       "file": "runtime-graph.gif",

@@ -92,6 +92,7 @@ import {
   isValue,
   proofPath,
   sameAtom,
+  specialFormsOf,
   uniqueAtoms,
   validateReductionOptions,
   type PrunedCalls,
@@ -528,6 +529,9 @@ export function reductionTrace(
   }
   const resolved = optionsOf(engine, options);
   const space = resolved.space;
+  // The special forms the walk reads a form's held arguments by, asked before
+  // anything here evaluates (`specialFormsOf`).
+  specialFormsOf(engine);
   const asked = selfAsHandle(query, space);
   const missing: string[] = [];
   const isolation = callIsolation(engine, space, asked, missing);
