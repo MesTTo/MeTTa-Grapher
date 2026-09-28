@@ -9,7 +9,8 @@
  *   over four turns, pairwise at least the gap apart at every turn they share,
  *   inside the space's box, which is what `stage` keeps [source: src/stage.ts
  *   `placeSpace`, `place` at FORM_GAP and `padded`].
- * Guarantees: each run's certificate is compared to the last digit, and every
+ * Guarantees: each run's certificate at the fixture clock is compared to the
+ *   last digit [source 2026-09-29T02:55:04+10:00: packingAnswer in test/packing-record.ts], and every
  *   recorded ratio is at least 1; over the old bound-generator's inputs, forms
  *   of sides 0 to 600 in rooms of 0.35 to 3 times the square root of their
  *   padded area on each side, every placement `place` makes, with a room and
@@ -19,18 +20,19 @@
  *   a bound whose widest-unit term uses roomX, or whose tallest-unit term uses
  *   roomY, fails that property [tested 2026-09-27T21:20:20+10:00: node --test
  *   build/test/packing.test.js].
+ * Owns resources: the wall-clock regression temporarily replaces Date.now and
+ *   restores the original method even when an assertion fails.
+ * [source 2026-09-29T02:55:04+10:00: the ambient.mock.restore finally clause below]
  */
 
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
+import { describe, mock, test } from "node:test";
 import fc from "fast-check";
-import { stagedPacking } from "../src/graph-frames.js";
 import { place, type Edges, type Occupant, type Point } from "../src/placement.js";
 import type { PackedTurn, Packing } from "../src/stage.js";
 import { real } from "./arbitraries.js";
 import { readFixture } from "./fixture.js";
-import { TERMS, certificate, packingBound, packingWorst, runs, type Certificate, type Terms } from "./packing-record.js";
-import { settledSource } from "./programs.js";
+import { TERMS, packingAnswer, packingBound, packingWorst, runs, type Certificate, type Terms } from "./packing-record.js";
 import { sourceTodo } from "./catalog-pending.js";
 
 const EXPECTED = readFixture<Record<string, Certificate>>("packing-bound.json");
@@ -158,12 +160,27 @@ describe("how far the placement is from the most compact stage", () => {
 
   for (const [name, source] of runs()) {
     test(`${name}: its stage against its bound, to the last digit`, async (t) => {
-      const answer = certificate(stagedPacking(await settledSource(source)));
+      const answer = await packingAnswer(source);
       await t.test("recorded certificate", { todo: sourceTodo(source, "packing") }, () =>
         assert.deepEqual(JSON.parse(JSON.stringify(answer)), EXPECTED[name]));
       assert.ok(answer.ratio >= 1, `${name}: the stage is ${answer.ratio} of its bound`);
     });
   }
+
+  test("wall-clock inputs repeat and the prior clock survives success and failure", async () => {
+    const realClock = Date.now;
+    const ambient = mock.method(Date, "now", () => 1800000000123);
+    try {
+      const first = await packingAnswer("!(current-time)");
+      assert.equal(Date.now, ambient);
+      ambient.mock.mockImplementation(() => 1800000000000);
+      assert.deepEqual(await packingAnswer("!(current-time)"), first);
+      assert.equal(Date.now, ambient);
+      await assert.rejects(packingAnswer("!("));
+      assert.equal(Date.now, ambient);
+    } finally { ambient.mock.restore(); }
+    assert.equal(Date.now, realClock);
+  });
 
   test("no placement the model accepts goes below the bound", () => {
     fc.assert(fc.property(models, (model) => {

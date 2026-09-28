@@ -483,11 +483,11 @@
     "id": "stdlib-super",
     "sha256": "ead89cbe57e3d55a44b6bfe359387d3e7a70de2165a55424a571a10a6c64e29f",
     "graph": {
-      "width": 936,
-      "height": 468
+      "width": 929,
+      "height": 465
     },
     "blocks": {
-      "width": 759,
+      "width": 758,
       "height": 470
     }
   },
@@ -921,18 +921,6 @@
     "blocks": {
       "width": 664,
       "height": 417
-    }
-  },
-  {
-    "id": "stdlib-the-clock-and-the-command-line",
-    "sha256": "37cc9e59cadd47894994d5d6b95151ada9af1b8c5173069784c939a1d954ca30",
-    "graph": {
-      "width": 2880,
-      "height": 1440
-    },
-    "blocks": {
-      "width": 702,
-      "height": 395
     }
   },
   {

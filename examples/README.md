@@ -52,6 +52,30 @@ or drawing change that makes an exclusion stale requires reviewing it.
 The integer-bounds lesson supplies the excluded random sampler's required
 operation coverage. The codec still refuses live host references.
 
+A room is reserved only when two recordings reproduce its exact dimensions in
+both views, with different wall clocks and random seeds. Every program runs
+unchanged through the worker's service in fresh engines. The table lists lessons
+whose room differs, including the clock lesson's outside-world input. Their
+cards take their actual size when the run arrives. Every other lesson has exact
+recorded Graph and Blocks rooms; the test repeats the perturbation for the whole
+catalog so neither missing nor stale reservations can pass unnoticed.
+
+This is a measured contract over the two stated inputs. The engine's `oracleIO`
+class is too broad to decide it: imports and assertions carry that class too,
+although their rooms can repeat. The app and drawing audit use actual time and
+randomness. Only this reservation experiment controls both; packing regression
+fixtures separately fix the clock to `2026-01-01T00:00:00Z`.
+
+<!-- rooms:start -->
+
+Measured inputs: Date.now = 1800000000123, random seed = 1; Date.now = 1800000000000, random seed = 2.
+
+| Lesson without a reservation | Graph, first input → second input | Blocks, first input → second input |
+|---|---|---|
+| [The clock and command-line boundary](stdlib-the-clock-and-the-command-line.metta) | 2880 × 1440 → 2753 × 1377 | 702 × 395 → 702 × 395 |
+
+<!-- rooms:end -->
+
 Regenerate in a battery worktree, using a local clone containing the pinned commit:
 
 ```sh
@@ -64,7 +88,7 @@ npm run docs:check
 
 `examples:select` owns the corpus-derived `.metta` files, both indexes, provenance
 table below and copied license files. Edit the recipes instead of those outputs.
-`record` refreshes source-digest room measurements and regression fixtures.
+`record` refreshes measured room reservations, the differing-room table and regression fixtures.
 `examples:check` writes `ai-tmp/ai-stdlib-coverage.md` and per-program evidence in
 `ai-tmp/ai-stdlib-drawings.json`, including reproductions for failures and blocked candidates.
 Pass `ai-tmp/ai-corpus-candidates.json` after `--` to audit unselected candidates

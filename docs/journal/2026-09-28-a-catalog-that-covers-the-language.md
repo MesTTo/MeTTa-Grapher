@@ -99,6 +99,39 @@ The affected assertions run as TODOs naming their owner and complete source
 reproduction. Other assertions in the same program still fail normally, and
 pending programs cannot count as clean drawing witnesses in the coverage table.
 
+The clock lesson exposed a different fixture assumption. Two runs of
+`current-time` can draw timestamps with different lengths, so their packing
+certificates need not match. Alternating the host clock between
+`1800000000123` and `1800000000000` milliseconds produced two different
+certificates, each identical when its input repeated. The packing recorder and
+its test now share `packingAnswer`, which fixes `Date.now` to
+`2026-01-01T00:00:00Z` during reduction and restores the prior method in
+`finally`. The test verifies repeatability and restoration after both success
+and a reader error. No certificate field or lower-bound assertion is relaxed;
+the page and live drawing audit still use the actual clock.
+
+Room reservations need the same distinction. A proposed rule omitted every
+program with an `oracleIO` effect plan, but its survey excluded 52 of 95 lessons,
+including five introductions. The class also covers deterministic imports,
+assertions and dynamic calls. The user withdrew that rule because effect class
+does not establish whether a drawing's room repeats. No workspace placement
+change was made for that rejected classification.
+
+The recorder instead measures every lesson twice in fresh engines under
+different clock and random-seed inputs. It reserves a room only when both Graph
+and Blocks dimensions agree exactly. Its test repeats the experiment and checks
+the complete partition; the README lists differing rooms and the inputs used.
+Seeding the host carrier alone failed to repeat native draws. The seed control
+therefore uses the engine's published `seam:engine_context` extension point to
+install a saved-and-restored generator inside each held native engine. It
+reaches each fresh boot, including a service that creates a runtime per program.
+All controls are restored after each measurement, including errors. Both
+history sweeps still run every lesson; a room that varies with outside-world
+input must be positive and finite, but need not equal its earlier measurement.
+The paired recordings reserve 94 of 95 lessons. Only the clock and command-line
+lesson differs; all eight opening lessons retain their reservations. The
+workspace placement code and its load checker remain unchanged.
+
 The merge of `870f5c8` supplies the shared `Frame.bag` contract and repairs the
 annotated-answer flicker and reflected held outlines. The seven focused checks
 for those sources and their original regressions passed; the two catalog TODOs
@@ -111,6 +144,10 @@ are removed. The exact repros remain useful:
 | A promoted leaf's edge missed its border | `examples/blocked/stdlib-random-lib.metta`, drawing 5538, `h1.1.1.0.0.0.0`, miss `0.3450727965` | The full gate retains the native source in `test/drawing-regressions.ts`, even though worker transport excludes it from the chooser. |
 | Carried random-library text faded halfway | The same blocked source, Blocks turn 20, drawing 41, opacity `0.500` | The full gate retains the source in its rigid-subtree regression. |
 | The continuity checker counted a replaced parent as lost ink after its forks preserved it | `stdlib-minimal-metta`, drawing 365, `h4` and `h4.0`; `stdlib-sorting-and-deduplication`, drawings 253/393, `h3`/`h4`; `stdlib-registering-prolog-predicates`, drawings 561/1065, `h6`/`h10`; `stdlib-streamops`, drawings 1/141/281, `h0`/`h1`/`h2` | `fdea86e` corrects occurrence accounting in the checker. The four catalog cases and their embedded full sources run as ordinary checks, including position, outline, glyph and opacity at each observed graph birth. |
+
+The final drawing merge includes `5ccfac0`, which frames bag badges, shadows and
+witnesses in the block camera and measures endpoint margins from raised ink.
+The optimized space-box checks remain unchanged by that merge.
 
 Expanding the catalog also exposed repeated rendering in the box test. For
 `D` drawings, `S` stationary regions, `R` drawn regions and render cost `C`,
@@ -129,19 +166,21 @@ The baseline full gate on `5c45a18` passed recording, GIF generation, all 1,235
 non-TODO Node tests, documentation checks, whitespace checks and the workspace
 build. Six pre-existing tests were TODO. The Chrome page gate failed its camera
 timing assertion: `one frame carried the middle 807.0 of 2069.4 plane units onto
-p8`. The baseline startup measurement was 4,955.4 ms to the first run, with
-eight programs, one ready program, one worker and no main-thread engine. Its
-worker boot took 3,391.3 ms and its first reduction 641.8 ms. These are one-run
-measurements, not a throughput claim. With the 95-entry chooser, the corresponding
-measurement after merging `870f5c8` was 2,102.0 ms, again eight opening programs,
-one ready program, one worker and no main-thread engine. Worker boot took
-1,594.9 ms and reduction 281.5 ms. The main thread recorded 524 ms in long tasks
-before and 110 ms afterward. These
-single observations include different shared-machine load and the merged frame
-changes; they establish that catalog growth did not grow the startup queue,
-not a speedup attributable to this change. The rows and CPU profiles are retained
-in `ai-tmp/ai-stdlib-load-before.json` and `ai-tmp/ai-stdlib-load-after-bag.json` with
-their matching `.cpuprofile` files.
+p8`. Each startup measurement opened eight programs, made one viewed program
+ready, booted one worker and created no main-thread engine.
+
+| Tree measured | Chooser lessons | First run, ms | Worker boot, ms | First reduction, ms | Main-thread long tasks, ms |
+|---|---:|---:|---:|---:|---:|
+| Baseline `5c45a18` | 8 | 4,955.4 | 3,391.3 | 641.8 | 524 |
+| Catalog with `870f5c8` | 95 | 2,102.0 | 1,594.9 | 281.5 | 110 |
+| Catalog with `5ccfac0`, snapshot `6baeee8` | 95 | 6,687.5 | 4,827.0 | 1,065.8 | 693 |
+
+These single observations include different shared-machine load and merged
+drawing changes; the last ran alongside three verification jobs. They establish
+that catalog growth did not grow the startup queue, not a speedup or slowdown
+attributable to the chooser. The rows and CPU profiles are retained in
+`ai-tmp/ai-stdlib-load-before.json`, `ai-tmp/ai-stdlib-load-after-bag.json` and
+`ai-tmp/ai-stdlib-load-final.json`, with matching `.cpuprofile` files.
 
 The packaged site passed the complete chooser audit under `/mettagrapher/`:
 95 lessons selected across 29 topics, every source reaching Graph and Blocks,
