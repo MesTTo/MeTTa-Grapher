@@ -10,10 +10,13 @@
  * Assumes: a ground fact matches a pattern exactly where every place of the
  *   pattern holds a variable, bound alike wherever it is written, or the
  *   fact's own atom there, which is what `matches` below checks, and what
- *   first-order matching of a ground term is [source: J. A. Robinson, "A
- *   Machine-Oriented Logic Based on the Resolution Principle", JACM 12(1),
- *   1965, the unification of a term against a ground one].
- * Owns resources: one engine per test, disposed after it.
+ *   first-order matching of a ground term is
+ *   [source 2026-09-29T08:04:09+10:00: test/match-walk.test.ts:matches].
+ * Owns resources: one engine per test, disposed after it
+ *   [source 2026-09-29T08:04:09+10:00: test/match-walk.test.ts finally clauses].
+ * Guarantees: generated programs own separate spaces; the recorded execution
+ * retains each program's effects until that space is released.
+ * [source 2026-09-29T03:08:08+10:00: src/program.ts:programReduction]
  */
 
 import assert from "node:assert/strict";
@@ -21,6 +24,7 @@ import { test } from "node:test";
 import fc from "fast-check";
 import { Expression, type Atom } from "tsmetta";
 import { open, text } from "../src/engine.js";
+import { programReduction } from "../src/program.js";
 import type { ReductionFrame } from "../src/reduce-model.js";
 import { cellsOf, storedCell } from "../src/regions.js";
 import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
@@ -88,8 +92,12 @@ test("a match judges all candidates in one step, then copies each taken atom int
     let refusing = 0;
     let several = 0;
     let failing = 0;
+    let program = 0;
     fc.assert(fc.property(programs, ({ facts, pattern, source }) => {
-      const frames = reduceWorkspace(engine, source);
+      const space = engine.space(`&match-property-${program++}`);
+      let frames: readonly ReductionFrame[];
+      try { frames = programReduction(engine, space, source).frames; }
+      finally { space.release(); }
       const answers = frames.at(-1)!.collected.map((answer) => text(answer.atom));
       const candidates = facts.filter(([relation]) => relation === pattern[0]);
       const taken = candidates.filter((fact) => matches(pattern, fact));
@@ -205,7 +213,7 @@ test("both lanes carry taken copies from their stored cells and never fly refuse
     assert.equal(run.frames[tried]!.probes?.length ?? 0, 0);
     assert.equal(plan.routed[tried]!.filter(one => one.phase === "probe").length, 0);
     for (const [step, fact, lane] of [
-      [carry, "s1:(parent tom bob)", "transfer"],
+      [carry, storedCell(semantic[carry]!, semantic[carry]!.fetched[0]![1]), "transfer"],
     ] as const) {
       const graph = [...(run.frames[step]!.substitutions ?? []).map((one) => ({ ...one, phase: "transfer" })),
         ...(run.frames[step]!.probes ?? []).map((one) => ({ ...one, phase: "probe" }))];

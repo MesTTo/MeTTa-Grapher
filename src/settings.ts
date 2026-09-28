@@ -45,7 +45,7 @@ import {
   compileProgressCurve,
   compileSettleCurve,
 } from "./motion.js";
-import { DEFAULT_MAX_EVENTS, DEFAULT_MAX_INFERENCES, DEFAULT_MAX_STEPS } from "./reduce-model.js";
+import { DEFAULT_MAX_EVENTS, DEFAULT_MAX_STEPS } from "./reduce-model.js";
 import { DIRECTIVE_SPACE } from "./serialize.js";
 import { DEFAULT_SUBSTITUTION_MOTION, substitutionMotion, type SubstitutionMotion } from "./substitution.js";
 
@@ -58,7 +58,6 @@ export type OutputView = (typeof OUTPUT_VIEWS)[number];
 const MAX_FRAMES = 360;
 const MAX_STEPS = 10_000;
 const MAX_EVENTS = 10_000_000;
-const MAX_INFERENCES = 1_000_000_000;
 const MAX_MILLISECONDS = 60_000;
 /**
  * Past this the image stops being one anyone can look at: the stage is already
@@ -81,13 +80,6 @@ export interface GrapherSettings {
   readonly maxFrames: number;
   readonly maxSteps: number;
   readonly maxEvents: number;
-  /**
-   * The engine steps ONE evidence channel may spend on one call. The derivation
-   * is meta-interpreted and searches, so a call that compiles something and then
-   * runs it does not return at all without a bound. A channel that reaches the
-   * bound costs detail and says so, exactly as one that exceeds `maxEvents` does.
-   */
-  readonly maxInferences: number;
   readonly showPruned: boolean;
   /** The smallest a node is drawn, and how far the stage may grow to reach it. */
   readonly minScale: number;
@@ -120,7 +112,6 @@ const DEFAULTS: GrapherSettings = {
   maxFrames: DEFAULT_MAX_FRAMES,
   maxSteps: DEFAULT_MAX_STEPS,
   maxEvents: DEFAULT_MAX_EVENTS,
-  maxInferences: DEFAULT_MAX_INFERENCES,
   showPruned: false,
   minScale: MIN_SCALE,
   maxStageGrowth: MAX_STAGE_GROWTH,
@@ -193,7 +184,6 @@ export function grapherSettings(fields: Partial<GrapherSettings> = {}): GrapherS
   wholeNumber("maxFrames", settings.maxFrames, MAX_FRAMES);
   wholeNumber("maxSteps", settings.maxSteps, MAX_STEPS);
   wholeNumber("maxEvents", settings.maxEvents, MAX_EVENTS);
-  wholeNumber("maxInferences", settings.maxInferences, MAX_INFERENCES);
   for (const name of ["showPruned", "autoplay", "loop"] as const) {
     if (typeof settings[name] !== "boolean") {
       throw new TypeError(`${name} must be a boolean, got ${typeof settings[name]}`);
@@ -248,7 +238,6 @@ export function settingsToJson(settings: GrapherSettings): Record<string, unknow
     evaluation: {
       maxSteps: settings.maxSteps,
       maxEvents: settings.maxEvents,
-      maxInferences: settings.maxInferences,
       showPruned: settings.showPruned,
     },
     playback: { autoplay: settings.autoplay, loop: settings.loop },
@@ -341,7 +330,6 @@ const SETTING_SPECS: ReadonlyMap<string, readonly [keyof GrapherSettings, Reader
   ["animation camera-release", ["cameraRelease", readNumber]],
   ["evaluation max-steps", ["maxSteps", readWholeNumber]],
   ["evaluation max-events", ["maxEvents", readWholeNumber]],
-  ["evaluation max-inferences", ["maxInferences", readWholeNumber]],
   ["evaluation show-pruned", ["showPruned", readBoolean]],
   ["playback autoplay", ["autoplay", readBoolean]],
   ["playback loop", ["loop", readBoolean]],
@@ -442,8 +430,8 @@ function sameCurve(left: { samples: readonly number[] }, right: { samples: reado
 /**
  * Every setting a program declared, merged over the fallback.
  *
- * The space is read through the engine -- `(collapse (get-atoms &name))` for
- * what is stored and `evalStatus` for what each setting evaluates to -- because
+ * The space is read through the native atoms job and each declared setting
+ * evaluates through `evalStatus`, because
  * a setting may be COMPUTED: `(= (setting output width) (twice 160))` is 320
  * only if something evaluates it, and the thing that should evaluate a MeTTa
  * expression is MeTTa.

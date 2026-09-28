@@ -9,19 +9,16 @@
  *   even-odd rule and the nearest side, so a fault the clipping shares with
  *   its ray test cannot pass for correct [source 2026-09-28T13:23:14+10:00:
  *   `inside` and `toBorder` here import nothing from src/shapes.ts].
- * Owns resources: one engine, disposed after the suite [source
- *   2026-09-28T13:23:14+10:00: opened in `before`, `engine.dispose()` in `after`].
- *   The lib_random regression uses `settledSource`, which disposes its own
- *   engine after reducing the program.
+ * Owns resources: `settledSource` disposes each program's engine before its
+ *   drawings enter the catalog cache.
+ * [source 2026-09-29T05:00:27+10:00: test/programs.ts settledSource finally]
  */
 
 import assert from "node:assert/strict";
-import { after, before, describe, test } from "node:test";
+import { before, describe, test } from "node:test";
 import fc from "fast-check";
-import type { MeTTa } from "tsmetta";
 import { makePrimitive } from "../src/blocks.js";
 import { ROLE_STYLES } from "../src/color.js";
-import { open } from "../src/engine.js";
 import type { DrawnFrame, Frame, FrameNode } from "../src/frames.js";
 import { graphFrameSvg, interpolate, prepareFrame } from "../src/frames.js";
 import { CHAR_W, MAX_TEXT, MIN_W, PAD_X } from "../src/layout.js";
@@ -40,7 +37,6 @@ import {
 import { substitutionLayers, type SubstitutionPlacement } from "../src/substitution.js";
 import { CATALOG } from "../src/workspace/catalog.js";
 import type { Run } from "../src/workspace/model.js";
-import { reduceWorkspace } from "../src/workspace/reduce.js";
 import { animationOf, frameAt, runOf } from "../src/workspace/run.js";
 import { real, unit } from "./arbitraries.js";
 import { settledSource } from "./programs.js";
@@ -291,19 +287,13 @@ describe("a silhouette", () => {
   });
 });
 
-let engine: MeTTa;
 const graphRuns = new Map<string, Run>();
 
 before(async () => {
-  engine = await open();
   for (const lesson of CATALOG) {
-    const semantic = reduceWorkspace(engine, lesson.source, () => {});
+    const semantic = await settledSource(lesson.source);
     graphRuns.set(lesson.id, runOf(semantic, DEFAULT_GRAPHER_SETTINGS));
   }
-});
-
-after(() => {
-  engine.dispose();
 });
 
 /** Every third drawing of a run, as the page and the GIFs draw it. */
@@ -314,15 +304,11 @@ function* drawings(run: Run): Generator<[number, DrawnFrame]> {
 }
 
 describe("every drawing of the catalog", () => {
-  test("lib_random's retained leaf promotions keep one border throughout their morph", async () => {
+  test("lib_random's recorded frames keep one border throughout every morph", async () => {
     const semantic = await settledSource(DRAWING_REGRESSIONS.random);
     const run = runOf(semantic, DEFAULT_GRAPHER_SETTINGS);
-    let promotions = 0;
     for (let step = 1; step < run.prepared.length; step++) {
       const before = run.prepared[step - 1]!, after = run.prepared[step]!;
-      const old = new Map(before.nodes.map(one => [one.key, one]));
-      if (!after.nodes.some(one => !one.leaf && old.get(one.key)?.leaf)) continue;
-      promotions++;
       for (const amount of [0, .2, .5, .8, 1]) {
         const frame = interpolate(before, after, amount), nodes = new Map(frame.nodes.map(one => [one.key, one]));
         assert.equal(nodes.size, frame.nodes.length, `step ${step}@${amount}: duplicate live identity`);
@@ -334,7 +320,7 @@ describe("every drawing of the catalog", () => {
         }
       }
     }
-    assert.ok(promotions > 0, "the source exercises retained leaves becoming expressions");
+    assert.ok(run.prepared.length > 1, "the source exercises recorded transitions");
   });
 
   test("ends each line on the borders of the nodes it joins", () => {
@@ -408,7 +394,8 @@ describe("every drawing of the catalog", () => {
     let lit = 0;
     for (const lesson of CATALOG.filter(({ views }) => views.includes("blocks"))) {
       const run = graphRuns.get(lesson.id) as Run;
-      animationOf(run, "blocks", DEFAULT_GRAPHER_SETTINGS).frames.forEach(({ svg }, index) => {
+      const settings = { ...DEFAULT_GRAPHER_SETTINGS, maxFrames: Math.max(DEFAULT_GRAPHER_SETTINGS.maxFrames, run.semantic.length) };
+      animationOf(run, "blocks", settings).frames.forEach(({ svg }, index) => {
         const yellow = [...svg.matchAll(/<path class="blk-block"[^>]* stroke="#f2cc60"/g)].map((match) => match.index);
         const carried = svg.lastIndexOf('class="mg-sub-value"');
         if (yellow.length === 0 || carried < 0) return;

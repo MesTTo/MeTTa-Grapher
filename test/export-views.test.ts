@@ -8,8 +8,11 @@
  *   nothing.
  * Assumes: omggif decodes what gifenc encodes, and gifenc 1.0.3 writes a
  *   frame's delay as its milliseconds in hundredths of a second, rounded
- *   (`writeFrame`, `Math.round(delay / 10)`).
- * Owns resources: one engine, disposed after the tests.
+ *   (`writeFrame`, `Math.round(delay / 10)`)
+ *   [source 2026-09-29T08:04:09+10:00: gifenc@1.0.3 src/index.js:writeFrame].
+ * Owns resources: one metadata engine and one fresh runtime per program,
+ *   all disposed even when a reduction or export fails
+ *   [source 2026-09-29T08:04:09+10:00: test/export-views.test.ts after and finally clauses].
  */
 
 import assert from "node:assert/strict";
@@ -36,6 +39,9 @@ import { reduceProgram } from "../src/workspace/reduce.js";
 import {
   animationOf,
   animationPaces,
+  blockAt,
+  blocksOf,
+  boxesOf,
   exportDrawing,
   exportSize,
   runOf,
@@ -62,10 +68,16 @@ after(() => {
 });
 
 /** A program's run as `renderReductionGif` builds it, with the settings it drew at. */
-function built(source: string, overrides: SettingsOverrides = QUICK): { run: Run; settings: GrapherSettings } {
-  const reduced = reduceProgram(engine, source);
-  const settings = overrideSettings(reduced.settings, overrides);
-  return { run: runOf(reduced.frames, settings, settings.width), settings };
+async function reduced(source: string, report?: (refusals: readonly string[]) => void) {
+  const runtime = await open();
+  try { return reduceProgram(runtime, source, report); }
+  finally { runtime.dispose(); }
+}
+
+async function built(source: string, overrides: SettingsOverrides = QUICK): Promise<{ run: Run; settings: GrapherSettings }> {
+  const program = await reduced(source);
+  const settings = overrideSettings(program.settings, overrides);
+  return { run: runOf(program.frames, settings, settings.width), settings };
 }
 
 /** A GIF's size, frame count and delays, as a decoder reads them. */
@@ -151,8 +163,8 @@ describe("the side-by-side geometry", () => {
 });
 
 describe("a run drawn in each export view", () => {
-  test("draws every step at its file's pace, held as that pace holds it, at the size exportSize gives that many frames", () => {
-    const { run, settings } = built(`${FACT}!(fact 2)`);
+  test("draws every step at its file's pace, held as that pace holds it, at the size exportSize gives that many frames", async () => {
+    const { run, settings } = await built(`${FACT}!(fact 2)`);
     const samples = [...transitionSamples(animationPaces(run, settings), settings.holdMs)];
     for (const view of OUTPUT_VIEWS) {
       const animation = animationOf(run, view, settings);
@@ -168,11 +180,11 @@ describe("a run drawn in each export view", () => {
     }
   });
 
-  test("every frame of an animation names its ids apart from every other frame's", () => {
+  test("every frame of an animation names its ids apart from every other frame's", async () => {
     // Which is what lets the canvas rasterizer draw many frames from one
     // document: an id is document-wide, so a frame's glow resolving to another
     // frame's filter would be drawn with that frame's.
-    const { run, settings } = built(`${FACT}!(fact 2)`);
+    const { run, settings } = await built(`${FACT}!(fact 2)`);
     for (const view of OUTPUT_VIEWS) {
       const ids = animationOf(run, view, settings, { idPrefix: "p-" }).frames.flatMap((frame) =>
         [...frame.svg.matchAll(/\sid="([^"]+)"/g)].map((found) => found[1] as string));
@@ -182,10 +194,10 @@ describe("a run drawn in each export view", () => {
     }
   });
 
-  test("a file keeps within its frame budget while the canvas draws every step at step-ms", () => {
+  test("a file keeps within its frame budget while the canvas draws every step at step-ms", async () => {
     // A factorial long enough that its canvas holds more frames than a file may,
     // under the shipped settings.
-    const { run, settings } = built(`${FACT}!(fact 5)`, {});
+    const { run, settings } = await built(`${FACT}!(fact 5)`, {});
     const file = animationPaces(run, settings);
     assert.ok(1 + file.reduce((sum, pace) => sum + pace.drawings, 0) <= settings.maxFrames);
     const perMorph = settings.morphMs / settings.stepMs;
@@ -196,8 +208,22 @@ describe("a run drawn in each export view", () => {
     assert.ok(run.count > settings.maxFrames, "a run this long is drawn with more frames than a file holds");
   });
 
-  test("side by side nests the two lanes' own drawings of the same index", () => {
-    const { run, settings } = built(`${FACT}!(fact 2)`);
+  test("both lanes retain every semantic state when the export budget cannot hold them", async () => {
+    const { run, settings } = await built(`${FACT}!(fact 2)`, { maxFrames: 1 });
+    assert.ok(run.semantic.length > settings.maxFrames);
+    const blocks = blocksOf(run, settings);
+    assert.equal(blocks.primitives.length, run.semantic.length);
+    assert.equal(blocks.count, run.semantic.length);
+    for (const room of Object.values(boxesOf(run, settings))) {
+      assert.ok(room.width > 0 && room.height > 0);
+    }
+    assert.match(blockAt(run, run.count - 1, settings), /^<svg/);
+    assert.match(exportDrawing(run, run.count - 1, "graph", settings), /^<svg/);
+    assert.throws(() => animationOf(run, "blocks", settings), /cannot retain .* semantic states/);
+  });
+
+  test("side by side nests the two lanes' own drawings of the same index", async () => {
+    const { run, settings } = await built(`${FACT}!(fact 2)`);
     const plate = { idPrefix: "export-" };
     for (const at of [0, Math.floor(run.count / 2), run.count - 1]) {
       const drawing = exportDrawing(run, at, "side-by-side", settings, plate);
@@ -253,16 +279,15 @@ describe("a run drawn in each export view", () => {
 });
 
 describe("a program's own settings", () => {
-  test("decide the view, however late in the program they are written", () => {
-    const reduced = reduceProgram(engine, "!(+ 1 2)\n!(add-atom &mettagrapher (= (setting output view) graph))");
-    assert.equal(reduced.settings.gifView, "graph");
+  test("decide the view, however late in the program they are written", async () => {
+    const program = await reduced("!(+ 1 2)\n!(add-atom &mettagrapher (= (setting output view) graph))");
+    assert.equal(program.settings.gifView, "graph");
   });
 
-  test("bound the calls after the line that sets them", () => {
+  test("bound the drawing of calls after the line that sets them", async () => {
     const said: string[] = [];
-    const free = reduceProgram(engine, `${FACT}!(fact 3)`);
-    const bounded = reduceProgram(
-      engine,
+    const free = await reduced(`${FACT}!(fact 3)`);
+    const bounded = await reduced(
       `${FACT}!(add-atom &mettagrapher (= (setting evaluation max-steps) 3))\n!(fact 3)`,
       (refusals) => said.push(...refusals),
     );
@@ -272,24 +297,24 @@ describe("a program's own settings", () => {
     assert.match(said[0] as string, /^\(fact 3\): steps: /);
   });
 
-  test("run in a document with no call when `!` marks them, and not otherwise", () => {
-    const marked = reduceProgram(engine, "!(add-atom &mettagrapher (= (setting output width) 300))\n(= (f) 1)");
+  test("run in a document with no call when `!` marks them, and not otherwise", async () => {
+    const marked = await reduced("!(add-atom &mettagrapher (= (setting output width) 300))\n(= (f) 1)");
     assert.equal(marked.settings.width, 300);
     assert.equal(marked.frames.length, 1);
     assert.equal(marked.frames[0]?.label, "No executable calls");
-    const unmarked = reduceProgram(engine, "(add-atom &mettagrapher (= (setting output width) 300))\n(= (f) 1)");
+    const unmarked = await reduced("(add-atom &mettagrapher (= (setting output width) 300))\n(= (f) 1)");
     assert.equal(unmarked.settings.width, DEFAULT_GRAPHER_SETTINGS.width);
   });
 
-  test("outlive nothing, so the same program resolves the same settings every time", () => {
+  test("belong to their program runtime, so independent runs resolve the same settings", async () => {
     const source = "!(add-atom &mettagrapher (= (setting output width) 300))\n!(+ 1 2)";
-    for (let time = 0; time < 2; time += 1) assert.equal(reduceProgram(engine, source).settings.width, 300);
+    for (let time = 0; time < 2; time += 1) assert.equal((await reduced(source)).settings.width, 300);
     assert.equal(settingsFromSpace(engine), DEFAULT_GRAPHER_SETTINGS);
   });
 
-  test("are refused, path and all, when one is wrong", () => {
-    assert.throws(
-      () => reduceProgram(engine, "!(add-atom &mettagrapher (= (setting output width) 0))\n!(+ 1 2)"),
+  test("are refused, path and all, when one is wrong", async () => {
+    await assert.rejects(
+      reduced("!(add-atom &mettagrapher (= (setting output width) 0))\n!(+ 1 2)"),
       /width must be a whole number from 1 to 4096, got 0/,
     );
   });
@@ -299,8 +324,8 @@ describe("renderReductionGif", () => {
   const configured = "!(add-atom &mettagrapher (= (setting output view) graph))\n!(+ 1 2)";
 
   /** What a program's GIF must decode to in a view: the animation's size, frames and delays. */
-  function expected(source: string, view: ExportView, overrides: SettingsOverrides = QUICK) {
-    const { run, settings } = built(source, overrides);
+  async function expected(source: string, view: ExportView, overrides: SettingsOverrides = QUICK) {
+    const { run, settings } = await built(source, overrides);
     const animation = animationOf(run, view, settings);
     return {
       width: Math.round(animation.width * settings.scale),
@@ -310,21 +335,21 @@ describe("renderReductionGif", () => {
   }
 
   test("draws the view the program names, frame for frame", async () => {
-    const bytes = await renderReductionGif(configured, { engine, settings: QUICK });
-    assert.deepEqual(decoded(bytes), expected(configured, "graph"));
+    const bytes = await renderReductionGif(configured, { settings: QUICK });
+    assert.deepEqual(decoded(bytes), await expected(configured, "graph"));
   });
 
   test("draws the view the caller names over the program's", async () => {
     for (const view of ["blocks", "side-by-side"] as const) {
-      const bytes = await renderReductionGif(configured, { engine, view, settings: QUICK });
-      assert.deepEqual(decoded(bytes), expected(configured, view), view);
+      const bytes = await renderReductionGif(configured, { view, settings: QUICK });
+      assert.deepEqual(decoded(bytes), await expected(configured, view), view);
     }
   });
 
   test("draws at the scale the program asks for", async () => {
     const source = "!(add-atom &mettagrapher (= (setting output scale) 1.5))\n!(+ 1 2)";
-    const bytes = await renderReductionGif(source, { engine, settings: QUICK });
-    const plain = expected("!(+ 1 2)", "blocks");
+    const bytes = await renderReductionGif(source, { settings: QUICK });
+    const plain = await expected("!(+ 1 2)", "blocks");
     const scaled = decoded(bytes);
     assert.deepEqual([scaled.width, scaled.height], [Math.round(plain.width * 1.5), Math.round(plain.height * 1.5)]);
   });
@@ -336,7 +361,8 @@ describe("renderReductionGif", () => {
     );
   });
 
-  test("refuses a program whose only call refuses, with the engine's reason", async () => {
-    await assert.rejects(renderReductionGif("!(pick 5)", { engine }), /query does not reduce: \(pick 5\)/);
+  test("draws an irreducible native answer as the answer it returned", async () => {
+    const bytes = await renderReductionGif("!(pick 5)", { settings: QUICK });
+    assert.deepEqual(decoded(bytes), await expected("!(pick 5)", "blocks"));
   });
 });

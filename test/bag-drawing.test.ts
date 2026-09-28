@@ -1,9 +1,11 @@
 /**
  * Purpose: hold both lanes to the run's simultaneous verdicts, opaque forks,
  *   concurrent landings and joins, while ordered forms keep their own order.
- * Owns resources: `settledSource` disposes the engine after each reduction.
+ * Owns resources: `settledSource` disposes the engine after each reduction
+ *   [source 2026-09-29T08:04:09+10:00: test/programs.ts:settledSource].
  * Assumes: the semantic run is authoritative; the independent checks below
- *   compare sampled geometry, clocks and SVG marks against its events.
+ *   compare sampled geometry, clocks and SVG marks against its events
+ *   [source 2026-09-29T08:04:09+10:00: test/bag-drawing.test.ts].
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -200,7 +202,10 @@ test("a collapse gathers its frontier together, and ordered case and let* forms 
   const frames = await settledSource("!(collapse (superpose (a b c)))");
   const joined = frames.findIndex(frame => frame.kind === "join-pass");
   assert.deepEqual(frames[joined - 1]!.frontier.map(text), ["a", "b", "c"]);
-  assert.equal(frames[joined - 1]!.born.length, 3);
+  const firstSiblings = frames.find(frame => frame.born.length === 3)!;
+  assert.ok(firstSiblings, "the native choice produces three sibling identities before they gather");
+  assert.equal(firstSiblings.frontier.length, 3);
+  assert.ok(firstSiblings.born.every(birth => birth.from === 0));
   assert.deepEqual(frames[joined]!.frontier.map(text), ["(a b c)"]);
   const carries = stepCarries(frames[joined - 1]!, frames[joined]!);
   assert.equal(carries.length, 3);

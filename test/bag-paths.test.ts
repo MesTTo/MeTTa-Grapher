@@ -1,7 +1,8 @@
 /**
  * Purpose: verify that refining alternative identity preserves multiplicity,
  *   provenance and simultaneous births even when alternatives converge.
- * Owns resources: each engine is disposed in its test.
+ * Owns resources: each engine is disposed in its test
+ *   [source 2026-09-29T08:04:09+10:00: test/bag-paths.test.ts finally clauses].
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -11,16 +12,16 @@ import { open, text } from "../src/engine.js";
 import { apart, clash, ties } from "../src/match-witness.js";
 import { pathState } from "../src/reduce-model.js";
 import { combinePaths } from "../src/reduce-walk.js";
-import { parallelTraceFrames } from "../src/reduce-trace.js";
 import { reduceWorkspace } from "../src/workspace/reduce.js";
 
-test("parallel alternatives are born together and every completion is shown together", () => {
-  const frames = parallelTraceFrames([], [sym("a"), sym("b")], {
-    showPruned: false, prunedIndices: new Set(), collapsedCompletions: [sym("a"), sym("a")],
-  });
-  assert.equal(frames.length, 2);
-  assert.deepEqual(frames[0]!.born, [{ head: 0, from: 0, at: [] }, { head: 1, from: 0, at: [] }]);
-  assert.deepEqual(frames[1]!.frontier.map(text), ["a", "a"]);
+test("recorded equal alternatives are born together and retain both completions", async () => {
+  const engine = await open();
+  try {
+    const frames = reduceWorkspace(engine, "!(superpose (a a))");
+    const fork = frames.find(frame => frame.born.length > 0)!;
+    assert.deepEqual(fork.born, [{ head: 0, from: 0, at: [] }, { head: 1, from: 0, at: [] }]);
+    assert.deepEqual(frames.at(-1)!.collected.map(one => text(one.atom)), ["a", "a"]);
+  } finally { engine.dispose(); }
 });
 
 test("a bag splits once by explicit identity and equal later values retain every child", () => {
@@ -62,13 +63,13 @@ test("renaming apart visits occurrences, including interned repeated subtrees", 
 });
 
 test("the engine decides near misses for repeats in either the pattern or stored atom", async () => {
-  const engine = await open();
-  try {
-    for (const source of [
+  for (const source of [
       "(edge a a)\n(edge a b)\n(edge b b)\n!(match &self (edge a $x) $x)",
       "(edge a a)\n(edge a b)\n!(match &self (edge $x $x) $x)",
       "(edge $x $x)\n!(match &self (edge a b) found)",
-    ]) {
+  ]) {
+    const engine = await open();
+    try {
       const frames = reduceWorkspace(engine, source);
       const verdicts = frames.flatMap(frame => frame.verdicts);
       assert.ok(verdicts.length > 0, source);
@@ -78,6 +79,6 @@ test("the engine decides near misses for repeats in either the pattern or stored
       const expected = source.includes("(edge a $x)") ? ["taken", "taken", "refused"]
         : source.startsWith("(edge $x") ? ["near"] : ["taken", "near"];
       assert.deepEqual(verdicts.map(one => one.kind), expected, source);
-    }
-  } finally { engine.dispose(); }
+    } finally { engine.dispose(); }
+  }
 });

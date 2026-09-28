@@ -1,74 +1,30 @@
 /**
- * Purpose: pin the reduction semantics to their recorded frame streams and
- *   exercise the structural, resource-bound, and isolation contracts the frame
- *   stream relies on.
- * Assumes: `fixtures/reduction.json` is the input and
- *   `fixtures/reduction-expected.json` what `reduction-record.ts` answered for
- *   it when `npm run record` last ran [source 2026-09-27T07:41:19+10:00:
- *   test/reduction-record.ts, which reads reduction.json and writes the other].
- * Guarantees: every recorded case runs in a fresh engine; canonical JSON includes
- *   every public field; deep replacement is stack-safe; a photograph puts every
- *   space and the reader's classes back, in order, after a body that returns or
- *   throws; a one-job channel leaves no write behind; a walk the engine plans
- *   as writing nothing draws what a photographed walk draws; repeated source
- *   variables are realigned; a step budget keeps the authoritative answer,
- *   set down without the step of a frame it no longer follows [tested
- *   2026-09-27T08:00:08+10:00: node --test build/test/reduction.test.js].
- * Owns resources: each engine is disposed in a `finally` path [source
- *   2026-09-27T07:41:19+10:00: test/reduction.test.ts `withEngine`, and the
- *   `finally` of each test that opens its own].
+ * Purpose: verify recorded reductions, retained native effects and pure frame operations.
+ * Guarantees: the complete program differential compares answers and every owned
+ * space and state with an independent native run; drawings keep duplicate answers
+ * [source 2026-09-29T08:04:09+10:00: test/reduction.test.ts program differential;
+ * test/record-cases.ts:nativeContents].
+ * Owns resources: each native engine is disposed on success and failure.
+ * [source 2026-09-29T02:25:44+10:00: src/reduction.ts:reductionTrace;
+ * test/record-cases.ts:nativeContents]
  */
-
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  EffectClass,
-  Expression,
-  G,
-  alphaEqual,
-  effectRank,
-  exprOf,
-  sym,
-  termVars,
-  type Atom,
-  type MeTTa,
-} from "tsmetta";
+import { Expression, G, exprOf, metta, sym, type Atom, type MeTTa } from "tsmetta";
 import fc from "fast-check";
-import { readerTokens, register } from "../src/analysis.js";
+import { readerTokens } from "../src/analysis.js";
 import { open, storedAtoms, text } from "../src/engine.js";
-import { runForEffects, storeForms } from "../src/program.js";
-import { deriveSync, restored, speculated } from "../src/reduce-isolation.js";
-import {
-  reductionRecord,
-  type ReductionFrameRecord,
-  type ReductionRecord,
-} from "../src/reduce-json.js";
-import {
-  DEFAULT_MAX_STEPS,
-  frame,
-  stepsCut,
-  type PathState,
-  type Reduction,
-} from "../src/reduce-model.js";
-import { withinBudget } from "../src/reduce-trace.js";
-import {
-  aliasedEquation,
-  atomKey,
-  contractions,
-  enginePath,
-  proofPath,
-  replaceAt,
-  structuralBindings,
-  uniqueAtoms,
-} from "../src/reduce-walk.js";
+import { programReduction } from "../src/program.js";
+import { reductionRecord, type ReductionFrameRecord, type ReductionRecord } from "../src/reduce-json.js";
+import { frame, stepsCut, type Reduction } from "../src/reduce-model.js";
+import { withinBudget } from "../src/reduce-budget.js";
+import { atomKey, replaceAt } from "../src/reduce-walk.js";
 import { reductionTrace } from "../src/reduction.js";
-import { parseProgramTops, splitDirectives } from "../src/serialize.js";
-import type { Binding } from "../src/substitution.js";
 import { CATALOG } from "../src/workspace/catalog.js";
-import { reduceWorkspace } from "../src/workspace/reduce.js";
+import { engineService } from "../src/workspace/service.js";
+import { nativeContents } from "./record-cases.js";
 import { readFixture } from "./fixture.js";
 import { PROGRAMS } from "./programs.js";
-import { sourceTodo } from "./catalog-pending.js";
 import { FIXTURES, reductionAnswer } from "./reduction-record.js";
 
 const EXPECTED = readFixture<Record<string, ReductionRecord>>("reduction-expected.json");
@@ -142,7 +98,7 @@ function assertReductionInvariants(record: ReductionRecord, where: string): void
   assert.equal(last.kind, "answer", `${where}: last frame`);
   assert.deepEqual(first.frontier, [record.query], `${where}: query frontier`);
   assert.deepEqual(last.frontier, record.answers, `${where}: answer frontier`);
-  assert.equal(record.boundaryOnly, record.frames.length === 2, `${where}: boundaryOnly`);
+  assert.equal(record.boundaryOnly, record.missing.length > 0, `${where}: boundaryOnly`);
   record.frames.forEach((current, index) =>
     assertFrameInvariants(current, `${where}.frames[${index}]`),
   );
@@ -169,49 +125,10 @@ function nested(depth: number, leaf: Atom): readonly [Atom, readonly number[]] {
   return [atom, path];
 }
 
-/** Every space the engine lists, by name and digest, in one comparable string. */
-function digests(engine: MeTTa): string {
-  return engine
-    .spaces()
-    .map((identity) => {
-      const space = engine.space(identity);
-      let digest: string;
-      try {
-        digest = space.digest();
-      } catch {
-        digest = "no digest";
-      }
-      return `${space.name}=${digest}`;
-    })
-    .sort()
-    .join("\n");
-}
-
-/** The reader's custom classes, in the order it tries them. */
 function customClasses(engine: MeTTa): string[] {
   return readerTokens(engine)
     .filter(([, , origin]) => origin === "custom")
     .map(([pattern, constructor]) => `${pattern} ${constructor.name}`);
-}
-
-/** A walk as text, every atom canonical, so two walks of one call compare. */
-function pathText(path: readonly PathState[]): string {
-  const bindings = (held: readonly Binding[]): unknown =>
-    held.map(({ name, value, path: at }) => [name, atomKey(value), at]);
-  return JSON.stringify(
-    path.map((state) => [
-      state.kind,
-      state.label,
-      atomKey(state.atom),
-      state.match === null ? null : atomKey(state.match),
-      bindings(state.bindings),
-      bindings(state.carried),
-      bindings(state.holes),
-      state.moves,
-      state.promoted,
-      state.redex,
-    ]),
-  );
 }
 
 test("every recorded reduction is reproduced exactly", async () => {
@@ -300,267 +217,7 @@ test("all resource controls reject invalid runtime values", async () => {
       TypeError,
     );
     assert.throws(() => reductionTrace(engine, query, { maxEvents: 0 }), RangeError);
-    assert.throws(() => reductionTrace(engine, query, { maxInferences: 0 }), RangeError);
   });
-});
-
-test("a photograph puts every space back in the order it held, on success and on failure", async () => {
-  await withEngine((engine) => {
-    const base = engine.space("&reduction-test-base");
-    const sibling = engine.space("&reduction-test-sibling");
-    base.add(...["(kept 1)", "(kept 2)", "(kept 3)"].map((source) => engine.parse(source)));
-    const siblingAtom = engine.parse("(sibling 2)");
-    sibling.add(siblingAtom);
-    const order = storedAtoms(engine, base.name).map(text);
-    const siblingDigest = sibling.digest();
-    const listed = (name: string): boolean =>
-      engine.spaces().some((identity) => engine.space(identity).name === name);
-
-    const returned = restored(engine, base, () => {
-      // A row out of the middle and one on the end, so the order has to come
-      // back as well as the rows.
-      base.delete(engine.parse("(kept 2)"));
-      base.add(engine.parse("(must-not-leak 4)"));
-      sibling.delete(siblingAtom);
-      engine.space("&reduction-created-success").add(engine.parse("(temporary 5)"));
-      return 17;
-    });
-    assert.equal(returned, 17);
-    assert.deepEqual(storedAtoms(engine, base.name).map(text), order);
-    assert.equal(sibling.digest(), siblingDigest);
-    assert.ok(!listed("&reduction-created-success"));
-
-    assert.throws(
-      () => restored(engine, base, () => {
-        base.add(engine.parse("(must-not-leak 6)"));
-        sibling.delete(siblingAtom);
-        engine.space("&reduction-created-failure").add(engine.parse("(temporary 7)"));
-        throw new Error("planted callback failure");
-      }),
-      /planted callback failure/,
-    );
-    assert.deepEqual(storedAtoms(engine, base.name).map(text), order);
-    assert.equal(sibling.digest(), siblingDigest);
-    assert.ok(!listed("&reduction-created-failure"));
-    base.release();
-    sibling.release();
-  });
-});
-
-test("a photograph gives back the row that taking an added pattern out removes first", async () => {
-  await withEngine((engine) => {
-    const base = engine.space("&reduction-test-unify");
-    base.add(engine.parse("(foo 1)"), engine.parse("(foo 2)"));
-    const order = storedAtoms(engine, base.name).map(text);
-    restored(engine, base, () => {
-      // `Space.delete` takes the first row that UNIFIES with what it is handed,
-      // so taking this back out removes `(foo 1)` before it reaches the row
-      // that was added.
-      engine.evalStatus(engine.parse("(add-atom &self (foo $x))"), base);
-      assert.equal(storedAtoms(engine, base.name).length, 3);
-    });
-    assert.deepEqual(storedAtoms(engine, base.name).map(text), order);
-    base.release();
-  });
-});
-
-test("a photograph gives a library-importing space back its digest, and it still answers", async () => {
-  await withEngine((engine) => {
-    const program = engine.space("&reduction-test-library");
-    engine.runStatus("!(import! &self (library lib_statistics))", program);
-    const digest = program.digest();
-    const first = storedAtoms(engine, program.name)[0];
-    assert.ok(first !== undefined, "the library put its atoms in the space");
-    restored(engine, program, () => {
-      // Taking out the first row makes every row after it come out and go back
-      // in, and adding the library's equations back makes the specializer
-      // store residues the import never stored, which have to come out again.
-      program.delete(first);
-      program.add(engine.parse("(learned 7)"));
-    });
-    assert.equal(program.digest(), digest);
-    assert.deepEqual(
-      engine.evalStatus(engine.parse("(stats-mean (1 2))"), program).map((row) => text(row.answer)),
-      ["3r2"],
-    );
-    program.release();
-  });
-});
-
-test("a single-job channel leaves no write behind and sees what the program imported", async () => {
-  await withEngine((engine) => {
-    const program = engine.space("&reduction-test-scope");
-    engine.runStatus("!(import! &self (library lib_statistics))", program);
-    const cell = engine.state(G(1));
-    // The matcher's space is made when the analysis registers, which every
-    // scope does first; that is this package setting up, not a channel writing.
-    register(engine);
-    const before = digests(engine);
-    const ask = (source: string): string[] =>
-      engine.evalStatus(engine.parse(source), program).map((row) => text(row.answer));
-    const answered = speculated(engine, () => [
-      ask("(stats-mean (1 2))"),
-      ask("(add-atom &self (learned 7))"),
-      ask("(bind! &reduction-test-bound (new-space))"),
-      ask("(add-atom &metta (reduction-test-row 1))"),
-      engine.evalStatus(exprOf([sym("change-state!"), cell.handle, G(2)]), program).map((row) => text(row.answer)),
-    ]);
-    assert.deepEqual(answered[0], ["3r2"]);
-    assert.equal(digests(engine), before);
-    assert.deepEqual(
-      engine.evalStatus(exprOf([sym("get-state"), cell.handle]), program).map((row) => text(row.answer)),
-      ["1"],
-    );
-    program.release();
-  });
-});
-
-test("a call that may reach a host operation is analysed under the photograph", async () => {
-  await withEngine((engine) => {
-    // A host operation cannot answer inside the speculative scope, whatever
-    // effect its host declares for it: `oracleIO`, as it registers by default,
-    // or `pureStructural`, which plans the call as pure.
-    engine.op(function hostdouble(n: number): number {
-      return n * 2;
-    });
-    engine.op(
-      function puredouble(n: number): number {
-        return n * 2;
-      },
-      { effect: "pureStructural" },
-    );
-    for (const call of ["(hostdouble 21)", "(puredouble 21)"]) {
-      const reduction = reductionTrace(engine, engine.parse(call));
-      assert.deepEqual(reduction.answers.map(text), ["42"], call);
-    }
-  });
-});
-
-test("an inference bound costs the analysis its detail and never the call", async () => {
-  // The answers are evaluated unbounded; the bound is the analysis's budget.
-  // Reached in the matcher's query or in reading the stored equations for a
-  // collapse, it refused the whole call ((fact 3) under 1,600 and 800
-  // inferences); every channel now records it as detail it could not draw.
-  const programs: [string, string][] = [
-    ["(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))", "(fact 3)"],
-    ["(= (upto $k $n) (if (< $k $n) (superpose ($k (upto (+ $k 1) $n))) (empty)))", "(collapse (upto 1 4))"],
-  ];
-  for (const [source, query] of programs) {
-    for (let bound = 1; bound <= 16384; bound *= 4) {
-      await withEngine((engine) => {
-        engine.runStatus(source);
-        const reduction = reductionTrace(engine, engine.parse(query), { maxInferences: bound });
-        assert.deepEqual(reduction.answers.map(text), [query === "(fact 3)" ? "6" : "(1 2 3)"], `${query} under ${bound}`);
-        for (const line of reduction.missing) {
-          assert.match(line, /^[a-z ]+: InferenceLimitError: /, `${query} under ${bound}: ${line}`);
-        }
-        if (bound === 16384) assert.deepEqual(reduction.missing, [], `${query} has room for every channel`);
-      });
-    }
-  }
-});
-
-test("a program that imports a library draws the library's answer", async () => {
-  await withEngine((engine) => {
-    const program = engine.space("&reduction-test-imports");
-    engine.runStatus("!(import! &self (library lib_statistics))", program);
-    const reduction = reductionTrace(engine, engine.parse("(stats-mean (1 2))"), { space: program });
-    assert.deepEqual(reduction.answers.map(text), ["3r2"]);
-    program.release();
-
-    // The workspace reduces a document the same way, in a space of its own. In
-    // a browser the answer still stops at the worker's wire, whose codec cannot
-    // carry a rational: TSMeTTa carries one only on a host's own engine
-    // transport, not between two realms, and how to cross waits on a decision.
-    const refusals: string[] = [];
-    const frames = reduceWorkspace(
-      engine,
-      "!(import! &self (library lib_statistics))\n!(stats-mean (1 2))\n",
-      (seen) => refusals.push(...seen),
-    );
-    assert.deepEqual(frames.at(-1)?.collected.map(({ atom }) => text(atom)), ["True", "3r2"]);
-    // No call is refused. TSMeTTa's derivation of the mean refuses with
-    // `Unknown procedure: apply:lambda_...` where evaluation answers `3r2`
-    // (ai-tmp/ai-isolation-tsmetta-issues.md), and a refusing derivation costs
-    // the drawing that channel's detail and nothing more.
-    for (const reason of refusals) {
-      assert.match(reason, /^\(stats-mean \(1 2\)\): derivation: /, reason);
-    }
-  });
-});
-
-test("a program's reader class does not outlive it in the workspace's one engine", async () => {
-  await withEngine((engine) => {
-    const drawn = (source: string): string =>
-      JSON.stringify(reduceWorkspace(engine, source).map((item) => item.label));
-    const alone = drawn("!(+ 1 2)");
-    reduceWorkspace(engine, '!(register-token! "[0-9]+" nat)');
-    assert.equal(drawn("!(+ 1 2)"), alone);
-    assert.deepEqual(customClasses(engine), []);
-    assert.equal(text(engine.parse("12")), "12");
-  });
-});
-
-test("the reader's classes come back in the order the reader tries them", async () => {
-  await withEngine((engine) => {
-    engine.runStatus('!(register-token! "[0-9]+" nat)\n!(register-token! "#[a-z]+" tag)');
-    const before = customClasses(engine);
-    assert.deepEqual(before, ["#[a-z]+ tag", "[0-9]+ nat"], "newest first");
-    // A class replaced with another constructor, which also moves it first; a
-    // class added; and a class taken away.
-    reduceWorkspace(
-      engine,
-      '!(register-token! "[0-9]+" num)\n!(register-token! "@[a-z]+" at)\n!(unregister-token! "#[a-z]+")',
-    );
-    assert.deepEqual(customClasses(engine), before);
-  });
-});
-
-test("a walk the engine plans as writing nothing draws the same in snapshots as under a photograph", async (t) => {
-  // The claim `callIsolation` rests on for a walk: a call whose effect plan
-  // ranks below `writesState` has no step that needs an earlier step's write,
-  // so walking it with each step in its own discarded snapshot draws what a
-  // walk sharing its writes under a photograph draws.
-  const programs = [
-    ...Object.entries(PROGRAMS),
-    ...CATALOG.map(({ id, source }) => [id, source] as const),
-  ];
-  let compared = 0;
-  for (const [name, source] of programs) {
-    await t.test(name, { todo: sourceTodo(source, "isolation") }, () => withEngine((engine) => {
-      const space = engine.space("&reduction-walks");
-      const scoped = <T>(body: () => T): T => speculated(engine, body);
-      const photographed = <T>(body: () => T): T => restored(engine, space, body);
-      for (const form of splitDirectives(parseProgramTops(engine, source)).content) {
-        if (!form.bang) {
-          storeForms(engine, space, [form]);
-          continue;
-        }
-        const call = form.atom;
-        if (effectRank(space.effectPlan(call).effect) < effectRank(EffectClass.writesState)) {
-          const answers = scoped(() => engine.evalStatus(call, space))
-            .filter((row) => row.status === "value")
-            .map((row) => row.answer);
-          for (const answer of uniqueAtoms(answers)) {
-            const walk = (isolate: <T>(body: () => T) => T): string =>
-              pathText(isolate(() => enginePath(engine, space, call, answer, DEFAULT_MAX_STEPS)));
-            assert.equal(walk(scoped), walk(photographed), `${name}: ${text(call)} to ${text(answer)}`);
-            compared += 1;
-          }
-          for (const proof of scoped(() => deriveSync(engine, space, call))) {
-            const walk = (isolate: <T>(body: () => T) => T): string => {
-              const path = isolate(() => proofPath(engine, space, proof, DEFAULT_MAX_STEPS));
-              return path === null ? "no step for its own call" : pathText(path);
-            };
-            assert.equal(walk(scoped), walk(photographed), `${name}: the proof of ${text(call)}`);
-            compared += 1;
-          }
-        }
-        runForEffects(engine, space, form);
-      }
-    }));
-  }
-  assert.ok(compared > 0, "some call in the programs is planned as writing nothing");
 });
 
 test("replaceAt walks and rebuilds a term 2,500 levels deep", () => {
@@ -637,137 +294,11 @@ test("a step budget always retains the authoritative final answer", () => {
   );
 });
 
-test("an uneven repeated-variable instance is realigned to its stored equation", async () => {
-  await withEngine((engine) => {
-    const stored = engine.parse(
-      "(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))",
-    );
-    engine.run(text(stored));
-    const split = engine.parse(
-      "(= (fact $a) (if (> $a 0) (* $a (fact (- $b 1))) 1))",
-    );
-    assert.equal(termVars(split).length, 2, "the reproduction starts with split names");
-
-    const repaired = aliasedEquation(engine, engine.self, split);
-    assert.ok(repaired !== null, "the stored equation supplies the source aliasing");
-    assert.equal(termVars(repaired).length, 1);
-    assert.ok(alphaEqual(repaired, stored));
-  });
-});
-
-test("a nonlinear pattern cannot bind one variable to two unequal values", async () => {
-  await withEngine((engine) => {
-    engine.run("(= (f (pair $x $x)) bad)");
-    const pattern = engine.parse("(pair $x $x)");
-    const subject = engine.parse("(pair 1 2)");
-
-    assert.equal(structuralBindings(engine, engine.self, pattern, subject), null);
-    assert.deepEqual(
-      contractions(engine, engine.self, engine.parse("(f (pair 1 2))")),
-      [],
-      "the visual walk must not fabricate the engine-rejected answer bad",
-    );
-  });
-});
-
-test("a call that removes its own equations leaves the engine's tracer usable", async () => {
-  await withEngine((engine) => {
-    engine.run("!(import! &self (library lib_spaces))");
-    engine.run("(= (double $x) (* 2 $x))");
-    engine.drainOutput();
-    engine.drainStderr();
-
-    reductionTrace(engine, engine.parse("(remove-all-atoms &self)"));
-    engine.drainOutput();
-    engine.drainStderr();
-
-    // The engine's own trace teardown unwraps every predicate it wrapped and
-    // then retracts its session, and the unwrap FAILS for a predicate the
-    // traced call abolished, so the session stays armed and every later trace
-    // in the process refuses. What is pinned here is that a later call still
-    // gets its trace, not the spelling of the refusal.
-    const later = reductionTrace(engine, engine.parse("(double 21)"));
-    assert.deepEqual(later.answers.map(text), ["42"]);
-    assert.deepEqual(
-      later.missing.filter((reason) => /No permission to trace/.test(reason)),
-      [],
-    );
-    assert.ok(
-      engine.trace("!(double 21)", { maxEvents: 100 }).length > 0,
-      "the caller's own trace door still records events",
-    );
-  });
-});
-
-test("an inherited space keeps its own front store and gains none of its parent's", async () => {
-  await withEngine((engine) => {
-    engine.run("!(add-atom &reduction-parent (edge a b))");
-    engine.run("!(new-space &reduction-child (inherits &reduction-parent))");
-    engine.run("!(add-atom &reduction-child (edge b c))");
-    engine.drainOutput();
-    engine.drainStderr();
-    const child = engine.space("&reduction-child");
-    assert.equal(child.size, 1, "the child owns one atom and reads the other");
-
-    const reduction = reductionTrace(
-      engine,
-      engine.parse("(match &reduction-child (edge $x $y) ($x $y))"),
-    );
-    assert.equal(reduction.answers.length, 2, "the match reads through the chain");
-    assert.equal(child.size, 1, "restoring the child must not give it its parent's rows");
-
-    // A walk that writes to the child is put back from what the child OWNS: a
-    // write never reaches an ancestor, so deleting a row it only reads through
-    // its parent would never succeed.
-    const written = reductionTrace(engine, engine.parse("(add-atom &reduction-child (edge c d))"));
-    assert.deepEqual(written.answers.map(text), ["True"]);
-    assert.equal(child.size, 1, "putting the child back must not give it its parent's rows");
-    assert.equal(engine.space("&reduction-parent").size, 1);
-  });
-});
-
-test("the analysis inference budget is never charged to the restoration", async () => {
-  await withEngine((engine) => {
-    engine.run("(= (double $x) (* 2 $x))");
-    for (let index = 0; index < 40; index += 1) {
-      engine.run(`(fact ${String(index)})`);
-    }
-    engine.drainOutput();
-    engine.drainStderr();
-
-    // Clearing a space this size is engine work in its own right and costs
-    // more than the budget below, so a budget that reached the restoration
-    // would refuse it rather than the analysis.
-    const gauge = engine.space("&reduction-clear-cost");
-    gauge.add(...Array.from({ length: 40 }, (_, index) => engine.parse(`(fact ${String(index)})`)));
-    const scope = engine.limits({ inferences: 1_000 });
-    try {
-      assert.throws(() => { gauge.clear(); });
-    } finally {
-      scope.release();
-    }
-    gauge.clear();
-    gauge.release();
-
-    // A call that writes, so its walks run under a photograph, and whose write
-    // is out of the middle of the space: putting it back takes every row after
-    // it out and in again, which costs more than the budget below. It asks no
-    // equation of the matcher, whose own question would not fit the budget.
-    const order = storedAtoms(engine, "&self").map(atomKey);
-    const reduction = reductionTrace(engine, engine.parse("(remove-atom &self (fact 0))"), {
-      maxInferences: 1_000,
-    });
-    assert.deepEqual(reduction.answers.map(text), ["True"]);
-    // By key: an equation taken out and added back is numbered afresh.
-    assert.deepEqual(storedAtoms(engine, "&self").map(atomKey), order);
-  });
-});
-
 test("a program's own space is drawn as &self and a space whose name extends it keeps its name", async () => {
   await withEngine((engine) => {
     const program = engine.space("&reduction-program");
     engine.runStatus("(= (children-of $p) (match &self (parent $p $c) $c))\n(parent tom bob)", program);
-    // The derivation names the equation it fired with `&self` resolved to the
+    // The native record names the equation it fired with `&self` resolved to the
     // space it ran in; the drawing spells it as the program wrote it.
     const children = reductionTrace(engine, engine.parse("(children-of tom)"), { space: program });
     const drawn = JSON.stringify(reductionRecord(children));
@@ -791,58 +322,6 @@ test("a program's own space is drawn as &self and a space whose name extends it 
   });
 });
 
-test("a photograph gives back an engine declaration and keeps a published fact", async () => {
-  await withEngine((engine) => {
-    // A DECLARATION. `(kind dispatch-policy symbol symbol term)` is in `&metta`,
-    // so the engine validates this row and refuses a second one. A walk that
-    // left its own copy behind broke the caller's own next run of the same
-    // call; this call writes, so its walks run under a photograph.
-    reductionTrace(
-      engine,
-      engine.parse("(add-atom &metta (dispatch-policy demo NoMatchEnum NoMatchFail))"),
-    );
-    engine.drainOutput();
-    engine.drainStderr();
-    engine.run("!(add-atom &metta (dispatch-policy demo NoMatchEnum NoMatchFail))");
-    engine.drainOutput();
-    engine.drainStderr();
-    assert.ok(
-      storedAtoms(engine, "&metta").map(text).includes("(dispatch-policy demo NoMatchEnum NoMatchFail)"),
-    );
-
-    // A published FACT. No kind row governs it and the engine publishes it once,
-    // so taking it back would lose it for the rest of the process. A rule body
-    // declines with `(Refuse Reason)`, the constructor TSMeTTa 0.0.1-alpha.2
-    // spells with a capital; the lower-case form is an ordinary expression.
-    defineRefusingSize(engine);
-    restored(engine, engine.self, () =>
-      engine.evalStatus(engine.parse("(size (box 5000) (unit cm))")),
-    );
-    assert.ok(
-      publishedRefusal(engine),
-      "the refusal the body published is still readable from &metta",
-    );
-  });
-});
-
-test("a call's analysis leaves the engine publishing what the call's own run publishes", async () => {
-  await withEngine((engine) => {
-    // The analysis runs this call's one-job channels in the speculative scope,
-    // which discards the refusal the engine publishes and its memory of having
-    // published it together, so nothing is lost for the program's own run.
-    defineRefusingSize(engine);
-    reductionTrace(engine, engine.parse("(size (box 5000) (unit cm))"));
-    engine.drainOutput();
-    engine.drainStderr();
-    assert.ok(!publishedRefusal(engine), "the analysis left no refusal behind");
-    engine.run("!(size (box 5000) (unit cm))");
-    engine.drainOutput();
-    engine.drainStderr();
-    assert.ok(publishedRefusal(engine), "the call's own run published its refusal");
-  });
-});
-
-/** A translator rule whose first equation refuses a box over 1000 cm. */
 function defineRefusingSize(engine: MeTTa): void {
   engine.run("(: size (-> Atom Atom %Undefined%))");
   engine.run(
@@ -854,9 +333,120 @@ function defineRefusingSize(engine: MeTTa): void {
   engine.drainStderr();
 }
 
-/** Whether `&metta` holds the refusal the translator rule publishes. */
 function publishedRefusal(engine: MeTTa): boolean {
   return storedAtoms(engine, "&metta")
     .map(text)
     .some((held) => held.startsWith("(translator-rule-refusal size"));
 }
+
+test("the recorded program pipeline agrees with the native runtime over the program and catalog corpus", async t => {
+  for (const [name, source] of [...Object.entries(PROGRAMS), ...CATALOG.map(one => [one.id, one.source] as const)]) {
+    await t.test(name, async () => {
+      const native = await metta({ actor: "program-differential" });
+      const observed = await metta({ actor: "program-differential" });
+      try {
+        const answers = native.runStatus(source).flatMap(group => group.filter(row => row.status !== "empty").map(row => text(row.answer)));
+        const run = programReduction(observed, observed.self, source);
+        assert.deepEqual(run.refusals, [], name);
+        assert.deepEqual(run.answers.map(text), answers, name);
+        assert.deepEqual(nativeContents(observed), nativeContents(native), name);
+        assert.deepEqual(run.frames.at(-1)?.collected.map(one => text(one.atom)), answers, name);
+      } finally { observed.dispose(); native.dispose(); }
+    });
+  }
+});
+
+test("a recorded query retains each write in every space, cell and token table", async () => {
+  await withEngine(engine => {
+    engine.runStatus("!(import! &self (library lib_statistics))");
+    const cell = engine.state(G(1));
+    for (const call of [
+      "(add-atom &self (learned 7))", "(bind! &recorded-bound (new-space))",
+      "(add-atom &metta (recorded-row 1))", "(register-token! \"#[a-z]+\" tag)",
+    ]) assert.deepEqual(reductionTrace(engine, engine.parse(call)).missing, []);
+    const changed = reductionTrace(engine, exprOf([sym("change-state!"), cell.handle, G(2)]));
+    assert.deepEqual(changed.missing, []);
+    assert.ok(storedAtoms(engine, "&self").map(text).includes("(learned 7)"));
+    assert.ok(storedAtoms(engine, "&metta").map(text).includes("(recorded-row 1)"));
+    assert.deepEqual(customClasses(engine), ["#[a-z]+ tag"]);
+    assert.deepEqual(reductionTrace(engine, exprOf([sym("get-state"), cell.handle])).answers.map(text), ["2"]);
+    assert.deepEqual(reductionTrace(engine, engine.parse("(stats-mean (1 2))")).answers.map(text), ["3r2"]);
+  });
+});
+
+test("a host operation executes exactly once regardless of its declared effect", async () => {
+  await withEngine(engine => {
+    const counts = [0, 0];
+    engine.op(function hostdouble(n: number): number { counts[0]!++; return n * 2; });
+    engine.op(function puredouble(n: number): number { counts[1]!++; return n * 2; }, { effect: "pureStructural" });
+    for (const call of ["(hostdouble 21)", "(puredouble 21)"]) {
+      const run = reductionTrace(engine, engine.parse(call));
+      assert.deepEqual(run.answers.map(text), ["42"]);
+      assert.deepEqual(run.missing, []);
+    }
+    assert.deepEqual(counts, [1, 1]);
+  });
+});
+
+test("a service isolates reader classes while one program retains its own class edits in native order", async () => {
+  const engine = await open();
+  try {
+    const service = engineService(engine);
+    const alone = await service.reduce("!(+ 1 2)");
+    await service.reduce('!(register-token! "[0-9]+" nat)');
+    assert.deepEqual((await service.reduce("!(+ 1 2)")).layout.semantic, alone.layout.semantic);
+    assert.deepEqual(customClasses(engine), []);
+    engine.runStatus('!(register-token! "[0-9]+" nat)\n!(register-token! "#[a-z]+" tag)');
+    assert.deepEqual(customClasses(engine), ["#[a-z]+ tag", "[0-9]+ nat"]);
+    programReduction(engine, engine.self, '!(register-token! "[0-9]+" num)\n!(register-token! "@[a-z]+" at)\n!(unregister-token! "#[a-z]+")');
+    assert.deepEqual(customClasses(engine), ["@[a-z]+ at", "[0-9]+ num"]);
+  } finally { engine.dispose(); }
+});
+
+test("a nonlinear native pattern never fabricates a rejected answer", async () => {
+  await withEngine(engine => {
+    engine.runStatus("(= (f (pair $x $x)) bad)");
+    const run = reductionTrace(engine, engine.parse("(f (pair 1 2))"));
+    assert.deepEqual(run.missing, []);
+    assert.ok(run.answers.every(answer => text(answer) !== "bad"));
+    assert.ok(run.frames.every(frame => frame.frontier.every(atom => text(atom) !== "bad")));
+  });
+});
+
+test("removing an equation changes the next recorded call and installing it again changes it back", async () => {
+  await withEngine(engine => {
+    engine.runStatus("(= (double $x) (* 2 $x))");
+    assert.deepEqual(reductionTrace(engine, engine.parse("(double 21)")).answers.map(text), ["42"]);
+    reductionTrace(engine, engine.parse("(remove-atom &self (= (double $x) (* 2 $x)))"));
+    const absent = reductionTrace(engine, engine.parse("(double 21)"));
+    assert.deepEqual(absent.answers.map(text), ["(double 21)"]);
+    assert.deepEqual(absent.missing, []);
+    engine.runStatus("(= (double $x) (* 2 $x))");
+    assert.deepEqual(reductionTrace(engine, engine.parse("(double 21)")).answers.map(text), ["42"]);
+  });
+});
+
+test("an inherited space reads its parent's rows and retains writes only in its own front store", async () => {
+  await withEngine(engine => {
+    engine.runStatus("!(add-atom &recorded-parent (edge a b))\n!(new-space &recorded-child (inherits &recorded-parent))\n!(add-atom &recorded-child (edge b c))");
+    const child = engine.space("&recorded-child");
+    assert.equal(child.size, 1);
+    assert.equal(reductionTrace(engine, engine.parse("(match &recorded-child (edge $x $y) ($x $y))")).answers.length, 2);
+    assert.equal(child.size, 1);
+    assert.deepEqual(reductionTrace(engine, engine.parse("(add-atom &recorded-child (edge c d))")).answers.map(text), ["True"]);
+    assert.equal(child.size, 2);
+    assert.equal(engine.space("&recorded-parent").size, 1);
+  });
+});
+
+test("the actual run retains engine declarations and translator refusal publications", async () => {
+  await withEngine(engine => {
+    const declared = reductionTrace(engine, engine.parse("(add-atom &metta (dispatch-policy demo NoMatchEnum NoMatchFail))"));
+    assert.deepEqual(declared.missing, []);
+    assert.ok(storedAtoms(engine, "&metta").map(text).includes("(dispatch-policy demo NoMatchEnum NoMatchFail)"));
+    defineRefusingSize(engine);
+    const published = reductionTrace(engine, engine.parse("(size (box 5000) (unit cm))"));
+    assert.deepEqual(published.missing, []);
+    assert.ok(publishedRefusal(engine));
+  });
+});

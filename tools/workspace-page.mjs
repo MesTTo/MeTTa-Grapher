@@ -126,6 +126,42 @@ const server = createServer((request, response) => {
   if (path.endsWith("/runtime.json")) manifests += 1;
   readFile(file).then(
     (bytes) => {
+      if (measuring && relative === "workspace-worker.js") {
+        // Capture the measure at the response boundary. Reading the worker's
+        // latest measure later can accidentally charge the next queued program.
+        bytes = Buffer.concat([Buffer.from(`
+globalThis.__programTimings = [];
+globalThis.__workerBoots = 0;
+globalThis.__workerMemory = null;
+globalThis.__bootMemoryBytes = null;
+WebAssembly.Instance = new Proxy(WebAssembly.Instance, { construct(target, args) {
+  globalThis.__workerBoots++;
+  const instance = Reflect.construct(target, args);
+  const imported = WebAssembly.Module.imports(args[0]).filter(one => one.kind === "memory")
+    .map(one => args[1]?.[one.module]?.[one.name]);
+  globalThis.__workerMemory = [...Object.values(instance.exports), ...imported]
+    .find(one => one instanceof WebAssembly.Memory) ?? null;
+  return instance;
+}});
+const measuredMeasure = performance.measure;
+performance.measure = function(name, ...options) {
+  const result = measuredMeasure.call(this, name, ...options);
+  if (name === "mettagrapher.program.boot") {
+    globalThis.__bootMemoryBytes = globalThis.__workerMemory?.buffer.byteLength ?? null;
+  }
+  return result;
+};
+const measuredPostMessage = globalThis.postMessage;
+globalThis.postMessage = function(message, ...options) {
+  globalThis.__programTimings.push({ id: message.id, boots: globalThis.__workerBoots,
+    bootMs: performance.getEntriesByName("mettagrapher.program.boot").at(-1)?.duration ?? null,
+    bootMemoryBytes: globalThis.__bootMemoryBytes,
+    memoryBytes: globalThis.__workerMemory?.buffer.byteLength ?? null });
+  globalThis.__workerMemory = null;
+  return measuredPostMessage.call(this, message, ...options);
+};
+`), bytes]);
+      }
       response.writeHead(200, {
         "content-type": TYPES[file.slice(file.lastIndexOf("."))] ?? "application/octet-stream",
         "cache-control": "no-store",
@@ -171,6 +207,7 @@ try {
     globalThis.__startupErrors = [];
     globalThis.__startupLongTasks = [];
     globalThis.__startupPaints = [];
+    globalThis.__programRequests = [];
     const heartbeat = (at) => {
       globalThis.__startupPaints.push(at);
       if (!globalThis.workspaceApp?.workspace.programs.some((one) => one.run)) requestAnimationFrame(heartbeat);
@@ -178,6 +215,7 @@ try {
     requestAnimationFrame(heartbeat);
     const postMessage = Worker.prototype.postMessage;
     Worker.prototype.postMessage = function(message, ...options) {
+      if (message.method === "reduce") globalThis.__programRequests.push({ id: message.id, source: message.packet.data[0] });
       if (globalThis.__holdWorkerMethod === message.method) {
         globalThis.__releaseWorker = () => postMessage.call(this, message, ...options);
         globalThis.__holdWorkerMethod = null;
@@ -225,7 +263,7 @@ try {
   console.log(`one worker, ${result.drawn} viewed programs ready; ${result.cards} opening programs and ${CATALOG.length} examples in the chooser`);
   if (measuring) {
     const { measureWorkspace } = await import("./workspace-performance.mjs");
-    await measureWorkspace(page, profiler, scratch, process.argv.includes("--startup-only") ? [] : undefined);
+    await measureWorkspace(page, profiler, scratch, workers[0], process.argv.includes("--startup-only") ? [] : undefined);
   } else if (process.argv.includes("--examples-only")) {
     await checkWorkspaceExamples(browser, url, CATALOG);
   } else {

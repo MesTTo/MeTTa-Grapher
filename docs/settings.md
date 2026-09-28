@@ -1,6 +1,6 @@
 # Settings a program writes
 
-A program chooses how it is drawn and bounds its own evaluation with equations
+A program chooses how it is drawn and bounds its recorded explanation with equations
 in `&mettagrapher`:
 
 ```metta
@@ -37,7 +37,7 @@ in `&mettagrapher`:
 | `output view` | `blocks`, `graph` or `side-by-side`: the view a GIF is drawn in | `blocks` |
 | `output width` | a whole number from 1 to 4096: the width, in pixels, of the stage before it grows | `720` |
 | `output scale` | a number above 0: how many pixels a GIF draws per stage pixel; width times scale must round to at most 4096 | `1` |
-| `output max-frames` | a whole number from 1 to 360: the most frames a run is drawn in, which paces every step shorter when needed; a run with more settled states than this is refused | `360` |
+| `output max-frames` | a whole number from 1 to 360: the most frames in an exported animation, which paces every step shorter when needed; an export with more settled states than this is refused. The interactive canvas retains every settled state. | `360` |
 | `output min-scale` | a number from 0 to 2: the smallest a node is drawn; a stage that would draw smaller grows instead, and 0 turns the floor off | `1` |
 | `output max-stage-growth` | a number from 1 to 16: how many times its width a stage may grow to keep nodes at `min-scale` | `4` |
 
@@ -72,9 +72,12 @@ start and 1 at the end.
 | Setting | Value | Default |
 |---|---|---|
 | `evaluation max-steps` | a whole number from 1 to 10000: the explanatory frames a call is drawn in before its answer | `1000` |
-| `evaluation max-events` | a whole number from 1 to 10000000: the trace events kept as corroborating detail | `10000` |
-| `evaluation max-inferences` | a whole number from 1 to 1000000000: the engine inferences one analysis of a call may spend | `2000000` |
+| `evaluation max-events` | a whole number from 1 to 10000000: the recorded events expanded into explanatory detail for one call | `10000` |
 | `evaluation show-pruned` | `True` or `False`: whether branches confirmed empty are drawn | `False` |
+
+Drawing bounds leave the native run complete. When a bound cuts the explanation,
+the drawing reports it and retains the actual answers and final state. The former
+`evaluation max-inferences` setting is removed: analysis no longer evaluates MeTTa.
 
 ## playback
 

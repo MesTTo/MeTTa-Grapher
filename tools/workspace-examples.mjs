@@ -4,7 +4,6 @@
 // [source 2026-09-28T23:29:00+10:00: src/workspace/gallery.ts and the workspace's Graph/Blocks controls]
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { exampleTodo } from "../build/test/catalog-pending.js";
 
 export async function checkWorkspaceExamples(browser, url, catalog) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
@@ -49,7 +48,7 @@ export async function checkWorkspaceExamples(browser, url, catalog) {
       });
       assert.equal(selected.count, before + 1, example.id);
       assert.equal(selected.source, example.source, example.id);
-      await test(`${example.id}: chooser worker diagnostics`, { todo: exampleTodo(example.id, "diagnostics") }, () =>
+      await test(`${example.id}: chooser worker diagnostics`, () =>
         assert.deepEqual(selected.diagnostics, [], example.id));
       assert.equal(selected.error, null, `${example.id}: worker error`);
       for (const view of ["Graph", "Blocks"]) {

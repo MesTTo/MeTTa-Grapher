@@ -10,6 +10,9 @@
  *   `boxRound` in stage units [source: src/graph-frames.ts
  *   `reductionGraphFrames`, which rekeys before `stage` and hands its frames to
  *   `fitRegions` in src/frames.ts after].
+ *   Binding reservations lay out the union of both shapes, including nodes
+ *   removed by an empty segment [source 2026-09-29T05:22:31+10:00:
+ *   src/stage.ts:reserveBindings uses layout on both child-path domains].
  * Guarantees: a form is placed once, for its whole life, and never moves
  *   afterwards: what moves between two frames is what its own drawing does,
  *   and each form's drawing holds the nodes the step did not rewrite where
@@ -71,8 +74,8 @@ import {
   magnified,
 } from "./field.js";
 import type { Frame, FrameEdge, FrameNode, Region as DrawnRegion } from "./frames.js";
-import { NODE_H } from "./layout.js";
-import { drawnAt } from "./model.js";
+import { NODE_H, layout, nodeWidth } from "./layout.js";
+import { Graph, drawnAt } from "./model.js";
 import { place, type Edges, type Occupant, type Point, type Room, type Target } from "./placement.js";
 import type { ReductionFrame } from "./reduce-model.js";
 import { activeSlots, bindingGroups, cellsOf, compareCells, fanFrames, programRegions, stepCarries } from "./regions.js";
@@ -340,25 +343,55 @@ export function stillDrawings(frames: readonly Frame[], semanticFrames: readonly
 
 /**
  * Reserve the bound layout while values travel: on the frame before a binding
- * lands, a node takes the place the same position of its form has once bound,
- * so the variables it will fill already stand where their values go and a form
- * is not widened under a value in flight.
+ * lands, both shapes reserve their union of child positions and widths. A
+ * vanished (:seg $rest) still needs room while the other holes fill. Copying
+ * only the bound positions left that gap in the old layout under its neighbor.
+ * The union is layout data; it neither pairs identities nor changes the terms.
+ * Space: O(N+P), N nodes in the two shapes, P child-path entries. Building the
+ * union costs O(P + N log N), followed by the existing tidy-tree layout.
  */
 function reserveBindings(frames: readonly Frame[], semanticFrames: readonly ReductionFrame[], drawings: Drawings): void {
   for (let index = 0; index + 1 < frames.length; index += 1) {
-    if (bindingGroups(semanticFrames[index] as ReductionFrame).length === 0) continue;
+    const targets = new Set(bindingGroups(semanticFrames[index] as ReductionFrame).map(group => group.into));
+    if (targets.size === 0) continue;
     if ((semanticFrames[index + 1] as ReductionFrame).kind !== "bind") continue;
-    const following = new Map<string, Point>();
-    for (const node of (frames[index + 1] as Frame).nodes) {
+    const cells = new Map<string, [FrameNode[], FrameNode[]]>();
+    for (const side of [0, 1] as const) for (const node of frames[index + side]!.nodes) {
       const cell = cellOf(node);
-      const at = drawings.get(cell)?.get(index + 1)?.get(node.key);
-      if (at !== undefined) following.set(JSON.stringify([cell, node.at ?? []]), at);
+      if (!targets.has(cell)) continue;
+      const pair = cells.get(cell) ?? [[], []];
+      pair[side].push(node);
+      cells.set(cell, pair);
     }
-    for (const node of (frames[index] as Frame).nodes) {
-      const cell = cellOf(node);
-      const next = following.get(JSON.stringify([cell, node.at ?? []]));
-      const here = drawings.get(cell)?.get(index);
-      if (next !== undefined && here !== undefined) here.set(node.key, next);
+    for (const [cell, pair] of cells) {
+      const graph = new Graph();
+      const widths = new Map<string, number>();
+      for (const nodes of pair) for (const node of nodes) {
+        const path = node.at ?? [];
+        const id = JSON.stringify(path);
+        if (!graph.nodes.has(id)) graph.add("", { id }).at = path;
+        widths.set(id, Math.max(widths.get(id) ?? 0, node.width));
+      }
+      const children = new Map<string, { id: string; index: number }[]>();
+      for (const node of graph.nodes.values()) {
+        if (node.at.length === 0) continue;
+        const parent = JSON.stringify(node.at.slice(0, -1));
+        const list = children.get(parent) ?? [];
+        list.push({ id: node.id, index: node.at.at(-1)! });
+        children.set(parent, list);
+      }
+      for (const [parent, nodes] of children) for (const node of nodes.sort((a, b) => a.index - b.index)) {
+        if (!graph.connect(parent, node.id)) throw new Error(`binding layout lost parent ${parent} of ${node.id}`);
+      }
+      layout(graph, { scaleOf: node => widths.get(node.id)! / nodeWidth(node) });
+      const root = graph.nodes.get("[]")!;
+      const nativeRoot = pair[1].find(node => (node.at?.length ?? 0) === 0)!;
+      const anchor = drawings.get(cell)!.get(index + 1)!.get(nativeRoot.key)!;
+      for (const side of [0, 1] as const) for (const node of pair[side]) {
+        const placed = graph.nodes.get(JSON.stringify(node.at ?? []))!;
+        drawings.get(cell)!.get(index + side)!.set(node.key,
+          [placed.x - root.x + anchor[0], placed.y - root.y + anchor[1]]);
+      }
     }
   }
 }

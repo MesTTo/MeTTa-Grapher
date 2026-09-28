@@ -12,8 +12,10 @@
  *   frames paces the same steps from the same demands within `max-frames`, so
  *   no graph drawing on the canvas cuts a node in or out [tested
  *   2026-09-27T05:32:24+10:00: test/no-flicker.test.ts, every drawing of the
- *   8 catalog examples and the 16 recorded programs]. The block lane's plan
- *   is paced as that file, and the canvas draws either lane at the moment its
+ *   8 catalog examples and the 16 recorded programs]. The block lane's layout
+ *   retains at least one sample per semantic state even when an export budget
+ *   cannot hold them [source 2026-09-29T08:04:09+10:00: src/workspace/run.ts:blockPacing].
+ *   The canvas draws either lane at the moment its
  *   own timeline gives a drawing, `sampleAt` [source: src/workspace/run.ts
  *   `frameAt`, `blockAt` and `blockSceneOf`].
  *   `frameAt`, `drawingOf` and `blockAt` draw through the camera asked for:
@@ -297,13 +299,17 @@ export function drawingOf(
 }
 
 /**
- * The pacing the block lane draws a run's file at: each step at the pace a file
- * gives it, `animationPaces`, and every other law from the settings.
+ * The finite sampling schedule used to size the block layout's pixel budget.
+ * Every semantic state needs a sample, even when the requested file budget
+ * cannot hold the run. The canvas samples this layout on demand; `animationOf`
+ * separately enforces the file budget when exporting. This keeps a long native
+ * run drawable without dropping states or changing the export limit.
+ * [source 2026-09-29T04:42:01+10:00: src/animation.ts `blockPlan`]
  */
 export function blockPacing(run: Run, settings: GrapherSettings, width = DEFAULT_WIDTH): Pacing {
   return pacing({
     width,
-    paces: animationPaces(run, settings),
+    paces: pacesFor(run.demands, settings, Math.max(settings.maxFrames, run.semantic.length)),
     holdMs: settings.holdMs,
     motion: settings.substitutionMotion,
     activation: settings.activationGlow,
@@ -320,7 +326,7 @@ export function blockPacing(run: Run, settings: GrapherSettings, width = DEFAULT
  *
  * The block lane lays a whole run out at once and then draws one frame off that
  * layout, so the plan is made the first time this lane is shown and kept. It is
- * paced as the run's file, `blockPacing`, and laid out at the width the run
+ * sampled for layout by `blockPacing` and laid out at the width the run
  * was; the canvas draws it at the moment its own timeline gives each drawing,
  * as it draws the graph lane, so a drawing index means the same picture in
  * either.

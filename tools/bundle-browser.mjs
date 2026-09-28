@@ -154,13 +154,18 @@ const readable = await bundled(false);
 const minified = await bundled(true);
 
 let failed = false;
-const inputs = Object.keys(readable.metafile.inputs).sort();
-const strays = unexpected(inputs);
+// Resolution visits unused dynamic imports too. Contributions name the modules
+// actually emitted after tree shaking; both boundaries are checked below.
+const resolved = Object.keys(readable.metafile.inputs).sort();
+const inputs = [...new Set(Object.values(readable.metafile.outputs).flatMap(output =>
+  Object.entries(output.inputs).filter(([, contribution]) => contribution.bytesInOutput > 0).map(([name]) => name),
+))].sort();
+const strays = unexpected(resolved);
 if (strays.length > 0) {
   console.error("a browser bundle must not hold these:", ...strays.map((s) => `\n  ${s}`));
   failed = true;
 }
-const has = (name) => inputs.some((input) => input.endsWith(`/src/${name}`));
+const has = (name) => resolved.some((input) => input.endsWith(`/src/${name}`));
 if (!has("host.browser.js") || has("host.default.js")) {
   console.error(
     "the browser field did not substitute the host: " +
@@ -194,6 +199,7 @@ await writeFile(
   JSON.stringify(
     {
       inputs: inputs.map((input) => relative(root, resolve(root, input))),
+      resolved: resolved.map((input) => relative(root, resolve(root, input))),
       bytes: {
         readable: readable.outputFiles[0].text.length,
         minified: minified.outputFiles[0].text.length,

@@ -3,7 +3,7 @@
  * Owns resources: one shared engine for ordered cases, disposed on every outcome.
  * [source 2026-09-29T01:04:43+10:00: test/catalog.test.ts catalog regression finally]
  * Guarantees: answer comparison uses atomKey to preserve binding structure independently of engine variable counters.
- * [source 2026-09-29T00:28:03+10:00: src/canonical.ts atomKey and test/catalog-record.ts showcaseAnswers]
+ * [source 2026-09-29T05:00:27+10:00: src/canonical.ts atomKey and test/catalog-record.ts nativeAnswers]
  */
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -12,10 +12,9 @@ import { open } from "../src/engine.js";
 import { atomKey } from "../src/canonical.js";
 import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
 import { CATALOG, CHAPTERS } from "../src/workspace/catalog.js";
-import { reduceWorkspace } from "../src/workspace/reduce.js";
-import { blockAt, drawingOf, drawingSize, runOf } from "../src/workspace/run.js";
+import { engineService } from "../src/workspace/service.js";
+import { blockAt, drawingOf, drawingSize, restoreRun } from "../src/workspace/run.js";
 import { CASES } from "./catalog-record.js";
-import { exampleTodo } from "./catalog-pending.js";
 import { readFixture } from "./fixture.js";
 
 const expected = readFixture<Record<string, string[]>>("catalog-answers.json");
@@ -35,18 +34,19 @@ test("every catalog example answers as advertised and draws in both views", asyn
   assert.equal(new Set(CATALOG.map((example) => example.id)).size, CATALOG.length);
   assert.deepEqual(new Set(CATALOG.map((example) => example.topic)), new Set(Object.keys(CHAPTERS)));
   const engine = await open();
+  const service = engineService(engine);
   const historicalKinds = new Set<string>(), visibleKinds = new Set<string>();
   try {
     // Reversed second pass detects named-space or definition leaks between loads.
     for (const examples of [cases, [...cases].reverse(), CATALOG]) {
       for (const example of examples) await t.test(example.id, async (one) => {
-        const diagnostics: string[] = [];
-        const frames = reduceWorkspace(engine, example.source, (refusals) => diagnostics.push(...refusals));
+        const { layout, diagnostics } = await service.reduce(example.source);
+        const frames = layout.semantic;
         for (const frame of frames) (examples === CATALOG ? visibleKinds : historicalKinds).add(frame.kind);
-        await one.test("no evaluation diagnostics", { todo: exampleTodo(example.id, "diagnostics") }, () => assert.deepEqual(diagnostics, [], example.id));
-        await one.test("native answers", { todo: exampleTodo(example.id, "answers") }, () =>
+        await one.test("no evaluation diagnostics", () => assert.deepEqual(diagnostics, [], example.id));
+        await one.test("native answers", () =>
           assert.deepEqual(frames.at(-1)!.collected.map(({ atom }) => atomKey(atom)).sort(), [...(examples === CATALOG ? showcase : expected)[example.id]!].sort()));
-        const run = runOf(frames, DEFAULT_GRAPHER_SETTINGS);
+        const run = restoreRun(layout);
         for (const index of [0, Math.floor((run.count - 1) / 2), run.count - 1]) {
           for (const view of ["graph", "blocks"] as const) {
             const drawing = view === "graph" ? drawingOf(run, index, DEFAULT_GRAPHER_SETTINGS, example.id) : blockAt(run, index, DEFAULT_GRAPHER_SETTINGS);

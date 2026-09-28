@@ -2,15 +2,19 @@
  * Purpose: boot TSMeTTa and read a program's reduction out of it.
  * Assumes: `host` knows where the engine's tree is. Nothing here reads a file,
  *   a path or an environment variable, so this module is the same in Node and
- *   in a browser.
+ *   in a browser [source 2026-09-29T08:04:09+10:00: src/host.ts:host;
+ *   src/engine.ts:engineRoot].
  * Guarantees: `text` renders an atom the way MeTTa spells it rather than the
  *   way JavaScript does, `spelledText` the same with each leaf through the
  *   speller its caller gives, and `quoted` spells a host value the same way;
  *   `numberOf` answers a number only for an atom the MeTTa reader made a number;
  *   `open` resolves the engine root explicitly; a booted engine is disposed by
- *   `using` or by the caller.
- * Fails when: the installed runtime is missing or the requested root cannot boot.
- * Owns resources: the `MeTTa` instance `open` returns. The caller disposes it.
+ *   `using` or by the caller [source 2026-09-29T08:04:09+10:00:
+ *   src/engine.ts:text, spelledText, quoted, numberOf, open, using].
+ * Fails when: the installed runtime is missing or the requested root cannot boot
+ *   [source 2026-09-29T08:04:09+10:00: src/engine.ts:open].
+ * Owns resources: the `MeTTa` instance `open` returns. The caller disposes it
+ *   [source 2026-09-29T08:04:09+10:00: src/engine.ts:open, using].
  */
 
 import {
@@ -43,7 +47,16 @@ export function engineRoot(): string | null {
  * directory.
  */
 export async function open(root: string | null = engineRoot()): Promise<MeTTa> {
-  return root === null ? metta() : metta({ root });
+  // Loading the drawing's atom formatter must not construct the native observer.
+  const { installRecorder } = await import("./record-run.js");
+  const engine = await (root === null ? metta() : metta({ root }));
+  try {
+    installRecorder(engine);
+    return engine;
+  } catch (error) {
+    engine.dispose();
+    throw error;
+  }
 }
 
 /**
@@ -147,20 +160,15 @@ export function numberOf(atom: unknown): number | null {
 }
 
 /**
- * Every atom a space is holding, synchronously.
- *
- * TSMeTTa's ask doors -- `eval`, `match`, `atoms`, `ask` -- are ASYNC, and
- * its own documentation says the fence outright: iterating one synchronously
- * walks the yield protocol rather than the answers, so `[...space.atoms()]`
- * hands back request objects. Its `run`, `runOne`, `forms` and `trace` doors
- * are synchronous, and this pipeline is a batch: it reads a program, traces it,
- * lays it out and draws it, and never streams. So this module asks through the
- * synchronous doors and stays synchronous, rather than colouring every layer
- * from the drawing down to the palette with `await`.
+ * Read storage through the native atoms job, without evaluating a MeTTa query.
+ * [source 2026-09-29T03:37:25+10:00: test/record-cases.ts:nativeContents;
+ * tsmetta@0.0.1-alpha.2 dist/space.js:atoms]
  */
 export function storedAtoms(engine: MeTTa, space: string): Atom[] {
-  const collected = engine.runOne(engine.parse(`(collapse (get-atoms ${space}))`));
-  return collected instanceof Expression ? [...collected.items] : [];
+  return engine.engine.start(["atoms", engine.space(space).reference]).syncAll().map(event => {
+    if (event.kind !== "answer") throw new Error(`native atoms job returned ${event.kind}`);
+    return event.atom;
+  });
 }
 
 /**

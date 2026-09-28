@@ -16,7 +16,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import type { MeTTa } from "tsmetta";
 import { open, text } from "../src/engine.js";
-import { lazyPositions } from "../src/reduce-walk.js";
+import { recordedHolding } from "../src/record-run.js";
 import { reductionTrace } from "../src/reduction.js";
 
 // Every branch of the engine's rule for a parameter it does not evaluate, and
@@ -63,7 +63,8 @@ describe("an argument the walk leaves to its form", () => {
     TYPES.forEach(([type, argument], index) => {
       const answers = (engine.run(`!(f${index} ${argument})`).at(-1)?.answers ?? []).map((one) => text(one));
       const engineHolds = answers.length === 1 && answers[0] === `(got ${argument})`;
-      const walkHolds = lazyPositions(engine, space, engine.parse(`f${index}`), new Map()).has(1);
+      const metadata = recordedHolding(engine, space, engine.parse(`(f${index} ${argument})`));
+      const walkHolds = metadata.find(([head]) => text(head) === `f${index}`)?.[1].has(1) ?? false;
       assert.equal(walkHolds, engineHolds, `${type}: the engine answered ${answers.join(" ")}`);
       if (engineHolds) held += 1;
     });

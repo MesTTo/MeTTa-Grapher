@@ -3,12 +3,14 @@
 // Guarantees: each row names its workload size, clock samples and rendered output.
 // Owns resources: the caller closes the CDP session and browser on every outcome.
 // Worker completion uses timer polling while the application clock is frozen.
+// [source 2026-09-29T05:00:27+10:00: workspace-page.mjs captures each worker
+// response's boot measure under the request's own id]
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-export async function measureWorkspace(page, profiler, output, sizes = [4, 16, 64]) {
+export async function measureWorkspace(page, profiler, output, worker, sizes = [4, 16, 64]) {
   const rows = [];
   const profiles = [];
   async function profile(name) {
@@ -24,16 +26,50 @@ export async function measureWorkspace(page, profiler, output, sizes = [4, 16, 6
     profiles.push({ name, selfMs: [...totals].sort((a, b) => b[1] - a[1]).slice(0, 25).map(([name, us]) => [name, us / 1000]) });
     await profiler.send("Profiler.start");
   }
-  rows.push(await page.evaluate(() => ({ workload: "startup", elapsed: performance.now(), costs: globalThis.workspaceApp.costs,
+  const bootDuration = async (source) => {
+    const id = await page.evaluate(source => globalThis.__programRequests.findLast(one => one.source === source)?.id, source);
+    const timing = await worker.evaluate(id => globalThis.__programTimings.find(one => one.id === id), id);
+    assert.ok(timing, `the worker completed its own request ${id}`);
+    return { workerBootMs: timing.bootMs, workerEngines: timing.boots,
+      bootMemoryBytes: timing.bootMemoryBytes, memoryBytes: timing.memoryBytes };
+  };
+  const opening = await page.evaluate(() => globalThis.workspaceApp.workspace.programs.find(one => one.id === globalThis.workspaceApp.workspace.selected).source);
+  rows.push({ ...await page.evaluate(() => ({ workload: "startup", elapsed: performance.now(), costs: globalThis.workspaceApp.costs,
     programs: globalThis.workspaceApp.workspace.programs.length, ready: globalThis.workspaceApp.workspace.programs.filter((one) => one.run !== null).length,
     longTasks: globalThis.__startupLongTasks, paints: globalThis.__startupPaints,
-    mainThreadEngines: globalThis.__mettagrapherBoots })));
-  await profile("startup");
-  await page.setViewportSize({ width: 1600, height: 1000 });
+    mainThreadEngines: globalThis.__mettagrapherBoots })), ...await bootDuration(opening) });
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => {
     globalThis.requestAnimationFrame = () => 0;
     resolve();
   })));
+  await profile("startup");
+  const examples = await page.evaluate(() => globalThis.workspaceApp.workspace.programs.map(({ id, name, run, source }) => ({ id, name, source, ready: run !== null })));
+  for (const { id, name, ready, source } of examples) {
+    if (ready) continue;
+    const start = performance.now();
+    await page.evaluate((id) => {
+      const app = globalThis.workspaceApp;
+      for (const one of app.workspace.programs) one.playing = false;
+      app.clearCosts();
+      document.querySelector(`.ws-card[data-id="${id}"]`).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    }, id);
+    await page.waitForFunction((id) => {
+      const one = globalThis.workspaceApp.workspace.programs.find((one) => one.id === id);
+      return one.run !== null || one.error !== null;
+    }, id, { polling: 100 });
+    const result = await page.evaluate((id) => {
+      const app = globalThis.workspaceApp;
+      const one = app.workspace.programs.find((one) => one.id === id);
+      if (one.error !== null) throw new Error(one.error);
+      return { frames: one.run.frames.length, costs: app.costs };
+    }, id);
+    rows.push({ workload: "example-load", name, ms: performance.now() - start, ...result, ...await bootDuration(source) });
+  }
+  rows.push({ workload: "examples-load", programs: examples.length,
+    ms: await page.evaluate(() => performance.now()),
+    boots: await Promise.all(examples.map(async ({ name, source }) => ({ name, ...await bootDuration(source) }))) });
+  await profile("examples-load");
+  await page.setViewportSize({ width: 1600, height: 1000 });
   for (const size of sizes) {
     const source = Array.from({ length: size }, (_, i) => `!(+ ${i} 1)`).join("\n");
     const start = performance.now();
@@ -64,7 +100,7 @@ export async function measureWorkspace(page, profiler, output, sizes = [4, 16, 6
       for (let i = 0; i < 40; i++) app.step(100);
       return { frames: one.run.frames.length, nodes: one.run.frames.reduce((n, frame) => n + frame.nodes.length, 0), costs: app.costs };
     }, id);
-    rows.push({ workload: "edit", size, ms: performance.now() - start, ...metadata });
+    rows.push({ workload: "edit", size, ms: performance.now() - start, ...metadata, ...await bootDuration(source) });
     await profile(`edit-${size}`);
     const card = page.locator(`.ws-card[data-id="${id}"]`);
     await card.click();

@@ -1,7 +1,8 @@
 /**
  * Purpose: take the engine's process-local numbering off a variable it named
  *   itself, while leaving every variable an author wrote alone.
- * Assumes: a variable the engine named spells `$_` followed by digits, and one
+ * Assumes: an engine variable spells `$_` followed by digits, or the recorder's
+ *   private `$_recorded` followed by digits, and one
  *   an author wrote does not [tested 2026-09-27T09:39:47+10:00:
  *   test/canonical.test.ts "the same program reads the same whatever the
  *   engine has counted", where TSMeTTa names a form's `$_` with digits].
@@ -15,8 +16,8 @@ import { termVars, type Atom } from "tsmetta";
 import { renameVariables } from "tsmetta/matching";
 import { text } from "./engine.js";
 
-const ENGINE_VARIABLE = /^_\d+$/;
-const ENGINE_VARIABLE_TEXT = /\$_\d+/g;
+const ENGINE_VARIABLE = /^_(?:recorded)?\d+$/;
+const ENGINE_VARIABLE_TEXT = /\$_(?:recorded)?\d+/g;
 
 /**
  * The same term with engine-named variables renumbered by first appearance.

@@ -39,6 +39,25 @@ const CUT = 0.5;
 const blockKey = (block: Primitive): string => `${block.kind}:${block.identity === "" ? block.key : block.identity}`;
 
 /**
+ * A completed promotion leaves transparent outgoing ink under the arriving
+ * block's structural key. A fork copies the visible occurrence at that place.
+ * Build the index once: O(W) time/space for W prior primitives, then O(1) per
+ * copied primitive instead of scanning that drawing for each fork fragment.
+ * [measured 2026-09-29T06:07:13+10:00: ai-battery-1/ai-tmp/ai-fork-ink.jsonl,
+ * drawing 168 holds transparent `if` and opaque `superpose` at [h1,0]]
+ */
+function blockParents(blocks: readonly Primitive[]): Map<string, Primitive> {
+  const parents = new Map<string, Primitive>();
+  for (const block of blocks) {
+    const path = structuralPath(block.key);
+    if (path === null) continue;
+    const key = JSON.stringify([block.kind, block.key[0], ...path]);
+    if (block.opacity > (parents.get(key)?.opacity ?? -1)) parents.set(key, block);
+  }
+  return parents;
+}
+
+/**
  * Expand predecessor occurrences along recorded fork edges. A copied parent
  * still drawn keeps its own comparison; otherwise its children consume it.
  * Keeping that retired parent too counts one lineage as both a copy and an
@@ -205,6 +224,20 @@ test("fork predecessors account for each retired parent once and still detect lo
     }), { seed: 29091, numRuns: 200 });
 });
 
+test("a fork copies visible settled ink when a promotion left a transparent predecessor at the same place", () => {
+  fc.assert(fc.property(fc.boolean(), fc.double({ min: 0, max: 0.49, noNaN: true }), (reverse, faded) => {
+    const ghost = { kind: "text", key: "t:[parent,0]", identity: "old", opacity: 0, text: "if", x: 0, y: 0 } as Primitive;
+    const parent = { ...ghost, identity: "live", opacity: 1, text: "∪" } as Primitive;
+    const rows = reverse ? [parent, ghost] : [ghost, parent];
+    const selected = blockParents(rows).get(JSON.stringify(["text", "t", "parent", "0"]));
+    assert.equal(selected, parent);
+    const child = { ...parent, key: "t:[child,0]", identity: "child" } as Primitive;
+    const before = forkPredecessors(rows, [parent, child], [{ parent, child }], blockKey);
+    assert.deepEqual(blockCuts(before, [parent, child], 1), []);
+    assert.ok(blockCuts(before, [parent, { ...child, opacity: faded }], 1).length > 0);
+  }), { seed: 290933, numRuns: 100 });
+});
+
 const RUNS: [string, string][] = [
   ["annotated-answer identity regression", DRAWING_REGRESSIONS.annotated],
   ...Object.entries(FORK_CONTINUITY_REGRESSIONS),
@@ -232,13 +265,14 @@ for (const [name, source] of RUNS) {
       const births = sampleAt(run, drawing - 1)?.index === step ? [] : run.frames[step]!.bag?.born ?? [];
       const copies: { parent: Placement; child: Placement }[] = [];
       const blockCopies: { parent: Primitive; child: Primitive }[] = [];
+      const parents = blockParents(births.length === 0 ? [] : wasBlocks);
       for (const birth of births) {
         // Count a recorded copy against its parent, not against absent ink.
         // Unrelated arrivals still have no predecessor and remain cuts.
         for (const node of run.frames[step]!.nodes.filter(one => one.cell === birth.cell)) {
           if (was.some(one => one.key === node.key)) continue;
           if ((now.find(one => one.key === node.key)?.opacity ?? 0) <= CUT) continue;
-          const origin = run.frames[step - 1]!.nodes.find(one => one.cell === birth.from && one.at?.join() === node.at?.join());
+          const origin = run.frames[step - 1]!.nodes.find(one => one.cell === birth.from && one.at?.join() === [...birth.at, ...(node.at ?? [])].join());
           const parent = was.find(one => one.key === origin?.key);
           if (parent !== undefined) copies.push({ parent, child: { ...parent, key: node.key } });
         }
@@ -246,7 +280,7 @@ for (const [name, source] of RUNS) {
           if (block.opacity <= CUT) continue;
           const path = structuralPath(block.key);
           if (path?.[0] !== birth.cell || wasBlocks.some(one => blockKey(one) === blockKey(block))) continue;
-          const parent = wasBlocks.find(one => one.kind === block.kind && one.key[0] === block.key[0] && structuralPath(one.key)?.[0] === birth.from && structuralPath(one.key)?.slice(1).join() === path.slice(1).join());
+          const parent = parents.get(JSON.stringify([block.kind, block.key[0], birth.from, ...birth.at.map(String), ...path.slice(1)]));
           if (parent !== undefined) blockCopies.push({ parent, child: { ...parent, key: block.key, identity: block.identity } });
         }
       }

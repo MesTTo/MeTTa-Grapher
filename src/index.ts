@@ -1,11 +1,12 @@
 /**
  * Purpose: the package's public surface.
- * Assumes: a host is installed, which in Node happens by importing this.
+ * Assumes: the host seam supplies the platform's default unless a caller installs one
+ *   [source 2026-09-29T08:04:09+10:00: src/host.ts:host; src/host.default.ts:DEFAULT_HOST].
  * Decides: that this is `./browser.js` plus the modules a browser cannot hold
  *   -- the analysis channel, the corpus reader, the host seam, the rasterizer
  *   and the GIF writer, the request checks and booting an engine -- rather than
  *   a second list of the same names. A browser build takes `./browser.js` as
- *   its entry.
+ *   its entry [source 2026-09-29T08:04:09+10:00: tools/bundle-browser.mjs].
  */
 
 export * from "./browser.js";
@@ -48,12 +49,15 @@ export {
   FIELD_LIMIT,
   FIELD_SPACES,
   LIBRARY_SPACE,
+  analyseProgram,
   programReduction,
   storeForms,
   type ProgramBounds,
   type ProgramOptions,
   type ProgramRun,
 } from "./program.js";
+export { recordProgram, type RecordedProgram, type ProgramOccurrence } from "./record-program.js";
+export { recordCall, recordSource, type RecordedEvent, type RecordedRun } from "./record-run.js";
 export {
   encodeGif,
   encodeSvgAnimation,

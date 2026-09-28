@@ -39,11 +39,11 @@ import {
 } from "../src/program.js";
 import type { ReductionFrameRecord } from "../src/reduce-json.js";
 import type { ReductionFrame } from "../src/reduce-model.js";
-import { isInfrastructure } from "../src/reduce-isolation.js";
+import { isInfrastructure } from "../src/record-field.js";
 import { cellsOf } from "../src/regions.js";
 import { programForms } from "../src/serialize.js";
 import { CATALOG } from "../src/workspace/catalog.js";
-import { reduceWorkspace } from "../src/workspace/reduce.js";
+import { engineService } from "../src/workspace/service.js";
 import {
   CASES,
   PROGRAM_SPACE,
@@ -136,7 +136,7 @@ describe("what every frame of a walk promises", () => {
     }
   });
 
-  test("no frame draws a space the engine or this port owns", () => {
+  test("the case-table background excludes unreferenced engine stores", () => {
     for (const [name, record] of Object.entries(RECORDS)) {
       if ("refused" in record) continue;
       for (const frame of record.frames) {
@@ -152,7 +152,7 @@ describe("what every frame of a walk promises", () => {
     }
   });
 
-  test("a frame draws at most four spaces and thirty-two atoms of each", () => {
+  test("the case-table background stays within four spaces and thirty-two atoms of each", () => {
     for (const [name, record] of Object.entries(RECORDS)) {
       if ("refused" in record) continue;
       record.frames.forEach((frame, index) => {
@@ -183,14 +183,10 @@ describe("what every frame of a walk promises", () => {
     assert.ok(whole.length > 0, "no case reports a whole walk");
   });
 
-  test("a call that refuses comes off the line and the program carries on", () => {
+  test("an irreducible call contributes its native answer and the program carries on", () => {
     const record = walked("a call that refuses, and the program carries on");
-    assert.deepEqual(record.refusals, [
-      "(pick 5): RangeError: query does not reduce: (pick 5)",
-    ]);
-    // The refused call is still drawn, waiting, in the frames of the call that
-    // ran after it, and it never becomes the focus of one.
-    assert.deepEqual(record.answers, ["42"]);
+    assert.deepEqual(record.refusals, []);
+    assert.deepEqual(record.answers, ["(pick 5)", "42"]);
     assert.ok(record.frames.length > 0);
   });
 
@@ -264,10 +260,7 @@ describe("what a frozen record cannot say", () => {
         "(base 1)\n!(add-atom &self (learned 7))\n!(match &self (learned $v) $v)",
       );
       assert.deepEqual(run.answers.map(text), ["True", "7"]);
-      // Not just answered: the atom is IN the space the program ran in, which
-      // is what makes this a program run rather than a list of independent
-      // traces. `reductionTrace` decides answers on a copy, so nothing it did
-      // reached here.
+      // The write survives drawing and is present in the program's own space.
       assert.ok(
         storedAtoms(engine, PROGRAM_SPACE).map(text).includes("(learned 7)"),
         "the first call's write did not reach the program's own space",
@@ -325,8 +318,9 @@ describe("what a frozen record cannot say", () => {
     // `(+ &t 1)` answered an Error.
     const engine = await open();
     try {
+      const service = engineService(engine);
       await fc.assert(fc.asyncProperty(fc.integer({ min: -50, max: 50 }), fc.integer({ min: 0, max: 9 }), async (bound, added) => {
-        const frames = reduceWorkspace(engine, `!(bind! &t ${bound})\n!(+ &t ${added})\n`);
+        const frames = (await service.reduce(`!(bind! &t ${bound})\n!(+ &t ${added})\n`)).layout.semantic;
         assert.deepEqual(frames.at(-1)!.collected.map((one) => text(one.atom)), ["True", String(bound + added)]);
       }), { numRuns: 10, seed: 2809 });
     } finally {
@@ -337,9 +331,10 @@ describe("what a frozen record cannot say", () => {
   test("a token one program binds is read in no program after it", async () => {
     const engine = await open();
     try {
-      reduceWorkspace(engine, "!(bind! &six 6)\n!(+ &six 1)\n");
+      const service = engineService(engine);
+      await service.reduce("!(bind! &six 6)\n!(+ &six 1)\n");
       // A write first, so the form after it is read again.
-      const next = reduceWorkspace(engine, "!(bind! &other 1)\n!(+ &six 1)\n");
+      const next = (await service.reduce("!(bind! &other 1)\n!(+ &six 1)\n")).layout.semantic;
       assert.match(text(next.at(-1)!.collected.at(-1)!.atom), /^\(Error \(\+ &six 1\)/);
     } finally {
       engine.dispose();
@@ -353,7 +348,7 @@ describe("what a frozen record cannot say", () => {
       const engineNamed = (frame: ReductionFrame): boolean =>
         frame.frontier.some((atom) => text(atom).includes("&metta-space")) ||
         frame.spaces.some(([, name]) => name.includes("&metta-space"));
-      const whole = reduceWorkspace(engine, source);
+      const whole = (await engineService(engine).reduce(source)).layout.semantic;
       const bound = whole.findIndex((frame) => frame.aliases.some(([token]) => token === "&store"));
       assert.ok(bound > 0, "no step binds &store");
       // The terms name it by the token from the step that binds it on, and its

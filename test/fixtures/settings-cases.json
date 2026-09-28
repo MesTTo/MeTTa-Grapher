@@ -16,7 +16,6 @@
       "(= (setting animation camera-release) 1.25)",
       "(= (setting evaluation max-steps) 42)",
       "(= (setting evaluation max-events) 5000)",
-      "(= (setting evaluation max-inferences) 250000)",
       "(= (setting evaluation show-pruned) True)",
       "(= (setting playback autoplay) False)",
       "(= (setting playback loop) True)"

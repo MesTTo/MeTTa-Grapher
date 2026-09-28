@@ -15,7 +15,8 @@
  *   to `eval` as the term it makes, which evaluates that term afresh, where the
  *   body compiled once would close a lambda over a bound variable's value as
  *   data (src/rules.metta).
- * Owns resources: one engine per test, disposed after it.
+ * Owns resources: one engine per test, disposed after it
+ *   [source 2026-09-29T08:04:09+10:00: test/rules.test.ts finally clauses].
  */
 
 import assert from "node:assert/strict";
@@ -27,6 +28,7 @@ import { canonicalText } from "../src/canonical.js";
 import { open, text } from "../src/engine.js";
 import { EVALUATED_FIRST } from "../src/reduce-walk.js";
 import type { ReductionFrame } from "../src/reduce-model.js";
+import { reductionTrace } from "../src/reduction.js";
 import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
 import type { RouteRecord } from "../src/substitution.js";
 import { reduceWorkspace } from "../src/workspace/reduce.js";
@@ -298,7 +300,7 @@ test("each native form is drawn as its defining rules firing, one per item and o
     );
     fc.assert(
       fc.property(drawn, ({ call, items: count }) => {
-        const frames = reduceWorkspace(engine, `${HELPERS}\n!${call}`);
+        const frames = reductionTrace(engine, engine.parse(call)).frames;
         const fired = frames.flatMap((frame) =>
           frame.kind === "rule" ? frame.matches.map((match) => canonicalText(text(match.atom))).filter((rule) => rules.has(rule)) : []);
         assert.equal(fired.length, count + 1, `${call}: ${fired.join(" / ")}`);

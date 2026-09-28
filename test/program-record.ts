@@ -3,8 +3,9 @@
  *   the walk made of it, in the shape of `fixtures/program-expected.json`.
  * Assumes: each case gets an ENGINE of its own, because `bind!` and `new-space`
  *   register names for the whole surface and the field draws every space a run
- *   can see.
- * Owns resources: one engine per case, disposed however the case ends.
+ *   can see [source 2026-09-29T08:04:09+10:00: test/program-record.ts:programAnswer].
+ * Owns resources: one engine per case, disposed however the case ends
+ *   [source 2026-09-29T08:04:09+10:00: test/program-record.ts:programAnswer].
  */
 
 import { readFileSync } from "node:fs";
@@ -35,8 +36,7 @@ export interface ProgramCase {
   readonly maxSteps?: number;
   readonly showPruned?: boolean;
   readonly maxEvents?: number;
-  readonly maxInferences?: number;
-  /** Whether the four bounds are re-read from `&mettagrapher` before each call. */
+  /** Whether drawing bounds are captured from `&mettagrapher` before each call. */
   readonly bounds?: boolean;
 }
 
@@ -66,7 +66,6 @@ export function optionsOf(engine: MeTTa, each: ProgramCase): ProgramOptions {
     ...(each.maxSteps === undefined ? {} : { maxSteps: each.maxSteps }),
     ...(each.showPruned === undefined ? {} : { showPruned: each.showPruned }),
     ...(each.maxEvents === undefined ? {} : { maxEvents: each.maxEvents }),
-    ...(each.maxInferences === undefined ? {} : { maxInferences: each.maxInferences }),
     // The caller's own settings resolver, run again between calls, so a program
     // that writes its own trace policy configures the calls that follow the line
     // that wrote it.
@@ -79,7 +78,6 @@ export function optionsOf(engine: MeTTa, each: ProgramCase): ProgramOptions {
               maxSteps: resolved.maxSteps,
               showPruned: resolved.showPruned,
               maxEvents: resolved.maxEvents,
-              maxInferences: resolved.maxInferences,
             };
           },
         }),

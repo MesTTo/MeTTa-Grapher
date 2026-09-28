@@ -41,7 +41,6 @@ export interface ReductionFixtureOptions {
   readonly maxSteps: number;
   readonly showPruned: boolean;
   readonly maxEvents: number;
-  readonly maxInferences: number;
 }
 
 /** One self-contained program and query, a case of `fixtures/reduction.json`. */

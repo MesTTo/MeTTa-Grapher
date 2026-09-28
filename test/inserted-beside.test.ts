@@ -1,24 +1,21 @@
 /**
- * Purpose: hold what a reduction inserts before its answer (a trace's call
- *   stack, the answers a collapse gathers, a branch it inspects) to being drawn
- *   beside the frame it follows, in both lanes, and hold `traceFrames` and the
- *   naming of a frame's heads to their rules over generated traces.
- * Owns resources: one engine per run, through `settledSource`, which disposes
- *   it however the run ends [source 2026-09-27T09:16:12+10:00: test/programs.ts
- *   `settledSource`, its `finally`].
+ * Purpose: verify recorded inner calls keep their caller and collected values
+ * in the same cells in both drawing lanes until the native collection joins.
+ * Owns resources: settledSource disposes each program's engine; generated
+ * cases reuse one engine for pure queries and dispose it in finally.
+ * [source 2026-09-29T03:13:18+10:00: src/record-analysis.ts:beside/#collection]
  */
-
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import fc from "fast-check";
-import { S, sym, type Atom, type TraceEvent } from "tsmetta";
+import { S, type Atom } from "tsmetta";
 import { alphaKey } from "tsmetta/matching";
-import { atomKey } from "../src/canonical.js";
 import { structuralPath, type Primitive } from "../src/blocks.js";
+import { open, text } from "../src/engine.js";
 import type { FrameNode } from "../src/frames.js";
 import { framesInProgram } from "../src/payload.js";
 import { frame, type ReductionFrame } from "../src/reduce-model.js";
-import { includePrunedFrames, includeTraceFrames, traceFrames } from "../src/reduce-trace.js";
+import { reductionTrace } from "../src/reduction.js";
 import { cellsOf, stepCarries } from "../src/regions.js";
 import { DEFAULT_GRAPHER_SETTINGS as settings } from "../src/settings.js";
 import { cellOf } from "../src/stage.js";
@@ -26,234 +23,117 @@ import { CATALOG } from "../src/workspace/catalog.js";
 import { blocksOf, runOf } from "../src/workspace/run.js";
 import { PROGRAMS, settledSource } from "./programs.js";
 
-const collapse = CATALOG.find((example) => example.id === "collapse");
+const collapse = CATALOG.find(example => example.id === "collapse");
 if (collapse === undefined) throw new Error("the catalog has no collapse example");
 
-/**
- * Every run that inserts frames before an answer, one of each kind, with how
- * many answers a collapse in it gathers from its trace.
- */
 const RUNS: readonly (readonly [string, string, number])[] = [
   ["catalog:collapse", collapse.source, 3],
-  ["program:a-superpose-that-fans-and-collects", PROGRAMS["a-superpose-that-fans-and-collects"] as string, 2],
-  ["program:a-program-that-has-to-be-magnified", PROGRAMS["a-program-that-has-to-be-magnified"] as string, 0],
-  ["a branch pruned and shown", [
+  ["program:a-superpose-that-fans-and-collects", PROGRAMS["a-superpose-that-fans-and-collects"]!, 2],
+  ["program:a-program-that-has-to-be-magnified", PROGRAMS["a-program-that-has-to-be-magnified"]!, 0],
+  ["a failed alternative", [
     "!(add-atom &mettagrapher (= (setting evaluation show-pruned) True))",
-    "(= (choose) (superpose ((dead) live)))",
-    "(= (dead) (empty))",
-    "!(choose)",
+    "(= (choose) (superpose ((dead) live)))", "(= (dead) (empty))", "!(choose)",
   ].join("\n"), 0],
-  ["a collapse whose argument answers after its own calls", [
+  ["a recursive collected answer", [
     "(= (fib $n) (if (< $n 2) $n (+ (fib (- $n 1)) (fib (- $n 2)))))",
     "!(collapse (fib 4))",
   ].join("\n"), 1],
+  ["equal collected answers", "!(collapse (superpose ((+ 1 2) (+ 2 1) 3)))", 3],
+  ["an empty collection", "!(collapse (superpose ()))", 0],
 ];
 
-/**
- * A frame the reduction inserted before an answer, known by what it says it
- * shows: a trace's call or exit, an answer gathered, a branch inspected or
- * pruned.
- */
-const INSERTED = /^(call depth|exit depth|gather |move call-depth|materialize call-depth|inspect branch|pruned branch)/;
-
-/** The terms a frame's focused cells hold, by cell. */
-function focused(frame: ReductionFrame): Map<string, Atom> {
-  const cells = cellsOf(frame);
-  const [offset, count] = frame.focus ?? [0, cells.length];
-  return new Map(cells.slice(offset, offset + count).map((cell, at) => [cell, frame.frontier[offset + at] as Atom]));
+/** The focused calls, excluding equation instances attached beside them. */
+function focused(one: ReductionFrame): Map<string, Atom> {
+  const [offset, count] = one.focus ?? [0, one.frontier.length];
+  return new Map(cellsOf(one).slice(offset, offset + count - one.matches.length)
+    .map((cell, index) => [cell, one.frontier[offset + index]!]));
 }
 
-/** What the graph lane draws a cell with: its nodes' keys, root first. */
 function graphKeys(nodes: readonly FrameNode[], cell: string): string[] {
-  return nodes
-    .filter((node) => cellOf(node) === cell)
-    .sort((left, right) => (left.at ?? []).length - (right.at ?? []).length || left.key.localeCompare(right.key))
-    .map((node) => node.key);
+  return nodes.filter(node => cellOf(node) === cell).map(node => node.key).sort();
 }
 
-/**
- * What the block lane draws a cell's term with: its glyphs' identities. The
- * outline a slot keeps on the turn its term was rewritten is left out, since
- * it goes on the next turn whatever that turn is (see `identities`).
- */
+/** Ignore the outline retired after a rewrite; glyph identities must persist. */
 function blockIdentities(primitives: readonly Primitive[], cell: string): string[] {
-  return primitives
-    .filter((primitive) => primitive.kind === "text" && (structuralPath(primitive.key) ?? [])[0] === cell)
-    .map((primitive) => primitive.identity)
-    .sort();
+  return primitives.filter(one => one.kind === "text" && structuralPath(one.key)?.[0] === cell)
+    .map(one => one.identity).sort();
 }
 
-describe("what a reduction inserts before its answer is drawn beside what it follows", () => {
-  for (const [name, source] of RUNS) {
-    test(name, async () => {
-      const frames = await settledSource(source);
-      const run = runOf(frames, settings);
-      const plan = blocksOf(run, settings);
-      assert.equal(run.frames.length, frames.length);
-      const inserted = frames.map((one) => INSERTED.test(one.label));
-      assert.ok(inserted.some(Boolean), `${name} inserts nothing`);
-      for (let index = 1; index < frames.length; index += 1) {
-        if (!inserted[index]) continue;
-        // The first frame of the stretch is what every inserted frame keeps.
-        let start = index;
-        while (start > 0 && inserted[start - 1]) start -= 1;
-        const kept = [...focused(frames[start - 1] as ReductionFrame)];
-        const now = focused(frames[index] as ReductionFrame);
-        for (const [cell, term] of kept) {
-          const held = now.get(cell);
-          assert.ok(held !== undefined && alphaKey(held) === alphaKey(term), `${name} frame ${index}: ${cell} left or changed`);
-          assert.deepEqual(
-            graphKeys(run.frames[index]!.nodes, cell),
-            graphKeys(run.frames[start - 1]!.nodes, cell),
-            `${name} frame ${index}: the graph lane redrew ${cell}`,
-          );
-          assert.deepEqual(
-            blockIdentities(plan.primitives[index] ?? [], cell),
-            blockIdentities(plan.primitives[start - 1] ?? [], cell),
-            `${name} frame ${index}: the block lane redrew ${cell}`,
-          );
+describe("recorded inner calls and collections preserve their drawing identities", () => {
+  for (const [name, source, count] of RUNS) test(name, async () => {
+    const frames = await settledSource(source);
+    const run = runOf(frames, settings);
+    const plan = blocksOf(run, settings);
+    const unchanged = (cell: string, from: number, to: number): void => {
+      const before = focused(frames[from]!).get(cell);
+      const after = focused(frames[to]!).get(cell);
+      assert.ok(before !== undefined && after !== undefined, name + ": " + cell + " disappeared at " + to);
+      assert.equal(alphaKey(after), alphaKey(before), name + ": " + cell + " changed at " + to);
+      assert.deepEqual(graphKeys(run.frames[to]!.nodes, cell), graphKeys(run.frames[from]!.nodes, cell), name + ": graph " + cell + " at " + to);
+      assert.deepEqual(blockIdentities(plan.primitives[to]!, cell), blockIdentities(plan.primitives[from]!, cell), name + ": blocks " + cell + " at " + to);
+    };
+    // An inserted frame's event prefix names its lifetime. The surrounding
+    // calls stay unchanged for that whole lifetime, including nested details.
+    const prefixes = new Set<string>();
+    for (let index = 1; index < frames.length; index++) {
+      for (const cell of focused(frames[index]!).keys()) {
+        if (!/~r\d+:/.test(cell)) continue;
+        const prefix = cell.slice(0, cell.lastIndexOf(":") + 1);
+        if (prefixes.has(prefix)) continue;
+        prefixes.add(prefix);
+        const held = [...focused(frames[index - 1]!).keys()];
+        for (let at = index; at < frames.length && [...focused(frames[at]!).keys()].some(key => key.startsWith(prefix)); at++) {
+          for (const key of held) unchanged(key, index - 1, at);
         }
-      }
-    });
-  }
-});
-
-describe("a collapse draws every answer it gathers from the frame the trace gives it until the join", () => {
-  for (const [name, source, gathers] of RUNS) {
-    test(name, async () => {
-      const frames = await settledSource(source);
-      const run = runOf(frames, settings);
-      const plan = blocksOf(run, settings);
-      const join = frames.findIndex((one) => one.kind === "join-pass");
-      const gathered = new Map<string, number>();
-      frames.forEach((one, index) => {
-        if (one.kind === "join-wait") return;
-        for (const cell of cellsOf(one)) if (/~c[0-9]+$/.test(cell) && !gathered.has(cell)) gathered.set(cell, index);
-      });
-      assert.equal(gathered.size, gathers, `${name} gathers ${gathered.size} answers before its join`);
-      if (gathers === 0) return;
-      assert.ok(join > 0, `${name} gathers answers and never joins them`);
-      for (const [cell, first] of gathered) {
-        const term = focused(frames[first] as ReductionFrame).get(cell) as Atom;
-        const graph = graphKeys(run.frames[first]!.nodes, cell);
-        const blocks = blockIdentities(plan.primitives[first] ?? [], cell);
-        for (let index = first + 1; index < join; index += 1) {
-          const held = focused(frames[index] as ReductionFrame).get(cell);
-          assert.ok(held !== undefined && alphaKey(held) === alphaKey(term), `${name} frame ${index}: gathered ${cell} left or changed`);
-          assert.deepEqual(graphKeys(run.frames[index]!.nodes, cell), graph, `${name} frame ${index}: the graph lane redrew ${cell}`);
-          assert.deepEqual(blockIdentities(plan.primitives[index] ?? [], cell), blocks, `${name} frame ${index}: the block lane redrew ${cell}`);
-        }
-        // The join carries it into the list, at its own place.
-        const place = Number(cell.slice(cell.lastIndexOf("~c") + 2));
-        const into = stepCarries(frames[join - 1], frames[join] as ReductionFrame).filter(([from]) => from === cell);
-        assert.deepEqual(into.map(([, , , to]) => to), [[place]], `${name}: the join does not take ${cell}`);
-      }
-    });
-  }
-});
-
-/**
- * One call of a generated trace: the answers it gives in order, each either a
- * value of its own or every answer of a call it makes, passed up as the
- * recursion of `upto` passes them.
- */
-type Call = { readonly name: string; readonly alternatives: readonly (string | Call)[] };
-
-const callTree: fc.Arbitrary<Call> = fc.letrec<{ call: Call }>((tie) => ({
-  call: fc.record({
-    name: fc.constantFrom("f", "g", "h"),
-    alternatives: fc.array(fc.oneof({ depthSize: "small", withCrossShrink: true }, fc.constantFrom("a", "b", "c", "d"), tie("call")), { maxLength: 3 }),
-  }),
-})).call;
-
-/**
- * The events a lazy depth-first evaluation of the call reports, and the answers
- * it gives: each answer is reported by every call it passes up through before
- * the next is looked for, as TSMeTTa reports `(upto 1 4)`'s.
- */
-function eventsOf(root: Call): { events: TraceEvent[]; answers: Atom[] } {
-  const events: TraceEvent[] = [];
-  let counter = 0;
-  const emit = (depth: number, kind: TraceEvent["kind"], term: Atom, answer?: Atom): void => {
-    const seq = events.length;
-    events.push(kind === "exit" ? { seq, time: seq, depth, kind, term, answer: answer as Atom } : { seq, time: seq, depth, kind, term });
-  };
-  function* evaluate(call: Call, depth: number): Generator<Atom> {
-    const term = S[call.name]!(counter++);
-    emit(depth, "call", term);
-    let answered = false;
-    for (const alternative of call.alternatives) {
-      for (const answer of typeof alternative === "string" ? [sym(alternative)] : evaluate(alternative, depth + 1)) {
-        answered = true;
-        emit(depth, "exit", term, answer);
-        yield answer;
       }
     }
-    if (!answered) emit(depth, "fail", term);
-  }
-  const answers = [...evaluate(root, 0)];
-  return { events, answers };
-}
-
-describe("traceFrames over generated depth-first traces", () => {
-  test("each frame is the gathered answers, then the open stack by depth, and a gathered answer never changes", () => {
-    fc.assert(fc.property(callTree, fc.boolean(), (root, includeFailed) => {
-      const { events, answers } = eventsOf(root);
-      const frames = traceFrames(events, { includeSuccess: true, includeFailed, collapsed: answers });
-      let gathered: string[] = [];
-      for (const one of frames) {
-        const names = one.names ?? [];
-        assert.equal(names.length, one.frontier.length);
-        const marks = names.filter((name) => name.startsWith("c"));
-        assert.deepEqual(marks, marks.map((_mark, index) => `c${index}`));
-        const depths = names.slice(marks.length).map((name) => {
-          assert.match(name, /^t[1-9][0-9]*$/);
-          return Number(name.slice(1));
+    const joins = frames.flatMap((one, index) => one.kind === "join-wait" ? [index] : []);
+    const collected = joins.reduce((total, index) => total + [...focused(frames[index]!).keys()].filter(cell => /:c\d+$/.test(cell)).length, 0);
+    assert.equal(collected, count, name);
+    for (const waiting of joins) {
+      assert.equal(frames[waiting + 1]?.kind, "join-pass");
+      const items = [...focused(frames[waiting]!)].filter(([cell]) => /:c\d+$/.test(cell));
+      for (const [place, [cell, value]] of items.entries()) {
+        const first = frames.findIndex(one => {
+          const term = focused(one).get(cell);
+          return term !== undefined && alphaKey(term) === alphaKey(value);
         });
-        depths.forEach((depth, at) => assert.ok(at === 0 || depth > (depths[at - 1] as number), `stack ${names.join(" ")}`));
-        const terms = one.frontier.slice(0, marks.length).map(atomKey);
-        assert.deepEqual(terms.slice(0, gathered.length), gathered, "a gathered answer changed");
-        gathered = terms;
+        assert.ok(first >= 0 && first <= waiting);
+        for (let at = first + 1; at <= waiting; at++) unchanged(cell, first, at);
+        const into = stepCarries(frames[waiting], frames[waiting + 1]!).filter(([from]) => from === cell);
+        assert.deepEqual(into.map(([, , , to]) => to), [[place]], name + ": the join lost " + cell);
       }
-      assert.deepEqual(gathered, answers.map(atomKey));
-      assert.equal(frames.filter((one) => one.label.startsWith("gather ")).length, answers.length);
-    }), { numRuns: 300 });
-  });
-
-  test("answers that are not the collapse's items are not gathered", () => {
-    fc.assert(fc.property(callTree, (root) => {
-      const { events, answers } = eventsOf(root);
-      fc.pre(answers.length > 0);
-      const collapsed = [...answers.slice(0, -1), sym("not-an-answer")];
-      const frames = traceFrames(events, { includeSuccess: true, includeFailed: false, collapsed });
-      assert.ok(frames.every((one) => !(one.names ?? []).some((name) => name.startsWith("c"))));
-      assert.deepEqual(frames, traceFrames(events, { includeSuccess: true, includeFailed: false }));
-    }), { numRuns: 200 });
+    }
+    if (count > 0) assert.ok(prefixes.size > 0, name + " never shows its collection");
   });
 });
 
-describe("a frame drawn beside the one it follows keeps that frame's heads", () => {
-  test("the kept heads come first under their own names, and what is inserted after them under its", () => {
-    const query = S.q!(sym("x"));
-    const walked = [frame([query], "query", "evaluate"), frame([query, S.w!(1)], "reduce", "two heads", { names: ["", "k"] })];
-    const answer = frame([sym("done")], "answer", "completed");
-    const traced = [frame([S.f!(1)], "query", "call depth 1: (f 1)", { names: ["t1"] })];
-    const drawn = includeTraceFrames([...walked, answer], traced, 100);
-    const beside = drawn[2] as ReductionFrame;
-    assert.deepEqual(beside.frontier.map(atomKey), ["(q x)", "(w 1)", "(f 1)"]);
-    assert.deepEqual(beside.names, ["", "k", "t1"]);
-    const pruned = includePrunedFrames([...walked, answer], [S.dead!()], 100);
-    assert.deepEqual(pruned.slice(2, 4).map((one) => one.names), [["", "k", "p0"], ["", "k", "p0"]]);
-    assert.deepEqual((pruned[3] as ReductionFrame).moves, [[2, [], [1]]]);
-    assert.throws(() => includeTraceFrames([...walked, answer], [frame([S.f!(1)], "query", "unnamed")], 100), RangeError);
-  });
+test("generated native collections retain every equal item and its own yield identity", async () => {
+  const engine = await open();
+  try {
+    const tree = fc.array(fc.array(fc.integer({ min: 0, max: 3 }), { maxLength: 3 }), { maxLength: 4 });
+    fc.assert(fc.property(tree, groups => {
+      const source = "(collapse (superpose (" + groups.map(values => "(superpose (" + values.map(value => "(+ " + value + " 0)").join(" ") + "))").join(" ") + ")))";
+      const run = reductionTrace(engine, engine.parse(source));
+      assert.deepEqual(run.missing, []);
+      assert.deepEqual(run.answers.map(text), ["(" + groups.flat().join(" ") + ")"]);
+      const collection = run.events.find(event => event.kind === "gathered");
+      assert.ok(collection?.kind === "gathered");
+      const wait = run.frames.find(one => one.kind === "join-wait")!;
+      const own = wait.names!.filter(name => name.startsWith("r" + collection.collection + ":c"));
+      assert.deepEqual(own, collection.yields.map(id => "r" + collection.collection + ":c" + id));
+      assert.equal(new Set(own).size, groups.flat().length);
+      assert.deepEqual(wait.frontier.slice(1).map(text), groups.flat().map(String));
+      if (own.length === 0) assert.deepEqual(run.frames.flatMap(one => one.born), []);
+    }), { seed: 290930, numRuns: 80 });
+  } finally { engine.dispose(); }
+});
 
-  test("framesInProgram names a frame's heads as the frame names them, and by position where it names none", () => {
-    const heads = [S.f!(1), S.g!(2)];
-    const named = framesInProgram([frame(heads, "reduce", "named", { names: ["c0", "t1"] }), frame(heads, "reduce", "positional")], [], [], "h3", [], new Map());
-    assert.deepEqual(named.map((one) => one.slots), [["h3~c0", "h3~t1"], ["h3", "h3~1"]]);
-    assert.ok(named.every((one) => one.names === null));
-    assert.throws(() => framesInProgram([frame(heads, "reduce", "short", { names: ["c0"] })], [], [], "h3", [], new Map()), RangeError);
-    assert.throws(() => framesInProgram([frame(heads, "reduce", "twice", { names: ["t1", "t1"] })], [], [], "h3", [], new Map()), RangeError);
-  });
+test("framesInProgram names a frame's heads as the frame names them, and by position where it names none", () => {
+  const heads = [S.f!(1), S.g!(2)];
+  const named = framesInProgram([frame(heads, "reduce", "named", { names: ["c0", "t1"] }), frame(heads, "reduce", "positional")], [], [], "h3", [], new Map());
+  assert.deepEqual(named.map(one => one.slots), [["h3~c0", "h3~t1"], ["h3", "h3~1"]]);
+  assert.ok(named.every(one => one.names === null));
+  assert.throws(() => framesInProgram([frame(heads, "reduce", "short", { names: ["c0"] })], [], [], "h3", [], new Map()), RangeError);
+  assert.throws(() => framesInProgram([frame(heads, "reduce", "twice", { names: ["t1", "t1"] })], [], [], "h3", [], new Map()), RangeError);
 });

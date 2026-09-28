@@ -22,13 +22,16 @@
 //   The bundled faces are copied beside the page as fonts/, with their licence,
 //   which is where the page's @font-face rules and the exports fetch them.
 // Fails when: any of that, naming what it found.
+// Owns resources: one native engine to derive the bundled startup language
+//   packet, disposed before the worker is bundled.
+// [source 2026-09-29T05:00:27+10:00: nativeLanguage below and engineService.ready]
 
 import * as esbuild from "esbuild";
 import { realpathSync } from "node:fs";
 import { cp, mkdir, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { DRAWING_PACKAGES, installedClosure } from "./bundle-inputs.mjs";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -192,11 +195,27 @@ console.log(
 );
 
 // Same engine and runtime in a dedicated worker; no second instance on the UI thread.
+// A page needs the locked runtime's head and reader classes before its first
+// program, not a second live runtime. Derive them through the service's own
+// reader at build time, preserving symbols through the existing worker codec.
+const [{ open }, { engineService }, { pack }] = await Promise.all([
+  import(pathToFileURL(join(out, "src", "engine.js")).href),
+  import(pathToFileURL(join(out, "src", "workspace", "service.js")).href),
+  import(pathToFileURL(join(out, "src", "workspace", "codec.js")).href),
+]);
+const metadataEngine = await open();
+let nativeLanguage;
+try { nativeLanguage = pack(engineService(metadataEngine).ready()); }
+finally { metadataEngine.dispose(); }
 const worker = await esbuild.build({
   ...shared,
   entryPoints: [join(out, "src", "workspace", "worker.js")],
-  define: { "import.meta.url": "globalThis.location.href", process: "__browserProcess" },
+  define: { "import.meta.url": "globalThis.location.href", process: "__browserProcess",
+    __METTAGRAPHER_LANGUAGE__: JSON.stringify(nativeLanguage) },
 });
-const workerStrays = unexpected(Object.keys(worker.metafile.inputs));
+// esbuild represents an object-valued define as a virtual input. Its complete
+// contents are the nativeLanguage packet above, with no file imports.
+const workerStrays = unexpected(Object.keys(worker.metafile.inputs)
+  .filter(input => input !== "<define:__METTAGRAPHER_LANGUAGE__>"));
 if (workerStrays.length) throw new Error(`unexpected worker inputs: ${workerStrays.join(", ")}`);
 await writeFile(join(out, "browser", "workspace-worker.js"), worker.outputFiles[0].text);

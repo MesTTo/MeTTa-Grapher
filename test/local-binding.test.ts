@@ -7,9 +7,10 @@ import { test } from "node:test";
 import fc from "fast-check";
 import { open, text } from "../src/engine.js";
 import { reduceWorkspace } from "../src/workspace/reduce.js";
-import { enginePath, sameAtom } from "../src/reduce-walk.js";
+import { sameAtom } from "../src/reduce-walk.js";
 import { bindingGroups } from "../src/regions.js";
 import { roleOf, ROLE_STYLES } from "../src/color.js";
+import { recordedPaths } from "./record-cases.js";
 
 test("local binding never spawns a pattern rule and its arrows stay in the call", async () => {
   const engine = await open();
@@ -72,13 +73,11 @@ test("a binder whose value has several answers walks to each of them, never jump
       });
     fc.assert(fc.property(binder, (source) => {
       const query = engine.parse(source);
-      const answers = engine.evalStatus(query, space).filter((row) => row.status !== "empty").map((row) => row.answer);
-      assert.ok(answers.length >= 2, source);
-      for (const answer of answers) {
-        const path = enginePath(engine, space, query, answer, 40);
-        const jumped = path.filter((state) => state.kind === "answer").map((state) => text(state.atom));
-        assert.deepEqual(jumped, [], `${source}: the walk jumped to ${text(answer)}`);
-        assert.ok(sameAtom(path.at(-1)!.atom, answer), `${source}: the walk to ${text(answer)} ended at ${text(path.at(-1)!.atom)}`);
+      const paths = recordedPaths(engine, space, query);
+      assert.ok(paths.length >= 2, source);
+      for (const path of paths) {
+        const answer = path.at(-1)!.atom;
+        assert.ok(sameAtom(path.at(-2)!.atom, answer), `${source}: the last recorded step did not reach ${text(answer)}`);
       }
     }), { seed: 927, numRuns: 40 });
   } finally { space.release(); engine.dispose(); }

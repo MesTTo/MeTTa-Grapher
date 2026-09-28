@@ -10,7 +10,9 @@
  *   the same property [source 2026-09-28T17:31:56+10:00:
  *   ai-tmp/ai-state/ai-state-facts.mjs, `(let $c (new-state 1) (let $_
  *   (change-state! $c 2) (get-state $c)))` answering 2].
- * Owns resources: one engine per test, disposed after it.
+ * Owns resources: each generated program and each other test owns an engine,
+ *   disposed after reduction [source 2026-09-29T05:40:40+10:00:
+ *   test/programs.ts settledSource and the finally clauses below].
  */
 
 import assert from "node:assert/strict";
@@ -24,6 +26,7 @@ import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
 import { reduceWorkspace } from "../src/workspace/reduce.js";
 import { blocksOf, runOf } from "../src/workspace/run.js";
 import type { BlockPlan } from "../src/animation.js";
+import { settledSource } from "./programs.js";
 
 /** A laid-out run, as `runOf` answers it. */
 type Run = ReturnType<typeof runOf>;
@@ -115,10 +118,8 @@ function carriedIn(run: Run, plan: BlockPlan, step: number, form: string, handle
 }
 
 test("each state holds what the engine says it holds, from the step that makes it, and each write and read carries its value", async () => {
-  const engine = await open();
-  try {
     await fc.assert(fc.asyncProperty(programs, async ({ made, operations }) => {
-      const frames = reduceWorkspace(engine, source(made, operations));
+      const frames = await settledSource(source(made, operations));
       const expected = model(made, operations);
       // The engine agrees with the model.
       assert.deepEqual(frames.at(-1)!.collected.map((answer) => text(answer.atom)), expected.answers, steps(frames).join(" / "));
@@ -157,7 +158,6 @@ test("each state holds what the engine says it holds, from the step that makes i
       });
       assert.deepEqual(wrong, [], source(made, operations));
     }), { numRuns: 24, seed: 2809 });
-  } finally { engine.dispose(); }
 });
 
 test("a state passed through let is drawn from the step that makes it, named by its handle, holding each value written", async () => {

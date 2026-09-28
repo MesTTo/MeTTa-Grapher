@@ -19,7 +19,6 @@ import { bySlug, read, scan, summary, type Example } from "../src/corpus.js";
 import { completionsFor, knownSymbols, STDLIB } from "../src/completions.js";
 import { open, text } from "../src/engine.js";
 import { programReduction } from "../src/program.js";
-import { restored } from "../src/reduce-isolation.js";
 import { completionAnswers } from "./completions-record.js";
 import { readFixture } from "./fixture.js";
 
@@ -93,7 +92,7 @@ describe("indexing a directory of programs", () => {
     assert.equal(configured.refusal, null);
     const space = engine.space("&pg-corpus-walk");
     try {
-      const run = restored(engine, space, () => programReduction(engine, space, configured.source));
+      const run = programReduction(engine, space, configured.source);
       assert.deepEqual(run.answers.map((answer) => text(answer)), ["6"]);
     } finally {
       space.release();

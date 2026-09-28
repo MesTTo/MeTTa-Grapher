@@ -7,11 +7,9 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import fc from "fast-check";
 import { G, Var, exprOf, mapTerm, sym, termVars, variable, type Atom } from "tsmetta";
-import { readable } from "tsmetta/derivation";
 import { renameVariables } from "tsmetta/matching";
 import { canonicalAtom, canonicalText } from "../src/canonical.js";
 import { open, text } from "../src/engine.js";
-import { machineVariables } from "../src/reduce-walk.js";
 
 describe("taking the engine's numbering off a variable", () => {
   test("the same program reads the same whatever the engine has counted", async () => {
@@ -52,6 +50,13 @@ describe("taking the engine's numbering off a variable", () => {
       "($_0 $_1 $_0 $_1 $_2)",
     );
   });
+
+  test("recorder-private variable names share the engine's stable drawing convention", () => {
+    const atom = exprOf([variable("_recorded78"), variable("n"), variable("_recorded2"), variable("_recorded78")]);
+    assert.equal(text(canonicalAtom(atom)), "($_0 $n $_1 $_0)");
+    assert.equal(canonicalText(text(atom)), "($_0 $n $_1 $_0)");
+    assert.equal(canonicalAtom(canonicalAtom(atom)), canonicalAtom(atom));
+  });
 });
 
 /** A term of symbols, numbers, author variables and engine-numbered ones, nested. */
@@ -88,24 +93,5 @@ describe("what renaming the engine's variables keeps", () => {
       const renumbered = renameVariables(atom, (name) => (engineNamed(name) ? `_${Number(name.slice(1)) + offset}` : name));
       assert.equal(canonicalAtom(renumbered), canonicalAtom(atom));
     }), { numRuns: 1000 });
-  });
-
-  test("machineVariables names what readable named, and its map says which name each engine variable got", () => {
-    // Every variable `readable` renames, the anonymous `$_` included, which
-    // `termVars` and `renameVariables` pass over.
-    const renamed = (atom: Atom): string[] => {
-      const found = new Set<string>();
-      mapTerm(atom, (leaf) => {
-        if (leaf instanceof Var && leaf.name.startsWith("_")) found.add(leaf.name);
-        return leaf;
-      });
-      return [...found].sort();
-    };
-    fc.assert(fc.property(term, (atom) => {
-      const [display, names] = machineVariables(atom);
-      assert.equal(display, readable(atom));
-      assert.deepEqual([...names.keys()].sort(), renamed(atom));
-      assert.equal(mapTerm(atom, (leaf) => (leaf instanceof Var && names.has(leaf.name) ? variable(names.get(leaf.name)!) : leaf)), display);
-    }), { numRuns: 2000 });
   });
 });

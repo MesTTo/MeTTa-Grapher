@@ -4,8 +4,21 @@
  * with the runtime, reproduced in test/record-run.test.ts and documented in
  * docs/journal/2026-09-29-one-recorded-run.md.
  */
-import { EngineError, alphaKey, exprOf, type MeTTa } from "tsmetta";
+import { EngineError, alphaKey, exprOf, type Atom, type MeTTa, type Space } from "tsmetta";
+import { Closures } from "../src/closures.js";
 import { text } from "../src/engine.js";
+import { analyseRecord } from "../src/record-analysis.js";
+import { recordCall } from "../src/record-run.js";
+import type { PathState } from "../src/reduce-model.js";
+
+/** Paths of one run, each answer carried by its own recorded exit. */
+export function recordedPaths(engine: MeTTa, space: Space, query: Atom): readonly (readonly PathState[])[] {
+  const run = recordCall(engine, query, space);
+  const answers = run.result.filter(row => row.status !== "empty").map(row => row.answer);
+  return analyseRecord(query, answers, run.events, {
+    maxSteps: 1000, showPruned: false, closures: new Closures(),
+  }).paths;
+}
 
 /** Direct native census; no MeTTa expression is evaluated by this check. */
 export function nativeContents(engine: MeTTa): unknown {

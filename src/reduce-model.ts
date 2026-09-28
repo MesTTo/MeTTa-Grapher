@@ -105,12 +105,11 @@ export type Move = readonly [head: number, from: AtomPath, to: AtomPath];
 /**
  * One settled answer, on the belt it came off.
  *
- * `lane` is the observed completion position within a parallel call, and
- * `lanes` is how many ways that call ran. TSMeTTa's public trace carries no
- * branch identity, so a lane is observation order, not a claim about which
- * source branch produced it [source: tsmetta@0.0.1-alpha.2 dist/metta.d.ts
- * `TraceEvent`, lines 131-144: seq, time, depth, kind, term and an exit's
- * answer].
+ * `lane` is the native answer position within a call, and `lanes` is its
+ * answer count. The belt uses this order; branch identity lives in the
+ * paths' recorded fork keys, including when answers are equal
+ * [source 2026-09-29T05:29:59+10:00: record-analysis.ts Recording.#path;
+ * program.ts analyseProgram].
  */
 export interface Collected {
   readonly key: string;
@@ -329,7 +328,7 @@ export interface Reduction {
   readonly answers: readonly Atom[];
   readonly frames: readonly ReductionFrame[];
   readonly boundaryOnly: boolean;
-  /** Corroborating evidence channels which refused, and why. */
+  /** Native evaluation failures and explanatory bounds, when present. */
   readonly missing: readonly string[];
 }
 
@@ -352,10 +351,9 @@ export interface PathState {
   /**
    * Where inside `atom` the rewrite that produced this state happened.
    *
-   * The walk works this out while it looks for the successor -- `inside`
-   * prefixes the index as it comes back up the term -- and it used to be
-   * dropped here. It is the run's own account of WHICH subterm became which,
-   * so a drawing does not have to align two trees and guess.
+   * The recorder supplies the compiler's child path; embedding a child state
+   * prefixes that path into its caller. The drawing receives the occurrence
+   * which changed directly.
    */
   readonly redex: AtomPath | null;
   /**
@@ -411,7 +409,7 @@ export function pathState(
 }
 
 /**
- * The engine's measured public-trace detail bound.
+ * The number of recorded events expanded into explanatory detail by default.
  *
  * Here rather than in `reduction.ts`, which is where it was, because
  * `settings.ts` reads it for the default of its `maxEvents` field and that one
@@ -424,20 +422,19 @@ export function pathState(
 export const DEFAULT_MAX_EVENTS = 10_000;
 
 /**
- * The engine steps and inferences a reduction may spend by default, beside
+ * The explanatory steps a reduction may draw by default, beside
  * `DEFAULT_MAX_EVENTS` for the same reason: the reducer's defaults and the
  * settings' defaults are one pair of numbers, read by both.
  *
- * The steps bound stops a drawing that would not end; the engine's inference
- * bound already stops a run that would not. It is set above the longest walk
- * a finite call in the catalog or the tests takes: with each native form
+ * This bound is applied after native execution. It limits the explanation and
+ * retains the actual answers and effects. Its value was set above the longest
+ * walk then measured in the catalog: with each native form
  * drawn as its defining rules firing, `(stats-mean (1 2))` over the
  * statistics library walks 389 frames, cut at the 300 this was [measured
  * 2026-09-28T02:53:01+10:00: ai-tmp/wt-binding/ai-tmp/ai-rules/ai-budget.mjs,
  * 389 frames at 1,000, 3,000 and 10,000 alike, in 0.4 s].
  */
 export const DEFAULT_MAX_STEPS = 1000;
-export const DEFAULT_MAX_INFERENCES = 2_000_000;
 
 /**
  * What a reduction carries when the step bound cut it short, naming the bound

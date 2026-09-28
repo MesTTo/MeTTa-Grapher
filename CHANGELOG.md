@@ -7,6 +7,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Reductions now draw the native run's recorded events. Equal alternatives keep
+  their fork identities, state cells use the actual allocated handle, and
+  closures draw their recorded lambda and captures. Drawing bounds retain native
+  answers and effects. Each workspace program owns a fresh engine; `reduce`
+  therefore returns a promise. The worker derives its startup palette at build
+  time, so the first program boots one engine.
 - `recordSource` and `recordCall` capture one native TSMeTTa execution with
   invocation, alternative, storage and state identities. The observer retains
   effects and native cut scope; independent-engine tests compare ordered answers,

@@ -3,7 +3,8 @@
  *   evaluates, and compose a drawn graph back into atoms.
  * Assumes: the engine's own reader decides what a form is. `forms` gives the
  *   atom, the exact source text and whether `!` marked it, so nothing here
- *   re-reads the source to work that out.
+ *   re-reads the source to work that out [source 2026-09-29T08:04:09+10:00:
+ *   src/serialize.ts:parseProgramTops].
  * Guarantees: `queryIndexes` is the ONE place that decides which forms are
  *   calls, because a head is addressed by its number and the browser listing
  *   them and the walk resolving them must read the same list; `splitDirectives`
@@ -16,7 +17,7 @@
 // `exprOf` and `sym` rather than `new`: both intern, so two spellings of the
 // same atom are the same object, which is what identity comparisons downstream
 // rely on.
-import { Expression, Sym, exprOf, sym, type Atom, type MeTTa } from "tsmetta";
+import { Expression, SpaceHandle, Sym, exprOf, sym, type Atom, type MeTTa } from "tsmetta";
 import { text } from "./engine.js";
 import { Graph, atomToGraph, type GraphNode } from "./model.js";
 
@@ -82,7 +83,7 @@ export function isConfiguration(atom: Atom): boolean {
   return (
     head instanceof Sym &&
     text(head) === "add-atom" &&
-    target instanceof Sym &&
+    (target instanceof Sym || target instanceof SpaceHandle) &&
     text(target) === DIRECTIVE_SPACE
   );
 }

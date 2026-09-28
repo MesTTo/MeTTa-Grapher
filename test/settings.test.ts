@@ -154,7 +154,6 @@ describe("the bounds a resolved policy has to fall inside", () => {
     maxFrames: [0, 361],
     maxSteps: [0, 10_001],
     maxEvents: [0, 10_000_001],
-    maxInferences: [0, 1_000_000_001],
     holdMs: [-1, 60_001, Number.NaN],
     stepMs: [0, 60_001, Number.NaN],
     morphMs: [-1, 60_001],

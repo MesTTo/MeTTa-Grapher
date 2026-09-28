@@ -54,7 +54,7 @@ test("a call's heads sort in the order they were made, past the tenth", () => {
 test("the block lane lays a twelve-way answer out in the order its heads were made", async () => {
   const frames = await settledSource("(= (pick) (superpose (a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11)))\n!(pick)");
   const plan = blocksOf(runOf(frames, settings), settings);
-  const turn = frames.findIndex((frame) => (frame.slots ?? []).includes("h1~11"));
+  const turn = frames.findIndex((frame) => frame.kind === "answer" && (frame.slots ?? []).includes("h1~11"));
   assert.ok(turn >= 0, "a frame holds all twelve heads");
   const cells = ["h1", ...Array.from({ length: 11 }, (_, index) => `h1~${index + 1}`)];
   const glyphs = cells.map((cell) => {

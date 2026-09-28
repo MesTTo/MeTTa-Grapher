@@ -27,3 +27,33 @@ the catalog, retained channel-fidelity repros and generated stateful branches.
 The standalone recorder tree `c6a89aa` passes its build and all 209 native
 differential checks, with zero failures, skips or todos. The receipts are
 `ai-battery-1/ai-tmp/ai-foundation-82-{build,test}.log`.
+
+## Analysis and program integration
+
+`analyseRecord` accepts captured atoms and native events. Its tests dispose the
+engine before building frames. Each path belongs to one native exit and keeps
+the choice point and alternative that produced it, including equal answers.
+The existing frame contract carries verdicts, births, numeric landings and joins.
+The engine's own type reader supplies held argument positions and arrow roles.
+
+`programReduction` records the complete source job before analysing any form.
+The field folds native storage occurrences and state writes into the same
+timeline. A closure's creation record supplies its lambda and captures. State
+creation therefore has one handle through the frames, stored atoms and later
+queries. No drawing operation evaluates a program expression.
+
+The workspace service supplies a fresh engine for each program and disposes it
+after layout. Its `reduce` method is asynchronous. The worker's initial language
+palette is derived from the locked native engine during bundling; editing boots
+a separate metadata engine only when needed. Drawing bounds apply after the
+run, so `max-inferences` is removed and `max-events` limits explanatory detail.
+
+Binding reservation lays out both sides' child-path union, retaining space for
+segments which disappear on substitution. A collection gathers only consumed
+heads; a caller that remains visible stays outside its bag.
+
+The integration tree `2fe409f` builds and passes 26 focused checks, with zero
+failures, skips or todos, in `ai-battery-1/ai-tmp/ai-core-86-{build,test}.log`.
+These include disposed-engine analysis, equal native forks, collections with
+no child evaluations, state allocation identity, binding reservation and
+animation continuity. The full release gate remains a separate obligation.

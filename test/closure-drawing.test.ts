@@ -18,39 +18,26 @@
  *   [source 2026-09-27T05:36:06+10:00: src/workspace/run.ts `interpolated` and
  *   `blocksOf`, src/workspace/model.ts `sampleAt`, src/animation.ts
  *   `blockDrawing`, `blockPrimitivesAt` and `blockSceneAt`].
- * Fails when: nothing ties a closure to one form the walk holds, which is a
- *   closure with a capture that a space stores or a trace calls, or one of
- *   several a call answers, or when the engine names something else after a
- *   closure, as its specializer names the equation it stores for a function
- *   called with a lambda. TSMeTTa 0.0.1-alpha.2 cannot read a closure back,
- *   and whether a drawing shows the specializer's equations is undecided, so
- *   those places run as todo tests saying what blocks them, and report the
- *   day that changes [source 2026-09-29T01:04:43+10:00:
- *   test/closure-drawing.test.ts REFUSED and NAMED].
- * Owns resources: two engines per place and reading, one reducing and one
- *   answering, disposed once its four programs are reduced, however that ends
- *   [source 2026-09-29T01:04:43+10:00: test/closure-drawing.test.ts drawing.dispose
- *   and answering.dispose in finally].
+ * Owns resources: two fresh engines per program, one recording and one native
+ *   oracle. Both are disposed after the comparison; spaces are never restored.
+ * [source 2026-09-29T01:21:35+10:00: src/record-run.ts:recordCall]
  */
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import fc from "fast-check";
-import { Expression, Var, alphaEqual, exprOf, substitute, type Atom, type MeTTa } from "tsmetta";
+import { Expression, MettaError, Var, alphaEqual, exprOf, metta, substitute, type Atom, type MeTTa } from "tsmetta";
 import { engineHeads, readerTokens } from "../src/analysis.js";
 import { learnHeads, learnTokens } from "../src/color.js";
 import { open, text } from "../src/engine.js";
-import { programReduction, type ProgramRun } from "../src/program.js";
-import { restored } from "../src/reduce-isolation.js";
+import { programReduction } from "../src/program.js";
 import type { ReductionFrame } from "../src/reduce-model.js";
 import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
 import { CATALOG } from "../src/workspace/catalog.js";
 import { stepDrawing } from "../src/workspace/model.js";
-import { reduceWorkspace } from "../src/workspace/reduce.js";
 import { blockAt, drawingOf, runOf } from "../src/workspace/run.js";
 import { CASES } from "./catalog-record.js";
-import { sourceTodo } from "./catalog-pending.js";
-import { PROGRAMS } from "./programs.js";
+import { PROGRAMS, settledSource } from "./programs.js";
 
 /**
  * A predicate name TSMeTTa generated for a compiled lambda, as
@@ -119,13 +106,8 @@ test("no settled drawing of a catalog example, a test program or a teaching case
     ...Object.entries(PROGRAMS),
     ...CASES.map((example): [string, string] => [`the ${example.id} teaching case`, example.source]),
   ];
-  const engine = await drawingEngine();
-  try {
-    for (const [name, source] of runs) await t.test(name, { todo: sourceTodo(source, "closure") }, () => {
-      assert.deepEqual(namedDrawings(reduceWorkspace(engine, source, () => {})), []);
-    });
-  } finally {
-    engine.dispose();
+  for (const [name, source] of runs) {
+    await t.test(name, async () => assert.deepEqual(namedDrawings(await settledSource(source)), []));
   }
 });
 
@@ -142,6 +124,8 @@ interface ClosureProgram {
    * so a held lambda counts wherever it is drawn.
    */
   readonly held: boolean;
+  /** Native eta expansion can leave a named function partially applied. */
+  readonly deferred?: boolean;
 }
 
 /**
@@ -156,7 +140,7 @@ interface ClosureProgram {
  */
 interface Place {
   readonly lambda: (operation: string, closed: string) => string;
-  readonly program: (lambda: string, captured: number | null) => { readonly source: string; readonly held: boolean };
+  readonly program: (lambda: string, captured: number | null) => { readonly source: string; readonly held: boolean; readonly deferred?: boolean };
 }
 
 const MAPPED = (operation: string, closed: string): string => `(|-> ($x) (${operation} $x ${closed}))`;
@@ -201,7 +185,10 @@ const PLACES: Readonly<Record<string, Place>> = {
   },
   "returned from a function": {
     lambda: MAPPED,
-    program: (lambda, captured) => ({ source: `${made(captured, lambda)}\n!${making(captured)}`, held: true }),
+    // Native translate_clause_impl/4 eta-expands a captured lambda's equation.
+    // make now takes k AND x, so (make 4) returns (partial make (4)); its body
+    // has not run and no lambda value was created by that call.
+    program: (lambda, captured) => ({ source: `${made(captured, lambda)}\n!${making(captured)}`, held: true, deferred: captured !== null }),
   },
   "returned from a function and applied": {
     lambda: MAPPED,
@@ -326,52 +313,6 @@ function drawnLambdas(frames: readonly ReductionFrame[]): HeldLambda[] {
   return lambdasIn(frames.flatMap((frame) => [...frame.frontier, ...frame.collected.map(({ atom }) => atom)]));
 }
 
-/**
- * A program reduced in a space of its own and every space put back afterwards,
- * as the workspace reduces one (`reduceProgram` in src/workspace/reduce.ts),
- * with the answers the walk reports beside its frames.
- */
-function reducedProgram(engine: MeTTa, source: string, name: string): ProgramRun {
-  const space = engine.space(name);
-  try {
-    return restored(engine, space, () => programReduction(engine, space, source));
-  } finally {
-    space.release();
-  }
-}
-
-/** The answers the engine gives the same source in a space of its own, in the order it gives them. */
-function engineAnswers(engine: MeTTa, source: string, name: string): string[] {
-  const space = engine.space(name);
-  try {
-    return restored(engine, space, () => engine.run(source, space).flatMap((group) => group.answers.map(text)));
-  } finally {
-    space.release();
-  }
-}
-
-/** The places whose program is refused rather than drawn, each with why. */
-const REFUSED: Readonly<Record<string, string>> = {
-  "stored in a space as a value, capturing a value":
-    "TSMeTTa hands the host a closure with a capture as an expression that does not go back, so the space cannot be put back and the program is refused",
-};
-
-/**
- * The places where a drawing still carries a name TSMeTTa compiled, each with
- * what blocks it.
- */
-const NAMED: Readonly<Record<string, string>> = {
-  "passed to a function the program defines, capturing nothing":
-    "TSMeTTa's specializer stores the function specialized for the compiled lambda in the program's space, under a name holding the lambda's, and whether a drawing shows the specializer's equations is undecided",
-  "passed to a function the program defines, capturing a value":
-    "TSMeTTa's specializer stores the function specialized for the closure in the program's space, its body calling the compiled lambda by name, whether a drawing shows the specializer's equations is undecided, and TSMeTTa cannot read a closure back",
-  ...REFUSED,
-  "returned from a function and applied, capturing a value":
-    "the engine's trace, drawn after the walk, calls the compiled lambda by its name with the captured value as its first argument, and TSMeTTa cannot read a closure back",
-  "offered by superpose, capturing a value":
-    "two answers each align with either lambda, and TSMeTTa cannot read a closure back to say which is which",
-};
-
 /** One generated program as it was drawn and answered, reduced once for both checks that read it. */
 interface DrawnProgram {
   readonly program: ClosureProgram;
@@ -384,6 +325,9 @@ interface DrawnProgram {
   readonly answers: readonly string[];
   /** The answers the engine gives the same source on its own. */
   readonly expected: readonly string[];
+  readonly refusals: readonly string[];
+  readonly expectedError: string | null;
+  readonly values: readonly string[];
 }
 
 const reductions = new Map<string, Promise<readonly DrawnProgram[]>>();
@@ -407,38 +351,50 @@ async function reduceAll(place: string, captures: boolean): Promise<readonly Dra
     fc.tuple(fc.constantFrom("+", "*", "-"), fc.integer({ min: 2, max: 9 }), fc.integer({ min: 1, max: 9 })),
     { seed: 20260927, numRuns: 4 },
   );
-  const drawing = await drawingEngine();
-  const answering = await open();
-  try {
-    return samples.map(([operation, value, constant], run): DrawnProgram => {
-      const program = closureProgram(place, operation, captures ? value : null, constant);
-      const reduced = reducedProgram(drawing, program.source, `&closures-${run}`);
-      return {
-        program,
-        drawn: drawing.parse(program.drawn) as Expression,
-        allowed: lambdasIn([
-          ...drawing.forms(program.source).map(({ atom }) => atom),
-          ...drawing.forms(program.source.replaceAll("$k", String(value))).map(({ atom }) => atom),
-        ]).map(({ lambda }) => lambda),
-        lambdas: drawnLambdas(reduced.frames),
-        named: namedDrawings(reduced.frames),
-        answers: reduced.answers.map(text),
-        expected: engineAnswers(answering, program.source, `&answers-${run}`),
-      };
-    });
-  } finally {
-    drawing.dispose();
-    answering.dispose();
+  const results: DrawnProgram[] = [];
+  for (const [operation, value, constant] of samples) {
+    const drawing = await drawingEngine();
+    try {
+      const answering = await metta();
+      try {
+        const program = closureProgram(place, operation, captures ? value : null, constant);
+        let expected: string[] = [];
+        let expectedError: string | null = null;
+        try {
+          expected = answering.runStatus(program.source).flatMap(group => group.filter(row => row.status !== "empty").map(row => text(row.answer)));
+        } catch (error) {
+          if (!(error instanceof MettaError)) throw error;
+          expectedError = String(error);
+        }
+        const reduced = programReduction(drawing, drawing.self, program.source);
+        results.push({
+          program,
+          drawn: drawing.parse(program.drawn) as Expression,
+          allowed: lambdasIn([
+            ...drawing.forms(program.source).map(({ atom }) => atom),
+            ...drawing.forms(program.source.replaceAll("$k", String(value))).map(({ atom }) => atom),
+          ]).map(({ lambda }) => lambda),
+          lambdas: drawnLambdas(reduced.frames),
+          named: namedDrawings(reduced.frames),
+          answers: reduced.answers.map(text),
+          values: reduced.frames.at(-1)!.collected.map(one => text(one.atom)),
+          refusals: reduced.refusals,
+          expected, expectedError,
+        });
+      } finally { answering.dispose(); }
+    } finally { drawing.dispose(); }
   }
+  return results;
 }
 
 for (const place of Object.keys(PLACES)) {
   for (const captures of [false, true]) {
     const reading = `${place}, ${captures ? "capturing a value" : "capturing nothing"}`;
-    const refused = REFUSED[reading];
-    const named = NAMED[reading];
-    test(`a closure ${reading}, is drawn as its lambda`, refused === undefined ? {} : { todo: refused }, async () => {
-      for (const { program, drawn, allowed, lambdas, answers, expected } of await drawnPrograms(place, captures)) {
+    test(`a closure ${reading}, follows native creation, application and failure`, async () => {
+      for (const { program, drawn, allowed, lambdas, answers, expected, expectedError, refusals, values } of await drawnPrograms(place, captures)) {
+        assert.deepEqual(answers, expected, program.source);
+        if (expectedError === null) assert.deepEqual(refusals, [], program.source);
+        else assert.ok(refusals.some(why => why.endsWith(expectedError)), `${program.source}: ${refusals}`);
         const applications = applicationsIn(lambdas);
         for (const held of lambdas) {
           assert.ok(
@@ -446,7 +402,9 @@ for (const place of Object.keys(PLACES)) {
             `${program.source} drew ${text(held.lambda)}, which the program neither wrote nor makes by filling in $k or the arguments it is applied to`,
           );
         }
-        assert.ok(
+        if (program.deferred) {
+          assert.deepEqual(values, expected, "a deferred named function must retain its actual partial value");
+        } else if (expectedError === null) assert.ok(
           lambdas.some(({ lambda }) => {
             if (program.held) return alphaEqual(lambda, drawn);
             return applications.some((args) => {
@@ -456,10 +414,9 @@ for (const place of Object.keys(PLACES)) {
           }),
           `${program.source} never drew ${program.drawn} ${program.held ? "as a value" : "applied with its parameters filled"}`,
         );
-        assert.deepEqual(answers, expected, program.source);
       }
     });
-    test(`a closure ${reading}, draws no name TSMeTTa compiled`, named === undefined ? {} : { todo: named }, async () => {
+    test(`a closure ${reading}, draws no name TSMeTTa compiled`, async () => {
       for (const { program, named: where } of await drawnPrograms(place, captures)) {
         assert.deepEqual(where, [], program.source);
       }

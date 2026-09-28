@@ -43,6 +43,7 @@ const read = (name: string): string =>
 const BUNDLE = read("../browser/mettagrapher.js");
 const META = JSON.parse(read("../browser/mettagrapher.meta.json")) as {
   inputs: string[];
+  resolved: string[];
   bytes: { readable: number; minified: number };
 };
 const CASES = JSON.parse(read("./fixtures/frames.json")) as {
@@ -90,8 +91,10 @@ describe("the browser bundle", () => {
     for (const kept of [
       "src/reduction.js",
       "src/reduce-walk.js",
-      "src/reduce-trace.js",
-      "src/reduce-isolation.js",
+      "src/record-run.js",
+      "src/record-observer.js",
+      "src/record-analysis.js",
+      "src/record-field.js",
       "src/analysis.js",
       "src/corpus.js",
       "src/requests.js",
@@ -105,7 +108,7 @@ describe("the browser bundle", () => {
         `${kept} is in the browser bundle`,
       );
     }
-    assert.ok(META.inputs.some((input) => input.endsWith("src/host.browser.js")));
+    assert.ok(META.resolved.some((input) => input.endsWith("src/host.browser.js")));
     // Only TSMeTTa's atom algebra belongs in the drawing bundle.
     // Matched wherever the path REACHES the package rather than from the front
     // of it: esbuild reports every input at its real path, so this checkout
@@ -116,7 +119,7 @@ describe("the browser bundle", () => {
     const inside = (input: string, part: string): boolean =>
       input.startsWith(`node_modules/${part}`) || input.includes(`/node_modules/${part}`);
     const fromPackage = META.inputs.filter((input) => inside(input, "tsmetta/")).sort();
-    assert.ok(fromPackage.some((input) => input.endsWith("node_modules/tsmetta/browser/atom.js")));
+    assert.ok(META.resolved.some((input) => input.endsWith("node_modules/tsmetta/browser/atom.js")));
     assert.deepEqual(
       fromPackage.filter((input) => !inside(input, "tsmetta/browser/")),
       [],

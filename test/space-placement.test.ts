@@ -1,6 +1,7 @@
 /** Purpose: verify rigid space motion and source-backed graph transfers.
- * Owns resources: the shared test engine is disposed after the suite [source
- *   2026-09-27T12:07:34+10:00: test/space-placement.test.ts `after`].
+ * Owns resources: source edits share a metadata engine, disposed after the
+ *   suite; each document runs in its own engine through settledSource.
+ * [source 2026-09-29T05:40:40+10:00: test/programs.ts settledSource]
  */
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
@@ -16,21 +17,22 @@ import { structuralPath } from "../src/blocks.js";
 import { blocksOf, frameAt, positionedRun, runOf } from "../src/workspace/run.js";
 import { program } from "../src/workspace/model.js";
 import { positionBlockSpaces } from "../src/workspace/spaces.js";
-import { reduceWorkspace } from "../src/workspace/reduce.js";
+import { engineService } from "../src/workspace/service.js";
 import { asideComment, asides, changeAside, locatedForms, placedSource, putGraph, takeGraph } from "../src/workspace/transfer.js";
+import { settledSource } from "./programs.js";
 
 let engine: MeTTa;
 before(async () => { engine = await open(); });
 after(() => engine.dispose());
 
-function loaded(source: string) {
+async function loaded(source: string) {
   const one = program("test", "test", source, { x: 0, y: 0 });
-  one.run = runOf(reduceWorkspace(engine, source));
+  one.run = runOf((await settledSource(source)));
   return one;
 }
 
-test("space translation preserves other spaces, cameras and topology in both views", () => {
-  const one = loaded("(= (f $x) (+ $x 1))\n!(bind! &other (new-space))\n!(add-atom &other (fact 7))\n!(f 3)\n!(match &other (fact $x) $x)");
+test("space translation preserves other spaces, cameras and topology in both views", async () => {
+  const one = (await loaded("(= (f $x) (+ $x 1))\n!(bind! &other (new-space))\n!(add-atom &other (fact 7))\n!(f 3)\n!(match &other (fact $x) $x)"));
   const base = one.run!;
   const blocks = blocksOf(base, settings);
   const original = JSON.stringify({ frames: base.frames, blocks });
@@ -76,10 +78,10 @@ test("space translation preserves other spaces, cameras and topology in both vie
   }), { numRuns: 30, seed: 3457 });
 });
 
-test("a placed run is drawn with its unplaced run's camera, its graph carried rigidly under it", () => {
+test("a placed run is drawn with its unplaced run's camera, its graph carried rigidly under it", async () => {
   // At every drawing, mid-transition included: a graph the reader grabs must
   // move exactly with the pointer, so placing it may not move the view.
-  const base = loaded("(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n!(fact 3)").run!;
+  const base = (await loaded("(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n!(fact 3)")).run!;
   fc.assert(fc.property(
     fc.integer({ min: -400, max: 400 }),
     fc.integer({ min: -400, max: 400 }),
@@ -100,8 +102,8 @@ test("a placed run is drawn with its unplaced run's camera, its graph carried ri
   ), { numRuns: 200, seed: 1227 });
 });
 
-test("manual cell placement composes with space movement in both renderers", () => {
-  const base = loaded("(left 1)\n(right 2)\n!(+ 3 4)").run!;
+test("manual cell placement composes with space movement in both renderers", async () => {
+  const base = (await loaded("(left 1)\n(right 2)\n!(+ 3 4)")).run!;
   const blocks = blocksOf(base, settings);
   const keys = [...new Set(base.frames[0]!.nodes.map(cellOf))];
   fc.assert(fc.property(fc.constantFrom(...keys), fc.integer({ min: -400, max: 400 }), fc.integer({ min: -400, max: 400 }), (key, x, y) => {
@@ -136,45 +138,45 @@ test("reader positions ignore quoted forms in comments and preserve inter-form s
   assert.equal(source.slice(forms[1]!.start, forms[1]!.end), "! ; note\n (f)");
 });
 
-test("a moved executable graph runs in the destination even without a space argument", () => {
-  const one = loaded("!(bind! &other (new-space))\n!(add-atom &other (= (f) 17))\n!(f)");
+test("a moved executable graph runs in the destination even without a space argument", async () => {
+  const one = (await loaded("!(bind! &other (new-space))\n!(add-atom &other (= (f) 17))\n!(f)"));
   const taken = takeGraph(engine, one, 0, "h2");
   const { source } = putGraph(engine, taken.source, taken.fragment, "&other", taken.at);
   assert.match(source, /!\(evalc \(f\) &other\)/);
-  const result = reduceWorkspace(engine, source);
+  const result = (await settledSource(source));
   assert.equal(text(result.at(-1)!.collected.at(-1)!.atom), "17");
   assert.ok(result.some((frame) => frame.spaces.some(([, space]) => space === "&other")));
   assert.equal(placedSource(engine, { atom: '(match &self (literal "&self") $x)', kind: "call", space: "&self" }, "&other"),
     '!(evalc (match &other (literal "&self") $x) &other)');
 });
 
-test("moving a stored fact removes it from its old space and inserts after destination setup", () => {
-  const one = loaded("(fact 7)\n!(bind! &other (new-space))\n!(match &self (fact $x) $x)\n!(match &other (fact $x) $x)");
+test("moving a stored fact removes it from its old space and inserts after destination setup", async () => {
+  const one = (await loaded("(fact 7)\n!(bind! &other (new-space))\n!(match &self (fact $x) $x)\n!(match &other (fact $x) $x)"));
   const first = one.run!.semantic[0]!;
   const cell = cellsOf(first).find((key) => key.startsWith("s"))!;
   const taken = takeGraph(engine, one, 0, cell);
   const { source } = putGraph(engine, taken.source, taken.fragment, "&other", taken.at);
   assert.ok(source.indexOf("bind!") < source.indexOf("add-atom"));
-  const result = reduceWorkspace(engine, source);
+  const result = (await settledSource(source));
   const last = result.at(-1)!;
   const facts = last.frontier.flatMap((atom, index) => text(atom) === "(fact 7)" ? [cellsOf(last)[index]!] : []);
   assert.equal(facts.length, 1);
   assert.equal(new Map(last.spaces).get(facts[0]!), "&other");
 });
 
-test("setting aside the last call disables it, survives source round trips, and can be reactivated", () => {
-  const one = loaded("; keep me\n!(+ 20 22)\n");
+test("setting aside the last call disables it, survives source round trips, and can be reactivated", async () => {
+  const one = (await loaded("; keep me\n!(+ 20 22)\n"));
   const taken = takeGraph(engine, one, 0, "h0");
   const aside = { ...taken.fragment, id: "parked", x: 125, y: -30 };
   const source = taken.source + asideComment(aside);
   assert.deepEqual(asides(source), [aside]);
-  const inactive = reduceWorkspace(engine, source);
+  const inactive = (await settledSource(source));
   assert.equal(inactive.length, 1);
   assert.deepEqual(inactive[0]!.frontier, []);
   assert.deepEqual(inactive[0]!.collected, []);
   const { source: active } = putGraph(engine, changeAside(source, "parked", ""), aside, "&self");
   assert.match(active, /; keep me/);
-  assert.equal(text(reduceWorkspace(engine, active).at(-1)!.collected.at(-1)!.atom), "42");
+  assert.equal(text((await settledSource(active)).at(-1)!.collected.at(-1)!.atom), "42");
 });
 
 test("aside encoding round trips arbitrary source text and is never parsed from a string", () => {
@@ -186,15 +188,15 @@ test("aside encoding round trips arbitrary source text and is never parsed from 
   assert.throws(() => asides('; @mettagrapher-aside {"id":"x"}'), /invalid/);
 });
 
-test("inserted identity locates the moved atom in both drawings across spaces and wrappers", () => {
-  fc.assert(fc.property(fc.integer({ min: -1000, max: 1000 }), fc.boolean(), fc.constantFrom("stored", "call", "wrapped"), (value, named, kind) => {
+test("inserted identity locates the moved atom in both drawings across spaces and wrappers", async () => {
+  await fc.assert(fc.asyncProperty(fc.integer({ min: -1000, max: 1000 }), fc.boolean(), fc.constantFrom("stored", "call", "wrapped"), async (value, named, kind) => {
     const destination = named ? "&other" : "&self";
     const atom = kind === "stored" ? `(fact ${value})` : `(+ ${value} 1)`;
     const fragment = { atom: kind === "wrapped" ? `(evalc ${atom} &self)` : atom,
       kind: kind === "stored" ? "stored" as const : "call" as const, space: "&self" };
     const prior = `; duplicate text ${atom}\n!(bind! &other (new-space))\n(fact ${value})\n`;
     const inserted = putGraph(engine, prior, fragment, destination, 0);
-    const run = loaded(inserted.source).run!;
+    const run = (await loaded(inserted.source)).run!;
     const path = [...inserted.prefix, ...(kind === "wrapped" ? [1] : []), 1];
     const node = run.frames[0]!.nodes.find((node) => cellOf(node) === inserted.cell && node.at?.join(",") === path.join(","));
     assert.equal(node?.text, String(value));
@@ -203,16 +205,18 @@ test("inserted identity locates the moved atom in both drawings across spaces an
   }), { numRuns: 24, seed: 948 });
 });
 
-test("workspace reruns do not retain named-space writes", () => {
+test("workspace reruns do not retain named-space writes", async () => {
   const source = "!(bind! &isolated (new-space))\n!(add-atom &isolated (fact 7))\n!(match &isolated (fact $x) $x)";
-  const before = engine.spaces().map((id) => engine.space(id).name).filter((name) => !name.startsWith("&pg-")).sort();
-  for (let i = 0; i < 2; i += 1) assert.equal(text(reduceWorkspace(engine, source).at(-1)!.collected.at(-1)!.atom), "7");
-  const after = engine.spaces().map((id) => engine.space(id).name).filter((name) => !name.startsWith("&pg-")).sort();
+  const service = engineService(engine);
+  service.ready();
+  const before = engine.spaces().map((id) => engine.space(id).name).sort();
+  for (let i = 0; i < 2; i += 1) assert.equal(text((await service.reduce(source)).layout.semantic.at(-1)!.collected.at(-1)!.atom), "7");
+  const after = engine.spaces().map((id) => engine.space(id).name).sort();
   assert.deepEqual(after, before);
 });
 
-test("duplicate stored atoms move one occurrence, preserving neighbouring comments", () => {
-  const one = loaded("(same 7) ; first\n(same 7) ; second\n!(match &self (same $x) $x)");
+test("duplicate stored atoms move one occurrence, preserving neighbouring comments", async () => {
+  const one = (await loaded("(same 7) ; first\n(same 7) ; second\n!(match &self (same $x) $x)"));
   const cells = cellsOf(one.run!.semantic[0]!).filter((key) => key.startsWith("s"));
   assert.equal(cells.length, 2);
   const taken = takeGraph(engine, one, 0, cells[1]!);
@@ -220,8 +224,8 @@ test("duplicate stored atoms move one occurrence, preserving neighbouring commen
   assert.equal(taken.source.match(/\(same 7\)/g)?.length, 1);
 });
 
-test("a computed stored atom is removed after its producing call", () => {
-  const one = loaded("!(let $x (+ 2 5) (add-atom &self (computed $x)))\n!(match &self (computed $v) $v)");
+test("a computed stored atom is removed after its producing call", async () => {
+  const one = (await loaded("!(let $x (+ 2 5) (add-atom &self (computed $x)))\n!(match &self (computed $v) $v)"));
   const step = one.run!.semantic.findIndex((frame) => frame.frontier.some((atom) => text(atom) === "(computed 7)"));
   assert.ok(step >= 0);
   const semantic = one.run!.semantic[step]!;
@@ -229,22 +233,22 @@ test("a computed stored atom is removed after its producing call", () => {
   const taken = takeGraph(engine, one, step, cell);
   assert.ok(taken.source.indexOf("remove-atom") > taken.source.indexOf("let $x"));
   assert.ok(taken.source.indexOf("remove-atom") < taken.source.indexOf("match &self"));
-  const result = reduceWorkspace(engine, taken.source);
+  const result = (await settledSource(taken.source));
   assert.ok(!result.at(-1)!.frontier.some((atom) => text(atom) === "(computed 7)"));
 });
 
-test("a transferred rule uses its destination for self references", () => {
+test("a transferred rule uses its destination for self references", async () => {
   const fragment = { atom: "(= (value-from-store) (match &self (value $x) $x))", kind: "stored" as const, space: "&self" };
   const { source } = putGraph(engine,
     "!(bind! &rules (new-space))\n!(add-atom &rules (value 31))\n!(evalc (value-from-store) &rules)", fragment, "&rules", 0);
   assert.match(source, /match &rules/);
-  assert.equal(text(reduceWorkspace(engine, source).at(-1)!.collected.at(-1)!.atom), "31");
+  assert.equal(text((await settledSource(source)).at(-1)!.collected.at(-1)!.atom), "31");
 });
 
-test("parking the last query leaves its facts stored and unexecuted", () => {
-  const one = loaded("(fact 7)\n!(match &self (fact $x) $x)");
+test("parking the last query leaves its facts stored and unexecuted", async () => {
+  const one = (await loaded("(fact 7)\n!(match &self (fact $x) $x)"));
   const taken = takeGraph(engine, one, 0, "h1");
-  const result = reduceWorkspace(engine, taken.source + asideComment({ ...taken.fragment, id: "last", x: 0, y: 0 }));
+  const result = (await settledSource(taken.source + asideComment({ ...taken.fragment, id: "last", x: 0, y: 0 })));
   assert.deepEqual(result[0]!.frontier.map(text), ["(fact 7)"]);
   assert.deepEqual(result[0]!.collected, []);
 });

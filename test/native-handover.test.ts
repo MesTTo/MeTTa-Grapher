@@ -31,14 +31,16 @@ import { alphaKey } from "tsmetta/matching";
 import { blockDrawing } from "../src/animation.js";
 import { pathKey, type Primitive } from "../src/blocks.js";
 import { open, text } from "../src/engine.js";
+import { programReduction } from "../src/program.js";
 import type { AtomPath, PathState, ReductionFrame } from "../src/reduce-model.js";
-import { enginePath, replaceAt, sameAtom } from "../src/reduce-walk.js";
+import { replaceAt, sameAtom } from "../src/reduce-walk.js";
 import { cellsOf } from "../src/regions.js";
 import { DEFAULT_GRAPHER_SETTINGS as settings } from "../src/settings.js";
 import { cellOf } from "../src/stage.js";
 import { stepDrawings } from "../src/workspace/model.js";
 import { reduceWorkspace } from "../src/workspace/reduce.js";
 import { blocksOf, frameAt, runOf } from "../src/workspace/run.js";
+import { recordedPaths } from "./record-cases.js";
 
 function subterm(atom: Atom, path: AtomPath): Atom | undefined {
   let current: Atom | undefined = atom;
@@ -52,9 +54,9 @@ function subterm(atom: Atom, path: AtomPath): Atom | undefined {
 /** The walk of `source` to each of its answers, with the answers. */
 function walks(engine: MeTTa, space: Space, source: string): [Atom, PathState[]][] {
   const query = engine.parse(source);
-  const answers = engine.evalStatus(query, space).filter((row) => row.status !== "empty").map((row) => row.answer);
-  assert.ok(answers.length > 0, `${source} answers nothing`);
-  return answers.map((answer) => [answer, enginePath(engine, space, query, answer, 60)]);
+  const paths = recordedPaths(engine, space, query);
+  assert.ok(paths.length > 0, `${source} answers nothing`);
+  return paths.map(path => [path.at(-1)!.atom, [...path]]);
 }
 
 /**
@@ -108,7 +110,7 @@ test("the part a native control form selects is carried from where it stood, and
       const source = wrapped ? `(wrap ${form})` : form;
       const at: AtomPath = wrapped ? [1] : [];
       for (const [answer, path] of walks(engine, space, source)) {
-        assert.deepEqual(path.filter((state) => state.kind === "answer").map((state) => text(state.atom)), [], `${source}: the walk jumped to ${text(answer)}`);
+        assert.ok(sameAtom(path.at(-2)!.atom, answer), `${source}: the last recorded step did not reach ${text(answer)}`);
         assert.ok(sameAtom(path.at(-1)!.atom, answer), `${source}: the walk ended at ${text(path.at(-1)!.atom)}, not ${text(answer)}`);
         const found = promotions(source, path).filter(([redex]) => JSON.stringify(redex) === JSON.stringify(at));
         assert.deepEqual(found, [[at, [...at, ...selected]]], `${source}: the form's own step`);
@@ -251,10 +253,14 @@ test("a rule inside the part a form selects fires after the form selects it, and
     // Whether a frame draws an equation for `name` beside its call.
     const fires = (frame: ReductionFrame, name: string): boolean =>
       frame.matches.some((match) => text(match.atom).startsWith(`(= (${name} `));
+    let sequence = 0;
     // The index of the first frame drawing a rule of `g`, and of the first
     // frame recording the selection of the part holding the call.
     const order = (source: string, selection: AtomPath): [number, number] => {
-      const frames = reduceWorkspace(engine, source);
+      const space = engine.space(`&handover-order-${sequence++}`);
+      let frames: readonly ReductionFrame[];
+      try { frames = programReduction(engine, space, source).frames; }
+      finally { space.release(); }
       const rule = frames.findIndex((frame) => fires(frame, "g"));
       const selected = frames.findIndex((frame) => frame.redexes.some(([, , promoted]) => JSON.stringify(promoted) === JSON.stringify(selection)));
       return [selected, rule];

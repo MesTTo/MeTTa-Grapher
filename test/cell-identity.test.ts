@@ -1,7 +1,8 @@
 /**
  * Purpose: preserve stored-cell identity when atom text contains key separators,
  *   through graph construction, staging and the workspace's two drawing lanes.
- * Owns resources: each runtime regression owns an engine, disposed in finally.
+ * Owns resources: each runtime regression owns an engine, disposed in finally
+ *   [source 2026-09-29T08:04:09+10:00: test/cell-identity.test.ts].
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -57,7 +58,7 @@ for (const [name, source] of [
   test(`the page lays out ${name} in both lanes`, async () => {
     const engine = await open();
     try {
-      const result = engineService(engine).reduce(source);
+      const result = await engineService(engine).reduce(source);
       const run = restoreRun(result.layout);
       const blocks = blocksOf(run, settings);
       let dotted = 0;

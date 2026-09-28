@@ -24,7 +24,7 @@
  *   generated steps].
  *   A whole carried subtree owns every destination under it; only partial
  *   carries leave descendants independent [source
- *   2026-09-29T00:57:27+10:00: `stepCarries` destination trie].
+ *   2026-09-29T08:04:09+10:00: src/regions.ts:stepCarries destination trie].
  * `probeGroups`, `litPlaces` and `lambdaAround` read what both lanes draw of a
  *   step from its frame alone: each value a `case` tried against a row that
  *   refused it, the forms the step lights, and the lambda a fill crosses into
@@ -249,9 +249,10 @@ function sameSubtrees(
  * - a branch the step made, promoted from the path the walk recorded of the one
  *   call the step before focused on, or of the one call among several that
  *   holds there what the branch holds.
- * Read off the frames' structure where the terms bear it out: the calls the
- * step before focused on becoming, in order, the items of one list the step
- * made, as `collapse` gathers its alternatives, alike ones included. Any other
+ * Read off the frames' structure where the terms bear it out: consumed calls
+ * becoming, in order, the items of one list the step made, as `collapse`
+ * gathers its alternatives, alike ones included. A caller still present
+ * after the join stays outside the gathered bag. Any other
  * cell the step made (an alternative handed its call's value, an atom
  * `add-atom` stored) is matched against the calls the step used up,
  * `sameSubtrees`, and takes only what the two terms bear out. A cell whose
@@ -325,11 +326,12 @@ export function stepCarries(before: ReductionFrame | undefined, after: Reduction
   const reduced = after.redexes.map(([head]) => now[offset + head]).filter((cell): cell is string => cell !== undefined && existed.has(cell));
   const used = [...new Set([...focusedBefore, ...reduced])].filter((cell) => !rules.has(cell));
   let made = now.filter((cell) => !existed.has(cell) && !instances.has(cell) && !accounted.has(cell));
-  if (focusedBefore.length > 1) {
+  const consumed = focusedBefore.filter(cell => !termNow.has(cell) && !rules.has(cell));
+  if (consumed.length > 0) {
     for (const cell of made) {
       const list = termNow.get(cell);
-      if (!(list instanceof Expression) || list.items.length !== focusedBefore.length) continue;
-      focusedBefore.forEach((from, index) => {
+      if (!(list instanceof Expression) || list.items.length !== consumed.length) continue;
+      consumed.forEach((from, index) => {
         const stood = termWas.get(from);
         if (stood !== undefined && alphaKey(stood) === alphaKey(list.items[index]!)) carry(from, [], cell, [index]);
       });
