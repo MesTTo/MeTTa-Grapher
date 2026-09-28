@@ -1395,7 +1395,7 @@ function routeFrames(semanticFrames: readonly ReductionFrame[], frames: WorkFram
       bindingGroups(semanticFrames[index] as ReductionFrame),
       frame.nodes,
       { motion, targetFills: fills[index] as Map<string, string>,
-        drawing: (cell, path, future) => graphBindingDrawing(frames[future ? Math.min(index + 1, frames.length - 1) : index]! as Frame, cell, path),
+        drawing: (cell, path, future, run) => graphBindingDrawing(frames[future ? Math.min(index + 1, frames.length - 1) : index]! as Frame, cell, path, run),
         lambdaAround: lambdaAround(semanticFrames[index] as ReductionFrame) },
     );
     // A value tried against a pattern goes out as its own drawing and comes

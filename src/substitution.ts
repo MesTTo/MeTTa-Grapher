@@ -33,6 +33,15 @@
  *   back on one hop-length, and lands nowhere: nothing is shaped, lit or
  *   hidden where it turns [tested 2026-09-28T01:23:42+10:00:
  *   test/swallow.test.ts, in both lanes].
+ *   A rest pattern's run of siblings leaves the call as all of them, from the
+ *   box round them, lands in the gap its variable is written in and stands
+ *   where the bound instance holds the run (`RouteRecord.landingPath`,
+ *   `landingRun`); a run of none carries nothing, and the bind step fills its
+ *   holes [tested 2026-09-28T10:35:03+10:00: test/rules.test.ts "a run
+ *   travels as its siblings together, in both lanes, and lands as all of
+ *   them"; tested 2026-09-28T10:20:31+10:00: test/substitution.test.ts "a
+ *   value binds its variable first, then fills every other hole of it at
+ *   once", over a map-atom whose rule takes a run of two].
  * Fails when: a binding's argument is not drawn. Then there is no record at
  *   all, because an arrow from an invented point claims a propagation the run
  *   never performed. Cyclic propagation routes raise RangeError [tested
@@ -71,7 +80,7 @@ import {
 } from "./shapes.js";
 import { escapeAttr, escapeText } from "./svg.js";
 import { interpolate as blendInk, primitiveSvg, type Primitive } from "./blocks.js";
-import type { BindingDrawing } from "./binding-drawing.js";
+import { spanPaths, type BindingDrawing } from "./binding-drawing.js";
 
 /**
  * One matched variable: its readable name, the value it took, and WHERE that
@@ -80,11 +89,24 @@ import type { BindingDrawing } from "./binding-drawing.js";
  * The position is what makes a binding's origin a fact rather than a search:
  * unification is positional, so the variable at path `p` in an equation's head
  * took the value at path `p` in the call, whatever that value is spelled.
+ *
+ * A rest pattern, `(:seg $t)`, takes a RUN of siblings rather than one
+ * subterm: `run` is how many, from the one at `path`, and `value` the list of
+ * them, which is what TSMeTTa binds the variable to. `($h (:seg $t))` against
+ * `(1 2 3)` puts `$t`'s `(2 3)` at [1] with a run of 2, and absent `run` the
+ * value is the one subterm at `path`.
+ *
+ * `path` is where the value stands. A hole is also a place the variable is
+ * WRITTEN in the equation drawn beside the call, and after a gap written in the
+ * middle of an expression the two differ: `at` is where it is written, absent
+ * wherever it is `path`.
  */
 export interface Binding {
   readonly name: string;
   readonly value: Atom;
   readonly path: readonly number[];
+  readonly run?: number;
+  readonly at?: readonly number[];
 }
 
 /** The geometry and timing every renderer of this motion shares. */
@@ -475,6 +497,10 @@ export interface BindingRecord {
    * from instead of looking for one that happens to carry the same text.
    */
   readonly path: readonly number[];
+  /** How many siblings from `path` a rest pattern's value is, absent for one subterm (`Binding.run`). */
+  readonly run?: number;
+  /** Where a hole's variable is written, where that is not `path` (`Binding.at`). */
+  readonly at?: readonly number[];
   readonly value: string;
   readonly role: NodeRole;
   readonly glyphColor: string;
@@ -489,6 +515,8 @@ export function substitutionRecords(bindings: readonly Binding[]): BindingRecord
     const record: BindingRecord = {
       variable: `$${binding.name}`,
       path: [...binding.path],
+      ...(binding.run === undefined ? {} : { run: binding.run }),
+      ...(binding.at === undefined ? {} : { at: [...binding.at] }),
       // Shortened the same way the node that carries it is, so the token and
       // the node it leaves read the same.
       value: shorten(canonicalText(canonical)),
@@ -537,6 +565,20 @@ export interface MatchGroup {
 export interface RouteRecord extends BindingRecord {
   readonly into?: string;
   readonly targetPath?: readonly number[];
+  /**
+   * Where the value stands in `into` once it has landed, where that is not the
+   * hole at `targetPath`: a rest pattern's run of `landingRun` siblings from
+   * `landingPath`, or a place after a gap written in the middle of an
+   * expression, where the equation is written one way and filled another.
+   */
+  readonly landingPath?: readonly number[];
+  readonly landingRun?: number;
+  /**
+   * How many siblings from `path` in `cell` the value leaves as, on the hop
+   * that takes a rest pattern's run out of the call; absent on every other
+   * hop, a fill leaving the one hole it was bound in among them.
+   */
+  readonly sourceRun?: number;
   readonly drawing?: { readonly source: BindingDrawing; readonly target: BindingDrawing };
   readonly cell: string;
   readonly originX: number;
@@ -591,27 +633,54 @@ export interface RouteRecord extends BindingRecord {
  * beside the call, in document order. A group with no such account -- one built
  * by hand, or a record made before the run carried them -- falls back to the
  * nodes whose text is the variable's name, which is what this did before and is
- * right wherever nothing renamed anything.
+ * right wherever nothing renamed anything. Each hole is the node where its
+ * variable is WRITTEN, paired with the record that says where its value will
+ * stand, which is null for a hole the fallback found.
  */
 function holesOf(
   group: MatchGroup,
   binding: BindingRecord,
   currentNodes: readonly DrawnNode[],
   places: ReadonlyMap<string, ReadonlyMap<string, DrawnNode>>,
-): DrawnNode[] {
+): (readonly [node: DrawnNode, hole: BindingRecord | null])[] {
   const told = group.holes;
   if (told === undefined) {
-    return currentNodes.filter(
-      (node) => node.text === binding.variable && (node.cell ?? "") === group.into,
-    );
+    return currentNodes
+      .filter((node) => node.text === binding.variable && (node.cell ?? "") === group.into)
+      .map((node) => [node, null] as const);
   }
-  const found: DrawnNode[] = [];
+  const found: (readonly [DrawnNode, BindingRecord])[] = [];
   for (const hole of told) {
     if (hole.variable !== binding.variable) continue;
-    const node = drawnAt(places.get(group.into), hole.path);
-    if (node !== undefined) found.push(node);
+    const node = drawnAt(places.get(group.into), hole.at ?? hole.path);
+    if (node !== undefined) found.push([node, hole]);
   }
   return found;
+}
+
+/**
+ * The drawn node a span stands as: the one at `path`, or for a run of siblings
+ * the box round all of them, under a key no node has, since no one node is the
+ * run and a renderer finding a node by that key would anchor the run to it.
+ * Undefined where any of them is not drawn, and for a run of none.
+ */
+function spanNode(places: ReadonlyMap<string, DrawnNode> | undefined, path: readonly number[], run?: number): DrawnNode | undefined {
+  if (run === undefined) return drawnAt(places, path);
+  const nodes = spanPaths(path, run).map((one) => drawnAt(places, one));
+  if (nodes.length === 0 || nodes.some((node) => node === undefined)) return undefined;
+  const drawn = nodes as DrawnNode[];
+  const [first] = drawn as [DrawnNode];
+  const half = (node: DrawnNode): number => (node.width ?? 0) / 2;
+  const left = Math.min(...drawn.map((node) => node.x - half(node)));
+  const right = Math.max(...drawn.map((node) => node.x + half(node)));
+  return {
+    ...first,
+    x: (left + right) / 2,
+    y: drawn.reduce((sum, node) => sum + node.y, 0) / drawn.length,
+    width: right - left,
+    at: path,
+    ...(first.key === undefined ? {} : { key: `${first.key}+${run}` }),
+  };
 }
 
 export function geometryRecords(
@@ -621,7 +690,8 @@ export function geometryRecords(
     motion?: SubstitutionMotion;
     targetFills?: ReadonlyMap<string, string>;
     tokenSurface?: TokenSurface;
-    drawing?: (cell: string, path: readonly number[], future: boolean) => BindingDrawing | null;
+    /** The drawing of a span of a cell, now or on the frame after, a run of `run` siblings where one is given. */
+    drawing?: (cell: string, path: readonly number[], future: boolean, run?: number) => BindingDrawing | null;
     /** The path of the innermost lambda form holding a position of a cell, or null where none does. */
     lambdaAround?: (cell: string, at: readonly number[]) => readonly number[] | null;
   } = {},
@@ -644,6 +714,9 @@ export function geometryRecords(
   }
   for (const group of groups) {
     for (const binding of group.bindings) {
+      // A run of none carries nothing: no sibling stands in the call to leave,
+      // and the bind step fills its holes with the empty list it projects to.
+      if (binding.run === 0) continue;
       // Where this value LANDS, said by the run: `holes` is every occurrence of
       // the variable in the equation, in the order the equation is written.
       // Looked up by POSITION, the way the origin below is, rather than found
@@ -658,9 +731,13 @@ export function geometryRecords(
       // different value spelled the same way, and an invented point is not a
       // place in the program at all. Both drew an arrow claiming a propagation
       // the run never performed.
-      const origin = drawnAt(places.get(group.from), binding.path);
+      const origin = spanNode(places.get(group.from), binding.path, binding.run);
       if (origin === undefined) continue;
-      const sourceDrawing = options.drawing?.(group.from, binding.path, false);
+      const sourceDrawing = options.drawing?.(group.from, binding.path, false, binding.run);
+      // Where a hole's value stands once landed: its record's place and run,
+      // or the hole itself for one the fallback found.
+      const landed = ([node, hole]: readonly [DrawnNode, BindingRecord | null]): readonly [readonly number[], number | undefined] =>
+        hole === null ? [node.at ?? [], undefined] : [hole.path, hole.run];
       // The value BINDS, then SUBSTITUTES. It goes from the call into the first
       // hole, which is where the match binds it: `holes` lists them in the order
       // the term is written, and an equation's head and the pattern of a `let`,
@@ -672,13 +749,14 @@ export function geometryRecords(
       // 2026-09-27: "Let $y $x, $y <- $x, THEN it substitutes to the rest"];
       // the fan from the call before that said the value appeared everywhere
       // without being bound anywhere [reported 2026-09-06].
-      const bound = targets[0];
+      const [bound] = targets[0] ?? [];
+      const [boundPath, boundRun] = targets[0] === undefined ? [[], undefined] : landed(targets[0]);
       const boundDrawing =
         bound === undefined || targets.length < 2
           ? undefined
-          : options.drawing?.(group.into, bound.at ?? [], true);
+          : options.drawing?.(group.into, boundPath, true, boundRun);
       const fills = targets.length - 1;
-      targets.forEach((target, targetIndex) => {
+      targets.forEach(([target, hole], targetIndex) => {
         const from = targetIndex === 0 ? origin : (bound as DrawnNode);
         // A value already standing where it binds, as one a lambda or a `case`
         // took into its pattern the step before, has no hop to make: its fills
@@ -693,14 +771,21 @@ export function geometryRecords(
           targetIndex === 0 ? 0 : (targetIndex - 1 - (fills - 1) / 2) * motion.fanSpacing;
         const fill =
           options.targetFills?.get(targetKey) ?? from.fill ?? origin.fill ?? "#58a6ff";
+        const [landingPath, landingRun] = landed([target, hole]);
+        const landsElsewhere = landingRun !== undefined || landingPath.join() !== (target.at ?? []).join();
+        // A binding's span is the hop's own: a fill leaves the hole it was
+        // bound in, whatever the binding took from the call.
+        const { run, at: _written, ...shown } = binding;
         const routed: RouteRecord = {
-          ...binding,
+          ...shown,
+          ...(targetIndex === 0 && run !== undefined ? { sourceRun: run } : {}),
           // The cell the value came OUT of, which is what says two bindings in
           // different frames are about the same call rather than about two
           // heads that share a name.
           cell: group.from,
           into: group.into,
           targetPath: target.at ?? [],
+          ...(landsElsewhere ? { landingPath, ...(landingRun === undefined ? {} : { landingRun }) } : {}),
           originX: from.x,
           originY: from.y,
           targetX: target.x,
@@ -726,7 +811,7 @@ export function geometryRecords(
           fill,
           textColor: semanticTokenTextColor(binding.role, tokenSurface),
         };
-        const targetDrawing = options.drawing?.(group.into, target.at ?? [], true);
+        const targetDrawing = options.drawing?.(group.into, landingPath, true, landingRun);
         const fromDrawing = targetIndex === 0 ? sourceDrawing : boundDrawing;
         // A hole inside a lambda that the value comes into from outside it is
         // one the closure captures: `$offset`'s 10 filling the body of

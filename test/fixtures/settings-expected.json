@@ -227,7 +227,7 @@
       "evaluation": {
         "maxEvents": 10000,
         "maxInferences": 2000000,
-        "maxSteps": 300,
+        "maxSteps": 1000,
         "showPruned": false
       },
       "output": {
@@ -429,7 +429,7 @@
       "evaluation": {
         "maxEvents": 10000,
         "maxInferences": 2000000,
-        "maxSteps": 300,
+        "maxSteps": 1000,
         "showPruned": false
       },
       "output": {
@@ -767,7 +767,7 @@
       "evaluation": {
         "maxEvents": 10000,
         "maxInferences": 2000000,
-        "maxSteps": 300,
+        "maxSteps": 1000,
         "showPruned": false
       },
       "output": {
@@ -999,7 +999,7 @@
       "evaluation": {
         "maxEvents": 10000,
         "maxInferences": 2000000,
-        "maxSteps": 300,
+        "maxSteps": 1000,
         "showPruned": false
       },
       "output": {
@@ -1203,7 +1203,7 @@
       "evaluation": {
         "maxEvents": 10000,
         "maxInferences": 2000000,
-        "maxSteps": 300,
+        "maxSteps": 1000,
         "showPruned": false
       },
       "output": {
@@ -1627,7 +1627,7 @@
       "evaluation": {
         "maxEvents": 10000,
         "maxInferences": 2000000,
-        "maxSteps": 300,
+        "maxSteps": 1000,
         "showPruned": false
       },
       "output": {
@@ -1829,7 +1829,7 @@
       "evaluation": {
         "maxEvents": 10000,
         "maxInferences": 2000000,
-        "maxSteps": 300,
+        "maxSteps": 1000,
         "showPruned": false
       },
       "output": {
@@ -2249,7 +2249,7 @@
       "evaluation": {
         "maxEvents": 10000,
         "maxInferences": 2000000,
-        "maxSteps": 300,
+        "maxSteps": 1000,
         "showPruned": false
       },
       "output": {

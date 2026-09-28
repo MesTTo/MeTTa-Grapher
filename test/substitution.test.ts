@@ -126,6 +126,9 @@ describe("carrying a value into an equation's holes", () => {
       // A value taken from the head of an expression in the call, which the
       // graph lane draws folded into that expression's node.
       "(= (swap-head ($f $a)) ($a $f))\n!(swap-head (double 5))",
+      // A rest pattern's run of siblings, which a defining rule takes out of
+      // the call whole (src/rules.metta).
+      "!(map-atom (1 2 3) $y (+ $y 1))",
     ];
     let fanned = 0;
     let local = 0;
@@ -154,6 +157,13 @@ describe("carrying a value into an equation's holes", () => {
                 const hops = transfers.filter(
                   (hop) => hop.cell === group.from && hop.into === group.into && hop.variable === binding.variable,
                 );
+                // A run of none carries nothing: no sibling stands in the call
+                // to leave, and the bind step fills its holes with the empty
+                // list it projects to.
+                if (binding.run === 0) {
+                  assert.equal(hops.length, 0, `${where}: an empty run was carried`);
+                  continue;
+                }
                 // A value a binder took into its pattern on the step before, a
                 // lambda's argument or a case's key, already stands in its first
                 // hole, so only its fills are hops, and they leave from there.
@@ -178,7 +188,7 @@ describe("carrying a value into an equation's holes", () => {
                 }
                 assert.equal(binds.length, 1, `${where}: ${binds.length} hops come from outside its holes`);
                 const bind = binds[0]!;
-                assert.deepEqual(bind.targetPath, wanted[0]!.path, `${where}: the value enters at a hole other than its first`);
+                assert.deepEqual(bind.targetPath, wanted[0]!.at ?? wanted[0]!.path, `${where}: the value enters at a hole other than its first`);
                 const fills = hops.filter((hop) => hop !== bind);
                 for (const fill of fills) {
                   assert.equal(fill.sourceKey, bind.targetKey, `${where}: a hole is filled from another fill`);

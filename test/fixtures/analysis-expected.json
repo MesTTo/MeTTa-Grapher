@@ -22,7 +22,7 @@
           ],
           [
             "$c",
-            "$_0",
+            "$c",
             [
               2,
               2
@@ -30,13 +30,13 @@
           ],
           [
             "$c",
-            "$_0",
+            "$c",
             [
               3
             ]
           ]
         ],
-        "contractum": "(match &self (parent tom $_0) $_0)",
+        "contractum": "(match &self (parent tom $c) $c)",
         "index": 0,
         "lhs": "(children-of $p)",
         "matched": "(children-of tom)",

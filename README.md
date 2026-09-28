@@ -48,7 +48,7 @@ Stored facts answer successive matches through a shared variable.
 
 ### [Sequential and pattern bindings](examples/let-star.metta)
 
-Let* passes values to later bindings; case tries its key against each row in turn and takes it into the pattern of the first that matches.
+Let* fires its definition as a rule, a let for its first pair around a let* of the rest; case tries its key against each row in turn and takes it into the pattern of the first that matches.
 
 ![Sequential and pattern bindings, blocks view](docs/media/let-star-blocks.gif)
 
@@ -66,7 +66,7 @@ Space creation, writes, removals and evaluation in a different context.
 
 ### [Map a closure, then fold its values](examples/fold.metta)
 
-A closure captures a value and, applied, takes its argument into its parameter and opens onto its body; map and fold transform a list with it.
+A closure captures a value and, applied, takes its argument into its parameter and opens onto its body; map-atom and foldl-atom fire their definitions as rules, one item at a time.
 
 ![Map a closure, then fold its values, blocks view](docs/media/fold-blocks.gif)
 

@@ -1,22 +1,23 @@
 /**
  * Purpose: hold the graph lane to drawing a rewrite that rearranges its form as
- *   the rewrite does it, on the catalog's let* example: a `let*` turning into
- *   the `let` around a smaller `let*`, and a `let` handing its body back.
- * Assumes: the example expands its `let*` one binding at a time and hands each
- *   `let`'s body back, in steps labelled as `src/reduce-walk.ts` labels them
- *   [source 2026-09-27T17:21:10+10:00: src/reduce-walk.ts `letStarExpansion`
- *   and `rewriteStates`, "expand one binding into a let" and "hand the body
- *   what the pattern bound"].
+ *   the rewrite does it, on the catalog's let* example: a `let*` replaced by the
+ *   body of its defining rule, the `let` around a smaller `let*`, and a `let`
+ *   handing its body back.
+ * Assumes: the example's `let*` fires its defining rule and each `let` hands
+ *   its body back, in steps labelled as `src/reduce-walk.ts` labels them
+ *   [source: src/reduce-walk.ts `definedSuccessors` and `rewriteStates`,
+ *   "reduce the bound rule to its body" and "hand the body what the pattern
+ *   bound"].
  * Owns resources: one engine, disposed after the suite [source
  *   2026-09-27T17:29:20+10:00: test/rearranging.test.ts `before` and `after`].
  */
 
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import type { MeTTa } from "tsmetta";
-import { open } from "../src/engine.js";
-import type { Placement } from "../src/frames.js";
+import { Expression, type MeTTa } from "tsmetta";
+import { open, text } from "../src/engine.js";
 import type { ReductionFrame } from "../src/reduce-model.js";
+import { cellsOf, ruleReplacements } from "../src/regions.js";
 import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
 import { OPENING } from "../src/workspace/examples.js";
 import { stepDrawing, type Run } from "../src/workspace/model.js";
@@ -50,22 +51,24 @@ function step(label: string): { readonly index: number; readonly drawings: reado
 const near = (a: number, b: number): boolean => Math.abs(a - b) < 1e-6;
 
 describe("a rewrite that rearranges its form", () => {
-  test("the let* a step expands is the let it becomes, drawn whole in place while its name changes", () => {
-    const { index, drawings } = step("expand one binding into a let");
-    const root = (run.frames[index - 1]!.nodes).find((node) => node.cell === "h0" && node.at?.length === 0);
-    assert.ok(root !== undefined, "the let* has no root node");
-    const key = root.key;
-    const becomes = run.frames[index]!.nodes.find((node) => node.key === key);
-    assert.ok(becomes !== undefined && becomes.at?.length === 0, `the let* went to ${JSON.stringify(becomes?.at)}, not the root`);
-    assert.equal(becomes.text, "let");
-    for (const drawing of drawings) {
-      const node: Placement | undefined = frameAt(run, drawing, DEFAULT_GRAPHER_SETTINGS).nodes.find((one) => one.key === key);
-      assert.ok(node !== undefined && node.opacity > 0.99, `drawing ${drawing}: the form is drawn at ${node?.opacity ?? "nothing"}`);
-    }
+  test("the let* is replaced by the body of the rule drawn beside it, the let around a smaller let*", () => {
+    const { index } = step("reduce the bound rule to its body");
+    const before = semantic[index - 1] as ReductionFrame;
+    const replaced = ruleReplacements(before, semantic[index] as ReductionFrame);
+    assert.equal(replaced.length, 1, JSON.stringify(replaced));
+    const [[instance, call, path]] = replaced as [[string, string, readonly number[]]];
+    const rule = before.frontier[cellsOf(before).indexOf(instance)];
+    assert.ok(rule !== undefined && text(rule).startsWith("(= (let* "), `the rule beside the call is ${rule === undefined ? "missing" : text(rule)}`);
+    assert.deepEqual(path, [], "the rule replaces the whole let*");
+    const body = (rule as Expression).items[2];
+    const became = (semantic[index] as ReductionFrame).frontier[cellsOf(semantic[index] as ReductionFrame).indexOf(call)];
+    assert.ok(body instanceof Expression && became !== undefined, "the call has no term after the step");
+    assert.equal(text(became), text(body), "the call became something other than the rule's body");
+    assert.equal(text(body.items[0]!), "let");
   });
 
   test("a node a step gives a new parent keeps one line into it", () => {
-    const { drawings } = step("expand one binding into a let");
+    const { drawings } = step("reduce the bound rule to its body");
     for (const drawing of drawings) {
       const frame = frameAt(run, drawing, DEFAULT_GRAPHER_SETTINGS);
       for (const node of frame.nodes) {
@@ -77,7 +80,7 @@ describe("a rewrite that rearranges its form", () => {
 
   test("the glow of the form a step rewrites is drawn where its nodes are, and only while they are drawn", () => {
     const drawings = [
-      ...step("expand one binding into a let").drawings,
+      ...step("reduce the bound rule to its body").drawings,
       ...step("hand the body what the pattern bound").drawings,
     ];
     let seen = 0;

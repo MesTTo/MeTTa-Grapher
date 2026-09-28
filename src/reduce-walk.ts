@@ -9,7 +9,8 @@
  *   form's parts, choosing names the form does not spell [assumed].
  * Guarantees: evaluation candidates follow MeTTa's leftmost-innermost order,
  *   an operator that is itself an expression first; lazy arguments are never
- *   forced, and nothing in a `let*` is evaluated before it expands into `let`;
+ *   forced, and a native form evaluates first exactly the arguments the
+ *   engine evaluates before it acts (`EVALUATED_FIRST`);
  *   every final frontier is reconciled with the authoritative answers; all
  *   term-depth walks use explicit stacks; a lambda form is a value the walk
  *   never asks the engine to reduce, every atom the engine hands the walk is
@@ -51,6 +52,16 @@
  *   test/native-handover.test.ts, test/step-carries.test.ts "the operand a
  *   native control form selects is carried from where it stood, and both
  *   lanes draw it moving"].
+ *   A native form with a definition in MeTTa, let* and every spelling of
+ *   map-atom, filter-atom and foldl-atom, fires that definition (src/rules.metta)
+ *   as a program's own equation fires, the rule drawn beside the call, its
+ *   parts routed in and its body in the call's place, where the engine's own
+ *   equation matcher says the rule applies and the engine instantiates its
+ *   body; a program's equation with a gap in its head is fired the same way
+ *   [tested 2026-09-28T10:35:03+10:00: test/rules.test.ts "each native form
+ *   is drawn as its defining rules firing, one per item and one for the empty
+ *   list, ending on the engine's answer" and "a program's equation with a
+ *   rest pattern fires as the engine fires it, its body spliced"].
  * Fails when: the matcher bridge is unavailable, a resource limit interrupts
  *   analysis, or a derivation names an equation which cannot remain an
  *   expression. Ordinary engine refusal means no visual successor.
@@ -764,19 +775,39 @@ interface BinderPlaces {
 }
 
 /**
- * The special forms that evaluate an argument declared `Expression` before
- * they act, by the number of arguments their clause takes and which it
- * evaluates: each translates its list, and `foldl-atom` its seed after it,
- * then closes over its variables and body [source: tsmetta@0.0.1-alpha.2
- * _runtime/engine/translator/special_forms.pl lines 953-968, the
- * `translate_special_dl` clauses for `foldl-atom`, `map-atom` and
- * `filter-atom`, and the comment above them, measured there on 2026-08-30:
- * `(map-atom (cdr-atom (a b)) $y (q $y))` answers `((q b))`].
+ * What each native form a defining rule is drawn for evaluates before it
+ * acts, by the number of arguments it is written with: the positions
+ * evaluated, every other one passed as written.
+ *
+ * `let*` evaluates nothing before TSMeTTa rewrites it into nested `let`s
+ * [source: tsmetta@0.0.1-alpha.2 _runtime/engine/translator/special_forms.pl
+ * lines 847-850, `letstar_to_rec_let/3`]. The spellings of `map-atom`,
+ * `filter-atom` and `foldl-atom` with a variable and a body translate their
+ * list, and `foldl-atom` its seed after it, then close over the variables and
+ * body [source: special_forms.pl lines 953-968, the `translate_special_dl`
+ * clauses for each, and the comment above them, measured there on 2026-08-30:
+ * `(map-atom (cdr-atom (a b)) $y (q $y))` answers `((q b))`]. The spellings
+ * with a function evaluate their list and their function before any item,
+ * keeping every answer of the function, one pass over the list for each:
+ * `(map-atom (1 2) (superpose (twice thrice)))` answers `(2 4)` and `(3 6)`,
+ * never a function per item [measured 2026-09-28T10:33:32+10:00:
+ * ai-tmp/wt-binding/ai-tmp/ai-rules/ai-operator-once.mjs]; a lambda written
+ * there is compiled as written [source: _runtime/engine/metta/control.pl
+ * lines 2147-2175, `collection_operator`]. `foldl-atom`'s takes its seed as
+ * written: `(foldl-atom
+ * (cdr-atom (1 2 3)) (seed) (|-> ($a $x) (+ $a $x)))` answers `(Error (+
+ * (seed) 2) ...)` where the variable spelling answers 105 [measured
+ * 2026-09-28T02:23:01+10:00: ai-tmp/wt-binding/ai-tmp/ai-rules/ai-spellings.mjs].
+ * The engine's types do not say it: `let*` answers `%Undefined%`, and a
+ * collection form's first type is its variable spelling's, which read for the
+ * function spelling held the list the engine evaluates [measured
+ * 2026-09-28T02:21:52+10:00: ai-tmp/wt-binding/ai-tmp/ai-rules/ai-native-types.mjs].
  */
-const COLLECTING: ReadonlyMap<string, { readonly arity: number; readonly evaluated: readonly number[] }> = new Map([
-  ["map-atom", { arity: 3, evaluated: [1] }],
-  ["filter-atom", { arity: 3, evaluated: [1] }],
-  ["foldl-atom", { arity: 5, evaluated: [1, 2] }],
+export const EVALUATED_FIRST: ReadonlyMap<string, ReadonlyMap<number, readonly number[]>> = new Map([
+  ["let*", new Map([[2, []]])],
+  ["map-atom", new Map([[3, [1]], [2, [1, 2]]])],
+  ["filter-atom", new Map([[3, [1]], [2, [1, 2]]])],
+  ["foldl-atom", new Map([[5, [1, 2]], [3, [1, 3]]])],
 ]);
 
 /** The subterm at a path, which the caller knows is there. */
@@ -871,18 +902,10 @@ function withoutRow(form: Expression, list: AtomPath, row: number): { readonly a
  * read off the type that position was evaluated, so every `chain` holding its
  * pattern's variable looked like a question about that variable.
  *
- * `let*` holds all of them: TSMeTTa rewrites it into nested `let`s before it
- * evaluates anything in it [source: tsmetta@0.0.1-alpha.2
- * _runtime/engine/translator/special_forms.pl lines 847-850,
- * `letstar_to_rec_let/3`], and `letStarExpansion` takes one pair at a time.
- * Its type is `%Undefined%` [measured 2026-09-27T05:27:21+10:00:
- * ai-tmp/ai-probe-lambda-types.mjs], which holds nothing, so the walk reduced
- * a value inside the list of pairs in place [measured
+ * A form `EVALUATED_FIRST` names holds every argument but the ones it names.
+ * Read off its type instead, `let*`'s `%Undefined%` held nothing, and the walk
+ * reduced a value inside its list of pairs in place [measured
  * 2026-09-27T05:26:51+10:00: ai-tmp/ai-probe-lambda-letstar.mjs].
- *
- * A collection form, `map-atom`, `filter-atom` or `foldl-atom`, evaluates its
- * list first, and `foldl-atom` its seed after it, and holds the variables and
- * body it closes over (`COLLECTING`).
  */
 function heldPositions(
   engine: MeTTa,
@@ -890,10 +913,9 @@ function heldPositions(
   form: Expression,
   cache: Map<string, ReadonlySet<number>>,
 ): ReadonlySet<number> {
-  if (headName(form) === "let*") return new Set([...form.items.keys()].filter((index) => index > 0));
-  const collecting = COLLECTING.get(headName(form) ?? "");
-  if (collecting !== undefined && form.items.length === collecting.arity + 1) {
-    return new Set([...form.items.keys()].filter((index) => index > 0 && !collecting.evaluated.includes(index)));
+  const evaluated = EVALUATED_FIRST.get(headName(form) ?? "")?.get(form.items.length - 1);
+  if (evaluated !== undefined) {
+    return new Set([...form.items.keys()].filter((index) => index > 0 && !evaluated.includes(index)));
   }
   const places = binderPlaces(form);
   if (places === null) return lazyPositions(engine, space, form.items[0] as Atom, cache);
@@ -1230,7 +1252,8 @@ export function equationCandidates(
  *
  * A value comes from one place, so the head reports the first occurrence of a
  * variable. A value goes to every place the body writes it, so the body keeps
- * every occurrence.
+ * every occurrence. A gap's value keeps the run it spans and a variable written
+ * away from where its value stands keeps where it is written (`analysis.Site`).
  */
 export function boundValues(
   foundSites: readonly analysis.Site[],
@@ -1239,14 +1262,19 @@ export function boundValues(
 ): Binding[] {
   const held: Binding[] = [];
   const seen = new Set<string>();
-  for (const [variable, value, path] of foundSites) {
-    if (value instanceof Var && value.name === variable.name) continue;
+  for (const [variable, value, path, run, at] of foundSites) {
     const name = readableNames.get(variable.name) ?? variable.name;
     if (firstOnly) {
       if (seen.has(name)) continue;
       seen.add(name);
     }
-    held.push({ name, value: canonicalAtom(value), path });
+    held.push({
+      name,
+      value: canonicalAtom(value),
+      path,
+      ...(run === undefined ? {} : { run }),
+      ...(at === undefined ? {} : { at }),
+    });
   }
   return held;
 }
@@ -1277,6 +1305,14 @@ export function boundValues(
  *
  * A call whose only variables are inside lambda forms is closed: the lambdas
  * are values, so `(apply-twice (|-> ($x) (* $x 2)) 3)` fires its equation.
+ *
+ * An equation whose head holds a named gap, `(:seg $t)`, is asked of the
+ * engine's own equation matcher through its probe (`analysis.probedRewrites`)
+ * and never of `unify-mod` or the binder fallback: `unify-mod` reads the gap as
+ * a two-item expression, and the fallback fills a body's gap unspliced, which
+ * drew `(rest-of (a b c))` as `(wrap (b c) (:seg (b c)))`, a term the engine
+ * never makes, before the answer `(wrap (b c) b c)` [measured
+ * 2026-09-28T02:31:11+10:00: ai-tmp/wt-binding/ai-tmp/ai-swallow/ai-program.mjs].
  */
 export function contractions(
   engine: MeTTa,
@@ -1292,117 +1328,128 @@ export function contractions(
     const parts = equationParts(equation);
     if (parts !== null) candidates.push([equation, parts]);
   }
-
-  const fired = (
-    readableEquation: Atom,
-    matched: Atom,
-    contractum: Atom,
-    bindings: readonly Binding[],
-    carried: readonly Binding[],
-  ): Successor | null => {
-    if (sameAtom(contractum, atom)) return null;
-    return successor(contractum, {
-      instance: readableEquation,
-      bindings,
-      carried,
-      bound: exprOf([sym("="), matched, contractum]),
-      label: "reduce the bound equation to its body",
-    });
-  };
+  const gapped = candidates.filter(([, [lhs]]) => analysis.holdsNamedGap(lhs));
+  const plain = candidates.filter(([, [lhs]]) => !analysis.holdsNamedGap(lhs));
 
   const successors: Successor[] = [];
-  for (const rewrite of analysis.rewrites(
-    engine,
-    atom,
-    candidates.map((candidate) => candidate[1]),
-  )) {
-    const candidate = candidates[rewrite.index];
+  const asked = [
+    ...analysis.rewrites(engine, atom, plain.map((candidate) => candidate[1])).map((rewrite) => [plain, rewrite] as const),
+    ...analysis.probedRewrites(engine, atom, gapped.map((candidate) => candidate[1])).map((rewrite) => [gapped, rewrite] as const),
+  ];
+  for (const [from, rewrite] of asked) {
+    const candidate = from[rewrite.index];
     if (candidate === undefined) {
       throw new RangeError(`rewrite names absent equation candidate ${rewrite.index}`);
     }
-    const [equation] = candidate;
-    const [display, names] = machineVariables(equation);
-    const found = fired(
-      display,
-      rewrite.matched,
-      rewrite.contractum,
-      boundValues(analysis.bindingsOf(rewrite), names, true),
-      boundValues(analysis.carriedOf(rewrite), names, false),
-    );
+    const [display, names] = machineVariables(candidate[0]);
+    const found = firedSuccessor(atom, rewrite, display, names, "equation");
     if (found !== null) successors.push(found);
   }
   if (successors.length > 0) return successors;
 
-  for (const [equation, [lhs, rhs]] of candidates) {
+  for (const [equation, [lhs, rhs]] of plain) {
     const [bindings, positional] = alignedBindings(engine, space, lhs, atom, closures);
     if (bindings === null) continue;
     const matched = substitute(lhs, bindings);
     const contractum = substitute(rhs, bindings);
+    if (sameAtom(contractum, atom)) continue;
     const [display, names] = machineVariables(equation);
-    const found = fired(
-      display,
-      matched,
-      contractum,
-      positional ? boundValues(analysis.sites(lhs, matched), names, true) : [],
-      boundValues(analysis.sites(rhs, contractum), names, false),
-    );
-    if (found !== null) successors.push(found);
+    successors.push(successor(contractum, {
+      instance: display,
+      bindings: positional ? boundValues(analysis.sites(lhs, matched), names, true) : [],
+      carried: boundValues(analysis.sites(rhs, contractum), names, false),
+      bound: exprOf([sym("="), matched, contractum]),
+      label: "reduce the bound equation to its body",
+    }));
   }
   return successors;
 }
 
 /**
- * Expand one `let*` pair into the nested `let` the engine compiles, and say
- * where each part of the form went.
- *
- * `(let* ((P V) R...) B)` becomes `(let P V (let* (R...) B))`: the pattern,
- * the value, the body and every later pair are the terms they were at new
- * places, and the list of pairs is the same list short of its first. The form
- * itself is the `let` it became, not the `let*` inside it: origin tracking
- * relates the root of what a rewrite made to the root of what it rewrote, and
- * the inner `let*` is a form the rewrite built around the rest. Sending the
- * `let*` down to it drew a `let` growing out of nothing over a `let*` sliding
- * away beneath it, where a `let*` is a recursive `let` and is read as turning
- * into one [reported 2026-09-27: "a let* is just a recursive let, and so it
- * should show off that way, the let* rewriting to let, to then do it"]. That
- * is one unfolding of the engine's own recursive clause
- * [source: tsmetta@0.0.1-alpha.2 _runtime/engine/translator/runtime.pl lines
- * 24-25, `letstar_to_rec_let([[Pat,Val]|Rest],Body,[let,Pat,Val,Out]) :-
- * letstar_to_rec_let(Rest,Body,Out)`]. The rewrite is built here, so where
- * each part went is known rather than guessed from the two pictures, which is
- * origin tracking: each subterm
- * of what a rewrite produced is related to the subterm of the redex it came
- * from [source: A. van Deursen, P. Klint and F. Tip, "Origin tracking",
- * J. Symbolic Computation 15 (1993), https://doi.org/10.1016/S0747-7171(06)80004-0].
- * With no pair left, `(let* () B)` is its body, promoted.
+ * The successor one equation makes where the engine fired it on `call`: the
+ * equation drawn beside the call, each value routed from where it sat in the
+ * call to where it stands in the body, and the equation with the call's parts
+ * in place. Null where the body is the call itself.
  */
-export function letStarExpansion(atom: Expression): Successor | null {
-  // One pair per step, where the engine expands them all at once, keeps each
-  // of three bindings visible rather than jumping directly to the final body.
-  if (atom.items.length !== 3 || !(atom.items[1] instanceof Expression)) return null;
-  const pairs = atom.items[1].items;
-  const body = atom.items[2] as Atom;
-  if (pairs.length === 0) return successor(body, { promoted: [2], label: "hand over the body" });
-  const first = pairs[0];
-  if (!(first instanceof Expression) || first.items.length !== 2) return null;
-  const rest = exprOf([
-    atom.items[0] as Atom,
-    exprOf(pairs.slice(1)),
-    body,
+function firedSuccessor(
+  call: Atom,
+  rewrite: analysis.Rewrite,
+  display: Atom,
+  names: ReadonlyMap<string, string>,
+  subject: string,
+): Successor | null {
+  if (sameAtom(rewrite.contractum, call)) return null;
+  return successor(rewrite.contractum, {
+    instance: display,
+    bindings: boundValues(analysis.bindingsOf(rewrite), names, true),
+    carried: boundValues(analysis.carriedOf(rewrite), names, false),
+    bound: exprOf([sym("="), rewrite.matched, rewrite.contractum]),
+    label: `reduce the bound ${subject} to its body`,
+    subject,
+  });
+}
+
+/** The heads `rules.metta` defines, per engine. */
+const definedHeads = new WeakMap<MeTTa, ReadonlySet<string>>();
+
+/**
+ * A native form's own definition firing on it, where `rules.metta` defines
+ * the form: the rule the engine's own equation matcher says applies, drawn as
+ * a program's equation is, the rule as written beside the call and its body,
+ * which the engine instantiates, in the call's place. `(let* (($x 3) ($y (* $x
+ * 4))) (+ $x $y))` fires `(= (let* (($p $v) (:seg $rest)) $body) (let $p $v
+ * (let* $rest $body)))` and becomes `(let $x 3 (let* (($y (* $x 4))) (+ $x
+ * $y)))`, and `(map-atom (1 2 3) $y (+ $y 1))` becomes `(cons-atom ((|-> ($y)
+ * (+ $y 1)) 1) (map-atom (2 3) $y (+ $y 1)))`.
+ */
+export function definedSuccessors(engine: MeTTa, atom: Expression): Successor[] {
+  const rules = analysis.definingRules(engine);
+  let heads = definedHeads.get(engine);
+  if (heads === undefined) {
+    heads = new Set(rules.flatMap(([lhs]) => {
+      const name = headName(lhs);
+      return name === null ? [] : [name];
+    }));
+    definedHeads.set(engine, heads);
+  }
+  const head = headName(atom);
+  if (head === null || !heads.has(head)) return [];
+  return analysis.probedRewrites(engine, atom, rules).flatMap((rewrite) => {
+    const [lhs, rhs] = rules[rewrite.index] as readonly [Atom, Atom];
+    const found = firedSuccessor(atom, rewrite, exprOf([sym("="), lhs, rhs]), new Map(), "rule");
+    return found === null ? [] : [found];
+  });
+}
+
+/**
+ * Every stored equation of `space` whose head holds a named gap, which only
+ * the engine's own equation matcher decides (`contractions`): one `match` over
+ * the space's equations, each checked on the host.
+ */
+export function gappedEquationsOf(engine: MeTTa, space: Space): (readonly [Atom, Atom])[] {
+  const head = variable("mettagrapher-head");
+  const body = variable("mettagrapher-body");
+  const query = exprOf([
+    sym("match"),
+    space.handle,
+    exprOf([sym("="), head, body]),
+    exprOf([sym("quote"), exprOf([head, body])]),
   ]);
-  return successor(
-    exprOf([sym("let"), first.items[0] as Atom, first.items[1] as Atom, rest]),
-    {
-      label: "expand one binding into a let",
-      moves: [
-        [[1, 0, 0], [1]],
-        [[1, 0, 1], [2]],
-        [[1], [3, 1]],
-        ...pairs.slice(1).map((_pair, index): LocalMove => [[1, index + 1], [3, 1, index]]),
-        [[2], [3, 2]],
-      ],
-    },
-  );
+  let rows;
+  try {
+    rows = engine.evalStatus(query, space);
+  } catch (error) {
+    if (error instanceof ResourceLimitError) throw error;
+    if (error instanceof MettaError) return [];
+    throw error;
+  }
+  const found: (readonly [Atom, Atom])[] = [];
+  for (const row of rows) {
+    if (row.status !== "value" || !(row.answer instanceof Expression) || row.answer.items.length !== 2) continue;
+    const [lhs, rhs] = row.answer.items as readonly [Atom, Atom];
+    if (analysis.holdsNamedGap(lhs)) found.push([lhs, rhs]);
+  }
+  return found;
 }
 
 /**
@@ -1438,7 +1485,7 @@ function chosenRows(engine: MeTTa, space: Space, atom: Expression, count: number
 }
 
 /**
- * The single visible bind-and-handover step of `let`, `let*`, `chain`, `case`,
+ * The single visible bind-and-handover step of `let`, `chain`, `case`,
  * `switch` or a lambda applied to its arguments, bound inside the form rather
  * than drawn as a rule beside it.
  *
@@ -1454,10 +1501,6 @@ export function binderSuccessors(
   lazyCache: Map<string, ReadonlySet<number>>,
   closures: Closures,
 ): Successor[] {
-  if (headName(atom) === "let*") {
-    const expansion = letStarExpansion(atom);
-    return expansion === null ? [] : [expansion];
-  }
   const places = binderPlaces(atom);
   if (places === null) return [];
   if (places.values.some((at) => openTerm(engine, space, atom.items[at] as Atom, lazyCache))) return [];
@@ -1754,6 +1797,32 @@ function answersStandIn(
 }
 
 /**
+ * Whether the form hands over the part at `path` with every variable the part
+ * holds still free: with a fresh symbol applied to those variables standing
+ * in the part, the engine answers that stand-in with each still a variable,
+ * no two the same. It is Prolog's test that a goal binds nothing, call it and
+ * ask `var/1` of what it was given, asked of a form the walk cannot see into:
+ * `match` answers its template's `$x` as the value its pattern bound, where
+ * `if` hands its branch over as it stands.
+ */
+function leavesFree(
+  engine: MeTTa,
+  space: Space,
+  form: Atom,
+  path: AtomPath,
+  lazyCache: Map<string, ReadonlySet<number>>,
+): boolean {
+  const own = termVars(subtermAt(form, path));
+  const [mark] = standIns(form, 1) as [Sym];
+  return probed(engine, space, replaceAt(form, path, exprOf([mark, ...own])), lazyCache).some(({ answer }) => {
+    if (!(answer instanceof Expression) || answer.items.length !== own.length + 1) return false;
+    if (!isStandIn(answer.items[0] as Atom, mark)) return false;
+    const free = answer.items.slice(1);
+    return free.every((one) => one instanceof Var) && new Set(free.map((one) => (one as Var).name)).size === free.length;
+  });
+}
+
+/**
  * Which of `places` a form hands over as they stand: those where, with a
  * fresh symbol in the place and the rest as the form holds it, the engine
  * answers that symbol.
@@ -1915,14 +1984,17 @@ function handoverStep(
     // template under what its pattern bound: drawn as written, join's inner
     // `match` lost the `bob` its `$x` had [measured 2026-09-27T07:51:53+10:00:
     // ai-tmp/ai-answer-frames.mjs catalog:join]. A fresh symbol has no
-    // variable to show that, so such a part is no candidate for a handover as
-    // written; a variable nothing else holds is one the form cannot bind.
+    // variable to show that, so such a part is a candidate for a handover as
+    // written only where the form leaves its variables free (`leavesFree`):
+    // filter-atom's rule hands `if` two branches that both hold the item's
+    // variable, and `if` binds nothing. A variable nothing else holds is one
+    // the form cannot bind.
     const [other] = standIns(form, 1) as [Sym];
     const unbound = (path: AtomPath): boolean => {
       const own = termVars(subtermAt(form, path));
       if (own.length === 0) return true;
       const rest = new Set(termVars(replaceAt(form, path, other)).map((one) => one.name));
-      return own.every((one) => !rest.has(one.name));
+      return own.every((one) => !rest.has(one.name)) || leavesFree(engine, space, form, path, lazyCache);
     };
     const held = [...heldPositions(engine, space, form, lazyCache)]
       .filter((index) => index > 0 && index < form.items.length && unbound([index]))
@@ -2133,6 +2205,12 @@ export function visualSuccessors(
       returned = binder;
       continue;
     }
+    const defined = definedSuccessors(engine, expression);
+    if (defined.length > 0) {
+      stack.pop();
+      returned = defined;
+      continue;
+    }
     const contracted = contractions(engine, space, expression, closures);
     if (contracted.length > 0) {
       stack.pop();
@@ -2191,6 +2269,24 @@ export function chooseSuccessor(
   return candidates[0] as Successor;
 }
 
+/**
+ * Where each part of one value goes, from where it sat to one place it
+ * stands: the value whole, or a run of siblings item by item, into the list
+ * its projection is or the run it splices into. `(map-atom (1 2 3) $y ...)`'s
+ * run `2 3` at [1, 1] goes into the list `(2 3)` at [2, 2, 1] as [1, 1] to
+ * [2, 2, 1, 0] and [1, 2] to [2, 2, 1, 1].
+ * Time: O(r) over the run's r items.
+ */
+function valueMoves(from: Binding, to: Binding): LocalMove[] {
+  if (from.run === undefined && to.run === undefined) return [[from.path, to.path]];
+  const items = from.run ?? (to.run as number);
+  const place = (binding: Binding, item: number): AtomPath =>
+    binding.run === undefined
+      ? [...binding.path, item]
+      : [...binding.path.slice(0, -1), (binding.path.at(-1) as number) + item];
+  return Array.from({ length: items }, (_unused, item): LocalMove => [place(from, item), place(to, item)]);
+}
+
 /** Add the visible rule, substitution, binding, and firing states of a rewrite. */
 export function rewriteStates(
   states: PathState[],
@@ -2221,11 +2317,13 @@ export function rewriteStates(
   // The equation and its filled copy are the same term, so walking one against
   // the other says where each value LANDS -- which the drawing used to look for
   // by matching a node's text against the variable's name, and so found in
-  // painting order rather than from the top down.
+  // painting order rather than from the top down. The filled copy is the
+  // equation as the engine instantiates it, a gap spliced to its run, which
+  // `matchedSites` reads.
   const holes =
     found.instance === null || found.bound === null
       ? []
-      : boundValues(analysis.sites(found.instance, found.bound), new Map(), false);
+      : boundValues(analysis.matchedSites(found.instance, found.bound), new Map(), false);
   if (found.instance !== null) {
     appendState(
       states,
@@ -2261,7 +2359,13 @@ export function rewriteStates(
   const moves: (readonly [AtomPath, AtomPath])[] = [];
   for (const binding of found.bindings) {
     for (const carried of found.carried) {
-      if (binding.name === carried.name) moves.push([binding.path, carried.path]);
+      // A rule's body replaces the call whole, carried out of the rule drawn
+      // beside it (`ruleReplacements`), so a body that is one variable's value,
+      // `(= (foldl-atom () $acc $a $x $body) $acc)`, already brings that value
+      // to the call's place, and a move of the call's own copy there would land
+      // a second value in one place.
+      if (found.instance !== null && carried.path.join() === found.at.join()) continue;
+      if (binding.name === carried.name) moves.push(...valueMoves(binding, carried));
     }
   }
   moves.push(...found.moves);
@@ -2635,6 +2739,25 @@ export function stepStates(
   const states = [pathState(call, "query", `evaluate ${callKey}`)];
   let equation = closures.drawn(step.equation);
   let parts = equationParts(equation);
+  // An equation with a gap in its head fires as the engine fires it, through
+  // its probe, never by the host alignment below, which fills a gap written in
+  // the body unspliced (`contractions`). Without a probe it is walked from the
+  // call, where the engine's own step answers it.
+  if (parts !== null && analysis.holdsNamedGap(parts[0])) {
+    const [display, names] = machineVariables(equation);
+    const [rewrite] = analysis.probedRewrites(engine, call, [parts]);
+    const fired = rewrite === undefined ? null : firedSuccessor(call, rewrite, display, names, "equation");
+    if (fired !== null) rewriteStates(states, call, fired);
+    walk(engine, space, states, fired === null ? call : fired.atom, step.answer, maxSteps, {
+      remaining: stepChildren(step.children),
+      stack: ancestry,
+      key: callKey,
+      pruned,
+      closures,
+      only,
+    });
+    return states;
+  }
   let bindingResult: readonly [Bindings | null, boolean] =
     parts === null
       ? [null, false]

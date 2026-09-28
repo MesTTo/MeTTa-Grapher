@@ -71,7 +71,7 @@ start and 1 at the end.
 
 | Setting | Value | Default |
 |---|---|---|
-| `evaluation max-steps` | a whole number from 1 to 10000: the explanatory frames a call is drawn in before its answer | `300` |
+| `evaluation max-steps` | a whole number from 1 to 10000: the explanatory frames a call is drawn in before its answer | `1000` |
 | `evaluation max-events` | a whole number from 1 to 10000000: the trace events kept as corroborating detail | `10000` |
 | `evaluation max-inferences` | a whole number from 1 to 1000000000: the engine inferences one analysis of a call may spend | `2000000` |
 | `evaluation show-pruned` | `True` or `False`: whether branches confirmed empty are drawn | `False` |

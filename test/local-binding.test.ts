@@ -19,7 +19,6 @@ test("local binding never spawns a pattern rule and its arrows stay in the call"
       "(+ 3 (let $y (+ 4 8) (+ $y $y)))",
       "(let (pair $x $y) (pair 3 4) (+ $x $y))",
       "(let $y (pair 3 4) (pair $y $y))",
-      "(let* (($x 3) ($y (+ $x 1))) (+ $x $y))",
     ]) {
       const frames = reduceWorkspace(engine, `!${query}`);
       assert.ok(frames.some(frame => frame.locals.length > 0), query);
@@ -31,6 +30,15 @@ test("local binding never spawns a pattern rule and its arrows stay in the call"
       const answers = engine.evalStatus(engine.parse(query)).map(row => text(row.answer));
       assert.deepEqual(frames.at(-1)!.collected.map(answer => text(answer.atom)), answers);
     }
+    // A `let*` fires its defining rule beside the call, as a program's own
+    // equation fires (src/rules.metta), and the `let`s it opens into bind inside
+    // their calls.
+    const starred = "(let* (($x 3) ($y (+ $x 1))) (+ $x $y))";
+    const frames = reduceWorkspace(engine, `!${starred}`);
+    assert.ok(frames.some(frame => frame.matches.some(match => text(match.atom).startsWith("(= (let* "))), `${starred}: no rule fires`);
+    assert.ok(frames.some(frame => frame.locals.length > 0), `${starred}: no let binds in its call`);
+    const answers = engine.evalStatus(engine.parse(starred)).map(row => text(row.answer));
+    assert.deepEqual(frames.at(-1)!.collected.map(answer => text(answer.atom)), answers);
     // A binder is drawn as a binder, never as the control form that decides
     // what is evaluated, and never as an operator.
     for (const binder of ["let", "let*", "chain"]) {

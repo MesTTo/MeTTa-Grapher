@@ -65,9 +65,13 @@ function cuts(was: readonly Placement[], now: readonly Placement[], drawing: num
 /**
  * Every cut between two consecutive block drawings. A block is keyed by its
  * kind and the identity a transition pairs it by. One key drawn twice, a value
- * travelling while the copy it becomes waits hidden where it lands, is matched
- * nearest first and, between two as near, the one drawn as strongly first, so
- * a hidden copy is never taken for the block that is seen.
+ * travelling while the copy it becomes waits hidden where it lands, is paired
+ * so the copies move least in all and then change strength least, the
+ * assignment problem solved exactly (`pairing`), so a hidden copy is never
+ * taken for the block that is seen. Paired nearest first, a hole's `$a` and the
+ * `$sum` waiting hidden 10 units right of it swapped partners once the camera
+ * panned more than 5 units a drawing, and read as cut in and out each drawing
+ * although neither changed.
  */
 function blockCuts(was: readonly Primitive[], now: readonly Primitive[], drawing: number): string[] {
   const byKey = (blocks: readonly Primitive[]): Map<string, Primitive[]> => {
@@ -82,19 +86,50 @@ function blockCuts(was: readonly Primitive[], now: readonly Primitive[], drawing
   const found: string[] = [];
   for (const key of new Set([...before.keys(), ...after.keys()])) {
     const a = before.get(key) ?? [], b = after.get(key) ?? [];
-    const pairs = a
-      .flatMap((x) => b.map((y) => [Math.hypot(x.x - y.x, x.y - y.y), Math.abs(x.opacity - y.opacity), x, y] as const))
-      .sort((p, q) => p[0] - q[0] || p[1] - q[1]);
     const usedA = new Set<Primitive>(), usedB = new Set<Primitive>();
-    for (const [, change, x, y] of pairs) {
-      if (usedA.has(x) || usedB.has(y)) continue;
+    for (const [x, y] of pairing(a, b)) {
       usedA.add(x); usedB.add(y);
-      if (change > CUT) found.push(`drawing ${drawing}: ${key} from ${x.opacity.toFixed(2)} to ${y.opacity.toFixed(2)}`);
+      if (Math.abs(x.opacity - y.opacity) > CUT) found.push(`drawing ${drawing}: ${key} from ${x.opacity.toFixed(2)} to ${y.opacity.toFixed(2)}`);
     }
     for (const x of a) if (!usedA.has(x) && x.opacity > CUT) found.push(`drawing ${drawing}: ${key} went from ${x.opacity.toFixed(2)}`);
     for (const y of b) if (!usedB.has(y) && y.opacity > CUT) found.push(`drawing ${drawing}: ${key} came at ${y.opacity.toFixed(2)}`);
   }
   return found;
+}
+
+/**
+ * The pairing of a key's copies in two drawings that moves them least in all,
+ * and among those changes their strength least: every one-to-one pairing of
+ * the smaller side into the larger, tried, since a key is drawn only a few
+ * times; more than eight copies of one key is refused rather than guessed at.
+ * Time: O(n!/(n-m)!) pairings for m copies against n.
+ */
+function pairing(a: readonly Primitive[], b: readonly Primitive[]): (readonly [Primitive, Primitive])[] {
+  const flipped = a.length > b.length;
+  const [few, many] = flipped ? [b, a] : [a, b];
+  if (many.length > 8) throw new Error(`one key is drawn ${many.length} times`);
+  let best: { distance: number; change: number; pairs: (readonly [Primitive, Primitive])[] } | null = null;
+  const used = new Set<number>();
+  const chosen: (readonly [Primitive, Primitive])[] = [];
+  const choose = (index: number, distance: number, change: number): void => {
+    if (index === few.length) {
+      if (best === null || distance < best.distance - 1e-9 || (Math.abs(distance - best.distance) <= 1e-9 && change < best.change)) {
+        best = { distance, change, pairs: [...chosen] };
+      }
+      return;
+    }
+    const x = few[index] as Primitive;
+    many.forEach((y, at) => {
+      if (used.has(at)) return;
+      used.add(at);
+      chosen.push(flipped ? [y, x] : [x, y]);
+      choose(index + 1, distance + Math.hypot(x.x - y.x, x.y - y.y), change + Math.abs(x.opacity - y.opacity));
+      chosen.pop();
+      used.delete(at);
+    });
+  };
+  choose(0, 0, 0);
+  return (best as { pairs: (readonly [Primitive, Primitive])[] } | null)?.pairs ?? [];
 }
 
 test("a block that vanishes or jumps in opacity is a cut, and a hidden copy where it stands is not", () => {
@@ -104,6 +139,9 @@ test("a block that vanishes or jumps in opacity is a cut, and a hidden copy wher
   assert.deepEqual(blockCuts([block("a", 0.9)], [block("a", 0.2)], 7), ["drawing 7: text:a from 0.90 to 0.20"]);
   assert.deepEqual(blockCuts([block("a", 0), block("a", 1)], [block("a", 1)], 7), []);
   assert.deepEqual(blockCuts([block("a", 1)], [block("a", 0.6, 40)], 7), []);
+  // A hidden copy 10 right of the one seen, both panned 6 left: neither changed,
+  // though each stands nearer the other's next place than its own.
+  assert.deepEqual(blockCuts([block("a", 1, 0), block("a", 0, 10)], [block("a", 1, -6), block("a", 0, 4)], 7), []);
 });
 
 const RUNS: [string, string][] = [

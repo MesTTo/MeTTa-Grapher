@@ -5,7 +5,8 @@
  * Assumes: the runtime can register `unify-mod` from the `minimal_metta_lib`
  *   TSMeTTa ships, minimal MeTTa's own matcher, which takes all four
  *   arguments unevaluated. The questions themselves are
- *   `analysis.metta` and `analysis.pl`, which `./sources.js` bundles as text;
+ *   `analysis.metta` and `analysis.pl`, and the defining rules `rules.metta`,
+ *   which `./sources.js` bundles as text;
  *   what is here is the registering of them, one call per candidate, and the
  *   reading of the answers [tested 2026-09-27T09:39:47+10:00:
  *   test/analysis.test.ts, every rewrite question of which asks the matcher
@@ -21,16 +22,34 @@
  *   rewrite at all" and "a space handle comes back as the one the question
  *   carried"; source 2026-09-27T09:39:47+10:00: src/sources.ts, which holds
  *   the questions as text].
+ *   A rewrite whose matched head is the call up to the spelling of variables
+ *   comes back in the call's own variables, not the engine's `$_N`, and a
+ *   probe answers only for a call that is an instance of the head [tested
+ *   2026-09-28T10:35:03+10:00: test/rules.test.ts "a firing comes back in the
+ *   call's own variables, a rule's own body variable as the rule writes it"
+ *   and "the engine's equation matcher fires exactly one defining rule on
+ *   each call a rule is for"].
+ *   `matchedSites` reads a head against the call it matched, and a body
+ *   against what an equation made of it, a written gap taking the run of
+ *   siblings it took [tested 2026-09-28T10:35:03+10:00: test/rules.test.ts
+ *   "matchedSites reads a gap as the run it took, and every other variable
+ *   where it stands", 400 generated patterns].
  * Fails when: the runtime cannot register the matcher, the reader question or
- *   the step question. The refusal names which, because a silently absent
- *   matcher would answer "nothing reduces" for every program [tested
+ *   the step question, or a probe. The refusal names which, because a silently
+ *   absent matcher would answer "nothing reduces" for every program [tested
  *   2026-09-27T09:39:47+10:00: test/analysis.test.ts "the refusal names the
- *   library rather than answering nothing reduces"].
+ *   library rather than answering nothing reduces"]. A hole standing after a
+ *   gap written in the middle of an expression, which only a program's own
+ *   equation can write, is reported where its value stands in the instance,
+ *   so the equation drawn beside the call has no node there and no value is
+ *   routed into it.
  * Owns resources: one analysis space per engine, `&mettagrapher-analysis`,
  *   held for that engine's life [source 2026-09-27T09:39:47+10:00:
  *   src/analysis.ts `register`, which its `ready` set runs once per engine,
  *   opens `ANALYSIS_SPACE` to import the matcher and add the questions, and
- *   releases nothing].
+ *   releases nothing], and in it one probe per equation it is asked to
+ *   decide by the engine's own equation matcher, added once and kept for the
+ *   engine's life, `probeTables` holding each one's index.
  * Decides: `unify-mod` rather than the host `unify` to say whether a stored
  *   equation applies to a call, with the equation's head as the pattern and the
  *   call as the data. It is not a one-way match. A variable in the call is
@@ -43,11 +62,38 @@
  *   pattern for a list [source 2026-09-27T00:15:54+10:00: tsmetta@0.0.1-alpha.2
  *   _runtime/lib/minimal_metta_lib/minimal_metta_lib.pl, `'unify-mod'` at
  *   lines 255-259 and `metta_mm_match/2` at lines 268-279].
+ *   A head holding a named gap, `(:seg $x)`, which `unify-mod` reads as a
+ *   two-item expression, and every defining rule, are decided by the engine's
+ *   OWN equation matcher, which parses a gap written in a head and splices one
+ *   written in a body [source: tsmetta@0.0.1-alpha.2
+ *   _runtime/engine/spaces/segment_matching.pl, metta_seq_head_match and
+ *   metta_seq_instantiate]: each such equation `(= L R)` is added as
+ *   `(= (mettagrapher-rule L) (quote (mettagrapher-step i L R)))` under
+ *   `(-> Atom Atom)`, which passes the call as written, and answers as the step
+ *   question does. `let` and `unify` evaluate their operands, and `unify`
+ *   over quoted operands binds the call's own variables and ran one ask past a
+ *   2 GB stack [measured 2026-09-28T02:32:00+10:00:
+ *   ai-tmp/wt-binding/ai-tmp/ai-rules/ai-unify-door.mjs].
  */
 
-import { Expression, Grounded, ResourceLimitError, Sym, Var, exprOf, mapTerm, type Atom, type MeTTa } from "tsmetta";
+import {
+  Expression,
+  Grounded,
+  ResourceLimitError,
+  Sym,
+  Var,
+  alphaEqual,
+  alphaKey,
+  exprOf,
+  mapTerm,
+  substitute,
+  sym,
+  termVars,
+  type Atom,
+  type MeTTa,
+} from "tsmetta";
 import { text } from "./engine.js";
-import { ANALYSIS_METTA, ANALYSIS_PL } from "./sources.js";
+import { ANALYSIS_METTA, ANALYSIS_PL, RULES_METTA } from "./sources.js";
 
 /** The space the matcher and the question are loaded into. */
 export const ANALYSIS_SPACE = "&mettagrapher-analysis";
@@ -57,6 +103,7 @@ const MATCHER = "unify-mod";
 const SURFACE_LIBRARY = "lib_reflect";
 const STEP = "mettagrapher-step";
 const ASK = "mettagrapher-fired";
+const PROBE = "mettagrapher-rule";
 const ORIGIN = "origin-of";
 const GENERATED_ORIGIN = "specialization";
 const TOKENS = "mettagrapher_reader_tokens";
@@ -66,8 +113,20 @@ export class MatcherUnavailable extends Error {
   override readonly name = "MatcherUnavailable";
 }
 
-/** One variable occurrence, what stands there, and where that is. */
-export type Site = readonly [Var, Atom, readonly number[]];
+/**
+ * One variable occurrence, what stands there in the filled term, and where
+ * that is: for a gap, the list of the run it took, where the run starts, and
+ * how many siblings it holds, none included. `at` is where the variable is
+ * written in the pattern, present only where that is not `path`, which is
+ * after a gap written in the middle of an expression.
+ */
+export type Site = readonly [
+  variable: Var,
+  value: Atom,
+  path: readonly number[],
+  run?: number | undefined,
+  at?: readonly number[],
+];
 
 /**
  * Every variable occurrence in `pattern`, and what stands there in `filled`.
@@ -81,6 +140,10 @@ export type Site = readonly [Var, Atom, readonly number[]];
  * Positions are reported in document order, and a variable written twice is
  * reported at each of its places, because a value that lands in two holes
  * travels to two holes.
+ *
+ * A variable the filling left in place, the same variable at the same place,
+ * is no site: nothing was bound there. `matchedSites` has no such case, since
+ * a pattern and what it matched share no variable however they are spelled.
  */
 export function sites(pattern: Atom, filled: Atom): Site[] {
   const found: Site[] = [];
@@ -88,7 +151,7 @@ export function sites(pattern: Atom, filled: Atom): Site[] {
   while (stack.length > 0) {
     const [left, right, path] = stack.pop() as [Atom, Atom, readonly number[]];
     if (left instanceof Var) {
-      found.push([left, right, path]);
+      if (!(right instanceof Var && right.name === left.name)) found.push([left, right, path]);
       continue;
     }
     // Shapes that stopped agreeing are not descended into. The two terms are
@@ -107,6 +170,79 @@ export function sites(pattern: Atom, filled: Atom): Site[] {
           [...path, index],
         ]);
       }
+    }
+  }
+  return found;
+}
+
+/**
+ * The variable a written gap child binds: null for the anonymous gap `...`,
+ * and undefined for a child that is not a gap. Only a child is a gap, never the
+ * term it is a child of [source: tsmetta@0.0.1-alpha.2
+ * _runtime/engine/spaces/segment_matching.pl, metta_seq_surface_gap, and "The
+ * ROOT of a side is never a gap"].
+ */
+function gapOf(child: Atom): Var | null | undefined {
+  if (child instanceof Sym) return child.name === "..." ? null : undefined;
+  if (child instanceof Expression && child.items.length === 2) {
+    const [marker, named] = child.items as readonly [Atom, Atom];
+    if (marker instanceof Sym && marker.name === ":seg" && named instanceof Var) return named;
+  }
+  return undefined;
+}
+
+/**
+ * Every variable occurrence in `pattern`, what stands there in `filled`, and
+ * where it stands in `filled`, when `filled` is the pattern as TSMeTTa matches
+ * or instantiates it: a head against the call it matched, an equation's body
+ * against the term the equation made of it.
+ *
+ * There a written gap takes a RUN of siblings, spliced into the expression
+ * around it [source: segment_matching.pl, metta_seq_head_match and
+ * metta_seq_instantiate], so an expression holding one gap aligns its other
+ * children from both ends and the gap takes what lies between: `($h (:seg
+ * $t))` against `(1 2 3)` reports `$h` at [0] and `$t` as `(2 3)`, the list
+ * of its run, at [1] with a run of 2. A run of none reports `()` and 0 at
+ * the place it would start. An expression holding two gaps or more is not
+ * descended into, since the two shapes alone do not say where one run ends,
+ * and neither is one whose shapes disagree. A binder's body is not such an
+ * instance: TSMeTTa fills a `let` or `case` body's `(:seg $t)` with `(:seg (2
+ * 3))` in place [measured 2026-09-28T02:27:26+10:00:
+ * ai-tmp/wt-binding/ai-tmp/ai-rules/ai-gap-bodies.mjs], which `sites` reads.
+ * After a gap a child stands at a different place in each term: `(f (:seg $a)
+ * $b)` against `(f 1 2 3)` reports `$b`'s 3 at [3] and at [2] where `$b` is
+ * written. A variable of the pattern spelled like one of the filled term is
+ * still a site: the rule's `$x` and the call's own `$x` are two variables.
+ * Time: O(n) over the pattern's n nodes.
+ */
+export function matchedSites(pattern: Atom, filled: Atom): Site[] {
+  const found: Site[] = [];
+  // Each entry aligns two terms, at their place in the filled term and in the
+  // pattern, or with a run is a gap's own site, emitted when its turn comes so
+  // that sites stay in document order.
+  const stack: (readonly [Atom, Atom, readonly number[], readonly number[], number?])[] = [[pattern, filled, [], []]];
+  while (stack.length > 0) {
+    const [left, right, path, at, run] = stack.pop() as readonly [Atom, Atom, readonly number[], readonly number[], number?];
+    if (left instanceof Var) {
+      const moved = at.length !== path.length || at.some((step, depth) => step !== path[depth]);
+      found.push(moved ? [left, right, path, run, at] : run === undefined ? [left, right, path] : [left, right, path, run]);
+      continue;
+    }
+    if (!(left instanceof Expression) || !(right instanceof Expression)) continue;
+    const gaps = left.items.flatMap((child, index) => (gapOf(child) === undefined ? [] : [index]));
+    if (gaps.length > 1) continue;
+    const gap = gaps[0] ?? -1;
+    const taken = right.items.length - left.items.length + (gap < 0 ? 0 : 1);
+    if (gap < 0 ? taken !== 0 : taken < 0) continue;
+    for (let index = left.items.length - 1; index >= 0; index -= 1) {
+      const child = left.items[index] as Atom;
+      if (index === gap) {
+        const named = gapOf(child);
+        if (named) stack.push([named, exprOf(right.items.slice(gap, gap + taken)), [...path, gap], [...at, gap], taken]);
+        continue;
+      }
+      const standing = gap < 0 || index < gap ? index : index + taken - 1;
+      stack.push([child, right.items[standing] as Atom, [...path, standing], [...at, index]]);
     }
   }
   return found;
@@ -135,7 +271,7 @@ export interface Rewrite {
 
 /** Every variable of the head, its value, and where that value SAT. */
 export function bindingsOf(rewrite: Rewrite): Site[] {
-  return sites(rewrite.lhs, rewrite.matched);
+  return matchedSites(rewrite.lhs, rewrite.matched);
 }
 
 /**
@@ -148,7 +284,7 @@ export function bindingsOf(rewrite: Rewrite): Site[] {
  * text.
  */
 export function carriedOf(rewrite: Rewrite): Site[] {
-  return sites(rewrite.rhs, rewrite.contractum);
+  return matchedSites(rewrite.rhs, rewrite.contractum);
 }
 
 /**
@@ -220,7 +356,201 @@ export function register(engine: MeTTa): void {
   install("analysis.metta's step question", () => {
     engine.space(ANALYSIS_SPACE).add(...engine.forms(ANALYSIS_METTA).map((form) => form.atom));
   });
+  // The probe head passes its one argument as written, the call it is asked
+  // about; the defining rules are the first probes, in the order rules.metta
+  // writes them.
+  install("rules.metta's defining rules", () => {
+    engine.space(ANALYSIS_SPACE).add(engine.parse(`(: ${PROBE} (-> Atom Atom))`));
+    const table: ProbeTable = { equations: [], index: new Map() };
+    probeTables.set(engine, table);
+    addProbes(engine, table, definingRules(engine));
+  });
   ready.add(engine);
+}
+
+/** The equations the engine's own equation matcher is asked about, by the index each one's probe answers with. */
+interface ProbeTable {
+  readonly equations: (readonly [lhs: Atom, rhs: Atom])[];
+  readonly index: Map<string, number>;
+}
+
+const probeTables = new WeakMap<MeTTa, ProbeTable>();
+const rulesOf = new WeakMap<MeTTa, readonly (readonly [Atom, Atom])[]>();
+
+/** The two sides of an equation, or null for any other atom. */
+function sidesOf(atom: Atom): readonly [Atom, Atom] | null {
+  if (!(atom instanceof Expression) || atom.items.length !== 3) return null;
+  const [head, lhs, rhs] = atom.items as readonly [Atom, Atom, Atom];
+  return head instanceof Sym && head.name === "=" ? [lhs, rhs] : null;
+}
+
+/**
+ * Every defining rule of `rules.metta`, as it is written, in the order it
+ * writes them: the MeTTa definition of each native form that has one.
+ */
+export function definingRules(engine: MeTTa): readonly (readonly [Atom, Atom])[] {
+  let found = rulesOf.get(engine);
+  if (found === undefined) {
+    found = engine.forms(RULES_METTA).flatMap((form) => {
+      const sides = sidesOf(form.atom);
+      return sides === null ? [] : [sides];
+    });
+    rulesOf.set(engine, found);
+  }
+  return found;
+}
+
+/** Whether an equation's head holds a named gap anywhere, which `unify-mod` cannot read. */
+export function holdsNamedGap(lhs: Atom): boolean {
+  const pending: Atom[] = [lhs];
+  while (pending.length > 0) {
+    const current = pending.pop() as Atom;
+    if (!(current instanceof Expression)) continue;
+    for (const child of current.items) {
+      if (gapOf(child) instanceof Var) return true;
+      pending.push(child);
+    }
+  }
+  return false;
+}
+
+/** The key an equation's probe is found by, whatever its variables are called. */
+function probeKey(lhs: Atom, rhs: Atom): string {
+  return alphaKey(exprOf([sym("="), lhs, rhs]));
+}
+
+/**
+ * Add a probe for each equation that has none. A probe is written from the
+ * equation, never beside it: its head is the equation's head under
+ * `mettagrapher-rule`, and its body quotes the step question's answer, the
+ * head and body as the engine instantiates them, a written gap in either
+ * spliced to the run it took.
+ */
+function addProbes(engine: MeTTa, table: ProbeTable, equations: readonly (readonly [Atom, Atom])[]): void {
+  const fresh: (readonly [string, Atom, Atom])[] = [];
+  for (const [lhs, rhs] of equations) {
+    const key = probeKey(lhs, rhs);
+    if (!table.index.has(key) && !fresh.some(([seen]) => seen === key)) fresh.push([key, lhs, rhs]);
+  }
+  if (fresh.length === 0) return;
+  const first = table.equations.length;
+  engine.space(ANALYSIS_SPACE).add(
+    ...fresh.map(([, lhs, rhs], offset) =>
+      exprOf([
+        sym("="),
+        exprOf([sym(PROBE), lhs]),
+        exprOf([sym("quote"), exprOf([sym(STEP), engine.parse(String(first + offset)), lhs, rhs])]),
+      ]),
+    ),
+  );
+  for (const [key, lhs, rhs] of fresh) {
+    table.index.set(key, table.equations.length);
+    table.equations.push([lhs, rhs]);
+  }
+}
+
+/**
+ * Give each of these equations a probe the engine's own equation matcher
+ * answers, once per engine. Asked before any speculative scope opens, since a
+ * space written inside one keeps nothing its job wrote [source:
+ * src/reduce-isolation.ts `speculated`].
+ */
+export function probeEquations(engine: MeTTa, equations: readonly (readonly [Atom, Atom])[]): void {
+  register(engine);
+  const table = probeTables.get(engine) as ProbeTable;
+  try {
+    addProbes(engine, table, equations);
+  } catch (error) {
+    if (error instanceof ResourceLimitError) throw error;
+    throw new MatcherUnavailable(
+      `MeTTaGrapher gives an equation with a gap in its head a probe in ${ANALYSIS_SPACE}, ` +
+        `and this runtime could not add one: ${(error as Error).name}: ${(error as Error).message}`,
+    );
+  }
+}
+
+/**
+ * The rewrite in the call's own variables, where its matched head is the call
+ * up to their spelling: the engine answers in variables of its own naming, so
+ * `(map-atom (1 2) $y (+ $y 1))` came back `(map-atom (1 2) $_3 (+ $_3 1))`
+ * [measured 2026-09-28T01:52:21+10:00:
+ * ai-tmp/wt-binding/ai-tmp/ai-rules/ai-seg-match.mjs], and a body built from
+ * it would be drawn with its variables renamed. Each engine variable is the
+ * call's variable at the same place, which alpha-equality makes one name
+ * each way. A variable the body holds and the head does not comes back as a
+ * fresh one of the engine's, and takes the name the equation writes it with
+ * where the call holds no variable of that name, so foldl-atom's `(let $next
+ * ($f $acc $head) ...)` is drawn with its `$next`.
+ */
+function inCallVariables(rewrite: Rewrite, call: Atom): Rewrite {
+  if (!alphaEqual(rewrite.matched, call)) return rewrite;
+  const names: Record<string, Atom> = Object.create(null) as Record<string, Atom>;
+  for (const [variable, standing] of sites(rewrite.matched, call)) names[variable.name] = standing;
+  const head = new Set(termVars(rewrite.lhs).map((one) => one.name));
+  const taken = new Set(termVars(call).map((one) => one.name));
+  for (const [variable, standing] of matchedSites(rewrite.rhs, rewrite.contractum)) {
+    if (head.has(variable.name) || taken.has(variable.name) || !(standing instanceof Var)) continue;
+    if (Object.hasOwn(names, standing.name)) continue;
+    names[standing.name] = variable;
+    taken.add(variable.name);
+  }
+  return { ...rewrite, matched: call, contractum: substitute(rewrite.contractum, names) };
+}
+
+/**
+ * Which of these equations the engine's own equation matcher fires on this
+ * call, each through its probe, as `rewrites` answers for `unify-mod`.
+ *
+ * An equation with no probe is not asked, so it fires nothing here, and a
+ * probe of an equation outside the candidates, one another program's space
+ * holds, answers for nothing. A firing counts only where the call is an
+ * instance of the head, its matched head the call up to the spelling of
+ * variables: a probe unifies its head with the call, and a head holding `()`
+ * where the call holds a variable would otherwise bind the call.
+ */
+export function probedRewrites(
+  engine: MeTTa,
+  call: Atom,
+  equations: readonly (readonly [Atom, Atom])[],
+): Rewrite[] {
+  if (equations.length === 0) return [];
+  register(engine);
+  const table = probeTables.get(engine) as ProbeTable;
+  const candidates = new Map<number, number>();
+  equations.forEach(([lhs, rhs], candidate) => {
+    const at = table.index.get(probeKey(lhs, rhs));
+    if (at !== undefined && !candidates.has(at)) candidates.set(at, candidate);
+  });
+  if (candidates.size === 0) return [];
+  let rows;
+  try {
+    rows = statuses(engine, exprOf([sym(PROBE), call]), ANALYSIS_SPACE);
+  } catch (error) {
+    if (error instanceof ResourceLimitError) throw error;
+    throw new MatcherUnavailable(
+      `MeTTaGrapher asked the engine's equation matcher which equations apply to ${text(call)} ` +
+        `and the engine refused: ${(error as Error).name}: ${(error as Error).message}`,
+    );
+  }
+  const found: Rewrite[] = [];
+  for (const row of rows) {
+    if (row.status !== "value") continue;
+    const answer =
+      row.answer instanceof Expression && row.answer.items.length === 2 && text(row.answer.items[0] as Atom) === "quote"
+        ? (row.answer.items[1] as Atom)
+        : row.answer;
+    const rewrite = read(answer, call, table.equations);
+    if (rewrite === null) {
+      throw new MatcherUnavailable(
+        `${PROBE} answered ${row.text} in ${ANALYSIS_SPACE}, which is not a ${STEP} record, ` +
+          `when asked about ${text(call)}.`,
+      );
+    }
+    const candidate = candidates.get(rewrite.index);
+    if (candidate === undefined || !alphaEqual(rewrite.matched, call)) continue;
+    found.push({ ...inCallVariables(rewrite, call), index: candidate });
+  }
+  return found;
 }
 
 /**
@@ -504,7 +834,7 @@ export function rewrites(
           `${STEP} record, when asked about ${text(call)}.`,
       );
     }
-    found.push(rewrite);
+    found.push(inCallVariables(rewrite, call));
   }
   return found;
 }

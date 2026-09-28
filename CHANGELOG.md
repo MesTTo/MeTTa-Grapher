@@ -7,6 +7,18 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The forms TSMeTTa runs natively that have a definition in MeTTa, `let*`
+  and every spelling of `map-atom`, `filter-atom` and `foldl-atom`, are drawn
+  in both views as their defining rules firing, the way a program's own
+  equation fires: the rule appears in a box beside the call, the call's
+  parts travel into it, the rule fills in, and its body takes the call's
+  place. Each rule takes its list apart with a rest pattern, `($head (:seg
+  $tail))`, so a map shows each item meeting the function in turn, a fold
+  each item meeting the running value, a filter each item tried and kept or
+  dropped, and a `let*` a `let` for its first pair around a `let*` of the
+  rest. The rules are `src/rules.metta`, held by a property to answer what
+  the native forms answer. A rest pattern's run of siblings travels as one
+  value and lands in its gap as all of them.
 - A lambda applied to its arguments has an animation of its own in both
   views. The application lights, then each argument leaves its place and
   moves into its parameter; the value fills every occurrence in the body at
@@ -58,6 +70,18 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A program's own equation with a rest pattern in its head, `(= (rest-of ($h
+  (:seg $t))) (wrap $t (:seg $t)))`, fires as the engine fires it, its body
+  spliced: `(rest-of (a b c))` was drawn becoming `(wrap (b c) (:seg (b c)))`,
+  a term the engine never makes, before jumping to `(wrap (b c) b c)`.
+- An equation's body keeps the call's own variable names, `$y` rather than
+  the engine's `$_0`.
+- An `if` whose branches share a variable with each other selects its branch
+  where the walk draws it, where it was answered in one jump.
+- The function spellings of `map-atom` and `filter-atom`, and `foldl-atom`'s
+  list and function, are evaluated before the form acts, as the engine
+  evaluates them; the walk read the first type the engine gives them, which
+  is another spelling's, and held a list the engine evaluates.
 - A lambda whose body is data, `((|-> ($a $b) (pair $a $b)) 1 2)`, is walked
   and answered as the engine answers it, `(pair 1 2)`. The walk took the name
   `pair` for the closure of the lambda standing where it stood, stopped before
@@ -375,6 +399,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `(setting evaluation max-steps)` defaults to 1000 explanatory frames, where
+  it was 300: with the native forms drawn as their rules firing, a finite call
+  into a library, `(stats-mean (1 2))` over `lib_statistics`, is drawn in 389.
+  The bound stops a drawing that would not end; the engine's inference bound
+  stops a run that would not.
 - The graph lane places every form once, beside what it came out of, and
   leaves it there for as long as it is drawn: a branch where the subterm it
   was carried out of stood, a rule box beside the call it fires for, an answer

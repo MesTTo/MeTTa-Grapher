@@ -40,6 +40,9 @@
  *   scope; the walks of a call run there too when the engine's effect plan
  *   says the call writes nothing, and under a photograph otherwise
  *   (`walkIsolation`). Nothing here predicts an effect from a call's syntax.
+ *   Each equation of the space with a gap in its head is given a probe of the
+ *   engine's own equation matcher first, before any scope opens, since a job
+ *   in a speculative scope keeps nothing it wrote (`analysis.probeEquations`).
  * [source 2026-09-26T22:45:46+10:00:
  *   MeTTaScript packages/grapher/src/reduce.ts, blob
  *   94354cabf17867cb1ffb99929e285bd0de7305e2, at commit
@@ -60,6 +63,7 @@ import {
   type TraceEvent,
 } from "tsmetta";
 import { Closures } from "./closures.js";
+import { probeEquations } from "./analysis.js";
 import {
   bounded,
   callIsolation,
@@ -95,6 +99,7 @@ import {
   collapsePlan,
   combinePaths,
   enginePath,
+  gappedEquationsOf,
   heldArguments,
   hyperposePlan,
   isValue,
@@ -566,6 +571,10 @@ export function reductionTrace(
   // The special forms the walk reads a form's held arguments by, asked before
   // anything here evaluates (`specialFormsOf`).
   specialFormsOf(engine);
+  // Each equation with a gap in its head is fired by the engine's own
+  // equation matcher through a probe, which has to be added before any
+  // speculative scope opens, since a job there keeps nothing it wrote.
+  probeEquations(engine, gappedEquationsOf(engine, space));
   const asked = selfAsHandle(query, space);
   const missing: string[] = [];
   const isolation = callIsolation(engine, space, asked, missing);

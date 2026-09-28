@@ -15,6 +15,7 @@ import {
   rewrites,
   sites,
   type ReaderClass,
+  type Site,
 } from "../src/analysis.js";
 import { canonicalText } from "../src/canonical.js";
 import { text } from "../src/engine.js";
@@ -37,11 +38,17 @@ export interface AnalysisAnswers {
 
 export const CASES = readFixture<AnalysisCases>("analysis.json");
 
-/** A site as text, with variables named by position so the engine's counter cannot show. */
-const show = (site: readonly [unknown, unknown, readonly number[]]): unknown[] => [
-  canonicalText(text(site[0])),
-  canonicalText(text(site[1])),
-  [...site[2]],
+/**
+ * A site as text, with variables named by position so the engine's counter
+ * cannot show, and a gap's run and a variable's written place only where the
+ * site has them.
+ */
+const show = ([variable, value, path, run, at]: Site): unknown[] => [
+  canonicalText(text(variable)),
+  canonicalText(text(value)),
+  [...path],
+  ...(run === undefined ? [] : [run]),
+  ...(at === undefined ? [] : [[...at]]),
 ];
 
 /** Reader classes as the recorded file holds them: the constructor as its name. */

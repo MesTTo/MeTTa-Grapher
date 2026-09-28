@@ -6,10 +6,16 @@
  *   its origin, which is what a route to or from it ends on [tested
  *   2026-09-28T00:31:35+10:00: test/borders.test.ts "a route" and "every
  *   drawing of the catalog"].
+ *   A span that is a run of siblings, what a rest pattern takes, is drawn as
+ *   its siblings together, each placed under the run by its index there, so a
+ *   run and the list it projects to key their items alike, and it is outlined
+ *   by the pill round all of them [tested 2026-09-28T10:35:03+10:00:
+ *   test/rules.test.ts "a run travels as its siblings together, in both
+ *   lanes, and lands as all of them"].
  * Assumes: callers supply the engine's cell and child-index path.
  * [source: https://github.com/ManimCommunity/manim/blob/0e0b14bceabfc8136ea4855fd34ecb51e2fd8d9a/manim/animation/transform.py#L193-L206, Transform.begin at that commit]
  */
-import { SITE_SETTINGS, makePrimitive, pill, structuralPath, type Primitive } from "./blocks.js";
+import { SITE_SETTINGS, makePrimitive, pill, roundedRectPath, structuralPath, type Primitive } from "./blocks.js";
 import type { Frame, FrameNode } from "./frames.js";
 import {
   SHAPE_POINTS,
@@ -39,6 +45,34 @@ export function beneath(path: readonly (string | number)[], root: readonly (stri
 }
 
 /**
+ * The paths a span covers: the subterm at `path`, or, with a `run`, that many
+ * siblings from it, which is what a rest pattern takes; none for a run of
+ * none, and none for a run with no parent to stand in.
+ * Time: O(r) over the run's r siblings.
+ */
+export function spanPaths(path: readonly number[], run?: number): (readonly number[])[] {
+  if (run === undefined) return [path];
+  const first = path.at(-1);
+  if (first === undefined) return [];
+  return Array.from({ length: run }, (_unused, index) => [...path.slice(0, -1), first + index]);
+}
+
+/** Whether a path lies at or under any path a span covers. */
+export function beneathSpan(path: readonly (string | number)[], prefix: readonly (string | number)[], root: readonly number[], run?: number): boolean {
+  return spanPaths(root, run).some((one) => beneath(path, [...prefix, ...one]));
+}
+
+/**
+ * Where a path under a span stands in the span's own drawing: under one
+ * subterm, below its root; under a run, its sibling's index in the run and
+ * then below that sibling, as the list the run projects to places its items.
+ */
+function spanRelative(at: readonly number[], path: readonly number[], run?: number): readonly number[] {
+  if (run === undefined) return at.slice(path.length);
+  return [(at[path.length - 1] as number) - (path.at(-1) as number), ...at.slice(path.length)];
+}
+
+/**
  * The rounded rectangle a block's path draws, about a point inside it given in
  * the path's own coordinates, as the glyph the block holds is: what a route to
  * or from that glyph ends on. The rectangle round the rows of a backing of
@@ -49,14 +83,35 @@ export function blockSilhouette(box: Primitive, aboutX: number, aboutY: number):
   return boxSilhouette(box.w, box.h, box.radius, box.tx + box.w / 2 - aboutX, box.ty + box.h / 2 - aboutY);
 }
 
-/** Time: O(N + E), space: O(subtree ink), for one frame snapshot. */
-export function graphBindingDrawing(frame: Frame, cell: string, path: readonly number[]): BindingDrawing | null {
-  const nodes = frame.nodes.filter(node => node.cell === cell && beneath(node.at ?? [], path));
-  const root = nodes.find(node => node.at?.length === path.length);
-  if (!root) return null;
+/**
+ * One span of a graph drawing, as the ink a binding carries: every node under
+ * it and every line between two of them, placed from its root node, or for a
+ * run from the middle of the box round its sibling roots, which the pill that
+ * outlines the run is drawn about.
+ * Time: O(N + E), space: O(subtree ink), for one frame snapshot.
+ */
+export function graphBindingDrawing(frame: Frame, cell: string, path: readonly number[], run?: number): BindingDrawing | null {
+  const roots = spanPaths(path, run);
+  const nodes = frame.nodes.filter(node => node.cell === cell && roots.some((one) => beneath(node.at ?? [], one)));
+  const tops = roots.map((one) => nodes.find(node => node.at?.length === one.length && beneath(node.at ?? [], one)));
+  if (tops.length === 0 || tops.some((top) => top === undefined)) return null;
+  const heads = tops as FrameNode[];
+  const outlineOf = (node: FrameNode): Point[] => sampleShape(node.role, node.width, SHAPE_POINTS, node.scale ?? 1);
+  let root: { readonly x: number; readonly y: number };
+  let outline: Silhouette;
+  if (run === undefined) {
+    const [only] = heads as [FrameNode];
+    root = only;
+    outline = nodeSilhouette(only.role, only.width, only.scale ?? 1);
+  } else {
+    const points = heads.flatMap((node) => outlineOf(node).map(([px, py]): Point => [px + node.x, py + node.y]));
+    const left = Math.min(...points.map(([px]) => px)), right = Math.max(...points.map(([px]) => px));
+    const top = Math.min(...points.map(([, py]) => py)), bottom = Math.max(...points.map(([, py]) => py));
+    root = { x: (left + right) / 2, y: (top + bottom) / 2 };
+    outline = boxSilhouette(right - left, bottom - top, (bottom - top) / 2);
+  }
   const ink: Primitive[] = [];
   const byKey = new Map(nodes.map(node => [node.key, node]));
-  const outlineOf = (node: FrameNode): Point[] => sampleShape(node.role, node.width, SHAPE_POINTS, node.scale ?? 1);
   for (const edge of frame.edges) {
     const a = byKey.get(edge.a), b = byKey.get(edge.b);
     if (!a || !b) continue;
@@ -65,13 +120,13 @@ export function graphBindingDrawing(frame: Frame, cell: string, path: readonly n
       { x: b.x - root.x, y: b.y - root.y, points: outlineOf(b) },
     );
     if (ends === null) continue;
-    const key = `e:${b.at!.slice(path.length).join(".")}`;
+    const key = `e:${spanRelative(b.at!, path, run).join(".")}`;
     ink.push(makePrimitive({ kind: "path", key, identity: key,
       path: `M ${ends[0]} ${ends[1]} L ${ends[2]} ${ends[3]}`,
       fill: "none", stroke: b.fill, strokeWidth: 1.6 }));
   }
   for (const node of nodes) {
-    const key = node.at!.slice(path.length).join("."), x = node.x - root.x, y = node.y - root.y;
+    const key = spanRelative(node.at!, path, run).join("."), x = node.x - root.x, y = node.y - root.y;
     const points = outlineOf(node);
     ink.push(makePrimitive({ kind: "path", key: `b:${key}`, identity: `b:${key}`, tx: x, ty: y,
       path: points.map(([px, py], i) => `${i ? "L" : "M"} ${px} ${py}`).join(" ") + " Z",
@@ -79,34 +134,59 @@ export function graphBindingDrawing(frame: Frame, cell: string, path: readonly n
     ink.push(makePrimitive({ kind: "text", key: `t:${key}`, identity: `t:${key}`, x, y,
       text: node.text, size: 12 * (node.scale ?? 1), fill: node.textColor }));
   }
-  return { x: root.x, y: root.y, ink, outline: nodeSilhouette(root.role, root.width, root.scale ?? 1) };
+  return { x: root.x, y: root.y, ink, outline };
 }
 
 /**
- * One subtree of a block drawing, as the ink a binding carries: every backing
+ * One span of a block drawing, as the ink a binding carries: every backing
  * and glyph under it, in the order they were drawn, placed from its first
  * glyph.
  *
  * A value that is a bare leaf has a glyph and no backing, so nothing would
  * outline it: its silhouette is the pill it would have as a hole, one unit
  * wider than the glyph as a hole is, drawn without fill or stroke so the value
- * travels as its glyph alone and only the outline pass shows it.
+ * travels as its glyph alone and only the outline pass shows it. A run has no
+ * backing of its own either, so it is outlined by the pill round its
+ * siblings' rooms, from the first one's left edge to the last one's right.
  */
-export function blockBindingDrawing(primitives: readonly Primitive[], cell: string, path: readonly number[]): BindingDrawing | null {
-  const prefix = [cell, ...path];
-  const under = primitives.filter(p => beneath(structuralPath(p.key) ?? [], prefix));
+export function blockBindingDrawing(primitives: readonly Primitive[], cell: string, path: readonly number[], run?: number): BindingDrawing | null {
+  const roots = spanPaths(path, run).map((one) => [cell, ...one]);
+  const under = primitives.filter(p => roots.some((prefix) => beneath(structuralPath(p.key) ?? [], prefix)));
   const inside = under.filter(p => p.kind !== "hit");
   const root = inside.find(p => p.kind === "text");
   if (!root) return null;
   const ink: Primitive[] = inside.map(p => {
-    const key = `${p.kind}:${structuralPath(p.key)!.slice(prefix.length).join(".")}`;
+    // Every component of a block key past its cell is a child index.
+    const key = `${p.kind}:${spanRelative(structuralPath(p.key)!.slice(1).map(Number), path, run).join(".")}`;
     return { ...p, key, identity: key, dataPath: null,
       x: p.x - root.x, y: p.y - root.y, tx: p.tx - root.x, ty: p.ty - root.y };
   });
-  const hit = under.find(p => p.kind === "hit" && (structuralPath(p.key) ?? []).length === prefix.length);
-  if (hit !== undefined && !inside.some(p => p.kind === "path")) {
-    const scale = root.size / SITE_SETTINGS.fontSize;
-    const unit = SITE_SETTINGS.unitWidth * scale;
+  const scale = root.size / SITE_SETTINGS.fontSize;
+  const unit = SITE_SETTINGS.unitWidth * scale;
+  // Each root's own room: its backing, or the room the layout gave a bare leaf.
+  const rooms = roots.flatMap((prefix): [number, number, number, number][] => {
+    const own = under.filter((p) => (structuralPath(p.key) ?? []).length === prefix.length && beneath(structuralPath(p.key) ?? [], prefix));
+    const box = own.find((p) => p.kind === "path");
+    if (box !== undefined) return [[box.tx, box.ty, box.tx + box.w, box.ty + box.h]];
+    const hit = own.find((p) => p.kind === "hit");
+    return hit === undefined ? [] : [[hit.x - unit / 2, hit.y, hit.x + hit.w + unit / 2, hit.y + hit.h]];
+  });
+  if (run !== undefined && rooms.length > 0) {
+    const left = Math.min(...rooms.map(([x]) => x)), right = Math.max(...rooms.map(([, , x]) => x));
+    const top = Math.min(...rooms.map(([, y]) => y)), bottom = Math.max(...rooms.map(([, , , y]) => y));
+    // One line of siblings is outlined as a hole of their width is; siblings
+    // standing on several rows by the box round every row, its corners a
+    // line's.
+    const line = pill(top, right - left, bottom - top, scale);
+    const { path: outline, ty, height } = bottom - top > line.height
+      ? { path: roundedRectPath(right - left, bottom - top, line.height / 2), ty: top, height: bottom - top }
+      : line;
+    ink.unshift(makePrimitive({ kind: "path", key: "path:", identity: "path:", path: outline,
+      tx: left - root.x, ty: ty - root.y, w: right - left, h: height, radius: line.height / 2,
+      fill: "none", stroke: "none" }));
+  }
+  const hit = under.find(p => p.kind === "hit" && (structuralPath(p.key) ?? []).length === path.length + 1);
+  if (run === undefined && hit !== undefined && !inside.some(p => p.kind === "path")) {
     const { path, ty, height } = pill(hit.y, hit.w + unit, hit.h, scale);
     ink.unshift(makePrimitive({ kind: "path", key: "path:", identity: "path:", path,
       tx: hit.x - unit / 2 - root.x, ty: ty - root.y, w: hit.w + unit, h: height, radius: height / 2,

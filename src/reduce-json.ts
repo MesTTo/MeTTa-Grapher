@@ -22,6 +22,9 @@
  *   argument, lights nothing of its own and tried nothing, so a record of such
  *   a frame reads as it did before any of them existed [source
  *   2026-09-28T00:43:00+10:00: src/reduce-json.ts `reductionFrameRecord`].
+ *   A binding's `run` and `at` are left out where it has neither, as one
+ *   subterm written where its value stands has, so such a record reads as it
+ *   did before rest patterns were drawn.
  */
 
 import type { Atom } from "tsmetta";
@@ -54,6 +57,8 @@ export interface ReductionBindingRecord {
   readonly name: string;
   readonly value: string;
   readonly path: readonly number[];
+  readonly run?: number;
+  readonly at?: readonly number[];
 }
 
 export interface ReductionCollectedRecord {
@@ -118,6 +123,8 @@ function bindingRecord(binding: Binding): ReductionBindingRecord {
     name: binding.name,
     value: reductionAtomText(binding.value),
     path: [...binding.path],
+    ...(binding.run === undefined ? {} : { run: binding.run }),
+    ...(binding.at === undefined ? {} : { at: [...binding.at] }),
   };
 }
 

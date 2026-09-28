@@ -41,6 +41,12 @@
  *   with it; and a lambda a value is carried into from outside it glows as
  *   strongly as the crossing (`DrawnFrame.captures`) [tested
  *   2026-09-28T01:23:42+10:00: test/swallow.test.ts].
+ *   A value prepared over a hole hides the hole with everything under it, a
+ *   rest pattern's gap with its marker and variable, until the value has
+ *   become what lands there, a run of siblings landing as all of them
+ *   [tested 2026-09-28T10:27:37+10:00: test/borders.test.ts "every drawing
+ *   of the catalog"; tested 2026-09-28T10:30:11+10:00: test/no-flicker.test.ts,
+ *   the let-star and fold examples].
  *   Given a camera, a drawing is framed by it and the belt's arrivals are put
  *   through it; otherwise by each turn's own.
  * Decides: `DEPARTURE`, how much of a step a node that is leaving gets.
@@ -62,7 +68,7 @@ import { boxRound, type Bounds } from "./field.js";
 import { SHAPE_POINTS, clipLine, sampleShape, type Point } from "./shapes.js";
 import { textUnits } from "./layout.js";
 import { escapeText } from "./svg.js";
-import { beneath } from "./binding-drawing.js";
+import { beneath, beneathSpan, spanPaths } from "./binding-drawing.js";
 import type { Tray, TrayItem } from "./tray.js";
 import {
   DEFAULT_SUBSTITUTION_MOTION,
@@ -1199,26 +1205,47 @@ export function interpolate(
   };
   const substitutions = interpolateSubstitutions(first.substitutions, second.substitutions, bindingAmount, motion, true);
   const here = new Map(nodes.map(node => [node.key, node]));
+  // A hole is its node and everything under it: a rest pattern's gap holds
+  // the marker and the variable a landing run covers, and hiding the gap's own
+  // node alone left the line into its variable hanging from nothing.
+  const holeOf = (key: string): Placement[] => {
+    const hole = first.slots.find(slot => slot.key === key);
+    if (hole === undefined) return here.has(key) ? [here.get(key) as Placement] : [];
+    return first.slots
+      .filter(slot => slot.key === key || (slot.cell === hole.cell && beneath(slot.at ?? [], hole.at ?? [])))
+      .flatMap(slot => here.get(slot.key) ?? []);
+  };
   for (const placement of substitutions) {
     if (!placement.drawing) continue;
     const source = here.get(placement.sourceKey), target = here.get(placement.targetKey);
     if (source) Object.assign(placement, { originX: source.x, originY: source.y });
     if (target) Object.assign(placement, { targetX: target.x, targetY: target.y });
-    if (transfer && target) hide(target, 1 - placement.prepare);
+    if (transfer && target) for (const node of holeOf(placement.targetKey)) hide(node, 1 - placement.prepare);
     if (second.substitutions.length === 0) {
       // The hole a value was carried into ended the step before hidden under
       // the value, and a hole the rewrite then replaces stays hidden while it
       // leaves: shown again, runtime's $result came back at full strength on
       // the first drawing after the value had landed on it [measured
       // 2026-09-27T04:07:01+10:00: ai-tmp/ai-probe-keys.mjs runtime 283 289].
-      if (target && !secondByKey.has(placement.targetKey)) hide(target, 0);
+      if (target) for (const node of holeOf(placement.targetKey)) if (!secondByKey.has(node.key)) hide(node, 0);
       const record = first.substitutions.find(record => record.targetKey === placement.targetKey);
       if (record?.targetPath === undefined) continue;
-      const root = second.slots.find(slot => slot.cell === record.into && slot.at?.join() === record.targetPath!.join());
-      const landing = root && here.get(root.key);
-      if (landing) Object.assign(placement, { targetX: landing.x, targetY: landing.y });
+      // Where the value stands now it has landed: the hole's place, or its
+      // record's (`RouteRecord.landingPath`), a run on the middle of its siblings.
+      const landingPath = record.landingPath ?? record.targetPath;
+      const roots = spanPaths(landingPath, record.landingRun).map((one) => one.join());
+      const landed = second.slots
+        .filter(slot => slot.cell === record.into && roots.includes((slot.at ?? []).join()))
+        .flatMap(slot => here.get(slot.key) ?? []);
+      if (landed.length > 0 && landed.length === roots.length) {
+        const xs = landed.map(node => node.x);
+        Object.assign(placement, {
+          targetX: (Math.min(...xs) + Math.max(...xs)) / 2,
+          targetY: landed.reduce((sum, node) => sum + node.y, 0) / landed.length,
+        });
+      }
       for (const slot of second.slots) {
-        if (slot.cell !== record.into || !beneath(slot.at ?? [], record.targetPath)) continue;
+        if (slot.cell !== record.into || !beneathSpan(slot.at ?? [], [], landingPath, record.landingRun)) continue;
         const node = here.get(slot.key);
         if (node) hide(node, 1 - (placement.tokenOpacity ?? 0));
       }

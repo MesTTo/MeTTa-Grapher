@@ -41,7 +41,6 @@
 import {
   Atom,
   Expression,
-  Var,
   exprOf,
   sym,
   termVars,
@@ -244,10 +243,8 @@ export function hasNestedSteps(proofs: readonly Derivation[]): boolean {
 /** Whether the trace call acquired a value rather than retaining its hole. */
 function callBoundValue(call: Atom, term: Atom): boolean {
   if (termVars(call).length === 0) return false;
-  return sites(call, term).some(
-    ([variable, value]) =>
-      !(value instanceof Var && value.name === variable.name),
-  );
+  // `sites` reports no variable the term left in place.
+  return sites(call, term).length > 0;
 }
 
 /**

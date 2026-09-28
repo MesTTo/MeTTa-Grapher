@@ -33,19 +33,19 @@
   },
   "catalog/fold": {
     "binding": {
-      "term": "width",
-      "turn": 5
+      "term": "height",
+      "turn": 33
     },
-    "bound": 347448,
-    "overRun": 1.071132226980728,
-    "ratio": 1.071132226980728,
+    "bound": 392000,
+    "overRun": 1.4581961096938776,
+    "ratio": 1.4581961096938776,
     "turnRatio": 1,
-    "turns": 16,
+    "turns": 79,
     "union": [
-      974.4375,
-      368
+      1510.59375,
+      570
     ],
-    "worst": 372162.75
+    "worst": 571612.875
   },
   "catalog/join": {
     "binding": {
@@ -66,18 +66,18 @@
   "catalog/let-star": {
     "binding": {
       "term": "height",
-      "turn": 1
+      "turn": 3
     },
-    "bound": 269302.7170771187,
+    "bound": 361600,
     "overRun": 1,
-    "ratio": 1,
-    "turnRatio": 1,
-    "turns": 22,
+    "ratio": 1.2098230088495576,
+    "turnRatio": 1.2098230088495576,
+    "turns": 31,
     "union": [
-      603.0581425598335,
-      310.6283963463984
+      1150,
+      426
     ],
-    "worst": 269302.7170771187
+    "worst": 437472
   },
   "catalog/pattern-equation": {
     "binding": {

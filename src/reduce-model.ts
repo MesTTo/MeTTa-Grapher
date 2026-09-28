@@ -307,8 +307,16 @@ export const DEFAULT_MAX_EVENTS = 10_000;
  * The engine steps and inferences a reduction may spend by default, beside
  * `DEFAULT_MAX_EVENTS` for the same reason: the reducer's defaults and the
  * settings' defaults are one pair of numbers, read by both.
+ *
+ * The steps bound stops a drawing that would not end; the engine's inference
+ * bound already stops a run that would not. It is set above the longest walk
+ * a finite call in the catalog or the tests takes: with each native form
+ * drawn as its defining rules firing, `(stats-mean (1 2))` over the
+ * statistics library walks 389 frames, cut at the 300 this was [measured
+ * 2026-09-28T02:53:01+10:00: ai-tmp/wt-binding/ai-tmp/ai-rules/ai-budget.mjs,
+ * 389 frames at 1,000, 3,000 and 10,000 alike, in 0.4 s].
  */
-export const DEFAULT_MAX_STEPS = 300;
+export const DEFAULT_MAX_STEPS = 1000;
 export const DEFAULT_MAX_INFERENCES = 2_000_000;
 
 /**

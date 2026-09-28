@@ -1,13 +1,16 @@
 /**
  * Purpose: hold the rule a rewrite is animated by, in both lanes: a subtree the
  *   step did not change is carried as one block with its parent, and only what
- *   the step changed animates; and a local binder (let, let*, chain, case) binds
- *   inside its own call without ever opening a rule box.
+ *   the step changed animates; a local binder (let, chain, case) binds inside
+ *   its own call without ever opening a rule box; and a `let*` fires its
+ *   defining rule beside the call.
  * Assumes: the run says what each step did, independently of either lane's
  *   identity code: `redexes` where it rewrote (below a redex a position is no
  *   longer the same position), `stepCarries` which subterms it carried and to
  *   where, within a cell and across cells, and
- *   the binding groups whose holes the substitution lane animates by design
+ *   the binding groups whose holes the substitution lane animates by design,
+ *   each with everything under it, which for a rest pattern's gap is the
+ *   marker and variable the landing run covers
  *   [source 2026-09-27T17:29:20+10:00: src/reduce-model.ts `redexes` and
  *   `moves`; src/regions.ts `stepCarries` and `bindingGroups`].
  * Owns resources: an engine of its own for each catalog example and recorded
@@ -98,16 +101,24 @@ function carriedBy(was: ReductionFrame, now: ReductionFrame, next: ReductionFram
   }
   const busy = new Map<string, AtomPath[]>();
   const mark = (cell: string, path: AtomPath): void => { busy.set(cell, [...(busy.get(cell) ?? []), path]); };
+  const holes = new Map<string, AtomPath[]>();
   for (const frame of [was, now, next]) {
     if (frame === undefined) continue;
-    for (const group of bindingGroups(frame)) for (const hole of group.holes) mark(group.into, hole.path);
+    for (const group of bindingGroups(frame)) {
+      for (const hole of group.holes) {
+        mark(group.into, hole.at ?? hole.path);
+        holes.set(group.into, [...(holes.get(group.into) ?? []), hole.at ?? hole.path]);
+      }
+    }
   }
   for (const [head, at] of was.redexes) {
     const cell = cellsWas[(was.focus?.[0] ?? 0) + head];
     if (cell !== undefined) mark(cell, at);
   }
+  // A place holds something busy, or lies inside a hole a value lands in.
   const holds = ([cell, path]: readonly [string, AtomPath]): boolean =>
-    (busy.get(cell) ?? []).some((spot) => prefixOf(path, spot));
+    (busy.get(cell) ?? []).some((spot) => prefixOf(path, spot)) ||
+    (holes.get(cell) ?? []).some((hole) => prefixOf(hole, path));
   const same = (a: Atom | undefined, b: Atom | undefined): boolean =>
     a !== undefined && b !== undefined && atomKey(a) === atomKey(b);
   const found: Carried[] = [];
@@ -129,23 +140,6 @@ function carriedBy(was: ReductionFrame, now: ReductionFrame, next: ReductionFram
       if (x instanceof Expression && y instanceof Expression && x.items.length === y.items.length) {
         for (let index = 0; index < x.items.length; index += 1) pending.push([...path, index]);
       }
-    }
-    for (const redex of redexes) {
-      const expanded = subterm(before, redex);
-      const into = subterm(after, redex);
-      const head = (atom: Atom | undefined): string =>
-        atom instanceof Expression && atom.items.length > 0 ? text(atom.items[0] as Atom) : "";
-      if (head(expanded) !== "let*" || head(into) !== "let" || !(expanded instanceof Expression)) continue;
-      const pairs = subterm(expanded, [1]);
-      if (!(pairs instanceof Expression)) continue;
-      const part = (from: AtomPath, to: AtomPath): void => {
-        const carried: Carried = { from: [cell, [...redex, ...from]], to: [cell, [...redex, ...to]], why: "let* expansion" };
-        if (same(subterm(before, carried.from[1]), subterm(after, carried.to[1]))) found.push(carried);
-      };
-      part([1, 0, 0], [1]);
-      part([1, 0, 1], [2]);
-      part([2], [3, 2]);
-      for (let index = 1; index < pairs.items.length; index += 1) part([1, index], [3, 1, index - 1]);
     }
   }
   // What the run says the step carried: promotions, the walk's moves, a rule
@@ -342,7 +336,6 @@ const value: fc.Arbitrary<string> = fc.oneof(
 const binder: fc.Arbitrary<string> = fc.oneof(
   fc.tuple(value, fc.constantFrom("+", "*")).map(([v, op]) => `(let $x ${v} (${op} $x $x))`),
   fc.tuple(value, value).map(([a, b]) => `(let (pair $x $y) (pair ${a} ${b}) (+ $x $y))`),
-  fc.tuple(value, value).map(([a, b]) => `(let* (($x ${a}) ($y (+ $x ${b}))) (* $x $y))`),
   fc.tuple(value, fc.constantFrom("+", "*")).map(([v, op]) => `(chain ${v} $y (${op} $y 1))`),
   fc.tuple(value, value).map(([a, b]) => `(case (pair ${a} ${b}) (((pair $a $b) (+ $a $b)) ($z 0)))`),
 );
@@ -364,4 +357,18 @@ test("a generated local binder binds inside its call, never in a rule box, and m
     }
     assert.deepEqual(breaks(semantic).slice(0, 12), [], source);
   }), { seed: 927, numRuns: 24, verbose: 1 });
+});
+
+/** A `let*`, alone or beside a sibling, which fires its defining rules (src/rules.metta). */
+const starred: fc.Arbitrary<string> = fc.tuple(value, value, fc.boolean()).map(([a, b, beside]) => {
+  const call = `(let* (($x ${a}) ($y (+ $x ${b}))) (* $x $y))`;
+  return `!${beside ? `(pair ${call} 1)` : call}`;
+});
+
+test("a generated let* fires its defining rules beside the call, and each step moves only what it changes", () => {
+  fc.assert(fc.property(starred, (source) => {
+    const semantic = reduced(source);
+    assert.ok(semantic.some((frame) => frame.matches.some((match) => text(match.atom).startsWith("(= (let* "))), `${source}: no rule fires`);
+    assert.deepEqual(breaks(semantic).slice(0, 12), [], source);
+  }), { seed: 928, numRuns: 12, verbose: 1 });
 });
