@@ -142,9 +142,10 @@ export async function checkWorkspaceContinuity(page) {
   // The guide carries the camera to its target, clear of its dialog, and lets go when the reader acts.
   await app(() => { globalThis.workspaceApp.workspace.scale = 0.25; });
   await repaint();
-  const help = page.getByRole("button", { name: "Workspace walkthrough", exact: true });
+  const help = page.getByRole("button", { name: "Help", exact: true });
   await help.click();
   const guide = page.locator(".ws-guide");
+  await guide.getByRole("button", { name: "Walk through the workspace", exact: true }).click();
   const next = guide.getByRole("button", { name: "Next", exact: true });
   for (let step = 1; step < 7; step += 1) await next.click();
   assert.match(await guide.innerText(), /Step 7 of 10/);

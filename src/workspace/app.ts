@@ -346,7 +346,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   reorderable(list);
   canvas.append(grid, world, empty, notices, ...canvasTools());
   shell.append(side, canvas);
-  const help = pressable("circle-question-mark", "Workspace walkthrough", () => openGuide(root, help, {
+  const help = pressable("circle-question-mark", "Help", () => openGuide(root, help, {
     target: selector => (workspace.selected === null ? null : cards.get(workspace.selected)?.node.querySelector(selector)) ?? root.querySelector(selector),
     reveal: revealGuideTarget,
   }), "ws-help", 23);

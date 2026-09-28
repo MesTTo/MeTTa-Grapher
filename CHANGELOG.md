@@ -7,6 +7,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The **?** button opens a key before the walkthrough: every outline, both
+  kinds of line, a value on its way to the hole it fills, the yellow of a
+  binding, the glow of the form a step rewrites, the boxes round a rule, a
+  space and a hyperpose's branches, the answer belt, and the block view's
+  block, hole and space name, each drawn as a drawing draws it beside what it
+  means. The walkthrough starts from it and returns to it. The README's
+  picture of the key is the same table, `keyGroups` in `src/legend.ts`.
 - A space's name, `&self` and every other `&` name, has a shape of its own:
   bowed, bent in on the right and bowed out on the left, as a flowchart draws
   stored data. Its node in the graph view is drawn in that outline, and in the

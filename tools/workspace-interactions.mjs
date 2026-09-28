@@ -3,7 +3,7 @@
 // Assumes: workspace-page.mjs has loaded the actual browser bundle and engine;
 //   checkPlanePresses runs after requestAnimationFrame is frozen, so the
 //   application's clock moves only when a check calls `step`.
-// [tested 2026-09-28T14:30:33+10:00: node tools/workspace-page.mjs --check]
+// [tested 2026-09-28T14:44:13+10:00: node tools/workspace-page.mjs --check]
 import assert from "node:assert/strict";
 import fc from "fast-check";
 import { unit } from "../build/test/arbitraries.js";
@@ -316,11 +316,21 @@ export async function checkWorkspaceInteractions(page) {
   assert.equal(await page.getByRole("heading", { name: "MeTTaGrapher" }).count(), 1);
   assert.equal(await page.getByRole("link", { name: "MeTTaGrapher on GitHub" }).getAttribute("href"), "https://github.com/MesTTo/mettagrapher");
   const startingCount = await page.locator(".ws-card").count();
-  const help = page.getByRole("button", { name: "Workspace walkthrough", exact: true });
+  const help = page.getByRole("button", { name: "Help", exact: true });
   await help.click();
   const guide = page.locator(".ws-guide");
+  // The help opens on the key: a row for everything a drawing shows, each
+  // drawing its sample, the dotted line among them.
+  assert.match(await guide.innerText(), /What the drawing shows/);
+  const key = guide.getByRole("region", { name: "Key", exact: true });
+  const keyRows = await key.locator(".ws-key-row").count();
+  assert.ok(keyRows > 20, `the key has ${keyRows} rows`);
+  assert.equal(await key.locator(".ws-key-row .ws-key-sample svg").count(), keyRows, "every row of the key draws its sample");
+  assert.match(await key.innerText(), /an argument its form takes as written/);
+  await page.screenshot({ path: "ai-tmp/guide-key.png" });
+  await guide.getByRole("button", { name: "Walk through the workspace", exact: true }).click();
   assert.match(await guide.innerText(), /Step 1 of 10/);
-  assert.equal(await guide.getByRole("button", { name: "Back", exact: true }).isDisabled(), true);
+  assert.equal(await key.isVisible(), false);
   await page.screenshot({ path: "ai-tmp/guide-desktop.png" });
   await guide.getByRole("button", { name: "Next", exact: true }).click();
   const sourceDuringGuide = page.locator(".ws-selected .ws-source");
@@ -329,6 +339,10 @@ export async function checkWorkspaceInteractions(page) {
   assert.equal(await sourceDuringGuide.evaluate((node) => node.selectionEnd - node.selectionStart), (await sourceDuringGuide.inputValue()).length,
     "source stays interactive and selectable while the guide is open");
   await guide.getByRole("button", { name: "Back", exact: true }).click();
+  // Back from the first step is the key, and the walkthrough starts again from it.
+  await guide.getByRole("button", { name: "Key", exact: true }).click();
+  assert.equal(await key.isVisible(), true);
+  await guide.getByRole("button", { name: "Walk through the workspace", exact: true }).click();
   for (let step = 1; step < 10; step++) {
     await guide.getByRole("button", { name: "Next", exact: true }).click();
     assert.match(await guide.innerText(), new RegExp(`Step ${step + 1} of 10`));

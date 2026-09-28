@@ -1723,12 +1723,7 @@ export function graphFrameSvg(
   const output: string[] = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" ` +
       `viewBox="0 0 ${number(stage.width)} ${number(stage.height)}">`,
-    `<defs><filter id="${glow}" x="-50%" y="-50%" ` +
-      'width="200%" height="200%" color-interpolation-filters="sRGB">' +
-      `<feMorphology in="SourceGraphic" operator="dilate" ` +
-      `radius="${number(activation.expansion)}" result="expanded"/>` +
-      `<feGaussianBlur in="expanded" stdDeviation="${number(activation.blur)}"/>` +
-      "</filter></defs>",
+    `<defs>${glowFilter(glow, activation)}</defs>`,
     `<rect width="${number(stage.width)}" height="${number(stage.height)}" fill="${background}"/>`,
     `<g transform="${transform}">`,
   ];
@@ -1788,6 +1783,19 @@ export function graphFrameSvg(
   output.push(traySvg(frame.tray, background));
   output.push("</svg>");
   return output.join("");
+}
+
+/**
+ * The filter a glowing form is drawn through: its silhouette dilated by the
+ * glow's expansion and blurred, so it reads as light round the form.
+ */
+export function glowFilter(id: string, activation: ActivationGlow): string {
+  return `<filter id="${id}" x="-50%" y="-50%" ` +
+    'width="200%" height="200%" color-interpolation-filters="sRGB">' +
+    `<feMorphology in="SourceGraphic" operator="dilate" ` +
+    `radius="${number(activation.expansion)}" result="expanded"/>` +
+    `<feGaussianBlur in="expanded" stdDeviation="${number(activation.blur)}"/>` +
+    "</filter>";
 }
 
 /** The boxes the forms live in, drawn behind them inside the camera. */

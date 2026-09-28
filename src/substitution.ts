@@ -1236,7 +1236,7 @@ export interface SubstitutionDrawingOptions {
 export interface SubstitutionLayers {
   /** Each route with its arrowhead, and the hops before it, cut to the outlines they join. */
   readonly lines: string;
-  /** What travels: a value's drawing or token, the cover widening under it, and its faded copies where it stood before. */
+  /** What travels: a value's drawing or token, and the cover widening under it. */
   readonly values: string;
   /** The yellow a binding lights round the value it reads and round the place it lands. */
   readonly outlines: string;
