@@ -174,13 +174,19 @@ ready, booted one worker and created no main-thread engine.
 | Baseline `5c45a18` | 8 | 4,955.4 | 3,391.3 | 641.8 | 524 |
 | Catalog with `870f5c8` | 95 | 2,102.0 | 1,594.9 | 281.5 | 110 |
 | Catalog with `5ccfac0`, snapshot `6baeee8` | 95 | 6,687.5 | 4,827.0 | 1,065.8 | 693 |
+| Paired baseline `5c45a18` | 8 | 1,821.0 | 1,361.5 | 278.9 | 86 |
+| Paired catalog, snapshot `8b16281` | 95 | 1,580.5 | 1,211.6 | 188.6 | 82 |
 
 These single observations include different shared-machine load and merged
-drawing changes; the last ran alongside three verification jobs. They establish
-that catalog growth did not grow the startup queue, not a speedup or slowdown
-attributable to the chooser. The rows and CPU profiles are retained in
+drawing changes. The `6baeee8` run shared the machine with three verification
+jobs; the final pair ran consecutively after the first full gate and focused
+suite finished. They establish that catalog growth did not grow the startup
+queue. Shared load and drawing changes prevent attributing the timing
+differences to the chooser. The rows and CPU profiles are retained in
 `ai-tmp/ai-stdlib-load-before.json`, `ai-tmp/ai-stdlib-load-after-bag.json` and
-`ai-tmp/ai-stdlib-load-final.json`, with matching `.cpuprofile` files.
+`ai-tmp/ai-stdlib-load-final.json`, and the final pair in
+`ai-tmp/ai-paired-startup-before.json` and `ai-tmp/ai-paired-startup-after.json`,
+with matching `.cpuprofile` files.
 
 The packaged site passed the complete chooser audit under `/mettagrapher/`:
 95 lessons selected across 29 topics, every source reaching Graph and Blocks,
@@ -188,6 +194,21 @@ The packaged site passed the complete chooser audit under `/mettagrapher/`:
 by topic and description, the empty result, and closing a populated search with
 Escape passed. No worker error, invalid numeric SVG geometry or browser exception
 occurred. The log is `ai-tmp/ai-stdlib-chooser-v12.log`.
+
+The final merged gate, `stdlib-catalog-v18`, tested snapshot `6baeee8` with
+`no-python-trails` through `5ccfac0`. All seven stages passed and the generated
+tree remained unchanged: 3,733 Node tests passed, none failed, and 38 scoped
+TODOs retained their assertions. Chrome selected all 95 lessons across 29
+topics in both views, with 79 passing worker-diagnostic checks and the 16
+routed diagnostic TODOs. The adopted code and generated artifacts match that
+gate's tree; subsequent journal edits report the measurements. Logs are
+`ai-battery-0/ai-tmp/ai-gate-stdlib-catalog-v18-*.log`.
+
+The post-merge worker audit checks all 98 shipped, excluded and unselected
+candidates with actual time and randomness. It has no unexpected failures or
+stale exclusions. All 268 required operations have source witnesses; 211 have
+clean shipped drawing witnesses and 57 await the routed recorder fixes. The
+coverage table includes every reproduction at `ai-tmp/ai-stdlib-coverage.md`.
 
 The decision and evidence are held by record approach `stdlib-examples-build`.
 Reproduction commands and provenance are in [examples/README.md](../../examples/README.md).
