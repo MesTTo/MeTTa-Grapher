@@ -91,7 +91,7 @@ import { graphFrameSvg, prepareFrame, interpolate } from "../frames.js";
 import { functionNames } from "../graph-frames.js";
 import { text } from "../engine.js";
 import { CHAR_W, MIN_W, NODE_FONT, NODE_H, PAD_X, textUnits } from "../layout.js";
-import { SHAPE_POINTS, pointsAttr, sampleShape } from "../shapes.js";
+import { SHAPE_POINTS, labelX, pointsAttr, sampleShape } from "../shapes.js";
 import { traceFrame, type TraceNode } from "../graph.js";
 import { cellOf } from "../stage.js";
 import { asideComment, asides, changeAside, type Aside, type Inserted } from "./transfer.js";
@@ -1878,7 +1878,11 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       box.style.width = `${width * scale}px`;
       box.style.height = `${NODE_H * scale}px`;
       sheet.setAttribute("viewBox", `${-width / 2} ${-NODE_H / 2} ${width} ${NODE_H}`);
-      outline.setAttribute("points", pointsAttr(sampleShape(role, width, SHAPE_POINTS)));
+      const points = sampleShape(role, width, SHAPE_POINTS);
+      outline.setAttribute("points", pointsAttr(points));
+      // Typed where its node draws its label: the middle of the room its
+      // outline leaves it.
+      input.style.transform = `translateX(${labelX(points) * scale}px)`;
       outline.setAttribute("fill", style.fill);
       outline.setAttribute("stroke", style.border);
       outline.setAttribute("stroke-opacity", String(style.borderOpacity));

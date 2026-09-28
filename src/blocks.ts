@@ -32,6 +32,11 @@
  *   test/glyphs.test.ts "|-> is drawn as λ in both lanes and measured by the
  *   text it draws", test/typefaces.test.ts "a node's cell and a block's
  *   are the faces' advance at the size each is drawn"].
+ *   A space's name is drawn in the bowed outline its node has in the graph
+ *   lane, round its glyph at the height of a hole's pill, the glyph in the
+ *   middle of the room the outline leaves it [tested
+ *   2026-09-28T14:06:59+10:00: test/blocks.test.ts "a space's name is drawn in
+ *   its node's outline, round its glyph"].
  * Fails when: a turn shows a form no placement names, or a placement names a
  *   region no region tree declares. Both are refused rather than guessed at,
  *   because inventing either puts a form in a box it is not in [tested
@@ -82,8 +87,9 @@ import {
   type RegionBox,
 } from "./field.js";
 import { fixedHalfEven, roundHalfEven } from "./rounding.js";
-import { drawnText, textUnits } from "./layout.js";
+import { NODE_H, drawnText, textUnits } from "./layout.js";
 import { heads } from "./model.js";
+import { labelX, nodeSilhouette, silhouettePoints, silhouettePolygon, type Silhouette } from "./shapes.js";
 import { escapeAttr } from "./svg.js";
 import { ADVANCE, faceAttributes } from "./typefaces.js";
 
@@ -449,7 +455,7 @@ function alone(
     return makeBox({
       kind: "hole",
       path,
-      w: textUnits(text) * unit + unit,
+      w: (textUnits(text) + 1) * unit,
       h: s.unitHeight,
       depth,
       text,
@@ -460,12 +466,13 @@ function alone(
     const text = drawnText(atom);
     const role = atomRole(atom);
     // A value standing where a term stood keeps that term's container, so it is
-    // drawn with the room a container needs rather than flush.
+    // drawn with the room a container needs rather than flush, and a space's
+    // name is drawn in its outline, which needs the room a hole's pill does.
     const [fill, outline] = container !== null ? blockColors(depth, s) : ["", ""];
     return makeBox({
       kind: "atom",
       path,
-      w: textUnits(text) * unit + (container !== null ? unit : 0),
+      w: (textUnits(text) + (container !== null ? 1 : 0) + (role === "spaceref" ? 1 : 0)) * unit,
       h: s.unitHeight,
       depth,
       text,
@@ -1957,6 +1964,35 @@ export function boxesToPrimitives(
         }),
       );
     }
+    // Where the glyph stands across its block: its middle, or the middle of the
+    // room a space's outline leaves it.
+    let across = 0;
+    if (box.role === "spaceref") {
+      // Round the glyph and not filled, where a hole's pill is filled, so a
+      // space's name reads as the space its node is in the graph lane and not
+      // as a hole a binding fills.
+      const width = (textUnits(box.text) + 1) * s.unitWidth * box.scale;
+      const { ty, height } = pill(box.y, width, box.h, box.scale, s);
+      const outline = nodeSilhouette("spaceref", width, height / NODE_H);
+      across = labelX(silhouettePoints(outline));
+      primitives.push(
+        makePrimitive({
+          kind: "path",
+          key: `o:${key}`,
+          path: spacePath(outline),
+          tx: box.x + (box.w - width) / 2,
+          ty,
+          w: width,
+          h: height,
+          radius: height / 2,
+          fill: "none",
+          stroke: s.spacerefColor,
+          strokeWidth: 1.5 * box.scale,
+          dataPath: where,
+          identity: `o:${identity}`,
+        }),
+      );
+    }
     primitives.push(
       makePrimitive({
         kind: "hit",
@@ -1971,7 +2007,7 @@ export function boxesToPrimitives(
       makePrimitive({
         kind: "text",
         key: `t:${key}`,
-        x: box.x + box.w / 2,
+        x: box.x + box.w / 2 + across,
         y: box.y + box.h / 2,
         text: box.text,
         fill: box.color,
@@ -2004,6 +2040,18 @@ export function pill(
 ): { readonly path: string; readonly ty: number; readonly height: number } {
   const height = s.fontSize * scale + 6 * scale;
   return { path: roundedRectPath(w, height, height / 2), ty: y + (h - height) / 2, height };
+}
+
+/**
+ * The outline a space's name is drawn in, from its box's top left: its node's
+ * bowed outline in the graph lane, its ends sized by the height it is given
+ * as a node's are by its own, so the two lanes draw one shape.
+ * Time: O(1), the outline's fixed count of points.
+ */
+function spacePath(outline: Silhouette): string {
+  const { halfWidth, halfHeight } = outline;
+  const points = silhouettePolygon(outline);
+  return `M ${points.map(([x, y]) => `${fmt(x + halfWidth)} ${fmt(y + halfHeight)}`).join(" L ")} Z`;
 }
 
 /** Everything these boxes cover, with one line of padding round it. */
@@ -2150,7 +2198,7 @@ function lerp(first: number, second: number, amount: number): number {
  * second spelling the editor's reader would also have to learn.
  */
 export function structuralPath(key: string): string[] | null {
-  if (key.length < 4 || !"btr".includes(key[0] as string) || !key.startsWith(":[", 1)) {
+  if (key.length < 4 || !"btro".includes(key[0] as string) || !key.startsWith(":[", 1)) {
     return null;
   }
   const end = key.indexOf("]", 3);

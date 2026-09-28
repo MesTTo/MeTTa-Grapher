@@ -386,13 +386,17 @@ function faced(
  * else [source: D. Moody, "The Physics of Notations", IEEE Transactions on
  * Software Engineering, 2009, https://doi.org/10.1109/TSE.2009.67, the
  * principle of semiotic clarity].
+ * A space is bowed, bent in on the right and bowed out on the left, as a
+ * flowchart draws stored data, since a space is where a program's atoms are
+ * stored and matched; it was a symbol's rounded box, told from one only by
+ * sharing a variable's orange.
  * A list is square, as a bracket is. The outlines are drawn in
  * `src/shapes.ts`, whose ends are sized by the node's height so a long name
  * such as `get-metatype` lengthens only the flat middle.
  */
 export const ROLE_STYLES: Readonly<Record<NodeRole, NodeStyle>> = faced({
   variable: style("#ffa657", "#ffa657", "#ffa657", 1, "oval"),
-  spaceref: style("#ffa657", DARK, "#ffa657", 0.3, "rounded"),
+  spaceref: style("#ffa657", DARK, "#ffa657", 0.3, "bowed"),
   at: style("#d2a8ff", DARK, "#d2a8ff", 0.3, "rounded"),
   number: style("#79c0ff", DARK, "#79c0ff", 0.3, "pill"),
   string: style("#a5d6ff", DARK, "#a5d6ff", 0.3, "pill"),

@@ -71,7 +71,7 @@ import {
 } from "./color.js";
 import { DEFAULT_PROGRESS_CURVE } from "./motion.js";
 import { boxRound, type Bounds } from "./field.js";
-import { SHAPE_POINTS, clipLine, sampleShape, type Point } from "./shapes.js";
+import { SHAPE_POINTS, clipLine, labelX, sampleShape, type Point } from "./shapes.js";
 import { NODE_FONT, textUnits } from "./layout.js";
 import { escapeText } from "./svg.js";
 import { faceAttributes } from "./typefaces.js";
@@ -1641,9 +1641,10 @@ export function nodeSvg(node: Placement): string {
       `fill-opacity="${number(node.fillOpacity)}" stroke="${node.border}" ` +
       `stroke-opacity="${number(node.borderOpacity)}" stroke-width="1.6"/>`,
   );
+  const across = number(labelX(node.points));
   for (const text of node.texts) {
     output.push(
-      `<text x="0" y="0" font-size="${number(NODE_FONT * node.scale)}" fill="${text.color}" ` +
+      `<text x="${across}" y="0" font-size="${number(NODE_FONT * node.scale)}" fill="${text.color}" ` +
         `opacity="${number(text.opacity)}" text-anchor="middle" ` +
         `dominant-baseline="central" ${faceAttributes(faceOf(node.role))}>` +
         `${escapeText(text.text)}</text>`,

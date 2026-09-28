@@ -1,8 +1,9 @@
 /**
- * Purpose: build each role's node outline from its two ends, and sample it at
- *   equal angles so two nodes of different outlines morph point against point;
- *   and find where a line or a curve joining two drawn outlines crosses each,
- *   so nothing drawn between two outlines is drawn inside either.
+ * Purpose: build each role's node outline from its two ends, and sample it
+ *   with each end at even angles of its own square, so any two outlines morph
+ *   point against point and a node keeps its ends however long its label; and
+ *   find where a line or a curve joining two drawn outlines crosses each, so
+ *   nothing drawn between two outlines is drawn inside either.
  * Guarantees: the static drawing, the animation and the key draw every outline
  *   from `outline`, so they cannot drift apart [source
  *   2026-09-27T18:38:00+10:00: src/graph.ts `shapeOf`, `sampleShape` below,
@@ -13,15 +14,26 @@
  *   measures a node by that box [tested 2026-09-27T06:50:15+10:00:
  *   test/workspace.test.ts "a node is found over its outline and not beside
  *   it, at any scale"].
+ *   A node drawn from its samples is nearer its own role's outline than any
+ *   other role's at every label length and scale [tested
+ *   2026-09-28T14:06:59+10:00: test/outlines.test.ts "draws every role as its
+ *   own outline at every label length", "draws each end the same at every
+ *   width its ends fit in" and "is the same drawing scaled, at any scale"],
+ *   and stands its label in the middle of the room the outline leaves it
+ *   [tested 2026-09-28T14:06:59+10:00: test/outlines.test.ts "stands its label
+ *   in the middle of the room its outline leaves it"]. The samples of an
+ *   outline, and of any blend of two outlines' samples, run in order of angle
+ *   about the point they are drawn about from the one at angle 0, which is
+ *   what `rim` searches [tested 2026-09-28T14:06:59+10:00:
+ *   test/borders.test.ts "keeps its samples in order of angle from the first
+ *   at angle 0, blended or not", 3,000 generated outlines and blends].
  *   `clipLine` and `clipQuadratic` give the part of a line or a curve between
- *   two outlines that lies outside both, its ends on their borders, for any
- *   outline every ray from its centre leaves once, which every outline built
- *   here is and every sampling of one keeps [tested
- *   2026-09-28T00:31:35+10:00: test/borders.test.ts "a line between two
- *   outlines" and "a curve between two outlines", 3,000 generated node
- *   outlines and blocks sampled about a glyph inside them].
+ *   two outlines sampled here that lies outside both, its ends on their
+ *   borders [tested 2026-09-28T14:06:59+10:00: test/borders.test.ts "a line
+ *   between two outlines" and "a curve between two outlines", 3,000 generated
+ *   node outlines, blocks sampled about a glyph inside them and blends of two].
  * [source: MeTTaScript packages/grapher/src/render.ts, sampling an outline at
- *   equal angles from its centre]
+ *   equal angles from its centre, which this does within each end's square]
  */
 
 import { ROLE_STYLES, nodeRole, type NodeRole } from "./color.js";
@@ -64,12 +76,16 @@ const CORNER_SEG = 6;
  * - `notch`: a V `depth` deep is cut into each end, as a ribbon's is.
  * - `slant`: the ends lean, the top reaching `lean` further right than the
  *   bottom, so the outline is a parallelogram.
+ * - `arc`: the end is a circular arc through its two corners, bowed out
+ *   `depth` beyond them where `depth` is positive and bent in by `-depth` where
+ *   it is negative, flat at 0.
  *
  * Each depth leaves the label clear: the label is `PAD_X / 2` = 6 in from each
  * end and about 6 above and below the middle, and a point 9 deep crosses 6
  * above the middle 4.9 in from the end, a notch 5 deep reaches 5 in, a lean of 6
- * reaches 4.6 in at the label's corner, an oval 16 wide 2.6 in, and a cut of
- * 6 is above it.
+ * reaches 4.6 in at the label's corner, an oval 16 wide 2.6 in, an arc bent in
+ * 4 reaches 4 in at the middle, one bowed out 4 is 1.1 in at the label's
+ * corner, and a cut of 6 is above it.
  */
 export type End =
   | { readonly kind: "corner"; readonly radius: number }
@@ -77,26 +93,51 @@ export type End =
   | { readonly kind: "chamfer"; readonly cut: number }
   | { readonly kind: "point"; readonly depth: number }
   | { readonly kind: "notch"; readonly depth: number }
-  | { readonly kind: "slant"; readonly lean: number };
+  | { readonly kind: "slant"; readonly lean: number }
+  | { readonly kind: "arc"; readonly depth: number };
+
+/**
+ * The two ends an outline is built from, each given as it is drawn on the
+ * right: the left one is drawn turned half a turn about the centre.
+ */
+export interface Ends {
+  readonly right: End;
+  readonly left: End;
+}
+
+/** An outline whose left end is its right end turned half a turn. */
+function both(end: End): Ends {
+  return { right: end, left: end };
+}
 
 /** Every outline a role can be drawn with, by the name `ROLE_STYLES` gives it. */
-const OUTLINES: Readonly<Record<string, End>> = {
-  oval: { kind: "oval", reach: 16 },
-  pill: { kind: "corner", radius: NODE_H / 2 },
-  rounded: { kind: "corner", radius: 5 },
-  "rounded-tight": { kind: "corner", radius: 3 },
-  square: { kind: "corner", radius: 0 },
-  pointed: { kind: "point", depth: 9 },
-  chamfered: { kind: "chamfer", cut: 6 },
-  notched: { kind: "notch", depth: 5 },
-  slanted: { kind: "slant", lean: 6 },
+const OUTLINES: Readonly<Record<string, Ends>> = {
+  oval: both({ kind: "oval", reach: 16 }),
+  pill: both({ kind: "corner", radius: NODE_H / 2 }),
+  rounded: both({ kind: "corner", radius: 5 }),
+  "rounded-tight": both({ kind: "corner", radius: 3 }),
+  square: both({ kind: "corner", radius: 0 }),
+  pointed: both({ kind: "point", depth: 9 }),
+  chamfered: both({ kind: "chamfer", cut: 6 }),
+  notched: both({ kind: "notch", depth: 5 }),
+  slanted: both({ kind: "slant", lean: 6 }),
+  // Bent in on the right and bowed out on the left, both sides curving the
+  // same way, as ISO 5807 draws stored data [source: ISO 5807:1985 9.1.1.2,
+  // "This symbol represents stored data in a form suitable for processing,
+  // the medium being unspecified"]. 4 deep is 0.36 of the half height, where
+  // Mermaid's stored-data shape bends 0.34 [source: mermaid-js/mermaid
+  // e9d4c110ff80095c13b985f1a005a14954c9b991
+  // packages/mermaid/src/rendering-util/rendering-elements/shapes/bowTieRect.ts,
+  // rx = ry / (2.5 + h / 50) for a node 22 tall].
+  bowed: { right: { kind: "arc", depth: -4 }, left: { kind: "arc", depth: 4 } },
 };
 
 /**
  * The right end of an outline, from where it leaves the top to where it meets
  * the bottom. Every end reaches no further in than half the width, a notch no
- * further than a quarter, so the centre stays inside and every ray from it
- * leaves the outline once.
+ * further than a quarter and an arc no further than `ARC_LIMIT` of the
+ * smaller half, so the centre stays inside and every ray from it or from the
+ * centre of the end's own square leaves the outline once.
  */
 function rightEnd(end: End, halfWidth: number, halfHeight: number, scale: number): Point[] {
   if (end.kind === "corner") {
@@ -130,20 +171,59 @@ function rightEnd(end: End, halfWidth: number, halfHeight: number, scale: number
     const depth = Math.min(end.depth * scale, halfWidth / 2);
     return [[halfWidth, -halfHeight], [halfWidth - depth, 0], [halfWidth, halfHeight]];
   }
+  if (end.kind === "arc") {
+    const sagitta = Math.min(Math.abs(end.depth) * scale, ARC_LIMIT * Math.min(halfWidth, halfHeight));
+    if (sagitta === 0) return [[halfWidth, -halfHeight], [halfWidth, halfHeight]];
+    // The circle through both corners and the middle of the arc: a chord
+    // 2 * halfHeight long bowed `sagitta` from it has this radius.
+    const radius = (halfHeight * halfHeight + sagitta * sagitta) / (2 * sagitta);
+    const bow = Math.sign(end.depth);
+    const middle = bow > 0 ? halfWidth : halfWidth - sagitta;
+    const span = Math.asin(halfHeight / radius);
+    return Array.from({ length: 2 * CORNER_SEG + 1 }, (_unused, index): Point => {
+      const angle = -span + (index / (2 * CORNER_SEG)) * 2 * span;
+      return [middle + bow * radius * (Math.cos(angle) - 1), radius * Math.sin(angle)];
+    });
+  }
   const lean = Math.min(end.lean * scale, halfWidth);
   return [[halfWidth, -halfHeight], [halfWidth - lean, halfHeight]];
 }
 
 /**
- * An outline by what builds it: the kind of its ends, how far it reaches
- * each way from its centre, the scale its ends are drawn at, and where its
- * centre stands from the point it is drawn about, which is nowhere for a node
- * and the block's centre from the glyph it holds for a block. A handful of
- * numbers where its points are forty, so a drawing that carries one to say
- * what a route to it ends on stays the size it was.
+ * How deep an arc may bend, as a share of the smaller of the half width and
+ * the half height: an arc bent in this deep has its tangent at a corner pass
+ * through the centre of the end's square, so any deeper and a ray from there
+ * would cross it twice near the corner. A chord 2h long bent in s has its
+ * corner tangents through a point T in from the chord's middle when
+ * T (h^2 - s^2) = 2 s h^2, which at T = h is s = (sqrt 2 - 1) h, and T is
+ * never less than the smaller half [measured 2026-09-28T14:07:38+10:00:
+ * ai-tmp/ai-space-shape/ai-arc-limit.mjs, 20,000 rays from the square's
+ * centre cross an arc 0.9 or 0.99 of this deep at most once and one 1.1 of
+ * it deep twice].
  */
-export interface Silhouette {
-  readonly end: End;
+const ARC_LIMIT = Math.SQRT2 - 1;
+
+/**
+ * How far an end reaches in from its side at `scale`, before a narrow outline
+ * clamps it: the least width the end's own square has.
+ */
+function reach(end: End, scale: number): number {
+  if (end.kind === "corner") return end.radius * scale;
+  if (end.kind === "oval") return end.reach * scale;
+  if (end.kind === "chamfer") return end.cut * scale;
+  if (end.kind === "slant") return end.lean * scale;
+  return Math.abs(end.depth) * scale;
+}
+
+/**
+ * An outline by what builds it: its two ends, how far it reaches each way
+ * from its centre, the scale its ends are drawn at, and where its centre
+ * stands from the point it is drawn about, which is nowhere for a node and the
+ * block's centre from the glyph it holds for a block. A handful of numbers
+ * where its points are forty, so a drawing that carries one to say what a
+ * route to it ends on stays the size it was.
+ */
+export interface Silhouette extends Ends {
   readonly halfWidth: number;
   readonly halfHeight: number;
   readonly scale: number;
@@ -154,9 +234,9 @@ export interface Silhouette {
 /** One role's outline at a width and a scale, about the node's centre. */
 export function nodeSilhouette(role: string, width: number, scale = 1): Silhouette {
   const style = ROLE_STYLES[role as NodeRole] ?? ROLE_STYLES.symbol;
-  const end = OUTLINES[style.shape];
-  if (end === undefined) throw new RangeError(`no outline is called ${style.shape}`);
-  return { end, ...outlineHalves(width, scale), scale, x: 0, y: 0 };
+  const ends = OUTLINES[style.shape];
+  if (ends === undefined) throw new RangeError(`no outline is called ${style.shape}`);
+  return { ...ends, ...outlineHalves(width, scale), scale, x: 0, y: 0 };
 }
 
 /**
@@ -166,30 +246,31 @@ export function nodeSilhouette(role: string, width: number, scale = 1): Silhouet
  * stadium.
  */
 export function boxSilhouette(width: number, height: number, radius: number, x = 0, y = 0): Silhouette {
-  return { end: { kind: "corner", radius }, halfWidth: width / 2, halfHeight: height / 2, scale: 1, x, y };
+  return { ...both({ kind: "corner", radius }), halfWidth: width / 2, halfHeight: height / 2, scale: 1, x, y };
 }
 
 /**
  * A silhouette as the polygon it builds, about the point it is drawn about.
  *
- * The left end is the right end turned half a turn about the centre, which is
- * its mirror image for every end but `slant`, where it is what makes the
- * outline a parallelogram.
+ * The left end is drawn turned half a turn about the centre, which for an
+ * outline whose two ends are one is their mirror image for every end but
+ * `slant`, where it is what makes the outline a parallelogram, and for a
+ * bowed one is what bows its left side out while its right bends in.
  * Time: O(CORNER_SEG) points.
  */
 export function silhouettePolygon(silhouette: Silhouette): Point[] {
-  const right = rightEnd(silhouette.end, silhouette.halfWidth, silhouette.halfHeight, silhouette.scale);
-  const { x, y } = silhouette;
-  return [...right, ...right.map(([px, py]): Point => [-px, -py])].map(([px, py]): Point => [px + x, py + y]);
+  const { halfWidth, halfHeight, scale, x, y } = silhouette;
+  const right = rightEnd(silhouette.right, halfWidth, halfHeight, scale);
+  const left = rightEnd(silhouette.left, halfWidth, halfHeight, scale).map(([px, py]): Point => [-px, -py]);
+  return [...right, ...left].map(([px, py]): Point => [px + x, py + y]);
 }
 
 /**
- * A silhouette sampled at `SHAPE_POINTS` even angles about the point it is
- * drawn about, which is what a drawing's outline and the line reaching it are
- * drawn from.
+ * A silhouette sampled as every drawing's outline and the line reaching it
+ * are drawn: at `SHAPE_POINTS` points, by `sampleSilhouette`.
  */
 export function silhouettePoints(silhouette: Silhouette): Point[] {
-  return sampleOutline(silhouettePolygon(silhouette), SHAPE_POINTS);
+  return sampleSilhouette(silhouette, SHAPE_POINTS);
 }
 
 /** One role's outline, as the polygon every drawing of it samples. Time: O(CORNER_SEG) points. */
@@ -210,52 +291,76 @@ export function outlineHalves(width: number, scale = 1): { readonly halfWidth: n
 }
 
 /**
- * Where a ray from the centre, heading along `(towardX, towardY)`, leaves a
- * polygon, relative to the centre, trying every side. The centre itself where
+ * Where a ray from `(fromX, fromY)`, heading along `(towardX, towardY)`,
+ * first leaves a polygon, trying every side. The point it starts from where
  * the heading is no direction or the polygon has no side the ray meets, as a
  * node drawn at no size has none. What an outline is sampled by.
  * Time: O(k) for an outline of k points.
  */
-function raycast(polygon: readonly Point[], towardX: number, towardY: number): Point {
+function raycast(polygon: readonly Point[], fromX: number, fromY: number, towardX: number, towardY: number): Point {
   const length = Math.hypot(towardX, towardY);
-  if (length === 0) return [0, 0];
+  if (length === 0) return [fromX, fromY];
   const directionX = towardX / length;
   const directionY = towardY / length;
   let best = Infinity;
-  let hit: Point = [0, 0];
+  let hit: Point = [fromX, fromY];
   for (let index = 0; index < polygon.length; index += 1) {
     const first = polygon[index] as Point;
     const second = polygon[(index + 1) % polygon.length] as Point;
+    const firstX = first[0] - fromX;
+    const firstY = first[1] - fromY;
     const edgeX = second[0] - first[0];
     const edgeY = second[1] - first[1];
     const determinant = edgeX * directionY - directionX * edgeY;
     if (Math.abs(determinant) < 1e-9) continue;
-    const distance = (edgeX * first[1] - edgeY * first[0]) / determinant;
-    const position = (directionX * first[1] - directionY * first[0]) / determinant;
+    const distance = (edgeX * firstY - edgeY * firstX) / determinant;
+    const position = (directionX * firstY - directionY * firstX) / determinant;
     if (distance > 0 && position >= -1e-6 && position <= 1 + 1e-6 && distance < best) {
       best = distance;
-      hit = [distance * directionX, distance * directionY];
+      hit = [fromX + distance * directionX, fromY + distance * directionY];
     }
   }
   return hit;
 }
 
 /**
+ * Whether the heading `(x, y)` comes no later than `(towardX, towardY)`
+ * turning from angle 0 up to a whole turn: the half turn each is in, then
+ * within one half the sign of their cross product, as an angular sweep orders
+ * points without an angle [source: the polar-angle comparator,
+ * https://cp-algorithms.com/geometry/convex-hull.html, which sorts by half
+ * plane and then by cross product].
+ */
+function notAfter(x: number, y: number, towardX: number, towardY: number): boolean {
+  const late = y < 0 || (y === 0 && x < 0);
+  const towardLate = towardY < 0 || (towardY === 0 && towardX < 0);
+  if (late !== towardLate) return towardLate;
+  return x * towardY - y * towardX >= 0;
+}
+
+/**
  * Where a ray from the centre, heading along `(towardX, towardY)`, leaves an
- * outline sampled at even angles about that centre, as `sampleOutline` samples
- * it: on the side joining the two samples either side of the heading, found
- * from the heading's angle where `raycast` tries every side. Each sample lies
- * on the ray at its own angle, and so does any blend of two outlines sampled
- * alike, as a node morphing between two is drawn, so between two neighbouring
- * angles the outline's border is the side joining their samples.
- * Time: O(1).
+ * outline sampled as `sampleSilhouette` samples it: on the side joining the
+ * two samples either side of the heading, found by halving the samples by
+ * angle where `raycast` tries every side. The samples run in order of angle
+ * from the one at angle 0, and so do those of any blend of two outlines, as a
+ * node morphing between two is drawn, so between two neighbouring samples the
+ * outline's border is the side joining them.
+ * Time: O(log k) for k samples.
  */
 function rim(points: readonly Point[], towardX: number, towardY: number): Point {
   const count = points.length;
   const length = Math.hypot(towardX, towardY);
   if (count === 0 || length === 0) return [0, 0];
-  const turn = Math.atan2(towardY, towardX);
-  const index = Math.floor(((turn < 0 ? turn + 2 * Math.PI : turn) * count) / (2 * Math.PI)) % count;
+  // The last sample at or before the heading's angle; the first is at 0.
+  let index = 0;
+  let past = count;
+  while (past - index > 1) {
+    const middle = (index + past) >> 1;
+    const [middleX, middleY] = points[middle] as Point;
+    if (notAfter(middleX, middleY, towardX, towardY)) index = middle;
+    else past = middle;
+  }
   const [firstX, firstY] = points[index] as Point;
   const [secondX, secondY] = points[(index + 1) % count] as Point;
   const directionX = towardX / length;
@@ -283,9 +388,23 @@ function within(points: readonly Point[], x: number, y: number): boolean {
 }
 
 /**
- * An outline where it is drawn: its centre, and its points sampled at even
- * angles about that centre, as `sampleOutline` samples them and every node,
- * token and drawing is drawn from.
+ * Where a label stands across a sampled outline, from the point the outline
+ * is drawn about: the middle of the row through that point, between where the
+ * row leaves the outline each way, so the label keeps as much room from each
+ * end. 0 for every outline whose ends are alike, and half a bent-in end's
+ * depth toward the other end for a bowed one, whose label would otherwise
+ * stand 4 units nearer its bent-in end than its bowed one. Read from the
+ * points drawn, so a label follows its outline through a morph.
+ * Time: O(log k) for k samples.
+ */
+export function labelX(points: readonly Point[]): number {
+  return (rim(points, 1, 0)[0] + rim(points, -1, 0)[0]) / 2;
+}
+
+/**
+ * An outline where it is drawn: the point it is drawn about, and its points
+ * about that point, as `sampleSilhouette` samples them and every node, token
+ * and drawing is drawn from.
  */
 export interface Outlined {
   readonly x: number;
@@ -416,33 +535,57 @@ export function clipQuadratic(from: Outlined, control: Point, to: Outlined): Qua
 }
 
 /**
- * An outline sampled at `count` evenly spaced angles about the point its
- * coordinates are given from, which has to lie inside it where the outline
- * is not one every ray from that point leaves once. Two outlines sampled
- * alike morph point for point.
+ * A silhouette sampled at `count` points, each end at even angles of its own
+ * square, about the point the silhouette is drawn about.
+ *
+ * An end is as tall as the outline and reaches in no further than its height
+ * or its own reach, whichever is more, however long the label, so its square
+ * is that wide and stands on the row the silhouette is drawn about, flush with
+ * the end. The angles from -90 up to 90 degrees are cast from the centre of
+ * the right end's square and the rest from the left's, each toward the point
+ * that angle names on the square's own box, so each end gets half the samples
+ * wherever it is and the flat middle, which needs none, gets the two that
+ * bound it. A node therefore draws each end exactly as the narrowest node
+ * holding it does, as a nine-slice image keeps its corners while its middle
+ * stretches. Sampled at even angles about the centre instead, the ends of a
+ * node 24 cells long got two samples each and every role drew the same pointed
+ * hexagon [measured 2026-09-28T13:33:46+10:00:
+ * ai-tmp/ai-space-shape/ai-deviation.mjs, up to 12.08 units off its outline].
+ * Point `index` of one silhouette and of another sit at the same angle of
+ * their ends' squares, so two silhouettes morph point for point, and the
+ * first of them lies at angle 0 on the row.
  * Time: O(count * k) for an outline of k points.
  */
-export function sampleOutline(polygon: readonly Point[], count: number): Point[] {
+export function sampleSilhouette(silhouette: Silhouette, count: number): Point[] {
   if (!Number.isInteger(count) || count <= 0) {
     throw new RangeError("shape point count must be a positive integer");
   }
+  const polygon = silhouettePolygon(silhouette);
+  const { halfWidth, halfHeight, scale, x, y } = silhouette;
+  const square = (end: End): number => Math.min(halfWidth, Math.max(halfHeight, reach(end, scale)));
+  const right = square(silhouette.right);
+  const left = square(silhouette.left);
   return Array.from({ length: count }, (_unused, index) => {
     const angle = (2 * Math.PI * index) / count;
-    return raycast(polygon, Math.cos(angle), Math.sin(angle));
+    const onRight = 4 * index < count || 4 * index >= 3 * count;
+    const side = onRight ? right : left;
+    const fromX = onRight ? x + halfWidth - side : x - halfWidth + side;
+    const sine = Math.sin(angle);
+    return raycast(polygon, fromX, 0, side * Math.cos(angle), (sine < 0 ? halfHeight - y : halfHeight + y) * sine);
   });
 }
 
-/** One role and width sampled at evenly spaced angles. */
+/** One role at a width and a scale, sampled as `sampleSilhouette` samples it. */
 export function sampleShape(
   role: string,
   width: number,
   count: number,
   scale = 1,
 ): Point[] {
-  return sampleOutline(outline(role, width, scale), count);
+  return sampleSilhouette(nodeSilhouette(role, width, scale), count);
 }
 
-/** One graph node's boundary, sampled at evenly spaced angles. */
+/** One graph node's boundary, sampled as `sampleSilhouette` samples it. */
 export function shapePoints(node: GraphNode, count: number): Point[] {
   return sampleShape(nodeRole(node), nodeWidth(node), count);
 }

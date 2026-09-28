@@ -23,6 +23,7 @@ import {
   SHAPE_POINTS,
   boxSilhouette,
   clipLine,
+  labelX,
   nodeSilhouette,
   sampleShape,
   type Point,
@@ -133,7 +134,7 @@ export function graphBindingDrawing(frame: Frame, cell: string, path: readonly n
     ink.push(makePrimitive({ kind: "path", key: `b:${key}`, identity: `b:${key}`, tx: x, ty: y,
       path: points.map(([px, py], i) => `${i ? "L" : "M"} ${px} ${py}`).join(" ") + " Z",
       fill: node.hollow ? "none" : node.fill, stroke: node.border, strokeWidth: 1.6 }));
-    ink.push(makePrimitive({ kind: "text", key: `t:${key}`, identity: `t:${key}`, x, y,
+    ink.push(makePrimitive({ kind: "text", key: `t:${key}`, identity: `t:${key}`, x: x + labelX(points), y,
       text: node.text, size: NODE_FONT * (node.scale ?? 1), fill: node.textColor, role: node.role }));
   }
   return { x: root.x, y: root.y, ink, outline };

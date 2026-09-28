@@ -74,6 +74,7 @@ import {
   SHAPE_POINTS,
   clipLine,
   clipQuadratic,
+  labelX,
   pointsAttr,
   sampleShape,
   silhouettePoints,
@@ -1160,19 +1161,17 @@ function tokenBody(
   token: TokenVisual,
   fontSize: number,
 ): string {
-  const glyph =
-    `<text x="0" y="0" font-size="${(fontSize * token.scale).toFixed(3)}" ` +
-    `fill="${escapeAttr(token.textColor)}" ` +
-    'text-anchor="middle" dominant-baseline="central" ' +
-    `${faceAttributes(faceOf(token.role))}>` +
-    `${escapeText(token.value)}</text>`;
   if (token.shape === null) {
+    const points = sampleShape(token.role, token.width, SHAPE_POINTS, token.scale);
     return (
-      `<polygon points="` +
-      `${pointsAttr(sampleShape(token.role, token.width, SHAPE_POINTS, token.scale))}" ` +
+      `<polygon points="${pointsAttr(points)}" ` +
       `fill="${escapeAttr(token.fill)}" ` +
       'stroke="#d29922" stroke-width="0.8"/>' +
-      glyph
+      `<text x="${labelX(points).toFixed(3)}" y="0" font-size="${(fontSize * token.scale).toFixed(3)}" ` +
+      `fill="${escapeAttr(token.textColor)}" ` +
+      'text-anchor="middle" dominant-baseline="central" ' +
+      `${faceAttributes(faceOf(token.role))}>` +
+      `${escapeText(token.value)}</text>`
     );
   }
   const parts: string[] = [];
@@ -1201,7 +1200,7 @@ function tokenBody(
         `${pointsAttr(outlines[index] as Point[])}" ` +
         `fill="${escapeAttr(token.fill)}" ` +
         'stroke="#d29922" stroke-width="0.8"/>' +
-        `<text x="0" y="0" font-size="${(fontSize * scale * 0.72).toFixed(3)}" ` +
+        `<text x="${labelX(outlines[index] as Point[]).toFixed(3)}" y="0" font-size="${(fontSize * scale * 0.72).toFixed(3)}" ` +
         `fill="${escapeAttr(token.textColor)}" ` +
         'text-anchor="middle" dominant-baseline="central" ' +
         `${faceAttributes(faceOf(place.role))}>` +
@@ -1213,7 +1212,8 @@ function tokenBody(
 
 /**
  * What is drawn at one end of a route, by the key of the node or glyph drawn
- * there: its outline, sampled at `SHAPE_POINTS` even angles about its centre.
+ * there: its outline, sampled as `sampleSilhouette` samples it about the point
+ * it is drawn about.
  * A lane that has no answer for a key leaves the value's own token outline to
  * stand in at the origin, and a hole's at the destination.
  */

@@ -11,7 +11,7 @@
 import { CANVAS_BG, PALETTE, PLAIN_FACE, ROLE_STYLES, type NodeRole } from "./color.js";
 import { edgeSvg, nodeSvg, type Placement } from "./frames.js";
 import { CHAR_W, MIN_W, PAD_X, textUnits } from "./layout.js";
-import { outline } from "./shapes.js";
+import { SHAPE_POINTS, sampleShape } from "./shapes.js";
 import { escapeText } from "./svg.js";
 import { faceAttributes } from "./typefaces.js";
 
@@ -34,7 +34,7 @@ const MEANING: Readonly<Record<NodeRole, readonly [column: 0 | 1, label: string,
   string: [1, '"hi"', "a string"],
   boolean: [1, "True", "a truth value"],
   variable: [1, "$x", "a hole a binding fills"],
-  spaceref: [1, "&self", "a space"],
+  spaceref: [1, "&self", "a space, where atoms are stored"],
   at: [1, "@doc", "a name beginning with @"],
 };
 
@@ -61,7 +61,7 @@ function sample(role: NodeRole, label: string, left: number, y: number): Placeme
     x: left + width / 2,
     y,
     opacity: 1,
-    points: outline(role, width),
+    points: sampleShape(role, width, SHAPE_POINTS),
     scale: 1,
     fill: PALETTE[role].fill,
     fillOpacity: hollow ? 0 : 1,

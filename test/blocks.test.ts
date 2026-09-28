@@ -38,6 +38,8 @@ import {
   turnsOf,
 } from "./blocks-record.js";
 import { open } from "../src/engine.js";
+import { NODE_H, textUnits } from "../src/layout.js";
+import { nodeSilhouette, silhouettePolygon, type Point } from "../src/shapes.js";
 import { readFixture } from "./fixture.js";
 
 const EXPECTED = readFixture<Record<string, Record<string, unknown>>>("blocks-expected.json");
@@ -272,6 +274,56 @@ describe("what the module promises whatever it is given", () => {
       levels += 1;
     }
     assert.equal(levels, depth);
+  });
+
+  test("a space's name is drawn in its node's outline, round its glyph", () => {
+    // The outline a space's node has in the graph lane, at the height of a
+    // hole's pill and unfilled, where a hole's pill is filled; no other name
+    // is drawn in one.
+    const inside = (polygon: readonly Point[], [x, y]: Point): boolean => {
+      let crossings = 0;
+      polygon.forEach(([x1, y1], index) => {
+        const [x2, y2] = polygon[(index + 1) % polygon.length] as Point;
+        if (y1 > y !== y2 > y && x < x1 + ((y - y1) * (x2 - x1)) / (y2 - y1)) crossings += 1;
+      });
+      return crossings % 2 === 1;
+    };
+    for (const name of ["&self", "&kb", "&a-much-longer-space"]) {
+      const drawn = boxesToPrimitives(placeProgram([engine.parse(`(match ${name} (p $x) $x)`)]));
+      const glyph = drawn.find((primitive) => primitive.kind === "text" && primitive.text === name);
+      assert.ok(glyph !== undefined, `${name} drew no glyph`);
+      const outlines = drawn.filter((primitive) => primitive.key.startsWith("o:"));
+      assert.equal(outlines.length, 1, `${name} drew ${outlines.length} outlines`);
+      const outline = outlines[0] as Primitive;
+      assert.equal(outline.key, glyph.key.replace("t:", "o:"), `${name}'s outline is another atom's`);
+      assert.equal(outline.fill, "none");
+      assert.equal(outline.stroke, SITE_SETTINGS.spacerefColor);
+      const numbers = (outline.path.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+      const drawnPoints = Array.from({ length: numbers.length / 2 }, (_unused, index): Point =>
+        [outline.tx + (numbers[2 * index] as number), outline.ty + (numbers[2 * index + 1] as number)]);
+      const node = silhouettePolygon(nodeSilhouette("spaceref", outline.w, outline.h / NODE_H));
+      assert.equal(drawnPoints.length, node.length, `${name}'s outline has ${drawnPoints.length} points`);
+      node.forEach(([x, y], index) => {
+        const [px, py] = drawnPoints[index] as Point;
+        const off = Math.hypot(px - (outline.tx + outline.w / 2 + x), py - (outline.ty + outline.h / 2 + y));
+        assert.ok(off < 0.01, `${name}'s outline point ${index} is ${off} off its node's outline`);
+      });
+      const across = (textUnits(name) * SITE_SETTINGS.unitWidth) / 2;
+      const up = glyph.size / 2;
+      for (const [dx, dy] of [[-across, -up], [across, -up], [across, up], [-across, up]] as const) {
+        assert.ok(inside(drawnPoints, [glyph.x + dx, glyph.y + dy]), `${name}'s glyph corner (${dx}, ${dy}) is outside its outline`);
+      }
+      // In the middle of the room the outline leaves on the glyph's row.
+      const crossings: number[] = [];
+      drawnPoints.forEach(([x1, y1], index) => {
+        const [x2, y2] = drawnPoints[(index + 1) % drawnPoints.length] as Point;
+        if (y1 <= glyph.y !== y2 <= glyph.y) crossings.push(x1 + ((glyph.y - y1) * (x2 - x1)) / (y2 - y1));
+      });
+      const middle = (Math.max(...crossings) + Math.min(...crossings)) / 2;
+      assert.ok(Math.abs(glyph.x - middle) < 0.01, `${name}'s glyph stands at ${glyph.x}, its room's middle at ${middle}`);
+    }
+    const plain = boxesToPrimitives(placeProgram([engine.parse("(match self (p $x) $x)")]));
+    assert.ok(!plain.some((primitive) => primitive.key.startsWith("o:")), "a name that is no space was outlined");
   });
 
   test("a form stacks exactly when its children fill the cutoff, at any scale", () => {

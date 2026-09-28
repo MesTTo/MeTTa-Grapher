@@ -1,7 +1,9 @@
 /**
  * Purpose: hold every line drawn between two outlines to the borders of those
  *   outlines, in the geometry and in every drawing of the catalog, and the
- *   yellow a binding lights to lie over the value it carries.
+ *   yellow a binding lights to lie over the value it carries; and every
+ *   sampled outline, and every blend of two a morph draws, to the order of
+ *   angle `rim` searches its samples in.
  * Assumes: nothing of src/shapes.ts's own geometry: whether a point is inside
  *   an outline and how far it is from its border are measured here, by the
  *   even-odd rule and the nearest side, so a fault the clipping shares with
@@ -27,7 +29,6 @@ import {
   boxSilhouette,
   clipLine,
   clipQuadratic,
-  sampleOutline,
   sampleShape,
   silhouettePoints,
   silhouettePolygon,
@@ -94,7 +95,7 @@ const boxes = fc.record({ w: real(10, 300), h: real(10, 120), r: real(0, 30), ac
   });
 
 /** A role's node outline or a block's box, sampled as a drawing samples them. */
-const outlines: fc.Arbitrary<readonly Point[]> = fc.oneof(
+const sampled: fc.Arbitrary<readonly Point[]> = fc.oneof(
   fc.record({
     role: fc.constantFrom(...Object.keys(ROLE_STYLES)),
     cells: fc.integer({ min: 1, max: MAX_TEXT }),
@@ -102,6 +103,18 @@ const outlines: fc.Arbitrary<readonly Point[]> = fc.oneof(
   }).map(({ role, cells, scale }) =>
     sampleShape(role, scale * Math.max(MIN_W, cells * CHAR_W + PAD_X), SHAPE_POINTS, scale)),
   boxes.map(silhouettePoints),
+);
+
+/**
+ * A sampled outline, or a blend of two point for point, as a node or a token
+ * morphing from one outline to another is drawn and clipped.
+ */
+const outlines: fc.Arbitrary<readonly Point[]> = fc.oneof(
+  sampled,
+  fc.tuple(sampled, sampled, unit).map(([first, second, amount]) => first.map(([x, y], index): Point => {
+    const [toX, toY] = second[index] as Point;
+    return [x + (toX - x) * amount, y + (toY - y) * amount];
+  })),
 );
 
 /** Two outlines placed apart, a line's or a curve's worth of room between their centres. */
@@ -227,6 +240,25 @@ describe("a silhouette", () => {
       { numRuns: 500 },
     );
   });
+
+  // `rim` finds the side a heading crosses by halving the samples by angle,
+  // which holds only while they run in order of angle from the first.
+  test("keeps its samples in order of angle from the first at angle 0, blended or not", () => {
+    fc.assert(
+      fc.property(outlines, (points) => {
+        const [firstX, firstY] = points[0] as Point;
+        assert.ok(firstY === 0 && firstX > 0, `the first sample is at (${firstX}, ${firstY}), not at angle 0`);
+        let before = 0;
+        for (let index = 1; index < points.length; index += 1) {
+          const [x, y] = points[index] as Point;
+          const turn = Math.atan2(y, x) < 0 ? Math.atan2(y, x) + 2 * Math.PI : Math.atan2(y, x);
+          assert.ok(turn > before, `sample ${index} at ${turn} does not follow sample ${index - 1} at ${before}`);
+          before = turn;
+        }
+      }),
+      { numRuns: 3000 },
+    );
+  });
 });
 
 let engine: MeTTa;
@@ -338,7 +370,7 @@ describe("every drawing of the catalog", () => {
 describe("a route", () => {
   /** A square silhouette 18 by 12 about its drawing's origin, as its ink draws it. */
   const square = boxSilhouette(18, 12, 0);
-  const squarePoints = sampleOutline(silhouettePolygon(square), SHAPE_POINTS);
+  const squarePoints = silhouettePoints(square);
   const ink = [makePrimitive({ kind: "path", key: "path:", identity: "path:", path: "M -9 -6 L 9 -6 L 9 6 L -9 6 Z",
     fill: "none", stroke: "#000000", strokeWidth: 1 })];
   const placement = (fields: Partial<SubstitutionPlacement>): SubstitutionPlacement => ({

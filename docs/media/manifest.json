@@ -12,8 +12,8 @@
       "frames": 351,
       "width": 864,
       "height": 432,
-      "bytes": 3863961,
-      "sha256": "d930d587fc0d03bc5685a4ff7939a380614e6579c7fc22e71497fea174c12fa7"
+      "bytes": 3858203,
+      "sha256": "7e4d02c8627f953112b435e478c6bde443b1ae89ceaac80d845746a7adbca244"
     },
     {
       "file": "factorial-blocks.gif",
@@ -26,8 +26,8 @@
       "frames": 351,
       "width": 669,
       "height": 425,
-      "bytes": 4457391,
-      "sha256": "16ceab873a90ec189c2ba5705ff9d2ef5bfd0040fae0412157c115bd22b407a4"
+      "bytes": 4456963,
+      "sha256": "310a2214588ca56fa087ddb597ec1758b4290d9df29d2329d55b45104272a133"
     },
     {
       "file": "pattern-equation-graph.gif",
@@ -40,8 +40,8 @@
       "frames": 64,
       "width": 720,
       "height": 360,
-      "bytes": 763049,
-      "sha256": "3c160195ee596374090a3f3aa5ddfe12bb4443024a7a6cfea1fd65ac9c3ccfbd"
+      "bytes": 760334,
+      "sha256": "1e794ef13d05123dae692dc47fc7a28525508e764ed6f43a9103039f05844619"
     },
     {
       "file": "join-graph.gif",
@@ -54,8 +54,8 @@
       "frames": 21,
       "width": 720,
       "height": 360,
-      "bytes": 133650,
-      "sha256": "587e6f6901269b0f823ed227ac5b495e087a3a2810bc6d2ed19a68d681d7bed0"
+      "bytes": 133501,
+      "sha256": "7194f88ed137c3d09e4945bc748d836add25b8676f84aff289f00646f638265d"
     },
     {
       "file": "let-star-blocks.gif",
@@ -69,8 +69,8 @@
       "frames": 360,
       "width": 661,
       "height": 419,
-      "bytes": 3960231,
-      "sha256": "cbfe20a0b36bcb092458e4ed64699f0e48393174c8ee697a232bb7806d169fd8"
+      "bytes": 3960314,
+      "sha256": "4ca3f177269a8ab0b27f47e07602005a96f0e58ddd14aef280e47113c49fc6e1"
     },
     {
       "file": "collapse-graph.gif",
@@ -86,8 +86,8 @@
       "frames": 360,
       "width": 1052,
       "height": 526,
-      "bytes": 4943058,
-      "sha256": "5e71c8905fb5dc394c58f96fff197bc2cf05b1d988509388961553bb4f803cf6"
+      "bytes": 4940986,
+      "sha256": "e9a1d5441df86f7dc26ec5d844909b690159de0ef09f76aa12633ee20d0d20e0"
     },
     {
       "file": "two-spaces-graph.gif",
@@ -106,8 +106,8 @@
       "frames": 211,
       "width": 900,
       "height": 450,
-      "bytes": 2898308,
-      "sha256": "453852242a512c3b116c837dbe35c793bee3019355c0338abc0aad1fe67b1774"
+      "bytes": 2882948,
+      "sha256": "630a6d204f67cb42bd5385068eb98a2981b5fac880f58b21caff091b13add0d2"
     },
     {
       "file": "fold-blocks.gif",
@@ -120,8 +120,8 @@
       "frames": 360,
       "width": 680,
       "height": 408,
-      "bytes": 3609234,
-      "sha256": "a26e20e1bcb9b3b5a1eb46fac2ba34196c26598f64f3e2b326a08d61be46c30f"
+      "bytes": 3608894,
+      "sha256": "1329b97431629a75290325899605508e5edd491eb4cd09970dcc3f4e9fc155ab"
     },
     {
       "file": "runtime-graph.gif",
@@ -137,8 +137,8 @@
       "frames": 251,
       "width": 1563,
       "height": 782,
-      "bytes": 5928070,
-      "sha256": "d6ff6d4ae2c29e9db061ed58fc596e6fe9901971b35af9c748f93a6d4575a72a"
+      "bytes": 5863812,
+      "sha256": "d720d94d3eb5cc0a617a9786aca45ade9ae2e99e5d21299a898709714b752ca7"
     }
   ]
 }

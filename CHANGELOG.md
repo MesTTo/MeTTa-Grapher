@@ -7,6 +7,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- A space's name, `&self` and every other `&` name, has a shape of its own:
+  bowed, bent in on the right and bowed out on the left, as a flowchart draws
+  stored data. Its node in the graph view is drawn in that outline, and in the
+  block view its name is drawn inside the same outline, unfilled, where a
+  hole's pill is filled. A space's label stands in the middle of the room
+  the outline leaves it, and the key reads "a space, where atoms are stored".
 - Pressing a program's row in the side panel, its code included, brings its
   graph into view. While the plane frames the selected program by itself the
   camera eases onto the one pressed; once you have moved the camera it pans the
@@ -91,6 +97,16 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A node keeps its outline however long its label. A node was drawn from its
+  outline sampled at 40 even angles about its centre, so a long label left
+  each end two or three samples: from about ten cells on, the corners were
+  cut from the top edge, `change-state!` drew chamfers several times their
+  size, and at 24 cells a symbol, a control form and a binder all drew as the
+  same pointed hexagon. Each end is now sampled at even angles of its own
+  square, as it is built, so every node draws its ends as the narrowest node
+  holding them does, within 0.61 units of its outline, and every role is
+  drawn nearer its own outline than any other role's at every label length.
+  The key draws the same samples a drawing does.
 - A binding no longer draws a faded copy of its value, with a dashed arrow to
   it, where an earlier rewrite had picked the value up. Generate, prune and
   collect drew one from its 305th drawing, a 4 standing beside `(upto 2 4)`

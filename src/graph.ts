@@ -43,7 +43,7 @@ import { NODE_H, displayText, layout, nodeWidth } from "./layout.js";
 import { Graph, atomToGraph, type GraphNode, type NodeKind } from "./model.js";
 import { composeAtom } from "./serialize.js";
 import { fixedHalfEven } from "./rounding.js";
-import { outline } from "./shapes.js";
+import { SHAPE_POINTS, labelX, outline, sampleShape } from "./shapes.js";
 import { escapeAttr, escapeText } from "./svg.js";
 import { faceAttributes, faceDeclarations } from "./typefaces.js";
 
@@ -421,8 +421,9 @@ function renderGraph(graph: Graph, directives: Directives, state: StaticState): 
       );
     }
     parts.push(shapeOf(node, widthForNode, overlay.color ?? base.fill));
+    const across = labelX(sampleShape(nodeRole(node), widthForNode, SHAPE_POINTS));
     parts.push(
-      `<text x="0" y="0" fill="${base.text}" ${faceAttributes(faceOf(nodeRole(node)))}>` +
+      `<text x="${number(across)}" y="0" fill="${base.text}" ${faceAttributes(faceOf(nodeRole(node)))}>` +
         `${escapeText(displayText(node))}</text>`,
     );
     if (overlay.label !== undefined) {
