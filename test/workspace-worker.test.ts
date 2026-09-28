@@ -1,6 +1,6 @@
 /** Purpose: check atom transport and runtime results at the worker boundary.
  * Owns resources: the live engine is disposed after the semantic differential.
- * [tested: node --test build/test/workspace-worker.test.js; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
+ * [tested 2026-09-29T00:18:27+10:00: node --test build/test/workspace-worker.test.js, 3 passed]
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -36,7 +36,7 @@ test("all semantic regression cases survive the actual worker codec", async () =
   try {
     const service = engineService(engine);
     for (const example of [...cases, ...CATALOG]) {
-      const result = service.reduce(example.source);
+      const result = await service.reduce(example.source);
       assert.deepEqual(unpack(structuredClone(pack(result))), result, example.id);
       if (CATALOG.includes(example)) {
         const restored = restoreRun(result.layout);

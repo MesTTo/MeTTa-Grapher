@@ -140,6 +140,8 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Worker transport checks await program reductions, so an asynchronous service
+  is checked through its completed packets.
 - Stored atoms containing periods or other key separators keep their complete
   cell identities in both views. Floats and the documentation imported by
   `lib_derived` now lay out correctly. Graph nodes carry their cell explicitly;
