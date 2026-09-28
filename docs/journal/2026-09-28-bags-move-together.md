@@ -90,6 +90,38 @@ Applying parent geometry to every node had incorrectly moved existing
 oracle now recognises an opaque birth only when its recorded parent has ink
 at the same structural path. Ordinary arrivals still have to fade in.
 
+The expanded catalog exposed a missing case in that oracle: `collapse` can
+replace its whole parent with born copies. In minimal-metta, sorting and
+deduplication, Prolog predicate registration and stream operations, the old
+parent remains visible through those copies. Each first sample retains its
+glyph at 0.9995181342320782 strength. The checker supplied each copy with a
+synthetic predecessor but also retained the absent parent as an unmatched
+departure. It counted the same lineage twice and reported eight false cuts.
+
+`forkPredecessors` now consumes that original occurrence when a visible
+recorded copy replaces it. A parent still drawn keeps its own comparison.
+The graph and block checks share this accounting, while retaining their
+separate node and primitive identities. Ordinary keyed joins likewise consume
+each predecessor once, as
+[d3-selection's `bindKey`](https://github.com/d3/d3-selection/blob/5b8ae69528513834c97dd84949dce8d4a0babc13/src/selection/data.js)
+does; a recorded fork extends that correspondence to several children.
+Changing the renderer to retain an extra fading parent would duplicate ink;
+giving one arbitrary child its parent's identity would override the frame
+builder. Neither addresses the checker fault.
+
+The four complete program bodies from catalog commit `3a542a2` live in
+`test/drawing-regressions.ts`, so the regression suite needs no catalog files.
+Generated cases retain a parent or retire it into any number of children,
+then remove unrelated ink or fade a parent or child as negative controls.
+An unrecorded opaque arrival still fails, as does a retired parent with no
+observed copy. Each actual graph copy must also start at its parent's position,
+outline, visible glyph and opacity. Renderer code and reduction contracts
+are unchanged. At 2026-09-29T02:07:00+10:00, snapshot `a25502d` passed all 43
+continuity and bag-drawing tests. In a separate battery, deliberately retaining
+every copied parent failed the generated property on `[1,false,0]`; dropping
+every copied parent failed on `[1,true,0]`. The cases differ only in whether
+the original parent remains visible.
+
 The lift moves geometry before travelling bindings sample their endpoints,
 so copies land on the raised patterns. Binding dependencies still order a
 value's binding before its fills. Root staggering belongs to one destination

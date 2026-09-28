@@ -161,6 +161,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Worker transport checks await program reductions, so an asynchronous service
   is checked through its completed packets.
+- Continuity verification accounts for a parent replaced by visible fork copies
+  once. The previous check also counted that parent as abruptly disappearing.
+  Four complete library programs and generated negative controls guard the
+  distinction between a recorded split and missing drawing content.
 - Graph interpolation follows the frame's identities instead of pairing new
   nodes by spelling, fixing the annotated-answer example's first-frame flicker.
   Whole carried subtrees have one origin in both lanes. A carried variable

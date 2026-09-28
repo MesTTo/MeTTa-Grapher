@@ -4,7 +4,12 @@
  *   between two consecutive drawings, in either lane, the drawings where one
  *   step ends and the next begins included, so nothing is drawn in fewer than
  *   two frames. A recorded fork may duplicate an identity at full strength:
- *   its predecessor is the parent at the corresponding atom path.
+ *   its predecessor is the parent at the corresponding atom path. A parent
+ *   replaced by visible copies is accounted for by those copies, once; a
+ *   parent still drawn remains subject to the opacity check [tested
+ *   2026-09-29T02:07:00+10:00: "fork predecessors account for each retired
+ *   parent once and still detect lost or unrelated ink", 200 cases, and the
+ *   four programs in `FORK_CONTINUITY_REGRESSIONS`].
  * Assumes: `runOf` paces a run as the workspace does, by time alone, and the
  *   workspace draws it through the run's camera [source
  *   2026-09-27T09:16:12+10:00: src/workspace/run.ts `runOf`, `frameAt` and
@@ -17,18 +22,39 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import fc from "fast-check";
 import { structuralPath, type Primitive } from "../src/blocks.js";
-import type { Placement } from "../src/frames.js";
+import { interpolate, type Placement } from "../src/frames.js";
 import { DEFAULT_GRAPHER_SETTINGS as settings } from "../src/settings.js";
 import { CATALOG } from "../src/workspace/catalog.js";
 import { sampleAt } from "../src/workspace/model.js";
 import { blockAt, frameAt, runOf } from "../src/workspace/run.js";
 import { PROGRAMS, settledSource } from "./programs.js";
-import { DRAWING_REGRESSIONS } from "./drawing-regressions.js";
-import { sourceTodo } from "./catalog-pending.js";
+import { DRAWING_REGRESSIONS, FORK_CONTINUITY_REGRESSIONS } from "./drawing-regressions.js";
 
 /** A cut: more than this share of a node's opacity between two drawings. */
 const CUT = 0.5;
+
+/** The identity the block renderer pairs, with unassigned identities kept apart. */
+const blockKey = (block: Primitive): string => `${block.kind}:${block.identity === "" ? block.key : block.identity}`;
+
+/**
+ * Expand predecessor occurrences along recorded fork edges. A copied parent
+ * still drawn keeps its own comparison; otherwise its children consume it.
+ * Keeping that retired parent too counts one lineage as both a copy and an
+ * exit. Ordinary keyed joins consume their predecessor once; forks extend
+ * that to many children [source 2026-09-29T01:56:11+10:00:
+ * https://github.com/d3/d3-selection/blob/5b8ae69528513834c97dd84949dce8d4a0babc13/src/selection/data.js `bindKey`].
+ * Time/space: O(W + N + C), previous, current and copied occurrences.
+ */
+function forkPredecessors<T>(
+  was: readonly T[], now: readonly T[],
+  copies: readonly { parent: T; child: T }[], key: (one: T) => string,
+): T[] {
+  const retained = new Set(now.map(key));
+  const copied = new Set(copies.map(one => one.parent));
+  return [...was.filter(one => !copied.has(one) || retained.has(key(one))), ...copies.map(one => one.child)];
+}
 
 /** Every cut between two consecutive drawings, spelt for the assertion message. */
 function cuts(was: readonly Placement[], now: readonly Placement[], drawing: number): string[] {
@@ -81,7 +107,7 @@ function blockCuts(was: readonly Primitive[], now: readonly Primitive[], drawing
   const byKey = (blocks: readonly Primitive[]): Map<string, Primitive[]> => {
     const found = new Map<string, Primitive[]>();
     for (const block of blocks) {
-      const key = `${block.kind}:${block.identity === "" ? block.key : block.identity}`;
+      const key = blockKey(block);
       found.set(key, [...(found.get(key) ?? []), block]);
     }
     return found;
@@ -148,14 +174,46 @@ test("a block that vanishes or jumps in opacity is a cut, and a hidden copy wher
   assert.deepEqual(blockCuts([block("a", 1, 0), block("a", 0, 10)], [block("a", 1, -6), block("a", 0, 4)], 7), []);
 });
 
+test("fork predecessors account for each retired parent once and still detect lost or unrelated ink", () => {
+  fc.assert(fc.property(fc.integer({ min: 1, max: 24 }), fc.boolean(), fc.double({ min: 0, max: 0.49, noNaN: true }),
+    (count, retained, faded) => {
+      const node = (key: string, opacity = 1): Placement => ({
+        key, x: 0, y: 0, opacity, points: [], scale: 1, fill: "", fillOpacity: 1,
+        border: "", borderOpacity: 1, role: "symbol", texts: [{ text: "parent", color: "", opacity: 1 }],
+        active: false, control: false, label: "", labelOpacity: 0,
+      });
+      const parent = node("parent"), unrelated = node("unrelated");
+      const children = Array.from({ length: count }, (_, index) => node(`child${index}`));
+      const copies = children.map(child => ({ parent, child: { ...parent, key: child.key } }));
+      const was = [parent, unrelated], now = [...(retained ? [parent] : []), unrelated, ...children];
+      const checked = forkPredecessors(was, now, copies, one => one.key);
+      assert.deepEqual(cuts(checked, now, 1), []);
+      assert.equal(checked.length, now.length);
+
+      // A copy that loses strength still compares against the full parent.
+      const fading = now.map(one => one.key === children[0]!.key ? { ...one, opacity: faded } : one);
+      assert.ok(cuts(checked, fading, 1).some(one => one.includes(`${children[0]!.key} from 1.00`)));
+      const lost = now.filter(one => one !== unrelated);
+      assert.deepEqual(cuts(forkPredecessors(was, lost, copies, one => one.key), lost, 1), ["drawing 1: unrelated went from 1.00"]);
+      assert.deepEqual(cuts(checked, [...now, node("unrecorded")], 1), ["drawing 1: unrecorded came at 1.00"]);
+
+      // No observed copy means no exception for a retired parent.
+      if (!retained) assert.deepEqual(cuts(forkPredecessors(was, [unrelated], [], one => one.key), [unrelated], 1),
+        ["drawing 1: parent went from 1.00"]);
+      else assert.ok(cuts(checked, now.map(one => one === parent ? { ...one, opacity: faded } : one), 1)
+        .includes(`drawing 1: parent from 1.00 to ${faded.toFixed(2)}`));
+    }), { seed: 29091, numRuns: 200 });
+});
+
 const RUNS: [string, string][] = [
   ["annotated-answer identity regression", DRAWING_REGRESSIONS.annotated],
+  ...Object.entries(FORK_CONTINUITY_REGRESSIONS),
   ...CATALOG.map((example): [string, string] => [`the ${example.id} example`, example.source]),
   ...Object.entries(PROGRAMS),
 ];
 
 for (const [name, source] of RUNS) {
-  test(`${name}: no node or block is cut in or out between two drawings`, { todo: sourceTodo(source, "flicker") }, async () => {
+  test(`${name}: no node or block is cut in or out between two drawings`, async () => {
     const run = runOf(await settledSource(source), settings);
     // What the block lane draws, less the editor's hit targets, which are laid
     // over a settled drawing alone and never seen.
@@ -172,7 +230,8 @@ for (const [name, source] of RUNS) {
       const nowBlocks = blocks(drawing);
       const step = sampleAt(run, drawing)!.index;
       const births = sampleAt(run, drawing - 1)?.index === step ? [] : run.frames[step]!.bag?.born ?? [];
-      const copies: Placement[] = [], blockCopies: Primitive[] = [];
+      const copies: { parent: Placement; child: Placement }[] = [];
+      const blockCopies: { parent: Primitive; child: Primitive }[] = [];
       for (const birth of births) {
         // Count a recorded copy against its parent, not against absent ink.
         // Unrelated arrivals still have no predecessor and remain cuts.
@@ -181,18 +240,34 @@ for (const [name, source] of RUNS) {
           if ((now.find(one => one.key === node.key)?.opacity ?? 0) <= CUT) continue;
           const origin = run.frames[step - 1]!.nodes.find(one => one.cell === birth.from && one.at?.join() === node.at?.join());
           const parent = was.find(one => one.key === origin?.key);
-          if (parent !== undefined) copies.push({ ...parent, key: node.key });
+          if (parent !== undefined) copies.push({ parent, child: { ...parent, key: node.key } });
         }
         for (const block of nowBlocks) {
           if (block.opacity <= CUT) continue;
           const path = structuralPath(block.key);
-          if (path?.[0] !== birth.cell || wasBlocks.some(one => one.kind === block.kind && one.identity === block.identity)) continue;
+          if (path?.[0] !== birth.cell || wasBlocks.some(one => blockKey(one) === blockKey(block))) continue;
           const parent = wasBlocks.find(one => one.kind === block.kind && one.key[0] === block.key[0] && structuralPath(one.key)?.[0] === birth.from && structuralPath(one.key)?.slice(1).join() === path.slice(1).join());
-          if (parent !== undefined) blockCopies.push({ ...parent, key: block.key, identity: block.identity });
+          if (parent !== undefined) blockCopies.push({ parent, child: { ...parent, key: block.key, identity: block.identity } });
         }
       }
-      found.push(...cuts([...was, ...copies], now, drawing));
-      found.push(...blockCuts([...wasBlocks, ...blockCopies], nowBlocks, drawing));
+      if (copies.length > 0) {
+        // Provenance licenses a copy only if the renderer starts it on its
+        // parent's ink. This independently rejects an opaque teleport.
+        const opening = new Map(interpolate(run.prepared[step - 1]!, run.prepared[step]!, 0).nodes.map(one => [one.key, one]));
+        const glyphs = (one: Placement) => one.texts.filter(text => text.opacity > 0);
+        for (const { parent, child } of copies) {
+          const copy = opening.get(child.key);
+          assert.ok(copy !== undefined, `drawing ${drawing}: ${child.key} has no opening copy`);
+          assert.ok(Math.hypot(copy.x - parent.x, copy.y - parent.y) < 1e-8, `drawing ${drawing}: ${child.key} starts away from ${parent.key}`);
+          assert.equal(copy.opacity, parent.opacity, `drawing ${drawing}: ${child.key} starts at a different strength`);
+          assert.deepEqual(glyphs(copy), glyphs(parent), `drawing ${drawing}: ${child.key} starts with different ink`);
+          assert.equal(copy.points.length, parent.points.length);
+          assert.ok(copy.points.every(([x, y], at) => Math.hypot(x - parent.points[at]![0], y - parent.points[at]![1]) < 1e-8),
+            `drawing ${drawing}: ${child.key} starts with a different outline`);
+        }
+      }
+      found.push(...cuts(forkPredecessors(was, now, copies, one => one.key), now, drawing));
+      found.push(...blockCuts(forkPredecessors(wasBlocks, nowBlocks, blockCopies, blockKey), nowBlocks, drawing));
       was = now;
       wasBlocks = nowBlocks;
     }
