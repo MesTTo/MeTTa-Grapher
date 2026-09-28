@@ -104,6 +104,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- In the graph view a value that has landed no longer fades out and back in
+  on the next step. Its travelling copy faded as the nodes it landed as faded
+  in, the two together three quarters of the value's strength halfway
+  through, with the hole it filled still turning into it underneath:
+  "Sequential and pattern bindings" dimmed its rule's `$x` and `3` from
+  drawing 110 to 130, and every other example that lands a value did the
+  same. The nodes now rise under the copy while it stays whole, and the copy
+  fades from over them once they are.
 - In the block view a rule's box stands beside the call it fires for. It was
   given the call's own place, so the call was drawn over the equation in its
   box, as "Sequential and pattern bindings" did at step 11 and every example

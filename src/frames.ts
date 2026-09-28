@@ -21,6 +21,12 @@
  *   child's clock, never back [tested 2026-09-27T18:38:33+10:00:
  *   test/held-edges.test.ts "is drawn dotted" and "that a step makes held
  *   eases from solid to dotted, never back"].
+ *   A value that has landed is drawn whole while it hands over to the nodes
+ *   it lands as: they rise under its travelling copy while the copy stays
+ *   whole, and the copy fades from over them once they are (`handover`)
+ *   [tested 2026-09-28T15:37:54+10:00: test/landing-handover.test.ts, every
+ *   drawing of the 8 catalog examples, the 6 that land a value failing on
+ *   b44aba8's crossfade; test/no-flicker.test.ts holds the rise to no cut].
  *   An outline drawn whole stays inside its box and every box holding that
  *   one; an outline fading in or out holds its box in proportion to how much
  *   of it is drawn, so a box is a continuous function of what it holds, and a
@@ -661,6 +667,29 @@ export function leaving(amount: number): number {
 }
 
 /**
+ * How a value that has landed hands over to the nodes it lands as, over the
+ * step after it lands: the nodes rise under the travelling copy while the copy
+ * stays whole, and the copy fades from over them once they are whole.
+ *
+ * The copy is drawn as those nodes at the end of its hop, so while either is
+ * whole the value is. Crossfaded, the copy going as the nodes came, one drawn
+ * over the other is `1 - a + a²` of the value's strength at `a` through the
+ * step, three quarters in the middle, which read as the value fading out and
+ * back in [reported 2026-09-28: "the atoms look like they fade out for a
+ * second before coming back in"]; drawn whole at once under the copy, the
+ * nodes were cut in, drawn from nothing to whole between two drawings
+ * [measured 2026-09-28T15:33:07+10:00: test/no-flicker.test.ts on the snapshot
+ * drawing them so, 11 runs failing]. The rise and the fade are each a cut if
+ * drawn in too few drawings, so each takes half the step, the split that
+ * gives the shorter of the two the most time.
+ */
+export function handover(amount: number): { readonly landed: number; readonly copy: number } {
+  const landed = Math.min(1, Math.max(0, 2 * amount));
+  const copy = amount <= 0.5 ? 1 : Math.max(0, 2 - 2 * amount);
+  return { landed, copy };
+}
+
+/**
  * A node with nowhere to go, fading where it stands.
  *
  * Only for a node whose whole form is leaving. When anything above a node
@@ -1251,10 +1280,22 @@ export function interpolate(
           targetY: landed.reduce((sum, node) => sum + node.y, 0) / landed.length,
         });
       }
+      // The value hands over to the nodes it landed as (`handover`): they rise
+      // under the copy, drawn as the step settles on them, and the copy then
+      // fades from over them. Morphed from its hole instead, a node showed its
+      // hole's outline through the copy, and let-star's `$x` and `3` fell to a
+      // quarter strength in the middle of the step after they landed [measured
+      // 2026-09-28T15:07:22+10:00: ai-tmp/ai-space-shape/ai-faint.mjs,
+      // drawings 110 to 130]. Each node rises through `hide`, so a line
+      // joining the value to what holds it keeps its strength meanwhile.
+      const { landed: risen, copy } = handover(bindingAmount);
+      Object.assign(placement, { tokenOpacity: copy });
       for (const slot of second.slots) {
         if (slot.cell !== record.into || !beneathSpan(slot.at ?? [], [], landingPath, record.landingRun)) continue;
         const node = here.get(slot.key);
-        if (node) hide(node, 1 - (placement.tokenOpacity ?? 0));
+        if (node === undefined) continue;
+        Object.assign(node, single(slot, 1), { x: node.x, y: node.y });
+        hide(node, risen);
       }
     }
   }
