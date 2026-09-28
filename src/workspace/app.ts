@@ -33,6 +33,18 @@
  *   its character of the field in front of it, and the node editor opens on
  *   the atom's own text in the node's face [tested 2026-09-28T02:10:00+10:00:
  *   node tools/workspace-page.mjs --check, tools/workspace-typography.mjs].
+ *   The plane holds still while a page loads: an example is laid out in the
+ *   room its run was recorded taking before it runs, so its arrival moves
+ *   nothing, and until the reader takes the camera it frames the selected
+ *   program where that card is drawn, so a card never jumps on screen; no two
+ *   cards overlap while the examples arrive. A press on a program's row eases
+ *   the camera onto its graph, by the least pan at the reader's own zoom once
+ *   the reader has the camera, and not at all when the graph is on screen
+ *   whole. A completed press, drag or pan on the canvas hands the camera to
+ *   the reader; a cancelled one leaves it where it was
+ *   [tested 2026-09-28T12:51:56+10:00: node tools/workspace-page.mjs --check,
+ *   tools/workspace-load.mjs at 2560 by 1440 and the empty-state recovery in
+ *   tools/workspace-presentation.mjs].
  * Fails when: a reduction cannot produce a run, its sidebar entry is marked
  *   and an error notice explains why. Refusals in a drawn run remain inline
  *   [source 2026-09-27T18:38:00+10:00: src/workspace/app.ts, the entry's
@@ -57,7 +69,7 @@ import { gridOf } from "./grid.js";
 import { icon, type IconName } from "./icons.js";
 import { openExamples } from "./gallery.js";
 import { openGuide } from "./guide.js";
-import type { Lesson } from "./catalog.js";
+import { reservedBox, type Lesson } from "./catalog.js";
 import {
   drawingStep,
   editable,
@@ -296,10 +308,13 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   }
   let minted = 0;
   /**
-   * Whether the reader has moved the canvas.
+   * Whether the reader has taken the camera.
    *
-   * Until they have, a program arriving frames the canvas around what is there;
-   * after they have, it never moves under them again.
+   * Until they have, the plane arranges itself around what arrives and frames
+   * the selected program; after they have, nothing moves it under them again.
+   * A completed press, drag or pan on the canvas takes it, as do the wheel, the
+   * zoom buttons, laying the programs out or framing them all, moving a space
+   * and following a program; a cancelled press does not.
    */
   let touched = false;
 
@@ -370,7 +385,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   function chooseExample(example: Lesson): void {
     const id = add(example.title, example.source);
     select(id);
-    centre(id);
+    reveal(id);
   }
 
   function sidebarHead(): HTMLElement {
@@ -409,8 +424,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       show,
       element("div", { class: "ws-tools" }, [
         stack(
-          pressable("layout-grid", "Lay the programs out in rows", () => { touched = true; organise(); }),
-          pressable("maximize", "Frame everything", () => { touched = true; fit(); }),
+          pressable("layout-grid", "Lay the programs out in rows", () => { take(); organise(); frameAll(); }),
+          pressable("maximize", "Frame everything", () => { take(); frameAll(); }),
         ),
         stack(
           pressable("plus", "Zoom in", () => zoomBy(ZOOM_STEP)),
@@ -593,7 +608,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     if (!active) return;
     room = canvas.getBoundingClientRect();
     for (const title of root.querySelectorAll<HTMLTextAreaElement>("textarea.ws-name")) fitTitle(title);
-    if (!touched) fit(workspace.selected);
+    const framedNow = framesItself();
+    if (framedNow !== null) look(framing(framedNow));
     else paintWorld();
   });
   resize.observe(canvas);
@@ -622,7 +638,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   function add(name: string, source: string): string {
     minted += 1;
     const id = `p${minted}`;
-    const at = free();
+    const at = free(reservedBox(source, "graph") ?? boxOf(null));
     const one = newProgram(id, name, source, at);
     workspace.programs.push(one);
     empty.hidden = true;
@@ -632,10 +648,15 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     const entry = element("li", { class: "ws-card", "data-id": id });
     // Once, here, rather than on every repaint: a repaint replaces the row's
     // children but not the row, so binding it there stacks a listener a repaint.
-    entry.addEventListener("pointerdown", () => select(id));
+    // Pressing a program's row, its code included, brings its graph into view.
+    entry.addEventListener("pointerdown", () => {
+      select(id);
+      reveal(id);
+    });
     entry.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" || workspace.selected === id) return;
       select(id);
+      reveal(id);
       entry.querySelector<HTMLTextAreaElement>(".ws-name")?.focus();
     });
     list.append(entry);
@@ -661,6 +682,10 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     // workspace opens with nothing to press.
     if (workspace.selected === null) workspace.selected = id;
     ensureRun(id);
+    // The plane keeps itself arranged until the reader takes it, and an
+    // example's room is known before it runs, so the arrangement the opening
+    // examples get here is the one they keep.
+    if (active && !touched) organise();
     return id;
   }
 
@@ -679,8 +704,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
    * Only the new program is placed. Everything already on the plane stays where
    * it is, because some of it is where the reader put it.
    */
-  function free(): Placement {
-    const box = boxOf(null);
+  function free(box: { readonly width: number; readonly height: number }): Placement {
     const placed = workspace.programs.map((one) => ({ at: one.at, ...boxOf(one) }));
     if (placed.length === 0) {
       return { x: START.x + box.width / 2, y: START.y + box.height / 2 };
@@ -698,15 +722,18 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   }
 
   /**
-   * The room a program claims, which is what its FIRST drawing needs.
+   * The room a program claims, which is what its drawing takes for its whole
+   * run.
    *
-   * A program with no run yet claims the room a drawing of the default width
-   * takes, which is also what `null` answers: something about to be added has
-   * to be given somewhere to go before it has been reduced.
+   * Before it has run, an example claims the room its run was recorded taking,
+   * so it is laid out where it will stay and grows into nothing when its run
+   * arrives; any other program claims the room a drawing of the default width
+   * takes, which is also what `null` answers, since something about to be added
+   * has to be given somewhere to go before it has been reduced.
    */
   function boxOf(one: Program | null): { width: number; height: number } {
     const run = one?.run ?? null;
-    if (run === null) return { width: DEFAULT_WIDTH, height: DEFAULT_WIDTH / 2 };
+    if (run === null) return (one === null ? undefined : reservedBox(one.source, one.view)) ?? { width: DEFAULT_WIDTH, height: DEFAULT_WIDTH / 2 };
     return drawingSize(run, one!.view, law);
   }
 
@@ -798,7 +825,10 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     // is packed from those sizes. Until the reader has moved something, the
     // plane arranges itself around what has arrived; after that it never moves
     // under them again.
-    if (active && !touched) organise(workspace.selected);
+    if (active && !touched) {
+      organise();
+      resized(id);
+    }
   }
 
   // ------------------------------------------------------------------ drawing
@@ -861,6 +891,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         if (direction === undefined) return;
         event.preventDefault();
         const from = card.spaces.get(region.key) ?? { x: 0, y: 0 };
+        take();
         moveSpace(card, region.key, { x: from.x + direction[0] * 10, y: from.y + direction[1] * 10 });
         card.node.querySelectorAll<SVGGElement>(".ws-space-handle").forEach((next) => {
           if (next.dataset["space"] === region.key) next.focus();
@@ -877,7 +908,6 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     card.spaces.set(key, at);
     card.placed = null;
     card.moved += 1;
-    touched = true;
     paintProgram(card.program.id);
     if (playing) paintEntry(card.program.id);
   }
@@ -1297,12 +1327,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     const to = { scale: workspace.scale * factor,
       x: (free[0]! + free[2]!) / 2 - canvasBox.left - (x - workspace.pan.x) * factor,
       y: (free[1]! + free[3]!) / 2 - canvasBox.top - (y - workspace.pan.y) * factor };
-    const motion = { from: { ...workspace.pan, scale: workspace.scale }, to, elapsed: 0 };
-    guideCamera = motion;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      workspace.pan = { x: to.x, y: to.y }; workspace.scale = to.scale; guideCamera = null; paintWorld();
-    } else wake();
-    return () => { if (guideCamera === motion) guideCamera = null; };
+    const held = ease(() => to, true);
+    return () => { if (motion === held) letGo(); };
   }
 
   // ----------------------------------------------------------------- sidebar
@@ -1362,7 +1388,10 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         one.locked = wanted;
         for (const other of workspace.programs) paintEntry(other.id);
         for (const other of workspace.programs) paintProgram(other.id);
-        if (wanted) centre(id);
+        if (wanted) {
+          take();
+          centre(id);
+        }
       },
       one.locked ? "ws-on" : "",
       15,
@@ -1554,6 +1583,12 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         one.view = lane;
         paintEntry(id);
         paintProgram(id);
+        // The other lane is another size, and a plane still arranging itself
+        // makes room for it rather than letting it grow over its neighbours.
+        if (active && !touched) {
+          organise();
+          resized(id);
+        }
       });
       lanes.append(button);
     }
@@ -1699,6 +1734,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     // The sidebar comes to what was touched, rather than the reader looking for
     // it: on a canvas of twenty programs the entry is usually off screen.
     card?.entry.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    // A plane framing the selected program by itself goes to the new one.
+    if (!touched && active && gesture === null) ease(() => framed(id));
   }
 
   // --------------------------------------------------------------- transport
@@ -2001,7 +2038,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
 
   /** A press of the zoom buttons, about the middle of what is on screen. */
   function zoomBy(factor: number): void {
-    touched = true;
+    take();
     const rect = canvas.getBoundingClientRect();
     zoomTo(workspace.scale * factor, { x: rect.width / 2, y: rect.height / 2 });
   }
@@ -2017,12 +2054,11 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     paintWorld();
   }
 
-  /** Automatic framing follows the selected program; explicit overview fits all. */
-  function fit(id: string | null = null): void {
+  /** Every program in view at once, where each is going: the explicit overview. */
+  function frameAll(): void {
     if (!active || gesture !== null) return;
     if (workspace.programs.length === 0) return;
-    const programs = id === null ? workspace.programs : [find(id).program];
-    const boxes = programs.map((one) => ({ one, box: boxOf(one) }));
+    const boxes = workspace.programs.map((one) => ({ one, box: boxOf(one) }));
     const left = Math.min(...boxes.map(({ one, box }) => one.at.x - box.width / 2));
     const right = Math.max(...boxes.map(({ one, box }) => one.at.x + box.width / 2));
     const top = Math.min(...boxes.map(({ one, box }) => one.at.y - box.height / 2));
@@ -2040,6 +2076,141 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     paintWorld();
   }
 
+  // ------------------------------------------------------------------ camera
+  //
+  // Who moves the camera, in one place. Until the reader takes it (`touched`),
+  // the plane frames the selected program where its card is DRAWN, every
+  // frame, so a card sliding to a new place carries the camera with it and
+  // never moves on screen: framing where a card was going instead made it jump
+  // away by the whole of a rearrangement and spring back, 2,590 px when the
+  // let* example learnt its size on a 2560 by 1440 page. Scroll anchoring keeps
+  // the node a reader is looking at still in the same way
+  // [source: https://drafts.csswg.org/css-scroll-anchoring/, "scroll
+  // anchoring aims to minimize the visible shift"]. Anything that changes what
+  // is framed eases into it rather than cutting (`ease`), and the guide's
+  // motion holds its view until the guide lets it go. A motion waits while a
+  // gesture is held, so a cancelled press finds it where it was.
+
+  /** Where the plane is looked at from: the pan, in canvas pixels, and the zoom. */
+  interface View { readonly x: number; readonly y: number; readonly scale: number }
+
+  /**
+   * A move of the camera made for the reader, eased from `from` to a view asked
+   * for again each frame, which is nothing once what it was going to is gone:
+   * a motion onto a program the reader then removed ends there.
+   */
+  interface Motion { readonly from: View; readonly to: () => View | null; elapsed: number; readonly holds: boolean }
+
+  let motion: Motion | null = null;
+
+  /** The card the plane frames by itself right now, or nothing when something else has the camera. */
+  function framesItself(): Card | null {
+    if (!active || touched || motion !== null || gesture !== null || workspace.selected === null) return null;
+    return cards.get(workspace.selected) ?? null;
+  }
+
+  /** The reader has the camera now: nothing moves it but them. */
+  function take(): void {
+    touched = true;
+    motion = null;
+  }
+
+  function current(): View {
+    return { x: workspace.pan.x, y: workspace.pan.y, scale: workspace.scale };
+  }
+
+  /** Put the camera at a view, drawing the plane only when it moved. */
+  function look(view: View): void {
+    if (view.x === workspace.pan.x && view.y === workspace.pan.y && view.scale === workspace.scale) return;
+    workspace.pan = { x: view.x, y: view.y };
+    workspace.scale = view.scale;
+    paintWorld();
+  }
+
+  /** The zoom at which a box, with the gap round it, fills the canvas. */
+  function fitting(box: { readonly width: number; readonly height: number }): number {
+    return Math.max(MIN_SCALE, Math.min(MAX_SCALE,
+      Math.min(room.width / (box.width + GAP * 2), room.height / (box.height + GAP * 2))));
+  }
+
+  /** The view that frames a program where its card is drawn now: the plane's own camera. */
+  function framing(card: Card): View {
+    const scale = fitting(boxOf(card.program));
+    return { scale, x: room.width / 2 - card.lag.x.value * scale, y: room.height / 2 - card.lag.y.value * scale };
+  }
+
+  /** The framing of a program by its id, asked each frame of a motion, and nothing once it is gone. */
+  function framed(id: string): View | null {
+    const card = cards.get(id);
+    return card === undefined ? null : framing(card);
+  }
+
+  /**
+   * The least move from `from` that shows a program's whole graph, keeping the
+   * zoom unless the graph cannot fit at it, which is how a list scrolls a row
+   * into view [source: https://drafts.csswg.org/cssom-view/#scroll-an-element-into-view,
+   * the "nearest" alignment] and how a camera window moves only as far as the
+   * target crosses its edge (Keren, "Scroll Back", GDC 2015).
+   */
+  function nearest(card: Card, from: View): View {
+    const box = boxOf(card.program);
+    if (fitting(box) < from.scale) return framing(card);
+    const shift = (pan: number, centre: number, size: number, extent: number): number => {
+      const low = pan + (centre - size / 2) * from.scale - GAP * from.scale;
+      const high = pan + (centre + size / 2) * from.scale + GAP * from.scale;
+      return low < 0 ? pan - low : high > extent ? pan - (high - extent) : pan;
+    };
+    return { scale: from.scale,
+      x: shift(from.x, card.lag.x.value, box.width, room.width),
+      y: shift(from.y, card.lag.y.value, box.height, room.height) };
+  }
+
+  /**
+   * Ease the camera from where it is to `to`, over the morph duration, or go
+   * straight there when the reader has asked for reduced motion. Answers the
+   * motion, so whoever started it can tell whether it is still theirs.
+   */
+  function ease(to: () => View | null, holds = false): Motion {
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const made: Motion = { from: current(), to, elapsed: reduced ? Infinity : 0, holds };
+    motion = made;
+    const there = reduced ? to() : null;
+    if (there !== null) look(there);
+    wake();
+    return made;
+  }
+
+  /** The guide or a gesture let go of the camera: a plane framing itself eases back to its program. */
+  function letGo(): void {
+    motion = null;
+    const card = framesItself();
+    if (card !== null) ease(() => framed(card.program.id));
+    else wake();
+  }
+
+  /** A program changed size: a plane framing it by itself eases to its new framing rather than cutting to it. */
+  function resized(id: string): void {
+    if (framesItself()?.program.id === id) ease(() => framed(id));
+  }
+
+  /**
+   * Bring a program's graph into view for a reader who asked for it from the
+   * side panel. A plane framing the selected program already went there when
+   * it was selected; a reader who has the camera gets the least pan that shows
+   * the whole graph, and none when it is on screen already.
+   */
+  function reveal(id: string): void {
+    const card = cards.get(id);
+    if (card === undefined || !touched || !active || gesture !== null) return;
+    const from = current();
+    const to = nearest(card, from);
+    if (to.x === from.x && to.y === from.y && to.scale === from.scale) return;
+    ease(() => {
+      const now = cards.get(id);
+      return now === undefined ? null : nearest(now, from);
+    });
+  }
+
   /** How wide a row of programs is, for a plane holding this many. */
   function rowRoom(count: number): number {
     // Reuse ResizeObserver's measurement rather than flush layout after each add.
@@ -2048,16 +2219,30 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     return rowWidth(count, boxOf(null), aspect);
   }
 
-  function organise(focus: string | null = null): void {
+  /**
+   * Pack every program as `organised` does, and send each card there.
+   *
+   * A card that has never been drawn goes there at once, since nobody has seen
+   * it anywhere to move from, so the examples a page opens with are already
+   * where they will stay; a card on screen glides on its spring.
+   */
+  function organise(): void {
     if (gesture !== null) return;
     const boxes: Boxed[] = workspace.programs.map((one) => ({ id: one.id, ...boxOf(one) }));
     const room = rowRoom(boxes.length);
     for (const placed of organised(boxes, room)) {
-      const one = workspace.programs.find((each) => each.id === placed.id);
-      if (one !== undefined) one.at = { x: placed.x, y: placed.y };
+      const card = cards.get(placed.id);
+      if (card === undefined) continue;
+      card.program.at = { x: placed.x, y: placed.y };
+      if (card.shown === -1) {
+        card.lag.x.value = placed.x;
+        card.lag.x.velocity = 0;
+        card.lag.y.value = placed.y;
+        card.lag.y.velocity = 0;
+        card.node.style.transform = centred(placed.x, placed.y);
+      }
     }
     wake();
-    fit(focus);
   }
 
   /** Open the canvas around whatever is being dragged, without pushing back. */
@@ -2300,6 +2485,11 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     gesture = null;
     canvas.style.cursor = "";
     const cancelled = event.type !== "pointerup";
+    // A press that became a click, a drag or a pan hands the camera to the
+    // reader; a cancelled one leaves it with whoever had it, and a motion that
+    // waited for the press carries on.
+    if (!cancelled) take();
+    else wake();
     if (held.kind === "plane") {
       if (cancelled) {
         // Neither a click nor a pan: the plane goes back to where the press found it.
@@ -2307,9 +2497,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
           workspace.pan = held.pan;
           paintWorld();
         }
-      } else if (held.moved) {
-        touched = true;
-      } else if (held.on !== null && cards.has(held.on)) {
+      } else if (!held.moved && held.on !== null && cards.has(held.on)) {
         // A click, read at the release: the program stops here, so the node is
         // the one in the drawing the editor opens over.
         select(held.on);
@@ -2367,7 +2555,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     (event) => {
       event.preventDefault();
       if (gesture !== null) return;
-      touched = true;
+      take();
       const rect = canvas.getBoundingClientRect();
       zoomTo(workspace.scale * Math.exp(-event.deltaY / 420), {
         x: event.clientX - rect.left,
@@ -2384,6 +2572,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       const source = await file.text();
       const id = add(file.name.replace(/\.metta$/i, ""), source);
       select(id);
+      reveal(id);
     }
   }
 
@@ -2392,9 +2581,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   let last = performance.now();
   let running = false;
   let animation = 0;
-  let guideCamera: { from: { x: number; y: number; scale: number }; to: { x: number; y: number; scale: number }; elapsed: number } | null = null;
   const stopGuideCamera = (event: Event): void => {
-    if (!(event.target as Element).closest(".ws-guide")) guideCamera = null;
+    if (motion?.holds && !(event.target as Element).closest(".ws-guide")) letGo();
   };
   root.addEventListener("pointerdown", stopGuideCamera, { capture: true });
   root.addEventListener("wheel", stopGuideCamera, { capture: true, passive: true });
@@ -2407,7 +2595,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     if (active === wanted) return;
     activation++;
     if (!wanted) {
-      guideCamera = null;
+      motion = null;
       if (gesture !== null) {
         const pointerId = gesture.pointer;
         release(new PointerEvent("pointercancel", { pointerId }));
@@ -2462,17 +2650,6 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     const seconds = elapsed / 1000;
     last = now;
     let busy = false;
-    if (guideCamera !== null) {
-      const motion = guideCamera;
-      motion.elapsed += elapsed;
-      const t = Math.min(1, motion.elapsed / Math.max(1, law.morphMs)), eased = t * t * (3 - 2 * t);
-      workspace.pan = { x: motion.from.x + (motion.to.x - motion.from.x) * eased,
-        y: motion.from.y + (motion.to.y - motion.from.y) * eased };
-      workspace.scale = motion.from.scale + (motion.to.scale - motion.from.scale) * eased;
-      if (t === 1) guideCamera = null;
-      else busy = true;
-      paintWorld();
-    }
     for (const card of cards.values()) {
       const one = card.program;
       const returning = one.playing || card.returning?.automatic ? card.returning : null;
@@ -2507,6 +2684,22 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       }
       if (place(card, seconds)) busy = true;
     }
+    // The camera moves after the cards, so framing a card reads where it was
+    // drawn this frame and the card holds still on screen.
+    if (motion !== null && gesture === null) {
+      motion.elapsed += elapsed;
+      const t = Math.min(1, motion.elapsed / Math.max(1, law.morphMs)), eased = t * t * (3 - 2 * t);
+      const to = motion.to();
+      if (to === null) motion = null;
+      else {
+        look({ x: motion.from.x + (to.x - motion.from.x) * eased, y: motion.from.y + (to.y - motion.from.y) * eased,
+          scale: motion.from.scale + (to.scale - motion.from.scale) * eased });
+        if (t < 1) busy = true;
+        else if (!motion.holds) motion = null;
+      }
+    }
+    const itself = framesItself();
+    if (itself !== null) look(framing(itself));
     running = busy;
     if (busy) animation = requestAnimationFrame(tick);
     return busy;

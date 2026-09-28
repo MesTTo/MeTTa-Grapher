@@ -365,6 +365,17 @@ export function drawingSize(run: Run, view: "graph" | "blocks", settings: Graphe
   return { width: layout.width, height: layout.height };
 }
 
+/** The room a program's drawing takes on the plane in each view, as `drawingSize` answers it for one. */
+export interface Boxes {
+  readonly graph: { readonly width: number; readonly height: number };
+  readonly blocks: { readonly width: number; readonly height: number };
+}
+
+/** Both views' rooms at once, which is what an example records before it is ever run in a page. */
+export function boxesOf(run: Run, settings: GrapherSettings): Boxes {
+  return { graph: drawingSize(run, "graph", settings), blocks: drawingSize(run, "blocks", settings) };
+}
+
 /** The views a whole run is exported in: either lane alone, or both side by side, in step. */
 export type ExportView = OutputView;
 

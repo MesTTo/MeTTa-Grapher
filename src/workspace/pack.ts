@@ -3,7 +3,8 @@
  *   being dragged from landing on top of another.
  * Assumes: each program reports the box its drawing occupies at REST [source:
  *   src/workspace/app.ts `organise` and `boxOf`, which hand in `drawingSize`,
- *   one size for the whole run].
+ *   one size for the whole run, or before an example has run the size its run
+ *   was recorded taking].
  * Guarantees: `organised` answers a position for every box it was given, in the
  *   order it was given them, and never overlaps two boxes. `apart` moves boxes
  *   the least distance that separates them, which is what keeps a nudge from

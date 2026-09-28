@@ -1,0 +1,98 @@
+[
+  {
+    "id": "factorial",
+    "sha256": "d1c930b473c3b7e5b18b2e7f9154bc78c67365ece84be25a7f9d9b16666f9d64",
+    "graph": {
+      "width": 864,
+      "height": 432
+    },
+    "blocks": {
+      "width": 661,
+      "height": 419
+    }
+  },
+  {
+    "id": "pattern-equation",
+    "sha256": "a700118187ec6211e843c4ab304fdf08be33df9b551497e10d7eaa8f8637a71b",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "join",
+    "sha256": "42c9583a8c1f2403cd440e917f1c7c758be367a89291e8ddc0fe4ea4256a4225",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "let-star",
+    "sha256": "2d2584d042e03ecb96f7911f0b93972e9b8e4b4de6e3df1ba261e80e532d35c7",
+    "graph": {
+      "width": 1052,
+      "height": 526
+    },
+    "blocks": {
+      "width": 661,
+      "height": 419
+    }
+  },
+  {
+    "id": "collapse",
+    "sha256": "184eef97977c6f714b05c5f1e74bc802091b25c704d4dc5396627fac43f0fb7a",
+    "graph": {
+      "width": 1052,
+      "height": 526
+    },
+    "blocks": {
+      "width": 675,
+      "height": 411
+    }
+  },
+  {
+    "id": "two-spaces",
+    "sha256": "937e79e02613c57647c97228dfbed24adf2586b86ac3ec0ea96c97a469676ceb",
+    "graph": {
+      "width": 900,
+      "height": 450
+    },
+    "blocks": {
+      "width": 669,
+      "height": 414
+    }
+  },
+  {
+    "id": "fold",
+    "sha256": "4f483aa3ec815558e0b143deae1911ba65d7374090ea7b222579a1e66d11987b",
+    "graph": {
+      "width": 1390,
+      "height": 695
+    },
+    "blocks": {
+      "width": 680,
+      "height": 408
+    }
+  },
+  {
+    "id": "runtime",
+    "sha256": "884a977e2bac6175b34192617db42c8d96ca93a926b4a1dcd4ee3261a4d49f96",
+    "graph": {
+      "width": 1563,
+      "height": 782
+    },
+    "blocks": {
+      "width": 678,
+      "height": 409
+    }
+  }
+]

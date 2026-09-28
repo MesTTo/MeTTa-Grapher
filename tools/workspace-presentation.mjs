@@ -1,6 +1,6 @@
 // Purpose: verify responsive layout, keyboard controls and empty-state recovery.
 // Owns resources: screenshots under the caller's battery scratch directory.
-// [tested: node tools/workspace-page.mjs --check --site; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
+// [tested 2026-09-28T12:51:56+10:00: node tools/workspace-page.mjs --check]
 import assert from "node:assert/strict";
 import { join } from "node:path";
 
@@ -62,6 +62,22 @@ export async function checkWorkspacePresentation(page, scratch) {
   await page.getByRole("button", { name: "Browse examples" }).click();
   await page.locator('[data-example="factorial"]').click();
   await page.waitForFunction(() => globalThis.workspaceApp.workspace.programs[0]?.run != null);
+  // The camera eases onto a program the reader brought in, so it is read once
+  // it has come to rest: unchanged across five animation frames. Asked through
+  // `evaluate`, which awaits the page's promise, where `waitForFunction` counts
+  // a returned promise as an answer at once [source: playwright-core 1.63.0
+  // lib/coreBundle.js waitForFunctionExpression, `if (success) fulfill(success)`].
+  const still = () => page.evaluate(() => new Promise((resolve) => {
+    const seen = [];
+    const look = () => {
+      const { pan, scale } = globalThis.workspaceApp.workspace;
+      seen.push(`${pan.x} ${pan.y} ${scale}`);
+      if (seen.length < 6) requestAnimationFrame(look);
+      else resolve(new Set(seen.slice(1)).size === 1);
+    };
+    requestAnimationFrame(look);
+  }));
+  for (let tries = 0; !(await still()); tries += 1) assert.ok(tries < 120, "the camera comes to rest after the new program is brought into view");
   assert.equal(await page.locator(".ws-empty").isVisible(), false);
   const recovered = await page.evaluate(() => {
     const { programs, scale, pan } = globalThis.workspaceApp.workspace;
@@ -70,6 +86,6 @@ export async function checkWorkspacePresentation(page, scratch) {
     return { x: x * scale + pan.x, y: y * scale + pan.y, width: canvas.width, height: canvas.height };
   });
   assert.ok(recovered.x > 0 && recovered.x < recovered.width && recovered.y > 0 && recovered.y < recovered.height,
-    "empty-state recovery brings the new program into the viewport");
+    `empty-state recovery brings the new program into the viewport, where its centre stood at ${Math.round(recovered.x)}, ${Math.round(recovered.y)} on a ${Math.round(recovered.width)} by ${Math.round(recovered.height)} canvas`);
   console.log("desktop and mobile layout, keyboard focus, target sizes, named controls and empty-state recovery passed in Chrome");
 }

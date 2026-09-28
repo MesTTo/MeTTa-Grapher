@@ -1,7 +1,7 @@
 /**
  * Purpose: run the teaching examples through the workspace and both renderers.
  * Owns resources: one disposed engine; reduceWorkspace restores each program.
- * [tested: node --test build/test/catalog.test.js; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
+ * [tested 2026-09-28T13:01:33+10:00: node --test build/test/catalog.test.js, 118 of 118]
  */
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -23,7 +23,8 @@ test("the browser catalog is exactly the executable example folder", () => {
   assert.deepEqual(readdirSync(folder).filter((file) => file.endsWith(".metta")).sort(), CATALOG.map(({ id }) => `${id}.metta`).sort());
   for (const example of CATALOG) assert.equal(example.source, readFileSync(new URL(`${example.id}.metta`, folder), "utf8"));
   const index = JSON.parse(readFileSync(new URL("index.json", folder), "utf8"));
-  assert.deepEqual(CATALOG.map(({ source: _source, ...metadata }) => metadata), index);
+  // An example's boxes come from examples/boxes.json, held by test/example-boxes.test.ts.
+  assert.deepEqual(CATALOG.map(({ source: _source, boxes: _boxes, ...metadata }) => metadata), index);
 });
 
 test("every catalog example answers as advertised and draws in both views", async (t) => {

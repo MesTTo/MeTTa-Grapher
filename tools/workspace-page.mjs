@@ -22,6 +22,8 @@
 //   [tested 2026-09-28T11:08:51+10:00: node tools/workspace-page.mjs --check from
 //   ai-tmp/wt-typography/ai-battery-1, whose 61-character path had made Chrome's
 //   socket path 109 bytes].
+//   It then loads the page again at 2560 by 1440 and holds the plane still
+//   while the examples arrive [tested 2026-09-28T12:51:56+10:00: tools/workspace-load.mjs].
 // Fails when: the bundle is not there, which says so rather than writing a page
 //   that would fail with a blank screen; or `--check` finds a browser that
 //   fails to draw a selected program.
@@ -39,7 +41,9 @@ import { checkWorkspaceTransitions } from "./workspace-transitions.mjs";
 import { checkWorkspacePresentation } from "./workspace-presentation.mjs";
 import { checkWorkspaceContinuity } from "./workspace-continuity.mjs";
 import { checkWorkspaceTypography } from "./workspace-typography.mjs";
+import { checkWorkspaceLoad } from "./workspace-load.mjs";
 import { FACES, PLAIN_FACE } from "../build/src/color.js";
+import { CATALOG } from "../build/src/workspace/catalog.js";
 import { fontFaceRules, fontStack, servedFace } from "../build/src/typefaces.js";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -191,7 +195,8 @@ try {
       },
     });
   });
-  await page.goto(`${origin}${prefix}${site ? "" : written.slice(written.lastIndexOf("/") + 1)}`);
+  const url = `${origin}${prefix}${site ? "" : written.slice(written.lastIndexOf("/") + 1)}`;
+  await page.goto(url);
   await page.waitForFunction(() => {
     const selected = globalThis.workspaceApp?.workspace.programs.find((one) => one.id === globalThis.workspaceApp.workspace.selected);
     return document.querySelector(".ws-failed, .ws-boot-failed") !== null ||
@@ -235,6 +240,7 @@ try {
     await checkWorkspacePresentation(page, scratch);
     await checkWorkspaceContinuity(page);
     await checkWorkspaceTypography(page, scratch);
+    await checkWorkspaceLoad(browser, url, CATALOG);
   }
   assert.deepEqual(errors, [], "browser interaction errors");
 } finally {

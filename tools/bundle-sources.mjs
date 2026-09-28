@@ -8,15 +8,25 @@
 // neither Node nor a browser reads a file for them. Rather than keeping two
 // copies and checking them against each other, the text is GENERATED from the
 // files on every build, so there is one source and it is the file.
-import { readFileSync, writeFileSync } from "node:fs";
+//
+// Each example carries the boxes `tools/record-boxes.mjs` recorded for it,
+// when they were recorded from the source it has now; a box recorded from an
+// older source is left out, and test/example-boxes.test.ts fails until
+// `npm run record` records it again.
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { digest, readExamples } from "./examples.mjs";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const read = (name) => readFileSync(join(root, "src", name), "utf8");
-const examples = JSON.parse(readFileSync(join(root, "examples", "index.json"), "utf8")).map((one) => ({
-  ...one, source: readFileSync(join(root, "examples", `${one.id}.metta`), "utf8"),
-}));
+const recorded = join(root, "examples", "boxes.json");
+const boxes = new Map((existsSync(recorded) ? JSON.parse(readFileSync(recorded, "utf8")) : [])
+  .map(({ id, sha256, graph, blocks }) => [id, { sha256, boxes: { graph, blocks } }]));
+const examples = readExamples(root).map((one) => {
+  const box = boxes.get(one.id);
+  return box !== undefined && box.sha256 === digest(one.source) ? { ...one, boxes: box.boxes } : one;
+});
 
 writeFileSync(
   join(root, "src", "sources.ts"),

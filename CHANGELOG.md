@@ -7,6 +7,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Pressing a program's row in the side panel, its code included, brings its
+  graph into view. While the plane frames the selected program by itself the
+  camera eases onto the one pressed; once you have moved the camera it pans the
+  least that shows the whole graph at your zoom, and not at all when the graph
+  is already on screen.
 - The forms TSMeTTa runs natively that have a definition in MeTTa, `let*`
   and every spelling of `map-atom`, `filter-atom` and `foldl-atom`, are drawn
   in both views as their defining rules firing, the way a program's own
@@ -86,6 +91,17 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The workspace holds still while its examples load. Every example that
+  finished running re-packed all the programs tallest first and snapped the
+  camera to where the selected one was going while its card was still
+  springing from where it had been, so on a large window the view swung by
+  thousands of pixels as the examples arrived: 2,590 px at 2560 by 1440 when
+  the `let*` example learnt its size, on every load since the native forms
+  grew rule boxes. Each example now carries the room its drawing takes,
+  recorded from its run into `examples/boxes.json` by `npm run record`, so it
+  is laid out where it stays before it runs, and the camera frames the selected
+  program where its card is drawn, so a card never jumps on screen. The cards
+  no longer cross one another while the examples load.
 - The Chrome page check, `node tools/workspace-page.mjs --check`, runs from a
   checkout at any depth. It pointed Chrome's temporary directory into the
   checkout, where Chrome binds its singleton socket, and a socket's path must
@@ -441,6 +457,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Any completed press on the canvas, a click included, stops the plane
+  arranging and framing itself, as a pan or a zoom already did; a cancelled
+  press leaves it as it was. Switching a program between Graph and Blocks makes
+  room for its new size while the plane still arranges itself.
 - `(setting evaluation max-steps)` defaults to 1000 explanatory frames, where
   it was 300: with the native forms drawn as their rules firing, a finite call
   into a library, `(stats-mean (1 2))` over `lib_statistics`, is drawn in 389.
