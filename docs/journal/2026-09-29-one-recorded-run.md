@@ -18,6 +18,10 @@ The former speculative walk drew `&state-#0`, then the real run stored
 allocated once per answer path and crashed while assigning the second write's
 origin. Both programs now draw their one actual allocation. Their native
 answers are `True, 7` and `1, 2` respectively.
+The whole-program differential also compares state-cell identities and both
+lanes' final state-box identities with the independent native state census.
+That assertion applies to every fidelity program, including both repros, and
+refuses a second drawn cell or a cell with no native allocation.
 
 ## Observation at native boundaries
 

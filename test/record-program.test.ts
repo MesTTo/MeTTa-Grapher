@@ -12,7 +12,7 @@ import { open, text } from "../src/engine.js";
 import { analyseProgram, programReduction } from "../src/program.js";
 import { recordProgram } from "../src/record-program.js";
 import { programTops } from "../src/serialize.js";
-import { cellsOf, isStateCell, storedCell } from "../src/regions.js";
+import { cellsOf, isStateCell, stateCell, storedCell } from "../src/regions.js";
 import { DEFAULT_GRAPHER_SETTINGS as settings } from "../src/settings.js";
 import { engineService } from "../src/workspace/service.js";
 import { CATALOG } from "../src/workspace/catalog.js";
@@ -85,7 +85,20 @@ test("every fidelity regression draws both lanes without diagnostics and keeps t
       ]) assert.doesNotMatch(text(atom), /lambda_[0-9a-f]{16}/, `${id}: ${text(atom)}`);
       const run = runOf(drawn.frames, settings);
       assert.equal(run.frames.length, drawn.frames.length);
-      assert.equal(blocksOf(run, settings).primitives.length, drawn.frames.length);
+      const blocks = blocksOf(run, settings);
+      assert.equal(blocks.primitives.length, drawn.frames.length);
+      const handles = native.engine.once("findall(Cell, metta_engine:metta_state_value(Cell,_), Cells)").Cells as string[];
+      const expectedCells = handles.map(stateCell).sort();
+      for (const frame of drawn.frames) {
+        const cells = cellsOf(frame).filter(isStateCell);
+        assert.equal(new Set(cells).size, cells.length, `${id}: a state was drawn twice`);
+        assert.ok(cells.every(cell => expectedCells.includes(cell)), `${id}: a drawn state has no native allocation`);
+      }
+      assert.deepEqual(cellsOf(drawn.frames.at(-1)!).filter(isStateCell).sort(), expectedCells, id);
+      const expectedBoxes = handles.map(handle => `state:${handle}`).sort();
+      for (const regions of [run.frames.at(-1)!.regions ?? [], blocks.regions.at(-1)!]) {
+        assert.deepEqual(regions.filter(region => region.key.startsWith("state:")).map(region => region.key).sort(), expectedBoxes, id);
+      }
       // Analysis and layout cannot have changed the program's native state.
       assert.deepEqual(nativeContents(recorded), nativeContents(native), source);
     } finally { recorded.dispose(); native.dispose(); }
