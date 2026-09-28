@@ -25,6 +25,8 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   exact rational over the worker wire stay outside the chooser, with their
   attributed source and reproducible refusal in `examples/blocked/`. Routed
   recorder and drawing failures retain their original assertions as named TODOs.
+  Native-answer TODOs cover only that comparison, so every lesson's shared-engine
+  frame and collected-answer checks still run.
 
 - Reduction records judge a match's candidates together and distinguish
   taken atoms, repeated-variable near misses and structural refusals. Taken
