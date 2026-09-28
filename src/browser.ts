@@ -178,7 +178,6 @@ export {
   reductionGraphFrames,
   rekey,
   reservedWidths,
-  stateValues,
   targetFills,
   trayOrigins,
   treeOf,

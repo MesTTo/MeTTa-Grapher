@@ -63,12 +63,12 @@
     "id": "two-spaces",
     "sha256": "937e79e02613c57647c97228dfbed24adf2586b86ac3ec0ea96c97a469676ceb",
     "graph": {
-      "width": 900,
-      "height": 450
+      "width": 929,
+      "height": 465
     },
     "blocks": {
-      "width": 669,
-      "height": 414
+      "width": 671,
+      "height": 413
     }
   },
   {
@@ -91,8 +91,8 @@
       "height": 782
     },
     "blocks": {
-      "width": 678,
-      "height": 409
+      "width": 677,
+      "height": 410
     }
   }
 ]

@@ -1950,6 +1950,14 @@
           "opacity": 0.55,
           "radius": 12,
           "stroke": "#6e7681"
+        },
+        "state": {
+          "dash": "",
+          "label": "#ffa657",
+          "labelOpacity": 0.9,
+          "opacity": 0.6,
+          "radius": 10,
+          "stroke": "#ffa657"
         }
       },
       "roleStyles": {
@@ -3342,6 +3350,14 @@
           "opacity": 0.55,
           "radius": 12,
           "stroke": "#6e7681"
+        },
+        "state": {
+          "dash": "",
+          "label": "#ffa657",
+          "labelOpacity": 0.9,
+          "opacity": 0.6,
+          "radius": 10,
+          "stroke": "#ffa657"
         }
       },
       "roleStyles": {
@@ -4151,6 +4167,14 @@
           "opacity": 0.55,
           "radius": 12,
           "stroke": "#6e7681"
+        },
+        "state": {
+          "dash": "",
+          "label": "#ffa657",
+          "labelOpacity": 0.9,
+          "opacity": 0.6,
+          "radius": 10,
+          "stroke": "#ffa657"
         }
       },
       "roleStyles": {

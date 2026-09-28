@@ -104,10 +104,10 @@
         "home"
       ],
       "frames": 291,
-      "width": 900,
-      "height": 450,
-      "bytes": 3707612,
-      "sha256": "8301b5b8e73d65f844eb8f7fd9243a4d71655e7d1cff6c4e91f01929ff4a13ce"
+      "width": 929,
+      "height": 465,
+      "bytes": 4613481,
+      "sha256": "95e3da88d2bc4bce20cfed7f79d8542b18cc48f91aa546fa3f38f264a4baf431"
     },
     {
       "file": "fold-blocks.gif",
@@ -134,11 +134,11 @@
         "2",
         "refused"
       ],
-      "frames": 251,
+      "frames": 261,
       "width": 1563,
       "height": 782,
-      "bytes": 5859457,
-      "sha256": "365fbad31728063d65a786c48022623326c482e2d794f095a66303153ff4bf5a"
+      "bytes": 6270447,
+      "sha256": "e262a727cc9c43d9de716318edc9436a3269e587f056f8a4231bd7b23efcafaa"
     }
   ]
 }

@@ -22,7 +22,6 @@ import {
   functionNames,
   reservedWidths,
   rekey,
-  stateValues,
   treeOf,
 } from "../src/graph-frames.js";
 import { traceFrame, type TraceFrame, type TraceNode } from "../src/graph.js";
@@ -187,20 +186,6 @@ describe("what the builder promises whatever it is given", () => {
     );
   });
 
-  test("a state cell says what it holds only from the frame its write is gone", () => {
-    const semantic = framesOf("a-state-cell-that-is-written");
-    const held = stateValues(semantic);
-    assert.equal(held.length, semantic.length);
-    // The first frame is the program before anything ran, so the cell is named
-    // and holds what it was made with; the value it is written to arrives later.
-    assert.deepEqual([...(held[0] as Map<string, string>)], [["&counter", "0"]]);
-    assert.deepEqual([...(held[held.length - 1] as Map<string, string>)], [["&counter", "5"]]);
-    const frames = graphFramesAnswer(semantic);
-    const saying = frames.filter((frame) =>
-      frame.nodes.some((node) => node.state !== undefined),
-    );
-    assert.ok(saying.length > 0, "no node ever said what its cell holds");
-  });
 });
 
 describe("what one frontier flattens to", () => {

@@ -223,6 +223,23 @@ export interface ReductionFrame {
    * where its path's pattern stands bound.
    */
   readonly fetched: readonly (readonly [head: number, atom: StoredRef, pattern: AtomPath, lands: number | null])[];
+  /**
+   * Each value the step into this frame writes into a state, as `[head,
+   * value, state]`, the value a path into the head in the frame before: a
+   * made state's first value, `new-state`'s argument, or `change-state!`'s.
+   * A reduction names the state as its term does, by the handle the engine
+   * made, `&state-#0`, or a token a program bound to it; a program's frames
+   * name it by the handle, and draw what it holds in a cell of its own, the
+   * last value written into it (`withNames` in src/program.ts).
+   */
+  readonly writes: readonly (readonly [head: number, value: AtomPath, state: string])[];
+  /**
+   * Each token the step into this frame binds to a state or a space, as
+   * `[token, value]`, the value named by its handle as `writes` names a state.
+   * A program's frames draw it by the token from this frame on
+   * (`withNames` in src/program.ts).
+   */
+  readonly aliases: readonly (readonly [token: string, state: string])[];
 }
 
 /** Build a frame, with every field it is not given at its default. */
@@ -250,7 +267,39 @@ export function frame(
     lit: [],
     tried: [],
     fetched: [],
+    writes: [],
+    aliases: [],
     ...options,
+  };
+}
+
+/**
+ * A frame with every atom it draws passed through `atom` and every sentence
+ * and store name through `words`: its terms, the equations beside them and
+ * what they bound, its locals, its answers so far, its label and the stores
+ * its slots stand in.
+ * Time: O(A) over the A atoms and names the frame holds.
+ */
+export function renamedFrame(
+  held: ReductionFrame,
+  atom: (value: Atom) => Atom,
+  words: (value: string) => string,
+): ReductionFrame {
+  const binding = (one: Binding): Binding => ({ ...one, value: atom(one.value) });
+  return {
+    ...held,
+    frontier: held.frontier.map(atom),
+    label: words(held.label),
+    collected: held.collected.map((one) => ({ ...one, atom: atom(one.atom) })),
+    spaces: held.spaces.map(([key, name]) => [key, words(name)] as const),
+    matches: held.matches.map((one) => ({
+      ...one,
+      atom: atom(one.atom),
+      bindings: one.bindings.map(binding),
+      carried: one.carried.map(binding),
+      holes: one.holes.map(binding),
+    })),
+    locals: held.locals.map((one) => ({ ...one, bindings: one.bindings.map(binding), holes: one.holes.map(binding) })),
   };
 }
 
@@ -303,6 +352,10 @@ export interface PathState {
   readonly tried: readonly (readonly [value: AtomPath, pattern: AtomPath])[];
   /** Each copy of a stored atom the step into this state carries onto a pattern of the state before. */
   readonly fetched: readonly Fetched[];
+  /** Each value the step into this state writes into a state, by its path in the state before and the state as the term names it. */
+  readonly writes: readonly (readonly [value: AtomPath, state: Atom])[];
+  /** Each token the step into this state binds to a state. */
+  readonly aliases: readonly (readonly [token: Atom, state: Atom])[];
 }
 
 /** Build a path state, with every field it is not given at its default. */
@@ -326,6 +379,8 @@ export function pathState(
     lit: [],
     tried: [],
     fetched: [],
+    writes: [],
+    aliases: [],
     ...options,
   };
 }

@@ -61,6 +61,7 @@ const LINES: readonly (readonly [held: number, meaning: string])[] = [
 const REGIONS: Readonly<Record<string, readonly [label: string, meaning: string]>> = {
   rule: ["rule 1", "the equation applied to the call beside it"],
   space: ["&self", "a space and the atoms stored in it"],
+  state: ["&counter", "a state and the one value it holds, which a write replaces"],
   parallel: ["", "hyperpose's branches, running side by side"],
 };
 

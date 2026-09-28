@@ -731,6 +731,46 @@ export async function checkWorkspaceInteractions(page) {
   await dragGraph(graph.locator(".blk-glyph").filter({ hasText: /^evalc$/ }).first(), { x: blockDestination.x, y: blockDestination.y + 45 });
   await page.waitForFunction((receiver) => globalThis.workspaceApp.workspace.programs.find((one) => one.id === receiver).source.includes("evalc"), receiver, { polling: 100 });
   await landing(page.locator(`.ws-graph[data-id="${receiver}"] .blk-glyph`).filter({ hasText: /^evalc$/ }).first(), { x: blockDestination.x, y: blockDestination.y + 45 });
+  // A state's box is a store a reader moves by its grip, and the value in it
+  // goes back wherever it is dropped: it is what the state holds, not a graph
+  // of the program's to put anywhere else.
+  const stateful = await page.evaluate(() => {
+    const app = globalThis.workspaceApp;
+    const id = app.add("state check", "!(bind! &counter (new-state 0))\n!(change-state! &counter 5)\n!(get-state &counter)");
+    app.workspace.programs.find((one) => one.id === id).at = { x: 700, y: 1700 };
+    for (let i = 0; i < 40; i += 1) app.step(100);
+    return id;
+  });
+  await page.waitForFunction((id) => {
+    const one = globalThis.workspaceApp.workspace.programs.find((program) => program.id === id);
+    return one.run !== null && !one.stale;
+  }, stateful, { polling: 100 });
+  const stateCard = page.locator(`.ws-card[data-id="${stateful}"]`);
+  await stateCard.click();
+  const stateAt = () => page.evaluate((id) => {
+    const one = globalThis.workspaceApp.workspace.programs.find((program) => program.id === id);
+    return { cursor: one.cursor, last: one.run.count - 1, source: one.source };
+  }, stateful);
+  for (let press = 0; press < 40 && (await stateAt()).cursor < (await stateAt()).last; press += 1) {
+    await stateCard.getByRole("button", { name: "On one", exact: true }).click();
+  }
+  const stateSource = (await stateAt()).source;
+  const stateGraph = page.locator(`.ws-graph[data-id="${stateful}"]`);
+  const stateGrip = stateGraph.getByRole("button", { name: "Move &counter state", exact: true });
+  assert.equal(await stateGrip.count(), 1, "a state's box has a grip named for the state");
+  const gripFrom = await centre(stateGrip);
+  await drag(gripFrom, { x: gripFrom.x + 60, y: gripFrom.y + 40 });
+  const gripTo = await centre(stateGrip);
+  assert.ok(Math.abs(gripTo.x - gripFrom.x - 60) < 1 && Math.abs(gripTo.y - gripFrom.y - 40) < 1, "a state's grip moves its box");
+  const held = stateGraph.locator('[data-cell^="v:"]').first();
+  assert.equal(await held.count(), 1, "the state's value is drawn in its box");
+  const heldFrom = await centre(held);
+  await drag(heldFrom, { x: heldFrom.x + 180, y: heldFrom.y - 120 });
+  await page.evaluate(() => globalThis.workspaceApp.step(16));
+  const heldTo = await centre(held);
+  assert.ok(Math.abs(heldTo.x - heldFrom.x) < 1 && Math.abs(heldTo.y - heldFrom.y) < 1,
+    `a state's value dropped elsewhere goes back into its box: ${JSON.stringify({ heldFrom, heldTo })}`);
+  assert.equal((await stateAt()).source, stateSource, "moving a state or its value leaves the source as it was");
   assert.deepEqual(await page.evaluate(() => globalThis.__startupErrors), [], "successful interactions do not raise error notices");
-  console.log("title wrapping and resize, Share export, space handles, persistent placement, smooth Play and cross-space drops in both views and across zoom, inactive restore, and cancellation passed in Chrome");
+  console.log("title wrapping and resize, Share export, space handles, persistent placement, smooth Play and cross-space drops in both views and across zoom, inactive restore, cancellation, and a state's grip and its value staying in its box passed in Chrome");
 }

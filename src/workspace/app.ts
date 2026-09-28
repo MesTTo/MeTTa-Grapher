@@ -94,6 +94,8 @@ import { CHAR_W, MIN_W, NODE_FONT, NODE_H, PAD_X, textUnits } from "../layout.js
 import { SHAPE_POINTS, labelX, pointsAttr, sampleShape } from "../shapes.js";
 import { traceFrame, type TraceNode } from "../graph.js";
 import { cellOf } from "../stage.js";
+import { isStore } from "../field.js";
+import { isStateCell } from "../regions.js";
 import { asideComment, asides, changeAside, type Aside, type Inserted } from "./transfer.js";
 import { fileName, gifOf, pictureOf, save, videoOf } from "./export.js";
 import {
@@ -866,7 +868,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     const run = visibleRun(card)!;
     const drawn = card.program.view === "blocks" ? blockSceneOf(run, card.program.cursor, law, "run").regions : frameAt(run, card.program.cursor, law, "run").regions;
     for (const region of scene.regions) {
-      if (region.style !== "space" || (region.opacity ?? 1) === 0) continue;
+      if (!isStore(region.style) || (region.opacity ?? 1) === 0) continue;
       const label = region.label ?? region.key.slice(6);
       if (!drawn?.some((one) => one.key === region.key)) handles.append(svg("rect", {
         x: String(region.x), y: String(region.y), width: String(region.width), height: String(region.height),
@@ -879,7 +881,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         ...faceProperties(PLAIN_FACE) });
       text.textContent = label;
       const handle = svg("g", { class: "ws-space-handle", "data-space": region.key,
-        role: "button", tabindex: "0", "aria-label": `Move ${label} space`,
+        role: "button", tabindex: "0", "aria-label": `Move ${label} ${region.style}`,
         transform: `translate(${region.x + 5} ${region.y + 3})` }, [
         title,
         svg("rect", { width: String(Math.max(90, textUnits(label) * CHAR_W + 38)), height: "26", rx: "5", fill: "#282f3a", stroke: "#566172" }),
@@ -2531,6 +2533,9 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         editAt(held.id, event.clientX, event.clientY);
         return;
       }
+      // A state's value stays in its state, which holds nothing else to set
+      // it among: it goes back, and the state is moved by its grip.
+      if (isStateCell(held.cell)) { restore(); return; }
       const point = worldPoint(event.clientX, event.clientY);
       const anchor = { x: held.anchor.x + point.x - held.start.x, y: held.anchor.y + point.y - held.start.y };
       const target = dropAt(anchor);

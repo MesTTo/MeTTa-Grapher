@@ -65,6 +65,7 @@ import {
   STAGE_HEIGHT,
   STAGE_WIDTH,
   Region,
+  isStore,
   magnified,
 } from "./field.js";
 import type { Frame, FrameEdge, FrameNode, Region as DrawnRegion } from "./frames.js";
@@ -818,7 +819,7 @@ function placeSpace(space: Region, reading: Reading): Placed {
       yield { key: unit.key, extents: mine, target: targetOf(unit) };
     }
   };
-  const own = space.style === "space" ? reading.padding : UNPADDED;
+  const own = isStore(space.style) ? reading.padding : UNPADDED;
   const room: Room = { size: reading.size, pad: [2 * own.side, 2 * own.side + own.label] };
   place(occupants(), FORM_GAP, reading.scale, anchors, room);
 
@@ -991,7 +992,7 @@ export function stage(
   // A box whose space is not known stands on the stage: drawn as a space
   // holding it alone, so it is placed and drawn like any other.
   const tops = ownership.regions.map((region) =>
-    region.style === "space" ? region : new Region(`stage ${region.key}`, "", "stage", false, [region]));
+    isStore(region.style) ? region : new Region(`stage ${region.key}`, "", "stage", false, [region]));
   /** Everything placed with the boxes padded for one scale, and the scale that comes to. */
   const layOut = (padFor: number) => {
     const reading: Reading = {
@@ -1092,7 +1093,7 @@ export function stage(
       const anchor = topAnchors.get(space.key);
       const box = placed.box.get(index);
       if (anchor === undefined || box === undefined) continue;
-      const drawsOwn = space.style === "space";
+      const drawsOwn = isStore(space.style);
       const own = drawsOwn ? padding : UNPADDED;
       const pad: Point = [2 * own.side, 2 * own.side + own.label];
       extent = joined(extent, moved(box, anchor));

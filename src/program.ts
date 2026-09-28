@@ -16,6 +16,19 @@
  *   wrote it, before the calls after it, and is never drawn or numbered among
  *   the calls. [tested 2026-09-26T22:52:44+10:00: test/program.test.ts over the
  *   configuration cases in test/fixtures/program-cases.json]
+ *   Each form is read as MeTTa reads a program, with the tokens the forms
+ *   before it bound (`readSources`), and a token one program binds reaches no
+ *   program after it; a state a token names is drawn by the token from the
+ *   step that binds it, and a space by its token throughout, whether or not
+ *   that step is animated; each call stands in the box of the space it
+ *   addresses when its turn comes, on every frame; each state is drawn as a
+ *   cell of its own holding the last value written into it, from the step
+ *   that makes it (`withNames`) [tested
+ *   2026-09-28T20:08:40+10:00: test/program.test.ts "a form is read with the
+ *   tokens the forms before it bound, as MeTTa reads a program", "a token one
+ *   program binds is read in no program after it" and "a space the engine
+ *   made is drawn by the token bound to it, animated or not, and a call on
+ *   it stands in its box throughout"; test/state-walk.test.ts].
  *   A closure in a space, on the belt or in a call's frames is drawn as the
  *   lambda it was made from wherever one of the program's walks met that
  *   lambda, through one table the calls share, while `answers` keeps the
@@ -42,23 +55,38 @@
  * [tested 2026-09-27T02:06:10+10:00: test/program.test.ts]
  */
 
-import { Expression, MettaError, byCodePoint, type Atom, type MeTTa, type Space } from "tsmetta";
+import {
+  EffectClass,
+  Expression,
+  MettaError,
+  SpaceHandle,
+  Sym,
+  byCodePoint,
+  effectRank,
+  mapTerm,
+  sym,
+  type Atom,
+  type MeTTa,
+  type Space,
+} from "tsmetta";
 import { ANALYSIS_SPACE, generated } from "./analysis.js";
 import { canonicalAtom } from "./canonical.js";
 import { Closures } from "./closures.js";
 import { quoted, storedAtoms, text } from "./engine.js";
 import { fitting, graphemes, textUnits } from "./layout.js";
 import { framesInProgram, laneCount } from "./payload.js";
-import { isInfrastructure } from "./reduce-isolation.js";
 import {
   frame,
+  renamedFrame,
   type AtomPath,
   type Collected,
   type Reduction,
   type ReductionFrame,
 } from "./reduce-model.js";
-import { atomKey, heldArguments, machineVariables } from "./reduce-walk.js";
-import { reductionTrace, type ReductionOptions } from "./reduction.js";
+import { atomKey, heldArguments, heldByIdentity, machineVariables } from "./reduce-walk.js";
+import { effectsOf, isInfrastructure } from "./reduce-isolation.js";
+import { reductionTrace, renamedWords, selfSpelled, type ReductionOptions } from "./reduction.js";
+import { cellsOf, isStateCell, stateCell, subtermAt } from "./regions.js";
 import {
   DIRECTIVE_SPACE,
   headIndex,
@@ -213,9 +241,10 @@ function heldAtoms(engine: MeTTa, name: string): readonly Atom[] {
 
 /**
  * Which spaces get a box, when a program has bound more than fit: `own`, the
- * program's space, and the fullest of the others.
+ * program's space, and the fullest of the others, a tie going to the name the
+ * program gave the space (`named`), else the engine's.
  */
-function shownSpaces(engine: MeTTa, names: readonly string[], own: string): string[] {
+function shownSpaces(engine: MeTTa, names: readonly string[], own: string, named: ReadonlyMap<string, string>): string[] {
   if (names.length <= FIELD_SPACES) return [...names];
   const others = names.filter((name) => name !== own);
   const populated = others.map((name): readonly [number, string] => {
@@ -233,7 +262,7 @@ function shownSpaces(engine: MeTTa, names: readonly string[], own: string): stri
   // back into the engine's own sorted order so the boxes are laid out the same
   // way whichever ones were chosen.
   const ranked = [...populated].sort(
-    (left, right) => right[0] - left[0] || byCodePoint(left[1], right[1]),
+    (left, right) => right[0] - left[0] || byCodePoint(named.get(left[1]) ?? left[1], named.get(right[1]) ?? right[1]),
   );
   const room = names.includes(own) ? FIELD_SPACES - 1 : FIELD_SPACES;
   const chosen = new Set([own, ...ranked.slice(0, room).map(([, name]) => name)]);
@@ -279,7 +308,7 @@ function definedHeads(engine: MeTTa, names: readonly string[]): Set<string> {
  * walk of the program met that lambda: `(cell lambda_a691890b47ffa3ea)` is
  * drawn `(cell (|-> ($x) (* $x 2)))`.
  */
-function programField(engine: MeTTa, space: Space, closures: Closures): FieldEntry[] {
+function programField(engine: MeTTa, space: Space, closures: Closures, named: ReadonlyMap<string, string>): FieldEntry[] {
   const own = space.name === "" ? "&self" : space.name;
   // The matcher's own space is this library's, not the program's: it holds the
   // declaration a rewrite is read through and nothing a program wrote.
@@ -304,7 +333,7 @@ function programField(engine: MeTTa, space: Space, closures: Closures): FieldEnt
     names = [own];
   }
   if (names.length === 0) names = [own];
-  const shown = shownSpaces(engine, names, own);
+  const shown = shownSpaces(engine, names, own, named);
   // What the engine wrote for itself while the program ran, asked about the
   // heads this field actually holds. `lib_reflect` answers per name, and a
   // program defines few enough of them that one pass over the field is cheap.
@@ -342,6 +371,14 @@ function programField(engine: MeTTa, space: Space, closures: Closures): FieldEnt
  * question about `&kb` however deeply the reference is buried. A call that
  * names none is about `&self`, which is where a program that says nothing about
  * spaces puts everything.
+ *
+ * A space is named by the engine's handle for it, which its reader makes of a
+ * name only where a space of that name is registered: `&counter`, a token a
+ * program bound to a state, and `&state-#0`, a state's own handle, are
+ * symbols, and a call reading or writing a state stands in the space it runs
+ * in [measured 2026-09-28T17:37:13+10:00: ai-tmp/ai-state/ai-kinds.mjs].
+ * Read by spelling, `(change-state! &counter 5)` stood in a box of its own
+ * named `&counter`.
  */
 function callSpace(atom: Atom): string {
   const pending: Atom[] = [atom];
@@ -353,30 +390,175 @@ function callSpace(atom: Atom): string {
       pending.push(...current.items);
       continue;
     }
-    const spelled = text(current);
-    if (spelled.startsWith("&")) return spelled;
+    if (current instanceof SpaceHandle) return text(current);
   }
   return "&self";
 }
 
 /**
- * Which space each slot on screen belongs to.
+ * The run's frames with what the program made drawn as the program knows it:
+ * each state in the field, a cell of its own (`stateCell`) holding what it
+ * holds, in a box of its own (`regionOf` in src/regions.ts), from the frame
+ * whose step makes it on; and each state or space a token names drawn by that
+ * token from the frame whose step binds it on.
  *
- * A stored atom belongs to the space it was read out of, which cannot be
- * recovered from the atom: `(parent tom bob)` names no space at all. A call
- * belongs to the space it addresses. The call being reduced is named separately
- * because it has been lifted out of the standing calls.
+ * A call's walk runs in a snapshot of the engine, which numbers what it makes
+ * on from where the engine stands, so a state or a space the walk made is not
+ * the one the call's own run made: `sameAs` names the run's handle for each of
+ * the walk's that a token reaches, and every frame is read with the run's.
+ *
+ * What a state holds at a frame is the last value written into it
+ * (`ReductionFrame.writes`), folded over the frames in order, since a call's
+ * walk leaves nothing behind in the engine, the states it makes included, so
+ * the engine cannot be asked what one held part way through.
+ *
+ * A token names nothing until its `bind!` has run (`ReductionFrame.aliases`),
+ * so what it names is drawn by its handle, `&state-#0`, up to that step and by
+ * the token from it on, in the terms and the label. A state's box, which
+ * appears with the state, is named the same way. A space's box stands from the
+ * first frame a call waiting on it is drawn in, and those calls spell it by
+ * the token, so a space, its atoms and each copy read out of it are named by
+ * the first token the run binds to it throughout. The handle stays the key of
+ * a state's cell and of its box, and what the records name a state by.
+ *
+ * Each call stands in the box of the space it addresses when its turn comes,
+ * `boxes`, by slot, on every frame: a call waiting its turn is drawn in the
+ * space it will address, and a call never changes boxes.
+ *
+ * The cells go before everything else a frame holds, so each head a frame's
+ * records count from its focus is still that head.
+ * Time: O(F·(A + S)) over F frames of A atoms each and the S states the run
+ * makes.
  */
-function spacesOf(
-  field: readonly FieldEntry[],
-  standing: readonly Standing[],
-  running: Standing | null,
-): (readonly [string, string])[] {
-  const placed = new Map<string, string>();
-  for (const [key, , name] of field) placed.set(key, name);
-  for (const [key, atom] of standing) placed.set(key, callSpace(atom));
-  if (running !== null) placed.set(running[0], callSpace(running[1]));
-  return [...placed].sort(
+function withNames(
+  walked: readonly ReductionFrame[],
+  sameAs: ReadonlyMap<string, Atom>,
+  boxes: ReadonlyMap<string, string>,
+): ReductionFrame[] {
+  const byRun = renamedWords(new Map([...sameAs].map(([made, run]) => [made, text(run)] as const)));
+  const frames = sameAs.size === 0 ? walked : walked.map((one) => ({
+    ...renamedFrame(one, (value) => handlesRenamed(value, sameAs), byRun),
+    writes: one.writes.map(([head, value, state]) => [head, value, byRun(state)] as const),
+    aliases: one.aliases.map(([token, state]) => [token, byRun(state)] as const),
+    fetched: one.fetched.map(([head, ref, pattern, lands]) =>
+      [head, { ...ref, space: byRun(ref.space), text: byRun(ref.text) }, pattern, lands] as const),
+  }));
+  const values = new Map<string, Atom>();
+  const stored = frames.map((current, index): ReductionFrame => {
+    const offset = current.focus?.[0] ?? 0;
+    for (const [head, value, handle] of current.writes) {
+      // The value is where the step found it, in the frame before, in the
+      // cell the head keeps across its step.
+      const before = frames[index - 1];
+      const cell = cellsOf(current)[offset + head];
+      const at = before === undefined || cell === undefined ? -1 : cellsOf(before).indexOf(cell);
+      const written = at < 0 ? undefined : subtermAt(before?.frontier[at], value);
+      if (written === undefined) {
+        throw new Error(`frame ${index} writes ${handle} from head ${head} at ${JSON.stringify(value)}, which the frame before does not hold`);
+      }
+      values.set(handle, written);
+    }
+    if (values.size === 0) return current;
+    const made = [...values.keys()];
+    const [focusOffset, count] = current.focus ?? [0, current.frontier.length];
+    return {
+      ...current,
+      frontier: [...made.map((handle) => values.get(handle) as Atom), ...current.frontier],
+      slots: [...made.map(stateCell), ...cellsOf(current)],
+      spaces: [...made.map((handle) => [stateCell(handle), handle] as const), ...current.spaces],
+      focus: [focusOffset + made.length, count],
+    };
+  });
+  const given = new Map<string, string>();
+  for (const one of stored) for (const [token, handle] of one.aliases) if (!given.has(handle)) given.set(handle, token);
+  const spaceName = (name: string): string => (values.has(name) ? name : given.get(name) ?? name);
+  const tokens = new Map<string, Atom>();
+  let named = { words: renamedWords(new Map()), atom: (value: Atom): Atom => value };
+  return stored.map((current) => {
+    if (current.aliases.length > 0) {
+      for (const [token, handle] of current.aliases) tokens.set(handle, sym(token));
+      const words = renamedWords(new Map([...tokens].map(([handle, token]) => [handle, text(token)] as const)));
+      named = { words, atom: (value) => handlesRenamed(value, tokens) };
+    }
+    const stateName = (name: string): string => {
+      const token = tokens.get(name);
+      return token instanceof Sym ? token.name : name;
+    };
+    const calls = new Set(cellsOf(current).map((cell) => cell.split("~")[0] as string).filter((slot) => boxes.has(slot)));
+    const spaces = [
+      ...current.spaces.map(([slot, name]) => [slot, isStateCell(slot) ? stateName(name) : spaceName(name)] as const),
+      ...[...calls].map((slot) => [slot, spaceName(boxes.get(slot) as string)] as const),
+    ].sort((left, right) => byCodePoint(left[0], right[0]) || byCodePoint(left[1], right[1]));
+    return {
+      ...renamedFrame(current, named.atom, named.words),
+      spaces,
+      fetched: current.fetched.map(([head, ref, pattern, lands]) =>
+        [head, { ...ref, space: values.has(ref.space) ? stateName(ref.space) : spaceName(ref.space) }, pattern, lands] as const),
+    };
+  });
+}
+
+/** A term with each state or space handle `renames` holds replaced by the atom it maps to. */
+function handlesRenamed(value: Atom, renames: ReadonlyMap<string, Atom>): Atom {
+  if (renames.size === 0) return value;
+  return mapTerm(value, (leaf) => (leaf instanceof Sym || leaf instanceof SpaceHandle ? renames.get(leaf.name) ?? leaf : leaf));
+}
+
+/**
+ * Each symbol a form was written with where the loader now reads an atom in
+ * its place, with that atom: the tokens that have been bound, read off the
+ * form as written and as the program reads it, place by place.
+ * Time: O(n) over the n places the two share.
+ */
+function tokensRead(written: Atom, read: Atom): (readonly [string, Atom])[] {
+  const found: (readonly [string, Atom])[] = [];
+  const pending: (readonly [Atom, Atom])[] = [[written, read]];
+  while (pending.length > 0) {
+    const [was, now] = pending.pop() as readonly [Atom, Atom];
+    if (was instanceof Sym && !(now instanceof Sym && now.name === was.name)) found.push([was.name, now]);
+    else if (was instanceof Expression && now instanceof Expression && was.items.length === now.items.length) {
+      was.items.forEach((item, index) => pending.push([item, now.items[index] as Atom]));
+    }
+  }
+  return found;
+}
+
+/**
+ * Forms' source, each text a form's, read as the program reads them at this
+ * point: through the engine's loader, which replaces every token a `bind!` has
+ * registered with the atom bound to it, as MeTTa reads a program
+ * [source: tsmetta@0.0.1-alpha.2 _runtime/engine/metta/control.pl `'bind!'`,
+ * "replaced with an atom during the parsing of the rest of the program", and
+ * `substitute_bound_tokens`]. `engine.forms` reads with no token at all, and
+ * a read left `&k` a symbol that `get-state` then refused, where the loader
+ * reads `(get-state &state-#0)` [measured 2026-09-28T18:06:47+10:00:
+ * ai-tmp/ai-state/ai-quote-read.mjs]. Each is read quoted, so nothing in it
+ * runs, in the program's own space, whose `&self` the loader reads as that
+ * space and which is spelled `&self` again (`selfSpelled`).
+ * Time: one loader run over the texts.
+ */
+function readSources(engine: MeTTa, space: Space, sources: readonly string[]): Atom[] {
+  if (sources.length === 0) return [];
+  const groups = engine.run(sources.map((one) => `!(quote ${one})`).join("\n"), space);
+  return sources.map((one, index) => {
+    const answers = groups[index]?.answers ?? [];
+    const [atom] = answers;
+    if (answers.length !== 1 || atom === undefined) {
+      throw new Error(`the loader read ${quoted(one)} as ${answers.length} atoms`);
+    }
+    return selfSpelled(atom, space, engine.self);
+  });
+}
+
+/**
+ * Which space each stored atom on screen belongs to: the space it was read out
+ * of, which cannot be recovered from the atom, `(parent tom bob)` naming no
+ * space at all. Which space a call stands in is decided once for the whole run
+ * (`withNames`), since a call waiting its turn stands in the space it will
+ * address when its turn comes, which the forms before it decide.
+ */
+function spacesOf(field: readonly FieldEntry[]): (readonly [string, string])[] {
+  return field.map(([key, , name]) => [key, name] as const).sort(
     (left, right) => byCodePoint(left[0], right[0]) || byCodePoint(left[1], right[1]),
   );
 }
@@ -595,10 +777,55 @@ export function programReduction(
   };
   const bounds = options.bounds;
 
-  const ran = (form: TopForm): void => {
+  // Each state or space the program has named, by its handle, the first token
+  // first, and the names learned since a frame last said so, which the next
+  // frame drawn says (`ReductionFrame.aliases`).
+  const named = new Map<string, string>();
+  let naming: (readonly [string, string])[] = [];
+  const learn = (token: string, handle: Atom): void => {
+    const key = text(handle);
+    if (named.has(key)) return;
+    named.set(key, token);
+    naming.push([token, key]);
+  };
+  const drawn = (made: readonly ReductionFrame[]): void => {
+    const [first, ...rest] = made;
+    if (first === undefined) return;
+    frames.push(naming.length === 0 ? first : { ...first, aliases: [...first.aliases, ...naming] }, ...rest);
+    naming = [];
+  };
+
+  // What each form reads as now (`readSources`). A form that can write may
+  // have bound a token, which the forms after it are read with, so once one
+  // has run the forms after it are read again, and a call waiting its turn is
+  // drawn as it will run; a form whose plan writes nothing leaves them as they
+  // read. A token read as a state or a space names it (`tokensRead`), however
+  // the form that bound it ran.
+  const read = tops.map((form) => form.atom);
+  const topOf = new Map(tops.map((form, index) => [form, index] as const));
+  const rereadAfter = (form: TopForm, at: number): void => {
+    const plan = effectsOf(space, form.atom);
+    if (plan !== null && effectRank(plan.effect) < effectRank(EffectClass.writesState)) return;
+    readSources(engine, space, tops.slice(at + 1).map((one) => one.source)).forEach((atom, offset) => {
+      read[at + 1 + offset] = atom;
+      for (const [token, value] of tokensRead((tops[at + 1 + offset] as TopForm).atom, atom)) {
+        if (heldByIdentity(engine, space, value)) learn(token, value);
+      }
+    });
+    standing.forEach(([key], index) => {
+      standing[index] = [key, read[topOf.get(forms[Number(key.slice(1))] as TopForm) as number] as Atom];
+    });
+  };
+  const ran = (form: TopForm, at: number): void => {
     const why = runForEffects(engine, space, form);
     if (why !== null) refusals.push(why);
+    rereadAfter(form, at);
   };
+  // The run's handle for each state a walk made and bound to a token
+  // (`withNames`), read back through the token once the call has run.
+  const sameAs = new Map<string, Atom>();
+  // The space each call addresses when its turn comes, by slot (`withNames`).
+  const boxes = new Map<string, string>();
 
   /**
    * What every space the program can reach is holding, right now.
@@ -640,27 +867,31 @@ export function programReduction(
   const program = new Set(forms);
   let position = -1;
   let finished = false;
-  for (const form of tops) {
+  for (const [top, written] of tops.entries()) {
+    const form: TopForm = { ...written, atom: read[top] as Atom };
     if (isConfiguration(form.atom)) {
-      if (runs(form, explicit)) ran(form);
+      if (runs(form, explicit)) ran(form, top);
       continue;
     }
     // A `(style ...)` block only says how to draw.
-    if (!program.has(form)) continue;
+    if (!program.has(written)) continue;
     position += 1;
     if (finished) continue;
     const slot = `h${position}`;
     if (!chosen.includes(position)) {
-      if (explicit && form.bang) ran(form);
-      else storeForms(engine, space, [form]);
+      if (explicit && form.bang) {
+        boxes.set(slot, callSpace(form.atom));
+        ran(form, top);
+      } else storeForms(engine, space, [form]);
       continue;
     }
     const at = standing.findIndex(([key]) => key === slot);
     if (at < 0) throw new Error(`the program walk lost the call at ${slot}`);
     // The space AS IT STANDS. It grows while the program runs, so the field the
     // calls sit in fills as they add to it.
-    const field = programField(engine, space, closures);
+    const field = programField(engine, space, closures, named);
     const query = tracedClaim(form.atom);
+    boxes.set(slot, callSpace(form.atom));
     // Read BEFORE the photograph below and outside the refusal path, because a
     // caller's resolver refusing is the caller's refusal and not this call's.
     const under: ReductionOptions = bounds === undefined ? asked : { space, closures, ...bounds() };
@@ -720,29 +951,52 @@ export function programReduction(
       return added.length === 0 ? made : { ...made, held: [...made.held, ...added] };
     };
     const waitingBefore = heldWhileWaiting();
+    // The calls as they read before this call's effects, which a token it
+    // binds changes in the calls after it.
+    const readBefore = [...standing];
+    // The names learned before this call's effects, which its first frame
+    // says, apart from the ones its effects teach, which its answering frame
+    // does.
+    const namedEarlier = naming;
+    naming = [];
     // The call has answered, so its EFFECTS have happened. `reductionTrace`
     // left nothing it did in this space; running the call here is what makes
     // `!(add-atom &self (parent tom bob))` put an atom in the field. Reading
     // the field before this ran it one call late:
     // every atom appeared in the frame after the call that added it, and the
     // last call's writes never appeared at all, because the loop broke first.
-    if (sameDigests(stored(), held)) ran(form);
-    const settled = programField(engine, space, closures);
+    if (sameDigests(stored(), held)) {
+      const why = runForEffects(engine, space, form);
+      if (why !== null) refusals.push(why);
+    }
+    // A token the walk bound names what the run bound it to, which the walk's
+    // own frame says, so it is known before the calls after are read again.
+    for (const [token, made] of reduction.frames.flatMap((one) => one.aliases)) {
+      const [run] = readSources(engine, space, [token]);
+      if (run === undefined) continue;
+      if (text(run) !== made) sameAs.set(made, run);
+      if (!named.has(text(run))) named.set(text(run), token);
+    }
+    rereadAfter(form, top);
+    const namedByRun = naming;
+    naming = namedEarlier;
+    const settled = programField(engine, space, closures, named);
     const waitingAfter = heldWhileWaiting();
 
     const compose = (
       shown: readonly ReductionFrame[],
       around: readonly FieldEntry[],
       waiting: ReadonlyMap<string, readonly AtomPath[]>,
+      calls: readonly Standing[],
     ): ReductionFrame[] =>
       framesInProgram(
         shown,
-        [...around, ...standing.slice(0, at)],
-        standing.slice(at + 1),
+        [...around, ...calls.slice(0, at)],
+        calls.slice(at + 1),
         slot,
         collected,
         turns,
-        spacesOf(around, standing, [slot, form.atom]),
+        spacesOf(around),
       ).map((made) => withWaiting(made, waiting));
 
     // The field the call ran IN, and then the field it LEAVES. A call that
@@ -751,9 +1005,11 @@ export function programReduction(
     // `!(add-atom &self (parent tom bob))` used to answer `True` over an empty
     // canvas and produce the atom only once the call had come off the line.
     // Most calls write nothing and the two fields are the same, so nothing
-    // moves.
-    frames.push(...compose(reduction.frames.slice(0, -1), field, waitingBefore));
-    frames.push(...compose(reduction.frames.slice(-1), settled, waitingAfter));
+    // moves. The calls after it are read as it leaves them too, a token it
+    // bound replaced in them on the step that answers.
+    drawn(compose(reduction.frames.slice(0, -1), field, waitingBefore, readBefore));
+    naming = [...naming, ...namedByRun];
+    drawn(compose(reduction.frames.slice(-1), settled, waitingAfter, standing));
     const lanes = laneCount(reduction.frames);
     reduction.answers.forEach((answer, index) => {
       collected.push({ key: `${slot}#${index}`, atom: closures.drawn(answer), lane: index % lanes, lanes });
@@ -766,7 +1022,7 @@ export function programReduction(
       const key = `h${other}`;
       if (standing.some(([standingKey]) => standingKey === key)) waiting.push([key, distance]);
     });
-    frames.push(
+    drawn([
       withWaiting(frame(
         [
           ...settled.map(([, atom]) => atom),
@@ -784,10 +1040,10 @@ export function programReduction(
           turns: waiting.sort(
             (left, right) => byCodePoint(left[0], right[0]) || left[1] - right[1],
           ),
-          spaces: spacesOf(settled, standing, null),
+          spaces: spacesOf(settled),
         },
       ), waitingAfter),
-    );
+    ]);
     if (position === last) {
       // Nothing after the last call being animated runs but a configuration
       // write. A query observes only the stored forms and earlier query side
@@ -801,8 +1057,14 @@ export function programReduction(
       unreduced ?? `no call in this program reduces: ${quoted(source)}`,
     );
   }
+  // A call that never came to its turn addresses what it reads as now.
+  for (const position of indexes) {
+    const slot = `h${position}`;
+    const at = topOf.get(forms[position] as TopForm);
+    if (!boxes.has(slot) && at !== undefined) boxes.set(slot, callSpace(read[at] as Atom));
+  }
   return {
-    frames,
+    frames: withNames(frames, sameAs, boxes),
     answers,
     refusals,
     complete: !boundary,

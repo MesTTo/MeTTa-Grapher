@@ -627,7 +627,7 @@ export function speculated<T>(engine: MeTTa, body: () => T): T {
  * `nondeterministicReadOnly`, `writesState`, `oracleIO` [source:
  * dist/vocabularies.d.ts lines 202-211 and 568-574].
  */
-function effectsOf(space: Space, call: Atom): EffectPlan | null {
+export function effectsOf(space: Space, call: Atom): EffectPlan | null {
   try {
     return space.effectPlan(call);
   } catch (error) {

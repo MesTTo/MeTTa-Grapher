@@ -158,7 +158,6 @@ export interface FrameNode {
   readonly slot?: string;
   readonly cell?: string;
   readonly name?: string;
-  readonly state?: string | null;
 }
 
 /** One node, with its outline sampled and its reach measured. */
@@ -403,7 +402,6 @@ export interface Placement {
   label: string;
   labelOpacity: number;
   name?: string;
-  state?: string | null;
 }
 
 /** One edge as it is drawn part way through a step. */
@@ -513,11 +511,9 @@ function single(slot: Slot, opacity: number): Placement {
     control: slot.control,
     label: slot.label,
     labelOpacity: opacity,
-    // What a reader cannot see by looking. A label is shortened to fit and a
-    // state cell is drawn as its name whatever it holds, so both travel with
-    // the node for the hover to say.
+    // What a reader cannot see by looking: a label is shortened to fit, so the
+    // whole of it travels with the node for the hover to say.
     name: slot.name ?? slot.text,
-    state: slot.state ?? null,
   };
 }
 
@@ -626,7 +622,6 @@ function morph(first: Slot, second: Slot, amount: number, travel: number): Place
     label: second.label,
     labelOpacity: second.label !== "" ? amount : 0,
     name: second.name ?? second.text,
-    state: second.state ?? null,
   };
 }
 
@@ -1620,17 +1615,12 @@ export const DEFAULT_STAGE = { width: 800, height: 440 };
 /**
  * What hovering this node says, or nothing when it says nothing new.
  *
- * A label is shortened to fit its box, so a long atom is only readable here. And
- * a state cell is drawn as its NAME whatever it holds, which makes it the one
- * thing on screen whose value cannot be read off the drawing at all.
+ * A label is shortened to fit its box, so a long atom is only readable here.
  */
 function telling(node: Placement): string {
-  const lines: string[] = [];
   const full = node.name ?? "";
   const drawn = node.texts[0]?.text ?? "";
-  if (full !== "" && full !== drawn) lines.push(full);
-  if (node.state !== null && node.state !== undefined) lines.push(`holds ${node.state}`);
-  return lines.join("\n");
+  return full !== "" && full !== drawn ? full : "";
 }
 
 /**

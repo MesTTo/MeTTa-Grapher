@@ -76,6 +76,7 @@ import {
   DEFAULT_MAX_EVENTS,
   DEFAULT_MAX_INFERENCES,
   DEFAULT_MAX_STEPS,
+  renamedFrame,
   type AtomPath,
   type Collected,
   type Match,
@@ -111,7 +112,6 @@ import {
   validateReductionOptions,
   type PrunedCalls,
 } from "./reduce-walk.js";
-import type { Binding } from "./substitution.js";
 
 export {
   DEFAULT_MAX_EVENTS,
@@ -291,6 +291,25 @@ function quoted(value: string): string {
 }
 
 /**
+ * Text with each whole name `renames` holds spelled as it maps to. A name is a
+ * whole token or it is somebody else's, so `&ws-1` inside `&ws-1x` stays, and
+ * the longest name is tried first where one begins another.
+ * Time: O(t) over the t characters of a text, after one pattern of the names.
+ */
+export function renamedWords(renames: ReadonlyMap<string, string>): (value: string) => string {
+  if (renames.size === 0) return (value) => value;
+  const names = [...renames.keys()].sort((left, right) => right.length - left.length).map(quoted).join("|");
+  const whole = new RegExp(`(?<!${NAME_CHARACTER})(?:${names})(?!${NAME_CHARACTER})`, "g");
+  return (value) => value.replace(whole, (name) => renames.get(name) ?? name);
+}
+
+/** An atom with the program's own space spelled `&self`, as the program wrote it (`spelledAsSelf`). */
+export function selfSpelled(value: Atom, space: Space, self: Space): Atom {
+  if (space.name === self.name) return value;
+  return mapTerm(value, (leaf) => leaf.kind === "space" && leaf.text === space.name ? self.handle : leaf);
+}
+
+/**
  * The query with `&self` spelled as the program's own space, which is what
  * every channel asks.
  *
@@ -362,40 +381,12 @@ function heldIn(
  */
 function spelledAsSelf(reduction: Reduction, space: Space, self: Space): Reduction {
   if (space.name === self.name) return reduction;
-  const atom = (value: Atom): Atom =>
-    mapTerm(value, (leaf) =>
-      leaf.kind === "space" && leaf.text === space.name ? self.handle : leaf,
-    );
-  const whole = new RegExp(
-    `(?<!${NAME_CHARACTER})${quoted(space.name)}(?!${NAME_CHARACTER})`,
-    "g",
-  );
-  const words = (value: string): string => value.replace(whole, self.name);
-  const binding = (held: Binding): Binding => ({ ...held, value: atom(held.value) });
-  const match = (held: Match): Match => ({
-    ...held,
-    atom: atom(held.atom),
-    bindings: held.bindings.map(binding),
-    carried: held.carried.map(binding),
-    holes: held.holes.map(binding),
-  });
-  const collected = (held: Collected): Collected => ({ ...held, atom: atom(held.atom) });
+  const atom = (value: Atom): Atom => selfSpelled(value, space, self);
+  const words = renamedWords(new Map([[space.name, self.name]]));
   return {
     query: reduction.query,
     answers: reduction.answers.map(atom),
-    frames: reduction.frames.map((held) => ({
-      ...held,
-      frontier: held.frontier.map(atom),
-      label: words(held.label),
-      collected: held.collected.map(collected),
-      spaces: held.spaces.map(([key, name]) => [key, name === space.name ? self.name : name]),
-      matches: held.matches.map(match),
-      locals: held.locals.map((local) => ({
-        ...local,
-        bindings: local.bindings.map(binding),
-        holes: local.holes.map(binding),
-      })),
-    })),
+    frames: reduction.frames.map((held) => renamedFrame(held, atom, words)),
     boundaryOnly: reduction.boundaryOnly,
     missing: reduction.missing.map(words),
   };

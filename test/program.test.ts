@@ -8,13 +8,16 @@
  *   unchanged].
  * Guarantees: every case is recomputed here rather than read, so the assertions
  *   below are about this package's own answers; the two derivations of what
- *   reaches the tray are checked against each other; and the two claims a
- *   frozen record cannot make -- that a call's effects are applied, and that a
- *   definition is stored where it fires -- are made against a live engine
+ *   reaches the tray are checked against each other; and what a frozen record
+ *   cannot say -- that a call's effects are applied, that a definition is
+ *   stored where it fires, that a form is read with the tokens bound before
+ *   it and no later program's, and that a space the engine made is drawn by
+ *   its token with each call on it in its box -- is said against a live engine
  *   [tested 2026-09-27T11:19:08+10:00: `before` fills the records from
  *   `programAnswers`; "the belt only grows, and the run's answers are what is
  *   on it"; "each call's effects are applied, so the next call can see them"
- *   and "a definition is stored where it fires, and a call is stored as data"].
+ *   and "a definition is stored where it fires, and a call is stored as data";
+ *   tested 2026-09-28T20:08:40+10:00: the three token tests].
  * Owns resources: one engine per case in `before`, each disposed by
  *   `programAnswers`, and one for each test that opens its own, disposed in
  *   that test's `finally` [source 2026-09-27T11:25:47+10:00:
@@ -23,6 +26,7 @@
 
 import assert from "node:assert/strict";
 import { before, describe, test } from "node:test";
+import fc from "fast-check";
 import { open, storedAtoms, text } from "../src/engine.js";
 import { graphemes, textUnits } from "../src/layout.js";
 import {
@@ -34,8 +38,12 @@ import {
   storeForms,
 } from "../src/program.js";
 import type { ReductionFrameRecord } from "../src/reduce-json.js";
+import type { ReductionFrame } from "../src/reduce-model.js";
 import { isInfrastructure } from "../src/reduce-isolation.js";
+import { cellsOf } from "../src/regions.js";
 import { programForms } from "../src/serialize.js";
+import { CATALOG } from "../src/workspace/catalog.js";
+import { reduceWorkspace } from "../src/workspace/reduce.js";
 import {
   CASES,
   PROGRAM_SPACE,
@@ -305,6 +313,62 @@ describe("what a frozen record cannot say", () => {
         () => programReduction(engine, space, "!(+ 1 2)", { head: 4 }),
         { name: "RangeError", message: "source has 1 queries, so head 4 is out of range" },
       );
+    } finally {
+      engine.dispose();
+    }
+  });
+
+  test("a form is read with the tokens the forms before it bound, as MeTTa reads a program", async () => {
+    // `bind!` registers a token the reader replaces in the rest of the
+    // program [source: tsmetta@0.0.1-alpha.2 _runtime/engine/metta/control.pl
+    // 'bind!']. Read once before anything ran, `&t` stayed a symbol and
+    // `(+ &t 1)` answered an Error.
+    const engine = await open();
+    try {
+      await fc.assert(fc.asyncProperty(fc.integer({ min: -50, max: 50 }), fc.integer({ min: 0, max: 9 }), async (bound, added) => {
+        const frames = reduceWorkspace(engine, `!(bind! &t ${bound})\n!(+ &t ${added})\n`);
+        assert.deepEqual(frames.at(-1)!.collected.map((one) => text(one.atom)), ["True", String(bound + added)]);
+      }), { numRuns: 10, seed: 2809 });
+    } finally {
+      engine.dispose();
+    }
+  });
+
+  test("a token one program binds is read in no program after it", async () => {
+    const engine = await open();
+    try {
+      reduceWorkspace(engine, "!(bind! &six 6)\n!(+ &six 1)\n");
+      // A write first, so the form after it is read again.
+      const next = reduceWorkspace(engine, "!(bind! &other 1)\n!(+ &six 1)\n");
+      assert.match(text(next.at(-1)!.collected.at(-1)!.atom), /^\(Error \(\+ &six 1\)/);
+    } finally {
+      engine.dispose();
+    }
+  });
+
+  test("a space the engine made is drawn by the token bound to it, animated or not, and a call on it stands in its box throughout", async () => {
+    const engine = await open();
+    try {
+      const source = CATALOG.find((one) => one.id === "two-spaces")!.source;
+      const engineNamed = (frame: ReductionFrame): boolean =>
+        frame.frontier.some((atom) => text(atom).includes("&metta-space")) ||
+        frame.spaces.some(([, name]) => name.includes("&metta-space"));
+      const whole = reduceWorkspace(engine, source);
+      const bound = whole.findIndex((frame) => frame.aliases.some(([token]) => token === "&store"));
+      assert.ok(bound > 0, "no step binds &store");
+      // The terms name it by the token from the step that binds it on, and its
+      // box and the stores of its atoms on every frame.
+      assert.deepEqual(whole.slice(bound).filter(engineNamed).map((frame) => frame.label), []);
+      assert.deepEqual(whole.filter((frame) => frame.spaces.some(([, name]) => name.includes("&metta-space"))).map((frame) => frame.label), []);
+      // `(add-atom &store (item away))` waits in the box of the space it will
+      // address, and never moves from it.
+      const waiting = whole.filter((frame) => cellsOf(frame).includes("h2")).map((frame) => new Map(frame.spaces).get("h2"));
+      assert.ok(waiting.length > 1 && waiting.every((name) => name === "&store"), waiting.join(" "));
+      // Animating a call after the bind! alone, the bind! runs unanimated and
+      // the space is named from the first frame.
+      const alone = programReduction(engine, engine.space("&pg-tokens"), source, { head: 2 });
+      assert.deepEqual(alone.frames.filter(engineNamed).map((frame) => frame.label), []);
+      assert.ok(alone.frames[0]!.spaces.some(([, name]) => name === "&store"));
     } finally {
       engine.dispose();
     }

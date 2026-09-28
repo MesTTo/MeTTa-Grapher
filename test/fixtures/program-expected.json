@@ -12183,7 +12183,7 @@
         "spaces": [
           [
             "h0",
-            "&store"
+            "&self"
           ],
           [
             "h1",
@@ -12216,7 +12216,7 @@
           1
         ],
         "frontier": [
-          "(bind! &store &metta-space-4)",
+          "(bind! &store &metta-space-5)",
           "(add-atom &store (kv key 7))",
           "(match &store (kv key $v) $v)"
         ],
@@ -12261,7 +12261,7 @@
         "spaces": [
           [
             "h0",
-            "&store"
+            "&self"
           ],
           [
             "h1",
@@ -12288,6 +12288,12 @@
         ]
       },
       {
+        "aliases": [
+          [
+            "&store",
+            "&metta-space-5"
+          ]
+        ],
         "collected": [],
         "focus": [
           0,
@@ -12337,7 +12343,7 @@
         "spaces": [
           [
             "h0",
-            "&store"
+            "&self"
           ],
           [
             "h1",

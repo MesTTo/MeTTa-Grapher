@@ -35,6 +35,14 @@
  *   from the stored atom's cell onto the pattern, and bring a refused one
  *   back" and "several atoms taken at once each land in the alternative their
  *   answer is, in both lanes"].
+ * A state's value has one cell, `stateCell`, in a box of its own, `state:`
+ *   and its handle; `storedCell` finds it by its store as the frame names it,
+ *   as it finds a space's atoms, and `stepCarries` carries each value a step
+ *   writes into a state from its form into that cell, whole
+ *   [tested 2026-09-28T20:03:20+10:00: test/state-walk.test.ts "each state
+ *   holds what the engine says it holds, from the step that makes it, and
+ *   each write and read carries its value", 24 generated programs of one to
+ *   three states].
  */
 
 import { byCodePoint, Expression, type Atom } from "tsmetta";
@@ -59,6 +67,24 @@ export function cellsOf(semantic: ReductionFrame): readonly string[] {
   return (
     semantic.slots ?? semantic.frontier.map((_atom, position) => `h${position}`)
   );
+}
+
+/** How a state's cell key begins (`stateCell`). */
+const STATE_CELL = "v:";
+
+/** The cell a state's value is drawn in, by the handle the engine made for the state. */
+export function stateCell(handle: string): string {
+  return `${STATE_CELL}${handle}`;
+}
+
+/**
+ * Whether a cell draws what a state holds: one cell per state the program
+ * makes (`stateCell`), in the state's own box (`withNames` in
+ * src/program.ts). It is the state's value, not a graph of the program's, so
+ * it is read, written and carried as the state's and never taken out of it.
+ */
+export function isStateCell(cell: string): boolean {
+  return cell.startsWith(STATE_CELL);
 }
 
 /** Rule instances and the exact call positions they replace, from trace provenance.
@@ -92,7 +118,7 @@ export function ruleReplacements(before: ReductionFrame, after: ReductionFrame):
 export type Carry = readonly [string, AtomPath, string, AtomPath, boolean];
 
 /** The subterm at a path, or undefined where the path leaves the term. */
-function subtermAt(atom: Atom | undefined, path: AtomPath): Atom | undefined {
+export function subtermAt(atom: Atom | undefined, path: AtomPath): Atom | undefined {
   let current = atom;
   for (const index of path) {
     if (!(current instanceof Expression)) return undefined;
@@ -282,6 +308,15 @@ export function stepCarries(before: ReductionFrame | undefined, after: Reduction
     const cell = now[offset + head];
     if (cell !== undefined) carry(cell, from, cell, to);
   }
+  // A value the step writes into a state is carried from where it stood in
+  // its form into the state's cell, as an atom `add-atom` stores is carried
+  // into the cell the step makes for it, and it is all that cell holds.
+  for (const [head, value, handle] of after.writes) {
+    const cell = now[offset + head];
+    if (cell === undefined) continue;
+    carry(cell, value, stateCell(handle), []);
+    accounted.add(stateCell(handle));
+  }
   for (const [instance, call, path] of ruleReplacements(before, after)) carry(instance, [2], call, path);
   const rules = equationCells(before), instances = equationCells(after);
   const reduced = after.redexes.map(([head]) => now[offset + head]).filter((cell): cell is string => cell !== undefined && existed.has(cell));
@@ -376,6 +411,7 @@ export function regionOf(
   spaces: ReadonlyMap<string, string>,
   fan: ReadonlySet<string>,
 ): string {
+  if (isStateCell(cell)) return `state:${cell.slice(STATE_CELL.length)}`;
   const at = cell.indexOf("~");
   const slot = at < 0 ? cell : cell.slice(0, at);
   const mark = at < 0 ? "" : cell.slice(at + 1);
@@ -464,7 +500,7 @@ export function regionsOf(
       new Region(
         key,
         name,
-        "space",
+        key.startsWith("state:") ? "state" : "space",
         false,
         [...new Set(inner.get(key) ?? [])]
           .sort(byCodePoint)
@@ -523,6 +559,18 @@ export function programRegions(frames: readonly ReductionFrame[]): ProgramRegion
   const keys = new Set<string>();
   for (const mapping of places) for (const region of mapping.values()) keys.add(region);
   return { regions: regionsOf(keys, parents), places, cells: named };
+}
+
+/**
+ * Per frame, the name each state's box is drawn with, by the box: the name
+ * the frame gives the state beside its cell, its handle until a token names it
+ * and the token after (`withNames` in src/program.ts). A box is keyed by the
+ * handle, which outlives the naming, so both lanes label it per frame.
+ * Time: O(S) per frame over its S slots.
+ */
+export function stateLabels(frames: readonly ReductionFrame[]): Map<string, string>[] {
+  return frames.map((semantic) => new Map(semantic.spaces.flatMap(([slot, name]) =>
+    isStateCell(slot) ? [[regionOf(slot, new Map(), new Set()), name] as const] : [])));
 }
 
 /**
@@ -626,13 +674,17 @@ export function probeGroups(semantic: ReductionFrame): BindingGroup[] {
  * The cell a frame draws a stored atom in (`StoredRef`), or null where it does
  * not draw it: of the cells holding an atom of that space spelled alike, in
  * the order the field lists them, the one with `after` more of them after it.
+ * A state's store holds one value, its one cell, so a copy read out of a
+ * state is found by the store alone, as the frame names it.
  * Time: O(C) over the frame's C cells.
  */
 export function storedCell(semantic: ReductionFrame, ref: StoredRef): string | null {
   const spaces = new Map(semantic.spaces);
   const alike = cellsOf(semantic).filter((cell) => {
+    if ((spaces.get(cell) ?? "&self") !== ref.space) return false;
+    if (isStateCell(cell)) return true;
     const stored = /^s\d+:/.exec(cell);
-    return stored !== null && cell.slice(stored[0].length) === ref.text && (spaces.get(cell) ?? "&self") === ref.space;
+    return stored !== null && cell.slice(stored[0].length) === ref.text;
   });
   return alike[alike.length - 1 - ref.after] ?? null;
 }

@@ -510,6 +510,13 @@ export const REGION_STYLES: Readonly<Record<string, RegionStyle>> = {
   // An atomspace. Everything inside it is stored in, or addressed to, that one
   // space, and a program that binds a second space gets a second box.
   space: { stroke: "#6e7681", dash: "6 5", opacity: 0.55, label: "#8b949e", labelOpacity: 0.85, radius: 12 },
+  // A state, `new-state`'s, holding the one value it was last written. SOLID,
+  // where a space's box is dashed: a space's edge is a membership of the atoms
+  // stored in it, and a state's is the edge of the one value it holds, which a
+  // write replaces in place. In the orange its name is drawn in, as a space's
+  // name is (`spaceref`), since the name is what the program reads and writes
+  // it by.
+  state: { stroke: "#ffa657", dash: "", opacity: 0.6, label: "#ffa657", labelOpacity: 0.9, radius: 10 },
   // One hyperpose call's branches, which run at the same time and are drawn as
   // one line across the box for exactly that reason.
   parallel: { stroke: "#39c5cf", dash: "4 4", opacity: 0.6, label: "#39c5cf", labelOpacity: 0.9, radius: 12 },

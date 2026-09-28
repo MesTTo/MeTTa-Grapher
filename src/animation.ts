@@ -160,7 +160,7 @@ import { quoted } from "./engine.js";
 import { functionNames } from "./graph-frames.js";
 import type { ProgressCurve, SettleCurve } from "./motion.js";
 import type { ReductionFrame } from "./reduce-model.js";
-import { bindingGroups, cellsOf, fetchGroups, firings, lambdaAround, litPlaces, probeGroups, programRegions, stepCarries } from "./regions.js";
+import { bindingGroups, cellsOf, fetchGroups, firings, lambdaAround, litPlaces, probeGroups, programRegions, stateLabels, stepCarries } from "./regions.js";
 import {
   geometryRecords,
   handover,
@@ -796,6 +796,13 @@ export function blockPlan(
       const at = turn.get(region.key);
       if (at !== undefined) region.label = `${region.label} ${at}`.trim();
     }
+  });
+  // What each state's box is named on each turn, by the frame the turn draws
+  // the terms of (`stateLabels`).
+  const named = stateLabels(semanticFrames);
+  regions.forEach((turn, index) => {
+    const names = named[laidAs[index]!]!;
+    for (const region of turn) region.label = names.get(region.key) ?? region.label;
   });
   const views = laid.map(
     (record) =>

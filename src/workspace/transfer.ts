@@ -7,12 +7,15 @@
  * Guarantees: edits preserve surrounding source and refuse reader disagreement.
  *   Inactive fragments are comments, so a plain MeTTa runner also skips them.
  *   putGraph returns the inserted slot and structural path for both renderers.
+ *   A state's value is never taken out of its state (`takeGraph` refuses its
+ *   cell) [source 2026-09-28T18:39:48+10:00: `takeGraph` below, and
+ *   src/workspace/app.ts `release`, which puts a dragged value back].
  * [tested: test/space-placement.test.ts inserted identity; commit=0c8215d338fc897fec4857e55c53c5213b3859c4]
  * [source: https://github.com/MesTTo/MeTTa/blob/749f5864a9cd84863fb177e0c1e985b14ab3772e/extensions/python/metta/_source_forms.py]
  */
 import { Expression, Sym, alphaEqual, mapTerm, sym, type Atom, type MeTTa } from "tsmetta";
 import { text } from "../engine.js";
-import { cellsOf } from "../regions.js";
+import { cellsOf, isStateCell } from "../regions.js";
 import { parseProgramTops, splitDirectives, type TopForm } from "../serialize.js";
 import type { SourceProgram } from "./model.js";
 import { pieces } from "./syntax.js";
@@ -116,6 +119,7 @@ export function placedSource(engine: MeTTa, fragment: Fragment, destination: str
 
 /** Find a graph's source by its recorded slot, never by its screen position. */
 export function takeGraph(engine: MeTTa, program: SourceProgram, step: number, cell: string): Taken {
+  if (isStateCell(cell)) throw new RangeError(`${cell} is what a state holds, which moves with its state and is never taken out of it`);
   const run = program.run;
   const semantic = run?.semantic[step];
   if (run === null || run === undefined || semantic === undefined) throw new RangeError("no graph at this step");

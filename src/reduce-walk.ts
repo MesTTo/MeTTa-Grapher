@@ -43,6 +43,14 @@
  *   names a subterm that stood in the frame before and stands where the redex
  *   was [tested 2026-09-27T08:00:08+10:00: test/step-carries.test.ts "each
  *   promotion the walk records", every step of the 24 runs].
+ *   A step of one of the engine's own operations on states records what it
+ *   writes into a state and what token it binds to a state or a space, and a
+ *   read of a state is a copy of its value carried onto where the read stood
+ *   (`stateRole`, `stateRead`); a function a program defines is drawn by its
+ *   equations, whatever its type [tested 2026-09-28T20:03:20+10:00:
+ *   test/state-walk.test.ts, the generated programs and "a function a
+ *   program defines to read a state is drawn by its equation, and the
+ *   get-state it reaches reads"].
  *   A form that fires no stored equation and binds nothing is recorded handing
  *   over the part the engine answers when a fresh symbol stands there alone
  *   (`handoverStep`): a part it holds, or an item of one, as written, where the
@@ -117,6 +125,7 @@ import {
   Expression,
   MettaError,
   ResourceLimitError,
+  SpaceHandle,
   Sym,
   Var,
   alphaEqual,
@@ -142,7 +151,7 @@ import { Closures, holdsLambda, solvesFor, type Learned } from "./closures.js";
 import { isLambda } from "./lambda.js";
 import { text } from "./engine.js";
 import { heads } from "./model.js";
-import { speculated } from "./reduce-isolation.js";
+import { effectsOf, speculated } from "./reduce-isolation.js";
 import {
   frame,
   pathState,
@@ -213,6 +222,12 @@ export interface Successor {
    * relative to the match form at `at`, and null for any other step.
    */
   readonly fetch: Fetch | null;
+  /**
+   * Each value the step writes into a state, by its path and the state as the
+   * term names it, and each token it binds to a state (`stateRole`).
+   */
+  readonly writes: readonly (readonly [value: AtomPath, state: Atom])[];
+  readonly aliases: readonly (readonly [token: Atom, state: Atom])[];
 }
 
 /**
@@ -241,12 +256,16 @@ interface Swallow {
  * atoms it tries that the pattern refuses, in the order the space holds them,
  * and the atom it takes with the pattern as that atom binds it, the program's
  * own variables kept; `taken` is null for a match that takes nothing, which a
- * walk to failure ends on (`failurePath`). The pattern is the form's [2] and
- * its template its [3].
+ * walk to failure ends on (`failurePath`). The copy lands `onto` the form's
+ * pattern, its [2], whose bindings then fill its `template`, its [3], which
+ * takes the form's place; a read of a state lands its copy onto the form
+ * itself, `[]`, with no template, the value it lands as being the answer.
  */
 interface Fetch {
   readonly refused: readonly StoredRef[];
   readonly taken: { readonly atom: StoredRef; readonly bound: Atom } | null;
+  readonly onto: AtomPath;
+  readonly template: AtomPath | null;
 }
 
 type SuccessorOptions = Partial<Omit<Successor, "atom">>;
@@ -266,6 +285,8 @@ function successor(atom: Atom, options: SuccessorOptions = {}): Successor {
     moves: [],
     swallow: null,
     fetch: null,
+    writes: [],
+    aliases: [],
     ...options,
   };
 }
@@ -343,8 +364,10 @@ function appendState(states: PathState[], state: PathState): void {
   const unchanged = sameMatch && sameAtom(previous.atom, state.atom);
   // A substitution changes the semantic relation beside a stationary call, a
   // tried pattern refuses a value, a copy is carried out of a space and a
-  // step lights a form, even when the two atoms themselves have not changed.
-  if (!unchanged || state.kind === "substitute" || state.tried.length > 0 || state.fetched.length > 0 || state.lit.length > 0) {
+  // step lights a form, writes a state or names one, even when the two atoms
+  // themselves have not changed.
+  if (!unchanged || state.kind === "substitute" || state.tried.length > 0 || state.fetched.length > 0 ||
+    state.lit.length > 0 || state.writes.length > 0 || state.aliases.length > 0) {
     states.push(state);
   }
 }
@@ -1008,6 +1031,7 @@ function inside(found: Successor, atom: Expression, index: number): Successor {
       ...binding,
       path: [index, ...binding.path],
     })),
+    writes: found.writes.map(([value, state]): readonly [AtomPath, Atom] => [[index, ...value], state]),
   };
 }
 
@@ -1809,7 +1833,7 @@ export function matchSuccessors(engine: MeTTa, space: Space, atom: Expression, c
     const [bound, filled] = answer.items as [Atom, Atom];
     found.push(successor(filled, {
       label: "hand over the filled template",
-      fetch: { refused: reading.refused, taken: { atom: reading.taken[at] as StoredRef, bound } },
+      fetch: { refused: reading.refused, taken: { atom: reading.taken[at] as StoredRef, bound }, onto: [2], template: [3] },
     }));
   }
   return found;
@@ -1823,7 +1847,155 @@ export function matchSuccessors(engine: MeTTa, space: Space, atom: Expression, c
 function failedMatch(engine: MeTTa, space: Space, atom: Expression, closures: Closures): Successor | null {
   const reading = readMatch(engine, space, atom, closures);
   if (reading === null || reading.answers.length > 0 || reading.refused.length === 0) return null;
-  return successor(atom, { label: "the match answers nothing", fetch: { refused: reading.refused, taken: null } });
+  return successor(atom, {
+    label: "the match answers nothing",
+    fetch: { refused: reading.refused, taken: null, onto: [2], template: [3] },
+  });
+}
+
+/**
+ * What a form does to a state, where its head is one of the engine's own
+ * operations on states: makes one holding its argument typed `T` where the
+ * head answers `(StateMonad T)`, writes its `T` argument into its
+ * `(StateMonad T)` one where it takes both, reads the state where it takes one
+ * and answers `T`, and names a state where it takes a `Symbol` and answers
+ * `Bool`, as a token binder does, its other argument the value named. TSMeTTa types
+ * `new-state` `(-> $t (StateMonad $t))`, `change-state!` `(-> (StateMonad $t)
+ * $t Bool)`, `get-state` `(-> (StateMonad $t) $t)` and `bind!` `(-> Symbol
+ * %Undefined% Bool)` [measured 2026-09-28T17:29:13+10:00:
+ * ai-tmp/ai-state/ai-state-types.mjs].
+ *
+ * The type says where the state and the value are; the engine's own plan of
+ * the form's effects (`effectsOf`) says the head is an operation it performs
+ * itself and whether it reads or writes, a read `readOnlyLookup` and the rest
+ * `writesState`. A function a program defines is not one: typed as `get-state`
+ * is and calling it, its plan names only `get-state`, and declared with no
+ * equation it names nothing [measured 2026-09-28T17:30:24+10:00:
+ * ai-tmp/ai-state/ai-catalog.mjs], so its equations are drawn and the
+ * operation they reach is what reads. Every type the engine gives the head at
+ * the form's arity must say the same, or the head has no role. No name
+ * decides any of it. Kept per space and head, since the types and the plan
+ * are read in the space a program runs in, which can declare them.
+ */
+type StateRole =
+  | { readonly kind: "makes"; readonly value: number }
+  | { readonly kind: "writes"; readonly state: number; readonly value: number }
+  | { readonly kind: "reads"; readonly state: number }
+  | { readonly kind: "names"; readonly token: number; readonly state: number };
+
+const stateRoles = new WeakMap<Space, Map<string, StateRole | null>>();
+
+/** The `T` of a `(StateMonad T)` type, or null for any other type. */
+function stateOf(type: Atom | undefined): Atom | null {
+  return type instanceof Expression && type.items.length === 2 && headName(type) === "StateMonad" ? type.items[1] as Atom : null;
+}
+
+/** What a head typed `type` does to a state, for a form of `arity` arguments (`StateRole`), or null for nothing. */
+function roleOfType(type: Atom, arity: number): StateRole | null {
+  if (!(type instanceof Expression) || headName(type) !== "->" || type.items.length !== arity + 2) return null;
+  const parameters = type.items.slice(1, -1) as Atom[];
+  const answer = type.items.at(-1) as Atom;
+  const made = stateOf(answer);
+  if (made !== null) {
+    const value = parameters.findIndex((parameter) => sameAtom(parameter, made));
+    return value < 0 ? null : { kind: "makes", value: value + 1 };
+  }
+  const holding = parameters.findIndex((parameter) => stateOf(parameter) !== null);
+  const inner = holding < 0 ? null : stateOf(parameters[holding]);
+  if (inner !== null) {
+    const valued = parameters.findIndex((parameter, at) => at !== holding && sameAtom(parameter, inner));
+    if (valued >= 0) return { kind: "writes", state: holding + 1, value: valued + 1 };
+    return sameAtom(answer, inner) ? { kind: "reads", state: holding + 1 } : null;
+  }
+  const token = parameters.findIndex((parameter) => parameter instanceof Sym && parameter.name === "Symbol");
+  return token >= 0 && arity === 2 && answer instanceof Sym && answer.name === "Bool"
+    ? { kind: "names", token: token + 1, state: 2 - token }
+    : null;
+}
+
+function stateRole(engine: MeTTa, space: Space, form: Expression): StateRole | null {
+  const head = form.items[0];
+  if (!(head instanceof Sym)) return null;
+  let known = stateRoles.get(space);
+  if (known === undefined) {
+    known = new Map();
+    stateRoles.set(space, known);
+  }
+  const arity = form.items.length - 1;
+  const key = `${head.name}/${arity}`;
+  if (known.has(key)) return known.get(key) ?? null;
+  const effect = effectsOf(space, form)?.operations.find(([name]) => name === head.name)?.[1];
+  const roles = effect === undefined ? [] : evalSuccessors(engine, space, exprOf([sym("get-type"), head]))
+    .flatMap((type) => {
+      if (!(type instanceof Expression) || type.items.length !== arity + 2) return [];
+      return [roleOfType(type, arity)];
+    });
+  const [first] = roles;
+  const agreed = first !== undefined && first !== null &&
+    roles.every((one) => JSON.stringify(one) === JSON.stringify(first)) &&
+    effect === (first.kind === "reads" ? "readOnlyLookup" : "writesState");
+  const role = agreed ? first : null;
+  known.set(key, role);
+  return role;
+}
+
+/**
+ * Whether a value is one the engine made and holds by identity, which a
+ * drawing names by the token a program binds to it: a space, whose handle the
+ * reader gives a registered space's name, or a state, which the engine types
+ * `(StateMonad T)`. A number or an expression a token names is the value
+ * itself, which the reader puts where the token was written.
+ */
+export function heldByIdentity(engine: MeTTa, space: Space, atom: Atom): boolean {
+  return atom instanceof SpaceHandle ||
+    evalSuccessors(engine, space, exprOf([sym("get-type"), atom])).some((type) => stateOf(type) !== null);
+}
+
+/**
+ * A read of a state as a copy of the value the state holds leaving it and
+ * landing where the read stood, the state keeping the value: the successor of
+ * a form the engine types as reading a state (`stateRole`), its answer the
+ * value the engine reads. Named as the program's field names a state's value,
+ * by the state as the form names it and the value as the field spells it.
+ */
+function stateRead(
+  engine: MeTTa,
+  space: Space,
+  form: Expression,
+  lazyCache: Map<string, ReadonlySet<number>>,
+  closures: Closures,
+): Successor[] {
+  const role = stateRole(engine, space, form);
+  if (role?.kind !== "reads") return [];
+  const state = form.items[role.state] as Atom;
+  if (openTerm(engine, space, state, lazyCache)) return [];
+  const values = evaluated(engine, space, form, lazyCache, closures);
+  if (values.length !== 1) return [];
+  const [value] = values as [Atom];
+  const [spelled] = storedRefs([value], text(state), closures);
+  return [successor(value, {
+    label: `read ${text(state)}`,
+    fetch: { refused: [], taken: { atom: spelled as StoredRef, bound: value }, onto: [], template: null },
+  })];
+}
+
+/**
+ * A native step's successors with what it writes into a state and what token
+ * it binds to a state or a space (`stateRole`), each by the value's path in the form and the
+ * state as the step names it: `(new-state 1)`'s answer is the state it makes,
+ * holding its argument; `(change-state! S 2)` writes its argument into `S`;
+ * `(bind! T S)` binds `T` to `S` where `S` is a state or a space
+ * (`heldByIdentity`).
+ */
+function withStateEffects(engine: MeTTa, space: Space, form: Expression, found: readonly Successor[]): Successor[] {
+  const role = stateRole(engine, space, form);
+  if (role === null || role.kind === "reads") return [...found];
+  return found.map((one) => {
+    if (role.kind === "makes") return { ...one, writes: [[[role.value], one.atom] as const] };
+    if (role.kind === "writes") return { ...one, writes: [[[role.value], form.items[role.state] as Atom] as const] };
+    const named = form.items[role.state] as Atom;
+    return heldByIdentity(engine, space, named) ? { ...one, aliases: [[form.items[role.token] as Atom, named] as const] } : one;
+  });
 }
 
 /** Mark every interned subterm which contains a variable. */
@@ -2435,6 +2607,12 @@ export function visualSuccessors(
       returned = matched;
       continue;
     }
+    const read = stateRead(engine, space, expression, lazyCache, closures);
+    if (read.length > 0) {
+      stack.pop();
+      returned = read;
+      continue;
+    }
     const defined = definedSuccessors(engine, expression);
     if (defined.length > 0) {
       stack.pop();
@@ -2448,7 +2626,7 @@ export function visualSuccessors(
       continue;
     }
     stack.pop();
-    returned = native(expression);
+    returned = withStateEffects(engine, space, expression, native(expression));
   }
   return returned ?? [];
 }
@@ -2612,7 +2790,7 @@ export function rewriteStates(
       // `at` is where the walk found the rewrite, prefixed by `inside` on the
       // way back up. Recording it is the difference between a drawing knowing
       // which subterm became which and having to align two trees to guess.
-      { moves, redex: found.at, promoted: found.promoted },
+      { moves, redex: found.at, promoted: found.promoted, writes: found.writes, aliases: found.aliases },
     ),
   );
 }
@@ -2719,8 +2897,7 @@ function swallowStates(
  */
 function fetchStates(states: PathState[], current: Atom, found: Successor, fetch: Fetch): void {
   const at = found.at;
-  const patternAt: AtomPath = [...at, 2];
-  const templateAt: AtomPath = [...at, 3];
+  const patternAt: AtomPath = [...at, ...fetch.onto];
   const pattern = subtermAt(current, patternAt);
   for (const atom of fetch.refused) {
     appendState(states, pathState(current, "reduce", `try ${atom.text} against ${atomKey(pattern)}`, {
@@ -2734,6 +2911,13 @@ function fetchStates(states: PathState[], current: Atom, found: Successor, fetch
     lit: [patternAt],
     fetched: [{ atom: taken.atom, pattern: patternAt, refused: false }],
   }));
+  // A read lands its copy as its answer, which takes the form's place; the
+  // walk goes on from there.
+  if (fetch.template === null) {
+    appendState(states, pathState(found.atom, "reduce", found.label, { lit: [patternAt], redex: at, promoted: null }));
+    return;
+  }
+  const templateAt: AtomPath = [...at, ...fetch.template];
   const bound = replaceAt(current, patternAt, taken.bound);
   appendState(states, pathState(bound, "bind", `${taken.atom.text} matches the pattern`, { lit: [patternAt] }));
   let template = found.atom;
@@ -3316,8 +3500,9 @@ export function combinePaths(
       .map(state => ({ call: positionsOf.get(atomKey(state.atom))!, bindings: state.bindings, holes: state.holes }));
     // A frame that changes no term still says something where it binds a
     // value, tries one against a pattern that refuses it, carries a copy out
-    // of a space or lights a form.
-    const says = steps.some((state) => state.tried.length > 0 || state.fetched.length > 0 || state.lit.length > 0);
+    // of a space, lights a form, or writes or names a state.
+    const says = steps.some((state) => state.tried.length > 0 || state.fetched.length > 0 || state.lit.length > 0 ||
+      state.writes.length > 0 || state.aliases.length > 0);
     if (sameFrontier && locals.length === 0 && !says && !matches.some((match) => match.bindings.length > 0)) continue;
 
     // The answers are reached where every path has ended on its answer; a
@@ -3339,6 +3524,8 @@ export function combinePaths(
     const lit: (readonly [number, AtomPath])[] = [];
     const tried: (readonly [number, AtomPath, AtomPath])[] = [];
     const fetched: (readonly [number, StoredRef, AtomPath, number | null])[] = [];
+    const writes: (readonly [number, AtomPath, string])[] = [];
+    const aliases: (readonly [string, string])[] = [];
     const recorded = new Set<string>();
     const once = (record: readonly unknown[]): boolean => {
       const key = JSON.stringify(record);
@@ -3353,6 +3540,8 @@ export function combinePaths(
       if (state.redex !== null && once(["redex", head, state.redex, state.promoted])) redexes.push([head, state.redex, state.promoted]);
       for (const path of state.lit) if (once(["lit", head, path])) lit.push([head, path]);
       for (const [value, pattern] of state.tried) if (once(["tried", head, value, pattern])) tried.push([head, value, pattern]);
+      for (const [value, into] of state.writes) if (once(["write", head, value, text(into)])) writes.push([head, value, text(into)]);
+      for (const [token, named] of state.aliases) if (once(["alias", text(token), text(named)])) aliases.push([text(token), text(named)]);
     }
     // A copy a step carries onto a pattern and lays over it lands in the frame
     // after, in the head holding its own path's next term, where the pattern
@@ -3379,7 +3568,7 @@ export function combinePaths(
         if (once(["fetched", ...record])) fetched.push(record);
       }
     });
-    frames.push(frame(frontier, kind, label, { matches, locals, moves, redexes, lit, tried, fetched }));
+    frames.push(frame(frontier, kind, label, { matches, locals, moves, redexes, lit, tried, fetched, writes, aliases }));
   }
 
   if (exhausted && missing !== null) {

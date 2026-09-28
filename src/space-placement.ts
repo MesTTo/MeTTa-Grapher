@@ -4,6 +4,7 @@
  *   decides membership. [source: programRegions; commit=25688ea0aeeb8437e26cc73f9e5475def94f82e6]
  */
 import type { ReductionFrame } from "./reduce-model.js";
+import { isStore } from "./field.js";
 import { programRegions } from "./regions.js";
 
 export interface SpaceOffset { readonly x: number; readonly y: number }
@@ -20,7 +21,7 @@ export function spacePlacement(frames: readonly ReductionFrame[], positions: Spa
     const plan = programRegions(frames);
     const owners = new Map<string, string>();
     for (const region of plan.regions) {
-      const owner = region.style === "space" ? region.key : "";
+      const owner = isStore(region.style) ? region.key : "";
       for (const child of region.walk()) owners.set(child.key, owner);
     }
     held = { plan, owners };

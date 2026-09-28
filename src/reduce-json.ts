@@ -17,11 +17,12 @@
  *   [source 2026-09-27T09:16:12+10:00: src/reduce-json.ts
  *   `reductionFrameRecord`, which reads every field as given].
  * Decides: JSON uses `null` for absent frame focus and slots rather than
- *   omitting them. `locals`, `names`, `held`, `lit`, `tried` and `fetched` are
- *   left out where a frame has no binder, names its heads by position, holds
- *   no argument, lights nothing of its own, tried nothing and carries no copy
- *   out of a space, so a record of such a frame reads as it did before any of
- *   them existed [source 2026-09-28T15:43:23+10:00: src/reduce-json.ts
+ *   omitting them. `locals`, `names`, `held`, `lit`, `tried`, `fetched`,
+ *   `writes` and `aliases` are left out where a frame has no binder, names its
+ *   heads by position, holds no argument, lights nothing of its own, tried
+ *   nothing, carries no copy out of a space, writes no state and names none,
+ *   so a record of such a frame reads as it did before any of them existed
+ *   [source 2026-09-28T17:54:28+10:00: src/reduce-json.ts
  *   `reductionFrameRecord`].
  *   A binding's `run` and `at` are left out where it has neither, as one
  *   subterm written where its value stands has, so such a record reads as it
@@ -109,6 +110,10 @@ export interface ReductionFrameRecord {
    * space, text, after, pattern, lands]` (`ReductionFrame.fetched`).
    */
   readonly fetched?: readonly (readonly [number, string, string, number, readonly number[], number | null])[];
+  /** Each value the step writes into a state, as `[head, value, state]` (`ReductionFrame.writes`). */
+  readonly writes?: readonly (readonly [number, readonly number[], string])[];
+  /** Each token the step binds to a state, as `[token, state]`. */
+  readonly aliases?: readonly (readonly [string, string])[];
 }
 
 export interface ReductionRecord {
@@ -187,6 +192,12 @@ export function reductionFrameRecord(current: ReductionFrame): ReductionFrameRec
     ...(current.fetched.length === 0 ? {} : {
       fetched: current.fetched.map(([head, atom, pattern, lands]) =>
         [head, atom.space, canonicalText(atom.text), atom.after, [...pattern], lands]),
+    }),
+    ...(current.writes.length === 0 ? {} : {
+      writes: current.writes.map(([head, value, state]) => [head, [...value], state]),
+    }),
+    ...(current.aliases.length === 0 ? {} : {
+      aliases: current.aliases.map(([token, state]) => [token, state]),
     }),
   };
 }

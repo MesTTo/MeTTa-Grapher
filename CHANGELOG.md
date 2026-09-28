@@ -7,6 +7,16 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- A state has an animation of its own in both views. Each state a program
+  makes is drawn in a box of its own, solid and orange where a space's box is
+  dashed and grey, holding the one value it was last written. `new-state`
+  carries its argument into the new box, `change-state!` carries its value in
+  over the one there, and `get-state` copies the value out of the box onto
+  where it stood, the box keeping it. A state is named by the token a
+  program binds to it from the step that binds it on, and by the handle the
+  engine made for it before that. A function the program defines that reads
+  or writes a state is drawn by its equations, and the state step it reaches
+  is drawn as one. The key shows the box.
 - In the block view, what a form takes as written is outlined dotted: the
   branches of an `if`, a `let`'s pattern and body, a `case`'s rows, a
   `match`'s pattern and template, each in the rhythm the graph view dots the
@@ -123,6 +133,20 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A token a program binds with `bind!` is replaced in every form read after
+  it, as MeTTa reads a program. The whole program used to be read before
+  anything ran, so `(+ &six 1)` after `(bind! &six 6)` answered an error,
+  `(get-state &counter)` after `(bind! &counter (new-state 0))` was refused,
+  and `(change-state! &counter 5)` wrote a second state named `&counter`
+  rather than the one `bind!` named. A space `(new-space)` made and `bind!`
+  named was likewise a second space `add-atom` made by name. A space the
+  engine made is drawn by the token bound to it, whether or not the step
+  that binds it is animated, and a token one program binds reaches no
+  program after it.
+- A call stands in the box of the space it addresses when its turn comes,
+  read with the tokens the forms before it bound. It stood in a box named for
+  any `&`-name it spelled, so `(change-state! &counter 5)` stood in a box of
+  its own named `&counter`.
 - In the graph view a value that has landed no longer fades out and back in
   on the next step. Its travelling copy faded as the nodes it landed as faded
   in, the two together three quarters of the value's strength halfway
@@ -519,6 +543,8 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Hovering a state's name no longer says `holds ...`: the state's box draws
+  what it holds.
 - In the block view a hole opens before its value arrives, as the graph view
   opens one: the variable's name leaves its pill and the pill is lit, then the
   value comes in to the hole's left edge and widens over the empty pill. Each

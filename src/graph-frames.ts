@@ -67,7 +67,7 @@ import { fitRegions, type Containment, type Frame, type FrameEdge, type FrameNod
 import { traceFrame, type TraceFrame, type TraceNode } from "./graph.js";
 import { drawnAt } from "./model.js";
 import type { AtomPath, ReductionFrame } from "./reduce-model.js";
-import { bindingGroups, cellsOf, fetchGroups, firings, instancesOf, lambdaAround, litPlaces, probeGroups, programRegions, stepCarries } from "./regions.js";
+import { bindingGroups, cellsOf, fetchGroups, firings, instancesOf, lambdaAround, litPlaces, probeGroups, programRegions, stateLabels, stepCarries } from "./regions.js";
 import { cellOf, extentOf, firingSlots, frameScales, segments, stage, type Packing, type StagedRun } from "./stage.js";
 import {
   geometryRecords,
@@ -687,82 +687,6 @@ export function functionNames(semanticFrames: readonly ReductionFrame[]): Set<st
 }
 
 /**
- * What a state cell is made with, named with, and written with. A cell is a
- * VALUE in this engine and `bind!` is what gives one a name, so a drawing that
- * wants to say what a name holds has to read all three.
- */
-const MAKES_STATE = "new-state";
-const NAMES_STATE = "bind!";
-const WRITES_STATE = "change-state!";
-
-/** `(bind! NAME (new-state VALUE))`, as the name and the value. */
-function bindsState(atom: Atom): readonly [string, string] | null {
-  if (!(atom instanceof Expression) || atom.items.length !== 3) return null;
-  const head = atom.items[0] as Atom;
-  const name = atom.items[1] as Atom;
-  const made = atom.items[2] as Atom;
-  if (text(head) !== NAMES_STATE || name instanceof Expression) return null;
-  if (
-    !(made instanceof Expression) ||
-    made.items.length !== 2 ||
-    text(made.items[0] as Atom) !== MAKES_STATE
-  ) {
-    return null;
-  }
-  return [text(name), text(made.items[1] as Atom)];
-}
-
-/** `(change-state! NAME VALUE)`, as the name and the value. */
-function writesState(atom: Atom): readonly [string, string] | null {
-  if (!(atom instanceof Expression) || atom.items.length !== 3) return null;
-  const head = atom.items[0] as Atom;
-  const name = atom.items[1] as Atom;
-  if (text(head) !== WRITES_STATE || name instanceof Expression) return null;
-  return [text(name), text(atom.items[2] as Atom)];
-}
-
-/**
- * Per frame, what each named state cell holds.
- *
- * A state cell is the one thing on screen whose value is not written on it:
- * `state` is drawn as the word `state` whatever it holds, and the only way to
- * know is to have watched the writes go by. So they are watched.
- *
- * Read from the RUN and not asked of the engine. Asking would answer what the
- * cell holds now, at the end, and put that on every frame including the ones
- * before it was written; the frames say when each write happened, which is the
- * thing worth showing. A cell whose write is not on screen gets no value rather
- * than a guessed one.
- */
-export function stateValues(
-  semanticFrames: readonly ReductionFrame[],
-): Map<string, string>[] {
-  const values = new Map<string, string>();
-  const perFrame: Map<string, string>[] = [];
-  semanticFrames.forEach((semanticFrame, index) => {
-    const forms = semanticFrame.frontier;
-    // A name for a cell, which is what makes it findable at all.
-    for (const atom of forms) {
-      const named = bindsState(atom);
-      if (named !== null && !values.has(named[0])) values.set(named[0], named[1]);
-    }
-    perFrame.push(new Map(values));
-    // A write counts once it is GONE, because that is the frame in which the
-    // engine answered it and the cell holds what it wrote.
-    const following = new Set<string>();
-    const next = semanticFrames[index + 1];
-    if (next !== undefined) for (const atom of next.frontier) following.add(text(atom));
-    for (const atom of forms) {
-      const written = writesState(atom);
-      if (written !== null && !following.has(text(atom))) values.set(written[0], written[1]);
-    }
-  });
-  return perFrame;
-}
-
-
-
-/**
  * Note where each newly arriving answer was standing a frame ago.
  *
  * An answer comes off the line: it travels from the call it came out of down into
@@ -1202,17 +1126,6 @@ function staging(
   const reservations = reservedWidths(frames, semanticFrames);
   if (reservations.some((reservation) => reservation !== null)) frames = built(reservations);
 
-  // What a state cell holds, on the node that names it. A cell is drawn as its
-  // name whatever it holds, so this is the one thing on screen a reader cannot
-  // see by looking at it.
-  stateValues(semanticFrames).forEach((values, index) => {
-    if (values.size === 0) return;
-    for (const node of (frames[index] as WorkFrame).nodes) {
-      const held = values.get(node.name ?? "");
-      if (held !== undefined) node.state = held;
-    }
-  });
-
   // The belt is drawn outside the camera and owns the bottom of the stage, so the
   // program above it is packed and then fitted into what is left rather than
   // behind it.
@@ -1287,6 +1200,15 @@ export function reductionGraphFrames(
     frame.regions = (frame.regions ?? []).map((region) => {
       const at = turn.get(region.key);
       return at === undefined ? region : { ...region, label: `${region.label ?? ""} ${at}`.trim() };
+    });
+  });
+  // What each state's box is named at each frame (`stateLabels`).
+  stateLabels(semanticFrames).forEach((names, index) => {
+    if (names.size === 0) return;
+    const frame = frames[index] as WorkFrame;
+    frame.regions = (frame.regions ?? []).map((region) => {
+      const name = names.get(region.key);
+      return name === undefined ? region : { ...region, label: name };
     });
   });
   frames.forEach((frame, index) => {

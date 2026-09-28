@@ -139,6 +139,16 @@ export class Region {
   }
 }
 
+/**
+ * Whether a box of this style is a store a program keeps what it made in, a
+ * space or a state: a box of its own on the stage, drawing its own outline and
+ * name, which a reader can move. A rule's box and a hyperpose's stand inside
+ * the space of the call they belong to.
+ */
+export function isStore(style: string): boolean {
+  return style === "space" || style === "state";
+}
+
 /** A renderer-ready region rectangle. */
 export interface RegionBox {
   key: string;
