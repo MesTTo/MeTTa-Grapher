@@ -44,6 +44,7 @@ import { checkWorkspaceContinuity } from "./workspace-continuity.mjs";
 import { checkWorkspaceTypography } from "./workspace-typography.mjs";
 import { checkWorkspaceLoad } from "./workspace-load.mjs";
 import { checkWorkspaceBags } from "./workspace-bags.mjs";
+import { checkWorkspaceExamples } from "./workspace-examples.mjs";
 import { FACES, PLAIN_FACE } from "../build/src/color.js";
 import { CATALOG } from "../build/src/workspace/catalog.js";
 import { fontFaceRules, fontStack, servedFace } from "../build/src/typefaces.js";
@@ -221,13 +222,15 @@ try {
   assert.equal(result.boots, 0, "the main thread never instantiates the engine");
   assert.equal(workers.length, 1, "all workspaces share one evaluation worker");
   assert.equal(manifests, 1, "the runtime manifest is fetched once");
-  console.log(`one worker, ${result.drawn} viewed programs ready; ${result.cards} available examples`);
+  console.log(`one worker, ${result.drawn} viewed programs ready; ${result.cards} opening programs and ${CATALOG.length} examples in the chooser`);
   if (measuring) {
     const { measureWorkspace } = await import("./workspace-performance.mjs");
     await measureWorkspace(page, profiler, scratch, process.argv.includes("--startup-only") ? [] : undefined);
+  } else if (process.argv.includes("--examples-only")) {
+    await checkWorkspaceExamples(browser, url, CATALOG);
   } else {
-    // Visit every example through its real selection control; lazy loading must
-    // preserve the same complete runnable catalog.
+    // Visit each opening program through its row; checkWorkspaceExamples below
+    // selects the complete catalog from the chooser.
     for (let index = 0; index < result.cards; index++) {
       await page.locator(".ws-card").nth(index).click();
       await page.waitForFunction(() => {
@@ -244,6 +247,7 @@ try {
     await checkWorkspaceTypography(page, scratch);
     await checkWorkspaceBags(page, scratch);
     await checkWorkspaceLoad(browser, url, CATALOG);
+    await checkWorkspaceExamples(browser, url, CATALOG);
   }
   assert.deepEqual(errors, [], "browser interaction errors");
 } finally {

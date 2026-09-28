@@ -27,6 +27,486 @@
     "2",
     "refused"
   ],
+  "stdlib-add-atom-fun-space": [
+    "True",
+    "True"
+  ],
+  "stdlib-add-reducts-and-containment": [
+    "True",
+    "True",
+    "True",
+    "\"(2)\"",
+    "False"
+  ],
+  "stdlib-admission-pools": [
+    "True",
+    "True",
+    "()",
+    "True",
+    "True",
+    "True",
+    "(Accept)"
+  ],
+  "stdlib-alpha-member": [
+    "()"
+  ],
+  "stdlib-and-then-or-else": [
+    "True",
+    "True",
+    "()"
+  ],
+  "stdlib-annotated-answers": [
+    "((trusted a) 0.6)",
+    "1",
+    "((handles none) (pushes False) (source repeated) (context undeclared) (annotations bool) (emits none) (events per-write-exactly ordered) (writes undeclared) (on-error abort) (merge depth) (plan nested-loop (order (fact $_0 $_1))) (materialized False))",
+    "a"
+  ],
+  "stdlib-assert-answers": [
+    "True",
+    "True"
+  ],
+  "stdlib-assertion-difference": [
+    "\"(metta_assertion_failed false $_0 $_1)\""
+  ],
+  "stdlib-atomops": [
+    "(0 1 2 3)",
+    "1",
+    "(2 3)",
+    "2",
+    "5",
+    "True",
+    "A",
+    "B",
+    "()",
+    "()",
+    "()",
+    "()",
+    "()",
+    "()",
+    "()"
+  ],
+  "stdlib-backward-arithmetic": [
+    "4",
+    "3",
+    "7",
+    "True",
+    "True",
+    "True",
+    "True",
+    "True",
+    "True"
+  ],
+  "stdlib-bit-operations": [
+    "8",
+    "14",
+    "6",
+    "-1",
+    "16",
+    "4"
+  ],
+  "stdlib-boolean-domain": [
+    "()",
+    "()"
+  ],
+  "stdlib-callquoteevalreduce": [
+    "((within (fib 2)) (call-within 1) (quote-within (fib 2)) (eval-within 1) (reduce-within 1))",
+    "((call-after 1) (quote-after (fib 2)) (eval-after 1) (reduce-after 1))"
+  ],
+  "stdlib-casecomputed": [
+    "one"
+  ],
+  "stdlib-clamp": [
+    "0",
+    "0.6",
+    "1"
+  ],
+  "stdlib-constraint-domains": [
+    "True",
+    "\"(({} (, (>= $_0 0) (=< $_0 3))))\""
+  ],
+  "stdlib-constructive-negation": [
+    "True",
+    "True",
+    "()",
+    "True",
+    "False",
+    "(tweety)",
+    "True",
+    "(6)",
+    "()"
+  ],
+  "stdlib-cut": [
+    "True"
+  ],
+  "stdlib-decons-and-substitution": [
+    "True",
+    "(foo bar)"
+  ],
+  "stdlib-doc-lib": [
+    "(@doc greet (@desc \"Greets somebody by name\"))",
+    "()"
+  ],
+  "stdlib-documentation-as-data": [
+    "\"(twice)\"",
+    "\"(twice)\"",
+    "\"()\"",
+    "\"(twice)\"",
+    "True",
+    "(@doc twice (@desc \"Doubles a number\") (@params ((@param \"the number\"))) (@return \"twice it\"))",
+    "()"
+  ],
+  "stdlib-evalc": [
+    "True",
+    "True",
+    "&self"
+  ],
+  "stdlib-exp-and-seeded-randomness": [
+    "1.0",
+    "True",
+    "True"
+  ],
+  "stdlib-foldallmatch": [
+    "5"
+  ],
+  "stdlib-foreign-rules": [
+    "True",
+    "True",
+    "True",
+    "True",
+    "(one two)"
+  ],
+  "stdlib-he-assert-native": [
+    "True",
+    "True",
+    "True",
+    "True",
+    "True",
+    "True",
+    "True",
+    "True"
+  ],
+  "stdlib-he-atomspace-native": [
+    "A"
+  ],
+  "stdlib-he-equalreduct-native": [
+    "\"Equal\""
+  ],
+  "stdlib-he-evaluation-native": [
+    "(True True True True True True)"
+  ],
+  "stdlib-he-quoting-native": [
+    "(+ 1 2)",
+    "3",
+    "3",
+    "\"(unquote 42)\"",
+    "True",
+    "False"
+  ],
+  "stdlib-he-types-native": [
+    "True",
+    "False",
+    "A",
+    "(Error 1 BadType)",
+    "\"Matched!\""
+  ],
+  "stdlib-holfunctions": [
+    "10",
+    "(4 5)"
+  ],
+  "stdlib-if-decons-expr": [
+    "(1 2)"
+  ],
+  "stdlib-implication-and-unifiability": [
+    "True",
+    "same"
+  ],
+  "stdlib-include": [
+    "True"
+  ],
+  "stdlib-inclusive-bounds": [
+    "True",
+    "True"
+  ],
+  "stdlib-interpret-and-metta-thread": [
+    "10"
+  ],
+  "stdlib-iteration": [
+    "True",
+    "65"
+  ],
+  "stdlib-lambda": [
+    "(2 3 4)"
+  ],
+  "stdlib-lib-roman-pair-helpers": [
+    "True",
+    "(2 9)"
+  ],
+  "stdlib-math": [
+    "True",
+    "True",
+    "True",
+    "5",
+    "6",
+    "5",
+    "5",
+    "0.0",
+    "0.0",
+    "1.0",
+    "0.0",
+    "0.0",
+    "0.0"
+  ],
+  "stdlib-math-exp-random": [
+    "True"
+  ],
+  "stdlib-membership": [
+    "(a b)"
+  ],
+  "stdlib-metta4-prog": [
+    "1"
+  ],
+  "stdlib-migrating-and-counting": [
+    "True",
+    "True",
+    "True",
+    "True",
+    "True"
+  ],
+  "stdlib-minimal-metta": [
+    "True",
+    "3",
+    "True",
+    "True",
+    "((found b) (found c))"
+  ],
+  "stdlib-multiset-operations": [
+    "(a b b c b c c d)",
+    "(a a)"
+  ],
+  "stdlib-name-maps": [
+    "text.word",
+    "map-value",
+    "map-label",
+    "renamed",
+    "module.map-value"
+  ],
+  "stdlib-nop": [
+    "()"
+  ],
+  "stdlib-owned-records": [
+    "True",
+    "True",
+    "True",
+    "()",
+    "True",
+    "((balance (Account 1) (+ 5 5)))",
+    "True",
+    "((balance (Account 1) 12))"
+  ],
+  "stdlib-package-rows": [
+    "True",
+    "True"
+  ],
+  "stdlib-patrick": [
+    "True",
+    "(s e n n a h a n n e s)"
+  ],
+  "stdlib-peano": [
+    "4"
+  ],
+  "stdlib-post-add-hooks": [
+    "()",
+    "True",
+    "True",
+    "True",
+    "()",
+    "True",
+    "True",
+    "()",
+    "()"
+  ],
+  "stdlib-prologimport": [
+    "True",
+    "world",
+    "True",
+    "world"
+  ],
+  "stdlib-queue-fold": [
+    "True",
+    "(queue (c b a) () 3)"
+  ],
+  "stdlib-reader-tokens": [
+    "\"12px\"",
+    "True",
+    "\"(Pixels \\\"12px\\\")\"",
+    "\"(width (Pixels \\\"12px\\\"))\"",
+    "True",
+    "\"(size (Percent \\\"50%\\\") (Pixels \\\"12px\\\"))\"",
+    "True",
+    "\"(Device \\\"12px\\\")\"",
+    "True",
+    "\"12px\"",
+    "True",
+    "\"50%\"",
+    "\"(Error (type_error text 12) (context register-token! a token pattern is text))\""
+  ],
+  "stdlib-reading-forms": [
+    "(complete (f a))",
+    "incomplete",
+    "incomplete",
+    "(complete (f \"a)b\"))"
+  ],
+  "stdlib-reading-forms-native": [
+    "\"(f a)\"",
+    "\"hello\"",
+    "\"42\"",
+    "\"(f \\\"a)b\\\")\""
+  ],
+  "stdlib-reference-loading": [
+    "()"
+  ],
+  "stdlib-reference-rows": [
+    "True",
+    "True",
+    "True",
+    "True",
+    "True",
+    "True",
+    "True",
+    "public"
+  ],
+  "stdlib-reflect-lib": [
+    "True",
+    "True"
+  ],
+  "stdlib-registering-prolog-predicates": [
+    "True",
+    "True",
+    "\"(existence_error procedure rung_absent_predicate)\"",
+    "True",
+    "True",
+    "(a b)",
+    "True",
+    "(b)",
+    "True",
+    "(earliest b)",
+    "True"
+  ],
+  "stdlib-relational-arithmetic": [
+    "6"
+  ],
+  "stdlib-relational-integer-division": [
+    "3",
+    "-5"
+  ],
+  "stdlib-restricted-spaces": [
+    "&locked",
+    "True",
+    "42",
+    "&reader",
+    "True"
+  ],
+  "stdlib-sealed": [
+    "42"
+  ],
+  "stdlib-single-answer": [
+    "()"
+  ],
+  "stdlib-single-occurrence-subtraction": [
+    "False"
+  ],
+  "stdlib-sorting-and-deduplication": [
+    "()",
+    "()",
+    "()",
+    "(1 2 3)",
+    "(1 2 3)"
+  ],
+  "stdlib-specialize": [
+    "6"
+  ],
+  "stdlib-specializefunctiontypes": [
+    "(repra (g 42))"
+  ],
+  "stdlib-streamops": [
+    "(a b b c b c c d)",
+    "(b c c)",
+    "(a b)"
+  ],
+  "stdlib-super": [
+    "True",
+    "True",
+    "(stored good)",
+    "refused",
+    "(stored bad)"
+  ],
+  "stdlib-swi-term-doors": [
+    "abc",
+    "True",
+    "True",
+    "True",
+    "\"1\""
+  ],
+  "stdlib-take": [
+    "(a b)"
+  ],
+  "stdlib-testing-lib": [
+    "True",
+    "True",
+    "True",
+    "3"
+  ],
+  "stdlib-text-lib": [
+    "True",
+    "\"Probability of head is 50%\"",
+    "\"only and \"",
+    "(\"apple\" \"fig\" \"pear\")"
+  ],
+  "stdlib-the-clock-and-the-command-line": [
+    "True",
+    "True",
+    "abc",
+    "()"
+  ],
+  "stdlib-thin-forms": [
+    "True",
+    "(1 2 3)",
+    "3",
+    "3",
+    "(1 2 3)"
+  ],
+  "stdlib-throwing-and-tracing": [
+    "carried-on",
+    "5"
+  ],
+  "stdlib-time-and-pragmas": [
+    "True",
+    "()",
+    "()",
+    "(1 2 3)",
+    "42"
+  ],
+  "stdlib-translatorrule-direction": [
+    "True",
+    "True",
+    "True",
+    "(twin 9 9)"
+  ],
+  "stdlib-type-casts-that-hold": [
+    "True",
+    "True",
+    "True"
+  ],
+  "stdlib-typing-rules": [
+    "True",
+    "True"
+  ],
+  "stdlib-unwind-cleanup": [
+    "7"
+  ],
+  "stdlib-walrus": [
+    "4"
+  ],
   "two-spaces": [
     "True",
     "True",

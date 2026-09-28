@@ -1,5 +1,8 @@
-/** Purpose: open the same examples available in the folder, chooser and README.
- * [tested: test/catalog.test.ts, tools/workspace-page.mjs --check; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
+/** Purpose: open the catalog's introductory selection without loading every lesson.
+ * Decides: examples/index.json marks the opening selection independently of README exports.
+ * [source 2026-09-28T22:49:50+10:00: src/workspace/workspaces.ts startWorkspaces consumes OPENING]
  */
 import { CATALOG } from "./catalog.js";
-export const OPENING: readonly (readonly [string, string])[] = CATALOG.map(({ title, source }) => [title, source]);
+export const OPENING: readonly (readonly [string, string])[] = CATALOG
+  .filter(({ opening }) => opening)
+  .map(({ title, source }) => [title, source]);

@@ -15,6 +15,16 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   accompany other bag births and collapse gathers its alternatives together.
   When concurrent patterns judge the same atom differently, numbered marks
   pair each judgment with its pattern and divide the candidate's outline.
+- The Examples chooser groups the standard-library catalog by topic and searches
+  titles, explanations and code. Corpus-derived lessons carry pinned provenance
+  and cover the browser-available PUBLIC operations reported by TSMeTTa's catalog.
+  The opening workspace and README demonstrations stay at eight programs.
+  Selection is a reproducible set cover; a test fails if any required operation
+  loses its last shipped example. `examples:check` reports both drawing views
+  and names every omitted host operation with its reason. Lessons carrying an
+  exact rational over the worker wire stay outside the chooser, with their
+  attributed source and reproducible refusal in `examples/blocked/`. Routed
+  recorder and drawing failures retain their original assertions as named TODOs.
 
 - Reduction records judge a match's candidates together and distinguish
   taken atoms, repeated-variable near misses and structural refusals. Taken

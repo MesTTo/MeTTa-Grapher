@@ -1,7 +1,9 @@
 /**
  * Purpose: browse runnable examples without evaluating unselected programs.
  * Owns resources: one modal dialog, removed when it closes.
- * [tested: tools/workspace-interactions.mjs; commit=a5cb00ea6e716bc1b3016ca9f676c5c5ac420af0]
+ * [source 2026-09-29T01:04:43+10:00: src/workspace/gallery.ts close listener removes dialog]
+ * Guarantees: filtering reads titles, topics, descriptions and source; only choosing a lesson runs it.
+ * [source 2026-09-29T01:04:43+10:00: src/workspace/gallery.ts openExamples renders metadata and invokes choose only on click]
  */
 import { element } from "./dom.js";
 import { CATALOG, CHAPTERS, type Lesson } from "./catalog.js";
@@ -22,16 +24,26 @@ export function openExamples(parent: HTMLElement, choose: (example: Lesson) => v
   const render = (): void => {
     const query = search.value.trim().toLocaleLowerCase();
     const matches = CATALOG.filter((example) => (topic.value === "" || example.topic === topic.value) &&
-      `${example.title} ${example.topic} ${example.source}`.toLocaleLowerCase().includes(query));
+      `${example.title} ${example.topic} ${example.shows} ${example.source}`.toLocaleLowerCase().includes(query));
     count.textContent = `${matches.length} of ${CATALOG.length} examples`;
-    results.replaceChildren(...matches.map((example) => {
-      const button = element("button", { type: "button", class: "ws-example", "data-example": example.id }, [
-        element("small", {}, [example.topic]), element("strong", {}, [example.title]),
-        element("pre", {}, [example.source]),
-      ]);
-      button.addEventListener("click", () => { dialog.close(); choose(example); });
-      return button;
-    }));
+    const groups = new Map<string, Lesson[]>();
+    for (const example of matches) {
+      const group = groups.get(example.topic) ?? [];
+      group.push(example);
+      groups.set(example.topic, group);
+    }
+    results.replaceChildren(...[...groups].map(([name, lessons], index) =>
+      element("section", { class: "ws-example-topic", "aria-labelledby": `example-topic-${index}` }, [
+        element("h3", { id: `example-topic-${index}` }, [`${name} (${lessons.length})`]),
+        element("div", { class: "ws-example-grid" }, lessons.map((example) => {
+          const button = element("button", { type: "button", class: "ws-example", "data-example": example.id }, [
+            element("strong", {}, [example.title]), element("span", {}, [example.shows]),
+            element("pre", {}, [example.source.replace(/^(?:[\t ]*;[^\n]*\n|[\t ]*\n)+/, "").trim()]),
+          ]);
+          button.addEventListener("click", () => { dialog.close(); choose(example); });
+          return button;
+        })),
+      ])));
     if (matches.length === 0) results.append(element("p", {}, ["No examples match. Try another search or topic."]));
   };
   search.addEventListener("input", render);

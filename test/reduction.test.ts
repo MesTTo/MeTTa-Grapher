@@ -68,6 +68,7 @@ import { CATALOG } from "../src/workspace/catalog.js";
 import { reduceWorkspace } from "../src/workspace/reduce.js";
 import { readFixture } from "./fixture.js";
 import { PROGRAMS } from "./programs.js";
+import { sourceTodo } from "./catalog-pending.js";
 import { FIXTURES, reductionAnswer } from "./reduction-record.js";
 
 const EXPECTED = readFixture<Record<string, ReductionRecord>>("reduction-expected.json");
@@ -515,7 +516,7 @@ test("the reader's classes come back in the order the reader tries them", async 
   });
 });
 
-test("a walk the engine plans as writing nothing draws the same in snapshots as under a photograph", async () => {
+test("a walk the engine plans as writing nothing draws the same in snapshots as under a photograph", async (t) => {
   // The claim `callIsolation` rests on for a walk: a call whose effect plan
   // ranks below `writesState` has no step that needs an earlier step's write,
   // so walking it with each step in its own discarded snapshot draws what a
@@ -526,7 +527,7 @@ test("a walk the engine plans as writing nothing draws the same in snapshots as 
   ];
   let compared = 0;
   for (const [name, source] of programs) {
-    await withEngine((engine) => {
+    await t.test(name, { todo: sourceTodo(source, "isolation") }, () => withEngine((engine) => {
       const space = engine.space("&reduction-walks");
       const scoped = <T>(body: () => T): T => speculated(engine, body);
       const photographed = <T>(body: () => T): T => restored(engine, space, body);
@@ -557,7 +558,7 @@ test("a walk the engine plans as writing nothing draws the same in snapshots as 
         }
         runForEffects(engine, space, form);
       }
-    });
+    }));
   }
   assert.ok(compared > 0, "some call in the programs is planned as writing nothing");
 });

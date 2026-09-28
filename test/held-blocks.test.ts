@@ -11,6 +11,7 @@
  *   `ReductionFrame.held`; src/animation.ts `BlockPlan.laidAs`, the frame a
  *   turn draws the terms of].
  * Owns resources: one engine per run, through `settledSource`.
+ * [source 2026-09-29T01:04:43+10:00: test/programs.ts settledSource disposes in finally]
  */
 
 import assert from "node:assert/strict";

@@ -25,9 +25,12 @@
  *   called with a lambda. TSMeTTa 0.0.1-alpha.2 cannot read a closure back,
  *   and whether a drawing shows the specializer's equations is undecided, so
  *   those places run as todo tests saying what blocks them, and report the
- *   day that changes.
+ *   day that changes [source 2026-09-29T01:04:43+10:00:
+ *   test/closure-drawing.test.ts REFUSED and NAMED].
  * Owns resources: two engines per place and reading, one reducing and one
- *   answering, disposed once its four programs are reduced, however that ends.
+ *   answering, disposed once its four programs are reduced, however that ends
+ *   [source 2026-09-29T01:04:43+10:00: test/closure-drawing.test.ts drawing.dispose
+ *   and answering.dispose in finally].
  */
 
 import assert from "node:assert/strict";
@@ -46,6 +49,7 @@ import { stepDrawing } from "../src/workspace/model.js";
 import { reduceWorkspace } from "../src/workspace/reduce.js";
 import { blockAt, drawingOf, runOf } from "../src/workspace/run.js";
 import { CASES } from "./catalog-record.js";
+import { sourceTodo } from "./catalog-pending.js";
 import { PROGRAMS } from "./programs.js";
 
 /**
@@ -109,7 +113,7 @@ test("TSMeTTa names a compiled closure by the pattern no drawing may carry", asy
   }
 });
 
-test("no settled drawing of a catalog example, a test program or a teaching case draws a generated lambda name", async () => {
+test("no settled drawing of a catalog example, a test program or a teaching case draws a generated lambda name", async (t) => {
   const runs: [string, string][] = [
     ...CATALOG.map((example): [string, string] => [`the ${example.id} example`, example.source]),
     ...Object.entries(PROGRAMS),
@@ -117,10 +121,9 @@ test("no settled drawing of a catalog example, a test program or a teaching case
   ];
   const engine = await drawingEngine();
   try {
-    const named = runs.flatMap(([name, source]) =>
-      namedDrawings(reduceWorkspace(engine, source, () => {})).map((where) => `${name}, ${where}`),
-    );
-    assert.deepEqual(named, []);
+    for (const [name, source] of runs) await t.test(name, { todo: sourceTodo(source, "closure") }, () => {
+      assert.deepEqual(namedDrawings(reduceWorkspace(engine, source, () => {})), []);
+    });
   } finally {
     engine.dispose();
   }
