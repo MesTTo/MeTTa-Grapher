@@ -91,6 +91,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A binding no longer draws a faded copy of its value, with a dashed arrow to
+  it, where an earlier rewrite had picked the value up. Generate, prune and
+  collect drew one from its 305th drawing, a 4 standing beside `(upto 2 4)`
+  where the query `(upto 1 4)` had held it five steps before, a place holding
+  nothing by then, so it read as an atom in the space that an arrow pointed at.
+  The walk shows a carried value's way as it happens, filling every occurrence
+  of its variable from the binding, so the copy only repeated that later.
 - The workspace holds still while its examples load. Every example that
   finished running re-packed all the programs tallest first and snapped the
   camera to where the selected one was going while its card was still
@@ -457,6 +464,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The settings `substitution trail-opacity` and `substitution
+  trail-ghost-opacity` are gone with the propagation trail they drew, and a
+  program stating either is refused as naming no setting.
 - Any completed press on the canvas, a click included, stops the plane
   arranging and framing itself, as a pan or a zoom already did; a cancelled
   press leaves it as it was. Switching a program between Graph and Blocks makes

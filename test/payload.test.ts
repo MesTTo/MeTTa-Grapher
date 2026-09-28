@@ -17,7 +17,6 @@ import { after, before, describe, test } from "node:test";
 import type { MeTTa } from "tsmetta";
 import { open, text } from "../src/engine.js";
 import type { Frame } from "../src/frames.js";
-import { propagationTrails } from "../src/graph-frames.js";
 import {
   compacted,
   framesInProgram,
@@ -66,15 +65,6 @@ describe("what the payload layer decides", () => {
 
 describe("what the payload layer carries through unchanged", () => {
   const heavy = Object.entries(CASES).filter(([, each]) => each.graphFrames !== undefined);
-
-  test("there is a case with a value carried through two rewrites", () => {
-    // Or the trail path is not exercised at all and the comparison above says
-    // nothing about it.
-    const trailed = Object.values(EXPECTED).some(
-      (one) => Array.isArray(one["trails"]) && (one["trails"] as unknown[]).length > 0,
-    );
-    assert.ok(trailed, "no case in the record has a propagation trail");
-  });
 
   test("a payload carries its events, frontiers and blocks through untouched", () => {
     for (const [name, each] of heavy) {
@@ -125,35 +115,6 @@ describe("what the payload layer carries through unchanged", () => {
     }
   });
 
-  test("adding trails leaves every other field of every record alone", () => {
-    for (const [name, each] of heavy) {
-      const semantic = (each.semantic ?? []).map((record) => semanticOf(engine, record));
-      const trailed = propagationTrails(semantic, each.graphFrames as readonly Frame[]);
-      trailed.forEach((now, index) => {
-        const was = (each.graphFrames as readonly Frame[])[index] as Frame;
-        assert.equal(now.nodes, was.nodes, `${name}: the nodes were rebuilt`);
-        assert.equal(now.edges, was.edges, `${name}: the edges were rebuilt`);
-        (now.substitutions ?? []).forEach((record, at) => {
-          const old = (was.substitutions ?? [])[at] as (typeof record) | undefined;
-          assert.ok(old !== undefined);
-          assert.deepEqual(
-            { ...record, trail: undefined },
-            { ...old, trail: undefined },
-            `${name}: a record changed by more than its trail`,
-          );
-        });
-      });
-    }
-  });
-
-  test("nothing it was given is written into", () => {
-    for (const [name, each] of heavy) {
-      const semantic = (each.semantic ?? []).map((record) => semanticOf(engine, record));
-      const was = JSON.stringify(each.graphFrames);
-      propagationTrails(semantic, each.graphFrames as readonly Frame[]);
-      assert.equal(JSON.stringify(each.graphFrames), was, name);
-    }
-  });
 });
 
 describe("what the payload layer refuses", () => {

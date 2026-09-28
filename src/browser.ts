@@ -175,7 +175,6 @@ export {
   atPosition,
   fittedCameras,
   functionNames,
-  propagationTrails,
   reductionGraphFrames,
   rekey,
   reservedWidths,
@@ -318,7 +317,6 @@ export {
   substitutionOverlaySvg,
   substitutionRecords,
   tokenOpacityOf,
-  trailArc,
   type Binding,
   type BindingRecord,
   type DrawnNode,
@@ -327,7 +325,6 @@ export {
   type RouteRecord,
   type SubstitutionMotion,
   type SubstitutionPlacement,
-  type TrailHop,
 } from "./substitution.js";
 export { escapeAttr, escapeText, xmlVisible } from "./svg.js";
 export {

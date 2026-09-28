@@ -1,8 +1,7 @@
 /**
  * Purpose: encode a completed reduction for the shared player, and say how many
  *   ways a call ran at once, which a renderer holding one turn's terms cannot
- *   work out. The trails a player's frames carry are src/graph-frames.ts
- *   `propagationTrails`, the one copy.
+ *   work out.
  * Assumes: frames arrive already composed, each naming its heads by the program
  *   slot they came from [source 2026-09-27T09:16:12+10:00: src/program.ts,
  *   which names every call's heads through `framesInProgram`].

@@ -12,10 +12,9 @@
  *   test/fixtures/payload-cases.json; `semanticOf` parses each term with the
  *   engine it is handed].
  * Guarantees: what is reported is what each function decided rather than what it
- *   echoed. `propagationTrails` (src/graph-frames.ts) returns its input with
- *   trails added, `compacted` returns it with names replaced, and
+ *   echoed. `compacted` returns its input with names replaced and
  *   `playerPayload` returns its inputs inside a fixed envelope, so reporting the
- *   whole answer three times would report the same graph frames three times.
+ *   whole answer twice would report the same graph frames twice.
  *   What is echoed is asserted as an identity by the test instead [source
  *   2026-09-27T12:28:30+10:00: test/payload-record.ts `payloadAnswer`;
  *   docs/journal/2026-09-05-porting-onto-metta-node.md, "the payload layer"].
@@ -24,7 +23,6 @@
 import { readFileSync } from "node:fs";
 import type { Atom, MeTTa } from "tsmetta";
 import type { Frame } from "../src/frames.js";
-import { propagationTrails } from "../src/graph-frames.js";
 import {
   compacted,
   framesInProgram,
@@ -90,7 +88,6 @@ export interface InProgramCase {
 export interface PayloadCase {
   readonly framesInProgram: readonly InProgramCase[];
   readonly laneCount: readonly { readonly frames: readonly SemanticCase[] }[];
-  readonly semantic?: readonly SemanticCase[];
   readonly graphFrames?: readonly Frame[];
   readonly events?: readonly unknown[];
   readonly frontiers?: readonly (readonly string[])[];
@@ -180,17 +177,6 @@ function semanticRecord(one: ReductionFrame, text: (atom: Atom) => string): Sema
   };
 }
 
-/** Every trail this pass added, by where it added it. */
-function trailsOf(frames: readonly Frame[]): unknown[] {
-  const found: unknown[] = [];
-  frames.forEach((one, index) => {
-    (one.substitutions ?? []).forEach((record, position) => {
-      if (record.trail !== undefined) found.push([index, position, record.trail]);
-    });
-  });
-  return found;
-}
-
 /** The two tables `compacted` renamed by, read off the two payloads. */
 function renamesOf(before: PlayerPayload, after: PlayerPayload): unknown {
   const cells: Record<string, string> = {};
@@ -241,14 +227,9 @@ export function payloadAnswer(
     ),
   };
   if (each.graphFrames === undefined) return answer;
-  const semantic = (each.semantic as readonly SemanticCase[]).map((record) =>
-    semanticOf(engine, record),
-  );
-  const trailed = propagationTrails(semantic, each.graphFrames);
-  answer["trails"] = trailsOf(trailed);
   const made = playerPayload(
     each.events as readonly unknown[],
-    trailed,
+    each.graphFrames,
     each.frontiers as readonly (readonly string[])[],
     {
       settings: DEFAULT_GRAPHER_SETTINGS,

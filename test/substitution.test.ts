@@ -98,10 +98,6 @@ describe("carrying a value into an equation's holes", () => {
     assert.ok(early[0]!.reveal > 0 && early[0]!.progress < 1);
   });
 
-  test("an already-made hop bends against the live route", () => {
-    assert.deepEqual(answers.trailArc, EXPECTED.trailArc);
-  });
-
   test("a value binds its variable first, then fills every other hole of it at once", async () => {
     // It goes from the call into the one hole where it is bound, the first of
     // its variable's holes as the term is written, which is in an equation's

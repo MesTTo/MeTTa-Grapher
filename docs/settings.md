@@ -96,8 +96,8 @@ How the expression being reduced glows.
 ## substitution
 
 How a value travels out of a call and into the variables of the equation it
-matched: the curve of its route, the arrow drawn along it, the trail it leaves,
-and when it enters and leaves. Besides each range, a bend's and an arrow's
+matched: the curve of its route, the arrow drawn along it, and when it enters
+and leaves. Besides each range, a bend's and an arrow's
 minimum may not pass its maximum, and a fan-out has to open before it closes.
 
 | Setting | Value | Default |
@@ -122,8 +122,6 @@ minimum may not pass its maximum, and a fan-out has to open before it closes.
 | `substitution arrow-max-length` | a number greater than 0 | `8.5` |
 | `substitution arrow-width-ratio` | a number greater than 0 | `0.52` |
 | `substitution arrow-reveal-start` | a number of at least 0 and less than 1 | `0.72` |
-| `substitution trail-opacity` | a number from 0 through 1: the hop a value already made | `0.42` |
-| `substitution trail-ghost-opacity` | a number from 0 through 1: the value where it stood before this frame | `0.3` |
 | `substitution enter-fraction` | a number greater than 0 and at most 1 | `0.5` |
 | `substitution exit-fraction` | a number greater than 0 and at most 1 | `(/ 1 3)` |
 | `substitution arrival-stagger` | a number from 0 through 1: how long each value setting out waits behind the one before it, as a share of one hop; a variable's other holes fill together once its binding lands | `0.28` |

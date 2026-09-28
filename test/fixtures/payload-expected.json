@@ -2354,9 +2354,7 @@
           "strokeWidth": 1.35,
           "targetGlowExitFraction": 0.3333333333333333,
           "targetGlowStart": 0.72,
-          "targetStrokeWidth": 2.2,
-          "trailGhostOpacity": 0.3,
-          "trailOpacity": 0.42
+          "targetStrokeWidth": 2.2
         }
       },
       "substitutionMotion": {
@@ -2383,9 +2381,7 @@
         "strokeWidth": 1.35,
         "targetGlowExitFraction": 0.3333333333333333,
         "targetGlowStart": 0.72,
-        "targetStrokeWidth": 2.2,
-        "trailGhostOpacity": 0.3,
-        "trailOpacity": 0.42
+        "targetStrokeWidth": 2.2
       },
       "syntheticBoundary": false
     },
@@ -3291,23 +3287,7 @@
         "s1:(= (twice $a) (* 2 $a)).1.0": "s0.1.0",
         "s1:(= (twice $a) (* 2 $a)).1.1": "s0.1.1"
       }
-    },
-    "trails": [
-      [
-        8,
-        0,
-        [
-          {
-            "role": "symbol",
-            "scale": 1.0721740768538803,
-            "value": "marker",
-            "width": 62.549513829717995,
-            "x": 510.9871701458467,
-            "y": 430.08410739734813
-          }
-        ]
-      ]
-    ]
+    }
   },
   "an equation firing": {
     "envelope": {
@@ -3766,9 +3746,7 @@
           "strokeWidth": 1.35,
           "targetGlowExitFraction": 0.3333333333333333,
           "targetGlowStart": 0.72,
-          "targetStrokeWidth": 2.2,
-          "trailGhostOpacity": 0.3,
-          "trailOpacity": 0.42
+          "targetStrokeWidth": 2.2
         }
       },
       "substitutionMotion": {
@@ -3795,9 +3773,7 @@
         "strokeWidth": 1.35,
         "targetGlowExitFraction": 0.3333333333333333,
         "targetGlowStart": 0.72,
-        "targetStrokeWidth": 2.2,
-        "trailGhostOpacity": 0.3,
-        "trailOpacity": 0.42
+        "targetStrokeWidth": 2.2
       },
       "syntheticBoundary": false
     },
@@ -4120,8 +4096,7 @@
         "s1:(= (twice $a) (* 2 $a)).1.0": "s0.1.0",
         "s1:(= (twice $a) (* 2 $a)).1.1": "s0.1.1"
       }
-    },
-    "trails": []
+    }
   },
   "one call": {
     "envelope": {
@@ -4580,9 +4555,7 @@
           "strokeWidth": 1.35,
           "targetGlowExitFraction": 0.3333333333333333,
           "targetGlowStart": 0.72,
-          "targetStrokeWidth": 2.2,
-          "trailGhostOpacity": 0.3,
-          "trailOpacity": 0.42
+          "targetStrokeWidth": 2.2
         }
       },
       "substitutionMotion": {
@@ -4609,9 +4582,7 @@
         "strokeWidth": 1.35,
         "targetGlowExitFraction": 0.3333333333333333,
         "targetGlowStart": 0.72,
-        "targetStrokeWidth": 2.2,
-        "trailGhostOpacity": 0.3,
-        "trailOpacity": 0.42
+        "targetStrokeWidth": 2.2
       },
       "syntheticBoundary": false
     },
@@ -4724,8 +4695,7 @@
         "new1": "new1",
         "new2": "new2"
       }
-    },
-    "trails": []
+    }
   },
   "safeJson": {
     "\"quoted\"": "\"\\\"quoted\\\"\"",

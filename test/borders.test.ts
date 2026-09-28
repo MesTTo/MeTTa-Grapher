@@ -5,8 +5,10 @@
  * Assumes: nothing of src/shapes.ts's own geometry: whether a point is inside
  *   an outline and how far it is from its border are measured here, by the
  *   even-odd rule and the nearest side, so a fault the clipping shares with
- *   its ray test cannot pass for correct.
- * Owns resources: one engine, disposed after the suite.
+ *   its ray test cannot pass for correct [source 2026-09-28T13:23:14+10:00:
+ *   `inside` and `toBorder` here import nothing from src/shapes.ts].
+ * Owns resources: one engine, disposed after the suite [source
+ *   2026-09-28T13:23:14+10:00: opened in `before`, `engine.dispose()` in `after`].
  */
 
 import assert from "node:assert/strict";
@@ -343,7 +345,7 @@ describe("a route", () => {
     reveal: 1, prepare: 1, variable: "$a", value: "5", originX: 0, originY: 0, targetX: 120, targetY: 40,
     targetKey: "hole", originWidth: 28, targetWidth: 28, bend: 12, fill: "#79c0ff", progress: 0.5, opacity: 1,
     tokenOpacity: 1, targetOpacity: 0, sourceHighlight: 1, sourceKey: "value", textColor: "#000000",
-    role: "number", scale: 1, shape: null, trail: [], ...fields,
+    role: "number", scale: 1, shape: null, ...fields,
   });
   /** The route one placement draws, as its path's two ends and its arrowhead's point. */
   const drawnRoute = (one: SubstitutionPlacement, outlineAt?: (key: string) => readonly Point[] | undefined) => {

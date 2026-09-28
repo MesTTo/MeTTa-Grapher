@@ -40,7 +40,7 @@
       "(= (setting substitution fan-spacing) 12)",
       "(= (setting substitution arrival-stagger) 0.2)",
       "(= (setting substitution path-samples) 24)",
-      "(= (setting substitution trail-opacity) 0.15)"
+      "(= (setting substitution route-opacity) 0.15)"
     ],
     "a program's own timing law": [
       "(= (animation-progress $t) $t)"

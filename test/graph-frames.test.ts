@@ -20,7 +20,6 @@ import { open } from "../src/engine.js";
 import type { Frame, FrameEdge } from "../src/frames.js";
 import {
   functionNames,
-  propagationTrails,
   reservedWidths,
   rekey,
   stateValues,
@@ -28,13 +27,13 @@ import {
 } from "../src/graph-frames.js";
 import { traceFrame, type TraceFrame, type TraceNode } from "../src/graph.js";
 import { NODE_H } from "../src/layout.js";
-import { propagationTrails as playerTrails } from "../src/browser.js";
 import { programReduction } from "../src/program.js";
 import { reductionFrameRecord } from "../src/reduce-json.js";
 import type { ReductionFrame } from "../src/reduce-model.js";
 import { firingSlots, frameScales } from "../src/stage.js";
 import { OPENING } from "../src/workspace/examples.js";
-import { runOf } from "../src/workspace/run.js";
+import { drawingOf, frameAt, runOf } from "../src/workspace/run.js";
+import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
 import {
   DRAWN,
   graphFramesAnswer,
@@ -467,50 +466,6 @@ describe("what is refused rather than left dangling", () => {
       /names a node its own frame does not draw/,
     );
   });
-
-  test("a run and what its frames mean have to be the same length", () => {
-    assert.throws(
-      () => propagationTrails([], [synthetic(["h0"], ["a"])]),
-      /1 frames and 0 of what they mean/,
-    );
-  });
-});
-
-describe("the one copy of the trails", () => {
-  test("a value a rule body carries on is trailed from where it was picked up, and a player is handed the graph lane's trails", async () => {
-    // `upto`'s body keeps its keys as it enters the call, so the next firing
-    // binds a value out of the very node an earlier binding landed on. The
-    // player's own copy of `propagationTrails` followed a value only from the
-    // node it was first picked up from, and drew no trail there.
-    const engine = await open();
-    try {
-      const source = (OPENING.find(([title]) => title.startsWith("Generate, prune")) as readonly [string, string])[1];
-      const semantic = programReduction(engine, engine.space("&trails"), source).frames;
-      const run = runOf(semantic);
-      const bare = run.frames.map((frame) => ({
-        ...frame,
-        substitutions: (frame.substitutions ?? []).map(({ trail: _trail, ...record }) => record),
-      }));
-      // What the browser bundle hands a player, which was the player's own copy.
-      const trailed = playerTrails(semantic, bare);
-      assert.deepEqual(
-        trailed.map((frame) => frame.substitutions ?? []),
-        run.frames.map((frame) => frame.substitutions ?? []),
-      );
-      const landed = new Set<string>();
-      let fromLanded = 0;
-      for (const frame of trailed) {
-        const records = frame.substitutions ?? [];
-        fromLanded += records.filter((record) => record.trail !== undefined && landed.has(record.sourceKey)).length;
-        for (const record of records) {
-          if ((record.phase ?? "transfer") === "transfer" && record.targetKey !== "") landed.add(record.targetKey);
-        }
-      }
-      assert.ok(fromLanded > 0, "no trail leaves a node a binding landed on");
-    } finally {
-      engine.dispose();
-    }
-  });
 });
 
 describe("what a rewrite may hand on", () => {
@@ -565,5 +520,47 @@ describe("what a rewrite may hand on", () => {
       }
     }
     assert.ok(checked > 0, "the run should have produced something to check");
+  });
+});
+
+describe("what a binding draws travelling", () => {
+  // A value drawn where no binding is carrying it reads as an atom an arrow
+  // points at. The propagation trail drew a copy of Generate, prune and
+  // collect's 4 where rule 1 had picked it up, beside (upto 2 4) five steps
+  // after it had gone, at drawing 347 [reported 2026-09-28].
+  test("every value a drawing shows travelling stands on a route that drawing binds along", async () => {
+    const engine = await open();
+    try {
+      const source = (OPENING.find(([title]) => title.startsWith("Generate, prune")) as readonly [string, string])[1];
+      const run = runOf(programReduction(engine, engine.space("&travelling"), source).frames, DEFAULT_GRAPHER_SETTINGS);
+      let tokens = 0;
+      for (let drawing = 0; drawing < run.count; drawing += 1) {
+        // A value travels as its own drawing in this lane, or as a token.
+        // Where each live route puts its value now, computed here from its two
+        // ends, its bend and its progress, and where it sets out from, where
+        // one value bound into several holes is drawn once until the routes part.
+        const places = frameAt(run, drawing, DEFAULT_GRAPHER_SETTINGS, "run").substitutions.flatMap((route) => {
+          const dx = route.targetX - route.originX, dy = route.targetY - route.originY;
+          const reach = Math.max(1, Math.hypot(dx, dy));
+          const cx = (route.originX + route.targetX) / 2 + (-dy / reach) * route.bend;
+          const cy = (route.originY + route.targetY) / 2 + (dx / reach) * route.bend;
+          const t = route.progress, u = 1 - t;
+          return [
+            [u * u * route.originX + 2 * u * t * cx + t * t * route.targetX, u * u * route.originY + 2 * u * t * cy + t * t * route.targetY],
+            [route.originX, route.originY],
+          ];
+        });
+        const svg = drawingOf(run, drawing, DEFAULT_GRAPHER_SETTINGS, "t-", DEFAULT_GRAPHER_SETTINGS.activationGlow, "none", new Map(), "run");
+        for (const [, x, y] of svg.matchAll(/class="mg-sub-(?:value|token)" transform="translate\(([-\d.]+) ([-\d.]+)\)/g)) {
+          tokens += 1;
+          const [atX, atY] = [Number(x), Number(y)];
+          assert.ok(places.some(([px, py]) => Math.hypot(px! - atX, py! - atY) <= 0.01),
+            `drawing ${drawing} draws a value at (${x}, ${y}), where no route of its puts one`);
+        }
+      }
+      assert.ok(tokens > 0, "the run draws values travelling");
+    } finally {
+      engine.dispose();
+    }
   });
 });

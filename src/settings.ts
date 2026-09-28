@@ -377,8 +377,6 @@ const SUBSTITUTION_SPECS: ReadonlyMap<string, keyof SubstitutionMotion> = new Ma
   ["arrow-max-length", "arrowMaxLength"],
   ["arrow-width-ratio", "arrowWidthRatio"],
   ["arrow-reveal-start", "arrowRevealStart"],
-  ["trail-opacity", "trailOpacity"],
-  ["trail-ghost-opacity", "trailGhostOpacity"],
   ["enter-fraction", "enterFraction"],
   ["exit-fraction", "exitFraction"],
   ["arrival-stagger", "arrivalStagger"],

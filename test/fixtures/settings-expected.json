@@ -264,9 +264,7 @@
         "strokeWidth": 1.35,
         "targetGlowExitFraction": 0.3333333333333333,
         "targetGlowStart": 0.72,
-        "targetStrokeWidth": 2.2,
-        "trailGhostOpacity": 0.3,
-        "trailOpacity": 0.42
+        "targetStrokeWidth": 2.2
       }
     },
     "stored": [
@@ -466,9 +464,7 @@
         "strokeWidth": 1.35,
         "targetGlowExitFraction": 0.3333333333333333,
         "targetGlowStart": 0.72,
-        "targetStrokeWidth": 2.2,
-        "trailGhostOpacity": 0.3,
-        "trailOpacity": 0.42
+        "targetStrokeWidth": 2.2
       }
     },
     "stored": [
@@ -804,9 +800,7 @@
         "strokeWidth": 1.35,
         "targetGlowExitFraction": 0.3333333333333333,
         "targetGlowStart": 0.72,
-        "targetStrokeWidth": 2.2,
-        "trailGhostOpacity": 0.3,
-        "trailOpacity": 0.42
+        "targetStrokeWidth": 2.2
       }
     },
     "stored": []
@@ -1036,9 +1030,7 @@
         "strokeWidth": 1.35,
         "targetGlowExitFraction": 0.3333333333333333,
         "targetGlowStart": 0.72,
-        "targetStrokeWidth": 2.2,
-        "trailGhostOpacity": 0.3,
-        "trailOpacity": 0.42
+        "targetStrokeWidth": 2.2
       }
     },
     "stored": [
@@ -1240,9 +1232,7 @@
         "strokeWidth": 1.35,
         "targetGlowExitFraction": 0.3333333333333333,
         "targetGlowStart": 0.72,
-        "targetStrokeWidth": 2.2,
-        "trailGhostOpacity": 0.3,
-        "trailOpacity": 0.42
+        "targetStrokeWidth": 2.2
       }
     },
     "stored": [
@@ -1445,9 +1435,7 @@
         "strokeWidth": 1.35,
         "targetGlowExitFraction": 0.3333333333333333,
         "targetGlowStart": 0.72,
-        "targetStrokeWidth": 2.2,
-        "trailGhostOpacity": 0.3,
-        "trailOpacity": 0.42
+        "targetStrokeWidth": 2.2
       }
     },
     "stored": [
@@ -1664,9 +1652,7 @@
         "strokeWidth": 1.35,
         "targetGlowExitFraction": 0.3333333333333333,
         "targetGlowStart": 0.72,
-        "targetStrokeWidth": 2.2,
-        "trailGhostOpacity": 0.3,
-        "trailOpacity": 0.42
+        "targetStrokeWidth": 2.2
       }
     },
     "stored": [
@@ -1861,14 +1847,12 @@
         "materializeScaleStart": 0,
         "overlapPadding": 6,
         "pathSamples": 24,
-        "routeOpacity": 0.68,
+        "routeOpacity": 0.15,
         "sourceOpacity": 0.82,
         "strokeWidth": 1.35,
         "targetGlowExitFraction": 0.3333333333333333,
         "targetGlowStart": 0.72,
-        "targetStrokeWidth": 2.2,
-        "trailGhostOpacity": 0.3,
-        "trailOpacity": 0.15
+        "targetStrokeWidth": 2.2
       }
     },
     "stored": [
@@ -1876,7 +1860,7 @@
       "(= (setting substitution curve-distance-ratio) 0.3)",
       "(= (setting substitution fan-spacing) 12)",
       "(= (setting substitution path-samples) 24)",
-      "(= (setting substitution trail-opacity) 0.15)"
+      "(= (setting substitution route-opacity) 0.15)"
     ]
   },
   "one setting stated twice": {
@@ -2081,9 +2065,7 @@
         "strokeWidth": 1.35,
         "targetGlowExitFraction": 0.3333333333333333,
         "targetGlowStart": 0.72,
-        "targetStrokeWidth": 2.2,
-        "trailGhostOpacity": 0.3,
-        "trailOpacity": 0.42
+        "targetStrokeWidth": 2.2
       }
     },
     "stored": [
@@ -2286,9 +2268,7 @@
         "strokeWidth": 1.35,
         "targetGlowExitFraction": 0.3333333333333333,
         "targetGlowStart": 0.72,
-        "targetStrokeWidth": 2.2,
-        "trailGhostOpacity": 0.3,
-        "trailOpacity": 0.42
+        "targetStrokeWidth": 2.2
       }
     },
     "stored": [

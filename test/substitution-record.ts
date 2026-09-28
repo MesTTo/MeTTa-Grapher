@@ -2,8 +2,12 @@
  * Purpose: carry every bound value in `fixtures/substitution.json` into the
  *   holes that take it, in the shape of `fixtures/substitution-expected.json`.
  * Assumes: the caller hands in a booted engine, which is only asked to parse, so
- *   nothing a case does is left behind for the next.
- * Guarantees: the answer is JSON data, as the recorded file holds it.
+ *   nothing a case does is left behind for the next [source
+ *   2026-09-28T13:23:14+10:00: `engine.parse` is its only use, in `bindingOf`
+ *   and the miniatures].
+ * Guarantees: the answer is JSON data, as the recorded file holds it [source
+ *   2026-09-28T13:23:14+10:00: `substitutionAnswers` returns
+ *   JSON.parse(JSON.stringify(...))].
  */
 
 import type { MeTTa } from "tsmetta";
@@ -16,7 +20,6 @@ import {
   miniature,
   substitutionOverlaySvg,
   substitutionRecords,
-  trailArc,
   type Binding,
   type DrawnNode,
   type MatchGroup,
@@ -41,17 +44,6 @@ export interface SubstitutionCases {
   miniatures: string[];
   bindings: { name: string; bindings: BindingSpec[] }[];
   routes: RouteCase[];
-  hops: {
-    x: number;
-    y: number;
-    value: string;
-    role: string;
-    width: number;
-    scale: number;
-    toX: number;
-    toY: number;
-    bend: number;
-  }[];
 }
 
 export interface SubstitutionAnswers {
@@ -59,7 +51,6 @@ export interface SubstitutionAnswers {
   records: Record<string, unknown>;
   geometry: Record<string, unknown>;
   interpolated: Record<string, unknown>;
-  trailArc: unknown[];
 }
 
 export const CASES = readFixture<SubstitutionCases>("substitution.json");
@@ -105,7 +96,7 @@ export function substitutionAnswers(engine: MeTTa): SubstitutionAnswers {
           morph,
         );
         interpolated[interpolatedKey(each, amount, morph)] = {
-          placements: placements.map(({ trail: _trail, ...rest }) => rest),
+          placements,
           svg: substitutionOverlaySvg(placements),
         };
       }
@@ -124,14 +115,6 @@ export function substitutionAnswers(engine: MeTTa): SubstitutionAnswers {
       ),
       geometry: Object.fromEntries(CASES.routes.map((each) => [each.name, routed(engine, each)])),
       interpolated,
-      trailArc: CASES.hops.map((hop) =>
-        trailArc(
-          { x: hop.x, y: hop.y, value: hop.value, role: hop.role, width: hop.width, scale: hop.scale },
-          hop.toX,
-          hop.toY,
-          hop.bend,
-        ),
-      ),
     }),
   ) as SubstitutionAnswers;
 }

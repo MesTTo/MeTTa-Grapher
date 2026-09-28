@@ -141,19 +141,6 @@ export interface SubstitutionMotion {
   readonly arrowMaxLength: number;
   readonly arrowWidthRatio: number;
   readonly arrowRevealStart: number;
-  /**
-   * How strongly the hop a value ALREADY made is drawn beside the hop it is
-   * making now. History, so it is dimmer than the live route and is drawn whole
-   * rather than running: what it says is where the value came in from, not that
-   * anything is happening there again.
-   */
-  readonly trailOpacity: number;
-  /**
-   * How strongly the value is drawn where it stood before this frame. The hop's
-   * own origin has to be ON SCREEN, because an arrow reaching in from a point
-   * holding nothing reads as coming from nowhere.
-   */
-  readonly trailGhostOpacity: number;
   readonly enterFraction: number;
   readonly exitFraction: number;
   /**
@@ -217,8 +204,6 @@ const MOTION_RANGES: { readonly [Field in keyof SubstitutionMotion]: MotionRange
   arrowMaxLength: POSITIVE,
   arrowWidthRatio: POSITIVE,
   arrowRevealStart: START,
-  trailOpacity: UNIT,
-  trailGhostOpacity: UNIT,
   enterFraction: SHARE,
   exitFraction: SHARE,
   arrivalStagger: UNIT,
@@ -289,41 +274,11 @@ export const DEFAULT_SUBSTITUTION_MOTION: SubstitutionMotion = substitutionMotio
   arrowMaxLength: 8.5,
   arrowWidthRatio: 0.52,
   arrowRevealStart: 0.72,
-  trailOpacity: 0.42,
-  trailGhostOpacity: 0.3,
   enterFraction: 0.5,
   exitFraction: 1 / 3,
   arrivalStagger: 0.28,
   pathSamples: 12,
 });
-
-/**
- * Where a value stood before the rewrite that put it where it is now.
- *
- * A binding is not always the first thing that happened to its value. An
- * equation's body can leave a value standing inside the next call, and the step
- * after takes it from there, so two frames apart the same value moves twice.
- * Drawing only the second move says the value appeared where it was found;
- * drawing this hop beside it says it was carried, which is what a propagation
- * is.
- *
- * The point is a position in the frame the earlier hop was DRAWN in, and it is
- * carried here only so the value can be drawn there again, faded.
- *
- * Limitation: only the graph lane fills this. Deciding that two drawings of a
- * value are one value needs frame-to-frame reconciliation, which the blocks
- * lane does not have. Tracking the position semantically instead does not
- * replace the reconciliation, because a step can move a value without a rule
- * saying so.
- */
-export interface TrailHop {
-  readonly x: number;
-  readonly y: number;
-  readonly value: string;
-  readonly role: string;
-  readonly width: number;
-  readonly scale: number;
-}
 
 /** A compound value's own little graph, laid out and scaled into a token. */
 export interface Miniature {
@@ -380,11 +335,6 @@ export interface SubstitutionPlacement {
   readonly scale: number;
   /** A compound value's own little graph, so what travels is what lands. */
   readonly shape: Miniature | null;
-  /**
-   * The hops this value already made to reach the node it is leaving, most
-   * recent last. Empty for a value that was where it was found.
-   */
-  readonly trail: readonly TrailHop[];
   /** The lambda form this fill crosses into from outside it (`RouteRecord.captures`). */
   readonly captures?: readonly [cell: string, at: readonly number[]];
   /**
@@ -597,7 +547,6 @@ export interface RouteRecord extends BindingRecord {
   readonly fill: string;
   readonly textColor: string;
   readonly phase?: string;
-  readonly trail?: readonly TrailHop[];
   /**
    * The lambda form a fill crosses into from outside it, by its cell and path:
    * the value it carries is one the closure captures, and the lambda lights
@@ -1104,14 +1053,6 @@ export function interpolateSubstitutions(
       textColor: record.textColor,
       role: record.role,
       ...(record.captures === undefined ? {} : { captures: record.captures }),
-      trail: (record.trail ?? []).map((hop) => ({
-        x: hop.x,
-        y: hop.y,
-        value: hop.value,
-        role: hop.role,
-        width: hop.width,
-        scale: hop.scale || 1,
-      })),
     });
   }
   return placements;
@@ -1205,29 +1146,6 @@ export function fanoutTokens(
     }
   }
   return output;
-}
-
-/**
- * The control point of one already-made hop, and its length.
- *
- * Bent AGAINST the live route, so the two arcs read as one path that changes
- * direction rather than two parallel strokes: the value came in along the first
- * and leaves along the second, which is the bounce the pair is drawn to show.
- */
-export function trailArc(
-  hop: TrailHop,
-  toX: number,
-  toY: number,
-  bend: number,
-): [number, number, number] {
-  const dx = toX - hop.x;
-  const dy = toY - hop.y;
-  const distance = Math.max(1, distanceBetween(dx, dy));
-  return [
-    (hop.x + toX) / 2 - (-dy / distance) * bend,
-    (hop.y + toY) / 2 - (dx / distance) * bend,
-    distance,
-  ];
 }
 
 /**
@@ -1416,7 +1334,6 @@ export function substitutionLayers(
   const lines: string[] = [];
   const values: string[] = [];
   const outlines: string[] = [];
-  const ghosts: TokenVisual[] = [];
   const tokens: TokenVisual[] = [];
   const groups: (readonly [string, number, number, string])[] = [];
   const shown = (curve: Quadratic | null): curve is Quadratic =>
@@ -1449,41 +1366,6 @@ export function substitutionLayers(
         1,
         Math.max(0, (reveal - motion.arrowRevealStart) / Math.max(1e-9, 1 - motion.arrowRevealStart)),
       );
-    // The hops before this one, drawn first so the live route sits over them.
-    // Each is complete rather than running: it happened in an earlier frame and
-    // is here to say where the value came in from.
-    const trailOpacity = routeOpacity * motion.trailOpacity;
-    for (const hop of placement.trail) {
-      const [hopControlX, hopControlY] = trailArc(hop, placement.originX, placement.originY, placement.bend);
-      const arc = trailOpacity > 0.02
-        ? clipQuadratic(
-          { x: hop.x, y: hop.y, points: sampleShape(hop.role, hop.width, SHAPE_POINTS, hop.scale) },
-          [hopControlX, hopControlY],
-          origin,
-        )
-        : null;
-      // A hop too short to draw outside the two outlines, or too faint, is
-      // left out with the copy of the value that stood at its start.
-      if (!shown(arc)) continue;
-      lines.push(
-        `<path class="mg-sub-trail" d="${curvePath(arc)}" fill="none" ` +
-          `stroke="#f2cc60" stroke-width="${motion.strokeWidth.toFixed(3)}" ` +
-          'stroke-linecap="round" stroke-dasharray="3 2.5" ' +
-          `opacity="${trailOpacity.toFixed(3)}"/>`,
-      );
-      ghosts.push({
-        value: hop.value,
-        fill: placement.fill,
-        x: hop.x,
-        y: hop.y,
-        width: hop.scale * Math.max(28, textUnits(hop.value) * fontSize * ADVANCE + 14),
-        opacity: tokenOpacityOf(placement) * motion.trailGhostOpacity,
-        textColor: placement.textColor,
-        role: hop.role,
-        scale: hop.scale,
-        shape: null,
-      });
-    }
     const route = routeOpacity > 0.02 ? clipQuadratic(origin, [controlX, controlY], target) : null;
     if (shown(route)) {
       const routeLength = curveLength(route, motion.pathSamples);
@@ -1556,7 +1438,7 @@ export function substitutionLayers(
     });
     groups.push([placement.sourceKey, placement.originX, placement.originY, placement.value]);
   }
-  for (const token of [...ghosts, ...fanoutTokens(tokens, groups, motion)]) {
+  for (const token of fanoutTokens(tokens, groups, motion)) {
     values.push(
       `<g class="mg-sub-token" transform="translate(${token.x.toFixed(3)} ${token.y.toFixed(3)})" ` +
         `opacity="${token.opacity.toFixed(3)}">` +

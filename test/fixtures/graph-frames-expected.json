@@ -52861,16 +52861,6 @@
             "targetX": 512.0222193548384,
             "targetY": 330.64,
             "textColor": "#0d1117",
-            "trail": [
-              {
-                "role": "operator",
-                "scale": 1,
-                "value": "+",
-                "width": 24,
-                "x": 384.86221935483843,
-                "y": 282.64
-              }
-            ],
             "value": "+",
             "variable": "$a"
           },
@@ -53165,16 +53155,6 @@
             "targetX": 552.9022193548383,
             "targetY": 330.64,
             "textColor": "#0d1117",
-            "trail": [
-              {
-                "role": "number",
-                "scale": 1,
-                "value": "1",
-                "width": 24,
-                "x": 422.86221935483843,
-                "y": 282.64
-              }
-            ],
             "value": "1",
             "variable": "$b"
           },
@@ -54637,16 +54617,6 @@
             "targetX": 512.0222193548384,
             "targetY": 330.64,
             "textColor": "#0d1117",
-            "trail": [
-              {
-                "role": "operator",
-                "scale": 1,
-                "value": "+",
-                "width": 24,
-                "x": 384.86221935483843,
-                "y": 282.64
-              }
-            ],
             "value": "+",
             "variable": "$a"
           },
@@ -54941,16 +54911,6 @@
             "targetX": 552.9022193548383,
             "targetY": 330.64,
             "textColor": "#0d1117",
-            "trail": [
-              {
-                "role": "number",
-                "scale": 1,
-                "value": "1",
-                "width": 24,
-                "x": 422.86221935483843,
-                "y": 282.64
-              }
-            ],
             "value": "1",
             "variable": "$b"
           },
@@ -59491,16 +59451,6 @@
             "targetX": 512.0222193548384,
             "targetY": 330.64,
             "textColor": "#0d1117",
-            "trail": [
-              {
-                "role": "operator",
-                "scale": 1,
-                "value": "+",
-                "width": 24,
-                "x": 388.0622193548385,
-                "y": 282.64
-              }
-            ],
             "value": "+",
             "variable": "$a"
           },
@@ -61515,16 +61465,6 @@
             "targetX": 512.0222193548384,
             "targetY": 330.64,
             "textColor": "#0d1117",
-            "trail": [
-              {
-                "role": "operator",
-                "scale": 1,
-                "value": "+",
-                "width": 24,
-                "x": 388.0622193548385,
-                "y": 282.64
-              }
-            ],
             "value": "+",
             "variable": "$a"
           },

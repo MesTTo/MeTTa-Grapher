@@ -13,14 +13,6 @@
  * Guarantees: `reductionGraphFrames` answers frames it built itself and writes
  *   into nothing it was given, so the same run may be drawn twice. Every pass
  *   below it takes frames from that build and writes into them.
- *   `propagationTrails` links a value the last rewrite carried on to the
- *   binding that takes it only when both claims it names hold, so a hop is
- *   never drawn between two values that merely spell the same, and it writes
- *   into nothing it is given [tested 2026-09-27T12:26:52+10:00: test/payload.test.ts
- *   "nothing it was given is written into", "adding trails leaves every other
- *   field of every record alone", and the propagation trails of
- *   test/fixtures/payload-expected.json, a value carried through two rewrites
- *   among them].
  *   Matched rule bodies retain identity at the recorded redex [tested
  *   2026-09-26T23:16:32+10:00: test/rewrite-containment.test.ts].
  *   Each frame names by key the nodes of the frame before it that its step
@@ -79,7 +71,6 @@ import {
   probing,
   type RouteRecord,
   type SubstitutionMotion,
-  type TrailHop,
 } from "./substitution.js";
 import { TRAY_MARGIN, magnifiedTray, trayView, type Tray, type TrayItem } from "./tray.js";
 import { spacePlacement, type SpacePositions } from "./space-placement.js";
@@ -685,114 +676,6 @@ export function stateValues(
 }
 
 
-
-/**
- * Link a value the last rewrite CARRIED ON to the binding that takes it.
- *
- * A binding is not always the first thing that happened to its value. An
- * equation's body can leave a value standing inside the next call --
- * `(= (f3 $f $n) (if (== $n 0) finish (f4 $f $n)))` puts `$f`'s value in the
- * `f4` call before that call is matched at all -- and the step after binds it
- * from there. Drawn as two unrelated transfers that reads as the value appearing
- * twice; drawn as a hop and then another hop, it reads as the propagation it is.
- *
- * Two separate claims have to hold, and the link is only drawn when both do. The
- * earlier rewrite must have CARRIED the value on, which is read off the
- * equation's own body rather than searched for. And the node the later binding
- * leaves must be the node the earlier one left, which is the key the frames were
- * reconciled under. Together those say the value reached here by being carried:
- * a node inside a redex survives the rewrite only by being written into the body,
- * and one that did not survive gets a new key and no hop.
- *
- * The node's POSITION is deliberately not the link. Between the two rewrites the
- * term reduces around the value -- the `if` above collapses to its branch -- so
- * `$f` moves from `[3,1]` of the body to `[1]` of the whole term while remaining
- * the same value, put there by the same rewrite, so the link is keyed on the
- * identity the animation already maintains rather than on the path.
- *
- * One hop back, not the whole history. A value threaded through a fold
- * propagates at every step, and a frame carrying thirty ghosts says less than a
- * frame carrying one. Each frame shows the hop it just made, so following the
- * animation still follows the whole chain.
- *
- * Answered as new frames sharing everything but their substitution records, and
- * nothing it is given is written into. This is the one copy: the graph lane
- * takes its records from here, and the browser bundle exports it for a player.
- * The player's own copy lacked the landed copies' origins below and had drifted
- * from this one.
- * Time: O(N + S + C·T) per frame, for N nodes, S substitution records, C carried
- * values and T transfers. Space: O(N) for the keys a frame draws.
- */
-export function propagationTrails(
-  semanticFrames: readonly ReductionFrame[],
-  frames: readonly Frame[],
-): Frame[] {
-  if (semanticFrames.length !== frames.length) {
-    throw new RangeError(
-      `propagationTrails was given ${frames.length} frames and ` +
-        `${semanticFrames.length} of what they mean`,
-    );
-  }
-  let carriedOn = new Map<string, TrailHop>();
-  return frames.map((frame, index) => {
-    const semantic = semanticFrames[index] as ReductionFrame;
-    const drawn = new Set(frame.nodes.map((node) => node.key));
-    // A node the frame stopped drawing ends its chain. Keeping the entry would
-    // let a key minted again later inherit a hop from a node that is not the one
-    // it names.
-    carriedOn = new Map([...carriedOn].filter(([key]) => drawn.has(key)));
-    const transfers: RouteRecord[] = [];
-    const substitutions = (frame.substitutions ?? []).map((record) => {
-      if ((record.phase ?? "transfer") !== "transfer") return record;
-      const hop = carriedOn.get(record.sourceKey);
-      const made =
-        hop !== undefined && hop.value === record.value ? { ...record, trail: [hop] } : record;
-      transfers.push(made);
-      return made;
-    });
-    if (transfers.length === 0) return { ...frame, substitutions };
-    // What this frame's rewrites carry on, held at the ORIGIN of the same match:
-    // the ghost is drawn where the value was picked up, which is the place it
-    // will have left by the time the next hop is drawn.
-    // Keyed by cell and THEN by variable rather than by the two spelled into one
-    // string. A cell is named for the form it holds, so it can hold anything a
-    // program can write, and no separator is safe against that.
-    const origins = new Map<string, Map<string, RouteRecord>>();
-    // The FIRST hop of each value, which is the one whose source names the node
-    // in the call it was picked up from. Every hop after it leaves the hole that
-    // first hop bound, so its source is a hole rather than the place the value
-    // came from, and a ghost left there points at the wrong thing.
-    for (const record of transfers) {
-      const held = origins.get(record.cell);
-      if (held === undefined) origins.set(record.cell, new Map([[record.variable, record]]));
-      else if (!held.has(record.variable)) held.set(record.variable, record);
-    }
-    const next = new Map(carriedOn);
-    for (const group of bindingGroups(semantic)) {
-      for (const entry of group.carried) {
-        const record = origins.get(group.from)?.get(entry.variable);
-        if (record === undefined || record.sourceKey === "") continue;
-        next.set(record.sourceKey, {
-          x: record.originX,
-          y: record.originY,
-          value: record.value,
-          role: record.role,
-          width: record.originWidth,
-          scale: record.scale,
-        });
-        // The rule body can retain its own keys when it enters the call.
-        // Each landed copy therefore inherits the same observed origin.
-        for (const landing of transfers) {
-          if (landing.cell === record.cell && landing.variable === record.variable && landing.targetKey !== "") {
-            next.set(landing.targetKey, next.get(record.sourceKey)!);
-          }
-        }
-      }
-    }
-    carriedOn = next;
-    return { ...frame, substitutions };
-  });
-}
 
 /**
  * Note where each newly arriving answer was standing a frame ago.
@@ -1405,9 +1288,6 @@ function routeFrames(semanticFrames: readonly ReductionFrame[], frames: WorkFram
       frame.nodes,
       { motion, drawing: (cell) => graphBindingDrawing(frame as unknown as Frame, cell, (group.bindings[0] as { path: readonly number[] }).path) },
     )));
-  });
-  propagationTrails(semanticFrames, frames).forEach((trailed, index) => {
-    (frames[index] as WorkFrame).substitutions = [...(trailed.substitutions ?? [])];
   });
   frames.forEach((frame, index) => {
     const records = frame.substitutions;

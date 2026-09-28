@@ -248,17 +248,3 @@ test("parking the last query leaves its facts stored and unexecuted", () => {
   assert.deepEqual(result[0]!.frontier.map(text), ["(fact 7)"]);
   assert.deepEqual(result[0]!.collected, []);
 });
-
-test("a space carries historical substitution trails through nested calls", () => {
-  const one = loaded("(= (double $x) (* 2 $x))\n(= (quadruple $x) (double (double $x)))\n!(quadruple 3)");
-  const base = one.run!;
-  const moved = positionGraphSpaces(base.frames, base.semantic, settings.substitutionMotion, new Map([["space:&self", { x: 123, y: -47 }]]));
-  let trails = 0;
-  moved.forEach((frame, index) => frame.substitutions?.forEach((route, at) => route.trail?.forEach((hop, i) => {
-    const prior = base.frames[index]!.substitutions![at]!.trail![i]!;
-    trails += 1;
-    assert.equal(hop.x, prior.x + 123);
-    assert.equal(hop.y, prior.y - 47);
-  })));
-  assert.ok(trails > 0, "fixture must exercise a historical trail");
-});
