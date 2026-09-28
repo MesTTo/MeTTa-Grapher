@@ -25,14 +25,14 @@
   },
   {
     "id": "join",
-    "sha256": "42c9583a8c1f2403cd440e917f1c7c758be367a89291e8ddc0fe4ea4256a4225",
+    "sha256": "87d4406d4d871c37013d087c155702dda4e299a41ca68272fce16008bf2ce065",
     "graph": {
       "width": 720,
       "height": 360
     },
     "blocks": {
-      "width": 720,
-      "height": 457
+      "width": 661,
+      "height": 419
     }
   },
   {

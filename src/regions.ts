@@ -27,6 +27,14 @@
  *   refused it, the forms the step lights, and the lambda a fill crosses into
  *   [tested 2026-09-28T01:23:42+10:00: test/swallow.test.ts, the probe, the
  *   lit forms and the capture drawn in both lanes].
+ * `fetchGroups` reads each copy a step carries out of a space from its frame
+ *   and the frame after: a stored atom the pattern refuses going out from its
+ *   cell in the field to the pattern and back, and one it takes carried onto
+ *   the pattern and landing where its answer's pattern stands bound
+ *   [tested 2026-09-28T16:28:29+10:00: test/match-walk.test.ts "both lanes carry each copy
+ *   from the stored atom's cell onto the pattern, and bring a refused one
+ *   back" and "several atoms taken at once each land in the alternative their
+ *   answer is, in both lanes"].
  */
 
 import { byCodePoint, Expression, type Atom } from "tsmetta";
@@ -37,7 +45,7 @@ import {
 } from "./field.js";
 import { atomKey } from "./canonical.js";
 import { isLambda } from "./lambda.js";
-import type { AtomPath, ReductionFrame } from "./reduce-model.js";
+import type { AtomPath, ReductionFrame, StoredRef } from "./reduce-model.js";
 import { substitutionRecords, type BindingRecord } from "./substitution.js";
 
 /**
@@ -545,6 +553,12 @@ export interface BindingGroup {
    * propagates down the term.
    */
   readonly holes: readonly BindingRecord[];
+  /**
+   * The cell the frame after draws the value in once it has landed, where
+   * that is not `into`: a copy a `match` takes lands in the alternative its
+   * answer is (`ReductionFrame.fetched`).
+   */
+  readonly landsIn?: string;
 }
 
 /**
@@ -606,6 +620,60 @@ export function probeGroups(semantic: ReductionFrame): BindingGroup[] {
     const [tried] = substitutionRecords([{ name: "tried", value: atom, path: value }]) as [BindingRecord];
     return [{ from: cell, into: cell, bindings: [tried], carried: [], holes: [{ ...tried, path: pattern }] }];
   });
+}
+
+/**
+ * The cell a frame draws a stored atom in (`StoredRef`), or null where it does
+ * not draw it: of the cells holding an atom of that space spelled alike, in
+ * the order the field lists them, the one with `after` more of them after it.
+ * Time: O(C) over the frame's C cells.
+ */
+export function storedCell(semantic: ReductionFrame, ref: StoredRef): string | null {
+  const spaces = new Map(semantic.spaces);
+  const alike = cellsOf(semantic).filter((cell) => {
+    const stored = /^s\d+:/.exec(cell);
+    return stored !== null && cell.slice(stored[0].length) === ref.text && (spaces.get(cell) ?? "&self") === ref.space;
+  });
+  return alike[alike.length - 1 - ref.after] ?? null;
+}
+
+/**
+ * Each copy of a stored atom the step into this frame carries onto a pattern
+ * (`ReductionFrame.fetched`), as a group of that one atom, whole, going out of
+ * its cell in the field into the one hole that is the pattern: `probes` for
+ * the atoms the pattern refuses, which a drawing carries out to the pattern
+ * and back, and `transfers` for the atoms it takes, which land in `next`, the
+ * frame after, in the head `lands` names. A copy whose atom this frame does
+ * not draw, or whose landing `next` does not, is left out, since there is
+ * nothing to carry it from or to.
+ */
+export function fetchGroups(
+  semantic: ReductionFrame,
+  next: ReductionFrame | undefined,
+): { readonly probes: BindingGroup[]; readonly transfers: BindingGroup[] } {
+  const probes: BindingGroup[] = [];
+  const transfers: BindingGroup[] = [];
+  if (semantic.fetched.length === 0) return { probes, transfers };
+  const cells = cellsOf(semantic);
+  const offset = semantic.focus?.[0] ?? 0;
+  const after = next === undefined ? [] : cellsOf(next);
+  const afterOffset = next?.focus?.[0] ?? 0;
+  for (const [head, ref, pattern, lands] of semantic.fetched) {
+    const into = cells[offset + head];
+    const from = storedCell(semantic, ref);
+    const atom = from === null ? undefined : semantic.frontier[cells.indexOf(from)];
+    if (into === undefined || from === null || atom === undefined) continue;
+    const [copy] = substitutionRecords([{ name: "stored", value: atom, path: [] }]) as [BindingRecord];
+    const group = { from, into, bindings: [copy], carried: [], holes: [{ ...copy, path: pattern }] };
+    if (lands === null) {
+      probes.push(group);
+      continue;
+    }
+    const landsIn = after[afterOffset + lands];
+    if (landsIn === undefined) continue;
+    transfers.push(landsIn === into ? group : { ...group, landsIn });
+  }
+  return { probes, transfers };
 }
 
 /**

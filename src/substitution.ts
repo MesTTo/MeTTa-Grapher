@@ -45,6 +45,12 @@
  *   them"; tested 2026-09-28T10:20:31+10:00: test/substitution.test.ts "a
  *   value binds its variable first, then fills every other hole of it at
  *   once", over a map-atom whose rule takes a run of two].
+ *   A group may land its value in a cell of the frame after other than the
+ *   one its hole is in (`MatchGroup.landsIn`), which its routes carry as
+ *   `RouteRecord.landingCell`: a copy a `match` takes lands in the
+ *   alternative its answer is [tested 2026-09-28T16:28:29+10:00: test/match-walk.test.ts
+ *   "several atoms taken at once each land in the alternative their answer
+ *   is, in both lanes"].
  * Fails when: a binding's argument is not drawn. Then there is no record at
  *   all, because an arrow from an invented point claims a propagation the run
  *   never performed. Cyclic propagation routes raise RangeError [tested
@@ -513,6 +519,8 @@ export interface MatchGroup {
    * the old way, by the variable's own name.
    */
   readonly holes?: readonly BindingRecord[];
+  /** The cell the frame after draws the value in once landed, where that is not `into`. */
+  readonly landsIn?: string;
 }
 
 /** One routed value, ready to be interpolated between two frames. */
@@ -520,11 +528,14 @@ export interface RouteRecord extends BindingRecord {
   readonly into?: string;
   readonly targetPath?: readonly number[];
   /**
-   * Where the value stands in `into` once it has landed, where that is not the
-   * hole at `targetPath`: a rest pattern's run of `landingRun` siblings from
-   * `landingPath`, or a place after a gap written in the middle of an
-   * expression, where the equation is written one way and filled another.
+   * Where the value stands once it has landed, where that is not the hole at
+   * `targetPath` in `into`: in the cell `landingCell`, the alternative a copy
+   * a `match` takes lands in; at `landingPath`, a place after a gap written in
+   * the middle of an expression, where the equation is written one way and
+   * filled another; and as a rest pattern's run of `landingRun` siblings from
+   * there.
    */
+  readonly landingCell?: string;
   readonly landingPath?: readonly number[];
   readonly landingRun?: number;
   /**
@@ -738,6 +749,7 @@ export function geometryRecords(
           cell: group.from,
           into: group.into,
           targetPath: target.at ?? [],
+          ...(group.landsIn === undefined ? {} : { landingCell: group.landsIn }),
           ...(landsElsewhere ? { landingPath, ...(landingRun === undefined ? {} : { landingRun }) } : {}),
           originX: from.x,
           originY: from.y,
@@ -764,7 +776,7 @@ export function geometryRecords(
           fill,
           textColor: semanticTokenTextColor(binding.role, tokenSurface),
         };
-        const targetDrawing = options.drawing?.(group.into, landingPath, true, landingRun);
+        const targetDrawing = options.drawing?.(group.landsIn ?? group.into, landingPath, true, landingRun);
         const fromDrawing = targetIndex === 0 ? sourceDrawing : boundDrawing;
         // A hole inside a lambda that the value comes into from outside it is
         // one the closure captures: `$offset`'s 10 filling the body of
@@ -1076,6 +1088,33 @@ export function outgoingSubstitutionTargets(
 /** How strongly one travelling value is drawn. */
 export function tokenOpacityOf(placement: SubstitutionPlacement): number {
   return placement.tokenOpacity ?? placement.opacity;
+}
+
+/**
+ * How a value that has landed hands over to what it lands as, over the step
+ * after it lands, where what it lands as is not already drawn beneath it: the
+ * nodes or blocks it lands as rise under the travelling copy while the copy
+ * stays whole, and the copy fades from over them once they are whole. The
+ * graph lane hands every landed value over so; the block lane, whose landed
+ * block rises under the copy on the step it lands in, hands over so only a
+ * copy a `match` lands in an alternative drawn after it.
+ *
+ * The copy is drawn as what it lands as at the end of its hop, so while
+ * either is whole the value is. Crossfaded, the copy going as the nodes came,
+ * one drawn over the other is `1 - a + a²` of the value's strength at `a`
+ * through the step, three quarters in the middle, which read as the value
+ * fading out and back in [reported 2026-09-28: "the atoms look like they fade
+ * out for a second before coming back in"]; drawn whole at once under the
+ * copy, the nodes were cut in, drawn from nothing to whole between two
+ * drawings [measured 2026-09-28T15:33:07+10:00: test/no-flicker.test.ts on
+ * the snapshot drawing them so, 11 runs failing]. The rise and the fade are
+ * each a cut if drawn in too few drawings, so each takes half the step, the
+ * split that gives the shorter of the two the most time.
+ */
+export function handover(amount: number): { readonly landed: number; readonly copy: number } {
+  const landed = Math.min(1, Math.max(0, 2 * amount));
+  const copy = amount <= 0.5 ? 1 : Math.max(0, 2 - 2 * amount);
+  return { landed, copy };
 }
 
 /** Keep one source token until destination paths visibly fan apart. */

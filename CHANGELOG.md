@@ -7,6 +7,25 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- In the block view, what a form takes as written is outlined dotted: the
+  branches of an `if`, a `let`'s pattern and body, a `case`'s rows, a
+  `match`'s pattern and template, each in the rhythm the graph view dots the
+  line into it with, so both views mark the same parts. A part the engine
+  evaluates before its form acts is drawn plain. The key shows it.
+- A `match` against a space has an animation of its own in both views. Each
+  stored atom whose shape could take the pattern is tried: a copy of one the
+  pattern refuses goes out from where the atom is drawn in its space to the
+  pattern and back. A copy of each atom the pattern takes is carried onto the
+  pattern and laid over it, the space keeping the atom: the parts the copy
+  agrees with stay drawn under it, and each variable opens for the part of
+  the copy that lands on it. The pattern then stands bound, each binding
+  fills the template from where its value now stands in the pattern, and the
+  filled template takes the match's place. Several atoms taken at once each
+  land in the alternative their answer is, each alternative growing out of
+  the match. A match that takes nothing is drawn trying each atom, then
+  answering nothing, where a query with no answers drew nothing between its
+  question and its empty answer. The engine decides which atoms are taken
+  and what each binds; a match was drawn as one jump to its answer.
 - The **?** button opens a key before the walkthrough: every outline, both
   kinds of line, a value on its way to the hole it fills, the yellow of a
   binding, the glow of the form a step rewrites, the boxes round a rule, a

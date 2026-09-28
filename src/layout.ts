@@ -40,6 +40,20 @@ import { ADVANCE } from "./typefaces.js";
 export const NODE_H = 22;
 /** The size a node's label is drawn at. */
 export const NODE_FONT = 12;
+
+/**
+ * The rhythm a part its form takes as written is drawn in, in both lanes: a
+ * dot `HELD_DOT` long every `HELD_PERIOD`, in the units the drawing is drawn
+ * in, along the line into the part in the graph lane (`edgeSvg` in
+ * src/frames.ts) and round its room in the block lane (`heldOutlines` in
+ * src/blocks.ts). Part way to held, a line's dashes are longer and its gaps
+ * shorter, closing to solid at 0, so a line a step changes eases between the
+ * two rather than switching. A dot is shorter than the line is wide, 1.6, so
+ * it reads as a dot beside the binding routes' dashes (src/substitution.ts, 3
+ * on 2.5).
+ */
+export const HELD_PERIOD = 4.5;
+export const HELD_DOT = 1.4;
 /**
  * How wide one cell of label is: what a glyph of the bundled faces advances at
  * the size a label is drawn, 7.44. It was 7 while the face was whichever

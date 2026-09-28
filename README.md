@@ -18,7 +18,7 @@ The **?** button beside the GitHub icon opens the key, which draws every outline
 
 Drag a graph by its root, or a space by its label. Moving a graph into another space updates the code and reruns its original call there. Moving it onto the open canvas sets it aside. **Play** eases moved graphs back into their layout. The sidebar's Share icon exports source, PNG, GIF, or video.
 
-In the graph view a node's outline and typeface say what it is, and a dotted line leads to an argument its form takes as written rather than evaluating it first, such as an `if`'s two branches. Every drawing is set in GitHub Next's [Monaspace](https://github.com/githubnext/monaspace), bundled in [fonts/](fonts/LICENSE): what the engine computes and the forms that decide what it evaluates in Krypton, a variable in Radon italic and the form that binds it in Radon, a number, string or truth value in Xenon, a name the program writes equations for in Argon, and any other name in Neon, with every special form bold. A head the engine defines with a sign of its own is drawn as that sign: `|->` as λ, `implies` as ⇒, `forall` as ∀, `empty` as ∅ and `sqrt-math` as √, beside `*` as × and the other operators.
+In the graph view a node's outline and typeface say what it is, and a dotted line leads to an argument its form takes as written rather than evaluating it first, such as an `if`'s two branches; the block view outlines such an argument dotted. Every drawing is set in GitHub Next's [Monaspace](https://github.com/githubnext/monaspace), bundled in [fonts/](fonts/LICENSE): what the engine computes and the forms that decide what it evaluates in Krypton, a variable in Radon italic and the form that binds it in Radon, a number, string or truth value in Xenon, a name the program writes equations for in Argon, and any other name in Neon, with every special form bold. A head the engine defines with a sign of its own is drawn as that sign: `|->` as λ, `implies` as ⇒, `forall` as ∀, `empty` as ∅ and `sqrt-math` as √, beside `*` as × and the other operators.
 
 ![What each outline, typeface, line and mark in the two views means](docs/media/legend.svg)
 
@@ -42,7 +42,7 @@ Whole expressions bind to nested patterns and move to different argument positio
 
 ### [Join two relations](examples/join.metta)
 
-Stored facts answer successive matches through a shared variable.
+Each match copies the stored fact it takes onto its pattern and fills its template from what the pattern binds, so the inner match asks about bob.
 
 ![Join two relations, graph view](docs/media/join-graph.gif)
 

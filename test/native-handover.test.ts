@@ -26,13 +26,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import fc from "fast-check";
-import { Expression, termVars, type Atom, type MeTTa, type Space } from "tsmetta";
+import { Expression, sym, termVars, type Atom, type MeTTa, type Space } from "tsmetta";
 import { alphaKey } from "tsmetta/matching";
 import { blockDrawing } from "../src/animation.js";
 import { pathKey, type Primitive } from "../src/blocks.js";
 import { open, text } from "../src/engine.js";
 import type { AtomPath, PathState, ReductionFrame } from "../src/reduce-model.js";
-import { enginePath, sameAtom } from "../src/reduce-walk.js";
+import { enginePath, replaceAt, sameAtom } from "../src/reduce-walk.js";
 import { cellsOf } from "../src/regions.js";
 import { DEFAULT_GRAPHER_SETTINGS as settings } from "../src/settings.js";
 import { cellOf } from "../src/stage.js";
@@ -179,7 +179,9 @@ test("a part the form binds variables in before handing it over is not drawn han
   // `match` hands over its template under what its pattern bound, and `unify`
   // its branch under what it unified. Drawn as written, join's inner `match`
   // stood with `$x` unbound where the engine had bound it to `bob`. A template
-  // holding no variable is handed over as it stands.
+  // holding no variable is handed over as it stands, and so is one whose
+  // variables the form does not bind, as the inner match's `$y` is to the
+  // outer: a variable the form binds is one another of its parts holds too.
   const engine = await open();
   try {
     engine.run("(parent tom bob)\n(parent bob ann)");
@@ -190,9 +192,15 @@ test("a part the form binds variables in before handing it over is not drawn han
     ]) {
       for (const [, path] of walks(engine, engine.self, source)) {
         for (let at = 1; at < path.length; at += 1) {
-          const promoted = path[at]!.promoted;
-          const stood = promoted === null ? undefined : subterm(path[at - 1]!.atom, promoted);
-          assert.ok(stood === undefined || termVars(stood).length === 0, `${source}: state ${at} hands over ${text(stood!)} as written`);
+          const { promoted, redex } = path[at]!;
+          if (promoted === null || redex === null) continue;
+          const before = path[at - 1]!.atom;
+          const stood = subterm(before, promoted);
+          const form = subterm(before, redex);
+          if (stood === undefined || form === undefined) continue;
+          const elsewhere = new Set(termVars(replaceAt(form, promoted.slice(redex.length), sym("mettagrapher-part"))).map((one) => one.name));
+          const bound = termVars(stood).filter((one) => elsewhere.has(one.name)).map((one) => one.name);
+          assert.deepEqual(bound, [], `${source}: state ${at} hands over ${text(stood)} as written`);
         }
       }
     }

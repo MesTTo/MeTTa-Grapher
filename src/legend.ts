@@ -16,7 +16,7 @@
 
 import { G, expr, sym, variable, type Atom } from "tsmetta";
 import { DEFAULT_ACTIVATION_GLOW } from "./activation.js";
-import { SITE_SETTINGS, boxesToPrimitives, placeProgram, primitiveSvg } from "./blocks.js";
+import { SITE_SETTINGS, boxesToPrimitives, heldMarks, heldOutlines, pathKey, placeProgram, primitiveSvg } from "./blocks.js";
 import { CANVAS_BG, PALETTE, PLAIN_FACE, REGION_STYLES, ROLE_STYLES, type NodeRole } from "./color.js";
 import { edgeSvg, glowFilter, litBorderSvg, nodeSvg, regionsSvg, traySvg, type Placement } from "./frames.js";
 import { CHAR_W, MIN_W, PAD_X, textUnits } from "./layout.js";
@@ -202,11 +202,14 @@ const belt: KeyEntry = {
 };
 
 /** One atom drawn as the block view draws it, with the block view's own layout and writers. */
-function blockEntry(atom: Atom, meaning: string): KeyEntry {
+function blockEntry(atom: Atom, meaning: string, held: readonly (readonly number[])[] = []): KeyEntry {
   const boxes = placeProgram([atom], SITE_SETTINGS);
   const [box] = boxes;
   if (box === undefined) throw new RangeError("a block sample drew no block");
-  const drawn = primitiveSvg(boxesToPrimitives(boxes, SITE_SETTINGS));
+  const cell = box.path[0] ?? "";
+  const primitives = boxesToPrimitives(boxes, SITE_SETTINGS);
+  const marks = heldMarks(primitives, new Set(held.map((path) => pathKey([cell, ...path]))));
+  const drawn = primitiveSvg(heldOutlines(primitives, null, marks, 1, 1));
   return {
     width: box.w,
     draw: (left, y) => `<g transform="translate(${(left - box.x).toFixed(3)} ${(y - box.y - box.h / 2).toFixed(3)})">${drawn}</g>`,
@@ -234,6 +237,11 @@ export function keyGroups(): KeyGroup[] {
         blockEntry(expr(sym("+"), G(1n), G(2n)), "an expression: its head, then each argument"),
         blockEntry(variable("x"), "a hole a binding fills"),
         blockEntry(sym("&self"), "a space's name"),
+        blockEntry(
+          expr(sym("let"), variable("x"), G(1n), expr(sym("+"), variable("x"), G(1n))),
+          "dotted round what a form takes as written, its pattern and body here",
+          [[1], [3]],
+        ),
       ],
     },
   ];

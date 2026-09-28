@@ -53,6 +53,33 @@ export type FrameKind =
 /** A child-index path from the root of one atom. */
 export type AtomPath = readonly number[];
 
+/**
+ * An atom stored in a space, named as the program's field names it: the
+ * space's label, the atom's text as the field spells it, and how many atoms
+ * spelled alike that space holds after it. What a step reads out of a space,
+ * as a `match` reads a fact; the field gives each such atom a cell of its own,
+ * `s<n>:<text>`, which a drawing finds from these three. Counted from the end,
+ * since the field shows the last atoms of each space, in the order it holds
+ * them.
+ */
+export interface StoredRef {
+  readonly space: string;
+  readonly text: string;
+  readonly after: number;
+}
+
+/**
+ * A copy of a stored atom a step carries onto a pattern, which the space
+ * keeps: refused, it goes out to the pattern and back; taken, it lies over the
+ * pattern, which stands bound in the state after.
+ */
+export interface Fetched {
+  readonly atom: StoredRef;
+  /** Where the pattern stands in the state before the step. */
+  readonly pattern: AtomPath;
+  readonly refused: boolean;
+}
+
 /** One rewrite-local movement, before a frontier-head index is attached. */
 export type LocalMove = readonly [from: AtomPath, to: AtomPath];
 
@@ -187,6 +214,15 @@ export interface ReductionFrame {
    * carry the value out to the pattern and back.
    */
   readonly tried: readonly (readonly [number, AtomPath, AtomPath])[];
+  /**
+   * Each copy of a stored atom the step into this frame carries onto a
+   * pattern, as `[head, atom, pattern, lands]`, the pattern a path into the
+   * head, whose term the step does not change: a fact a `match` tries, going
+   * out to the pattern and back where it is refused, `lands` null, and laid
+   * over it where it is taken, landing in the frame after at head `lands`,
+   * where its path's pattern stands bound.
+   */
+  readonly fetched: readonly (readonly [head: number, atom: StoredRef, pattern: AtomPath, lands: number | null])[];
 }
 
 /** Build a frame, with every field it is not given at its default. */
@@ -213,6 +249,7 @@ export function frame(
     held: [],
     lit: [],
     tried: [],
+    fetched: [],
     ...options,
   };
 }
@@ -264,6 +301,8 @@ export interface PathState {
    * row the key does not match.
    */
   readonly tried: readonly (readonly [value: AtomPath, pattern: AtomPath])[];
+  /** Each copy of a stored atom the step into this state carries onto a pattern of the state before. */
+  readonly fetched: readonly Fetched[];
 }
 
 /** Build a path state, with every field it is not given at its default. */
@@ -286,6 +325,7 @@ export function pathState(
     promoted: null,
     lit: [],
     tried: [],
+    fetched: [],
     ...options,
   };
 }

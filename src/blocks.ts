@@ -22,7 +22,11 @@
  *   another, or inside a box that does not hold it, a rule's box standing
  *   beside the call it fires for [tested 2026-09-28T15:03:54+10:00:
  *   test/block-disjoint.test.ts, the 8 catalog examples and the 16 recorded
- *   programs]. A slot a turn rewrote keeps the outline of the term that stood in
+ *   programs]. Each part a turn's forms take as written is outlined dotted
+ *   round its room, in the rhythm the graph lane dots the line into it
+ *   (`heldOutlines`) [tested 2026-09-28T16:45:51+10:00:
+ *   test/held-blocks.test.ts, every settled turn of the same runs outlining
+ *   exactly the parts its frame holds]. A slot a turn rewrote keeps the outline of the term that stood in
  *   it while a leaf arrives there, whether the leaf was computed, handed over
  *   by that term or carried in from another cell [tested
  *   2026-09-27T08:00:08+10:00: test/animation-continuity.test.ts "a value
@@ -92,7 +96,7 @@ import {
   type RegionBox,
 } from "./field.js";
 import { fixedHalfEven, roundHalfEven } from "./rounding.js";
-import { NODE_H, drawnText, textUnits } from "./layout.js";
+import { HELD_DOT, HELD_PERIOD, NODE_H, drawnText, textUnits } from "./layout.js";
 import { heads } from "./model.js";
 import { labelX, nodeSilhouette, silhouettePoints, silhouettePolygon, type Silhouette } from "./shapes.js";
 import { escapeAttr } from "./svg.js";
@@ -348,6 +352,8 @@ export interface Primitive {
   readonly h: number;
   readonly radius: number;
   readonly dataPath: string | null;
+  /** How a path's stroke is dashed, as SVG's `stroke-dasharray` spells it, or empty for a solid one. */
+  readonly dash: string;
   /**
    * The identity of the block this came from, which is what a transition pairs
    * on. `key` stays the structural path, because hit-testing, selection and the
@@ -377,6 +383,7 @@ export function makePrimitive(fields: NewPrimitive): Primitive {
     h: 0,
     radius: 0,
     dataPath: null,
+    dash: "",
     identity: "",
     ...fields,
   };
@@ -2033,6 +2040,133 @@ export function boxesToPrimitives(
   return primitives;
 }
 
+/**
+ * The pill a dotted outline rings a bare atom's glyph with, placed from the
+ * glyph: the pill the atom would have as a hole, one unit wider than the room
+ * the layout gave it (`pill`).
+ */
+export interface HeldRoom {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * What a settled turn outlines dotted and what it draws at all, each by the
+ * name a transition pairs a primitive on (`named`). Each part its forms take
+ * as written is marked on what is drawn for it: its backing, a form's block, a
+ * hole's pill or a kept container, which the outline copies as drawn, or a
+ * bare atom's glyph, which the outline rings (`HeldRoom`).
+ */
+export interface HeldMarks {
+  readonly held: ReadonlyMap<string, HeldRoom | null>;
+  readonly drawn: ReadonlySet<string>;
+}
+
+/**
+ * A settled turn's marks (`HeldMarks`), `held` naming each part its forms take
+ * as written by its structural path, cell first.
+ * Time: O(P) over the turn's P primitives.
+ */
+export function heldMarks(
+  primitives: readonly Primitive[],
+  held: ReadonlySet<string>,
+  s: BlockSettings = SITE_SETTINGS,
+): HeldMarks {
+  const drawn = new Set(primitives.flatMap((primitive) => (primitive.kind === "hit" ? [] : [named(primitive)])));
+  const marks = new Map<string, HeldRoom | null>();
+  if (held.size === 0) return { held: marks, drawn };
+  const backed = new Set(primitives.flatMap((primitive) =>
+    primitive.kind === "path" && primitive.key.startsWith("b:") && primitive.dataPath !== null ? [primitive.dataPath] : []));
+  const glyphs = new Map(primitives.flatMap((primitive) => (primitive.kind === "text" ? [[primitive.key, primitive] as const] : [])));
+  for (const primitive of primitives) {
+    const where = primitive.dataPath;
+    if (where === null || !held.has(where)) continue;
+    if (primitive.kind === "path" && primitive.key.startsWith("b:")) {
+      marks.set(named(primitive), null);
+      continue;
+    }
+    const glyph = primitive.kind === "hit" && !backed.has(where) ? glyphs.get(`t:${where}`) : undefined;
+    if (glyph === undefined) continue;
+    // The glyph's own scale, which its hole's pill would be drawn at.
+    const scale = glyph.size / s.fontSize;
+    const unit = s.unitWidth * scale;
+    const { ty, height } = pill(primitive.y, primitive.w + unit, primitive.h, scale, s);
+    marks.set(named(glyph), { left: primitive.x - unit / 2 - glyph.x, top: ty - glyph.y, width: primitive.w + unit, height });
+  }
+  return { held: marks, drawn };
+}
+
+/**
+ * A drawing's primitives with a dotted outline on each part a form takes as
+ * written, where the drawing draws it: after a backing, and under a bare
+ * atom's glyph, round the pill it would have as a hole. What the graph lane
+ * draws as a dotted line into the part (`edgeSvg` in src/frames.ts), in the
+ * same rhythm (`HELD_PERIOD`) at the drawing's `scale`, so in either lane a
+ * part the engine evaluates before its form acts is drawn plain and one it
+ * hands over as written is drawn dotted.
+ *
+ * Drawn from what the drawing draws, as the lit outlines are, and never kept
+ * among a turn's primitives: an outline there was read as part of the atom it
+ * rings, `slotBounds` in src/animation.ts taking a bare `10`'s outline, half a
+ * unit wider each side, for its room, so the hole it lands in slid left. Here
+ * it follows its block through every move a transition makes of it.
+ *
+ * Between two turns, `was` and `now`, `amount` of the way: a part drawn in
+ * both is outlined as strongly as it is held that far between them, and one
+ * drawn in one of them as that one holds it, so an outline fades where a part
+ * stops or starts being held and otherwise comes and goes with its block.
+ * `was` is null for a settled turn.
+ * Time: O(P) over the P primitives drawn.
+ */
+export function heldOutlines(
+  drawn: readonly Primitive[],
+  was: HeldMarks | null,
+  now: HeldMarks,
+  amount: number,
+  scale: number,
+  s: BlockSettings = SITE_SETTINGS,
+): Primitive[] {
+  if (now.held.size === 0 && (was === null || was.held.size === 0)) return [...drawn];
+  const dash = `${fmt(HELD_DOT * scale)} ${fmt((HELD_PERIOD - HELD_DOT) * scale)}`;
+  const output: Primitive[] = [];
+  for (const primitive of drawn) {
+    const name = named(primitive);
+    const from = was?.held.get(name);
+    const to = now.held.get(name);
+    const inWas = was?.drawn.has(name) ?? false;
+    const both = inWas && now.drawn.has(name);
+    const strength = both
+      ? Number(from !== undefined) + (Number(to !== undefined) - Number(from !== undefined)) * amount
+      : Number((inWas ? from : to) !== undefined);
+    const opacity = primitive.opacity * strength;
+    if (primitive.kind === "hit" || opacity <= 0) {
+      output.push(primitive);
+      continue;
+    }
+    const outline = { kind: "path" as const, key: `h:${primitive.key.slice(2)}`, identity: `h:${primitive.identity}`,
+      fill: "none", stroke: s.identifierColor, strokeWidth: 1.2 * scale, dash, dataPath: null, opacity };
+    if (primitive.kind === "path") {
+      output.push(primitive, makePrimitive({ ...outline, path: primitive.path, tx: primitive.tx, ty: primitive.ty,
+        w: primitive.w, h: primitive.h, radius: primitive.radius }));
+      continue;
+    }
+    // A glyph is ringed by its room, blended between the turns that ring it.
+    const first = from ?? to, last = to ?? from;
+    if (first == null || last == null) {
+      output.push(primitive);
+      continue;
+    }
+    const at = both ? amount : 1;
+    const [left, top, width, height] = (["left", "top", "width", "height"] as const).map((side) =>
+      first[side] + (last[side] - first[side]) * at) as [number, number, number, number];
+    output.push(makePrimitive({ ...outline, path: roundedRectPath(width, height, height / 2),
+      tx: primitive.x + left, ty: primitive.y + top, w: width, h: height, radius: height / 2 }), primitive);
+  }
+  return output;
+}
+
 /** x, y, width and height: where a drawing is, and how big. */
 export type ViewBox = readonly [number, number, number, number];
 
@@ -2121,6 +2255,7 @@ export function primitiveSvg(primitives: readonly Primitive[]): string {
           `transform="translate(${fmt(primitive.tx)} ${fmt(primitive.ty)})" ` +
           `fill="${primitive.fill}" stroke="${primitive.stroke}" ` +
           `stroke-width="${fmt(primitive.strokeWidth)}" ` +
+          (primitive.dash === "" ? "" : `stroke-dasharray="${primitive.dash}" `) +
           `opacity="${fmt(primitive.opacity)}"${data}/>`,
       );
     } else if (primitive.kind === "text") {

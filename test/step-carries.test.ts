@@ -40,10 +40,15 @@ async function framesOf(run: string): Promise<readonly ReductionFrame[]> {
   return settledSource(source);
 }
 
-/** What a step of a run carried from one cell into another. */
-async function across(run: string, step: number): Promise<Carry[]> {
+/**
+ * What a step of a run carried from one cell into another: the step at `step`,
+ * or the first step that makes the cell `step` names.
+ */
+async function across(run: string, step: number | string): Promise<Carry[]> {
   const frames = await framesOf(run);
-  return stepCarries(frames[step - 1], frames[step]!).filter(([fromCell, , toCell]) => fromCell !== toCell);
+  const at = typeof step === "number" ? step
+    : frames.findIndex((frame, index) => index > 0 && cellsOf(frame).includes(step) && !cellsOf(frames[index - 1]!).includes(step));
+  return stepCarries(frames[at - 1], frames[at]!).filter(([fromCell, , toCell]) => fromCell !== toCell);
 }
 
 /** The subterm at a path, or undefined where the path leaves the term. */
@@ -86,8 +91,8 @@ describe("what a step of a real run carries between cells", () => {
   });
 
   test("add-atom's argument becomes the stored atom, whole even with its variables renamed", async () => {
-    assert.deepEqual(await across("catalog:two-spaces", 5), [["h2", [2], "s1:(item away)", [], true]]);
-    assert.deepEqual(await across("catalog:two-spaces", 11), [["h4", [2], "s1:(= (double $a) (* 2 $a))", [], true]]);
+    assert.deepEqual(await across("catalog:two-spaces", "s1:(item away)"), [["h2", [2], "s1:(item away)", [], true]]);
+    assert.deepEqual(await across("catalog:two-spaces", "s1:(= (double $a) (* 2 $a))"), [["h4", [2], "s1:(= (double $a) (* 2 $a))", [], true]]);
   });
 
   test("a rule body replacing its call arrives whole", async () => {

@@ -622,8 +622,8 @@
         "frontier": [
           "2"
         ],
-        "kind": "answer",
-        "label": "completed answer frontier",
+        "kind": "reduce",
+        "label": "hand the body what the pattern bound",
         "matches": [],
         "moves": [],
         "redexes": [

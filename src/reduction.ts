@@ -99,6 +99,7 @@ import {
   collapsePlan,
   combinePaths,
   enginePath,
+  failurePath,
   gappedEquationsOf,
   heldArguments,
   hyperposePlan,
@@ -476,6 +477,13 @@ function analyse(input: AnalysisInput): Reduction {
   for (const answer of uniqueAtoms(answers)) {
     if (represented.has(atomKey(closures.drawn(answer)))) continue;
     paths.push(walk(() => enginePath(engine, space, query, answer, maxSteps, along)));
+  }
+  // A query the engine answers nothing for has no answer to walk to, and is
+  // walked to where it fails where the run says where: a `match` that takes
+  // nothing, each atom it refuses drawn (`failurePath`).
+  if (answers.length === 0) {
+    const failed = walk(() => failurePath(engine, space, query, maxSteps, along));
+    if (failed !== null) paths.push(failed);
   }
 
   let frames = combinePaths(query, answers, uniquePaths(paths), maxSteps, missing, closures);

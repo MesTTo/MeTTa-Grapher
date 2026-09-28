@@ -197,8 +197,12 @@ describe("the browser bundle", () => {
     // every step-ms, rather than by a GIF's frame budget [2026-09-27]. It was
     // 1646 until a binding landed once and then filled every hole at once,
     // which took each of factorial's four binding steps from four hop-lengths
-    // to two and its run from 1197 drawings to 977 [2026-09-27].
-    assert.equal(drawn, 1426);
+    // to two and its run from 1197 drawings to 977 [2026-09-27]. It was 1426
+    // until a match drew what it reads out of its space: `two spaces`'s
+    // `(match &store (kv key $v) $v)` went from itself to its answer in one
+    // step, and now copies `(kv key 7)` onto its pattern, lands it and fills
+    // its template, which took that run from 253 drawings to 365 [2026-09-28].
+    assert.equal(drawn, 1538);
   });
 
   test("the runs a browser plays are the ones the programs reduce to now", async () => {

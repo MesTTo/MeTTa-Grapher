@@ -27,6 +27,14 @@
  *   [tested 2026-09-28T15:37:54+10:00: test/landing-handover.test.ts, every
  *   drawing of the 8 catalog examples, the 6 that land a value failing on
  *   b44aba8's crossfade; test/no-flicker.test.ts holds the rise to no cut].
+ *   A landing opens a hole only where what lands differs from what stands
+ *   there (`openedBy`), so a copy a `match` lays over its pattern leaves the
+ *   parts it agrees with drawn and opens each variable, and a value lands in
+ *   the cell its record names (`RouteRecord.landingCell`) [tested
+ *   2026-09-28T16:28:29+10:00: test/match-walk.test.ts "a copy laid over a pattern leaves
+ *   the parts it agrees with standing and opens the variables" and "several
+ *   atoms taken at once each land in the alternative their answer is, in
+ *   both lanes"].
  *   An outline drawn whole stays inside its box and every box holding that
  *   one; an outline fading in or out holds its box in proportion to how much
  *   of it is drawn, so a box is a continuous function of what it holds, and a
@@ -78,13 +86,14 @@ import {
 import { DEFAULT_PROGRESS_CURVE } from "./motion.js";
 import { boxRound, type Bounds } from "./field.js";
 import { SHAPE_POINTS, clipLine, labelX, sampleShape, type Point } from "./shapes.js";
-import { NODE_FONT, textUnits } from "./layout.js";
+import { HELD_DOT, HELD_PERIOD, NODE_FONT, textUnits } from "./layout.js";
 import { escapeText } from "./svg.js";
 import { faceAttributes } from "./typefaces.js";
 import { beneath, beneathSpan, spanPaths } from "./binding-drawing.js";
 import type { Tray, TrayItem } from "./tray.js";
 import {
   DEFAULT_SUBSTITUTION_MOTION,
+  handover,
   interpolateSubstitutions,
   outgoingSubstitutionTargets,
   substitutionLayers,
@@ -667,29 +676,6 @@ export function leaving(amount: number): number {
 }
 
 /**
- * How a value that has landed hands over to the nodes it lands as, over the
- * step after it lands: the nodes rise under the travelling copy while the copy
- * stays whole, and the copy fades from over them once they are whole.
- *
- * The copy is drawn as those nodes at the end of its hop, so while either is
- * whole the value is. Crossfaded, the copy going as the nodes came, one drawn
- * over the other is `1 - a + a²` of the value's strength at `a` through the
- * step, three quarters in the middle, which read as the value fading out and
- * back in [reported 2026-09-28: "the atoms look like they fade out for a
- * second before coming back in"]; drawn whole at once under the copy, the
- * nodes were cut in, drawn from nothing to whole between two drawings
- * [measured 2026-09-28T15:33:07+10:00: test/no-flicker.test.ts on the snapshot
- * drawing them so, 11 runs failing]. The rise and the fade are each a cut if
- * drawn in too few drawings, so each takes half the step, the split that
- * gives the shorter of the two the most time.
- */
-export function handover(amount: number): { readonly landed: number; readonly copy: number } {
-  const landed = Math.min(1, Math.max(0, 2 * amount));
-  const copy = amount <= 0.5 ? 1 : Math.max(0, 2 - 2 * amount);
-  return { landed, copy };
-}
-
-/**
  * A node with nowhere to go, fading where it stands.
  *
  * Only for a node whose whole form is leaving. When anything above a node
@@ -1251,27 +1237,47 @@ export function interpolate(
       .filter(slot => slot.key === key || (slot.cell === hole.cell && beneath(slot.at ?? [], hole.at ?? [])))
       .flatMap(slot => here.get(slot.key) ?? []);
   };
+  // A landing opens only where what lands differs from what stands there, by
+  // the text its drawing puts at the same place under it: a copy a `match`
+  // lays over its pattern leaves the constants it agrees with standing and
+  // opens each variable, and a variable's hole, which differs whole, opens
+  // whole, as it always has [reported 2026-09-28: the copy "should mvoe to the
+  // part of the match, where it would do liek structural matching and like go
+  // on top of it", "with the variable ... reizing itself"].
+  const openedBy = (placement: (typeof substitutions)[number]): Placement[] => {
+    const hole = first.slots.find(slot => slot.key === placement.targetKey);
+    if (hole === undefined || placement.drawing === undefined) return holeOf(placement.targetKey);
+    const lands = new Map(placement.drawing.target.ink.flatMap((ink) => ink.kind === "text" ? [[ink.key, ink.text] as const] : []));
+    const depth = (hole.at ?? []).length;
+    return first.slots
+      .filter(slot => slot.key === hole.key || (slot.cell === hole.cell && beneath(slot.at ?? [], hole.at ?? [])))
+      .filter(slot => lands.get(`t:${(slot.at ?? []).slice(depth).join(".")}`) !== slot.text)
+      .flatMap(slot => here.get(slot.key) ?? []);
+  };
   for (const placement of substitutions) {
     if (!placement.drawing) continue;
     const source = here.get(placement.sourceKey), target = here.get(placement.targetKey);
     if (source) Object.assign(placement, { originX: source.x, originY: source.y });
     if (target) Object.assign(placement, { targetX: target.x, targetY: target.y });
-    if (transfer && target) for (const node of holeOf(placement.targetKey)) hide(node, 1 - placement.prepare);
+    if (transfer && target) for (const node of openedBy(placement)) hide(node, 1 - placement.prepare);
     if (second.substitutions.length === 0) {
       // The hole a value was carried into ended the step before hidden under
       // the value, and a hole the rewrite then replaces stays hidden while it
       // leaves: shown again, runtime's $result came back at full strength on
       // the first drawing after the value had landed on it [measured
       // 2026-09-27T04:07:01+10:00: ai-tmp/ai-probe-keys.mjs runtime 283 289].
-      if (target) for (const node of holeOf(placement.targetKey)) if (!secondByKey.has(node.key)) hide(node, 0);
-      const record = first.substitutions.find(record => record.targetKey === placement.targetKey);
+      if (target) for (const node of openedBy(placement)) if (!secondByKey.has(node.key)) hide(node, 0);
+      const record = first.substitutions.find(record =>
+        record.targetKey === placement.targetKey && record.sourceKey === placement.sourceKey);
       if (record?.targetPath === undefined) continue;
       // Where the value stands now it has landed: the hole's place, or its
-      // record's (`RouteRecord.landingPath`), a run on the middle of its siblings.
+      // record's (`RouteRecord.landingCell`, `landingPath`), a run on the
+      // middle of its siblings.
+      const landingCell = record.landingCell ?? record.into;
       const landingPath = record.landingPath ?? record.targetPath;
       const roots = spanPaths(landingPath, record.landingRun).map((one) => one.join());
       const landed = second.slots
-        .filter(slot => slot.cell === record.into && roots.includes((slot.at ?? []).join()))
+        .filter(slot => slot.cell === landingCell && roots.includes((slot.at ?? []).join()))
         .flatMap(slot => here.get(slot.key) ?? []);
       if (landed.length > 0 && landed.length === roots.length) {
         const xs = landed.map(node => node.x);
@@ -1287,13 +1293,16 @@ export function interpolate(
       // quarter strength in the middle of the step after they landed [measured
       // 2026-09-28T15:07:22+10:00: ai-tmp/ai-space-shape/ai-faint.mjs,
       // drawings 110 to 130]. Each node rises through `hide`, so a line
-      // joining the value to what holds it keeps its strength meanwhile.
+      // joining the value to what holds it keeps its strength meanwhile; a
+      // node the landing leaves as it stood, a constant of a pattern the copy
+      // agreed with, was never opened and stays as it is.
       const { landed: risen, copy } = handover(bindingAmount);
       Object.assign(placement, { tokenOpacity: copy });
       for (const slot of second.slots) {
-        if (slot.cell !== record.into || !beneathSpan(slot.at ?? [], [], landingPath, record.landingRun)) continue;
+        if (slot.cell !== landingCell || !beneathSpan(slot.at ?? [], [], landingPath, record.landingRun)) continue;
         const node = here.get(slot.key);
         if (node === undefined) continue;
+        if (firstByKey.get(slot.key)?.text === slot.text) continue;
         Object.assign(node, single(slot, 1), { x: node.x, y: node.y });
         hide(node, risen);
       }
@@ -1625,20 +1634,10 @@ function telling(node: Placement): string {
 }
 
 /**
- * A held argument's line is dotted: a dot `HELD_DOT` long every `HELD_PERIOD`,
- * in the units the nodes are drawn in. Part way to held, the dashes are longer
- * and the gaps shorter, closing to solid at 0, so a line a step changes eases
- * between the two rather than switching. Each of a line's colour segments is
- * offset by how far along the line it starts, so the dots run on across them.
- * A dot is shorter than the line is wide, 1.6, so it reads as a dot beside the
- * binding routes' dashes (`substitution.ts`, 3 on 2.5).
- */
-const HELD_PERIOD = 4.5;
-const HELD_DOT = 1.4;
-
-/**
  * One line as drawn: eight segments blending the colour of the node it leaves
- * into the colour of the node it reaches, dotted as far as it is held.
+ * into the colour of the node it reaches, dotted as far as it is held
+ * (`HELD_PERIOD`), each segment offset by how far along the line it starts so
+ * the dots run on across them.
  * Time: O(1), eight elements.
  */
 export function edgeSvg(edge: DrawnEdge): string {

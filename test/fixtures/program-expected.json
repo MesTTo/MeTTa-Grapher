@@ -1516,6 +1516,318 @@
             "lanes": 1
           }
         ],
+        "fetched": [
+          [
+            0,
+            "&self",
+            "(learned 7)",
+            0,
+            [
+              2
+            ],
+            0
+          ]
+        ],
+        "focus": [
+          2,
+          1
+        ],
+        "frontier": [
+          "(base 1)",
+          "(learned 7)",
+          "(match &self (learned $v) $v)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              3
+            ]
+          ]
+        ],
+        "kind": "substitute",
+        "label": "copy (learned 7) onto (learned $v)",
+        "lit": [
+          [
+            0,
+            [
+              2
+            ]
+          ]
+        ],
+        "matches": [],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(base 1)",
+          "s1:(learned 7)",
+          "h2"
+        ],
+        "spaces": [
+          [
+            "h2",
+            "&self"
+          ],
+          [
+            "s1:(base 1)",
+            "&self"
+          ],
+          [
+            "s1:(learned 7)",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h2",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [
+          {
+            "atom": "True",
+            "key": "h1#0",
+            "lane": 0,
+            "lanes": 1
+          }
+        ],
+        "focus": [
+          2,
+          1
+        ],
+        "frontier": [
+          "(base 1)",
+          "(learned 7)",
+          "(match &self (learned 7) $v)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              3
+            ]
+          ]
+        ],
+        "kind": "bind",
+        "label": "(learned 7) matches the pattern",
+        "lit": [
+          [
+            0,
+            [
+              2
+            ]
+          ]
+        ],
+        "matches": [],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(base 1)",
+          "s1:(learned 7)",
+          "h2"
+        ],
+        "spaces": [
+          [
+            "h2",
+            "&self"
+          ],
+          [
+            "s1:(base 1)",
+            "&self"
+          ],
+          [
+            "s1:(learned 7)",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h2",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [
+          {
+            "atom": "True",
+            "key": "h1#0",
+            "lane": 0,
+            "lanes": 1
+          }
+        ],
+        "focus": [
+          2,
+          1
+        ],
+        "frontier": [
+          "(base 1)",
+          "(learned 7)",
+          "(match &self (learned 7) $v)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              3
+            ]
+          ]
+        ],
+        "kind": "substitute",
+        "label": "bind the pattern and propagate into the template",
+        "locals": [
+          {
+            "bindings": [
+              {
+                "name": "v",
+                "path": [
+                  2,
+                  1
+                ],
+                "value": "7"
+              }
+            ],
+            "call": 0,
+            "holes": [
+              {
+                "name": "v",
+                "path": [
+                  2,
+                  1
+                ],
+                "value": "7"
+              },
+              {
+                "name": "v",
+                "path": [
+                  3
+                ],
+                "value": "7"
+              }
+            ]
+          }
+        ],
+        "matches": [],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(base 1)",
+          "s1:(learned 7)",
+          "h2"
+        ],
+        "spaces": [
+          [
+            "h2",
+            "&self"
+          ],
+          [
+            "s1:(base 1)",
+            "&self"
+          ],
+          [
+            "s1:(learned 7)",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h2",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [
+          {
+            "atom": "True",
+            "key": "h1#0",
+            "lane": 0,
+            "lanes": 1
+          }
+        ],
+        "focus": [
+          2,
+          1
+        ],
+        "frontier": [
+          "(base 1)",
+          "(learned 7)",
+          "(match &self (learned 7) 7)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              3
+            ]
+          ]
+        ],
+        "kind": "bind",
+        "label": "materialize the filled template",
+        "matches": [],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(base 1)",
+          "s1:(learned 7)",
+          "h2"
+        ],
+        "spaces": [
+          [
+            "h2",
+            "&self"
+          ],
+          [
+            "s1:(base 1)",
+            "&self"
+          ],
+          [
+            "s1:(learned 7)",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h2",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [
+          {
+            "atom": "True",
+            "key": "h1#0",
+            "lane": 0,
+            "lanes": 1
+          }
+        ],
         "focus": [
           2,
           1
@@ -1533,7 +1845,9 @@
           [
             0,
             [],
-            null
+            [
+              3
+            ]
           ]
         ],
         "slots": [
@@ -11013,6 +11327,318 @@
             "lanes": 1
           }
         ],
+        "fetched": [
+          [
+            0,
+            "&self",
+            "(the-answer 42)",
+            0,
+            [
+              2
+            ],
+            0
+          ]
+        ],
+        "focus": [
+          1,
+          1
+        ],
+        "frontier": [
+          "(the-answer 42)",
+          "(match &self (the-answer $v) $v)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              3
+            ]
+          ]
+        ],
+        "kind": "substitute",
+        "label": "copy (the-answer 42) onto (the-answer $v)",
+        "lit": [
+          [
+            0,
+            [
+              2
+            ]
+          ]
+        ],
+        "matches": [],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(the-answer 42)",
+          "h3"
+        ],
+        "spaces": [
+          [
+            "h3",
+            "&self"
+          ],
+          [
+            "s1:(the-answer 42)",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h3",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [
+          {
+            "atom": "3",
+            "key": "h1#0",
+            "lane": 0,
+            "lanes": 1
+          },
+          {
+            "atom": "42",
+            "key": "h2#0",
+            "lane": 0,
+            "lanes": 1
+          }
+        ],
+        "focus": [
+          1,
+          1
+        ],
+        "frontier": [
+          "(the-answer 42)",
+          "(match &self (the-answer 42) $v)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              3
+            ]
+          ]
+        ],
+        "kind": "bind",
+        "label": "(the-answer 42) matches the pattern",
+        "lit": [
+          [
+            0,
+            [
+              2
+            ]
+          ]
+        ],
+        "matches": [],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(the-answer 42)",
+          "h3"
+        ],
+        "spaces": [
+          [
+            "h3",
+            "&self"
+          ],
+          [
+            "s1:(the-answer 42)",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h3",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [
+          {
+            "atom": "3",
+            "key": "h1#0",
+            "lane": 0,
+            "lanes": 1
+          },
+          {
+            "atom": "42",
+            "key": "h2#0",
+            "lane": 0,
+            "lanes": 1
+          }
+        ],
+        "focus": [
+          1,
+          1
+        ],
+        "frontier": [
+          "(the-answer 42)",
+          "(match &self (the-answer 42) $v)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              3
+            ]
+          ]
+        ],
+        "kind": "substitute",
+        "label": "bind the pattern and propagate into the template",
+        "locals": [
+          {
+            "bindings": [
+              {
+                "name": "v",
+                "path": [
+                  2,
+                  1
+                ],
+                "value": "42"
+              }
+            ],
+            "call": 0,
+            "holes": [
+              {
+                "name": "v",
+                "path": [
+                  2,
+                  1
+                ],
+                "value": "42"
+              },
+              {
+                "name": "v",
+                "path": [
+                  3
+                ],
+                "value": "42"
+              }
+            ]
+          }
+        ],
+        "matches": [],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(the-answer 42)",
+          "h3"
+        ],
+        "spaces": [
+          [
+            "h3",
+            "&self"
+          ],
+          [
+            "s1:(the-answer 42)",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h3",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [
+          {
+            "atom": "3",
+            "key": "h1#0",
+            "lane": 0,
+            "lanes": 1
+          },
+          {
+            "atom": "42",
+            "key": "h2#0",
+            "lane": 0,
+            "lanes": 1
+          }
+        ],
+        "focus": [
+          1,
+          1
+        ],
+        "frontier": [
+          "(the-answer 42)",
+          "(match &self (the-answer 42) 42)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              3
+            ]
+          ]
+        ],
+        "kind": "bind",
+        "label": "materialize the filled template",
+        "matches": [],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(the-answer 42)",
+          "h3"
+        ],
+        "spaces": [
+          [
+            "h3",
+            "&self"
+          ],
+          [
+            "s1:(the-answer 42)",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h3",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [
+          {
+            "atom": "3",
+            "key": "h1#0",
+            "lane": 0,
+            "lanes": 1
+          },
+          {
+            "atom": "42",
+            "key": "h2#0",
+            "lane": 0,
+            "lanes": 1
+          }
+        ],
         "focus": [
           1,
           1
@@ -11029,7 +11655,9 @@
           [
             0,
             [],
-            null
+            [
+              3
+            ]
           ]
         ],
         "slots": [
@@ -12083,6 +12711,318 @@
             "lanes": 1
           }
         ],
+        "fetched": [
+          [
+            0,
+            "&store",
+            "(kv key 7)",
+            0,
+            [
+              2
+            ],
+            0
+          ]
+        ],
+        "focus": [
+          1,
+          1
+        ],
+        "frontier": [
+          "(kv key 7)",
+          "(match &store (kv key $v) $v)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              3
+            ]
+          ]
+        ],
+        "kind": "substitute",
+        "label": "copy (kv key 7) onto (kv key $v)",
+        "lit": [
+          [
+            0,
+            [
+              2
+            ]
+          ]
+        ],
+        "matches": [],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(kv key 7)",
+          "h2"
+        ],
+        "spaces": [
+          [
+            "h2",
+            "&store"
+          ],
+          [
+            "s1:(kv key 7)",
+            "&store"
+          ]
+        ],
+        "turns": [
+          [
+            "h2",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [
+          {
+            "atom": "True",
+            "key": "h0#0",
+            "lane": 0,
+            "lanes": 1
+          },
+          {
+            "atom": "True",
+            "key": "h1#0",
+            "lane": 0,
+            "lanes": 1
+          }
+        ],
+        "focus": [
+          1,
+          1
+        ],
+        "frontier": [
+          "(kv key 7)",
+          "(match &store (kv key 7) $v)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              3
+            ]
+          ]
+        ],
+        "kind": "bind",
+        "label": "(kv key 7) matches the pattern",
+        "lit": [
+          [
+            0,
+            [
+              2
+            ]
+          ]
+        ],
+        "matches": [],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(kv key 7)",
+          "h2"
+        ],
+        "spaces": [
+          [
+            "h2",
+            "&store"
+          ],
+          [
+            "s1:(kv key 7)",
+            "&store"
+          ]
+        ],
+        "turns": [
+          [
+            "h2",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [
+          {
+            "atom": "True",
+            "key": "h0#0",
+            "lane": 0,
+            "lanes": 1
+          },
+          {
+            "atom": "True",
+            "key": "h1#0",
+            "lane": 0,
+            "lanes": 1
+          }
+        ],
+        "focus": [
+          1,
+          1
+        ],
+        "frontier": [
+          "(kv key 7)",
+          "(match &store (kv key 7) $v)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              3
+            ]
+          ]
+        ],
+        "kind": "substitute",
+        "label": "bind the pattern and propagate into the template",
+        "locals": [
+          {
+            "bindings": [
+              {
+                "name": "v",
+                "path": [
+                  2,
+                  2
+                ],
+                "value": "7"
+              }
+            ],
+            "call": 0,
+            "holes": [
+              {
+                "name": "v",
+                "path": [
+                  2,
+                  2
+                ],
+                "value": "7"
+              },
+              {
+                "name": "v",
+                "path": [
+                  3
+                ],
+                "value": "7"
+              }
+            ]
+          }
+        ],
+        "matches": [],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(kv key 7)",
+          "h2"
+        ],
+        "spaces": [
+          [
+            "h2",
+            "&store"
+          ],
+          [
+            "s1:(kv key 7)",
+            "&store"
+          ]
+        ],
+        "turns": [
+          [
+            "h2",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [
+          {
+            "atom": "True",
+            "key": "h0#0",
+            "lane": 0,
+            "lanes": 1
+          },
+          {
+            "atom": "True",
+            "key": "h1#0",
+            "lane": 0,
+            "lanes": 1
+          }
+        ],
+        "focus": [
+          1,
+          1
+        ],
+        "frontier": [
+          "(kv key 7)",
+          "(match &store (kv key 7) 7)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              3
+            ]
+          ]
+        ],
+        "kind": "bind",
+        "label": "materialize the filled template",
+        "matches": [],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(kv key 7)",
+          "h2"
+        ],
+        "spaces": [
+          [
+            "h2",
+            "&store"
+          ],
+          [
+            "s1:(kv key 7)",
+            "&store"
+          ]
+        ],
+        "turns": [
+          [
+            "h2",
+            0
+          ]
+        ]
+      },
+      {
+        "collected": [
+          {
+            "atom": "True",
+            "key": "h0#0",
+            "lane": 0,
+            "lanes": 1
+          },
+          {
+            "atom": "True",
+            "key": "h1#0",
+            "lane": 0,
+            "lanes": 1
+          }
+        ],
         "focus": [
           1,
           1
@@ -12099,7 +13039,9 @@
           [
             0,
             [],
-            null
+            [
+              3
+            ]
           ]
         ],
         "slots": [

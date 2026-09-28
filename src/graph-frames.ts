@@ -20,7 +20,10 @@
  *   out to that pattern and back (`Frame.probes`), and marks each fill that
  *   crosses into a lambda from outside it (`RouteRecord.captures`); an argument
  *   a lambda takes into its parameter keeps its node's key [tested
- *   2026-09-28T01:23:42+10:00: test/swallow.test.ts].
+ *   2026-09-28T01:23:42+10:00: test/swallow.test.ts]. A stored atom a `match`
+ *   tries goes out from its cell in the field the same way, and a copy of one
+ *   it takes is carried onto the pattern and lands in the alternative its
+ *   answer is (`fetchGroups`) [tested 2026-09-28T16:28:29+10:00: test/match-walk.test.ts].
  *   Every subterm a step carries between cells keeps its identity, and one
  *   that arrives whole moves as one block, in this lane and the block lane
  *   [tested 2026-09-27T06:16:06+10:00: test/rigid-subtrees.test.ts]. A settled
@@ -64,7 +67,7 @@ import { fitRegions, type Containment, type Frame, type FrameEdge, type FrameNod
 import { traceFrame, type TraceFrame, type TraceNode } from "./graph.js";
 import { drawnAt } from "./model.js";
 import type { AtomPath, ReductionFrame } from "./reduce-model.js";
-import { bindingGroups, cellsOf, firings, instancesOf, lambdaAround, litPlaces, probeGroups, programRegions, stepCarries } from "./regions.js";
+import { bindingGroups, cellsOf, fetchGroups, firings, instancesOf, lambdaAround, litPlaces, probeGroups, programRegions, stepCarries } from "./regions.js";
 import { cellOf, extentOf, firingSlots, frameScales, segments, stage, type Packing, type StagedRun } from "./stage.js";
 import {
   geometryRecords,
@@ -128,7 +131,16 @@ interface WorkFrame {
  *
  * A run is consecutive frames carrying the same keys, which is exactly when one
  * frame's nodes are the next frame's nodes; a frame whose shape differs from
- * both neighbours reserves nothing and is laid out as it measures.
+ * both neighbours reserves nothing and is laid out as it measures. A run also
+ * starts at a frame whose step sets values out (`bindingGroups`, and the
+ * copies a `match` takes, `fetchGroups`), so a slot takes the size of the
+ * value landing in it on the step the value sets out, as its hole opens, and
+ * not on an earlier frame whose keys happen to be the same: carried back to
+ * the frame before a waiting call's turn, a match's pattern widened for the
+ * atom it would take while nothing touched it [measured
+ * 2026-09-28T16:52:47+10:00: ai-tmp/ai-match/ai-nodes.mjs two-spaces h3,
+ * `$x` 26.9 wide at frame 5 and 41.8 at frame 6, three frames before its
+ * turn].
  *
  * The width reserved is the width BEFORE the form's own scale, because
  * `traceFrame` multiplies a reserved width by that scale again. Reserving the
@@ -139,12 +151,18 @@ interface WorkFrame {
  */
 export function reservedWidths(
   frames: readonly Frame[],
+  semanticFrames: readonly ReductionFrame[],
 ): (ReadonlyMap<string, number> | null)[] {
+  const setsOut = (index: number): boolean => {
+    const semantic = semanticFrames[index];
+    return semantic !== undefined &&
+      (bindingGroups(semantic).length > 0 || fetchGroups(semantic, semanticFrames[index + 1]).transfers.length > 0);
+  };
   const runs: [Set<string>, number[]][] = [];
   frames.forEach((frame, index) => {
     const keys = new Set(frame.nodes.map((node) => node.key));
     const last = runs[runs.length - 1];
-    if (last !== undefined && sameKeys(last[0], keys)) last[1].push(index);
+    if (last !== undefined && sameKeys(last[0], keys) && !setsOut(index)) last[1].push(index);
     else runs.push([keys, [index]]);
   });
   const reservations: (ReadonlyMap<string, number> | null)[] = frames.map(() => null);
@@ -553,6 +571,73 @@ function grownFromEquations(
       }
       for (const node of frame.nodes) {
         if (node.cell === stored) node.firing = true;
+      }
+    }
+    if (grew) before.emerges = emerges;
+  }
+}
+
+/**
+ * Grow each alternative a `match` branches into out of the term it branched
+ * from: a copy the match takes lands in the alternative its answer is
+ * (`ReductionFrame.fetched`), and every alternative but the one that keeps
+ * the term's own cell arrives as that term at a later moment, each node of it
+ * opening from the term's node at the same place, its bound pattern's values
+ * from the variables they fill. Named as births, as `grownFromEquations`
+ * names an instance's, since the term stays on screen as the first
+ * alternative and a frame cannot hold one node twice. Drawn from nothing
+ * instead, each alternative faded in where it settles while the copy landing
+ * in it stood on the pattern, and the copy jumped there as the step began.
+ * Time: O(N·d) per frame a match takes atoms on, N the nodes of the frame
+ * and the one after, d the deepest node's depth.
+ */
+function grownFromMatches(
+  frames: readonly WorkFrame[],
+  semanticFrames: readonly ReductionFrame[],
+): void {
+  const pathOf = (node: FrameNode): string => (node.at ?? []).join(".");
+  const byCell = (nodes: readonly WorkNode[]): Map<string, WorkNode[]> => {
+    const cells = new Map<string, WorkNode[]>();
+    for (const node of nodes) {
+      const held = cells.get(cellOf(node));
+      if (held === undefined) cells.set(cellOf(node), [node]);
+      else held.push(node);
+    }
+    return cells;
+  };
+  for (let index = 1; index < frames.length; index += 1) {
+    const carrying = semanticFrames[index - 1];
+    const landing = semanticFrames[index];
+    if (carrying === undefined || landing === undefined || carrying.fetched.length === 0) continue;
+    const frame = frames[index] as WorkFrame;
+    const before = frames[index - 1] as WorkFrame;
+    const standing = new Set(before.nodes.map((node) => node.key));
+    const stood = byCell(before.nodes);
+    const stands = byCell(frame.nodes);
+    const was = cellsOf(carrying);
+    const now = cellsOf(landing);
+    const emerges = { ...(before.emerges ?? {}) };
+    let grew = false;
+    for (const [head, , , lands] of carrying.fetched) {
+      if (lands === null) continue;
+      const term = was[(carrying.focus?.[0] ?? 0) + head];
+      const alternative = now[(landing.focus?.[0] ?? 0) + lands];
+      if (term === undefined || alternative === undefined || alternative === term) continue;
+      const arriving = stands.get(alternative) ?? [];
+      if (arriving.length === 0 || arriving.some((node) => standing.has(node.key))) continue;
+      const from = new Map((stood.get(term) ?? []).map((node) => [pathOf(node), node.key] as const));
+      for (const node of arriving) {
+        // The term's node at the same place, or the nearest one above it: a
+        // value a variable binds to an expression has places the form lacks.
+        let at = node.at ?? [];
+        let origin = from.get(pathOf(node));
+        while (origin === undefined && at.length > 0) {
+          at = at.slice(0, -1);
+          origin = from.get(at.join("."));
+        }
+        if (origin === undefined) continue;
+        emerges[node.key] = origin;
+        grew = true;
       }
     }
     if (grew) before.emerges = emerges;
@@ -1114,7 +1199,7 @@ function staging(
   // found, because a slot's width is only knowable once every frame sharing its
   // shape has been measured.
   let frames = built(semanticFrames.map(() => null));
-  const reservations = reservedWidths(frames);
+  const reservations = reservedWidths(frames, semanticFrames);
   if (reservations.some((reservation) => reservation !== null)) frames = built(reservations);
 
   // What a state cell holds, on the node that names it. A cell is drawn as its
@@ -1145,6 +1230,7 @@ function staging(
   // After it, because this adds to what `rekey` wrote and has to speak in the
   // identities `rekey` minted.
   grownFromEquations(frames, semanticFrames);
+  grownFromMatches(frames, semanticFrames);
   const staged = stage(frames, semanticFrames, {
     bottomInset: inset,
     ...(options.minScale === undefined ? {} : { minScale: options.minScale }),
@@ -1274,19 +1360,24 @@ export function reductionGraphFrames(
 function routeFrames(semanticFrames: readonly ReductionFrame[], frames: WorkFrame[], motion: SubstitutionMotion): void {
   const fills = targetFills(frames);
   frames.forEach((frame, index) => {
+    // A copy a `match` carries out of a space lands in the frame after, in
+    // the alternative its answer is (`fetchGroups`).
+    const fetched = fetchGroups(semanticFrames[index] as ReductionFrame, semanticFrames[index + 1]);
     frame.substitutions = geometryRecords(
-      bindingGroups(semanticFrames[index] as ReductionFrame),
+      [...bindingGroups(semanticFrames[index] as ReductionFrame), ...fetched.transfers],
       frame.nodes,
       { motion, targetFills: fills[index] as Map<string, string>,
         drawing: (cell, path, future, run) => graphBindingDrawing(frames[future ? Math.min(index + 1, frames.length - 1) : index]! as Frame, cell, path, run),
         lambdaAround: lambdaAround(semanticFrames[index] as ReductionFrame) },
     );
     // A value tried against a pattern goes out as its own drawing and comes
-    // back as it, so both ends are drawn from where it stands.
-    frame.probes = probeGroups(semanticFrames[index] as ReductionFrame).flatMap((group) => probing(geometryRecords(
+    // back as it, so both ends are drawn from where it stands: a `case` key
+    // in its cell, and a stored atom a `match` tries in its cell in the field.
+    const probes = [...probeGroups(semanticFrames[index] as ReductionFrame), ...fetched.probes];
+    frame.probes = probes.flatMap((group) => probing(geometryRecords(
       [group],
       frame.nodes,
-      { motion, drawing: (cell) => graphBindingDrawing(frame as unknown as Frame, cell, (group.bindings[0] as { path: readonly number[] }).path) },
+      { motion, drawing: () => graphBindingDrawing(frame as unknown as Frame, group.from, (group.bindings[0] as { path: readonly number[] }).path) },
     )));
   });
   frames.forEach((frame, index) => {

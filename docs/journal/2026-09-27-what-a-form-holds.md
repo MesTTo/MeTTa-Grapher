@@ -80,8 +80,9 @@ adds each waiting call's, read before the call's effects for the frames it ran
 in and after them for the frames it leaves, since an effect can declare a
 type. A stored atom is evaluated nowhere and has none.
 
-How it is drawn. A dot 1.4 long every 4.5 (`HELD_DOT`, `HELD_PERIOD` in
-`src/frames.ts`), shorter than the line is wide, so it reads as dots beside
+How it is drawn. A dot 1.4 long every 4.5 (`HELD_DOT`, `HELD_PERIOD`, since
+2026-09-28 in `src/layout.ts`, where the block view reads them too), shorter
+than the line is wide, so it reads as dots beside
 the binding routes' 3-on-2.5 dashes. Each of a line's eight colour segments is
 offset by where it starts, so the dots run on across the blend. Part way to
 held the dashes lengthen and the gaps close, so a line a step changes eases

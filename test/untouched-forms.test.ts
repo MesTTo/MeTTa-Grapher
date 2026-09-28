@@ -6,9 +6,10 @@
  * Assumes: the workspace draws a run through one camera for the whole run
  *   (`Camera` "run"), so a node's place in its settled frame is where it is
  *   seen [source: src/workspace/app.ts, every `frameAt` there passes "run"];
- *   `runOf` lays a run out as the workspace does; a form that a binding lands
- *   in is laid out for the value on the frame before it lands
- *   (`reserveBindings` in src/stage.ts), which is that step's rewrite.
+ *   `runOf` lays a run out as the workspace does; a form that a binding or a
+ *   copy a `match` takes lands in is laid out for the value on the step the
+ *   value sets out (`reserveBindings` in src/stage.ts, `reservedWidths` in
+ *   src/graph-frames.ts), which is that step's rewrite.
  * Guarantees: fails where settling pulls forms a step does not touch toward
  *   the call being reduced, as d73c5b0 did [tested 2026-09-27T20:19:37+10:00:
  *   against a build of d73c5b0 it fails 14 of its 24 runs, 6 of the 8 catalog
@@ -25,7 +26,7 @@ import { test } from "node:test";
 import type { FrameNode } from "../src/frames.js";
 import { text } from "../src/engine.js";
 import type { ReductionFrame } from "../src/reduce-model.js";
-import { bindingGroups, cellsOf } from "../src/regions.js";
+import { bindingGroups, cellsOf, fetchGroups } from "../src/regions.js";
 import { CATALOG } from "../src/workspace/catalog.js";
 import { runOf } from "../src/workspace/run.js";
 import { PROGRAMS, settledSource } from "./programs.js";
@@ -56,7 +57,10 @@ for (const [name, source] of RUNS) {
     for (let step = 1; step < semantic.length; step += 1) {
       const was = terms(semantic[step - 1]!);
       const now = terms(semantic[step]!);
-      const landing = new Set(bindingGroups(semantic[step]!).map((group) => group.into));
+      const landing = new Set([
+        ...bindingGroups(semantic[step]!),
+        ...fetchGroups(semantic[step]!, semantic[step + 1]).transfers,
+      ].map((group) => group.into));
       const untouched = new Set([...now].filter(([cell, term]) => was.get(cell) === term && !landing.has(cell)).map(([cell]) => cell));
       const before = new Map(frames[step - 1]!.nodes.map((node) => [node.key, node]));
       for (const node of frames[step]!.nodes) {

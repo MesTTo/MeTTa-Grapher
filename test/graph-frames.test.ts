@@ -177,7 +177,8 @@ describe("what the builder promises whatever it is given", () => {
     // they measure and nothing downstream still carries that number.
     const reserving: string[] = [];
     for (const name of DRAWN) {
-      const reservations = reservedWidths(measured(framesOf(name)));
+      const semantic = framesOf(name);
+      const reservations = reservedWidths(measured(semantic), semantic);
       if (reservations.some((reservation) => reservation !== null)) reserving.push(name);
     }
     assert.ok(

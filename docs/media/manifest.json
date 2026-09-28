@@ -26,8 +26,8 @@
       "frames": 351,
       "width": 669,
       "height": 425,
-      "bytes": 4524058,
-      "sha256": "fe253be0ab6f21880ece652583d793cdc2125d59a107899129b134afa70e85ed"
+      "bytes": 4660226,
+      "sha256": "c5485d65aefd183f206b5eeeaf42e0cbf6ce67cbdd0d9d28cb82b00c8ad8b02e"
     },
     {
       "file": "pattern-equation-graph.gif",
@@ -40,22 +40,22 @@
       "frames": 64,
       "width": 720,
       "height": 360,
-      "bytes": 757606,
-      "sha256": "46383da1486ab968c6113e7489bcbbdefe1ad0ec64cf3082f59d1b376e6e432d"
+      "bytes": 730298,
+      "sha256": "ebb6e6eb2a60f6a8d91227afc3994c3616ec45ca5ae1e28c1559e994e5b11ee3"
     },
     {
       "file": "join-graph.gif",
       "example": "join",
-      "source": "; Purpose: Stored facts answer successive matches through a shared variable.\n(parent tom bob)\n(parent bob ann)\n!(match &self (parent tom $x) (match &self (parent $x $y) $y))\n",
+      "source": "; Purpose: Each match copies the stored fact it takes onto its pattern and fills its template from what the pattern binds, so the inner match asks about bob.\n(parent tom bob)\n(parent bob ann)\n!(match &self (parent tom $x) (match &self (parent $x $y) $y))\n",
       "view": "graph",
       "answers": [
         "ann"
       ],
-      "frames": 21,
+      "frames": 131,
       "width": 720,
       "height": 360,
-      "bytes": 133501,
-      "sha256": "7194f88ed137c3d09e4945bc748d836add25b8676f84aff289f00646f638265d"
+      "bytes": 1448170,
+      "sha256": "919cb26679faf3932573db9485e1e25a8c67d1bcc80fbab177c1cec0a6b77a4e"
     },
     {
       "file": "let-star-blocks.gif",
@@ -69,8 +69,8 @@
       "frames": 360,
       "width": 661,
       "height": 419,
-      "bytes": 3786658,
-      "sha256": "7ce088f6f89181c9b613584968e9878e3fe4bedfc30add1b49c604b7c49cc4eb"
+      "bytes": 4019844,
+      "sha256": "47a81ba09e3a58b0f64d73714bcad3df3f0b7aad138028a28edd7a50ecee256b"
     },
     {
       "file": "collapse-graph.gif",
@@ -103,11 +103,11 @@
         "True",
         "home"
       ],
-      "frames": 211,
+      "frames": 291,
       "width": 900,
       "height": 450,
-      "bytes": 2882948,
-      "sha256": "630a6d204f67cb42bd5385068eb98a2981b5fac880f58b21caff091b13add0d2"
+      "bytes": 3707612,
+      "sha256": "8301b5b8e73d65f844eb8f7fd9243a4d71655e7d1cff6c4e91f01929ff4a13ce"
     },
     {
       "file": "fold-blocks.gif",
@@ -120,8 +120,8 @@
       "frames": 360,
       "width": 678,
       "height": 409,
-      "bytes": 3805925,
-      "sha256": "a42a0a82f20446034d6320c47e8b49dd2b1e5908313ffcc2f2f42bed4d80bbe2"
+      "bytes": 4005203,
+      "sha256": "5b543430391b9c2563fe88185ba3741b4876ce78da0c52d3791bbdec947f988a"
     },
     {
       "file": "runtime-graph.gif",
@@ -137,8 +137,8 @@
       "frames": 251,
       "width": 1563,
       "height": 782,
-      "bytes": 5859496,
-      "sha256": "76e95cdc9c923fc75463e13a511f92237cb757d8bef2f58b5b370f88f71e9cb9"
+      "bytes": 5859457,
+      "sha256": "365fbad31728063d65a786c48022623326c482e2d794f095a66303153ff4bf5a"
     }
   ]
 }

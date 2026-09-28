@@ -8,9 +8,10 @@
  *   identity code: `redexes` where it rewrote (below a redex a position is no
  *   longer the same position), `stepCarries` which subterms it carried and to
  *   where, within a cell and across cells, and
- *   the binding groups whose holes the substitution lane animates by design,
- *   each with everything under it, which for a rest pattern's gap is the
- *   marker and variable the landing run covers
+ *   the binding groups and the copies a `match` carries onto its pattern,
+ *   whose holes the substitution lane animates by design, each with
+ *   everything under it, which for a rest pattern's gap is the marker and
+ *   variable the landing run covers
  *   [source 2026-09-27T17:29:20+10:00: src/reduce-model.ts `redexes` and
  *   `moves`; src/regions.ts `stepCarries` and `bindingGroups`].
  * Owns resources: an engine of its own for each catalog example and recorded
@@ -33,7 +34,7 @@ import { learnHeads, learnTokens } from "../src/color.js";
 import { open, text } from "../src/engine.js";
 import type { Placement } from "../src/frames.js";
 import type { AtomPath, ReductionFrame } from "../src/reduce-model.js";
-import { bindingGroups, cellsOf, stepCarries } from "../src/regions.js";
+import { bindingGroups, cellsOf, fetchGroups, stepCarries } from "../src/regions.js";
 import { DEFAULT_GRAPHER_SETTINGS as settings } from "../src/settings.js";
 import { cellOf } from "../src/stage.js";
 import { CATALOG } from "../src/workspace/catalog.js";
@@ -102,9 +103,9 @@ function carriedBy(was: ReductionFrame, now: ReductionFrame, next: ReductionFram
   const busy = new Map<string, AtomPath[]>();
   const mark = (cell: string, path: AtomPath): void => { busy.set(cell, [...(busy.get(cell) ?? []), path]); };
   const holes = new Map<string, AtomPath[]>();
-  for (const frame of [was, now, next]) {
+  for (const [frame, after] of [[was, now], [now, next], [next, undefined]] as const) {
     if (frame === undefined) continue;
-    for (const group of bindingGroups(frame)) {
+    for (const group of [...bindingGroups(frame), ...fetchGroups(frame, after).transfers]) {
       for (const hole of group.holes) {
         mark(group.into, hole.at ?? hole.path);
         holes.set(group.into, [...(holes.get(group.into) ?? []), hole.at ?? hole.path]);

@@ -25,7 +25,7 @@
     "views": [
       "graph"
     ],
-    "shows": "Stored facts answer successive matches through a shared variable."
+    "shows": "Each match copies the stored fact it takes onto its pattern and fills its template from what the pattern binds, so the inner match asks about bob."
   },
   {
     "id": "let-star",
