@@ -7,6 +7,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `recordSource` and `recordCall` capture one native TSMeTTa execution with
+  invocation, alternative, storage and state identities. The observer retains
+  effects and native cut scope; independent-engine tests compare ordered answers,
+  every space's contents and digest, and every state value. The adapter reads
+  annotated arrows through the engine and pins its private hooks to alpha.2.
+  See [the recording journal](docs/journal/2026-09-29-one-recorded-run.md).
 - Both views show every match verdict together: green checks for taken atoms,
   amber equality marks for near misses, and red crosses at structural clashes.
   Refused and near atoms shake together; reduced motion keeps the marks still.
