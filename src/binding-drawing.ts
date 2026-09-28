@@ -13,8 +13,13 @@
  *   by the pill round all of them [tested 2026-09-28T10:35:03+10:00:
  *   test/rules.test.ts "a run travels as its siblings together, in both
  *   lanes, and lands as all of them"].
- * Assumes: callers supply the engine's cell and child-index path.
- * [source: https://github.com/ManimCommunity/manim/blob/0e0b14bceabfc8136ea4855fd34ecb51e2fd8d9a/manim/animation/transform.py#L193-L206, Transform.begin at that commit]
+ * Assumes: callers supply the engine's cell and child-index path, and do not
+ *   mutate a primitive array or its keys after passing it to a drawing query
+ *   [source 2026-09-29T06:45:08+10:00: src/animation.ts: blockPlan,
+ *   landedPrimitives and blockDrawingAt replace arrays rather than editing them].
+ * Owns resources: a WeakMap retains each path index only while its primitive
+ *   array is reachable; no engine or global key cache is retained.
+ * [source 2026-09-29T08:20:07+10:00: src/binding-drawing.ts:primitiveIndexes]
  */
 import { SITE_SETTINGS, makePrimitive, pill, roundedRectPath, structuralPath, type Primitive } from "./blocks.js";
 import type { Frame, FrameNode } from "./frames.js";
@@ -86,11 +91,60 @@ export function blockSilhouette(box: Primitive, aboutX: number, aboutY: number):
   return boxSilhouette(box.w, box.h, box.radius, box.tx + box.w / 2 - aboutX, box.ty + box.h / 2 - aboutY);
 }
 
+interface IndexedPrimitive {
+  readonly primitive: Primitive;
+  readonly at: readonly number[];
+  readonly order: number;
+}
+
+interface PrimitiveBranch {
+  readonly children: Map<string, PrimitiveBranch>;
+  readonly under: IndexedPrimitive[];
+  readonly own: IndexedPrimitive[];
+}
+
+const primitiveIndexes = new WeakMap<readonly Primitive[], PrimitiveBranch>();
+
+/**
+ * Prefix lookup follows the component trie used by Mnemonist TrieMap.set/get
+ * [source 2026-09-29T06:45:08+10:00:
+ * https://github.com/Yomguithereal/mnemonist/blob/b92dfa0e61e0032cdcb3718b5a05f46ab41c71d7/trie-map.js].
+ * Each prefix also holds its descendants in input order: traversing child maps
+ * instead would reorder overlapping ink and lose duplicate primitives.
+ * Time and space: O(C + L), C decoded key characters, L path components in the
+ * snapshot. A primitive is parsed once and referenced once per ancestor.
+ */
+function primitiveIndex(primitives: readonly Primitive[]): PrimitiveBranch {
+  const existing = primitiveIndexes.get(primitives);
+  if (existing !== undefined) return existing;
+  const root: PrimitiveBranch = { children: new Map(), under: [], own: [] };
+  for (const [order, primitive] of primitives.entries()) {
+    const path = structuralPath(primitive.key);
+    if (path === null) continue;
+    const entry: IndexedPrimitive = { primitive, at: path.slice(1).map(Number), order };
+    let node = root;
+    for (const component of path) {
+      let child = node.children.get(component);
+      if (child === undefined) {
+        child = { children: new Map(), under: [], own: [] };
+        node.children.set(component, child);
+      }
+      child.under.push(entry);
+      node = child;
+    }
+    node.own.push(entry);
+  }
+  primitiveIndexes.set(primitives, root);
+  return root;
+}
+
 /**
  * One span of a graph drawing, as the ink a binding carries: every node under
  * it and every line between two of them, placed from its root node, or for a
  * run from the middle of the box round its sibling roots, which the pill that
  * outlines the run is drawn about.
+ * Capturing the rendered source geometry follows Transform.begin
+ * [source: https://github.com/ManimCommunity/manim/blob/0e0b14bceabfc8136ea4855fd34ecb51e2fd8d9a/manim/animation/transform.py#L193-L206].
  * Time: O(N + E), space: O(subtree ink), for one frame snapshot.
  */
 export function graphBindingDrawing(frame: Frame, cell: string, path: readonly number[], run?: number): BindingDrawing | null {
@@ -151,27 +205,39 @@ export function graphBindingDrawing(frame: Frame, cell: string, path: readonly n
  * travels as its glyph alone and only the outline pass shows it. A run has no
  * backing of its own either, so it is outlined by the pill round its
  * siblings' rooms, from the first one's left edge to the last one's right.
+ * After one index build per snapshot, time: O(r*d + k) for a subtree, or
+ * O(r*d + k + p log p) to merge r sibling spans in drawing order; d is path
+ * depth, p returned primitives and k their output key components and fields.
+ * Space per query: O(k + r*d).
  */
 export function blockBindingDrawing(primitives: readonly Primitive[], cell: string, path: readonly number[], run?: number): BindingDrawing | null {
-  const roots = spanPaths(path, run).map((one) => [cell, ...one]);
-  const under = primitives.filter(p => roots.some((prefix) => beneath(structuralPath(p.key) ?? [], prefix)));
-  const inside = under.filter(p => p.kind !== "hit");
-  const root = inside.find(p => p.kind === "text");
+  const spans = spanPaths(path, run);
+  if (spans.length === 0) return null;
+  const index = primitiveIndex(primitives);
+  const roots = spans.map((one) => {
+    let node = index.children.get(cell);
+    for (const part of one) node = node?.children.get(String(part));
+    return node;
+  });
+  const under = roots.length === 1 ? roots[0]?.under ?? [] :
+    roots.flatMap((node) => node?.under ?? []).sort((a, b) => a.order - b.order);
+  const inside = under.filter(({ primitive }) => primitive.kind !== "hit");
+  const root = inside.find(({ primitive }) => primitive.kind === "text")?.primitive;
   if (!root) return null;
-  const ink: Primitive[] = inside.map(p => {
+  const ink: Primitive[] = inside.map(({ primitive: p, at }) => {
     // Every component of a block key past its cell is a child index.
-    const key = `${p.kind}:${spanRelative(structuralPath(p.key)!.slice(1).map(Number), path, run).join(".")}`;
+    const key = `${p.kind}:${spanRelative(at, path, run).join(".")}`;
     return { ...p, key, identity: key, dataPath: null,
       x: p.x - root.x, y: p.y - root.y, tx: p.tx - root.x, ty: p.ty - root.y };
   });
   const scale = root.size / SITE_SETTINGS.fontSize;
   const unit = SITE_SETTINGS.unitWidth * scale;
   // Each root's own room: its backing, or the room the layout gave a bare leaf.
-  const rooms = roots.flatMap((prefix): [number, number, number, number][] => {
-    const own = under.filter((p) => (structuralPath(p.key) ?? []).length === prefix.length && beneath(structuralPath(p.key) ?? [], prefix));
-    const box = own.find((p) => p.kind === "path");
+  const rooms = roots.flatMap((node): [number, number, number, number][] => {
+    const own = node?.own ?? [];
+    const box = own.find(({ primitive }) => primitive.kind === "path")?.primitive;
     if (box !== undefined) return [[box.tx, box.ty, box.tx + box.w, box.ty + box.h]];
-    const hit = own.find((p) => p.kind === "hit");
+    const hit = own.find(({ primitive }) => primitive.kind === "hit")?.primitive;
     return hit === undefined ? [] : [[hit.x - unit / 2, hit.y, hit.x + hit.w + unit / 2, hit.y + hit.h]];
   });
   if (run !== undefined && rooms.length > 0) {
@@ -188,8 +254,8 @@ export function blockBindingDrawing(primitives: readonly Primitive[], cell: stri
       tx: left - root.x, ty: ty - root.y, w: right - left, h: height, radius: line.height / 2,
       fill: "none", stroke: "none" }));
   }
-  const hit = under.find(p => p.kind === "hit" && (structuralPath(p.key) ?? []).length === path.length + 1);
-  if (run === undefined && hit !== undefined && !inside.some(p => p.kind === "path")) {
+  const hit = under.find(({ primitive, at }) => primitive.kind === "hit" && at.length === path.length)?.primitive;
+  if (run === undefined && hit !== undefined && !inside.some(({ primitive }) => primitive.kind === "path")) {
     const { path, ty, height } = pill(hit.y, hit.w + unit, hit.h, scale);
     ink.unshift(makePrimitive({ kind: "path", key: "path:", identity: "path:", path,
       tx: hit.x - unit / 2 - root.x, ty: ty - root.y, w: hit.w + unit, h: height, radius: height / 2,

@@ -67,3 +67,22 @@ Delete `test/catalog-pending.ts`: its former callers now run ordinary native
 answer, diagnostic and history assertions. The public matching helpers in
 `analysis.ts` remain available, and their comments no longer imply a snapshot
 protects them.
+
+## Indexed binding drawings
+
+The recorded catalog exposes more nested evaluations. A live CPU profile placed
+most block-binding work in repeatedly decoding every primitive's path for each
+subtree. `primitiveIndex` now builds a component trie once per immutable array,
+held by a WeakMap. Each prefix retains descendants in drawing order, including
+duplicates. The construction follows Mnemonist's TrieMap component traversal at
+`b92dfa0e61e0032cdcb3718b5a05f46ab41c71d7`.
+
+For `n` disjoint values, each represented by a path, glyph and hit region,
+`tools/binding-time.mjs` measures input key reads falling from `3n² + 11n` to
+`5n`. At 1,024 values the retained receipt records 3,156,992 reads and
+6,708.137139 ms before, against 5,120 reads and 27.129595 ms after, with the
+same glyph count and origin sum. Receipts are
+`ai-tmp/ai-binding-time-{before,after}.jsonl`. Generated tests compare direct
+selection with indexed selection over escaped names, repeated keys, absent
+paths, sibling spans and independently translated snapshots. A 20,000-component
+path checks that the index does not consume the JavaScript call stack.

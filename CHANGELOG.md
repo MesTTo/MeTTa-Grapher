@@ -178,6 +178,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Block binding drawings index each immutable primitive snapshot by child path.
+  Looking up all disjoint values now reads a linear number of input keys while
+  preserving ink order, duplicate primitives and escaped cell names.
 - Worker transport checks await program reductions, so an asynchronous service
   is checked through its completed packets.
 - The block camera includes birth badges, shadows and verdict witnesses in its
