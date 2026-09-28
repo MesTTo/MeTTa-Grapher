@@ -49,11 +49,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   block view its name is drawn inside the same outline, unfilled, where a
   hole's pill is filled. A space's label stands in the middle of the room
   the outline leaves it, and the key reads "a space, where atoms are stored".
-- Pressing a program's row in the side panel, its code included, brings its
-  graph into view. While the plane frames the selected program by itself the
-  camera eases onto the one pressed; once you have moved the camera it pans the
-  least that shows the whole graph at your zoom, and not at all when the graph
-  is already on screen.
+- Pressing a program's row in the side panel, its name or its code, frames
+  that program: the camera eases until its whole graph is centred and fills
+  the canvas, zooming in as readily as out, whether or not you have moved the
+  camera, and a camera you had moved stays yours. Pressing one of the row's
+  buttons or its transport works the program where you are looking, and moves
+  the camera only as far as it takes to show the whole graph. Every move of
+  the camera zooms and pans together along one path, which zooms evenly and
+  draws back across a long pan rather than rushing the plane past.
 - The forms TSMeTTa runs natively that have a definition in MeTTa, `let*`
   and every spelling of `map-atom`, `filter-atom` and `foldl-atom`, are drawn
   in both views as their defining rules firing, the way a program's own

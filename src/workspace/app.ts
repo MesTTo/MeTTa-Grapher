@@ -37,14 +37,18 @@
  *   room its run was recorded taking before it runs, so its arrival moves
  *   nothing, and until the reader takes the camera it frames the selected
  *   program where that card is drawn, so a card never jumps on screen; no two
- *   cards overlap while the examples arrive. A press on a program's row eases
- *   the camera onto its graph, by the least pan at the reader's own zoom once
- *   the reader has the camera, and not at all when the graph is on screen
- *   whole. A completed press, drag or pan on the canvas hands the camera to
- *   the reader; a cancelled one leaves it where it was
- *   [tested 2026-09-28T12:51:56+10:00: node tools/workspace-page.mjs --check,
- *   tools/workspace-load.mjs at 2560 by 1440 and the empty-state recovery in
- *   tools/workspace-presentation.mjs].
+ *   cards overlap while the examples arrive. A press on a program's row, its
+ *   name or its code, eases the camera until the program's whole graph fills
+ *   the canvas, zooming in or out, whoever has the camera; a press on the row's
+ *   buttons or transport operates the program and brings its graph into view
+ *   by the least move, none when the graph is wholly on screen and a pan at the
+ *   reader's zoom when it fits there. Every move of the camera zooms and pans
+ *   along one path (`zoomPath`). A completed press, drag or pan on the canvas
+ *   hands the camera to the reader; a cancelled one leaves it where it was
+ *   [tested 2026-09-28T22:26:43+10:00: node tools/workspace-page.mjs --check on
+ *   ee520a2, tools/workspace-load.mjs at 2560 by 1440, a press on p8's row
+ *   framing it whole and, zoomed out, one on p7's zooming in from 0.501 to
+ *   1.521, and the empty-state recovery in tools/workspace-presentation.mjs].
  * Fails when: a reduction cannot produce a run, its sidebar entry is marked
  *   and an error notice explains why. Refusals in a drawn run remain inline
  *   [source 2026-09-27T18:38:00+10:00: src/workspace/app.ts, the entry's
@@ -85,6 +89,7 @@ import {
   type Workspace,
 } from "./model.js";
 import { GAP, apart, organised, rowWidth, type Boxed } from "./pack.js";
+import { zoomPath, type View } from "./zoom-path.js";
 import { CANVAS_BG, PLAIN_FACE, ROLE_STYLES, atomRole, faceOf, type NodeRole } from "../color.js";
 import type { Region } from "../frames.js";
 import { graphFrameSvg, prepareFrame, interpolate } from "../frames.js";
@@ -387,7 +392,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   function chooseExample(example: Lesson): void {
     const id = add(example.title, example.source);
     select(id);
-    reveal(id);
+    visit(id);
   }
 
   function sidebarHead(): HTMLElement {
@@ -650,15 +655,20 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     const entry = element("li", { class: "ws-card", "data-id": id });
     // Once, here, rather than on every repaint: a repaint replaces the row's
     // children but not the row, so binding it there stacks a listener a repaint.
-    // Pressing a program's row, its code included, brings its graph into view.
-    entry.addEventListener("pointerdown", () => {
+    // A press on the row, its name or its code, asks for the program, which the
+    // camera frames whole; one on its buttons or its transport works the
+    // program, and only brings the graph into view (`reveal`), so a reader
+    // zoomed into a graph can play and step it where they are.
+    entry.addEventListener("pointerdown", (event) => {
+      const working = event.target instanceof Element && event.target.closest("button, .ws-transport") !== null;
       select(id);
-      reveal(id);
+      if (working) reveal(id);
+      else visit(id);
     });
     entry.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" || workspace.selected === id) return;
       select(id);
-      reveal(id);
+      visit(id);
       entry.querySelector<HTMLTextAreaElement>(".ws-name")?.focus();
     });
     list.append(entry);
@@ -2095,10 +2105,9 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   // anchoring aims to minimize the visible shift"]. Anything that changes what
   // is framed eases into it rather than cutting (`ease`), and the guide's
   // motion holds its view until the guide lets it go. A motion waits while a
-  // gesture is held, so a cancelled press finds it where it was.
-
-  /** Where the plane is looked at from: the pan, in canvas pixels, and the zoom. */
-  interface View { readonly x: number; readonly y: number; readonly scale: number }
+  // gesture is held, so a cancelled press finds it where it was. A reader who
+  // asks for a program from the side panel gets it framed whole whoever has
+  // the camera (`visit`), and keeps the camera if they had it.
 
   /**
    * A move of the camera made for the reader, eased from `from` to a view asked
@@ -2200,10 +2209,27 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   }
 
   /**
-   * Bring a program's graph into view for a reader who asked for it from the
-   * side panel. A plane framing the selected program already went there when
-   * it was selected; a reader who has the camera gets the least pan that shows
-   * the whole graph, and none when it is on screen already.
+   * Frame a program's whole graph for a reader who asked for that program:
+   * its row, an example chosen or a file opened. The camera eases until the
+   * graph fills the canvas, zooming in as readily as out, and is left where
+   * it lands; a reader who had the camera keeps it, so the plane does not
+   * start arranging or following by itself again. A program already framed
+   * does not move.
+   */
+  function visit(id: string): void {
+    const card = cards.get(id);
+    if (card === undefined || !active || gesture !== null) return;
+    const from = current();
+    const to = framing(card);
+    if (to.x === from.x && to.y === from.y && to.scale === from.scale) return;
+    ease(() => framed(id));
+  }
+
+  /**
+   * Bring a program's graph into view for a reader working it from its row's
+   * buttons or transport. A plane framing the selected program already went
+   * there when it was selected; a reader who has the camera gets the least pan
+   * that shows the whole graph, and none when it is on screen already.
    */
   function reveal(id: string): void {
     const card = cards.get(id);
@@ -2581,7 +2607,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       const source = await file.text();
       const id = add(file.name.replace(/\.metta$/i, ""), source);
       select(id);
-      reveal(id);
+      visit(id);
     }
   }
 
@@ -2701,8 +2727,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       const to = motion.to();
       if (to === null) motion = null;
       else {
-        look({ x: motion.from.x + (to.x - motion.from.x) * eased, y: motion.from.y + (to.y - motion.from.y) * eased,
-          scale: motion.from.scale + (to.scale - motion.from.scale) * eased });
+        // Rebuilt each frame, since `to` follows a card that may still be moving.
+        look(zoomPath(motion.from, to, room)(eased));
         if (t < 1) busy = true;
         else if (!motion.holds) motion = null;
       }

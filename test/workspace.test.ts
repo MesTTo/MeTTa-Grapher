@@ -5,7 +5,9 @@
  *   modules of their own rather than inside the application.
  * Guarantees: the two stepping grains address the same pictures; a frame that
  *   is in flight is never editable; the lag settles and never runs away; and
- *   organising never overlaps two programs.
+ *   organising never overlaps two programs; a camera move starts where the
+ *   camera is, ends exactly on the view asked for, and carries the plane point
+ *   under the canvas's middle straight there without turning back.
  */
 
 import assert from "node:assert/strict";
@@ -41,6 +43,7 @@ import { SHAPE_POINTS, sampleShape } from "../src/shapes.js";
 import type { Nudge } from "../src/workspace/nudge.js";
 import { GAP, apart, organised, rowWidth, type Boxed } from "../src/workspace/pack.js";
 import { CARD_LAW, follow, follows, spring, wobble } from "../src/workspace/spring.js";
+import { zoomPath, type View } from "../src/workspace/zoom-path.js";
 import { real } from "./arbitraries.js";
 
 /** A run of `steps` settled states drawn at `perStep` frames every step. */
@@ -377,6 +380,117 @@ describe("the plane's ruling", () => {
       if (ruled.fineOpacity < 0.02) sawFaded = true;
     }
     assert.ok(sawFaded, "the fine grid never faded out");
+  });
+});
+
+describe("a camera move", () => {
+  const view: fc.Arbitrary<View> = fc.record({ x: real(-1e5, 1e5), y: real(-1e5, 1e5), scale: real(1e-3, 1e3) });
+  const room = fc.record({ width: real(1, 4000), height: real(1, 4000) });
+  /** The plane point under the middle of a canvas of `size`, seen from `at`. */
+  const middle = (at: View, size: { width: number; height: number }): readonly [number, number] =>
+    [(size.width / 2 - at.x) / at.scale, (size.height / 2 - at.y) / at.scale];
+  const shares = fc.array(real(0, 1), { minLength: 2, maxLength: 12 }).map((ts) => [...ts].sort((a, b) => a - b));
+
+  test("a camera move starts where the camera is and ends exactly on the view asked for", () => {
+    fc.assert(
+      fc.property(view, view, room, (from, to, size) => {
+        const path = zoomPath(from, to, size);
+        assert.equal(path(0), from);
+        assert.equal(path(-0.5), from);
+        assert.equal(path(1), to);
+        assert.equal(path(1.5), to);
+      }),
+      { numRuns: 300, seed: 0x5eed },
+    );
+  });
+
+  test("a camera move carries the plane point under the middle straight to where it ends, never turning back, at a positive zoom", () => {
+    fc.assert(
+      fc.property(view, view, room, shares, (from, to, size, ts) => {
+        const path = zoomPath(from, to, size);
+        const [ax, ay] = middle(from, size), [bx, by] = middle(to, size);
+        const dx = bx - ax, dy = by - ay, d = Math.hypot(dx, dy);
+        // What the plane coordinates of these views can be told apart by.
+        const slack = 1e-9 * (1 + Math.abs(ax) + Math.abs(ay) + Math.abs(bx) + Math.abs(by) +
+          Math.max(size.width, size.height) / Math.min(from.scale, to.scale));
+        let before = 0;
+        for (const t of ts) {
+          const at = path(t);
+          assert.ok(at.scale > 0 && Number.isFinite(at.scale) && Number.isFinite(at.x) && Number.isFinite(at.y),
+            `at ${t} the view is ${JSON.stringify(at)}`);
+          const [ux, uy] = middle(at, size);
+          assert.ok(Math.abs((ux - ax) * dy - (uy - ay) * dx) <= slack * Math.max(d, 1), `at ${t} the middle left the line`);
+          if (d <= slack) continue;
+          const along = ((ux - ax) * dx + (uy - ay) * dy) / (d * d);
+          assert.ok(along >= -slack / d && along <= 1 + slack / d, `at ${t} the middle is ${along} of the way`);
+          assert.ok(along >= before - slack / d, `at ${t} the middle went back from ${before} to ${along}`);
+          before = Math.max(before, along);
+        }
+      }),
+      { numRuns: 500, seed: 0x5eed },
+    );
+  });
+
+  test("a camera move about one point zooms evenly in log scale and holds that point still", () => {
+    fc.assert(
+      fc.property(view, real(1e-3, 1e3), room, shares, (from, scale, size, ts) => {
+        const [ux, uy] = middle(from, size);
+        const to = { x: size.width / 2 - ux * scale, y: size.height / 2 - uy * scale, scale };
+        const path = zoomPath(from, to, size);
+        for (const t of ts) {
+          const at = path(t);
+          const wanted = from.scale * Math.pow(scale / from.scale, t);
+          assert.ok(Math.abs(at.scale - wanted) <= 1e-9 * wanted, `at ${t} the zoom is ${at.scale}, not ${wanted}`);
+          const [mx, my] = middle(at, size);
+          const slack = 1e-9 * (1 + Math.abs(ux) + Math.abs(uy) + Math.max(size.width, size.height) / Math.min(from.scale, scale));
+          assert.ok(Math.abs(mx - ux) <= slack && Math.abs(my - uy) <= slack, `at ${t} the middle moved to ${mx}, ${my}`);
+        }
+      }),
+      { numRuns: 300, seed: 0x5eed },
+    );
+  });
+
+  test("a pan between two views at one zoom zooms out on the way and back in", () => {
+    fc.assert(
+      fc.property(view, real(0, 2 * Math.PI), real(1e-3, 1e3), room, (from, angle, apart, size) => {
+        // The two middles `apart` plane widths from each other.
+        const reach = (apart * Math.max(size.width, size.height)) / from.scale;
+        const to = { ...from, x: from.x - Math.cos(angle) * reach * from.scale, y: from.y - Math.sin(angle) * reach * from.scale };
+        const half = zoomPath(from, to, size)(0.5);
+        assert.ok(half.scale < from.scale, `half way the zoom is ${half.scale}, where both ends are ${from.scale}`);
+      }),
+      { numRuns: 300, seed: 0x5eed },
+    );
+  });
+
+  test("a pan far smaller than the change of zoom is carried as far as the zoom carries it", () => {
+    // Widths of 1,000 and then 4,000 plane units across a 1,000 pixel canvas: in
+    // the limit of a small pan, the middle is (e^(rho s) - 1) / (16 - 1) of the
+    // way at s half the path, 0.2, where d3's arithmetic answered log(0) for a
+    // pan of 1e-6 and 0.186 for one of 1e-4 (src/workspace/zoom-path.ts).
+    const size = { width: 1000, height: 1000 };
+    for (const pan of [1e-12, 1e-9, 1e-6, 1e-4, 1e-2, 1]) {
+      const from = { x: 500, y: 500, scale: 1 };
+      const to = { x: 500 - pan * 0.25, y: 500, scale: 0.25 };
+      const at = zoomPath(from, to, size)(0.5);
+      // Measured against the pan `to` holds, which rounding makes 9.09e-13 for
+      // 1e-12; and a view's pan, a number near 500, holds the middle only to
+      // its last place over the zoom, which is most of such a pan.
+      const held = middle(to, size)[0];
+      const along = middle(at, size)[0] / held;
+      const place = (2 * Number.EPSILON * 512) / at.scale / held;
+      assert.ok(Math.abs(along - 0.2) <= 1e-6 + place, `a pan of ${pan} is ${along} of the way half along the move`);
+      // A pan moves the zoom off the zoom about one point only in the square of
+      // its size in widths, which zoomPath's b terms carry as rho^4 d^2 over w^2.
+      assert.ok(Math.abs(at.scale - 0.5) <= 1e-9 + (pan / 1000) ** 2, `half along the move the zoom is ${at.scale}`);
+    }
+  });
+
+  test("a camera move refuses a zoom that is not a positive number", () => {
+    for (const scale of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      assert.throws(() => zoomPath({ x: 0, y: 0, scale }, { x: 0, y: 0, scale: 1 }, { width: 10, height: 10 }), RangeError);
+      assert.throws(() => zoomPath({ x: 0, y: 0, scale: 1 }, { x: 0, y: 0, scale }, { width: 10, height: 10 }), RangeError);
+    }
   });
 });
 

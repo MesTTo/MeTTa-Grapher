@@ -7,17 +7,22 @@
 // Guarantees: from the first program's run to the last visible one's, the
 //   plane's camera never changes and no card moves once it is on screen; no two
 //   cards overlap in any frame; every example drawn takes exactly the room its
-//   source reserved; a row press while the plane frames itself eases the camera
-//   onto that program over several frames; with the reader holding the camera,
-//   a row press eases the least pan at the same zoom that shows the graph
-//   whole, and a press on a graph already wholly on screen moves nothing
-//   [tested 2026-09-28T12:51:56+10:00: node tools/workspace-page.mjs --check,
-//   35 views onto p8 and a pan onto p3 at the same zoom; run against 9d487ef's
-//   build at 2026-09-28T12:54:03+10:00 it fails, the camera moving 2,590 px at
-//   1.3 s of the load, ai-tmp/wt-typography/ai-tmp/ai-load-control.mjs].
+//   source reserved; a press on a program's row eases the camera over several
+//   frames until the program's whole graph is centred and fills the canvas
+//   with the gap round it, while the plane frames itself and, zooming in, once
+//   the reader has zoomed the camera out; a press on the row of a program so
+//   framed moves nothing, and neither does its Back one button while the graph
+//   is wholly on screen
+//   [tested 2026-09-28T22:26:43+10:00: node tools/workspace-page.mjs --check on
+//   ee520a2, p8 framed whole in 21 views, p7 zoomed in from 0.501 to 1.521 in
+//   17; the camera-holding half, run against 9d487ef's build at
+//   2026-09-28T12:54:03+10:00, fails, the camera moving 2,590 px at 1.3 s of
+//   the load, ai-tmp/wt-typography/ai-tmp/ai-load-control.mjs].
 // Fails when: any of those does not hold, naming the frame and the programs.
 // Owns resources: its context, closed however the check ends.
 import assert from "node:assert/strict";
+import { GAP } from "../build/src/workspace/pack.js";
+import { untilStill } from "./workspace-camera.mjs";
 
 /** Every animation frame's camera and cards, from the page's own clock. */
 function recorder() {
@@ -48,6 +53,9 @@ function recorder() {
 const centre = ([x, y, w, h]) => [x + w / 2, y + h / 2];
 const onScreen = ([x, y, w, h], [width, height]) => w > 0 && x < width && y < height && x + w > 0 && y + h > 0;
 const wholly = ([x, y, w, h], [width, height]) => x >= -0.5 && y >= -0.5 && x + w <= width + 0.5 && y + h <= height + 0.5;
+/** The zoom at which a drawing, with the gap round it, fills a canvas: the page's own framing. */
+const fit = ([width, height], [canvasWidth, canvasHeight]) =>
+  Math.min(canvasWidth / (width + GAP * 2), canvasHeight / (height + GAP * 2));
 
 export async function checkWorkspaceLoad(browser, url, catalog) {
   const context = await browser.newContext({ viewport: { width: 2560, height: 1440 } });
@@ -103,50 +111,94 @@ export async function checkWorkspaceLoad(browser, url, catalog) {
     }
     assert.ok(drawn >= 2, `several examples were drawn at 2560 by 1440, ${drawn} were`);
 
-    // A row press brings its graph into view, easing there.
+    // A row press brings its graph into view, easing there. A move is read in
+    // the plane: the point under the canvas's middle and the zoom in log scale,
+    // each summed over the frames, so a move that zooms is weighed as fairly as
+    // one that pans, and no one frame may carry a third of either.
     const glide = async (press, label) => {
       await page.evaluate(() => { globalThis.__frames.length = 0; });
       await press();
-      await page.waitForTimeout(1200);
+      await untilStill(page, `after ${label}`);
       const moves = await page.evaluate(() => globalThis.__frames.map(({ t, camera, cards, canvas }) => ({ t, camera, cards, canvas })));
-      const cameras = moves.map(({ camera }) => camera);
-      const distinct = cameras.filter((camera, index) => index === 0 || camera.some((value, axis) => value !== cameras[index - 1][axis])).length;
-      const total = Math.hypot(cameras.at(-1)[0] - cameras[0][0], cameras.at(-1)[1] - cameras[0][1]);
-      let largest = 0;
-      for (let index = 1; index < cameras.length; index += 1) {
-        largest = Math.max(largest, Math.hypot(cameras[index][0] - cameras[index - 1][0], cameras[index][1] - cameras[index - 1][1]));
+      const plane = moves.map(({ camera: [x, y, scale], canvas: [width, height] }) =>
+        [(width / 2 - x) / scale, (height / 2 - y) / scale, Math.log(scale)]);
+      const distinct = moves.filter((move, index) => index === 0 || move.camera.some((value, axis) => value !== moves[index - 1].camera[axis])).length;
+      let travel = 0, zooming = 0, largest = 0, sharpest = 0;
+      for (let index = 1; index < plane.length; index += 1) {
+        const [ux, uy, z] = plane[index], [vx, vy, w] = plane[index - 1];
+        const step = Math.hypot(ux - vx, uy - vy), turn = Math.abs(z - w);
+        travel += step; zooming += turn;
+        largest = Math.max(largest, step); sharpest = Math.max(sharpest, turn);
       }
-      return { moves, distinct, total, largest, label };
+      return { moves, distinct, travel, zooming, largest, sharpest, label };
+    };
+    const eased = (move, what) => {
+      assert.ok(move.distinct >= 6, `the camera eased ${what} in ${move.distinct} views`);
+      assert.ok(move.largest <= move.travel / 3 + 1e-9, `one frame carried the middle ${move.largest.toFixed(1)} of ${move.travel.toFixed(1)} plane units ${what}`);
+      assert.ok(move.sharpest <= move.zooming / 3 + 1e-12, `one frame carried ${move.sharpest.toFixed(4)} of ${move.zooming.toFixed(4)} of the zoom in log scale ${what}`);
+    };
+    // A program is as large as what it drew, or, before its run arrives, the
+    // room its example reserves, which is what it draws (asserted above for
+    // every drawn example) and what the page frames it by; a card yet to draw
+    // stands at its centre with nothing in it, so its extent is that room there.
+    const sizeOf = (card) => card.drawn ?? [reserved.get(card.source).width, reserved.get(card.source).height];
+    const extent = (card, frame) => {
+      if (card.drawn !== null) return card.box;
+      const [x, y] = centre(card.box), [width, height] = sizeOf(card), scale = frame.camera[2];
+      return [x - (width * scale) / 2, y - (height * scale) / 2, width * scale, height * scale];
+    };
+    /** The program is centred on the canvas and fills it at the page's own framing. */
+    const framedWhole = (frame, id) => {
+      const card = frame.cards.find((one) => one.id === id);
+      assert.ok(wholly(extent(card, frame), frame.canvas), `${id}'s graph is wholly on screen`);
+      const [x, y] = centre(card.box);
+      assert.ok(Math.abs(x - frame.canvas[0] / 2) <= 1 && Math.abs(y - frame.canvas[1] / 2) <= 1,
+        `${id}'s graph is centred on the canvas, at ${x.toFixed(1)}, ${y.toFixed(1)} of ${frame.canvas.join(" by ")}`);
+      const wanted = fit(sizeOf(card), frame.canvas);
+      assert.ok(Math.abs(frame.camera[2] - wanted) <= 1e-9 * wanted, `${id} is framed at zoom ${frame.camera[2]}, where it fills the canvas at ${wanted}`);
     };
     const away = [...last.cards].reverse().find(({ box }) => !wholly(box, last.canvas))?.id;
     assert.ok(away !== undefined, "some example is not wholly on screen once the page has loaded");
     // A closed row shows the first line of its code, which is what a reader presses.
-    const framed = await glide(() => page.locator(`.ws-card[data-id="${away}"] .ws-peek`).click(), "framing");
-    assert.ok(framed.total > 50, `pressing ${away}'s row moved the camera ${framed.total.toFixed(0)} px`);
-    assert.ok(framed.distinct >= 6, `the camera eased onto ${away} in ${framed.distinct} views`);
-    assert.ok(framed.largest <= framed.total / 3, `the largest single frame of the move onto ${away} was ${framed.largest.toFixed(0)} of ${framed.total.toFixed(0)} px`);
+    const framed = await glide(() => page.locator(`.ws-card[data-id="${away}"] .ws-peek`).click(), `pressing ${away}'s row`);
+    eased(framed, `onto ${away}`);
     const settled = framed.moves.at(-1);
-    assert.ok(wholly(settled.cards.find(({ id }) => id === away).box, settled.canvas), `${away}'s graph is wholly on screen after its row was pressed`);
+    framedWhole(settled, away);
 
-    // The reader takes the camera where it is, with a wheel that zooms by
-    // nothing, and presses the row of a program only partly on screen that fits
-    // the view at this zoom.
-    await page.evaluate(() => document.querySelector(".ws-canvas").dispatchEvent(new WheelEvent("wheel", { deltaY: 0, bubbles: true, cancelable: true })));
-    const scale = settled.camera[2];
-    const target = settled.cards
-      .filter(({ id, box, drawn }) => id !== away && !wholly(box, settled.canvas) && drawn !== null &&
-        (drawn[0] + 96) * scale <= settled.canvas[0] && (drawn[1] + 96) * scale <= settled.canvas[1])
-      .sort((a, b) => a.drawn[0] * a.drawn[1] - b.drawn[0] * b.drawn[1])[0]?.id;
-    assert.ok(target !== undefined, `with ${away} framed, some drawn example is only partly on screen and fits the view at its zoom`);
-    const panned = await glide(() => page.locator(`.ws-card[data-id="${target}"] .ws-peek`).click(), "nearest");
-    const end = panned.moves.at(-1);
-    assert.ok(wholly(end.cards.find(({ id }) => id === target).box, end.canvas), `${target}'s graph is wholly on screen after its row was pressed`);
-    assert.equal(end.camera[2], scale, "a reader's zoom is kept when the graph fits at it");
-    assert.ok(panned.distinct >= 6 && panned.largest <= panned.total / 3, `the pan onto ${target} eased, ${panned.distinct} views, largest step ${panned.largest.toFixed(0)} of ${panned.total.toFixed(0)} px`);
-    // Pressed again, the graph already wholly on screen does not move.
-    const still = await glide(() => page.locator(`.ws-card[data-id="${target}"] .ws-source`).click({ position: { x: 20, y: 10 } }), "still");
-    assert.equal(still.total, 0, `pressing the code of ${target}, already on screen, moved the camera ${still.total.toFixed(1)} px`);
-    console.log(`load at 2560 by 1440: the camera and ${first >= 0 ? last.cards.length : 0} cards held still, none overlapping, ${drawn} examples drawn in their reserved rooms; a row press eased onto ${away} in ${framed.distinct} views and, with the reader's camera, panned onto ${target} at the same zoom`);
+    // The reader takes the camera by zooming out about the canvas's middle,
+    // and presses the row of the largest program now wholly on screen: the
+    // camera zooms in until that graph fills the canvas, where a press used to
+    // keep the reader's zoom and, the graph being on screen, not move at all.
+    const zoomOut = () => page.evaluate(() => {
+      const canvas = document.querySelector(".ws-canvas");
+      const { left, top, width, height } = canvas.getBoundingClientRect();
+      canvas.dispatchEvent(new WheelEvent("wheel", { deltaY: 420, clientX: left + width / 2, clientY: top + height / 2, bubbles: true, cancelable: true }));
+    });
+    await zoomOut();
+    await untilStill(page, "after the reader zoomed out");
+    const out = await page.evaluate(() => globalThis.__frames.at(-1));
+    const area = (card) => sizeOf(card)[0] * sizeOf(card)[1];
+    const target = out.cards
+      .filter((card) => card.id !== away && wholly(extent(card, out), out.canvas))
+      .sort((a, b) => area(b) - area(a))[0]?.id;
+    assert.ok(target !== undefined, `zoomed out from ${away}, some example is wholly on screen`);
+    const zoomed = await glide(() => page.locator(`.ws-card[data-id="${target}"] .ws-peek`).click(), `pressing ${target}'s row`);
+    eased(zoomed, `onto ${target}`);
+    const end = zoomed.moves.at(-1);
+    framedWhole(end, target);
+    assert.ok(end.camera[2] > out.camera[2], `pressing ${target}'s row zoomed in, from ${out.camera[2]} to ${end.camera[2]}`);
+    // Pressed again, on its code, the program already framed does not move.
+    const still = await glide(() => page.locator(`.ws-card[data-id="${target}"] .ws-source`).click({ position: { x: 20, y: 10 } }), `pressing ${target}'s code`);
+    assert.equal(still.travel + still.zooming, 0, `pressing the code of ${target}, already framed, moved the camera`);
+    // A button on the row works the program where the reader is looking: zoomed
+    // out again, with the graph wholly on screen, Back one moves nothing.
+    await zoomOut();
+    await untilStill(page, `after the reader zoomed out from ${target}`);
+    const working = await glide(() => page.locator(`.ws-card[data-id="${target}"]`).getByRole("button", { name: "Back one", exact: true }).click(), `pressing ${target}'s Back one`);
+    const zoomedOut = working.moves.at(-1);
+    assert.ok(wholly(extent(zoomedOut.cards.find(({ id }) => id === target), zoomedOut), zoomedOut.canvas), `${target}'s graph is wholly on screen zoomed out`);
+    assert.equal(working.travel + working.zooming, 0, `pressing Back one on ${target}'s row moved the camera`);
+    console.log(`load at 2560 by 1440: the camera and ${first >= 0 ? last.cards.length : 0} cards held still, none overlapping, ${drawn} examples drawn in their reserved rooms; a row press framed ${away} whole in ${framed.distinct} views and, with the reader's camera zoomed out, zoomed in on ${target} from ${out.camera[2].toFixed(3)} to ${end.camera[2].toFixed(3)} in ${zoomed.distinct}; its code and its Back one moved nothing`);
   } finally {
     await context.close();
   }

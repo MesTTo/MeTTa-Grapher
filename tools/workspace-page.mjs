@@ -22,8 +22,9 @@
 //   [tested 2026-09-28T11:08:51+10:00: node tools/workspace-page.mjs --check from
 //   ai-tmp/wt-typography/ai-battery-1, whose 61-character path had made Chrome's
 //   socket path 109 bytes].
-//   It then loads the page again at 2560 by 1440 and holds the plane still
-//   while the examples arrive [tested 2026-09-28T12:51:56+10:00: tools/workspace-load.mjs].
+//   It then loads the page again at 2560 by 1440, holds the plane still while
+//   the examples arrive, and frames a program whole when its row is pressed
+//   [tested 2026-09-28T22:26:43+10:00: tools/workspace-load.mjs on ee520a2].
 // Fails when: the bundle is not there, which says so rather than writing a page
 //   that would fail with a blank screen; or `--check` finds a browser that
 //   fails to draw a selected program.
