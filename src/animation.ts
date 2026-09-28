@@ -56,11 +56,16 @@
  *   Births duplicate their parent's ink, keep existing carried identities,
  *   and wear the shared hatch, lift and shadow on one sampled clock
  *   [source 2026-09-29T00:12:20+10:00: `birthCopies`, `primitivesAt`, `renderFrame`].
+ *   Camera framing includes the marks' envelope. An export camera encloses
+ *   the sampled marks and regions while the whole-run camera keeps a fixed
+ *   envelope; the export view meets both step boundaries continuously
+ *   [tested 2026-09-29T03:13:42+10:00: test/bag-camera.test.ts, six programs
+ *   checking badges, one-sided camera limits and adjacent step endpoints].
  *   Between two turns every box is fitted to the blocks drawn in it, as the
  *   graph lane's are, so a block drawn whole is inside its box and every box
  *   holding that one at every drawing, and a settled drawing's boxes are the
- *   staged ones [tested 2026-09-27T07:09:33+10:00: test/space-boxes.test.ts
- *   "in the block lane", every drawing of the 8 catalog examples, the 16
+ *   staged ones [tested 2026-09-29T03:13:42+10:00: test/space-boxes.test.ts
+ *   "in the block lane", every drawing of the catalog examples, the
  *   recorded programs and a compound value bound twice].
  *   A block of a name the run writes equations for is set in a function's face,
  *   as the graph lane draws the name a function [tested
@@ -327,7 +332,8 @@ export function blockStage(
   // of it; framing the stage instead drew every turn at the size the busiest one
   // needed. A turn holding nothing at all keeps the whole stage, because there
   // is nothing to frame more tightly than that.
-  const held: ViewBox[] = staged.frames.map((placed) => {
+  const bags = frames.map((frame, index) => bagFrame(frames[index - 1], frame));
+  const held: ViewBox[] = staged.frames.map((placed, index) => {
     let span: ViewBox = staged.stage;
     let first = true;
     for (const record of placed.regions) {
@@ -344,6 +350,25 @@ export function blockStage(
       const edges: ViewBox = [box.x, box.y, box.w, box.h];
       span = first ? edges : union(span, edges);
       first = false;
+    }
+    // A badge sits beside its atom, and a newborn leaf has no backing for the
+    // ordinary block bounds to include. Reserve the marks at both ends of
+    // their fade, including the next event at its current origins: otherwise
+    // even an infinitesimal arriving glow makes the camera jump to fit it.
+    // Siblings start on one parent, so its anticipated lift is counted once.
+    const next = bags[index + 1];
+    const anticipated = next === undefined ? undefined : { ...next,
+      born: [...new Map(next.born.map(one => [one.from, { ...one, cell: one.from }])).values()] };
+    // Time: O(P + S + W*S) per marked turn, P primitives, S silhouettes and W witnesses.
+    if (bags[index - 1] !== undefined || bags[index] !== undefined || anticipated !== undefined) {
+      const unit = SITE_SETTINGS.fontSize * staged.scale * 2;
+      const primitives = boxesToPrimitives(placed.boxes, SITE_SETTINGS);
+      for (const bag of [bags[index - 1], bags[index], anticipated]) {
+        if (bag === undefined) continue;
+        const motions = bagMotion(undefined, bag, 1);
+        const marks = bagLayers(blockBags(motions, liftedPrimitives(primitives, motions, unit), unit)).bounds;
+        if (marks !== null) span = union(span, [marks[0], marks[1], marks[2] - marks[0], marks[3] - marks[1]]);
+      }
     }
     return span;
   });
@@ -767,6 +792,7 @@ export function blockPlan(
   });
   const owners = places.map((place, index) => (reserved.has(index) ? places[index + 1] ?? place : place));
   const regions = laid.map((record) => record.regions.map((one) => ({ ...one })));
+  const bags = semanticFrames.map((frame, index) => bagFrame(semanticFrames[index - 1], frame));
   // How far each staged box stands from what it holds on each side: half a pad
   // round a block and a whole one round a box inside, scaled onto the stage,
   // with the label above [source: src/field.ts `hugged` pads what a box holds
@@ -776,6 +802,9 @@ export function blockPlan(
   // with these margins is the staged box at either end: a fixed half pad
   // widened two-spaces' &store by 3.01 px where its room had clipped it and
   // redrew 31 of a-recursive-call's 32 settled drawings by 0.002 px.
+  // The endpoint ink includes the birth's lift. Padding raised ink by its
+  // unraised margin enlarged collapse's box by the lift, 10.88 px [measured
+  // 2026-09-29T03:09:04+10:00: ai-tmp/ai-bag-raised-margins.mjs, drawing 231].
   const margins = regions.map((turn, index) => {
     const held = new Map<string, Bounds>();
     const grow = (key: string | undefined, edges: Bounds): void => {
@@ -784,7 +813,8 @@ export function blockPlan(
       held.set(key, was === undefined ? [...edges] :
         [Math.min(was[0], edges[0]), Math.min(was[1], edges[1]), Math.max(was[2], edges[2]), Math.max(was[3], edges[3])]);
     };
-    for (const primitive of primitives[index]!) {
+    const ink = liftedPrimitives(primitives[index]!, bagMotion(undefined, bags[index], 1), SITE_SETTINGS.fontSize * staged.scale * 2);
+    for (const primitive of ink) {
       if (primitive.kind === "path" && primitive.dataPath !== null) grow(owners[index]!.get(structuralPath(primitive.key)?.[0] ?? ""), pathBounds(primitive));
     }
     for (const region of turn) grow(parents[region.key], [region.x, region.y, region.x + region.width, region.y + region.height]);
@@ -1011,7 +1041,7 @@ export function blockPlan(
   const samples = [...transitionSamples(paces, holdMs)];
   return {
     count: 1 + samples.length,
-    bags: semanticFrames.map((frame, index) => bagFrame(semanticFrames[index - 1], frame)),
+    bags,
     durations: [roundHalfEven(holdMs), ...samples.map((sample) => sample.duration)],
     width,
     height,
@@ -1863,9 +1893,14 @@ function primitivesAt(plan: BlockPlan, sample: TransitionSample | null): readonl
       openings(plan, sample.index, progress))
     : risen;
   const motions = bagMotion(plan.bags[sample.index - 1], plan.bags[sample.index], progress);
-  if (motions.length === 0) return held;
-  const lifts = new Map(motions.map(one => [one.cell, one.lift * SITE_SETTINGS.fontSize * plan.scale * 2]));
-  return held.map(one => {
+  return liftedPrimitives(held, motions, SITE_SETTINGS.fontSize * plan.scale * 2);
+}
+
+/** Lift the same geometry when measuring a view and when drawing its sample. */
+function liftedPrimitives(primitives: readonly Primitive[], motions: readonly BagMotion[], unit: number): readonly Primitive[] {
+  if (motions.length === 0) return primitives;
+  const lifts = new Map(motions.map(one => [one.cell, one.lift * unit]));
+  return primitives.map(one => {
     const lift = lifts.get(structuralPath(one.key)?.[0] ?? "") ?? 0;
     return lift === 0 ? one : { ...one, y: one.y - lift, ty: one.ty - lift };
   });
@@ -1932,12 +1967,33 @@ function sceneOf(
   const travel = sample == null ? 1 : plan.settleCurve.at(sample.amount);
   const was = plan.views[before]!;
   const now = plan.views[turn]!;
-  const view = camera === "run" ? plan.whole : was.map((value, i) => value + (now[i]! - value) * travel) as unknown as ViewBox;
+  let view = camera === "run" ? plan.whole : was.map((value, i) => value + (now[i]! - value) * travel) as unknown as ViewBox;
   const blended = interpolateRegions(plan.regions[before], plan.regions[turn], progress, travel);
-  // A settled drawing is the staged one.
+  const motions = bagMotion(plan.bags[before], plan.bags[turn], progress);
+  // Endpoint margins are measured from the ink including its lift, so the
+  // fitted region meets the staged box as a step settles.
   const settled = sample === null || sample.amount === 1;
-  return { regions: drawn === null || settled ? blended : fittedRegions(plan, turn, progress, blended, drawn),
-    camera: cameraFor(plan.stageWidth, view), view };
+  const regions = drawn === null || settled ? blended : fittedRegions(plan, turn, progress, blended, drawn);
+  if (camera === "turn" && drawn !== null) {
+    let bounds = bagLayers(blockBags(motions, drawn, SITE_SETTINGS.fontSize * plan.scale * 2)).bounds;
+    for (const region of regions) {
+      if ((region.opacity ?? 1) <= .02) continue;
+      const next: Bounds = [region.x, region.y, region.x + region.width, region.y + region.height];
+      bounds = bounds === null ? next : [Math.min(bounds[0], next[0]), Math.min(bounds[1], next[1]),
+        Math.max(bounds[2], next[2]), Math.max(bounds[3], next[3])];
+    }
+    if (bounds !== null) {
+      // As fitViewport does for the graph, retain the zoom and pan wherever
+      // they fit; a camera on the settle curve must not outrun the ink on the
+      // progress curve. Its aspect stays the stage's, including while growing.
+      const aspect = view[2] / view[3];
+      const width = Math.max(view[2], bounds[2] - bounds[0], (bounds[3] - bounds[1]) * aspect);
+      const height = width / aspect;
+      view = [Math.min(bounds[0], Math.max(bounds[2] - width, view[0])),
+        Math.min(bounds[1], Math.max(bounds[3] - height, view[1])), width, height];
+    }
+  }
+  return { regions, camera: cameraFor(plan.stageWidth, view), view };
 }
 
 /**
@@ -1953,7 +2009,8 @@ function sceneOf(
  * ai-probe-block-escape.mjs on b1093c1]. A block changing boxes pulls on the
  * boxes holding both, as a node does in the graph lane. What a box holds is
  * padded by the box's own staged margins, blended between the two turns as the
- * blocks are, so the fitted box meets the staged one at either end.
+ * blocks are, so the fitted box meets the staged one at either end, including
+ * an endpoint whose ink is raised by a birth.
  * Time: O(P + R), P primitives drawn, R boxes.
  */
 function fittedRegions(plan: BlockPlan, turn: number, progress: number, blended: readonly Region[], drawn: readonly Primitive[]): Region[] {

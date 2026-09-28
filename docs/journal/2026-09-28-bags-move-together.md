@@ -115,12 +115,51 @@ Generated cases retain a parent or retire it into any number of children,
 then remove unrelated ink or fade a parent or child as negative controls.
 An unrecorded opaque arrival still fails, as does a retired parent with no
 observed copy. Each actual graph copy must also start at its parent's position,
-outline, visible glyph and opacity. Renderer code and reduction contracts
-are unchanged. At 2026-09-29T02:07:00+10:00, snapshot `a25502d` passed all 43
+outline, visible glyph and opacity. This checker correction changes no renderer
+code or reduction contract. At 2026-09-29T02:07:00+10:00, snapshot `a25502d` passed all 43
 continuity and bag-drawing tests. In a separate battery, deliberately retaining
 every copied parent failed the generated property on `[1,false,0]`; dropping
 every copied parent failed on `[1,true,0]`. The cases differ only in whether
 the original parent remains visible.
+
+Inspecting the streamops fork exposed a separate camera defect. Its letters
+and hatch fit, but seven birth badges were clipped at the left edge. At
+drawing 28 the camera began at 36.2955; a badge reached left to 24.3602.
+Bare leaves have no backing, and their mark extends beyond the room that
+the ordinary block camera framed. `bagLayers` now measures the marks beside
+the SVG it emits, including the circle's stroke, shadows, witnesses, numbered
+judgments and the glow's filter region. The block stage includes those bounds
+with the same lift the renderer applies. Their union frames the fixed run
+camera.
+
+Endpoint framing alone failed again at progress 0.3: the interpolated camera
+began at 28.3722 and still clipped the badge. The camera's settle curve had
+advanced ahead of the marks' progress curve. `sceneOf` now applies the graph
+lane's enclosing-camera rule to the actual sampled bounds: retain the existing
+zoom and pan wherever they fit, widen and move only as required, and preserve
+the stage aspect. The whole-run camera remains fixed. Measuring the one-sided
+limits then exposed two discontinuities: a match view jumped 44.7078 units
+when the verdict first appeared, and a parallel-match view jumped 21.6660
+units at a raised endpoint. The stage now reserves the next event's marks
+at their present origins, counting a shared birth parent once, before their
+opacity rises. Keeping a fitted region at a raised endpoint removed the second
+jump but failed three existing box tests: the drawing no longer matched the
+staged box. The trace exposed the cause. At collapse drawing 231 the ink's
+top was 59.7125 and the box's top was 39.5925, but the fitter still added the
+unraised margin of 31. Measuring the margin from the raised endpoint gives
+20.12 and reconstructs the staged top. Endpoint margins now use the same lift
+as the renderer, preserving staged boxes and the approach to them.
+
+The camera regression embeds the same complete streamops source used by the
+continuity check. It checks both cameras across birth and fade samples. Forty
+generated geometry cases check all five mark kinds against resvg's independent
+vector bounds and pixels. A small query mark revealed raster antialiasing in
+an adjacent pixel, alpha 1 at x=225 beyond the vector edge 224.773. The check
+therefore keeps a geometric comparison within SVG's serialization precision
+and allows that adjacent raster pixel. The camera checks also cover every
+bag example, the view's one-sided limits and equality across adjacent steps.
+All 78 camera and space-box tests passed on snapshot `abfda5e` at
+2026-09-29T03:13:42+10:00, keeping the existing space-box assertions intact.
 
 The lift moves geometry before travelling bindings sample their endpoints,
 so copies land on the raised patterns. Binding dependencies still order a
