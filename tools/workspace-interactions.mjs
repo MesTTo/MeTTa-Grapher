@@ -3,10 +3,11 @@
 // Assumes: workspace-page.mjs has loaded the actual browser bundle and engine;
 //   checkPlanePresses runs after requestAnimationFrame is frozen, so the
 //   application's clock moves only when a check calls `step`.
-// [tested 2026-09-27T06:50:15+10:00: node tools/workspace-page.mjs --check]
+// [tested 2026-09-28T14:30:33+10:00: node tools/workspace-page.mjs --check]
 import assert from "node:assert/strict";
 import fc from "fast-check";
 import { unit } from "../build/test/arbitraries.js";
+import { untilStill } from "./workspace-camera.mjs";
 
 /** How far a press travels before it is a drag, in screen pixels: PICKED_UP in src/workspace/app.ts. */
 const PICKED_UP = 4;
@@ -349,6 +350,10 @@ export async function checkWorkspaceInteractions(page) {
   assert.equal(await workspacePicker.locator("option:checked").textContent(), "Examples");
   await page.getByRole("button", { name: "Zoom in", exact: true }).click();
   await page.locator(".ws-selected .ws-play").click();
+  // Pressing the row's Play brings its program into view, easing the camera
+  // out a little where the zoom left the graph too big, so the camera switching
+  // must restore is the one it comes to rest at.
+  await untilStill(page, "after Play brings its program into view");
   const remembered = await page.evaluate(() => {
     const app = globalThis.workspaceApp;
     globalThis.__examplesApp = app;

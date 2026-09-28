@@ -231,10 +231,14 @@ describe("what the animation promises whatever it is given", () => {
     );
   });
 
-  test("a value lands at the left edge of the hole it fills and widens over it, the hole standing whole until it does", () => {
+  test("a hole opens before its value sets out, and the value lands at its left edge and widens over it, the hole standing whole until it does", () => {
     // The catalog's closure example binds `$offset` to 10, a hole wider than
     // its value. Laid out as the bound turn, the hole was squeezed into the
-    // value's room and slid left over `let` before anything had arrived.
+    // value's room and slid left over `let` before anything had arrived. Its
+    // name stayed on it until the value had covered it, where the graph lane
+    // opens a hole before its value travels [reported 2026-09-28: "simialr to
+    // how in grpahy mode the variable opens a hole to be subsitued, it should
+    // be the same case for blocky mode"].
     const source = (OPENING.find(([title]) => title.startsWith("Map a closure")) as readonly [string, string])[1];
     const plan = blocksOf(runOf(programReduction(engine, engine.space("&landing"), source).frames), DEFAULT_GRAPHER_SETTINGS);
     const turn = plan.routed.findIndex((records) =>
@@ -242,8 +246,13 @@ describe("what the animation promises whatever it is given", () => {
     assert.ok(turn > 0, "no value lands in $offset");
     const hole = plan.primitives[turn - 1]!.find((primitive) => primitive.key === "b:[h0,1]");
     assert.ok(hole !== undefined && hole.kind === "path", "the hole has no pill");
+    const name = plan.primitives[turn - 1]!.find((primitive) => primitive.key === "t:[h0,1]");
+    assert.ok(name !== undefined && name.kind === "text", "the hole has no name");
     const [left, , right] = pathBounds(hole);
     const covers: number[] = [];
+    let named = 1;
+    let setOut = false;
+    let lit = false;
     plan.samples.forEach((sample, at) => {
       if (sample.index !== turn) return;
       let drawn: readonly Primitive[] = [];
@@ -254,11 +263,26 @@ describe("what the animation promises whatever it is given", () => {
       if (standing !== undefined) {
         assert.ok(Math.abs(pathBounds(standing)[0] - left) < 1e-6, `drawing ${at + 1}: the hole's left edge moved from ${left} to ${pathBounds(standing)[0]}`);
       }
+      // The name leaves as the hole opens and does not come back, and it has
+      // gone before the value sets out; the hole is lit while it is open.
+      const shown = drawn.find((primitive) => primitive.kind === "text" && primitive.text === name.text && primitive.key === "t:[h0,1]");
+      const strength = shown?.opacity ?? 0;
+      assert.ok(strength <= named + 1e-9, `drawing ${at + 1}: the hole's name came back from ${named} to ${strength}`);
+      named = strength;
+      const travelling = /class="mg-sub-value"[^>]* opacity="([\d.]+)"/.exec(svg);
+      if (travelling !== null && Number(travelling[1]) > 0.02) {
+        setOut = true;
+        assert.ok(strength <= 0.02, `drawing ${at + 1}: the value is on its way while the hole still reads ${name.text} at ${strength}`);
+      }
+      const pills = svg.split("<path ").filter((tag) => tag.startsWith(`class="blk-block" d="${hole.path}"`));
+      if (strength < 0.98 && pills.some((tag) => tag.split(">")[0]!.includes('stroke="#f2cc60"'))) lit = true;
       const cover = /class="mg-sub-cover" x="([-\d.]+)" y="[-\d.]+" width="([\d.]+)"/.exec(svg);
       if (cover === null) return;
       assert.ok(Math.abs(Number(cover[1]) - left) < 1e-3, `drawing ${at + 1}: the value widens from ${cover[1]}, not the hole's left edge ${left}`);
       covers.push(Number(cover[1]) + Number(cover[2]));
     });
+    assert.ok(setOut, "the value never set out");
+    assert.ok(lit, "the hole was never lit while it opened");
     assert.ok(covers.length > 1, "the value never widened over the hole");
     covers.slice(1).forEach((reach, at) => assert.ok(reach >= covers[at]! - 1e-6, `the value drew back from ${covers[at]} to ${reach}`));
     assert.ok(Math.abs(covers[covers.length - 1]! - right) < 1e-3, `the value widened to ${covers[covers.length - 1]}, not the hole's right edge ${right}`);

@@ -480,6 +480,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- In the block view a hole opens before its value arrives, as the graph view
+  opens one: the variable's name leaves its pill and the pill is lit, then the
+  value comes in to the hole's left edge and widens over the empty pill. Each
+  value's hop now runs in quarters of its own time, the arrow, the opening,
+  the carrying and the widening, where the value used to land on a pill still
+  reading the variable's name.
 - The settings `substitution trail-opacity` and `substitution
   trail-ghost-opacity` are gone with the propagation trail they drew, and a
   program stating either is refused as naming no setting.

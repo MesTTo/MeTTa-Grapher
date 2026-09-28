@@ -1,8 +1,9 @@
 // Purpose: verify responsive layout, keyboard controls and empty-state recovery.
 // Owns resources: screenshots under the caller's battery scratch directory.
-// [tested 2026-09-28T12:51:56+10:00: node tools/workspace-page.mjs --check]
+// [tested 2026-09-28T14:30:33+10:00: node tools/workspace-page.mjs --check]
 import assert from "node:assert/strict";
 import { join } from "node:path";
+import { untilStill } from "./workspace-camera.mjs";
 
 export async function checkWorkspacePresentation(page, scratch) {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -63,21 +64,8 @@ export async function checkWorkspacePresentation(page, scratch) {
   await page.locator('[data-example="factorial"]').click();
   await page.waitForFunction(() => globalThis.workspaceApp.workspace.programs[0]?.run != null);
   // The camera eases onto a program the reader brought in, so it is read once
-  // it has come to rest: unchanged across five animation frames. Asked through
-  // `evaluate`, which awaits the page's promise, where `waitForFunction` counts
-  // a returned promise as an answer at once [source: playwright-core 1.63.0
-  // lib/coreBundle.js waitForFunctionExpression, `if (success) fulfill(success)`].
-  const still = () => page.evaluate(() => new Promise((resolve) => {
-    const seen = [];
-    const look = () => {
-      const { pan, scale } = globalThis.workspaceApp.workspace;
-      seen.push(`${pan.x} ${pan.y} ${scale}`);
-      if (seen.length < 6) requestAnimationFrame(look);
-      else resolve(new Set(seen.slice(1)).size === 1);
-    };
-    requestAnimationFrame(look);
-  }));
-  for (let tries = 0; !(await still()); tries += 1) assert.ok(tries < 120, "the camera comes to rest after the new program is brought into view");
+  // it has come to rest (`untilStill`).
+  await untilStill(page, "after the new program is brought into view");
   assert.equal(await page.locator(".ws-empty").isVisible(), false);
   const recovered = await page.evaluate(() => {
     const { programs, scale, pan } = globalThis.workspaceApp.workspace;

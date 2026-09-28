@@ -23,13 +23,15 @@
  *   [tested 2026-09-27T17:29:10+10:00: test/animation.test.ts "every drawing
  *   of a plan is the frame the whole animation drew" and "a drawing is the
  *   same asked for out of order, and asked for twice"]
- *   A value travelling into a hole lands at the hole's left edge and widens
- *   over it, left to right, while the hole stands whole where it was until
- *   the value covers it, and at rest the value stands where the bound turn
- *   draws it; the turn is laid out as the bound one only where a value is
- *   wider than its hole [tested 2026-09-27T17:29:10+10:00:
- *   test/animation.test.ts "a value lands at the left edge of the hole it
- *   fills and widens over it, the hole standing whole until it does";
+ *   A hole a value is carried into opens before the value sets out, its name
+ *   leaving it and its outline lit, as the graph lane outlines where a value
+ *   will land; the value then lands at the hole's left edge and widens over
+ *   it, left to right, while the hole stands whole where it was until the
+ *   value covers it, and at rest the value stands where the bound turn draws
+ *   it; the turn is laid out as the bound one only where a value is wider
+ *   than its hole [tested PENDING: test/animation.test.ts "a hole opens before
+ *   its value sets out, and the value lands at its left edge and widens over
+ *   it, the hole standing whole until it does";
  *   test/no-flicker.test.ts, no block cut in or out across the catalog and
  *   the recorded programs].
  *   A rest pattern's run lands in its gap as all its siblings, measured and
@@ -673,8 +675,9 @@ export function blockPlan(
   // What a turn whose values travel into holes shows at rest, and which of
   // those turns are drawn in the layout of the turn after them. While every
   // value fits the hole it lands in, the turn keeps its own layout: each hole
-  // stands whole where it is until its value has landed at its left edge and
-  // widened over it (`holdingHoles`, `landing`), so at rest the turn shows each
+  // stands where it is, its name leaving it as it opens, until its value has
+  // landed at its left edge and widened over it (`holdingHoles`, `landing`,
+  // `landingBeats`), so at rest the turn shows each
   // value at its hole's left edge, and the bind step after shrinks the room to
   // the value [reported 2026-09-27: "it should be the 10 going into the
   // offset, then it expands to cover the background ... from left to right it
@@ -1137,28 +1140,62 @@ function landing(
 }
 
 /**
- * How far each value setting out on a step has widened over the hole it
- * landed in, from 0 as it lands to 1 once it covers it: the last third of its
- * hop's own time, by slot.
+ * A hop's four beats in the block lane, each from 0 to 1 over its quarter of
+ * the hop's own clock: its arrow drawn, its hole opening, its value carried to
+ * the hole's left edge, and its value widening over the hole. The clock is
+ * what the three thirds `interpolateSubstitutions` times a hop by add up to,
+ * the arrow, the destination shaped and the value carried, each 0 to 1 over
+ * its own third. The graph lane opens a hole on the second third as its
+ * variable's node goes and the landing's outline grows (`hide` in
+ * src/frames.ts), and carries the value on the third; the block lane opens it
+ * the same way, and its value, which lands at the hole's left edge and then
+ * widens over it, takes the last two quarters to arrive.
  */
-function widening(plan: BlockPlan, turn: number, progress: number): Map<string, number> {
+function landingBeats(placement: SubstitutionPlacement): {
+  readonly arrow: number;
+  readonly open: number;
+  readonly carried: number;
+  readonly widened: number;
+} {
+  const clock = (placement.reveal + placement.prepare + placement.progress) / 3;
+  const quarter = (index: number): number => Math.max(0, Math.min(1, 4 * clock - index));
+  return { arrow: quarter(0), open: quarter(1), carried: quarter(2), widened: quarter(3) };
+}
+
+/** How far a hole a value sets out for has opened, and how far the value has covered it. */
+interface Opening {
+  readonly opened: number;
+  readonly covered: number;
+}
+
+/**
+ * Each hole a value sets out for on a step, by slot, with how far it has
+ * opened and been covered (`landingBeats`).
+ */
+function openings(plan: BlockPlan, turn: number, progress: number): Map<string, Opening> {
   const after = plan.routed[turn]!;
-  const widened = new Map<string, number>();
+  const holes = new Map<string, Opening>();
   for (const placement of interpolateSubstitutions(plan.routed[turn - 1]!, after, progress, plan.motion)) {
     const record = after.find((one) =>
       one.phase === "transfer" && one.drawing && one.targetKey === placement.targetKey && one.sourceKey === placement.sourceKey);
     if (record?.into === undefined || record.targetPath === undefined) continue;
     const key = slotKey([record.into, record.targetPath]);
-    widened.set(key, Math.max(widened.get(key) ?? 0, placement.progress));
+    const { open, widened } = landingBeats(placement);
+    const held = holes.get(key);
+    holes.set(key, {
+      opened: Math.max(held?.opened ?? 0, open),
+      covered: Math.max(held?.covered ?? 0, widened),
+    });
   }
-  return widened;
+  return holes;
 }
 
 /**
  * A step's drawn primitives with each hole its values are travelling into
  * drawn as it stood before the step, whole, moved only as far as its slot's
  * left edge and line have moved by `layout`: the hole is there until its value
- * has landed and widened over it, which the overlay draws (`landing`). As the
+ * has landed and widened over it, which the overlay draws (`landing`), and its
+ * name leaves it as it opens, so the value lands in an empty hole. As the
  * value widens the hole fades out and the value's own block fades in under
  * the travelling copy, so no block is cut in or out between two drawings and
  * the step ends on the turn it settles on.
@@ -1170,7 +1207,7 @@ function holdingHoles(
   drawn: readonly Primitive[],
   slots: readonly Slot[],
   layout: number,
-  widened: ReadonlyMap<string, number>,
+  opening: ReadonlyMap<string, Opening>,
 ): Primitive[] {
   const held = new Map<string, Primitive[]>();
   for (const slot of slots) {
@@ -1179,14 +1216,14 @@ function holdingHoles(
     const dy = moved?.dy ?? 0;
     const toGo = dx - (moved?.fullDx ?? 0);
     const down = dy - (moved?.fullDy ?? 0);
-    const covered = widened.get(slotKey(slot)) ?? 0;
+    const { opened, covered } = opening.get(slotKey(slot)) ?? { opened: 0, covered: 0 };
     const under = (primitive: Primitive): boolean => beneath(structuralPath(primitive.key) ?? [], slotPrefix(slot));
     const landedThere = (primitive: Primitive): boolean => underLanded(structuralPath(primitive.key) ?? [], slot);
     held.set(slotKey(slot), [
       ...before.filter(under).map((primitive) => ({
         ...primitive,
         x: primitive.x + dx, y: primitive.y + dy, tx: primitive.tx + dx, ty: primitive.ty + dy,
-        opacity: primitive.opacity * (1 - covered),
+        opacity: primitive.opacity * (1 - covered) * (primitive.kind === "text" ? 1 - opened : 1),
       })),
       ...after.filter(landedThere).map((primitive) => ({
         ...primitive,
@@ -1550,19 +1587,24 @@ export function blockDrawingAt(
     const setting = after.some((one) =>
       one.phase === "transfer" && one.targetKey === placement.targetKey && one.sourceKey === placement.sourceKey);
     if (landed !== undefined && setting) {
-      // The hop's three thirds in the block lane: its arrow drawn, the value
-      // carried to the hole's left edge, and the value widening over the hole,
-      // left to right, until it covers it. The hole stands whole until then,
-      // and nothing is drawn where the value will be before it gets there.
-      const carried = placement.prepare;
+      // The hop's four beats in the block lane (`landingBeats`): its arrow
+      // drawn, the hole opening as its name leaves it, the value carried to the
+      // hole's left edge, and the value widening over the hole, left to right,
+      // until it covers it. The hole stands whole until then, and nothing is
+      // drawn where the value will be before it gets there. The destination
+      // is lit as the hole opens, as the graph lane outlines where a value will
+      // land, and stays lit over the value landing in it until the step after.
+      const { arrow, open, carried, widened } = landingBeats(placement);
       return {
         ...placement,
         ...origin,
         targetX: landed.x,
         targetY: landed.y,
+        reveal: arrow,
         progress: carried,
         prepare: 0,
         tokenOpacity: carried > 0 ? 1 : 0,
+        targetOpacity: open,
         ...(carried < 1 ? {} : {
           cover: {
             left: landed.hole[0],
@@ -1570,7 +1612,7 @@ export function blockDrawingAt(
             bottom: landed.hole[3],
             from: landed.hole[0] + landed.width,
             to: reservedTurn ? landed.hole[0] + landed.width : Math.max(landed.hole[2], landed.hole[0] + landed.width),
-            expand: placement.progress,
+            expand: widened,
             fill: heldOn(interpolated, slot),
           },
         }),
@@ -1649,7 +1691,7 @@ function primitivesAt(plan: BlockPlan, sample: TransitionSample | null): readonl
   // Until the step ends, a hole a value is travelling into stands as it stood.
   return transfer && sample.amount < 1
     ? holdingHoles(before, after, drawn, landingSlots(plan.routed[sample.index]!), layout,
-      widening(plan, sample.index, progress))
+      openings(plan, sample.index, progress))
     : drawn;
 }
 
