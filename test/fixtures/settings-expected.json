@@ -226,7 +226,6 @@
       },
       "evaluation": {
         "maxEvents": 10000,
-        "maxInferences": 2000000,
         "maxSteps": 1000,
         "showPruned": false
       },
@@ -426,7 +425,6 @@
       },
       "evaluation": {
         "maxEvents": 10000,
-        "maxInferences": 2000000,
         "maxSteps": 1000,
         "showPruned": false
       },
@@ -762,7 +760,6 @@
       },
       "evaluation": {
         "maxEvents": 10000,
-        "maxInferences": 2000000,
         "maxSteps": 1000,
         "showPruned": false
       },
@@ -992,7 +989,6 @@
       },
       "evaluation": {
         "maxEvents": 10000,
-        "maxInferences": 2000000,
         "maxSteps": 1000,
         "showPruned": false
       },
@@ -1194,7 +1190,6 @@
       },
       "evaluation": {
         "maxEvents": 10000,
-        "maxInferences": 2000000,
         "maxSteps": 1000,
         "showPruned": false
       },
@@ -1397,7 +1392,6 @@
       },
       "evaluation": {
         "maxEvents": 5000,
-        "maxInferences": 250000,
         "maxSteps": 42,
         "showPruned": true
       },
@@ -1446,7 +1440,6 @@
       "(= (setting animation step-ms) 33)",
       "(= (setting editor view) blocks)",
       "(= (setting evaluation max-events) 5000)",
-      "(= (setting evaluation max-inferences) 250000)",
       "(= (setting evaluation max-steps) 42)",
       "(= (setting evaluation show-pruned) True)",
       "(= (setting output max-frames) 120)",
@@ -1614,7 +1607,6 @@
       },
       "evaluation": {
         "maxEvents": 10000,
-        "maxInferences": 2000000,
         "maxSteps": 1000,
         "showPruned": false
       },
@@ -1814,7 +1806,6 @@
       },
       "evaluation": {
         "maxEvents": 10000,
-        "maxInferences": 2000000,
         "maxSteps": 1000,
         "showPruned": false
       },
@@ -2027,7 +2018,6 @@
       },
       "evaluation": {
         "maxEvents": 10000,
-        "maxInferences": 2000000,
         "maxSteps": 101,
         "showPruned": false
       },
@@ -2230,7 +2220,6 @@
       },
       "evaluation": {
         "maxEvents": 10000,
-        "maxInferences": 2000000,
         "maxSteps": 1000,
         "showPruned": false
       },

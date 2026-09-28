@@ -7,22 +7,19 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- Native differential regressions cover observable state and space lifetimes,
-  rollback, inherited stores, foreign providers and service reuse. Recorded
-  programs remain analysable after their engine is disposed. The engine timing
-  harness measures the same eight opening programs across builds.
-- Reductions now draw the native run's recorded events. Equal alternatives keep
-  their fork identities, state cells use the actual allocated handle, and
-  closures draw their recorded lambda and captures. Drawing bounds retain native
-  answers and effects. Each workspace program owns a fresh engine; `reduce`
-  therefore returns a promise. The worker derives its startup palette at build
-  time, so the first program boots one engine.
-- `recordSource` and `recordCall` capture one native TSMeTTa execution with
-  invocation, alternative, storage and state identities. The observer retains
-  effects and native cut scope; independent-engine tests compare ordered answers,
-  every space's contents and digest, and every state value. The adapter reads
-  annotated arrows through the engine and pins its private hooks to alpha.2.
-  See [the recording journal](docs/journal/2026-09-29-one-recorded-run.md).
+- Programs execute once through TSMeTTa's native loader. A recording keeps
+  each evaluation, alternative, binding and mutation; both views analyse that
+  recording after execution. Equal answers keep distinct forks, and stored
+  states keep the same handle through allocation, storage and later reads.
+  Closures draw their recorded lambda and captures, and annotated arrow types
+  use the engine's reader. The speculative walk, derivation interpreter and
+  restored space photographs no longer participate in drawing.
+  Each workspace program owns a fresh native runtime. The bundled language
+  metadata lets the first program start after one boot; later source edits
+  acquire their own metadata engine. Drawing bounds limit the explanation
+  after execution and retain its actual answers and effects; the former
+  `evaluation max-inferences` setting is removed.
+  See [the recorded-run journal](docs/journal/2026-09-29-one-recorded-run.md).
 - Both views show every match verdict together: green checks for taken atoms,
   amber equality marks for near misses, and red crosses at structural clashes.
   Refused and near atoms shake together; reduced motion keeps the marks still.
@@ -39,10 +36,8 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   loses its last shipped example. `examples:check` reports both drawing views
   and names every omitted host operation with its reason. Lessons carrying an
   exact rational over the worker wire stay outside the chooser, with their
-  attributed source and reproducible refusal in `examples/blocked/`. Routed
-  recorder and drawing failures retain their original assertions as named TODOs.
-  Native-answer TODOs cover only that comparison, so every lesson's shared-engine
-  frame and collected-answer checks still run.
+  attributed source and reproducible refusal in `examples/blocked/`.
+  Native-answer, diagnostic, closure and history checks run as ordinary tests.
   Packing fixtures use a fixed clock input so changing timestamp text cannot
   masquerade as a placement regression.
   A lesson reserves a room only when two runs under different wall clocks and
@@ -182,12 +177,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Carried-subtree selection marks preorder intervals and appends to indexed
-  groups. Equal carry results no longer require repeated path-prefix strings
-  or copying each growing group for every member.
-- Block binding drawings index each immutable primitive snapshot by child path.
-  Looking up all disjoint values now reads a linear number of input keys while
-  preserving ink order, duplicate primitives and escaped cell names.
+- Block binding lookups index each immutable drawing once, preserving duplicate
+  ink and drawing order while avoiding a full key scan for every backing.
+  Carried-subtree selection marks preorder intervals and appends groups in
+  place, avoiding repeated ancestor strings and growing-array copies.
 - Worker transport checks await program reductions, so an asynchronous service
   is checked through its completed packets.
 - The block camera includes birth badges, shadows and verdict witnesses in its
@@ -592,9 +585,6 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Removed
 
-- Delete the unused speculative isolation and public-trace frame channels, and
-  the catalog's recorded-run pending table. Native execution supplies every
-  answer and effect; the drawing consumes its recorded events.
 - The setting `(setting substitution source-anchor-ratio)`: an arrow now
   always starts on the border of the value it carries. A program stating it is
   refused as it is for any unknown setting. `substitution overlap-padding` now

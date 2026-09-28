@@ -94,10 +94,12 @@ retaining every head and refusal assertion for shipped and excluded sources.
 The native oracle found silent answer differences in `he-assert-native`,
 `super` and `migrating-and-counting`. Its fixtures retain the native answers.
 Known derivation, trace, closure, room-history and seeded
-packing failures are named by program and check in `test/catalog-pending.ts`.
-The affected assertions run as TODOs naming their owner and complete source
+packing failures were named by program and check in `test/catalog-pending.ts`.
+The affected assertions originally ran as TODOs naming their owner and complete source
 reproduction. Other assertions in the same program still fail normally, and
-pending programs cannot count as clean drawing witnesses in the coverage table.
+pending programs could not count as clean drawing witnesses in the coverage table.
+The [recorded-run change](2026-09-29-one-recorded-run.md) removes that pending
+table and restores those assertions as ordinary tests.
 
 The clock lesson exposed a different fixture assumption. Two runs of
 `current-time` can draw timestamps with different lengths, so their packing

@@ -10,10 +10,10 @@
         "6"
       ],
       "frames": 351,
-      "width": 864,
-      "height": 432,
-      "bytes": 3856373,
-      "sha256": "3ad3a137daf12ec1142517e3d00ee074b40da6a4a2e5de151322b4609300bf47"
+      "width": 897,
+      "height": 449,
+      "bytes": 4083295,
+      "sha256": "c74839f18064d6b0ff2be1a01d990414ba0be69cbaae097271463650a6c8fa7e"
     },
     {
       "file": "factorial-blocks.gif",
@@ -21,13 +21,28 @@
       "source": "; Purpose: Recursive rules, copied bindings and parent-before-child replacement.\n(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n!(fact 3)\n",
       "view": "blocks",
       "answers": [
+        "6",
+        "6",
+        "6",
+        "6",
+        "6",
+        "6",
+        "6",
+        "6",
+        "6",
+        "6",
+        "6",
+        "6",
+        "6",
+        "6",
+        "6",
         "6"
       ],
       "frames": 351,
-      "width": 669,
-      "height": 425,
-      "bytes": 4669996,
-      "sha256": "bc0285b2da6cf2f328c49910f708ac3c4718f501076101a08bac2069158c5c7e"
+      "width": 696,
+      "height": 409,
+      "bytes": 3647553,
+      "sha256": "4c74b52ffe2f85569cca2547323f03dddb0f7027d9a20c1e007c32b400023473"
     },
     {
       "file": "pattern-equation-graph.gif",
@@ -38,10 +53,10 @@
         "(pair right left)"
       ],
       "frames": 64,
-      "width": 720,
-      "height": 360,
-      "bytes": 730298,
-      "sha256": "ebb6e6eb2a60f6a8d91227afc3994c3616ec45ca5ae1e28c1559e994e5b11ee3"
+      "width": 844,
+      "height": 422,
+      "bytes": 943634,
+      "sha256": "cb31ecf663e9895725f5466f4540e00108d77ce281b8a36fad753c03a4f80cf4"
     },
     {
       "file": "join-graph.gif",
@@ -52,10 +67,10 @@
         "ann"
       ],
       "frames": 131,
-      "width": 720,
-      "height": 360,
-      "bytes": 1464998,
-      "sha256": "64ebbc7e58925f13e2ef41f27c6903a4af7614173ec876b693b573374e827697"
+      "width": 789,
+      "height": 395,
+      "bytes": 1904736,
+      "sha256": "108047391af9752b7dd7a9540fbdbff84d8339d1ff2d1da218bbb1d175971382"
     },
     {
       "file": "let-star-blocks.gif",
@@ -67,10 +82,10 @@
         "8"
       ],
       "frames": 360,
-      "width": 661,
-      "height": 419,
-      "bytes": 4025010,
-      "sha256": "ebb0a877923c8071e5c5542f39e52240dc8859350cb0cc460d231d729d5c2429"
+      "width": 666,
+      "height": 416,
+      "bytes": 7034891,
+      "sha256": "4f38f8e58bf9006a9fed56cb2f93d330918abbb2f3cbfd6da774fc8a5042d1a3"
     },
     {
       "file": "collapse-graph.gif",
@@ -84,10 +99,10 @@
         "(1 2 3)"
       ],
       "frames": 360,
-      "width": 1052,
-      "height": 526,
-      "bytes": 4953579,
-      "sha256": "f7150d29844952aa5e505aa194c01d90ae3046d9383dfc9407ee350b54b4e273"
+      "width": 1376,
+      "height": 688,
+      "bytes": 8626253,
+      "sha256": "307739d9e5a5cd35097c8ecc177be849aa377631a36ea9cd76d130802b052c7f"
     },
     {
       "file": "two-spaces-graph.gif",
@@ -103,11 +118,11 @@
         "True",
         "home"
       ],
-      "frames": 311,
-      "width": 929,
-      "height": 465,
-      "bytes": 4964603,
-      "sha256": "1173eb61ee2c2bda47ef3b0a7a808726a32074c52cb8cfaea17fb28a0c983dc2"
+      "frames": 360,
+      "width": 1529,
+      "height": 765,
+      "bytes": 10822318,
+      "sha256": "a874523bf1840d8e765bd5c6ccbf4cdb8c670cb30ea65eb79f98c790bfdbf1a2"
     },
     {
       "file": "fold-blocks.gif",
@@ -118,10 +133,10 @@
         "46"
       ],
       "frames": 360,
-      "width": 678,
-      "height": 409,
-      "bytes": 4012978,
-      "sha256": "281121fb2e6d175259212984aabb661b3761cc1f2b759bc684d8d87e18b2a90c"
+      "width": 681,
+      "height": 407,
+      "bytes": 5924007,
+      "sha256": "dead3c6255c8c90dbfbb7a3e9ce59f09f09d8cf9e08440af4851051698c16347"
     },
     {
       "file": "runtime-graph.gif",
@@ -134,11 +149,11 @@
         "2",
         "refused"
       ],
-      "frames": 261,
+      "frames": 281,
       "width": 1563,
       "height": 782,
-      "bytes": 6270447,
-      "sha256": "e262a727cc9c43d9de716318edc9436a3269e587f056f8a4231bd7b23efcafaa"
+      "bytes": 8910743,
+      "sha256": "54b183d85d31b589739f663dc7bec9be6bf3c6e5c26756b6bc299d9ea4b87935"
     }
   ]
 }

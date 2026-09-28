@@ -40,9 +40,8 @@ Comments and strings do not count. Definitions and held arguments do count, so
 coverage describes operations present in the drawing, not a dynamic call count.
 Separate checks require every chosen program to reduce without diagnostics and
 survive `pack`, `structuredClone` and `unpack` before drawing in both views.
-Known failures awaiting the recorded-run or bag-drawing changes are named in
-`test/catalog-pending.ts`. Their assertions still run as scoped TODOs; the audit
-keeps them pending instead of counting them as clean drawing witnesses.
+Native-answer, diagnostic, closure, packing and engine-history assertions run
+as ordinary tests. The drawing consumes the completed native execution record.
 
 [blocked/index.json](blocked/index.json) keeps candidates whose exact rational
 intermediates cannot cross TSMeTTa's current portable worker wire. Their sources
@@ -55,7 +54,7 @@ operation coverage. The codec still refuses live host references.
 A room is reserved only when two recordings reproduce its exact dimensions in
 both views, with different wall clocks and random seeds. Every program runs
 unchanged through the worker's service in fresh engines. The table lists lessons
-whose room differs, including the clock lesson's outside-world input. Their
+whose room differs under those inputs. Their
 cards take their actual size when the run arrives. Every other lesson has exact
 recorded Graph and Blocks rooms; the test repeats the perturbation for the whole
 catalog so neither missing nor stale reservations can pass unnoticed.
@@ -72,7 +71,6 @@ Measured inputs: Date.now = 1800000000123, random seed = 1; Date.now = 180000000
 
 | Lesson without a reservation | Graph, first input → second input | Blocks, first input → second input |
 |---|---|---|
-| [The clock and command-line boundary](stdlib-the-clock-and-the-command-line.metta) | 2880 × 1440 → 2753 × 1377 | 702 × 395 → 702 × 395 |
 
 <!-- rooms:end -->
 

@@ -1,5 +1,9 @@
 # States in their own boxes, and tokens read as MeTTa reads them
 
+The [recorded-run architecture](2026-09-29-one-recorded-run.md) supersedes the
+snapshot walk and token-based handle reconciliation described here. It closes
+the stored-state identity gap below by recording the program's own allocation.
+
 Asked for: "and also states, they should have a special animation". A state
 was drawn only as its handle, `&state-#0`, in a space name's outline wherever
 a term held it, and a hover said what it held. Nothing on screen was the

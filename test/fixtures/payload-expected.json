@@ -2324,7 +2324,6 @@
         },
         "evaluation": {
           "maxEvents": 10000,
-          "maxInferences": 2000000,
           "maxSteps": 1000,
           "showPruned": false
         },
@@ -3724,7 +3723,6 @@
         },
         "evaluation": {
           "maxEvents": 10000,
-          "maxInferences": 2000000,
           "maxSteps": 1000,
           "showPruned": false
         },
@@ -4541,7 +4539,6 @@
         },
         "evaluation": {
           "maxEvents": 10000,
-          "maxInferences": 2000000,
           "maxSteps": 1000,
           "showPruned": false
         },

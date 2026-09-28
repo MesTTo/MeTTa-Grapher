@@ -1,124 +1,349 @@
-# Record one native execution
+# Draw the run that happened
 
-`recordSource` executes source through TSMeTTa's native loader and returns
-its answers and observations. `recordCall` does the same for a single query.
-The caller owns the engine, and the run keeps its effects. Both APIs release
-their observation buffers after success or failure.
+TSMeTTa now executes a program once through its native source loader. The
+recorder observes that execution, including its effects. Analysis consumes the
+completed record and builds the existing `ReductionFrame` interface for both
+drawing lanes. Analysis has no engine argument or evaluation callback.
 
-The observer builds on
-[MeTTaAnimate at 9850736](https://github.com/MesTTo/MeTTaAnimate/tree/985073645d1e839540bfff76c2374336c4d9fc43).
-It inserts observations into the compiler's existing goal lists, retaining
-native cut scope. Invocation IDs, compiler argument paths and trailed
-predecessors connect each answer to the work that produced it. Equal answers
-have separate exit IDs. A collection copies each value and its yield ID
-together through its native `findall` boundary.
+The failure that required this boundary was identity, before it was cost:
 
-Storage observations retain native clause occurrence tokens and state handles.
-Rollback removes the same occurrence it inserted, while its observations
-survive. Closure conversion supplies the lambda and captures associated with
-a generated name. Arrow types use the engine's own reader.
+```metta
+!(let $s (new-state 7) (add-atom &self (holder $s)))
+!(match &self (holder $x) (get-state $x))
+```
 
-The adapter is pinned to TSMeTTa 0.0.1-alpha.2 because it observes private
-compiler, reader and storage predicates. `test/record-run.test.ts` compares
-ordered native statuses, answers, every space's owned rows and digest, and
-all state values against an independent unobserved engine. Its corpus covers
-the catalog, retained channel-fidelity repros and generated stateful branches.
+The former speculative walk drew `&state-#0`, then the real run stored
+`&state-#1`. The second query read a state with no drawn box. Likewise,
+`!(let $c (new-state 1) (superpose ((get-state $c) (+ 1 (get-state $c)))))`
+allocated once per answer path and crashed while assigning the second write's
+origin. Both programs now draw their one actual allocation. Their native
+answers are `True, 7` and `1, 2` respectively.
 
-The standalone recorder tree `c6a89aa` passes its build and all 209 native
-differential checks, with zero failures, skips or todos. The receipts are
-`ai-battery-1/ai-tmp/ai-foundation-82-{build,test}.log`.
+## Observation at native boundaries
 
-## Analysis and program integration
+The starting point is
+[MeTTaAnimate at 9850736](https://github.com/MesTTo/MeTTaAnimate/tree/985073645d1e839540bfff76c2374336c4d9fc43),
+particularly `src/observer.ts`, `src/runtime.ts` and its embedding contract.
+Its compiler instrumentation inserts observations into the original goal list,
+preserving the scope of cuts. Its fresh runtime also makes a program own its
+native counters. Both principles transfer directly. The public trace cannot
+supply the same record: it omits grounded evaluations and lacks invocation
+identity. Wrapping the indexed store itself would invalidate native reflection.
 
-`analyseRecord` accepts captured atoms and native events. Its tests dispose the
-engine before building frames. Each path belongs to one native exit and keeps
-the choice point and alternative that produced it, including equal answers.
-The existing frame contract carries verdicts, births, numeric landings and joins.
-The engine's own type reader supplies held argument positions and arrow roles.
+`record-observer.ts` installs the compiler and execution hooks through
+[`wrap_predicate/4`](https://www.swi-prolog.org/pldoc/man?predicate=wrap_predicate/4).
+The adapter is pinned to `tsmetta@0.0.1-alpha.2`; its private predicate references
+are named beside the corresponding observer modules. A dependency upgrade must
+pass the native differential and browser tests before changing this boundary.
 
-`programReduction` records the complete source job before analysing any form.
-The field folds native storage occurrences and state writes into the same
-timeline. A closure's creation record supplies its lambda and captures. State
-creation therefore has one handle through the frames, stored atoms and later
-queries. No drawing operation evaluates a program expression.
+Each invocation receives an id, its actual parent, the compiler's argument
+path, its unbound template and its instantiated term. Each answer has its own
+exit id. A trailed predecessor links it to the observations which survived
+backtracking. An answer path follows that chain; it does not search another
+evaluation for a matching answer. Native choice, match and collection-yield
+ids distinguish alternatives even when every printed term is equal.
 
-The workspace service supplies a fresh engine for each program and disposes it
-after layout. Its `reduce` method is asynchronous. The worker's initial language
-palette is derived from the locked native engine during bundling; editing boots
-a separate metadata engine only when needed. Drawing bounds apply after the
-run, so `max-inferences` is removed and `max-events` limits explanatory detail.
+Failed calls use a trailed watermark and a pending invocation list. Garbage
+collection can coalesce undo work, so one undo callback per invocation was
+insufficient. The watermark identifies every unwound invocation above the last
+surviving entry. The garbage-collection regression covers failure, alternatives,
+cuts and exceptions with nested calls.
 
-Binding reservation lays out both sides' child-path union, retaining space for
-segments which disappear on substitution. A collection gathers only consumed
-heads; a caller that remains visible stays outside its bag.
+The native compiler sometimes aliases a parent's result to a child's output
+before that child enters. The observer delays only its private id through
+[`freeze/2`](https://www.swi-prolog.org/pldoc/man?predicate=freeze/2), then emits
+a `linked` observation. A completed `returned` observation hands over control;
+an early link only records provenance. Confusing the two promoted a `let*`
+operand before its later assertions and caused `replacement path has no child
+3` in the retained random-library regression.
 
-The integration tree `2fe409f` builds and passes 26 focused checks, with zero
-failures, skips or todos, in `ai-battery-1/ai-tmp/ai-core-86-{build,test}.log`.
-These include disposed-engine analysis, equal native forks, collections with
-no child evaluations, state allocation identity, binding reservation and
-animation continuity. The full release gate remains a separate obligation.
+The observer also records the native clause assignments that return operands.
+It annotates copies of static, non-meta clauses while retaining their cuts and
+conditions. Dynamic equations keep their compiler events. A returned operand
+is selected by clause-variable identity, never by equality with the result.
 
-## Retired evaluation channels
+The same clause observer records collections inside native runtime helpers.
+For `(let $body (noeval (superpose (a b b))) (collapse $body))`, alpha.2
+performs its `findall` inside `collapse_runtime/2`. Observing only compiled
+goal lists retained the child exits but lost that collection boundary.
+Annotated static clauses carry each value and its yield ID through the same
+native copy. A helper whose private operands differ from the written operator
+records its collection without claiming a written operand return. Conditions,
+module qualification and cuts retain their native scope. A collection that
+yields without a MeTTa child invocation still forks by its yield IDs before
+its values land.
 
-The integration no longer imports `reduce-isolation.ts` or `reduce-trace.ts`.
-Delete their photographs, speculative scopes, derivation and public-trace
-alignment code. `reduce-budget.ts` retains the pure frame-budget operation.
-Delete `test/catalog-pending.ts`: its former callers now run ordinary native
-answer, diagnostic and history assertions. The public matching helpers in
-`analysis.ts` remain available, and their comments no longer imply a snapshot
-protects them.
+## Effects and readback belong to the record
 
-## Indexed binding drawings
+`record-storage.ts` observes native clause changes with storage occurrence
+tokens. Equal stored atoms retain distinct identities. Transaction rollback
+records removal of the same occurrence that was inserted; observations survive
+the rollback. Provider matches are read from their actual pulls, so recording
+does not enumerate a foreign provider again to reconstruct candidates.
 
-The recorded catalog exposes more nested evaluations. A live CPU profile placed
-most block-binding work in repeatedly decoding every primitive's path for each
-subtree. `primitiveIndex` now builds a component trie once per immutable array,
-held by a WeakMap. Each prefix retains descendants in drawing order, including
-duplicates. The construction follows Mnemonist's TrieMap component traversal at
-`b92dfa0e61e0032cdcb3718b5a05f46ab41c71d7`.
+An inherited match records the storage owner selected by `match_native`, not
+the space the caller asked to read. Looking up an ancestor's occurrence in the
+child's store made the observer itself fail and remove a native answer. The
+generated regression compares every answer and store through inherited chains,
+including equal facts in different owners. Required occurrences remain visible
+even when they exceed the background field's four spaces or 32 recent rows.
+That rule also covers a program explicitly matching an implementation store,
+or a child space reading the native root. Both were formerly hidden as
+background. If a run references both a child and the native `&self`, the child
+keeps its native name: aliasing both as `&self` made equal facts point to one
+origin cell. The metadata reader applies native local-self substitution before
+global token substitution, in the same order as the source loader.
 
-For `n` disjoint values, each represented by a path, glyph and hit region,
-`tools/binding-time.mjs` measures input key reads falling from `3n² + 11n` to
-`5n`. At 1,024 values the retained receipt records 3,156,992 reads and
-6,708.137139 ms before, against 5,120 reads and 27.129595 ms after, with the
-same glyph count and origin sum. Receipts are
-`ai-tmp/ai-binding-time-{before,after}.jsonl`. Generated tests compare direct
-selection with indexed selection over escaped names, repeated keys, absent
-paths, sibling spans and independently translated snapshots. A 20,000-component
-path checks that the index does not consume the JavaScript call stack.
+The loader's variable names follow the native assertion copy by argument path
+and remain attached to its exact clause reference. A stored equation therefore
+keeps the same spelling as the call which wrote it. Private observer variable
+numbers use the same display normalization as engine-generated numbers. A
+terminal state write consumes its source value in the frame returning that
+invocation's actual result; it does not leave a second copy masquerading as an
+unchanged subtree.
 
-## Carry selection by subtree intervals
+Equation bindings and their holes share that displayed variable namespace.
+The first analysis normalized a rule's holes to `$_0` but left its binding
+named `$_recorded18`, so the animation found no destination and drew zero
+routes where its existing continuity test expected four. Analysis now derives
+both sides from the displayed template and instance. Generated equations and
+local binders check that every binding names a hole, and the unchanged
+continuity test again exercises all four routes.
 
-The next profile placed its largest cost in `sameSubtrees` rebuilding path
-prefix strings and group arrays. A forest's preorder gives each subtree one
-half-open interval. Marking accepted intervals excludes descendants in linear
-total work, because accepted intervals do not overlap. Groups append in place.
-The matching decision, including unique occurrence checks, stays the same.
-This adopts descendant exclusion from GumTree's unique-subtree mapping pass at
-`2b39184e032ea16c23846e0a9e3bc99d190b1bf1`.
+`record-program.ts` captures the initial native stores and state cells without
+evaluating a MeTTa form. It runs the whole source through one `runStatus` job.
+Native `process_form` occurrences carry the answer groups produced by that job,
+along with reader and type metadata captured at their own boundaries. The
+loader therefore owns imports, token substitutions, super definitions and
+source-provider rewrites exactly as in an ordinary run.
 
-Grouping and exclusion fall from quadratic group-copy and cell-string work to
-linear work and space after subtree keys are computed. Key construction still
-costs `O(Nh)` for `N` forest nodes of height `h`. The harness
-`tools/carry-time.mjs` preserves the exact carry digest at 64, 256, 1,024 and
-4,096 items. At 4,096 the paired median falls from 53.48763 to 12.058268 ms.
-Receipts are `ai-tmp/ai-carry-time-{before,after}.jsonl`; 300 generated forests
-compare the optimized pass directly with its previous selection rule.
+`RecordedField` folds the captured mutations into each frame's field. States
+retain their native handles; a token changes the label from its binding event
+onward. There is no pairing of handles from two runs. Type metadata comes from
+the engine's arrow reader, including `-[det]->`, `-[det,writesState]->` and
+`-[$e]->`, wherever held argument positions are needed.
 
-## Effects and program boundaries
+Closure creation records the defining lambda and its captured prefix beside
+the generated closure name. `Closures` reads that association after execution,
+so `stdlib-migrating-and-counting` draws a lambda instead of
+`lambda_c2fcc2aab6226152`. The association is creation provenance; no engine
+query tries to guess the lambda from its final value.
 
-The complete pipeline differential compares ordered native answers, owned rows
-and digests in every space, and state values before and after drawing both
-lanes. It includes the routed derivation, public-trace, closure and assertion
-regressions. Generated inherited-store and state-write programs check distinct
-origins, intermediate writes, failed alternatives and transaction rollback.
-The foreign provider test counts one pull and retains equal successful rows as
-distinct forks. Pure analysis also runs after engine disposal and under drawing
-bounds, retaining the completed native answers and final effects.
+## One event can explain several frames
 
-Service reuse tests compare semantic frames and both rooms in varied program
-orders, including the two state repros, super and two-spaces. The full catalog
-history sweeps remain in the existing room tests. `tools/engine-time.mjs`
-measures the eight opening lessons against any compiled build and reports
-engine-door attribution separately from elapsed time and fresh-engine boot
-time; attribution includes overlapping instrumented calls.
+`record-analysis.ts` expands native observations into the existing rule,
+substitution, binding, fork, landing and gathering steps. Each state retains
+the event it explains. Mutation events divide the record into epochs:
+independent reads in one native world may advance together, while writes keep
+their recorded order.
+
+Every native result contributes a path. Neither equal answers nor equal walks
+are deduplicated. `PathState.fork` carries the native choice and alternative;
+`combinePaths` refines path classes and never merges them after a split. Match
+candidates receive verdicts together, the alternatives are born, and each
+stored copy lands on its numeric destination. Collapse emits births where its
+siblings first appear, then gathers them together. An empty bag has an empty
+frontier and no birth.
+
+Dynamic `superpose` reaches the native `member/2` implementation and has no
+compiler choice event. Its distinct exit occurrences still identify every
+alternative. Analysis forks those occurrences before drawing their values.
+Without that explanatory boundary, the eight alternatives of
+`union (superpose (a b b c)) (superpose (b c c d))` first appeared as four
+heads, then split again at the answer. The later copies started away from
+their already lifted parent. Battery 76 verifies all eight births before
+landing, repeated intersection values, empty and singleton alternatives,
+and both stream continuity checks without changing the drawing contract.
+
+The frame contract is unchanged. Nested collections keep distinct head names
+until their own final join; only that final frame inherits its caller's name.
+The native collection decoder also removes the engine's private answer wrapper
+through its own `metta_answer_term` reader before drawing the collected value.
+
+The old `reduce-isolation.ts` and `reduce-trace.ts` channels are removed. The
+remaining `reduce-walk.ts` code constructs drawing states and combines paths;
+it does not ask an engine for a possible successor. The recorder and native
+test oracle remain separate mechanisms, so the oracle cannot approve an answer
+invented by the drawing.
+
+## Engine history and startup
+
+`recordedReduction` owns a fresh runtime for each workspace program and
+disposes it in `finally`. The service's source-editing engine is separate.
+The forward and reverse room sweeps cover all 95 catalog lessons, including
+`stdlib-super` and `two-spaces`. Their native space numbers cannot inherit a
+previous program's history. The paired clock and random-seed room rule remains
+in place: a lesson reserves a fixed room only when both measured rooms agree.
+The clock lesson now draws different clock values inside an equal overall
+room, so it satisfies that same rule; restoration tests check the actual
+clock and random answers through the fresh-program service.
+The seed extension at `seam:engine_context` runs for each fresh program engine.
+
+The first version booted a metadata engine and then the first program engine.
+The bundle now derives `engineService.ready()` through the locked native engine
+and existing worker codec. Startup reads that generated packet. Source edits
+boot their metadata engine lazily. There is no hand-maintained palette copy.
+
+TSMeTTa's browser platform already shares the immutable compiled WebAssembly
+module and fetched runtime data. Each boot still instantiates native memory
+and initializes its own Prolog world. A pool would move that work earlier and
+retain idle worlds; it would not remove the work for consecutive fresh runs.
+The published runtime has no complete checkpoint operation that restores its
+Prolog counters, host objects and registrations together. The chosen change
+removes the redundant startup boot while keeping isolation by construction.
+
+The timing harness records each worker response under its request id. Reading
+only the most recent boot measure could charge a queued program's boot to its
+predecessor. `tools/engine-time.mjs` retains the original engine-door census
+and separately reports program boots; nested door timings overlap and are
+attribution time rather than elapsed CPU time.
+
+The paired measurement used baseline `8a64147` and recorded snapshot
+`b3398524524b29bdf29241006770a0e1bed3f9bb`, the same eight opening programs,
+the same harness and viewport:
+
+| Measurement | Before | Recorded run |
+|---|---:|---:|
+| Instrumented engine-door attribution | 1,054.1 ms | 81.2 ms |
+| Service elapsed, including program boots | 1,736.3 ms | 5,300.6 ms |
+| Chrome first program ready | 1,054.4 ms | 838.9 ms |
+| Chrome all eight opening programs ready | 2,468.0 ms | 5,072.2 ms |
+
+The recorded service made eight `runStatus` calls and no `evalStatus`,
+`runOne` or `trace` calls. Its native runs took 80.4 ms; the eight program
+boots took 543.5–596.3 ms apiece in Node and 519.7–647.5 ms in the browser
+worker. The receipts are
+`ai-tmp/ai-paired-94-{before,after}-{page.json,engine.jsonl}`. These are
+workstation measurements, not a bound independent of machine load.
+
+The same Chrome measurement captured 20,185,088 bytes, or 19.25 MiB, of
+WebAssembly linear memory per fresh engine. A pool of eight idle engines
+would therefore retain at least 154 MiB, excluding JavaScript and other
+native bookkeeping, and still perform eight boots. One idle slot can move
+one boot ahead of a later request, but cannot remove that work from a burst
+of queued examples. Filling the pool before first readiness would add work
+to startup. The implementation keeps one worker, boots one runtime for the
+first program and disposes each completed runtime. The receipt records all
+eight boots, their request identities and their memory sizes. First readiness
+improves while loading the whole workspace costs more; the two measurements
+answer different questions and neither substitutes for the other.
+
+## Fidelity gaps retained as regressions
+
+`test/record-cases.ts` and `test/fixtures/record-regressions.json` retain the
+complete repros. The catalog's native answer fixtures come from fresh
+`MeTTa.load` runs, independently of drawing. The following failures describe
+the superseded channels, not refusals by native execution.
+
+| Native program or lesson | Former channel failure |
+|---|---|
+| `!(atom_concat (car-atom (atom_chars abc)) bc)` answers `abc` | Derivation handed `atom_concat/3` an unevaluated list and raised `Type error: string expected` |
+| `size-atom`, `sort-atom`, `unique-atom` on `5` each answer `()` | Derivation exposed raw `length`, `msort` or list type errors |
+| `test-no-answer`, `assert-answers`, `assert-includes-answers` | Derivation reported failed assertions which native execution passed |
+| Lambda `maplist`, `call (msort ...)`, `foldall +` | Derivation called missing `apply:'[|]'/4`, `'[|]'/3` or `aggregate:(+)/2` predicates |
+| Missing subtraction and owned-record transactions | Derivation raised `$transaction/2: Arguments are not sufficiently instantiated` |
+| Computed `case` lists and `check_prolog_function_names` | Derivation passed the unevaluated case expression or a list where the builtin expected its native argument |
+| `filter-atom`, `match-count`, queue `foldl` | Derivation called missing `apply:metta_condition_holds/2`, `aggregate:reduce/3` or `apply:enqueue/3` predicates |
+| `lib_patrick` mirror, cat constraints, bird/penguin `flies` | Public tracing reported exit events 2, 14 and 6 with no matching open call |
+| `stdlib-super` | The walk reported `metta_super_definition store/2 does not exist`; generated space suffixes also changed its room |
+| `stdlib-migrating-and-counting` | The walk displayed the generated closure name instead of its lambda |
+| `stdlib-he-assert-native` | Grapher's `programReduction` called `tracedClaim` before reduction, replacing `assertEqualToResult` with its first argument, so its computation channel answered `3` where native execution answered `True` |
+
+The seeded-randomness discrepancy also came from the old walk. With identical
+program seeds but initial host seeds 1 and 2, its frames 5/6 drew `12` versus
+`15`; frames 13/14 drew `0.1467558926055415` versus `0.4847490963107831`.
+The comparison frames changed as well, while native execution answered `True`
+for both equal-seed comparisons. `visualSuccessors` and its handover probes
+reevaluated subterms outside their original `with-seed` extent. The retained
+before measurement is `ai-tmp/ai-seed-values-47.json` on `fb34303`.
+
+## Bounds and integration
+
+`maxSteps` and `maxEvents` now bound explanation after execution. The record,
+answers and effects remain complete even when the drawing reports a bound.
+`maxInferences` and the `evaluation max-inferences` setting are removed.
+An interactive canvas retains at least one sample per semantic state. An
+explicit GIF frame cap still refuses an export that cannot retain them all.
+This distinction lets the 411-state reflection lesson lay out normally.
+
+The larger native corpus also exposed a layout error: reserving only the bound
+positions moved a value over a disappearing empty-segment variable in
+`stdlib-cut`. `stage.ts` lays out the union of written and bound positions with
+both widths before projecting it onto either frame. This is geometry over
+captured frames; it changes no evaluation or frame-model field.
+
+The continuity checker also distinguishes visible parent ink from transparent
+outgoing ink at the same structural position. A completed `if` promotion can
+leave both there before `superpose` forks. Choosing the first array entry read
+the transparent `if` as the fork's parent and reported an opacity jump. The
+checker now indexes the visible predecessor; its negative control still fails
+when a copied child loses opacity or unrelated ink disappears.
+
+The complete recorded field exposed repeated scans in block binding geometry.
+`blockPlan` asks for each backing's subtree. Each request decoded every
+primitive key again, including stored forms embedded in those keys. A
+CPU profile during the fidelity gate attributed 2,697 ms to key unescaping,
+467 ms to path decoding and 635 ms to `blockBindingDrawing` itself. Execution
+had already finished; these costs belonged to drawing.
+
+`binding-drawing.ts` now indexes each immutable primitive array by path
+components. The component-trie lookup follows
+[Mnemonist TrieMap at b92dfa0](https://github.com/Yomguithereal/mnemonist/blob/b92dfa0e61e0032cdcb3718b5a05f46ab41c71d7/trie-map.js).
+Each prefix retains its descendants in source order, including duplicate
+primitives, and sibling spans merge by that order. A weak key gives the index
+the same lifetime as its source array. The index takes linear work in the
+decoded key characters and path components; each later query visits its
+prefix and returned ink. The contract depends on immutable arrays and keys,
+which the animation callers supply. Generated comparisons check selection,
+ordering, escaping, empty runs and separate snapshots, while the geometry
+tests retain the actual drawing assertions.
+
+`node tools/binding-time.mjs` measures both elapsed time and input-key reads.
+Before indexing, querying every one of `n` disjoint values read
+`3*n*n + 11*n` keys, reaching 3,156,992 reads and 6,708 ms at 1,024 values.
+After indexing, it reads `5*n` keys, or 5,120 reads in 27.1 ms at that size.
+The benchmark includes every returned glyph and origin in its receipt, so
+skipping output cannot count as an improvement.
+
+The next profile found repeated ancestor-string construction and growing-array
+copies in `regions.ts`'s existing subtree-carry selection. Preorder traversal
+already makes each subtree a contiguous interval. The reverse parent pass
+now records its interval end beside its height; a selected subtree marks that
+interval directly. Selected intervals cannot overlap, so all exclusion marks
+together visit at most the forest's node count. Height and value groups
+append in place. The same unique, whole-cell match conditions still apply.
+`node tools/carry-time.mjs` compares complete carry hashes: at 4,096 values
+the median changed from 53.5 ms to 12.1 ms, with identical hashes at all four
+sizes. Generated forests also retain the refusal to choose between equal
+alternatives.
+
+The independent recorder commit passes 209 checks comparing ordered native
+statuses and answers, every space's owned rows and digest, and state values.
+The final whole-program regression tree passes 49 checks, including generated
+mutations and inherited stores, analysis after engine disposal, one foreign
+provider pull, and both drawing lanes. Its receipts are
+`ai-battery-1/ai-tmp/ai-regressions-93-{build,test}.log`. Carry selection passes
+all 237 checks in `ai-carry-90-test.log`. Archived battery receipts retain
+their relative filenames under `ai-tmp/ai-archived-batteries/`.
+
+The baseline catalog had 38 TODO checks, 32 scoped to the recording change
+and six closure checks. The pending table is removed, and all of those
+assertions are ordinary tests. The coverage audit verifies clean native
+answers and both drawings for all 95 lessons and all 268 required operations;
+its receipt is `ai-tmp/ai-stdlib-coverage-71.md`. The full gate, artifact
+reproduction and Chrome check remain the release evidence recorded with the
+final commit.
+
+## Regenerated drawings
+
+The fixture and GIF generators now consume the retained native run. Frame
+counts change where one native event expands into several explanatory frames,
+where equal alternatives previously disappeared, and where the old walk
+invented evaluations. Stored variables keep the spelling of their native
+insertion, and state and space lifetimes follow recorded mutations. These
+changes also alter exact geometry, packing bounds and reserved rooms.
+The native assertion fixture changes `3` to `True` for the channel error above;
+settings fixtures drop the removed inference limit. The generators retain
+their existing clock and seed controls and all existing drawing assertions.
+The GIF manifest records each regenerated source, answer bag, dimensions,
+frame count and hash.

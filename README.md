@@ -2,6 +2,11 @@
 
 Watch MeTTa evaluate. Follow a value into a rule, through its copies, and back into the expression that called it.
 
+TSMeTTa executes each program once. MeTTaGrapher records that run's evaluations,
+branches, bindings and effects, then builds both drawing lanes from the record.
+Drawing a step never evaluates it again. Equal answers remain separate alternatives,
+and a state keeps the handle the native run gave it.
+
 ## Try it
 
 ```sh
@@ -96,7 +101,7 @@ Or from the command line, where `--view` is `blocks`, `graph` or `side-by-side`:
 npx mettagrapher gif sum.metta sum.gif --view side-by-side
 ```
 
-A program can choose its own view, size and pacing, and bound its own evaluation, with equations in `&mettagrapher`. A line that sets a bound governs the calls after it. A view or setting passed to `renderReductionGif` overrides the program's own. In the workspace a program's evaluation bounds apply, and the canvas keeps its own view and pacing. [Settings](docs/settings.md) lists every setting with its range and default.
+A program can choose its own view, size and pacing, and bound its recorded explanation, with equations in `&mettagrapher`. A line that sets a bound governs the calls after it. A view or setting passed to `renderReductionGif` overrides the program's own. In the workspace a program's drawing bounds apply, and the canvas keeps its own view and pacing. [Settings](docs/settings.md) lists every setting with its range and default.
 
 ```metta
 !(add-atom &mettagrapher (= (setting output view) side-by-side))
@@ -114,7 +119,7 @@ import { S } from "tsmetta";
 const svg = graphSvg([S.fact(3)]);
 ```
 
-The browser workspace uses TSMeTTa for evaluation and tracing. Its current runtime cannot execute native-thread operations such as `hyperpose`; those are excluded from the runnable example library.
+The browser workspace records TSMeTTa's native execution. Its current runtime cannot execute native-thread operations such as `hyperpose`; those are excluded from the runnable example library. [The architecture journal](docs/journal/2026-09-29-one-recorded-run.md) describes the recording boundary and its native differential tests.
 
 ## Build and publish
 
