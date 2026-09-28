@@ -73,18 +73,17 @@
  *   list, ending on the engine's answer" and "a program's equation with a
  *   rest pattern fires as the engine fires it, its body spliced"].
  *   A `match` against a space reads it as the engine does (`matchSuccessors`):
- *   each stored atom whose shape could take the pattern and which the pattern
- *   refuses is tried on a step of its own, a copy going out to the pattern
- *   and back; the atom taken is copied onto the pattern, which then stands
+ *   every candidate is judged on one step, with an engine-confirmed near miss
+ *   where renaming variable occurrences apart removes the failure. Taken
+ *   atoms fork before their copies land on their own patterns, which stand
  *   bound, the space keeping the atom; its bindings fill the template; and
  *   the filled template is handed over, one answer's walk for each atom taken
- *   [tested 2026-09-28T16:33:07+10:00: test/match-walk.test.ts, 25 generated spaces of
- *   facts each matched by a generated pattern, and the join example]. A query
+ *   [source 2026-09-28T22:42:59+10:00: `readMatch`, `fetchStates` and
+ *   `combinePaths`]. A query
  *   the engine answers nothing for is walked to where it fails
  *   (`failurePath`): while it has one way to go, and at a `match` that takes
- *   nothing, each atom it refuses [tested 2026-09-28T16:33:07+10:00: test/match-walk.test.ts
- *   "a match that takes nothing is drawn trying each atom it could take, then
- *   answering nothing"].
+ *   nothing, all candidate verdicts [source 2026-09-28T22:42:59+10:00:
+ *   `failedMatch` and `failurePath`].
  * Fails when: the matcher bridge is unavailable, a resource limit interrupts
  *   analysis, or a derivation names an equation which cannot remain an
  *   expression. Ordinary engine refusal means no visual successor.
@@ -149,6 +148,7 @@ import * as analysis from "./analysis.js";
 import { atomKey, canonicalAtom } from "./canonical.js";
 import { Closures, holdsLambda, solvesFor, type Learned } from "./closures.js";
 import { isLambda } from "./lambda.js";
+import { apart, clash, ties } from "./match-witness.js";
 import { text } from "./engine.js";
 import { heads } from "./model.js";
 import { effectsOf, speculated } from "./reduce-isolation.js";
@@ -157,6 +157,8 @@ import {
   pathState,
   stepsCut,
   type AtomPath,
+  type Born,
+  type CandidateVerdict,
   type FrameKind,
   type LocalMove,
   type Match,
@@ -253,7 +255,7 @@ interface Swallow {
 
 /**
  * How a `match` reads its space, for the answer one successor stands for: the
- * atoms it tries that the pattern refuses, in the order the space holds them,
+ * verdicts for every candidate, in the order the space holds them,
  * and the atom it takes with the pattern as that atom binds it, the program's
  * own variables kept; `taken` is null for a match that takes nothing, which a
  * walk to failure ends on (`failurePath`). The copy lands `onto` the form's
@@ -262,7 +264,7 @@ interface Swallow {
  * itself, `[]`, with no template, the value it lands as being the answer.
  */
 interface Fetch {
-  readonly refused: readonly StoredRef[];
+  readonly verdicts: readonly CandidateVerdict[];
   readonly taken: { readonly atom: StoredRef; readonly bound: Atom } | null;
   readonly onto: AtomPath;
   readonly template: AtomPath | null;
@@ -367,6 +369,7 @@ function appendState(states: PathState[], state: PathState): void {
   // step lights a form, writes a state or names one, even when the two atoms
   // themselves have not changed.
   if (!unchanged || state.kind === "substitute" || state.tried.length > 0 || state.fetched.length > 0 ||
+    state.verdicts.length > 0 || state.fork !== null ||
     state.lit.length > 0 || state.writes.length > 0 || state.aliases.length > 0) {
     states.push(state);
   }
@@ -1764,7 +1767,7 @@ interface MatchReading {
   readonly written: Expression;
   /** Each answer, the pattern and template as one atom taken binds them, in the order the space holds the atoms. */
   readonly answers: readonly Atom[];
-  readonly refused: readonly StoredRef[];
+  readonly verdicts: readonly CandidateVerdict[];
   readonly taken: readonly StoredRef[];
 }
 
@@ -1784,8 +1787,8 @@ interface MatchReading {
  * and the engine's matcher disagree in 470 of 4,508 differential cases. Where
  * the atoms taken are not as many as the answers, the reading is refused
  * rather than draw what the engine did not do.
- * Time: one `get-atoms`, one `match`, and one `unify` for each stored atom
- * whose shape could take the pattern.
+ * Time: one `get-atoms`, one `match`, and one `unify` per candidate plus one
+ * per refusal to test the same structure with variable equalities removed.
  */
 function readMatch(engine: MeTTa, space: Space, atom: Expression, closures: Closures): MatchReading | null {
   if (headName(atom) !== "match" || atom.items.length !== 4) return null;
@@ -1806,17 +1809,26 @@ function readMatch(engine: MeTTa, space: Space, atom: Expression, closures: Clos
   const stored = answers === null ? null : ask(exprOf([sym("get-atoms"), where]));
   if (answers === null || stored === null) return null;
   const refs = storedRefs(stored, label, closures);
-  const refused: StoredRef[] = [];
+  const verdicts: CandidateVerdict[] = [];
   const taken: StoredRef[] = [];
   for (const [index, fact] of stored.entries()) {
     if (!candidate(pattern, fact)) continue;
     const [verdict] = ask(exprOf([sym("unify"), fact, pattern, TAKEN, REFUSED])) ?? [];
-    if (verdict !== undefined && sameAtom(verdict, TAKEN)) taken.push(refs[index] as StoredRef);
-    else if (verdict !== undefined && sameAtom(verdict, REFUSED)) refused.push(refs[index] as StoredRef);
-    else return null;
+    const ref = refs[index] as StoredRef;
+    if (verdict !== undefined && sameAtom(verdict, TAKEN)) {
+      taken.push(ref);
+      verdicts.push({ atom: ref, pattern: [2], kind: "taken", witnesses: [] });
+    } else if (verdict !== undefined && sameAtom(verdict, REFUSED)) {
+      const [looseFact, loosePattern] = apart([fact, pattern]) as [Atom, Atom];
+      const [loose] = ask(exprOf([sym("unify"), looseFact, loosePattern, TAKEN, REFUSED])) ?? [];
+      if (loose === undefined || (!sameAtom(loose, TAKEN) && !sameAtom(loose, REFUSED))) return null;
+      const near = sameAtom(loose, TAKEN);
+      verdicts.push({ atom: ref, pattern: [2], kind: near ? "near" : "refused",
+        witnesses: near ? ties([pattern, fact]) : clash(pattern, fact) });
+    } else return null;
   }
   if (taken.length !== answers.length) return null;
-  return { written, answers: answers.map((answer) => spelledAsWritten(written, closures.drawn(answer))), refused, taken };
+  return { written, answers: answers.map((answer) => spelledAsWritten(written, closures.drawn(answer))), verdicts, taken };
 }
 
 /**
@@ -1833,7 +1845,7 @@ export function matchSuccessors(engine: MeTTa, space: Space, atom: Expression, c
     const [bound, filled] = answer.items as [Atom, Atom];
     found.push(successor(filled, {
       label: "hand over the filled template",
-      fetch: { refused: reading.refused, taken: { atom: reading.taken[at] as StoredRef, bound }, onto: [2], template: [3] },
+      fetch: { verdicts: reading.verdicts, taken: { atom: reading.taken[at] as StoredRef, bound }, onto: [2], template: [3] },
     }));
   }
   return found;
@@ -1846,10 +1858,10 @@ export function matchSuccessors(engine: MeTTa, space: Space, atom: Expression, c
  */
 function failedMatch(engine: MeTTa, space: Space, atom: Expression, closures: Closures): Successor | null {
   const reading = readMatch(engine, space, atom, closures);
-  if (reading === null || reading.answers.length > 0 || reading.refused.length === 0) return null;
+  if (reading === null || reading.answers.length > 0 || reading.verdicts.length === 0) return null;
   return successor(atom, {
     label: "the match answers nothing",
-    fetch: { refused: reading.refused, taken: null, onto: [2], template: [3] },
+    fetch: { verdicts: reading.verdicts, taken: null, onto: [2], template: [3] },
   });
 }
 
@@ -1975,7 +1987,7 @@ function stateRead(
   const [spelled] = storedRefs([value], text(state), closures);
   return [successor(value, {
     label: `read ${text(state)}`,
-    fetch: { refused: [], taken: { atom: spelled as StoredRef, bound: value }, onto: [], template: null },
+    fetch: { verdicts: [], taken: { atom: spelled as StoredRef, bound: value }, onto: [], template: null },
   })];
 }
 
@@ -2741,6 +2753,7 @@ export function rewriteStates(
       states,
       pathState(current, "rule", `match against ${atomKey(found.instance)}`, {
         match: found.instance,
+        fork: atomKey(found.instance),
       }),
     );
     if (found.bindings.length > 0) {
@@ -2883,33 +2896,36 @@ function swallowStates(
 /**
  * The steps of a `match` reading its space, for the answer `found` stands for.
  *
- * First each atom whose shape could take the pattern and which the pattern
- * refuses, a step each, a copy of it going out to the pattern and back as a
- * `case` key tried against a row that refuses it does (`swallowStates`). Then
- * a copy of the atom taken, carried onto the pattern and laid over it, the
+ * First every candidate is judged in place in one step. Multiple taken atoms
+ * then fork by their stored occurrence identity, before any copy travels.
+ * A copy of each taken atom is carried onto its fork's pattern, the
  * space keeping the atom, on a step that changes no term, as a rule's values
  * fly on its substitute step; the pattern standing bound, the copy landed on
  * it; each binding filling the template from where its value now stands in
  * the pattern, as a lambda's does once its argument is in its parameter; and
  * the filled template handed over in the match's place. Each step up to the
- * binding lights the pattern, the part of the match the atoms are tried
- * against. A match that takes nothing ends on its refusals.
+ * binding lights the pattern. A match that takes nothing ends on its verdicts.
  */
 function fetchStates(states: PathState[], current: Atom, found: Successor, fetch: Fetch): void {
   const at = found.at;
   const patternAt: AtomPath = [...at, ...fetch.onto];
   const pattern = subtermAt(current, patternAt);
-  for (const atom of fetch.refused) {
-    appendState(states, pathState(current, "reduce", `try ${atom.text} against ${atomKey(pattern)}`, {
+  if (fetch.verdicts.length > 0) {
+    appendState(states, pathState(current, "reduce", `judge ${fetch.verdicts.length} candidates together`, {
       lit: [patternAt],
-      fetched: [{ atom, pattern: patternAt, refused: true }],
+      verdicts: fetch.verdicts.map(one => ({ ...one, pattern: patternAt })),
     }));
   }
   const taken = fetch.taken;
   if (taken === null) return;
+  if (fetch.verdicts.filter(one => one.kind === "taken").length > 1) {
+    appendState(states, pathState(current, "branch", "fork the taken alternatives together", {
+      fork: JSON.stringify(taken.atom), redex: at,
+    }));
+  }
   appendState(states, pathState(current, "substitute", `copy ${taken.atom.text} onto ${atomKey(pattern)}`, {
     lit: [patternAt],
-    fetched: [{ atom: taken.atom, pattern: patternAt, refused: false }],
+    fetched: [{ atom: taken.atom, pattern: patternAt }],
   }));
   // A read lands its copy as its answer, which takes the form's place; the
   // walk goes on from there.
@@ -3128,6 +3144,13 @@ export function walk(
             // An equation instance is drawn beside the enclosing term, so it
             // travels up unchanged rather than being substituted inside it.
             match: childState.match,
+            lit: childState.lit.map(path => [...occurrence, ...path]),
+            tried: childState.tried.map(([value, pattern]) => [[...occurrence, ...value], [...occurrence, ...pattern]]),
+            fetched: childState.fetched.map(one => ({ ...one, pattern: [...occurrence, ...one.pattern] })),
+            verdicts: childState.verdicts.map(one => ({ ...one, pattern: [...occurrence, ...one.pattern] })),
+            fork: childState.fork,
+            writes: childState.writes.map(([path, state]) => [[...occurrence, ...path], state]),
+            aliases: childState.aliases,
           }),
         );
       }
@@ -3402,6 +3425,26 @@ export function frameLabel(
   return ["reduce", "reduce the active expression"];
 }
 
+/** Refine existing classes; equality can split a class, never join two.
+ * Time: O(P + A + H log H), P = paths, A = encoded atom and fork bytes,
+ * H = resulting heads. Space: O(P + A).
+ */
+function refinePaths(groups: readonly (readonly number[])[], states: readonly PathState[]): number[][] {
+  const refined: number[][] = [];
+  for (const group of groups) {
+    const split = new Map<string, number[]>();
+    for (const index of group) {
+      const state = states[index]!;
+      const key = JSON.stringify([atomKey(state.atom), state.fork]);
+      const members = split.get(key) ?? [];
+      members.push(index);
+      split.set(key, members);
+    }
+    refined.push(...split.values());
+  }
+  return refined.sort((a, b) => a[0]! - b[0]!);
+}
+
 /**
  * Advance all answer paths together, emitting one frame per visible change.
  *
@@ -3421,6 +3464,7 @@ export function combinePaths(
     if (path.length === 0) throw new RangeError("a reduction path must not be empty");
   }
   const positions = paths.map(() => 0);
+  let groups: number[][] = paths.length === 0 ? [] : [paths.map((_path, index) => index)];
   const frames: ReductionFrame[] = [
     frame([readable(query)], "query", `evaluate ${atomKey(query)}`),
   ];
@@ -3455,31 +3499,42 @@ export function combinePaths(
     }
     const steps = advanced.filter((_, index) => stepped.has(index));
 
-    const calls = uniqueAtoms(advanced.map((state) => readable(state.atom)));
-    const positionsOf = new Map<string, number>();
-    calls.forEach((call, index) => positionsOf.set(atomKey(call), index));
+    const parents = new Map(groups.flatMap((members, head) => members.map(index => [index, head] as const)));
+    const refined = refinePaths(groups, advanced);
+    const calls = refined.map(members => readable(advanced[members[0]!]!.atom));
+    const positionsOf = new Map(refined.flatMap((members, head) => members.map(index => [index, head] as const)));
+    const children = new Map<number, number[]>();
+    refined.forEach((members, head) => {
+      const parent = parents.get(members[0]!)!;
+      const siblings = children.get(parent) ?? [];
+      siblings.push(head);
+      children.set(parent, siblings);
+    });
+    const born: Born[] = [];
+    for (const [from, siblings] of children) if (siblings.length > 1) {
+      for (const head of siblings) born.push({ head, from, at: advanced[refined[head]![0]!]!.redex ?? [] });
+    }
+    groups = refined;
+    // A class keeps the name of its first path, including across later splits.
+    const names = groups.map(members => members[0] === 0 ? "" : String(members[0]));
 
     // One instance per (call, equation) pair, named after the lowest path using
     // it. Two equations for `(coin)` are distinct; two answers from one
     // superposed equation share the same visible instance.
     const matches: Match[] = [];
-    const instances = new Map<string, Set<string>>();
+    const instances = new Map<number, Set<string>>();
     for (let pathIndex = 0; pathIndex < advanced.length; pathIndex += 1) {
       const state = advanced[pathIndex] as PathState;
       if (state.match === null || !stepped.has(pathIndex)) continue;
-      const callKey = atomKey(state.atom);
+      const call = positionsOf.get(pathIndex)!;
       const equationKey = atomKey(state.match);
-      let equations = instances.get(callKey);
+      let equations = instances.get(call);
       if (equations === undefined) {
         equations = new Set<string>();
-        instances.set(callKey, equations);
+        instances.set(call, equations);
       }
       if (equations.has(equationKey)) continue;
       equations.add(equationKey);
-      const call = positionsOf.get(callKey);
-      if (call === undefined) {
-        throw new Error("a matched call is absent from its own frontier");
-      }
       matches.push({
         path: pathIndex,
         call,
@@ -3496,12 +3551,14 @@ export function combinePaths(
       frontier.every(
         (atom, index) => atomKey(atom) === atomKey(previous.frontier[index] as Atom),
       );
-    const locals = steps.filter(state => state.match === null && state.bindings.length > 0)
-      .map(state => ({ call: positionsOf.get(atomKey(state.atom))!, bindings: state.bindings, holes: state.holes }));
+    const locals = groups.flatMap(members => {
+      const index = members.find(index => stepped.has(index) && advanced[index]!.match === null && advanced[index]!.bindings.length > 0);
+      return index === undefined ? [] : [{ call: positionsOf.get(index)!, bindings: advanced[index]!.bindings, holes: advanced[index]!.holes }];
+    });
     // A frame that changes no term still says something where it binds a
     // value, tries one against a pattern that refuses it, carries a copy out
     // of a space, lights a form, or writes or names a state.
-    const says = steps.some((state) => state.tried.length > 0 || state.fetched.length > 0 || state.lit.length > 0 ||
+    const says = born.length > 0 || steps.some((state) => state.verdicts.length > 0 || state.tried.length > 0 || state.fetched.length > 0 || state.lit.length > 0 ||
       state.writes.length > 0 || state.aliases.length > 0);
     if (sameFrontier && locals.length === 0 && !says && !matches.some((match) => match.bindings.length > 0)) continue;
 
@@ -3523,7 +3580,8 @@ export function combinePaths(
     // before it under the head a move's is read under.
     const lit: (readonly [number, AtomPath])[] = [];
     const tried: (readonly [number, AtomPath, AtomPath])[] = [];
-    const fetched: (readonly [number, StoredRef, AtomPath, number | null])[] = [];
+    const fetched: (readonly [number, StoredRef, AtomPath, number])[] = [];
+    const verdicts: ReductionFrame["verdicts"][number][] = [];
     const writes: (readonly [number, AtomPath, string])[] = [];
     const aliases: (readonly [string, string])[] = [];
     const recorded = new Set<string>();
@@ -3533,8 +3591,9 @@ export function combinePaths(
       recorded.add(key);
       return true;
     };
-    for (const state of steps) {
-      const head = positionsOf.get(atomKey(state.atom));
+    for (const [index, state] of advanced.entries()) {
+      if (!stepped.has(index)) continue;
+      const head = positionsOf.get(index);
       if (head === undefined) continue;
       for (const [from, to] of state.moves) if (once(["move", head, from, to])) moves.push([head, from, to]);
       if (state.redex !== null && once(["redex", head, state.redex, state.promoted])) redexes.push([head, state.redex, state.promoted]);
@@ -3542,33 +3601,35 @@ export function combinePaths(
       for (const [value, pattern] of state.tried) if (once(["tried", head, value, pattern])) tried.push([head, value, pattern]);
       for (const [value, into] of state.writes) if (once(["write", head, value, text(into)])) writes.push([head, value, text(into)]);
       for (const [token, named] of state.aliases) if (once(["alias", text(token), text(named)])) aliases.push([text(token), text(named)]);
+      for (const verdict of state.verdicts) if (once(["verdict", head, verdict])) verdicts.push({ ...verdict, head });
     }
     // A copy a step carries onto a pattern and lays over it lands in the frame
     // after, in the head holding its own path's next term, where the pattern
     // stands bound: each path is one answer, so several copies taken at once
     // land in as many alternatives. That frame's heads are its paths' next
     // states, in path order, as this one's are.
-    let after: Map<string, number> | null = null;
+    let after: Map<number, number> | null = null;
     const nextOf = (index: number): PathState => {
       const path = paths[index] as readonly PathState[];
       return path[Math.min((positions[index] as number) + 1, path.length - 1)] as PathState;
     };
     const lands = (index: number): number => {
-      after ??= new Map(uniqueAtoms(paths.map((_path, other) => readable(nextOf(other).atom))).map((atom, head) => [atomKey(atom), head]));
-      const head = after.get(atomKey(readable(nextOf(index).atom)));
+      after ??= new Map(refinePaths(groups, paths.map((_path, other) => nextOf(other)))
+        .flatMap((members, head) => members.map(path => [path, head] as const)));
+      const head = after.get(index);
       if (head === undefined) throw new Error("a copy carried onto a pattern has no frame to land in");
       return head;
     };
     advanced.forEach((state, index) => {
       if (!stepped.has(index)) return;
-      const head = positionsOf.get(atomKey(state.atom));
+      const head = positionsOf.get(index);
       if (head === undefined) return;
       for (const one of state.fetched) {
-        const record = [head, one.atom, one.pattern, one.refused ? null : lands(index)] as const;
+        const record = [head, one.atom, one.pattern, lands(index)] as const;
         if (once(["fetched", ...record])) fetched.push(record);
       }
     });
-    frames.push(frame(frontier, kind, label, { matches, locals, moves, redexes, lit, tried, fetched, writes, aliases }));
+    frames.push(frame(frontier, kind, label, { names, matches, locals, moves, redexes, lit, tried, fetched, verdicts, born, writes, aliases }));
   }
 
   if (exhausted && missing !== null) {

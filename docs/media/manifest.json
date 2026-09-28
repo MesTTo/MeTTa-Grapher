@@ -54,8 +54,8 @@
       "frames": 131,
       "width": 720,
       "height": 360,
-      "bytes": 1448170,
-      "sha256": "919cb26679faf3932573db9485e1e25a8c67d1bcc80fbab177c1cec0a6b77a4e"
+      "bytes": 1427127,
+      "sha256": "9a60362c0cb4342ba88145fc04cdf878dc7da6d5362dd693ce759ca157ccc50c"
     },
     {
       "file": "let-star-blocks.gif",
@@ -103,11 +103,11 @@
         "True",
         "home"
       ],
-      "frames": 291,
+      "frames": 311,
       "width": 929,
       "height": 465,
-      "bytes": 4613481,
-      "sha256": "95e3da88d2bc4bce20cfed7f79d8542b18cc48f91aa546fa3f38f264a4baf431"
+      "bytes": 4960376,
+      "sha256": "5f31d21b34cc346a49359ff66be4dc71f21e75e67b547570c72943d4d8a51d8c"
     },
     {
       "file": "fold-blocks.gif",

@@ -50,6 +50,9 @@
           }
         ],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [],
         "slots": null,
         "spaces": [],
@@ -138,6 +141,9 @@
           }
         ],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [],
         "slots": null,
         "spaces": [],
@@ -172,6 +178,9 @@
           }
         ],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [],
         "slots": null,
         "spaces": [],
@@ -217,6 +226,9 @@
             ]
           ]
         ],
+        "names": [
+          ""
+        ],
         "redexes": [
           [
             0,
@@ -229,6 +241,18 @@
         "turns": []
       },
       {
+        "born": [
+          {
+            "at": [],
+            "from": 0,
+            "head": 0
+          },
+          {
+            "at": [],
+            "from": 0,
+            "head": 1
+          }
+        ],
         "collected": [],
         "focus": null,
         "frontier": [
@@ -239,6 +263,10 @@
         "label": "branch into 2 alternatives",
         "matches": [],
         "moves": [],
+        "names": [
+          "",
+          "1"
+        ],
         "redexes": [
           [
             0,
@@ -282,6 +310,10 @@
           }
         ],
         "moves": [],
+        "names": [
+          "",
+          "1"
+        ],
         "redexes": [],
         "slots": null,
         "spaces": [],
@@ -298,6 +330,10 @@
         "label": "completed answer frontier",
         "matches": [],
         "moves": [],
+        "names": [
+          "",
+          "1"
+        ],
         "redexes": [
           [
             1,
@@ -344,6 +380,9 @@
         "label": "completed answer frontier",
         "matches": [],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [
           [
             0,
@@ -442,6 +481,9 @@
         "label": "completed answer frontier",
         "matches": [],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [],
         "slots": null,
         "spaces": [],
@@ -518,6 +560,9 @@
         "label": "select the active branch",
         "matches": [],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [
           [
             0,
@@ -582,6 +627,9 @@
         ],
         "matches": [],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [],
         "slots": null,
         "spaces": [],
@@ -611,6 +659,9 @@
         "label": "materialize the local binding",
         "matches": [],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [],
         "slots": null,
         "spaces": [],
@@ -626,6 +677,9 @@
         "label": "hand the body what the pattern bound",
         "matches": [],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [
           [
             0,
@@ -766,6 +820,9 @@
           }
         ],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [],
         "slots": null,
         "spaces": [],
@@ -880,6 +937,9 @@
           }
         ],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [],
         "slots": null,
         "spaces": [],
@@ -921,6 +981,9 @@
           }
         ],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [],
         "slots": null,
         "spaces": [],
@@ -983,6 +1046,9 @@
             ]
           ]
         ],
+        "names": [
+          ""
+        ],
         "redexes": [
           [
             0,
@@ -1018,6 +1084,9 @@
         "label": "reduce the active expression",
         "matches": [],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [
           [
             0,
@@ -1041,6 +1110,9 @@
         "label": "select the active branch",
         "matches": [],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [
           [
             0,
@@ -1064,6 +1136,9 @@
         "label": "reduce the active expression",
         "matches": [],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [
           [
             0,
@@ -1114,6 +1189,9 @@
           }
         ],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [],
         "slots": null,
         "spaces": [],
@@ -1232,6 +1310,9 @@
           }
         ],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [],
         "slots": null,
         "spaces": [],
@@ -1273,6 +1354,9 @@
           }
         ],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [],
         "slots": null,
         "spaces": [],
@@ -1343,6 +1427,9 @@
             ]
           ]
         ],
+        "names": [
+          ""
+        ],
         "redexes": [
           [
             0,
@@ -1382,6 +1469,9 @@
         "label": "reduce the active expression",
         "matches": [],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [
           [
             0,
@@ -1406,6 +1496,9 @@
         "label": "select the active branch",
         "matches": [],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [
           [
             0,
@@ -1432,6 +1525,9 @@
         "label": "reduce the active expression",
         "matches": [],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [
           [
             0,
@@ -1483,6 +1579,9 @@
           }
         ],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [],
         "slots": null,
         "spaces": [],
@@ -1605,6 +1704,9 @@
           }
         ],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [],
         "slots": null,
         "spaces": [],
@@ -1646,6 +1748,9 @@
           }
         ],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [],
         "slots": null,
         "spaces": [],
@@ -1724,6 +1829,9 @@
             ]
           ]
         ],
+        "names": [
+          ""
+        ],
         "redexes": [
           [
             0,
@@ -1766,6 +1874,9 @@
         "label": "reduce the active expression",
         "matches": [],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [
           [
             0,
@@ -1791,6 +1902,9 @@
         "label": "select the active branch",
         "matches": [],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [
           [
             0,
@@ -1819,6 +1933,9 @@
         "label": "reduce the active expression",
         "matches": [],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [
           [
             0,
@@ -1871,6 +1988,9 @@
           }
         ],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [],
         "slots": null,
         "spaces": [],
@@ -1997,6 +2117,9 @@
           }
         ],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [],
         "slots": null,
         "spaces": [],
@@ -2038,6 +2161,9 @@
           }
         ],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [],
         "slots": null,
         "spaces": [],
@@ -2124,6 +2250,9 @@
             ]
           ]
         ],
+        "names": [
+          ""
+        ],
         "redexes": [
           [
             0,
@@ -2169,6 +2298,9 @@
         "label": "reduce the active expression",
         "matches": [],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [
           [
             0,
@@ -2195,6 +2327,9 @@
         "label": "select the active branch",
         "matches": [],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [
           [
             0,
@@ -2225,6 +2360,9 @@
         "label": "reduce the active expression",
         "matches": [],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [
           [
             0,
@@ -2249,6 +2387,9 @@
         "label": "reduce the active expression",
         "matches": [],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [
           [
             0,
@@ -2272,6 +2413,9 @@
         "label": "completed answer frontier",
         "matches": [],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [
           [
             0,
@@ -2337,6 +2481,9 @@
           }
         ],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [],
         "slots": null,
         "spaces": [],
@@ -2360,6 +2507,9 @@
         "label": "reduce the bound equation to its body",
         "matches": [],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [
           [
             0,
@@ -2381,6 +2531,9 @@
         "label": "completed answer frontier",
         "matches": [],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [
           [
             0,
@@ -2449,6 +2602,9 @@
           }
         ],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [],
         "slots": null,
         "spaces": [],
@@ -2472,6 +2628,9 @@
         "label": "reduce the bound equation to its body",
         "matches": [],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [
           [
             0,
@@ -2557,6 +2716,9 @@
         "label": "completed answer frontier",
         "matches": [],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [],
         "slots": null,
         "spaces": [],
@@ -2623,6 +2785,9 @@
           }
         ],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [],
         "slots": null,
         "spaces": [],
@@ -2737,6 +2902,9 @@
           }
         ],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [],
         "slots": null,
         "spaces": [],
@@ -2778,6 +2946,9 @@
           }
         ],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [],
         "slots": null,
         "spaces": [],
@@ -2920,6 +3091,9 @@
         ],
         "matches": [],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [],
         "slots": null,
         "spaces": [],
@@ -2949,6 +3123,9 @@
         "label": "materialize the local binding",
         "matches": [],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [],
         "slots": null,
         "spaces": [],
@@ -2964,6 +3141,9 @@
         "label": "completed answer frontier",
         "matches": [],
         "moves": [],
+        "names": [
+          ""
+        ],
         "redexes": [
           [
             0,
@@ -3004,15 +3184,28 @@
         "turns": []
       },
       {
+        "born": [
+          {
+            "at": [],
+            "from": 0,
+            "head": 0
+          },
+          {
+            "at": [],
+            "from": 0,
+            "head": 1
+          }
+        ],
         "collected": [],
         "focus": null,
         "frontier": [
           "(coin)",
+          "(coin)",
           "(= (coin) Heads)",
           "(= (coin) Tails)"
         ],
-        "kind": "rule",
-        "label": "match against (= (coin) Heads)",
+        "kind": "branch",
+        "label": "branch into 2 alternatives",
         "matches": [
           {
             "atom": "(= (coin) Heads)",
@@ -3025,13 +3218,17 @@
           {
             "atom": "(= (coin) Tails)",
             "bindings": [],
-            "call": 0,
+            "call": 1,
             "carried": [],
             "holes": [],
             "path": 1
           }
         ],
         "moves": [],
+        "names": [
+          "",
+          "1"
+        ],
         "redexes": [],
         "slots": null,
         "spaces": [],
@@ -3048,6 +3245,10 @@
         "label": "completed answer frontier",
         "matches": [],
         "moves": [],
+        "names": [
+          "",
+          "1"
+        ],
         "redexes": [
           [
             0,

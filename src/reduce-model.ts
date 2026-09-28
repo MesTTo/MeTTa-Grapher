@@ -69,15 +69,31 @@ export interface StoredRef {
 }
 
 /**
- * A copy of a stored atom a step carries onto a pattern, which the space
- * keeps: refused, it goes out to the pattern and back; taken, it lies over the
- * pattern, which stands bound in the state after.
+ * A copy of a taken stored atom, carried onto a pattern while the space keeps
+ * its atom. Refusals are verdicts in place and never travelling copies.
  */
 export interface Fetched {
   readonly atom: StoredRef;
   /** Where the pattern stands in the state before the step. */
   readonly pattern: AtomPath;
-  readonly refused: boolean;
+}
+
+/** An engine verdict, with paths relative to the pattern and stored atom. */
+export interface CandidateVerdict {
+  readonly atom: StoredRef;
+  readonly pattern: AtomPath;
+  readonly kind: "taken" | "near" | "refused";
+  readonly witnesses: readonly AtomPath[];
+}
+
+/** Every child of a split, including the child retaining its parent's slot. */
+export interface Born {
+  /** Child head in this frame, before its equation instances. */
+  readonly head: number;
+  /** Parent head in the preceding frame, before its equation instances. */
+  readonly from: number;
+  /** The term within the parent which produced these alternatives. */
+  readonly at: AtomPath;
 }
 
 /** One rewrite-local movement, before a frontier-head index is attached. */
@@ -217,12 +233,14 @@ export interface ReductionFrame {
   /**
    * Each copy of a stored atom the step into this frame carries onto a
    * pattern, as `[head, atom, pattern, lands]`, the pattern a path into the
-   * head, whose term the step does not change: a fact a `match` tries, going
-   * out to the pattern and back where it is refused, `lands` null, and laid
-   * over it where it is taken, landing in the frame after at head `lands`,
+   * head, whose term the step does not change: a fact a `match` takes, laid
+   * over the pattern and landing in the frame after at head `lands`,
    * where its path's pattern stands bound.
    */
-  readonly fetched: readonly (readonly [head: number, atom: StoredRef, pattern: AtomPath, lands: number | null])[];
+  readonly fetched: readonly (readonly [head: number, atom: StoredRef, pattern: AtomPath, lands: number])[];
+  /** Every candidate judged in one step, relative to this frame's call heads. */
+  readonly verdicts: readonly (CandidateVerdict & { readonly head: number })[];
+  readonly born: readonly Born[];
   /**
    * Each value the step into this frame writes into a state, as `[head,
    * value, state]`, the value a path into the head in the frame before: a
@@ -267,6 +285,8 @@ export function frame(
     lit: [],
     tried: [],
     fetched: [],
+    verdicts: [],
+    born: [],
     writes: [],
     aliases: [],
     ...options,
@@ -352,6 +372,9 @@ export interface PathState {
   readonly tried: readonly (readonly [value: AtomPath, pattern: AtomPath])[];
   /** Each copy of a stored atom the step into this state carries onto a pattern of the state before. */
   readonly fetched: readonly Fetched[];
+  readonly verdicts: readonly CandidateVerdict[];
+  /** Explicit alternative identity at a split; equal terms may fork too. */
+  readonly fork: string | null;
   /** Each value the step into this state writes into a state, by its path in the state before and the state as the term names it. */
   readonly writes: readonly (readonly [value: AtomPath, state: Atom])[];
   /** Each token the step into this state binds to a state. */
@@ -379,6 +402,8 @@ export function pathState(
     lit: [],
     tried: [],
     fetched: [],
+    verdicts: [],
+    fork: null,
     writes: [],
     aliases: [],
     ...options,

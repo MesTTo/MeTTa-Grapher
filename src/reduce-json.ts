@@ -18,9 +18,10 @@
  *   `reductionFrameRecord`, which reads every field as given].
  * Decides: JSON uses `null` for absent frame focus and slots rather than
  *   omitting them. `locals`, `names`, `held`, `lit`, `tried`, `fetched`,
- *   `writes` and `aliases` are left out where a frame has no binder, names its
+ *   `verdicts`, `born`, `writes` and `aliases` are left out where a frame has no binder, names its
  *   heads by position, holds no argument, lights nothing of its own, tried
- *   nothing, carries no copy out of a space, writes no state and names none,
+ *   nothing, carries no copy out of a space, judges no candidate, forks no
+ *   head, writes no state and names none,
  *   so a record of such a frame reads as it did before any of them existed
  *   [source 2026-09-28T17:54:28+10:00: src/reduce-json.ts
  *   `reductionFrameRecord`].
@@ -109,7 +110,9 @@ export interface ReductionFrameRecord {
    * Each copy of a stored atom the step carries onto a pattern, as `[head,
    * space, text, after, pattern, lands]` (`ReductionFrame.fetched`).
    */
-  readonly fetched?: readonly (readonly [number, string, string, number, readonly number[], number | null])[];
+  readonly fetched?: readonly (readonly [number, string, string, number, readonly number[], number])[];
+  readonly verdicts?: ReductionFrame["verdicts"];
+  readonly born?: ReductionFrame["born"];
   /** Each value the step writes into a state, as `[head, value, state]` (`ReductionFrame.writes`). */
   readonly writes?: readonly (readonly [number, readonly number[], string])[];
   /** Each token the step binds to a state, as `[token, state]`. */
@@ -193,6 +196,10 @@ export function reductionFrameRecord(current: ReductionFrame): ReductionFrameRec
       fetched: current.fetched.map(([head, atom, pattern, lands]) =>
         [head, atom.space, canonicalText(atom.text), atom.after, [...pattern], lands]),
     }),
+    ...(current.verdicts.length === 0 ? {} : {
+      verdicts: current.verdicts.map(one => ({ ...one, atom: { ...one.atom, text: canonicalText(one.atom.text) } })),
+    }),
+    ...(current.born.length === 0 ? {} : { born: current.born }),
     ...(current.writes.length === 0 ? {} : {
       writes: current.writes.map(([head, value, state]) => [head, [...value], state]),
     }),

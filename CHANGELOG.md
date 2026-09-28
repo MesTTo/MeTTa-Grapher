@@ -7,6 +7,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Reduction records judge a match's candidates together and distinguish
+  taken atoms, repeated-variable near misses and structural refusals. Taken
+  alternatives have explicit birth and landing identities; separate paths
+  keep separate heads when their terms later become equal.
+
 - A state has an animation of its own in both views. Each state a program
   makes is drawn in a box of its own, solid and orange where a space's box is
   dashed and grey, holding the one value it was last written. `new-state`
@@ -23,16 +28,15 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   line into it with, so both views mark the same parts. A part the engine
   evaluates before its form acts is drawn plain. The key shows it.
 - A `match` against a space has an animation of its own in both views. Each
-  stored atom whose shape could take the pattern is tried: a copy of one the
-  pattern refuses goes out from where the atom is drawn in its space to the
-  pattern and back. A copy of each atom the pattern takes is carried onto the
+  stored atom whose shape could take the pattern is judged by the engine.
+  A copy of each atom the pattern takes is carried onto the
   pattern and laid over it, the space keeping the atom: the parts the copy
   agrees with stay drawn under it, and each variable opens for the part of
   the copy that lands on it. The pattern then stands bound, each binding
   fills the template from where its value now stands in the pattern, and the
   filled template takes the match's place. Several atoms taken at once each
   land in the alternative their answer is, each alternative growing out of
-  the match. A match that takes nothing is drawn trying each atom, then
+  the match. A match that takes nothing judges its candidates together, then
   answering nothing, where a query with no answers drew nothing between its
   question and its empty answer. The engine decides which atoms are taken
   and what each binds; a match was drawn as one jump to its answer.

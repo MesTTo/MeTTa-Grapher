@@ -1516,6 +1516,92 @@
             "lanes": 1
           }
         ],
+        "focus": [
+          2,
+          1
+        ],
+        "frontier": [
+          "(base 1)",
+          "(learned 7)",
+          "(match &self (learned $v) $v)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              3
+            ]
+          ]
+        ],
+        "kind": "reduce",
+        "label": "judge 1 candidates together",
+        "lit": [
+          [
+            0,
+            [
+              2
+            ]
+          ]
+        ],
+        "matches": [],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(base 1)",
+          "s1:(learned 7)",
+          "h2"
+        ],
+        "spaces": [
+          [
+            "h2",
+            "&self"
+          ],
+          [
+            "s1:(base 1)",
+            "&self"
+          ],
+          [
+            "s1:(learned 7)",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h2",
+            0
+          ]
+        ],
+        "verdicts": [
+          {
+            "atom": {
+              "after": 0,
+              "space": "&self",
+              "text": "(learned 7)"
+            },
+            "head": 0,
+            "kind": "taken",
+            "pattern": [
+              2
+            ],
+            "witnesses": []
+          }
+        ]
+      },
+      {
+        "collected": [
+          {
+            "atom": "True",
+            "key": "h1#0",
+            "lane": 0,
+            "lanes": 1
+          }
+        ],
         "fetched": [
           [
             0,
@@ -11327,6 +11413,92 @@
             "lanes": 1
           }
         ],
+        "focus": [
+          1,
+          1
+        ],
+        "frontier": [
+          "(the-answer 42)",
+          "(match &self (the-answer $v) $v)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              3
+            ]
+          ]
+        ],
+        "kind": "reduce",
+        "label": "judge 1 candidates together",
+        "lit": [
+          [
+            0,
+            [
+              2
+            ]
+          ]
+        ],
+        "matches": [],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(the-answer 42)",
+          "h3"
+        ],
+        "spaces": [
+          [
+            "h3",
+            "&self"
+          ],
+          [
+            "s1:(the-answer 42)",
+            "&self"
+          ]
+        ],
+        "turns": [
+          [
+            "h3",
+            0
+          ]
+        ],
+        "verdicts": [
+          {
+            "atom": {
+              "after": 0,
+              "space": "&self",
+              "text": "(the-answer 42)"
+            },
+            "head": 0,
+            "kind": "taken",
+            "pattern": [
+              2
+            ],
+            "witnesses": []
+          }
+        ]
+      },
+      {
+        "collected": [
+          {
+            "atom": "3",
+            "key": "h1#0",
+            "lane": 0,
+            "lanes": 1
+          },
+          {
+            "atom": "42",
+            "key": "h2#0",
+            "lane": 0,
+            "lanes": 1
+          }
+        ],
         "fetched": [
           [
             0,
@@ -12700,6 +12872,92 @@
             "h2",
             0
           ]
+        ]
+      },
+      {
+        "collected": [
+          {
+            "atom": "True",
+            "key": "h0#0",
+            "lane": 0,
+            "lanes": 1
+          },
+          {
+            "atom": "True",
+            "key": "h1#0",
+            "lane": 0,
+            "lanes": 1
+          }
+        ],
+        "focus": [
+          1,
+          1
+        ],
+        "frontier": [
+          "(kv key 7)",
+          "(match &store (kv key $v) $v)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              2
+            ]
+          ],
+          [
+            0,
+            [
+              3
+            ]
+          ]
+        ],
+        "kind": "reduce",
+        "label": "judge 1 candidates together",
+        "lit": [
+          [
+            0,
+            [
+              2
+            ]
+          ]
+        ],
+        "matches": [],
+        "moves": [],
+        "redexes": [],
+        "slots": [
+          "s1:(kv key 7)",
+          "h2"
+        ],
+        "spaces": [
+          [
+            "h2",
+            "&store"
+          ],
+          [
+            "s1:(kv key 7)",
+            "&store"
+          ]
+        ],
+        "turns": [
+          [
+            "h2",
+            0
+          ]
+        ],
+        "verdicts": [
+          {
+            "atom": {
+              "after": 0,
+              "space": "&store",
+              "text": "(kv key 7)"
+            },
+            "head": 0,
+            "kind": "taken",
+            "pattern": [
+              2
+            ],
+            "witnesses": []
+          }
         ]
       },
       {

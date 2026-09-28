@@ -442,6 +442,9 @@ function withNames(
     aliases: one.aliases.map(([token, state]) => [token, byRun(state)] as const),
     fetched: one.fetched.map(([head, ref, pattern, lands]) =>
       [head, { ...ref, space: byRun(ref.space), text: byRun(ref.text) }, pattern, lands] as const),
+    verdicts: one.verdicts.map(verdict => ({ ...verdict, atom: {
+      ...verdict.atom, space: byRun(verdict.atom.space), text: byRun(verdict.atom.text),
+    } })),
   }));
   const values = new Map<string, Atom>();
   const stored = frames.map((current, index): ReductionFrame => {
@@ -494,6 +497,9 @@ function withNames(
       spaces,
       fetched: current.fetched.map(([head, ref, pattern, lands]) =>
         [head, { ...ref, space: values.has(ref.space) ? stateName(ref.space) : spaceName(ref.space) }, pattern, lands] as const),
+      verdicts: current.verdicts.map(verdict => ({ ...verdict, atom: {
+        ...verdict.atom, space: spaceName(verdict.atom.space),
+      } })),
     };
   });
 }

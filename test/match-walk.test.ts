@@ -1,12 +1,12 @@
 /**
  * Purpose: hold the walk and both lanes to drawing a `match` against a space
  *   as the query reads it: each stored atom whose shape could take the
- *   pattern tried, the ones the pattern refuses going out to it and back, each
+ *   pattern judged together, refusals marked in place, each
  *   one it takes copied onto the pattern, the space keeping it, the pattern
  *   then standing bound, its bindings filling the template, and the filled
  *   template handed over; and each copy leaving the atom's own cell in the
  *   field and landing in the alternative its answer is. A match that takes
- *   nothing is drawn trying each atom, then answering nothing.
+ *   nothing shows one verdict step, then answers nothing.
  * Assumes: a ground fact matches a pattern exactly where every place of the
  *   pattern holds a variable, bound alike wherever it is written, or the
  *   fact's own atom there, which is what `matches` below checks, and what
@@ -80,7 +80,7 @@ const programs = fc.record({
   };
 });
 
-test("a match tries each atom it could take, refuses the ones that do not fit, and copies each one it takes onto its pattern", async () => {
+test("a match judges all candidates in one step, then copies each taken atom into its own alternative", async () => {
   const engine = await open();
   try {
     // How many runs refused an atom, how many took several and how many
@@ -105,15 +105,24 @@ test("a match tries each atom it could take, refuses the ones that do not fit, a
         const term = frame.frontier[(frame.focus?.[0] ?? 0) + head];
         assert.equal(text(at(term, path) as Atom), `(${pattern.join(" ")})`, context);
       }
-      // Each candidate the pattern refuses is tried once, and each one it
-      // takes is copied onto it once, landing in an alternative of its own.
-      const refused = records.filter(([, [, , , lands]]) => lands === null).map(([, [, ref]]) => ref.text).sort();
-      const copied = records.filter(([, [, , , lands]]) => lands !== null);
+      const judged = frames.filter(frame => frame.verdicts.length > 0);
+      assert.equal(judged.length, candidates.length > 0 ? 1 : 0, context);
+      const verdicts = judged.flatMap(frame => frame.verdicts);
+      const refused = verdicts.filter(one => one.kind !== "taken").map(one => one.atom.text).sort();
+      const copied = records;
       if (refused.length > 0) refusing += 1;
       if (copied.length > 1) several += 1;
       const written = (fact: readonly string[]): string => `(${fact.join(" ")})`;
       assert.deepEqual(refused, candidates.filter((fact) => !matches(pattern, fact)).map(written).sort(), context);
       assert.deepEqual(copied.map(([, [, ref]]) => ref.text).sort(), taken.map(written).sort(), context);
+      for (const verdict of verdicts) {
+        const fact = candidates.find(fact => written(fact) === verdict.atom.text)!;
+        const loose = pattern.every((part, i) => part.startsWith("$") || part === fact[i]);
+        assert.equal(verdict.kind, matches(pattern, fact) ? "taken" : loose ? "near" : "refused", context);
+        assert.ok(storedCell(judged[0]!, verdict.atom) !== null, context);
+        if (verdict.kind === "near") assert.deepEqual(verdict.witnesses, [[1], [2]], context);
+        if (verdict.kind === "refused") assert.deepEqual(verdict.witnesses, [[pattern.findIndex((part, i) => !part.startsWith("$") && part !== fact[i])]], context);
+      }
       if (taken.length === 0) {
         // Taking nothing, the match ends on its refusals and answers nothing.
         if (refused.length > 0) failing += 1;
@@ -121,10 +130,13 @@ test("a match tries each atom it could take, refuses the ones that do not fit, a
         return;
       }
       assert.deepEqual(copied.map(([, [, , , lands]]) => lands as number).sort((a, b) => a - b), taken.map((_fact, index) => index), context);
-      // The refusals come first, a step each, and the copies together after.
-      const carry = frames.findIndex((frame) => frame.fetched.some(([, , , lands]) => lands !== null));
+      const carry = frames.findIndex((frame) => frame.fetched.length > 0);
       assert.ok(frames.slice(carry + 1).every((frame) => frame.fetched.length === 0), context);
       assert.equal(frames[carry]!.kind, "substitute", context);
+      if (taken.length > 1) {
+        assert.equal(frames[carry - 1]!.born.length, taken.length, context);
+        assert.equal(new Set(copied.map(([, [head]]) => head)).size, taken.length, context);
+      }
       // Each copy lands where its answer's pattern stands bound as the atom.
       const landed = frames[carry + 1]!;
       for (const [, [, ref, path, lands]] of copied) {
@@ -136,14 +148,15 @@ test("a match tries each atom it could take, refuses the ones that do not fit, a
   } finally { engine.dispose(); }
 });
 
-test("a match that takes nothing is drawn trying each atom it could take, then answering nothing", async () => {
+test("a match that takes nothing judges every candidate together, then answers nothing", async () => {
   const engine = await open();
   try {
     const frames = reduceWorkspace(engine, "(parent bob ann)\n(parent liz tom)\n(age tom 40)\n!(match &self (parent tom $x) (found $x))\n");
-    const tries = frames.filter((frame) => frame.fetched.length > 0);
+    const tries = frames.filter((frame) => frame.verdicts.length > 0);
+    assert.equal(tries.length, 1);
     assert.deepEqual(
-      tries.flatMap((frame) => frame.fetched.map(([, ref, path, lands]) => [ref.text, path.join(), lands])).sort(),
-      [["(parent bob ann)", "2", null], ["(parent liz tom)", "2", null]],
+      tries.flatMap((frame) => frame.verdicts.map(one => [one.atom.text, one.pattern.join(), one.kind])).sort(),
+      [["(parent bob ann)", "2", "refused"], ["(parent liz tom)", "2", "refused"]],
       steps(frames).join(" / "),
     );
     // Each try stands still, and the match is gone once they are done.
@@ -160,7 +173,7 @@ test("the join example reads each fact out of &self onto its pattern, then fills
     const frames = reduceWorkspace(engine, "(parent tom bob)\n(parent bob ann)\n!(match &self (parent tom $x) (match &self (parent $x $y) $y))\n");
     assert.deepEqual(steps(frames).slice(0, 7), [
       "query: evaluate (match &self (parent tom $x) (match &self (parent $x $y) $y))",
-      "reduce: try (parent bob ann) against (parent tom $x)",
+      "reduce: judge 2 candidates together",
       "substitute: copy (parent tom bob) onto (parent tom $x)",
       "bind: (parent tom bob) matches the pattern",
       "substitute: bind the pattern and propagate into the template",
@@ -179,18 +192,19 @@ test("the join example reads each fact out of &self onto its pattern, then fills
   } finally { engine.dispose(); }
 });
 
-test("both lanes carry each copy from the stored atom's cell onto the pattern, and bring a refused one back", async () => {
+test("both lanes carry taken copies from their stored cells and never fly refused copies", async () => {
   const engine = await open();
   try {
     const semantic = reduceWorkspace(engine, "(parent tom bob)\n(parent bob ann)\n!(match &self (parent tom $x) (found $x))\n");
     const run = runOf(semantic, DEFAULT_GRAPHER_SETTINGS);
     const plan = blocksOf(run, DEFAULT_GRAPHER_SETTINGS);
-    const tried = semantic.findIndex((frame) => frame.fetched.some(([, , , lands]) => lands === null));
-    const carry = semantic.findIndex((frame) => frame.fetched.some(([, , , lands]) => lands !== null));
+    const tried = semantic.findIndex((frame) => frame.verdicts.length > 0);
+    const carry = semantic.findIndex((frame) => frame.fetched.length > 0);
     assert.ok(tried > 0 && carry > tried, steps(semantic).join(" / "));
     const query = cellsOf(semantic[carry]!)[semantic[carry]!.focus?.[0] ?? 0];
+    assert.equal(run.frames[tried]!.probes?.length ?? 0, 0);
+    assert.equal(plan.routed[tried]!.filter(one => one.phase === "probe").length, 0);
     for (const [step, fact, lane] of [
-      [tried, "s1:(parent bob ann)", "probe"],
       [carry, "s1:(parent tom bob)", "transfer"],
     ] as const) {
       const graph = [...(run.frames[step]!.substitutions ?? []).map((one) => ({ ...one, phase: "transfer" })),
@@ -254,7 +268,7 @@ test("a match against a space the program binds reads that space's atoms and no 
   const engine = await open();
   try {
     const frames = reduceWorkspace(engine, "(kv key 1)\n!(bind! &store (new-space))\n!(add-atom &store (kv key 7))\n!(match &store (kv key $v) $v)\n");
-    const carry = frames.find((frame) => frame.fetched.some(([, , , lands]) => lands !== null));
+    const carry = frames.find((frame) => frame.fetched.length > 0);
     assert.ok(carry !== undefined, steps(frames).join(" / "));
     const [[, ref]] = carry.fetched as [readonly [number, { readonly space: string; readonly text: string; readonly after: number }, readonly number[], number | null]];
     assert.deepEqual([ref.space, ref.text], ["&store", "(kv key 7)"]);

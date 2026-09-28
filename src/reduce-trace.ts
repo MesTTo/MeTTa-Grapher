@@ -377,8 +377,9 @@ export function traceFrames(
 /**
  * Render parallel completion order without inventing source-lane identity.
  *
- * What a parallel call shows is two lists at two moments: its BRANCHES, once,
- * named `b<i>`, and then the answers observed so far, growing, named `a<i>`.
+ * What a parallel call shows is two bags at two moments: its branches, named
+ * `b<i>`, and its completed answers together, named `a<i>`. The trace's
+ * observation order supplies array order, never an animation stagger.
  * They are named apart because they are not each other: sharing one name made
  * one cell the first branch in one frame and the first answer in the next, so
  * it reserved room for the larger and its pane came out three times its
@@ -413,23 +414,21 @@ export function parallelTraceFrames(
       branches,
       "parallel",
       `start ${branches.length} parallel branches`,
-      { names: branches.map((_branch, index) => `b${index}`) },
+      { names: branches.map((_branch, index) => `b${index}`),
+        born: branches.length > 1 ? branches.map((_branch, head) => ({ head, from: 0, at: [] })) : [] },
     ),
   ];
-  const observedAnswers: Atom[] = [];
-  for (let index = 0; index < exits.length; index += 1) {
-    observedAnswers.push(exits[index] as Atom);
-    const completion = index + 1;
+  if (exits.length > 0) {
     frames.push(
       frame(
-        [...observedAnswers],
+        exits,
         "parallel",
         `${fromCollapse ? "collapsed" : "observed"} parallel completion ` +
-          `${completion}/${exits.length}; ` +
+          `${exits.length}/${exits.length}; ` +
           (fromCollapse
             ? "collapse result preserves completion order but has no branch identity"
             : "public trace has no branch identity"),
-        { names: observedAnswers.map((_answer, at) => `a${at}`) },
+        { names: exits.map((_answer, at) => `a${at}`) },
       ),
     );
   }
@@ -482,7 +481,8 @@ export function withinBudget(
  * so it records no step and keeps what it shows.
  */
 function settledBehind(answer: ReductionFrame): ReductionFrame {
-  return { ...answer, matches: [], locals: [], moves: [], redexes: [] };
+  return { ...answer, matches: [], locals: [], moves: [], redexes: [],
+    lit: [], tried: [], fetched: [], verdicts: [], born: [], writes: [], aliases: [] };
 }
 
 /**

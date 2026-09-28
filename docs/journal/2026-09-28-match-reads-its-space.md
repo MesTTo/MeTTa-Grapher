@@ -1,5 +1,9 @@
 # A match reads its space
 
+The serial refusals and shared landing described here are historical. The
+[bag drawing](2026-09-28-bags-move-together.md) replaces them with one verdict
+step and distinct forks before copies travel.
+
 Asked for: "the match animation does structurla matching ... a copy of the
 atom should be made, and then it should mvoe to the part of the match, where it
 would do liek structural matching and like go on top of it ... with the
