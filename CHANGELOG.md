@@ -86,6 +86,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The Chrome page check, `node tools/workspace-page.mjs --check`, runs from a
+  checkout at any depth. It pointed Chrome's temporary directory into the
+  checkout, where Chrome binds its singleton socket, and a socket's path must
+  be shorter than 108 bytes, so from a checkout path of about 60 characters
+  Chrome died at startup with "Socket path too long". Chrome's temporary
+  directory is now `$XDG_RUNTIME_DIR`, or the system temp directory where that
+  is unset, and the profile Playwright makes for it stays in `ai-tmp/`.
 - A program's own equation with a rest pattern in its head, `(= (rest-of ($h
   (:seg $t))) (wrap $t (:seg $t)))`, fires as the engine fires it, its body
   spliced: `(rest-of (a b c))` was drawn becoming `(wrap (b c) (:seg (b c)))`,

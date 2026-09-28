@@ -16,7 +16,7 @@ When the repository becomes public, select **Settings → Pages → Build and de
 
 The workflow skips deployment while the repository is private. No visibility change is part of the build. Follow [GitHub's Pages workflow setup](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages) for repository permissions and the `github-pages` environment.
 
-To validate the published layout locally, run `node tools/workspace-page.mjs --check --site` after `npm run site`. This serves the actual artifact under `/mettagrapher/` and checks engine boot, editing, exports, graph movement, keyboard controls, and narrow screens in Chrome. Set `METTAGRAPHER_CHROME` if Chrome is not in a standard system location.
+To validate the published layout locally, run `node tools/workspace-page.mjs --check --site` after `npm run site`. This serves the actual artifact under `/mettagrapher/` and checks engine boot, editing, exports, graph movement, keyboard controls, and narrow screens in Chrome. Set `METTAGRAPHER_CHROME` if Chrome is not in a standard system location. The check keeps Chrome's profile in the checkout's `ai-tmp/`, and its socket and shared memory in `$XDG_RUNTIME_DIR`, or the system temp directory where that is unset.
 
 To roll back a deployment, revert the affected commit on `main` and let the workflow rebuild. Changing repository visibility does not replace the built artifact; the deployment job does.
 

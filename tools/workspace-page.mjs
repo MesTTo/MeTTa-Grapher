@@ -1,5 +1,11 @@
 // Purpose: build the workspace page and optionally verify it in Chrome.
 // Owns resources: --check closes its browser and HTTP server on every outcome.
+//   While it runs, the profile Playwright makes for Chrome is in <checkout>/ai-tmp,
+//   and Chrome's singleton socket and the files backing its shared memory are in
+//   $XDG_RUNTIME_DIR, or the system temp directory where that is unset: 66 MiB at
+//   the peak of a check, none left once Chrome closes
+//   [measured 2026-09-28T11:10:53+10:00: ai-tmp/wt-typography/ai-tmp/ai-socket/ai-peak-run.mjs
+//   and ai-watch-run.mjs over node tools/workspace-page.mjs --check].
 //
 // Not one self-contained file, and deliberately: the engine is here, and it
 // reads its whole Prolog tree from `_runtime/` beside this page. The player
@@ -11,8 +17,11 @@
 // Guarantees: the page has no reference to anything outside its own directory.
 //   Its @font-face rules are written from the same face table the drawings are
 //   set by, each face fetched from fonts/ beside it.
-//   With `--check`, one worker boots the engine and each example draws when selected.
-//   [tested: node tools/workspace-page.mjs --check; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
+//   With `--check`, one worker boots the engine and each example draws when
+//   selected, wherever the checkout is
+//   [tested 2026-09-28T11:08:51+10:00: node tools/workspace-page.mjs --check from
+//   ai-tmp/wt-typography/ai-battery-1, whose 61-character path had made Chrome's
+//   socket path 109 bytes].
 // Fails when: the bundle is not there, which says so rather than writing a page
 //   that would fail with a blank screen; or `--check` finds a browser that
 //   fails to draw a selected program.
@@ -22,6 +31,7 @@ import { chromium } from "playwright-core";
 import { existsSync } from "node:fs";
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkWorkspaceInteractions } from "./workspace-interactions.mjs";
@@ -121,10 +131,21 @@ await new Promise((ready) => server.listen(0, "127.0.0.1", ready));
 const origin = `http://127.0.0.1:${server.address().port}`;
 const scratch = join(root, "ai-tmp");
 await mkdir(scratch, { recursive: true });
+// Chrome binds its singleton socket at <its TMPDIR>/com.google.Chrome.XXXXXX/SingletonSocket,
+// and a socket's path must be shorter than sun_path's 108 bytes, which
+// <checkout>/ai-tmp overruns in a deep checkout: a 61-character checkout path
+// made it 109 and Chrome died with "Socket path too long". The socket goes where
+// the XDG Base Directory spec keeps a user's sockets instead.
+// [source: chromium 92802374ec246ea2c764a47c0f09d7893c56c029
+//  chrome/browser/process_singleton_posix.cc:286, :315 and :1045]
+const sockets = process.env["XDG_RUNTIME_DIR"] ?? tmpdir();
+// Playwright makes the profile and artifacts directories under this process's
+// os.tmpdir(), so they stay on disk.
+// [source: playwright-core 1.63.0 lib/coreBundle.js:39760-39768]
 process.env["TMPDIR"] = scratch;
 let browser;
 try {
-  browser = await chromium.launch({ executablePath: chrome });
+  browser = await chromium.launch({ executablePath: chrome, env: { ...process.env, TMPDIR: sockets } });
   const page = await browser.newPage();
   const profiler = measuring ? await page.context().newCDPSession(page) : null;
   if (profiler !== null) {
