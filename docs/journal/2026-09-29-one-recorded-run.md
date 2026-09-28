@@ -104,3 +104,21 @@ costs `O(Nh)` for `N` forest nodes of height `h`. The harness
 4,096 items. At 4,096 the paired median falls from 53.48763 to 12.058268 ms.
 Receipts are `ai-tmp/ai-carry-time-{before,after}.jsonl`; 300 generated forests
 compare the optimized pass directly with its previous selection rule.
+
+## Effects and program boundaries
+
+The complete pipeline differential compares ordered native answers, owned rows
+and digests in every space, and state values before and after drawing both
+lanes. It includes the routed derivation, public-trace, closure and assertion
+regressions. Generated inherited-store and state-write programs check distinct
+origins, intermediate writes, failed alternatives and transaction rollback.
+The foreign provider test counts one pull and retains equal successful rows as
+distinct forks. Pure analysis also runs after engine disposal and under drawing
+bounds, retaining the completed native answers and final effects.
+
+Service reuse tests compare semantic frames and both rooms in varied program
+orders, including the two state repros, super and two-spaces. The full catalog
+history sweeps remain in the existing room tests. `tools/engine-time.mjs`
+measures the eight opening lessons against any compiled build and reports
+engine-door attribution separately from elapsed time and fresh-engine boot
+time; attribution includes overlapping instrumented calls.

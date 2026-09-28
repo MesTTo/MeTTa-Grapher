@@ -7,6 +7,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Native differential regressions cover observable state and space lifetimes,
+  rollback, inherited stores, foreign providers and service reuse. Recorded
+  programs remain analysable after their engine is disposed. The engine timing
+  harness measures the same eight opening programs across builds.
 - Reductions now draw the native run's recorded events. Equal alternatives keep
   their fork identities, state cells use the actual allocated handle, and
   closures draw their recorded lambda and captures. Drawing bounds retain native
