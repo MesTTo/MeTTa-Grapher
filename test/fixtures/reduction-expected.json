@@ -435,6 +435,23 @@
         "turns": []
       },
       {
+        "born": [
+          {
+            "at": [],
+            "from": 0,
+            "head": 0
+          },
+          {
+            "at": [],
+            "from": 0,
+            "head": 1
+          },
+          {
+            "at": [],
+            "from": 0,
+            "head": 2
+          }
+        ],
         "collected": [],
         "focus": null,
         "frontier": [

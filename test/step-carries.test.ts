@@ -228,6 +228,26 @@ describe("the rule a made cell is paired by", () => {
   ];
   const settled = sym("settled") as Atom;
 
+  test("a whole carried destination owns every descendant regardless of the order of nested move records", () => {
+    fc.assert(fc.property(term, fc.boolean(), (body, reversed) => {
+      const call = exprOf([sym("f"), body, body]) as Atom;
+      const [before, after] = step([["h", call]], [["h", call]]);
+      const paths = subtrees(body).map(([path]) => path);
+      const moves = paths.map(path => [0, [2, ...path], [1, ...path]] as const);
+      const carried = stepCarries(before, { ...after, moves: reversed ? moves.reverse() : moves });
+      assert.deepEqual(carried, [["h", [2], "h", [1], true]]);
+    }), { seed: 2838, numRuns: 200 });
+  });
+
+  test("a partial carry leaves a changed descendant's separate origin intact", () => {
+    fc.assert(fc.property(term, body => {
+      const old = exprOf([sym("old"), body]), fresh = exprOf([sym("new"), body]);
+      const [before, after] = step([["h", exprOf([sym("f"), old, body])]], [["h", exprOf([sym("f"), fresh, body])]]);
+      assert.deepEqual(stepCarries(before, { ...after, moves: [[0, [1], [1]], [0, [2], [1, 1]]] }),
+        [["h", [1], "h", [1], false], ["h", [2], "h", [1, 1], true]]);
+    }), { seed: 2840, numRuns: 200 });
+  });
+
   test("a made cell holding what stood once in the call it used up is carried from there, whole", () => {
     fc.assert(fc.property(term, fc.nat(), (call, pick) => {
       const once = subtrees(call).filter(([, atom]) => subtrees(call).filter(([, other]) => alphaKey(other) === alphaKey(atom)).length === 1);

@@ -10,9 +10,11 @@
 
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
+import fc from "fast-check";
 import type { MeTTa } from "tsmetta";
 import { open } from "../src/engine.js";
 import { STAGE_HEIGHT } from "../src/field.js";
+import { traySvg } from "../src/frames.js";
 import {
   TRAY_BUDGET,
   TRAY_LANE_MIN,
@@ -68,6 +70,16 @@ describe("what the belt shows at one frame", () => {
 });
 
 describe("what the belt promises whatever it is given", () => {
+  test("answer lettering stays visible when the canvas is transparent or changes colour", () => {
+    const tray = trayView([{ key: "h0#0", atom: engine.parse("(tag a)"), lane: 0, lanes: 1 }]);
+    const lettering = (background: string): string => /<text class="mg-belt-answer"[^>]*>[^<]*<\/text>/.exec(traySvg(tray, background))![0];
+    const opaque = lettering("#1b1d23");
+    assert.doesNotMatch(opaque, /fill="(?:none|transparent)"/);
+    fc.assert(fc.property(fc.oneof(fc.constantFrom("none", "transparent"),
+      fc.integer({ min: 0, max: 0xffffff }).map(value => `#${value.toString(16).padStart(6, "0")}`)),
+      background => assert.equal(lettering(background), opaque)), { seed: 2839, numRuns: 100 });
+  });
+
   test("no answers is no belt at all", () => {
     assert.equal(trayView([]), null);
   });

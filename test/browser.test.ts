@@ -10,7 +10,7 @@
  * Guarantees: the bundle is executed in a context with no `require`, no
  *   `process` and no `module`, so a Node API it had picked up would throw
  *   rather than pass; the 30 drawings of the recorded frame cases are compared
- *   character for character against the recorded ones, and the 1,426 of the
+ *   character for character against the recorded ones, and every drawing of the
  *   recorded player runs by digest, three of each run whole [tested
  *   2026-09-27T12:01:45+10:00: "nothing from Node is in scope where it runs",
  *   "every frame draws exactly its recorded SVG" and "a real reduction plays
@@ -25,6 +25,7 @@ import { createContext, runInContext } from "node:vm";
 import type { Frame } from "../src/frames.js";
 import {
   digest,
+  PLAYED,
   playerCases,
   playerDrawings,
   recordedCases,
@@ -171,7 +172,8 @@ describe("the browser bundle", () => {
     // player is handed a payload, and every drawing of the resulting animation
     // compared against the one this package's own modules drew.
     const bundle = loaded() as unknown as Drawing;
-    let drawn = 0;
+    assert.deepEqual(Object.keys(PLAYER_CASES).sort(), [...PLAYED].sort());
+    assert.deepEqual(Object.keys(PLAYER_EXPECTED).sort(), [...PLAYED].sort());
     for (const [name, one] of Object.entries(PLAYER_CASES)) {
       const expected = PLAYER_EXPECTED[name];
       assert.ok(expected !== undefined, name);
@@ -183,26 +185,8 @@ describe("the browser bundle", () => {
       for (const [at, svg] of Object.entries(expected.anchors)) {
         assert.equal(drawings[Number(at)], svg, `${name} drawing ${at}`);
       }
-      drawn += drawings.length;
+      assert.equal(drawings.length, one.durations.length, `${name}: every timed drawing was played`);
     }
-    // The literal, not a count taken from the same file that was compared:
-    // a fixture that lost a run would otherwise pass by agreeing with itself.
-    // It was 736 until `proofPath` stopped accepting a proof that carries no
-    // step for its own call: `two spaces` ends on `(match &store (kv key $v) $v)`,
-    // which metta-node's derivation explains only as a `fact`, so the call
-    // jumped from itself to its answer with no step between. Walking it draws
-    // that step, and the run grew from 225 drawings to 253 [2026-09-06]. It was
-    // 764 until a step whose values propagate through several hops was paced
-    // by them, and 809 until the canvas was paced by time alone, a drawing
-    // every step-ms, rather than by a GIF's frame budget [2026-09-27]. It was
-    // 1646 until a binding landed once and then filled every hole at once,
-    // which took each of factorial's four binding steps from four hop-lengths
-    // to two and its run from 1197 drawings to 977 [2026-09-27]. It was 1426
-    // until a match drew what it reads out of its space: `two spaces`'s
-    // `(match &store (kv key $v) $v)` went from itself to its answer in one
-    // step, and now copies `(kv key 7)` onto its pattern, lands it and fills
-    // its template, which took that run from 253 drawings to 365 [2026-09-28].
-    assert.equal(drawn, 1538);
   });
 
   test("the runs a browser plays are the ones the programs reduce to now", async () => {

@@ -26,8 +26,8 @@
       "frames": 351,
       "width": 669,
       "height": 425,
-      "bytes": 4660226,
-      "sha256": "c5485d65aefd183f206b5eeeaf42e0cbf6ce67cbdd0d9d28cb82b00c8ad8b02e"
+      "bytes": 4660978,
+      "sha256": "705a65900834124be727315d1ad0367b75a4873a327663c7255b0378076aa301"
     },
     {
       "file": "pattern-equation-graph.gif",
@@ -54,8 +54,8 @@
       "frames": 131,
       "width": 720,
       "height": 360,
-      "bytes": 1427127,
-      "sha256": "9a60362c0cb4342ba88145fc04cdf878dc7da6d5362dd693ce759ca157ccc50c"
+      "bytes": 1464998,
+      "sha256": "64ebbc7e58925f13e2ef41f27c6903a4af7614173ec876b693b573374e827697"
     },
     {
       "file": "let-star-blocks.gif",
@@ -69,8 +69,8 @@
       "frames": 360,
       "width": 661,
       "height": 419,
-      "bytes": 4019844,
-      "sha256": "47a81ba09e3a58b0f64d73714bcad3df3f0b7aad138028a28edd7a50ecee256b"
+      "bytes": 4019872,
+      "sha256": "46abc2231d436c566f2b8145c123ca12a43c0d027e3eea7534cb3b8037fa4327"
     },
     {
       "file": "collapse-graph.gif",
@@ -86,8 +86,8 @@
       "frames": 360,
       "width": 1052,
       "height": 526,
-      "bytes": 4939143,
-      "sha256": "18b63bb009399ca94cef6c05a884c757928857fbcf23fee8c509c54cfb920759"
+      "bytes": 4953579,
+      "sha256": "f7150d29844952aa5e505aa194c01d90ae3046d9383dfc9407ee350b54b4e273"
     },
     {
       "file": "two-spaces-graph.gif",
@@ -106,8 +106,8 @@
       "frames": 311,
       "width": 929,
       "height": 465,
-      "bytes": 4960376,
-      "sha256": "5f31d21b34cc346a49359ff66be4dc71f21e75e67b547570c72943d4d8a51d8c"
+      "bytes": 4964603,
+      "sha256": "1173eb61ee2c2bda47ef3b0a7a808726a32074c52cb8cfaea17fb28a0c983dc2"
     },
     {
       "file": "fold-blocks.gif",
@@ -120,8 +120,8 @@
       "frames": 360,
       "width": 678,
       "height": 409,
-      "bytes": 4005203,
-      "sha256": "5b543430391b9c2563fe88185ba3741b4876ce78da0c52d3791bbdec947f988a"
+      "bytes": 4006655,
+      "sha256": "02f83190d73bac3705a9e2072c02c6e4278052f30420bd1556d8fcc7b3a5b86a"
     },
     {
       "file": "runtime-graph.gif",

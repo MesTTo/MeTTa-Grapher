@@ -11,6 +11,8 @@
  *   `inside` and `toBorder` here import nothing from src/shapes.ts].
  * Owns resources: one engine, disposed after the suite [source
  *   2026-09-28T13:23:14+10:00: opened in `before`, `engine.dispose()` in `after`].
+ *   The lib_random regression uses `settledSource`, which disposes its own
+ *   engine after reducing the program.
  */
 
 import assert from "node:assert/strict";
@@ -20,7 +22,7 @@ import type { MeTTa } from "tsmetta";
 import { makePrimitive } from "../src/blocks.js";
 import { ROLE_STYLES } from "../src/color.js";
 import { open } from "../src/engine.js";
-import type { DrawnFrame } from "../src/frames.js";
+import type { DrawnFrame, Frame, FrameNode } from "../src/frames.js";
 import { graphFrameSvg, interpolate, prepareFrame } from "../src/frames.js";
 import { CHAR_W, MAX_TEXT, MIN_W, PAD_X } from "../src/layout.js";
 import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
@@ -41,6 +43,8 @@ import type { Run } from "../src/workspace/model.js";
 import { reduceWorkspace } from "../src/workspace/reduce.js";
 import { animationOf, frameAt, runOf } from "../src/workspace/run.js";
 import { real, unit } from "./arbitraries.js";
+import { settledSource } from "./programs.js";
+import { DRAWING_REGRESSIONS } from "./drawing-regressions.js";
 
 /** The distance from a point to the nearest side of a polygon. Time: O(n) in its points. */
 function toBorder(polygon: readonly Point[], [x, y]: Point): number {
@@ -126,6 +130,32 @@ const pairs = fc.record({
 });
 
 describe("a line between two outlines", () => {
+  test("a retained leaf becoming an expression has one live outline and every edge ends on it", () => {
+    // lib_random's with-seed result was promoted from a leaf to an expression
+    // at drawing 5538. A leaf/form guard emitted two placements for its key,
+    // so an edge could name a different polygon from the one it was cut to.
+    fc.assert(fc.property(real(0.1, 2), real(-100, 100), real(0.01, 0.99), (scale, shift, amount) => {
+      const node = (key: string, leaf: boolean, x: number, y: number): FrameNode => ({
+        key, text: key, role: "symbol", width: 40 * scale, x, y, scale,
+        fill: "#454c5a", border: "#454c5a", borderOpacity: 1, textColor: "#ffffff",
+        hollow: false, active: false, control: false, label: "", leaf,
+      });
+      const edge = (a: string, b: string) => ({ key: `${a}>${b}`, a, b, colorA: "#454c5a", colorB: "#454c5a" });
+      const before: Frame = { nodes: [node("root", false, 0, -100), node("value", true, 0, 0)],
+        edges: [edge("root", "value")], viewport: { panX: 0, panY: 0, scale: 1 } };
+      const after: Frame = { ...before, nodes: [node("root", false, 0, -100), node("value", false, shift, 30), node("item", true, shift, 130)],
+        edges: [edge("root", "value"), edge("value", "item")] };
+      const frame = interpolate(prepareFrame(before), prepareFrame(after), amount);
+      assert.equal(new Set(frame.nodes.map(one => one.key)).size, frame.nodes.length);
+      const child = frame.nodes.find(one => one.key === "value")!;
+      assert.equal(child.opacity, 1);
+      for (const line of frame.edges) {
+        const into = frame.nodes.find(one => one.key === line.into)!;
+        assert.ok(toBorder(into.points, [line.x2 - into.x, line.y2 - into.y]) < 1e-6);
+      }
+    }), { seed: 2834, numRuns: 200 });
+  });
+
   test("ends on the border of each, with nothing of it inside either", () => {
     fc.assert(
       fc.property(pairs, ({ from, to, x, y }) => {
@@ -284,6 +314,29 @@ function* drawings(run: Run): Generator<[number, DrawnFrame]> {
 }
 
 describe("every drawing of the catalog", () => {
+  test("lib_random's retained leaf promotions keep one border throughout their morph", async () => {
+    const semantic = await settledSource(DRAWING_REGRESSIONS.random);
+    const run = runOf(semantic, DEFAULT_GRAPHER_SETTINGS);
+    let promotions = 0;
+    for (let step = 1; step < run.prepared.length; step++) {
+      const before = run.prepared[step - 1]!, after = run.prepared[step]!;
+      const old = new Map(before.nodes.map(one => [one.key, one]));
+      if (!after.nodes.some(one => !one.leaf && old.get(one.key)?.leaf)) continue;
+      promotions++;
+      for (const amount of [0, .2, .5, .8, 1]) {
+        const frame = interpolate(before, after, amount), nodes = new Map(frame.nodes.map(one => [one.key, one]));
+        assert.equal(nodes.size, frame.nodes.length, `step ${step}@${amount}: duplicate live identity`);
+        for (const edge of frame.edges) {
+          const child = nodes.get(edge.into);
+          if (child === undefined) continue;
+          const off = toBorder(child.points, [edge.x2 - child.x, edge.y2 - child.y]);
+          assert.ok(off < 1e-6, `step ${step}@${amount}: ${edge.into} ends ${off} off its border`);
+        }
+      }
+    }
+    assert.ok(promotions > 0, "the source exercises retained leaves becoming expressions");
+  });
+
   test("ends each line on the borders of the nodes it joins", () => {
     // A line ran from centre to centre and showed through every node drawn
     // without a fill, reaching `$x`'s middle [reported 2026-09-27].

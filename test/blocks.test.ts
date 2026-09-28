@@ -23,6 +23,7 @@ import {
   roundedBackingPath,
   stageProgram,
   interpolate,
+  makePrimitive,
   structuralPath,
   type Primitive,
   type BlockBox,
@@ -459,6 +460,20 @@ describe("what the module promises whatever it is given", () => {
 });
 
 describe("what covers what", () => {
+  test("a carried glyph changing spelling keeps its combined strength and both spellings travel together", () => {
+    fc.assert(fc.property(fc.double({ min: 0, max: 1, noNaN: true }), fc.integer({ min: -1000, max: 1000 }),
+      fc.integer({ min: -1000, max: 1000 }), (amount, x, y) => {
+        const old = makePrimitive({ kind: "text", key: "t:[rule,2]", identity: "variable", text: "$_0", x: 0, y: 0, size: 12 });
+        const fresh = { ...old, key: "t:[call,1]", text: "$_2", x, y };
+        const glyphs = interpolate([old], [fresh], amount);
+        assert.equal(glyphs.length, 2);
+        assert.ok(Math.abs(glyphs.reduce((sum, glyph) => sum + glyph.opacity, 0) - 1) < 1e-12);
+        assert.deepEqual([glyphs[0]!.x, glyphs[0]!.y], [glyphs[1]!.x, glyphs[1]!.y]);
+        assert.ok(glyphs.every(glyph => glyph.x >= Math.min(0, x) && glyph.x <= Math.max(0, x) &&
+          glyph.y >= Math.min(0, y) && glyph.y <= Math.max(0, y)));
+      }), { seed: 2837, numRuns: 300 });
+  });
+
   /** One backing block at a structural key, enough of a primitive to order. */
   const block = (key: string): Primitive => ({
     kind: "path", key, identity: "", opacity: 1,

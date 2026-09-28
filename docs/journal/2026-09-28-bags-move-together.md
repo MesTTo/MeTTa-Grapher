@@ -61,3 +61,111 @@ the next taken copy already has its source highlight there. The corrected
 assertion rejects probe routes specifically. `npm run record` and
 `npm run docs:gifs` regenerated the changed match frames and the join and
 two-spaces GIFs on contract snapshot `82c884e`.
+
+Both lanes now resolve the records through `bagFrame` and sample one pure
+`bagMotion` function. `bagLayers` draws the same outlines, failure witnesses,
+checks, broken equality marks and crosses in the scene and the key. Refused
+and near candidates shake in place, including their edges and witnesses.
+Chrome's reduced-motion preference removes the shaking transform while
+retaining the evidence. Dragged graph nodes retain their attached marks.
+
+A stored atom can satisfy one concurrent pattern and fail another. The probe
+`(edge a a) (edge b b)` with
+`!(let $v (superpose (a b)) (match &self (edge $v $x) $x))`
+produces four judgments of two stored atoms in one step. Keeping only one
+judgment per cell discarded half of that evidence. Each judgment now keeps
+its query number; that number also labels its pattern. A shared outline has
+one segment per judgment, and all ink belonging to a candidate shakes with
+one sampled transform. The glow uses the same partition so opposite verdicts
+cannot blend into amber. Nested SVG viewports clip the segments in both
+Chrome and resvg; resvg 2.6.2 ignores normalized `pathLength` when applying
+stroke dashes, as a rectangle probe showed. Generated pixel checks preserve
+each judgment's colour in exports. This adds drawing metadata, not another
+evaluation.
+
+New identities inherit the parent's actual geometry and full opacity before
+moving to their places. Carried identities keep their existing interpolation.
+Applying parent geometry to every node had incorrectly moved existing
+`superpose` children back to their enclosing expression. The continuity
+oracle now recognises an opaque birth only when its recorded parent has ink
+at the same structural path. Ordinary arrivals still have to fade in.
+
+The lift moves geometry before travelling bindings sample their endpoints,
+so copies land on the raised patterns. Binding dependencies still order a
+value's binding before its fills. Root staggering belongs to one destination
+cell, so copies travelling into independent alternatives start and land
+together. The hatch and shadow share the birth's clock and disappear as the
+alternatives settle. SVG definitions are scoped per plate and lane for
+workspace cards and side-by-side exports.
+
+Collapse already carries every result into the joined expression in one
+step. Its immediate alternatives now record births where they first appear,
+and an empty bag opens zero alternatives before yielding `()`. The graph's
+first collected value can become the folded head of the joined expression:
+it keeps its ink while its outline changes, as its siblings do. A former
+leaf-to-expression guard had faded that first value alone. The same `born`
+contract applies to the recorded-run replacement. Native-thread `hyperpose`
+remains outside this build's capability, under the existing scope ruling;
+the renderer consumes birth records without dispatching on operator names.
+
+The drawing suite checks generated verdict counts and transition samples,
+independent destination clocks, both lanes' exact parent geometry and
+opacity, overlapping queries, landing coordinates, empty and nonempty
+collapse, and the absence of fork marks on ordered `case` and `let*` forms.
+The live workspace check saves verdict, fork and landing pictures for a
+mixed match and `superpose`, in both lanes, and tests Chrome's reduced-motion
+style. Generated fixtures retain their individual hashes and timing checks;
+the browser corpus test derives its total from its cases instead of keeping
+a second literal count that changed whenever a step was added.
+
+The expanded library corpus exposed further drawing invariants. The seeded
+`lib_random` source promoted a retained leaf into an expression at drawing
+5538. Before the retention correction, the old leaf and new expression had
+two placements under one key; clipping was correct for one, while the edge's
+key could resolve to the other. The isolated baseline reproduced a border
+miss of 0.002807436550985365 units on that drawing and key. The examples
+branch reported 0.3450727965142262 units. Removing the leaf/form exclusion
+already needed by collapse also removes this duplicate identity. Generated
+leaf promotions and the original random-library program now check both
+uniqueness and endpoints against the actual drawn polygons.
+
+The `lib_reflect` source held exactly the expected arguments, in agreement
+with the graph lane. Its failure concerned the dot rhythm: at scale
+0.11459331548542394, independently rounding the dot and gap to two decimals
+produced `0.16 0.36`, changing their ratio from 1.4/4.5 to 0.16/0.52.
+`heldOutlines` now retains the numeric lengths, so scaling preserves the
+rhythm. The original reflection program and generated scales guard the
+rendering rule; the evaluator's held-argument records are unchanged.
+
+`match-under` exposed a second identity decision inside graph interpolation.
+The frame builder made a new `trusted` node; the renderer paired it with the
+old one by spelling, so `h4.2` disappeared and `new1` appeared at full strength
+on drawing 1. Interpolation now follows frame identities alone. The obsolete
+`rankedPairs` helper and browser export are removed. Generated transitions
+check that different identities remain distinct at every distance, within a
+cell and across cells; the complete annotated-answer source checks continuity.
+
+At `lib_random` turn 20, the whole `map-atom` rule body and its call-argument
+moves both claimed the same descendants. The lanes already let the whole
+rule body decide, while the rigid-subtree oracle required both origins.
+`stepCarries` now resolves ownership once: a whole carried subtree owns all
+its descendants, and the later record wins at one exact destination. A trie
+does this in time and space linear in the destination path components.
+Partial carries retain their descendants' independent origins. The graph
+still resolves folded expression heads locally because several atom paths
+can denote one drawn node. No evaluation or reduction record changes.
+
+The rule body also renames `$_0` to `$_2` as it enters the call's variable
+scope. Its block glyph formerly lost its old spelling by progress 0.45,
+leaving the new spelling only half visible at 0.5. Both spellings now travel
+together with complementary opacity. Generated samples hold their combined
+strength at one. The original random-library source remains a drawing
+regression despite its rational answers excluding it from the browser catalog.
+
+Chrome checks target the program title rather than the centre of a row,
+which can hit its transport, and assert the requested drawing cursor.
+The final `superpose` frame contains only the answer belt. Reviewing its
+saved picture exposed an older problem: requesting a transparent canvas
+also set the answer lettering to `fill="none"`. The belt foreground now uses
+the existing dark palette independently of the canvas. Generated backgrounds
+and Chrome's computed fills check that the answers remain legible.

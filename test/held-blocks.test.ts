@@ -15,8 +15,9 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import fc from "fast-check";
 import { blockDrawing, type BlockPlan } from "../src/animation.js";
-import { pathKey, structuralPath, type Primitive } from "../src/blocks.js";
+import { heldMarks, heldOutlines, makePrimitive, pathKey, structuralPath, type Primitive } from "../src/blocks.js";
 import { HELD_DOT, HELD_PERIOD } from "../src/layout.js";
 import type { ReductionFrame } from "../src/reduce-model.js";
 import { cellsOf } from "../src/regions.js";
@@ -72,7 +73,20 @@ let found = 0;
 const RUNS: [string, string][] = [
   ...CATALOG.map((example): [string, string] => [`the ${example.id} example`, example.source]),
   ...Object.entries(PROGRAMS),
+  ["reflected builtins", "!(import! &self (library lib_reflect))\n!(is-member let (collapse (builtins)))\n"],
 ];
+
+test("a held outline keeps the graph lane's dot-to-gap ratio at every drawing scale", () => {
+  const block = makePrimitive({ kind: "path", key: "b:[part]", identity: "[part]", dataPath: "[part]",
+    path: "M0 0H40V20H0Z", fill: "none", stroke: "#ffffff" });
+  const marks = heldMarks([block], new Set(["[part]"]));
+  fc.assert(fc.property(fc.double({ min: 1e-9, max: 1e6, noNaN: true }), scale => {
+    const outline = heldOutlines([block], null, marks, 1, scale).find(one => one.key.startsWith("h:"))!;
+    const [dot, gap] = outline.dash.split(" ").map(Number) as [number, number];
+    assert.ok(dot > 0 && gap > 0, `${scale}: ${outline.dash}`);
+    assert.ok(Math.abs(dot / (dot + gap) - HELD_DOT / HELD_PERIOD) < 1e-12, `${scale}: ${outline.dash}`);
+  }), { seed: 2835, numRuns: 300 });
+});
 
 for (const [name, source] of RUNS) {
   test(`${name}: every settled block turn outlines dotted exactly what its forms take as written, as the graph lane dots it, and every outline rings what is drawn`, async () => {
