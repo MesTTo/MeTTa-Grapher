@@ -5,6 +5,10 @@
  *   motion is a function of the two frames, so seeking is repeatable. SVG
  *   reduced-motion styling removes shaking while retaining the marks
  *   [source 2026-09-29T00:12:20+10:00: `bagMotion`, `bagDefs` and `bagWrap`].
+ *   `bagLayers` measures the envelope alongside its SVG, including badges,
+ *   shadows, numbered judgments and witnesses [tested
+ *   2026-09-29T02:35:50+10:00: test/bag-camera.test.ts, 40 generated cases
+ *   across five mark kinds, checked against resvg vector bounds and pixels].
  * Decides: check, broken equality and cross distinguish verdicts as well as
  *   colour; a shared hatch and a raised shadow distinguish newborn alternatives.
  */
@@ -13,7 +17,7 @@ import type { Bounds } from "./field.js";
 import type { AtomPath, CandidateVerdict, ReductionFrame } from "./reduce-model.js";
 import { cellsOf, storedCell } from "./regions.js";
 import { escapeAttr } from "./svg.js";
-import { faceAttributes } from "./typefaces.js";
+import { ADVANCE, faceAttributes } from "./typefaces.js";
 
 export interface BagFrame {
   readonly verdicts: readonly { readonly cell: string; readonly kind: CandidateVerdict["kind"]; readonly witnesses: readonly AtomPath[]; readonly query?: number }[];
@@ -71,6 +75,9 @@ export interface BagMotion {
   readonly siblings?: number;
 }
 
+const SHAKE = 0.14;
+const GLOW_MARGIN = { x: .35, y: .5 };
+
 /** Time/space: O(V + B), verdicts and births in the two frames. */
 export function bagMotion(before: BagFrame | undefined, after: BagFrame | undefined, amount: number): BagMotion[] {
   const found = new Map<string, BagMotion>();
@@ -82,7 +89,7 @@ export function bagMotion(before: BagFrame | undefined, after: BagFrame | undefi
   };
   const add = (frame: BagFrame | undefined, strength: number, entering: boolean): void => {
     for (const one of frame?.verdicts ?? []) {
-      const shake = entering && one.kind !== "taken" ? 0.14 * Math.sin(6 * Math.PI * amount) * Math.sin(Math.PI * amount) : 0;
+      const shake = entering && one.kind !== "taken" ? SHAKE * Math.sin(6 * Math.PI * amount) * Math.sin(Math.PI * amount) : 0;
       keep({ ...one, strength, shake, lift: 0 });
     }
     for (const one of frame?.queries ?? []) keep({ ...one, kind: "query", strength, shake: 0, lift: 0, witnesses: [] });
@@ -131,7 +138,7 @@ const number = (n: number): string => n.toFixed(3);
 export function bagDefs(prefix = ""): string {
   return `<pattern id="${escapeAttr(prefix)}mg-bag-hatch" width="7" height="7" patternUnits="userSpaceOnUse">` +
     `<path d="M-1 1L1 -1M0 7L7 0M6 8L8 6" fill="none" stroke="${BAG_COLORS.born}" stroke-width="1.35"/></pattern>` +
-    `<filter id="${escapeAttr(prefix)}mg-bag-glow" x="-35%" y="-50%" width="170%" height="200%"><feGaussianBlur stdDeviation="1.5"/></filter>` +
+    `<filter id="${escapeAttr(prefix)}mg-bag-glow" x="${-GLOW_MARGIN.x * 100}%" y="${-GLOW_MARGIN.y * 100}%" width="${(1 + 2 * GLOW_MARGIN.x) * 100}%" height="${(1 + 2 * GLOW_MARGIN.y) * 100}%"><feGaussianBlur stdDeviation="1.5"/></filter>` +
     `<style>@media (prefers-reduced-motion: reduce) { .mg-verdict-shake { transform: none; } }</style>`;
 }
 
@@ -150,9 +157,15 @@ export function verdictMark(kind: BagKind): string {
   return "M-3 -2L1 -2L1 2L-3 2ZM-1 -4L3 -4L3 0";
 }
 
-/** Time: O(S + W*S) for silhouettes and witness paths; output is O(S + W). */
-export function bagLayers(drawings: readonly BagDrawing[], prefix = ""): { under: string; over: string } {
+/**
+ * Draw marks and measure their envelope together, so camera framing includes
+ * the badge, shadow and witnesses as well as the atom. The envelope reserves
+ * a refusal's full shake, allowing a fixed camera to contain the whole motion.
+ * Time: O(S + W*S) for silhouettes and witness paths; output is O(S + W).
+ */
+export function bagLayers(drawings: readonly BagDrawing[], prefix = ""): { under: string; over: string; bounds: Bounds | null } {
   const under: string[] = [], over: string[] = [];
+  let bounds: Bounds | null = null;
   for (const one of drawings) {
     if (one.shapes.length === 0) continue;
     const color = BAG_COLORS[one.kind], scale = one.unit / 28;
@@ -160,7 +173,18 @@ export function bagLayers(drawings: readonly BagDrawing[], prefix = ""): { under
       ? one.shapes.filter(shape => shape.at.join() === (one.at ?? []).join())
       : one.shapes.filter(shape => shape.surface);
     if (surfaces.length === 0) continue;
+    const left = Math.min(...surfaces.map(shape => shape.bounds[0]));
+    const top = Math.min(...surfaces.map(shape => shape.bounds[1]));
+    const right = Math.max(...surfaces.map(shape => shape.bounds[2]));
+    const bottom = Math.max(...surfaces.map(shape => shape.bounds[3]));
+    const shake = Math.max(Math.abs(one.shake), one.kind === "near" || one.kind === "refused" ? SHAKE : 0) * one.unit;
+    const include = ([left, top, right, bottom]: Bounds, pad = 0): void => {
+      const next: Bounds = [left - pad - shake, top - pad, right + pad + shake, bottom + pad];
+      bounds = bounds === null ? next : [Math.min(bounds[0], next[0]), Math.min(bounds[1], next[1]),
+        Math.max(bounds[2], next[2]), Math.max(bounds[3], next[3])];
+    };
     const outline = (shape: BagShape, attributes: string, dx = 0, dy = 0): string => {
+      include([shape.bounds[0] + dx, shape.bounds[1] + dy, shape.bounds[2] + dx, shape.bounds[3] + dy], 2 * scale);
       const path = `<path d="${escapeAttr(shape.path)}" transform="translate(${number(shape.x + dx)} ${number(shape.y + dy)})" ${attributes}/>`;
       if (one.siblings === undefined) return path;
       // Nested viewports clip in both Chrome and resvg. Normalized pathLength
@@ -178,6 +202,8 @@ export function bagLayers(drawings: readonly BagDrawing[], prefix = ""): { under
       under.push(`<g class="mg-bag-shadow" pointer-events="none" opacity="${number(0.32 * one.strength)}">` +
         surfaces.map(shape => outline(shape, 'fill="#000000"', 2 * scale, one.lift * one.unit + 3 * scale)).join("") + "</g>");
     } else if (one.kind !== "query") {
+      const x = (right - left) * GLOW_MARGIN.x, y = (bottom - top) * GLOW_MARGIN.y;
+      include([left - x, top - y, right + x, bottom + y], 2 * scale);
       under.push(bagWrap(`<g class="mg-verdict-glow" pointer-events="none" opacity="${number(0.55 * one.strength)}" filter="url(#${escapeAttr(prefix)}mg-bag-glow)">` +
         surfaces.map(shape => outline(shape, `fill="none" stroke="${color}" stroke-width="${number(4 * scale)}"`)).join("") + "</g>", one));
     }
@@ -189,12 +215,17 @@ export function bagLayers(drawings: readonly BagDrawing[], prefix = ""): { under
       ink.push(outline(shape, `fill="${one.kind === "born" ? `url(#${escapeAttr(prefix)}mg-bag-hatch)` : "none"}" ` +
         `fill-opacity="0.42" stroke="${color}" stroke-width="${number(1.8 * scale)}" stroke-linejoin="round"`));
     }
-    const left = Math.min(...surfaces.map(shape => shape.bounds[0]));
-    const top = Math.min(...surfaces.map(shape => shape.bounds[1]));
     const badgeX = left + (one.siblings === undefined ? -5 : 20 * (one.ordinal ?? 0)) * scale;
     const badgeY = top + (one.siblings === undefined ? 3 : -8) * scale;
+    const radius = 6, stroke = 1.4, reach = (radius + stroke / 2) * scale;
+    include([badgeX - reach, badgeY - reach, badgeX + reach, badgeY + reach]);
+    if (one.query !== undefined) {
+      const x = badgeX + (one.kind === "query" ? 0 : 9) * scale;
+      const halfWidth = String(one.query).length * 9 * ADVANCE * scale / 2;
+      include([x - halfWidth, badgeY - 9 * scale, x + halfWidth, badgeY + 9 * scale]);
+    }
     ink.push(`<g class="mg-verdict-mark" transform="translate(${number(badgeX)} ${number(badgeY)}) scale(${number(scale)})">` +
-      `<circle r="6" fill="${CANVAS_BG}" stroke="${color}" stroke-width="1.4"/>` +
+      `<circle r="${radius}" fill="${CANVAS_BG}" stroke="${color}" stroke-width="${stroke}"/>` +
       (one.kind === "query" ? "" : `<path d="${verdictMark(one.kind)}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`) +
       (one.query === undefined ? "" : `<text x="${one.kind === "query" ? 0 : 9}" y="0" fill="${color}" font-size="9" text-anchor="middle" dominant-baseline="central" ${faceAttributes(PLAIN_FACE)}>${one.query}</text>`) + "</g>");
     const witnesses = one.witnesses.flatMap(at => {
@@ -208,6 +239,9 @@ export function bagLayers(drawings: readonly BagDrawing[], prefix = ""): { under
       const [left, , right, bottom] = shape.bounds;
       const x = (left + right) / 2, y = bottom + 3 * scale;
       points.push([x, y]);
+      include([left, y, right, y], scale);
+      include(one.kind === "refused" ? [x - 3 * scale, y + 2 * scale, x + 3 * scale, y + 8 * scale] :
+        [x - 2.5 * scale, y - 2.5 * scale, x + 2.5 * scale, y + 2.5 * scale], scale);
       ink.push(`<g class="mg-match-witness" data-path="${at.join(".")}" stroke="${color}" fill="none" stroke-width="${number(2 * scale)}">` +
         `<path d="M${number(left)} ${number(y)}H${number(right)}"/>` +
         (one.kind === "refused" ? `<path d="M${number(x - 3 * scale)} ${number(y + 2 * scale)}l${number(6 * scale)} ${number(6 * scale)}m0 ${number(-6 * scale)}l${number(-6 * scale)} ${number(6 * scale)}"/>` :
@@ -216,11 +250,12 @@ export function bagLayers(drawings: readonly BagDrawing[], prefix = ""): { under
     if (one.kind === "near") for (let i = 1; i < points.length; i++) {
       const [x, y] = points[i - 1]!, [a, b] = points[i]!;
       const below = Math.max(y, b) + 8 * scale;
+      include([Math.min(x, a), Math.min(y, b), Math.max(x, a), below], .7 * scale);
       ink.push(`<path class="mg-match-tie" d="M${number(x)} ${number(y)}C${number(x)} ${number(below)} ${number(a)} ${number(below)} ${number(a)} ${number(b)}" ` +
         `fill="none" stroke="${color}" stroke-width="${number(1.4 * scale)}" stroke-dasharray="${number(3 * scale)} ${number(2 * scale)}"/>`);
     }
     ink.push("</g>");
     over.push(bagWrap(ink.join(""), one));
   }
-  return { under: under.join(""), over: over.join("") };
+  return { under: under.join(""), over: over.join(""), bounds };
 }

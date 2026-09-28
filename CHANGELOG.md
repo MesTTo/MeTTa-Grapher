@@ -163,6 +163,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Worker transport checks await program reductions, so an asynchronous service
   is checked through its completed packets.
+- The block camera includes birth badges, shadows and verdict witnesses in its
+  framing. Export cameras follow their sampled bounds, keeping small leaf
+  alternatives' badges visible and meeting step boundaries continuously while
+  the whole-run camera stays fixed.
+
 - Continuity verification accounts for a parent replaced by visible fork copies
   once. The previous check also counted that parent as abruptly disappearing.
   Four complete library programs and generated negative controls guard the
