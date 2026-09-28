@@ -20,7 +20,7 @@ import { blockDrawing } from "../src/animation.js";
 import type { Primitive } from "../src/blocks.js";
 import { atomKey } from "../src/canonical.js";
 import { frame, type AtomPath, type ReductionFrame } from "../src/reduce-model.js";
-import { cellsOf, stepCarries, type Carry } from "../src/regions.js";
+import { cellsOf, stepCarries } from "../src/regions.js";
 import { DEFAULT_GRAPHER_SETTINGS as settings } from "../src/settings.js";
 import { cellOf } from "../src/stage.js";
 import { CATALOG } from "../src/workspace/catalog.js";
@@ -40,16 +40,18 @@ async function framesOf(run: string): Promise<readonly ReductionFrame[]> {
   return settledSource(source);
 }
 
-/**
- * What a step of a run carried from one cell into another: the step at `step`,
- * or the first step that makes the cell `step` names.
- */
-async function across(run: string, step: number | string): Promise<Carry[]> {
+/** Select a semantic transition independently of how many frames precede it. */
+async function stepOf(run: string, choose: (now: ReductionFrame, was: ReductionFrame) => boolean): Promise<readonly [ReductionFrame, ReductionFrame]> {
   const frames = await framesOf(run);
-  const at = typeof step === "number" ? step
-    : frames.findIndex((frame, index) => index > 0 && cellsOf(frame).includes(step) && !cellsOf(frames[index - 1]!).includes(step));
-  return stepCarries(frames[at - 1], frames[at]!).filter(([fromCell, , toCell]) => fromCell !== toCell);
+  const at = frames.findIndex((frame, index) => index > 0 && choose(frame, frames[index - 1]!));
+  assert.ok(at > 0, `${run}: the requested transition is absent`);
+  return [frames[at - 1]!, frames[at]!];
 }
+
+const focusedCells = (frame: ReductionFrame): readonly string[] => {
+  const [offset, count] = frame.focus ?? [0, frame.frontier.length];
+  return cellsOf(frame).slice(offset, offset + count);
+};
 
 /** The subterm at a path, or undefined where the path leaves the term. */
 function subterm(atom: Atom | undefined, path: AtomPath): Atom | undefined {
@@ -62,41 +64,64 @@ function subterm(atom: Atom | undefined, path: AtomPath): Atom | undefined {
 }
 
 describe("what a step of a real run carries between cells", () => {
-  test("a branch of the one call the step before focused on comes from where the walk says it stood", async () => {
-    assert.deepEqual(await across("catalog:collapse", 7), [["h1", [1, 1], "h1~1", [], true]]);
+  for (const n of [1, 2]) test(`a fork at upto ${n} copies its parent before each alternative selects its operand`, async () => {
+    const frames = await framesOf("catalog:collapse");
+    const source = `(superpose (${n} (upto (+ ${n} 1) 4)))`;
+    const at = frames.findIndex(frame => frame.born.length === 2 && frame.frontier.some(atom => atomKey(atom) === source));
+    assert.ok(at > 0);
+    const was = frames[at - 1]!, fork = frames[at]!, after = frames[at + 1]!;
+    const parents = focusedCells(was), children = focusedCells(fork);
+    const origin = n - 1;
+    assert.deepEqual(fork.born, [
+      { head: origin, from: origin, at: [] }, { head: origin + 1, from: origin, at: [] },
+    ]);
+    assert.equal(atomKey(was.frontier[cellsOf(was).indexOf(parents[origin]!)]!), source);
+    for (const { head } of fork.born) assert.equal(atomKey(fork.frontier[cellsOf(fork).indexOf(children[head]!)]!), source);
+    assert.deepEqual(stepCarries(fork, after), fork.born.map(({ head }, alternative) =>
+      [children[head]!, [1, alternative], children[head]!, [], true]));
   });
 
-  test("a branch of one call among several comes from the one holding, at the path the walk recorded, what the branch holds", async () => {
-    assert.deepEqual(await across("catalog:collapse", 15), [["h1~1", [1, 1], "h1~2", [], true]]);
-  });
-
-  test("an answer passes up a trace's stack and into the collapse gathering it, one cell to the next", async () => {
-    // (upto 2 4) answers 2 and its caller answers the same 2, which collapse
-    // gathers; (upto 3 4)'s 3 passes up through (upto 2 4) the same way.
-    assert.deepEqual(await across("catalog:collapse", 29), [["h2~t1", [], "h2~c1", [], true]]);
-    assert.deepEqual(await across("catalog:collapse", 32), [["h2~t2", [], "h2~t1", [], true]]);
-    assert.deepEqual(await across("catalog:collapse", 33), [["h2~t1", [], "h2~c2", [], true]]);
+  test("each native recursive answer is carried from its selected operand into the alternative collapse gathers", async () => {
+    const frames = await framesOf("catalog:collapse");
+    const join = frames.findIndex(frame => frame.kind === "join-pass");
+    assert.ok(join > 0);
+    const alternatives = focusedCells(frames[join - 1]!);
+    assert.equal(alternatives.length, 3);
+    for (const [index, cell] of alternatives.entries()) {
+      const handover = frames.findIndex((now, at) => at > 0 && at < join &&
+        stepCarries(frames[at - 1], now).some(([from, path, to, into, whole]) =>
+          from === cell && to === cell && path.join() === "1,0" && into.length === 0 && whole));
+      assert.ok(handover > 0, `alternative ${index} never carries its selected answer`);
+      const value = frames[handover]!.frontier[cellsOf(frames[handover]!).indexOf(cell)]!;
+      assert.equal(atomKey(value), String(index + 1));
+    }
   });
 
   test("collapse gathers its alternatives into its list, in order", async () => {
-    assert.deepEqual(await across("catalog:collapse", 35), [
-      ["h2~c0", [], "h2", [0], true],
-      ["h2~c1", [], "h2", [1], true],
-      ["h2~c2", [], "h2", [2], true],
-    ]);
-    assert.deepEqual(await across("program:a-superpose-that-fans-and-collects", 4), [
-      ["h2~c0", [], "h2", [0], true],
-      ["h2~c1", [], "h2", [1], true],
-    ]);
+    for (const [source, values] of [
+      ["catalog:collapse", ["1", "2", "3"]],
+      ["program:a-superpose-that-fans-and-collects", ["warm", "cool"]],
+    ] as const) {
+      const [was, now] = await stepOf(source, frame => frame.kind === "join-pass");
+      const from = focusedCells(was), [to] = focusedCells(now);
+      assert.deepEqual(from.map(cell => atomKey(was.frontier[cellsOf(was).indexOf(cell)]!)), values);
+      assert.deepEqual(stepCarries(was, now), from.map((cell, index) => [cell, [], to, [index], true]));
+    }
   });
 
-  test("add-atom's argument becomes the stored atom, whole even with its variables renamed", async () => {
-    assert.deepEqual(await across("catalog:two-spaces", "s1:(item away)"), [["h2", [2], "s1:(item away)", [], true]]);
-    assert.deepEqual(await across("catalog:two-spaces", "s1:(= (double $a) (* 2 $a))"), [["h4", [2], "s1:(= (double $a) (* 2 $a))", [], true]]);
+  test("add-atom's argument becomes the stored atom with its source variables intact", async () => {
+    for (const [call, term] of [["h2", "(item away)"], ["h4", "(= (double $x) (* 2 $x))"]]) {
+      const stored = (frame: ReductionFrame) => cellsOf(frame).find((cell, index) => cell.startsWith("s") && atomKey(frame.frontier[index]!) === term);
+      const [was, now] = await stepOf("catalog:two-spaces", (now, was) => stored(now) !== undefined && stored(was) === undefined);
+      assert.deepEqual(stepCarries(was, now), [[call, [2], stored(now), [], true]]);
+    }
   });
 
   test("a rule body replacing its call arrives whole", async () => {
-    assert.deepEqual(await across("catalog:collapse", 4), [["h1~m0", [2], "h1", [], true]]);
+    const [was, now] = await stepOf("catalog:collapse", (now, was) =>
+      was.matches.length === 1 && now.matches.length === 0 && now.kind === "rule");
+    const equation = cellsOf(was).find((_, index) => was.frontier[index] === was.matches[0]!.atom)!;
+    assert.deepEqual(stepCarries(was, now), [[equation, [2], "h1", [], true]]);
   });
 
   test("an equation the engine stored of its own accord is new, however many of its leaves the call spelled alike", async () => {
@@ -104,7 +129,11 @@ describe("what a step of a real run carries between cells", () => {
     // specialisations in the space as the call settles (ts-metta-issues.md,
     // `engine-origin`); `if`, `f4` and `0` stand once in each, and pairing them
     // flew the call's leaves into equations nothing wrote.
-    assert.deepEqual(await across("program:a-value-carried-through-two-rewrites", 17), []);
+    const frames = await framesOf("program:a-value-carried-through-two-rewrites");
+    assert.ok(frames.length > 2);
+    for (let step = 1; step < frames.length; step++) {
+      assert.deepEqual(stepCarries(frames[step - 1], frames[step]!).filter(([, , to]) => to.startsWith("s")), []);
+    }
   });
 
   test("the operand a native control form selects is carried from where it stood, and both lanes draw it moving", async () => {
@@ -265,6 +294,19 @@ describe("the rule a made cell is paired by", () => {
       // from, and no part of it is a whole cell on either side.
       assert.equal(carried.length, 0);
     }), { seed: 927, numRuns: 300 });
+  });
+
+  test("a forest carries each unique whole value once and leaves duplicate alternatives unpaired", () => {
+    fc.assert(fc.property(fc.array(fc.array(fc.integer({ min: 0, max: 5 }), { maxLength: 6 }), { maxLength: 30 }), rows => {
+      const values = rows.map(row => exprOf([sym("value"), ...row.map(value => sym(String(value)))]));
+      const names = values.map((value, index) => `s${index}:${value}`);
+      const call = exprOf([sym("store-many"), ...values]);
+      const keys = values.map(alphaKey);
+      const expected = values.flatMap((_, index) => keys.filter(key => key === keys[index]).length === 1
+        ? [["c", [index + 1], names[index]!, [], true]] : []);
+      assert.deepEqual(stepCarries(...step([["c", call]], [["c", settled],
+        ...values.map((value, index): [string, Atom] => [names[index]!, value])])), expected);
+    }), { seed: 290956, numRuns: 300 });
   });
 
   test("a part of a made cell equal to a part of a call it used up is not carried unless one of them is the whole cell", () => {

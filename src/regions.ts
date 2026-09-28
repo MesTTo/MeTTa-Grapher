@@ -139,6 +139,9 @@ interface Subtree {
   readonly path: AtomPath;
   readonly key: string;
   readonly height: number;
+  /** This subtree's half-open interval in its forest's preorder traversal. */
+  readonly index: number;
+  readonly end: number;
 }
 
 /**
@@ -162,13 +165,17 @@ function subtreesOf(cells: readonly (readonly [string, Atom])[]): Subtree[] {
       }
     }
     // A child is after its parent in document order, so walking backwards
-    // settles every child's height before its parent's.
+    // settles every child's height and interval end before its parent's.
     const heights = order.map(() => 1);
+    const ends = order.map((_, index) => index + 1);
     for (let at = order.length - 1; at > 0; at -= 1) {
       const parent = order[at]!.parent;
       heights[parent] = Math.max(heights[parent]!, heights[at]! + 1);
+      ends[parent] = Math.max(ends[parent]!, ends[at]!);
     }
-    order.forEach(({ atom, path }, at) => found.push({ cell, path, key: alphaKey(atom), height: heights[at]! }));
+    const offset = found.length;
+    order.forEach(({ atom, path }, at) => found.push({ cell, path, key: alphaKey(atom),
+      height: heights[at]!, index: offset + at, end: offset + ends[at]! }));
   }
   return found;
 }
@@ -189,29 +196,40 @@ function subtreesOf(cells: readonly (readonly [string, Atom])[]): Subtree[] {
  * engine stored `(= (f3_Spec_[+] $a $b) (if ...))` beside a call holding an
  * `if` of its own, while a join's items and a hand-over are leaves whole. A
  * subtree still held by the cell it was used up in stayed there.
- * Time: O(N·h) over the N nodes of both sides, h their height.
+ * Matched subtrees exclude exactly their preorder intervals. Those intervals
+ * never overlap, so marking every accepted subtree visits at most N nodes.
+ * This is the descendant exclusion in GumTree's unique-mapping pass
+ * [source 2026-09-29T06:56:32+10:00:
+ * https://github.com/GumTreeDiff/gumtree/blob/2b39184e032ea16c23846e0a9e3bc99d190b1bf1/core/src/main/java/com/github/gumtreediff/matchers/heuristic/gt/AbstractSubtreeMatcher.java].
+ * Time: O(N·h) over the N nodes of both sides, h their height, including
+ * subtree keys. Grouping and interval marking take O(N) time and space.
  */
 function sameSubtrees(
   used: readonly (readonly [string, Atom, Atom | undefined])[],
   made: readonly (readonly [string, Atom])[],
 ): (readonly [string, AtomPath, string, AtomPath])[] {
   const kept = new Map(used.map(([cell, , after]) => [cell, new Set(after === undefined ? [] : subtreesOf([[cell, after]]).map((tree) => tree.key))]));
-  const place = (tree: Subtree, length = tree.path.length): string => `${tree.cell}\u0000${tree.path.slice(0, length).join(".")}`;
   const byHeight = (trees: readonly Subtree[]): Map<number, Subtree[]> => {
     const grouped = new Map<number, Subtree[]>();
-    for (const tree of trees) grouped.set(tree.height, [...(grouped.get(tree.height) ?? []), tree]);
+    for (const tree of trees) {
+      const group = grouped.get(tree.height);
+      if (group === undefined) grouped.set(tree.height, [tree]);
+      else group.push(tree);
+    }
     return grouped;
   };
-  const from = byHeight(subtreesOf(used.map(([cell, term]) => [cell, term] as const)).filter((tree) => !kept.get(tree.cell)!.has(tree.key)));
-  const to = byHeight(subtreesOf(made));
-  const pairedFrom = new Set<string>(), pairedTo = new Set<string>();
-  const inside = (paired: ReadonlySet<string>, tree: Subtree): boolean => {
-    for (let length = 0; length <= tree.path.length; length += 1) if (paired.has(place(tree, length))) return true;
-    return false;
-  };
-  const byKey = (trees: readonly Subtree[], paired: ReadonlySet<string>): Map<string, Subtree[]> => {
+  const sources = subtreesOf(used.map(([cell, term]) => [cell, term] as const));
+  const targets = subtreesOf(made);
+  const from = byHeight(sources.filter((tree) => !kept.get(tree.cell)!.has(tree.key)));
+  const to = byHeight(targets);
+  const pairedFrom = new Uint8Array(sources.length), pairedTo = new Uint8Array(targets.length);
+  const byKey = (trees: readonly Subtree[], paired: Uint8Array): Map<string, Subtree[]> => {
     const grouped = new Map<string, Subtree[]>();
-    for (const tree of trees) if (!inside(paired, tree)) grouped.set(tree.key, [...(grouped.get(tree.key) ?? []), tree]);
+    for (const tree of trees) if (paired[tree.index] === 0) {
+      const group = grouped.get(tree.key);
+      if (group === undefined) grouped.set(tree.key, [tree]);
+      else group.push(tree);
+    }
     return grouped;
   };
   const found: (readonly [string, AtomPath, string, AtomPath])[] = [];
@@ -220,13 +238,11 @@ function sameSubtrees(
     for (const [key, sources] of byKey(from.get(height)!, pairedFrom)) {
       const matching = targets.get(key);
       if (matching === undefined || matching.length !== 1 || sources.length !== 1) continue;
-      if (!sources.every((tree) => tree.path.length === 0) && !matching.every((tree) => tree.path.length === 0)) continue;
-      sources.forEach((source, index) => {
-        const target = matching[index]!;
-        found.push([source.cell, source.path, target.cell, target.path]);
-        pairedFrom.add(place(source));
-        pairedTo.add(place(target));
-      });
+      const source = sources[0]!, target = matching[0]!;
+      if (source.path.length !== 0 && target.path.length !== 0) continue;
+      found.push([source.cell, source.path, target.cell, target.path]);
+      pairedFrom.fill(1, source.index, source.end);
+      pairedTo.fill(1, target.index, target.end);
     }
   }
   return found;

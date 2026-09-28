@@ -86,3 +86,21 @@ same glyph count and origin sum. Receipts are
 selection with indexed selection over escaped names, repeated keys, absent
 paths, sibling spans and independently translated snapshots. A 20,000-component
 path checks that the index does not consume the JavaScript call stack.
+
+## Carry selection by subtree intervals
+
+The next profile placed its largest cost in `sameSubtrees` rebuilding path
+prefix strings and group arrays. A forest's preorder gives each subtree one
+half-open interval. Marking accepted intervals excludes descendants in linear
+total work, because accepted intervals do not overlap. Groups append in place.
+The matching decision, including unique occurrence checks, stays the same.
+This adopts descendant exclusion from GumTree's unique-subtree mapping pass at
+`2b39184e032ea16c23846e0a9e3bc99d190b1bf1`.
+
+Grouping and exclusion fall from quadratic group-copy and cell-string work to
+linear work and space after subtree keys are computed. Key construction still
+costs `O(Nh)` for `N` forest nodes of height `h`. The harness
+`tools/carry-time.mjs` preserves the exact carry digest at 64, 256, 1,024 and
+4,096 items. At 4,096 the paired median falls from 53.48763 to 12.058268 ms.
+Receipts are `ai-tmp/ai-carry-time-{before,after}.jsonl`; 300 generated forests
+compare the optimized pass directly with its previous selection rule.

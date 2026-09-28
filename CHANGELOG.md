@@ -178,6 +178,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Carried-subtree selection marks preorder intervals and appends to indexed
+  groups. Equal carry results no longer require repeated path-prefix strings
+  or copying each growing group for every member.
 - Block binding drawings index each immutable primitive snapshot by child path.
   Looking up all disjoint values now reads a linear number of input keys while
   preserving ink order, duplicate primitives and escaped cell names.
