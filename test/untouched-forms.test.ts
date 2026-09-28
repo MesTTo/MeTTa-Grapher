@@ -23,7 +23,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { FrameNode } from "../src/frames.js";
+import { cellOf } from "../src/stage.js";
 import { text } from "../src/engine.js";
 import type { ReductionFrame } from "../src/reduce-model.js";
 import { bindingGroups, cellsOf, fetchGroups } from "../src/regions.js";
@@ -34,11 +34,6 @@ import { PROGRAMS, settledSource } from "./programs.js";
 /** Each form's cell and the term it holds on one settled frame. */
 function terms(semantic: ReductionFrame): Map<string, string> {
   return new Map(cellsOf(semantic).map((cell, at) => [cell, text(semantic.frontier[at]!)]));
-}
-
-/** Which form one node belongs to. */
-function cellOf(node: FrameNode): string {
-  return node.cell || node.slot || (node.key.split(".")[0] as string);
 }
 
 const RUNS: [string, string][] = [

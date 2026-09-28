@@ -5,6 +5,10 @@
  *   a directive or a reserved width changes a node's size [source
  *   2026-09-27T18:38:00+10:00: src/graph.ts `renderGraph` and `traceFrame`,
  *   which call `layout` again when a size or a reserved width is given].
+ *   `traceFrame` assigns every node its full cell from `options.slots` or its
+ *   head index, independently of the node key [tested 2026-09-28T23:13:51+10:00:
+ *   test/cell-identity.test.ts, 100 generated stored atoms and the float,
+ *   quoted @doc and lib_derived page regressions].
  * Guarantees: every coordinate written is finite; every label is escaped and
  *   XML-safe; the outline drawn for a role is the polygon `outline` in
  *   src/shapes.ts builds for it, which the animated lane samples; a node's
@@ -23,6 +27,7 @@
  */
 
 import { Expression, Grounded, float, type Atom } from "tsmetta";
+import { slotOf } from "./cells.js";
 import {
   ANSWER_COLOR,
   CANVAS_BG,
@@ -489,11 +494,12 @@ export function graphPage(
 /**
  * One node as a trace frame states it.
  *
- * A `FrameNode` plus the two things only the frame builder reads: where the
- * node's atom sits inside its own form, which is what a binding's recorded
- * position is compared against, and what kind of graph node it is.
+ * Every trace node carries its cell, source slot and path independently of its
+ * key. Its atom kind selects the graph glyph.
  */
 export interface TraceNode extends FrameNode {
+  readonly cell: string;
+  readonly slot: string;
   readonly at: readonly number[];
   readonly kind: NodeKind;
 }
@@ -612,21 +618,24 @@ export function traceFrame(
   const keys = graph.pathKeys(options.slots ?? undefined);
   const keyOf = (id: string): string => keys.get(id) as string;
   const headOf = new Map<string, string>();
-  for (const head of graph.heads()) {
+  const cellFor = new Map<string, string>();
+  for (const [index, head] of graph.heads().entries()) {
+    const cell = options.slots?.[index] ?? `h${index}`;
     // Depth as DATA: a term is as deep as the program makes it.
     const pending = [head.id];
     while (pending.length > 0) {
       const nodeId = pending.pop() as string;
       headOf.set(nodeId, head.id);
+      cellFor.set(nodeId, cell);
       pending.push(...graph.childrenOf(nodeId));
     }
   }
   const scales = options.scales ?? null;
   const scaleOf = new Map<string, number>();
-  for (const [nodeId, head] of headOf) {
+  for (const [nodeId, cell] of cellFor) {
     scaleOf.set(
       nodeId,
-      scales === null ? 1 : (scales.get(keyOf(head).split("~")[0] as string) ?? 1),
+      scales === null ? 1 : (scales.get(slotOf(cell)) ?? 1),
     );
   }
   const reserved = options.reserved ?? null;
@@ -679,13 +688,13 @@ export function traceFrame(
     }
     const style = ROLE_STYLES[role as NodeRole] ?? ROLE_STYLES.symbol;
     const isAnswer = answerHeads.has(node.id);
-    const cell = keyOf(headOf.get(node.id) as string).split(".")[0] as string;
+    const cell = cellFor.get(node.id)!;
     nodes.push({
       key: keyOf(node.id),
       // Which top-level form this node belongs to. Two forms of a program are
       // independent, so nothing downstream may pair a node of one with a node of
       // another, whatever they look like.
-      slot: cell.split("~")[0] as string,
+      slot: slotOf(cell),
       // Which HEAD it belongs to, which is finer: one hyperpose call fans into
       // several heads that share its slot, and they are placed separately
       // because they are separate things on screen. For everything else this is

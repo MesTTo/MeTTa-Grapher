@@ -1,7 +1,9 @@
 /**
  * Purpose: read the name a cell is drawn under, `h<n>` for the call at source
  *   position n and `h<n>~<mark>` for another head of that call, and order two
- *   marks the way they were made.
+ *   marks the way they were made. `slotOf` strips only a call's branch mark;
+ *   punctuation inside stored atoms is data [source 2026-09-28T23:05:21+10:00:
+ *   `callCell` and `slotOf` below].
  * Guarantees: `compareMarks` is a total order that reads each run of digits as
  *   the number it spells, so a call's eleventh head, `h1~10`, comes after its
  *   third, `h1~2`, where comparing the text put it between the second, `h1~1`,
@@ -20,6 +22,14 @@ export function callCell(cell: string): readonly [number, string] | null {
   const slot = at < 0 ? cell : cell.slice(0, at);
   if (!/^h[0-9]+$/.test(slot)) return null;
   return [Number(slot.slice(1)), at < 0 ? "" : cell.slice(at + 1)];
+}
+
+/** The source slot of a call's head; stored and state cells remain opaque.
+ * [source 2026-09-28T23:05:21+10:00: `callCell` accepts only the h<n> grammar.]
+ */
+export function slotOf(cell: string): string {
+  const call = callCell(cell);
+  return call === null || call[1] === "" ? cell : cell.slice(0, cell.indexOf("~"));
 }
 
 /**

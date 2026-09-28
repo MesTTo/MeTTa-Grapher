@@ -101,6 +101,7 @@ import { traceFrame, type TraceNode } from "../graph.js";
 import { cellOf } from "../stage.js";
 import { isStore } from "../field.js";
 import { isStateCell } from "../regions.js";
+import { slotOf } from "../cells.js";
 import { asideComment, asides, changeAside, type Aside, type Inserted } from "./transfer.js";
 import { fileName, gifOf, pictureOf, save, videoOf } from "./export.js";
 import {
@@ -2566,7 +2567,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       const anchor = { x: held.anchor.x + point.x - held.start.x, y: held.anchor.y + point.y - held.start.y };
       const target = dropAt(anchor);
       const semantic = held.run.semantic[drawingStep(held.run, card.program.cursor)]!;
-      const owner = new Map(semantic.spaces).get(held.cell.split("~")[0]!) ?? "&self";
+      const owner = new Map(semantic.spaces).get(slotOf(held.cell)) ?? "&self";
       if (target === null || target.id !== held.id || target.space !== owner) {
         void transferGraph(held.id, held.cell, target, anchor, new Map(card.nudges), held.path, restore);
       }

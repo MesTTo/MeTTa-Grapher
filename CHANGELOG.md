@@ -140,6 +140,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Stored atoms containing periods or other key separators keep their complete
+  cell identities in both views. Floats and the documentation imported by
+  `lib_derived` now lay out correctly. Graph nodes carry their cell explicitly;
+  branch marks are interpreted only for call cells.
 - A token a program binds with `bind!` is replaced in every form read after
   it, as MeTTa reads a program. The whole program used to be read before
   anything ran, so `(+ &six 1)` after `(bind! &six 6)` answered an error,

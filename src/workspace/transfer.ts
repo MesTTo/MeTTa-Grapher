@@ -16,6 +16,7 @@
 import { Expression, Sym, alphaEqual, mapTerm, sym, type Atom, type MeTTa } from "tsmetta";
 import { text } from "../engine.js";
 import { cellsOf, isStateCell } from "../regions.js";
+import { callCell, slotOf } from "../cells.js";
 import { parseProgramTops, splitDirectives, type TopForm } from "../serialize.js";
 import type { SourceProgram } from "./model.js";
 import { pieces } from "./syntax.js";
@@ -125,7 +126,7 @@ export function takeGraph(engine: MeTTa, program: SourceProgram, step: number, c
   if (run === null || run === undefined || semantic === undefined) throw new RangeError("no graph at this step");
   const all = locatedForms(engine, program.source);
   const forms = splitDirectives(all).content as Located[];
-  const owner = new Map(semantic.spaces).get(cell.split("~")[0]!) ?? "&self";
+  const owner = new Map(semantic.spaces).get(slotOf(cell)) ?? "&self";
   const call = /^h(\d+)(?:~(?!m).*)?$/.exec(cell);
   if (call !== null) {
     const form = forms[Number(call[1])];
@@ -135,7 +136,7 @@ export function takeGraph(engine: MeTTa, program: SourceProgram, step: number, c
   }
   // A rule instance retains its slot through substitution; its first appearance
   // still holds the unbound equation needed to identify the stored source.
-  const first = cell.includes("~m") ? run.semantic.find((frame) => cellsOf(frame).includes(cell))! : semantic;
+  const first = callCell(cell)?.[1].startsWith("m") ? run.semantic.find((frame) => cellsOf(frame).includes(cell))! : semantic;
   const atom = first.frontier[cellsOf(first).indexOf(cell)];
   if (atom === undefined) throw new RangeError(`no atom for ${cell}`);
   const candidates = forms.filter((form) => {

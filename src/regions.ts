@@ -3,7 +3,7 @@
  *   each step carries from one cell into another, so both lanes draw the same
  *   containment and keep the same identities from the same frames.
  * Assumes: a frame names its heads through `slots`, or has them numbered `h0`,
- *   `h1` here; a cell's branch is written after a `~` and a matched equation's
+ *   `h1` here; a call cell's branch is written after a `~` and a matched equation's
  *   mark begins with `m` [source 2026-09-27T09:16:12+10:00: `cellsOf` below,
  *   src/payload.ts `framesInProgram`, which writes `<slot>~<name>` and
  *   `<slot>~m<path>`, and src/cells.ts `callCell`].
@@ -47,7 +47,7 @@
 
 import { byCodePoint, Expression, type Atom } from "tsmetta";
 import { alphaKey } from "tsmetta/matching";
-import { callCell, compareMarks } from "./cells.js";
+import { callCell, compareMarks, slotOf } from "./cells.js";
 import {
   Region,
 } from "./field.js";
@@ -352,11 +352,11 @@ export function stepCarries(before: ReductionFrame | undefined, after: Reduction
 export function activeSlots(semantic: ReductionFrame): Set<string> {
   const slots = semantic.slots;
   if (semantic.focus === null || slots === null) {
-    return new Set((slots ?? []).map((slot) => slot.split("~")[0] as string));
+    return new Set((slots ?? []).map(slotOf));
   }
   const [offset, count] = semantic.focus;
   return new Set(
-    slots.slice(offset, offset + count).map((slot) => slot.split("~")[0] as string),
+    slots.slice(offset, offset + count).map(slotOf),
   );
 }
 
@@ -412,9 +412,8 @@ export function regionOf(
   fan: ReadonlySet<string>,
 ): string {
   if (isStateCell(cell)) return `state:${cell.slice(STATE_CELL.length)}`;
-  const at = cell.indexOf("~");
-  const slot = at < 0 ? cell : cell.slice(0, at);
-  const mark = at < 0 ? "" : cell.slice(at + 1);
+  const slot = slotOf(cell);
+  const mark = callCell(cell)?.[1] ?? "";
   if (fan.has(cell)) return `parallel:${slot}`;
   if (mark.startsWith("m")) return `rule:${slot}`;
   return `space:${spaces.get(slot) ?? "&self"}`;
@@ -552,7 +551,7 @@ export function programRegions(frames: readonly ReductionFrame[]): ProgramRegion
     const spaces = new Map(semantic.spaces);
     for (const [cell, region] of places[index] as Map<string, string>) {
       if (!region.startsWith("parallel:") && !region.startsWith("rule:")) continue;
-      const slot = cell.split("~")[0] as string;
+      const slot = slotOf(cell);
       parents.set(region, `space:${spaces.get(slot) ?? "&self"}`);
     }
   });

@@ -87,6 +87,7 @@ import { atomKey, heldArguments, heldByIdentity, machineVariables } from "./redu
 import { effectsOf, isInfrastructure } from "./reduce-isolation.js";
 import { reductionTrace, renamedWords, selfSpelled, type ReductionOptions } from "./reduction.js";
 import { cellsOf, isStateCell, stateCell, subtermAt } from "./regions.js";
+import { slotOf } from "./cells.js";
 import {
   DIRECTIVE_SPACE,
   headIndex,
@@ -487,7 +488,7 @@ function withNames(
       const token = tokens.get(name);
       return token instanceof Sym ? token.name : name;
     };
-    const calls = new Set(cellsOf(current).map((cell) => cell.split("~")[0] as string).filter((slot) => boxes.has(slot)));
+    const calls = new Set(cellsOf(current).map(slotOf).filter((slot) => boxes.has(slot)));
     const spaces = [
       ...current.spaces.map(([slot, name]) => [slot, isStateCell(slot) ? stateName(name) : spaceName(name)] as const),
       ...[...calls].map((slot) => [slot, spaceName(boxes.get(slot) as string)] as const),

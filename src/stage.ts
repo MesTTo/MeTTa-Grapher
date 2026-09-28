@@ -2,8 +2,8 @@
  * Purpose: put every form of a run where it stays for as long as it is drawn,
  *   beside what it came out of, with each box drawn round what it holds, and
  *   say how big a stage that needed.
- * Assumes: a frame's nodes each name the cell they belong to, through `cell`,
- *   `slot`, or the part of the key before its first dot; a node with no parent
+ * Assumes: a frame's nodes each name the cell they belong to, through `cell`
+ *   or `slot`; a node with no parent
  *   is its form's root; a node that survives from one frame to the next keeps
  *   its key, which `rekey` in src/graph-frames.ts gives before this runs; the
  *   boxes are drawn round what they hold once the run is scaled, padded by
@@ -36,7 +36,8 @@
  *   and recorded program the union is at least the lower bound those units
  *   set on any stage that holds them [tested 2026-09-27T21:20:20+10:00:
  *   test/packing.test.ts against test/fixtures/packing-bound.json].
- * Fails when: a frame draws a cell no region of the run holds, or the boxes'
+ * Fails when: a node has neither cell nor slot (`cellOf` throws TypeError),
+ *   a frame draws a cell no region of the run holds, or the boxes'
  *   pads alone leave no room on the stage at any scale; both are refused
  *   [source: src/stage.ts `stage`, its two RangeErrors].
  * Decides: a form is anchored at its root as it stood on the frame it first
@@ -56,6 +57,7 @@
  */
 
 import { byCodePoint } from "tsmetta";
+import { slotOf } from "./cells.js";
 import { CANVAS_BG, lerpColor } from "./color.js";
 import {
   FORM_GAP,
@@ -137,7 +139,7 @@ export function frameScales(
 ): Map<string, number> {
   const scales = new Map<string, number>();
   for (const slot of semantic.slots ?? []) {
-    const own = slot.split("~")[0] as string;
+    const own = slotOf(slot);
     scales.set(own, fires.has(own) ? CALL_SCALE : STATIC_SCALE);
   }
   return scales;
@@ -145,7 +147,7 @@ export function frameScales(
 
 /** How hard a slot's form claims the middle on one frame. */
 function pullAt(semantic: ReductionFrame, fires: ReadonlySet<string>, cell: string): number {
-  const slot = cell.split("~")[0] as string;
+  const slot = slotOf(cell);
   if (activeSlots(semantic).has(slot)) return ACTIVE_PULL;
   if (!fires.has(slot)) return STATIC_PULL;
   const turn = new Map(semantic.turns).get(slot) ?? 1;
@@ -202,7 +204,9 @@ export function extentOf(
 
 /** Which form one node belongs to. */
 export function cellOf(node: FrameNode): string {
-  return node.cell || node.slot || (node.key.split(".")[0] as string);
+  const cell = node.cell ?? node.slot;
+  if (cell === undefined) throw new TypeError(`node ${node.key} has no cell or slot`);
+  return cell;
 }
 
 /** The median: the middle, or the mean of the two middles. */
@@ -541,7 +545,7 @@ function unitsOf(space: Region, reading: Reading): Unit[] {
         let call: string | undefined;
         for (const index of at) {
           if (!run.includes(index)) continue;
-          call = callAt.get(cell)?.get(index) ?? call ?? cell.split("~")[0];
+          call = callAt.get(cell)?.get(index) ?? call ?? slotOf(cell);
           if (!calls.has(cell)) calls.set(cell, call as string);
         }
       }
@@ -668,9 +672,9 @@ function placeSpace(space: Region, reading: Reading): Placed {
         }
       }
       if (found === null) {
-        const slot = firstCell.split("~")[0] as string;
+        const slot = slotOf(firstCell);
         const kin = cellsOf(semanticFrames[before] as ReductionFrame)
-          .filter((other) => other.split("~")[0] === slot && holds(other, before) !== undefined && rootAt(reading, other, before) !== null)
+          .filter((other) => slotOf(other) === slot && holds(other, before) !== undefined && rootAt(reading, other, before) !== null)
           .sort((left, right) => Number(right === slot) - Number(left === slot) || compareCells(left, right));
         if (kin[0] !== undefined) found = { cell: kin[0], frame: before, from: null, lands: null };
       }
