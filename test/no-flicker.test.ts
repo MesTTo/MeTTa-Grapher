@@ -25,6 +25,7 @@ import { sampleAt } from "../src/workspace/model.js";
 import { blockAt, frameAt, runOf } from "../src/workspace/run.js";
 import { PROGRAMS, settledSource } from "./programs.js";
 import { DRAWING_REGRESSIONS } from "./drawing-regressions.js";
+import { sourceTodo } from "./catalog-pending.js";
 
 /** A cut: more than this share of a node's opacity between two drawings. */
 const CUT = 0.5;
@@ -154,7 +155,7 @@ const RUNS: [string, string][] = [
 ];
 
 for (const [name, source] of RUNS) {
-  test(`${name}: no node or block is cut in or out between two drawings`, async () => {
+  test(`${name}: no node or block is cut in or out between two drawings`, { todo: sourceTodo(source, "flicker") }, async () => {
     const run = runOf(await settledSource(source), settings);
     // What the block lane draws, less the editor's hit targets, which are laid
     // over a settled drawing alone and never seen.

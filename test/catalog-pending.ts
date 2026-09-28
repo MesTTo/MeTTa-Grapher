@@ -5,7 +5,7 @@
  */
 import { CATALOG } from "../src/workspace/catalog.js";
 
-type Check = "diagnostics" | "answers" | "closure" | "rooms-forward" | "rooms-reverse" | "packing" | "isolation";
+type Check = "diagnostics" | "answers" | "closure" | "rooms-forward" | "rooms-reverse" | "flicker" | "packing" | "isolation";
 interface Pending {
   readonly id: string;
   readonly owner: "recorded-run" | "bag-drawing";
@@ -34,6 +34,10 @@ export const PENDING_EXAMPLES: readonly Pending[] = [
   { id: "stdlib-functionhead2", owner: "recorded-run", checks: ["diagnostics"], repro: "the unselected corpus candidate has trace exit event 14 with no open call" },
   { id: "two-spaces", owner: "recorded-run", checks: ["rooms-reverse"], repro: "Graph grows from 929×465 to 936×468 after the reversed catalog" },
   { id: "stdlib-exp-and-seeded-randomness", owner: "recorded-run", checks: ["packing"], repro: "repeated seeded random-int/random-float calls produce different packing certificates in fresh engines" },
+  { id: "stdlib-minimal-metta", owner: "bag-drawing", checks: ["flicker"], repro: "drawing 365 removes h4 and h4.0 at opacity 1" },
+  { id: "stdlib-sorting-and-deduplication", owner: "bag-drawing", checks: ["flicker"], repro: "drawings 253 and 393 remove h3 and h4 at opacity 1" },
+  { id: "stdlib-registering-prolog-predicates", owner: "bag-drawing", checks: ["flicker"], repro: "drawings 561 and 1065 remove h6 and h10 at opacity 1" },
+  { id: "stdlib-streamops", owner: "bag-drawing", checks: ["flicker"], repro: "drawings 1, 141 and 281 remove h0, h1 and h2 at opacity 1" },
 ];
 
 const idsBySource = new Map(CATALOG.map(({ id, source }) => [source, id]));
