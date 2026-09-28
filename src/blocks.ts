@@ -760,12 +760,11 @@ export function identities(
       // A subtree that arrives exactly as it stood keeps every identity under
       // it. One that changed on the way -- the list of pairs a `let*` hands on
       // short of its first -- keeps its own, and its contents follow their own
-      // carries. Innermost first, so where two carries claim one block the
-      // enclosing one decides: a rule body entering its call brings the values
-      // it holds with it, which are then not carried from the call's arguments.
+      // carries. `stepCarries` gives a whole subtree one origin, so a rule body
+      // entering its call brings its values from the rule, not the arguments.
       const moved = new Map<string, string>();
       const once = new Set<string>();
-      for (const { at, from, whole } of [...(carries[index] ?? [])].sort((a, b) => b.at.length - a.at.length)) {
+      for (const { at, from, whole } of carries[index] ?? []) {
         const target = pathKey(at);
         const origin = pathKey(from);
         const key = `${target}\u0000${origin}`;
@@ -2129,7 +2128,10 @@ export function heldOutlines(
   s: BlockSettings = SITE_SETTINGS,
 ): Primitive[] {
   if (now.held.size === 0 && (was === null || was.held.size === 0)) return [...drawn];
-  const dash = `${fmt(HELD_DOT * scale)} ${fmt((HELD_PERIOD - HELD_DOT) * scale)}`;
+  // Preserve the ratio at the drawing's scale. Rounding each component to
+  // two decimals changed the reflected-builtins scene to 0.16 / 0.52
+  // [tested 2026-09-29T00:31:22+10:00: ai-tmp/ai-bag-evidence/ai-held-before.log].
+  const dash = `${HELD_DOT * scale} ${(HELD_PERIOD - HELD_DOT) * scale}`;
   const output: Primitive[] = [];
   for (const primitive of drawn) {
     const name = named(primitive);
@@ -2242,9 +2244,10 @@ export function union(first: ViewBox, second: ViewBox): ViewBox {
  * Primitives as SVG, every text set in the face of its role, and a variable's
  * text classed as a hole's, which is what hit-testing reads.
  */
-export function primitiveSvg(primitives: readonly Primitive[]): string {
+export function primitiveSvg(primitives: readonly Primitive[], wrap?: (primitive: Primitive, svg: string) => string): string {
   const output: string[] = [];
   for (const primitive of primitives) {
+    const start = output.length;
     if (primitive.kind === "path") {
       const data =
         primitive.dataPath !== null && primitive.dataPath !== ""
@@ -2268,12 +2271,14 @@ export function primitiveSvg(primitives: readonly Primitive[]): string {
           `${escapeAttr(primitive.text)}</text>`,
       );
     }
+    if (wrap !== undefined && output.length > start) output[start] = wrap(primitive, output[start]!);
   }
   return output.join("");
 }
 
 /** What is drawn round a frame, and the camera it is seen through. */
 export interface FrameOptions {
+  readonly wrap?: (primitive: Primitive, svg: string) => string;
   readonly underlay?: string;
   readonly overlay?: string;
   readonly furniture?: string;
@@ -2298,7 +2303,7 @@ export function frameSvg(
 ): string {
   const [x, y, viewWidth, viewHeight] = viewbox;
   const camera = options.camera ?? null;
-  let scene = `${options.underlay ?? ""}${primitiveSvg(primitives)}${options.overlay ?? ""}`;
+  let scene = `${options.underlay ?? ""}${primitiveSvg(primitives, options.wrap)}${options.overlay ?? ""}`;
   if (camera !== null) {
     const [scale, panX, panY] = camera;
     scene =
@@ -2346,7 +2351,7 @@ function lerp(first: number, second: number, amount: number): number {
  * second spelling the editor's reader would also have to learn.
  */
 export function structuralPath(key: string): string[] | null {
-  if (key.length < 4 || !"btro".includes(key[0] as string) || !key.startsWith(":[", 1)) {
+  if (key.length < 4 || !"btroh".includes(key[0] as string) || !key.startsWith(":[", 1)) {
     return null;
   }
   const end = key.indexOf("]", 3);
@@ -2402,7 +2407,7 @@ function lerpPath(first: string, second: string, amount: number): string {
 }
 
 /** Whether these two can flow into each other, or have to cross over. */
-function morphable(old: Primitive, fresh: Primitive): boolean {
+export function morphable(old: Primitive, fresh: Primitive): boolean {
   if (old.kind !== fresh.kind) return false;
   if (old.kind === "path") return numbersIn(old.path).length === numbersIn(fresh.path).length;
   if (old.kind === "text") return old.text === fresh.text;
@@ -2523,10 +2528,15 @@ export function interpolate(
       // The same glyph spelled anew, as a variable renamed on its way into a
       // space is: it goes where its block goes, the old spelling fading out
       // and the new one in, where it stood it went on without its block.
+      // Complementary weights keep the carried text present throughout:
+      // lib_random renames $_0 to $_2 here; the ordinary departure clock
+      // erased the old spelling by .45 while the new one was only .45 strong
+      // [source 2026-09-29T00:57:27+10:00:
+      // ai-tmp/ai-bag-evidence/ai-random-continuity.json].
       const at = morphed(old, fresh, amount);
       const depth = Math.max(nesting(old.key), nesting(fresh.key));
-      const arriving = faded(at, amount);
-      const departing = faded({ ...old, key: `${old.key}:x`, x: at.x, y: at.y, size: at.size }, leaving(amount));
+      const arriving = faded(at, fresh.opacity * amount);
+      const departing = faded({ ...old, key: `${old.key}:x`, x: at.x, y: at.y, size: at.size }, old.opacity * (1 - amount));
       travelling.set(arriving, depth);
       travelling.set(departing, depth);
       output.push(arriving);

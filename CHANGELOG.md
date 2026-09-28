@@ -7,6 +7,15 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Both views show every match verdict together: green checks for taken atoms,
+  amber equality marks for near misses, and red crosses at structural clashes.
+  Refused and near atoms shake together; reduced motion keeps the marks still.
+  Alternatives fork with opaque ink, a shared hatch, lift and shadow, then
+  settle as every taken copy lands in its own pattern at once. The same marks
+  accompany other bag births and collapse gathers its alternatives together.
+  When concurrent patterns judge the same atom differently, numbered marks
+  pair each judgment with its pattern and divide the candidate's outline.
+
 - Reduction records judge a match's candidates together and distinguish
   taken atoms, repeated-variable near misses and structural refusals. Taken
   alternatives have explicit birth and landing identities; separate paths
@@ -142,6 +151,17 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Worker transport checks await program reductions, so an asynchronous service
   is checked through its completed packets.
+- Graph interpolation follows the frame's identities instead of pairing new
+  nodes by spelling, fixing the annotated-answer example's first-frame flicker.
+  Whole carried subtrees have one origin in both lanes. A carried variable
+  changing spelling keeps its combined opacity while both glyphs move together.
+- Answer lettering remains visible on the workspace's transparent canvas.
+- A leaf promoted into an expression keeps one graph node and one outline.
+  The old leaf and new expression could share a key while drawing separately,
+  leaving an edge attached to the wrong border in `lib_random`.
+- Held block outlines preserve their dot-to-gap ratio at every layout scale.
+  Rounding each length separately distorted the rhythm in `lib_reflect`'s
+  builtins listing, although both lanes marked the correct held arguments.
 - Stored atoms containing periods or other key separators keep their complete
   cell identities in both views. Floats and the documentation imported by
   `lib_derived` now lay out correctly. Graph nodes carry their cell explicitly;

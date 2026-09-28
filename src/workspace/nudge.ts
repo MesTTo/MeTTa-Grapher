@@ -5,6 +5,8 @@
  * Guarantees: a nudge moves a node, the text and outline that belong to it, and
  *   only the edge ends that were on it. A frame with no nudges comes back
  *   unchanged, by identity, so nothing pays for a program nobody has moved.
+ *   Verdict witnesses and birth decorations follow their node's offset
+ *   [source 2026-09-29T00:12:20+10:00: `nudged`, keyed bag silhouettes].
  * Fails when: never. A nudge for a key the frame does not draw is ignored,
  *   which is what happens on the frames of a run where that node is not there.
  * Decides: a nudge is kept against the node's KEY and applied to every frame
@@ -14,6 +16,7 @@
  */
 
 import type { DrawnEdge, DrawnFrame } from "../frames.js";
+import type { Bounds } from "../field.js";
 
 /** How far a node has been moved from where the layout put it. */
 export interface Nudge {
@@ -52,5 +55,12 @@ export function nudged(
     if (x1 === edge.x1 && y1 === edge.y1 && x2 === edge.x2 && y2 === edge.y2) return edge;
     return { ...edge, x1, y1, x2, y2 };
   });
-  return { ...frame, nodes, edges };
+  const bag = frame.bag?.map(one => ({ ...one, shapes: one.shapes.map(shape => {
+    const nudge = nudges.get(shape.key);
+    if (nudge === undefined) return shape;
+    const [left, top, right, bottom] = shape.bounds;
+    return { ...shape, x: shape.x + nudge.dx, y: shape.y + nudge.dy,
+      bounds: [left + nudge.dx, top + nudge.dy, right + nudge.dx, bottom + nudge.dy] as Bounds };
+  }) }));
+  return { ...frame, nodes, edges, ...(bag === undefined ? {} : { bag }) };
 }

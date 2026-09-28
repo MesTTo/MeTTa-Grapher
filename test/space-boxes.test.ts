@@ -245,12 +245,15 @@ for (const [name, source] of RUNS) {
       for (const region of b.regions ?? []) {
         const was = regionsA.get(region.key);
         if (was === undefined || edgesOf(was).some((edge, side) => edge !== edgesOf(region)[side])) continue;
-        // Everything the box holds, on either side, is on both sides in the same place.
+        // Everything the box holds stays in the same place, including its
+        // sampled depth motion. A newborn settles even when its flat layout
+        // is unchanged on the following transfer beat.
+        const lifting = new Set([...(a.bag?.born ?? []), ...(b.bag?.born ?? [])].map(one => one.cell));
         const keys = new Set([...before.keys(), ...after.keys()].filter((key) =>
           inside(a.containment?.nodes[key], region.key) || inside(b.containment?.nodes[key], region.key) || inside(owner[key], region.key)));
         const still = [...keys].every((key) => {
           const x = before.get(key), y = after.get(key);
-          return x !== undefined && y !== undefined && x.x === y.x && x.y === y.y &&
+          return x !== undefined && y !== undefined && !lifting.has(x.cell ?? "") && !lifting.has(y.cell ?? "") && x.x === y.x && x.y === y.y &&
             a.containment?.nodes[key] === b.containment?.nodes[key];
         });
         const innerSame = [...regionsA.values()].every((inner) => !inside(parents[inner.key], region.key) ||

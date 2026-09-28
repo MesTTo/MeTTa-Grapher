@@ -71,4 +71,17 @@ describe("the key to what a drawing shows", () => {
   test("is the same picture every time it is drawn", () => {
     assert.equal(legendSvg(), legendSvg());
   });
+
+  test("explains every verdict, its failure witness, and a sibling's hatch and shadow", () => {
+    const alternatives = samples("Alternatives move together");
+    assert.equal(alternatives.length, 5);
+    for (const kind of ["taken", "near", "refused", "born", "query"]) {
+      assert.equal(alternatives.filter(svg => svg.includes(`class="mg-bag-${kind}"`)).length, 1);
+    }
+    const ink = alternatives.join("");
+    assert.ok(ink.includes('class="mg-match-witness"'));
+    assert.ok(ink.includes('class="mg-match-tie"'));
+    assert.ok(ink.includes('class="mg-bag-shadow"'));
+    assert.ok(ink.includes('mg-bag-hatch'));
+  });
 });

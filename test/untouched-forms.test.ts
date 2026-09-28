@@ -54,7 +54,7 @@ for (const [name, source] of RUNS) {
       const now = terms(semantic[step]!);
       const landing = new Set([
         ...bindingGroups(semantic[step]!),
-        ...fetchGroups(semantic[step]!, semantic[step + 1]).transfers,
+        ...fetchGroups(semantic[step]!, semantic[step + 1]),
       ].map((group) => group.into));
       const untouched = new Set([...now].filter(([cell, term]) => was.get(cell) === term && !landing.has(cell)).map(([cell]) => cell));
       const before = new Map(frames[step - 1]!.nodes.map((node) => [node.key, node]));

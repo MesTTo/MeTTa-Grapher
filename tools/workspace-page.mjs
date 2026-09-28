@@ -43,6 +43,7 @@ import { checkWorkspacePresentation } from "./workspace-presentation.mjs";
 import { checkWorkspaceContinuity } from "./workspace-continuity.mjs";
 import { checkWorkspaceTypography } from "./workspace-typography.mjs";
 import { checkWorkspaceLoad } from "./workspace-load.mjs";
+import { checkWorkspaceBags } from "./workspace-bags.mjs";
 import { FACES, PLAIN_FACE } from "../build/src/color.js";
 import { CATALOG } from "../build/src/workspace/catalog.js";
 import { fontFaceRules, fontStack, servedFace } from "../build/src/typefaces.js";
@@ -241,6 +242,7 @@ try {
     await checkWorkspacePresentation(page, scratch);
     await checkWorkspaceContinuity(page);
     await checkWorkspaceTypography(page, scratch);
+    await checkWorkspaceBags(page, scratch);
     await checkWorkspaceLoad(browser, url, CATALOG);
   }
   assert.deepEqual(errors, [], "browser interaction errors");

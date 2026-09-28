@@ -17,6 +17,9 @@
  *   does. [tested 2026-09-27T12:01:45+10:00: test/substitution.test.ts "a
  *   value binds its variable first, then fills every other hole of it at
  *   once", in both lanes, and test/animation-continuity.test.ts]
+ *   Staggering belongs to one destination cell. Independent alternatives
+ *   start together; a dependency still waits until its parent hop lands
+ *   [source 2026-09-29T00:12:20+10:00: `routeSchedule`].
  *   `scheduleLength` is how many hop-lengths that schedule takes, which the
  *   pacing gives the step in morphs [tested 2026-09-27T12:01:45+10:00:
  *   test/gif.test.ts].
@@ -848,8 +851,9 @@ export function probing(records: readonly RouteRecord[]): RouteRecord[] {
  * A hop takes one length and waits for the hop that fills its source, starting
  * the moment that one lands, together with every other hop waiting on it: a
  * variable's binding and then all its other holes at once. Only hops with
- * nothing to wait for start `arrivalStagger` apart, in the order the rule reads
- * them, so different values feeding one equation read as happening in turn
+ * nothing to wait for start `arrivalStagger` apart within their destination
+ * cell, in the order the rule reads them, so different values feeding one
+ * equation read as happening in turn
  * rather than as one flash [reported 2026-09-04]. `length` is what the pacing
  * asks for: a step whose values take two hop-lengths is given twice the time
  * and the drawings of one, so every beat of every hop keeps the length one hop
@@ -867,8 +871,8 @@ function routeSchedule(first: readonly RouteRecord[], second: readonly RouteReco
     (id) => SETTING_OUT.has(phaseOf(secondById, id)) && phaseOf(firstById, id) !== phaseOf(secondById, id),
   );
   // A copy can leave a hole only after the value has reached that hole. This is
-  // a precedence schedule, not a visual stagger: arrivalStagger orders unrelated
-  // sources while dependency edges order a binding before its fills.
+  // a precedence schedule: arrivalStagger orders sources inside one destination
+  // while dependency edges order a binding before its fills.
   const byTarget = new Map<string, string>();
   const endpoint = (record: RouteRecord, key: string): string => JSON.stringify([record.variable, record.value, key]);
   for (const id of order) {
@@ -888,7 +892,7 @@ function routeSchedule(first: readonly RouteRecord[], second: readonly RouteReco
   // Hops carrying one value out of one place leave together: a variable's
   // fills from the hole it stands in, which on a step after a binder took the
   // value in wait on no hop of their own.
-  const beats = new Map<string, number>();
+  const beats = new Map<string, Map<string, number>>();
   // Only a hop waiting on nothing takes a place in the stagger. Giving every hop
   // its place in the rule's order as a floor started the fifth fill of one
   // variable at 4 x 0.28, after the binding had landed and its siblings had
@@ -898,10 +902,13 @@ function routeSchedule(first: readonly RouteRecord[], second: readonly RouteReco
     if (parent === undefined || !pending.has(parent)) {
       const record = (secondById.get(id) ?? firstById.get(id))!;
       const place = endpoint(record, record.sourceKey);
-      let beat = beats.get(place);
+      const lane = record.into ?? record.cell;
+      const local = beats.get(lane) ?? new Map<string, number>();
+      beats.set(lane, local);
+      let beat = local.get(place);
       if (beat === undefined) {
-        beat = beats.size * motion.arrivalStagger;
-        beats.set(place, beat);
+        beat = local.size * motion.arrivalStagger;
+        local.set(place, beat);
       }
       starts.set(id, beat);
       ready.push(id);

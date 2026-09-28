@@ -148,7 +148,6 @@ export {
   interpolateTray,
   leaving,
   prepareFrame,
-  rankedPairs,
   regionsSvg,
   traySvg,
   type DrawnFrame,

@@ -26,6 +26,9 @@
  *   until the join [tested 2026-09-27T09:12:48+10:00:
  *   test/inserted-beside.test.ts, over collapse, the magnified fib, a pruned
  *   branch, a collapse of fib and 300 generated depth-first traces].
+ *   A collapse that first opens several alternatives records all their births;
+ *   an empty collection opens no alternative, then joins to the empty expression
+ *   [source 2026-09-29T00:12:20+10:00: `includeCollapseFrames`].
  * Fails when: a trace record is malformed, which `traceEvent` refuses with a
  *   TypeError wherever a trace is read; or a terminal event has no matching
  *   open call, or a failed call has left the open stack, which `observedTrace`
@@ -596,16 +599,19 @@ export function includeCollapseFrames(
   maxSteps: number,
   missing?: string[],
 ): ReductionFrame[] {
-  const gathering =
-    result instanceof Expression && result.items.length > 0
-      ? result.items
-      : [result];
+  const gathering = result instanceof Expression ? result.items : [result];
+  const last = frames.at(-1);
+  const before = last?.kind === "answer" ? frames.at(-2) : last;
+  // A trace may already show the argument's alternatives beside the query.
+  // If only the query stood, this is their first appearance as siblings.
+  const opens = gathering.length > 1 && before !== undefined && before.frontier.length - before.matches.length === 1;
   return beforeAnswer(frames, [
     frame(
       gathering,
       "join-wait",
       `${gathering.length} alternatives, each still its own term`,
-      { names: gathering.map((_item, index) => `c${index}`) },
+      { names: gathering.map((_item, index) => `c${index}`),
+        born: opens ? gathering.map((_item, head) => ({ head, from: 0, at: [] })) : [] },
     ),
     frame(
       [result],

@@ -1242,7 +1242,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     let primitives: readonly Primitive[] = [];
     const markup = charge(spent.built, () =>
       one.view === "blocks"
-        ? blockAt(run, one.cursor, law, "none", (drawn) => { primitives = drawn; }, "run")
+        ? blockAt(run, one.cursor, law, "none", (drawn) => { primitives = drawn; }, "run", `${id}-`)
         : drawingOf(run, one.cursor, law, `${id}-`, law.activationGlow, "none", card.nudges, "run"),
     );
     charge(spent.painted, () => draw(card.node, markup));

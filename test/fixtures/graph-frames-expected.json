@@ -1492,6 +1492,16 @@
         }
       },
       {
+        "bag": {
+          "born": [],
+          "verdicts": [
+            {
+              "cell": "s1:(learned 7)",
+              "kind": "taken",
+              "witnesses": []
+            }
+          ]
+        },
         "containment": {
           "nodes": {
             "h1.1": "space:&self",
@@ -80575,6 +80585,16 @@
         }
       },
       {
+        "bag": {
+          "born": [],
+          "verdicts": [
+            {
+              "cell": "s1:(kv key 7)",
+              "kind": "taken",
+              "witnesses": []
+            }
+          ]
+        },
         "containment": {
           "nodes": {
             "h1.1": "space:&store",
