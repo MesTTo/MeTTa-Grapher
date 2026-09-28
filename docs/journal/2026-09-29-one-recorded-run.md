@@ -57,3 +57,13 @@ failures, skips or todos, in `ai-battery-1/ai-tmp/ai-core-86-{build,test}.log`.
 These include disposed-engine analysis, equal native forks, collections with
 no child evaluations, state allocation identity, binding reservation and
 animation continuity. The full release gate remains a separate obligation.
+
+## Retired evaluation channels
+
+The integration no longer imports `reduce-isolation.ts` or `reduce-trace.ts`.
+Delete their photographs, speculative scopes, derivation and public-trace
+alignment code. `reduce-budget.ts` retains the pure frame-budget operation.
+Delete `test/catalog-pending.ts`: its former callers now run ordinary native
+answer, diagnostic and history assertions. The public matching helpers in
+`analysis.ts` remain available, and their comments no longer imply a snapshot
+protects them.

@@ -582,6 +582,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Removed
 
+- Delete the unused speculative isolation and public-trace frame channels, and
+  the catalog's recorded-run pending table. Native execution supplies every
+  answer and effect; the drawing consumes its recorded events.
 - The setting `(setting substitution source-anchor-ratio)`: an arrow now
   always starts on the border of the value it carries. A program stating it is
   refused as it is for any unknown setting. `substitution overlap-padding` now

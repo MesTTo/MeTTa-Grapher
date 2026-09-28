@@ -71,8 +71,8 @@
  *   `(= (mettagrapher-rule L) (quote (mettagrapher-step i L R)))` under
  *   `(-> Atom Atom)`, which passes the call as written, and answers as the step
  *   question does. `let` and `unify` evaluate their operands, and `unify`
- *   over quoted operands binds the call's own variables and ran one ask past a
- *   2 GB stack [measured 2026-09-28T02:32:00+10:00:
+ *   over quoted operands binds the call's own variables and ran one ask past its native
+ *   stack [measured 2026-09-28T02:32:00+10:00: 2 GB stack limit,
  *   ai-tmp/wt-binding/ai-tmp/ai-rules/ai-unify-door.mjs].
  */
 
@@ -451,9 +451,8 @@ function addProbes(engine: MeTTa, table: ProbeTable, equations: readonly (readon
 
 /**
  * Give each of these equations a probe the engine's own equation matcher
- * answers, once per engine. Asked before any speculative scope opens, since a
- * space written inside one keeps nothing its job wrote [source:
- * src/reduce-isolation.ts `speculated`].
+ * answers, once per engine. The probe table records which equations are
+ * already installed in the analysis space.
  */
 export function probeEquations(engine: MeTTa, equations: readonly (readonly [Atom, Atom])[]): void {
   register(engine);
