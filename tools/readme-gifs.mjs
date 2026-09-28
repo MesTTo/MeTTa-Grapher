@@ -63,7 +63,7 @@ const readmePath = join(root, "README.md");
 const readme = await readFile(readmePath, "utf8");
 const start = "<!-- examples:start -->", end = "<!-- examples:end -->";
 assert.ok(readme.includes(start) && readme.includes(end), "README needs its generated example boundaries");
-const examples = CATALOG.map((example) => `### [${example.title}](examples/${example.id}.metta)\n\n${example.shows}\n\n` +
+const examples = CATALOG.filter((example) => example.views.length > 0).map((example) => `### [${example.title}](examples/${example.id}.metta)\n\n${example.shows}\n\n` +
   example.views.map((view) => `![${example.title}, ${view} view](docs/media/${example.id}-${view}.gif)`).join("\n\n")).join("\n\n");
 await writeFile(readmePath, readme.slice(0, readme.indexOf(start) + start.length) + "\n\n" + examples + "\n\n" + readme.slice(readme.indexOf(end)));
 // Retire only files named by the previous generator manifest.

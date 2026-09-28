@@ -1,6 +1,6 @@
 /** Purpose: expose the canonical example files to the chooser and exporters.
  * Guarantees: source and demonstration metadata come from examples/index.json and .metta files.
- * [tested: test/catalog.test.ts; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
+ * [source 2026-09-29T00:28:03+10:00: tools/bundle-sources.mjs embeds readExamples metadata and source]
  *   `reservedBox` answers the room an example's drawing takes in a view, as
  *   tools/record-boxes.mjs recorded it from that example's run, and only for
  *   the exact source it was recorded from, so an edited example claims none
@@ -15,6 +15,9 @@ export interface Lesson {
   readonly topic: string;
   readonly source: string;
   readonly shows: string;
+  /** Open automatically in the introductory Examples workspace. */
+  readonly opening?: boolean;
+  /** README animation exports; every lesson can be drawn in both views. */
   readonly views: readonly ("graph" | "blocks")[];
   /** The room its drawing takes in each view, when recorded from this source. */
   readonly boxes?: Boxes;

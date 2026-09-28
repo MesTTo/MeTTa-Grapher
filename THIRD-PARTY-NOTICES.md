@@ -1,3 +1,13 @@
+# MeTTa-Examples
+
+The corpus-derived programs in `examples/` adapt
+[MesTTo/MeTTa-Examples at 1e42d9bba48d6585368f23ede7d4808a56fe1cce](https://github.com/MesTTo/MeTTa-Examples/tree/1e42d9bba48d6585368f23ede7d4808a56fe1cce).
+Each program and the [provenance table](examples/README.md) identify the pinned
+source and its adaptations. The corpus's [Apache-2.0 license](examples/MeTTa-Examples.LICENSE),
+[NOTICE](examples/MeTTa-Examples.NOTICE) and [ORIGINS.tsv](examples/MeTTa-Examples.ORIGINS.tsv)
+are copied from that commit. The NOTICE preserves PeTTa's MIT notice for the
+programs the origins table attributes to PeTTa.
+
 # Octicons GitHub mark
 
 The GitHub mark in src/workspace/icons.ts is from primer/octicons,

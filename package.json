@@ -24,6 +24,8 @@
     "build": "node tools/bundle-sources.mjs && tsc -p tsconfig.json && node tools/copy-fixtures.mjs && node tools/bundle-browser.mjs",
     "test": "npm run build --silent && node --test \"build/test/*.test.js\"",
     "record": "npm run build --silent && node tools/record-boxes.mjs && node tools/bundle-sources.mjs && node tools/record-fixtures.mjs",
+    "examples:select": "npm run build --silent && node tools/select-examples.mjs",
+    "examples:check": "npm run build --silent && node tools/check-examples.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "bundle": "node tools/bundle-browser.mjs",
     "page": "node tools/browser-page.mjs",

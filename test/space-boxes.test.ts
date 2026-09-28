@@ -10,8 +10,14 @@
  *   its box at every drawing and a settled drawing's boxes are the staged ones.
  * Assumes: `runOf` lays a run out as the workspace does, under the shipped
  *   settings, and each settled frame's `containment` names every node's box
- *   and every box's container.
+ *   and every box's container [source 2026-09-29T01:04:43+10:00:
+ *   src/workspace/run.ts runOf and src/frames.ts Frame.containment].
  * Owns resources: one engine per run, through `settledSource`.
+ * [source 2026-09-29T01:04:43+10:00: test/programs.ts settledSource disposes in finally]
+ * Guarantees: a step's eligible still boxes share each interpolated drawing;
+ *   newborn cells remain moving even when their flat positions agree
+ *   [source 2026-09-29T00:52:39+10:00: 044b96d test/space-boxes.test.ts,
+ *   the lifting premise; frameAt in src/workspace/run.ts depends on drawing].
  */
 
 import assert from "node:assert/strict";
@@ -242,13 +248,14 @@ for (const [name, source] of RUNS) {
       const before = new Map(a.nodes.map((node) => [node.key, node]));
       const after = new Map(b.nodes.map((node) => [node.key, node]));
       const regionsA = new Map((a.regions ?? []).map((region) => [region.key, region]));
+      // Everything the box holds stays in the same place, including its
+      // sampled depth motion. A newborn settles even when its flat layout
+      // is unchanged on the following transfer beat.
+      const lifting = new Set([...(a.bag?.born ?? []), ...(b.bag?.born ?? [])].map(one => one.cell));
+      const stationary: Region[] = [];
       for (const region of b.regions ?? []) {
         const was = regionsA.get(region.key);
         if (was === undefined || edgesOf(was).some((edge, side) => edge !== edgesOf(region)[side])) continue;
-        // Everything the box holds stays in the same place, including its
-        // sampled depth motion. A newborn settles even when its flat layout
-        // is unchanged on the following transfer beat.
-        const lifting = new Set([...(a.bag?.born ?? []), ...(b.bag?.born ?? [])].map(one => one.cell));
         const keys = new Set([...before.keys(), ...after.keys()].filter((key) =>
           inside(a.containment?.nodes[key], region.key) || inside(b.containment?.nodes[key], region.key) || inside(owner[key], region.key)));
         const still = [...keys].every((key) => {
@@ -259,8 +266,15 @@ for (const [name, source] of RUNS) {
         const innerSame = [...regionsA.values()].every((inner) => !inside(parents[inner.key], region.key) ||
           (b.regions ?? []).some((other) => other.key === inner.key && edgesOf(other).every((edge, side) => edge === edgesOf(inner)[side])));
         if (!still || !innerSame) continue;
-        for (const drawing of stepDrawings(run, step)) {
-          const drawn = frameAt(run, drawing, settings, "run").regions.find((one) => one.key === region.key);
+        stationary.push(region);
+      }
+      if (stationary.length === 0) continue;
+      // D drawings are computed once, instead of S times: O(D*C + D*(R+S)),
+      // C = frameAt cost, R = drawn regions, S = stationary regions. Space: O(R+S).
+      for (const drawing of stepDrawings(run, step)) {
+        const regions = new Map(frameAt(run, drawing, settings, "run").regions.map((one) => [one.key, one]));
+        for (const region of stationary) {
+          const drawn = regions.get(region.key);
           if (drawn === undefined) { moved.push(`step ${step} drawing ${drawing}: ${region.key} is not drawn`); continue; }
           const off = Math.max(...edgesOf(drawn).map((edge, side) => Math.abs(edge - edgesOf(region)[side]!)));
           if (off > 1e-6) moved.push(`step ${step} drawing ${drawing}: ${region.key} moved ${off.toFixed(2)} with everything it holds still`);
