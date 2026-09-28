@@ -22,19 +22,18 @@
  *   [tested 2026-09-27T09:12:48+10:00: test/step-carries.test.ts, every step
  *   of the 8 catalog examples and the 16 recorded programs and 1,200
  *   generated steps].
+ *   A whole carried subtree owns every destination under it; only partial
+ *   carries leave descendants independent [source
+ *   2026-09-29T00:57:27+10:00: `stepCarries` destination trie].
  * `probeGroups`, `litPlaces` and `lambdaAround` read what both lanes draw of a
  *   step from its frame alone: each value a `case` tried against a row that
  *   refused it, the forms the step lights, and the lambda a fill crosses into
  *   [tested 2026-09-28T01:23:42+10:00: test/swallow.test.ts, the probe, the
  *   lit forms and the capture drawn in both lanes].
- * `fetchGroups` reads each copy a step carries out of a space from its frame
- *   and the frame after: a stored atom the pattern refuses going out from its
- *   cell in the field to the pattern and back, and one it takes carried onto
- *   the pattern and landing where its answer's pattern stands bound
- *   [tested 2026-09-28T16:28:29+10:00: test/match-walk.test.ts "both lanes carry each copy
- *   from the stored atom's cell onto the pattern, and bring a refused one
- *   back" and "several atoms taken at once each land in the alternative their
- *   answer is, in both lanes"].
+ * `fetchGroups` carries taken copies from their stored cells onto each
+ *   alternative's pattern; candidate verdicts remain in the field
+ *   [tested 2026-09-28T23:13:51+10:00: test/match-walk.test.ts, taken-copy
+ *   routes and separate landing heads in both lanes].
  * A state's value has one cell, `stateCell`, in a box of its own, `state:`
  *   and its handle; `storedCell` finds it by its store as the frame names it,
  *   as it finds a space's atoms, and `stepCarries` carries each value a step
@@ -261,8 +260,12 @@ function sameSubtrees(
  * Without these, two-spaces' `(item away)` and collapse's `upto` branch faded
  * out where they stood and back in where they went [measured
  * 2026-09-27T05:07:48+10:00: ai-tmp/ai-probe-readded.mjs].
- * Time: O(C + R + M + N·h): C cells, R redexes, M moves, and the N nodes, h
- * tall, of the calls the step used up and the cells it made.
+ * Whole carried subtrees own every destination below them. A rule body that
+ * enters its call therefore supplies the values inside it, even when the
+ * walk also records where the call's arguments occur in that body.
+ * Time: O(C + R + M + N·h + P): C cells, R redexes, M moves, the N nodes, h
+ * tall, of the calls the step used up and the cells it made, and P components
+ * in the carry destination paths. Resolving destinations uses O(P) space.
  */
 export function stepCarries(before: ReductionFrame | undefined, after: ReductionFrame): Carry[] {
   if (before === undefined) return [];
@@ -340,7 +343,33 @@ export function stepCarries(before: ReductionFrame | undefined, after: Reduction
       made.map((cell) => [cell, termNow.get(cell)!] as const),
     )) carry(fromCell, from, toCell, to);
   }
-  return found;
+  // Resolve destination ownership before either lane assigns identities.
+  // An enclosing whole carry supersedes nested claims; at one exact path the
+  // later claim wins, so the rule body follows the moves it accounts for.
+  // lib_random's map-atom body otherwise claimed each variable twice, once
+  // from its argument and once from the rule that actually supplies it
+  // [source 2026-09-29T00:57:27+10:00:
+  // ai-tmp/ai-bag-evidence/ai-random-continuity.json].
+  interface Destination { carry: Carry | null; children: Map<number, Destination> }
+  const destinations = new Map<string, Destination>();
+  for (const carry of found) {
+    const cell = carry[2];
+    let node: Destination = destinations.get(cell) ?? { carry: null, children: new Map() };
+    destinations.set(cell, node);
+    for (const index of carry[3]) {
+      let child: Destination | undefined = node.children.get(index);
+      if (child === undefined) { child = { carry: null, children: new Map() }; node.children.set(index, child); }
+      node = child;
+    }
+    node.carry = carry;
+  }
+  const selected = new Set<Carry>(), pending = [...destinations.values()];
+  while (pending.length > 0) {
+    const node = pending.pop()!;
+    if (node.carry !== null) selected.add(node.carry);
+    if (!node.carry?.[4]) pending.push(...node.children.values());
+  }
+  return found.filter(carry => selected.has(carry));
 }
 
 /**
@@ -691,9 +720,7 @@ export function storedCell(semantic: ReductionFrame, ref: StoredRef): string | n
 /**
  * Each copy of a stored atom the step into this frame carries onto a pattern
  * (`ReductionFrame.fetched`), as a group of that one atom, whole, going out of
- * its cell in the field into the one hole that is the pattern: `probes` for
- * the atoms the pattern refuses, which a drawing carries out to the pattern
- * and back, and `transfers` for the atoms it takes, which land in `next`, the
+ * its cell in the field into the one hole that is the pattern, landing in `next`, the
  * frame after, in the head `lands` names. A copy whose atom this frame does
  * not draw, or whose landing `next` does not, is left out, since there is
  * nothing to carry it from or to.
@@ -701,10 +728,9 @@ export function storedCell(semantic: ReductionFrame, ref: StoredRef): string | n
 export function fetchGroups(
   semantic: ReductionFrame,
   next: ReductionFrame | undefined,
-): { readonly probes: BindingGroup[]; readonly transfers: BindingGroup[] } {
-  const probes: BindingGroup[] = [];
+): BindingGroup[] {
   const transfers: BindingGroup[] = [];
-  if (semantic.fetched.length === 0) return { probes, transfers };
+  if (semantic.fetched.length === 0) return transfers;
   const cells = cellsOf(semantic);
   const offset = semantic.focus?.[0] ?? 0;
   const after = next === undefined ? [] : cellsOf(next);
@@ -716,15 +742,11 @@ export function fetchGroups(
     if (into === undefined || from === null || atom === undefined) continue;
     const [copy] = substitutionRecords([{ name: "stored", value: atom, path: [] }]) as [BindingRecord];
     const group = { from, into, bindings: [copy], carried: [], holes: [{ ...copy, path: pattern }] };
-    if (lands === null) {
-      probes.push(group);
-      continue;
-    }
     const landsIn = after[afterOffset + lands];
     if (landsIn === undefined) continue;
     transfers.push(landsIn === into ? group : { ...group, landsIn });
   }
-  return { probes, transfers };
+  return transfers;
 }
 
 /**

@@ -9,6 +9,7 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import fc from "fast-check";
 import { recordedCases } from "./player-record.js";
 import {
   DEPARTURE,
@@ -16,7 +17,6 @@ import {
   leaving,
   prepareFrame,
   type PreparedFrame,
-  rankedPairs,
   type Frame,
 } from "../src/frames.js";
 import { readFixture } from "./fixture.js";
@@ -146,24 +146,20 @@ describe("the frames between two settled ones", () => {
     assert.equal(closed, 2, "the arguments did not travel into the answer");
   });
 
-  test("a node never pairs with a node of another box", () => {
-    // Matching on text and role alone let an unrelated atom's `42` be claimed
-    // by a call's answer and flown across the canvas. The boundary is the CELL:
-    // a call and the equation instance drawn beside it share a SLOT and are two
-    // separate boxes, and pairing across them flew the instance's body six
-    // hundred units into the call's place, stranding its leaves.
+  test("different node identities stay distinct however alike or close they look", () => {
+    // The frame builder decided which nodes survive. A second pairing here
+    // renamed match-under's trusted node on the first drawing of its step.
     const shape = { role: "number", width: 24, fill: "", border: "", borderOpacity: 0.3,
       textColor: "", hollow: false, active: false, control: false, label: "", leaf: false,
-      points: [], radius: 0 } as const;
-    const call = { ...shape, key: "s", text: "42", x: 0, y: 0, slot: "h1", cell: "h1" };
-    const instance = { ...shape, key: "t", text: "42", x: 5, y: 0, slot: "h1", cell: "h1~m0" };
-
-    // Same slot, different cells: the case that was flying across the picture.
-    assert.deepEqual(rankedPairs([call], [instance]), []);
-    // Different slots as well, which was the case this always caught.
-    assert.deepEqual(rankedPairs([call], [{ ...instance, slot: "h2", cell: "h2" }]), []);
-    // The same box, which is the only thing that may pair.
-    assert.deepEqual(rankedPairs([call], [{ ...instance, cell: "h1" }]), [["s", "t"]]);
+      text: "42", slot: "h1", cell: "h1" } as const;
+    fc.assert(fc.property(fc.integer({ min: -1000, max: 1000 }), fc.integer({ min: -1000, max: 1000 }),
+      fc.constantFrom("h1", "h1~m0", "h2"), (x, y, cell) => {
+        const first: Frame = { nodes: [{ ...shape, key: "old", x: 0, y: 0 }], edges: [], viewport: { panX: 0, panY: 0, scale: 1 } };
+        const second: Frame = { ...first, nodes: [{ ...shape, key: "new", x, y, cell }] };
+        const drawn = interpolate(prepareFrame(first), prepareFrame(second), .1);
+        assert.equal(drawn.nodes.find(node => node.key === "old")?.opacity, leaving(.1));
+        assert.equal(drawn.nodes.find(node => node.key === "new")?.opacity, .1);
+      }), { seed: 2836, numRuns: 200 });
   });
 
   test("what is happening is drawn over what is not", () => {

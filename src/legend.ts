@@ -11,7 +11,9 @@
  *   belt by `traySvg`, and a block, a hole and a space's name by
  *   `boxesToPrimitives`, so the key shows exactly what a drawing shows; its
  *   captions are in the plain face; the answer is the same string on every
- *   call [tested 2026-09-28T14:43:15+10:00: test/legend.test.ts, 4 of 4].
+ *   call [tested 2026-09-28T14:43:15+10:00: test/legend.test.ts]. Verdicts,
+ *   failure witnesses and births use `bagLayers`, shared with both lanes
+ *   [source 2026-09-29T00:12:20+10:00: `bagEntry`].
  */
 
 import { G, expr, sym, variable, type Atom } from "tsmetta";
@@ -24,6 +26,7 @@ import { SHAPE_POINTS, pointsAttr, sampleShape } from "./shapes.js";
 import { DEFAULT_SUBSTITUTION_MOTION, substitutionLayers } from "./substitution.js";
 import { escapeText } from "./svg.js";
 import { ADVANCE, faceAttributes } from "./typefaces.js";
+import { bagDefs, bagLayers, type BagDrawing, type BagKind } from "./bag-drawing.js";
 
 /**
  * What each role is, once: the column it is listed in, a label it is drawn
@@ -143,6 +146,26 @@ function regionEntry(style: string): KeyEntry {
   };
 }
 
+/** The verdict and hatch samples use the same silhouettes and marks as a frame. */
+function bagEntry(kind: BagKind, meaning: string): KeyEntry {
+  return { width: SPAN, meaning, draw: (left, y) => {
+    const words = kind === "near" ? ["a", "b"] : [kind === "born" ? "match" : "a"];
+    const nodes = words.map((word, index) => {
+      const node = sample("symbol", word, left + 12 + index * 38, y);
+      return { ...node, scale: 0.6, x: left + 20 + index * 38, y: y - (kind === "born" ? 5 : 0),
+        points: node.points.map(([x, y]) => [x * 0.6, y * 0.6] as const) };
+    });
+    const bag: BagDrawing = { cell: `key-${kind}`, kind, strength: 1, lift: kind === "born" ? 0.32 : 0, shake: 0,
+      ...(kind === "query" ? { query: 1, at: [1] } : {}),
+      unit: 28 * 0.6, witnesses: kind === "near" ? [[1], [2]] : kind === "refused" ? [[1]] : [],
+      shapes: nodes.map((node, index) => ({ key: `${kind}-${index}`, at: [index + 1], surface: true,
+        path: `M${node.points.map(([x, y]) => `${x} ${y}`).join("L")}Z`, x: node.x, y: node.y,
+        bounds: [node.x - widthOf(words[index]!) * 0.3, node.y - 8.4, node.x + widthOf(words[index]!) * 0.3, node.y + 8.4] })) };
+    const layers = bagLayers([bag], `key-${kind}-`);
+    return `<defs>${bagDefs(`key-${kind}-`)}</defs>${layers.under}${nodes.map(nodeSvg).join("")}${layers.over}`;
+  } };
+}
+
 /** From a value's left edge to the right edge of the hole it is carried to. */
 const ROUTE = 116;
 
@@ -231,6 +254,13 @@ export function keyGroups(): KeyGroup[] {
     { heading: "What a head does", entries: roles(0) },
     { heading: "What an atom is", entries: roles(1) },
     { heading: "What a line means", entries: LINES.map(lineEntry) },
+    { heading: "Alternatives move together", entries: [
+      bagEntry("taken", "taken: the pattern accepts this atom"),
+      bagEntry("near", "near miss: tied places cannot share one value"),
+      bagEntry("refused", "refused: the marked part does not fit"),
+      bagEntry("born", "hatched and raised: alternatives born together"),
+      bagEntry("query", "numbers pair simultaneous patterns and verdicts"),
+    ] },
     { heading: "What else a drawing shows", entries: [route, lit, glow, ...Object.keys(REGION_STYLES).map(regionEntry), belt] },
     {
       heading: "In the block view",

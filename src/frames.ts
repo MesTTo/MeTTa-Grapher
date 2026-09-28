@@ -8,8 +8,12 @@
  *   being drawn twice; a node the rewrite consumed travels into the point where
  *   it stopped being; a node the rewrite produced grows out of that same point.
  *   Nothing crosses the picture to a node it has no relation to.
+ *   Recorded copies begin at their parent's corresponding nodes at full
+ *   strength; every born sibling lifts together, then settles while its copy
+ *   lands. Verdicts and failure witnesses share one clock in both lanes
+ *   [source 2026-09-29T00:12:20+10:00: `interpolate` and `bag-drawing.ts`].
  *   A node both frames draw under one key is one node whatever its text now
- *   says, and only what the run left unidentified is paired by look; a node a
+ *   says; different keys are never paired by their spelling. A node a
  *   step gives a new parent keeps one line into it, whose parent end moves on
  *   the node's own clock; the glow of the form a step rewrites is drawn where
  *   its nodes are and only while they are drawn; and a box keeps its extent
@@ -86,7 +90,7 @@ import {
 import { DEFAULT_PROGRESS_CURVE } from "./motion.js";
 import { boxRound, type Bounds } from "./field.js";
 import { SHAPE_POINTS, clipLine, labelX, sampleShape, type Point } from "./shapes.js";
-import { HELD_DOT, HELD_PERIOD, NODE_FONT, textUnits } from "./layout.js";
+import { HELD_DOT, HELD_PERIOD, NODE_FONT, NODE_H, textUnits } from "./layout.js";
 import { escapeText } from "./svg.js";
 import { faceAttributes } from "./typefaces.js";
 import { beneath, beneathSpan, spanPaths } from "./binding-drawing.js";
@@ -101,6 +105,8 @@ import {
   type SubstitutionMotion,
   type SubstitutionPlacement,
 } from "./substitution.js";
+
+import { bagDefs, bagLayers, bagMotion, bagWrap, type BagDrawing, type BagFrame } from "./bag-drawing.js";
 
 const lerp = (first: number, second: number, amount: number): number =>
   first + (second - first) * amount;
@@ -228,6 +234,8 @@ export interface Frame {
    * where the step lights whatever it changes.
    */
   readonly lit?: readonly string[];
+  /** Candidate judgments and alternative births recorded by the reduction. */
+  readonly bag?: BagFrame;
 }
 
 /** Semantic ownership survives motion; user-detached nodes have no entry. */
@@ -439,6 +447,7 @@ export interface DrawnFrame {
   readonly captures: readonly { x: number; y: number; points: readonly Point[]; color: string; strength: number }[];
   readonly tray: Tray | null;
   readonly regions: readonly Region[];
+  readonly bag?: readonly BagDrawing[];
 }
 
 /** Sample each distinct outline once within an owned run. The cache dies with the run.
@@ -867,84 +876,6 @@ function captureGlows(
 }
 
 /**
- * Which node becomes which, closest pair first.
- *
- * Two top-level forms are independent, so a node of one never becomes a node of
- * another however alike they look: matching on text and role alone let an
- * unrelated atom's `42` be claimed by a call's answer and flown across the
- * canvas. Within what may pair, the closest pair is taken, then the closest of
- * what is left. That is the rule this wants rather than a lowest-total
- * assignment, because a node should morph into its NEAREST twin instead of
- * being sent somewhere else to shorten another node's journey.
- *
- * What may pair is decided by the CELL, not by the program slot. A call and the
- * equation instance drawn beside it share a slot and are two separate things in
- * two separate boxes, which is the same boundary `rekey` refuses to align
- * across. Grouping by the slot let the instance's `if`, `>`, `*` and `-` be
- * claimed by the reduced body six hundred units away, and every leaf that could
- * not pair then absorbed into its parent's new position, so a swarm of values
- * flew across the picture and piled up four to a node
- * [reported 2026-09-05, `(= (fact $n) ...)` `!(fact 3)`, drawings 34-39].
- *
- * Ranked once and walked. Rebuilding the whole product on every pass to take
- * one pair out of it is cubic in the movable nodes. It takes the same pairs in
- * the same order, because the distances do not change as pairs are consumed.
- */
-export function rankedPairs(
-  sources: readonly Slot[],
-  targets: readonly Slot[],
-): [string, string][] {
-  const groups = new Map<string, { sources: Slot[]; targets: Slot[] }>();
-  const nameOf = (slot: Slot): string =>
-    `${slot.cell ?? "\u0000"}\u0000${slot.text}\u0000${slot.role}`;
-  for (const slot of sources) {
-    const key = nameOf(slot);
-    const held = groups.get(key);
-    if (held === undefined) groups.set(key, { sources: [slot], targets: [] });
-    else held.sources.push(slot);
-  }
-  for (const slot of targets) {
-    const key = nameOf(slot);
-    const held = groups.get(key);
-    if (held === undefined) groups.set(key, { sources: [], targets: [slot] });
-    else held.targets.push(slot);
-  }
-  const ranked: [number, string, string][] = [];
-  for (const { sources: from, targets: into } of groups.values()) {
-    for (const source of from) {
-      for (const target of into) {
-        const dx = source.x - target.x;
-        const dy = source.y - target.y;
-        ranked.push([Math.sqrt(dx * dx + dy * dy), source.key, target.key]);
-      }
-    }
-  }
-  ranked.sort((left, right) =>
-    left[0] !== right[0]
-      ? left[0] - right[0]
-      : left[1] !== right[1]
-        ? left[1] < right[1]
-          ? -1
-          : 1
-        : left[2] < right[2]
-          ? -1
-          : left[2] > right[2]
-            ? 1
-            : 0,
-  );
-  const freeSources = new Set(sources.map((slot) => slot.key));
-  const freeTargets = new Set(targets.map((slot) => slot.key));
-  const taken: [string, string][] = [];
-  for (const [, sourceKey, targetKey] of ranked) {
-    if (!freeSources.has(sourceKey) || !freeTargets.has(targetKey)) continue;
-    freeSources.delete(sourceKey);
-    freeTargets.delete(targetKey);
-    taken.push([sourceKey, targetKey]);
-  }
-  return taken;
-}
-
-/**
  * Every frame between two settled ones.
  *
  * `travel` is how far a form has MOVED, which is a separate law. It may
@@ -980,6 +911,32 @@ export function interpolate(
       sourceHandoffs.set(record.sourceKey, record);
     }
   }
+  // Births copy geometry by recorded parent and atom path. Sharing a parent
+  // does not consume it for the next child: every child is born on this clock.
+  // Time/space: O(N + B), nodes in the two frames and recorded births.
+  const byCell = new Map<string, Map<string, Slot>>();
+  for (const slot of first.slots) {
+    const cells = byCell.get(slot.cell ?? "") ?? new Map<string, Slot>();
+    cells.set((slot.at ?? []).join(), slot); byCell.set(slot.cell ?? "", cells);
+  }
+  const roots = new Map(second.slots.filter(slot => (slot.at ?? []).length === 0).map(slot => [slot.cell, slot]));
+  const births = new Map((second.bag?.born ?? []).map(one => [one.cell, one]));
+  const copies = new Map<string, { source: Slot; root: Slot; into: Slot }>();
+  const copiedSources = new Set<string>();
+  for (const slot of second.slots) {
+    // A carried subtree already has its origin. Birth marks do not replace
+    // the identity which, for example, carries each superpose operand out.
+    if (firstByKey.has(slot.key)) continue;
+    const birth = births.get(slot.cell ?? "");
+    if (birth === undefined) continue;
+    const source = byCell.get(birth.from), root = source?.get("");
+    const into = roots.get(slot.cell);
+    if (source === undefined || root === undefined || into === undefined) continue;
+    const stood = source.get((slot.at ?? []).join());
+    if (stood === undefined) continue;
+    copies.set(slot.key, { source: stood, root, into });
+    if (!secondByKey.has(stood.key)) { used.add(stood.key); copiedSources.add(stood.key); }
+  }
   /**
    * Whether this node may be paired, or is busy being a token.
    *
@@ -998,27 +955,22 @@ export function interpolate(
 
   // A node both frames draw under one key is one node, whatever its text now
   // says: the run decided that, where each node went and which form a rewrite
-  // turned into (src/graph-frames.ts `carryOver` and `rekey`), and a leaf never
-  // becomes a form. Kept only where the text was unchanged, and paired by look
+  // turned into (src/graph-frames.ts `carryOver` and `rekey`). A leaf gathered
+  // into a list's first position becomes its folded head, keeping its key.
+  // Refusing that pairing also drew lib_random's promoted leaf twice, with
+  // one edge naming two outlines [tested 2026-09-29T00:31:22+10:00:
+  // ai-tmp/ai-bag-evidence/ai-border-counterexample.json, drawing 5538].
+  // Kept only where the text was unchanged, and paired by look
   // before the rest, the `let*` a step rewrote into a `let` was claimed by the
   // new inner `let*` for its old text, which then stood where the form had been
   // while the `let` grew out of nothing above it [reported 2026-09-27, the
   // catalog's let* example].
   for (const slot of second.slots) {
+    if (copies.has(slot.key)) continue;
     const previous = firstByKey.get(slot.key);
-    if (previous !== undefined && available(previous) && !(previous.leaf && !slot.leaf)) {
+    if (previous !== undefined && available(previous)) {
       retain(slot, previous);
     }
-  }
-
-  // Then what the run left unidentified, paired by what it looks like, closest
-  // first.
-  const movableTargets = second.slots.filter((slot) => !matches.has(slot.key) && !slot.leaf);
-  const movableSources = first.slots.filter((slot) => !slot.leaf && available(slot));
-  const sourcesByKey = new Map(movableSources.map((slot) => [slot.key, slot]));
-  const targetsByKey = new Map(movableTargets.map((slot) => [slot.key, slot]));
-  for (const [sourceKey, targetKey] of rankedPairs(movableSources, movableTargets)) {
-    retain(targetsByKey.get(targetKey) as Slot, sourcesByKey.get(sourceKey) as Slot);
   }
 
   // A promoted subtree waits for its obsolete parent to collapse. Chaining
@@ -1074,6 +1026,17 @@ export function interpolate(
   const nodes: Placement[] = [];
   const emerges = first.emerges ?? {};
   for (const slot of second.slots) {
+    const copy = copies.get(slot.key);
+    if (copy !== undefined) {
+      const placement = morph(copy.source, slot, amount, travel);
+      const [x, y] = arc(copy.root, copy.into, travel);
+      placement.x = x + lerp(copy.source.x - copy.root.x, slot.x - copy.into.x, travel);
+      placement.y = y + lerp(copy.source.y - copy.root.y, slot.y - copy.into.y, travel);
+      bySecond.set(slot.key, placement);
+      if (!secondByKey.has(copy.source.key) && !byFirst.has(copy.source.key)) byFirst.set(copy.source.key, placement);
+      nodes.push(placement);
+      continue;
+    }
     const previous = matches.get(slot.key);
     // A node handing its value off is the SAME node either side of the beat,
     // and is drawn once: as itself turning into the token. Without this it is
@@ -1221,6 +1184,18 @@ export function interpolate(
     node.opacity *= share;
   };
   const substitutions = interpolateSubstitutions(first.substitutions, second.substitutions, bindingAmount, motion, true);
+  const motions = bagMotion(first.bag, second.bag, bindingAmount);
+  const moving = new Map(motions.map(one => [one.cell, one]));
+  const slots = new Map([...first.slots, ...second.slots].map(slot => [slot.key, slot]));
+  const units = new Map<string, number>();
+  for (const slot of [...first.slots, ...second.slots]) {
+    if ((slot.at ?? []).length === 0 && slot.cell !== undefined) units.set(slot.cell, NODE_H * (slot.scale ?? 1));
+  }
+  // Tokens and their holes use the same raised coordinates throughout landing.
+  for (const node of nodes) {
+    const cell = slots.get(node.key)?.cell;
+    if (cell !== undefined) node.y -= (moving.get(cell)?.lift ?? 0) * (units.get(cell) ?? NODE_H);
+  }
   const here = new Map(nodes.map(node => [node.key, node]));
   // A hole is its node and everything under it: a rest pattern's gap holds
   // the marker and the variable a landing run covers, and hiding the gap's own
@@ -1303,6 +1278,21 @@ export function interpolate(
       }
     }
   }
+  const shapes = new Map<string, BagDrawing["shapes"][number][]>();
+  for (const node of nodes) {
+    const slot = slots.get(node.key), cell = slot?.cell;
+    if (cell === undefined || !moving.has(cell) || node.opacity <= 0.02) continue;
+    const xs = node.points.map(([x]) => x + node.x), ys = node.points.map(([, y]) => y + node.y);
+    const held = shapes.get(cell) ?? [];
+    held.push({ key: node.key, at: slot?.at ?? [], surface: true,
+      path: `M${node.points.map(([x, y]) => `${number(x)} ${number(y)}`).join("L")}Z`,
+      x: node.x, y: node.y, bounds: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] });
+    shapes.set(cell, held);
+  }
+  const bag = motions.flatMap(one => {
+    const ink = shapes.get(one.cell);
+    return ink === undefined ? [] : [{ ...one, shapes: ink, unit: units.get(one.cell) ?? NODE_H }];
+  });
   const edges: DrawnEdge[] = [];
   const firstEdges = new Map(first.edges.map((edge) => [edge.key, edge] as const));
   const secondEdges = new Set(second.edges.map((edge) => edge.key));
@@ -1403,11 +1393,12 @@ export function interpolate(
       edge,
       bySecond.get(edge.a),
       child,
-      kept !== undefined ? 1 : Math.min(phase(edge.a), phase(edge.b)),
+      kept !== undefined || (copies.has(edge.a) && copies.has(edge.b)) ? 1 : Math.min(phase(edge.a), phase(edge.b)),
       kept === undefined ? heldOf(edge) : lerp(heldOf(kept), heldOf(edge), phase(edge.b)),
     );
   }
   for (const edge of first.edges) {
+    if (copiedSources.has(edge.a) && copiedSources.has(edge.b)) continue;
     if (!secondEdges.has(edge.key) && !reparented.has(edge.b)) {
       push(edge, byFirst.get(edge.a), byFirst.get(edge.b), 1 - amount, heldOf(edge));
     }
@@ -1493,6 +1484,7 @@ export function interpolate(
     captures: captureGlows(first, substitutions, byFirst),
     tray,
     regions: fitted,
+    ...(bag.length === 0 ? {} : { bag }),
   };
 }
 
@@ -1753,11 +1745,15 @@ export function graphFrameSvg(
   const output: string[] = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" ` +
       `viewBox="0 0 ${number(stage.width)} ${number(stage.height)}">`,
-    `<defs>${glowFilter(glow, activation)}</defs>`,
+    `<defs>${glowFilter(glow, activation)}${frame.bag?.length ? bagDefs(idPrefix) : ""}</defs>`,
     `<rect width="${number(stage.width)}" height="${number(stage.height)}" fill="${background}"/>`,
     `<g transform="${transform}">`,
   ];
   output.push(regionsSvg(frame.regions));
+  const bags = frame.bag ?? [];
+  const decoration = bagLayers(bags, idPrefix);
+  const bagAt = new Map(bags.flatMap(one => one.shapes.map(shape => [shape.key, one] as const)));
+  output.push(decoration.under);
   if (frame.redex !== null) {
     for (const shape of frame.redex.shapes) {
       const strength = frame.redex.opacity * activation.opacity * shape.strength;
@@ -1781,7 +1777,7 @@ export function graphFrameSvg(
     );
   }
   for (const edge of frame.edges) {
-    if (edge.colorA !== "") output.push(edgeSvg(edge));
+    if (edge.colorA !== "") output.push(bagWrap(edgeSvg(edge), bagAt.get(edge.into)));
   }
   const drawnAt = new Map(frame.nodes.map((node) => [node.key, node.points] as const));
   const bindings = substitutionLayers(frame.substitutions, { motion, outlineAt: (key) => drawnAt.get(key) });
@@ -1795,7 +1791,8 @@ export function graphFrameSvg(
       );
     }
   }
-  for (const node of frame.nodes) output.push(nodeSvg(node));
+  for (const node of frame.nodes) output.push(bagWrap(nodeSvg(node), bagAt.get(node.key)));
+  output.push(decoration.over);
   if (bindings.values !== "") {
     output.push(`<g class="mg-substitutions" aria-label="substitution motion">${bindings.values}</g>`);
   }
@@ -1855,7 +1852,9 @@ export function regionsSvg(regions: readonly Region[] | undefined): string {
   return output.join("");
 }
 
-/** The answer belt, in stage coordinates, outside the camera. */
+/** The answer belt, in stage coordinates, outside the camera.
+ * Its red pills keep dark lettering even on a transparent canvas.
+ */
 export function traySvg(tray: Tray | null, background: string): string {
   if (tray === null) return "";
   const output: string[] = [
@@ -1890,9 +1889,9 @@ export function traySvg(tray: Tray | null, background: string): string {
         `y="${number(item.y - height / 2)}" width="${number(item.width)}" ` +
         `height="${number(height)}" rx="${number(height / 2)}" ` +
         `fill="${ANSWER_COLOR}" stroke="${ANSWER_COLOR}"/>` +
-        `<text x="${number(item.x)}" y="${number(item.y)}" ` +
+        `<text class="mg-belt-answer" x="${number(item.x)}" y="${number(item.y)}" ` +
         `font-size="${number(tray.fontSize ?? 12)}" ` +
-        `fill="${background}" text-anchor="middle" dominant-baseline="central" ` +
+        `fill="${CANVAS_BG}" text-anchor="middle" dominant-baseline="central" ` +
         `${faceAttributes(faceOf(item.role))}>${escapeText(item.text)}</text>` +
         "</g>",
     );

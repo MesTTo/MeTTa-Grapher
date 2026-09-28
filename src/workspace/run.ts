@@ -350,8 +350,9 @@ export function blockAt(
   background = "none",
   onPrimitives?: (primitives: readonly Primitive[]) => void,
   camera: Camera = "turn",
+  idPrefix = "",
 ): string {
-  return blockDrawingAt(blocksOf(run, settings), sampleAt(run, drawing), background, onPrimitives, camera);
+  return blockDrawingAt(blocksOf(run, settings), sampleAt(run, drawing), background, onPrimitives, camera, idPrefix);
 }
 
 /** The block lane's region boxes and camera at a drawing, by the same index the graph lane uses. */
@@ -489,9 +490,9 @@ export function exportDrawing(
  * export view, on a plate; `count` is how many frames the file holds.
  *
  * Side by side, the two lanes' own drawings of the same moment are nested,
- * each the document it is, in a viewport the size of its cell. The graph
- * lane's one id, its glow filter, carries the plate's prefix and the block lane
- * defines none, so nothing one lane names resolves to the other; and nested
+ * each the document it is, in a viewport the size of its cell. Each lane's
+ * filter and hatch identifiers are scoped to the plate and lane,
+ * so nothing one lane names resolves to the other; and nested
  * rather than embedded as images, because an image is a document of its own
  * that would have to carry the faces again, where these share the ones the
  * whole document carries.
@@ -515,7 +516,7 @@ function exportAt(
       settings.activationGlow,
       plate.idPrefix ?? "",
     );
-  const blocks = (): string => blockDrawingAt(blocksOf(run, settings), sample, background);
+  const blocks = (): string => blockDrawingAt(blocksOf(run, settings), sample, background, undefined, "turn", plate.idPrefix ?? "");
   if (view === "graph") return graph();
   if (view === "blocks") return blocks();
   const graphSize = drawingSize(run, "graph", settings);

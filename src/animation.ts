@@ -50,9 +50,12 @@
  *   crosses into from outside it, and each value a `case` tries against a row
  *   that refuses it, carried out and back, are drawn in this lane as in the
  *   graph lane [tested 2026-09-28T01:23:42+10:00: test/swallow.test.ts], and
- *   so are the stored atoms a `match` tries and the copies it carries onto its
- *   pattern, a glyph of the pattern the copy agrees with staying as the hole
- *   opens [tested 2026-09-28T16:28:29+10:00: test/match-walk.test.ts].
+ *   a match judges its stored candidates together in place and carries only
+ *   taken copies onto its patterns, a glyph the copy agrees with staying as
+ *   the hole opens [tested 2026-09-29T00:23:22+10:00: test/bag-drawing.test.ts].
+ *   Births duplicate their parent's ink, keep existing carried identities,
+ *   and wear the shared hatch, lift and shadow on one sampled clock
+ *   [source 2026-09-29T00:12:20+10:00: `birthCopies`, `primitivesAt`, `renderFrame`].
  *   Between two turns every box is fitted to the blocks drawn in it, as the
  *   graph lane's are, so a block drawn whole is inside its box and every box
  *   holding that one at every drawing, and a settled drawing's boxes are the
@@ -114,6 +117,7 @@ import {
   heldMarks,
   heldOutlines,
   interpolate as interpolateBlocks,
+  morphable,
   frameSvg as blockFrameSvg,
   pathBounds,
   pathKey,
@@ -176,6 +180,7 @@ import {
 import { TRAY_MARGIN, TRAY_PADDING, trayView, type Tray } from "./tray.js";
 import { beneath, beneathSpan, blockBindingDrawing, blockSilhouette, spanPaths } from "./binding-drawing.js";
 import { silhouettePoints, type Point } from "./shapes.js";
+import { bagDefs, bagFrame, bagLayers, bagMotion, bagWrap, type BagDrawing, type BagFrame, type BagMotion, type BagShape } from "./bag-drawing.js";
 
 /** The colour a block, a hole and a travelling value are all lit up in. */
 const HIGHLIGHT = "#f2cc60";
@@ -592,6 +597,7 @@ function destinationFill(
  * to avoid, and a caller that wants the last few kept can keep them itself.
  */
 export interface BlockPlan {
+  readonly bags: readonly (BagFrame | undefined)[];
   /** How many drawings there are in all. */
   readonly count: number;
   /** How long each is held, in milliseconds. */
@@ -713,7 +719,7 @@ export function blockPlan(
   for (let index = 0; index + 1 < primitives.length; index++) {
     const groups = [
       ...bindingGroups(semanticFrames[index]!),
-      ...fetchGroups(semanticFrames[index]!, semanticFrames[index + 1]).transfers,
+      ...fetchGroups(semanticFrames[index]!, semanticFrames[index + 1]),
     ];
     if (groups.length === 0 || semanticFrames[index + 1]!.kind !== "bind") continue;
     const current = primitives[index]!;
@@ -969,12 +975,12 @@ export function blockPlan(
       targetFills.set(key, destinationFill(key, backings));
     }
     const fetched = fetchGroups(semantic, semanticFrames[index + 1]);
-    probes.push([...probeGroups(semantic), ...fetched.probes].flatMap((group) => probing(geometryRecords([group], currentNodes, {
+    probes.push(probeGroups(semantic).flatMap((group) => probing(geometryRecords([group], currentNodes, {
       motion,
       tokenSurface: "blocks",
       drawing: () => blockBindingDrawing(framePrimitives, group.from, (group.bindings[0] as { path: readonly number[] }).path),
     }))));
-    return geometryRecords([...bindingGroups(semantic), ...fetched.transfers], currentNodes, {
+    return geometryRecords([...bindingGroups(semantic), ...fetched], currentNodes, {
       motion,
       targetFills,
       tokenSurface: "blocks",
@@ -1005,6 +1011,7 @@ export function blockPlan(
   const samples = [...transitionSamples(paces, holdMs)];
   return {
     count: 1 + samples.length,
+    bags: semanticFrames.map((frame, index) => bagFrame(semanticFrames[index - 1], frame)),
     durations: [roundHalfEven(holdMs), ...samples.map((sample) => sample.duration)],
     width,
     height,
@@ -1501,6 +1508,8 @@ function renderFrame(
   background: string = SITE_SETTINGS.canvas,
   onPrimitives?: (primitives: readonly Primitive[]) => void,
   lit: readonly Primitive[] = [],
+  motions: readonly BagMotion[] = [],
+  idPrefix = "",
 ): string {
   const motion = plan.motion;
   const targetPaths = new Map<string, number>();
@@ -1535,7 +1544,11 @@ function renderFrame(
     const silhouette = glyph === undefined || backing === undefined ? null : blockSilhouette(backing, glyph.x, glyph.y);
     return silhouette === null ? undefined : silhouettePoints(silhouette);
   };
-  const overlay = substitutionOverlaySvg(
+  const bags = blockBags(motions, framePrimitives, SITE_SETTINGS.fontSize * plan.scale * 2);
+  const bagAt = new Map(bags.map(one => [one.cell, one]));
+  const bagPrefix = `${idPrefix}blocks-`;
+  const decoration = bagLayers(bags, bagPrefix);
+  const overlay = decoration.over + substitutionOverlaySvg(
     placements,
     { fontSize: SITE_SETTINGS.fontSize, motion, outlineAt },
   ) + primitiveSvg(strokes);
@@ -1547,12 +1560,45 @@ function renderFrame(
     plan.height,
     background,
     {
-      underlay: regionsSvg(frameRegions),
+      underlay: regionsSvg(frameRegions) + (bags.length === 0 ? "" : `<defs>${bagDefs(bagPrefix)}</defs>`) + decoration.under,
+      ...(bags.length === 0 ? {} : { wrap: (primitive: Primitive, svg: string) => bagWrap(svg, bagAt.get(structuralPath(primitive.key)?.[0] ?? "")) }),
       overlay,
       furniture: traySvg(tray, SITE_SETTINGS.canvas),
       camera: cameraFor(plan.stageWidth, view),
     },
   );
+}
+
+/** Locate every witness, hatching only the outer backing of a nested block.
+ * Time/space: O(P + M), primitives and marked cells.
+ */
+function blockBags(motions: readonly BagMotion[], primitives: readonly Primitive[], unit: number): BagDrawing[] {
+  if (motions.length === 0) return [];
+  const marked = new Set(motions.map(one => one.cell));
+  const grouped = new Map<string, BagShape[]>();
+  const paths = new Set(primitives.filter(one => one.kind === "path" && one.dataPath !== null)
+    .map(one => JSON.stringify(structuralPath(one.key))));
+  for (const primitive of primitives) {
+    const path = structuralPath(primitive.key), cell = path?.[0];
+    if (cell === undefined || !marked.has(cell) || primitive.opacity <= 0.02 || primitive.kind === "hit") continue;
+    const held = grouped.get(cell) ?? [];
+    const at = atomPath(path!.slice(1));
+    if (primitive.kind === "path" && primitive.dataPath !== null) held.push({
+      key: primitive.key, at, surface: true, path: primitive.path, x: primitive.tx, y: primitive.ty, bounds: pathBounds(primitive),
+    });
+    else if (primitive.kind === "text" && !paths.has(JSON.stringify(path))) {
+      const width = tokenWidth(primitive.text, unit / (SITE_SETTINGS.fontSize * 2));
+      const x = primitive.x - width / 2, y = primitive.y - unit / 2;
+      held.push({ key: primitive.key, at, surface: true, path: `M0 0H${width}V${unit}H0Z`, x, y, bounds: [x, y, x + width, y + unit] });
+    }
+    grouped.set(cell, held);
+  }
+  return motions.flatMap(one => {
+    const shapes = grouped.get(one.cell);
+    if (shapes === undefined || shapes.length === 0) return [];
+    const depth = Math.min(...shapes.map(shape => shape.at.length));
+    return [{ ...one, unit, shapes: shapes.map(shape => ({ ...shape, surface: shape.at.length === depth })) }];
+  });
 }
 
 /**
@@ -1600,6 +1646,7 @@ export function blockDrawingAt(
   background?: string,
   onPrimitives?: (primitives: readonly Primitive[]) => void,
   camera: Camera = "turn",
+  idPrefix = "",
 ): string {
   if (sample === null) {
     const scene = sceneOf(plan, null, camera, null);
@@ -1619,6 +1666,8 @@ export function blockDrawingAt(
   const { index: turn, amount } = sample;
   const progress = plan.progressCurve.at(amount);
   const travel = plan.settleCurve.at(amount);
+  const motions = bagMotion(plan.bags[turn - 1], plan.bags[turn], progress);
+  const lifts = new Map(motions.map(one => [one.cell, one.lift * SITE_SETTINGS.fontSize * plan.scale * 2]));
   const before = plan.routed[turn - 1] as readonly RouteRecord[];
   const after = plan.routed[turn] as readonly RouteRecord[];
   const interpolated = primitivesAt(plan, sample);
@@ -1638,7 +1687,10 @@ export function blockDrawingAt(
   if (transfer) {
     for (const slot of landingSlots(after)) {
       const one = landing(plan.primitives[turn - 1]!, plan.primitives[turn]!, slot, layout);
-      if (one !== null) landings.set(slotKey(slot), one);
+      if (one !== null) {
+        const lift = lifts.get(slot[0]) ?? 0;
+        landings.set(slotKey(slot), { ...one, y: one.y - lift, hole: [one.hole[0], one.hole[1] - lift, one.hole[2], one.hole[3] - lift] });
+      }
     }
   }
   // Laid out as the bound turn (a value wider than its hole), a slot's room is
@@ -1777,6 +1829,8 @@ export function blockDrawingAt(
     background,
     onPrimitives,
     [...lit, ...lighting],
+    motions,
+    idPrefix,
   );
 }
 
@@ -1788,7 +1842,7 @@ function primitivesAt(plan: BlockPlan, sample: TransitionSample | null): readonl
   const layout = transfer ? Math.min(1, progress * 3) : progress;
   const before = plan.primitives[sample.index - 1]!;
   const after = plan.primitives[sample.index]!;
-  const drawn = interpolateBlocks(before, after, layout);
+  const drawn = interpolateBlocks(birthCopies(before, after, plan.bags[sample.index]), after, layout);
   // An alternative a copy a `match` took lands in rises under the copy on the
   // turn it arrives (`handover`), where it would fade in over the whole turn.
   const arriving = plan.routed[sample.index - 1]!.filter((record) =>
@@ -1804,10 +1858,53 @@ function primitivesAt(plan: BlockPlan, sample: TransitionSample | null): readonl
     });
   })();
   // Until the step ends, a hole a value is travelling into stands as it stood.
-  return transfer && sample.amount < 1
+  const held = transfer && sample.amount < 1
     ? holdingHoles(before, after, risen, landingSlots(plan.routed[sample.index]!), layout,
       openings(plan, sample.index, progress))
     : risen;
+  const motions = bagMotion(plan.bags[sample.index - 1], plan.bags[sample.index], progress);
+  if (motions.length === 0) return held;
+  const lifts = new Map(motions.map(one => [one.cell, one.lift * SITE_SETTINGS.fontSize * plan.scale * 2]));
+  return held.map(one => {
+    const lift = lifts.get(structuralPath(one.key)?.[0] ?? "") ?? 0;
+    return lift === 0 ? one : { ...one, y: one.y - lift, ty: one.ty - lift };
+  });
+}
+
+/** Clone each recorded parent into all its children before interpolating them.
+ * Time/space: O(P + B), primitives and births; branch identity stays the child's.
+ */
+function birthCopies(before: readonly Primitive[], after: readonly Primitive[], bag: BagFrame | undefined): readonly Primitive[] {
+  if (!bag?.born.length) return before;
+  const births = new Map(bag.born.map(one => [one.cell, one]));
+  const byCell = (primitives: readonly Primitive[]): Map<string, Map<string, Primitive>> => {
+    const cells = new Map<string, Map<string, Primitive>>();
+    for (const primitive of primitives) {
+      const path = structuralPath(primitive.key);
+      if (path === null) continue;
+      const held = cells.get(path[0]!) ?? new Map<string, Primitive>();
+      held.set(`${primitive.key[0]}:${JSON.stringify(path.slice(1))}`, primitive);
+      cells.set(path[0]!, held);
+    }
+    return cells;
+  };
+  const was = byCell(before), now = byCell(after);
+  const identities = new Set(before.map(one => `${one.kind}:${one.identity}`));
+  const retained = new Set(after.map(one => `${one.kind}:${one.identity}`));
+  const root = (cell: Map<string, Primitive> | undefined): Primitive | undefined => cell?.get("b:[]") ?? cell?.get("t:[]");
+  const used = new Set<Primitive>(), copies: Primitive[] = [];
+  for (const fresh of after) {
+    if (identities.has(`${fresh.kind}:${fresh.identity}`)) continue;
+    const path = structuralPath(fresh.key), birth = births.get(path?.[0] ?? "");
+    if (path === null || birth === undefined) continue;
+    const source = was.get(birth.from), parent = root(source), target = root(now.get(birth.cell));
+    if (parent === undefined || target === undefined) throw new RangeError(`bag birth ${birth.cell} has no drawn parent or child`);
+    const old = source?.get(`${fresh.key[0]}:${JSON.stringify(path.slice(1))}`);
+    if (old === undefined || !morphable(old, fresh)) continue;
+    if (!retained.has(`${old.kind}:${old.identity}`)) used.add(old);
+    copies.push({ ...old, key: fresh.key, identity: fresh.identity });
+  }
+  return [...before.filter(one => !used.has(one)), ...copies];
 }
 
 /**

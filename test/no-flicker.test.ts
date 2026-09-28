@@ -3,7 +3,8 @@
  *   or block appears, disappears, or changes its opacity by more than half
  *   between two consecutive drawings, in either lane, the drawings where one
  *   step ends and the next begins included, so nothing is drawn in fewer than
- *   two frames.
+ *   two frames. A recorded fork may duplicate an identity at full strength:
+ *   its predecessor is the parent at the corresponding atom path.
  * Assumes: `runOf` paces a run as the workspace does, by time alone, and the
  *   workspace draws it through the run's camera [source
  *   2026-09-27T09:16:12+10:00: src/workspace/run.ts `runOf`, `frameAt` and
@@ -16,12 +17,14 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Primitive } from "../src/blocks.js";
+import { structuralPath, type Primitive } from "../src/blocks.js";
 import type { Placement } from "../src/frames.js";
 import { DEFAULT_GRAPHER_SETTINGS as settings } from "../src/settings.js";
 import { CATALOG } from "../src/workspace/catalog.js";
+import { sampleAt } from "../src/workspace/model.js";
 import { blockAt, frameAt, runOf } from "../src/workspace/run.js";
 import { PROGRAMS, settledSource } from "./programs.js";
+import { DRAWING_REGRESSIONS } from "./drawing-regressions.js";
 
 /** A cut: more than this share of a node's opacity between two drawings. */
 const CUT = 0.5;
@@ -145,6 +148,7 @@ test("a block that vanishes or jumps in opacity is a cut, and a hidden copy wher
 });
 
 const RUNS: [string, string][] = [
+  ["annotated-answer identity regression", DRAWING_REGRESSIONS.annotated],
   ...CATALOG.map((example): [string, string] => [`the ${example.id} example`, example.source]),
   ...Object.entries(PROGRAMS),
 ];
@@ -165,8 +169,29 @@ for (const [name, source] of RUNS) {
     for (let drawing = 1; drawing < run.count; drawing++) {
       const now = frameAt(run, drawing, settings, "run").nodes;
       const nowBlocks = blocks(drawing);
-      found.push(...cuts(was, now, drawing));
-      found.push(...blockCuts(wasBlocks, nowBlocks, drawing));
+      const step = sampleAt(run, drawing)!.index;
+      const births = sampleAt(run, drawing - 1)?.index === step ? [] : run.frames[step]!.bag?.born ?? [];
+      const copies: Placement[] = [], blockCopies: Primitive[] = [];
+      for (const birth of births) {
+        // Count a recorded copy against its parent, not against absent ink.
+        // Unrelated arrivals still have no predecessor and remain cuts.
+        for (const node of run.frames[step]!.nodes.filter(one => one.cell === birth.cell)) {
+          if (was.some(one => one.key === node.key)) continue;
+          if ((now.find(one => one.key === node.key)?.opacity ?? 0) <= CUT) continue;
+          const origin = run.frames[step - 1]!.nodes.find(one => one.cell === birth.from && one.at?.join() === node.at?.join());
+          const parent = was.find(one => one.key === origin?.key);
+          if (parent !== undefined) copies.push({ ...parent, key: node.key });
+        }
+        for (const block of nowBlocks) {
+          if (block.opacity <= CUT) continue;
+          const path = structuralPath(block.key);
+          if (path?.[0] !== birth.cell || wasBlocks.some(one => one.kind === block.kind && one.identity === block.identity)) continue;
+          const parent = wasBlocks.find(one => one.kind === block.kind && one.key[0] === block.key[0] && structuralPath(one.key)?.[0] === birth.from && structuralPath(one.key)?.slice(1).join() === path.slice(1).join());
+          if (parent !== undefined) blockCopies.push({ ...parent, key: block.key, identity: block.identity });
+        }
+      }
+      found.push(...cuts([...was, ...copies], now, drawing));
+      found.push(...blockCuts([...wasBlocks, ...blockCopies], nowBlocks, drawing));
       was = now;
       wasBlocks = nowBlocks;
     }

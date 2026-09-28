@@ -42,6 +42,7 @@ import { reduceWorkspace } from "../src/workspace/reduce.js";
 import { blocksOf, frameAt, runOf } from "../src/workspace/run.js";
 import { stepDrawings, type Run } from "../src/workspace/model.js";
 import { PROGRAMS, settledSource } from "./programs.js";
+import { DRAWING_REGRESSIONS } from "./drawing-regressions.js";
 
 /** A subtree a step carries: where it stood, where it stands, and what says so. */
 interface Carried {
@@ -105,7 +106,7 @@ function carriedBy(was: ReductionFrame, now: ReductionFrame, next: ReductionFram
   const holes = new Map<string, AtomPath[]>();
   for (const [frame, after] of [[was, now], [now, next], [next, undefined]] as const) {
     if (frame === undefined) continue;
-    for (const group of [...bindingGroups(frame), ...fetchGroups(frame, after).transfers]) {
+    for (const group of [...bindingGroups(frame), ...fetchGroups(frame, after)]) {
       for (const hole of group.holes) {
         mark(group.into, hole.at ?? hole.path);
         holes.set(group.into, [...(holes.get(group.into) ?? []), hole.at ?? hole.path]);
@@ -316,6 +317,7 @@ after(() => engine.dispose());
 const reduced = (source: string): readonly ReductionFrame[] => reduceWorkspace(engine, source);
 
 const RUNS: [string, string][] = [
+  ["random-library copied-subtree regression", DRAWING_REGRESSIONS.random],
   ...CATALOG.map((example): [string, string] => [`the ${example.id} example`, example.source]),
   ...Object.entries(PROGRAMS),
 ];
