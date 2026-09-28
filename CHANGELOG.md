@@ -27,6 +27,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   recorder and drawing failures retain their original assertions as named TODOs.
   Native-answer TODOs cover only that comparison, so every lesson's shared-engine
   frame and collected-answer checks still run.
+  Packing fixtures use a fixed clock input so changing timestamp text cannot
+  masquerade as a placement regression.
+  A lesson reserves a room only when two runs under different wall clocks and
+  random seeds reproduce its exact dimensions in both views. The examples README
+  lists differing rooms; those cards use their actual size when the run arrives.
 
 - Reduction records judge a match's candidates together and distinguish
   taken atoms, repeated-variable near misses and structural refusals. Taken

@@ -11,8 +11,9 @@
 //
 // Each example carries the boxes `tools/record-boxes.mjs` recorded for it,
 // when they were recorded from the source it has now; a box recorded from an
-// older source is left out, and test/example-boxes.test.ts fails until
-// `npm run record` records it again.
+// older source is left out. test/example-boxes.test.ts requires exact rooms
+// for reproducible examples and no reservations when different clock and seed
+// inputs change a drawing's dimensions without changing its source.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";

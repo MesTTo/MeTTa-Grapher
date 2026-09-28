@@ -15,11 +15,20 @@
  *   `packingWorst` below it by more than a relative 1e-9 of rounding [tested
  *   2026-09-27T21:20:20+10:00: test/packing.test.ts "no placement the model
  *   accepts goes below the bound"].
+ * Owns resources: packingAnswer temporarily mocks Date.now and restores the
+ *   previous method in finally, including when reduction fails.
+ * [tested 2026-09-29T02:59:01+10:00: test/packing.test.ts wall-clock inputs repeat and the prior clock survives success and failure]
+ * Guarded by: packingAnswers and test/packing.test.ts call packingAnswer
+ *   sequentially; record modules and test files run in separate processes.
+ * [source 2026-09-29T02:55:04+10:00: packingAnswers loop, test/packing.test.ts describe and tools/record-fixtures.mjs recordAll]
+ * Decides: packing fixtures use 2026-01-01T00:00:00Z as their wall-clock input.
+ * [source 2026-09-29T02:55:04+10:00: packingAnswer below; tools/record-fixtures.mjs recordAll]
  * [source: https://github.com/MesTTo/AgenticMind/blob/8bbbd9bd6a7f96fdba727b4cd6411ae31c7c99d3/web/src/bin.ts#L84-L88,
  *  packBin's bisection starts from the same area and largest-box bound for a
  *  container of a given aspect]
  */
 
+import { mock } from "node:test";
 import type { Edges, Point } from "../src/placement.js";
 import type { Packing, PackedUnit } from "../src/stage.js";
 import { stagedPacking } from "../src/graph-frames.js";
@@ -165,10 +174,24 @@ export function runs(): [string, string][] {
   ];
 }
 
-/** Every run's certificate, by name. */
+/**
+ * A certificate with a repeatable wall-clock input. The engine's current-time
+ * reads Date.now through Emscripten's _emscripten_date_now; different timestamp
+ * glyphs legitimately produce different placements. Only this fixture boundary
+ * pins the clock; browser runs and the live drawing audits keep their real input.
+ * [source 2026-09-29T02:55:04+10:00: tsmetta@0.0.1-alpha.2 _host/swipl-web.cjs,
+ * sha256 97711abbfc0682f760a33a2fa63a10298faea1317f0f122141342a4752bf3a2e]
+ */
+export async function packingAnswer(source: string): Promise<Certificate> {
+  const clock = mock.method(Date, "now", () => Date.UTC(2026, 0, 1));
+  try { return certificate(stagedPacking(await settledSource(source))); }
+  finally { clock.mock.restore(); }
+}
+
+/** Every run's certificate, by name, at the same fixture clock. */
 export async function packingAnswers(): Promise<Record<string, Certificate>> {
   const answers: Record<string, Certificate> = {};
-  for (const [name, source] of runs()) answers[name] = certificate(stagedPacking(await settledSource(source)));
+  for (const [name, source] of runs()) answers[name] = await packingAnswer(source);
   return answers;
 }
 

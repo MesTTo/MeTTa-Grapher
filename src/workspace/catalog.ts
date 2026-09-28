@@ -19,7 +19,7 @@ export interface Lesson {
   readonly opening?: boolean;
   /** README animation exports; every lesson can be drawn in both views. */
   readonly views: readonly ("graph" | "blocks")[];
-  /** The room its drawing takes in each view, when recorded from this source. */
+  /** Rooms reproduced under different clock and seed inputs; otherwise absent. */
   readonly boxes?: Boxes;
 }
 export const CATALOG: readonly Lesson[] = EXAMPLES;
@@ -28,7 +28,7 @@ export const CHAPTERS: Readonly<Record<string, string>> = Object.fromEntries(CAT
 /** Every example's recorded rooms, by its exact source. */
 const RESERVED = new Map(CATALOG.flatMap((lesson) => (lesson.boxes === undefined ? [] : [[lesson.source, lesson.boxes] as const])));
 
-/** The room a program's drawing will take before it has run, when its source is an example's; otherwise nothing. */
+/** A reproducible example's recorded room; edited and variable-size programs reserve nothing. */
 export function reservedBox(source: string, view: "graph" | "blocks"): { readonly width: number; readonly height: number } | undefined {
   return RESERVED.get(source)?.[view];
 }
