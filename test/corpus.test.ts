@@ -2,13 +2,17 @@
  * Purpose: the corpus index names every program and every head it offers, and
  *   names them the same way twice.
  * Assumes: `fixtures/corpus/` is a corpus built to reach every case `scan`
- *   decides, and `examples/` holds the programs the workspace offers [assumed
+ *   decides, and `examples/` holds both shipped and excluded lessons [assumed
  *   2026-09-27T12:07:34+10:00: its directories were written for the cases the
  *   tests below name; nothing measures which of scan's branches they reach].
+ * Owns resources: the directory suite disposes its engine in `after`; the
+ *   completion probe disposes its engine in `finally` [source
+ *   2026-09-29T01:38:27+10:00: test/corpus.test.ts engine.dispose].
  */
 
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
+import { sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { after, before, describe, test } from "node:test";
 import { bySlug, read, scan, summary, type Example } from "../src/corpus.js";
@@ -108,10 +112,11 @@ describe("indexing a directory of programs", () => {
     assert.deepEqual(unbalanced.heads, []);
   });
 
-  test("every program the workspace offers indexes with a head and no refusal", async () => {
+  test("every shipped or excluded example indexes with a head and no refusal", async () => {
     const offered = await scan(engine, EXAMPLES);
-    const files = readdirSync(EXAMPLES).filter((name) => name.endsWith(".metta"));
-    assert.equal(offered.length, files.length);
+    const files = readdirSync(EXAMPLES, { recursive: true, encoding: "utf8" })
+      .filter((name) => name.endsWith(".metta")).map((name) => name.split(sep).join("/"));
+    assert.deepEqual(offered.map(({ slug }) => slug).sort(), files.sort());
     for (const one of offered) {
       assert.equal(one.refusal, null, one.slug);
       assert.ok(one.heads.length > 0, `${one.slug} offers no head`);

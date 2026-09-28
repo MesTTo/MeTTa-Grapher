@@ -86,6 +86,11 @@ references, which the page's codec refuses. The sampler remains attributed in
 inclusive integer bounds supplies its required `<=` witness. An exclusion test
 re-runs the real worker path and fails when the refusal no longer holds.
 
+The excluded source also exposed a mismatch in the corpus-index test: its
+scanner was recursive but its expected file count was not, yielding `96 !== 95`.
+The expectation now reads nested files and compares exact relative paths,
+retaining every head and refusal assertion for shipped and excluded sources.
+
 The native oracle found silent answer differences in `he-assert-native`,
 `super` and `migrating-and-counting`. Its fixtures retain the native answers.
 Known derivation, trace, closure, room-history and seeded
