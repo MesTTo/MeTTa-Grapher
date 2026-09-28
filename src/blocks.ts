@@ -17,7 +17,12 @@
  *   deep as the program makes it [tested 2026-09-27T08:13:57+10:00:
  *   test/blocks.test.ts, which compares every blend between two turns with
  *   its record and holds the rest in "what the module promises whatever it is
- *   given"]. A slot a turn rewrote keeps the outline of the term that stood in
+ *   given"; tested 2026-09-28T15:03:54+10:00: test/blocks.test.ts, the round
+ *   trip of a component holding `]`]. No settled turn draws a form over
+ *   another, or inside a box that does not hold it, a rule's box standing
+ *   beside the call it fires for [tested 2026-09-28T15:03:54+10:00:
+ *   test/block-disjoint.test.ts, the 8 catalog examples and the 16 recorded
+ *   programs]. A slot a turn rewrote keeps the outline of the term that stood in
  *   it while a leaf arrives there, whether the leaf was computed, handed over
  *   by that term or carried in from another cell [tested
  *   2026-09-27T08:00:08+10:00: test/animation-continuity.test.ts "a value
@@ -1324,6 +1329,11 @@ export function stageProgram(
   // content twice and the fan then opens somewhere the call never was. One pass
   // answers both "how big" and "where", because a sizing rule and a placing rule
   // written apart drift and the last item hangs out.
+  // A rule's box is not the call at another moment: it is drawn beside the call
+  // it fires for while both are on screen, so it takes the slot after its
+  // call's. Sharing the call's slot drew every rule box over its call, the call
+  // inside the box in 11 of the 24 block runs [measured 2026-09-28T15:00:57+10:00:
+  // test/block-disjoint.test.ts on d78c71b].
   for (const region of deepestFirst(regions)) {
     const byCall = new Map<string, Region>();
     for (const child of region.children) {
@@ -1332,14 +1342,13 @@ export function stageProgram(
     }
     const mine = members.get(region.key) as string[];
     const taken = new Set<string>();
+    const slots: (readonly [string | null, Region | null])[] = [];
     for (const cell of mine) {
       const child = byCall.get(cell);
       if (child !== undefined) taken.add(child.key);
+      slots.push([cell, child?.split === true ? child : null]);
+      if (child !== undefined && !child.split) slots.push([null, child]);
     }
-    const slots: (readonly [string | null, Region | null])[] = mine.map((cell) => [
-      cell,
-      byCall.get(cell) ?? null,
-    ]);
     for (const child of region.children) {
       if (!taken.has(child.key)) slots.push([null, child]);
     }
@@ -1812,12 +1821,16 @@ export function pathKey(path: readonly (number | string)[]): string {
  * and it is the encoding every reader of these keys already knows.
  */
 function escapedPart(part: number | string): string {
-  return String(part).replaceAll("%", "%25").replaceAll(",", "%2C");
+  // A `]` closes the path, so a component holding one, as the name the
+  // engine's specializer gives an equation, `f4_Spec_[+ ...]`, does, was read
+  // back cut at it [measured 2026-09-28T15:02:30+10:00:
+  // ai-tmp/ai-space-shape/ai-spec-places.mjs, the cell placed nowhere].
+  return String(part).replaceAll("%", "%25").replaceAll(",", "%2C").replaceAll("]", "%5D");
 }
 
 /** The inverse of `escapedPart`. */
 function unescapedPart(part: string): string {
-  return part.replaceAll("%2C", ",").replaceAll("%25", "%");
+  return part.replaceAll("%2C", ",").replaceAll("%5D", "]").replaceAll("%25", "%");
 }
 
 /**

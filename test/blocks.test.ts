@@ -229,6 +229,8 @@ describe("what the module promises whatever it is given", () => {
       ["100%", 3],
       ["a,b,c", "d%e"],
       ["~"],
+      ["s1:(= (f4_Spec_[+ 1]) done)", 0],
+      ["%5D]", "%2C,"],
     ] as const) {
       const key = pathKey(path);
       assert.deepEqual(
@@ -251,6 +253,8 @@ describe("what the module promises whatever it is given", () => {
       ["100%", "2"],
       ["100%2C2"],
       ["%252C"],
+      ["x]y"],
+      ["x%5Dy"],
     ] as const) {
       const key = pathKey(path);
       const already = spelled.get(key);

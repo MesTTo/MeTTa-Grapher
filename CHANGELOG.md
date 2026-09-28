@@ -104,6 +104,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- In the block view a rule's box stands beside the call it fires for. It was
+  given the call's own place, so the call was drawn over the equation in its
+  box, as "Sequential and pattern bindings" did at step 11 and every example
+  that fires a rule did somewhere. A block whose name holds a `]`, as the
+  equations the engine's specializer writes do, is read back whole from its key.
 - A node keeps its outline however long its label. A node was drawn from its
   outline sampled at 40 even angles about its centre, so a long label left
   each end two or three samples: from about ten cells on, the corners were
