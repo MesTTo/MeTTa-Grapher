@@ -379,6 +379,20 @@ pass, including 600 generated comparisons with exhaustive scoring and a
 million-point grid beyond JavaScript's argument-list limit. Spreading every
 candidate into `Math.min` imposed that unrelated limit in the old search.
 
+The catalog border oracle also scanned every polygon side for every edge,
+including polygons nowhere near its endpoint. Its owned-process profile
+attributed 5,515 ms to `toBorder`, 841 ms to `inside` and 1,189 ms to garbage
+collection. A point farther than the tolerance from a polygon's coordinate
+bounds cannot be on a side or inside it. The checker now applies that necessary
+condition before the same independent polygon routines. Six hundred generated
+comparisons retain their unfiltered answers, including vertices and tolerance
+boundaries. Each lesson supplies all of its existing geometry and layer checks
+before being released; every lesson and sampled frame remains covered. The
+two graph checks share each sampled frame. Production drawing is unchanged.
+The profiles are `ai-tmp/ai-live-135-profile.json` and
+`ai-tmp/ai-live-143-profile.json`; the latter attributes 145 ms to `toBorder`
+and now spends most sampled time serializing SVG.
+
 The independent recorder commit passes 209 checks comparing ordered native
 statuses and answers, every space's owned rows and digest, and state values.
 The final whole-program regression tree passes 49 checks, including generated

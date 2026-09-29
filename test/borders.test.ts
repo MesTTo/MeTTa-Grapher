@@ -9,13 +9,14 @@
  *   even-odd rule and the nearest side, so a fault the clipping shares with
  *   its ray test cannot pass for correct [source 2026-09-28T13:23:14+10:00:
  *   `inside` and `toBorder` here import nothing from src/shapes.ts].
- * Owns resources: `settledSource` disposes each program's engine before its
- *   drawings enter the catalog cache.
- * [source 2026-09-29T05:00:27+10:00: test/programs.ts settledSource finally]
+ * Owns resources: `settledSource` disposes each program's engine; the catalog
+ *   checks retain only the lesson currently being checked.
+ * [source 2026-09-29T12:09:09+10:00: test/programs.ts settledSource finally
+ *   and the per-lesson context.test below]
  */
 
 import assert from "node:assert/strict";
-import { before, describe, test } from "node:test";
+import { describe, test } from "node:test";
 import fc from "fast-check";
 import { makePrimitive } from "../src/blocks.js";
 import { ROLE_STYLES } from "../src/color.js";
@@ -72,10 +73,32 @@ function inside(polygon: readonly Point[], [x, y]: Point): boolean {
   return crossings % 2 === 1;
 }
 
+const bounds = new WeakMap<readonly Point[], readonly [number, number, number, number]>();
+
+/**
+ * A necessary condition for being within `slack` of a polygon. Each segment
+ * lies in its vertices' coordinate bounds. The exact independent polygon test
+ * still decides candidates. Time: O(P) once per polygon, O(1) per later query;
+ * P = polygon vertices. The weak cache does not retain a finished lesson.
+ */
+function nearBounds(polygon: readonly Point[], [x, y]: Point, slack = 0): boolean {
+  let box = bounds.get(polygon);
+  if (box === undefined) {
+    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    for (const [px, py] of polygon) {
+      left = Math.min(left, px); top = Math.min(top, py);
+      right = Math.max(right, px); bottom = Math.max(bottom, py);
+    }
+    box = [left, top, right, bottom];
+    bounds.set(polygon, box);
+  }
+  return Math.max(box[0] - x, x - box[2], box[1] - y, y - box[3]) <= slack;
+}
+
 /** Whether a point lies inside an outline by more than `slack`, rather than on its border or outside it. */
 function deepInside(outlined: Outlined, [x, y]: Point, slack: number): boolean {
   const relative: Point = [x - outlined.x, y - outlined.y];
-  return inside(outlined.points, relative) && toBorder(outlined.points, relative) > slack;
+  return nearBounds(outlined.points, relative) && inside(outlined.points, relative) && toBorder(outlined.points, relative) > slack;
 }
 
 /**
@@ -253,6 +276,20 @@ describe("a curve between two outlines", () => {
 });
 
 describe("a silhouette", () => {
+  test("bounding a polygon keeps every exact border and interior result", () => {
+    fc.assert(fc.property(outlines, real(-500, 500), real(-500, 500), real(0, 2), (polygon, x, y, slack) => {
+      // Include the vertices and both sides of the tolerance boundary, as
+      // well as arbitrary points; a broad filter must never erase a match.
+      const points: Point[] = [[x, y], ...polygon.flatMap(([px, py]): Point[] =>
+        [[px, py], [px - slack, py], [px + slack, py], [px, py - slack], [px, py + slack]])];
+      for (const point of points) {
+        const exactInside = inside(polygon, point), exactBorder = toBorder(polygon, point) < slack;
+        assert.equal(nearBounds(polygon, point) && exactInside, exactInside);
+        assert.equal(nearBounds(polygon, point, slack) && exactBorder, exactBorder);
+      }
+    }), { seed: 2909136, numRuns: 600 });
+  });
+
   test("samples the outline it builds, every sampled point on that outline", () => {
     // What a drawing carries is the few numbers an outline is built from, and
     // the points a route ends on are sampled from it.
@@ -287,15 +324,6 @@ describe("a silhouette", () => {
   });
 });
 
-const graphRuns = new Map<string, Run>();
-
-before(async () => {
-  for (const lesson of CATALOG) {
-    const semantic = await settledSource(lesson.source);
-    graphRuns.set(lesson.id, runOf(semantic, DEFAULT_GRAPHER_SETTINGS));
-  }
-});
-
 /** Every third drawing of a run, as the page and the GIFs draw it. */
 function* drawings(run: Run): Generator<[number, DrawnFrame]> {
   for (let index = 0; index < run.count; index += 3) {
@@ -323,7 +351,7 @@ describe("every drawing of the catalog", () => {
     assert.ok(run.prepared.length > 1, "the source exercises recorded transitions");
   });
 
-  test("ends each line on the borders of the nodes it joins", () => {
+  test("ends each line on its nodes and draws every binding in layer order", async (context) => {
     // A line ran from centre to centre and showed through every node drawn
     // without a fill, reaching `$x`'s middle [reported 2026-09-27].
     // In every drawing the end a line leads into is on its node's border. Its
@@ -333,8 +361,10 @@ describe("every drawing of the catalog", () => {
     // there neither end lies inside a node drawn without a fill, which a line
     // would show through. (Mid-step, a subtree growing out of one point draws
     // its nodes over each other, and the lines into them with them.)
-    let checked = 0;
-    for (const [id, run] of graphRuns) {
+    let checked = 0, carried = 0, lit = 0;
+    for (const lesson of CATALOG) await context.test(lesson.id, async () => {
+      const id = lesson.id;
+      const run = runOf(await settledSource(lesson.source), DEFAULT_GRAPHER_SETTINGS);
       for (const [index, frame] of drawings(run)) {
         const byKey = new Map(frame.nodes.map((node) => [node.key, node]));
         for (const edge of frame.edges) {
@@ -346,6 +376,16 @@ describe("every drawing of the catalog", () => {
           assert.ok(off < 1e-6, `${id} ${index}: the line into ${edge.into} ends ${off} off its border`);
           checked += 1;
         }
+        const svg = graphFrameSvg(frame, 400, 220);
+        const firstNode = svg.indexOf('class="mg-node');
+        const lines = svg.indexOf('class="mg-substitution-lines"');
+        const values = svg.indexOf('class="mg-substitutions"');
+        const highlight = svg.indexOf('class="mg-binding-outlines"');
+        if (lines >= 0) assert.ok(lines < firstNode, `${id} ${index}: a route is drawn over the nodes`);
+        if (values >= 0 && highlight >= 0) {
+          assert.ok(values < highlight, `${id} ${index}: the yellow is drawn under what the binding carries`);
+          carried += 1;
+        }
       }
       run.frames.forEach((settled, index) => {
         const prepared = prepareFrame(settled);
@@ -354,7 +394,10 @@ describe("every drawing of the catalog", () => {
           .filter((node) => node.fillOpacity === 0)
           .map((node): Outlined => ({ x: node.x, y: node.y, points: node.points }));
         for (const edge of frame.edges) {
-          const parent = frame.nodes.some((node) => toBorder(node.points, [edge.x1 - node.x, edge.y1 - node.y]) < 1e-6);
+          const parent = frame.nodes.some((node) => {
+            const point: Point = [edge.x1 - node.x, edge.y1 - node.y];
+            return nearBounds(node.points, point, 1e-6) && toBorder(node.points, point) < 1e-6;
+          });
           assert.ok(parent, `${id} frame ${index}: the line into ${edge.into} starts on no node's border`);
           for (const end of [[edge.x1, edge.y1], [edge.x2, edge.y2]] as const) {
             const within = hollow.find((face) => deepInside(face, end, 1e-6));
@@ -362,38 +405,7 @@ describe("every drawing of the catalog", () => {
           }
         }
       });
-    }
-    assert.ok(checked > 1000, `only ${checked} lines were checked`);
-  });
-
-  test("draws a binding's routes under the nodes and its yellow over what it carries", () => {
-    // A value arriving covered the yellow border of the node it landed in
-    // [reported 2026-09-27: "the yellow border should be on top, and THEN fade
-    // out"], and a route ran over the faces of the nodes it passed.
-    let carried = 0;
-    for (const [id, run] of graphRuns) {
-      for (const [index, frame] of drawings(run)) {
-        const svg = graphFrameSvg(frame, 400, 220);
-        const firstNode = svg.indexOf('class="mg-node');
-        const lines = svg.indexOf('class="mg-substitution-lines"');
-        const values = svg.indexOf('class="mg-substitutions"');
-        const lit = svg.indexOf('class="mg-binding-outlines"');
-        if (lines >= 0) assert.ok(lines < firstNode, `${id} ${index}: a route is drawn over the nodes`);
-        if (values >= 0 && lit >= 0) {
-          assert.ok(values < lit, `${id} ${index}: the yellow is drawn under what the binding carries`);
-          carried += 1;
-        }
-      }
-    }
-    assert.ok(carried > 10, `only ${carried} drawings carried a value under a lit outline`);
-  });
-
-  test("draws the yellow lit round a hole in the block lane over the value landing in it", () => {
-    // The block lane lit a hole by recolouring its own stroke among the
-    // blocks, so the value landing in it, drawn over the blocks, covered it.
-    let lit = 0;
-    for (const lesson of CATALOG.filter(({ views }) => views.includes("blocks"))) {
-      const run = graphRuns.get(lesson.id) as Run;
+      if (!lesson.views.includes("blocks")) return;
       const settings = { ...DEFAULT_GRAPHER_SETTINGS, maxFrames: Math.max(DEFAULT_GRAPHER_SETTINGS.maxFrames, run.semantic.length) };
       animationOf(run, "blocks", settings).frames.forEach(({ svg }, index) => {
         const yellow = [...svg.matchAll(/<path class="blk-block"[^>]* stroke="#f2cc60"/g)].map((match) => match.index);
@@ -402,7 +414,9 @@ describe("every drawing of the catalog", () => {
         assert.ok(Math.min(...yellow) > carried, `${lesson.id} ${index}: a lit block is drawn under the value landing in it`);
         lit += 1;
       });
-    }
+    });
+    assert.ok(checked > 1000, `only ${checked} lines were checked`);
+    assert.ok(carried > 10, `only ${carried} drawings carried a value under a lit outline`);
     assert.ok(lit > 10, `only ${lit} block drawings lit a hole a value was landing in`);
   });
 });
