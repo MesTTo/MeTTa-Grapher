@@ -235,6 +235,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A long program's code in the side panel scrolls into view to its end. The
+  code field could scroll on its own: under the scrollbars a reader's browser
+  draws, its scrollbar narrowed it, it wrapped more lines than the coloured
+  text behind it, and up to 698 pixels of code hid in a scroll nobody could
+  see. The field now grows with its code and never scrolls; the list scrolls
+  the whole card. The Chrome check opens the catalog's longest program at
+  every side width in a browser that draws scrollbars.
 - Block binding lookups index each immutable drawing once, preserving duplicate
   ink and drawing order while avoiding a full key scan for every backing.
   Carried-subtree selection marks preorder intervals and appends groups in

@@ -205,6 +205,17 @@ textarea.ws-name { resize: none; overflow: hidden; white-space: pre-wrap; overfl
  * out of the text in front a character at a time. A piece behind is set in its
  * own role's face, and every bundled face advances the same, so it still stands
  * over its characters.
+ *
+ * Neither side scrolls: the grid cell they share grows with the code, and the
+ * list scrolls the whole card. A field that could scroll grew a classic
+ * scrollbar once its text reached its bottom edge; the scrollbar took 15px of
+ * its width, so it wrapped more lines than the PRE behind it and hid up to 174px
+ * of code in a scroll of transparent text the reader could not see, at 34 of 41
+ * side widths [measured 2026-09-29T17:21:52+10:00: ai-tmp/ai-scroll-sweep-headed.mjs
+ * in headed Chrome under xvfb-run on 87f1064]. The same pair in
+ * react-simple-code-editor gives its textarea no resize and no overflow [source:
+ * https://github.com/react-simple-code-editor/react-simple-code-editor/blob/main/src/index.tsx,
+ * the textarea style's `resize: 'none'` and `overflow: 'hidden'`].
  */
 .ws-code { position: relative; display: grid; }
 .ws-ink, .ws-source {
@@ -212,7 +223,7 @@ textarea.ws-name { resize: none; overflow: hidden; white-space: pre-wrap; overfl
   margin: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px;
   font: 12.5px/1.55 var(--mono);
   white-space: pre-wrap; overflow-wrap: break-word; word-break: normal;
-  overflow: auto;
+  overflow: hidden;
 }
 .ws-ink {
   background: var(--inset); color: #cbd3de; pointer-events: none;
@@ -220,7 +231,7 @@ textarea.ws-name { resize: none; overflow: hidden; white-space: pre-wrap; overfl
 }
 .ws-source {
   background: none; color: transparent; caret-color: var(--ink);
-  resize: vertical;
+  resize: none;
 }
 .ws-source::selection { background: #2f4a72; color: transparent; }
 .ws-source:focus { outline: 0; border-color: var(--accent); }
