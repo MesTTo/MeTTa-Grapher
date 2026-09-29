@@ -31,8 +31,14 @@ paths into the packaged runtime and added queries. `annotation`, `explain` and
 `top` are absent from the corpus's expression heads; the annotated-answer lesson
 adds those questions to its weighted facts.
 
+[subset-sum.metta](subset-sum.metta) is written here rather than selected from
+the corpus, which has no subset search. It is the subset-sum search from the
+metta-lang.dev tutorial [Free variables and nondeterminism again, recursively](https://metta-lang.dev/docs/learn/tutorials/eval_intro/recursion_vars.html),
+with three numbers rather than four, so it searches eight selections rather
+than sixteen.
+
 Selection is a weighted greedy set cover over expression heads read by TSMeTTa.
-The eight introductions and retained lessons about semantic boundaries are fixed;
+The hand-written programs and retained lessons about semantic boundaries are fixed;
 the generator repeatedly chooses the remaining program with the smallest source
 character cost per newly covered operation. Identifier order breaks ties. This
 is a reproducible cover, not a claim that it is the smallest possible catalog.
