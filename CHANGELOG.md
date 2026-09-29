@@ -31,8 +31,8 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- Nine more lessons under Many answers, from the MeTTa-Examples corpus at its
-  pinned commit:
+- Ten more lessons under Many answers. Nine come from the MeTTa-Examples
+  corpus at its pinned commit:
   - nested superposes flattening into one stream
   - if and case run on every superposed condition
   - let binding each alternative before branching
@@ -42,6 +42,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - once committing to the first match
   - a range made of superpose and empty, walked by forall and cut by once
   - three equations for one call, summed by foldall
+
+  The tenth searches every selection of 3, 10 and 17 for the one summing to
+  20. It is the subset-sum search from the metta-lang.dev tutorial, with three
+  numbers rather than four.
 
   Each runs and draws in both lanes with the same answers as native MeTTa.
 

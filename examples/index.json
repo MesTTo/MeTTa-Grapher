@@ -81,6 +81,13 @@
     "shows": "Grounded calls return type information, state values and a caught refusal."
   },
   {
+    "id": "subset-sum",
+    "title": "Search every selection for a target sum",
+    "topic": "Many answers",
+    "views": [],
+    "shows": "gen-bin-list offers every selection of the numbers at once, and test-solution keeps the one whose numbers sum to the target and prunes every other with empty."
+  },
+  {
     "id": "stdlib-reading-forms",
     "title": "Complete or still being typed",
     "topic": "Atoms and reading",
