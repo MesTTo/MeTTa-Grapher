@@ -12,6 +12,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   unnumbered. The key explains the notation, set in the bundled font.
   See [the label decision](docs/journal/2026-09-29-rho-labels.md).
 
+- A connection retained through a rewrite stays one stroke and blends its
+  endpoint colours in OKLab. Replacing factorial's condition with `True` no
+  longer fades its incoming line out and back in. New and removed connections
+  keep their fades. See [the connector decision](docs/journal/2026-09-29-retained-connectors.md).
+
 ### Added
 
 - Programs execute once through TSMeTTa's native loader. A recording keeps

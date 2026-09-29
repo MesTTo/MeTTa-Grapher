@@ -12,8 +12,8 @@
       "frames": 351,
       "width": 897,
       "height": 449,
-      "bytes": 4069371,
-      "sha256": "37febfd94bd2583d43183c6a081af91c0d1108739afebbc286378ef71a459069"
+      "bytes": 4068522,
+      "sha256": "5537939deaedd62df312a263a3e992a52d0bcf34456eaf9ac29cad542c96c7f3"
     },
     {
       "file": "factorial-blocks.gif",
@@ -55,8 +55,8 @@
       "frames": 64,
       "width": 844,
       "height": 422,
-      "bytes": 941640,
-      "sha256": "6d5c26442583f1cda036aaf5becc6da2b18e76959ae4a80abe1f536a315f95a7"
+      "bytes": 942114,
+      "sha256": "5c5865ae6dcefca6e7d7e33ced1d9e82c161e6d57abc5595e4ea687c1b39e41c"
     },
     {
       "file": "join-graph.gif",
@@ -69,8 +69,8 @@
       "frames": 131,
       "width": 789,
       "height": 395,
-      "bytes": 1904893,
-      "sha256": "ffe7b3d96faadc7507857acb83fa7a33ef6cf98d7875269619bfa5480b33eee8"
+      "bytes": 1904716,
+      "sha256": "552e92df67565a989dee60e2aafd73c2f88cf57c63c08d3be89d064527cfc6b5"
     },
     {
       "file": "let-star-blocks.gif",
@@ -101,8 +101,8 @@
       "frames": 360,
       "width": 1376,
       "height": 688,
-      "bytes": 8617392,
-      "sha256": "8c825557be317e14991e39a4a26770d403bdb9135b7f01db2ea48fba204d1fb4"
+      "bytes": 8614306,
+      "sha256": "10ba88cb482c1619fd36f204df4259ae0f2583aa2486ec16c4eb7f5b06eb1243"
     },
     {
       "file": "two-spaces-graph.gif",
@@ -121,8 +121,8 @@
       "frames": 360,
       "width": 1529,
       "height": 765,
-      "bytes": 10819875,
-      "sha256": "ddd74c405726b410608136d84cee64683284a8971ba459859fc20251b84eb174"
+      "bytes": 10823242,
+      "sha256": "1f93e0e28ec2a7311f3656e06dc449d9767dacdc924454bd4a4fc6f801101eba"
     },
     {
       "file": "fold-blocks.gif",
@@ -152,8 +152,8 @@
       "frames": 261,
       "width": 1563,
       "height": 782,
-      "bytes": 8297879,
-      "sha256": "efddb63892979b5568d45df4125a46cbc2212862f4e01530e8663d6275477eac"
+      "bytes": 8299476,
+      "sha256": "1500932ee8ead305f5dbb7486734ef15b39335f7b1e07364be4f6f8e6cc1f21a"
     }
   ]
 }

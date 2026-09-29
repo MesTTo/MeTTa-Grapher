@@ -25,6 +25,11 @@
  *   child's clock, never back [tested 2026-09-27T18:38:33+10:00:
  *   test/held-edges.test.ts "is drawn dotted" and "that a step makes held
  *   eases from solid to dotted, never back"].
+ *   A retained connection blends its endpoint colours on the child's clock.
+ *   A recorded root replacement inherits one incoming stroke, clipped to its
+ *   exposed outline while the node identities change [tested
+ *   2026-09-29T17:47:44+10:00: test/connectors.test.ts, 2,500 generated
+ *   retained-edge and border cases, plus the copy and exit regression].
  *   A value that has landed is drawn whole while it hands over to the nodes
  *   it lands as: they rise under its travelling copy while the copy stays
  *   whole, and the copy fades from over them once they are (`handover`)
@@ -89,7 +94,7 @@ import {
 } from "./color.js";
 import { DEFAULT_PROGRESS_CURVE } from "./motion.js";
 import { boxRound, type Bounds } from "./field.js";
-import { SHAPE_POINTS, clipLine, labelX, sampleShape, type Point } from "./shapes.js";
+import { SHAPE_POINTS, clipCoveredLine, labelX, sampleShape, type Point } from "./shapes.js";
 import { HELD_DOT, HELD_PERIOD, NODE_FONT, NODE_H, textUnits } from "./layout.js";
 import { escapeText } from "./svg.js";
 import { faceAttributes } from "./typefaces.js";
@@ -1295,7 +1300,7 @@ export function interpolate(
   });
   const edges: DrawnEdge[] = [];
   const firstEdges = new Map(first.edges.map((edge) => [edge.key, edge] as const));
-  const secondEdges = new Set(second.edges.map((edge) => edge.key));
+  const retained = new Set<string>();
   const heldOf = (edge: FrameEdge | null | undefined): number => (edge?.held === true ? 1 : 0);
   /**
    * Draw one line from `a` to `b`, as strong as its fainter end and its own
@@ -1309,14 +1314,16 @@ export function interpolate(
     colorB: string,
     presence: number,
     held: number,
+    covers: readonly Placement[] = [],
   ): void => {
     const opacity = Math.min(a.strength, b.opacity, presence);
     if (opacity <= 0.02) return;
-    const ends = clipLine(a, b);
-    if (ends === null) return;
-    const [x1, y1, x2, y2] = ends;
+    const clipped = clipCoveredLine(a, b, covers);
+    if (clipped === null) return;
+    const [x1, y1, x2, y2] = clipped.ends;
     edges.push({
-      into: b.key, colorA, colorB, x1, y1, x2, y2, opacity,
+      into: clipped.cover === undefined ? b.key : covers[clipped.cover]!.key,
+      colorA, colorB, x1, y1, x2, y2, opacity,
       ...(held > 0 ? { held } : {}),
     });
   };
@@ -1353,53 +1360,70 @@ export function interpolate(
   };
   const intoFirst = into(first);
   const intoSecond = into(second);
-  const reparented = new Set<string>();
   for (const edge of second.edges) {
-    const before = intoFirst.get(edge.b);
+    const origin = emerges[edge.b];
+    // Only the root replacing a consumed node inherits its argument port.
+    // A surviving origin is a copy, and the replacement's descendants are
+    // new connections. Identity is recorded, never inferred from spelling.
+    const replacement = origin !== undefined && !secondByKey.has(origin) &&
+      !firstByKey.has(edge.b) && shallowest.get(origin) === edge.b ? origin : undefined;
+    const same = firstEdges.get(edge.key);
+    const before = same ?? intoFirst.get(replacement ?? edge.b);
     const child = bySecond.get(edge.b);
     const was = before == null ? undefined : byFirst.get(before.a);
     const now = bySecond.get(edge.a);
     if (
-      !firstEdges.has(edge.key) && before != null && intoSecond.get(edge.b) === edge &&
-      child !== undefined && byFirst.get(before.b) === child && was !== undefined && now !== undefined
+      before != null && (same !== undefined || intoSecond.get(edge.b) === edge) &&
+      child !== undefined && (replacement !== undefined || byFirst.get(before.b) === child) &&
+      was !== undefined && now !== undefined && !retained.has(before.key)
     ) {
-      reparented.add(edge.b);
+      retained.add(before.key);
       const moved = phase(edge.b);
+      // Retention fixes the stroke's presence at one; node entrance/departure
+      // alpha cannot fade a connection both frames draw. A carried drawing
+      // still owns the internal ink it masks, while its outside joining edge
+      // remains visible. The same attribute tween principle as D3 v3.0.1:
+      // https://github.com/d3/d3-transition/blob/v3.0.1/src/transition/attr.js
+      const joining = unmasked.has(now.key) !== unmasked.has(child.key);
+      const strength = (node: Placement): number => {
+        const original = unmasked.get(node.key);
+        return joining || original === undefined ? 1 : original === 0 ? 0 : node.opacity / original;
+      };
+      const oldChild = replacement === undefined ? undefined : byFirst.get(replacement);
       line(
         {
           x: lerp(was.x, now.x, moved),
           y: lerp(was.y, now.y, moved),
-          strength: lerp(was.opacity, now.opacity, moved),
+          strength: lerp(strength(was), strength(now), moved),
           // Both outlines are sampled at the same angles, so the end the line
           // leaves morphs point for point from the old parent's to the new's.
-          points: was.points.map(([x, y], index): Point => {
+          points: was === now ? now.points : was.points.map(([x, y], index): Point => {
             const [toX, toY] = now.points[index] ?? [x, y];
             return [lerp(x, toX, moved), lerp(y, toY, moved)];
           }),
         },
-        child,
+        { ...child, opacity: strength(child) },
         lerpColor(before.colorA, edge.colorA, moved),
         lerpColor(before.colorB, edge.colorB, moved),
         1,
         lerp(heldOf(before), heldOf(edge), moved),
+        oldChild === undefined || oldChild.opacity <= 0.02 ? [] : [oldChild],
       );
       continue;
     }
-    // A line both frames draw eases between what each says of its argument
-    // on the child's own clock, as its end does; an arriving one is what it
-    // arrives as.
-    const kept = firstEdges.get(edge.key);
+    // An actually new line keeps its entrance fade. Copies start whole with
+    // the drawings whose internal lines they are.
     push(
       edge,
       bySecond.get(edge.a),
       child,
-      kept !== undefined || (copies.has(edge.a) && copies.has(edge.b)) ? 1 : Math.min(phase(edge.a), phase(edge.b)),
-      kept === undefined ? heldOf(edge) : lerp(heldOf(kept), heldOf(edge), phase(edge.b)),
+      copies.has(edge.a) && copies.has(edge.b) ? 1 : Math.min(phase(edge.a), phase(edge.b)),
+      heldOf(edge),
     );
   }
   for (const edge of first.edges) {
     if (copiedSources.has(edge.a) && copiedSources.has(edge.b)) continue;
-    if (!secondEdges.has(edge.key) && !reparented.has(edge.b)) {
+    if (!retained.has(edge.key)) {
       push(edge, byFirst.get(edge.a), byFirst.get(edge.b), 1 - amount, heldOf(edge));
     }
   }

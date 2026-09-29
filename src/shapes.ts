@@ -32,6 +32,9 @@
  *   borders [tested 2026-09-28T14:06:59+10:00: test/borders.test.ts "a line
  *   between two outlines" and "a curve between two outlines", 3,000 generated
  *   node outlines, blocks sampled about a glyph inside them and blends of two].
+ *   `clipCoveredLine` cuts a replacement's connection at the exposed old or
+ *   new outline [tested 2026-09-29T17:47:44+10:00:
+ *   test/connectors.test.ts "a connector ends on the outer visible replacement border"].
  * [source: MeTTaScript packages/grapher/src/render.ts, sampling an outline at
  *   equal angles from its centre, which this does within each end's square]
  */
@@ -380,7 +383,7 @@ function rim(points: readonly Point[], towardX: number, towardY: number): Point 
  * Whether a point, given relative to a sampled outline's centre, lies inside
  * it: no further from the centre than the outline is in its direction. The
  * centre is inside every outline.
- * Time: O(1).
+ * Time: O(log k) for k samples, through rim. Space: O(1).
  */
 function within(points: readonly Point[], x: number, y: number): boolean {
   const [edgeX, edgeY] = rim(points, x, y);
@@ -426,7 +429,7 @@ export interface Outlined {
  * cytoscape/cytoscape.js src/math.mjs `polygonIntersectLine`]. Drawn to the
  * centres, a line showed through every node drawn without a fill, and any
  * line drawn over the nodes crossed their faces [reported 2026-09-27].
- * Time: O(1).
+ * Time: O(log k) for at most k samples per outline, through rim. Space: O(1).
  */
 export function clipLine(from: Outlined, to: Outlined): readonly [number, number, number, number] | null {
   const dx = to.x - from.x;
@@ -441,6 +444,35 @@ export function clipLine(from: Outlined, to: Outlined): readonly [number, number
   // Where the outlines overlap along the line, its two ends have passed each other.
   if ((x2 - x1) * dx + (y2 - y1) * dy <= 0) return null;
   return [x1, y1, x2, y2];
+}
+
+/**
+ * Cut a line at the first outline it reaches while its destination changes
+ * identity. A replacement and its departing origin can both be visible: the
+ * line must stop at their exposed border, including when the origin is hollow.
+ * `cover` identifies that origin when it cuts the line before `to` does.
+ * Reuses clipLine's border contract and raycast's nearest polygon crossing.
+ * Time: O(log p + c * p), c covers, p sampled points per outline. Space: O(1).
+ */
+export function clipCoveredLine(from: Outlined, to: Outlined, covers: readonly Outlined[]): {
+  readonly ends: readonly [number, number, number, number]; readonly cover?: number;
+} | null {
+  const ends = clipLine(from, to);
+  if (ends === null) return null;
+  const [x1, y1] = ends;
+  let [, , x2, y2] = ends;
+  let cover: number | undefined;
+  for (let index = 0; index < covers.length; index++) {
+    const one = covers[index]!;
+    const fromX = x1 - one.x, fromY = y1 - one.y;
+    if (within(one.points, fromX, fromY)) return null;
+    const [x, y] = raycast(one.points, fromX, fromY, x2 - x1, y2 - y1);
+    const distance = Math.hypot(x - fromX, y - fromY);
+    if (distance > 0 && distance < Math.hypot(x2 - x1, y2 - y1)) {
+      x2 = x + one.x; y2 = y + one.y; cover = index;
+    }
+  }
+  return { ends: [x1, y1, x2, y2], ...(cover === undefined ? {} : { cover }) };
 }
 
 /** A quadratic curve by its two ends and its control point. */
@@ -481,8 +513,9 @@ const SCAN_STEP = 2;
  * (1-t0)(1-t1)P0 + ((1-t0)t1 + t0(1-t1))C + t0 t1 P2, Ramshaw, "Blossoms are
  * polar forms", 1989].
  *
- * Time: O(L / SCAN_STEP + log(SCAN_STEP / CUT_TOLERANCE)) for a curve at most
- * L long, each point's test against an outline being O(1).
+ * Time: O((L / SCAN_STEP + log(SCAN_STEP / CUT_TOLERANCE)) * log k), L the
+ * control polygon's length, k samples per outline; within uses rim's binary
+ * search. Space: O(1).
  */
 export function clipQuadratic(from: Outlined, control: Point, to: Outlined): Quadratic | null {
   const [controlX, controlY] = control;
