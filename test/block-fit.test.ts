@@ -1,15 +1,14 @@
 /**
  * Purpose: verify fitted block ink against its endpoint rectangles independently
- *   of the animation schedule, including nonuniform scale, inverse mapping
+ *   of the animation schedule, including uniform glyph proportions, containment
  *   and preservation of endpoint opacity during interpolation.
- * Guarantees: generated rooms exercise both expansion and contraction on each axis.
- *   [source 2026-09-29T09:11:01+10:00: room and the fit/inverse property below]
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import fc from "fast-check";
 import { fitBlockInk, interpolate, makePrimitive, pathBounds, primitiveSvg } from "../src/blocks.js";
 import type { Bounds } from "../src/field.js";
+import { ADVANCE } from "../src/typefaces.js";
 
 const room = fc.tuple(fc.integer({ min: -500, max: 500 }), fc.integer({ min: -500, max: 500 }),
   fc.integer({ min: 1, max: 500 }), fc.integer({ min: 1, max: 500 }))
@@ -18,32 +17,63 @@ const near = (actual: number, expected: number): void => {
   assert.ok(Math.abs(actual - expected) < 1e-6, `${actual} != ${expected}`);
 };
 
-test("fitted ink reaches every room edge and its inverse restores glyphs and hit areas", () => {
-  fc.assert(fc.property(room, room, (from, to) => {
+test("fitted ink fills its room while every glyph keeps its proportions and containment throughout motion", () => {
+  const fraction = fc.integer({ min: 0, max: 100 }).map(value => value / 100);
+  const glyph = fc.record({ cells: fc.integer({ min: 1, max: 1000 }), x: fraction, y: fraction,
+    fill: fc.integer({ min: 1, max: 100 }).map(value => value / 100),
+    aspect: fc.option(fc.integer({ min: 1, max: 40 }).map(value => value / 10), { nil: undefined }) });
+  fc.assert(fc.property(room, room, fc.array(glyph, { minLength: 1, maxLength: 8 }), fraction, (from, to, glyphs, between) => {
     const w = from[2] - from[0], h = from[3] - from[1];
     const source = [
       makePrimitive({ kind: "path", key: "b", identity: "b", tx: from[0], ty: from[1], w, h,
         path: `M 0 0 L ${w} 0 L ${w} ${h} L 0 ${h} Z` }),
-      makePrimitive({ kind: "text", key: "t", identity: "t", x: from[0] + w / 3, y: from[1] + h / 2,
-        text: "value", size: 17, role: "symbol" }),
       makePrimitive({ kind: "hit", key: "r", x: from[0], y: from[1], w, h }),
+      ...glyphs.map((glyph, i) => {
+        const size = Math.min(w / (glyph.cells * ADVANCE * (glyph.aspect ?? 1)), h) * glyph.fill;
+        const width = size * glyph.cells * ADVANCE * (glyph.aspect ?? 1);
+        return makePrimitive({ kind: "text", key: `t${i}`, identity: `t${i}`, role: "symbol",
+          text: "x".repeat(glyph.cells), size, ...(glyph.aspect === undefined ? {} : { textScaleX: glyph.aspect }),
+          x: from[0] + width / 2 + (w - width) * glyph.x,
+          y: from[1] + size / 2 + (h - size) * glyph.y });
+      }),
     ];
     const fitted = fitBlockInk(source, from, to);
     pathBounds(fitted[0]!).forEach((value, axis) => near(value, to[axis]!));
-    near(fitted[1]!.x, to[0] + (to[2] - to[0]) / 3);
-    near(fitted[1]!.y, (to[1] + to[3]) / 2);
+    const scale = Math.min((to[2] - to[0]) / w, (to[3] - to[1]) / h);
+    fitted.slice(2).forEach((one, i) => {
+      const was = source[i + 2]!;
+      near(one.x, to[0] + (was.x - from[0]) * (to[2] - to[0]) / w);
+      near(one.y, to[1] + (was.y - from[1]) * (to[3] - to[1]) / h);
+      near(one.size, was.size * scale);
+      near(one.textScaleX ?? 1, was.textScaleX ?? 1);
+    });
+    // Backing geometry is invertible. Text restoration instead starts from
+    // natural ink: min(sx, sy) cannot be undone by min(1/sx, 1/sy).
     const restored = fitBlockInk(fitted, to, from);
     restored.forEach((one, i) => {
       const was = source[i]!;
-      for (const key of ["x", "y", "tx", "ty", "w", "h", "size"] as const) near(one[key], was[key]);
-      near(one.textScaleX ?? 1, was.textScaleX ?? 1);
+      for (const key of ["x", "y", "tx", "ty", "w", "h"] as const) near(one[key], was[key]);
     });
-    for (const amount of [0, .25, .5, .75, 1]) {
-      const glyph = interpolate(fitted, source, amount).find(one => one.kind === "text")!;
-      near(glyph.size * (glyph.textScaleX ?? 1),
-        fitted[1]!.size * fitted[1]!.textScaleX! * (1 - amount) + 17 * amount);
+    for (const amount of [0, .25, .5, .75, between, 1]) {
+      const drawing = interpolate(source, fitted, amount);
+      const box = pathBounds(drawing.find(one => one.kind === "path")!);
+      for (const text of drawing.filter(one => one.kind === "text")) {
+        const was = source.find(one => one.key === text.key)!;
+        const width = text.size * text.text.length * ADVANCE * (text.textScaleX ?? 1);
+        const oldWidth = was.size * was.text.length * ADVANCE * (was.textScaleX ?? 1);
+        near(text.textScaleX ?? 1, was.textScaleX ?? 1);
+        near(text.size / was.size, width / oldWidth);
+        near(text.size / was.size, 1 + (scale - 1) * amount);
+        const svg = primitiveSvg([text]);
+        const renderedSize = Number(/font-size="([^"]+)"/.exec(svg)![1]);
+        const renderedWidth = renderedSize * text.text.length * ADVANCE * (text.textScaleX ?? 1);
+        const x = Number(/\bx="([^"]+)"/.exec(svg)![1]), y = Number(/\by="([^"]+)"/.exec(svg)![1]);
+        near(renderedSize / text.size, 1);
+        assert.ok(x - renderedWidth / 2 >= box[0] - .01 && x + renderedWidth / 2 <= box[2] + .01 &&
+          y - renderedSize / 2 >= box[1] - .01 && y + renderedSize / 2 <= box[3] + .01,
+        `${text.key} escapes its backing at ${amount}`);
+      }
     }
-    assert.ok(primitiveSvg(fitted).includes('scale(') || fitted[1]!.textScaleX === 1);
   }), { seed: 290901, numRuns: 300 });
 });
 

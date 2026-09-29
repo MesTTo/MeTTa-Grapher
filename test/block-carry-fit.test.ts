@@ -1,6 +1,7 @@
 /**
  * Purpose: pin the block carry's departure, slot-sized landing and natural
- *   settled size to independently measured primitive and SVG geometry.
+ *   settled size to independently measured primitive and SVG geometry,
+ *   keeping each glyph's proportions throughout the motion.
  * Owns resources: settledSource disposes an engine for each complete program.
  */
 import assert from "node:assert/strict";
@@ -118,6 +119,8 @@ for (const [name, source] of Object.entries(BLOCK_CARRY_PROGRAMS)) test(`${name}
         assert.equal(drawn.glyphs.length, into.length, `${name}: the whole value travels`);
         drawn.glyphs.forEach((glyph, i) => close(glyph, into[i]!.map((v, axis) => from[i]![axis]! * (1 - progress) + v * progress),
           `${name}: shared glyph fit at ${progress}`));
+        drawn.glyphs.forEach((glyph, i) => close([glyph[0]! / glyph[1]!], [from[i]![0]! / from[i]![1]!],
+          `${name}: glyph aspect during flight ${progress}`));
         if (progress === 1 && plan.primitives[turn]!.some(p => p.key === `b:[${[route.into, ...path].join(",")}]`)) {
           close(size(drawn.bounds), size(hole), `${name}: SVG value fills the slot on arrival`);
         }
@@ -141,6 +144,7 @@ for (const [name, source] of Object.entries(BLOCK_CARRY_PROGRAMS)) test(`${name}
           const now = reflow.ink.findLast(p => p.kind === "text" && p.identity === glyph.identity && p.text === glyph.text);
           assert.ok(now, `${name}: the keyed value rises beneath the copy`);
           close(rendered.glyphs[i]!, [now.size * (now.textScaleX ?? 1), now.size], `${name}: copy and keyed ink restore together`);
+          close([now.textScaleX ?? 1], [glyph.textScaleX ?? 1], `${name}: glyph aspect during reflow ${progress}`);
           close(rendered.positions[i]!, [now.x, now.y], `${name}: copy and keyed ink stay aligned during reflow`);
         });
       }
@@ -210,10 +214,12 @@ for (const name of ["lambda", "handover", "equation", "case"] as const) test(`${
           assert.ok(old, `${name}: a keyed arrival has a drawn departure`);
           const drawn = ink.find(one => one.kind === "text" && one.identity === value.identity && one.text === value.text)!;
           const from = [old.size * (old.textScaleX ?? 1), old.size];
+          const fit = Math.min(...size(hole).map((length, axis) => length / size(natural)[axis]!));
           const fitted = [value.size * (value.textScaleX ?? 1), value.size]
-            .map((length, axis) => length * size(hole)[axis]! / size(natural)[axis]!);
+            .map(length => length * fit);
           close([drawn.size * (drawn.textScaleX ?? 1), drawn.size], fitted.map((length, axis) =>
             from[axis]! * (1 - progress * 2) + length * progress * 2), `${name}: keyed departure and fitting flight`);
+          close([drawn.textScaleX ?? 1], [value.textScaleX ?? 1], `${name}: keyed glyph aspect`);
         }
       }
       close(size(room(sample(plan, turn, .5).ink, ...target)), size(hole), `${name}: keyed landing`);

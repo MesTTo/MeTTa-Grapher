@@ -611,6 +611,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   manually placed cells. This replaces the widening wipe and fourth handover
   beat after landing; the key describes the new motion. The graph lane keeps
   its existing motion.
+  Carried letters shrink uniformly, stay small through reflow, then regain
+  their size. This replaces stretching them to fill the slot, which squeezed
+  long values into bars; the pill still lands at the slot's exact size.
   Dependent routes fully open their holes before arrival and retire them
   beneath the opaque fitted copy during reflow. Forks retain every born copy,
   and nested rewrites preserve unchanged enclosing block identities.

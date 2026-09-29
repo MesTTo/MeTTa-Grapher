@@ -49,11 +49,11 @@
  *   middle of the room the outline leaves it [tested
  *   2026-09-28T14:06:59+10:00: test/blocks.test.ts "a space's name is drawn in
  *   its node's outline, round its glyph"].
- *   `fitBlockInk` applies one affine map to a value's backings, glyphs and
- *   hit areas, including independent horizontal and vertical text scale.
- *   Held outlines follow the fitted glyph dimensions [tested
- *   2026-09-29T12:21:32+10:00: test/block-fit.test.ts,
- *   test/block-carry-fit.test.ts].
+ *   `fitBlockInk` maps backings, hit areas and glyph anchors between rooms,
+ *   while glyphs scale uniformly by the smaller axis ratio to keep their
+ *   proportions and remain contained [tested 2026-09-29T13:06:32+10:00:
+ *   test/block-fit.test.ts checks generated glyph boxes, including their SVG;
+ *   test/block-carry-fit.test.ts checks every carry beat and keyed alignment].
  * Fails when: a turn shows a form no placement names, or a placement names a
  *   region no region tree declares. Both are refused rather than guessed at,
  *   because inventing either puts a form in a box it is not in [tested
@@ -2301,7 +2301,10 @@ export function primitiveSvg(primitives: readonly Primitive[], wrap?: (primitive
           `x="${fmt(primitive.x)}" y="${fmt(primitive.y)}" ` +
           (primitive.textScaleX === undefined || primitive.textScaleX === 1 ? "" :
             `transform="translate(${fmt(primitive.x)} ${fmt(primitive.y)}) scale(${primitive.textScaleX.toFixed(8)} 1) translate(${fmt(-primitive.x)} ${fmt(-primitive.y)})" `) +
-          `font-size="${fmt(primitive.size)}" fill="${primitive.fill}" ` +
+          // Fitted long text can be smaller than .01. Rounding the size can
+          // erase it or widen it past its backing; preserve the measured size
+          // [tested 2026-09-29T13:06:32+10:00: test/block-fit.test.ts].
+          `font-size="${primitive.size}" fill="${primitive.fill}" ` +
           `opacity="${fmt(primitive.opacity)}" text-anchor="middle" ` +
           `dominant-baseline="central" ${faceAttributes(faceOf(primitive.role))}>` +
           `${escapeAttr(primitive.text)}</text>`,
@@ -2421,18 +2424,20 @@ export function pathBounds(primitive: Primitive): Bounds {
 }
 
 /**
- * Map a block and all its ink between two measured rooms. Both axes share
- * the same mapping for backings, glyphs and hit areas, so a fitted value
- * cannot move inside its own outline. The caller supplies positive rooms
- * and absolute M/L/C paths, the same representation as `pathBounds`.
- * Like Svelte's FLIP, derive scales from endpoint bounds, not text length
- * [source 2026-09-29T09:11:01+10:00:
- * https://github.com/sveltejs/svelte/blob/803f59b171e1f962c0b0acb20dba2074bc9d2e84/packages/svelte/src/animate/index.js].
+ * Fit a block's backings, hit areas and anchors between two measured rooms.
+ * Text keeps its proportions at each mapped centre: min(sx, sy) scales each
+ * glyph no more than either backing dimension, preserving containment.
+ * The caller supplies positive rooms and absolute M/L/C paths, as `pathBounds`
+ * does. Following Motion's child-distortion correction, separate container
+ * scaling from its content [source 2026-09-29T12:49:33+10:00:
+ * https://motion.dev/docs/react-layout-animations#fixing-child-distortion-during-layout-animations;
+ * https://github.com/motiondivision/motion/blob/bc8570a6459b127462a56fea86c5534402489e1d/packages/motion-dom/src/projection/styles/transform.ts].
  * Time: O(P + C), P primitives and C path coordinates. Space: O(P + C).
  */
 export function fitBlockInk(ink: readonly Primitive[], from: Bounds, to: Bounds): Primitive[] {
   const sx = (to[2] - to[0]) / (from[2] - from[0]);
   const sy = (to[3] - to[1]) / (from[3] - from[1]);
+  const scale = Math.min(sx, sy);
   const x = (value: number): number => to[0] + (value - from[0]) * sx;
   const y = (value: number): number => to[1] + (value - from[1]) * sy;
   return ink.map(primitive => {
@@ -2440,9 +2445,8 @@ export function fitBlockInk(ink: readonly Primitive[], from: Bounds, to: Bounds)
     return {
       ...primitive,
       x: x(primitive.x), y: y(primitive.y), tx: x(primitive.tx), ty: y(primitive.ty),
-      w: primitive.w * sx, h: primitive.h * sy, radius: primitive.radius * Math.min(sx, sy),
-      size: primitive.size * sy,
-      ...(primitive.kind === "text" ? { textScaleX: (primitive.textScaleX ?? 1) * sx / sy } : {}),
+      w: primitive.w * sx, h: primitive.h * sy, radius: primitive.radius * scale,
+      size: primitive.size * scale,
       path: primitive.path.replace(PATH_NUMBER, value => String(Number(value) * (coordinate++ % 2 === 0 ? sx : sy))),
     };
   });

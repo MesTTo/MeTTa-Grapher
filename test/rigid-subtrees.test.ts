@@ -1,8 +1,8 @@
 /**
  * Purpose: hold the rule a rewrite is animated by, in both lanes: a subtree the
  *   step did not change is carried as one block with its parent, fitting as a
- *   whole when it enters a block slot, and only what
- *   the step changed animates; a local binder (let, chain, case) binds inside
+ *   whole when it enters a block slot while its glyphs retain their proportions,
+ *   and only what the step changed animates; a local binder (let, chain, case) binds inside
  *   its own call without ever opening a rule box; and a `let*` fires its
  *   defining rule beside the call.
  * Assumes: the run says what each step did, independently of either lane's
@@ -200,13 +200,21 @@ function blockBreaks(plan: BlockPlan, turn: number, carried: readonly Carried[])
       const fresh = blocksUnder(now, to);
       const where = `drawing ${index}, ${why} ${from.join(":")} -> ${to.join(":")}`;
       let delta: readonly [number, number] | null = null;
-      // A transported block may fit a slot; every coordinate and glyph must
-      // share its two axis scales. An untouched block still only translates.
+      // The backing and every anchor share the fit's two axis scales; the
+      // glyphs share a uniform scale. Glyph size cannot recover backing scale
+      // under the user's uniform-text ruling (2026-09-29-values-fit-their-slots.md).
+      // An untouched block still only translates.
       const glyph = [...fresh].find(([part, p]) => p.kind === "text" && old.has(part) && drawn.has(p.key));
       const leavingGlyph = glyph && old.get(glyph[0])!;
       const shownGlyph = glyph && drawn.get(glyph[1].key)!;
-      const sy = why === "untouched" || !shownGlyph || !leavingGlyph ? 1 : shownGlyph.size / leavingGlyph.size;
-      const sx = why === "untouched" ? 1 : sy * (shownGlyph?.textScaleX ?? 1) / (leavingGlyph?.textScaleX ?? 1);
+      const glyphScale = why === "untouched" || !shownGlyph || !leavingGlyph ? 1 : shownGlyph.size / leavingGlyph.size;
+      const backing = [...fresh].find(([part, p]) => p.kind === "path" && old.has(part) && drawn.has(p.key));
+      const leavingBox = backing && old.get(backing[0])!;
+      const shownBox = backing && drawn.get(backing[1].key)!;
+      const sx = why === "untouched" ? 1 : shownBox && leavingBox ? shownBox.w / leavingBox.w : glyphScale;
+      const sy = why === "untouched" ? 1 : shownBox && leavingBox ? shownBox.h / leavingBox.h : glyphScale;
+      assert.ok(Number.isFinite(sx) && sx > 0 && Number.isFinite(sy) && sy > 0,
+        `${where}: the carried backing has no measurable positive fit`);
       for (const [part, arriving] of fresh) {
         const leaving = old.get(part);
         const shown = drawn.get(arriving.key);
@@ -218,6 +226,10 @@ function blockBreaks(plan: BlockPlan, turn: number, carried: readonly Carried[])
         const companion = drawn.get(`${leaving.key}:x`);
         if (!respelled && shown.opacity < 1 - 1e-9) broken.push(`${where}: ${part} fades to ${shown.opacity.toFixed(3)}`);
         if (!respelled && drawn.has(`${arriving.key}:x`)) broken.push(`${where}: ${part} crosses over rather than moving`);
+        if (shown.kind === "text" && (Math.abs((shown.textScaleX ?? 1) - (leaving.textScaleX ?? 1)) > 1e-6 ||
+          Math.abs(shown.size / leaving.size - glyphScale) > 1e-6)) {
+          broken.push(`${where}: ${part} changes proportions or leaves its common glyph scale`);
+        }
         if (shown.kind === "path") {
           const numbers = /-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi;
           const original = (leaving.path.match(numbers) ?? []).map(Number);
