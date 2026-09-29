@@ -14,7 +14,7 @@
  *   Recorded rewrite and carry endpoints protect unchanged surrounding nodes
  *   from heuristic identity reassignment [source 2026-09-29T11:12:51+10:00:
  *   `identities`; test/block-carry-fit.test.ts tests nested repeated heads].
- *   A cell keeps one place and one size for the whole run, every form is inside
+ *   A cell keeps one anchor and one drawing scale for the whole run, every form is inside
  *   the region it names, a block key with no empty component survives a round
  *   trip through `structuralPath`, and no walk here recurses, so a term is as
  *   deep as the program makes it [tested 2026-09-27T08:13:57+10:00:
@@ -66,8 +66,9 @@
  *   because inventing either puts a form in a box it is not in [tested
  *   2026-09-27T08:00:08+10:00: test/blocks.test.ts "what is refused, and what
  *   the refusal says"].
- * Decides: a container is what it holds plus its padding, and its contents flow
- *   down as many columns as the stage's aspect wants.
+ * Decides: a container is what it holds plus its padding. Its contents use
+ *   the graph lane's lifetime placement, with concurrent branches in ordered columns
+ *   [source 2026-09-29T17:36:15+10:00: stageProgram and src/placement.ts place].
  * [source 2026-09-26T23:08:52+10:00: /home/user/Dev/MeTTaLingo (origin MesTTo/MeTTaScript) at unpublished
  *   commit a9a5e7f0c0db3da26af244ba8dcc4762bae8560a, blob 83cb659175ae of
  *   packages/grapher/src/block/layout.ts. Unpublished, so no URL serves it: no
@@ -78,7 +79,6 @@
  * [source 2026-09-26T23:08:52+10:00: https://github.com/MesTTo/MeTTaScript/blob/93aa0404aa558c34e07c9e29e2c4871c068312a9/packages/grapher/src/block/animate.ts `interpolate`]
  * [source: https://github.com/disconcision/fructure/blob/master/src/layout/draw-fruct.rkt `render-menu`,
  *   which sizes a popout from the width and height of its laid-out contents; commit=adcaff1ed4915122b17ec6c2e219a72bfab64d80]
- * [source: https://www.w3.org/TR/css-multicol-1/#pseudo-algorithm; commit=adcaff1ed4915122b17ec6c2e219a72bfab64d80]
  * `roundedRectPath` differs from the upstream point list in one field, the
  *   first point's incoming pull, 0.39 here and 0 there. It moves only the last
  *   control point of the closing left edge, whose four control points lie on
@@ -104,12 +104,13 @@ import {
   STAGE_HEIGHT,
   STAGE_WIDTH,
   box as regionBox,
-  hugged,
+  boxRound,
   magnified,
   type Bounds,
   type Region,
   type RegionBox,
 } from "./field.js";
+import { place as placeOccupants, type Edges, type Point as Anchor, type Occupant } from "./placement.js";
 import { fixedHalfEven, roundHalfEven } from "./rounding.js";
 import { HELD_DOT, HELD_PERIOD, NODE_H, drawnText, textUnits } from "./layout.js";
 import { heads } from "./model.js";
@@ -157,9 +158,6 @@ const PATH_NUMBER = /-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi;
 
 /** How far a corner's control points are pulled along their edge. */
 const PULL = 0.39;
-
-/** The shape the whole stage is flowed to fit. */
-const STAGE_ASPECT = STAGE_WIDTH / STAGE_HEIGHT;
 
 /** One palette, and every length the block layout is built from. */
 export interface BlockSettings {
@@ -1088,95 +1086,6 @@ export interface Staging {
 }
 
 /**
- * Offsets down a line of items, and the length the line takes.
- *
- * One function for both the measuring pass and the placing pass, because the two
- * have to agree exactly: a sizing rule and a placing rule written apart drift by
- * one gap and the last item hangs out of its box.
- */
-function along(sizes: readonly number[], gap: number): readonly [number[], number] {
-  const offsets: number[] = [];
-  let cursor = 0;
-  for (const size of sizes) {
-    offsets.push(cursor);
-    cursor += size + gap;
-  }
-  return [offsets, Math.max(0, cursor - gap)];
-}
-
-/** The largest of a list, or `least` when it is empty. */
-function largest(values: readonly number[], least = 0): number {
-  let best = least;
-  for (const value of values) best = Math.max(best, value);
-  return best;
-}
-
-/**
- * Flow items down columns, using as many columns as the shape wants.
- *
- * One column of forty forms is a strip forty rows tall, and fitting that to a
- * canvas leaves the type too small to read. Newspapers, and CSS multi-column
- * layout after them, answer this by flowing the same ordered content into as
- * many columns as the space wants and filling each to a target height: reading
- * order is preserved, down a column then on to the next, and the block of text
- * comes out the shape of the page.
- *
- * The column count is chosen for the ASPECT the result comes out at, so the
- * drawing matches the canvas it is drawn on rather than a fixed number of
- * columns that is wrong for most programs.
- */
-function flow(
-  items: readonly (readonly [number, number])[],
-  gap: number,
-  aspect: number,
-): readonly [[number, number][], number, number] {
-  if (items.length === 0) return [[], 0, 0];
-  let bestPenalty = Infinity;
-  let bestCount = 1;
-  let seen = false;
-  for (let count = 1; count <= items.length; count += 1) {
-    const [, width, height] = intoColumns(items, gap, count);
-    const penalty = height !== 0 ? Math.abs(Math.log(width / height / aspect)) : 0;
-    if (!seen || penalty < bestPenalty - 1e-9) {
-      seen = true;
-      bestPenalty = penalty;
-      bestCount = count;
-    }
-  }
-  return intoColumns(items, gap, bestCount);
-}
-
-/** Fill `count` columns in order, each to its share of the total height. */
-function intoColumns(
-  items: readonly (readonly [number, number])[],
-  gap: number,
-  count: number,
-): readonly [[number, number][], number, number] {
-  let total = gap * Math.max(0, items.length - 1);
-  for (const [, height] of items) total += height;
-  const target = total / count;
-  const spots: [number, number][] = [];
-  let column = 0;
-  let x = 0;
-  let y = 0;
-  let tallest = 0;
-  let widest = 0;
-  for (const [width, height] of items) {
-    if (y > 0 && y + height > target && column < count - 1) {
-      column += 1;
-      x += widest + gap;
-      widest = 0;
-      y = 0;
-    }
-    spots.push([x, y]);
-    widest = Math.max(widest, width);
-    y += height + gap;
-    tallest = Math.max(tallest, y - gap);
-  }
-  return [spots, x + widest, tallest];
-}
-
-/**
  * The order forms are stacked in: the program's own order.
  *
  * A file is read top to bottom, and its stored atoms are the space its calls run
@@ -1215,8 +1124,7 @@ export interface StageOptions {
 interface Packed {
   readonly slots: readonly (readonly [string | null, Region | null])[];
   readonly offsets: readonly (readonly [number, number])[];
-  readonly across: number;
-  readonly down: number;
+  readonly extents: ReadonlyMap<number, Edges>;
 }
 
 /** Everything under `roots`, every descendant before its own parent. */
@@ -1233,11 +1141,10 @@ function deepestFirst(roots: readonly Region[]): Region[] {
  * Three things follow from doing it once rather than per turn, and all three are
  * things a per-turn stacker gets wrong.
  *
- * A form keeps its place: every cell the run will ever show is given a row up
- * front, at the largest that cell ever gets, so a form that was not touched does
- * not move when one appears above it or a neighbour grows. This is the rule a
- * side-by-side diff uses for exactly the same reason: pad the side that has
- * nothing, so the lines that did not change stay level.
+ * A form keeps one anchor over its lifetime. The graph lane's placement solver
+ * uses each turn's extents, so forms that never coexist can occupy the same
+ * room. A growing neighbour cannot move an anchor already placed.
+ * [source 2026-09-29T17:36:15+10:00: src/placement.ts place]
  *
  * A form keeps its SIZE: one scale is decided from the whole run, so the drawing
  * does not swell and shrink as calls come and go.
@@ -1249,6 +1156,10 @@ function deepestFirst(roots: readonly Region[]): Region[] {
  * `turns` is what is on screen each turn. `places` says which box each cell is
  * in, and `regions` is the tree of those boxes; both come from the animation's
  * region pass so that the two lanes cannot disagree about them.
+ * Time: two O(A) block builds, A atom occurrences, plus place's documented
+ * cost per region, O(E D) extent propagation and O(sum N_f E_f) for ordered
+ * families, N_f heads and E_f shown extents in family f. E counts shown cells
+ * and D region depth. Space: O(A + E D), including the returned block trees.
  */
 export function stageProgram(
   turns: readonly Turn[],
@@ -1288,9 +1199,9 @@ export function stageProgram(
   // measuring without that reserved a row the drawing then overran.
   const [names, held] = identities(turns, rewrites, carries);
 
-  // Every cell at the largest it ever gets, per axis. Per axis rather than by
-  // area, because a row has to hold the widest AND the tallest the cell ever is.
-  const reserved = new Map<string, [number, number]>();
+  // A cell occupies room only on turns that draw it. The placement solver checks
+  // common turns, so disjoint lifetimes can share one fixed anchor.
+  const extents = new Map<string, Map<number, Edges>>();
   const firstSeen = new Map<string, number>();
   for (let index = 0; index < turns.length; index += 1) {
     for (const [cell, atom] of turns[index] as Turn) {
@@ -1305,11 +1216,9 @@ export function stageProgram(
         held[index] as ReadonlyMap<string, string>,
         functions,
       );
-      const was = reserved.get(cell);
-      reserved.set(
-        cell,
-        was === undefined ? [box.w, box.h] : [Math.max(was[0], box.w), Math.max(was[1], box.h)],
-      );
+      const own = extents.get(cell) ?? new Map<number, Edges>();
+      own.set(index, [0, 0, box.w, box.h]);
+      extents.set(cell, own);
     }
   }
 
@@ -1344,24 +1253,140 @@ export function stageProgram(
   }
 
   const packed = new Map<string, Packed>();
-  /** The sizes one slot has to hold: a form, a box inside it, or both. */
-  const room = (
-    cell: string | null,
-    child: Region | null,
-  ): readonly (readonly [number, number])[] => {
-    const sizes: (readonly [number, number])[] = [];
-    if (cell !== null) {
-      const size = reserved.get(cell);
-      if (size === undefined) {
-        throw new RangeError(`cell '${cell}' was placed but never measured`);
+  const joined = (left: Edges | undefined, right: Edges): Edges => left === undefined ? right :
+    [Math.min(left[0], right[0]), Math.min(left[1], right[1]), Math.max(left[2], right[2]), Math.max(left[3], right[3])];
+  const shifted = (edges: Edges, [x, y]: Anchor): Edges =>
+    [edges[0] + x, edges[1] + y, edges[2] + x, edges[3] + y];
+  const spansOf = (occupants: readonly Occupant[], anchors: ReadonlyMap<string, Anchor>): Map<number, Edges> => {
+    const spans = new Map<number, Edges>();
+    for (const occupant of occupants) for (const [turn, edges] of occupant.extents) {
+      spans.set(turn, joined(spans.get(turn), shifted(edges, anchors.get(occupant.key)!)));
+    }
+    return spans;
+  };
+
+  // Keep a call's heads in reading order, including ordinary superpose heads
+  // which have no split Region [source 2026-09-29T20:01:25+10:00:
+  // src/regions.ts and test/cells.test.ts, contract from db1f7e3].
+  // Each turn's frontier imposes at >= far + gap - near only on heads
+  // shown together. The smallest fixed coordinate satisfying those inequalities lets
+  // disjoint lives share room. Time and space: O(E), E shown occupant extents.
+  const line = (occupants: readonly Occupant[], axis: 0 | 1): Map<string, Anchor> => {
+    const anchors = new Map<string, Anchor>();
+    const far = new Map<number, number>();
+    for (const occupant of occupants) {
+      let near = Infinity;
+      for (const edges of occupant.extents.values()) near = Math.min(near, edges[axis]);
+      let at = -near;
+      for (const [turn, edges] of occupant.extents) {
+        const before = far.get(turn);
+        if (before !== undefined) at = Math.max(at, before + FORM_GAP - edges[axis]);
       }
-      sizes.push(size);
+      const anchor: [number, number] = [0, 0];
+      anchor[axis] = at;
+      anchors.set(occupant.key, anchor);
+      for (const [turn, edges] of occupant.extents) far.set(turn, at + edges[axis + 2]!);
     }
-    if (child !== null) {
-      const inner = packed.get(child.key) as Packed;
-      sizes.push([inner.across, inner.down]);
+    return anchors;
+  };
+
+  // Read down each column, then across, as flow at 87f1064 did, while allowing
+  // disjoint lives to share coordinates. Try every number of heads per column,
+  // choosing the largest uniform fit, then the smaller envelope, so many short
+  // answers need not become a wide strip.
+  // Time: O(N E), N occupants and E shown extents. Space: O(E + N).
+  const ordered = (occupants: readonly Occupant[]): Map<string, Anchor> => {
+    let best = new Map<string, Anchor>();
+    let need = Infinity, area = Infinity;
+    for (let perColumn = 1; perColumn <= occupants.length; perColumn++) {
+      const columns: Occupant[] = [];
+      const inner = new Map<string, Map<string, Anchor>>();
+      for (let start = 0; start < occupants.length; start += perColumn) {
+        const members = occupants.slice(start, start + perColumn);
+        const offsets = line(members, 1), key = String(start);
+        columns.push({ key, extents: spansOf(members, offsets), target: { of: null, at: [0, 0] } });
+        inner.set(key, offsets);
+      }
+      const across = line(columns, 0);
+      let envelope: Edges | undefined;
+      for (const edges of spansOf(columns, across).values()) envelope = joined(envelope, edges);
+      const w = envelope![2] - envelope![0], h = envelope![3] - envelope![1];
+      const candidate = Math.max(w / width, h / height);
+      if (candidate > need || (candidate === need && w * h >= area)) continue;
+      need = candidate;
+      area = w * h;
+      best = new Map();
+      for (const column of columns) {
+        const [x, y] = across.get(column.key)!;
+        for (const [key, [dx, dy]] of inner.get(column.key)!) best.set(key, [x + dx, y + dy]);
+      }
     }
-    return sizes.length > 0 ? sizes : [[0, 0]];
+    return best;
+  };
+
+  // The graph lane's lifetime allocator supplies one anchor per occupant and
+  // excludes collisions only on common turns (src/placement.ts place).
+  // Both levels use it: a region's contents and the regions on the stage.
+  const pack = (slots: Packed["slots"], split: boolean, outlined: boolean): Packed => {
+    const occupants = slots.map(([cell, child], index): Occupant => {
+      const own = new Map<number, Edges>(cell === null ? [] : extents.get(cell));
+      if (child !== null) for (const [turn, edges] of packed.get(child.key)!.extents) {
+        own.set(turn, joined(own.get(turn), edges));
+      }
+      // A rule opens beside its call. A call and its fan instead share an
+      // occupant, as they never stand side by side in a settled turn.
+      const before = slots[index - 1];
+      const of = child !== null && !child.split && before?.[0] === child.key.slice(child.key.indexOf(":") + 1)
+        ? String(index - 1) : null;
+      return { key: String(index), extents: own, target: { of, at: [0, 0] } };
+    }).filter(occupant => occupant.extents.size > 0);
+    const anchors = split ? ordered(occupants) : new Map<string, Anchor>();
+    if (!split) {
+      // A family is placed as one occupant, so unrelated atoms cannot scatter
+      // its ordered heads. A rule beside a head travels with that family.
+      const family = new Map<string, number>();
+      const groups = new Map<number, Occupant[]>();
+      for (const occupant of occupants) {
+        const cell = slots[Number(occupant.key)]![0];
+        const call = (cell === null ? undefined : callCell(cell)?.[0]) ??
+          (occupant.target.of === null ? undefined : family.get(occupant.target.of));
+        if (call === undefined) continue;
+        family.set(occupant.key, call);
+        const group = groups.get(call) ?? [];
+        group.push(occupant);
+        groups.set(call, group);
+      }
+      for (const [call, group] of groups) {
+        if (group.filter(occupant => slots[Number(occupant.key)]![0] !== null).length < 2) groups.delete(call);
+      }
+      const outer: Occupant[] = [];
+      const inner = new Map<string, Map<string, Anchor>>();
+      for (const occupant of occupants) {
+        const call = family.get(occupant.key);
+        const group = call === undefined ? undefined : groups.get(call);
+        if (group === undefined) { outer.push(occupant); continue; }
+        if (group[0] !== occupant) continue;
+        const offsets = ordered(group);
+        outer.push({ ...occupant, extents: spansOf(group, offsets) });
+        inner.set(occupant.key, offsets);
+      }
+      placeOccupants(outer, FORM_GAP, [width, height], anchors,
+        { size: [width, height], pad: outlined ? [2 * REGION_PAD, 2 * REGION_PAD + REGION_LABEL] : [0, 0] });
+      for (const [key, offsets] of inner) {
+        const [x, y] = anchors.get(key)!;
+        for (const [member, [dx, dy]] of offsets) anchors.set(member, [x + dx, y + dy]);
+      }
+    }
+    const occupied = spansOf(occupants, anchors);
+    if (outlined) for (const [turn, edges] of occupied) {
+      const room = boxRound(edges);
+      // regionBox insets by half a pad and draws at least REGION_MIN. Reserve
+      // that actual minimum border, including its inset, before placing peers.
+      room[2] = Math.max(room[2], room[0] + REGION_MIN + REGION_PAD);
+      room[3] = Math.max(room[3], room[1] + REGION_MIN + REGION_PAD);
+      occupied.set(turn, room);
+    }
+    return { slots, offsets: slots.map((_slot, index) => anchors.get(String(index)) ?? [0, 0]), extents: occupied };
   };
 
   // What each box holds, where each of them goes, and how big it is. A call and
@@ -1393,36 +1418,7 @@ export function stageProgram(
     for (const child of region.children) {
       if (!taken.has(child.key)) slots.push([null, child]);
     }
-    const items: (readonly [number, number])[] = slots.map(([cell, child]) => {
-      const sizes = room(cell, child);
-      return [largest(sizes.map(([w]) => w)), largest(sizes.map(([, h]) => h))];
-    });
-    let offsets: (readonly [number, number])[];
-    let contentWidth: number;
-    let contentHeight: number;
-    if (region.split) {
-      // Branches run AT THE SAME TIME, so they are laid side by side in one row.
-      // A column would say they took turns, which is the one thing about a
-      // hyperpose a drawing has to get right.
-      const [places_, taken_] = along(
-        items.map(([w]) => w),
-        FORM_GAP,
-      );
-      offsets = places_.map((offset) => [offset, 0]);
-      contentWidth = taken_;
-      contentHeight = largest(items.map(([, h]) => h));
-    } else {
-      const [spread, across, down] = flow(items, FORM_GAP, STAGE_ASPECT);
-      offsets = spread;
-      contentWidth = across;
-      contentHeight = down;
-    }
-    packed.set(region.key, {
-      slots,
-      offsets,
-      across: Math.max(REGION_MIN, contentWidth + 2 * REGION_PAD),
-      down: Math.max(REGION_MIN, contentHeight + 2 * REGION_PAD + REGION_LABEL),
-    });
+    packed.set(region.key, pack(slots, region.split, true));
   }
 
   const live = regions.filter((root) =>
@@ -1436,36 +1432,24 @@ export function stageProgram(
     };
   }
 
-  const spots = new Map<string, [number, number]>();
-  const rects = new Map<string, Bounds>();
-  // Spaces are peers, so they flow the same way their contents do rather than
-  // being forced into one line: three spaces side by side on a wide canvas is
-  // three narrow strips.
-  const [columns, stageWidth, stageHeight] = flow(
-    live.map((root) => {
-      const only = packed.get(root.key) as Packed;
-      return [only.across, only.down] as const;
-    }),
-    FORM_GAP,
-    STAGE_ASPECT,
-  );
-  const pending: [Region, number, number][] = [];
-  for (let index = live.length - 1; index >= 0; index -= 1) {
-    const [x, y] = columns[index] as [number, number];
-    pending.push([live[index] as Region, x, y]);
-  }
+  const spots = new Map<string, Anchor>();
+  const rects = new Map<string, { anchor: Anchor; extents: ReadonlyMap<number, Edges> }>();
+  const roots = pack(live.map(root => [null, root] as const), false, false);
+  let envelope: Edges | undefined;
+  for (const edges of roots.extents.values()) envelope = joined(envelope, edges);
+  const [stageLeft, stageTop, stageRight, stageBottom] = envelope!;
+  const stageWidth = stageRight - stageLeft, stageHeight = stageBottom - stageTop;
+  const pending: [Region, number, number][] = live.map((root, index) =>
+    [root, roots.offsets[index]![0], roots.offsets[index]![1]]);
   while (pending.length > 0) {
-    const [region, x, y] = pending.pop() as [Region, number, number];
-    const only = packed.get(region.key) as Packed;
-    rects.set(region.key, [x, y, x + only.across, y + only.down]);
-    const left = x + REGION_PAD;
-    const top = y + REGION_PAD + REGION_LABEL;
-    for (let index = 0; index < only.slots.length; index += 1) {
-      const [cell, child] = only.slots[index] as readonly [string | null, Region | null];
-      const [dx, dy] = only.offsets[index] as readonly [number, number];
-      if (cell !== null) spots.set(cell, [left + dx, top + dy]);
-      if (child !== null) pending.push([child, left + dx, top + dy]);
-    }
+    const [region, x, y] = pending.pop()!;
+    const only = packed.get(region.key)!;
+    rects.set(region.key, { anchor: [x, y], extents: only.extents });
+    only.slots.forEach(([cell, child], index) => {
+      const [dx, dy] = only.offsets[index]!;
+      if (cell !== null) spots.set(cell, [x + dx, y + dy]);
+      if (child !== null) pending.push([child, x + dx, y + dy]);
+    });
   }
 
   // The drawing is fitted to the stage, and if that would draw it under the
@@ -1482,14 +1466,13 @@ export function stageProgram(
   // larger stage and then refuse to use it.
   const scale = Math.min(fit * growth, Math.max(MAX_ZOOM, floor));
   const stage: [number, number, number, number] = [0, 0, width * growth, height * growth];
-  const originX = (stage[2] - stageWidth * scale) / 2;
-  const originY = (stage[3] - stageHeight * scale) / 2;
+  const originX = (stage[2] - stageWidth * scale) / 2 - stageLeft * scale;
+  const originY = (stage[3] - stageHeight * scale) / 2 - stageTop * scale;
   const drawn = resized(s, scale);
 
   const staged: StagedFrame[] = [];
   for (let index = 0; index < turns.length; index += 1) {
     const turn = turns[index] as Turn;
-    const mapping = places[index] as ReadonlyMap<string, string>;
     const keyed = new Map(turn.map(([cell]) => [cell, slotOrder(cell, firstSeen)]));
     const shown = [...turn].sort((left, right) =>
       compareSlots(
@@ -1514,66 +1497,16 @@ export function stageProgram(
       place(box, originX + spotX * scale, originY + spotY * scale);
       boxes.push(box);
     }
-    // A box is drawn only in the turns something is inside it. A hyperpose box
-    // therefore appears when the call fans and goes when it collects, which is
-    // what the renderer fades in and out.
-    const here = new Set<string>();
-    for (const [cell] of turn) {
-      const key = mapping.get(cell);
-      if (key !== undefined) here.add(key);
-    }
-    const shows = [...rects.keys()]
-      .sort(byCodePoint)
-      .filter(
-        (key) =>
-          here.has(key) ||
-          [...(known.get(key) as Region).walk()].some((inner) => here.has(inner.key)),
-      );
-    // Every box drawn round what it HOLDS this turn, innermost first so a box
-    // that holds another holds it at the size it ended up rather than at the
-    // room it was allocated. The whole run is laid out once, so most turns use
-    // only part of the room, and a box drawn at its allocation is mostly empty.
-    // In DESIGN units, because `regionBox` insets a region's border by a fixed
-    // padding and `scaledBox` scales the result.
-    const rooms = new Map<string, Bounds>(shows.map((key) => [key, rects.get(key) as Bounds]));
-    const inside = new Map<string, Bounds[]>(shows.map((key) => [key, []]));
-    for (let at = 0; at < shown.length; at += 1) {
-      const cell = (shown[at] as readonly [string, Atom])[0];
-      const box = boxes[at] as BlockBox;
-      const key = mapping.get(cell);
-      const into = key === undefined ? undefined : inside.get(key);
-      if (into !== undefined) {
-        into.push([
-          (box.x - originX) / scale,
-          (box.y - originY) / scale,
-          (box.x + box.w - originX) / scale,
-          (box.y + box.h - originY) / scale,
-        ]);
-      }
-    }
-    const area = (key: string): number => {
-      const rect = rooms.get(key) as Bounds;
-      return (rect[2] - rect[0]) * (rect[3] - rect[1]);
-    };
-    const sized = new Map(shows.map((key) => [key, area(key)]));
-    for (const key of [...shows].sort(
-      (left, right) => (sized.get(left) as number) - (sized.get(right) as number),
-    )) {
-      const holds: Bounds[] = [...(inside.get(key) as Bounds[])];
-      for (const inner of (known.get(key) as Region).walk()) {
-        if (inner.key === key) continue;
-        const room_ = rooms.get(inner.key);
-        if (room_ !== undefined) holds.push(room_);
-      }
-      rooms.set(key, hugged(rooms.get(key) as Bounds, holds, REGION_PAD, REGION_LABEL));
-    }
+    // A region's measured turn extent is also its drawing: no second sizing
+    // pass can overrun the room the lifetime allocator excluded for it.
+    const shows = [...rects.keys()].filter(key => rects.get(key)!.extents.has(index)).sort(byCodePoint);
     staged.push({
       boxes,
       cells: shown.map(([cell]) => cell),
       regions: shows.map((key) => {
         const region = known.get(key) as Region;
         return scaledBox(
-          regionBox(key, rooms.get(key) as Bounds, region.label, region.style),
+          regionBox(key, shifted(rects.get(key)!.extents.get(index)!, rects.get(key)!.anchor) as Bounds, region.label, region.style),
           scale,
           originX,
           originY,

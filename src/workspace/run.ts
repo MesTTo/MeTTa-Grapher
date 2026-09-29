@@ -6,8 +6,10 @@
  *   [source 2026-09-26T23:28:42+10:00: src/workspace/service.ts, which hands
  *   `layoutOf` what `reduceWorkspace` answers].
  * Guarantees: the canvas and every export share one layout and the same stage
- *   growth, so a program is drawn on the canvas at the size the Share export
- *   writes it at, and a still export is the canvas's drawing `n`. The canvas
+ *   growth. The canvas keeps its natural dimensions; an export fits those
+ *   dimensions to the pixel budget for its own frame count. A still export
+ *   depicts the canvas's drawing `n` [source 2026-09-29T17:21:00+10:00:
+ *   drawingSize, exportSize and exportAt]. The canvas
  *   paces every step by time alone, at `step-ms` a drawing, and a file of
  *   frames paces the same steps from the same demands within `max-frames`, so
  *   no graph drawing on the canvas cuts a node in or out [tested
@@ -306,7 +308,7 @@ export function drawingOf(
 }
 
 /**
- * The finite sampling schedule used to size the block layout's pixel budget.
+ * The finite sampling schedule used for block exports.
  * Every semantic state needs a sample, even when the requested file budget
  * cannot hold the run. The canvas samples this layout on demand; `animationOf`
  * separately enforces the file budget when exporting. This keeps a long native
@@ -373,7 +375,7 @@ export function blockSceneOf(run: Run, drawing: number, settings: GrapherSetting
   return blockSceneAt(blocksOf(run, settings), sampleAt(run, drawing), camera);
 }
 
-/** Each renderer owns its output dimensions; blocks need room for their belt. */
+/** Each renderer's natural room, including the block belt, independent of export sampling. */
 export function drawingSize(run: Run, view: "graph" | "blocks", settings: GrapherSettings): { width: number; height: number } {
   const layout = view === "blocks" ? blocksOf(run, settings) : run;
   return { width: layout.width, height: layout.height };
@@ -476,10 +478,14 @@ export function sideBySideLayout(
 
 /**
  * The size a run is exported at in a view: one picture, or `count` frames of
- * one animation, which the side-by-side view shares its pixel budget among.
+ * one animation. Every view shares its pixel budget among those frames.
  */
 export function exportSize(run: Run, view: ExportView, settings: GrapherSettings, count = 1): { width: number; height: number } {
-  if (view !== "side-by-side") return drawingSize(run, view, settings);
+  if (view !== "side-by-side") {
+    const natural = drawingSize(run, view, settings);
+    const [width, height] = withinPixelBudget(natural.width, natural.height, count);
+    return { width, height };
+  }
   const { width, height } = sideBySideLayout(drawingSize(run, "graph", settings), drawingSize(run, "blocks", settings), count);
   return { width, height };
 }
@@ -534,22 +540,24 @@ function exportAt(
   count: number,
 ): string {
   const background = plate.background ?? CANVAS_BG;
-  const graph = (): string =>
+  const graph = (size = exportSize(run, "graph", settings, count)): string =>
     graphFrameSvg(
       nudged(frameAtSample(run, sample, settings, "turn"), plate.nudges ?? new Map()),
-      run.width,
-      run.height,
+      size.width,
+      size.height,
       background,
       settings.substitutionMotion,
       settings.activationGlow,
       plate.idPrefix ?? "",
     );
-  const blocks = (): string => blockDrawingAt(blocksOf(run, settings), sample, background, undefined, "turn", plate.idPrefix ?? "");
+  const blocks = (size = exportSize(run, "blocks", settings, count)): string =>
+    blockDrawingAt({ ...blocksOf(run, settings), ...size }, sample, background, undefined, "turn", plate.idPrefix ?? "");
   if (view === "graph") return graph();
   if (view === "blocks") return blocks();
-  const graphSize = drawingSize(run, "graph", settings);
-  const blocksSize = drawingSize(run, "blocks", settings);
-  const { cell, panel, gap, label, fontSize, width, height } = sideBySideLayout(graphSize, blocksSize, count);
+  const graphSize = exportSize(run, "graph", settings, count);
+  const blocksSize = exportSize(run, "blocks", settings, count);
+  const { cell, panel, gap, label, fontSize, width, height } =
+    sideBySideLayout(drawingSize(run, "graph", settings), drawingSize(run, "blocks", settings), count);
   const caption = (x: number, said: string): string =>
     `<text x="${x}" y="${label / 2}" font-size="${fontSize}" fill="#8b949e" ` +
     `text-anchor="middle" dominant-baseline="central" ${faceAttributes(PLAIN_FACE)}>${escapeText(said)}</text>`;
@@ -561,8 +569,8 @@ function exportAt(
     `<rect width="${width}" height="${height}" fill="${background}"/>` +
     caption(cell / 2, "graph") +
     caption(cell + gap + cell / 2, "blocks") +
-    lane(0, graphSize, graph()) +
-    lane(cell + gap, blocksSize, blocks()) +
+    lane(0, graphSize, graph(graphSize)) +
+    lane(cell + gap, blocksSize, blocks(blocksSize)) +
     `</svg>`
   );
 }

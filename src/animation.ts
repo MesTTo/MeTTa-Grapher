@@ -17,11 +17,11 @@
  *   was given: every belt, primitive and placement it changes is rebuilt, and
  *   that covers the plan too, so `blockDrawing` is a pure function of the plan
  *   and the index. A caller may ask for drawings in any order and as often as it
- *   likes and get the same string every time, and the drawing at index `n` is
- *   the frame `blockAnimation` puts at `n`. The render callbacks expose the
+ *   likes and get the same string every time. At the same raster dimensions,
+ *   drawing `n` is the frame `blockAnimation` puts at `n`. The render callbacks expose the
  *   final visible primitives used to attach root controls to their glyphs.
- *   [tested 2026-09-27T17:29:10+10:00: test/animation.test.ts "every drawing
- *   of a plan is the frame the whole animation drew" and "a drawing is the
+ *   [tested 2026-09-30T00:32:19+10:00: test/animation.test.ts "every drawing
+ *   of a plan at its raster size is the frame the whole animation drew" and "a drawing is the
  *   same asked for out of order, and asked for twice"]
  *   A firing instance lifts through the bag birth before travelling; its
  *   source lights its backing and outline while keeping full glyph colours
@@ -90,15 +90,15 @@
  *   its terms is refused", "a match naming a head the frame has not got is
  *   refused", "a run with no frames at all is refused" and "a drawing the plan
  *   has not got is refused"].
- * Decides: the image is `width` scaled by how far the stage had to be magnified,
- *   and both axes come down by the square root of any overshoot of the hundred
- *   million pixel budget over every frame the plan draws, rather than the
- *   render being refused, so what `blockAnimation` answers is a file within the
- *   budget whatever pacing it is given. A plan keeps no
+ * Decides: a plan's image is `width` scaled by how far the stage grew, independent
+ *   of how many samples will be exported. `blockAnimation` applies the hundred
+ *   million pixel budget to its complete raster output; a workspace drawing one
+ *   moment retains the natural size [source 2026-09-29T17:21:00+10:00:
+ *   blockPlan, blockAnimation and src/workspace/run.ts exportSize]. A plan keeps no
  *   drawing that has been made from it: holding every drawing is the cost the
  *   split exists to avoid, and which few to keep is the caller's to decide.
- * [tested 2026-09-27T05:32:24+10:00: test/animation.test.ts "every drawing of a
- *   plan is the frame the whole animation drew", through both doors for every
+ * [tested 2026-09-30T00:32:19+10:00: test/animation.test.ts "every drawing of a
+ *   plan at its raster size is the frame the whole animation drew", through both doors for every
  *   drawing of every program the record draws, and "a drawing is the same
  *   asked for out of order, and asked for twice", which draws `!(fact 3)`
  *   backwards, twice over, and in 200 orders `fast-check` picks]
@@ -157,14 +157,13 @@ import {
   type ViewBox,
 } from "./blocks.js";
 import { canonicalAtom } from "./canonical.js";
+import { fittedViews, wholeView, widened, type CameraSpan } from "./camera.js";
 import { ROLE_STYLES } from "./color.js";
 import {
   CAMERA_RELEASE,
-  MAX_ZOOM,
   REGION_LABEL,
   REGION_PAD,
   STAGE_WIDTH,
-  released,
   type Bounds,
   type RegionBox,
 } from "./field.js";
@@ -183,6 +182,7 @@ import {
 import { textUnits } from "./layout.js";
 import { quoted } from "./engine.js";
 import { functionNames } from "./graph-frames.js";
+import { segments } from "./stage.js";
 import type { ProgressCurve, SettleCurve } from "./motion.js";
 import type { ReductionFrame } from "./reduce-model.js";
 import { bindingGroups, cellsOf, fetchGroups, firings, lambdaAround, litPlaces, probeGroups, programRegions, stateLabels, stepCarries } from "./regions.js";
@@ -347,12 +347,11 @@ export function blockStage(
   // What each turn HOLDS, which is what the camera frames. The staging lays the
   // whole run out once so a form keeps its place, and most turns use only part
   // of it; framing the stage instead drew every turn at the size the busiest one
-  // needed. A turn holding nothing at all keeps the whole stage, because there
-  // is nothing to frame more tightly than that.
+  // needed. Empty turns supply no span, as in the graph lane: they must neither
+  // enlarge the run's room nor pull the export camera away from a fading form.
   const bags = frames.map((frame, index) => bagFrame(frames[index - 1], frame));
-  const held: ViewBox[] = staged.frames.map((placed, index) => {
-    let span: ViewBox = staged.stage;
-    let first = true;
+  const held: (ViewBox | null)[] = staged.frames.map((placed, index) => {
+    let span: ViewBox | null = null;
     for (const record of placed.regions) {
       const edges: ViewBox = [
         record.x - 1,
@@ -360,13 +359,11 @@ export function blockStage(
         record.width + 2,
         record.height + 2,
       ];
-      span = first ? edges : union(span, edges);
-      first = false;
+      span = span === null ? edges : union(span, edges);
     }
     for (const box of placed.boxes) {
       const edges: ViewBox = [box.x, box.y, box.w, box.h];
-      span = first ? edges : union(span, edges);
-      first = false;
+      span = span === null ? edges : union(span, edges);
     }
     // A badge sits beside its atom, and a newborn leaf has no backing for the
     // ordinary block bounds to include. Reserve the marks at both ends of
@@ -384,28 +381,40 @@ export function blockStage(
         if (bag === undefined) continue;
         const motions = bagMotion(undefined, { ...bag, born: bagCopies(bag), fired: [] }, 1);
         const marks = bagLayers(blockBags(motions, liftedPrimitives(primitives, motions, unit), unit)).bounds;
-        if (marks !== null) span = union(span, [marks[0], marks[1], marks[2] - marks[0], marks[3] - marks[1]]);
+        if (marks !== null) {
+          const edges: ViewBox = [marks[0], marks[1], marks[2] - marks[0], marks[3] - marks[1]];
+          span = span === null ? edges : union(span, edges);
+        }
       }
     }
     return span;
   });
-  // One aspect for the whole run, because the picture is one canvas; only how
-  // much of the stage it shows may change.
-  const aspect = staged.stage[2] / Math.max(1e-6, staged.stage[3]);
-  const fitting = (span: ViewBox): number =>
-    Math.min(MAX_ZOOM, staged.stage[2] / Math.max(1e-6, Math.max(span[2], span[3] * aspect)));
-  const framing = (span: ViewBox, fit: number): BlockView => {
-    const width = staged.stage[2] / Math.max(1e-6, fit);
-    const height = width / Math.max(1e-6, aspect);
-    return { x: span[0] + span[2] / 2 - width / 2, y: span[1] + span[3] / 2 - height / 2, width, height };
-  };
-  const fits = held.map(fitting);
-  const eased = released(fits, options.cameraRelease ?? CAMERA_RELEASE);
-  const views: BlockView[] = held.map((span, index) => framing(span, eased[index] as number));
-  // Every turn's span at once, framed as one turn's is: the view a reader who
-  // owns the camera sees the whole run through, which never has to move.
-  const all = held.reduce((whole, span) => union(whole, span), held[0] ?? staged.stage);
-  const whole = framing(all, fitting(all));
+  const spans = held.map((span): CameraSpan | null => span === null ? null :
+    [span[0], span[0] + span[2], span[1], span[1] + span[3]]);
+  // The graph camera focuses the active frontier and the rule matching it when
+  // their call cannot be read whole. Blocks supply their complete nested form.
+  const actions = staged.frames.map((placed, index): CameraSpan | null => {
+    const frame = frames[index]!;
+    if (frame.kind === "query" || frame.kind === "answer") return null;
+    const cells = named[index]!;
+    const [offset, count] = frame.focus ?? [0, cells.length];
+    const active = new Set(cells.slice(offset, offset + count));
+    let span: CameraSpan | null = null;
+    placed.boxes.forEach((box, at) => {
+      if (active.has(placed.cells[at]!)) span = widened(span, [box.x, box.x + box.w, box.y, box.y + box.h]);
+    });
+    for (const region of placed.regions) {
+      if (active.has(region.key.slice("rule:".length)) && region.key.startsWith("rule:")) {
+        span = widened(span, [region.x, region.x + region.width, region.y, region.y + region.height]);
+      }
+    }
+    return span;
+  });
+  const size: [number, number] = [staged.stage[2], staged.stage[3]];
+  const asView = ({ scale, panX, panY }: { scale: number; panX: number; panY: number }): BlockView =>
+    ({ x: -panX / scale, y: -panY / scale, width: size[0] / scale, height: size[1] / scale });
+  const views = fittedViews(spans, actions, size, 0, options.cameraRelease, segments(frames)).map(asView);
+  const whole = asView(wholeView(spans, size, 0));
 
   const records: BlockRecord[] = staged.frames.map((placed, index) => {
     const cells = named[index] as readonly string[];
@@ -646,6 +655,7 @@ export interface BlockPlan {
   readonly count: number;
   /** How long each is held, in milliseconds. */
   readonly durations: readonly number[];
+  /** Natural drawing dimensions. Raster exports apply their own pixel budget. */
   readonly width: number;
   readonly height: number;
   /**
@@ -791,12 +801,10 @@ export function blockPlan(
   const regions = laid.map((record) => record.regions.map((one) => ({ ...one })));
   const bags = semanticFrames.map((frame, index) => bagFrame(semanticFrames[index - 1], frame));
   const promotions = semanticFrames.map((frame, index) => promotionsOf(semanticFrames[index - 1], frame));
-  // How far each staged box stands from what it holds on each side: half a pad
-  // round a block and a whole one round a box inside, scaled onto the stage,
-  // with the label above [source: src/field.ts `hugged` pads what a box holds
-  // by REGION_PAD and REGION_LABEL, and `box` insets the result by half a pad],
-  // less wherever the box's room clipped it and give or take the staging's
-  // rounding. Measured rather than assumed, so a box fitted between two turns
+  // How far each staged box stands from what it holds on each side, including
+  // padding, label room and the minimum border [source 2026-09-29T18:00:06+10:00:
+  // src/blocks.ts stageProgram reserves boxRound and the minimum drawn by box].
+  // Measure the margins so a box fitted between two turns
   // with these margins is the staged box at either end: a fixed half pad
   // widened two-spaces' &store by 3.01 px where its room had clipped it and
   // redrew 31 of a-recursive-call's 32 settled drawings by 0.002 px.
@@ -941,15 +949,13 @@ export function blockPlan(
 
   // A drawing magnified to keep its type readable is drawn on a larger stage,
   // and the image grows with it, exactly as the graph lane does: the requested
-  // width is the width of the NOMINAL stage. The pixel budget is shared among
-  // every frame the plan draws; a view drawing the plan's moments at a pace of
-  // its own, as the canvas does, draws them at this size.
-  const asked = Math.max(1, roundHalfEven((paced.width * staged.stage[2]) / STAGE_WIDTH));
-  const [width, height] = withinPixelBudget(
-    asked,
-    Math.max(1, roundHalfEven((asked * canvas[3]) / canvas[2])),
-    1 + paces.reduce((sum, pace) => sum + pace.drawings, 0),
-  );
+  // width is the width of the NOMINAL stage. Sampling belongs to an export:
+  // charging its pixel budget here made a workspace program smaller whenever
+  // its file gained frames, without changing anything the program draws.
+  // [measured 2026-09-29T16:56:50+10:00: ai-tmp/ai-block-room-helper-before.json,
+  // collapse's 1740.3-unit stage rendered at 682 pixels instead of 1566]
+  const width = Math.max(1, roundHalfEven((paced.width * staged.stage[2]) / STAGE_WIDTH));
+  const height = Math.max(1, roundHalfEven((width * canvas[3]) / canvas[2]));
 
   // Each turn's bindings and the copies it carries out of a space, and the
   // values and stored atoms it tries against a pattern that refuses them, each
@@ -2202,7 +2208,9 @@ export function blockAnimation(
   semanticFrames: readonly ReductionFrame[],
   paced: Pacing,
 ): BlockAnimation {
-  const plan = blockPlan(semanticFrames, paced);
+  const natural = blockPlan(semanticFrames, paced);
+  const [width, height] = withinPixelBudget(natural.width, natural.height, natural.count);
+  const plan = { ...natural, width, height };
   return {
     frames: Array.from({ length: plan.count }, (_, index) => blockDrawing(plan, index)),
     durations: [...plan.durations],
