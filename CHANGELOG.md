@@ -28,6 +28,8 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   endpoint colours in OKLab. Replacing factorial's condition with `True` no
   longer fades its incoming line out and back in. New and removed connections
   keep their fades. See [the connector decision](docs/journal/2026-09-29-retained-connectors.md).
+- `npm test` runs at most two test files concurrently, limiting simultaneous
+  native engines and drawing plans during the regression gate.
 
 ### Added
 
@@ -305,6 +307,21 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   call-framing rule for exports. Placement includes the target projection so
   equal-cost rooms can retain their nearest free anchor.
   See [the room-sizing journal](docs/journal/2026-09-29-block-rooms.md).
+- Chrome checks that advance the workspace clock freeze the current document
+  after navigation. Native animation callbacks can no longer advance the
+  playhead between the check's explicit turns.
+- A collection keeps its caller cell beside the native alternatives until the
+  final join. Both lanes retain its glyph identities, and the join carries
+  every yielded item into that existing cell, including equal answers.
+  Empty collections keep their empty waiting frontier and have no births;
+  an inner empty collection leaves its surrounding caller visible.
+- Room measurements compare a frozen clock with an advancing clock, so a
+  duration can disqualify a fixed reservation even when the final answer
+  discards it. Catalog history checks hold clock and seed inputs constant
+  while comparing every lesson alone and after both catalog orders.
+  A focused thin-forms check also runs after each complete catalog. Lazy
+  measurements let that check run alone, and the complete suite reuses the
+  same cold rooms and history observations.
 - Block binding lookups index each immutable drawing once, preserving duplicate
   ink and drawing order while avoiding a full key scan for every backing.
   Carried-subtree selection marks preorder intervals and appends groups in

@@ -437,11 +437,25 @@
         "collected": [],
         "focus": null,
         "frontier": [
+          "(collapse (superpose (a b c)))",
           "(superpose (a b c))"
         ],
         "held": [
           [
             0,
+            [
+              1
+            ]
+          ],
+          [
+            0,
+            [
+              1,
+              1
+            ]
+          ],
+          [
+            1,
             [
               1
             ]
@@ -452,6 +466,7 @@
         "matches": [],
         "moves": [],
         "names": [
+          "",
           "r3:c11"
         ],
         "redexes": [],
@@ -463,23 +478,24 @@
         "born": [
           {
             "at": [],
-            "from": 0,
-            "head": 0
-          },
-          {
-            "at": [],
-            "from": 0,
+            "from": 1,
             "head": 1
           },
           {
             "at": [],
-            "from": 0,
+            "from": 1,
             "head": 2
+          },
+          {
+            "at": [],
+            "from": 1,
+            "head": 3
           }
         ],
         "collected": [],
         "focus": null,
         "frontier": [
+          "(collapse (superpose (a b c)))",
           "(superpose (a b c))",
           "(superpose (a b c))",
           "(superpose (a b c))"
@@ -488,6 +504,13 @@
           [
             0,
             [
+              1
+            ]
+          ],
+          [
+            0,
+            [
+              1,
               1
             ]
           ],
@@ -502,6 +525,12 @@
             [
               1
             ]
+          ],
+          [
+            3,
+            [
+              1
+            ]
           ]
         ],
         "kind": "branch",
@@ -509,6 +538,7 @@
         "matches": [],
         "moves": [],
         "names": [
+          "",
           "r3:c11",
           "r3:c17",
           "r3:c23"
@@ -522,22 +552,39 @@
         "collected": [],
         "focus": null,
         "frontier": [
+          "(collapse (superpose (a b c)))",
           "a",
           "b",
           "c"
+        ],
+        "held": [
+          [
+            0,
+            [
+              1
+            ]
+          ],
+          [
+            0,
+            [
+              1,
+              1
+            ]
+          ]
         ],
         "kind": "answer",
         "label": "completed answer frontier",
         "matches": [],
         "moves": [],
         "names": [
+          "",
           "r3:c11",
           "r3:c17",
           "r3:c23"
         ],
         "redexes": [
           [
-            0,
+            1,
             [],
             [
               1,
@@ -545,7 +592,7 @@
             ]
           ],
           [
-            1,
+            2,
             [],
             [
               1,
@@ -553,7 +600,7 @@
             ]
           ],
           [
-            2,
+            3,
             [],
             [
               1,
@@ -569,15 +616,32 @@
         "collected": [],
         "focus": null,
         "frontier": [
+          "(collapse (superpose (a b c)))",
           "a",
           "b",
           "c"
+        ],
+        "held": [
+          [
+            0,
+            [
+              1
+            ]
+          ],
+          [
+            0,
+            [
+              1,
+              1
+            ]
+          ]
         ],
         "kind": "join-wait",
         "label": "3 alternatives, each still its own term",
         "matches": [],
         "moves": [],
         "names": [
+          "",
           "r3:c11",
           "r3:c17",
           "r3:c23"
@@ -600,7 +664,13 @@
         "names": [
           ""
         ],
-        "redexes": [],
+        "redexes": [
+          [
+            0,
+            [],
+            null
+          ]
+        ],
         "slots": null,
         "spaces": [],
         "turns": []

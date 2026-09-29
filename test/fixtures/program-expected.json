@@ -10399,16 +10399,30 @@
         "collected": [],
         "focus": [
           2,
-          1
+          2
         ],
         "frontier": [
           "(= (colour red) warm)",
           "(= (colour blue) cool)",
+          "(collapse (superpose ((colour red) (colour blue))))",
           "(superpose ((colour red) (colour blue)))"
         ],
         "held": [
           [
             0,
+            [
+              1
+            ]
+          ],
+          [
+            0,
+            [
+              1,
+              1
+            ]
+          ],
+          [
+            1,
             [
               1
             ]
@@ -10422,6 +10436,7 @@
         "slots": [
           "s0:(= (colour red) warm)",
           "s1:(= (colour blue) cool)",
+          "h2",
           "h2~r25:c39"
         ],
         "spaces": [
@@ -10449,23 +10464,24 @@
         "born": [
           {
             "at": [],
-            "from": 0,
-            "head": 0
+            "from": 1,
+            "head": 1
           },
           {
             "at": [],
-            "from": 0,
-            "head": 1
+            "from": 1,
+            "head": 2
           }
         ],
         "collected": [],
         "focus": [
           2,
-          2
+          3
         ],
         "frontier": [
           "(= (colour red) warm)",
           "(= (colour blue) cool)",
+          "(collapse (superpose ((colour red) (colour blue))))",
           "(superpose ((colour red) (colour blue)))",
           "(superpose ((colour red) (colour blue)))"
         ],
@@ -10477,7 +10493,20 @@
             ]
           ],
           [
+            0,
+            [
+              1,
+              1
+            ]
+          ],
+          [
             1,
+            [
+              1
+            ]
+          ],
+          [
+            2,
             [
               1
             ]
@@ -10491,6 +10520,7 @@
         "slots": [
           "s0:(= (colour red) warm)",
           "s1:(= (colour blue) cool)",
+          "h2",
           "h2~r25:c39",
           "h2~r25:c53"
         ],
@@ -10519,13 +10549,29 @@
         "collected": [],
         "focus": [
           2,
-          2
+          3
         ],
         "frontier": [
           "(= (colour red) warm)",
           "(= (colour blue) cool)",
+          "(collapse (superpose ((colour red) (colour blue))))",
           "(colour red)",
           "(colour blue)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              1
+            ]
+          ],
+          [
+            0,
+            [
+              1,
+              1
+            ]
+          ]
         ],
         "kind": "reduce",
         "label": "select the active branch",
@@ -10533,7 +10579,7 @@
         "moves": [],
         "redexes": [
           [
-            0,
+            1,
             [],
             [
               1,
@@ -10541,7 +10587,7 @@
             ]
           ],
           [
-            1,
+            2,
             [],
             [
               1,
@@ -10552,6 +10598,7 @@
         "slots": [
           "s0:(= (colour red) warm)",
           "s1:(= (colour blue) cool)",
+          "h2",
           "h2~r25:c39",
           "h2~r25:c53"
         ],
@@ -10580,15 +10627,31 @@
         "collected": [],
         "focus": [
           2,
-          4
+          5
         ],
         "frontier": [
           "(= (colour red) warm)",
           "(= (colour blue) cool)",
+          "(collapse (superpose ((colour red) (colour blue))))",
           "(colour red)",
           "(colour blue)",
           "(= (colour red) warm)",
           "(= (colour blue) cool)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              1
+            ]
+          ],
+          [
+            0,
+            [
+              1,
+              1
+            ]
+          ]
         ],
         "kind": "rule",
         "label": "match against (= (colour red) warm)",
@@ -10596,7 +10659,7 @@
           {
             "atom": "(= (colour red) warm)",
             "bindings": [],
-            "call": 0,
+            "call": 1,
             "carried": [],
             "holes": [],
             "path": 0
@@ -10604,7 +10667,7 @@
           {
             "atom": "(= (colour blue) cool)",
             "bindings": [],
-            "call": 1,
+            "call": 2,
             "carried": [],
             "holes": [],
             "path": 1
@@ -10615,6 +10678,7 @@
         "slots": [
           "s0:(= (colour red) warm)",
           "s1:(= (colour blue) cool)",
+          "h2",
           "h2~r25:c39",
           "h2~r25:c53",
           "h2~m0",
@@ -10645,13 +10709,29 @@
         "collected": [],
         "focus": [
           2,
-          2
+          3
         ],
         "frontier": [
           "(= (colour red) warm)",
           "(= (colour blue) cool)",
+          "(collapse (superpose ((colour red) (colour blue))))",
           "warm",
           "cool"
+        ],
+        "held": [
+          [
+            0,
+            [
+              1
+            ]
+          ],
+          [
+            0,
+            [
+              1,
+              1
+            ]
+          ]
         ],
         "kind": "answer",
         "label": "completed answer frontier",
@@ -10659,12 +10739,12 @@
         "moves": [],
         "redexes": [
           [
-            0,
+            1,
             [],
             null
           ],
           [
-            1,
+            2,
             [],
             null
           ]
@@ -10672,6 +10752,7 @@
         "slots": [
           "s0:(= (colour red) warm)",
           "s1:(= (colour blue) cool)",
+          "h2",
           "h2~r25:c39",
           "h2~r25:c53"
         ],
@@ -10700,13 +10781,29 @@
         "collected": [],
         "focus": [
           2,
-          2
+          3
         ],
         "frontier": [
           "(= (colour red) warm)",
           "(= (colour blue) cool)",
+          "(collapse (superpose ((colour red) (colour blue))))",
           "warm",
           "cool"
+        ],
+        "held": [
+          [
+            0,
+            [
+              1
+            ]
+          ],
+          [
+            0,
+            [
+              1,
+              1
+            ]
+          ]
         ],
         "kind": "join-wait",
         "label": "2 alternatives, each still its own term",
@@ -10716,6 +10813,7 @@
         "slots": [
           "s0:(= (colour red) warm)",
           "s1:(= (colour blue) cool)",
+          "h2",
           "h2~r25:c39",
           "h2~r25:c53"
         ],
@@ -10755,7 +10853,13 @@
         "label": "collected into one term of 2",
         "matches": [],
         "moves": [],
-        "redexes": [],
+        "redexes": [
+          [
+            0,
+            [],
+            null
+          ]
+        ],
         "slots": [
           "s0:(= (colour red) warm)",
           "s1:(= (colour blue) cool)",

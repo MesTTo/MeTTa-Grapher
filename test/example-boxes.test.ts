@@ -1,73 +1,124 @@
 /**
  * Purpose: require exact reservations for examples whose room repeats under
- *   changed clock and seed inputs, and no reserved room for the rest.
+ *   changed clock and seed inputs, and no reserved room for the rest; compare
+ *   service history under fixed external inputs for every catalog lesson.
  * Owns resources: every engine booted here is disposed however its test ends.
  * [source 2026-09-29T01:04:43+10:00: test/example-boxes.test.ts engine.dispose in each finally]
+ * Guarded by: tests run sequentially because withRoomInput temporarily owns
+ *   Date.now and MeTTa.boot. Lazy measurements retain only room dimensions.
+ * [source 2026-09-30T01:23:57+10:00: measurement/catalogHistories below and test/example-rooms.ts]
+ * Guarantees: the focused thin-forms regression measures its room alone,
+ *   inside and after both complete catalog orders under identical inputs.
+ * [tested 2026-09-30T01:27:13+10:00: node --test --test-concurrency=2
+ *   --test-name-pattern=stdlib-thin-forms build/test/example-boxes.test.js;
+ *   ai-battery-0/ai-tmp/ai-focused-212-rooms.log, Graph 909x455 and Blocks 678x409]
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { before, test } from "node:test";
+import { test } from "node:test";
 import fc from "fast-check";
 import { open } from "../src/engine.js";
 import { MeTTa } from "tsmetta";
 import { atomKey } from "../src/canonical.js";
 import { engineService } from "../src/workspace/service.js";
-import { CATALOG, reservedBox } from "../src/workspace/catalog.js";
+import { CATALOG, reservedBox, type Lesson } from "../src/workspace/catalog.js";
 import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
 import { boxesOf, restoreRun, type Boxes } from "../src/workspace/run.js";
 import { measureRooms, roomAt, ROOM_INPUTS, withRoomInput } from "./example-rooms.js";
 
-const measurements = new Map<string, Awaited<ReturnType<typeof measureRooms>>>();
-before(async () => {
-  for (const lesson of CATALOG) measurements.set(lesson.id, await measureRooms(lesson.source));
-});
-
-/** What the worker's reduce and the page's restoreRun make of one source, in each view. */
-async function measured(service: ReturnType<typeof engineService>, source: string): Promise<Boxes> {
-  return boxesOf(restoreRun((await service.reduce(source, DEFAULT_GRAPHER_SETTINGS)).layout), DEFAULT_GRAPHER_SETTINGS);
+const measurements = new Map<string, ReturnType<typeof measureRooms>>();
+function measurement(lesson: Lesson): ReturnType<typeof measureRooms> {
+  let result = measurements.get(lesson.id);
+  if (result === undefined) {
+    result = measureRooms(lesson.source);
+    measurements.set(lesson.id, result);
+  }
+  return result;
 }
 
-test("every example reserves its reproducible room or no room when external inputs change its size", () => {
+const thinForms = CATALOG.find(({ id }) => id === "stdlib-thin-forms")!;
+interface History {
+  readonly direction: string;
+  readonly order: readonly number[];
+  readonly rooms: readonly Boxes[];
+  readonly afterThinForms: Boxes;
+}
+let histories: Promise<readonly History[]> | undefined;
+
+/** One source under the same external inputs, isolating service history from time and chance. */
+async function measured(service: ReturnType<typeof engineService>, source: string): Promise<Boxes> {
+  return withRoomInput(ROOM_INPUTS[0], async () =>
+    boxesOf(restoreRun((await service.reduce(source, DEFAULT_GRAPHER_SETTINGS)).layout), DEFAULT_GRAPHER_SETTINGS));
+}
+
+/**
+ * Share complete histories between the catalog and focused regression checks.
+ * Time: 2(n + 1) reductions and layouts, n = catalog lessons. Space: 2(n + 1)
+ * room pairs, plus one live reduction and layout; no completed runs are kept.
+ */
+function catalogHistories(): Promise<readonly History[]> {
+  return histories ??= (async () => {
+    const result: History[] = [];
+    const forward = CATALOG.map((_, index) => index);
+    for (const [direction, order] of [["forward", forward], ["reverse", [...forward].reverse()]] as const) {
+      const engine = await open();
+      try {
+        const service = engineService(engine), rooms: Boxes[] = [];
+        for (const index of order) rooms.push(await measured(service, CATALOG[index]!.source));
+        const afterThinForms = await measured(service, thinForms.source);
+        result.push({ direction, order, rooms, afterThinForms });
+      } finally { engine.dispose(); }
+    }
+    return result;
+  })();
+}
+
+test("every example reserves its reproducible room or no room when external inputs change its size", async () => {
   const recorded = JSON.parse(readFileSync(new URL("../../examples/boxes.json", import.meta.url), "utf8")) as { id: string }[];
-  assert.deepEqual(recorded.map(({ id }) => id), CATALOG.filter(({ id }) => measurements.get(id)!.reservation !== undefined).map(({ id }) => id));
+  const reserved: string[] = [];
   for (const lesson of CATALOG) {
-    const { samples, reservation } = measurements.get(lesson.id)!;
+    const { samples, reservation } = await measurement(lesson);
+    if (reservation !== undefined) reserved.push(lesson.id);
     assert.deepEqual(lesson.boxes, reservation, `${lesson.id}'s reservation differs under the recorded input perturbation: run npm run record`);
     for (const view of ["graph", "blocks"] as const) {
       assert.deepEqual(reservedBox(lesson.source, view), reservation?.[view], `${lesson.id}: ${view}`);
       for (const sample of samples) assert.ok(Object.values(sample[view]).every((side) => Number.isFinite(side) && side > 0), `${lesson.id}: ${view}`);
     }
   }
+  assert.deepEqual(recorded.map(({ id }) => id), reserved);
 });
 
 // The service gives each program its own engine, including counters and reader
 // registrations. A recorded room must therefore survive any service history.
-// Variable rooms still run in both sweeps and must have finite positive sizes.
+// Both sweeps also compare externally variable programs under identical inputs.
 test("an example's room does not depend on what the engine ran before it", async (t) => {
   const alone: Boxes[] = [];
-  for (const lesson of CATALOG) {
-    const engine = await open();
-    try { alone.push(await measured(engineService(engine), lesson.source)); } finally { engine.dispose(); }
-  }
-  const forward = CATALOG.map((_, index) => index);
-  for (const [direction, order] of [["forward", forward], ["reverse", [...forward].reverse()]] as const) {
-    const engine = await open();
-    try {
-      const service = engineService(engine);
-      for (const [at, index] of order.entries()) await t.test(`${direction}: ${CATALOG[index]!.id}`, async () => {
-        const lesson = CATALOG[index]!;
-        const actual = await measured(service, lesson.source);
-        if (measurements.get(lesson.id)!.reservation === undefined) {
-          for (const view of ["graph", "blocks"] as const) {
-            assert.equal(reservedBox(lesson.source, view), undefined, `${lesson.id}: ${view}`);
-            assert.ok(Object.values(actual[view]).every((side) => Number.isFinite(side) && side > 0), `${lesson.id}: ${view}`);
-          }
-          return;
+  for (const lesson of CATALOG) alone.push((await measurement(lesson)).samples[0]);
+  for (const { direction, order, rooms } of await catalogHistories()) {
+    for (const [at, index] of order.entries()) await t.test(`${direction}: ${CATALOG[index]!.id}`, async () => {
+      const lesson = CATALOG[index]!, actual = rooms[at]!;
+      if ((await measurement(lesson)).reservation === undefined) {
+        for (const view of ["graph", "blocks"] as const) {
+          assert.equal(reservedBox(lesson.source, view), undefined, `${lesson.id}: ${view}`);
+          assert.ok(Object.values(actual[view]).every((side) => Number.isFinite(side) && side > 0), `${lesson.id}: ${view}`);
         }
-        const before = order.slice(0, at).map((earlier) => CATALOG[earlier]!.id).join(", ") || "nothing";
-        assert.deepEqual(actual, alone[index], `${lesson.id} after ${before}`);
-      });
-    } finally { engine.dispose(); }
+      }
+      const before = order.slice(0, at).map((earlier) => CATALOG[earlier]!.id).join(", ") || "nothing";
+      assert.deepEqual(actual, alone[index], `${lesson.id} after ${before}`);
+    });
+  }
+});
+
+test("stdlib-thin-forms has the same room alone and after each complete catalog history", async (t) => {
+  const { samples, reservation } = await measurement(thinForms);
+  assert.deepEqual(samples[0], { graph: { width: 909, height: 455 }, blocks: { width: 678, height: 409 } });
+  assert.equal(reservation, undefined, "elapsed time changes a visible value's width");
+  t.diagnostic(`alone: ${JSON.stringify(samples[0])}`);
+  for (const { direction, order, rooms, afterThinForms } of await catalogHistories()) {
+    const at = order.findIndex(index => CATALOG[index]!.id === thinForms.id);
+    assert.deepEqual(rooms[at], samples[0], `${thinForms.id} inside the ${direction} catalog`);
+    assert.deepEqual(afterThinForms, samples[0], `${thinForms.id} after the complete ${direction} catalog`);
+    t.diagnostic(`after ${direction} catalog (${order.length} lessons): ${JSON.stringify(afterThinForms)}`);
   }
 });
 
@@ -86,11 +137,13 @@ test("clock and seed perturbations reach each engine and restore their controls 
     }
     finally { engine.dispose(); }
   });
-  for (const program of ["!(random-int 0 1000000000)", "!(current-time)"]) {
+  for (const program of ["!(random-int 0 1000000000)", "!(current-time)", "!(elapsed (+ 1 2))"]) {
     const firstDraw = await draws(ROOM_INPUTS[0], program);
     assert.deepEqual(await draws(ROOM_INPUTS[0], program), firstDraw);
     assert.notDeepEqual(await draws(ROOM_INPUTS[1], program), firstDraw);
   }
+  assert.equal((await measurement(thinForms)).reservation, undefined,
+    "elapsed seconds are visible during the run even when its final answer discards them");
   assert.equal(MeTTa.boot, originalBoot);
   assert.equal(Date.now, originalClock);
   await assert.rejects(roomAt("!(", ROOM_INPUTS[1]));

@@ -70,7 +70,7 @@ before that child enters. The observer delays only its private id through
 a `linked` observation. A completed `returned` observation hands over control;
 an early link only records provenance. Confusing the two promoted a `let*`
 operand before its later assertions and caused `replacement path has no child
-3` in the retained random-library regression.
+3` in the earlier random-library repro.
 
 The observer also records the native clause assignments that return operands.
 It annotates copies of static, non-meta clauses while retaining their cuts and
@@ -183,6 +183,18 @@ and both stream continuity checks without changing the drawing contract.
 
 The frame contract is unchanged. Nested collections keep distinct head names
 until their own final join; only that final frame inherits its caller's name.
+The caller stays beside its alternatives until that join. The original
+`beside` splice removed the caller throughout a replacing collection, so
+`inserted-beside` found `h2 disappeared at 32` in the collapse example.
+The splice now replaces the owner only when its bag is complete. The join's
+whole-cell redex tells `stepCarries` to gather into that existing cell;
+previously it considered only newly created destinations. Native yield IDs
+still name every item, including equal answers. Empty collections retain
+their zero-head waiting frontier and have no births. That exception belongs
+to the collection's own waiting frame: an empty inner collection must leave
+its outer caller on screen. `!(collapse (collapse (superpose ())))` exposed
+the distinction at frame 2. The identity test now checks the whole lifetime
+of each native detail prefix, including any gap before it reappears.
 The native collection decoder also removes the engine's private answer wrapper
 through its own `metta_answer_term` reader before drawing the collected value.
 
@@ -196,13 +208,44 @@ invented by the drawing.
 
 `recordedReduction` owns a fresh runtime for each workspace program and
 disposes it in `finally`. The service's source-editing engine is separate.
-The forward and reverse room sweeps cover all 95 catalog lessons, including
-`stdlib-super` and `two-spaces`. Their native space numbers cannot inherit a
-previous program's history. The paired clock and random-seed room rule remains
-in place: a lesson reserves a fixed room only when both measured rooms agree.
-The clock lesson now draws different clock values inside an equal overall
-room, so it satisfies that same rule; restoration tests check the actual
-clock and random answers through the fresh-program service.
+The forward and reverse room sweeps hold clock and seed inputs fixed for all
+95 catalog lessons, including `stdlib-super` and `two-spaces`. Their native
+space numbers cannot inherit a previous program's history. The paired clock
+and random-seed room rule remains: a lesson reserves a fixed room only when
+both measured rooms agree.
+The two clock schedules differ in both starting time and elapsed time: the
+first is frozen and the second advances one millisecond per read. Changing
+only two frozen timestamps hid `stdlib-thin-forms`' elapsed seconds, since
+both runs subtracted an unchanged clock from itself. The program returns the
+same final answer while its recorded intermediate duration can have a different
+width. A lesson with such a variable room is placed after its run. Restoration
+tests check clock, duration and random answers through the fresh-program service.
+The controlled repro on `c43b5cf` changed only the clock: frames 19–21 held
+`0.0` with the frozen clock and `0.0010001659393310547` with a one-millisecond
+tick. Their graph rooms were 933×467 and 898×449; both block rooms were
+678×409. Returning to the frozen clock reproduced 933×467. The old measurement
+froze both clocks, so it reserved that room in both samples. The exact recordings
+are in `ai-battery-0/ai-tmp/ai-thin-room-201.json` and the shared record's
+`recorded-thin-clock-reproduced` claim.
+After preserving collection callers, the new measurement gives graph rooms
+909×455 and 975×488 and emits no reservation. The controlled return to frozen
+time repeats 909×455 (`ai-battery-0/ai-tmp/ai-thin-room-203.json`).
+The focused `example-boxes` regression compares that same frozen-clock room
+alone, inside both catalog orders, and once more after every lesson in each
+order has run through one service. The test requests measurements lazily;
+selecting it no longer triggers a `before` hook measuring all 95 lessons under
+both clock schedules. The whole-catalog assertions reuse the same room pairs
+and complete histories, retaining only dimensions between programs. Run it
+after a build with `node --test --test-concurrency=2
+--test-name-pattern=stdlib-thin-forms build/test/example-boxes.test.js`.
+The focused run at 2026-09-30T01:27:13+10:00 passes: Graph is 909×455 and
+Blocks is 678×409 alone and after each complete 95-lesson catalog. The ten
+`inserted-beside` checks also pass, including the generated equal-yield and
+nested empty-collection cases. The receipts are
+`ai-battery-0/ai-tmp/ai-focused-212-{inserted,rooms}.log`. The user stopped
+the earlier full gate on `064f23e` and took ownership of one integrated gate
+after merging all branches. That interrupted gate has no test-suite verdict;
+its completed record and GIF stages reproduced the commit's tree exactly.
 The seed extension at `seam:engine_context` runs for each fresh program engine.
 Recorded invocations distinguish executed clock and random operators from
 imports or assertions conservatively classified as `oracleIO`. That evidence

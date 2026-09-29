@@ -201,11 +201,14 @@ for (const [name, source] of Object.entries(BAG_PROGRAMS)) test(`${name} uses th
 test("a collapse gathers its frontier together, and ordered case and let* forms never acquire fork marks", async () => {
   const frames = await settledSource("!(collapse (superpose (a b c)))");
   const joined = frames.findIndex(frame => frame.kind === "join-pass");
-  assert.deepEqual(frames[joined - 1]!.frontier.map(text), ["a", "b", "c"]);
+  assert.deepEqual(frames[joined - 1]!.frontier.map(text), ["(collapse (superpose (a b c)))", "a", "b", "c"]);
   const firstSiblings = frames.find(frame => frame.born.length === 3)!;
   assert.ok(firstSiblings, "the native choice produces three sibling identities before they gather");
-  assert.equal(firstSiblings.frontier.length, 3);
-  assert.ok(firstSiblings.born.every(birth => birth.from === 0));
+  assert.equal(firstSiblings.frontier.length, 4);
+  assert.equal(text(firstSiblings.frontier[0]), "(collapse (superpose (a b c)))");
+  assert.deepEqual(firstSiblings.born.map(birth => text(firstSiblings.frontier[birth.head])),
+    Array(3).fill("(superpose (a b c))"));
+  assert.ok(firstSiblings.born.every(birth => birth.from === 1));
   assert.deepEqual(frames[joined]!.frontier.map(text), ["(a b c)"]);
   const carries = stepCarries(frames[joined - 1]!, frames[joined]!);
   assert.equal(carries.length, 3);

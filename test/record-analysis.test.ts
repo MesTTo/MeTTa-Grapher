@@ -105,10 +105,10 @@ test("stream collection births retain repeated native alternatives before landin
     const born = run.frames.slice(0, wait).findLastIndex(frame => frame.born.length > 0);
     assert.ok(born > 0);
     assert.equal(run.frames[born]!.born.length, values.length);
-    assert.deepEqual(run.frames[born]!.frontier.map(text), values.map(() => `(superpose (${values.join(" ")}))`));
+    assert.deepEqual(run.frames[born]!.frontier.slice(1).map(text), values.map(() => `(superpose (${values.join(" ")}))`));
     const names = run.frames[born]!.names;
     for (const frame of run.frames.slice(born, wait + 1)) assert.deepEqual(frame.names, names);
-    assert.deepEqual(run.frames[wait]!.frontier.map(text), values);
+    assert.deepEqual(run.frames[wait]!.frontier.slice(1).map(text), values);
   }
 });
 
@@ -132,7 +132,7 @@ test("collected siblings are born where they appear and an empty bag has none", 
     assert.deepEqual(run.answers.map(text), [`(${values.join(" ")})`]);
     const wait = run.frames.find(frame => frame.kind === "join-wait")!;
     assert.ok(wait);
-    assert.deepEqual(wait.frontier.map(text), values);
+    assert.deepEqual(wait.frontier.slice(1).map(text), values);
     assert.ok(run.frames.some(frame => frame.kind === "join-pass"));
     const births = run.frames.filter(frame => frame.born.length > 0);
     if (values.length < 2) assert.equal(births.length, 0);
@@ -140,7 +140,7 @@ test("collected siblings are born where they appear and an empty bag has none", 
       assert.equal(births.length, 1);
       assert.equal(births[0]!.born.length, values.length);
       assert.ok(run.frames.indexOf(births[0]!) < run.frames.indexOf(wait));
-      assert.equal(new Set(wait.names).size, values.length);
+      assert.equal(new Set(wait.names).size, values.length + 1);
     }
   }
 });

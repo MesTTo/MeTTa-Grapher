@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { freezeFrames } from "./workspace-camera.mjs";
 
 export async function measureWorkspace(page, profiler, output, worker, sizes = [4, 16, 64]) {
   const rows = [];
@@ -38,10 +39,7 @@ export async function measureWorkspace(page, profiler, output, worker, sizes = [
     programs: globalThis.workspaceApp.workspace.programs.length, ready: globalThis.workspaceApp.workspace.programs.filter((one) => one.run !== null).length,
     longTasks: globalThis.__startupLongTasks, paints: globalThis.__startupPaints,
     mainThreadEngines: globalThis.__mettagrapherBoots })), ...await bootDuration(opening) });
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => {
-    globalThis.requestAnimationFrame = () => 0;
-    resolve();
-  })));
+  await freezeFrames(page);
   await profile("startup");
   const examples = await page.evaluate(() => globalThis.workspaceApp.workspace.programs.map(({ id, name, run, source }) => ({ id, name, source, ready: run !== null })));
   for (const { id, name, ready, source } of examples) {

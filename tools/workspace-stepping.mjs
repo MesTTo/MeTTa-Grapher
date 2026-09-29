@@ -2,16 +2,22 @@
 //   lanes, and save each direction at departure, halfway and settlement; and
 //   hold that an edit stops a playing program and opens its new run on its
 //   result (`checkEditHalts`).
-// Assumes: the caller supplies the workspace with requestAnimationFrame frozen;
-//   workspaceApp.step advances its actual clock deterministically.
+// Assumes: the caller supplies the workspace; this freezes its current document
+//   so workspaceApp.step alone advances the application clock.
 // Owns resources: pictures and a receipt in the caller's scratch directory;
 //   the caller owns Chrome. Reduced-motion emulation is restored on failure.
+// Guarantees: a cursor mismatch retains the requested clock turns and the
+//   run's timing data before the assertion fails.
+// [tested 2026-09-29T23:04:05+10:00: ai-tmp/ai-step-210.json retains the
+//   native clock and the cursor's extra advancement between requested turns]
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { freezeFrames } from "./workspace-camera.mjs";
 
 export async function checkWorkspaceStepping(page, scratch) {
+  await freezeFrames(page);
   await mkdir(scratch, { recursive: true });
   await page.setViewportSize({ width: 1440, height: 1000 });
   while (await page.locator(".ws-card").count()) {
@@ -32,22 +38,34 @@ export async function checkWorkspaceStepping(page, scratch) {
     if (step <= 0 || step >= run.paces.length) throw new Error("the firing needs a preceding and following transition");
     const from = run.paces.slice(0, step - 1).reduce((sum, p) => sum + p.drawings, 0);
     const pace = run.paces[step - 1], to = from + pace.drawings;
-    return { step, from, to, pace, following: run.paces[step], durations: run.durations.slice(from, to), count: run.count };
+    return { step, from, to, pace, following: run.paces[step], durations: run.durations.slice(from, to), count: run.count,
+      speed: one.speed, allPaces: run.paces, allDurations: run.durations,
+      frameClock: String(globalThis.requestAnimationFrame) };
   }, id);
+  const receipt = [], clock = [];
   const press = name => card.getByRole("button", { name, exact: true }).click();
-  const tick = ms => page.evaluate(ms => globalThis.workspaceApp.step(ms), ms);
   const state = () => page.evaluate(id => {
     const one = globalThis.workspaceApp.workspace.programs.find(p => p.id === id);
     return { cursor: one.cursor, playing: one.playing };
   }, id);
-  const at = async (cursor, playing) => assert.deepEqual(await state(), { cursor, playing });
+  const tick = async ms => {
+    const before = await state();
+    await page.evaluate(ms => globalThis.workspaceApp.step(ms), ms);
+    clock.push({ ms, before, after: await state() });
+  };
+  const at = async (cursor, playing) => {
+    const actual = await state(), expected = { cursor, playing };
+    if (actual.cursor !== cursor || actual.playing !== playing) {
+      await writeFile(join(scratch, "ai-step-chrome.json"), JSON.stringify({ info, receipt, clock, actual, expected }, null, 2));
+    }
+    assert.deepEqual(actual, expected);
+  };
   const seek = async step => {
     const scrub = card.getByRole("slider", { name: "Animation position" });
     await scrub.fill(String(step)); await scrub.dispatchEvent("input");
   };
   const markup = () => graph.locator(":scope > svg").evaluate(p => p.outerHTML);
   const digest = async () => createHash("sha256").update(await markup()).digest("hex");
-  const receipt = [];
   for (const lane of ["graph", "blocks"]) {
     await press(lane === "graph" ? "Graph" : "Blocks");
     await press("Steps");
@@ -136,7 +154,7 @@ export async function checkWorkspaceStepping(page, scratch) {
   await seek(0); await press("Back one"); await at(0, false);
   await press("Frames"); await seek(info.count - 1); await press("Steps");
   await press("On one"); await at(info.count - 1, false);
-  await writeFile(join(scratch, "ai-step-chrome.json"), JSON.stringify({ info, receipt }, null, 2));
+  await writeFile(join(scratch, "ai-step-chrome.json"), JSON.stringify({ info, receipt, clock }, null, 2));
   console.log(`stepping: ${4 * (info.pace.drawings + 1)} drawings match continuous playback in both directions and lanes; replacement, pause, scrub, frame grain, speed, lane switch, boundaries and reduced motion passed; twelve pictures saved`);
 }
 

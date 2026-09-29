@@ -22,6 +22,10 @@
  *   [tested 2026-09-27T09:12:48+10:00: test/step-carries.test.ts, every step
  *   of the 8 catalog examples and the 16 recorded programs and 1,200
  *   generated steps].
+ *   A join's whole-cell redex also names a retained collection destination;
+ *   the consumed item cells remain distinct through their ordered carries
+ *   [tested 2026-09-29T21:33:04+10:00: test/step-carries.test.ts,
+ *   ai-battery-0/ai-tmp/ai-regressions-202-focused.log].
  *   A whole carried subtree owns every destination under it; only partial
  *   carries leave descendants independent [source
  *   2026-09-29T08:04:09+10:00: src/regions.ts:stepCarries destination trie].
@@ -344,7 +348,11 @@ export function stepCarries(before: ReductionFrame | undefined, after: Reduction
   let made = now.filter((cell) => !existed.has(cell) && !instances.has(cell) && !accounted.has(cell));
   const consumed = focusedBefore.filter(cell => !termNow.has(cell) && !rules.has(cell));
   if (consumed.length > 0) {
-    for (const cell of made) {
+    // A collection may replace its retained caller. Its explicit whole-cell
+    // redex names that destination even though the cell already existed.
+    const gathered = after.kind === "join-pass" ? after.redexes.flatMap(([head, path]) =>
+      path.length === 0 ? [now[offset + head]!] : []) : [];
+    for (const cell of new Set([...made, ...gathered])) {
       const list = termNow.get(cell);
       if (!(list instanceof Expression) || list.items.length !== consumed.length) continue;
       consumed.forEach((from, index) => {

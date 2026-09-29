@@ -6,6 +6,11 @@
  * walks are deduplicated. Analysis accepts no engine or evaluation callback.
  * [source 2026-09-28T23:50:12+10:00: src/record-run.ts:RecordedEvent;
  * src/reduce-walk.ts:combinePaths]
+ * A collection's caller remains beside its alternatives until the final join;
+ * an empty bag contributes no item heads to its waiting frame.
+ * [tested 2026-09-29T22:20:48+10:00: test/inserted-beside.test.ts,
+ * record-analysis, bags, continuity, carries and step playback; 285 passing
+ * checks in ai-battery-0/ai-tmp/ai-regressions-208-focused.log]
  */
 import { Expression, Sym, exprOf, sym, type Atom } from "tsmetta";
 import { matchedSites, sites } from "./analysis.js";
@@ -73,20 +78,31 @@ function embedded(state: PathState, whole: Atom, prefix: AtomPath): PathState {
   };
 }
 
-/** Name internal calls beside their actual caller, retaining all frame metadata. */
+/**
+ * Name internal calls beside their actual caller, retaining all frame metadata.
+ * Time: Θ(H + F·(H + 1) + D), F detail frames, H held heads, D detail frontier
+ * and metadata entries. Space: H held references plus the output.
+ */
 function beside(held: ReductionFrame, detail: Detail, owner?: number): ReductionFrame[] {
   const heads = held.frontier.length - held.matches.length;
   const kept = held.frontier.slice(0, heads);
   const names = held.names?.slice(0, heads) ?? kept.map((_one, index) => index === 0 ? "" : String(index));
-  const count = owner ?? heads;
-  const suffix = owner === undefined ? heads : owner + 1;
   return detail.frames.map((one, index) => {
+    // The collector still owns its caller while the native alternatives run.
+    // Its final join replaces that cell; nested joins keep their own names.
+    // #collection appends its own wait and join after every nested detail.
+    // An inner empty wait must not remove the surrounding collector's caller.
+    const replaces = owner !== undefined && (
+      index === detail.frames.length - 1 && one.kind === "join-pass" ||
+      index === detail.frames.length - 2 && one.kind === "join-wait" && one.frontier.length === 0);
+    const count = replaces ? owner : heads;
+    const suffix = replaces ? owner + 1 : heads;
     const calls = one.frontier.length - one.matches.length;
     const own = one.names ?? Array.from({ length: calls }, (_one, index) => index === 0 ? "" : String(index));
     return {
       ...one,
       frontier: [...kept.slice(0, count), ...one.frontier.slice(0, calls), ...kept.slice(suffix), ...one.frontier.slice(calls)],
-      names: [...names.slice(0, count), ...own.map(name => owner !== undefined && index === detail.frames.length - 1 && one.kind === "join-pass"
+      names: [...names.slice(0, count), ...own.map(name => replaces
         ? names[owner]! : `r${detail.id}:${name}`), ...names.slice(suffix)],
       matches: one.matches.map(match => ({ ...match, call: match.call + count })),
       locals: one.locals.map(local => ({ ...local, call: local.call + count })),
@@ -360,7 +376,7 @@ class Recording {
     });
     const gathered = [
       frame(values, "join-wait", `${values.length} alternatives, each still its own term`, { names: event.yields.map(id => `c${id}`) }),
-      frame([exprOf(values)], "join-pass", `collected into one term of ${values.length}`),
+      frame([exprOf(values)], "join-pass", `collected into one term of ${values.length}`, { redexes: [[0, [], null]] }),
     ];
     gathered.forEach(made => this.#frameMoments.set(made, event.id));
     const caller = this.#calls.get(event.parent)!.term;

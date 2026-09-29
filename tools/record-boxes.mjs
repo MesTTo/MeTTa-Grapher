@@ -34,7 +34,7 @@ const marker = /<!-- rooms:start -->[\s\S]*?<!-- rooms:end -->/;
 if (!marker.test(readme)) throw new Error("examples/README.md has no room table markers");
 const table = [
   "<!-- rooms:start -->", "",
-  `Measured inputs: ${ROOM_INPUTS.map(({ now, seed }) => `Date.now = ${now}, random seed = ${seed}`).join("; ")}.`, "",
+  `Measured inputs: ${ROOM_INPUTS.map(({ now, tickMs, seed }) => `Date.now starts at ${now}, advances ${tickMs} ms per read, random seed = ${seed}`).join("; ")}.`, "",
   "| Lesson without a reservation | Graph, first input → second input | Blocks, first input → second input |",
   "|---|---|---|", ...variable, "", "<!-- rooms:end -->",
 ].join("\n");

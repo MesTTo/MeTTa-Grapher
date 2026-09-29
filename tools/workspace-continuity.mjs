@@ -8,11 +8,13 @@
 //   and shows the drawing its clock reached when it comes back; and the workspace
 //   chevron sits on its select's centre line.
 // Assumes: workspace-page.mjs has loaded the actual browser bundle and engine and
-//   run the interaction checks, which leave `requestAnimationFrame` frozen, so time
-//   is advanced here with `workspaceApp.step`; the page is 1280 by 900.
+//   the current document can be frozen for time to advance only through
+//   `workspaceApp.step`; the page is set to 1280 by 900.
 import assert from "node:assert/strict";
+import { freezeFrames } from "./workspace-camera.mjs";
 
 export async function checkWorkspaceContinuity(page) {
+  await freezeFrames(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   const app = (body, argument) => page.evaluate(body, argument);
   const repaint = () => app(() => {

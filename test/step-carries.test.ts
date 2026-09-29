@@ -1,8 +1,8 @@
 /**
  * Purpose: hold `stepCarries` to what each step of a run carried between cells
  *   (the carries the walk records, and every other cell the step made paired
- *   with what the step used up only where the two terms bear it out), and hold
- *   the walk's own records to the frames they describe.
+ *   with what the step used up only where the two terms bear it out), joins
+ *   into new or retained destinations, and the frames those records describe.
  * Assumes: `settledSource` reduces a catalog example or recorded program the
  *   way the workspace does [source 2026-09-27T07:41:19+10:00: test/programs.ts
  *   `settledSource`, which calls `reduceWorkspace` in an engine of its own].
@@ -85,7 +85,7 @@ describe("what a step of a real run carries between cells", () => {
     const frames = await framesOf("catalog:collapse");
     const join = frames.findIndex(frame => frame.kind === "join-pass");
     assert.ok(join > 0);
-    const alternatives = focusedCells(frames[join - 1]!);
+    const alternatives = focusedCells(frames[join - 1]!).filter(cell => !focusedCells(frames[join]!).includes(cell));
     assert.equal(alternatives.length, 3);
     for (const [index, cell] of alternatives.entries()) {
       const handover = frames.findIndex((now, at) => at > 0 && at < join &&
@@ -103,7 +103,7 @@ describe("what a step of a real run carries between cells", () => {
       ["program:a-superpose-that-fans-and-collects", ["warm", "cool"]],
     ] as const) {
       const [was, now] = await stepOf(source, frame => frame.kind === "join-pass");
-      const from = focusedCells(was), [to] = focusedCells(now);
+      const [to] = focusedCells(now), from = focusedCells(was).filter(cell => !focusedCells(now).includes(cell));
       assert.deepEqual(from.map(cell => atomKey(was.frontier[cellsOf(was).indexOf(cell)]!)), values);
       assert.deepEqual(stepCarries(was, now), from.map((cell, index) => [cell, [], to, [index], true]));
     }
@@ -317,13 +317,14 @@ describe("the rule a made cell is paired by", () => {
     }), { seed: 927, numRuns: 300 });
   });
 
-  test("the calls a step gathers into one list are carried into it in order, alike ones included", () => {
+  test("a join carries every consumed item into a new or retained destination, alike items included", () => {
     // The list's items are the calls the step before focused on, in the order
     // it focused on them, so alike items and an item standing inside another
     // pair by position rather than by being the only one of their kind.
-    fc.assert(fc.property(fc.array(term, { minLength: 1, maxLength: 5 }), (items) => {
+    fc.assert(fc.property(fc.array(term, { maxLength: 5 }), fc.boolean(), (items, retained) => {
       const cells = items.map((item, index): [string, Atom] => [`h~c${index}`, item]);
-      const carried = stepCarries(...step(cells, [["h", exprOf(items) as Atom]]));
+      const [before, after] = step(retained ? [["h", sym("waiting")], ...cells] : cells, [["h", exprOf(items) as Atom]]);
+      const carried = stepCarries(before, { ...after, kind: "join-pass", redexes: [[0, [], null]] });
       assert.deepEqual(carried, items.map((_, index) => [`h~c${index}`, [], "h", [index], true]));
     }), { seed: 927, numRuns: 300 });
   });

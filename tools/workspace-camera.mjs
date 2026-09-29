@@ -1,12 +1,37 @@
-// Purpose: wait, in a page check, until the workspace's camera has come to rest.
+// Purpose: wait for the workspace camera and give deterministic checks sole
+//   control of the current document's animation clock.
 // Guarantees: `untilStill` returns once the camera's pan and scale have stayed
 //   the same across five animation frames, and fails naming what it waited for
-//   after 120 looks. A camera easing onto what a press brought into view moves
+//   after 121 looks. A camera easing onto what a press brought into view moves
 //   for the morph duration, so what a check remembers of it before then is a
 //   point on the way [measured 2026-09-28T14:22:16+10:00: two runs of
 //   node tools/workspace-page.mjs --check on 9eb917e, the Play press's reveal
 //   remembered at scale 1.32992 and left at 1.32950 in one, passing in the other].
 // Assumes: the page exposes the active workspace as `globalThis.workspaceApp`.
+// Owns resources: freezeFrames stops new animation callbacks until navigation
+//   or page disposal; its document-local promise also makes repeated calls safe.
+// [source 2026-09-29T23:09:00+10:00: freezeFrames below, using the queued-frame
+//   drain from tools/workspace-load.mjs; src/workspace/app.ts turn requests
+//   each next callback through globalThis.requestAnimationFrame]
+
+/**
+ * Navigation replaces both the native callback and this promise. Every caller
+ * using explicit time therefore freezes its current document, independent of
+ * what earlier checks did. Own work: one frame registration per document,
+ * O(1) storage and one constant-size page call per invocation.
+ */
+export async function freezeFrames(page) {
+  await page.evaluate(() => {
+    if (globalThis.__mettagrapherFrozenFrames === undefined) {
+      const next = globalThis.requestAnimationFrame.bind(globalThis);
+      globalThis.requestAnimationFrame = () => 0;
+      // Previously requested callbacks run before this one, and their next
+      // requests meet the stub. Completion means no native turn is pending.
+      globalThis.__mettagrapherFrozenFrames = new Promise(resolve => next(resolve));
+    }
+    return globalThis.__mettagrapherFrozenFrames;
+  });
+}
 
 /**
  * Whether the camera held still across five animation frames. Asked through

@@ -67,10 +67,11 @@ fixtures separately fix the clock to `2026-01-01T00:00:00Z`.
 
 <!-- rooms:start -->
 
-Measured inputs: Date.now = 1800000000123, random seed = 1; Date.now = 1800000000000, random seed = 2.
+Measured inputs: Date.now starts at 1800000000123, advances 0 ms per read, random seed = 1; Date.now starts at 1800000000000, advances 1 ms per read, random seed = 2.
 
 | Lesson without a reservation | Graph, first input → second input | Blocks, first input → second input |
 |---|---|---|
+| [Control a stream of answers](stdlib-thin-forms.metta) | 909 × 455 → 975 × 488 | 678 × 409 → 678 × 409 |
 
 <!-- rooms:end -->
 

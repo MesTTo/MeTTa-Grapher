@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import fc from "fast-check";
 import { unit } from "../build/test/arbitraries.js";
 import { formatMetta } from "../build/src/workspace/format/formatMetta.js";
-import { untilStill } from "./workspace-camera.mjs";
+import { freezeFrames, untilStill } from "./workspace-camera.mjs";
 
 /** How far a press travels before it is a drag, in screen pixels: PICKED_UP in src/workspace/app.ts. */
 const PICKED_UP = 4;
@@ -440,11 +440,7 @@ export async function checkWorkspaceInteractions(page) {
     const graph = document.querySelector(`.ws-graph[data-id="${globalThis.workspaceApp.workspace.selected}"]`)?.getBoundingClientRect();
     return graph !== undefined && graph.top >= room.top && graph.bottom <= room.bottom && graph.left >= room.left && graph.right <= room.right;
   }, undefined, { polling: 100 });
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => {
-    // Drive the application's clock explicitly, including while dragging.
-    globalThis.requestAnimationFrame = () => 0;
-    resolve();
-  })));
+  await freezeFrames(page);
   await checkPlanePresses(page);
   await page.setViewportSize({ width: 2400, height: 1600 });
   const id = await page.evaluate(() => {
