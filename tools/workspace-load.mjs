@@ -13,19 +13,18 @@
 //   the reader has zoomed the camera out; a press on the row of a program so
 //   framed moves nothing, and neither does its Back one button while the graph
 //   is wholly on screen
-//   [tested 2026-09-28T22:26:43+10:00: node tools/workspace-page.mjs --check on
-//   ee520a2, p8 framed whole in 21 views, p7 zoomed in from 0.501 to 1.521 in
-//   17; the camera-holding half, run against 9d487ef's build at
-//   2026-09-28T12:54:03+10:00, fails, the camera moving 2,590 px at 1.3 s of
-//   the load, ai-tmp/wt-typography/ai-tmp/ai-load-control.mjs].
+//   [tested 2026-09-29T10:36:10+10:00: checkWorkspaceLoad on 3caee0a,
+//   ai-battery-0/ai-tmp/ai-load-112-page.log; four arrivals held still, p8
+//   framed in 33 views, p7 zoomed from 0.501 to 1.486 in 35 views].
 // Fails when: any of those does not hold, naming the frame and the programs.
 // Owns resources: its context, closed however the check ends.
 import assert from "node:assert/strict";
 import { GAP } from "../build/src/workspace/pack.js";
 import { untilStill } from "./workspace-camera.mjs";
 
-/** Every animation frame's camera and cards, from the page's own clock. */
-function recorder() {
+/** Every animation frame's camera and occupied rooms, from the page's own clock. */
+function recorder(reservations) {
+  const reserved = new Map(reservations);
   globalThis.__frames = [];
   const sample = () => {
     const app = globalThis.workspaceApp;
@@ -38,8 +37,15 @@ function recorder() {
           const node = document.querySelector(`.ws-graph[data-id="${one.id}"]`);
           const box = node.getBoundingClientRect();
           const svg = node.querySelector(":scope > svg");
+          // A placeholder's text box can be offscreen while its reserved room
+          // is visible. Use the same extent as app.ts onScreenNow until it draws.
+          const room = svg === null ? reserved.get(one.source) : null;
+          if (room === undefined) throw new Error(`${one.id} has no reserved room before its run`);
+          const width = room === null ? box.width : room.width * app.workspace.scale;
+          const height = room === null ? box.height : room.height * app.workspace.scale;
           return { id: one.id, ran: one.run != null, source: one.source,
-            box: [box.x - canvas.x, box.y - canvas.y, box.width, box.height],
+            box: [box.x - canvas.x + (box.width - width) / 2,
+              box.y - canvas.y + (box.height - height) / 2, width, height],
             drawn: svg === null ? null : [Number(svg.getAttribute("width")), Number(svg.getAttribute("height"))] };
         }),
         canvas: [canvas.width, canvas.height],
@@ -61,7 +67,8 @@ export async function checkWorkspaceLoad(browser, url, catalog) {
   const context = await browser.newContext({ viewport: { width: 2560, height: 1440 } });
   try {
     const page = await context.newPage();
-    await page.addInitScript(recorder);
+    const reserved = new Map(catalog.map((lesson) => [lesson.source, lesson.boxes?.graph]));
+    await page.addInitScript(recorder, [...reserved]);
     await page.goto(url);
     // Loaded: every program on screen has run, and a second has passed since.
     await page.waitForFunction(() => {
@@ -74,7 +81,6 @@ export async function checkWorkspaceLoad(browser, url, catalog) {
       return frame.t - globalThis.__settledAt > 1000;
     }, null, { timeout: 60_000, polling: 100 });
     const frames = await page.evaluate(() => globalThis.__frames);
-    const reserved = new Map(catalog.map((lesson) => [lesson.source, lesson.boxes?.graph]));
     const first = frames.findIndex((frame) => frame.cards.some(({ ran }) => ran));
     assert.ok(first >= 0, "a program ran");
 
@@ -138,19 +144,13 @@ export async function checkWorkspaceLoad(browser, url, catalog) {
       assert.ok(move.sharpest <= move.zooming / 3 + 1e-12, `one frame carried ${move.sharpest.toFixed(4)} of ${move.zooming.toFixed(4)} of the zoom in log scale ${what}`);
     };
     // A program is as large as what it drew, or, before its run arrives, the
-    // room its example reserves, which is what it draws (asserted above for
-    // every drawn example) and what the page frames it by; a card yet to draw
-    // stands at its centre with nothing in it, so its extent is that room there.
+    // room its example reserves, which the recorder uses before SVG arrives.
+    // Every drawn example above must agree with that reservation.
     const sizeOf = (card) => card.drawn ?? [reserved.get(card.source).width, reserved.get(card.source).height];
-    const extent = (card, frame) => {
-      if (card.drawn !== null) return card.box;
-      const [x, y] = centre(card.box), [width, height] = sizeOf(card), scale = frame.camera[2];
-      return [x - (width * scale) / 2, y - (height * scale) / 2, width * scale, height * scale];
-    };
     /** The program is centred on the canvas and fills it at the page's own framing. */
     const framedWhole = (frame, id) => {
       const card = frame.cards.find((one) => one.id === id);
-      assert.ok(wholly(extent(card, frame), frame.canvas), `${id}'s graph is wholly on screen`);
+      assert.ok(wholly(card.box, frame.canvas), `${id}'s graph is wholly on screen`);
       const [x, y] = centre(card.box);
       assert.ok(Math.abs(x - frame.canvas[0] / 2) <= 1 && Math.abs(y - frame.canvas[1] / 2) <= 1,
         `${id}'s graph is centred on the canvas, at ${x.toFixed(1)}, ${y.toFixed(1)} of ${frame.canvas.join(" by ")}`);
@@ -179,7 +179,7 @@ export async function checkWorkspaceLoad(browser, url, catalog) {
     const out = await page.evaluate(() => globalThis.__frames.at(-1));
     const area = (card) => sizeOf(card)[0] * sizeOf(card)[1];
     const target = out.cards
-      .filter((card) => card.id !== away && wholly(extent(card, out), out.canvas))
+      .filter((card) => card.id !== away && wholly(card.box, out.canvas))
       .sort((a, b) => area(b) - area(a))[0]?.id;
     assert.ok(target !== undefined, `zoomed out from ${away}, some example is wholly on screen`);
     const zoomed = await glide(() => page.locator(`.ws-card[data-id="${target}"] .ws-peek`).click(), `pressing ${target}'s row`);
@@ -196,7 +196,7 @@ export async function checkWorkspaceLoad(browser, url, catalog) {
     await untilStill(page, `after the reader zoomed out from ${target}`);
     const working = await glide(() => page.locator(`.ws-card[data-id="${target}"]`).getByRole("button", { name: "Back one", exact: true }).click(), `pressing ${target}'s Back one`);
     const zoomedOut = working.moves.at(-1);
-    assert.ok(wholly(extent(zoomedOut.cards.find(({ id }) => id === target), zoomedOut), zoomedOut.canvas), `${target}'s graph is wholly on screen zoomed out`);
+    assert.ok(wholly(zoomedOut.cards.find(({ id }) => id === target).box, zoomedOut.canvas), `${target}'s graph is wholly on screen zoomed out`);
     assert.equal(working.travel + working.zooming, 0, `pressing Back one on ${target}'s row moved the camera`);
     console.log(`load at 2560 by 1440: the camera and ${first >= 0 ? last.cards.length : 0} cards held still, none overlapping, ${drawn} examples drawn in their reserved rooms; a row press framed ${away} whole in ${framed.distinct} views and, with the reader's camera zoomed out, zoomed in on ${target} from ${out.camera[2].toFixed(3)} to ${end.camera[2].toFixed(3)} in ${zoomed.distinct}; its code and its Back one moved nothing`);
   } finally {

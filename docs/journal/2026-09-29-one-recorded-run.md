@@ -272,6 +272,13 @@ existing worker-message seam, preserving the assertions that both sources
 and the exact held drawing survive. A native differential also retains the
 valid unresolved-call case. No product rule rejects an unevaluated answer.
 
+The load check also mistook a pending card's small text placeholder for its
+occupied room. At 3,200 ms it declared completion with one run; another arrived
+at 3,497 ms under the same camera. The reserved rooms of pending examples
+crossed the viewport while their placeholders did not. The check now measures
+reserved extents until SVG arrives, matching the page's visibility rule. Its
+readiness, overlap, stability and framing checks share those same extents.
+
 `maxSteps` and `maxEvents` now bound explanation after execution. The record,
 answers and effects remain complete even when the drawing reports a bound.
 `maxInferences` and the `evaluation max-inferences` setting are removed.

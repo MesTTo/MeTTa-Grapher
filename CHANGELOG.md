@@ -19,6 +19,8 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   A transferred call the native engine leaves unreduced retains that answer;
   the browser's rollback check injects an actual worker rejection and verifies
   that both sources and the held drawing stay intact.
+  The initial-load check waits for visible reserved rooms, including programs
+  whose loading placeholder is outside the viewport.
   Each workspace program owns a fresh native runtime. The bundled language
   metadata lets the first program start after one boot; later source edits
   acquire their own metadata engine. Drawing bounds limit the explanation
