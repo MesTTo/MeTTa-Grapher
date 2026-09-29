@@ -8,6 +8,18 @@ source and its adaptations. The corpus's [Apache-2.0 license](examples/MeTTa-Exa
 are copied from that commit. The NOTICE preserves PeTTa's MIT notice for the
 programs the origins table attributes to PeTTa.
 
+# MeTTa-LSP formatter and MeTTaScript reader
+
+`src/workspace/format/formatMetta.ts` and `doc.ts` are copied, with the
+author's leave, from
+[MesTTo/MeTTa-LSP at 657a4eeeea0a29dffcecbae05d7f19c18eaee8a8](https://github.com/MesTTo/MeTTa-LSP/tree/657a4eeeea0a29dffcecbae05d7f19c18eaee8a8/src/formatter),
+under Apache-2.0, whose text is [examples/MeTTa-Examples.LICENSE](examples/MeTTa-Examples.LICENSE);
+`formatMetta.ts` differs only in its import. `src/workspace/format/cst.ts`
+adapts `packages/core/src/cst.ts` and the lexical helpers it imports from
+[MesTTo/MeTTaScript at 5252e560329d6c8268e581386d7544847748a288](https://github.com/MesTTo/MeTTaScript/tree/5252e560329d6c8268e581386d7544847748a288/packages/core/src),
+under MIT, Copyright (c) 2026 MesTTo, keeping each node's kind where the
+original built its atom. Each file keeps its SPDX lines.
+
 # Octicons GitHub mark
 
 The GitHub mark in src/workspace/icons.ts is from primer/octicons,

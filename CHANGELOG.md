@@ -13,6 +13,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   immediately and starts the next, without a queue. Reduced motion keeps the
   instant step; Frames and the timeline still seek directly.
 
+- The source field formats MeTTa with MeTTa-LSP's formatter, `formatMetta`:
+  short forms stay on one line, long ones break with their arguments aligned,
+  and comments stay with the code they describe. Shift+Alt+F formats the field,
+  and leaving an edited field formats it before it runs. The worker keeps a
+  layout only when TSMeTTa's own reader reads the same program from it, so
+  formatting never changes what a program means.
+
 - A stored equation fires by lifting one hatched copy above its source, with
   the same shadow as a bag birth, then carrying it to the rule box. The source
   lights once and returns to rest. Graph colours brighten from their receded

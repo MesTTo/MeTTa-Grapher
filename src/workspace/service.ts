@@ -15,6 +15,7 @@ import { learnHeads, learnTokens } from "../color.js";
 import type { TraceNode } from "../graph.js";
 import { parseProgramTops } from "../serialize.js";
 import { edited } from "./edit.js";
+import { formatSource } from "./format/source.js";
 import type { SourceProgram } from "./model.js";
 import { reduceWorkspace } from "./reduce.js";
 import { layoutOf } from "./run.js";
@@ -54,6 +55,7 @@ export function engineService(engine: MeTTa) {
   return {
     ready,
     forms: (source: string) => parseProgramTops(engine, source),
+    format: (source: string) => formatSource(engine, source),
     layout: layoutOf,
     reduce: async (source: string, settings: GrapherSettings = DEFAULT_GRAPHER_SETTINGS) => {
       ready();

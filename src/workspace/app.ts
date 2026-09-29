@@ -1531,11 +1531,42 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       mirror.scrollTop = field.scrollTop;
       mirror.scrollLeft = field.scrollLeft;
     });
-    field.addEventListener("change", () => {
+    /** The field's text becomes the program's source, run again when it changed. */
+    const commit = (): void => {
+      if (field.value === one.source) return;
       one.source = field.value;
       one.stale = true;
       ensureRun(id);
+    };
+    /**
+     * Lay the source out with the author's formatter, in the worker, where the
+     * engine checks the layout reads as the same program (`formatSource`). The
+     * caret stays on the same character of code, counted without whitespace, and
+     * text typed while the worker answered is left as it was typed.
+     */
+    const format = async (): Promise<void> => {
+      const asked = field.value;
+      let formatted: string;
+      try { formatted = await bench.call("format", asked); }
+      catch (error) { notice(`The formatter could not run: ${(error as Error).message}`, "error"); return; }
+      if (field.value !== asked || formatted === asked) return;
+      const before = asked.slice(0, field.selectionStart).replace(/\s/g, "").length;
+      field.value = formatted;
+      // One pass: the caret goes just past the same count of non-space characters.
+      let caret = 0;
+      for (let seen = 0; caret < formatted.length && seen < before; caret += 1) if (!/\s/.test(formatted[caret]!)) seen += 1;
+      if (document.activeElement === field) field.setSelectionRange(caret, caret);
+      paint();
+    };
+    // Shift+Alt+F formats, the binding VS Code gives Format Document, and
+    // commits, since a value set by script raises no change event on leaving.
+    field.addEventListener("keydown", (event) => {
+      if (!(event.shiftKey && event.altKey && event.code === "KeyF")) return;
+      event.preventDefault();
+      void format().then(commit);
     });
+    // Leaving an edited field formats it, then runs what it now says.
+    field.addEventListener("change", () => { void format().then(commit); });
     const code = element("div", { class: "ws-code" }, [mirror, field]);
     painters.set(code, paint);
     return code;
