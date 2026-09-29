@@ -6,10 +6,19 @@
 //   node's face; and a Picture and a GIF of the fold example are rasterized
 //   from documents carrying the faces they name, each of which draws the same
 //   on its first draw as once settled, draws otherwise without its faces, and
-//   is exactly the picture saved.
+//   is exactly the picture saved. `checkCodeFields`, in a browser that draws
+//   scrollbars as a reader's does, holds that the catalog's longest program's
+//   source field grows with its code at every side-panel width the grip allows:
+//   it never scrolls on its own, its coloured text wraps to the height of the
+//   field in front of it, a caret at its end scrolls nothing, and the list
+//   scrolls its card's controls into view [tested 2026-09-29T17:26:04+10:00:
+//   ai-tmp/wt-code-field/ai-tmp/ai-codefield-only.mjs, 62 widths from 190 to
+//   620px under 15px scrollbars; on 87f1064's style.css it fails at 190px with
+//   698px of code hidden in the field].
 // Assumes: workspace-page.mjs has loaded the actual browser bundle and served
 //   fonts/ beside it, and the catalog shows the fold example, whose closure is
-//   written `(|-> ($x) ...)`.
+//   written `(|-> ($x) ...)`. `checkCodeFields` is handed a browser launched
+//   without Playwright's `--hide-scrollbars` and its own page.
 // Owns resources: screenshots under the caller's scratch directory.
 import assert from "node:assert/strict";
 import { join } from "node:path";
@@ -20,6 +29,73 @@ async function saved(download) {
   const parts = [];
   for await (const chunk of await download.createReadStream()) parts.push(chunk);
   return Buffer.concat(parts);
+}
+
+/**
+ * The source field of the catalog's longest program, at every side width the
+ * grip allows, in a browser drawing scrollbars that take room. Headless Chrome
+ * under Playwright's defaults draws none [source: playwright-core 1.63.0
+ * lib/coreBundle.js:43341, `--hide-scrollbars` among the headless arguments],
+ * and a field that scrolled on its own passed there while a reader's browser
+ * hid up to 174px of its code [measured 2026-09-29T17:21:52+10:00:
+ * ai-tmp/ai-scroll-sweep-headed.mjs, 34 of 41 widths, headed Chrome, 87f1064].
+ */
+export async function checkCodeFields(browser, url, catalog) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 700 } });
+  try {
+    await page.goto(url);
+    await page.waitForFunction(() => globalThis.workspaceApp?.workspace.programs.length > 0);
+    const bar = await page.evaluate(() => {
+      const probe = document.createElement("div");
+      probe.style.cssText = "position:absolute;width:100px;height:40px;overflow:scroll";
+      document.body.append(probe);
+      const width = probe.offsetWidth - probe.clientWidth;
+      probe.remove();
+      return width;
+    });
+    assert.ok(bar > 0, "the browser checking source fields draws scrollbars that take room");
+    const longest = catalog.reduce((one, other) => (other.source.length > one.source.length ? other : one));
+    const id = await page.evaluate(({ title, source }) => globalThis.workspaceApp.add(title, source), longest);
+    await page.locator(`.ws-card[data-id="${id}"] .ws-name`).click();
+    const grip = page.getByRole("separator", { name: "Sidebar width", exact: true });
+    const least = Number(await grip.getAttribute("aria-valuemin"));
+    const most = Number(await grip.getAttribute("aria-valuemax"));
+    let widths = 0;
+    for (let side = least; side <= most; side += 7) {
+      const field = await page.evaluate(({ id, side }) => {
+        document.querySelector(".ws").style.setProperty("--side", `${side}px`);
+        const card = document.querySelector(`.ws-card[data-id="${id}"]`);
+        const source = card.querySelector(".ws-source"), ink = card.querySelector(".ws-ink");
+        const style = getComputedStyle(source);
+        const borders = parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth);
+        return {
+          overflow: source.scrollHeight - source.clientHeight,
+          bar: source.offsetWidth - source.clientWidth - borders,
+          wraps: Math.abs(source.scrollHeight - ink.scrollHeight),
+        };
+      }, { id, side });
+      assert.ok(field.overflow <= 0, `at a ${side}px list the source field scrolls on its own, ${field.overflow}px of it hidden`);
+      assert.ok(field.bar <= 0, `at a ${side}px list the source field draws a ${field.bar}px scrollbar of its own`);
+      assert.ok(field.wraps <= 1, `at a ${side}px list the coloured text wraps ${field.wraps}px apart from the field in front of it`);
+      widths += 1;
+    }
+    // At the end of the code a caret scrolls nothing, and the list reaches the card's controls.
+    const end = await page.evaluate((id) => {
+      const card = document.querySelector(`.ws-card[data-id="${id}"]`);
+      const source = card.querySelector(".ws-source");
+      source.focus();
+      source.setSelectionRange(source.value.length, source.value.length);
+      const list = document.querySelector(".ws-list");
+      list.scrollTop = list.scrollHeight;
+      const bottom = list.getBoundingClientRect().bottom;
+      return { scrolled: source.scrollTop, controls: card.querySelector(".ws-transport").getBoundingClientRect().bottom - bottom };
+    }, id);
+    assert.equal(end.scrolled, 0, "a caret at the end of the code scrolled the source field");
+    assert.ok(end.controls <= 0.5, `the list's end leaves the card's controls ${end.controls.toFixed(1)}px below it`);
+    console.log(`source fields: ${longest.id}'s ${longest.source.length} characters grow with their field at ${widths} side widths from ${least} to ${most}px under ${bar}px scrollbars, and its controls scroll into view`);
+  } finally {
+    await page.close();
+  }
 }
 
 export async function checkWorkspaceTypography(page, scratch) {
