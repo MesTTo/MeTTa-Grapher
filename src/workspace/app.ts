@@ -102,7 +102,7 @@ import {
 } from "./model.js";
 import { GAP, apart, organised, rowWidth, type Boxed } from "./pack.js";
 import { moveShare, zoomPath, type View } from "./zoom-path.js";
-import { CANVAS_BG, PLAIN_FACE, ROLE_STYLES, atomRole, faceOf, type NodeRole } from "../color.js";
+import { PLAIN_FACE, ROLE_STYLES, atomRole, faceOf, type NodeRole } from "../color.js";
 import type { Region } from "../frames.js";
 import { graphFrameSvg, prepareFrame, interpolate } from "../frames.js";
 import { functionNames } from "../graph-frames.js";
@@ -115,7 +115,7 @@ import { isStore } from "../field.js";
 import { isStateCell } from "../regions.js";
 import { slotOf } from "../cells.js";
 import { asideComment, asides, changeAside, type Aside, type Inserted } from "./transfer.js";
-import { fileName, gifOf, pictureOf, save, videoOf } from "./export.js";
+import { EXPORT_PANEL, exportPanel } from "./export-panel.js";
 import {
   type Drawn,
   drawnAt,
@@ -126,14 +126,11 @@ import {
 import { nudged, type Nudge } from "./nudge.js";
 import {
   DEFAULT_WIDTH,
-  animationOf,
   blockAt,
   blocksOf,
   blockSceneOf,
   drawingOf,
   drawingSize,
-  exportDrawing,
-  exportSize,
   frameAt,
   positionedRun,
   restoreRun,
@@ -378,6 +375,24 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     element("a", { class: "ws-icon ws-github", href: "https://github.com/MesTTo/mettagrapher",
       target: "_blank", rel: "noopener noreferrer", "aria-label": "MeTTaGrapher on GitHub", title: "MeTTaGrapher on GitHub" }, [icon("github", 23)]),
   ]), shell);
+
+  /**
+   * The export panel, one for the page, opened beside whichever card's Share
+   * button was pressed. Made once the notices exist, since reading the
+   * reader's kept export choices can have something to say.
+   */
+  const sharing = exportPanel({
+    settings: law,
+    program: (id) => cards.get(id)?.program ?? null,
+    run: (id) => {
+      const card = cards.get(id);
+      return card === undefined ? null : visibleRun(card);
+    },
+    plate: (id) => ({ idPrefix: `${id}-`, nudges: cards.get(id)?.nudges ?? new Map() }),
+    share: (id) => root.querySelector<HTMLElement>(`.ws-share[data-share="${CSS.escape(id)}"]`),
+    notice,
+  });
+  root.append(sharing.element);
 
   /**
    * An icon button. What it does is in its tooltip and its label, not beside it.
@@ -1683,45 +1698,32 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
 
     const where = element("span", { class: "ws-where" }, [reads(one)]);
 
-    const menu = element("div", { class: "ws-menu", id: `share-${id}` });
-    const share = element("button", { type: "button", class: "ws-share", title: "Share this graph", "aria-label": "Share",
-      "aria-expanded": "false", "aria-controls": `share-${id}` }, [icon("share-2", 18)]);
-    const showMenu = (open: boolean): void => {
-      menu.classList.toggle("ws-open-menu", open);
-      share.setAttribute("aria-expanded", String(open));
-    };
-    share.addEventListener("click", () => showMenu(!menu.classList.contains("ws-open-menu")));
-    menu.addEventListener("keydown", (event) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      showMenu(false);
-      share.focus();
-    });
-    const item = (mark: IconName, title: string, press: () => void): HTMLElement => {
-      const one = element("button", {
-        type: "button",
-        class: "ws-menu-item",
-      });
-      one.append(icon(mark, 14), document.createTextNode(title));
-      one.addEventListener("click", () => {
-        showMenu(false);
-        press();
-      });
-      return one;
-    };
-    menu.append(
-      item("file-plus", "Save source", () => save(new Blob([one.source], { type: "text/plain;charset=utf-8" }), fileName(one.name, "metta"))),
-      item("image", "Picture", () => void keep(id, "picture")),
-      item("film", "GIF", () => void keep(id, "gif")),
-      item("video", "Video", () => void keep(id, "video")),
-    );
+    // The browser opens and closes the panel for this button, and never takes
+    // the button's own press for a press elsewhere; the press tells the panel
+    // which card it is opening for first.
+    const opened = sharing.openFor() === id;
+    const share = element("button", {
+      type: "button",
+      class: `ws-share${opened ? " ws-export-anchor" : ""}`,
+      title: "Export or save this program",
+      "aria-label": "Share",
+      "aria-haspopup": "dialog",
+      "aria-expanded": String(opened),
+      popovertarget: EXPORT_PANEL,
+      "data-share": id,
+    }, [icon("share-2", 18)]);
+    const job = sharing.job(id);
+    if (job !== null) {
+      share.classList.add("ws-exporting");
+      share.style.setProperty("--done", String(job.total === 0 ? 0 : job.done / job.total));
+    }
+    share.addEventListener("click", () => sharing.pressed(id));
     const discard = pressable("trash", "Remove program", () => remove(id));
 
     return element("div", { class: "ws-transport" }, [
       element("div", { class: "ws-buttons" }, [back, play, forward, speed, reading]),
       element("div", { class: "ws-scrubline" }, [grains, scrub, where]),
       element("div", { class: "ws-scrubline" }, [lanes, share, discard]),
-      menu,
     ]);
   }
 
@@ -1772,6 +1774,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     if (workspace.selected === id) return;
     const previous = workspace.selected;
     workspace.selected = id;
+    // The panel belongs beside the open card's Share button, which another card's selection closes.
+    if (sharing.openFor() !== null && sharing.openFor() !== id) sharing.close();
     // Selection changes two rows, independent of the number of closed programs.
     if (previous !== null) paintEntry(previous);
     paintEntry(id);
@@ -1827,6 +1831,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   function remove(id: string): void {
     const card = cards.get(id);
     if (card === undefined) return;
+    if (sharing.openFor() === id) sharing.close();
     card.node.remove();
     card.entry.remove();
     for (const fragment of world.querySelectorAll<HTMLElement>(".ws-fragment")) {
@@ -2027,46 +2032,6 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     }
     paintEntry(id);
     paintProgram(id);
-  }
-
-  // ----------------------------------------------------------------- saving
-
-  /**
-   * A program, taken off the canvas.
-   *
-   * The drawings are made again with the canvas BACKGROUND rather than the
-   * transparent one the plane shows, because a file has nothing behind it. They
-   * are made at the size the run was laid out at, so a saved picture does not
-   * change with the zoom.
-   */
-  async function keep(id: string, kind: "picture" | "gif" | "video"): Promise<void> {
-    const card = find(id);
-    const one = card.program;
-    const run = visibleRun(card);
-    if (run === null) {
-      notice(`${one.name} has nothing to save yet`, "error");
-      return;
-    }
-    try {
-      const plate = { background: CANVAS_BG, idPrefix: `${id}-`, nudges: card.nudges };
-      if (kind === "picture") {
-        const size = exportSize(run, one.view, law);
-        save(
-          await pictureOf(exportDrawing(run, one.cursor, one.view, law, plate), size.width, size.height),
-          fileName(one.name, "png"),
-        );
-        return;
-      }
-      const animation = animationOf(run, one.view, law, plate);
-      notice(`${one.name}: writing ${animation.frames.length} frames`, "word");
-      if (kind === "gif") {
-        save(await gifOf(animation), fileName(one.name, "gif"));
-      } else {
-        save(await videoOf(animation), fileName(one.name, "webm"));
-      }
-    } catch (error) {
-      notice(`${one.name}: ${(error as Error).message}`, "error");
-    }
   }
 
   // ---------------------------------------------------------------- canvas

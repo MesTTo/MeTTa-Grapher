@@ -114,6 +114,21 @@ OR OTHER DEALINGS IN THE SOFTWARE.
 
 
 
+# Mediabunny
+
+The video encoder bundled into workspace-video.js is Mediabunny 1.61.0,
+https://github.com/Vanilagy/mediabunny, unmodified. Its Source Code Form is at
+https://github.com/Vanilagy/mediabunny/tree/v1.61.0 and in the npm package
+`mediabunny@1.61.0`.
+
+Copyright (c) Vanilagy and contributors.
+
+This Source Code Form is subject to the terms of the Mozilla Public License,
+v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain
+one at https://mozilla.org/MPL/2.0/.
+
+
+
 # string-width, get-east-asian-width, strip-ansi and ansi-regex
 
 The text measure bundled into workspace.js and mettagrapher.js is string-width

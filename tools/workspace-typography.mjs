@@ -3,10 +3,10 @@
 //   its drawing names; a source field's coloured pieces, each in its role's
 //   face, stand character for character over the field in front of them; the
 //   node editor opens on the atom's own text, `|->` for the λ it draws, in the
-//   node's face; and a Picture and a GIF of the fold example are rasterized
-//   from documents carrying the faces they name, each of which draws the same
-//   on its first draw as once settled, draws otherwise without its faces, and
-//   is exactly the picture saved.
+//   node's face; and a Picture and a GIF of the fold example, asked of the
+//   export panel, are rasterized from documents carrying the faces they name,
+//   each of which draws the same on its first draw as once settled, draws
+//   otherwise without its faces, and is exactly the picture saved.
 // Assumes: workspace-page.mjs has loaded the actual browser bundle and served
 //   fonts/ beside it, and the catalog shows the fold example, whose closure is
 //   written `(|-> ($x) ...)`.
@@ -128,11 +128,23 @@ export async function checkWorkspaceTypography(page, scratch) {
   await lambda.waitFor();
 
   const share = card.getByRole("button", { name: "Share", exact: true });
-  const exported = async (label, extension) => {
+  const panel = page.getByRole("dialog", { name: /^Export/ });
+  // Each export at its drawing's own size on the canvas colour, as the panel is
+  // asked for it. The panel's preview is drawn inline, so the only images made
+  // are the ones the export draws from.
+  const exported = async (format, extension) => {
+    if (!(await panel.isVisible())) await share.click();
+    const choose = (name, option) => panel.getByRole("group", { name, exact: true }).getByRole("radio", { name: option, exact: true }).check();
+    await choose("Format", format);
+    await choose("Size", "1×");
+    await choose("Background", "Canvas");
+    if (format === "Picture") {
+      if (!(await panel.locator(".ws-export-advanced").evaluate((node) => node.open))) await panel.getByText("Advanced", { exact: true }).click();
+      await choose("File", "PNG");
+    }
     await page.evaluate(() => { globalThis.__svgImages.length = 0; });
-    await share.click();
     const downloading = page.waitForEvent("download");
-    await card.getByRole("button", { name: label, exact: true }).click();
+    await panel.getByRole("button", { name: /^Export / }).click();
     const download = await downloading;
     assert.match(download.suggestedFilename(), new RegExp(`\\.${extension}$`));
     return { bytes: await saved(download), documents: await page.evaluate(() => [...globalThis.__svgImages]) };
@@ -192,5 +204,7 @@ export async function checkWorkspaceTypography(page, scratch) {
     const svg = decodeURIComponent(url.slice(url.indexOf(",") + 1));
     assert.match(svg, /^<svg [^>]*><style>@font-face\{font-family:"Monaspace /, "a GIF's document carries no faces");
   }
+  await page.keyboard.press("Escape");
+  await panel.waitFor({ state: "hidden" });
   console.log(`typography: ${loaded.length} faces loaded, ${drift.characters} source characters within ${drift.worst.toFixed(3)}px across ${drift.faces} faces, the editor on |->, a picture and a ${frames}-frame GIF drawn in the faces from ${gif.documents.length + 1} documents`);
 }

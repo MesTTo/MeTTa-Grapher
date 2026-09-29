@@ -665,12 +665,15 @@ export async function checkWorkspaceInteractions(page) {
   await share.click();
   assert.equal(await share.getAttribute("aria-expanded"), "true");
   const downloading = page.waitForEvent("download");
-  await page.locator(`.ws-card[data-id="${id}"]`).getByRole("button", { name: "Save source" }).click();
+  await page.getByRole("dialog", { name: /^Export/ }).getByRole("button", { name: "Save source" }).click();
   const download = await downloading;
   const stream = await download.createReadStream();
   const bytes = [];
   for await (const chunk of stream) bytes.push(chunk);
   assert.equal(Buffer.concat(bytes).toString("utf8"), await source(), "saved source retains the inactive fragment");
+  // The panel is closed again, so it covers nothing the drags below press on.
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog", { name: /^Export/ }).waitFor({ state: "hidden" });
   const home = await centre(handle("&self"));
   await dragGraph(fragment, { x: home.x, y: home.y + 60 });
   await fragment.waitFor({ state: "detached" });

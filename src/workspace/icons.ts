@@ -103,6 +103,9 @@ export const ICON_SHAPES = {
     path("M9 15h6"),
     path("M12 18v-6"),
   ],
+  x: [path("M18 6 6 18"), path("m6 6 12 12")],
+  copy: [box(8, 8, 14, 14, 2), path("M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2")],
+  download: [path("M12 15V3"), path("M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"), path("m7 10 5 5 5-5")],
 } as const satisfies Record<string, readonly Shape[]>;
 
 export type IconName = keyof typeof ICON_SHAPES;
