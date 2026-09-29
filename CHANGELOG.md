@@ -7,6 +7,26 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Values carried into variable slots keep one scale for backings, outlines, letters and hit
+  areas. They resize logarithmically through flight, land centred at the
+  largest uniform fit in the hole, stay small during reflow and regain their
+  natural size afterwards. This replaces the stretched backing retained by
+  the earlier uniform-lettering change, following the user's 16:30 choice.
+  Bodies replacing calls travel at their own size while the expression opens
+  around them, with no shrink or regrowth, following the user's 17:08 ruling.
+  Each block flight runs on its own clock and easing, so sequential carries
+  keep a single carry's flight time instead of being compressed by whole-step
+  easing. Collect step 40 now moves its two bodies and reflows concurrently
+  for 550 ms at default speed.
+  A bound hole takes its value's role background and keeps an orange outline;
+  numbers retain their blue text. Carried subtrees paint together, so a hole
+  they cross cannot cover their backing beneath the letters. Each glyph carries
+  its inherited background through motion and renaming, and separate forks
+  paint as complete groups.
+  The contrast property checks resting colour pairs in every block drawing
+  and composited colours at settled endpoints against 4.5:1. Transient fade
+  alpha is exempt because a fade traverses every contrast level; this is not
+  a claim of full WCAG conformance.
 - Programs execute once through TSMeTTa's native loader. A recording keeps
   each evaluation, alternative, binding and mutation; both views analyse that
   recording after execution. Equal answers keep distinct forks, and stored

@@ -41,8 +41,8 @@
       "frames": 351,
       "width": 696,
       "height": 409,
-      "bytes": 3600252,
-      "sha256": "11e83f133cb71ceb7f0b7023c2a1ee581298f8b895ad0e1026fef5d722754b13"
+      "bytes": 3679943,
+      "sha256": "fbbad1c5487e20d0630833d62e8c7fd4ac691b3331168475645441ccdbeb897d"
     },
     {
       "file": "pattern-equation-graph.gif",
@@ -84,8 +84,8 @@
       "frames": 360,
       "width": 666,
       "height": 416,
-      "bytes": 7047416,
-      "sha256": "87c7b21369bba9418b0d216826141ff87d1a8a23df109b92b81525c4b005c5d5"
+      "bytes": 7076685,
+      "sha256": "833eb262fad2fc1b735125d3c354d62095eca4a9eace85dd6ed01039fcc8eab4"
     },
     {
       "file": "collapse-graph.gif",
@@ -135,8 +135,8 @@
       "frames": 360,
       "width": 682,
       "height": 407,
-      "bytes": 5942185,
-      "sha256": "af29a003ddb9ce50fe3499a5a1708592125cb2b1a484550ab42aaa26c4f22841"
+      "bytes": 5964364,
+      "sha256": "a0926770442068377ac0127791cab7c7aac53ad321dfb12a480c13c05ab3fcfa"
     },
     {
       "file": "runtime-graph.gif",

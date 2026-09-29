@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import fc from "fast-check";
-import { fitBlockInk, interpolate, makePrimitive, pathBounds, primitiveSvg } from "../src/blocks.js";
+import { fitBlockInk, interpolate, interpolateCarry, makePrimitive, pathBounds, primitiveSvg } from "../src/blocks.js";
 import type { Bounds } from "../src/field.js";
 import { ADVANCE } from "../src/typefaces.js";
 
@@ -17,7 +17,7 @@ const near = (actual: number, expected: number): void => {
   assert.ok(Math.abs(actual - expected) < 1e-6, `${actual} != ${expected}`);
 };
 
-test("fitted ink fills its room while every glyph keeps its proportions and containment throughout motion", () => {
+test("fitted ink is the largest centred uniform fit and every primitive follows one logarithmic scale", () => {
   const fraction = fc.integer({ min: 0, max: 100 }).map(value => value / 100);
   const glyph = fc.record({ cells: fc.integer({ min: 1, max: 1000 }), x: fraction, y: fraction,
     fill: fc.integer({ min: 1, max: 100 }).map(value => value / 100),
@@ -25,45 +25,55 @@ test("fitted ink fills its room while every glyph keeps its proportions and cont
   fc.assert(fc.property(room, room, fc.array(glyph, { minLength: 1, maxLength: 8 }), fraction, (from, to, glyphs, between) => {
     const w = from[2] - from[0], h = from[3] - from[1];
     const source = [
-      makePrimitive({ kind: "path", key: "b", identity: "b", tx: from[0], ty: from[1], w, h,
+      makePrimitive({ kind: "path", key: "b", identity: "b", tx: from[0], ty: from[1], w, h, radius: 3, strokeWidth: 2, dash: "3 5",
         path: `M 0 0 L ${w} 0 L ${w} ${h} L 0 ${h} Z` }),
       makePrimitive({ kind: "hit", key: "r", x: from[0], y: from[1], w, h }),
       ...glyphs.map((glyph, i) => {
         const size = Math.min(w / (glyph.cells * ADVANCE * (glyph.aspect ?? 1)), h) * glyph.fill;
         const width = size * glyph.cells * ADVANCE * (glyph.aspect ?? 1);
         return makePrimitive({ kind: "text", key: `t${i}`, identity: `t${i}`, role: "symbol",
-          text: "x".repeat(glyph.cells), size, ...(glyph.aspect === undefined ? {} : { textScaleX: glyph.aspect }),
+          text: "x".repeat(glyph.cells), size, backing: "#21262d", w: width, h: size,
+          ...(glyph.aspect === undefined ? {} : { textScaleX: glyph.aspect }),
           x: from[0] + width / 2 + (w - width) * glyph.x,
           y: from[1] + size / 2 + (h - size) * glyph.y });
       }),
     ];
     const fitted = fitBlockInk(source, from, to);
-    pathBounds(fitted[0]!).forEach((value, axis) => near(value, to[axis]!));
     const scale = Math.min((to[2] - to[0]) / w, (to[3] - to[1]) / h);
+    const box = pathBounds(fitted[0]!);
+    near(box[2] - box[0], w * scale);
+    near(box[3] - box[1], h * scale);
+    near(box[0] + box[2], to[0] + to[2]);
+    near(box[1] + box[3], to[1] + to[3]);
     fitted.slice(2).forEach((one, i) => {
       const was = source[i + 2]!;
-      near(one.x, to[0] + (was.x - from[0]) * (to[2] - to[0]) / w);
-      near(one.y, to[1] + (was.y - from[1]) * (to[3] - to[1]) / h);
+      near(one.x, box[0] + (was.x - from[0]) * scale);
+      near(one.y, box[1] + (was.y - from[1]) * scale);
       near(one.size, was.size * scale);
       near(one.textScaleX ?? 1, was.textScaleX ?? 1);
     });
-    // Backing geometry is invertible. Text restoration instead starts from
-    // natural ink: min(sx, sy) cannot be undone by min(1/sx, 1/sy).
-    const restored = fitBlockInk(fitted, to, from);
+    const restored = fitBlockInk(fitted, box, from);
     restored.forEach((one, i) => {
       const was = source[i]!;
       for (const key of ["x", "y", "tx", "ty", "w", "h"] as const) near(one[key], was[key]);
     });
     for (const amount of [0, .25, .5, .75, between, 1]) {
-      const drawing = interpolate(source, fitted, amount);
+      const drawing = interpolateCarry(source, fitted, amount);
       const box = pathBounds(drawing.find(one => one.kind === "path")!);
+      near((box[2] - box[0]) / w, scale ** amount);
+      near((box[3] - box[1]) / h, scale ** amount);
+      for (const one of drawing) {
+        const was = source.find(p => p.key === one.key)!;
+        for (const key of ["w", "h", "radius", "strokeWidth"] as const) near(one[key], was[key] * scale ** amount);
+        if (one.dash) one.dash.split(" ").forEach((length, i) => near(Number(length), Number(was.dash.split(" ")[i]) * scale ** amount));
+      }
       for (const text of drawing.filter(one => one.kind === "text")) {
         const was = source.find(one => one.key === text.key)!;
         const width = text.size * text.text.length * ADVANCE * (text.textScaleX ?? 1);
         const oldWidth = was.size * was.text.length * ADVANCE * (was.textScaleX ?? 1);
         near(text.textScaleX ?? 1, was.textScaleX ?? 1);
         near(text.size / was.size, width / oldWidth);
-        near(text.size / was.size, 1 + (scale - 1) * amount);
+        near(text.size / was.size, scale ** amount);
         const svg = primitiveSvg([text]);
         const renderedSize = Number(/font-size="([^"]+)"/.exec(svg)![1]);
         const renderedWidth = renderedSize * text.text.length * ADVANCE * (text.textScaleX ?? 1);
@@ -83,8 +93,9 @@ test("fitting retains path coordinates written in scientific notation", () => {
     path: "M 1e-7 -2E-7 L 4e-7 -2E-7 L 4e-7 6E-7 L 1e-7 6E-7 Z" });
   pathBounds(ink).forEach((value, axis) => near(value, from[axis]!));
   const fitted = fitBlockInk([ink], from, to);
-  pathBounds(fitted[0]!).forEach((value, axis) => near(value, to[axis]!));
-  pathBounds(interpolate([ink], fitted, .5)[0]!).forEach((value, axis) => near(value, (from[axis]! + to[axis]!) / 2));
+  const contained: Bounds = [26, 23, 56, 103];
+  pathBounds(fitted[0]!).forEach((value, axis) => near(value, contained[axis]!));
+  pathBounds(interpolate([ink], fitted, .5)[0]!).forEach((value, axis) => near(value, (from[axis]! + contained[axis]!) / 2));
 });
 
 test("interpolation preserves endpoint opacity through missing, renamed and incompatible ink", () => {

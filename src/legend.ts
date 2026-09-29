@@ -266,7 +266,7 @@ export function keyGroups(): KeyGroup[] {
       heading: "In the block view",
       entries: [
         blockEntry(expr(sym("+"), G(1n), G(2n)), "an expression: its head, then each argument"),
-        blockEntry(variable("x"), "a value fits its hole in flight, then regains its size after reflow"),
+        blockEntry(variable("x"), "a value shrinks evenly into its hole, then regains its size after reflow"),
         blockEntry(sym("&self"), "a space's name"),
         blockEntry(
           expr(sym("let"), variable("x"), G(1n), expr(sym("+"), variable("x"), G(1n))),

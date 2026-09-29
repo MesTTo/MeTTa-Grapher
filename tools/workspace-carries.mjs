@@ -1,4 +1,4 @@
-// Purpose: measure the live block lane's slot fit and glyph proportions at
+// Purpose: measure the live block lane's centred uniform fit and proportions at
 //   departure, flight, landing, reflow and settle, including reduced motion.
 // Assumes: workspace-page.mjs loaded the real browser bundle and engine worker.
 // Owns resources: pictures and a geometry receipt in the caller's scratch folder;
@@ -53,23 +53,26 @@ export async function checkWorkspaceCarries(page, scratch) {
       const room = plan.primitives[turn - 1].find(p => p.key === `b:${path}`);
       const root = `b:[${[route.into, ...(route.landingPath ?? route.targetPath)].join(",")}]`;
       const natural = plan.primitives[turn + 1].find(p => p.key === root);
+      const fitted = plan.primitives[turn].find(p => p.key === root);
       const glyph = root.replace("b:", "t:");
       const fittedGlyph = plan.primitives[turn].find(p => p.key === glyph);
       const naturalGlyph = plan.primitives[turn + 1].find(p => p.key === glyph);
       let drawing = 0;
       const samples = one.run.paces.flatMap((pace, i) => Array.from({ length: pace.drawings }, (_, step) => ({
-        drawing: ++drawing, turn: i + 1, progress: plan.progressCurve.at((step + 1) / pace.drawings),
+        drawing: ++drawing, turn: i + 1, amount: (step + 1) / pace.drawings,
+        progress: plan.progressCurve.at((step + 1) / pace.drawings),
       })));
-      return { turn, route, source, path, root, hole: room, natural, fittedGlyph, naturalGlyph,
+      return { turn, route, source, path, root, hole: room, natural, fitted, fittedGlyph, naturalGlyph,
         previous: plan.routed[turn - 1], current: plan.routed[turn], motion: plan.motion, samples };
     }, id);
+    if (run.fitted) run.fitted = pathBounds(run.fitted);
     for (const key of ["hole", "natural"]) if (run[key]) {
       const [left, top, right, bottom] = pathBounds(run[key]);
       run[key] = [right - left, bottom - top];
     }
     assert.ok(run.turn > 0, `${name}: no transfer`);
     const transfer = run.samples.filter(one => one.turn === run.turn).map(one => {
-      const hop = interpolateSubstitutions(run.previous, run.current, one.progress, run.motion)
+      const hop = interpolateSubstitutions(run.previous, run.current, one.amount, run.motion)
         .find(p => p.sourceKey === run.route.sourceKey && p.targetKey === run.route.targetKey);
       return { ...one, clock: hop ? (hop.reveal + hop.prepare + hop.progress) / 3 : 0 };
     });
@@ -101,6 +104,8 @@ export async function checkWorkspaceCarries(page, scratch) {
       const value = [...graph.querySelectorAll(".mg-sub-value")].find(node => node.dataset.source === route.sourceKey && node.dataset.target === route.targetKey);
       const outer = value?.querySelector("path");
       const bounds = outer?.getBBox();
+      const offset = outer?.transform.baseVal.consolidate()?.matrix;
+      const placed = value?.transform.baseVal.consolidate()?.matrix;
       const glyphs = value ? [...value.querySelectorAll("text")].map(node => {
         const size = Number(node.getAttribute("font-size"));
         const sx = node.transform.baseVal.consolidate()?.matrix.a ?? 1;
@@ -112,7 +117,10 @@ export async function checkWorkspaceCarries(page, scratch) {
         node.textContent === naturalGlyph.text && Math.abs(Number(node.getAttribute("x")) - naturalGlyph.x) < .01 &&
         Math.abs(Number(node.getAttribute("y")) - naturalGlyph.y) < .01);
       const font = bare && Number(bare.getAttribute("font-size"));
-      return { token: bounds && [bounds.width, bounds.height], glyphs, keyed: natural && [natural.width, natural.height],
+      return { token: bounds && [bounds.width, bounds.height],
+        centre: bounds && [bounds.x + bounds.width / 2 + (offset?.e ?? 0) + (placed?.e ?? 0),
+          bounds.y + bounds.height / 2 + (offset?.f ?? 0) + (placed?.f ?? 0)],
+        glyphs, keyed: natural && [natural.width, natural.height],
         bare: bare && [font * (bare.transform.baseVal.consolidate()?.matrix.a ?? 1), font] };
     }, { route: run.route, path: run.root.slice(2), naturalGlyph: run.naturalGlyph });
     for (const beat of beats) {
@@ -130,8 +138,11 @@ export async function checkWorkspaceCarries(page, scratch) {
         });
       }
       if (beat.name === "landing" && run.natural && run.hole) {
-        normal.token.forEach((value, axis) => assert.ok(Math.abs(value - run.hole[axis]) < .03,
-          `${name}: landing ${normal.token} differs from slot ${run.hole}`));
+        const scale = Math.min(...run.hole.map((length, axis) => length / run.natural[axis]));
+        normal.token.forEach((value, axis) => assert.ok(Math.abs(value - run.natural[axis] * scale) < .03,
+          `${name}: landing ${normal.token} differs from the largest uniform fit in ${run.hole}`));
+        normal.centre.forEach((value, axis) => assert.ok(Math.abs(value - (run.fitted[axis] + run.fitted[axis + 2]) / 2) < .03,
+          `${name}: landing is not centred in its slot`));
       }
       if (beat.name === "settled" && run.natural) {
         assert.ok(normal.keyed, `${name}: no keyed value after handover`);
@@ -159,5 +170,5 @@ export async function checkWorkspaceCarries(page, scratch) {
     }
   }
   await writeFile(join(scratch, "ai-carry-chrome-geometry.json"), JSON.stringify(receipt, null, 2));
-  console.log("block carries: departure, flight, exact slot landing, reflow and natural settle checked in Chrome for seven programs; glyph proportions and reduced-motion geometry agree; 35 pictures and geometry receipt saved");
+  console.log("block carries: departure, flight, centred uniform landing, reflow and natural settle checked in Chrome for seven programs; glyph proportions and reduced-motion geometry agree; 35 pictures and geometry receipt saved");
 }

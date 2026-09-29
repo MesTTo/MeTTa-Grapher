@@ -49,11 +49,18 @@
  *   middle of the room the outline leaves it [tested
  *   2026-09-28T14:06:59+10:00: test/blocks.test.ts "a space's name is drawn in
  *   its node's outline, round its glyph"].
- *   `fitBlockInk` maps backings, hit areas and glyph anchors between rooms,
- *   while glyphs scale uniformly by the smaller axis ratio to keep their
- *   proportions and remain contained [tested 2026-09-29T13:06:32+10:00:
+ *   `fitBlockInk` maps every carried primitive by one scale, the smaller room
+ *   ratio, and centres the result. `interpolateCarry` changes that scale
+ *   geometrically through the flight [tested 2026-09-29T18:17:00+10:00:
  *   test/block-fit.test.ts checks generated glyph boxes, including their SVG;
  *   test/block-carry-fit.test.ts checks every carry beat and keyed alignment].
+ *   Glyphs carry their inherited background through motion and role changes
+ *   (`paintedInk`). The contrast contract uses WCAG 2.2 SC 1.4.3's 4.5:1
+ *   threshold for resting colour pairs, and for composited colours at settled
+ *   endpoints. Transient fades are exempt from composited contrast because a
+ *   fade passes through every contrast level; this is not full WCAG conformance
+ *   [source 2026-09-29T18:26:47+10:00: test/block-contrast.test.ts;
+ *   https://www.w3.org/TR/WCAG22/#contrast-minimum].
  * Fails when: a turn shows a form no placement names, or a placement names a
  *   region no region tree declares. Both are refused rather than guessed at,
  *   because inventing either puts a form in a box it is not in [tested
@@ -85,7 +92,7 @@
 import { Expression, Var, byCodePoint, type Atom } from "tsmetta";
 import { numbering, pair, transplant, type Tree } from "./align.js";
 import { callCell, compareMarks } from "./cells.js";
-import { atomRole, faceOf } from "./color.js";
+import { atomRole, faceOf, lerpColor, ROLE_STYLES, type NodeRole } from "./color.js";
 import { quoted, text as atomText } from "./engine.js";
 import {
   FORM_GAP,
@@ -348,6 +355,8 @@ export interface Primitive {
   readonly size: number;
   /** Horizontal glyph scale relative to its font size; absent means natural proportions. */
   readonly textScaleX?: number;
+  /** The inherited surface travelling with a glyph; absent for graph ink. */
+  readonly backing?: string;
   /**
    * What a text's atom is, which picks the face it is set in, and marks a
    * variable's text as a hole's; empty for a backing or a hit area.
@@ -1901,12 +1910,12 @@ export function boxesToPrimitives(
   s: BlockSettings = SITE_SETTINGS,
 ): Primitive[] {
   const primitives: Primitive[] = [];
-  const pending: BlockBox[] = [];
+  const pending: [BlockBox, string][] = [];
   for (let index = boxes.length - 1; index >= 0; index -= 1) {
-    pending.push(boxes[index] as BlockBox);
+    pending.push([boxes[index] as BlockBox, s.canvas]);
   }
   while (pending.length > 0) {
-    const box = pending.pop() as BlockBox;
+    const [box, background] = pending.pop() as [BlockBox, string];
     // WHERE it sits names the primitive, because hit-testing, selection and the
     // substitution lane all read a structural path back out of that name. WHO it
     // is rides alongside on `identity`, for the transition, which has to find the
@@ -1948,11 +1957,12 @@ export function boxesToPrimitives(
             size: font,
             role: box.role,
             identity,
+            backing: box.fill,
           }),
         );
       }
       for (let index = box.children.length - 1; index >= 0; index -= 1) {
-        pending.push(box.children[index] as BlockBox);
+        pending.push([box.children[index] as BlockBox, box.fill]);
       }
       continue;
     }
@@ -1983,6 +1993,7 @@ export function boxesToPrimitives(
           size: font,
           role: box.role,
           identity,
+          backing: s.holeFill,
         }),
       );
       continue;
@@ -2059,6 +2070,7 @@ export function boxesToPrimitives(
         size: font,
         role: box.role,
         identity,
+        backing: box.container === null ? background : box.fill,
       }),
     );
   }
@@ -2280,7 +2292,7 @@ export function union(first: ViewBox, second: ViewBox): ViewBox {
  */
 export function primitiveSvg(primitives: readonly Primitive[], wrap?: (primitive: Primitive, svg: string) => string): string {
   const output: string[] = [];
-  for (const primitive of primitives) {
+  for (const primitive of paintedInk(primitives)) {
     const start = output.length;
     if (primitive.kind === "path") {
       const data =
@@ -2293,7 +2305,7 @@ export function primitiveSvg(primitives: readonly Primitive[], wrap?: (primitive
           `fill="${primitive.fill}" stroke="${primitive.stroke}" ` +
           `stroke-width="${fmt(primitive.strokeWidth)}" ` +
           (primitive.dash === "" ? "" : `stroke-dasharray="${primitive.dash}" `) +
-          `opacity="${fmt(primitive.opacity)}"${data}/>`,
+          `opacity="${fmt(primitive.opacity)}"${data}${primitive.dataPath === null ? ' pointer-events="none"' : ""}/>`,
       );
     } else if (primitive.kind === "text") {
       output.push(
@@ -2313,6 +2325,25 @@ export function primitiveSvg(primitives: readonly Primitive[], wrap?: (primitive
     if (wrap !== undefined && output.length > start) output[start] = wrap(primitive, output[start]!);
   }
   return output.join("");
+}
+
+/**
+ * A glyph and its inherited surface form one paint layer. Keeping a bare
+ * glyph transparent lets an unrelated orange hole colour it during a move.
+ * The matte has its glyph's measured room and opacity, so it is invisible against its
+ * parent at rest and follows the same similarity transform during a carry.
+ * This is source-over compositing with the background included in the source
+ * [source 2026-09-29T17:58:00+10:00: https://www.w3.org/TR/2024/CRD-compositing-1-20240321/#simplealphacompositing].
+ * Time and space: O(P), P primitives. Layout never measures these paint layers.
+ */
+export function paintedInk(primitives: readonly Primitive[]): Primitive[] {
+  return primitives.flatMap(primitive => {
+    if (primitive.kind !== "text" || primitive.backing === undefined) return [primitive];
+    const w = textUnits(primitive.text) * ADVANCE * primitive.size * (primitive.textScaleX ?? 1), h = primitive.size;
+    return [makePrimitive({ kind: "path", key: `${primitive.key}:surface`, identity: `${primitive.identity}:surface`,
+      path: roundedRectPath(w, h, 0), tx: primitive.x - w / 2, ty: primitive.y - h / 2,
+      w, h, fill: primitive.backing, stroke: "none", opacity: primitive.opacity }), primitive];
+  });
 }
 
 /** What is drawn round a frame, and the camera it is seen through. */
@@ -2424,31 +2455,77 @@ export function pathBounds(primitive: Primitive): Bounds {
 }
 
 /**
- * Fit a block's backings, hit areas and anchors between two measured rooms.
- * Text keeps its proportions at each mapped centre: min(sx, sy) scales each
- * glyph no more than either backing dimension, preserving containment.
+ * Fit all of a carried block uniformly, centred in its destination room.
+ * The smaller room ratio gives the largest contained copy, as SVG's
+ * xMidYMid meet does [source 2026-09-29T16:42:00+10:00:
+ * https://www.w3.org/TR/SVG2/coords.html#PreserveAspectRatioAttribute].
  * The caller supplies positive rooms and absolute M/L/C paths, as `pathBounds`
- * does. Following Motion's child-distortion correction, separate container
- * scaling from its content [source 2026-09-29T12:49:33+10:00:
- * https://motion.dev/docs/react-layout-animations#fixing-child-distortion-during-layout-animations;
- * https://github.com/motiondivision/motion/blob/bc8570a6459b127462a56fea86c5534402489e1d/packages/motion-dom/src/projection/styles/transform.ts].
+ * does. The 16:30 uniform-shape ruling replaces independently fitted backings
+ * and uniformly fitted glyphs; the slot may remain visible round its value.
  * Time: O(P + C), P primitives and C path coordinates. Space: O(P + C).
  */
 export function fitBlockInk(ink: readonly Primitive[], from: Bounds, to: Bounds): Primitive[] {
   const sx = (to[2] - to[0]) / (from[2] - from[0]);
   const sy = (to[3] - to[1]) / (from[3] - from[1]);
   const scale = Math.min(sx, sy);
-  const x = (value: number): number => to[0] + (value - from[0]) * sx;
-  const y = (value: number): number => to[1] + (value - from[1]) * sy;
-  return ink.map(primitive => {
-    let coordinate = 0;
-    return {
+  const dx = (to[0] + to[2] - (from[0] + from[2]) * scale) / 2;
+  const dy = (to[1] + to[3] - (from[1] + from[3]) * scale) / 2;
+  return ink.map(primitive => scaledInk(primitive, scale, dx, dy));
+}
+
+/** The other colour in a glyph's role pair, including dark variable lettering. */
+export function glyphBacking(glyph: Primitive): string {
+  const style = ROLE_STYLES[glyph.role as NodeRole] ?? ROLE_STYLES.symbol;
+  return glyph.fill === style.text ? style.fill : style.text;
+}
+
+/** One similarity transform for paths, outlines, glyphs and hit areas. */
+function scaledInk(primitive: Primitive, scale: number, dx: number, dy: number): Primitive {
+  return {
       ...primitive,
-      x: x(primitive.x), y: y(primitive.y), tx: x(primitive.tx), ty: y(primitive.ty),
-      w: primitive.w * sx, h: primitive.h * sy, radius: primitive.radius * scale,
+      x: primitive.x * scale + dx, y: primitive.y * scale + dy,
+      tx: primitive.tx * scale + dx, ty: primitive.ty * scale + dy,
+      w: primitive.w * scale, h: primitive.h * scale, radius: primitive.radius * scale,
       size: primitive.size * scale,
-      path: primitive.path.replace(PATH_NUMBER, value => String(Number(value) * (coordinate++ % 2 === 0 ? sx : sy))),
-    };
+      strokeWidth: primitive.strokeWidth * scale,
+      dash: primitive.dash.replace(PATH_NUMBER, value => String(Number(value) * scale)),
+      path: primitive.path.replace(PATH_NUMBER, value => String(Number(value) * scale)),
+  };
+}
+
+/**
+ * Carry one subtree with one scale, changing size geometrically over its flight.
+ * The first surviving glyph anchors the similarity transform. Identity pairs
+ * still determine opacity and spelling, as in ordinary interpolation.
+ * s^t is the fixed-centre zoom in d3-interpolate's zoom.js at 2eeffc0
+ * [source 2026-09-29T16:42:00+10:00:
+ * https://github.com/d3/d3-interpolate/blob/2eeffc0/src/zoom.js].
+ * Time: O(P + C), P primitives, C path coordinates. Space: O(P + C).
+ */
+export function interpolateCarry(previous: readonly Primitive[], following: readonly Primitive[], amount: number): Primitive[] {
+  const old = new Map(previous.map(one => [named(one), one]));
+  const next = new Map(following.map(one => [named(one), one]));
+  const root = following.find(one => one.kind === "text" && old.has(named(one)));
+  if (root === undefined) return interpolate(previous, following, amount);
+  const from = old.get(named(root))!;
+  const fit = root.size / from.size;
+  const scale = fit ** amount;
+  const dx = lerp(from.x, root.x, amount) - from.x * scale;
+  const dy = lerp(from.y, root.y, amount) - from.y * scale;
+  return [...interpolate(previous, following, amount), ...following.filter(one => one.kind === "hit")].map(one => {
+    const was = old.get(named(one));
+    if (was === undefined) return one;
+    // A rest span has only a clipping outline until projection gives its list
+    // a backing. That new surface is born with the carried children; its
+    // geometry comes from the list, not from the span's invisible outline.
+    const added = was.kind === "path" && was.fill === "none" && one.fill !== "none";
+    const fresh = added ? next.get(named(one))! : undefined;
+    const source = fresh === undefined ? was : scaledInk(fresh, 1 / fit, from.x - root.x / fit, from.y - root.y / fit);
+    const fitted = scaledInk(source, scale, dx, dy);
+    return { ...one, ...(added ? { opacity: one.opacity * amount } : {}), x: fitted.x, y: fitted.y, tx: fitted.tx, ty: fitted.ty,
+      w: fitted.w, h: fitted.h, radius: fitted.radius, size: fitted.size,
+      strokeWidth: fitted.strokeWidth, dash: fitted.dash, path: fitted.path,
+      ...(was.textScaleX === undefined ? {} : { textScaleX: was.textScaleX }) };
   });
 }
 
@@ -2533,6 +2610,8 @@ function morphed(old: Primitive, fresh: Primitive, amount: number): Primitive {
       x: lerp(old.x, fresh.x, amount),
       y: lerp(old.y, fresh.y, amount),
       size: lerp(old.size, fresh.size, amount),
+      ...(old.backing !== undefined && fresh.backing !== undefined && old.fill === fresh.fill
+        ? { backing: lerpColor(old.backing, fresh.backing, amount) } : {}),
       ...(old.textScaleX === undefined && fresh.textScaleX === undefined ? {} : {
         textScaleX: lerp(old.size * (old.textScaleX ?? 1), fresh.size * (fresh.textScaleX ?? 1), amount) /
           lerp(old.size, fresh.size, amount),
@@ -2651,9 +2730,18 @@ export function interpolate(
   // vanished for most of the step [reported 2026-09-27]. A settled drawing is
   // unchanged by this: there, nothing overlaps but a box and what it holds, and
   // what it holds is deeper on both sides.
+  const cells = new Map<string | undefined, number>();
+  for (const primitive of [...following, ...previous]) {
+    const cell = structuralPath(primitive.key)?.[0];
+    if (!cells.has(cell)) cells.set(cell, cells.size);
+  }
   return output
     .map((primitive, index) => [primitive, index] as const)
     .sort((left, right) => {
+      // Separate cells are independent surfaces. Interleaving their depths
+      // paints one fork's holes between another fork's backing and glyphs.
+      const cell = cells.get(structuralPath(left[0].key)?.[0])! - cells.get(structuralPath(right[0].key)?.[0])!;
+      if (cell !== 0) return cell;
       const under = travelling.get(left[0]) ?? nesting(left[0].key);
       const over = travelling.get(right[0]) ?? nesting(right[0].key);
       if (under !== over) return under - over;
