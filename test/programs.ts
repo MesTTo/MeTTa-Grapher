@@ -4,10 +4,10 @@
  *   reduces a document.
  * Assumes: `fixtures/programs/` holds one program per `.metta` file, named for
  *   what it exercises.
- * Guarantees: a program's settled frames depend on its source alone: each is
- *   reduced by `reduceWorkspace` in a freshly booted engine, so nothing another
- *   program wrote, and no counter it advanced in the engine, reaches it; and the
- *   frames draw the same after that engine is disposed [measured
+ * Guarantees: for fixed external inputs, a program's settled frames depend on
+ *   its source: each is reduced by `reduceWorkspace` in a freshly booted engine,
+ *   so nothing another program wrote, and no counter it advanced, reaches it.
+ *   The frames draw the same after that engine is disposed [measured
  *   2026-09-26T21:36:53+10:00: ai-tmp/ai-probe-dispose.mjs, byte-identical graph
  *   frames before and after dispose for four programs].
  * Owns resources: one engine per reduction, disposed however the reduction ends.

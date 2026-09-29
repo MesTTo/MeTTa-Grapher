@@ -1,6 +1,7 @@
 /**
  * Purpose: require exact reservations for examples whose room repeats under
- *   changed clock and seed inputs, and no reserved room for the rest.
+ *   changed clock and seed inputs, and no reserved room for the rest; compare
+ *   service history under fixed external inputs for every catalog lesson.
  * Owns resources: every engine booted here is disposed however its test ends.
  * [source 2026-09-29T01:04:43+10:00: test/example-boxes.test.ts engine.dispose in each finally]
  */
@@ -22,9 +23,10 @@ before(async () => {
   for (const lesson of CATALOG) measurements.set(lesson.id, await measureRooms(lesson.source));
 });
 
-/** What the worker's reduce and the page's restoreRun make of one source, in each view. */
+/** One source under the same external inputs, isolating service history from time and chance. */
 async function measured(service: ReturnType<typeof engineService>, source: string): Promise<Boxes> {
-  return boxesOf(restoreRun((await service.reduce(source, DEFAULT_GRAPHER_SETTINGS)).layout), DEFAULT_GRAPHER_SETTINGS);
+  return withRoomInput(ROOM_INPUTS[0], async () =>
+    boxesOf(restoreRun((await service.reduce(source, DEFAULT_GRAPHER_SETTINGS)).layout), DEFAULT_GRAPHER_SETTINGS));
 }
 
 test("every example reserves its reproducible room or no room when external inputs change its size", () => {
@@ -42,7 +44,7 @@ test("every example reserves its reproducible room or no room when external inpu
 
 // The service gives each program its own engine, including counters and reader
 // registrations. A recorded room must therefore survive any service history.
-// Variable rooms still run in both sweeps and must have finite positive sizes.
+// Both sweeps also compare externally variable programs under identical inputs.
 test("an example's room does not depend on what the engine ran before it", async (t) => {
   const alone: Boxes[] = [];
   for (const lesson of CATALOG) {
@@ -62,7 +64,6 @@ test("an example's room does not depend on what the engine ran before it", async
             assert.equal(reservedBox(lesson.source, view), undefined, `${lesson.id}: ${view}`);
             assert.ok(Object.values(actual[view]).every((side) => Number.isFinite(side) && side > 0), `${lesson.id}: ${view}`);
           }
-          return;
         }
         const before = order.slice(0, at).map((earlier) => CATALOG[earlier]!.id).join(", ") || "nothing";
         assert.deepEqual(actual, alone[index], `${lesson.id} after ${before}`);
@@ -86,11 +87,13 @@ test("clock and seed perturbations reach each engine and restore their controls 
     }
     finally { engine.dispose(); }
   });
-  for (const program of ["!(random-int 0 1000000000)", "!(current-time)"]) {
+  for (const program of ["!(random-int 0 1000000000)", "!(current-time)", "!(elapsed (+ 1 2))"]) {
     const firstDraw = await draws(ROOM_INPUTS[0], program);
     assert.deepEqual(await draws(ROOM_INPUTS[0], program), firstDraw);
     assert.notDeepEqual(await draws(ROOM_INPUTS[1], program), firstDraw);
   }
+  assert.equal(measurements.get("stdlib-thin-forms")!.reservation, undefined,
+    "elapsed seconds are visible during the run even when its final answer discards them");
   assert.equal(MeTTa.boot, originalBoot);
   assert.equal(Date.now, originalClock);
   await assert.rejects(roomAt("!(", ROOM_INPUTS[1]));

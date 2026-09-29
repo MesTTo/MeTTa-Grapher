@@ -1,6 +1,6 @@
 /**
- * Purpose: measure an example's Graph and Blocks rooms under two external
- *   inputs before permitting a source-digest reservation.
+ * Purpose: measure an example's Graph and Blocks rooms under two clock
+ *   schedules and random seeds before permitting a source-digest reservation.
  * Owns resources: each measurement boots and disposes its own service engine;
  *   temporary Date.now and MeTTa.boot mocks are restored on success and error,
  *   and their histories release the completed engines and clock samples.
@@ -22,11 +22,24 @@ import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
 import { engineService } from "../src/workspace/service.js";
 import { boxesOf, restoreRun, type Boxes } from "../src/workspace/run.js";
 
-/** Whole and fractional seconds expose the clock lesson's different glyph widths. */
+export interface RoomInput {
+  readonly now: number;
+  readonly tickMs: number;
+  readonly seed: number;
+}
+
+/**
+ * Whole and fractional seconds expose timestamp widths; a ticking clock also
+ * exposes durations, which two frozen clocks would both report as zero.
+ * [source 2026-09-29T20:49:14+10:00: tsmetta@0.0.1-alpha.2
+ * _runtime/engine/metta/runtime.pl:metta_elapsed reads get_time twice]
+ * [measured 2026-09-29T21:38:54+10:00: ai-battery-0/ai-tmp/
+ * ai-thin-room-203.json, thin-forms rooms 909x455 and 975x488, no reservation]
+ */
 export const ROOM_INPUTS = [
-  { now: 1800000000123, seed: 1 },
-  { now: 1800000000000, seed: 2 },
-] as const;
+  { now: 1800000000123, tickMs: 0, seed: 1 },
+  { now: 1800000000000, tickMs: 1, seed: 2 },
+] as const satisfies readonly RoomInput[];
 
 /**
  * The production service under one explicit external input, with source intact.
@@ -39,9 +52,10 @@ export const ROOM_INPUTS = [
  *   _runtime/engine/ext_points.pl engine_context/1 and
  *   _runtime/engine/metta/control.pl metta_host_hold and metta_with_seed]
  */
-export async function withRoomInput<T>(input: { readonly now: number; readonly seed: number }, body: () => Promise<T>): Promise<T> {
+export async function withRoomInput<T>(input: RoomInput, body: () => Promise<T>): Promise<T> {
   const originalBoot = MeTTa.boot.bind(MeTTa);
-  const clock = mock.method(Date, "now", () => input.now);
+  let clockReads = 0;
+  const clock = mock.method(Date, "now", () => input.now + clockReads++ * input.tickMs);
   const boot = mock.method(MeTTa, "boot", async (...args: Parameters<typeof MeTTa.boot>) => {
     const engine = await originalBoot(...args);
     try {
@@ -69,7 +83,7 @@ catalog_room_seed(Seed, Goal) :-
 }
 
 /** A worker result's room under one controlled input, with no source rewrite. */
-export async function roomAt(source: string, input: { readonly now: number; readonly seed: number }): Promise<Boxes> {
+export async function roomAt(source: string, input: RoomInput): Promise<Boxes> {
   return withRoomInput(input, async () => {
     const engine = await open();
     try {

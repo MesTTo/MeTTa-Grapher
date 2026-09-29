@@ -236,6 +236,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   final join. Both lanes retain its glyph identities, and the join carries
   every yielded item into that existing cell, including equal answers.
   Empty collections keep their empty waiting frontier and have no births.
+- Room measurements compare a frozen clock with an advancing clock, so a
+  duration can disqualify a fixed reservation even when the final answer
+  discards it. Catalog history checks hold clock and seed inputs constant
+  while comparing every lesson alone and after both catalog orders.
 - Block binding lookups index each immutable drawing once, preserving duplicate
   ink and drawing order while avoiding a full key scan for every backing.
   Carried-subtree selection marks preorder intervals and appends groups in

@@ -204,13 +204,28 @@ invented by the drawing.
 
 `recordedReduction` owns a fresh runtime for each workspace program and
 disposes it in `finally`. The service's source-editing engine is separate.
-The forward and reverse room sweeps cover all 95 catalog lessons, including
-`stdlib-super` and `two-spaces`. Their native space numbers cannot inherit a
-previous program's history. The paired clock and random-seed room rule remains
-in place: a lesson reserves a fixed room only when both measured rooms agree.
-The clock lesson now draws different clock values inside an equal overall
-room, so it satisfies that same rule; restoration tests check the actual
-clock and random answers through the fresh-program service.
+The forward and reverse room sweeps hold clock and seed inputs fixed for all
+95 catalog lessons, including `stdlib-super` and `two-spaces`. Their native
+space numbers cannot inherit a previous program's history. The paired clock
+and random-seed room rule remains: a lesson reserves a fixed room only when
+both measured rooms agree.
+The two clock schedules differ in both starting time and elapsed time: the
+first is frozen and the second advances one millisecond per read. Changing
+only two frozen timestamps hid `stdlib-thin-forms`' elapsed seconds, since
+both runs subtracted an unchanged clock from itself. The program returns the
+same final answer while its recorded intermediate duration can have a different
+width. A lesson with such a variable room is placed after its run. Restoration
+tests check clock, duration and random answers through the fresh-program service.
+The controlled repro on `c43b5cf` changed only the clock: frames 19–21 held
+`0.0` with the frozen clock and `0.0010001659393310547` with a one-millisecond
+tick. Their graph rooms were 933×467 and 898×449; both block rooms were
+678×409. Returning to the frozen clock reproduced 933×467. The old measurement
+froze both clocks, so it reserved that room in both samples. The exact recordings
+are in `ai-battery-0/ai-tmp/ai-thin-room-201.json` and the shared record's
+`recorded-thin-clock-reproduced` claim.
+After preserving collection callers, the new measurement gives graph rooms
+909×455 and 975×488 and emits no reservation. The controlled return to frozen
+time repeats 909×455 (`ai-battery-0/ai-tmp/ai-thin-room-203.json`).
 The seed extension at `seam:engine_context` runs for each fresh program engine.
 Recorded invocations distinguish executed clock and random operators from
 imports or assertions conservatively classified as `oracleIO`. That evidence
