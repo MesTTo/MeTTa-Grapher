@@ -1,11 +1,17 @@
 /**
- * Purpose: hold the block lane to its recorded answers, and to the four things
- *   this module's header promises.
+ * Purpose: hold the block lane to its recorded answers and its geometry,
+ *   identity and paint-order contracts.
  * Assumes: `fixtures/blocks-expected.json` is what `blocks-record.ts` answered
- *   when `npm run record` last ran.
+ *   when `npm run record` last ran [source 2026-09-30T00:05:13+10:00:
+ *   test/blocks-record.ts blockAnswers and tools/record-fixtures.mjs].
  * Guarantees: every box, every primitive, every SVG, every staged frame, every
  *   name a rewrite carried and every blend between two turns is compared, so a
  *   drift anywhere in the module fails here rather than in a picture.
+ *   Container order is checked within each cell; independent cells remain
+ *   whole paint groups [source 2026-09-30T00:05:13+10:00: 21f65e6,
+ *   src/blocks.ts interpolate].
+ * Owns resources: the before hook opens one engine; the after hook disposes
+ *   it [source 2026-09-30T00:05:13+10:00: test/blocks.test.ts before and after].
  */
 
 import assert from "node:assert/strict";
@@ -492,23 +498,43 @@ describe("what covers what", () => {
    * top"; this lane did not.
    */
   test("a container is painted before what is inside it", () => {
-    const drawn = interpolate(
-      [block("b:[h0]"), block("b:[h0,0]")],
-      [block("b:[h1]"), block("b:[h1,0]"), block("b:[h1,0,0]")],
-      0.1,
-    );
-    const order = drawn.map((primitive) => primitive.key);
-    const deep = order.map((key) => (structuralPath(key) ?? []).length);
+    // Replacements have distinct identities in the same cell. Different
+    // cells are independent surfaces, ordered as whole groups in 21f65e6.
+    const old = [block("b:[h0]"), block("b:[h0,0]")].map(one => ({ ...one, identity: `old:${one.key}` }));
+    const fresh = [block("b:[h0]"), block("b:[h0,0]"), block("b:[h0,0,0]")]
+      .map(one => ({ ...one, identity: `fresh:${one.key}` }));
+    const drawn = interpolate(old, fresh, 0.1);
+    const order = drawn.map(primitive => primitive.identity);
+    const deep = drawn.map(primitive => (structuralPath(primitive.key) ?? []).length);
 
     assert.deepEqual(deep, [...deep].sort((a, b) => a - b), `out of order: ${order}`);
-    assert.ok(order.indexOf("b:[h0]") < order.indexOf("b:[h1,0]"), "over an arriving child");
-    assert.ok(order.indexOf("b:[h0]") < order.indexOf("b:[h1,0,0]"), "over a deeper one");
+    assert.ok(order.indexOf(old[0]!.identity) < order.indexOf(fresh[1]!.identity), "over an arriving child");
+    assert.ok(order.indexOf(old[0]!.identity) < order.indexOf(fresh[2]!.identity), "over a deeper one");
     // At one depth, what is leaving goes under what is staying.
-    assert.ok(order.indexOf("b:[h0]") < order.indexOf("b:[h1]"), "over its replacement");
+    assert.ok(order.indexOf(old[0]!.identity) < order.indexOf(fresh[0]!.identity), "over its replacement");
     // And nothing is dropped by the reordering.
-    assert.deepEqual([...order].sort(), [
-      "b:[h0,0]", "b:[h0]", "b:[h1,0,0]", "b:[h1,0]", "b:[h1]",
-    ]);
+    assert.deepEqual([...order].sort(), [...old, ...fresh].map(one => one.identity).sort());
+  });
+
+  test("independent cells paint as whole groups with their containers below their children", () => {
+    fc.assert(fc.property(fc.array(fc.integer({ min: 1, max: 8 }), { minLength: 2, maxLength: 5 }), depths => {
+      const ink = depths.flatMap((depth, cell) => Array.from({ length: depth }, (_, i) =>
+        block(`b:${pathKey([`h${cell}`, ...Array<number>(i).fill(0)])}`)));
+      const drawn = interpolate([...ink].reverse(), ink, .1);
+      const closed = new Set<string>();
+      let previous: string | undefined, depth = 0;
+      for (const one of drawn) {
+        const path = structuralPath(one.key)!, cell = path[0]!;
+        if (cell !== previous) {
+          if (previous !== undefined) closed.add(previous);
+          assert.ok(!closed.has(cell), `${cell} was interleaved with another cell`);
+          previous = cell; depth = 0;
+        }
+        assert.ok(path.length >= depth, `${one.key} covers its child`);
+        depth = path.length;
+      }
+      assert.deepEqual(drawn.map(one => one.key).sort(), ink.map(one => one.key).sort());
+    }), { seed: 290955, numRuns: 100 });
   });
 
   /**

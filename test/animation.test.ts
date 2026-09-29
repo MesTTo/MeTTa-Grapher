@@ -13,9 +13,12 @@
  *   2026-09-27T11:19:08+10:00: "<program>, every frame to the character" over
  *   test/animation-record.ts `digestOf`, and "every drawing of a plan is the
  *   frame the whole animation drew"].
- *   A value lands at the largest uniform fit centred in its variable's hole
- *   [source 2026-09-29T20:46:25+10:00: src/blocks.ts:fitBlockInk and the
- *   2026-09-29 16:30 uniform-shape ruling].
+ *   Landing preserves the value's aspect and centres its largest contained
+ *   fit in the waiting hole, and reflow restores its natural size [source
+ *   2026-09-30T00:05:13+10:00: src/blocks.ts fitBlockInk and the 2026-09-29
+ *   16:30 uniform-shape ruling].
+ * Owns resources: the before hook opens one engine; the after hook disposes
+ *   it [source 2026-09-30T00:05:13+10:00: test/animation.test.ts before and after].
  */
 
 import assert from "node:assert/strict";
@@ -26,6 +29,7 @@ import {
   MAX_TOTAL_PIXELS,
   blockAnimation,
   blockDrawing,
+  blockDrawingAt,
   blockPlan,
   blockStage,
   milliseconds,
@@ -282,17 +286,25 @@ describe("what the animation promises whatever it is given", () => {
     });
     assert.ok(setOut, "the value never set out");
     assert.ok(lit, "the hole was never lit while it opened");
-    // The bare value's hit room is the largest uniform fit centred in the
-    // hole. The slot's unused width stays visible; reflow restores the value's
-    // natural dimensions on the next turn after the copy is handed over.
+    // The 16:30 uniform-shape ruling leaves an inset on the unconstrained
+    // axis. Landing centres the largest contained copy; reflow restores its
+    // natural size on the next turn.
     const rest = plan.primitives[turn]!.find((primitive) => primitive.key === "r:[h0,1]");
     const bound = plan.primitives[turn + 1]!.find((primitive) => primitive.key === "r:[h0,1]");
-    assert.ok(rest !== undefined && bound !== undefined, "the value has landed and natural hit rooms");
-    const fit = Math.min((right - left) / bound.w, (bottom - top) / bound.h);
-    assert.ok(Math.abs(rest.w - bound.w * fit) < 1e-6 && Math.abs(rest.h - bound.h * fit) < 1e-6,
-      "the landed width and height share the largest contained scale");
+    assert.ok(rest !== undefined && bound !== undefined, "landing and reflow both draw the value's room");
+    const scale = Math.min((right - left) / bound.w, (bottom - top) / bound.h);
     assert.ok(Math.abs(rest.x + rest.w / 2 - (left + right) / 2) < 1e-6 &&
-      Math.abs(rest.y + rest.h / 2 - (top + bottom) / 2) < 1e-6, "the landed value is centred in the hole");
+      Math.abs(rest.y + rest.h / 2 - (top + bottom) / 2) < 1e-6, "the fitted value is centred in its hole");
+    assert.ok(Math.abs(rest.w - bound.w * scale) < 1e-6 && Math.abs(rest.h - bound.h * scale) < 1e-6,
+      "the value reaches the largest uniform fit before reflow");
+    let settled: readonly Primitive[] = [];
+    blockDrawingAt(plan, { index: turn + 1, amount: 1, duration: 0 }, undefined, ink => { settled = ink; });
+    const natural = plan.primitives[turn + 1]!.find(one => one.kind === "text" && one.key === name.key);
+    const restored = settled.find(one => one.kind === "text" && one.key === name.key);
+    assert.ok(natural !== undefined && restored !== undefined, "reflow leaves the value drawn");
+    for (const field of ["x", "y", "size"] as const) assert.ok(Math.abs(restored[field] - natural[field]) < 1e-6,
+      `reflow restores the value's natural ${field}`);
+    assert.equal(restored.opacity, natural.opacity);
   });
 });
 

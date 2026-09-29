@@ -5,6 +5,23 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Recorded values promoted from inside a call keep their own node sizes and
+  rise above it in both views. The obsolete call morphs toward the settled
+  value and disappears. Computed answers keep distinct identities.
+  See [the promotion decision](docs/journal/2026-09-29-values-rise.md).
+
+- Rule boxes use `ρ` in both views and exports. Repeated firings retain their
+  existing counts as superscripts, `ρ¹`, `ρ²`, `ρ³`; a box firing once stays
+  unnumbered. The key explains the notation, set in the bundled font.
+  See [the label decision](docs/journal/2026-09-29-rho-labels.md).
+
+- A connection retained through a rewrite stays one stroke and blends its
+  endpoint colours in OKLab. Replacing factorial's condition with `True` no
+  longer fades its incoming line out and back in. New and removed connections
+  keep their fades. See [the connector decision](docs/journal/2026-09-29-retained-connectors.md).
+
 ### Added
 
 - Share opens an export panel beside the button rather than a drop-down list.

@@ -6,8 +6,10 @@
  *   bundled face; and the cell widths are the faces' advance at the sizes text
  *   is drawn at.
  * Assumes: fonts/ holds the faces, read here with opentype.js 2.0.0, and an
- *   engine boots, to draw the catalog's factorial in both lanes.
- * Owns resources: one engine, disposed however the test ends.
+ *   engine boots, to draw the catalog's factorial in both lanes
+ *   [tested 2026-09-29T17:34:02+10:00: test/typefaces.test.ts, all eleven tests].
+ * Owns resources: one engine, disposed however the test ends
+ *   [source 2026-09-29T18:25:43+10:00: test/typefaces.test.ts finally blocks].
  */
 
 import assert from "node:assert/strict";
@@ -34,6 +36,7 @@ import { graphPage, graphSvg } from "../src/graph.js";
 import { CHAR_W, MAX_TEXT, NODE_FONT, displayText, shorten, textUnits } from "../src/layout.js";
 import { atomToGraph, type GraphNode } from "../src/model.js";
 import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
+import { ruleLabel } from "../src/rule-label.js";
 import { ADVANCE, faceAttributes, faceDeclarations, facesIn, type Face } from "../src/typefaces.js";
 import { CATALOG } from "../src/workspace/catalog.js";
 import { stepDrawing } from "../src/workspace/model.js";
@@ -58,6 +61,7 @@ function tabled(): string[] {
   const node = (kind: GraphNode["kind"]): GraphNode => ({ kind, name: "" }) as unknown as GraphNode;
   const written = [
     ...GLYPHS.values(),
+    ruleLabel(1023456789),
     displayText(node("list")),
     displayText(node("dot")),
     shorten("x".repeat(MAX_TEXT + 1)),

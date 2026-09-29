@@ -15,6 +15,10 @@
  *   below it takes frames from that build and writes into them.
  *   Matched rule bodies retain identity at the recorded redex [tested
  *   2026-09-26T23:16:32+10:00: test/rewrite-containment.test.ts].
+ *   Width reservations join across recorded whole promotions before layout,
+ *   and retained result keys name each promotion for interpolation and manual
+ *   space positioning [source 2026-09-29T23:05:28+10:00:
+ *   src/graph-frames.ts reservedWidths, staging and positionGraphSpaces].
  *   Each frame names by key the nodes of the frame before it that its step
  *   lights (`Frame.lit`), carries each value its step tried against a pattern
  *   out to that pattern and back (`Frame.probes`), and marks each fill that
@@ -64,11 +68,13 @@ import { numbering, pair, transplant, type Tree } from "./align.js";
 import { canonicalAtom } from "./canonical.js";
 import { text } from "./engine.js";
 import { CAMERA_RELEASE, MAX_ZOOM, STAGE_WIDTH, released } from "./field.js";
-import { fitRegions, type Containment, type Frame, type FrameEdge, type Region, type Viewport } from "./frames.js";
+import { fitRegions, type Containment, type Frame, type FrameEdge, type FrameNode, type Region, type Viewport } from "./frames.js";
 import { traceFrame, type TraceFrame, type TraceNode } from "./graph.js";
 import { drawnAt } from "./model.js";
+import { promotionsOf } from "./promotions.js";
 import type { AtomPath, ReductionFrame } from "./reduce-model.js";
 import { bindingGroups, cellsOf, fetchGroups, firings, lambdaAround, litPlaces, probeGroups, programRegions, stateLabels, stepCarries } from "./regions.js";
+import { ruleLabel } from "./rule-label.js";
 import { cellOf, extentOf, firingSlots, frameScales, segments, stage, type Packing, type StagedRun } from "./stage.js";
 import {
   geometryRecords,
@@ -118,6 +124,7 @@ interface WorkFrame {
   containment?: Containment;
   lit?: string[];
   bag?: BagFrame;
+  promotions?: NonNullable<Frame["promotions"]>;
 }
 
 /**
@@ -134,7 +141,8 @@ interface WorkFrame {
  *
  * A run is consecutive frames carrying the same keys, which is exactly when one
  * frame's nodes are the next frame's nodes; a frame whose shape differs from
- * both neighbours reserves nothing and is laid out as it measures. A run also
+ * both neighbours reserves nothing unless a promotion joins it to another
+ * run's width reservation. A run also
  * starts at a frame whose step sets values out (`bindingGroups`, and the
  * copies a `match` takes, `fetchGroups`), so a slot takes the size of the
  * value landing in it on the step the value sets out, as its hole opens, and
@@ -168,19 +176,74 @@ export function reservedWidths(
     if (last !== undefined && sameKeys(last[0], keys) && !setsOut(index)) last[1].push(index);
     else runs.push([keys, [index]]);
   });
-  const reservations: (ReadonlyMap<string, number> | null)[] = frames.map(() => null);
+  // Widths belong to a run and a node, rather than a frame. A recorded value
+  // promotion joins those variables across the shape change that ends a run.
+  // Taking the maximum in each connected component preserves binding room
+  // and prevents a promoted 7 shrinking when its variable reservation ends.
+  // Time/space: O(N + E) after the recorded path lookups below, N measured
+  // node occurrences and E promotion links. Layout consumes the widths afterwards.
+  interface Width { value: number; keep: boolean }
+  const widths: Map<string, Width>[] = frames.map(() => new Map());
+  const links = new Map<Width, Set<Width>>();
   for (const [, indexes] of runs) {
-    if (indexes.length < 2) continue;
-    const reserved = new Map<string, number>();
+    const reserved = new Map<string, Width>();
     for (const index of indexes) {
       for (const node of (frames[index] as Frame).nodes) {
         const unscaled = node.width / Math.max(1e-9, node.scale ?? 1);
-        reserved.set(node.key, Math.max(reserved.get(node.key) ?? 0, unscaled));
+        const width = reserved.get(node.key) ?? { value: unscaled, keep: indexes.length > 1 };
+        width.value = Math.max(width.value, unscaled);
+        reserved.set(node.key, width);
       }
     }
-    for (const index of indexes) reservations[index] = reserved;
+    for (const index of indexes) widths[index] = reserved;
   }
-  return reservations;
+  for (let index = 1; index < frames.length; index++) {
+    const semantic = semanticFrames[index];
+    if (semantic === undefined) continue;
+    const promotions = promotionsOf(semanticFrames[index - 1], semantic);
+    if (promotions.length === 0) continue;
+    const places = new Map<string, Map<string, FrameNode>>();
+    for (const node of frames[index - 1]!.nodes) {
+      const cell = node.cell ?? "";
+      const held = places.get(cell) ?? new Map<string, FrameNode>();
+      held.set((node.at ?? []).join(), node); places.set(cell, held);
+    }
+    // The paths are recorded carries, not positional guesses about equal terms.
+    // Time: O(P N d), P promotions, N destination nodes, d path length.
+    for (const promotion of promotions) {
+      for (const node of frames[index]!.nodes) {
+        const at = node.at ?? [];
+        if (node.cell !== promotion.cell || at.length < promotion.redex.length ||
+          !promotion.redex.every((part, i) => at[i] === part)) continue;
+        const origin = drawnAt(places.get(promotion.cell), [...promotion.value, ...at.slice(promotion.redex.length)]);
+        if (origin === undefined) continue;
+        const from = widths[index - 1]!.get(origin.key)!, into = widths[index]!.get(node.key)!;
+        for (const [a, b] of [[from, into], [into, from]] as const) {
+          const adjacent = links.get(a) ?? new Set<Width>();
+          adjacent.add(b); links.set(a, adjacent);
+        }
+      }
+    }
+  }
+  const seen = new Set<Width>();
+  for (const group of widths) for (const width of group.values()) {
+    if (seen.has(width)) continue;
+    const component = [width];
+    seen.add(width);
+    let maximum = 0, keep = false;
+    for (let at = 0; at < component.length; at++) {
+      const one = component[at]!;
+      maximum = Math.max(maximum, one.value); keep ||= one.keep || links.has(one);
+      for (const next of links.get(one) ?? []) if (!seen.has(next)) { seen.add(next); component.push(next); }
+    }
+    for (const one of component) { one.value = maximum; one.keep = keep; }
+  }
+  const reservations = new Map<Map<string, Width>, ReadonlyMap<string, number> | null>();
+  return widths.map(group => {
+    if (!reservations.has(group)) reservations.set(group, [...group.values()].some(width => width.keep)
+      ? new Map([...group].map(([key, width]) => [key, width.value])) : null);
+    return reservations.get(group)!;
+  });
 }
 
 function sameKeys(left: ReadonlySet<string>, right: ReadonlySet<string>): boolean {
@@ -1039,6 +1102,19 @@ function staging(
   // it finds by the identities `rekey` mints.
   markRewrites(frames, semanticFrames);
   rekey(frames as unknown as TraceFrame[], semanticFrames);
+  for (let index = 1; index < frames.length; index++) {
+    const before = frames[index - 1]!, after = frames[index]!;
+    const was = new Map(before.nodes.map(node => [node.key, node]));
+    const promotions = promotionsOf(semanticFrames[index - 1], semanticFrames[index]!).flatMap(promotion => {
+      const redex = before.nodes.find(node => node.cell === promotion.cell && node.at.join() === promotion.redex.join());
+      const value = after.nodes.find(node => node.cell === promotion.cell && node.at.join() === promotion.redex.join());
+      const origin = value === undefined ? undefined : was.get(value.key);
+      return redex !== undefined && origin !== undefined && origin.cell === promotion.cell && origin.key !== redex.key &&
+        origin.at.length > promotion.redex.length && promotion.redex.every((part, i) => origin.at[i] === part)
+        ? [{ redex: redex.key, value: origin.key }] : [];
+    });
+    if (promotions.length > 0) after.promotions = promotions;
+  }
   // After it, because this adds to what `rekey` wrote and has to speak in the
   // identities `rekey` minted.
   markBagEvents(frames, semanticFrames);
@@ -1093,12 +1169,9 @@ export function reductionGraphFrames(
   // every level, and the box lands in the same place each time, so without the
   // count the four firings of `!(fact 3)` are one event drawn four times.
   firings(frames.map((frame) => frame.regions ?? [])).forEach((turn, index) => {
-    if (turn.size === 0) return;
     const frame = frames[index] as WorkFrame;
-    frame.regions = (frame.regions ?? []).map((region) => {
-      const at = turn.get(region.key);
-      return at === undefined ? region : { ...region, label: `${region.label ?? ""} ${at}`.trim() };
-    });
+    frame.regions = (frame.regions ?? []).map((region) => region.style === "rule"
+      ? { ...region, label: ruleLabel(turn.get(region.key)) } : region);
   });
   // What each state's box is named at each frame (`stateLabels`).
   stateLabels(semanticFrames).forEach((names, index) => {
@@ -1232,6 +1305,7 @@ export function positionGraphSpaces(
     const moved: WorkFrame = { nodes, regions, edges: frame.edges.map((edge) => ({ ...edge })), viewport: frame.viewport,
       ...(frame.still === undefined ? {} : { still: frame.still }),
       ...(frame.stage === undefined ? {} : { stage: frame.stage }),
+      ...(frame.promotions === undefined ? {} : { promotions: frame.promotions }),
       ...(frame.emerges === undefined ? {} : { emerges: { ...frame.emerges } }) };
     if (frame.containment !== undefined) {
       const owned = { ...frame.containment.nodes };

@@ -27,6 +27,10 @@
  *   source lights its backing and outline while keeping full glyph colours
  *   and fixed geometry [source 2026-09-29T18:41:54+10:00: `blockInkAt`,
  *   `interpolateBirths` and `birthCopies`].
+ *   Recorded promotions keep their values above the obsolete redex ink,
+ *   whose contour converges on the settled value's room [source
+ *   2026-09-29T23:05:28+10:00: src/animation.ts blockInkAt and
+ *   src/block-promotions.ts retireIntoValues].
  *   A hole a value is carried into opens before the value sets out, its name
  *   leaving it and its outline lit, as the graph lane outlines where a value
  *   will land. The complete carried ink fits to the hole during flight and
@@ -60,7 +64,7 @@
  *   the hole opens [tested 2026-09-29T00:23:22+10:00: test/bag-drawing.test.ts].
  *   Births duplicate their parent's ink, keep existing carried identities,
  *   and wear the shared hatch, lift and shadow on one sampled clock
- *   [source 2026-09-29T12:22:36+10:00: `birthCopies`, `blockInkAt`, `renderFrame`].
+ *   [source 2026-09-29T12:22:36+10:00: src/animation.ts `birthCopies`, `blockInkAt`, `renderFrame`].
  *   Camera framing includes the marks' envelope. An export camera encloses
  *   the sampled marks and regions while the whole-run camera keeps a fixed
  *   envelope; the export view meets both step boundaries continuously
@@ -120,6 +124,8 @@
 
 import type { Atom } from "tsmetta";
 import type { ActivationGlow } from "./activation.js";
+import { retireIntoValues } from "./block-promotions.js";
+import { promotionsOf, type Promotion } from "./promotions.js";
 import {
   SITE_SETTINGS,
   boxMarks,
@@ -180,6 +186,7 @@ import { functionNames } from "./graph-frames.js";
 import type { ProgressCurve, SettleCurve } from "./motion.js";
 import type { ReductionFrame } from "./reduce-model.js";
 import { bindingGroups, cellsOf, fetchGroups, firings, lambdaAround, litPlaces, probeGroups, programRegions, stateLabels, stepCarries } from "./regions.js";
+import { ruleLabel } from "./rule-label.js";
 import {
   geometryRecords,
   handover,
@@ -633,6 +640,8 @@ function destinationFill(
  */
 export interface BlockPlan {
   readonly bags: readonly (BagFrame | undefined)[];
+  /** Recorded retained values whose obsolete redex morphs beneath them. */
+  readonly promotions: readonly (readonly Promotion[])[];
   /** How many drawings there are in all. */
   readonly count: number;
   /** How long each is held, in milliseconds. */
@@ -781,6 +790,7 @@ export function blockPlan(
   const owners = places;
   const regions = laid.map((record) => record.regions.map((one) => ({ ...one })));
   const bags = semanticFrames.map((frame, index) => bagFrame(semanticFrames[index - 1], frame));
+  const promotions = semanticFrames.map((frame, index) => promotionsOf(semanticFrames[index - 1], frame));
   // How far each staged box stands from what it holds on each side: half a pad
   // round a block and a whole one round a box inside, scaled onto the stage,
   // with the label above [source: src/field.ts `hugged` pads what a box holds
@@ -817,8 +827,7 @@ export function blockPlan(
   });
   firings(regions).forEach((turn, index) => {
     for (const region of regions[index] ?? []) {
-      const at = turn.get(region.key);
-      if (at !== undefined) region.label = `${region.label} ${at}`.trim();
+      if (region.style === "rule") region.label = ruleLabel(turn.get(region.key));
     }
   });
   // What each state's box is named on each turn, by the frame the turn draws
@@ -1074,6 +1083,7 @@ export function blockPlan(
   return {
     count: 1 + samples.length,
     bags,
+    promotions,
     durations: [roundHalfEven(holdMs), ...samples.map((sample) => sample.duration)],
     width,
     height,
@@ -1963,7 +1973,7 @@ function blockInkAt(plan: BlockPlan, sample: TransitionSample): {
   // Reflow has its own geometry clock. Retired ink still leaves over the full
   // semantic transition, including while a replacement travels into its slot.
   // Otherwise a rule kept through flight loses all its opacity in a quarter step.
-  const continuous = arrival != null || settledSlots.length > 0 ? (() => {
+  const fading = arrival != null || settledSlots.length > 0 ? (() => {
     const retained = new Set(after.map(one => `${one.kind}:${one.identity || one.key}`));
     const original = new Map(before.map(one => [`${one.kind}:${one.identity || one.key}`, one.opacity]));
     return drawn.map(one => {
@@ -1971,6 +1981,7 @@ function blockInkAt(plan: BlockPlan, sample: TransitionSample): {
       return retained.has(key) || !original.has(key) ? one : { ...one, opacity: original.get(key)! * leaving(progress) };
     });
   })() : drawn;
+  const continuous = retireIntoValues(before, after, fading, plan.promotions[sample.index]!, progress);
   // An alternative a copy a `match` took lands in rises under the copy on the
   // turn it arrives (`handover`), where it would fade in over the whole turn.
   const arriving = plan.routed[sample.index - 1]!.filter((record) =>

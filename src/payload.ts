@@ -9,6 +9,8 @@
  *   leading letter and the dotted tail that readers split on [tested
  *   2026-09-27T09:12:48+10:00: test/payload.test.ts "shortening a payload
  *   changes names and nothing else"].
+ *   Compaction renames promotion references with their frame node identities
+ *   [source 2026-09-29T23:05:28+10:00: src/payload.ts compacted].
  * Fails when: a trace event is not a call or an exit, carries an answer on a
  *   call, or carries none on an exit. All three are refused rather than drawn.
  *   `framesInProgram` refuses a frame that names more or fewer heads than it
@@ -279,6 +281,9 @@ export function compacted(payload: PlayerPayload): PlayerPayload {
       return { ...edge, a, b, key: `${a}>${b}` };
     });
     const made: Record<string, unknown> = { ...frame, nodes, edges };
+    if (frame.promotions !== undefined) made["promotions"] = frame.promotions.map(({ redex, value }) => ({
+      redex: keys.get(redex) ?? redex, value: keys.get(value) ?? value,
+    }));
     if (frame.substitutions !== undefined) {
       made["substitutions"] = frame.substitutions.map((record) => ({
         ...record,

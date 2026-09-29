@@ -2935,7 +2935,7 @@
           {
             "height": 320,
             "key": "rule:h1",
-            "label": "rule 1",
+            "label": "ρ¹",
             "style": "rule",
             "width": 336.72000000000014,
             "x": 262.3663999999999,
@@ -4805,7 +4805,7 @@
           {
             "height": 320,
             "key": "rule:h1",
-            "label": "rule 1",
+            "label": "ρ¹",
             "style": "rule",
             "width": 336.7199999999999,
             "x": 262.3663999999999,
@@ -6675,7 +6675,7 @@
           {
             "height": 320,
             "key": "rule:h1",
-            "label": "rule 1",
+            "label": "ρ¹",
             "style": "rule",
             "width": 336.7199999999999,
             "x": 262.3663999999999,
@@ -9573,6 +9573,12 @@
           }
         ],
         "probes": [],
+        "promotions": [
+          {
+            "redex": "h1~m0.1",
+            "value": "h1~m0.1.1"
+          }
+        ],
         "regions": [
           {
             "height": 311.64,
@@ -11694,7 +11700,7 @@
           {
             "height": 320,
             "key": "rule:h1",
-            "label": "rule 2",
+            "label": "ρ²",
             "style": "rule",
             "width": 336.72000000000014,
             "x": 262.3663999999999,
@@ -13637,7 +13643,7 @@
           {
             "height": 320,
             "key": "rule:h1",
-            "label": "rule 2",
+            "label": "ρ²",
             "style": "rule",
             "width": 336.7199999999999,
             "x": 262.3663999999999,
@@ -15580,7 +15586,7 @@
           {
             "height": 320,
             "key": "rule:h1",
-            "label": "rule 2",
+            "label": "ρ²",
             "style": "rule",
             "width": 336.7199999999999,
             "x": 262.3663999999999,
@@ -18703,6 +18709,12 @@
           }
         ],
         "probes": [],
+        "promotions": [
+          {
+            "redex": "h1~m0.1",
+            "value": "new1"
+          }
+        ],
         "regions": [
           {
             "height": 311.64,
@@ -20966,7 +20978,7 @@
           {
             "height": 320,
             "key": "rule:h1",
-            "label": "rule 3",
+            "label": "ρ³",
             "style": "rule",
             "width": 336.72000000000014,
             "x": 262.3663999999999,
@@ -22984,7 +22996,7 @@
           {
             "height": 320,
             "key": "rule:h1",
-            "label": "rule 3",
+            "label": "ρ³",
             "style": "rule",
             "width": 336.7199999999999,
             "x": 262.3663999999999,
@@ -25002,7 +25014,7 @@
           {
             "height": 320,
             "key": "rule:h1",
-            "label": "rule 3",
+            "label": "ρ³",
             "style": "rule",
             "width": 336.7199999999999,
             "x": 262.3663999999999,
@@ -28360,6 +28372,12 @@
           }
         ],
         "probes": [],
+        "promotions": [
+          {
+            "redex": "h1~m0.1",
+            "value": "new4"
+          }
+        ],
         "regions": [
           {
             "height": 320,
@@ -30769,7 +30787,7 @@
           {
             "height": 320,
             "key": "rule:h1",
-            "label": "rule 4",
+            "label": "ρ⁴",
             "style": "rule",
             "width": 336.72000000000014,
             "x": 262.3663999999999,
@@ -32864,7 +32882,7 @@
           {
             "height": 320,
             "key": "rule:h1",
-            "label": "rule 4",
+            "label": "ρ⁴",
             "style": "rule",
             "width": 336.7199999999999,
             "x": 262.3663999999999,
@@ -34959,7 +34977,7 @@
           {
             "height": 320,
             "key": "rule:h1",
-            "label": "rule 4",
+            "label": "ρ⁴",
             "style": "rule",
             "width": 336.7199999999999,
             "x": 262.3663999999999,
@@ -38369,6 +38387,12 @@
           }
         ],
         "probes": [],
+        "promotions": [
+          {
+            "redex": "h1~m0.1",
+            "value": "h1~m0.1.2"
+          }
+        ],
         "regions": [
           {
             "height": 311.64,
@@ -42621,7 +42645,7 @@
           {
             "height": 294,
             "key": "rule:h1",
-            "label": "rule",
+            "label": "ρ",
             "style": "rule",
             "width": 307.04000000000013,
             "x": 449.46239999999995,
@@ -43502,7 +43526,7 @@
           {
             "height": 294,
             "key": "rule:h1",
-            "label": "rule",
+            "label": "ρ",
             "style": "rule",
             "width": 307.0399999999999,
             "x": 449.46240000000006,
@@ -44383,7 +44407,7 @@
           {
             "height": 294,
             "key": "rule:h1",
-            "label": "rule",
+            "label": "ρ",
             "style": "rule",
             "width": 307.0399999999999,
             "x": 449.46240000000006,
@@ -53725,19 +53749,25 @@
             "slot": "h2",
             "text": "7",
             "textColor": "#0d1117",
-            "width": 30.728304607020444,
+            "width": 34.4157011598629,
             "x": 362.9624420992318,
             "y": 135.5661381048313
           }
         ],
         "probes": [],
+        "promotions": [
+          {
+            "redex": "h2",
+            "value": "h2.2"
+          }
+        ],
         "regions": [
           {
             "height": 203.72898459879443,
             "key": "space:&store",
             "label": "&store",
             "style": "space",
-            "width": 290.4032188103931,
+            "width": 292.2469170868144,
             "x": 105.92337559234883,
             "y": 81.4823318266136
           }
