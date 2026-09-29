@@ -1546,42 +1546,52 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       mirror.scrollTop = field.scrollTop;
       mirror.scrollLeft = field.scrollLeft;
     });
-    /** The field's text becomes the program's source, run again when it changed. */
-    const commit = (): void => {
-      if (field.value === one.source) return;
-      one.source = field.value;
-      one.stale = true;
-      ensureRun(id);
-    };
     /**
-     * Lay the source out with the author's formatter, in the worker, where the
-     * engine checks the layout reads as the same program (`formatSource`). The
-     * caret stays on the same character of code, counted without whitespace, and
-     * text typed while the worker answered is left as it was typed.
+     * The field's text becomes the program's source at once, so nothing typed
+     * is lost to whatever comes next, a workspace switch included. The author's
+     * formatter then lays that source out in the worker, where the engine
+     * checks the layout reads as the same program (`formatSource`), and the
+     * program runs once, on the laid-out text. A source typed or committed
+     * while the worker answered stands as it is. In the field showing it, the
+     * caret stays on the same character of code, counted without whitespace.
      */
-    const format = async (): Promise<void> => {
-      const asked = field.value;
-      let formatted: string;
-      try { formatted = await bench.call("format", asked); }
-      catch (error) { notice(`The formatter could not run: ${(error as Error).message}`, "error"); return; }
-      if (field.value !== asked || formatted === asked) return;
-      const before = asked.slice(0, field.selectionStart).replace(/\s/g, "").length;
-      field.value = formatted;
-      // One pass: the caret goes just past the same count of non-space characters.
-      let caret = 0;
-      for (let seen = 0; caret < formatted.length && seen < before; caret += 1) if (!/\s/.test(formatted[caret]!)) seen += 1;
-      if (document.activeElement === field) field.setSelectionRange(caret, caret);
-      paint();
+    const settle = async (): Promise<void> => {
+      const typed = field.value;
+      if (typed !== one.source) {
+        one.source = typed;
+        one.stale = true;
+      }
+      let formatted = typed;
+      try { formatted = await bench.call("format", typed); }
+      catch (error) { notice(`The formatter could not run: ${(error as Error).message}`, "error"); }
+      if (cards.get(id)?.program !== one || one.source !== typed) return;
+      if (formatted !== typed) {
+        one.source = formatted;
+        one.stale = true;
+        // The field showing this program now, which a repaint may have made anew.
+        const shown = cards.get(id)?.entry.querySelector<HTMLTextAreaElement>(".ws-source") ?? null;
+        if (shown !== null && shown.value === typed) {
+          const focused = document.activeElement === shown;
+          const before = typed.slice(0, shown.selectionStart).replace(/\s/g, "").length;
+          shown.value = formatted;
+          // One pass: the caret goes just past the same count of non-space characters.
+          let caret = 0;
+          for (let seen = 0; caret < formatted.length && seen < before; caret += 1) if (!/\s/.test(formatted[caret]!)) seen += 1;
+          if (focused) shown.setSelectionRange(caret, caret);
+          painters.get(shown.parentElement as HTMLElement)?.();
+        }
+      }
+      if (one.stale) ensureRun(id);
     };
     // Shift+Alt+F formats, the binding VS Code gives Format Document, and
-    // commits, since a value set by script raises no change event on leaving.
+    // settles, since a value set by script raises no change event on leaving.
     field.addEventListener("keydown", (event) => {
       if (!(event.shiftKey && event.altKey && event.code === "KeyF")) return;
       event.preventDefault();
-      void format().then(commit);
+      void settle();
     });
-    // Leaving an edited field formats it, then runs what it now says.
-    field.addEventListener("change", () => { void format().then(commit); });
+    // Leaving an edited field makes it the source, formats it, then runs it.
+    field.addEventListener("change", () => { void settle(); });
     const code = element("div", { class: "ws-code" }, [mirror, field]);
     painters.set(code, paint);
     return code;

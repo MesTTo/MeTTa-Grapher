@@ -2,11 +2,14 @@
 //   presses on the plane in Chrome.
 // Assumes: workspace-page.mjs has loaded the actual browser bundle and engine;
 //   checkPlanePresses runs after requestAnimationFrame is frozen, so the
-//   application's clock moves only when a check calls `step`.
+//   application's clock moves only when a check calls `step`. A source left
+//   in the field becomes the program's source at once and is then laid out
+//   by formatMetta, so an edit is compared with its formatted text.
 // [tested 2026-09-28T14:44:13+10:00: node tools/workspace-page.mjs --check]
 import assert from "node:assert/strict";
 import fc from "fast-check";
 import { unit } from "../build/test/arbitraries.js";
+import { formatMetta } from "../build/src/workspace/format/formatMetta.js";
 import { untilStill } from "./workspace-camera.mjs";
 
 /** How far a press travels before it is a drag, in screen pixels: PICKED_UP in src/workspace/app.ts. */
@@ -389,7 +392,10 @@ export async function checkWorkspaceInteractions(page) {
     return { pan, scale, source: programs[0].source };
   }), remembered, "switching restores the original camera and source");
   await workspacePicker.selectOption({ label: "Empty workspace" });
-  assert.equal(await page.locator(".ws-selected .ws-source").inputValue(), "!(+ 10 32)");
+  // The edit outlived the switch, and its layout arrived in the field it left.
+  const drafted = formatMetta("!(+ 10 32)");
+  await page.waitForFunction((drafted) => globalThis.workspaceApp.workspace.programs[0].source === drafted, drafted, { polling: 100 });
+  assert.equal(await page.locator(".ws-selected .ws-source").inputValue(), drafted);
   await page.waitForFunction(() => !globalThis.workspaceApp.workspace.programs[0].stale, undefined, { polling: 100 });
   await page.getByRole("button", { name: "New workspace", exact: true }).click();
   await page.getByRole("textbox", { name: "Name", exact: true }).fill("   ");
@@ -643,7 +649,7 @@ export async function checkWorkspaceInteractions(page) {
   assert.equal(await page.evaluate((id) => globalThis.workspaceApp.workspace.programs.find((one) => one.id === id).stale, id), true,
     "the drawing is stale while its run is held");
   await panFromOn(page, graph.locator(".ws-graph-root"), { x: 22, y: -16 }, "a drag from a graph root of a stale drawing");
-  assert.equal(await source(), "!(+ 20 22)", "no transfer rewrote the edited source");
+  assert.equal(await source(), formatMetta("!(+ 20 22)"), "no transfer rewrote the edited source");
   await page.evaluate(() => { globalThis.__releaseWorker(); delete globalThis.__releaseWorker; });
   await page.waitForFunction((id) => {
     const one = globalThis.workspaceApp.workspace.programs.find((one) => one.id === id);
