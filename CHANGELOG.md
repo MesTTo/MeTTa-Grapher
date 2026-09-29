@@ -14,6 +14,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Closures draw their recorded lambda and captures, and annotated arrow types
   use the engine's reader. The speculative walk, derivation interpreter and
   restored space photographs no longer participate in drawing.
+  Worker transport retains shared records, cycles, atoms and motion curves
+  through a traversal-local identity map in both directions.
+  Printed handle aliases preserve quoted data and its exact stored origin.
   The whole-program differential compares drawn state cells and both lanes'
   final state boxes with the independent native allocation census.
   A transferred call the native engine leaves unreduced retains that answer;
@@ -26,6 +29,8 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Placement sweeps obstacle coverage across its candidate grid, retaining
   every candidate and the existing cost and tie rules. Large grids no longer
   exceed JavaScript's function-argument limit while finding their minimum.
+  Runs of unchanged extents share one obstacle calculation per overlap,
+  preserving frame-key identity and the same selected anchors.
   Catalog border checks reject distant polygons by their bounds before the
   independent side test, and release each lesson after checking both lanes.
   Clock and seed measurements clear their mock histories when restoring the

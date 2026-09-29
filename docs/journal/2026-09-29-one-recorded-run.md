@@ -109,6 +109,17 @@ keeps its native name: aliasing both as `&self` made equal facts point to one
 origin cell. The metadata reader applies native local-self substitution before
 global token substitution, in the same order as the source loader.
 
+Printed handle renaming uses the same lossless lexer as source colouring.
+Only complete bare words can change. A child storing `(value "&child")`
+previously kept its correct answer but renamed the fetched reference to
+`(value "&self")`, disconnecting the copy from its source cell. Strings,
+escaped quotes and comments now retain their bytes; shared name prefixes
+remain distinct. Both new regression checks fail on the former renamer.
+The corrected child-space record draws both lanes after engine disposal,
+and 500 generated terms agree with TSMeTTa's structural `mapTerm` followed
+by printing. Those checks and the eight existing lexer checks pass in
+`ai-battery-0/ai-tmp/ai-literal-180-test.log`.
+
 The loader's variable names follow the native assertion copy by argument path
 and remain attached to its exact clause reference. A stored equation therefore
 keeps the same spelling as the call which wrote it. Private observer variable
@@ -193,6 +204,11 @@ The clock lesson now draws different clock values inside an equal overall
 room, so it satisfies that same rule; restoration tests check the actual
 clock and random answers through the fresh-program service.
 The seed extension at `seam:engine_context` runs for each fresh program engine.
+Recorded invocations distinguish executed clock and random operators from
+imports or assertions conservatively classified as `oracleIO`. That evidence
+does not by itself decide room stability: a clock value can change while
+remaining inside the same room. Reservations therefore keep the measured
+geometry rule, and a completed run supplies its actual dimensions.
 
 Room measurements restore their temporary clock and boot overrides, then
 release those mocks' call histories. Restoration alone left the resolved boot
@@ -226,23 +242,26 @@ predecessor. `tools/engine-time.mjs` retains the original engine-door census
 and separately reports program boots; nested door timings overlap and are
 attribution time rather than elapsed CPU time.
 
-The paired measurement used baseline `8a64147` and recorded snapshot
-`b3398524524b29bdf29241006770a0e1bed3f9bb`, the same eight opening programs,
+The paired measurement used baseline `8a64147` and merged recorded snapshot
+`4f14fe03b49d4c6aa0c5015af35b55cfa17ea041`, the same eight opening programs,
 the same harness and viewport:
 
 | Measurement | Before | Recorded run |
 |---|---:|---:|
-| Instrumented engine-door attribution | 1,054.1 ms | 81.2 ms |
-| Service elapsed, including program boots | 1,736.3 ms | 5,300.6 ms |
-| Chrome first program ready | 1,054.4 ms | 838.9 ms |
-| Chrome all eight opening programs ready | 2,468.0 ms | 5,072.2 ms |
+| Instrumented engine-door attribution | 3,182.1 ms | 325.4 ms |
+| Service elapsed, including program boots | 5,751.2 ms | 16,943.8 ms |
+| Chrome first program ready | 3,581.9 ms | 2,827.7 ms |
+| Chrome all eight opening programs ready | 9,334.1 ms | 13,471.7 ms |
 
 The recorded service made eight `runStatus` calls and no `evalStatus`,
-`runOne` or `trace` calls. Its native runs took 80.4 ms; the eight program
-boots took 543.5–596.3 ms apiece in Node and 519.7–647.5 ms in the browser
+`runOne` or `trace` calls. Its native runs took 322.5 ms; the eight program
+boots took 1,168.3–2,490.5 ms apiece in Node and 1,058.9–1,942.0 ms in the browser
 worker. The receipts are
-`ai-tmp/ai-paired-94-{before,after}-{page.json,engine.jsonl}`. These are
-workstation measurements, not a bound independent of machine load.
+`ai-tmp/ai-paired-169-{before,after}-{page.json,engine.jsonl}`. These are
+workstation measurements under concurrent load, not a bound independent of
+machine load. The earlier paired observation on `b0210bd`, retained as
+`ai-paired-154`, also found lower first readiness and higher all-eight time:
+1,861.8 to 1,689.8 ms and 4,194.4 to 8,436.0 ms respectively.
 
 The same Chrome measurement captured 20,185,088 bytes, or 19.25 MiB, of
 WebAssembly linear memory per fresh engine. A pool of eight idle engines
@@ -400,6 +419,34 @@ pass, including 600 generated comparisons with exhaustive scoring and a
 million-point grid beyond JavaScript's argument-list limit. Spreading every
 candidate into `Math.min` imposed that unrelated limit in the old search.
 
+Reflection also exposes many unchanged extents across successive frames.
+The old obstacle builder visited 57,582,592 frame pairs and constructed
+37,089,100 boxes for `stdlib-reflect-lib`, spending 21,394 ms of its
+80,137 ms layout there. It removed duplicate boxes only after constructing
+and naming them. Recording each unchanged extent as a run removes that
+repeated construction. The representation follows
+[Arrow's run-end encoding at d0f318d](https://github.com/apache/arrow/blob/d0f318d1da0a26e9e0c496279f2582895dad7988/docs/source/format/Columnar.rst#run-end-encoded-layout).
+
+A placement-local map gives each observed frame key a stable integer index.
+Equal extents at consecutive indices form one run; a missing index breaks
+the run. Intersecting two sorted run lists covers exactly the shared frames,
+emitting one forbidden box per unchanged overlap. Frame keys need not be
+consecutive numbers, and occupants still arrive lazily after earlier anchors
+are chosen. The per-pair work changes from scanning the later occupant's
+frames to the sum of both run counts, after each occupant's `F log F`
+preprocessing. All distinct boxes, containment checks and tie rules remain.
+
+The extended `tools/placement-time.mjs` varies occupant count and unchanged
+duration independently. At 128 occupants and 256 frames, coordinate reads
+fall from 17,039,360 to 719,360; the paired observation changes from 3,724.4 ms
+to 153.0 ms. Replaying all 44 captured placement calls preserves all 4,204
+anchors exactly. Nine placement checks pass, including generated repeated,
+sparse and reordered lifetimes. The receipts are
+`ai-battery-1/ai-tmp/ai-placement-168-before.jsonl`,
+`ai-battery-0/ai-tmp/ai-placement-166-{benchmark.jsonl,test.log}` and
+`ai-battery-0/ai-tmp/ai-placement-167-captured.jsonl`; the captured inputs are
+`ai-tmp/ai-reflection-placement-163.json`.
+
 The catalog border oracle also scanned every polygon side for every edge,
 including polygons nowhere near its endpoint. Its owned-process profile
 attributed 5,515 ms to `toBorder`, 841 ms to `inside` and 1,189 ms to garbage
@@ -432,6 +479,60 @@ answers and both drawings for all 95 lessons and all 268 required operations;
 its receipt is `ai-tmp/ai-stdlib-coverage-71.md`. The full gate, artifact
 reproduction and Chrome check remain the release evidence recorded with the
 final commit.
+
+## Worker transport preserves the recorded graph
+
+The worker codec previously copied a record once per reference, expanding
+a shared graph into a tree. Its traversal now follows the HTML specification's
+[StructuredSerializeInternal memory map](https://html.spec.whatwg.org/multipage/structured-data.html#structuredserializeinternal):
+allocate a destination and register it before visiting its children. Packing
+and unpacking both use that rule, including atom and curve replacements.
+A repeated placeholder therefore decodes to the same instance. Curves retain
+their shared sample array even when another record refers to it directly.
+Atoms keep TSMeTTa's flat encoding, so deeply nested expressions do not use
+the record traversal's call stack.
+
+The cost is `O(R + A + C)`: `R` counts entries in distinct records, `A` the
+tokens in distinct atom roots, and `C` the samples validated across distinct
+curves. The memory map is local to each traversal. The worker test generates
+300 acyclic and cyclic record graphs containing atoms and both curve kinds.
+It checks deep values and a bijection between reachable input and output
+objects. That bijection establishes the identity relation for every pair of
+paths, including paths traversing a cycle repeatedly. Sparse arrays and an
+own `__proto__` field have separate regressions. The old codec fails the
+shared-record negative control. All five complete boundary checks pass,
+including the semantic corpus and restored drawings, in
+`ai-battery-1/ai-tmp/ai-verify-170-test.log`.
+
+JSON cannot represent sharing. The reflected lesson's semantic record still
+expands to 2,880,419 object entries when counted as a JSON tree. The measurement
+uses `node:v8`'s `serialize(packet).byteLength`, which includes back-references:
+
+| Packet | Former copying | Identity-preserving copying |
+|---|---:|---:|
+| Semantic record | 11,465,858 bytes | 11,220,167 bytes |
+| Prepared layout | 641,696,375 bytes | 640,130,191 bytes |
+
+Most layout objects are distinct, so preserving sharing changes its size
+little. The same observation measures semantic packing at 425.2 versus
+205.8 ms, but layout packing at 6,443.3 versus 14,097.4 ms. The map and property
+definitions preserve the graph at a measured cost on that large packet;
+the codec change is not a claim that every layout packs faster. The receipt
+is `ai-tmp/ai-codec-size-165.json`. The bundle's `nativeLanguage` metadata
+remains acyclic and is embedded through JSON in `tools/bundle-workspace.mjs`;
+the existing worker test now checks that JSON round trip as well. Its census
+finds 296 record objects, no shared non-atom records and four atom references,
+in 7,481 JSON bytes. The atom table retains those references through JSON;
+the receipt is `ai-battery-3/ai-tmp/ai-bundled-language-171.json`.
+
+The reflected lesson also defeated the browser check's default 30-second
+completion wait. A measured run completes with no diagnostic in 52,861 ms;
+its native record contains 159 frames with up to 902 simultaneous heads.
+The checker now awaits native completion without a test deadline and keeps
+every chooser, source, diagnostic and finite-geometry assertion. Chrome check
+164 selects and draws all 95 lessons in both views, with no failure, in
+`ai-battery-3/ai-tmp/ai-chrome-164-page.log`. The complete page interaction
+check remains part of the final gate.
 
 ## Regenerated drawings
 

@@ -1,6 +1,7 @@
 /**
  * Purpose: the host for a browser, which fetches the engine's runtime over HTTP.
  * Assumes: tools/bundle-workspace.mjs copies TSMeTTa's _runtime beside the page.
+ * [source 2026-09-29T13:09:28+10:00: tools/bundle-workspace.mjs runtime asset copy]
  * Guarantees: nothing here touches a Node API, which is what makes it what a
  *   bundler resolves `./host.default.js` to through `package.json`'s `browser`
  *   field. The runtime URL resolves from the page or worker that owns the
