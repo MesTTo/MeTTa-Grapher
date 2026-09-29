@@ -4,6 +4,8 @@
  *   the drawing of it is.
  * Guarantees: every character of the source comes back exactly once, in order,
  *   so joining the pieces reproduces the source. A piece is never empty.
+ * [tested 2026-09-29T13:49:11+10:00: test/workspace.test.ts
+ *   "the pieces put the source back together, whatever it says"]
  * Decides: what a name IS comes from `roleOf`, the same answer the drawing
  *   uses, so `if` is the yellow it is drawn in and `+` is the red, and a name
  *   the program writes equations for is a function exactly as the picture draws
