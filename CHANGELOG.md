@@ -5,6 +5,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- `npm test` runs at most two test files concurrently, limiting simultaneous
+  native engines and drawing plans during the regression gate.
+
 ### Added
 
 - A stored equation fires by lifting one hatched copy above its source, with
