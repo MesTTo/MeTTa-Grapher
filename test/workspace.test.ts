@@ -1,13 +1,13 @@
 /**
  * Purpose: hold the workspace's arithmetic to what it promises, without a
  *   browser.
- * Assumes: nothing. Every function under test is pure, which is why they are in
- *   modules of their own rather than inside the application.
  * Guarantees: the two stepping grains address the same pictures; a frame that
  *   is in flight is never editable; the lag settles and never runs away; and
  *   organising never overlaps two programs; a camera move starts where the
  *   camera is, ends exactly on the view asked for, and carries the plane point
  *   under the canvas's middle straight there without turning back.
+ * [tested 2026-09-29T14:03:59+10:00: all 61 checks in
+ *   ai-battery-1/ai-tmp/ai-camera-187-test.log]
  */
 
 import assert from "node:assert/strict";

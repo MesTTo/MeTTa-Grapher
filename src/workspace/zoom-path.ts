@@ -4,6 +4,8 @@
  *   each moment.
  * Assumes: a view is a pan in canvas pixels and a positive, finite zoom, as
  *   src/workspace/app.ts keeps it: a plane point p is drawn at p * scale + pan.
+ * [source 2026-09-29T14:03:59+10:00: src/workspace/app.ts:start,
+ *   src/workspace/zoom-path.ts:View]
  * Guarantees: `zoomPath(from, to, room)` answers `from` at 0 and exactly `to`
  *   at 1. Between them the plane point at the middle of the canvas moves along
  *   the straight line from where it starts to where it ends and never turns
@@ -21,6 +23,8 @@
  *   "a camera move", 61 of 61 on camera-clock].
  * Fails when: a view's zoom is not positive and finite, with a RangeError,
  *   since the path is measured in plane widths, which such a zoom has none of.
+ * [tested 2026-09-29T14:03:59+10:00: test/workspace.test.ts invalid camera
+ *   zoom checks; ai-battery-1/ai-tmp/ai-camera-187-test.log]
  * Decides: the curvature rho is sqrt(2), d3-interpolate's default, which zooms
  *   out while a move pans far and back in as it arrives
  *   [source: https://github.com/d3/d3-interpolate/blob/2eeffc0d02f2947552cf0a0b73bdf26fe90e1c28/src/zoom.js,
