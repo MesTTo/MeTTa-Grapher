@@ -1,5 +1,7 @@
 // Purpose: compare real step-button drawings with continuous playback in both
-//   lanes, and save each direction at departure, halfway and settlement.
+//   lanes, and save each direction at departure, halfway and settlement; and
+//   hold that an edit stops a playing program and opens its new run on its
+//   result (`checkEditHalts`).
 // Assumes: the caller supplies the workspace with requestAnimationFrame frozen;
 //   workspaceApp.step advances its actual clock deterministically.
 // Owns resources: pictures and a receipt in the caller's scratch directory;
@@ -136,4 +138,46 @@ export async function checkWorkspaceStepping(page, scratch) {
   await press("On one"); await at(info.count - 1, false);
   await writeFile(join(scratch, "ai-step-chrome.json"), JSON.stringify({ info, receipt }, null, 2));
   console.log(`stepping: ${4 * (info.pace.drawings + 1)} drawings match continuous playback in both directions and lanes; replacement, pause, scrub, frame grain, speed, lane switch, boundaries and reduced motion passed; twelve pictures saved`);
+}
+
+/**
+ * An edit stops a playing program, and the run that answers it opens stopped
+ * at its final state, the play button saying Play, so the edit's result is
+ * what the reader sees [reported 2026-09-30 01:28: "if i edit, it shold stop
+ * automaticaly and like automatically show the result"].
+ */
+export async function checkEditHalts(page) {
+  const id = await page.evaluate(() => globalThis.workspaceApp.add("Edit halts", "(= (inc $n) (+ $n 1))\n!(inc 2)"));
+  const card = page.locator(`.ws-card[data-id="${id}"]`);
+  await card.locator(".ws-name").click();
+  const state = () => page.evaluate((id) => {
+    const one = globalThis.workspaceApp.workspace.programs.find((program) => program.id === id);
+    return { playing: one.playing, cursor: one.cursor, count: one.run?.count ?? 0, stale: one.stale, source: one.source,
+      label: document.querySelector(`.ws-card[data-id="${id}"] .ws-play`)?.getAttribute("aria-label") };
+  }, id);
+  await page.waitForFunction((id) => globalThis.workspaceApp.workspace.programs.find((program) => program.id === id)?.run != null, id, { polling: 100 });
+  await card.getByRole("button", { name: "Play", exact: true }).click();
+  assert.equal((await state()).playing, true, "Play plays");
+  // Typing stops it at once.
+  const field = card.locator(".ws-source");
+  await field.focus();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" ");
+  const typed = await state();
+  assert.equal(typed.playing, false, "typing into a playing program stops it");
+  assert.equal(typed.label, "Play", "the play button says Play once typing stops the program");
+  // Leaving the field runs the edit, which opens on its result.
+  await field.fill("(= (inc $n) (+ $n 1))\n!(inc 40)");
+  await field.evaluate((node) => node.blur());
+  await page.waitForFunction((id) => {
+    const one = globalThis.workspaceApp.workspace.programs.find((program) => program.id === id);
+    return one.source.includes("(inc 40)") && !one.stale && one.run != null;
+  }, id, { polling: 100 });
+  const shown = await state();
+  assert.equal(shown.playing, false, "the edited program's run arrives stopped");
+  assert.equal(shown.cursor, shown.count - 1, `the edited program opens on its result, drawing ${shown.count - 1}, not ${shown.cursor}`);
+  assert.equal(shown.label, "Play");
+  await card.locator(".ws-name").click();
+  await page.getByRole("button", { name: "Remove program", exact: true }).click();
+  console.log(`edits: typing stops a playing program, and its edited run opens stopped on its result, drawing ${shown.count - 1} of ${shown.count}`);
 }

@@ -244,6 +244,12 @@ interface Card {
   readonly cells: Map<string, SpaceOffset>;
   returning: { elapsed: number; readonly automatic: boolean; readonly nudges: ReadonlyMap<string, Nudge>; readonly cells: ReadonlyMap<string, SpaceOffset> } | null;
   placed: Run | null;
+  /**
+   * Whether the run this card is waiting for answers the reader's edit of its
+   * source: it arrives stopped, at its final state, so the edit's result is
+   * what the reader sees; Play replays it from the start.
+   */
+  edited: boolean;
 }
 
 export interface App {
@@ -719,6 +725,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       cells: new Map(),
       returning: null,
       placed: null,
+      edited: false,
     });
     // The first program to arrive is the open one. A list whose rows all keep
     // their controls to themselves needs one row to be showing them, or the
@@ -852,7 +859,14 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       card.placed = null;
       one.stale = false;
       one.error = null;
-      one.cursor = Math.min(one.cursor, one.run.count - 1);
+      if (card.edited) {
+        card.edited = false;
+        card.stepping = null;
+        one.playing = false;
+        one.cursor = one.run.count - 1;
+      } else {
+        one.cursor = Math.min(one.cursor, one.run.count - 1);
+      }
       card.shown = -1;
       card.drawn = "";
       paintFragments(card);
@@ -1541,7 +1555,12 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       );
     };
     paint();
-    field.addEventListener("input", paint);
+    // Typing into a program stops it: a drawing that keeps moving under an
+    // edit shows a run the source no longer says.
+    field.addEventListener("input", () => {
+      paint();
+      halt(id);
+    });
     field.addEventListener("scroll", () => {
       mirror.scrollTop = field.scrollTop;
       mirror.scrollLeft = field.scrollLeft;
@@ -1560,6 +1579,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       if (typed !== one.source) {
         one.source = typed;
         one.stale = true;
+        find(id).edited = true;
+        halt(id);
       }
       let formatted = typed;
       try { formatted = await bench.call("format", typed); }
@@ -1568,6 +1589,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       if (formatted !== typed) {
         one.source = formatted;
         one.stale = true;
+        find(id).edited = true;
         // The field showing this program now, which a repaint may have made anew.
         const shown = cards.get(id)?.entry.querySelector<HTMLTextAreaElement>(".ws-source") ?? null;
         if (shown !== null && shown.value === typed) {
@@ -1868,6 +1890,24 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     paintProgram(id);
   }
 
+  /**
+   * Stop a program where it is, as Pause does, without rebuilding the row the
+   * reader is typing in: a step in flight finishes at its destination, and the
+   * play button says Play again through `paintWhere`.
+   */
+  function halt(id: string): void {
+    const card = cards.get(id);
+    if (card === undefined) return;
+    const one = card.program;
+    if (!one.playing && card.stepping === null) return;
+    if (card.stepping !== null) one.cursor = card.stepping.to;
+    one.playing = false;
+    card.stepping = null;
+    card.held = 0;
+    paintProgram(id);
+    paintWhere(id);
+  }
+
   /** Take a program off the plane and out of the sidebar. */
   function remove(id: string): void {
     const card = cards.get(id);
@@ -2043,6 +2083,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     const one = card.program;
     closeEditor();
     if (one.run === null) return;
+    // An edit stops the program, whatever answers it.
+    halt(id);
     const original = one.source, before = one.run, revision = activation;
     const step = drawingStep(one.run, one.cursor);
     try {
@@ -2052,7 +2094,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       if (change.whole) {
         one.source = change.source;
         one.run = restoreRun(layout);
-        one.cursor = 0;
+        // A new program: it opens on its result, which Play replays from the start.
+        one.cursor = one.run.count - 1;
       } else {
         const kept = one.run.semantic.slice(0, change.keep);
         const combined = await bench.call("layout", [...kept, ...layout.semantic], law);

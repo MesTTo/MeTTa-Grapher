@@ -655,6 +655,10 @@ export async function checkWorkspaceInteractions(page) {
     const one = globalThis.workspaceApp.workspace.programs.find((one) => one.id === id);
     return !one.stale && one.run?.semantic[0]?.frontier.length === 1;
   }, id, { polling: 100 });
+  // An edited program opens on its result; the call to set aside stands at its start.
+  const rewind = page.locator(`.ws-card[data-id="${id}"]`).getByRole("slider", { name: "Animation position" });
+  await rewind.fill("0");
+  await rewind.dispatchEvent("input");
   const plus = graph.locator(".mg-node").filter({ hasText: /^\+$/ }).first();
   await dragGraph(plus, { x: 2050, y: 1350 });
   const fragment = page.locator(`.ws-fragment[data-program="${id}"]`);

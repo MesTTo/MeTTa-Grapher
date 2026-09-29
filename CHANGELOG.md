@@ -7,6 +7,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Editing a program stops it. The first keystroke in its code pauses a
+  playing program, and so does an edit made through a node. When the edited
+  program's new run arrives, it opens paused on its result, and Play replays
+  it from the start. An edit made through a node at one step stays on the step
+  it changed. A run no longer carries on playing from wherever the old one had
+  got to.
+
 - Recorded values promoted from inside a call keep their own node sizes and
   rise above it in both views. The obsolete call morphs toward the settled
   value and disappears. Computed answers keep distinct identities.

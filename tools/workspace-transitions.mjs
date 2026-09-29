@@ -3,7 +3,10 @@
 // Worker completion uses timer polling because this suite freezes animation frames.
 // [tested 2026-09-29T10:29:53+10:00: checkWorkspaceTransitions passed in
 //   ai-battery-0/ai-tmp/ai-page-109-page.log; later load assertions are separate.]
+// A source left in the field is laid out by formatMetta, so an edit is
+// compared with its formatted text.
 import assert from "node:assert/strict";
+import { formatMetta } from "../build/src/workspace/format/formatMetta.js";
 
 export async function checkWorkspaceTransitions(page) {
   const source = "(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n!(fact 3)";
@@ -120,7 +123,7 @@ export async function checkWorkspaceTransitions(page) {
     return !one.stale && String(one.run.semantic.at(-1).collected.at(-1).atom) === "42";
   }, id, { polling: 100 });
   await page.mouse.up();
-  assert.equal((await state()).source, "!(+ 40 2)");
+  assert.equal((await state()).source, formatMetta("!(+ 40 2)"));
   await row.locator(".ws-scrub").focus();
   await page.keyboard.press("Home");
   const current = graph.locator(".ws-graph-root").first();
