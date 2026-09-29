@@ -327,8 +327,12 @@ receipt distinguishes geometry changes from long browser sample gaps: check
 137 captured a 942.4-unit camera movement across 70 ms while the same reserved
 room remained in use. After the competing obsolete gate stopped, check 151
 passed the unchanged assertions, framing both requested programs in 35 views.
-No camera algorithm or assertion tolerance changed. Machine scheduling remains
-an explanation supported by those observations, not a guaranteed frame rate.
+The integrated camera-clock change extracts that same timing law as
+`moveShare`. After the live load, the checker freezes animation frames and
+steps row presses through uneven intervals, comparing every camera position
+with `zoomPath` at the elapsed time to within 0.01 px. Frame count no longer
+stands in for elapsed time. The merged `__snapshot` retains reserved-room
+geometry; `workspace-load.json` retains the initial load and each stepped turn.
 
 `maxSteps` and `maxEvents` now bound explanation after execution. The record,
 answers and effects remain complete even when the drawing reports a bound.

@@ -43,8 +43,13 @@
  *   buttons or transport operates the program and brings its graph into view
  *   by the least move, none when the graph is wholly on screen and a pan at the
  *   reader's zoom when it fits there. Every move of the camera zooms and pans
- *   along one path (`zoomPath`). A completed press, drag or pan on the canvas
- *   hands the camera to the reader; a cancelled one leaves it where it was
+ *   along one path (`zoomPath`), as far along it as the clock says
+ *   (`moveShare` of the time since the move began), so a page that draws
+ *   fewer frames shows the same move at fewer moments [tested
+ *   2026-09-29T13:56:35+10:00: tools/workspace-load.mjs stepping a row press
+ *   through turns of 7 to 123 ms, every turn within 0.01 px of the plan]. A
+ *   completed press, drag or pan on the canvas hands the camera to the reader;
+ *   a cancelled one leaves it where it was
  *   [tested 2026-09-28T22:26:43+10:00: node tools/workspace-page.mjs --check on
  *   ee520a2, tools/workspace-load.mjs at 2560 by 1440, a press on p8's row
  *   framing it whole and, zoomed out, one on p7's zooming in from 0.501 to
@@ -89,7 +94,7 @@ import {
   type Workspace,
 } from "./model.js";
 import { GAP, apart, organised, rowWidth, type Boxed } from "./pack.js";
-import { zoomPath, type View } from "./zoom-path.js";
+import { moveShare, zoomPath, type View } from "./zoom-path.js";
 import { CANVAS_BG, PLAIN_FACE, ROLE_STYLES, atomRole, faceOf, type NodeRole } from "../color.js";
 import type { Region } from "../frames.js";
 import { graphFrameSvg, prepareFrame, interpolate } from "../frames.js";
@@ -2724,13 +2729,13 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     // drawn this frame and the card holds still on screen.
     if (motion !== null && gesture === null) {
       motion.elapsed += elapsed;
-      const t = Math.min(1, motion.elapsed / Math.max(1, law.morphMs)), eased = t * t * (3 - 2 * t);
+      const eased = moveShare(motion.elapsed, law.morphMs);
       const to = motion.to();
       if (to === null) motion = null;
       else {
         // Rebuilt each frame, since `to` follows a card that may still be moving.
         look(zoomPath(motion.from, to, room)(eased));
-        if (t < 1) busy = true;
+        if (eased < 1) busy = true;
         else if (!motion.holds) motion = null;
       }
     }

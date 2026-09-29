@@ -204,6 +204,15 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   ink and drawing order while avoiding a full key scan for every backing.
   Carried-subtree selection marks preorder intervals and appends groups in
   place, avoiding repeated ancestor strings and growing-array copies.
+- The Chrome load check judges a row press's camera move by the app's clock.
+  It stepped the page through its animation frames and failed a correct move
+  whenever a loaded machine left 70 to 123 ms between two frames, since one
+  frame then carried half the move. It now freezes the page's frames and steps
+  the app through uneven turns, one of them 123 ms, and after every turn the
+  camera must be within a hundredth of a pixel of the view the move plans for
+  the time given. A camera that cuts to its end, eases linearly, or eases a
+  frame's worth a turn fails at the first turn. The camera's timing lives in
+  one place (`moveShare`), which both the app and the check read.
 - Worker transport checks await program reductions, so an asynchronous service
   is checked through its completed packets.
 - The block camera includes birth badges, shadows and verdict witnesses in its

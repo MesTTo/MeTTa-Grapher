@@ -43,7 +43,7 @@ import { SHAPE_POINTS, sampleShape } from "../src/shapes.js";
 import type { Nudge } from "../src/workspace/nudge.js";
 import { GAP, apart, organised, rowWidth, type Boxed } from "../src/workspace/pack.js";
 import { CARD_LAW, follow, follows, spring, wobble } from "../src/workspace/spring.js";
-import { zoomPath, type View } from "../src/workspace/zoom-path.js";
+import { moveShare, zoomPath, type View } from "../src/workspace/zoom-path.js";
 import { real } from "./arbitraries.js";
 
 /** A run of `steps` settled states drawn at `perStep` frames every step. */
@@ -491,6 +491,39 @@ describe("a camera move", () => {
       assert.throws(() => zoomPath({ x: 0, y: 0, scale }, { x: 0, y: 0, scale: 1 }, { width: 10, height: 10 }), RangeError);
       assert.throws(() => zoomPath({ x: 0, y: 0, scale: 1 }, { x: 0, y: 0, scale }, { width: 10, height: 10 }), RangeError);
     }
+  });
+
+  test("a camera move is nowhere before it begins, all the way from its duration on, and rises between without turning back", () => {
+    fc.assert(
+      fc.property(fc.double({ min: 1, max: 1e5, noNaN: true }), fc.array(real(-2, 3), { minLength: 2, maxLength: 24 }), (duration, shares) => {
+        const times = shares.map((share) => share * duration).sort((a, b) => a - b);
+        let before = 0;
+        for (const elapsed of times) {
+          const share = moveShare(elapsed, duration);
+          if (elapsed <= 0) assert.equal(share, 0, `${elapsed} ms before a ${duration} ms move began it is ${share} of the way`);
+          if (elapsed >= duration) assert.equal(share, 1, `${elapsed} ms into a ${duration} ms move it is ${share} of the way`);
+          assert.ok(share >= before && share <= 1, `${elapsed} ms into a ${duration} ms move it is ${share} of the way, after ${before}`);
+          before = share;
+        }
+      }),
+      { numRuns: 300, seed: 0x5eed },
+    );
+  });
+
+  test("a camera move leaves and arrives at rest, and its second half mirrors its first", () => {
+    fc.assert(
+      fc.property(fc.double({ min: 1, max: 1e5, noNaN: true }), real(0, 1), (duration, share) => {
+        const elapsed = share * duration;
+        // Smoothstep's slope, 6t(1 - t) over the duration, is nothing at both
+        // ends: a ten-thousandth of the way in time, it is 3e-8 of the way.
+        const edge = duration * 1e-4;
+        assert.ok(moveShare(edge, duration) <= 3.1e-8, `a ten-thousandth of a ${duration} ms move in, it is ${moveShare(edge, duration)} of the way`);
+        assert.ok(1 - moveShare(duration - edge, duration) <= 3.1e-8, `a ten-thousandth of a ${duration} ms move from its end, ${1 - moveShare(duration - edge, duration)} is left`);
+        const mirrored = moveShare(elapsed, duration) + moveShare(duration - elapsed, duration);
+        assert.ok(Math.abs(mirrored - 1) <= 1e-12, `${elapsed} ms from either end of a ${duration} ms move, the shares add up to ${mirrored}`);
+      }),
+      { numRuns: 300, seed: 0x5eed },
+    );
   });
 });
 

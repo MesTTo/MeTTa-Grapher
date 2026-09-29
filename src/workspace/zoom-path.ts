@@ -1,6 +1,7 @@
 /**
  * Purpose: the path a camera move takes between two views of the workspace
- *   plane when it zooms and pans at once.
+ *   plane when it zooms and pans at once, and how far along it the move is at
+ *   each moment.
  * Assumes: a view is a pan in canvas pixels and a positive, finite zoom, as
  *   src/workspace/app.ts keeps it: a plane point p is drawn at p * scale + pan.
  * Guarantees: `zoomPath(from, to, room)` answers `from` at 0 and exactly `to`
@@ -14,6 +15,10 @@
  *   eased in a straight line fail the log-scale, zoom-out and small-pan tests,
  *   and d3's own arithmetic the finite-path and small-pan ones
  *   (2026-09-28T22:04:50+10:00 and 22:04:19, ai-tmp/ai-camera/ai-mutants.mjs)].
+ *   `moveShare(elapsed, duration)` is 0 until the move begins and 1 from
+ *   `duration` on, and between them rises without turning back, leaving and
+ *   arriving at rest [tested 2026-09-29T13:53:56+10:00: test/workspace.test.ts
+ *   "a camera move", 61 of 61 on camera-clock].
  * Fails when: a view's zoom is not positive and finite, with a RangeError,
  *   since the path is measured in plane widths, which such a zoom has none of.
  * Decides: the curvature rho is sqrt(2), d3-interpolate's default, which zooms
@@ -28,6 +33,21 @@ export interface View { readonly x: number; readonly y: number; readonly scale: 
 const RHO = Math.SQRT2;
 const RHO2 = RHO * RHO;
 const RHO4 = RHO2 * RHO2;
+
+/**
+ * How far along a camera move taking `duration` ms it is, `elapsed` ms after
+ * the move began: smoothstep of the share of the time gone, 3t^2 - 2t^3 for t
+ * clamped to [0, 1], which has no slope at either end, so the camera leaves and
+ * arrives at rest [source: The OpenGL Shading Language 4.60, section 8.3
+ * "Common Functions", smoothstep,
+ * https://registry.khronos.org/OpenGL/specs/gl/GLSLangSpec.4.60.html#common-functions].
+ * The share is a function of the clock alone, so a page that draws fewer frames
+ * shows the same move at fewer moments rather than a slower one.
+ */
+export function moveShare(elapsed: number, duration: number): number {
+  const t = Math.min(1, Math.max(0, elapsed) / Math.max(1, duration));
+  return t * t * (3 - 2 * t);
+}
 
 /**
  * The view a share `t` of the way along the move from `from` to `to`, on a
