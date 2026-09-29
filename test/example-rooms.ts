@@ -2,8 +2,10 @@
  * Purpose: measure an example's Graph and Blocks rooms under two external
  *   inputs before permitting a source-digest reservation.
  * Owns resources: each measurement boots and disposes its own service engine;
- *   temporary Date.now and MeTTa.boot mocks are restored on success and error.
- * [source 2026-09-29T03:18:10+10:00: withRoomInput and roomAt in test/example-rooms.ts]
+ *   temporary Date.now and MeTTa.boot mocks are restored on success and error,
+ *   and their histories release the completed engines and clock samples.
+ * [tested 2026-09-29T12:14:42+10:00: test/room-inputs.test.ts,
+ *   ai-battery-1/ai-tmp/ai-room-regression-152-after-test.log]
  * Guarded by: callers await measurements sequentially; Node isolates test
  *   files and tools/record-fixtures.mjs isolates recorder modules by process.
  * [source 2026-09-29T03:18:10+10:00: measureRooms below and tools/record-fixtures.mjs recordAll]
@@ -56,7 +58,14 @@ catalog_room_seed(Seed, Goal) :-
     } catch (error) { engine.dispose(); throw error; }
   });
   try { return await body(); }
-  finally { boot.mock.restore(); clock.mock.restore(); }
+  finally {
+    boot.mock.restore(); clock.mock.restore();
+    // restore() changes behaviour but keeps calls, including resolved boot
+    // promises. This global tracker outlives every room measurement.
+    // [source 2026-09-29T12:02:11+10:00: Node.js 22.22.1
+    // https://nodejs.org/download/release/v22.22.1/docs/api/test.html#ctxresetcalls]
+    boot.mock.resetCalls(); clock.mock.resetCalls();
+  }
 }
 
 /** A worker result's room under one controlled input, with no source rewrite. */

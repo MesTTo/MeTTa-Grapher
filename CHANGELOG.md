@@ -28,6 +28,8 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   exceed JavaScript's function-argument limit while finding their minimum.
   Catalog border checks reject distant polygons by their bounds before the
   independent side test, and release each lesson after checking both lanes.
+  Clock and seed measurements clear their mock histories when restoring the
+  controls, releasing completed native engines on success and failure.
   Each workspace program owns a fresh native runtime. The bundled language
   metadata lets the first program start after one boot; later source edits
   acquire their own metadata engine. Drawing bounds limit the explanation

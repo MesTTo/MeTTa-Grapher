@@ -194,6 +194,19 @@ room, so it satisfies that same rule; restoration tests check the actual
 clock and random answers through the fresh-program service.
 The seed extension at `seam:engine_context` runs for each fresh program engine.
 
+Room measurements restore their temporary clock and boot overrides, then
+release those mocks' call histories. Restoration alone left the resolved boot
+promises rooted in Node's global mock tracker. Ten measured scopes retained
+ten disposed engines before the change and zero afterwards; observed resident
+memory at the tenth scope fell from 520,007,680 to 245,514,240 bytes.
+`test/room-inputs.test.ts` checks collection after successful and failed scopes
+in a child with explicit garbage collection. It fails on the old helper and
+passes after history cleanup. The paired receipts are
+`ai-battery-1/ai-tmp/ai-room-regression-152-{before,after}-test.log` and
+`ai-battery-2/ai-tmp/ai-room-lifetime-142-after.jsonl`. The clock, seed and
+native program remain unchanged; the retained references belonged to the
+measurement helper.
+
 The first version booted a metadata engine and then the first program engine.
 The bundle now derives `engineService.ready()` through the locked native engine
 and existing worker codec. Startup reads that generated packet. Source edits
@@ -389,6 +402,8 @@ comparisons retain their unfiltered answers, including vertices and tolerance
 boundaries. Each lesson supplies all of its existing geometry and layer checks
 before being released; every lesson and sampled frame remains covered. The
 two graph checks share each sampled frame. Production drawing is unchanged.
+The complete suite passes 106 checks with no failures, skips or TODOs in
+`ai-battery-0/ai-tmp/ai-borders-136-test.log`.
 The profiles are `ai-tmp/ai-live-135-profile.json` and
 `ai-tmp/ai-live-143-profile.json`; the latter attributes 145 ms to `toBorder`
 and now spends most sampled time serializing SVG.
