@@ -1,11 +1,12 @@
 /**
  * Purpose: retain native library sources which exposed drawing or continuity
- *   checker faults independently of the browser catalog, including rational
- *   answers the catalog excludes.
- * Sources: examples/stdlib-annotated-answers.metta and stdlib-random-lib.metta
- *   in the stdlib-catalog-pre-recorded battery [source
- *   2026-09-29T00:44:55+10:00: ai-tmp/ai-bag-evidence/ai-random-border.metta;
+ *   checker faults independently of the browser catalog.
+ * Sources: examples/stdlib-annotated-answers.metta in the
+ *   stdlib-catalog-pre-recorded battery [source 2026-09-29T00:44:55+10:00:
  *   ai-tmp/wt-stdlib-examples/ai-battery-0/examples].
+ * Decides: lib_random's regression is not kept. Drawn natively it held 449
+ *   stored forms over 301 frames and ran Node past its 4 GiB heap, and the
+ *   user set lib_random aside on 2026-09-29 ("forget about lib random").
  */
 export const DRAWING_REGRESSIONS = {
   annotated: `(fact 0.6 (score a))
@@ -16,8 +17,6 @@ export const DRAWING_REGRESSIONS = {
 !(annotation)
 !(explain (match &self (fact $weight $value) $value))
 !(top 1 (superpose (a b)))`,
-  random: `!(import! &self (library lib_random))
-!(with-seed 11 (let $x (let $drawn (random-uniform -4 9) (eval $drawn)) (and (>= $x -4) (<= $x 9))))`,
 };
 
 /** Complete query and definition bodies of the four failing catalog programs

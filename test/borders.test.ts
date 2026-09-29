@@ -41,7 +41,6 @@ import type { Run } from "../src/workspace/model.js";
 import { animationOf, frameAt, runOf } from "../src/workspace/run.js";
 import { real, unit } from "./arbitraries.js";
 import { settledSource } from "./programs.js";
-import { DRAWING_REGRESSIONS } from "./drawing-regressions.js";
 
 /** The distance from a point to the nearest side of a polygon. Time: O(n) in its points. */
 function toBorder(polygon: readonly Point[], [x, y]: Point): number {
@@ -332,25 +331,6 @@ function* drawings(run: Run): Generator<[number, DrawnFrame]> {
 }
 
 describe("every drawing of the catalog", () => {
-  test("lib_random's recorded frames keep one border throughout every morph", async () => {
-    const semantic = await settledSource(DRAWING_REGRESSIONS.random);
-    const run = runOf(semantic, DEFAULT_GRAPHER_SETTINGS);
-    for (let step = 1; step < run.prepared.length; step++) {
-      const before = run.prepared[step - 1]!, after = run.prepared[step]!;
-      for (const amount of [0, .2, .5, .8, 1]) {
-        const frame = interpolate(before, after, amount), nodes = new Map(frame.nodes.map(one => [one.key, one]));
-        assert.equal(nodes.size, frame.nodes.length, `step ${step}@${amount}: duplicate live identity`);
-        for (const edge of frame.edges) {
-          const child = nodes.get(edge.into);
-          if (child === undefined) continue;
-          const off = toBorder(child.points, [edge.x2 - child.x, edge.y2 - child.y]);
-          assert.ok(off < 1e-6, `step ${step}@${amount}: ${edge.into} ends ${off} off its border`);
-        }
-      }
-    }
-    assert.ok(run.prepared.length > 1, "the source exercises recorded transitions");
-  });
-
   test("ends each line on its nodes and draws every binding in layer order", async (context) => {
     // A line ran from centre to centre and showed through every node drawn
     // without a fill, reaching `$x`'s middle [reported 2026-09-27].
