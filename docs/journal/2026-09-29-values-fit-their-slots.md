@@ -127,6 +127,13 @@ pairs of rectangles with varied glyphs. An 80-case identity property keeps the
 enclosing terms stable while a nested call is replaced. The continuity and
 rigid-subtree suites exercise these sources too, including dependent bindings
 and recursive nested calls.
+The earlier animation test also checks the largest uniform scale and equal
+centres against the original hole. Its old left-edge and four-edge assertions
+encoded the superseded stretch-to-slot rule. The indexed-span property still
+compares every original primitive in source order and now checks the added
+enclosing surface separately, including its position beneath the glyphs and
+their inherited background. A filled surface is part of the carried value;
+filtering only unfilled paths had mistaken that new surface for source ink.
 The rigid-subtree check independently measures both backing scales and the
 glyph scale, requires all three to agree, and checks common anchor motion.
 The opacity property covers absent, shared, renamed and incompatible primitives

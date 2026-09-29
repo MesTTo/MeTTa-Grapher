@@ -24,6 +24,11 @@
  *   drags from a child node, a block glyph, an aside fragment off its root and
  *   a stale graph root), tools/workspace-transitions.mjs and
  *   tools/workspace-presentation.mjs]
+ *   Steps plays one recorded transition and stops, in either direction. A
+ *   repeated press finishes the active step before replacing its destination.
+ *   Frames, scrubbing and reduced-motion steps seek directly. Both lanes use
+ *   the same clock and run samples [source 2026-09-29T21:26:49+10:00:
+ *   src/workspace/model.ts beginStep and advanceStep, step and turn below].
  *   A source field is coloured by the engine's reader classes and heads as
  *   soon as the worker answers, a field built before then included
  *   [measured 2026-09-27T00:25:06+10:00: ai-tmp/ai-analysis-page-colours-ab.mjs,
@@ -83,7 +88,8 @@ import {
   drawingStep,
   editable,
   advancePlayback,
-  moved,
+  advanceStep,
+  beginStep,
   program as newProgram,
   settled,
   stepDrawing,
@@ -91,6 +97,7 @@ import {
   type Placement,
   type Program,
   type Run,
+  type StepMotion,
   type Workspace,
 } from "./model.js";
 import { GAP, apart, organised, rowWidth, type Boxed } from "./pack.js";
@@ -232,6 +239,8 @@ interface Card {
   moved: number;
   /** How long the current drawing has been up, in milliseconds. */
   held: number;
+  /** A bound on active playback, or null for continuous Play. */
+  stepping: StepMotion | null;
   /** Where this program's reader has put each node, by key. */
   readonly nudges: Map<string, Nudge>;
   readonly spaces: Map<string, SpaceOffset>;
@@ -689,6 +698,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       drawn: "",
       moved: 0,
       held: 0,
+      stepping: null,
       nudges: new Map(),
       spaces: new Map(),
       cells: new Map(),
@@ -836,6 +846,10 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       one.run = null;
       one.error = (error as Error).message;
       notice(`${one.name}: ${one.error}`, "error");
+    }
+    if (card.stepping !== null) {
+      card.stepping = null;
+      one.playing = false;
     }
     paintEntry(id);
     paintProgram(id);
@@ -1621,16 +1635,20 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
           "aria-pressed": String(one.grain === grain),
           title:
             grain === "step"
-              ? "One settled state at a time, which is what can be edited"
+              ? "Play one transition at a time, forwards or backwards"
               : "One drawing at a time, including the ones in flight",
         },
         [grain === "step" ? "Steps" : "Frames"],
       );
       button.addEventListener("click", () => {
         if (gesture !== null && "id" in gesture && gesture.id === id) return;
+        if (card.stepping !== null) {
+          card.stepping = null;
+          one.playing = false;
+        }
         one.grain = grain;
-        // Coming back to steps lands on the nearest settled state, because a
-        // frame in flight is not a step and nothing could be done with it.
+        // Changing the inspection grain ends a one-step clock. Returning to
+        // Steps seeks its current destination; the next press animates again.
         if (grain === "step" && one.run !== null && !settled(one.run, one.cursor)) {
           one.cursor = stepDrawing(one.run, drawingStep(one.run, one.cursor));
         }
@@ -1653,6 +1671,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       if (gesture !== null && "id" in gesture && gesture.id === id) return;
       if (one.run === null) return;
       one.playing = false;
+      card.stepping = null;
+      card.held = 0;
       one.cursor =
         one.grain === "frame"
           ? Number(scrub.value)
@@ -1726,6 +1746,14 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
 
   function paintWhere(id: string): void {
     const card = find(id);
+    // A seek can stop playback without rebuilding the slider being dragged.
+    const play = card.entry.querySelector<HTMLButtonElement>(".ws-play");
+    const label = card.program.playing ? "Pause" : "Play";
+    if (play !== null && play.getAttribute("aria-label") !== label) {
+      play.title = label;
+      play.setAttribute("aria-label", label);
+      play.replaceChildren(icon(card.program.playing ? "pause" : "play", 17));
+    }
     const said = reads(card.program);
     const where = card.entry.querySelector(".ws-where");
     if (where !== null) where.textContent = said;
@@ -1758,14 +1786,18 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
 
   // --------------------------------------------------------------- transport
 
-  function step(id: string, by: number): void {
+  function step(id: string, by: -1 | 1): void {
     if (gesture !== null && "id" in gesture && gesture.id === id) return;
     const card = find(id);
     const one = card.program;
     if (one.run === null) return;
-    one.playing = false;
     card.returning = null;
-    one.cursor = moved(one, by);
+    const next = beginStep(one, by, card.stepping, window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    one.cursor = next.cursor;
+    card.stepping = next.motion;
+    card.held = 0;
+    one.playing = next.motion !== null;
+    if (one.playing) wake();
     paintEntry(id);
     paintProgram(id);
   }
@@ -1779,6 +1811,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       return;
     }
     one.playing = !one.playing;
+    card.stepping = null;
     if (one.playing) {
       card.returning = card.nudges.size === 0 && card.cells.size === 0 ? null :
         { elapsed: 0, automatic: false, nudges: new Map(card.nudges), cells: new Map(card.cells) };
@@ -2679,17 +2712,17 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   }
 
   function tick(now: number): void {
-    charge(spent.stepped, () => turn(now));
-  }
-
-  function turn(now: number): boolean {
-    if (!active) return false;
     // A frame's timestamp is when that frame BEGAN, which can be before the
     // moment `wake` read the clock, so the elapsed time is clamped forward
     // rather than allowed to run backwards into the springs.
     const elapsed = Math.max(0, now - last);
-    const seconds = elapsed / 1000;
     last = now;
+    charge(spent.stepped, () => turn(elapsed));
+  }
+
+  function turn(elapsed: number): boolean {
+    if (!active) return false;
+    const seconds = elapsed / 1000;
     let busy = false;
     for (const card of cards.values()) {
       const one = card.program;
@@ -2711,10 +2744,18 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         busy = true;
         if (onScreenNow(card, room)) paintProgram(one.id);
       } else if (one.playing && one.run !== null) {
-        busy = true;
-        const next = advancePlayback(one.run, one.cursor, card.held, elapsed, one.speed);
-        one.cursor = next.cursor;
-        card.held = next.held;
+        if (card.stepping === null) {
+          const next = advancePlayback(one.run, one.cursor, card.held, elapsed, one.speed);
+          one.cursor = next.cursor;
+          card.held = next.held;
+        } else {
+          const next = advanceStep(card.stepping, elapsed, one.speed, window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+          one.cursor = next.cursor;
+          card.stepping = next.motion;
+          one.playing = next.motion !== null;
+          if (!one.playing) paintEntry(one.id);
+        }
+        if (one.playing) busy = true;
         // The clock ran; the drawing only happens where it can be seen.
         if (onScreenNow(card, room)) paintProgram(one.id);
         paintWhere(one.id);
@@ -2753,7 +2794,13 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     workspace,
     costs: spent,
     clearCosts: () => clearCosts(spent),
-    step: (ms) => charge(spent.stepped, () => turn(last + Math.max(0, ms))),
+    step: (ms) => {
+      const elapsed = Math.max(0, ms);
+      last += elapsed;
+      // Keep the supplied delta: adding it to a large clock then subtracting
+      // loses low bits, enough to put an exact sample boundary one frame back.
+      return charge(spent.stepped, () => turn(elapsed));
+    },
     moved: (id) => find(id).nudges,
   };
   return api;

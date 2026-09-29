@@ -12,6 +12,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The workspace's Steps transport plays one recorded transition and stops:
+  On one plays forward and Back one reverses it in either lane, at that step's
+  own duration and the selected speed. Another press finishes the active move
+  immediately and starts the next, without a queue. Reduced motion keeps the
+  instant step; Frames and the timeline still seek directly.
+
 - A stored equation fires by lifting one hatched copy above its source, with
   the same shadow as a bag birth, then carrying it to the rule box. The source
   lights once and returns to rest. Graph colours brighten from their receded
@@ -39,6 +45,8 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and composited colours at settled endpoints against 4.5:1. Transient fade
   alpha is exempt because a fade traverses every contrast level; this is not
   a claim of full WCAG conformance.
+  The older landing and span checks now require the centred uniform fit and
+  retain their source-order assertions alongside the added role backgrounds.
 - Programs execute once through TSMeTTa's native loader. A recording keeps
   each evaluation, alternative, binding and mutation; both views analyse that
   recording after execution. Equal answers keep distinct forks, and stored
