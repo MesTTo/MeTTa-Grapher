@@ -235,10 +235,9 @@ describe("what the animation promises whatever it is given", () => {
     // The catalog's closure example binds `$offset` to 10, a hole wider than
     // its value. Laid out as the bound turn, the hole was squeezed into the
     // value's room and slid left over `let` before anything had arrived. Its
-    // name stayed on it until the value had covered it, where the graph lane
-    // opens a hole before its value travels [reported 2026-09-28: "simialr to
-    // how in grpahy mode the variable opens a hole to be subsitued, it should
-    // be the same case for blocky mode"].
+    // name leaves before the value travels. The 2026-09-29 user ruling
+    // replaces landing at the value's own size and widening over this hole:
+    // fitting ends at arrival, then reflow makes room for natural-size ink.
     const source = (OPENING.find(([title]) => title.startsWith("Map a closure")) as readonly [string, string])[1];
     const plan = blocksOf(runOf(programReduction(engine, engine.space("&landing"), source).frames), DEFAULT_GRAPHER_SETTINGS);
     const turn = plan.routed.findIndex((records) =>

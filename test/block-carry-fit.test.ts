@@ -2,12 +2,14 @@
  * Purpose: pin the block carry's departure, slot-sized landing and natural
  *   settled size to independently measured primitive and SVG geometry.
  * Owns resources: settledSource disposes an engine for each complete program.
+ * [source 2026-09-29T12:35:41+10:00: test/programs.ts:settledSource finally]
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import fc from "fast-check";
 import { blockDrawingAt, type BlockPlan } from "../src/animation.js";
 import { beneathSpan, blockBindingDrawing } from "../src/binding-drawing.js";
-import { makePrimitive, pathBounds, structuralPath, type Primitive } from "../src/blocks.js";
+import { identities, makePrimitive, pathBounds, structuralPath, termTree, type Primitive, type Turn } from "../src/blocks.js";
 import type { Bounds } from "../src/field.js";
 import { open } from "../src/engine.js";
 import { frame } from "../src/reduce-model.js";
@@ -53,7 +55,9 @@ function sample(plan: BlockPlan, index: number, progress: number): { svg: string
 
 /** Find the hop's own beat on the dependency schedule, independent of easing. */
 function flight(plan: BlockPlan, turn: number, route: RouteRecord, progress: number): string {
-  const clock = .5 + progress / 4;
+  // The route prepares the arrow and hole before its flight third. There is
+  // no fourth landing/widening beat: the flight endpoint is the slot endpoint.
+  const clock = (2 + progress) / 3;
   let low = 0, high = 1;
   for (let i = 0; i < 50; i++) {
     const middle = (low + high) / 2;
@@ -63,23 +67,35 @@ function flight(plan: BlockPlan, turn: number, route: RouteRecord, progress: num
     if (own < clock) low = middle; else high = middle;
   }
   const svg = sample(plan, turn, (low + high) / 2).svg;
+  const value = carriedSvg(svg, route);
+  assert.ok(value !== null, `the value is absent at flight ${progress}: ${route.sourceKey} -> ${route.targetKey}`);
+  return value;
+}
+
+function carriedSvg(svg: string, route: RouteRecord): string | null {
   const tag = `<g class="mg-sub-value" data-source="${escapeAttr(route.sourceKey)}" data-target="${escapeAttr(route.targetKey)}"`;
   const start = svg.indexOf(tag);
-  assert.ok(start >= 0, `the value is absent at flight ${progress}: ${route.sourceKey} -> ${route.targetKey}`);
-  return svg.slice(start, svg.indexOf("</g>", start));
+  return start < 0 ? null : svg.slice(start, svg.indexOf("</g>", start));
 }
 
 /** The outer path and glyph metrics in the actual SVG carried over the blocks. */
-function token(svg: string): { bounds: Bounds; glyphs: readonly (readonly number[])[] } {
+function token(svg: string): { bounds: Bounds; glyphs: readonly (readonly number[])[]; positions: readonly (readonly number[])[] } {
   const path = /<path [^>]* d="([^"]+)"[^>]* transform="translate\(([-\d.]+) ([-\d.]+)\)"/.exec(svg);
   assert.ok(path, "the value has no root outline");
   const bounds = pathBounds(makePrimitive({ kind: "path", key: "token", path: path[1]!, tx: Number(path[2]), ty: Number(path[3]) }));
-  const glyphs = [...svg.matchAll(/<text ([^>]+)>/g)].map(([, attr]) => {
+  const origin = /^<g[^>]* transform="translate\(([-\d.]+) ([-\d.]+)\) scale\(([-\d.]+)\)"/.exec(svg);
+  assert.ok(origin, "the carried value has no position");
+  const labels = [...svg.matchAll(/<text ([^>]+)>/g)];
+  const glyphs = labels.map(([, attr]) => {
     const size = Number(/font-size="([^"]+)"/.exec(attr!)![1]);
     const sx = Number(/scale\(([^ ]+) 1\)/.exec(attr!)?.[1] ?? 1);
-    return [size * sx, size] as const;
+    return [size * sx * Number(origin[3]), size * Number(origin[3])] as const;
   });
-  return { bounds, glyphs };
+  const positions = labels.map(([, attr]) => [
+    Number(/\bx="([^"]+)"/.exec(attr!)![1]) * Number(origin[3]) + Number(origin[1]),
+    Number(/\by="([^"]+)"/.exec(attr!)![1]) * Number(origin[3]) + Number(origin[2]),
+  ]);
+  return { bounds, glyphs, positions };
 }
 
 for (const [name, source] of Object.entries(BLOCK_CARRY_PROGRAMS)) test(`${name}: every routed value lands at the slot size and restores after reflow`, async () => {
@@ -112,11 +128,69 @@ for (const [name, source] of Object.entries(BLOCK_CARRY_PROGRAMS)) test(`${name}
       close(size(middle), size(hole).map((v, i) => Math.min(v, size(natural)[i]!)), `${name}: room before expansion`);
       const settled = room(sample(plan, turn + 1, 1).ink, route.into!, path, route.landingRun);
       close(settled, natural, `${name}: settled at natural geometry`);
+      for (const progress of [.25, .5, .75]) {
+        const reflow = sample(plan, turn + 1, progress);
+        const value = carriedSvg(reflow.svg, route);
+        assert.ok(value !== null, `${name}: the fitted copy stays through reflow`);
+        const strength = Number(/opacity="([^"]+)"/.exec(value)![1]);
+        close([strength], [progress <= .5 ? 1 : 2 - 2 * progress], `${name}: no dimming while the keyed value materializes`);
+        const targetInk = plan.primitives[turn + 1]!.filter(p => p.kind === "text" &&
+          beneathSpan(structuralPath(p.key) ?? [], [route.into!], path, route.landingRun));
+        const rendered = token(value);
+        assert.equal(rendered.glyphs.length, targetInk.length, `${name}: retired hole ink never enters the carried value`);
+        targetInk.forEach((glyph, i) => {
+          const now = reflow.ink.findLast(p => p.kind === "text" && p.identity === glyph.identity && p.text === glyph.text);
+          assert.ok(now, `${name}: the keyed value rises beneath the copy`);
+          close(rendered.glyphs[i]!, [now.size * (now.textScaleX ?? 1), now.size], `${name}: copy and keyed ink restore together`);
+          close(rendered.positions[i]!, [now.x, now.y], `${name}: copy and keyed ink stay aligned during reflow`);
+        });
+      }
       assert.ok(!sample(plan, turn, 1).svg.includes("mg-sub-cover"), "no post-landing wipe");
+      const endpoint = sample(plan, turn, 1).ink;
+      assert.ok(endpoint.every(one => !beneathSpan(structuralPath(one.key) ?? [], [route.into!], route.targetPath!) || one.opacity > 0),
+        "a completed slot retains no invisible predecessor that could claim the next drawing's identity");
+      const held = endpoint.filter(one => one.key.startsWith("h:"));
+      assert.equal(new Set(held.map(one => one.key)).size, held.length, "arrival duplicates no held outline");
       landings++;
     }
   }
   assert.ok(landings > 0, `${name}: no routed carry exercised`);
+});
+
+test("unchanged positions outside a rewrite keep their identities", async () => {
+  const engine = await open();
+  try {
+    fc.assert(fc.property(fc.integer({ min: 1, max: 8 }), fc.integer({ min: 0, max: 99 }), (depth, value) => {
+      const nest = (term: string, count: number): string => count === 0 ? term : `(fold + ${nest(term, count - 1)} ())`;
+      const turns: Turn[] = [
+        [["head", engine.parse(nest("(fold + 6 ())", depth))], ["rule", engine.parse(String(value))]],
+        [["head", engine.parse(nest(String(value), depth))]],
+      ];
+      const at = ["head", ...Array<number>(depth).fill(2)];
+      const [names] = identities(turns, [[], [{ at, from: at }]], [[], [{ at, from: ["rule"], whole: true }]]);
+      for (const [key, path] of termTree(turns[1]!)[1]) {
+        if (at.length <= path.length && at.every((part, i) => part === path[i])) continue;
+        assert.equal(names[1]!.get(key), names[0]!.get(key), `${key} changed beside the carried value`);
+      }
+    }), { seed: 290948, numRuns: 80 });
+  } finally { engine.dispose(); }
+});
+
+test("a fork reusing its parent's cell births every alternative without becoming a slot arrival", async () => {
+  for (const source of ["!(superpose ((value alpha beta) (value gamma delta)))", "!(collapse (superpose ((value alpha beta) (value gamma delta))))"]) {
+    const plan = blocksOf(runOf(await settledSource(source), settings), settings);
+    const fork = plan.bags.findIndex(bag => bag !== undefined && bag.born.length > 1);
+    assert.ok(fork > 0, "the program forks");
+    assert.equal(plan.arrivals[fork], null, "births do not enter an existing slot");
+    for (const progress of [.000001, .25, .5, 1]) {
+      const drawn = sample(plan, fork, progress).ink;
+      for (const child of plan.bags[fork]!.born) {
+        const ink = plan.primitives[fork]!.filter(one => structuralPath(one.key)?.[0] === child.cell && one.kind === "text");
+        assert.ok(ink.length > 0 && ink.every(one => drawn.some(shown => shown.kind === "text" &&
+          shown.identity === one.identity && shown.text === one.text && shown.opacity === 1)), `${child.cell} exists whole at birth`);
+      }
+    }
+  }
 });
 
 for (const name of ["lambda", "handover", "equation", "case"] as const) test(`${name}: keyed arrivals fit their old slots before the enclosing layout restores them`, async () => {

@@ -1,5 +1,10 @@
 # A block hole opens before its value lands
 
+The 2026-09-29 request supersedes the landing motion and timing recorded here.
+Values now [fit the slot during flight and regain their size after reflow](2026-09-29-values-fit-their-slots.md).
+The hole still opens before the value travels; the widening wipe and fourth
+handover beat are removed.
+
 Asked for, with a picture of factorial's rule, 0 landing on the pill `$a`:
 "simialr to how in grpahy mode the variable opens a hole to be subsitued, it
 should be the same case for blocky mode".
@@ -19,7 +24,7 @@ background". The pill kept its name until the value covered it, so factorial
 drew the travelling 3 over pills still reading `$a` in drawings 19 and 25
 (`ai-tmp/ai-space-shape/ai-landing-sheet.mjs`).
 
-## What it does now
+## What changed on 2026-09-28
 
 The block view runs a hop in quarters (`landingBeats` in `src/animation.ts`):
 the arrow, the hole opening, the value carried to its left edge, and the value
@@ -34,7 +39,7 @@ An earlier block view hid the whole hole while the destination was shaped, and
 the pill squeezed left and became an empty outline before the value arrived;
 that is what the 2026-09-27 ruling replaced, and the pill stays whole here.
 
-## Held by
+## Checks for that ruling
 
 `test/animation.test.ts` "a hole opens before its value sets out, and the
 value lands at its left edge and widens over it, the hole standing whole until

@@ -19,7 +19,7 @@
  *   once", in both lanes, and test/animation-continuity.test.ts]
  *   Staggering belongs to one destination cell. Independent alternatives
  *   start together; a dependency still waits until its parent hop lands
- *   [source 2026-09-29T00:12:20+10:00: `routeSchedule`].
+ *   [source 2026-09-29T00:12:20+10:00: src/substitution.ts:routeSchedule].
  *   `scheduleLength` is how many hop-lengths that schedule takes, which the
  *   pacing gives the step in morphs [tested 2026-09-27T12:01:45+10:00:
  *   test/gif.test.ts].
@@ -1089,9 +1089,9 @@ export function tokenOpacityOf(placement: SubstitutionPlacement): number {
  * after it lands, where what it lands as is not already drawn beneath it: the
  * nodes or blocks it lands as rise under the travelling copy while the copy
  * stays whole, and the copy fades from over them once they are whole. The
- * graph lane hands every landed value over so; the block lane, whose landed
- * block rises under the copy on the step it lands in, hands over so only a
- * copy a `match` lands in an alternative drawn after it.
+ * graph lane hands every landed value over so. In the block lane the keyed
+ * ink rises during enclosing reflow, then the copy and block regain their
+ * natural size together while the copy fades. No extra landing beat is added.
  *
  * The copy is drawn as what it lands as at the end of its hop, so while
  * either is whole the value is. Crossfaded, the copy going as the nodes came,

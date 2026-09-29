@@ -77,8 +77,8 @@ export async function checkWorkspaceCarries(page, scratch) {
     const settling = run.samples.filter(one => one.turn === run.turn + 1);
     const beats = [
       { name: "departure", drawing: transfer[0].drawing - 1 },
-      { name: "flight", ...nearest(transfer, .625, "clock") },
-      { name: "landing", ...transfer.find(one => one.clock >= .75) },
+      { name: "flight", ...nearest(transfer, 5 / 6, "clock") },
+      { name: "landing", ...nearest(transfer, 1, "clock") },
       { name: "reflow", ...nearest(settling, .5, "progress") },
       { name: "settled", ...settling.at(-1) },
     ];
