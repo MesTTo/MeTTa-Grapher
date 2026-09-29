@@ -199,10 +199,9 @@ function blockBreaks(plan: BlockPlan, turn: number, carried: readonly Carried[])
       const fresh = blocksUnder(now, to);
       const where = `drawing ${index}, ${why} ${from.join(":")} -> ${to.join(":")}`;
       let delta: readonly [number, number] | null = null;
-      // The backing and every anchor share the fit's two axis scales; the
-      // glyphs share a uniform scale. Glyph size cannot recover backing scale
-      // under the user's uniform-text ruling (2026-09-29-values-fit-their-slots.md).
-      // An untouched block still only translates.
+      // Shapes, glyphs and anchors share one scale under the user's 16:30
+      // uniform-fit ruling (2026-09-29-values-fit-their-slots.md).
+      // An untouched block only translates.
       const glyph = [...fresh].find(([part, p]) => p.kind === "text" && old.has(part) && drawn.has(p.key));
       const leavingGlyph = glyph && old.get(glyph[0])!;
       const shownGlyph = glyph && drawn.get(glyph[1].key)!;
@@ -214,6 +213,9 @@ function blockBreaks(plan: BlockPlan, turn: number, carried: readonly Carried[])
       const sy = why === "untouched" ? 1 : shownBox && leavingBox ? shownBox.h / leavingBox.h : glyphScale;
       assert.ok(Number.isFinite(sx) && sx > 0 && Number.isFinite(sy) && sy > 0,
         `${where}: the carried backing has no measurable positive fit`);
+      if (Math.abs(sx - sy) > 1e-6 || Math.abs(sx - glyphScale) > 1e-6) {
+        broken.push(`${where}: backing and glyphs disagree on their uniform scale: ${sx}, ${sy}, ${glyphScale}`);
+      }
       for (const [part, arriving] of fresh) {
         const leaving = old.get(part);
         const shown = drawn.get(arriving.key);

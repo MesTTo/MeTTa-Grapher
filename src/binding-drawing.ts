@@ -21,7 +21,7 @@
  *   array is reachable; no engine or global key cache is retained.
  * [source 2026-09-29T08:20:07+10:00: src/binding-drawing.ts:primitiveIndexes]
  */
-import { SITE_SETTINGS, makePrimitive, pill, roundedRectPath, structuralPath, type Primitive } from "./blocks.js";
+import { SITE_SETTINGS, glyphBacking, makePrimitive, pill, roundedRectPath, structuralPath, type Primitive } from "./blocks.js";
 import type { Frame, FrameNode } from "./frames.js";
 import { NODE_FONT } from "./layout.js";
 import {
@@ -201,8 +201,8 @@ export function graphBindingDrawing(frame: Frame, cell: string, path: readonly n
  *
  * A value that is a bare leaf has a glyph and no backing, so nothing would
  * outline it: its silhouette is the pill it would have as a hole, one unit
- * wider than the glyph as a hole is, drawn without fill or stroke so the value
- * travels as its glyph alone and only the outline pass shows it. A run has no
+ * wider than the glyph as a hole is, filled with the glyph's role background
+ * so its colour stays legible while crossing other holes. A run has no
  * backing of its own either, so it is outlined by the pill round its
  * siblings' rooms, from the first one's left edge to the last one's right.
  * After one index build per snapshot, time: O(r*d + k) for a subtree, or
@@ -259,7 +259,8 @@ export function blockBindingDrawing(primitives: readonly Primitive[], cell: stri
     const { path, ty, height } = pill(hit.y, hit.w + unit, hit.h, scale);
     ink.unshift(makePrimitive({ kind: "path", key: "path:", identity: "path:", path,
       tx: hit.x - unit / 2 - root.x, ty: ty - root.y, w: hit.w + unit, h: height, radius: height / 2,
-      fill: "none", stroke: "none" }));
+      fill: glyphBacking(root), stroke: "none" }));
+    for (let i = 1; i < ink.length; i++) if (ink[i]!.kind === "text") ink[i] = { ...ink[i]!, backing: glyphBacking(root) };
   }
   // The outermost path is the root's own block, or the pill just added, both
   // keyed by the empty path under the root; the glyph the drawing is placed

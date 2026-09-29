@@ -1260,6 +1260,10 @@ export interface SubstitutionDrawingOptions {
   readonly fontSize?: number;
   readonly motion?: SubstitutionMotion;
   readonly outlineAt?: OutlineAt;
+  /** A lane's carry geometry; graph drawings use their ordinary morph. */
+  readonly interpolateInk?: (from: readonly Primitive[], to: readonly Primitive[], amount: number) => readonly Primitive[];
+  /** Observe the visible value layer in stage coordinates, including its opacity. */
+  readonly onValueInk?: (ink: readonly Primitive[]) => void;
 }
 
 /**
@@ -1436,10 +1440,12 @@ export function substitutionLayers(
         fill: "none", stroke: "#f2cc60", strokeWidth: motion.targetStrokeWidth, opacity: 1 }));
       const draw = (layer: string[], name: string, ink: readonly Primitive[], px: number, py: number, opacity: number, scale = 1) => {
         if (opacity <= .02) return;
+        if (name === "mg-sub-value") options.onValueInk?.(ink.map(p => ({ ...p,
+          x: p.x + px, y: p.y + py, tx: p.tx + px, ty: p.ty + py, opacity: p.opacity * opacity })));
         layer.push(`<g class="${name}" data-source="${escapeAttr(placement.sourceKey)}" data-target="${escapeAttr(placement.targetKey)}" ` +
           `transform="translate(${px.toFixed(3)} ${py.toFixed(3)}) scale(${scale.toFixed(5)})" opacity="${opacity.toFixed(3)}">${primitiveSvg(ink)}</g>`);
       };
-      draw(values, "mg-sub-value", blendInk(drawing.source.ink, drawing.target.ink, progress), x, y,
+      draw(values, "mg-sub-value", (options.interpolateInk ?? blendInk)(drawing.source.ink, drawing.target.ink, progress), x, y,
         tokenOpacityOf(placement));
       // Over what travels, so a value arriving is drawn inside the yellow it
       // lands in rather than over it [reported 2026-09-27: "the yellow border

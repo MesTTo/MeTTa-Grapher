@@ -101,27 +101,42 @@ describe("a rewrite that rearranges its form", () => {
     assert.ok(seen > 0, "neither step drew a glow");
   });
 
-  test("a box keeps its extent while what leaves it goes", () => {
-    // Removals, then bounds: the `let`, its pattern and its value leave the
-    // box they stood in before the box refits to the body handed back.
-    const { index, drawings } = step(boundBody);
-    const leaving = run.frames[index - 1]!.nodes
-      .filter((node) => !run.frames[index]!.nodes.some((one) => one.key === node.key))
-      .map((node) => node.key);
-    assert.ok(leaving.length > 0, "nothing leaves the hand-over");
-    const opening = frameAt(run, stepDrawing(run, index - 1), DEFAULT_GRAPHER_SETTINGS).regions;
-    let held = 0;
-    for (const drawing of drawings) {
-      const frame = frameAt(run, drawing, DEFAULT_GRAPHER_SETTINGS);
-      if (!frame.nodes.some((node) => leaving.includes(node.key))) continue;
-      held += 1;
-      for (const region of frame.regions) {
-        const was = opening.find((one) => one.key === region.key);
-        if (was === undefined) continue;
-        assert.ok(near(region.x, was.x) && near(region.width, was.width),
-          `drawing ${drawing}: ${region.key} moved from ${was.x}+${was.width} to ${region.x}+${region.width} while its nodes left`);
+  test("a box waits for ordinary removals and follows a recorded value promotion", () => {
+    for (const select of [ruleBody, boundBody]) {
+      const { index, drawings } = step(select);
+      const before = run.frames[index - 1]!, after = run.frames[index]!;
+      const leaving = before.nodes.filter(node => !after.nodes.some(one => one.key === node.key)).map(node => node.key);
+      assert.ok(leaving.length > 0, "nothing leaves the hand-over");
+      const opening = frameAt(run, stepDrawing(run, index - 1), DEFAULT_GRAPHER_SETTINGS).regions;
+      let held = 0, moved = false;
+      for (const drawing of drawings) {
+        const frame = frameAt(run, drawing, DEFAULT_GRAPHER_SETTINGS);
+        if (!frame.nodes.some(node => leaving.includes(node.key))) continue;
+        held++;
+        for (const region of frame.regions) {
+          const was = opening.find(one => one.key === region.key);
+          if (was === undefined) continue;
+          const stationary = near(region.x, was.x) && near(region.width, was.width);
+          if (!after.promotions?.length) assert.ok(stationary,
+            `drawing ${drawing}: ${region.key} moved while ordinary removals left`);
+          else moved ||= !stationary;
+        }
+        // The user's recorded-promotion rule moves the value and redex at
+        // once. Its boxes follow that motion while containing whole nodes.
+        for (const node of frame.nodes.filter(node => node.opacity === 1)) {
+          let owner = after.containment?.nodes[node.key] ?? before.containment?.nodes[node.key];
+          while (owner !== undefined) {
+            const region = frame.regions.find(one => one.key === owner);
+            assert.ok(region, `drawing ${drawing}: no box ${owner}`);
+            assert.ok(node.points.every(([x, y]) => node.x + x >= region.x - 1e-6 && node.y + y >= region.y - 1e-6 &&
+              node.x + x <= region.x + region.width + 1e-6 && node.y + y <= region.y + region.height + 1e-6),
+            `drawing ${drawing}: whole node ${node.key} escapes ${owner}`);
+            owner = after.containment?.parents[owner] ?? before.containment?.parents[owner];
+          }
+        }
       }
+      assert.ok(held > 0, "no drawing shows a node leaving");
+      if (after.promotions?.length) assert.ok(moved, "promotion geometry did not move its box");
     }
-    assert.ok(held > 0, "no drawing shows a node leaving");
   });
 });

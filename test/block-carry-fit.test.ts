@@ -1,5 +1,5 @@
 /**
- * Purpose: pin the block carry's departure, slot-sized landing and natural
+ * Purpose: pin the block carry's departure, centred uniform landing and natural
  *   settled size to independently measured primitive and SVG geometry,
  *   keeping each glyph's proportions throughout the motion.
  * Owns resources: settledSource disposes an engine for each complete program.
@@ -19,8 +19,11 @@ import { interpolateSubstitutions, type RouteRecord } from "../src/substitution.
 import { escapeAttr } from "../src/svg.js";
 import { blocksOf, runOf } from "../src/workspace/run.js";
 import { positionBlockSpaces } from "../src/workspace/spaces.js";
+import { sampleAt } from "../src/workspace/model.js";
 import { settledSource } from "./programs.js";
 import { BLOCK_CARRY_PROGRAMS } from "./block-carry-programs.js";
+
+const COLLECT = "(= (upto $k $n) (if (< $k $n) (superpose ($k (upto (+ $k 1) $n))) (empty)))\n!(upto 1 4)\n!(collapse (upto 1 4))";
 
 function room(ink: readonly Primitive[], cell: string, at: readonly number[], run?: number): Bounds {
   const roots = Array.from({ length: run ?? 1 }, (_, i) => run === undefined ? [cell, ...at] : [cell, ...at.slice(0, -1), at.at(-1)! + i]);
@@ -36,6 +39,12 @@ function room(ink: readonly Primitive[], cell: string, at: readonly number[], ru
     Math.max(...bounds.map(p => p[2])), Math.max(...bounds.map(p => p[3]))];
 }
 const size = (b: Bounds): readonly number[] => [b[2] - b[0], b[3] - b[1]];
+function fittedRoom(natural: Bounds, slot: Bounds): Bounds {
+  const scale = Math.min(...size(slot).map((length, axis) => length / size(natural)[axis]!));
+  const [w, h] = size(natural).map(length => length * scale);
+  const x = (slot[0] + slot[2]) / 2, y = (slot[1] + slot[3]) / 2;
+  return [x - w! / 2, y - h! / 2, x + w! / 2, y + h! / 2];
+}
 function close(actual: readonly number[], expected: readonly number[], why: string): void {
   actual.forEach((value, i) => assert.ok(Math.abs(value - expected[i]!) < .025,
     `${why}: ${actual.join()} != ${expected.join()}`));
@@ -67,7 +76,7 @@ function flight(plan: BlockPlan, turn: number, route: RouteRecord, progress: num
     const own = hop === undefined ? 0 : (hop.reveal + hop.prepare + hop.progress) / 3;
     if (own < clock) low = middle; else high = middle;
   }
-  const svg = sample(plan, turn, (low + high) / 2).svg;
+  const svg = blockDrawingAt(plan, { index: turn, amount: (low + high) / 2, duration: 0 });
   const value = carriedSvg(svg, route);
   assert.ok(value !== null, `the value is absent at flight ${progress}: ${route.sourceKey} -> ${route.targetKey}`);
   return value;
@@ -80,7 +89,7 @@ function carriedSvg(svg: string, route: RouteRecord): string | null {
 }
 
 /** The outer path and glyph metrics in the actual SVG carried over the blocks. */
-function token(svg: string): { bounds: Bounds; glyphs: readonly (readonly number[])[]; positions: readonly (readonly number[])[] } {
+function token(svg: string): { bounds: Bounds; placed: Bounds; glyphs: readonly (readonly number[])[]; positions: readonly (readonly number[])[] } {
   const path = /<path [^>]* d="([^"]+)"[^>]* transform="translate\(([-\d.]+) ([-\d.]+)\)"/.exec(svg);
   assert.ok(path, "the value has no root outline");
   const bounds = pathBounds(makePrimitive({ kind: "path", key: "token", path: path[1]!, tx: Number(path[2]), ty: Number(path[3]) }));
@@ -96,10 +105,11 @@ function token(svg: string): { bounds: Bounds; glyphs: readonly (readonly number
     Number(/\bx="([^"]+)"/.exec(attr!)![1]) * Number(origin[3]) + Number(origin[1]),
     Number(/\by="([^"]+)"/.exec(attr!)![1]) * Number(origin[3]) + Number(origin[2]),
   ]);
-  return { bounds, glyphs, positions };
+  const placed = bounds.map((value, axis) => value * Number(origin[3]) + Number(origin[axis % 2 + 1])) as unknown as Bounds;
+  return { bounds, placed, glyphs, positions };
 }
 
-for (const [name, source] of Object.entries(BLOCK_CARRY_PROGRAMS)) test(`${name}: every routed value lands at the slot size and restores after reflow`, async () => {
+for (const [name, source] of Object.entries(BLOCK_CARRY_PROGRAMS)) test(`${name}: every routed value lands uniformly centred in its slot and restores after reflow`, async () => {
   const plan = blocksOf(runOf(await settledSource(source), settings), settings);
   let landings = 0;
   for (let turn = 1; turn + 1 < plan.routed.length; turn++) {
@@ -108,7 +118,8 @@ for (const [name, source] of Object.entries(BLOCK_CARRY_PROGRAMS)) test(`${name}
       const hole = room(plan.primitives[turn - 1]!, route.into!, route.targetPath!);
       const path = route.landingPath ?? route.targetPath!;
       const parked = room(plan.primitives[turn]!, route.into!, path, route.landingRun);
-      close(size(parked), size(hole), `${name} turn ${turn}, ${route.targetKey} landing`);
+      const natural = room(plan.primitives[turn + 1]!, route.into!, path, route.landingRun);
+      close(parked, fittedRoom(natural, hole), `${name} turn ${turn}, ${route.targetKey} landing`);
       const predecessor = plan.routed[turn]!.find(p => p.phase === "transfer" && p.targetKey === route.sourceKey);
       const source = predecessor ? blockBindingDrawing(plan.primitives[turn]!, predecessor.landingCell ?? predecessor.into!,
         predecessor.landingPath ?? predecessor.targetPath!, predecessor.landingRun)! : route.drawing!.source;
@@ -118,17 +129,17 @@ for (const [name, source] of Object.entries(BLOCK_CARRY_PROGRAMS)) test(`${name}
       for (const progress of [.000001, .25, .5, .75, 1]) {
         const drawn = token(flight(plan, turn, route, progress));
         assert.equal(drawn.glyphs.length, into.length, `${name}: the whole value travels`);
-        drawn.glyphs.forEach((glyph, i) => close(glyph, into[i]!.map((v, axis) => from[i]![axis]! * (1 - progress) + v * progress),
+        drawn.glyphs.forEach((glyph, i) => close(glyph, into[i]!.map((v, axis) => from[i]![axis]! * (v / from[i]![axis]!) ** plan.progressCurve.at(progress)),
           `${name}: shared glyph fit at ${progress}`));
         drawn.glyphs.forEach((glyph, i) => close([glyph[0]! / glyph[1]!], [from[i]![0]! / from[i]![1]!],
           `${name}: glyph aspect during flight ${progress}`));
         if (progress === 1 && plan.primitives[turn]!.some(p => p.key === `b:[${[route.into, ...path].join(",")}]`)) {
-          close(size(drawn.bounds), size(hole), `${name}: SVG value fills the slot on arrival`);
+          close(size(drawn.bounds), size(parked), `${name} turn ${turn}, ${route.sourceKey} -> ${route.targetKey}: SVG value fits the slot on arrival`);
+          close(drawn.placed, parked, `${name} turn ${turn}, ${route.targetKey}: landing is centred in the slot`);
         }
       }
-      const natural = room(plan.primitives[turn + 1]!, route.into!, path, route.landingRun);
       const middle = room(sample(plan, turn + 1, .5).ink, route.into!, path, route.landingRun);
-      close(size(middle), size(hole).map((v, i) => Math.min(v, size(natural)[i]!)), `${name}: room before expansion`);
+      close(size(middle), size(parked).map((v, i) => Math.min(v, size(natural)[i]!)), `${name}: room before expansion`);
       const settled = room(sample(plan, turn + 1, 1).ink, route.into!, path, route.landingRun);
       close(settled, natural, `${name}: settled at natural geometry`);
       for (const progress of [.25, .5, .75]) {
@@ -197,8 +208,11 @@ test("a fork reusing its parent's cell births every alternative without becoming
   }
 });
 
-for (const name of ["lambda", "handover", "equation", "case"] as const) test(`${name}: keyed arrivals fit their old slots before the enclosing layout restores them`, async () => {
-  const plan = blocksOf(runOf(await settledSource(BLOCK_CARRY_PROGRAMS[name]), settings), settings);
+for (const [name, source] of Object.entries({
+  ...BLOCK_CARRY_PROGRAMS,
+  collect: COLLECT,
+})) test(`${name}: keyed values fit variable slots while bodies travel at their own size`, async () => {
+  const plan = blocksOf(runOf(await settledSource(source), settings), settings);
   let checked = 0;
   plan.arrivals.forEach((arrival, turn) => {
     if (arrival === null) return;
@@ -218,17 +232,70 @@ for (const name of ["lambda", "handover", "equation", "case"] as const) test(`${
           const fit = Math.min(...size(hole).map((length, axis) => length / size(natural)[axis]!));
           const fitted = [value.size * (value.textScaleX ?? 1), value.size]
             .map(length => length * fit);
+          let low = 0, high = 1;
+          for (let i = 0; i < 50; i++) {
+            const t = (low + high) / 2;
+            if (plan.progressCurve.at(t) < progress) low = t; else high = t;
+          }
+          const flight = plan.progressCurve.at((low + high));
           close([drawn.size * (drawn.textScaleX ?? 1), drawn.size], fitted.map((length, axis) =>
-            from[axis]! * (1 - progress * 2) + length * progress * 2), `${name}: keyed departure and fitting flight`);
+            from[axis]! * (length / from[axis]!) ** flight), `${name}: keyed departure and fitting flight`);
           close([drawn.textScaleX ?? 1], [value.textScaleX ?? 1], `${name}: keyed glyph aspect`);
         }
       }
-      close(size(room(sample(plan, turn, .5).ink, ...target)), size(hole), `${name}: keyed landing`);
+      close(size(room(sample(plan, turn, .5).ink, ...target)), size(fittedRoom(natural, hole)), `${name}: keyed landing`);
       close(room(sample(plan, turn, 1).ink, ...target), room(plan.primitives[turn]!, ...target), `${name}: keyed settle`);
       checked++;
     }
+    for (const body of arrival.bodies) {
+      const [cell, at, landed, run, landsIn] = body;
+      const origin = arrival.sources.get(body)!.map(String);
+      const target = [landsIn ?? cell, landed ?? at, run] as const;
+      const value = plan.primitives[turn]!.filter(one =>
+        beneathSpan(structuralPath(one.key) ?? [], [target[0]], target[1], target[2]));
+      const previous = new Map(plan.primitives[turn - 1]!.map(one => [`${one.kind}:${one.identity || one.key}`, one]));
+      for (const progress of [0, .125, .25, .375, .5, .625, .75, .875, 1]) {
+        const ink = sample(plan, turn, progress).ink;
+        for (const one of value) {
+          const old = previous.get(`${one.kind}:${one.identity || one.key}`);
+          if (old === undefined || !origin.every((part, i) => structuralPath(old.key)?.[i] === part) || one.kind === "hit") continue;
+          const drawn = ink.find(p => p.kind === one.kind && p.identity === one.identity && p.text === one.text);
+          assert.ok(drawn, `${name} turn ${turn}: ${one.key} stays drawn throughout its body move`);
+          const dimensions = (p: Primitive): readonly number[] => p.kind === "path" ? size(pathBounds(p))
+            : p.kind === "text" ? [p.size * (p.textScaleX ?? 1), p.size] : [p.w, p.h];
+          close(dimensions(drawn), dimensions(old), `${name} turn ${turn}, ${one.key}: own size at ${progress}`);
+          if (progress === 1) close(dimensions(drawn), dimensions(one), `${name}: landing is already natural size`);
+        }
+      }
+      checked++;
+    }
   });
-  assert.ok(checked > 0, `${name}: no direct landing checked`);
+  if (["lambda", "handover", "equation", "case", "collect"].includes(name)) assert.ok(checked > 0, `${name}: no direct landing checked`);
+});
+
+test("collect gives every sequential flight a single carry's duration and both step-40 bodies the whole morph", async () => {
+  const run = runOf(await settledSource(COLLECT), settings), plan = blocksOf(run, settings);
+  for (let drawing = 1241; drawing <= 1256; drawing++) assert.equal(sampleAt(run, drawing)?.index, 40);
+  assert.equal(plan.arrivals[40]!.bodies.length, 2);
+  assert.equal(plan.arrivals[40]!.slots.length, 0, "bodies have no fit or regrowth interval");
+  assert.equal(run.paces[39]!.morphMs, settings.morphMs);
+  let flights = 0;
+  for (let turn = 1; turn < plan.routed.length; turn++) for (const route of plan.routed[turn]!.filter(one => one.phase === "transfer")) {
+    const ends = [1e-8, 1 - 1e-8].map(progress => {
+      let low = 0, high = 1;
+      for (let i = 0; i < 50; i++) {
+        const t = (low + high) / 2;
+        const hop = interpolateSubstitutions(plan.routed[turn - 1]!, plan.routed[turn]!, t, plan.motion)
+          .find(p => p.sourceKey === route.sourceKey && p.targetKey === route.targetKey);
+        if ((hop?.progress ?? 0) < progress) low = t; else high = t;
+      }
+      return (low + high) / 2 * run.paces[turn - 1]!.morphMs;
+    });
+    assert.ok(ends[1]! - ends[0]! >= settings.morphMs / 3 - .001,
+      `turn ${turn}: flight got ${ends[1]! - ends[0]!} ms`);
+    flights++;
+  }
+  assert.ok(flights > 1, "the complete collect source exercises dependent transfers");
 });
 
 test("copies landing in later cells keep the fitted size through their handover", async () => {
@@ -252,8 +319,9 @@ test("copies landing in later cells keep the fitted size through their handover"
     const routes = plan.routed[1]!.filter(route => route.phase === "transfer");
     assert.equal(routes.length, 2);
     for (const route of routes) {
-      close(size(token(flight(plan, 1, route, 1)).bounds), size(slot), "copy reaches the shared pattern slot");
-      close(size(room(sample(plan, 2, .5).ink, route.landingCell!, [2])), size(slot), "handover stays fitted");
+      const fitted = fittedRoom(room(plan.primitives[2]!, route.landingCell!, [2]), slot);
+      close(size(token(flight(plan, 1, route, 1)).bounds), size(fitted), "copy reaches the shared pattern slot");
+      close(size(room(sample(plan, 2, .5).ink, route.landingCell!, [2])), size(fitted), "handover stays fitted");
       close(room(sample(plan, 2, 1).ink, route.landingCell!, [2]), room(plan.primitives[2]!, route.landingCell!, [2]), "handover restores natural size");
     }
     const atEnd = sample(plan, 1, 1).ink;
@@ -262,7 +330,8 @@ test("copies landing in later cells keep the fitted size through their handover"
       ["h0", { x: 113, y: -37 }], ["h1", { x: -43, y: 61 }], ["h2", { x: 79, y: 29 }],
     ]));
     for (const route of routes) {
-      close(room(sample(placed, 2, .5).ink, route.landingCell!, [2]), slot.map((v, i) => v + (i % 2 ? -37 : 113)),
+      const fitted = fittedRoom(room(plan.primitives[2]!, route.landingCell!, [2]), slot);
+      close(room(sample(placed, 2, .5).ink, route.landingCell!, [2]), fitted.map((v, i) => v + (i % 2 ? -37 : 113)),
         "the parked copy follows its source slot's manual placement");
       close(room(sample(placed, 2, 1).ink, route.landingCell!, [2]), room(placed.primitives[2]!, route.landingCell!, [2]),
         "the settled copy follows its destination's manual placement");

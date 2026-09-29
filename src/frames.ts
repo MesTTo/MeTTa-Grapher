@@ -8,6 +8,10 @@
  *   being drawn twice; a node the rewrite consumed travels into the point where
  *   it stopped being; a node the rewrite produced grows out of that same point.
  *   Nothing crosses the picture to a node it has no relation to.
+ *   A recorded promotion keeps its value's outline and scale while that value
+ *   rises above its obsolete redex; discarded nodes morph into the settled
+ *   result under their own keys [source 2026-09-29T23:05:28+10:00:
+ *   src/frames.ts interpolate, Frame.promotions].
  *   Recorded copies begin at their parent's corresponding nodes at full
  *   strength; every born sibling lifts together, then settles while its copy
  *   lands. Verdicts and failure witnesses share one clock in both lanes
@@ -17,9 +21,8 @@
  *   step gives a new parent keeps one line into it, whose parent end moves on
  *   the node's own clock; the glow of the form a step rewrites is drawn where
  *   its nodes are and only while they are drawn; and a box keeps its extent
- *   while what leaves it goes [tested 2026-09-27T17:29:10+10:00:
- *   test/rearranging.test.ts, the four tests of "a rewrite that rearranges its
- *   form", each of which fails on 5f3a19c].
+ *   during ordinary removals [source 2026-09-29T23:28:18+10:00:
+ *   test/rearranging.test.ts "a rewrite that rearranges its form"].
  *   A line into an argument its form takes as written is drawn dotted, and a
  *   step that changes whether it is eases it between dotted and solid on its
  *   child's clock, never back [tested 2026-09-27T18:38:33+10:00:
@@ -76,8 +79,9 @@
  *   face, an answer on the belt in its own role's [tested
  *   2026-09-28T02:10:00+10:00: test/typefaces.test.ts "every text a drawing of
  *   either lane sets names a bundled face"].
- * Decides: `DEPARTURE`, how much of a step a node that is leaving gets.
- * [source: MeTTaScript packages/grapher/src/render.ts]
+ * Decides: `DEPARTURE` gives ordinary removals their early exit; a recorded
+ *   promotion uses the whole step for its value and retiring redex [source
+ *   2026-09-29T23:05:28+10:00: src/frames.ts interpolate].
  */
 
 import { byCodePoint } from "tsmetta";
@@ -241,6 +245,8 @@ export interface Frame {
   readonly lit?: readonly string[];
   /** Candidate judgments and alternative births recorded by the reduction. */
   readonly bag?: BagFrame;
+  /** Recorded surviving subtree and its obsolete redex, for the step into this frame. */
+  readonly promotions?: readonly { readonly redex: string; readonly value: string }[];
 }
 
 /** Semantic ownership survives motion; user-detached nodes have no entry. */
@@ -978,7 +984,7 @@ export function interpolate(
     }
   }
 
-  // A promoted subtree waits for its obsolete parent to collapse. Chaining
+  // Other reparented subtrees wait for their obsolete parent to collapse. Chaining
   // phases follows d3-transition v3.0.1 src/transition/transition.js; here the
   // clock is sampled, so seeking in either direction gives the same drawing.
   // Time and space: O(N + E), one traversal of the destination forest.
@@ -989,17 +995,21 @@ export function interpolate(
     siblings.push(slot); children.set(parent, siblings);
   }
   const groups = new Map<string, string>();
+  const promotedRoots = new Set((second.promotions ?? []).map(one => one.value));
+  const rising = new Map<string, string>();
   const queue = [...(children.get(null) ?? [])];
   for (let index = 0; index < queue.length; index++) {
     const slot = queue[index]!;
     const old = matches.get(slot.key);
+    const rise = promotedRoots.has(slot.key) ? slot.key : rising.get(slot.parent ?? "");
+    if (rise !== undefined && old !== undefined) rising.set(slot.key, rise);
     const inherited = groups.get(slot.parent ?? "");
     if (inherited !== undefined) groups.set(slot.key, inherited);
     else if (old?.parent != null && !used.has(old.parent) && firstByKey.has(old.parent)) groups.set(slot.key, slot.key);
     for (const child of children.get(slot.key) ?? []) queue.push(child);
   }
   const afterDeparture = (value: number): number => Math.max(0, (value - DEPARTURE) / (1 - DEPARTURE));
-  const phase = (key: string): number => groups.has(key) ? afterDeparture(amount) : amount;
+  const phase = (key: string): number => groups.has(key) && !rising.has(key) ? afterDeparture(amount) : amount;
   // Rebase both sampled clocks continuously. Gating travel at DEPARTURE
   // would jump when the spring clock was already ahead of the progress clock.
   const promotedTravel = amount <= DEPARTURE ? 0 : afterDeparture(amount) * travel / amount;
@@ -1065,18 +1075,25 @@ export function interpolate(
       previous !== undefined ? undefined : firstByKey.get(emerges[slot.key] ?? "\u0000");
     const placement =
       previous !== undefined
-        ? morph(previous, slot, phase(slot.key), groups.has(slot.key) ? promotedTravel : travel)
+        ? morph(previous, slot, phase(slot.key), groups.has(slot.key) && !rising.has(slot.key) ? promotedTravel : travel)
         : origin !== undefined
           ? emerge(slot, origin, amount, travel)
           : single(slot, amount);
-    const group = groups.get(slot.key);
+    const group = rising.get(slot.key) ?? groups.get(slot.key);
     if (previous !== undefined && group !== undefined) {
       const root = secondByKey.get(group)!;
       const was = matches.get(group)!;
-      const distance = promotedTravel;
+      const distance = rising.has(slot.key) ? travel : promotedTravel;
       const [x, y] = arc(was, root, distance);
       placement.x = x + lerp(previous.x - was.x, slot.x - root.x, distance);
       placement.y = y + lerp(previous.y - was.y, slot.y - root.y, distance);
+      if (rising.has(slot.key)) {
+        // Width reservations cross the promotion before layout. Keeping this
+        // end fixed also protects its own glyph and outline from interpolation
+        // scale; the obsolete call is the side that changes shape.
+        placement.points = previous.points;
+        placement.scale = previous.scale ?? 1;
+      }
     } else if (previous !== undefined) {
       const bow = bows.get(slot.key);
       if (bow !== undefined && bow !== slot.key) {
@@ -1156,6 +1173,18 @@ export function interpolate(
     return null;
   };
 
+  // A recorded promotion has one fixed destination. Every obsolete node
+  // inside its redex converges there under its own key; no correspondence
+  // between the discarded children and the value's children is inferred.
+  // Time: O(N P h), N old nodes, P promotions, h ancestor depth. Space: O(N).
+  const retiring = new Map<string, Slot>();
+  for (const promotion of second.promotions ?? []) {
+    const target = secondByKey.get(promotion.value);
+    if (target === undefined || !matches.has(target.key)) continue;
+    for (const slot of first.slots) {
+      if (!used.has(slot.key) && under(slot, promotion.redex, firstByKey)) retiring.set(slot.key, target);
+    }
+  }
   for (const slot of first.slots) {
     if (used.has(slot.key)) continue;
     const handoff = sourceHandoffs.get(slot.key);
@@ -1165,9 +1194,10 @@ export function interpolate(
       nodes.push(placement);
       continue;
     }
-    const target = anchor(slot);
-    const placement =
-      target === null ? departing(slot, amount) : absorb(slot, target, amount, travel);
+    const settled = retiring.get(slot.key);
+    const target = settled === undefined ? anchor(slot) : null;
+    const placement = settled !== undefined ? { ...morph(slot, settled, amount, travel), key: slot.key, opacity: 1 - amount }
+      : target === null ? departing(slot, amount) : absorb(slot, target, amount, travel);
     byFirst.set(slot.key, placement);
     nodes.push(placement);
   }
@@ -1350,9 +1380,9 @@ export function interpolate(
   // is keyed by its child, and its source moves [source:
   // https://observablehq.com/@d3/tree-transitions, the `link` join keyed by
   // `d.target.id`]. The end moves on the child's own clock, `phase`, so a child
-  // promoted out of a parent that is going stays joined to that parent until it
-  // has gone, as its node does: a parent completes its handoff before its
-  // descendants reconnect [reported 2026-09-23, the recursive example].
+  // reparented without a recorded value promotion stays joined to its old
+  // parent until that parent has gone. Recorded promotions rise throughout
+  // the step, with their retiring redex underneath them.
   const into = (frame: Frame): Map<string, FrameEdge | null> => {
     const found = new Map<string, FrameEdge | null>();
     for (const edge of frame.edges) found.set(edge.b, found.has(edge.b) ? null : edge);
@@ -1450,8 +1480,8 @@ export function interpolate(
     const before = new Set(holding(was[key]));
     ownership[key] = holding(now[key]).find((box) => before.has(box));
   }
-  // A box waits for what is leaving it. Everything that leaves does so in the
-  // first part of the step (`leaving`, `DEPARTURE`), and only then does a box it
+  // A box waits for ordinary removals in the first part of the step
+  // (`leaving`, `DEPARTURE`), and only then does a box they
   // left take its new extent, on the clock a promoted body moves on, which is
   // the order a layout transition runs in: what is removed goes, then bounds
   // change, then what is added comes [source: Android's AutoTransition,
@@ -1462,12 +1492,16 @@ export function interpolate(
   // away from the `let`, its pattern and its value while they were still
   // fading, and drew them outside it [reported 2026-09-27, the catalog's let*
   // example].
+  // Recorded promotions instead move their value and retiring redex together.
+  // Their box follows that clock; fitRegions contains the whole value and
+  // weights the departing ink continuously by its opacity [source
+  // 2026-09-29T23:28:18+10:00: docs/journal/2026-09-29-values-rise.md].
   const waiting = new Map<string, number>();
   for (const slot of first.slots) {
     if (used.has(slot.key)) continue;
     const handoff = sourceHandoffs.get(slot.key);
     if (handoff !== undefined && handoff.value === slot.text) continue;
-    for (const box of holding(was[slot.key])) waiting.set(box, promotedTravel);
+    for (const box of holding(was[slot.key])) waiting.set(box, retiring.has(slot.key) ? travel : promotedTravel);
   }
   const regions = interpolateRegions(first.regions, second.regions, amount, travel, waiting);
   const bounds = nodes.map((node) => {
@@ -1486,18 +1520,13 @@ export function interpolate(
   const belt = camera === undefined ? second.tray ?? null : reframed(second.tray ?? null, second.viewport, camera);
   const tray = interpolateTray(first.tray ?? null, belt, amount, travel);
   return {
-    // A drawing is a stack, and what is happening belongs on top of it: a node
-    // that is leaving is appended last and was drawn over the call that is
-    // reducing. Sorted rather than reordered, so everything keeps the order it
-    // was built in within its own layer.
+    // Promoted values paint above their retiring calls. Activity orders the
+    // other nodes; each layer retains its construction order.
     nodes: nodes
       .filter((node) => node.opacity > 0.02)
       .map((node, index) => [node, index] as const)
-      .sort((left, right) =>
-        Number(left[0].active) !== Number(right[0].active)
-          ? Number(left[0].active) - Number(right[0].active)
-          : left[1] - right[1],
-      )
+      .sort((left, right) => Number(rising.has(left[0].key)) - Number(rising.has(right[0].key)) ||
+        Number(left[0].active) - Number(right[0].active) || left[1] - right[1])
       .map(([node]) => node),
     edges,
     viewport: camera ?? fitViewport(first, second, viewport, fitted, stage, tray),

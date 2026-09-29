@@ -8625,6 +8625,12 @@
           }
         ],
         "probes": [],
+        "promotions": [
+          {
+            "redex": "h1~m0.1",
+            "value": "h1~m0.1.1"
+          }
+        ],
         "regions": [
           {
             "height": 311.64,
@@ -16807,6 +16813,12 @@
           }
         ],
         "probes": [],
+        "promotions": [
+          {
+            "redex": "h1~m0.1",
+            "value": "new1"
+          }
+        ],
         "regions": [
           {
             "height": 311.64,
@@ -25516,6 +25528,12 @@
           }
         ],
         "probes": [],
+        "promotions": [
+          {
+            "redex": "h1~m0.1",
+            "value": "new4"
+          }
+        ],
         "regions": [
           {
             "height": 320,
@@ -34577,6 +34595,12 @@
           }
         ],
         "probes": [],
+        "promotions": [
+          {
+            "redex": "h1~m0.1",
+            "value": "h1~m0.1.2"
+          }
+        ],
         "regions": [
           {
             "height": 311.64,
@@ -48183,19 +48207,25 @@
             "slot": "h2",
             "text": "7",
             "textColor": "#0d1117",
-            "width": 30.728304607020444,
+            "width": 34.4157011598629,
             "x": 362.9624420992318,
             "y": 135.5661381048313
           }
         ],
         "probes": [],
+        "promotions": [
+          {
+            "redex": "h2",
+            "value": "h2.2"
+          }
+        ],
         "regions": [
           {
             "height": 203.72898459879443,
             "key": "space:&store",
             "label": "&store",
             "style": "space",
-            "width": 290.4032188103931,
+            "width": 292.2469170868144,
             "x": 105.92337559234883,
             "y": 81.4823318266136
           }
