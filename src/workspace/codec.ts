@@ -1,7 +1,15 @@
-/** Purpose: carry plain workspace records and interned atoms across a worker boundary.
- * Guarantees: atoms use TSMeTTa's flat codec, preserving numeric kinds and deep terms.
- * [source: tsmetta@0.0.1-alpha.1 dist/wire.js encodeEngine/decodeEngine; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
+/** Purpose: carry workspace record graphs and interned atoms across a worker boundary.
+ * Assumes: packets come from pack; $atom and $curve are reserved wire fields.
+ * [source 2026-09-29T13:09:28+10:00: src/workspace/worker-client.ts:workerBench]
+ * Guarantees: shared records, cycles and shared curve instances retain their
+ *   identities. Atoms use TSMeTTa's flat codec for numeric kinds and deep terms.
+ * [tested 2026-09-29T12:43:49+10:00: test/workspace-worker.test.ts graph and
+ * atom round trips, ai-battery-1/ai-tmp/ai-codec-162-test.log]
+ * Owns resources: each traversal's memory map is released with that traversal.
+ * [source 2026-09-29T13:09:28+10:00: src/workspace/codec.ts:records]
  * Fails when: an atom holds a nonportable host object; the upstream codec names it.
+ * [source 2026-09-29T13:09:28+10:00: tsmetta@0.0.1-alpha.2
+ * node_modules/tsmetta/dist/wire.js:encodeEngine]
  */
 import { Atom } from "tsmetta";
 import { encodeEngine, decodeEngine } from "tsmetta/wire";
@@ -9,30 +17,44 @@ import { ProgressCurve, SettleCurve } from "../motion.js";
 
 export interface Packet { readonly atoms: readonly unknown[][]; readonly data: unknown }
 
-/** Record depth is schema-bounded; atom depth lives in flat token arrays.
- * Time and space: O(R + A), R record entries, A tokens in distinct atom roots.
+interface RecordCopy { readonly value: object; readonly fields?: object }
+
+/** Remember each destination before visiting its fields, including replacements.
+ * [source 2026-09-29T12:42:35+10:00: HTML StructuredSerializeInternal memory map;
+ * https://html.spec.whatwg.org/multipage/structured-data.html#structuredserializeinternal]
+ * Time and space: O(R + A + C), R entries in distinct records, A tokens in
+ * distinct atom roots, C samples validated across distinct curve instances.
+ * Record depth is schema-bounded; atom depth lives in flat token arrays.
  */
-function records(value: unknown, atom: (value: unknown) => unknown): unknown {
-  const replaced = atom(value);
-  if (replaced !== value) return replaced;
-  if (Array.isArray(value)) return value.map((one) => records(one, atom));
-  if (value !== null && typeof value === "object") {
-    return Object.fromEntries(Object.entries(value).map(([key, one]) => [key, records(one, atom)]));
+function records(root: unknown, replace: (value: object) => RecordCopy | undefined): unknown {
+  const memory = new Map<object, object>();
+  function visit(value: unknown): unknown {
+    if (value === null || typeof value !== "object") return value;
+    const old = memory.get(value);
+    if (old !== undefined) return old;
+    const replacement = replace(value);
+    const copy = replacement?.value ?? (Array.isArray(value) ? new Array(value.length) : {});
+    memory.set(value, copy);
+    const fields = replacement === undefined ? value : replacement.fields;
+    if (fields !== undefined) for (const [key, one] of Object.entries(fields)) {
+      // Define rather than assign: __proto__ is an ordinary own record key.
+      Object.defineProperty(copy, key, { value: visit(one), enumerable: true, writable: true, configurable: true });
+    }
+    return copy;
   }
-  return value;
+  return visit(root);
 }
 
 export function pack(value: unknown): Packet {
   const atoms: unknown[][] = [];
-  const ids = new Map<Atom, number>();
   const data = records(value, (one) => {
     if (one instanceof ProgressCurve || one instanceof SettleCurve) {
-      return { $curve: one instanceof ProgressCurve ? "progress" : "settle", samples: one.samples };
+      return { value: { $curve: one instanceof ProgressCurve ? "progress" : "settle" }, fields: { samples: one.samples } };
     }
-    if (!(one instanceof Atom)) return one;
-    let id = ids.get(one);
-    if (id === undefined) { id = atoms.length; ids.set(one, id); atoms.push(encodeEngine(one)); }
-    return { $atom: id };
+    if (!(one instanceof Atom)) return undefined;
+    const id = atoms.length;
+    atoms.push(encodeEngine(one));
+    return { value: { $atom: id } };
   });
   return { atoms, data };
 }
@@ -40,16 +62,18 @@ export function pack(value: unknown): Packet {
 export function unpack(packet: Packet): unknown {
   const atoms = packet.atoms.map((tokens) => decodeEngine(tokens, {}));
   return records(packet.data, (one) => {
-    if (one === null || typeof one !== "object") return one;
     if ("$curve" in one && "samples" in one) {
       const samples = one.samples as number[];
-      if (one.$curve === "progress") return new ProgressCurve(samples);
-      if (one.$curve === "settle") return new SettleCurve(samples);
-      throw new RangeError("invalid worker motion curve");
+      const curve = one.$curve === "progress" ? new ProgressCurve(samples) :
+        one.$curve === "settle" ? new SettleCurve(samples) : null;
+      if (curve === null) throw new RangeError("invalid worker motion curve");
+      // pack's curve samples are already normalized. Reuse their graph copy
+      // when a record also refers to the same array outside the curve.
+      return { value: curve, fields: { samples } };
     }
-    if (!("$atom" in one)) return one;
+    if (!("$atom" in one)) return undefined;
     const atom = atoms[Number(one.$atom)];
     if (atom === undefined) throw new RangeError("invalid worker atom reference");
-    return atom;
+    return { value: atom };
   });
 }
