@@ -2003,8 +2003,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
    *
    * The drawings are made again with the canvas BACKGROUND rather than the
    * transparent one the plane shows, because a file has nothing behind it. They
-   * are made at the size the run was laid out at, so a saved picture does not
-   * change with the zoom.
+   * use the run's natural size within the export's raster budget, so a saved
+   * picture does not change with the zoom.
    */
   async function keep(id: string, kind: "picture" | "gif" | "video"): Promise<void> {
     const card = find(id);

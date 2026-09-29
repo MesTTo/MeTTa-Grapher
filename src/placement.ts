@@ -307,9 +307,13 @@ function joined(left: Edges, right: Edges): Edges {
  * content, the occupant included, overflows the room; the nearest the target
  * on a tie, then the smaller y, then the smaller x.
  *
- * Taken over the grid of the box's own edges, every obstacle's edges and the
- * places where the occupant starts to widen a frame's content, which holds a
- * vertex of every free piece of the box, so a free point is always found.
+ * Taken over the grid of the box's own edges, every obstacle's edges, the
+ * target's projection and the places where the occupant starts to widen a
+ * frame's content. The projection retains the nearest point of a flat cost
+ * region; edges alone displaced equal forms whose lives never overlap
+ * [tested 2026-09-29T17:51:00+10:00: test/block-staging.test.ts, count 2,
+ * symbol length 1, seed 290930, before adding the target coordinates].
+ * The grid holds a vertex of every free piece, so a free point is always found.
  * A sweep counts covering obstacles on those exact coordinates. Each free
  * candidate keeps the original floating-point frame sum and tie thresholds.
  * Time: O((B + X + Y) log(X + Y) + X Y + K F), B boxes, F frames
@@ -326,8 +330,8 @@ export function compactest(
   contents: ReadonlyMap<number, Edges>,
   room: Room,
 ): Point | null {
-  const xs = new Set<number>([within[0], within[2]]);
-  const ys = new Set<number>([within[1], within[3]]);
+  const xs = new Set<number>([within[0], within[2], Math.min(Math.max(target[0], within[0]), within[2])]);
+  const ys = new Set<number>([within[1], within[3], Math.min(Math.max(target[1], within[1]), within[3])]);
   const add = (set: Set<number>, value: number, low: number, high: number): void => {
     if (value >= low && value <= high) set.add(value);
   };

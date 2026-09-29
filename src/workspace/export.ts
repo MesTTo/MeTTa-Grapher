@@ -7,8 +7,9 @@
  *   that is not everywhere [source: src/workspace/run.ts `animationOf` and
  *   `scaledAnimation`, which draw every frame at the size they answer].
  * Guarantees: every export draws from the SAME drawings the canvas shows, so
- *   what is saved is what was on screen, and each is written at the size the
- *   run was laid out at rather than at whatever the canvas is zoomed to. Its
+ *   what is saved depicts what was on screen. Output dimensions come from the
+ *   run's natural size and the export's raster budget, independent of canvas
+ *   zoom [source 2026-09-29T18:04:09+10:00: src/workspace/run.ts exportSize]. Its
  *   text is set in the bundled faces, which each image a batch of frames is
  *   drawn from carries, and a frame drawn from a batch is the frame drawn alone
  *   [measured 2026-09-28T01:09:47+10:00: ai-tmp/probe-fonts/ai-probe-batch-real.mjs,

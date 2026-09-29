@@ -8,17 +8,17 @@
  * Guarantees: every frame of every program is compared by SHA-256 of its SVG,
  *   so a frame differing by one character fails, and three whole frames per
  *   program are compared as text so a failure can be read; and every one of them
- *   is compared again as the drawing `blockDrawing` answers for the same index,
+ *   is compared again as the drawing `blockDrawing` answers for the same index and raster size,
  *   so the two doors onto the lane cannot part [tested
  *   2026-09-27T11:19:08+10:00: "<program>, every frame to the character" over
- *   test/animation-record.ts `digestOf`, and "every drawing of a plan is the
+ *   test/animation-record.ts `digestOf`, and "every drawing of a plan at its raster size is the
  *   frame the whole animation drew"].
  */
 
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import fc from "fast-check";
-import type { MeTTa } from "tsmetta";
+import { Sym, type MeTTa } from "tsmetta";
 import {
   MAX_TOTAL_PIXELS,
   blockAnimation,
@@ -139,22 +139,32 @@ describe("what the animation promises whatever it is given", () => {
   });
 
   test("the camera release is obeyed", () => {
-    // It reaches `blockStage` through the pacing, so a release other than the
-    // shipped one reframes most frames. Every program is recorded at the shipped
-    // value, so the record holds the shipped framing.
+    // Release limits zoom between two calls, while the wide first call keeps
+    // one fit throughout. A quota of moving drawings would penalise that hold.
     assert.equal(DEFAULT_GRAPHER_SETTINGS.cameraRelease, CAMERA_RELEASE);
-    const released = grapherSettings({ cameraRelease: 1.5 });
-    let moved = 0;
-    let total = 0;
-    for (const name of DRAWN) {
-      const settled = animate(framesOf(name));
-      const opened = animate(framesOf(name), released);
-      total += settled.frames.length;
-      settled.frames.forEach((svg, at) => {
-        if (svg !== opened.frames[at]) moved += 1;
-      });
+    const frames = [
+      frame([new Sym("x".repeat(60))], "query", "wide", { slots: ["h0"] }),
+      frame([new Sym("x")], "answer", "wide answered", { slots: ["h0"] }),
+      frame([new Sym("x")], "query", "small", { slots: ["h1"] }),
+      frame([new Sym("x")], "answer", "small answered", { slots: ["h1"] }),
+    ];
+    const releases = [CAMERA_RELEASE, 1.5, 2];
+    const plans = releases.map(cameraRelease => {
+      const settings = grapherSettings({ cameraRelease });
+      return blocksOf(runOf(frames, settings), settings);
+    });
+    const scales = plans.map(plan => plan.views.map(view => plan.stageWidth / view[2]));
+    for (const [at, release] of releases.entries()) {
+      const scale = scales[at]!;
+      assert.ok(Math.abs(scale[0]! - scale[1]!) < 1e-10, "the wide call keeps its scale");
+      assert.ok(Math.abs(scale[2]! - Math.min(scales[2]![2]!, scale[1]! * release)) < 1e-10);
+      for (let index = 1; index < scale.length; index++) {
+        assert.ok(Math.max(scale[index]! / scale[index - 1]!, scale[index - 1]! / scale[index]!) <= release + 1e-10);
+      }
+      assert.deepEqual(plans[at]!.whole, plans[0]!.whole, "release never changes the workspace camera");
     }
-    assert.ok(moved > total / 2, `only ${moved} of ${total} frames moved`);
+    assert.ok(scales[1]![2]! > scales[0]![2]!, "the larger release zooms in faster");
+    assert.notEqual(blockDrawing(plans[0]!, plans[0]!.count - 1), blockDrawing(plans[1]!, plans[1]!.count - 1));
   });
 
   test("a travelling value is measured in the cells its block is", () => {
@@ -289,10 +299,11 @@ describe("what the animation promises whatever it is given", () => {
 });
 
 describe("one drawing at a time", () => {
-  test("every drawing of a plan is the frame the whole animation drew", () => {
+  test("every drawing of a plan at its raster size is the frame the whole animation drew", () => {
     // The two doors onto this lane, over every case: `blockAnimation` for a GIF,
     // which wants all of them at once, and `blockPlan` then `blockDrawing` for a
-    // workspace, which wants one. Every frame of every program is compared as
+    // workspace, which wants one. Only the raster dimensions differ: the
+    // workspace keeps its natural size. Every frame is compared as
     // the whole string it draws, because the whole string is the only thing that
     // says the split between the two doors changes nothing.
     for (const name of DRAWN) {
@@ -301,8 +312,8 @@ describe("one drawing at a time", () => {
       const plan = planOf(name);
       assert.equal(plan.count, drawn.frames.length, `${name}: drawing count`);
       assert.deepEqual([...plan.durations], drawn.durations, `${name}: durations`);
-      assert.equal(plan.width, drawn.width, `${name}: width`);
-      assert.equal(plan.height, drawn.height, `${name}: height`);
+      const [width, height] = withinPixelBudget(plan.width, plan.height, plan.count);
+      assert.deepEqual([width, height], [drawn.width, drawn.height], `${name}: raster size`);
       assert.equal(
         plan.count,
         1 + pacedOf(frames).paces.reduce((sum, pace) => sum + pace.drawings, 0),
@@ -310,7 +321,7 @@ describe("one drawing at a time", () => {
       );
       for (let index = 0; index < plan.count; index += 1) {
         assert.equal(
-          blockDrawing(plan, index),
+          blockDrawing({ ...plan, width, height }, index),
           drawn.frames[index],
           `${name}: drawing ${index} is not the frame the animation drew`,
         );
@@ -323,8 +334,9 @@ describe("one drawing at a time", () => {
     // frame it is already on. The reference is a whole animation, which has its
     // own plan and drew in order, so a plan written into by drawing from it
     // cannot agree with itself and pass.
-    const forwards = animate(framesOf("a-recursive-call")).frames;
-    const plan = planOf("a-recursive-call");
+    const animation = animate(framesOf("a-recursive-call"));
+    const forwards = animation.frames;
+    const plan = { ...planOf("a-recursive-call"), width: animation.width, height: animation.height };
     assert.equal(plan.count, forwards.length);
 
     // Seven before three, which is the whole of the request.

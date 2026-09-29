@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import fc from "fast-check";
-import { compactest, type Edges, type Point, type Room } from "../src/placement.js";
+import { compactest, nearestFree, type Edges, type Point, type Room } from "../src/placement.js";
 import { readFixture } from "./fixture.js";
 
 interface Grid {
@@ -26,6 +26,7 @@ function exhaustive(input: Grid): Point | null {
   const contents = new Map(input.contents);
   const coordinates = (axis: 0 | 1): number[] => [...new Set([
     input.within[axis], input.within[axis + 2]!,
+    Math.min(Math.max(input.target[axis], input.within[axis]), input.within[axis + 2]!),
     ...input.boxes.flatMap(box => [box[axis], box[axis + 2]!]),
     ...input.extents.flatMap(([frame, own]) => {
       const content = contents.get(frame);
@@ -56,6 +57,19 @@ const coordinate = fc.tuple(fc.integer({ min: -12, max: 12 }), fc.constantFrom(0
 const rectangle: fc.Arbitrary<Edges> = fc.tuple(coordinate, coordinate, coordinate, coordinate)
   .map(([a, b, c, d]) => [Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d)]);
 const dimensions: fc.Arbitrary<Point> = fc.tuple(fc.integer({ min: 1, max: 1000 }), fc.integer({ min: 1, max: 1000 }));
+
+test("a placement with no concurrent content keeps the nearest free anchor", () => {
+  fc.assert(fc.property(fc.array(rectangle, { maxLength: 8 }), rectangle,
+    fc.tuple(coordinate, coordinate), dimensions, rectangle, (boxes, within, target, size, own) => {
+      const actual = compactest(target, boxes, size, within, new Map([[0, own]]), new Map(), { size, pad: [36, 58] });
+      const expected = nearestFree(target, boxes, size, within);
+      if (actual === null || expected === null) { assert.equal(actual, expected); return; }
+      const distance = ([x, y]: Point): number => Math.hypot((x - target[0]) / size[0], (y - target[1]) / size[1]);
+      // The allocator treats subpixel distances as ties; nearestFree can return
+      // the exact target before reaching its boundary tie pass.
+      assert.ok(distance(actual) <= distance(expected) + 1e-6 / Math.max(...size));
+    }), { seed: 290932, numRuns: 600 });
+});
 
 test("swept placement equals exhaustive scoring at every generated candidate", () => {
   fc.assert(fc.property(

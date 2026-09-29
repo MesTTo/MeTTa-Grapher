@@ -53,9 +53,9 @@
  *   test/graph-frames.test.ts "an edge naming a node its frame does not draw
  *   stops the rekeying" and "a form whose slot names a term with a > is still
  *   one tree"].
- * Decides: `FOCUS_BELOW`, the size at which framing the whole drawing stops
- *   being worth doing, and that the export camera's unit is the call, as
- *   `segments` in src/stage.ts groups the turns.
+ * Decides: the export camera's unit is the call, as `segments` in src/stage.ts
+ *   groups the turns. src/camera.ts owns the shared fit and focus policy
+ *   [source 2026-09-29T17:43:00+10:00: fittedCameras and wholeCamera].
  * [tested 2026-09-26T23:16:32+10:00: test/graph-frames.test.ts]
  */
 
@@ -63,7 +63,9 @@ import { Expression, type Atom } from "tsmetta";
 import { numbering, pair, transplant, type Tree } from "./align.js";
 import { canonicalAtom } from "./canonical.js";
 import { text } from "./engine.js";
-import { CAMERA_RELEASE, MAX_ZOOM, STAGE_WIDTH, released } from "./field.js";
+import { CAMERA_RELEASE, STAGE_WIDTH } from "./field.js";
+import { fittedViews, wholeView, widened, type CameraSpan } from "./camera.js";
+export { FOCUS_BELOW } from "./camera.js";
 import { fitRegions, type Containment, type Frame, type FrameEdge, type Region, type Viewport } from "./frames.js";
 import { traceFrame, type TraceFrame, type TraceNode } from "./graph.js";
 import { drawnAt } from "./model.js";
@@ -79,7 +81,6 @@ import {
 import { TRAY_MARGIN, magnifiedTray, trayView, type Tray, type TrayItem } from "./tray.js";
 import { spacePlacement, type SpacePositions } from "./space-placement.js";
 import { graphBindingDrawing } from "./binding-drawing.js";
-import { tautString } from "./taut.js";
 import { bagFrame, type BagFrame } from "./bag-drawing.js";
 
 /** Every readonly modifier dropped, one level deep. */
@@ -626,32 +627,6 @@ export function trayOrigins(
 }
 
 /**
- * One span grown to hold another box, or that box when there is no span yet.
- *
- * As `left, right, top, bottom`, which is the order `extentOf` answers in.
- */
-function widened(
-  span: readonly [number, number, number, number] | null,
-  edges: readonly [number, number, number, number],
-): [number, number, number, number] {
-  if (span === null) return [edges[0], edges[1], edges[2], edges[3]];
-  return [
-    Math.min(span[0], edges[0]),
-    Math.max(span[1], edges[1]),
-    Math.min(span[2], edges[2]),
-    Math.max(span[3], edges[3]),
-  ];
-}
-
-/**
- * Below this, framing the whole drawing is not worth doing. A node is 22 units
- * tall and its label 12, so at a quarter size the text is three units high and
- * the picture says nothing. A drawing that still fits above this is framed
- * whole.
- */
-export const FOCUS_BELOW = 0.6;
-
-/**
  * What the rewrite is happening TO, or null when nothing is reducing.
  *
  * Semantic focusing: when a drawing is too big to read whole, what matters is
@@ -662,10 +637,10 @@ export const FOCUS_BELOW = 0.6;
  * [source: Furnas 1986, "Generalized Fisheye Views", which calls this the degree
  * of interest].
  */
-function acting(frame: WorkFrame): [number, number, number, number] | null {
+function acting(frame: WorkFrame): CameraSpan | null {
   const live = frame.nodes.filter((node) => node.active);
   if (live.length === 0) return null;
-  let span: [number, number, number, number] | null = null;
+  let span: CameraSpan | null = null;
   for (const node of live) span = widened(span, extentOf(node));
   // And the equation THIS call is being matched against, which is the other half
   // of what is being watched. Its own box, not the space it sits in, and not
@@ -722,7 +697,8 @@ function acting(frame: WorkFrame): [number, number, number, number] | null {
  *
  * The belt owns the bottom of the stage and is drawn outside the camera, so the
  * room to frame in is the stage less its band.
- * Time: O(F (N + R)) for F frames of N nodes and R boxes. Space: O(F).
+ * Time: O(F (N + R) + F squared) worst case for F frames of N nodes and R
+ * boxes, including the tautString pan. Space: O(F).
  */
 export function fittedCameras(
   frames: readonly Frame[],
@@ -732,97 +708,9 @@ export function fittedCameras(
   calls: readonly (readonly number[])[] = [frames.map((_frame, index) => index)],
 ): void {
   const working = frames as unknown as WorkFrame[];
-  const eased = release === undefined || release === null ? CAMERA_RELEASE : release;
-  const usable: [number, number] = [Math.max(1, size[0]), Math.max(1, size[1] - inset)];
-  // What each turn has to keep in view, and the scale it can be drawn at: the
-  // largest at which everything its call draws fits.
-  const spans: ([number, number, number, number] | null)[] = working.map(() => null);
-  const fits: number[] = working.map(() => MAX_ZOOM);
-  const framed: ([number, number, number, number] | null)[] = working.map(() => null);
-  for (const call of calls) {
-    let whole: [number, number, number, number] | null = null;
-    for (const index of call) {
-      const own = drawnSpan(working[index] as WorkFrame);
-      if (own !== null) whole = widened(whole, own);
-    }
-    for (const index of call) framed[index] = whole;
-  }
-  // The last framing the action asked for, so a frame with nothing active keeps
-  // it instead of showing the whole drawing again.
-  let held: [number, number, number, number] | null = null;
-  working.forEach((frame, index) => {
-    let span = drawnSpan(frame);
-    if (span === null) return;
-    let fit = fitting(framed[index] as [number, number, number, number], usable);
-    // Whole while it can still be read, and only otherwise on the action. A frame
-    // with nothing active -- an answer, a pause between calls -- HOLDS the last
-    // framing rather than pulling all the way out: pulling out is what the camera
-    // does when a drawing outgrows the view, and doing it the moment a call
-    // answers threw the picture away at exactly the moment there was something to
-    // see [reported 2026-09-05].
-    if (fit < FOCUS_BELOW) {
-      const wanted: [number, number, number, number] | null = acting(frame) ?? held;
-      if (wanted !== null) {
-        held = wanted;
-        span = [wanted[0], wanted[1], wanted[2], wanted[3]];
-      }
-      fit = fitting(span, usable);
-    }
-    spans[index] = span;
-    fits[index] = fit;
-  });
-  const scales = released(fits, eased);
-  // The camera's centre, one axis at a time, over each run of turns with
-  // something to frame: inside what keeps the turn's span in view at its
-  // scale, and moving as little as that allows (`tautString`).
-  const centres: [number, number][] = working.map(() => [0, 0]);
-  for (let start = 0; start < working.length; start += 1) {
-    if (spans[start] === null) continue;
-    let end = start;
-    while (end + 1 < working.length && spans[end + 1] !== null) end += 1;
-    const run = spans.slice(start, end + 1) as [number, number, number, number][];
-    let whole: [number, number, number, number] | null = null;
-    for (const span of run) whole = widened(whole, span);
-    for (const axis of [0, 1] as const) {
-      const lows: number[] = [];
-      const highs: number[] = [];
-      run.forEach((span, at) => {
-        const low = span[2 * axis] as number;
-        const high = span[2 * axis + 1] as number;
-        const half = usable[axis] / 2 / (scales[start + at] as number);
-        // A span too big for the view at its scale, or filling it exactly, has
-        // at most one centre keeping it in view, and is centred on its middle:
-        // judged on the two ends themselves, since a span fitted to the view
-        // gives ends a rounding apart in either order.
-        if (high - half >= low + half) {
-          lows.push((low + high) / 2);
-          highs.push((low + high) / 2);
-        } else {
-          lows.push(high - half);
-          highs.push(low + half);
-        }
-      });
-      const rest = ((whole as [number, number, number, number])[2 * axis]! + (whole as [number, number, number, number])[2 * axis + 1]!) / 2;
-      tautString(lows, highs, rest).forEach((centre, at) => {
-        (centres[start + at] as [number, number])[axis] = centre;
-      });
-    }
-    start = end;
-  }
-  // A turn with nothing to frame keeps the camera the turn before had, so what
-  // leaves on the way into it fades where it was drawn; resetting to the
-  // identity zoomed let-star's last answer out by a third as it went [measured
-  // 2026-09-27T18:53:25+10:00: ai-tmp/probes/measure.mjs, let-star's largest
-  // export zoom step 1.36 with the reset against 1.06 without].
-  let kept: Viewport = { scale: 1, panX: 0, panY: 0 };
-  working.forEach((frame, index) => {
-    if (spans[index] !== null) {
-      const scale = scales[index] as number;
-      const [x, y] = centres[index] as [number, number];
-      kept = { scale, panX: usable[0] / 2 - scale * x, panY: usable[1] / 2 - scale * y };
-    }
-    frame.viewport = kept;
-  });
+  const views = fittedViews(working.map(drawnSpan), working.map(acting), size, inset,
+    release ?? CAMERA_RELEASE, calls);
+  working.forEach((frame, index) => { frame.viewport = views[index]!; });
 }
 
 /**
@@ -830,45 +718,20 @@ export function fittedCameras(
  * fitted as `fittedCameras` fits one frame's whole drawing and centred in the
  * same room, so it frames every turn at once and never has to move. `Camera`
  * "run" draws through it.
- * Time: O(F (N + R)) for F frames of N nodes and R boxes. Space: O(1).
+ * Time: O(F (N + R)) for F frames of N nodes and R boxes. Space: O(F).
  */
 export function wholeCamera(frames: readonly Frame[], size: readonly [number, number], inset: number): Viewport {
-  const usable: [number, number] = [Math.max(1, size[0]), Math.max(1, size[1] - inset)];
-  let span: [number, number, number, number] | null = null;
-  for (const frame of frames as unknown as WorkFrame[]) {
-    const own = drawnSpan(frame);
-    if (own !== null) span = widened(span, own);
-  }
-  return span === null ? { scale: 1, panX: 0, panY: 0 } : centred(span, fitting(span, usable), usable);
+  return wholeView((frames as unknown as WorkFrame[]).map(drawnSpan), size, inset);
 }
 
 /** What a frame draws inside the camera, its boxes and its nodes, as [left, right, top, bottom]. */
-function drawnSpan(frame: WorkFrame): [number, number, number, number] | null {
-  let span: [number, number, number, number] | null = null;
+function drawnSpan(frame: WorkFrame): CameraSpan | null {
+  let span: CameraSpan | null = null;
   for (const record of frame.regions ?? []) {
     span = widened(span, [record.x, record.x + record.width, record.y, record.y + record.height]);
   }
   for (const node of frame.nodes) span = widened(span, extentOf(node));
   return span;
-}
-
-/** The largest scale, up to MAX_ZOOM, at which a span fits the room. */
-function fitting(span: readonly [number, number, number, number], usable: readonly [number, number]): number {
-  return Math.min(
-    MAX_ZOOM,
-    usable[0] / Math.max(1e-6, span[1] - span[0]),
-    usable[1] / Math.max(1e-6, span[3] - span[2]),
-  );
-}
-
-/** The camera that shows a span at a scale, centred in the room. */
-function centred(span: readonly [number, number, number, number], scale: number, usable: readonly [number, number]): Viewport {
-  const [left, right, top, bottom] = span;
-  return {
-    scale,
-    panX: (usable[0] - (right - left) * scale) / 2 - left * scale,
-    panY: (usable[1] - (bottom - top) * scale) / 2 - top * scale,
-  };
 }
 
 /**

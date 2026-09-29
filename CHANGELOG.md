@@ -227,6 +227,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Block workspace drawings keep their natural dimensions, independent of how
+  many frames an export samples. GIF, picture and video exports apply their
+  own raster budget. Rooms reuse space across forms that never coexist while
+  preserving each form's anchor and the fixed whole-run workspace camera.
+  Empty turns no longer enlarge the block camera; both lanes use the same
+  call-framing rule for exports. Placement includes the target projection so
+  equal-cost rooms can retain their nearest free anchor.
+  See [the room-sizing journal](docs/journal/2026-09-29-block-rooms.md).
 - Block binding lookups index each immutable drawing once, preserving duplicate
   ink and drawing order while avoiding a full key scan for every backing.
   Carried-subtree selection marks preorder intervals and appends groups in
