@@ -41,7 +41,7 @@ import { checkWorkspaceInteractions } from "./workspace-interactions.mjs";
 import { checkWorkspaceTransitions } from "./workspace-transitions.mjs";
 import { checkWorkspacePresentation } from "./workspace-presentation.mjs";
 import { checkWorkspaceContinuity } from "./workspace-continuity.mjs";
-import { checkWorkspaceTypography } from "./workspace-typography.mjs";
+import { checkSourceFormatting, checkWorkspaceTypography } from "./workspace-typography.mjs";
 import { checkWorkspaceLoad } from "./workspace-load.mjs";
 import { checkWorkspaceBags } from "./workspace-bags.mjs";
 import { checkWorkspaceCarries } from "./workspace-carries.mjs";
@@ -293,6 +293,7 @@ try {
     await checkWorkspacePresentation(page, scratch);
     await checkWorkspaceContinuity(page);
     await checkWorkspaceTypography(page, scratch);
+    await checkSourceFormatting(page);
     await checkWorkspaceBags(page, scratch);
     await checkWorkspaceCarries(page, scratch);
     await checkWorkspaceFiring(page, scratch);

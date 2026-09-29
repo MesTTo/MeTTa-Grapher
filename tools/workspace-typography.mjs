@@ -7,6 +7,12 @@
 //   from documents carrying the faces they name, each of which draws the same
 //   on its first draw as once settled, draws otherwise without its faces, and
 //   is exactly the picture saved.
+//   `checkSourceFormatting` holds that the source field lays its code out with
+//   the author's formatter (formatMetta): Shift+Alt+F formats the field and
+//   commits it as the program's source, and leaving an edited field does the
+//   same [tested 2026-09-29T21:29:24+10:00: ai-tmp/wt-formatter/ai-tmp/
+//   ai-formatting-only.mjs in Chrome; with the shortcut bound to KeyG instead
+//   it times out at 15 s].
 // Assumes: workspace-page.mjs has loaded the actual browser bundle and served
 //   fonts/ beside it, and the catalog shows the fold example, whose closure is
 //   written `(|-> ($x) ...)`.
@@ -14,12 +20,42 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import omggif from "omggif";
+import { formatMetta } from "../build/src/workspace/format/formatMetta.js";
 
 /** A download's bytes, as the page saved them. */
 async function saved(download) {
   const parts = [];
   for await (const chunk of await download.createReadStream()) parts.push(chunk);
   return Buffer.concat(parts);
+}
+
+/**
+ * The source field formats its code with formatMetta, through the worker:
+ * Shift+Alt+F, and leaving an edited field, each lay it out and make it the
+ * program's source. The page's frames are frozen here, so waits poll on a timer.
+ */
+export async function checkSourceFormatting(page) {
+  const shown = (id, wanted) => page.waitForFunction(({ id, wanted }) => {
+    const one = globalThis.workspaceApp.workspace.programs.find((program) => program.id === id);
+    return document.querySelector(`.ws-card[data-id="${id}"] .ws-source`)?.value === wanted && one?.source === wanted;
+  }, { id, wanted }, { polling: 100, timeout: 15_000 });
+  const messy = "(=   (twice $x)\n\n\n   (+ $x $x))\n!(twice 21)";
+  assert.notEqual(formatMetta(messy), messy, "the check's source has something to format");
+  const id = await page.evaluate((source) => globalThis.workspaceApp.add("formatting", source), messy);
+  const card = page.locator(`.ws-card[data-id="${id}"]`);
+  await card.locator(".ws-name").click();
+  const field = card.locator(".ws-source");
+  await field.focus();
+  await page.keyboard.press("Shift+Alt+F");
+  await shown(id, formatMetta(messy));
+  const typed = "(=   (thrice $x)   (* 3 $x))\n!(thrice 14)";
+  await field.fill(typed);
+  await field.evaluate((node) => node.blur());
+  await shown(id, formatMetta(typed));
+  // Take the program away through the real control, as the carry check does.
+  await card.locator(".ws-name").click();
+  await page.getByRole("button", { name: "Remove program", exact: true }).click();
+  console.log("source formatting: Shift+Alt+F and leaving an edited field lay the code out with formatMetta and commit it");
 }
 
 export async function checkWorkspaceTypography(page, scratch) {
