@@ -16,6 +16,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   restored space photographs no longer participate in drawing.
   The whole-program differential compares drawn state cells and both lanes'
   final state boxes with the independent native allocation census.
+  A transferred call the native engine leaves unreduced retains that answer;
+  the browser's rollback check injects an actual worker rejection and verifies
+  that both sources and the held drawing stay intact.
   Each workspace program owns a fresh native runtime. The bundled language
   metadata lets the first program start after one boot; later source edits
   acquire their own metadata engine. Drawing bounds limit the explanation

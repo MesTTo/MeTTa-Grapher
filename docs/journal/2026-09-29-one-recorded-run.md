@@ -263,6 +263,15 @@ before measurement is `ai-tmp/ai-seed-values-47.json` on `fb34303`.
 
 ## Bounds and integration
 
+The Chrome rollback check formerly treated a missing destination equation as
+an evaluation failure. Native execution accepts `(unrelated 1)` followed by
+`!(evalc (fact 3) &self)` and returns `(evalc (fact 3) &self)` unchanged.
+The recorded service and a real browser drop give the same answer, with no
+diagnostic. The check now injects a rejected `reduce` response through its
+existing worker-message seam, preserving the assertions that both sources
+and the exact held drawing survive. A native differential also retains the
+valid unresolved-call case. No product rule rejects an unevaluated answer.
+
 `maxSteps` and `maxEvents` now bound explanation after execution. The record,
 answers and effects remain complete even when the drawing reports a bound.
 `maxInferences` and the `evaluation max-inferences` setting are removed.

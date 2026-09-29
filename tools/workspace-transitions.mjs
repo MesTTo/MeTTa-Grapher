@@ -1,7 +1,8 @@
 // Purpose: exercise pointer gestures while evaluation and placement are in flight.
 // Assumes: workspace-page.mjs owns the browser and has disabled its automatic clock.
 // Worker completion uses timer polling because this suite freezes animation frames.
-// [tested: node tools/workspace-page.mjs --check; commit=f5c62c268702fa2f1a5349a2b5218b9e7edee350]
+// [tested 2026-09-29T10:29:53+10:00: checkWorkspaceTransitions passed in
+//   ai-battery-0/ai-tmp/ai-page-109-page.log; later load assertions are separate.]
 import assert from "node:assert/strict";
 
 export async function checkWorkspaceTransitions(page) {
@@ -74,7 +75,8 @@ export async function checkWorkspaceTransitions(page) {
       assert.equal((await state()).source, source);
     }
   }
-  // A destination without the called rule must reject the transfer atomically.
+  // A worker rejection during preparation must leave both sources and the
+  // held drawing intact. An undefined native call can succeed unreduced.
   const rejected = await page.evaluate(() => {
     const app = globalThis.workspaceApp;
     const receiver = app.add("no factorial rule", "(unrelated 1)");
@@ -91,11 +93,13 @@ export async function checkWorkspaceTransitions(page) {
     return { x: p.x, y: p.y };
   });
   const into = await centre(rejectedGraph.locator(".ws-space-handle"));
+  await page.evaluate(() => { globalThis.__failWorkerMethod = "reduce"; });
   await page.mouse.move(grab.x, grab.y);
   await page.mouse.down();
   await page.mouse.move(grab.x + into.x - root.x, grab.y + into.y + 60 - root.y, { steps: 8 });
   await page.mouse.up();
-  await page.waitForFunction(() => document.querySelector(".ws-notices").textContent.includes("Could not move graph"), undefined, { polling: 100 });
+  await page.waitForFunction(() => document.querySelector(".ws-notices").textContent.includes("Could not move graph: Injected reduce failure"), undefined, { polling: 100 });
+  assert.equal(await page.evaluate(() => globalThis.__failWorkerMethod), null, "the transfer reached worker preparation");
   assert.equal((await state()).source, source);
   assert.equal(await graph.locator("svg").innerHTML(), beforeReject, "failed transfer restores held geometry");
   assert.equal(await page.evaluate((id) => globalThis.workspaceApp.workspace.programs.find((one) => one.id === id).source, rejected), "(unrelated 1)");

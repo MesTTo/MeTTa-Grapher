@@ -2,6 +2,8 @@
  * Owns resources: source edits share a metadata engine, disposed after the
  *   suite; each document runs in its own engine through settledSource.
  * [source 2026-09-29T05:40:40+10:00: test/programs.ts settledSource]
+ * [tested 2026-09-29T10:29:53+10:00: 15 checks in ai-page-109-test.log,
+ *   including a transferred unresolved call against a fresh native run.]
  */
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
@@ -162,6 +164,20 @@ test("moving a stored fact removes it from its old space and inserts after desti
   const facts = last.frontier.flatMap((atom, index) => text(atom) === "(fact 7)" ? [cellsOf(last)[index]!] : []);
   assert.equal(facts.length, 1);
   assert.equal(new Map(last.spaces).get(facts[0]!), "&other");
+});
+
+test("a transferred unresolved call preserves the native answer without a drawing diagnostic", async () => {
+  const { source } = putGraph(engine, "(unrelated 1)",
+    { atom: "(fact 3)", kind: "call", space: "&self" }, "&self");
+  const native = await open();
+  try {
+    const answers = native.runStatus(source).flatMap(group => group
+      .filter(row => row.status !== "empty").map(row => text(row.answer)));
+    assert.deepEqual(answers, ["(evalc (fact 3) &self)"]);
+    const result = await engineService(engine).reduce(source);
+    assert.deepEqual(result.diagnostics, []);
+    assert.deepEqual(result.layout.semantic.at(-1)!.collected.map(one => text(one.atom)), answers);
+  } finally { native.dispose(); }
 });
 
 test("setting aside the last call disables it, survives source round trips, and can be reactivated", async () => {

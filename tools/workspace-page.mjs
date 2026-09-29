@@ -216,7 +216,15 @@ try {
     const postMessage = Worker.prototype.postMessage;
     Worker.prototype.postMessage = function(message, ...options) {
       if (message.method === "reduce") globalThis.__programRequests.push({ id: message.id, source: message.packet.data[0] });
-      if (globalThis.__holdWorkerMethod === message.method) {
+      // Use the worker's error response to test failed preparation independently
+      // of which MeTTa expressions the native engine leaves unreduced.
+      // [source 2026-09-29T10:29:53+10:00: src/workspace/worker-client.ts workerBench]
+      if (globalThis.__failWorkerMethod === message.method) {
+        globalThis.__failWorkerMethod = null;
+        queueMicrotask(() => this.dispatchEvent(new MessageEvent("message", {
+          data: { id: message.id, error: `Injected ${message.method} failure` },
+        })));
+      } else if (globalThis.__holdWorkerMethod === message.method) {
         globalThis.__releaseWorker = () => postMessage.call(this, message, ...options);
         globalThis.__holdWorkerMethod = null;
       } else postMessage.call(this, message, ...options);
