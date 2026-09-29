@@ -11,6 +11,10 @@
  *   RunData carries layout alone; SourceProgram carries source and semantic history.
  *   [tested 2026-09-26T23:29:03+10:00: test/workspace-worker.test.ts, and
  *   test/workspace.test.ts "the two grains address the same pictures"]
+ *   A step press traverses the existing drawing indices once, forwards or
+ *   backwards, over that transition's morphMs. Replacing an active step
+ *   starts from its destination; reduced motion and frame grain seek directly
+ *   [source 2026-09-29T21:26:49+10:00: beginStep and advanceStep below].
  * Fails when: never. Every function here is total over the state it is given.
  * Decides: a program's `at` is the CENTRE of its drawing rather than a corner,
  *   because moving a program is meant to say where it happens, and a drawing
@@ -28,12 +32,20 @@ export type View = "graph" | "blocks";
 /**
  * What one press of the transport moves.
  *
- * A STEP is a settled state the reduction actually passed through, and stepping
- * by them is stepping through what the program DID. A FRAME is one of the
- * pictures between two settled states, and stepping by them is stepping through
+ * A STEP plays the transition to a settled state the reduction passed through.
+ * A FRAME is one of the pictures between two settled states, and stepping by
+ * them is stepping through
  * the motion, which is what catches a wrong move.
  */
 export type Grain = "frame" | "step";
+
+/** One bounded traversal of the existing drawings, with time in run milliseconds. */
+export interface StepMotion {
+  readonly from: number;
+  readonly to: number;
+  readonly duration: number;
+  readonly elapsed: number;
+}
 
 /** Where a program sits on the canvas, as the centre of its drawing. */
 export interface Placement {
@@ -240,6 +252,45 @@ export function advancePlayback(run: Pick<Run, "durations" | "count">, cursor: n
   return { cursor: low, held: Math.max(0, phase - times[low]!) / rate };
 }
 
+/**
+ * Replace an active step at its destination, then play the adjacent transition.
+ * A paused in-between drawing continues to its next settled neighbour in the
+ * requested direction. Frames and reduced motion have no running segment.
+ * Time and space: O(1) after the run's sample index has been prepared.
+ */
+export function beginStep(program: Program, by: -1 | 1, previous: StepMotion | null, reducedMotion = false): { cursor: number; motion: StepMotion | null } {
+  const run = program.run;
+  if (run === null) return { cursor: 0, motion: null };
+  const from = program.playing && previous !== null ? previous.to : program.cursor;
+  const to = moved({ ...program, cursor: from }, by);
+  if (program.grain === "frame" || reducedMotion || from === to) return { cursor: to, motion: null };
+  const pace = run.paces[drawingStep(run, Math.max(from, to)) - 1]!;
+  const duration = pace.morphMs * Math.abs(to - from) / pace.drawings;
+  return duration === 0 ? { cursor: to, motion: null } :
+    { cursor: from, motion: { from, to, duration, elapsed: 0 } };
+}
+
+/**
+ * Move the playhead, leaving every shape and easing to the existing renderer.
+ * This is Timeline.tweenTo's bounded linear-time traversal, applied to recorded
+ * samples instead of DOM properties; the user's repeated-press rule finishes
+ * the old bound before replacement in beginStep.
+ * [source 2026-09-29T21:26:49+10:00:
+ * https://github.com/greensock/GSAP/blob/13e2b790546426a1a2e0e9b409f3f8dc6d6611f2/src/gsap-core.js#L1838-L1865]
+ * Time and space: O(1). Dropped display frames skip samples, never extend the
+ * segment or queue another step. Pace.morphMs is exact; GIF hold rounding is
+ * not part of a single transition's clock.
+ */
+export function advanceStep(motion: StepMotion, elapsed: number, speed: number, reducedMotion = false): { cursor: number; motion: StepMotion | null } {
+  const time = reducedMotion ? motion.duration : motion.elapsed + Math.max(0, elapsed) * Math.max(.05, speed);
+  const tolerance = Number.EPSILON * Math.max(1, motion.duration, time) * 4;
+  if (time >= motion.duration - tolerance) return { cursor: motion.to, motion: null };
+  const distance = Math.abs(motion.to - motion.from);
+  const frames = Math.floor(distance * time / motion.duration + Number.EPSILON * distance * 4);
+  return { cursor: motion.from + Math.sign(motion.to - motion.from) * frames,
+    motion: { ...motion, elapsed: time } };
+}
+
 /** The next drawing index one press of the transport moves to. */
 export function moved(program: Program, by: number): number {
   const run = program.run;
@@ -247,7 +298,7 @@ export function moved(program: Program, by: number): number {
   if (program.grain === "frame") {
     return Math.max(0, Math.min(run.count - 1, program.cursor + by));
   }
-  const step = drawingStep(run, program.cursor);
+  const step = drawingStep(run, program.cursor) - (by > 0 && !settled(run, program.cursor) ? 1 : 0);
   return stepDrawing(run, Math.max(0, Math.min(run.semantic.length - 1, step + by)));
 }
 

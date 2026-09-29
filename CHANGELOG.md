@@ -7,6 +7,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The workspace's Steps transport plays one recorded transition and stops:
+  On one plays forward and Back one reverses it in either lane, at that step's
+  own duration and the selected speed. Another press finishes the active move
+  immediately and starts the next, without a queue. Reduced motion keeps the
+  instant step; Frames and the timeline still seek directly.
+
 - A stored equation fires by lifting one hatched copy above its source, with
   the same shadow as a bag birth, then carrying it to the rule box. The source
   lights once and returns to rest. Graph colours brighten from their receded
