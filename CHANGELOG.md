@@ -7,6 +7,21 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Share opens an export panel beside the button rather than a drop-down list.
+  It shows the drawing as it will be written and offers a picture (PNG or
+  SVG), a GIF, or a video of the graph lane, the block lane or both side by
+  side. Sizes are 1× to 4× for a picture or GIF, 720p to 4K for a video
+  (measured on its short side), or any width. The background is the canvas
+  colour or transparent. Under Advanced, a video's encoding is MP4 (H.264 or
+  AV1) or WebM (VP9, the one that keeps transparency); its frame rate is 30 or
+  60, its quality Standard, High or Maximum, its speed half to twice the run's,
+  and it can hold the final state up to 3 seconds. Each choice says what the
+  file will be (its size, length and frame count) before it is made, and one
+  this browser cannot encode is marked and refused. An export runs with
+  progress and a Cancel button, keeps going when the panel closes, and draws
+  its progress as a ring on the Share button. The choices are kept in this
+  browser. A picture can also be copied to the clipboard.
+
 - The workspace's Steps transport plays one recorded transition and stops:
   On one plays forward and Back one reverses it in either lane, at that step's
   own duration and the selected speed. Another press finishes the active move
@@ -249,6 +264,15 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   see. The field now grows with its code and never scrolls; the list scrolls
   the whole card. The Chrome check opens the catalog's longest program at
   every side width in a browser that draws scrollbars.
+- A video export is no longer blurred and choppy. It used to be recorded in
+  real time by `MediaRecorder` from the GIF's frames, under the GIF's own
+  limits: at most 360 frames, sharing 100 million pixels among them. That made
+  factorial's video 360 frames at 897 × 449, or 964 × 288 side by side, where
+  the canvas plays 977 drawings. A video is now encoded frame by frame with
+  WebCodecs through Mediabunny, at the chosen size and a constant frame rate.
+  Its frames are sampled from the run's own timing, so a 60 fps video of
+  factorial at 1080p is 1446 frames at 2158 × 1080, and it takes as long as
+  drawing and encoding take rather than as long as the run plays.
 - Block binding lookups index each immutable drawing once, preserving duplicate
   ink and drawing order while avoiding a full key scan for every backing.
   Carried-subtree selection marks preorder intervals and appends groups in

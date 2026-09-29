@@ -42,6 +42,7 @@ import { checkWorkspaceTransitions } from "./workspace-transitions.mjs";
 import { checkWorkspacePresentation } from "./workspace-presentation.mjs";
 import { checkWorkspaceContinuity } from "./workspace-continuity.mjs";
 import { checkCodeFields, checkSourceFormatting, checkWorkspaceTypography } from "./workspace-typography.mjs";
+import { checkWorkspaceExport } from "./workspace-export.mjs";
 import { checkWorkspaceLoad } from "./workspace-load.mjs";
 import { checkWorkspaceBags } from "./workspace-bags.mjs";
 import { checkWorkspaceCarries } from "./workspace-carries.mjs";
@@ -218,16 +219,20 @@ try {
     requestAnimationFrame(heartbeat);
     const postMessage = Worker.prototype.postMessage;
     Worker.prototype.postMessage = function(message, ...options) {
-      if (message.method === "reduce") globalThis.__programRequests.push({ id: message.id, source: message.packet.data[0] });
+      // Only the workspace worker's requests name a method. Other workers', such
+      // as the video encoder's alpha splitter, pass untouched: with no failure
+      // asked for, an unset global equalled their missing method and failed them.
+      const method = message?.method;
+      if (method === "reduce") globalThis.__programRequests.push({ id: message.id, source: message.packet.data[0] });
       // Use the worker's error response to test failed preparation independently
       // of which MeTTa expressions the native engine leaves unreduced.
       // [source 2026-09-29T10:29:53+10:00: src/workspace/worker-client.ts workerBench]
-      if (globalThis.__failWorkerMethod === message.method) {
+      if (method !== undefined && globalThis.__failWorkerMethod === method) {
         globalThis.__failWorkerMethod = null;
         queueMicrotask(() => this.dispatchEvent(new MessageEvent("message", {
-          data: { id: message.id, error: `Injected ${message.method} failure` },
+          data: { id: message.id, error: `Injected ${method} failure` },
         })));
-      } else if (globalThis.__holdWorkerMethod === message.method) {
+      } else if (method !== undefined && globalThis.__holdWorkerMethod === method) {
         globalThis.__releaseWorker = () => postMessage.call(this, message, ...options);
         globalThis.__holdWorkerMethod = null;
       } else postMessage.call(this, message, ...options);
@@ -299,6 +304,7 @@ try {
     const scrolling = await chromium.launch({ executablePath: chrome, ignoreDefaultArgs: ["--hide-scrollbars"], env: { ...process.env, TMPDIR: sockets } });
     try { await checkCodeFields(scrolling, url, CATALOG); } finally { await scrolling.close(); }
     await checkSourceFormatting(page);
+    await checkWorkspaceExport(page, scratch);
     await checkWorkspaceBags(page, scratch);
     await checkWorkspaceCarries(page, scratch);
     await checkWorkspaceFiring(page, scratch);

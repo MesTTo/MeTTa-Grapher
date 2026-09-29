@@ -261,17 +261,103 @@ textarea.ws-name { resize: none; overflow: hidden; white-space: pre-wrap; overfl
   border-radius: 5px; color: var(--ink); background: #16345a; font: inherit; cursor: pointer; }
 .ws-share:hover { background: #204b81; }
 .ws-share:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.ws-menu { display: none; }
-.ws-menu.ws-open-menu {
-  display: grid; gap: 1px; background: var(--edge);
-  border: 1px solid var(--edge); border-radius: 5px; overflow: hidden;
+/* An export running for this card: its progress drawn as the button's ring. */
+.ws-share.ws-exporting {
+  border-color: transparent;
+  background: linear-gradient(#16345a, #16345a) padding-box,
+    conic-gradient(var(--accent) calc(var(--done, 0) * 1turn), var(--edge) 0) border-box;
 }
-.ws-menu-item {
-  display: flex; align-items: center; gap: 7px; text-align: left;
-  padding: 6px 9px; background: var(--raised); border: 0; border-radius: 0;
-  color: var(--ink); font: 13px var(--ui); cursor: pointer;
+
+/* --------------------------------------------------------- the export panel */
+/*
+ * Beside the Share button that opened it, which carries the anchor's name, to
+ * its right where there is room and above or below it where there is not. A
+ * popover starts centred in the viewport, so its insets and margin are reset
+ * for the anchor to place it.
+ * [source: https://drafts.csswg.org/css-anchor-position-1/#position-area,
+ *  #position-try-fallbacks; the UA popover rule, https://html.spec.whatwg.org/multipage/rendering.html#flow-content-3]
+ */
+.ws-export-anchor { anchor-name: --ws-export; }
+.ws-export {
+  position-anchor: --ws-export;
+  position-area: right span-bottom;
+  position-try-fallbacks: flip-block, --ws-export-above, --ws-export-below;
+  inset: auto; margin: 0 0 0 10px;
+  width: min(392px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto;
+  padding: 16px 18px 18px; border: 1px solid var(--edge); border-radius: 12px;
+  color: var(--ink); background: var(--raised); box-shadow: 0 16px 48px #000a;
+  font: 13px/1.5 var(--ui);
 }
-.ws-menu-item:hover { background: var(--lift); }
+@position-try --ws-export-above { position-area: top span-right; margin: 0 0 10px; }
+@position-try --ws-export-below { position-area: bottom span-right; margin: 10px 0 0; }
+.ws-export [hidden] { display: none !important; }
+.ws-export form { display: grid; gap: 12px; }
+/*
+ * In a window too short for the whole panel, its options scroll between a
+ * header and an action bar that stay put, so Export is always in reach.
+ */
+.ws-export header {
+  position: sticky; top: -16px; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin: -16px -18px 0; padding: 16px 18px 6px; background: var(--raised);
+}
+.ws-export h2 { margin: 0; min-width: 0; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ws-export-name { color: var(--muted); font-weight: 400; }
+/* The drawing as it will be written; a checkerboard where nothing will be behind it. */
+.ws-export-preview {
+  display: grid; place-items: center; min-height: 64px; max-height: min(190px, 24dvh); overflow: hidden;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--plane);
+}
+.ws-export-preview svg { display: block; width: 100%; height: auto; max-height: min(188px, calc(24dvh - 2px)); }
+.ws-export-preview.ws-export-clear { background: repeating-conic-gradient(#2d333b 0 25%, #1c2128 0 50%) 0 0 / 14px 14px; }
+/*
+ * A choice of a few: native radio buttons drawn as a segmented control. The
+ * input stays in the label, focusable and under the pointer, so the arrow keys
+ * and a screen reader treat the row as the group it is.
+ */
+.ws-seg { margin: 0; padding: 0; border: 0; min-width: 0; }
+.ws-seg legend { padding: 0; margin-bottom: 5px; font-size: 12px; color: var(--muted); }
+.ws-seg-row { display: inline-flex; max-width: 100%; border: 1px solid var(--edge); border-radius: 6px; overflow: hidden; vertical-align: middle; }
+.ws-seg label { position: relative; display: inline-flex; min-width: 0; }
+.ws-seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.ws-seg label span { padding: 5px 10px; font: 12px/1.4 var(--ui); color: var(--muted); white-space: nowrap; }
+.ws-seg label + label span { border-left: 1px solid var(--edge); }
+.ws-seg label:hover span { color: var(--ink); }
+.ws-seg input:checked + span { background: #16345a; color: var(--ink); }
+.ws-seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ws-seg input:disabled { cursor: not-allowed; }
+.ws-seg input:disabled + span { color: var(--faint); text-decoration: line-through; }
+.ws-export-custom { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; color: var(--muted); font-size: 12px; vertical-align: middle; }
+.ws-export-custom input {
+  width: 84px; padding: 4px 7px; border: 1px solid var(--edge); border-radius: 5px;
+  color: var(--ink); background: var(--canvas); font: 12px var(--ui); font-variant-numeric: tabular-nums;
+}
+.ws-export-advanced summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+.ws-export-advanced summary:hover { color: var(--ink); }
+.ws-export-rows { display: grid; gap: 10px; margin-top: 10px; }
+.ws-export-facts { margin: 0; font-variant-numeric: tabular-nums; }
+.ws-export-notes { margin: 0; padding-left: 18px; color: #d29922; font-size: 12px; }
+.ws-export-notes:empty { display: none; }
+.ws-export-actions, .ws-export-busy {
+  position: sticky; bottom: -18px; z-index: 1; margin: 0 -18px -18px; padding: 12px 18px 18px;
+  border-top: 1px solid var(--line); background: var(--raised);
+}
+.ws-export-actions { display: flex; align-items: center; gap: 8px; }
+.ws-export-quiet {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--edge);
+  border-radius: 6px; color: var(--ink); background: none; font: 12px var(--ui); cursor: pointer;
+}
+.ws-export-quiet:hover { background: var(--line); }
+.ws-export-go {
+  display: inline-flex; align-items: center; gap: 7px; margin-left: auto; padding: 7px 14px;
+  border: 1px solid #388bfd; border-radius: 6px; color: #fff; background: #1f6feb;
+  font: 600 13px var(--ui); cursor: pointer;
+}
+.ws-export-go:hover { background: #388bfd; }
+:is(.ws-export-go, .ws-export-quiet):disabled { opacity: .5; cursor: not-allowed; }
+.ws-export-busy { display: grid; gap: 6px; }
+.ws-export-progress { display: flex; align-items: center; gap: 8px; }
+.ws-export-progress progress { flex: 1; height: 8px; accent-color: var(--accent); }
+.ws-export-progress-text { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 
 /* ----------------------------------------------------------------- the plane */
 .ws-canvas {

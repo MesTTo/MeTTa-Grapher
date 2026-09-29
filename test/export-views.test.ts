@@ -39,17 +39,20 @@ import { reduceProgram } from "../src/workspace/reduce.js";
 import {
   animationOf,
   animationPaces,
+  animationTiming,
   blockAt,
   blocksOf,
   boxesOf,
   exportDrawing,
+  exportFrame,
   exportSize,
   runOf,
   scaledAnimation,
+  scaledSize,
   sideBySideLayout,
   type ExportView,
 } from "../src/workspace/run.js";
-import type { Run } from "../src/workspace/model.js";
+import { sampleAt, type Run } from "../src/workspace/model.js";
 
 const FACT = "(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n";
 /** One frame a step, which is what keeps a GIF of a whole run quick to write. */
@@ -220,6 +223,42 @@ describe("a run drawn in each export view", () => {
     assert.match(blockAt(run, run.count - 1, settings), /^<svg/);
     assert.match(exportDrawing(run, run.count - 1, "graph", settings), /^<svg/);
     assert.throws(() => animationOf(run, "blocks", settings), /cannot retain .* semantic states/);
+  });
+
+  test("a video frame is the export's own drawing", async () => {
+    // A video draws the run at the moments its frame rate asks for; at a moment
+    // the canvas also draws, the two are one drawing.
+    const { run, settings } = await built(`${FACT}!(fact 2)`, {});
+    const plate = { idPrefix: "v-" };
+    for (const view of OUTPUT_VIEWS) {
+      for (const at of [0, 1, Math.floor(run.count / 2), run.count - 1]) {
+        assert.equal(exportFrame(run, sampleAt(run, at), view, settings, plate), exportDrawing(run, at, view, settings, plate), `${view} drawing ${at}`);
+      }
+      // A moment between two drawings is drawn too, at the view's one-picture size.
+      const between = exportFrame(run, { index: 1, amount: 0.37, duration: 16 }, view, settings, plate);
+      const size = exportSize(run, view, settings, 1);
+      assert.match(between, new RegExp(`^<svg[^>]*\\swidth="${size.width}"[^>]*\\sheight="${size.height}"`), view);
+    }
+  });
+
+  test("animationTiming states the frames and length animationOf draws, before drawing any", async () => {
+    for (const overrides of [QUICK, {}] as const) {
+      const { run, settings } = await built(`${FACT}!(fact 2)`, overrides);
+      const animation = animationOf(run, "graph", settings);
+      assert.deepEqual(animationTiming(run, settings), {
+        frames: animation.frames.length,
+        durationMs: animation.frames.reduce((sum, frame) => sum + frame.delay, 0),
+      });
+    }
+  });
+
+  test("scaledSize is the size scaledAnimation makes", async () => {
+    const { run, settings } = await built(`${FACT}!(fact 2)`);
+    const animation = animationOf(run, "graph", settings);
+    fc.assert(fc.property(fc.double({ min: 0.1, max: 8, noNaN: true }), (scale) => {
+      const scaled = scaledAnimation(animation, scale);
+      assert.deepEqual([scaled.width, scaled.height], [...scaledSize(animation.width, animation.height, scale, animation.frames.length)]);
+    }), { numRuns: 64 });
   });
 
   test("side by side nests the two lanes' own drawings of the same index", async () => {

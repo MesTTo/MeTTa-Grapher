@@ -16,6 +16,7 @@ await writeFile(join(target, "index.html"), html);
 await writeFile(join(target, ".nojekyll"), "");
 await cp(join(source, "workspace.js"), join(target, "workspace.js"));
 await cp(join(source, "workspace-worker.js"), join(target, "workspace-worker.js"));
+await cp(join(source, "workspace-video.js"), join(target, "workspace-video.js"));
 await cp(join(source, "_runtime"), join(target, "_runtime"), { recursive: true });
 await cp(join(source, "fonts"), join(target, "fonts"), { recursive: true });
 await cp(join(root, "examples"), join(target, "examples"), { recursive: true });

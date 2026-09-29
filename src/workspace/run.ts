@@ -34,6 +34,13 @@
  *   view within the pixel budget and the largest side; `scaledAnimation` sizes
  *   any animation to a render scale within the pixel budget.
  *   [tested 2026-09-27T05:32:24+10:00: test/export-views.test.ts]
+ *   `exportFrame` draws any sample of a run as one picture at the view's own
+ *   size, the frame a video is made of, so a video is drawn at the moments its
+ *   frame rate asks for rather than a file's frames [tested
+ *   2026-09-29T23:04:07+10:00: test/export-views.test.ts "a video frame is the
+ *   export's own drawing", "animationTiming states the frames and length
+ *   animationOf draws" and "scaledSize is the size scaledAnimation makes"];
+ *   `scaledSize` is the one computation of what `scaledAnimation` makes.
  *   A run the reader has placed is drawn with its unplaced run's camera at
  *   every drawing, its graph carried rigidly under it, so a graph grabbed
  *   mid-transition moves exactly with the pointer.
@@ -492,6 +499,21 @@ export function exportDrawing(
 }
 
 /**
+ * Any sample of a run, or its opening for none, as one picture in an export
+ * view at the size `exportSize` gives one picture: a frame of a video, which
+ * draws the run at the moments its frame rate asks for.
+ */
+export function exportFrame(
+  run: Run,
+  sample: TransitionSample | null,
+  view: ExportView,
+  settings: GrapherSettings,
+  plate: Plate = {},
+): string {
+  return exportAt(run, sample, view, settings, plate, 1);
+}
+
+/**
  * The picture of one sample of a transition, or of the opening for none, in an
  * export view, on a plate; `count` is how many frames the file holds.
  *
@@ -577,6 +599,36 @@ export function animationPaces(run: Run, settings: GrapherSettings): Pace[] {
 }
 
 /**
+ * How many frames `animationOf` draws a run in, and how long they play: its
+ * opening held `hold-ms`, then every drawing its file's paces give, each held
+ * as `animationOf` holds it. What a GIF will be, before any frame is drawn.
+ * Time: O(F) for F frames, no drawing.
+ */
+export function animationTiming(run: Run, settings: GrapherSettings): { readonly frames: number; readonly durationMs: number } {
+  let frames = 1;
+  let durationMs = Math.round(settings.holdMs);
+  for (const sample of transitionSamples(animationPaces(run, settings), settings.holdMs)) {
+    frames += 1;
+    durationMs += sample.duration;
+  }
+  return { frames, durationMs };
+}
+
+/**
+ * The size an animation of `frames` frames drawn `width` by `height` is at
+ * `scale`: scaled and rounded, then shrunk as a whole until all its frames fit
+ * the pixel budget. What `scaledAnimation` makes, for a caller that needs the
+ * size before any frame is drawn.
+ */
+export function scaledSize(width: number, height: number, scale: number, frames: number): readonly [number, number] {
+  return withinPixelBudget(
+    Math.max(1, Math.round(width * scale)),
+    Math.max(1, Math.round(height * scale)),
+    frames,
+  );
+}
+
+/**
  * An animation drawn `scale` times its size, shrunk rather than refused until
  * all its frames together fit the pixel budget.
  *
@@ -586,11 +638,7 @@ export function animationPaces(run: Run, settings: GrapherSettings): Pace[] {
  * is returned as it is.
  */
 export function scaledAnimation(animation: SvgAnimation, scale: number): SvgAnimation {
-  const [width, height] = withinPixelBudget(
-    Math.max(1, Math.round(animation.width * scale)),
-    Math.max(1, Math.round(animation.height * scale)),
-    animation.frames.length,
-  );
+  const [width, height] = scaledSize(animation.width, animation.height, scale, animation.frames.length);
   if (width === animation.width && height === animation.height) return animation;
   return {
     ...animation,

@@ -16,9 +16,11 @@
 //
 // Assumes: `tsc` has emitted the tree and the locked TSMeTTa package is installed.
 // Guarantees: what goes in is this package, its shim directory, TSMeTTa's
-//   browser build and nothing else. It refuses rather than writing a bundle
-//   that reached something unexpected, and the runtime the page fetches is
-//   copied from the same installed package the bundle was built against.
+//   browser build and nothing else, and into workspace-video.js this package's
+//   own modules and Mediabunny, which workspace.js may not hold. It refuses
+//   rather than writing a bundle that reached something unexpected, and the
+//   runtime the page fetches is copied from the same installed package the
+//   bundle was built against.
 //   The bundled faces are copied beside the page as fonts/, with their licence,
 //   which is where the page's @font-face rules and the exports fetch them.
 // Fails when: any of that, naming what it found.
@@ -105,7 +107,7 @@ function where(path) {
 }
 
 /** Every place a workspace bundle may legitimately come from. */
-function unexpected(inputs) {
+function unexpected(inputs, extra = []) {
   const allowed = [
     join(out, "src"),
     shims,
@@ -116,11 +118,14 @@ function unexpected(inputs) {
     join(root, "node_modules", "gifenc"),
     // What the drawing measures text with, and what that depends on.
     ...installedClosure(root, DRAWING_PACKAGES),
+    ...extra,
   ];
   if (entryFlag !== null) allowed.push(dirname(resolve(root, entryFlag)));
   const places = allowed.map((each) => where(each) + "/");
   return inputs.filter((input) => {
-    const path = resolve(root, input);
+    // A module the browser field turns off is named "(disabled):<path>", and is
+    // judged by where it would have come from.
+    const path = resolve(root, input.replace(/^\(disabled\):/, ""));
     return !places.some((each) => path.startsWith(each));
   });
 }
@@ -219,3 +224,19 @@ const workerStrays = unexpected(Object.keys(worker.metafile.inputs)
   .filter(input => input !== "<define:__METTAGRAPHER_LANGUAGE__>"));
 if (workerStrays.length) throw new Error(`unexpected worker inputs: ${workerStrays.join(", ")}`);
 await writeFile(join(out, "browser", "workspace-worker.js"), worker.outputFiles[0].text);
+
+// The video encoder, bundled apart as a module the page imports only when a
+// video is asked about, so the muxer (Mediabunny, MPL-2.0, notice in
+// THIRD-PARTY-NOTICES.md) is not in what every visit loads. It may hold this
+// package's own modules and Mediabunny, and the page's bundle may hold neither
+// Mediabunny nor the encoder module.
+const video = await esbuild.build({
+  ...shared,
+  format: "esm",
+  entryPoints: [join(out, "src", "workspace", "video.js")],
+});
+const videoStrays = unexpected(Object.keys(video.metafile.inputs), [join(root, "node_modules", "mediabunny")]);
+if (videoStrays.length) throw new Error(`unexpected video encoder inputs: ${videoStrays.join(", ")}`);
+const encoderInPage = inputs.filter((input) => /[\\/]mediabunny[\\/]|[\\/]workspace[\\/]video\.js$/.test(input));
+if (encoderInPage.length) throw new Error(`the page bundle must load its video encoder, not carry it: ${encoderInPage.join(", ")}`);
+await writeFile(join(out, "browser", "workspace-video.js"), video.outputFiles[0].text);
