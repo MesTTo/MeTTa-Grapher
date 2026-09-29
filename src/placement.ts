@@ -10,25 +10,27 @@
  * Guarantees: `place` answers one anchor per occupant, in the order given, and
  *   no two occupants come within `gap` of each other at any frame both are
  *   drawn at: each pair is checked, at every frame the two share, when the
- *   later one is placed, and nothing placed moves afterwards [source: the
- *   induction in `place`; tested 2026-09-27T20:34:00+10:00: test/placement.test.ts "no
+ *   later one is placed, and nothing placed moves afterwards [tested
+ *   2026-09-29T11:15:10+10:00: test/placement.test.ts "no
  *   two occupants ever come within the gap", with a room and without].
  *   Without a room each anchor is the free point nearest its target in the
  *   metric given, ties to the smaller y and then the smaller x [tested
- *   2026-09-27T20:34:00+10:00: test/placement.test.ts "the anchor is the nearest free
+ *   2026-09-29T11:15:10+10:00: test/placement.test.ts "the anchor is the nearest free
  *   point", against every whole-number point round the obstacles]. With one,
  *   no free anchor lets the union of everything placed so far fit the room at
- *   a larger scale than the one chosen [tested 2026-09-27T20:34:00+10:00:
+ *   a larger scale than the one chosen [tested 2026-09-29T11:15:10+10:00:
  *   test/placement.test.ts "with a room, no free anchor needs the union drawn
  *   smaller than the one chosen"]; among the anchors that keep that scale, an
  *   occupant wanted beside another takes the one nearest its target, and one
  *   wanted nowhere in particular the one where the frames it is drawn at stay
  *   most compact (`compactest`).
- *   Deterministic: no clock, no randomness, and every order is stated.
+ *   The grid search retains every candidate and both global tie thresholds.
+ * [tested 2026-09-29T11:15:10+10:00: test/placement-compact.test.ts compares
+ *   600 generated grids and the captured recorded-run grid with exhaustive scoring]
  * Fails when: a target names an occupant not placed before it, an occupant
  *   comes twice, is drawn at no frame or has an extent that is not finite, or
  *   `anchors` arrives holding anything; each is refused rather than placed
- *   somewhere [tested 2026-09-27T20:34:00+10:00: test/placement.test.ts "a target beside
+ *   somewhere [tested 2026-09-29T11:15:10+10:00: test/placement.test.ts "a target beside
  *   an occupant not yet placed ... are refused"].
  * Decides: an occupant is clear of another when their extents are at least
  *   `gap` apart on one axis, touching at exactly the gap included; two points
@@ -104,8 +106,8 @@ function inside(inner: Edges, outer: Edges): boolean {
  * two within `gap`, which is the placed extent grown by the new one's reach
  * on every side. Exact duplicates and boxes inside another are dropped, since
  * a point clear of the larger is clear of both.
- * Time: O(F P + B^2), F the frames the occupant is drawn at, P the occupants
- * placed, B the boxes kept. Space: O(B).
+ * Time: O(F P + N log N + N K), F the frames the occupant is drawn at,
+ * P the occupants placed, N distinct boxes and K boxes kept. Space: O(N).
  */
 function obstacles(
   extents: ReadonlyMap<number, Edges>,
@@ -276,9 +278,14 @@ function joined(left: Edges, right: Edges): Edges {
  * Taken over the grid of the box's own edges, every obstacle's edges and the
  * places where the occupant starts to widen a frame's content, which holds a
  * vertex of every free piece of the box, so a free point is always found.
- * Time: O(X Y (B + F)) for X by Y grid lines, B boxes and F frames.
+ * A sweep counts covering obstacles on those exact coordinates. Each free
+ * candidate keeps the original floating-point frame sum and tie thresholds.
+ * Time: O((B + X + Y) log(X + Y) + X Y + K F), B boxes, F frames
+ * and K free candidates among X Y grid points.
+ * Space: O(X Y + B + X + Y + F), one numeric slot per candidate, reused for
+ * distance after the cheapest cost is known.
  */
-function compactest(
+export function compactest(
   target: Point,
   boxes: readonly Edges[],
   scale: Point,
@@ -306,29 +313,77 @@ function compactest(
     add(ys, content[1] - own[1], within[1], within[3]);
     add(ys, content[3] - own[3], within[1], within[3]);
   }
-  const found: { readonly point: Point; readonly cost: number; readonly away: number }[] = [];
-  for (const x of xs) {
-    for (const y of ys) {
-      if (boxes.some((box) => blocks(box, x, y))) continue;
+  const across = [...xs].sort((a, b) => a - b), down = [...ys].sort((a, b) => a - b);
+  const events: { from: number; to: number; change: number }[][] = Array.from({ length: across.length + 1 }, () => []);
+  // Sorted coordinates and entering/exiting rectangle edges follow
+  // RectangleContour e596ae5:contourEdges. This fixed grid needs counts of
+  // covered points, so interval differences replace its contour segment tree.
+  // https://github.com/mayoff/RectangleContour/blob/e596ae5740b30d2f0194595ec72604ea9cd3ef40/Sources/RectangleContour/Collection.contour.swift
+  // EPS-shrunk bounds retain blocks()'s strict inequalities, including narrow
+  // boxes with no interior and free points where open rectangles only touch.
+  for (const box of boxes) {
+    const first = insertionIndex(across, box[0] + EPSILON, true);
+    const last = insertionIndex(across, box[2] - EPSILON, false);
+    const from = insertionIndex(down, box[1] + EPSILON, true);
+    const to = insertionIndex(down, box[3] - EPSILON, false);
+    if (first >= last || from >= to) continue;
+    events[first]!.push({ from, to, change: 1 });
+    events[last]!.push({ from, to, change: -1 });
+  }
+  const pairs = [...extents].map(([frame, own]) => ({ own, content: contents.get(frame) }));
+  const costs = new Float64Array(across.length * down.length).fill(NaN);
+  const differences = new Float64Array(down.length + 1);
+  let cheapest = Infinity;
+  for (let xi = 0; xi < across.length; xi++) {
+    for (const { from, to, change } of events[xi]!) {
+      differences[from]! += change;
+      differences[to]! -= change;
+    }
+    const x = across[xi]!;
+    let covered = 0;
+    for (let yi = 0; yi < down.length; yi++) {
+      covered += differences[yi]!;
+      if (covered > 0) continue;
+      const y = down[yi]!;
       let cost = 0;
-      for (const [frame, own] of extents) {
-        const drawn: Edges = [x + own[0], y + own[1], x + own[2], y + own[3]];
-        const content = contents.get(frame);
-        cost += overflow(content === undefined ? drawn : joined(content, drawn), room);
+      for (const { own, content } of pairs) {
+        let left = x + own[0], top = y + own[1], right = x + own[2], bottom = y + own[3];
+        if (content !== undefined) {
+          left = Math.min(content[0], left); top = Math.min(content[1], top);
+          right = Math.max(content[2], right); bottom = Math.max(content[3], bottom);
+        }
+        cost += Math.max((right - left + room.pad[0]) / room.size[0], (bottom - top + room.pad[1]) / room.size[1]);
       }
-      found.push({ point: [x, y], cost, away: metric(x, y, target, scale) });
+      costs[xi * down.length + yi] = cost;
+      cheapest = Math.min(cheapest, cost);
     }
   }
   // Least cost, then nearest among the equally cheap, then the smaller y and x.
-  const cheapest = Math.min(...found.map(({ cost }) => cost));
-  const cheap = found.filter(({ cost }) => cost <= cheapest + EPSILON);
-  const nearest = Math.min(...cheap.map(({ away }) => away));
-  const tie = tieIn(scale);
-  let best: Point | null = null;
-  for (const { point, away } of cheap) {
-    if (away <= nearest + tie && (best === null || earlier(point, best))) best = point;
+  // Each threshold uses the global minimum; a streaming pairwise tie would
+  // forget an earlier candidate when a later minimum narrows the tied set.
+  let nearest = Infinity;
+  for (let xi = 0; xi < across.length; xi++) for (let yi = 0; yi < down.length; yi++) {
+    const index = xi * down.length + yi;
+    const away = costs[index]! <= cheapest + EPSILON ? metric(across[xi]!, down[yi]!, target, scale) : NaN;
+    costs[index] = away;
+    nearest = Number.isNaN(away) ? nearest : Math.min(nearest, away);
   }
-  return best;
+  const tie = tieIn(scale);
+  for (let yi = 0; yi < down.length; yi++) for (let xi = 0; xi < across.length; xi++) {
+    if (costs[xi * down.length + yi]! <= nearest + tie) return [across[xi]!, down[yi]!];
+  }
+  return null;
+}
+
+/** The first coordinate at least value, or strictly greater when afterEqual. */
+function insertionIndex(values: readonly number[], value: number, afterEqual: boolean): number {
+  let low = 0, high = values.length;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2), at = values[middle]!;
+    if (at < value || (afterEqual && at === value)) low = middle + 1;
+    else high = middle;
+  }
+  return low;
 }
 
 /**
@@ -343,7 +398,9 @@ function compactest(
  * anchor is then the free one in that box nearest the target; or, for an
  * occupant wanted nowhere in particular (`anywhere`), the one in that box
  * where the frames it is drawn at stay most compact (`compactest`).
- * Time: O(H L B log B) for H halvings of a box search over B boxes.
+ * Time: O(H L B log B + C) for H halvings over B boxes and L edge lines;
+ * C is compactest's grid cost when anywhere is supplied, zero otherwise.
+ * Space: O(B) plus compactest's grid when anywhere is supplied.
  */
 function fitted(
   target: Point,
@@ -402,9 +459,11 @@ function fitted(
  * The occupants are read one at a time, after every one before them is
  * placed, and `anchors` is filled as they are, so an occupant whose shape
  * depends on where earlier ones went can be made when it is reached.
- * Time: O(Σ_i (F_i i + B_i^2 + L_i B_i log B_i)) for occupant i drawn at F_i
- * frames, B_i obstacle boxes and L_i edge lines visited, times the halvings
- * of `fitted` with a room. Space: O(Σ F_i).
+ * Time: O(Σ_i (F_i i + N_i^2 + H_i L_i B_i log B_i + C_i)), with F_i
+ * frames, N_i distinct obstacle boxes, B_i kept boxes, L_i edge lines and
+ * H_i search passes for occupant i. C_i is compactest's grid cost, or zero
+ * without a room or for a named target. Space: O(Σ F_i + max_i(N_i + X_i Y_i)),
+ * with X_i Y_i grid points, zero when no grid is searched.
  */
 export function place(
   occupants: Iterable<Occupant>,

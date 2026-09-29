@@ -348,6 +348,37 @@ the median changed from 53.5 ms to 12.1 ms, with identical hashes at all four
 sizes. Generated forests also retain the refusal to choose between equal
 alternatives.
 
+The final artifact generator exposed another repeated scan in `compactest`.
+For every candidate in an `X` by `Y` grid it checked every obstacle, then
+allocated two rectangles per frame while summing their costs. A live capture
+contained 229 obstacles, 36 frames and 27,876 candidate points. Its CPU sample
+spent 2,334 ms in grid placement and 1,624 ms in garbage collection.
+
+The replacement sweeps the same coordinates using entering and leaving
+obstacle edges, following
+[RectangleContour at e596ae5](https://github.com/mayoff/RectangleContour/blob/e596ae5740b30d2f0194595ec72604ea9cd3ef40/Sources/RectangleContour/Collection.contour.swift).
+Binary searches locate each open rectangle's covered coordinate ranges;
+interval differences count coverage at every point. This finite grid needs
+counts rather than the prior art's polygon contour. The frame sum retains
+its original arithmetic and order, with scalar rectangle edges. A numeric
+array holds costs, then distances, preserving both global tie thresholds.
+No coordinate or frame is omitted. The cost changes from
+`O(XY(B + F))` to `O((B + X + Y) log(X + Y) + XY + KF)`, with `K` free
+candidates and `F` frames. For a fixed frame count and a grid growing with
+`B` obstacles, the worst grid work changes from cubic to quadratic.
+
+`node tools/placement-time.mjs build test/fixtures/placement-grid.json`
+measures elapsed time separately from instrumented coordinate reads.
+The 128-obstacle case changed from 12,980,363 reads to 1,024, and from
+201.1 ms to 23.5 ms in the paired observation. The captured case changed
+from 4,392,079 reads to 1,832 and from 40.7 ms to 4.8 ms, retaining the
+exact anchor `[-749.044799999985, 525.8399999999992]`. The receipts are
+`ai-battery-0/ai-tmp/ai-placement-130-before-uninstrumented.jsonl` and
+`ai-battery-3/ai-tmp/ai-placement-131-after.jsonl`. Eight placement checks
+pass, including 600 generated comparisons with exhaustive scoring and a
+million-point grid beyond JavaScript's argument-list limit. Spreading every
+candidate into `Math.min` imposed that unrelated limit in the old search.
+
 The independent recorder commit passes 209 checks comparing ordered native
 statuses and answers, every space's owned rows and digest, and state values.
 The final whole-program regression tree passes 49 checks, including generated
