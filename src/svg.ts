@@ -1,10 +1,12 @@
 /**
- * Purpose: one XML character policy for every SVG this package writes.
+ * Purpose: one XML character policy and structured paint identity for each SVG.
  * Assumes: the text handed here is whatever a program put in an atom, which is
  *   any string at all rather than something already known to be safe.
  * Guarantees: `escapeText` and `escapeAttr` return a string that can be placed
  *   in element content and in a double-quoted attribute respectively, and
  *   neither can carry a character XML 1.0 refuses.
+ *   `inkKey` preserves a paint part's recorded identity in a scoped data
+ *   attribute [source 2026-09-29T22:51:49+10:00: `inkKey`].
  * Decides: a character XML cannot carry is WRITTEN as `\uXXXX` rather than
  *   dropped, so a label says what was in it instead of losing it silently.
  * [source: https://www.w3.org/TR/xml/#charsets, the `Char` production;
@@ -44,4 +46,12 @@ export function escapeText(value: string): string {
 /** An attribute value, escaped. */
 export function escapeAttr(value: string): string {
   return escapeText(value).replaceAll('"', "&quot;").replaceAll("'", "&#x27;");
+}
+
+/** Preserve a paint operation's recorded identity in the exported scene.
+ * Nested identities are local to their enclosing data-ink scope. They let
+ * continuity checks follow ink without pairing unrelated lookalikes.
+ */
+export function inkKey(...parts: readonly (string | number)[]): string {
+  return `data-ink="${escapeAttr(JSON.stringify(parts))}"`;
 }

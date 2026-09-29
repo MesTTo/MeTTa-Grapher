@@ -23,6 +23,9 @@
  *   `scheduleLength` is how many hop-lengths that schedule takes, which the
  *   pacing gives the step in morphs [tested 2026-09-27T12:01:45+10:00:
  *   test/gif.test.ts].
+ *   Positive paint is retained until its fade reaches zero. A short route's
+ *   strength follows its exposed length instead of a visibility switch
+ *   [source 2026-09-29T23:01:15+10:00: `substitutionLayers`].
  *   A travelling value reads as the node it leaves reads, each name in its
  *   notation, and is set in its role's face [tested 2026-09-28T02:10:00+10:00:
  *   test/glyphs.test.ts "a travelling value is drawn as the node it leaves"].
@@ -92,7 +95,7 @@ import {
   type Quadratic,
   type Silhouette,
 } from "./shapes.js";
-import { escapeAttr, escapeText } from "./svg.js";
+import { escapeAttr, escapeText, inkKey } from "./svg.js";
 import { interpolate as blendInk, primitiveSvg, SITE_SETTINGS, type Primitive } from "./blocks.js";
 import { spanPaths, type BindingDrawing } from "./binding-drawing.js";
 import { ADVANCE, faceAttributes } from "./typefaces.js";
@@ -353,6 +356,7 @@ export interface SubstitutionPlacement {
 
 /** One rendered token after keyed source copies have visibly separated. */
 interface TokenVisual {
+  readonly key?: string;
   readonly value: string;
   readonly fill: string;
   readonly x: number;
@@ -1004,7 +1008,7 @@ export function interpolateSubstitutions(
       // smooth swing: the arrow is drawn on the way out and fades on the way
       // back, nothing is shaped or lit where it turns, since it lands nowhere,
       // and its source is lit while it is out.
-      const out = Math.sin(Math.PI * local);
+      const out = local <= 0 || local >= 1 ? 0 : Math.sin(Math.PI * local);
       progress = out * out;
       reveal = Math.min(1, local * 2);
       routeOpacity = out;
@@ -1034,7 +1038,7 @@ export function interpolateSubstitutions(
       sourceHighlight = predecessor.has(id) ? 0 : Math.max(0, 1 - amount);
       targetOpacity = 0;
     }
-    if (Math.max(routeOpacity, tokenOpacity, targetOpacity, sourceHighlight) <= 0.02) continue;
+    if (Math.max(routeOpacity, tokenOpacity, targetOpacity, sourceHighlight) <= 0) continue;
     placements.push({
       ...(record.drawing ? { drawing: record.drawing } : {}),
       reveal, prepare,
@@ -1129,7 +1133,7 @@ export function fanoutTokens(
   for (const { key: group, items } of grouped.values()) {
     if (items.length === 1) {
       const only = items[0] as TokenVisual;
-      if (only.opacity > 0.02) output.push(only);
+      if (only.opacity > 0) output.push(only);
       continue;
     }
     let separation = 0;
@@ -1153,8 +1157,9 @@ export function fanoutTokens(
     const split = linear * linear * (3 - 2 * linear);
     const shared = Math.max(...items.map((item) => item.opacity)) * (1 - split);
     const leader = items[0] as TokenVisual;
-    if (shared > 0.02) {
+    if (shared > 0) {
       output.push({
+        key: JSON.stringify(["shared", group[0], group[3]]),
         value: leader.value,
         fill: leader.fill,
         x: group[1],
@@ -1168,7 +1173,7 @@ export function fanoutTokens(
       });
     }
     for (const item of items) {
-      if (item.opacity * split <= 0.02) continue;
+      if (item.opacity * split <= 0) continue;
       output.push({
         ...item,
         opacity: item.opacity * split,
@@ -1357,7 +1362,7 @@ function curvePath({ start, control, end }: Quadratic): string {
  * should not be on the actual node, it should be outside of the node, and when
  * pointing to a node, it points to the border of the node"]. Started at the
  * origin's centre, a route was drawn across the face of the value it left; a
- * route with less than `overlapPadding` of it outside both is not drawn. The
+ * route fades as its exposed length contracts below `overlapPadding`. The
  * value itself still travels from the centre of where it stands to the centre
  * of where it lands, along the whole curve.
  * Time: O(p (k log L + s)) for p placements, outlines of k points, routes L
@@ -1374,8 +1379,6 @@ export function substitutionLayers(
   const outlines: string[] = [];
   const tokens: TokenVisual[] = [];
   const groups: (readonly [string, number, number, string])[] = [];
-  const shown = (curve: Quadratic | null): curve is Quadratic =>
-    curve !== null && curveLength(curve, motion.pathSamples) >= motion.overlapPadding;
   for (const placement of placements) {
     const [origin, target] = routeEnds(placement, options.outlineAt);
     const dx = placement.targetX - placement.originX;
@@ -1397,17 +1400,19 @@ export function substitutionLayers(
     // Measured unscaled and then scaled as a whole, so the pill, its text and
     // its padding stay in the proportions they were designed in.
     const width = placement.scale * Math.max(28, textUnits(placement.value) * fontSize * ADVANCE + 14);
-    const routeOpacity = placement.opacity * motion.routeOpacity;
+    const route = placement.opacity > 0 ? clipQuadratic(origin, [controlX, controlY], target) : null;
+    const routeLength = route === null ? 0 : curveLength(route, motion.pathSamples);
+    const coverage = Math.min(1, routeLength / motion.overlapPadding);
+    const routeOpacity = placement.opacity * motion.routeOpacity * coverage;
     const arrowheadOpacity =
       routeOpacity *
       Math.min(
         1,
         Math.max(0, (reveal - motion.arrowRevealStart) / Math.max(1e-9, 1 - motion.arrowRevealStart)),
       );
-    const route = routeOpacity > 0.02 ? clipQuadratic(origin, [controlX, controlY], target) : null;
-    if (shown(route)) {
-      const routeLength = curveLength(route, motion.pathSamples);
+    if (route !== null && routeOpacity > 0) {
       const headSize = Math.min(
+        routeLength,
         motion.arrowMaxLength,
         Math.max(motion.arrowMinLength, routeLength * motion.arrowLengthRatio),
       );
@@ -1422,11 +1427,11 @@ export function substitutionLayers(
       const headPerpendicularX = -endUnitY * headHalfWidth;
       const headPerpendicularY = endUnitX * headHalfWidth;
       lines.push(
-        `<path class="mg-sub-arrow" d="${curvePath(route)}" ` +
+        `<path class="mg-sub-arrow" ${inkKey("route", placement.sourceKey, placement.targetKey, "line")} d="${curvePath(route)}" ` +
           `fill="none" stroke="#f2cc60" stroke-width="${motion.strokeWidth.toFixed(3)}" ` +
           `stroke-linecap="round" opacity="${routeOpacity.toFixed(3)}" pathLength="1" ` +
           `stroke-dasharray="1" stroke-dashoffset="${(1 - reveal).toFixed(3)}"/>` +
-          `<polygon class="mg-sub-arrowhead" points="${endX.toFixed(3)},${endY.toFixed(3)} ` +
+          `<polygon class="mg-sub-arrowhead" ${inkKey("route", placement.sourceKey, placement.targetKey, "head")} points="${endX.toFixed(3)},${endY.toFixed(3)} ` +
           `${(headBaseX + headPerpendicularX).toFixed(3)},` +
           `${(headBaseY + headPerpendicularY).toFixed(3)} ` +
           `${(headBaseX - headPerpendicularX).toFixed(3)},` +
@@ -1439,10 +1444,10 @@ export function substitutionLayers(
       const outlined = (ink: readonly Primitive[]) => ink.filter(p => p.kind === "path").map(p => ({ ...p,
         fill: "none", stroke: "#f2cc60", strokeWidth: motion.targetStrokeWidth, opacity: 1 }));
       const draw = (layer: string[], name: string, ink: readonly Primitive[], px: number, py: number, opacity: number, scale = 1) => {
-        if (opacity <= .02) return;
+        if (opacity <= 0) return;
         if (name === "mg-sub-value") options.onValueInk?.(ink.map(p => ({ ...p,
           x: p.x + px, y: p.y + py, tx: p.tx + px, ty: p.ty + py, opacity: p.opacity * opacity })));
-        layer.push(`<g class="${name}" data-source="${escapeAttr(placement.sourceKey)}" data-target="${escapeAttr(placement.targetKey)}" ` +
+        layer.push(`<g class="${name}" data-source="${escapeAttr(placement.sourceKey)}" data-target="${escapeAttr(placement.targetKey)}" ${inkKey(name, placement.sourceKey, placement.targetKey)} ` +
           `transform="translate(${px.toFixed(3)} ${py.toFixed(3)}) scale(${scale.toFixed(5)})" opacity="${opacity.toFixed(3)}">${primitiveSvg(ink)}</g>`);
       };
       draw(values, "mg-sub-value", (options.interpolateInk ?? blendInk)(drawing.source.ink, drawing.target.ink, progress), x, y,
@@ -1458,6 +1463,7 @@ export function substitutionLayers(
       continue;
     }
     tokens.push({
+      key: JSON.stringify([placement.sourceKey, placement.targetKey]),
       value: placement.value,
       fill: placement.fill,
       x,
@@ -1473,7 +1479,7 @@ export function substitutionLayers(
   }
   for (const token of fanoutTokens(tokens, groups, motion)) {
     values.push(
-      `<g class="mg-sub-token" transform="translate(${token.x.toFixed(3)} ${token.y.toFixed(3)})" ` +
+      `<g class="mg-sub-token" ${inkKey("token", token.key ?? "")} transform="translate(${token.x.toFixed(3)} ${token.y.toFixed(3)})" ` +
         `opacity="${token.opacity.toFixed(3)}">` +
         tokenBody(token, fontSize) +
         "</g>",

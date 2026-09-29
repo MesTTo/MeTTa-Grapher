@@ -49,7 +49,7 @@ test("the shared birth hatch leaves every protected lettering pixel unchanged", 
     const bag: BagDrawing = { cell: "copy", kind: "born", strength: 1, lift: .32, shake: 0, unit: 28, witnesses: [],
       shapes: [{ key: "copy", path: `M0 0H${width}V${height}H0Z`, x: 20, y: 20,
         bounds: [20, 20, 20 + width, 20 + height], at: [], surface: true }],
-      lettering: [[25, 25, width + 15, height + 15]] };
+      lettering: [{ key: "glyph", bounds: [25, 25, width + 15, height + 15], opacity: 1 }] };
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="150" height="100"><rect width="150" height="100" fill="#0d1117"/>`;
     const layers = bagLayers([bag]);
     const pixels = new Resvg(svg + `<defs>${bagDefs()}</defs>${layers.over}</svg>`).render().pixels;

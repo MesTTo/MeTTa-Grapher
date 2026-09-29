@@ -11,6 +11,8 @@
  * Guarantees: the transition between two frames morphs what is in both, carries
  *   a glyph spelled anew with its block while the spelling crossfades, fades
  *   what is in one and crosses over what cannot flow, pairing by identity alone.
+ *   `primitiveSvg` preserves that identity for each paint part and serializes
+ *   opacity to three decimals [source 2026-09-29T23:01:15+10:00: `primitiveSvg`].
  *   Recorded rewrite and carry endpoints protect unchanged surrounding nodes
  *   from heuristic identity reassignment [source 2026-09-29T11:12:51+10:00:
  *   `identities`; test/block-carry-fit.test.ts tests nested repeated heads].
@@ -114,7 +116,7 @@ import { fixedHalfEven, roundHalfEven } from "./rounding.js";
 import { HELD_DOT, HELD_PERIOD, NODE_H, drawnText, textUnits } from "./layout.js";
 import { heads } from "./model.js";
 import { labelX, nodeSilhouette, silhouettePoints, silhouettePolygon, type Silhouette } from "./shapes.js";
-import { escapeAttr } from "./svg.js";
+import { escapeAttr, inkKey } from "./svg.js";
 import { ADVANCE, faceAttributes } from "./typefaces.js";
 
 /** Branching forms: head and first argument on line one, the rest indented. */
@@ -2303,13 +2305,13 @@ export function primitiveSvg(primitives: readonly Primitive[], wrap?: (primitive
         `<path class="blk-block" d="${primitive.path}" ` +
           `transform="translate(${fmt(primitive.tx)} ${fmt(primitive.ty)})" ` +
           `fill="${primitive.fill}" stroke="${primitive.stroke}" ` +
-          `stroke-width="${fmt(primitive.strokeWidth)}" ` +
+          `stroke-width="${primitive.strokeWidth.toFixed(3)}" ` +
           (primitive.dash === "" ? "" : `stroke-dasharray="${primitive.dash}" `) +
-          `opacity="${fmt(primitive.opacity)}"${data}${primitive.dataPath === null ? ' pointer-events="none"' : ""}/>`,
+          `opacity="${primitive.opacity.toFixed(3)}"${data}${primitive.dataPath === null ? ' pointer-events="none"' : ""} ${inkKey("block", primitive.kind, primitive.identity || primitive.key, primitive.path.replace(PATH_NUMBER, "").replace(/[^a-z]/gi, ""))}/>`,
       );
     } else if (primitive.kind === "text") {
       output.push(
-        `<text class="${primitive.role === "variable" ? "blk-hole-text" : "blk-glyph"}" ` +
+        `<text class="${primitive.role === "variable" ? "blk-hole-text" : "blk-glyph"}" ${inkKey("block", primitive.kind, primitive.identity || primitive.key, primitive.text)} ` +
           `x="${fmt(primitive.x)}" y="${fmt(primitive.y)}" ` +
           (primitive.textScaleX === undefined || primitive.textScaleX === 1 ? "" :
             `transform="translate(${fmt(primitive.x)} ${fmt(primitive.y)}) scale(${primitive.textScaleX.toFixed(8)} 1) translate(${fmt(-primitive.x)} ${fmt(-primitive.y)})" `) +
@@ -2317,7 +2319,7 @@ export function primitiveSvg(primitives: readonly Primitive[], wrap?: (primitive
           // erase it or widen it past its backing; preserve the measured size
           // [tested 2026-09-29T13:06:32+10:00: test/block-fit.test.ts].
           `font-size="${primitive.size}" fill="${primitive.fill}" ` +
-          `opacity="${fmt(primitive.opacity)}" text-anchor="middle" ` +
+          `opacity="${primitive.opacity.toFixed(3)}" text-anchor="middle" ` +
           `dominant-baseline="central" ${faceAttributes(faceOf(primitive.role))}>` +
           `${escapeAttr(primitive.text)}</text>`,
       );
@@ -2587,7 +2589,11 @@ function faded(primitive: Primitive, opacity: number): Primitive {
   return primitive.kind === "hit" ? primitive : { ...primitive, opacity };
 }
 
-/** One primitive on its way to another. */
+/** One primitive on its way to another, including its stroke coverage.
+ * The minimal-MeTTa import's next fitted outline has width .092, not 1;
+ * taking that width immediately cuts visible paint before its shape moves
+ * [measured 2026-09-30T00:18:35+10:00: ai-tmp/ai-pop-boundaries.json].
+ */
 function morphed(old: Primitive, fresh: Primitive, amount: number): Primitive {
   if (fresh.kind === "path") {
     return {
@@ -2598,6 +2604,7 @@ function morphed(old: Primitive, fresh: Primitive, amount: number): Primitive {
       w: lerp(old.w, fresh.w, amount),
       h: lerp(old.h, fresh.h, amount),
       radius: lerp(old.radius, fresh.radius, amount),
+      strokeWidth: lerp(old.strokeWidth, fresh.strokeWidth, amount),
       opacity: lerp(old.opacity, fresh.opacity, amount),
     };
   }

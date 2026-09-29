@@ -1,7 +1,7 @@
 /**
  * Purpose: verify fitted block ink against its endpoint rectangles independently
  *   of the animation schedule, including uniform glyph proportions, containment
- *   and preservation of endpoint opacity during interpolation.
+ *   and preservation of endpoint opacity and stroke width during interpolation.
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -9,6 +9,7 @@ import fc from "fast-check";
 import { fitBlockInk, interpolate, interpolateCarry, makePrimitive, pathBounds, primitiveSvg } from "../src/blocks.js";
 import type { Bounds } from "../src/field.js";
 import { ADVANCE } from "../src/typefaces.js";
+import { inkOpacities } from "./svg-ink.js";
 
 const room = fc.tuple(fc.integer({ min: -500, max: 500 }), fc.integer({ min: -500, max: 500 }),
   fc.integer({ min: 1, max: 500 }), fc.integer({ min: 1, max: 500 }))
@@ -95,6 +96,8 @@ test("fitting retains path coordinates written in scientific notation", () => {
   const fitted = fitBlockInk([ink], from, to);
   const contained: Bounds = [26, 23, 56, 103];
   pathBounds(fitted[0]!).forEach((value, axis) => near(value, contained[axis]!));
+  const keys = (items: readonly typeof ink[]) => [...inkOpacities(`<svg>${primitiveSvg(items)}</svg>`).keys()];
+  assert.deepEqual(keys([ink]), keys(fitted), "numeric exponent spelling cannot change a path's paint identity");
   pathBounds(interpolate([ink], fitted, .5)[0]!).forEach((value, axis) => near(value, (from[axis]! + contained[axis]!) / 2));
 });
 
@@ -115,4 +118,16 @@ test("interpolation preserves endpoint opacity through missing, renamed and inco
       near(sum(interpolate(before, after, amount, 1 - amount)), sum(before) * (1 - amount) + sum(after) * amount);
     }
   }), { seed: 290929, numRuns: 300 });
+});
+
+test("a retained outline interpolates its stroke coverage with its geometry", () => {
+  fc.assert(fc.property(fc.double({ min: 0, max: 4, noNaN: true }),
+    fc.double({ min: 0, max: 4, noNaN: true }), fc.double({ min: 0, max: 1, noNaN: true }),
+    (oldWidth, newWidth, between) => {
+      const old = makePrimitive({ kind: "path", key: "b:[h0]", identity: "b",
+        path: "M 0 0 L 4 0 L 4 5 Z", strokeWidth: oldWidth });
+      const next = { ...old, strokeWidth: newWidth };
+      for (const amount of [0, between, 1])
+        near(interpolate([old], [next], amount)[0]!.strokeWidth, oldWidth * (1 - amount) + newWidth * amount);
+    }), { seed: 300092, numRuns: 200 });
 });

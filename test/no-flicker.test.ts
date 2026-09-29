@@ -1,15 +1,19 @@
 /**
- * Purpose: hold every drawing the canvas plays to changing gradually: no node
- *   or block appears, disappears, or changes its opacity by more than half
- *   between two consecutive drawings, in either lane, the drawings where one
- *   step ends and the next begins included, so nothing is drawn in fewer than
- *   two frames. A recorded fork may duplicate an identity at full strength:
+ * Purpose: reject discontinuities in every emitted SVG paint operation in
+ *   both lanes, including faint silhouettes, shadows, masks, labels and routes.
+ *   Every catalog and recorded program is checked at each drawing and step
+ *   boundary; adaptive subdivision distinguishes a fade from a nonzero cut.
+ *   The older half-opacity node/block check remains as a pacing guard.
+ *   A recorded fork may duplicate an identity at full strength:
  *   its predecessor is the parent at the corresponding atom path. A parent
  *   replaced by visible copies is accounted for by those copies, once; a
  *   parent still drawn remains subject to the opacity check [tested
  *   2026-09-29T02:07:00+10:00: "fork predecessors account for each retired
  *   parent once and still detect lost or unrelated ink", 200 cases, and the
  *   four programs in `FORK_CONTINUITY_REGRESSIONS`].
+ *   Only recorded fork origins or a binding's source at departure license
+ *   a change of paint identity [source 2026-09-29T22:51:49+10:00:
+ *   `bagCopies`, `interpolateSubstitutions`, `svg-ink.ts:opacityCuts`].
  * Assumes: `runOf` paces a run as the workspace does, by time alone, and the
  *   workspace draws it through the run's camera [source
  *   2026-09-27T09:16:12+10:00: src/workspace/run.ts `runOf`, `frameAt` and
@@ -24,20 +28,33 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import fc from "fast-check";
 import { structuralPath, type Primitive } from "../src/blocks.js";
-import { interpolate, type Placement } from "../src/frames.js";
+import { graphFrameSvg, interpolate, type Placement } from "../src/frames.js";
+import { blockDrawingAt } from "../src/animation.js";
+import { bagCopies } from "../src/bag-drawing.js";
+import { interpolateSubstitutions, type SubstitutionPlacement } from "../src/substitution.js";
 import { DEFAULT_GRAPHER_SETTINGS as settings } from "../src/settings.js";
 import { CATALOG } from "../src/workspace/catalog.js";
 import { sampleAt } from "../src/workspace/model.js";
-import { blockAt, frameAt, runOf } from "../src/workspace/run.js";
+import { blockAt, blocksOf, frameAt, runOf } from "../src/workspace/run.js";
 import { PROGRAMS, settledSource } from "./programs.js";
 import { DRAWING_REGRESSIONS, FORK_CONTINUITY_REGRESSIONS } from "./drawing-regressions.js";
 import { BLOCK_CARRY_PROGRAMS } from "./block-carry-programs.js";
+import { inkOpacities, opacityCuts } from "./svg-ink.js";
 
 /** A cut: more than this share of a node's opacity between two drawings. */
 const CUT = 0.5;
 
 /** The identity the block renderer pairs, with unassigned identities kept apart. */
 const blockKey = (block: Primitive): string => `${block.kind}:${block.identity === "" ? block.key : block.identity}`;
+
+/** The three paint representations of one recorded binding's departing copy. */
+function bindingBirth(key: string, routes: readonly SubstitutionPlacement[]): boolean {
+  return routes.some(one => one.prepare > .999999 && one.progress < .000001 && [
+    ["mg-sub-value", one.sourceKey, one.targetKey],
+    ["token", JSON.stringify([one.sourceKey, one.targetKey])],
+    ["token", JSON.stringify(["shared", one.sourceKey, one.value])],
+  ].some(identity => key.startsWith(`/${JSON.stringify(identity)}/`)));
+}
 
 /**
  * A completed promotion leaves transparent outgoing ink under the arriving
@@ -100,12 +117,7 @@ function cuts(was: readonly Placement[], now: readonly Placement[], drawing: num
     went.push(...a.filter((x) => !usedA.has(x) && x.opacity > CUT));
     came.push(...b.filter((y) => !usedB.has(y) && y.opacity > CUT));
   }
-  // A node renamed where a step ends is one node: the same text in the same place.
-  const same = (x: Placement, y: Placement): boolean =>
-    Math.hypot(x.x - y.x, x.y - y.y) < 1 && x.label === y.label && JSON.stringify(x.texts.map((t) => t.text)) === JSON.stringify(y.texts.map((t) => t.text));
   for (const x of went) {
-    const at = came.findIndex((y) => same(x, y));
-    if (at >= 0) { came.splice(at, 1); continue; }
     found.push(`drawing ${drawing}: ${x.key} went from ${x.opacity.toFixed(2)}`);
   }
   for (const y of came) found.push(`drawing ${drawing}: ${y.key} came at ${y.opacity.toFixed(2)}`);
@@ -194,6 +206,34 @@ test("a block that vanishes or jumps in opacity is a cut, and a hidden copy wher
   assert.deepEqual(blockCuts([block("a", 1, 0), block("a", 0, 10)], [block("a", 1, -6), block("a", 0, 4)], 7), []);
 });
 
+test("the SVG oracle catches faint cuts, inherited alpha, pattern strokes and opaque mask holes", () => {
+  const draw = (alpha: number) => `<svg><defs><pattern id="h"><path d="M0 0L1 1" fill="none" stroke="cyan"/></pattern><mask id="m"><rect fill="white" width="10" height="10"/><rect data-ink='["hole"]' fill="black" opacity="${alpha}" width="3" height="3"/></mask></defs><g opacity=".5"><path data-ink='["shadow"]' d="M0 0H10V10H0Z" opacity="${alpha}"/><path data-ink='["hatch"]' d="M0 0H10V10H0Z" fill="url(#h)" mask="url(#m)"/></g></svg>`;
+  const cut = (t: number) => inkOpacities(draw(t < .441 ? .037 : 0));
+  const smooth = (t: number) => inkOpacities(draw(Math.max(0, .45 - t)));
+  assert.ok(opacityCuts(cut, .43, cut(.43), .5, cut(.5)).some(one => one.includes("shadow")));
+  assert.ok(opacityCuts(cut, .43, cut(.43), .5, cut(.5)).some(one => one.includes("hole")));
+  assert.deepEqual(opacityCuts(smooth, .43, smooth(.43), .5, smooth(.5)), []);
+  assert.equal(inkOpacities(draw(.1)).get('/["hatch"]/fill/pattern/path:0/stroke'), .5);
+  const transient = (t: number) => inkOpacities(draw(t > .45 && t < .55 ? .037 : 0));
+  assert.ok(opacityCuts(transient, .4, transient(.4), .6, transient(.6)).some(one => one.includes("shadow")));
+  const closing = (t: number) => inkOpacities(`<svg><line data-ink='["line"]' x2="${Math.max(0, .5 - t)}" stroke="black"/></svg>`);
+  assert.deepEqual(opacityCuts(closing, .4, closing(.4), .6, closing(.6)), []);
+});
+
+test("only a recorded binding's copy may appear at its source when the flight starts", () => {
+  fc.assert(fc.property(fc.string(), fc.string(), fc.string(), (sourceKey, targetKey, value) => {
+    const one = { sourceKey, targetKey, value, prepare: 1, progress: 0 } as SubstitutionPlacement;
+    for (const id of [["mg-sub-value", sourceKey, targetKey], ["token", JSON.stringify([sourceKey, targetKey])],
+      ["token", JSON.stringify(["shared", sourceKey, value])]]) {
+      const key = `/${JSON.stringify(id)}/glyph/fill`;
+      assert.ok(bindingBirth(key, [one]));
+      assert.ok(!bindingBirth(key, [{ ...one, sourceKey: sourceKey + "unrelated" }]));
+      assert.ok(!bindingBirth(key, [{ ...one, prepare: .5 }]));
+      assert.ok(!bindingBirth(key, [{ ...one, progress: .01 }]));
+    }
+  }), { seed: 30001, numRuns: 200 });
+});
+
 test("fork predecessors account for each retired parent once and still detect lost or unrelated ink", () => {
   fc.assert(fc.property(fc.integer({ min: 1, max: 24 }), fc.boolean(), fc.double({ min: 0, max: 0.49, noNaN: true }),
     (count, retained, faded) => {
@@ -248,23 +288,104 @@ const RUNS: [string, string][] = [
 ];
 
 for (const [name, source] of RUNS) {
-  test(`${name}: no node or block is cut in or out between two drawings`, async () => {
+  test(`${name}: every emitted paint operation is continuous between drawings`, async () => {
     const run = runOf(await settledSource(source), settings);
+    const plan = blocksOf(run, settings);
+    let blockSvg = "";
     // What the block lane draws, less the editor's hit targets, which are laid
     // over a settled drawing alone and never seen.
     const blocks = (drawing: number): readonly Primitive[] => {
       let drawn: readonly Primitive[] = [];
-      blockAt(run, drawing, settings, "none", (primitives) => { drawn = primitives; }, "run");
+      blockSvg = blockAt(run, drawing, settings, "none", (primitives) => { drawn = primitives; }, "run");
       return drawn.filter((primitive) => primitive.kind !== "hit");
     };
-    const found: string[] = [];
-    let was = frameAt(run, 0, settings, "run").nodes;
+    const opening = frameAt(run, 0, settings, "run");
+    let was = opening.nodes;
     let wasBlocks = blocks(0);
+    let wasPaint = [inkOpacities(graphFrameSvg(opening, run.width, run.height)), inkOpacities(blockSvg)];
     for (let drawing = 1; drawing < run.count; drawing++) {
-      const now = frameAt(run, drawing, settings, "run").nodes;
+      const found: string[] = [];
+      const frame = frameAt(run, drawing, settings, "run");
+      const now = frame.nodes;
       const nowBlocks = blocks(drawing);
-      const step = sampleAt(run, drawing)!.index;
-      const births = sampleAt(run, drawing - 1)?.index === step ? [] : run.frames[step]!.bag?.born ?? [];
+      const sample = sampleAt(run, drawing)!, previous = sampleAt(run, drawing - 1);
+      const step = sample.index;
+      const nowPaint = [inkOpacities(graphFrameSvg(frame, run.width, run.height)), inkOpacities(blockSvg)];
+      // Refining a suspected cut in one lane must not render and retain the
+      // other lane at all of those extra times. Each lane still inspects the
+      // same actual drawings, midpoint samples and recursive intervals.
+      const caches = nowPaint.map(ink => new Map<number, Map<string, number>>([[sample.amount, ink]]));
+      const paint = (amount: number, lane: number): Map<string, number> => {
+        const cache = caches[lane]!;
+        const held = cache.get(amount);
+        if (held !== undefined) return held;
+        const svg = lane === 0 ? graphFrameSvg(interpolate(run.prepared[step - 1]!, run.prepared[step]!,
+          settings.progressCurve.at(amount), settings.substitutionMotion, settings.settleCurve.at(amount), run.frames[0]!.still),
+        run.width, run.height) : blockDrawingAt(plan, { index: step, amount, duration: 0 }, "none", undefined, "run");
+        const ink = inkOpacities(svg);
+        cache.set(amount, ink);
+        return ink;
+      };
+      const from = previous?.index === step ? previous.amount : 0;
+      if (from === 0) {
+        const start = [paint(0, 0), paint(0, 1)];
+        const aliases: [string, string][] = [];
+        for (const birth of bagCopies(run.frames[step]!.bag)) {
+          for (const child of run.prepared[step]!.slots.filter(one => one.cell === birth.cell)) {
+            if (run.prepared[step - 1]!.slots.some(one => one.key === child.key)) continue;
+            const parent = run.prepared[step - 1]!.slots.find(one => one.cell === birth.from &&
+              one.at?.join() === [...birth.at, ...(child.at ?? [])].join());
+            if (parent) {
+              aliases.push([JSON.stringify(["node", parent.key]), JSON.stringify(["node", child.key])]);
+              if ((child.at?.length ?? 0) > 0) aliases.push([
+                JSON.stringify(["edge", parent.key]).slice(0, -1) + ",",
+                JSON.stringify(["edge", child.key]).slice(0, -1) + ",",
+              ]);
+            }
+          }
+          const parents = blockParents(plan.primitives[step - 1]!);
+          for (const child of plan.primitives[step]!) {
+            const path = structuralPath(child.key);
+            if (path?.[0] !== birth.cell) continue;
+            const parent = parents.get(JSON.stringify([child.kind, child.key[0], birth.from, ...birth.at.map(String), ...path.slice(1)]));
+            if (parent) for (const kind of [child.kind, "path"]) for (const suffix of ["", ":surface"]) for (const prefix of ["", "h:"]) aliases.push([
+              JSON.stringify(["block", kind, prefix + (parent.identity || parent.key) + suffix]).slice(0, -1) + ",",
+              JSON.stringify(["block", kind, prefix + (child.identity || child.key) + suffix]).slice(0, -1) + ",",
+            ]);
+          }
+        }
+        for (const lane of [0, 1]) {
+          const before = wasPaint[lane]!, after = start[lane]!, consumed = new Set<string>();
+          for (const [key, alpha] of after) {
+            let origin = key;
+            if (alpha > .004 && !before.has(origin)) for (const [parent, child] of aliases) {
+              if (key.includes(child) && before.has(key.replace(child, parent))) { origin = key.replace(child, parent); break; }
+            }
+            consumed.add(origin);
+            if (Math.abs(alpha - (before.get(origin) ?? 0)) > .004)
+              found.push(`${lane ? "blocks" : "graph"} step ${step} opening ${key}: ${before.get(origin) ?? 0} -> ${alpha}`);
+          }
+          for (const [key, alpha] of before) if (!consumed.has(key) && alpha > .004)
+            found.push(`${lane ? "blocks" : "graph"} step ${step} retires ${key} at ${alpha}`);
+        }
+        wasPaint = start;
+      }
+      caches.forEach((cache, lane) => cache.set(from, wasPaint[lane]!));
+      for (const [lane, index] of [["graph", 0], ["blocks", 1]] as const) {
+        const accounted = (key: string, amount: number, before: number, after: number): boolean => {
+          if (before !== 0 || after === 0) return false;
+          // A recorded value copy becomes visible over its source as flight
+          // starts. It is the same source ink, not an unrelated arrival.
+          const progress = lane === "graph" ? settings.progressCurve.at(amount) : amount;
+          const placements = interpolateSubstitutions(run.prepared[step - 1]!.substitutions,
+            run.prepared[step]!.substitutions, progress, settings.substitutionMotion, lane === "graph");
+          const routes = lane === "graph" ? placements : interpolateSubstitutions(plan.routed[step - 1]!, plan.routed[step]!, amount, plan.motion);
+          return bindingBirth(key, routes);
+        };
+        found.push(...opacityCuts(t => paint(t, index), from, wasPaint[index]!, sample.amount, nowPaint[index]!, accounted)
+          .map(issue => `${lane} drawing ${drawing}, step ${step}: ${issue}`));
+      }
+      const births = previous?.index === step ? [] : bagCopies(run.frames[step]!.bag);
       const copies: { parent: Placement; child: Placement }[] = [];
       const blockCopies: { parent: Primitive; child: Primitive }[] = [];
       const parents = blockParents(births.length === 0 ? [] : wasBlocks);
@@ -306,7 +427,8 @@ for (const [name, source] of RUNS) {
       found.push(...blockCuts(forkPredecessors(wasBlocks, nowBlocks, blockCopies, blockKey), nowBlocks, drawing));
       was = now;
       wasBlocks = nowBlocks;
+      wasPaint = nowPaint;
+      assert.deepEqual(found.slice(0, 32), []);
     }
-    assert.deepEqual(found.slice(0, 8), []);
   });
 }

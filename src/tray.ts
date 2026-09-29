@@ -71,6 +71,7 @@ export interface TrayItem {
 
 /** The answer belt. */
 export interface Tray {
+  readonly opacity?: number;
   readonly x: number;
   readonly y: number;
   readonly width: number;

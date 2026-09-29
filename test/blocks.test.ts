@@ -6,6 +6,9 @@
  * Guarantees: every box, every primitive, every SVG, every staged frame, every
  *   name a rewrite carried and every blend between two turns is compared, so a
  *   drift anywhere in the module fails here rather than in a picture.
+ *   Nesting orders paint within a cell; independent cells remain complete
+ *   surfaces [tested 2026-09-30T01:49:55+10:00: "independent cells paint as
+ *   complete surfaces, each container before its descendants", 200 cases].
  */
 
 import assert from "node:assert/strict";
@@ -492,23 +495,47 @@ describe("what covers what", () => {
    * top"; this lane did not.
    */
   test("a container is painted before what is inside it", () => {
+    // Both generations occupy one cell. Distinct identities record that the
+    // container is replaced; separate cells have no containment relation.
     const drawn = interpolate(
-      [block("b:[h0]"), block("b:[h0,0]")],
-      [block("b:[h1]"), block("b:[h1,0]"), block("b:[h1,0,0]")],
+      [block("b:[h0]"), block("b:[h0,0]")].map(p => ({ ...p, identity: `old:${p.key}` })),
+      [block("b:[h0]"), block("b:[h0,0]"), block("b:[h0,0,0]")].map(p => ({ ...p, identity: `new:${p.key}` })),
       0.1,
     );
-    const order = drawn.map((primitive) => primitive.key);
-    const deep = order.map((key) => (structuralPath(key) ?? []).length);
+    const order = drawn.map((primitive) => primitive.identity);
+    const deep = drawn.map((primitive) => structuralPath(primitive.key)!.length);
 
     assert.deepEqual(deep, [...deep].sort((a, b) => a - b), `out of order: ${order}`);
-    assert.ok(order.indexOf("b:[h0]") < order.indexOf("b:[h1,0]"), "over an arriving child");
-    assert.ok(order.indexOf("b:[h0]") < order.indexOf("b:[h1,0,0]"), "over a deeper one");
+    assert.ok(order.indexOf("old:b:[h0]") < order.indexOf("new:b:[h0,0]"), "over an arriving child");
+    assert.ok(order.indexOf("old:b:[h0]") < order.indexOf("new:b:[h0,0,0]"), "over a deeper one");
     // At one depth, what is leaving goes under what is staying.
-    assert.ok(order.indexOf("b:[h0]") < order.indexOf("b:[h1]"), "over its replacement");
+    assert.ok(order.indexOf("old:b:[h0]") < order.indexOf("new:b:[h0]"), "over its replacement");
     // And nothing is dropped by the reordering.
     assert.deepEqual([...order].sort(), [
-      "b:[h0,0]", "b:[h0]", "b:[h1,0,0]", "b:[h1,0]", "b:[h1]",
+      "new:b:[h0,0,0]", "new:b:[h0,0]", "new:b:[h0]", "old:b:[h0,0]", "old:b:[h0]",
     ]);
+  });
+
+  test("independent cells paint as complete surfaces, each container before its descendants", () => {
+    fc.assert(fc.property(fc.array(fc.tuple(fc.integer({ min: 0, max: 8 }), fc.integer({ min: 0, max: 8 })),
+      { minLength: 2, maxLength: 8 }), fc.double({ min: 0, max: 1, noNaN: true }), (depths, amount) => {
+      const frame = (side: 0 | 1) => depths.flatMap((depth, cell) => Array.from({ length: depth[side] }, (_, level) =>
+        block(`b:${pathKey([`cell${cell}`, ...Array.from({ length: level }, () => 0)])}`)));
+      const before = frame(0), after = frame(1), drawn = interpolate(before, after, amount);
+      const closed = new Set<string>(), lastDepth = new Map<string, number>();
+      let previous: string | undefined;
+      for (const primitive of drawn) {
+        const [cell, ...path] = structuralPath(primitive.key)!;
+        if (cell !== previous) {
+          assert.ok(!closed.has(cell!), `${cell} is interleaved with another cell`);
+          if (previous !== undefined) closed.add(previous);
+          previous = cell;
+        }
+        assert.ok(path.length >= (lastDepth.get(cell!) ?? 0), `${cell}: a parent covers its descendant`);
+        lastDepth.set(cell!, path.length);
+      }
+      assert.deepEqual(new Set(drawn.map(p => p.key)), new Set([...before, ...after].map(p => p.key)));
+    }), { seed: 30022, numRuns: 200 });
   });
 
   /**

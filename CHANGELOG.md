@@ -7,6 +7,15 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Fading atoms keep their shadows, hatching and lettering masks at the same
+  strength until the paint reaches zero. Sorting's answer frontier no longer
+  drops its faint alternatives in one drawing. Rewrite glows and answer
+  captions meet step boundaries continuously; short binding arrows fade as
+  they lose exposed length, and a bound hole crossfades to its value's surface.
+  The continuity sweep now reads every emitted SVG paint operation in both
+  lanes, including masks and pattern strokes, across the catalog and recorded
+  programs. Recorded origins account for copies; visual resemblance does not.
+
 - The workspace's Steps transport plays one recorded transition and stops:
   On one plays forward and Back one reverses it in either lane, at that step's
   own duration and the selected speed. Another press finishes the active move

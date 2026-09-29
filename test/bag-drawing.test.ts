@@ -24,6 +24,23 @@ import { stepDrawing } from "../src/workspace/model.js";
 import { nudged } from "../src/workspace/nudge.js";
 import { settledSource } from "./programs.js";
 import { BAG_PROGRAMS } from "./bag-programs.js";
+import { svgInk } from "./svg-ink.js";
+
+test("every projected bag mark inherits the opacity of its source ink", () => {
+  fc.assert(fc.property(fc.constantFrom("born", "taken", "near", "refused", "query"),
+    fc.double({ min: .001, max: 1, noNaN: true }), fc.double({ min: .001, max: 1, noNaN: true }),
+    (kind, strength, opacity) => {
+      const bag: BagDrawing = { cell: "source", kind, strength, lift: .3 * strength, shake: 0,
+        witnesses: [[0], [1]], unit: 28, ...(kind === "query" ? { at: [0], query: 1 } : {}),
+        shapes: [0, 1].map(index => ({ key: `source${index}`, path: "M0 0H30V20H0Z", x: 20 + index * 40,
+          y: 30, bounds: [20 + index * 40, 30, 50 + index * 40, 50], at: [index], surface: true, opacity })) };
+      const layers = bagLayers([bag]);
+      const painted = svgInk(`<svg><defs>${bagDefs()}</defs>${layers.under}${layers.over}</svg>`);
+      assert.ok(painted.length > 0);
+      for (const ink of painted) assert.ok(ink.opacity <= strength * opacity + .002,
+        `${kind} ${ink.key} brightens fading source ${opacity} to ${ink.opacity}`);
+    }), { seed: 2959, numRuns: 200 });
+});
 
 test("a verdict has one clock however many candidates, and a birth keeps that clock when seeking backwards", () => {
   fc.assert(fc.property(fc.array(fc.constantFrom("taken", "near", "refused"), { minLength: 1, maxLength: 100 }),
