@@ -8,9 +8,12 @@
  *   being drawn twice; a node the rewrite consumed travels into the point where
  *   it stopped being; a node the rewrite produced grows out of that same point.
  *   Nothing crosses the picture to a node it has no relation to.
- *   Recorded copies begin at their parent's corresponding nodes at full
+ *   Alternatives begin at their parent's corresponding nodes at full
  *   strength; every born sibling lifts together, then settles while its copy
- *   lands. Verdicts and failure witnesses share one clock in both lanes
+ *   lands. A firing rule copy rises off its stored equation before travelling;
+ *   the source lights its retained palette once without changing geometry
+ *   [source 2026-09-29T18:41:54+10:00: `pulsed`, `bagCopies`, `firingTravel`].
+ *   Verdicts and failure witnesses share one clock in both lanes
  *   [source 2026-09-29T00:12:20+10:00: `interpolate` and `bag-drawing.ts`].
  *   A node both frames draw under one key is one node whatever its text now
  *   says; different keys are never paired by their spelling. A node a
@@ -106,7 +109,7 @@ import {
   type SubstitutionPlacement,
 } from "./substitution.js";
 
-import { bagDefs, bagLayers, bagMotion, bagWrap, type BagDrawing, type BagFrame } from "./bag-drawing.js";
+import { bagCopies, bagDefs, bagLayers, bagMotion, bagWrap, firingStrength, firingTravel, type BagDrawing, type BagFrame } from "./bag-drawing.js";
 
 const lerp = (first: number, second: number, amount: number): number =>
   first + (second - first) * amount;
@@ -129,6 +132,8 @@ export interface FrameNode {
   readonly borderOpacity: number;
   readonly textColor: string;
   readonly hollow: boolean;
+  /** Full palette retained when staging recedes this node into its space. */
+  readonly unfaded?: Pick<FrameNode, "fill" | "border" | "textColor" | "borderOpacity">;
   /**
    * Whether this node is part of an equation that is FIRING on this frame.
    *
@@ -179,6 +184,7 @@ export interface FrameEdge {
   readonly b: string;
   readonly colorA: string;
   readonly colorB: string;
+  readonly unfaded?: Pick<FrameEdge, "colorA" | "colorB">;
   /** Whether `b` is an argument its form takes as written (`ReductionFrame.held`). */
   readonly held?: boolean;
 }
@@ -736,44 +742,17 @@ function absorb(slot: Slot, anchor: Placement, amount: number, travel: number): 
   return placement;
 }
 
-/**
- * Grow one arriving node out of the node whose place it took.
- *
- * The mirror of `departing`, and the other half of a rewrite span: what the
- * rule deletes is consumed at the gluing point and what it adds is produced
- * from it. Fading a new node up where it will end leaves the step reading as a
- * cross-fade between two pictures rather than as a replacement.
- */
-/**
- * How far a firing equation swells at the peak of its pulse.
- *
- * Small on purpose. The equation is not what the step is about -- the call is --
- * and a beat big enough to pull the eye off the rewrite would be saying the
- * wrong thing. An eighth is the smallest that reads as deliberate at the sizes
- * a stored atom is drawn.
- */
-const PULSE = 0.12;
-
-/**
- * Where the pulse is, this far through a step.
- *
- * Nothing at either end, all of it in the middle: a settled drawing is exactly
- * what it was before anything pulsed, so the firing is something that HAPPENS
- * rather than a state the equation is left in.
- */
-function pulseAt(amount: number): number {
-  return Math.sin(Math.PI * Math.max(0, Math.min(1, amount)));
+/** Light the stored palette once; firing never changes a node's geometry. */
+function pulsed(placement: Placement, slot: Slot, amount: number): void {
+  const beat = firingStrength(amount), palette = slot.unfaded;
+  if (beat === 0 || palette === undefined) return;
+  placement.fill = lerpColor(placement.fill, palette.fill, beat);
+  placement.border = lerpColor(placement.border, palette.border, beat);
+  placement.borderOpacity = lerp(placement.borderOpacity, palette.borderOpacity, beat);
+  placement.texts = placement.texts.map(ink => ({ ...ink, color: lerpColor(ink.color, palette.textColor, beat) }));
 }
 
-/** One node beating, because the equation it belongs to is being applied. */
-function pulsed(placement: Placement, amount: number): void {
-  const beat = pulseAt(amount);
-  if (beat <= 0) return;
-  const swell = 1 + PULSE * beat;
-  placement.points = placement.points.map(([x, y]) => [x * swell, y * swell] as const);
-  placement.borderOpacity = lerp(placement.borderOpacity, 1, beat);
-}
-
+/** Grow new rewrite ink out of the consumed redex; copies use bag births. */
 function emerge(slot: Slot, origin: Slot, amount: number, travel: number): Placement {
   const placement = single(slot, Math.min(1, amount * 1.4));
   const spread = Math.max(0, Math.min(1, amount / 0.7));
@@ -920,7 +899,8 @@ export function interpolate(
     cells.set((slot.at ?? []).join(), slot); byCell.set(slot.cell ?? "", cells);
   }
   const roots = new Map(second.slots.filter(slot => (slot.at ?? []).length === 0).map(slot => [slot.cell, slot]));
-  const births = new Map((second.bag?.born ?? []).map(one => [one.cell, one]));
+  const births = new Map(bagCopies(second.bag).map(one => [one.cell, one]));
+  const fired = new Set(second.bag?.fired?.map(one => one.cell));
   const copies = new Map<string, { source: Slot; root: Slot; into: Slot }>();
   const copiedSources = new Set<string>();
   for (const slot of second.slots) {
@@ -1028,10 +1008,13 @@ export function interpolate(
   for (const slot of second.slots) {
     const copy = copies.get(slot.key);
     if (copy !== undefined) {
-      const placement = morph(copy.source, slot, amount, travel);
-      const [x, y] = arc(copy.root, copy.into, travel);
-      placement.x = x + lerp(copy.source.x - copy.root.x, slot.x - copy.into.x, travel);
-      placement.y = y + lerp(copy.source.y - copy.root.y, slot.y - copy.into.y, travel);
+      const firing = fired.has(slot.cell ?? ""), moved = firing ? firingTravel(amount) : travel;
+      const source = firing ? { ...copy.source, ...copy.source.unfaded } : copy.source;
+      const placement = morph(source, slot, firing ? moved : amount, moved);
+      if (firing) placement.opacity = Math.min(1, amount * 2);
+      const [x, y] = arc(copy.root, copy.into, moved);
+      placement.x = x + lerp(copy.source.x - copy.root.x, slot.x - copy.into.x, moved);
+      placement.y = y + lerp(copy.source.y - copy.root.y, slot.y - copy.into.y, moved);
       bySecond.set(slot.key, placement);
       if (!secondByKey.has(copy.source.key) && !byFirst.has(copy.source.key)) byFirst.set(copy.source.key, placement);
       nodes.push(placement);
@@ -1086,7 +1069,7 @@ export function interpolate(
     if (previous !== undefined && previous.text === obsolete) {
       placement.texts = placement.texts.filter((text) => text.text !== obsolete);
     }
-    if (slot.firing === true) pulsed(placement, amount);
+    if (slot.firing === true) pulsed(placement, slot, amount);
     bySecond.set(slot.key, placement);
     if (previous !== undefined) byFirst.set(previous.key, placement);
     nodes.push(placement);
@@ -1330,7 +1313,10 @@ export function interpolate(
     if (a === undefined || b === undefined) return;
     const joining = unmasked.has(a.key) !== unmasked.has(b.key);
     const strength = (node: Placement): number => (joining ? unmasked.get(node.key) ?? node.opacity : node.opacity);
-    line({ x: a.x, y: a.y, strength: strength(a), points: a.points }, { ...b, opacity: strength(b) }, edge.colorA, edge.colorB, presence, held);
+    const light = secondByKey.get(edge.a)?.firing ? firingStrength(amount) : 0;
+    const colorA = light === 0 || edge.unfaded === undefined ? edge.colorA : lerpColor(edge.colorA, edge.unfaded.colorA, light);
+    const colorB = light === 0 || edge.unfaded === undefined ? edge.colorB : lerpColor(edge.colorB, edge.unfaded.colorB, light);
+    line({ x: a.x, y: a.y, strength: strength(a), points: a.points }, { ...b, opacity: strength(b) }, colorA, colorB, presence, held);
   };
   // A line is the line INTO the node it leads to, and in a tree a node has one
   // parent, so a node a step gives a new parent keeps its one line, whose parent
@@ -1419,7 +1405,11 @@ export function interpolate(
     for (let at = key; at !== undefined && !chain.includes(at); at = parents[at]) chain.push(at);
     return chain;
   };
-  const was = first.containment?.nodes ?? {}, now = second.containment?.nodes ?? {};
+  const was: Record<string, string | undefined> = { ...first.containment?.nodes };
+  const now = second.containment?.nodes ?? {};
+  // A new copy starts inside its recorded source's box. Treating it as born
+  // in the destination stretched the rule box back over the stored equation.
+  for (const [key, copy] of copies) was[key] ??= was[copy.source.key];
   const ownership: Record<string, string | undefined> = { ...was, ...now };
   for (const key of Object.keys(was)) {
     if (now[key] === undefined || now[key] === was[key]) continue;

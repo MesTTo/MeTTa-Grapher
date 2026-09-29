@@ -1,10 +1,14 @@
 /**
  * Purpose: resolve a run's bag events and draw the same verdict, witness and
- *   birth marks in both lanes and the key.
+ *   birth marks in both lanes and the key, including a rule instance's birth
+ *   from its stored equation.
  * Guarantees: one sampled clock governs every member of a verdict or fork;
  *   motion is a function of the two frames, so seeking is repeatable. SVG
  *   reduced-motion styling removes shaking while retaining the marks
  *   [source 2026-09-29T00:12:20+10:00: `bagMotion`, `bagDefs` and `bagWrap`].
+ *   A firing copy shares the bag's lift and shadow, with one strength peak
+ *   and exact resting endpoints [source 2026-09-29T18:41:54+10:00:
+ *   `bagCopies`, `firingStrength` and `bagMotion`].
  *   `bagLayers` measures the envelope alongside its SVG, including badges,
  *   shadows, numbered judgments and witnesses [tested
  *   2026-09-29T02:35:50+10:00: test/bag-camera.test.ts, 40 generated cases
@@ -15,25 +19,31 @@
 import { ANSWER_COLOR, CANVAS_BG, PALETTE, PLAIN_FACE } from "./color.js";
 import type { Bounds } from "./field.js";
 import type { AtomPath, CandidateVerdict, ReductionFrame } from "./reduce-model.js";
-import { cellsOf, storedCell } from "./regions.js";
+import { cellsOf, instancesOf, storedCell } from "./regions.js";
 import { escapeAttr } from "./svg.js";
 import { ADVANCE, faceAttributes } from "./typefaces.js";
 
 export interface BagFrame {
   readonly verdicts: readonly { readonly cell: string; readonly kind: CandidateVerdict["kind"]; readonly witnesses: readonly AtomPath[]; readonly query?: number }[];
   readonly born: readonly { readonly cell: string; readonly from: string; readonly at: AtomPath }[];
+  /** A rule copy is born and lands within this step; it is not a bag member. */
+  readonly fired?: readonly { readonly cell: string; readonly from: string; readonly at: AtomPath }[];
   readonly queries?: readonly { readonly cell: string; readonly at: AtomPath; readonly query: number }[];
 }
 
 /** Resolve relative heads once, retaining the stored occurrence and parent. */
 export function bagFrame(before: ReductionFrame | undefined, frame: ReductionFrame): BagFrame | undefined {
-  if (frame.verdicts.length === 0 && frame.born.length === 0) return undefined;
   const cells = cellsOf(frame), previous = before === undefined ? [] : cellsOf(before);
+  const existed = new Set(previous);
+  const fired = instancesOf(frame).flatMap(([cell, from]) =>
+    !existed.has(cell) && existed.has(from) ? [{ cell, from, at: [] }] : []);
+  if (frame.verdicts.length === 0 && frame.born.length === 0 && fired.length === 0) return undefined;
   const offset = frame.focus?.[0] ?? 0, was = before?.focus?.[0] ?? 0;
   const patternKey = (one: CandidateVerdict & { head: number }): string => JSON.stringify([one.head, one.pattern]);
   const patterns = [...new Map(frame.verdicts.map(one => [patternKey(one), one])).values()];
   const numbers = new Map(patterns.map((one, index) => [patternKey(one), index + 1]));
   return {
+    ...(fired.length === 0 ? {} : { fired }),
     verdicts: frame.verdicts.flatMap(one => {
       const cell = storedCell(frame, one.atom);
       return cell === null ? [] : [{ cell, kind: one.kind, witnesses: one.witnesses,
@@ -50,6 +60,22 @@ export function bagFrame(before: ReductionFrame | undefined, frame: ReductionFra
       return { cell, at: one.pattern, query: numbers.get(patternKey(one))! };
     }) } : {}),
   };
+}
+
+/** The same geometry-copy operation serves alternatives and rule instances. */
+export function bagCopies(frame: BagFrame | undefined): BagFrame["born"] {
+  return [...(frame?.born ?? []), ...(frame?.fired ?? [])];
+}
+
+/** A single flash, with exact resting endpoints and one full-strength peak. */
+export function firingStrength(amount: number): number {
+  return amount <= 0 || amount >= 1 ? 0 : Math.sin(Math.PI * amount);
+}
+
+/** Lift at the source, then fly on a complete smoothstep. */
+export function firingTravel(amount: number): number {
+  const share = Math.max(0, Math.min(1, amount * 2 - 1));
+  return share * share * (3 - 2 * share);
 }
 
 export type BagKind = CandidateVerdict["kind"] | "born" | "query";
@@ -73,6 +99,7 @@ export interface BagMotion {
   readonly at?: AtomPath;
   readonly ordinal?: number;
   readonly siblings?: number;
+  readonly firing?: boolean;
 }
 
 const SHAKE = 0.14;
@@ -99,6 +126,10 @@ export function bagMotion(before: BagFrame | undefined, after: BagFrame | undefi
   };
   add(before, 1 - amount, false);
   add(after, amount, true);
+  for (const one of after?.fired ?? []) keep({
+    cell: one.cell, kind: "born", strength: firingStrength(amount), lift: 0,
+    shake: 0, witnesses: [], firing: true,
+  });
   const visible = [...found.values()].filter(one => one.strength > 0);
   const cells = new Map<string, { shake: number; lift: number; queries: Map<number | undefined, number> }>();
   for (const one of visible) {
@@ -130,6 +161,8 @@ export interface BagShape {
 export interface BagDrawing extends BagMotion {
   readonly shapes: readonly BagShape[];
   readonly unit: number;
+  /** Opaque glyph/background pairs which the decorative hatch must not tint. */
+  readonly lettering?: readonly Bounds[];
 }
 
 const number = (n: number): string => n.toFixed(3);
@@ -166,6 +199,7 @@ export function verdictMark(kind: BagKind): string {
 export function bagLayers(drawings: readonly BagDrawing[], prefix = ""): { under: string; over: string; bounds: Bounds | null } {
   const under: string[] = [], over: string[] = [];
   let bounds: Bounds | null = null;
+  let masks = 0;
   for (const one of drawings) {
     if (one.shapes.length === 0) continue;
     const color = BAG_COLORS[one.kind], scale = one.unit / 28;
@@ -209,12 +243,27 @@ export function bagLayers(drawings: readonly BagDrawing[], prefix = ""): { under
     }
     const ink: string[] = [
       `<g class="mg-bag-${one.kind}" pointer-events="none" data-cell="${escapeAttr(one.cell)}"${one.query === undefined ? "" : ` data-query="${one.query}"`} data-strength="${number(one.strength)}" opacity="${number(one.strength)}">`,
-      `<title>${one.kind === "query" ? `Pattern ${one.query}` : one.kind === "near" ? "Near miss: repeated-variable constraint" : one.kind === "born" ? "Alternative born with its siblings" : one.kind === "taken" ? "Taken by the pattern" : "Refused at the marked part"}</title>`,
+      `<title>${one.firing ? "Rule instance born from its stored equation" : one.kind === "query" ? `Pattern ${one.query}` : one.kind === "near" ? "Near miss: repeated-variable constraint" : one.kind === "born" ? "Alternative born with its siblings" : one.kind === "taken" ? "Taken by the pattern" : "Refused at the marked part"}</title>`,
     ];
+    // A luminance mask excludes the lettering's complete background pair,
+    // leaving source-over hatch pixels everywhere else. Black masks to zero,
+    // white to one; stage coordinates are shared with the protected glyphs.
+    // [source 2026-09-29T18:51:00+10:00:
+    // https://www.w3.org/TR/css-masking-1/#MaskElement and #the-mask-type]
+    const protect = one.kind === "born" && (one.lettering?.length ?? 0) > 0;
+    if (protect) {
+      const id = `${prefix}mg-bag-lettering-${masks++}`, pad = 4 * scale;
+      const area = `x="${left - pad}" y="${top - pad}" width="${right - left + 2 * pad}" height="${bottom - top + 2 * pad}"`;
+      ink.push(`<defs><mask id="${escapeAttr(id)}" maskUnits="userSpaceOnUse" mask-type="luminance" ${area}>` +
+        `<rect ${area} fill="white"/>` + one.lettering!.map(([x, y, r, b]) =>
+          `<rect x="${x}" y="${y}" width="${r - x}" height="${b - y}" fill="black"/>`).join("") +
+        `</mask></defs><g mask="url(#${escapeAttr(id)})">`);
+    }
     for (const shape of one.kind === "query" ? [] : surfaces) {
       ink.push(outline(shape, `fill="${one.kind === "born" ? `url(#${escapeAttr(prefix)}mg-bag-hatch)` : "none"}" ` +
         `fill-opacity="0.42" stroke="${color}" stroke-width="${number(1.8 * scale)}" stroke-linejoin="round"`));
     }
+    if (protect) ink.push("</g>");
     const badgeX = left + (one.siblings === undefined ? -5 : 20 * (one.ordinal ?? 0)) * scale;
     const badgeY = top + (one.siblings === undefined ? 3 : -8) * scale;
     const radius = 6, stroke = 1.4, reach = (radius + stroke / 2) * scale;

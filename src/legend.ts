@@ -258,7 +258,7 @@ export function keyGroups(): KeyGroup[] {
       bagEntry("taken", "taken: the pattern accepts this atom"),
       bagEntry("near", "near miss: tied places cannot share one value"),
       bagEntry("refused", "refused: the marked part does not fit"),
-      bagEntry("born", "hatched and raised: alternatives born together"),
+      bagEntry("born", "hatched and raised: a new copy, alternatives born together"),
       bagEntry("query", "numbers pair simultaneous patterns and verdicts"),
     ] },
     { heading: "What else a drawing shows", entries: [route, lit, glow, ...Object.keys(REGION_STYLES).map(regionEntry), belt] },

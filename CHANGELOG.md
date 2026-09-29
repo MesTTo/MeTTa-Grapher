@@ -7,6 +7,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- A stored equation fires by lifting one hatched copy above its source, with
+  the same shadow as a bag birth, then carrying it to the rule box. The source
+  lights once and returns to rest. Graph colours brighten from their receded
+  palette; block backing and outline light while glyphs keep their full role
+  colours. Neither source swells. This replaces the twelve-percent pulse and
+  the instance growing from a point, following the user's rule-firing request.
+
 - Values carried into variable slots keep one scale for backings, outlines, letters and hit
   areas. They resize logarithmically through flight, land centred at the
   largest uniform fit in the hole, stay small during reflow and regain their

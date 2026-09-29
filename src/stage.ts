@@ -13,6 +13,9 @@
  *   Binding reservations lay out the union of both shapes, including nodes
  *   removed by an empty segment [source 2026-09-29T05:22:31+10:00:
  *   src/stage.ts:reserveBindings uses layout on both child-path domains].
+ *   Receding a node or edge retains its original palette for a firing flash;
+ *   staging changes its resting colour, not its geometry
+ *   [source 2026-09-29T18:41:54+10:00: `faded` and `receded`].
  * Guarantees: a form is placed once, for its whole life, and never moves
  *   afterwards: what moves between two frames is what its own drawing does,
  *   and each form's drawing holds the nodes the step did not rewrite where
@@ -882,6 +885,7 @@ function placeSpace(space: Region, reading: Reading): Placed {
 function faded(node: FrameNode, strength: number): FrameNode {
   return {
     ...node,
+    unfaded: { fill: node.fill, border: node.border, textColor: node.textColor, borderOpacity: node.borderOpacity },
     fill: lerpColor(CANVAS_BG, node.fill, strength),
     border: lerpColor(CANVAS_BG, node.border, strength),
     textColor: lerpColor(CANVAS_BG, node.textColor, strength),
@@ -924,6 +928,7 @@ export function receded(
       if (strength === undefined) return edge;
       return {
         ...edge,
+        unfaded: { colorA: edge.colorA, colorB: edge.colorB },
         colorA: lerpColor(CANVAS_BG, edge.colorA, strength),
         colorB: lerpColor(CANVAS_BG, edge.colorB, strength),
       };

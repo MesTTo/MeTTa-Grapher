@@ -23,6 +23,10 @@
  *   [tested 2026-09-27T17:29:10+10:00: test/animation.test.ts "every drawing
  *   of a plan is the frame the whole animation drew" and "a drawing is the
  *   same asked for out of order, and asked for twice"]
+ *   A firing instance lifts through the bag birth before travelling; its
+ *   source lights its backing and outline while keeping full glyph colours
+ *   and fixed geometry [source 2026-09-29T18:41:54+10:00: `blockInkAt`,
+ *   `interpolateBirths` and `birthCopies`].
  *   A hole a value is carried into opens before the value sets out, its name
  *   leaving it and its outline lit, as the graph lane outlines where a value
  *   will land. The complete carried ink fits to the hole during flight and
@@ -191,7 +195,7 @@ import {
 import { TRAY_MARGIN, TRAY_PADDING, trayView, type Tray } from "./tray.js";
 import { beneath, beneathSpan, blockBindingDrawing, blockSilhouette, spanPaths } from "./binding-drawing.js";
 import { silhouettePoints, type Point } from "./shapes.js";
-import { bagDefs, bagFrame, bagLayers, bagMotion, bagWrap, type BagDrawing, type BagFrame, type BagMotion, type BagShape } from "./bag-drawing.js";
+import { bagCopies, bagDefs, bagFrame, bagLayers, bagMotion, bagWrap, firingStrength, firingTravel, type BagDrawing, type BagFrame, type BagMotion, type BagShape } from "./bag-drawing.js";
 
 /** The colour a block, a hole and a travelling value are all lit up in. */
 const HIGHLIGHT = "#f2cc60";
@@ -364,14 +368,14 @@ export function blockStage(
     // Siblings start on one parent, so its anticipated lift is counted once.
     const next = bags[index + 1];
     const anticipated = next === undefined ? undefined : { ...next,
-      born: [...new Map(next.born.map(one => [one.from, { ...one, cell: one.from }])).values()] };
+      born: [...new Map(bagCopies(next).map(one => [one.from, { ...one, cell: one.from }])).values()], fired: [] };
     // Time: O(P + S + W*S) per marked turn, P primitives, S silhouettes and W witnesses.
     if (bags[index - 1] !== undefined || bags[index] !== undefined || anticipated !== undefined) {
       const unit = SITE_SETTINGS.fontSize * staged.scale * 2;
       const primitives = boxesToPrimitives(placed.boxes, SITE_SETTINGS);
       for (const bag of [bags[index - 1], bags[index], anticipated]) {
         if (bag === undefined) continue;
-        const motions = bagMotion(undefined, bag, 1);
+        const motions = bagMotion(undefined, { ...bag, born: bagCopies(bag), fired: [] }, 1);
         const marks = bagLayers(blockBags(motions, liftedPrimitives(primitives, motions, unit), unit)).bounds;
         if (marks !== null) span = union(span, [marks[0], marks[1], marks[2] - marks[0], marks[3] - marks[1]]);
       }
@@ -1688,6 +1692,13 @@ function blockBags(motions: readonly BagMotion[], primitives: readonly Primitive
   if (motions.length === 0) return [];
   const marked = new Set(motions.map(one => one.cell));
   const grouped = new Map<string, BagShape[]>();
+  const lettering = new Map<string, Bounds[]>();
+  for (const p of paintedInk(primitives)) {
+    const cell = structuralPath(p.key)?.[0];
+    if (p.kind !== "path" || !p.key.endsWith(":surface") || p.opacity === 0 || cell === undefined || !marked.has(cell)) continue;
+    const bounds = lettering.get(cell) ?? [];
+    bounds.push(pathBounds(p)); lettering.set(cell, bounds);
+  }
   const paths = new Set(primitives.filter(one => one.kind === "path" && one.dataPath !== null)
     .map(one => JSON.stringify(structuralPath(one.key))));
   for (const primitive of primitives) {
@@ -1709,7 +1720,8 @@ function blockBags(motions: readonly BagMotion[], primitives: readonly Primitive
     const shapes = grouped.get(one.cell);
     if (shapes === undefined || shapes.length === 0) return [];
     const depth = Math.min(...shapes.map(shape => shape.at.length));
-    return [{ ...one, unit, shapes: shapes.map(shape => ({ ...shape, surface: shape.at.length === depth })) }];
+    return [{ ...one, unit, lettering: lettering.get(one.cell) ?? [],
+      shapes: shapes.map(shape => ({ ...shape, surface: shape.at.length === depth })) }];
   });
 }
 
@@ -1946,7 +1958,7 @@ function blockInkAt(plan: BlockPlan, sample: TransitionSample): {
     ? sample.amount <= .5 ? flyLandings(before, arrival.parked, arrival.slots, plan.progressCurve.at(sample.amount * 2))
       : settleLandings(arrival.parked, after, arrival.slots, sample.amount * 2 - 1, plan.progressCurve)
     : settledSlots.length > 0 ? settleLandings(before, after, settledSlots, sample.amount, plan.progressCurve)
-      : interpolateBlocks(birthCopies(before, after, plan.bags[sample.index]), after, layout);
+      : interpolateBirths(before, after, plan.bags[sample.index], layout);
   const drawn = arrival?.bodies.length ? flyLandings(before, after, arrival.bodies, progress, base, arrival.sources) : base;
   // Reflow has its own geometry clock. Retired ink still leaves over the full
   // semantic transition, including while a replacement travels into its slot.
@@ -1994,7 +2006,29 @@ function blockInkAt(plan: BlockPlan, sample: TransitionSample): {
     held: new Map([...origin.held].filter(([key]) => !previous.drawn.has(key)).concat([...previous.held])),
     drawn: new Set([...origin.drawn, ...previous.drawn]),
   };
-  return { geometry: liftedPrimitives(continuous, motions, lift), primitives: liftedPrimitives(held, motions, lift), heldBefore };
+  // The stored equation gains a surface coat and outline while its copy leaves.
+  // Glyphs retain their role colours and inherited backgrounds. A variable's
+  // orange fill already has full strength, so only its outline lights.
+  const flash = firingStrength(progress), sources = new Set(plan.bags[sample.index]?.fired?.map(one => one.from));
+  const flashed = flash === 0 || sources.size === 0 ? held : held.flatMap(one =>
+    one.kind !== "path" || !one.key.startsWith("b:") || !sources.has(structuralPath(one.key)?.[0] ?? "") ? [one] :
+      [one, { ...one, key: `${one.key}:firing`, identity: `${one.identity}:firing`, dataPath: null,
+        fill: one.fill === SITE_SETTINGS.holeFill ? "none" : SITE_SETTINGS.outlineBlockColor,
+        stroke: HIGHLIGHT, opacity: one.opacity * flash }]);
+  return { geometry: liftedPrimitives(continuous, motions, lift), primitives: liftedPrimitives(flashed, motions, lift), heldBefore };
+}
+
+/** One birth geometry, with rule copies lifting before their travel beat.
+ * Time: O(P log P), P primitives, including paint ordering. Space: O(P).
+ */
+function interpolateBirths(before: readonly Primitive[], after: readonly Primitive[], bag: BagFrame | undefined, amount: number): Primitive[] {
+  const origins = birthCopies(before, after, bag);
+  const firing = new Set(bag?.fired?.map(one => one.cell));
+  const isFiring = (one: Primitive): boolean => firing.has(structuralPath(one.key)?.[0] ?? "");
+  if (firing.size === 0) return interpolateBlocks(origins, after, amount);
+  return [...interpolateBlocks(origins.filter(one => !isFiring(one)), after.filter(one => !isFiring(one)), amount),
+    ...interpolateBlocks(origins.filter(isFiring), after.filter(isFiring), firingTravel(amount))
+      .map(one => ({ ...one, opacity: one.opacity * Math.min(1, amount * 2) }))];
 }
 
 /** Lift the same geometry when measuring a view and when drawing its sample. */
@@ -2011,8 +2045,9 @@ function liftedPrimitives(primitives: readonly Primitive[], motions: readonly Ba
  * Time/space: O(P + B), primitives and births; branch identity stays the child's.
  */
 function birthCopies(before: readonly Primitive[], after: readonly Primitive[], bag: BagFrame | undefined): readonly Primitive[] {
-  if (!bag?.born.length) return before;
-  const births = new Map(bag.born.map(one => [one.cell, one]));
+  const births = new Map(bagCopies(bag).map(one => [one.cell, one]));
+  if (births.size === 0) return before;
+  const firing = new Set(bag?.fired?.map(one => one.cell));
   const byCell = (primitives: readonly Primitive[]): Map<string, Map<string, Primitive>> => {
     const cells = new Map<string, Map<string, Primitive>>();
     for (const primitive of primitives) {
@@ -2036,7 +2071,7 @@ function birthCopies(before: readonly Primitive[], after: readonly Primitive[], 
     const source = was.get(birth.from), parent = root(source), target = root(now.get(birth.cell));
     if (parent === undefined || target === undefined) throw new RangeError(`bag birth ${birth.cell} has no drawn parent or child`);
     const old = source?.get(`${fresh.key[0]}:${JSON.stringify(path.slice(1))}`);
-    if (old === undefined || !morphable(old, fresh)) continue;
+    if (old === undefined || (!morphable(old, fresh) && !(firing.has(birth.cell) && old.kind === "text"))) continue;
     if (!retained.has(`${old.kind}:${old.identity}`)) used.add(old);
     copies.push({ ...old, key: fresh.key, identity: fresh.identity });
   }
@@ -2112,10 +2147,13 @@ function sceneOf(
  * padded by the box's own staged margins, blended between the two turns as the
  * blocks are, so the fitted box meets the staged one at either end, including
  * an endpoint whose ink is raised by a birth.
- * Time: O(P + R), P primitives drawn, R boxes.
+ * A new copy's preceding owner is its recorded origin's box, so lifting it
+ * does not stretch the destination back over its source.
+ * Time: O(P + R + B) at bounded box depth, P primitives, R boxes, B copies.
  */
 function fittedRegions(plan: BlockPlan, turn: number, progress: number, blended: readonly Region[], drawn: readonly Primitive[]): Region[] {
   const was = plan.places[turn - 1]!, now = plan.places[turn]!;
+  const origins = new Map(bagCopies(plan.bags[turn]).map(one => [one.cell, one.from]));
   const holding = (key: string | undefined): string[] => {
     const chain: string[] = [];
     for (let at = key; at !== undefined && !chain.includes(at); at = plan.parents[at]) chain.push(at);
@@ -2123,7 +2161,7 @@ function fittedRegions(plan: BlockPlan, turn: number, progress: number, blended:
   };
   const owner = (cell: string | undefined): string | undefined => {
     if (cell === undefined) return undefined;
-    const from = was.get(cell), to = now.get(cell);
+    const from = was.get(cell) ?? was.get(origins.get(cell) ?? ""), to = now.get(cell);
     if (from === undefined || to === undefined || from === to) return to ?? from;
     const before = new Set(holding(from));
     return holding(to).find((box) => before.has(box));

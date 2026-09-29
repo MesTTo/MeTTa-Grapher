@@ -93,6 +93,10 @@ drawing uses.
 
 ## 2026-09-06, the equation drawn twice
 
+The birth and pulse described in this section were replaced on 2026-09-29 by
+[a lifted rule copy and a fixed-size source flash](2026-09-29-a-rule-copy-lifts-off.md),
+following the user's rule-firing request.
+
 Reported, on `fact` at rule 4: "why even have this rule thing show up at all",
 then "it still keeps the rule thing, but it just pulses, AND it doesn't spawn a
 new one, but rather the one from the background should move and be it".

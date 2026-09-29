@@ -18,6 +18,9 @@
  *   newborn cells remain moving even when their flat positions agree
  *   [source 2026-09-29T00:52:39+10:00: 044b96d test/space-boxes.test.ts,
  *   the lifting premise; frameAt in src/workspace/run.ts depends on drawing].
+ *   A new copy starts in its recorded origin's box and shares only common
+ *   ancestors with its destination during travel [source
+ *   2026-09-29T19:09:21+10:00: src/bag-drawing.ts BagFrame].
  */
 
 import assert from "node:assert/strict";
@@ -385,11 +388,13 @@ for (const [name, source] of BLOCK_RUNS) {
       }
       const boxes = new Map(regions.map((region) => [region.key, region]));
       const was = plan.places[Math.max(0, turn - 1)]!, now = plan.places[turn]!;
+      const bag = plan.bags[turn];
+      const origins = new Map([...(bag?.born ?? []), ...(bag?.fired ?? [])].map(one => [one.cell, one.from]));
       // A block changing boxes is held by the boxes holding both, as the graph
       // lane's nodes are.
       const owner = (cell: string | undefined): string | undefined => {
         if (cell === undefined) return undefined;
-        const from = was.get(cell), to = now.get(cell);
+        const from = was.get(cell) ?? was.get(origins.get(cell) ?? ""), to = now.get(cell);
         if (from === undefined || to === undefined || from === to) return to ?? from;
         const before = new Set(holding(from));
         return holding(to).find((box) => before.has(box));

@@ -23,7 +23,8 @@
  *   2026-09-28T01:23:42+10:00: test/swallow.test.ts]. A match judges stored
  *   candidates in place (`Frame.bag`); only taken copies travel onto their
  *   own alternatives (`fetchGroups`). Birth records resolve each child's
- *   parent before drawing [source 2026-09-29T00:12:20+10:00: `routeFrames`].
+ *   parent before drawing, including a new stored-equation instance
+ *   [source 2026-09-29T18:41:54+10:00: `markBagEvents` and `bagFrame`].
  *   Every subterm a step carries between cells keeps its identity, and one
  *   that arrives whole moves as one block, in this lane and the block lane
  *   [tested 2026-09-27T06:16:06+10:00: test/rigid-subtrees.test.ts]. A settled
@@ -63,11 +64,11 @@ import { numbering, pair, transplant, type Tree } from "./align.js";
 import { canonicalAtom } from "./canonical.js";
 import { text } from "./engine.js";
 import { CAMERA_RELEASE, MAX_ZOOM, STAGE_WIDTH, released } from "./field.js";
-import { fitRegions, type Containment, type Frame, type FrameEdge, type FrameNode, type Region, type Viewport } from "./frames.js";
+import { fitRegions, type Containment, type Frame, type FrameEdge, type Region, type Viewport } from "./frames.js";
 import { traceFrame, type TraceFrame, type TraceNode } from "./graph.js";
 import { drawnAt } from "./model.js";
 import type { AtomPath, ReductionFrame } from "./reduce-model.js";
-import { bindingGroups, cellsOf, fetchGroups, firings, instancesOf, lambdaAround, litPlaces, probeGroups, programRegions, stateLabels, stepCarries } from "./regions.js";
+import { bindingGroups, cellsOf, fetchGroups, firings, lambdaAround, litPlaces, probeGroups, programRegions, stateLabels, stepCarries } from "./regions.js";
 import { cellOf, extentOf, firingSlots, frameScales, segments, stage, type Packing, type StagedRun } from "./stage.js";
 import {
   geometryRecords,
@@ -521,61 +522,24 @@ export function rekey(
 }
 
 /**
- * Grow each arriving equation instance out of the atom it is an instance OF,
- * and pulse that atom to say it fired.
- *
- * The equation is already on screen -- it is an atom of the program, drawn in
- * the box of the space it lives in -- and the instance beside the call is that
- * same atom being applied. Drawn as two independent things, the reader sees one
- * equation twice and a second copy fading in beside the first, with nothing
- * saying they are the same [reported 2026-09-06, `fact` at rule 4]. Named as a
- * birth rather than as one identity, because both are on screen at once and a
- * frame cannot hold one node twice: `emerges` opens the instance from a point
- * at the equation and carries it to its own place, which is what a shared
- * element transition does when the element it comes from stays where it is.
- *
- * The pulse is a beat on the equation's own nodes, peaking in the middle of the
- * step and gone by the end of it, so a settled drawing is untouched and the
- * only thing the firing does is happen.
- *
- * Runs after `rekey`, on final keys, because `emerges` is read by them. Nodes
- * are paired between the two by their path inside the term: the instance and
- * the equation are the same term, so the paths correspond exactly.
+ * Attach the shared bag events before staging. A stored equation's new
+ * instance is a distinct copy with that equation as its origin. Its nodes
+ * pair by atom path through the ordinary birth mechanism; the source lights
+ * once without growing. Rewrites still use `emerges` for genuinely new ink.
+ * Time/space: O(N + E), nodes and recorded events across the run.
  */
-function grownFromEquations(
+function markBagEvents(
   frames: readonly WorkFrame[],
   semanticFrames: readonly ReductionFrame[],
 ): void {
-  const pathOf = (node: FrameNode): string => (node.at ?? []).join(".");
-  for (let index = 1; index < frames.length; index += 1) {
-    const semantic = semanticFrames[index];
-    if (semantic === undefined) continue;
-    const pairs = instancesOf(semantic);
-    if (pairs.length === 0) continue;
-    const frame = frames[index] as WorkFrame;
-    const before = frames[index - 1] as WorkFrame;
-    const standing = new Set(before.nodes.map((node) => node.key));
-    const emerges = { ...(before.emerges ?? {}) };
-    let grew = false;
-    for (const [instance, stored] of pairs) {
-      const arriving = frame.nodes.filter((node) => node.cell === instance);
-      // Only an instance that is ARRIVING has anywhere to come from. One already
-      // on screen is the same instance a step later, and it stays where it is.
-      if (arriving.length === 0 || arriving.some((node) => standing.has(node.key))) continue;
-      const equation = before.nodes.filter((node) => node.cell === stored);
-      if (equation.length === 0) continue;
-      const from = new Map(equation.map((node) => [pathOf(node), node.key] as const));
-      for (const node of arriving) {
-        const origin = from.get(pathOf(node));
-        if (origin === undefined) continue;
-        emerges[node.key] = origin;
-        grew = true;
-      }
-      for (const node of frame.nodes) {
-        if (node.cell === stored) node.firing = true;
-      }
+  for (let index = 0; index < frames.length; index++) {
+    const frame = frames[index]!, bag = bagFrame(semanticFrames[index - 1], semanticFrames[index]!);
+    if (bag === undefined) continue;
+    frame.bag = bag;
+    const sources = new Set(bag.fired?.map(one => one.from));
+    for (const node of frame.nodes) {
+      if (node.cell !== undefined && sources.has(node.cell)) node.firing = true;
     }
-    if (grew) before.emerges = emerges;
   }
 }
 
@@ -1077,7 +1041,7 @@ function staging(
   rekey(frames as unknown as TraceFrame[], semanticFrames);
   // After it, because this adds to what `rekey` wrote and has to speak in the
   // identities `rekey` minted.
-  grownFromEquations(frames, semanticFrames);
+  markBagEvents(frames, semanticFrames);
   const staged = stage(frames, semanticFrames, {
     bottomInset: inset,
     ...(options.minScale === undefined ? {} : { minScale: options.minScale }),
@@ -1216,8 +1180,6 @@ export function reductionGraphFrames(
 function routeFrames(semanticFrames: readonly ReductionFrame[], frames: WorkFrame[], motion: SubstitutionMotion): void {
   const fills = targetFills(frames);
   frames.forEach((frame, index) => {
-    const bag = bagFrame(semanticFrames[index - 1], semanticFrames[index]!);
-    if (bag !== undefined) frame.bag = bag;
     // A copy a `match` carries out of a space lands in the frame after, in
     // the alternative its answer is (`fetchGroups`).
     const fetched = fetchGroups(semanticFrames[index] as ReductionFrame, semanticFrames[index + 1]);
