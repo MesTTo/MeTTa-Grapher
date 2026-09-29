@@ -240,6 +240,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Chrome checks that advance the workspace clock freeze the current document
+  after navigation. Native animation callbacks can no longer advance the
+  playhead between the check's explicit turns.
 - A collection keeps its caller cell beside the native alternatives until the
   final join. Both lanes retain its glyph identities, and the join carries
   every yielded item into that existing cell, including equal answers.

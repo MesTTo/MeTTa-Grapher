@@ -1,6 +1,9 @@
 // Purpose: check a stored equation's fixed-size flash and lifted copy in both
 //   live workspace lanes, and save departure, lift, flight and landing pictures.
-// Assumes: the caller supplies the real browser bundle with its frames frozen.
+// Assumes: the caller supplies the real browser bundle. Each measured program
+//   is paused while its camera can still move on native animation frames.
+// [source 2026-09-29T23:09:00+10:00: checkWorkspaceFiring sets playing=false
+//   before every sample; workspace-typography.mjs reloads the preceding page]
 // Owns resources: pictures and a geometry receipt in the caller's scratch folder;
 //   the caller owns Chrome. Reduced motion is restored after every measurement.
 import assert from "node:assert/strict";

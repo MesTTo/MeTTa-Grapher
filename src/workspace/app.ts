@@ -51,8 +51,12 @@
  *   along one path (`zoomPath`), as far along it as the clock says
  *   (`moveShare` of the time since the move began), so a page that draws
  *   fewer frames shows the same move at fewer moments [tested
- *   2026-09-29T13:56:35+10:00: tools/workspace-load.mjs stepping a row press
- *   through turns of 7 to 123 ms, every turn within 0.01 px of the plan]. A
+ *   2026-09-29T23:10:40+10:00: node tools/workspace-page.mjs --check,
+ *   gate recorded-run-page-211 on 26bc688, a row press on its planned path at
+ *   every turn; before that, gates camera-clock-1 on 047bb53 and
+ *   carry-uniform-camera-committed on e4b97a6; app.ts mutants cutting to the
+ *   end, easing linearly or easing a display frame a turn fail at the first
+ *   turn, 2817.5, 70.6 and 4.3 px off]. A
  *   completed press, drag or pan on the canvas hands the camera to the reader;
  *   a cancelled one leaves it where it was
  *   [tested 2026-09-28T22:26:43+10:00: node tools/workspace-page.mjs --check on

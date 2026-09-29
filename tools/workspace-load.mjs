@@ -18,12 +18,12 @@
 //   while the plane frames itself and, zooming in, once the reader has zoomed
 //   the camera out; a press on the row of a program so framed moves nothing,
 //   and neither does its Back one button while the graph is wholly on screen
-//   [tested 2026-09-29T13:56:35+10:00: checkWorkspaceLoad in Chrome through
-//   ai-tmp/wt-camera-clock/ai-tmp/ai-load-only.mjs, p8 framed whole in 15
-//   turns and p7 zoomed in from 0.501 to 1.521 in 15, every turn within 0.01 px
-//   of the plan; with the page's camera cutting to its end, easing linearly, or
-//   easing a display frame's worth a turn, it fails at the first turn, 2817.5,
-//   70.6 and 4.3 px off, between 13:55:22 and 13:56:07].
+//   [tested 2026-09-29T23:10:40+10:00: node tools/workspace-page.mjs --check,
+//   gate recorded-run-page-211 on 26bc688, a row press on its planned path at
+//   every turn; before that, gates camera-clock-1 on 047bb53 and
+//   carry-uniform-camera-committed on e4b97a6; app.ts mutants cutting to the
+//   end, easing linearly or easing a display frame a turn fail at the first
+//   turn, 2817.5, 70.6 and 4.3 px off].
 // Fails when: any of those does not hold, naming the frame and the programs;
 //   workspace-load.json retains the sampled cameras and rooms before assertions.
 // Owns resources: its context, closed however the check ends; the caller owns
@@ -39,6 +39,7 @@
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { freezeFrames } from "./workspace-camera.mjs";
 import { DEFAULT_GRAPHER_SETTINGS } from "../build/src/settings.js";
 import { GAP } from "../build/src/workspace/pack.js";
 import { moveShare, zoomPath } from "../build/src/workspace/zoom-path.js";
@@ -167,13 +168,7 @@ export async function checkWorkspaceLoad(browser, url, catalog, output) {
     // them, and time moves only by `workspaceApp.step`, so a camera move is
     // judged by the time it was given and never by how many frames a busy
     // machine drew.
-    await page.evaluate(() => new Promise((resolve) => {
-      const real = globalThis.requestAnimationFrame.bind(globalThis);
-      globalThis.requestAnimationFrame = () => 0;
-      // Frames asked for before this one run first, and what they ask for next
-      // goes to the stub, so once this runs nothing is waiting on a frame.
-      real(() => resolve());
-    }));
+    await freezeFrames(page);
     const snapshot = () => page.evaluate(() => globalThis.__snapshot());
 
     // A press, then turns of TURNS' lengths until the move's time has passed,

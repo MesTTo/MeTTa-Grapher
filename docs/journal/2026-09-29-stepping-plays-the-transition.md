@@ -42,3 +42,23 @@ real Chrome controls, saves start, middle and end pictures in both
 directions and lanes, and checks interruption, pause, speed, scrubbing,
 Frames, lane switching, boundaries and reduced motion. It is included in
 the workspace page check.
+
+The combined page check found a clock leak in its setup. Presentation and
+typography checks reload the page after the interaction check freezes it;
+navigation restores native animation callbacks. The stepping comparison then
+ran two clocks. On `55d6ed1` it expected cursor 8 and observed 15. A retained
+trace on `cdc1085` showed each explicit turn advancing correctly, followed
+by a native turn moving cursor 21 to 25 between samples. The next assertion
+observed 27 instead of 22. The speed and recorded durations were unchanged.
+
+`freezeFrames` now belongs to the current document, with a promise that
+survives repeated calls and is naturally discarded by navigation. It stops
+new callbacks and drains those already requested before resolving. Each
+check that advances time calls it; the application clock and every drawing
+comparison remain unchanged. Failed stepping assertions retain the requested
+turns and run timing in `ai-step-chrome.json`.
+The complete Chrome sequence passes on `26bc688`, including all 116 stepped
+SVG comparisons, the camera's planned path at every explicit turn and all
+95 catalog lessons in both lanes. Its page step started at
+2026-09-29T23:10:40+10:00; the receipt is
+`ai-battery-0/ai-tmp/ai-page-211-page.log`.
