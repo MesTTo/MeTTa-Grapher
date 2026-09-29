@@ -230,6 +230,22 @@ are in `ai-battery-0/ai-tmp/ai-thin-room-201.json` and the shared record's
 After preserving collection callers, the new measurement gives graph rooms
 909×455 and 975×488 and emits no reservation. The controlled return to frozen
 time repeats 909×455 (`ai-battery-0/ai-tmp/ai-thin-room-203.json`).
+The focused `example-boxes` regression compares that same frozen-clock room
+alone, inside both catalog orders, and once more after every lesson in each
+order has run through one service. The test requests measurements lazily;
+selecting it no longer triggers a `before` hook measuring all 95 lessons under
+both clock schedules. The whole-catalog assertions reuse the same room pairs
+and complete histories, retaining only dimensions between programs. Run it
+after a build with `node --test --test-concurrency=2
+--test-name-pattern=stdlib-thin-forms build/test/example-boxes.test.js`.
+The focused run at 2026-09-30T01:27:13+10:00 passes: Graph is 909×455 and
+Blocks is 678×409 alone and after each complete 95-lesson catalog. The ten
+`inserted-beside` checks also pass, including the generated equal-yield and
+nested empty-collection cases. The receipts are
+`ai-battery-0/ai-tmp/ai-focused-212-{inserted,rooms}.log`. The user stopped
+the earlier full gate on `064f23e` and took ownership of one integrated gate
+after merging all branches. That interrupted gate has no test-suite verdict;
+its completed record and GIF stages reproduced the commit's tree exactly.
 The seed extension at `seam:engine_context` runs for each fresh program engine.
 Recorded invocations distinguish executed clock and random operators from
 imports or assertions conservatively classified as `oracleIO`. That evidence

@@ -252,6 +252,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   duration can disqualify a fixed reservation even when the final answer
   discards it. Catalog history checks hold clock and seed inputs constant
   while comparing every lesson alone and after both catalog orders.
+  A focused thin-forms check also runs after each complete catalog. Lazy
+  measurements let that check run alone, and the complete suite reuses the
+  same cold rooms and history observations.
 - Block binding lookups index each immutable drawing once, preserving duplicate
   ink and drawing order while avoiding a full key scan for every backing.
   Carried-subtree selection marks preorder intervals and appends groups in
