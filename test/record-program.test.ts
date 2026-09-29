@@ -6,7 +6,7 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { metta } from "tsmetta";
+import { G, metta } from "tsmetta";
 import { registerProvider } from "tsmetta/provider";
 import { open, text } from "../src/engine.js";
 import { analyseProgram, programReduction } from "../src/program.js";
@@ -25,6 +25,32 @@ const regressions = [
   ...readFixture<{ id: string; source: string }[]>("record-regressions.json"),
   ...CATALOG.filter(example => ["stdlib-reference-rows", "stdlib-annotated-answers"].includes(example.id)),
 ];
+
+test("quoted child-space names keep their stored origins after engine disposal in both lanes", async () => {
+  const engine = await open();
+  const values = ["&child", "&child-prefix", 'a "&child"; \\ &child'];
+  const record = (() => {
+    try {
+      engine.run('!(bind! &child (new-space))');
+      const child = engine.space("&child");
+      for (const value of values) engine.run(`!(add-atom &child (value ${text(G(value))}))`);
+      const source = "!(match &self (value $v) $v)";
+      return recordProgram(engine, child, source, programTops(engine, source));
+    } finally { engine.dispose(); }
+  })();
+  const drawn = analyseProgram(record);
+  assert.deepEqual(drawn.refusals, []);
+  assert.deepEqual(drawn.answers.map(text), values.map(value => text(G(value))));
+  const copies = drawn.frames.flatMap(frame => frame.fetched.map(([, ref]) => ({ frame, ref })));
+  assert.equal(copies.length, values.length);
+  for (const { frame, ref } of copies) assert.notEqual(storedCell(frame, ref), null, JSON.stringify(ref));
+  for (const frame of drawn.frames) for (const verdict of frame.verdicts) {
+    assert.notEqual(storedCell(frame, verdict.atom), null, JSON.stringify(verdict.atom));
+  }
+  const run = runOf(drawn.frames, settings);
+  assert.equal(run.frames.length, drawn.frames.length);
+  assert.equal(blocksOf(run, settings).primitives.length, drawn.frames.length);
+});
 
 test("a whole program can be analysed repeatedly after engine disposal, with effects retained at every drawing bound", async () => {
   const engine = await open();

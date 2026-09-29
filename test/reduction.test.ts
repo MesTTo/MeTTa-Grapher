@@ -10,7 +10,7 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Expression, G, exprOf, metta, sym, type Atom, type MeTTa } from "tsmetta";
+import { Expression, G, exprOf, mapTerm, metta, sym, type Atom, type MeTTa } from "tsmetta";
 import fc from "fast-check";
 import { readerTokens } from "../src/analysis.js";
 import { open, storedAtoms, text } from "../src/engine.js";
@@ -19,7 +19,7 @@ import { reductionRecord, type ReductionFrameRecord, type ReductionRecord } from
 import { frame, stepsCut, type Reduction } from "../src/reduce-model.js";
 import { withinBudget } from "../src/reduce-budget.js";
 import { atomKey, replaceAt } from "../src/reduce-walk.js";
-import { reductionTrace } from "../src/reduction.js";
+import { renamedWords, reductionTrace } from "../src/reduction.js";
 import { CATALOG } from "../src/workspace/catalog.js";
 import { engineService } from "../src/workspace/service.js";
 import { nativeContents } from "./record-cases.js";
@@ -28,6 +28,23 @@ import { PROGRAMS } from "./programs.js";
 import { FIXTURES, reductionAnswer } from "./reduction-record.js";
 
 const EXPECTED = readFixture<Record<string, ReductionRecord>>("reduction-expected.json");
+
+test("renaming printed handles agrees with structural renaming and preserves literal data", () => {
+  const renames = new Map([["&child", "&self"], ["&state-#0", "&cell"], ["&state-#01", "&other"]]);
+  const rename = renamedWords(renames);
+  const names = fc.constantFrom(...renames.keys(), "&children", "&state-#012");
+  fc.assert(fc.property(fc.array(fc.tuple(names, fc.string(), fc.boolean()), { maxLength: 30 }), rows => {
+    const term = exprOf(rows.map(([name, value, nested]) => {
+      const item = exprOf([sym(name), G(`${name} ${value} ${name}`)]);
+      return nested ? exprOf([sym("held"), item]) : item;
+    }));
+    const expected = mapTerm(term, leaf => leaf.kind === "symbol" && renames.has(text(leaf))
+      ? sym(renames.get(text(leaf))!) : leaf);
+    assert.equal(rename(text(term)), text(expected));
+  }), { seed: 2909178, numRuns: 500 });
+  assert.equal(rename('; &child "unterminated\n(&child "&child" "open &child'),
+    '; &child "unterminated\n(&self "&child" "open &child');
+});
 
 async function withEngine<T>(body: (engine: MeTTa) => T): Promise<T> {
   const engine = await open();

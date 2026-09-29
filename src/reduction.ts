@@ -3,6 +3,9 @@
  * Guarantees: answers and effects belong to that same execution; drawing never
  * evaluates the query, a subterm, a derivation or a second trace
  * [source 2026-09-29T08:04:09+10:00: src/reduction.ts:reductionTrace, reductionFromRecord].
+ * Printed handle aliases preserve literal strings and stored origins
+ * [tested 2026-09-29T13:49:11+10:00: test/reduction.test.ts structural renaming;
+ * test/record-program.test.ts quoted child-space names].
  * Owns resources: the caller owns the engine and all effects retained in it.
  * [source 2026-09-28T23:50:12+10:00: src/record-run.ts:recordCall;
  * src/record-analysis.ts:analyseRecord]
@@ -17,6 +20,7 @@ import {
   type AtomPath, type Collected, type Match, type Reduction, type ReductionFrame,
 } from "./reduce-model.js";
 import { atomKey, heldArguments, validateReductionOptions } from "./reduce-walk.js";
+import { sourceTokens } from "./source-tokens.js";
 
 export { DEFAULT_MAX_EVENTS, type Collected, type Match, type Reduction, type ReductionFrame };
 
@@ -35,15 +39,15 @@ export interface RecordedReduction extends Reduction {
   readonly moments: readonly number[];
 }
 
-const NAME_CHARACTER = "[^\\s()\\[\\]{}'\",;]";
-function quoted(value: string): string { return value.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&"); }
-
-/** Rename complete MeTTa tokens in labels, preserving names with shared prefixes. */
+/**
+ * Rename complete bare tokens; strings and comments remain literal data.
+ * Time: expected Θ(L + O), L input characters, O output characters, with one
+ * map lookup per word. Space: the O-character output and its token segments.
+ */
 export function renamedWords(renames: ReadonlyMap<string, string>): (value: string) => string {
   if (renames.size === 0) return value => value;
-  const names = [...renames.keys()].sort((a, b) => b.length - a.length).map(quoted).join("|");
-  const whole = new RegExp(`(?<!${NAME_CHARACTER})(?:${names})(?!${NAME_CHARACTER})`, "g");
-  return value => value.replace(whole, name => renames.get(name) ?? name);
+  return value => Array.from(sourceTokens(value), token => token.kind === "word"
+    ? renames.get(token.text) ?? token.text : token.text).join("");
 }
 
 /** The run's own space drawn under the name its program wrote. */

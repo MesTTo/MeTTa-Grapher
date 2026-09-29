@@ -2,23 +2,20 @@
  * Purpose: split MeTTa source into the pieces a reader sees as one thing, and
  *   say what each piece IS, so the text of a program can be coloured the way
  *   the drawing of it is.
- * Assumes: nothing. A string is a string, and a name it cannot place is a
- *   symbol, which is what an untaught palette answers anyway.
  * Guarantees: every character of the source comes back exactly once, in order,
  *   so joining the pieces reproduces the source. A piece is never empty.
- * Fails when: never.
  * Decides: what a name IS comes from `roleOf`, the same answer the drawing
  *   uses, so `if` is the yellow it is drawn in and `+` is the red, and a name
  *   the program writes equations for is a function exactly as the picture draws
  *   it. Only the shapes a role cannot describe are decided here: a comment, and
  *   the brackets that hold a form together, which carry their nesting depth so
  *   a reader can see the layers.
- * [source: MeTTaLSP docs-site/.vitepress/theme/metta-highlight.ts, whose token
- *   pattern this is; its categories mirror that project's TextMate grammar.
- *   Apache-2.0, same author.]
+ * [source 2026-09-29T13:45:16+10:00: src/source-tokens.ts:sourceTokens;
+ *   src/color.ts:roleOf; src/workspace/syntax.ts:pieces]
  */
 
 import { roleOf, type NodeRole } from "../color.js";
+import { sourceTokens, type SourceToken } from "../source-tokens.js";
 
 /** What a piece of source is. A role, or one of the two the palette has no name for. */
 export type Ink = NodeRole | "comment" | "bracket";
@@ -39,17 +36,6 @@ export interface Piece {
 }
 
 /**
- * The one pattern, in the order the alternatives have to be tried.
- *
- * A comment runs to the end of its line whatever is in it, so it comes first; a
- * string next, so a `;` inside one is not a comment. `$`, `&` and `@` are
- * sigils and cannot be anything else. What is left is a bare word, and what a
- * bare word IS is not a question about its spelling.
- */
-const TOKEN =
-  /(?<comment>;[^\n]*)|(?<string>"(?:\\.|[^"\\])*"?)|(?<word>[^\s()[\]{}";]+)|(?<bracket>[()[\]{}])/gu;
-
-/**
  * Source, split into what it is made of.
  *
  * Whitespace comes back as its own piece rather than being dropped, because the
@@ -57,26 +43,16 @@ const TOKEN =
  */
 export function pieces(source: string, functions: ReadonlySet<string> = new Set()): Piece[] {
   const found: Piece[] = [];
-  let last = 0;
   let depth = 0;
-  const gap = (upto: number): void => {
-    if (upto > last) found.push({ text: source.slice(last, upto), ink: "symbol", depth });
-  };
-  TOKEN.lastIndex = 0;
-  let match: RegExpExecArray | null;
-  while ((match = TOKEN.exec(source)) !== null) {
-    gap(match.index);
-    const text = match[0];
-    const groups = match.groups ?? {};
-    const ink = inkOf(groups, text, functions);
+  for (const token of sourceTokens(source)) {
+    const { text } = token;
+    const ink = inkOf(token, functions);
     // A closing bracket belongs to the level it closes, not to the one outside
     // it, so a pair carries one number and is drawn one colour.
     if (ink === "bracket" && ")]}".includes(text)) depth = Math.max(0, depth - 1);
     found.push({ text, ink, depth });
     if (ink === "bracket" && "([{".includes(text)) depth += 1;
-    last = match.index + text.length;
   }
-  gap(source.length);
   return found;
 }
 
@@ -88,13 +64,11 @@ export function pieces(source: string, functions: ReadonlySet<string> = new Set(
  * symbol is what the palette draws a name as.
  */
 function inkOf(
-  groups: Record<string, string | undefined>,
-  text: string,
+  { kind, text }: SourceToken,
   functions: ReadonlySet<string>,
 ): Ink {
-  if (groups["comment"] !== undefined) return "comment";
-  if (groups["bracket"] !== undefined) return "bracket";
-  if (groups["string"] !== undefined) return "string";
+  if (kind === "space") return "symbol";
+  if (kind !== "word") return kind;
   const role = roleOf(text);
   // A name the program writes equations for is a FUNCTION, which is a thing it
   // can DO rather than a thing it holds. `graph.ts` decides the same way for
