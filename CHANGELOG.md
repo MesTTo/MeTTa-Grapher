@@ -34,6 +34,8 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and composited colours at settled endpoints against 4.5:1. Transient fade
   alpha is exempt because a fade traverses every contrast level; this is not
   a claim of full WCAG conformance.
+  The older landing and span checks now require the centred uniform fit and
+  retain their source-order assertions alongside the added role backgrounds.
 - Programs execute once through TSMeTTa's native loader. A recording keeps
   each evaluation, alternative, binding and mutation; both views analyse that
   recording after execution. Equal answers keep distinct forks, and stored

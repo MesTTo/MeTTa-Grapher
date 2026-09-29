@@ -3,6 +3,9 @@
  * Guarantees: generated snapshots exercise escaped cells, duplicate paths,
  * missing subtrees, sibling runs and independent snapshots with identical keys.
  * [source 2026-09-29T06:45:08+10:00: src/binding-drawing.ts: blockBindingDrawing]
+ *   Original ink keeps its source order and fields; an added enclosing
+ *   surface supplies the inherited background of a bare value's glyphs
+ *   [source 2026-09-29T20:46:25+10:00: src/binding-drawing.ts:blockBindingDrawing].
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -51,7 +54,21 @@ test("block spans retain exactly the selected ink in source order", () => {
       return { ...primitive, key, identity: key, dataPath: null,
         x: primitive.x - root.x, y: primitive.y - root.y, tx: primitive.tx - root.x, ty: primitive.ty - root.y };
     });
-    assert.deepEqual(drawing.ink.filter((primitive) => primitive.fill !== "none"), expected);
+    // Source membership and its enclosing paint have separate obligations.
+    // The contrast sweep checks role colours; this oracle retains every
+    // original primitive and checks where an added background is painted.
+    const keys = new Set(expected.map((primitive) => primitive.key));
+    const enclosing = drawing.ink.filter((primitive) => !keys.has(primitive.key));
+    assert.ok(enclosing.length <= 1, "a span adds at most one enclosing surface");
+    for (const surface of enclosing) {
+      assert.deepEqual([surface.kind, surface.key, surface.identity, surface.dataPath], ["path", "path:", "path:", null]);
+      assert.equal(drawing.ink[0], surface, "the enclosing surface lies behind the original ink");
+    }
+    const background = enclosing.find((primitive) => primitive.fill !== "none")?.fill;
+    assert.deepEqual(drawing.ink.filter((primitive) => keys.has(primitive.key)).map(({ backing, ...primitive }) => {
+      assert.equal(backing, primitive.kind === "text" ? background : undefined, "glyphs inherit the added surface");
+      return primitive;
+    }), expected);
     assert.equal(blockBindingDrawing(primitives, "missing", path, run), null);
     assert.deepEqual(blockBindingDrawing(primitives, cell, path, run), drawing);
     const translated = primitives.map((primitive) => ({ ...primitive,

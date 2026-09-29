@@ -13,6 +13,9 @@
  *   2026-09-27T11:19:08+10:00: "<program>, every frame to the character" over
  *   test/animation-record.ts `digestOf`, and "every drawing of a plan is the
  *   frame the whole animation drew"].
+ *   A value lands at the largest uniform fit centred in its variable's hole
+ *   [source 2026-09-29T20:46:25+10:00: src/blocks.ts:fitBlockInk and the
+ *   2026-09-29 16:30 uniform-shape ruling].
  */
 
 import assert from "node:assert/strict";
@@ -238,6 +241,7 @@ describe("what the animation promises whatever it is given", () => {
     // name leaves before the value travels. The 2026-09-29 user ruling
     // replaces landing at the value's own size and widening over this hole:
     // fitting ends at arrival, then reflow makes room for natural-size ink.
+    // The later 16:30 ruling centres a uniform fit inside the hole.
     const source = (OPENING.find(([title]) => title.startsWith("Map a closure")) as readonly [string, string])[1];
     const plan = blocksOf(runOf(programReduction(engine, engine.space("&landing"), source).frames), DEFAULT_GRAPHER_SETTINGS);
     const turn = plan.routed.findIndex((records) =>
@@ -278,13 +282,17 @@ describe("what the animation promises whatever it is given", () => {
     });
     assert.ok(setOut, "the value never set out");
     assert.ok(lit, "the hole was never lit while it opened");
-    // The bare value's hit room reaches all four edges at landing. Reflow
-    // restores its natural size on the next turn, after the copy is handed over.
+    // The bare value's hit room is the largest uniform fit centred in the
+    // hole. The slot's unused width stays visible; reflow restores the value's
+    // natural dimensions on the next turn after the copy is handed over.
     const rest = plan.primitives[turn]!.find((primitive) => primitive.key === "r:[h0,1]");
     const bound = plan.primitives[turn + 1]!.find((primitive) => primitive.key === "r:[h0,1]");
-    assert.ok(rest !== undefined && Math.abs(rest.x - left) < 1e-6, `the value rests at ${rest?.x}, not the hole's left edge ${left}`);
-    assert.ok(Math.abs(rest.y - top) < 1e-6 && Math.abs(rest.w - (right - left)) < 1e-6 && Math.abs(rest.h - (bottom - top)) < 1e-6);
-    assert.ok(bound !== undefined && bound.w < rest.w, "settling restores the narrower value");
+    assert.ok(rest !== undefined && bound !== undefined, "the value has landed and natural hit rooms");
+    const fit = Math.min((right - left) / bound.w, (bottom - top) / bound.h);
+    assert.ok(Math.abs(rest.w - bound.w * fit) < 1e-6 && Math.abs(rest.h - bound.h * fit) < 1e-6,
+      "the landed width and height share the largest contained scale");
+    assert.ok(Math.abs(rest.x + rest.w / 2 - (left + right) / 2) < 1e-6 &&
+      Math.abs(rest.y + rest.h / 2 - (top + bottom) / 2) < 1e-6, "the landed value is centred in the hole");
   });
 });
 
