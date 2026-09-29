@@ -13,7 +13,7 @@
  *   captions are in the plain face; the answer is the same string on every
  *   call [tested 2026-09-28T14:43:15+10:00: test/legend.test.ts]. Verdicts,
  *   failure witnesses and births use `bagLayers`, shared with both lanes
- *   [source 2026-09-29T00:12:20+10:00: `bagEntry`].
+ *   [source 2026-09-29T00:12:20+10:00: src/legend.ts `bagEntry`].
  */
 
 import { G, expr, sym, variable, type Atom } from "tsmetta";
@@ -25,6 +25,7 @@ import { CHAR_W, MIN_W, PAD_X, textUnits } from "./layout.js";
 import { SHAPE_POINTS, pointsAttr, sampleShape } from "./shapes.js";
 import { DEFAULT_SUBSTITUTION_MOTION, substitutionLayers } from "./substitution.js";
 import { escapeText } from "./svg.js";
+import { ruleLabel } from "./rule-label.js";
 import { ADVANCE, faceAttributes } from "./typefaces.js";
 import { bagDefs, bagLayers, type BagDrawing, type BagKind } from "./bag-drawing.js";
 
@@ -62,7 +63,7 @@ const LINES: readonly (readonly [held: number, meaning: string])[] = [
  * `REGION_STYLES`: the label it is drawn with and what it means.
  */
 const REGIONS: Readonly<Record<string, readonly [label: string, meaning: string]>> = {
-  rule: ["rule 1", "the equation applied to the call beside it"],
+  rule: [ruleLabel(), "ρ: the rewrite rule applied here; a superscript counts repeated firings"],
   space: ["&self", "a space and the atoms stored in it"],
   state: ["&counter", "a state and the one value it holds, which a write replaces"],
   parallel: ["", "hyperpose's branches, running side by side"],

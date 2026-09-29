@@ -4,10 +4,9 @@
  *   body of its defining rule, the `let` around a smaller `let*`, and a `let`
  *   handing its body back.
  * Assumes: the example's `let*` fires its defining rule and each `let` hands
- *   its body back, in steps labelled as `src/reduce-walk.ts` labels them
- *   [source: src/reduce-walk.ts `definedSuccessors` and `rewriteStates`,
- *   "reduce the bound rule to its body" and "hand the body what the pattern
- *   bound"].
+ *   its body back, recorded by `ruleReplacements` and `ReductionFrame.redexes`
+ *   [source 2026-09-29T18:21:24+10:00: src/regions.ts ruleReplacements and
+ *   src/reduce-model.ts ReductionFrame.redexes].
  * Owns resources: one engine, disposed after the suite [source
  *   2026-09-27T17:29:20+10:00: test/rearranging.test.ts `before` and `after`].
  */
@@ -39,20 +38,27 @@ after(() => {
   engine.dispose();
 });
 
-/** The first step with this label, and the drawings strictly inside it. */
-function step(label: string): { readonly index: number; readonly drawings: readonly number[] } {
-  const index = semantic.findIndex((frame) => frame.label === label);
-  assert.ok(index > 0, `no step is labelled ${label}`);
+/** The first recorded transition satisfying the predicate, and its interior drawings. */
+function step(select: (before: ReductionFrame, after: ReductionFrame) => boolean): { readonly index: number; readonly drawings: readonly number[] } {
+  const index = semantic.findIndex((frame, at) => at > 0 && select(semantic[at - 1]!, frame));
+  assert.ok(index > 0, `no recorded ${select.name} step`);
   const from = stepDrawing(run, index - 1);
   const to = stepDrawing(run, index);
   return { index, drawings: Array.from({ length: to - from - 1 }, (_, at) => from + 1 + at) };
 }
 
+// Native recording changed its descriptive label from "rule" to "equation".
+// The geometry contract depends on the recorded operation, not that prose.
+// [source 2026-09-29T18:21:24+10:00: src/record-analysis.ts:568]
+const ruleBody = (before: ReductionFrame, after: ReductionFrame): boolean => ruleReplacements(before, after).length > 0;
+const boundBody = (before: ReductionFrame, after: ReductionFrame): boolean =>
+  before.kind === "bind" && after.kind === "reduce" && after.redexes.some(([, , promoted]) => promoted !== null);
+
 const near = (a: number, b: number): boolean => Math.abs(a - b) < 1e-6;
 
 describe("a rewrite that rearranges its form", () => {
   test("the let* is replaced by the body of the rule drawn beside it, the let around a smaller let*", () => {
-    const { index } = step("reduce the bound rule to its body");
+    const { index } = step(ruleBody);
     const before = semantic[index - 1] as ReductionFrame;
     const replaced = ruleReplacements(before, semantic[index] as ReductionFrame);
     assert.equal(replaced.length, 1, JSON.stringify(replaced));
@@ -68,7 +74,7 @@ describe("a rewrite that rearranges its form", () => {
   });
 
   test("a node a step gives a new parent keeps one line into it", () => {
-    const { drawings } = step("reduce the bound rule to its body");
+    const { drawings } = step(ruleBody);
     for (const drawing of drawings) {
       const frame = frameAt(run, drawing, DEFAULT_GRAPHER_SETTINGS);
       for (const node of frame.nodes) {
@@ -80,8 +86,8 @@ describe("a rewrite that rearranges its form", () => {
 
   test("the glow of the form a step rewrites is drawn where its nodes are, and only while they are drawn", () => {
     const drawings = [
-      ...step("reduce the bound rule to its body").drawings,
-      ...step("hand the body what the pattern bound").drawings,
+      ...step(ruleBody).drawings,
+      ...step(boundBody).drawings,
     ];
     let seen = 0;
     for (const drawing of drawings) {
@@ -98,7 +104,7 @@ describe("a rewrite that rearranges its form", () => {
   test("a box keeps its extent while what leaves it goes", () => {
     // Removals, then bounds: the `let`, its pattern and its value leave the
     // box they stood in before the box refits to the body handed back.
-    const { index, drawings } = step("hand the body what the pattern bound");
+    const { index, drawings } = step(boundBody);
     const leaving = run.frames[index - 1]!.nodes
       .filter((node) => !run.frames[index]!.nodes.some((one) => one.key === node.key))
       .map((node) => node.key);

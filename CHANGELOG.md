@@ -5,6 +5,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Rule boxes use `ρ` in both views and exports. Repeated firings retain their
+  existing counts as superscripts, `ρ¹`, `ρ²`, `ρ³`; a box firing once stays
+  unnumbered. The key explains the notation, set in the bundled font.
+  See [the label decision](docs/journal/2026-09-29-rho-labels.md).
+
 ### Added
 
 - Programs execute once through TSMeTTa's native loader. A recording keeps

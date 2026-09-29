@@ -1843,7 +1843,7 @@ export function regionsSvg(regions: readonly Region[] | undefined): string {
     if (region.label === undefined || region.label === "") continue;
     output.push(
       `<text x="${number(region.x + 12)}" y="${number(region.y + 12)}" ` +
-        `font-size="11" fill="${style.label}" text-anchor="start" ` +
+        `font-size="${region.style === "rule" ? 14 : 11}" fill="${style.label}" text-anchor="start" ` +
         `dominant-baseline="central" ${faceAttributes(PLAIN_FACE)} ` +
         `opacity="${number(style.labelOpacity * opacity)}">` +
         `${escapeText(region.label)}</text>`,

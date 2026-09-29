@@ -52,7 +52,7 @@
  *   the hole opens [tested 2026-09-29T00:23:22+10:00: test/bag-drawing.test.ts].
  *   Births duplicate their parent's ink, keep existing carried identities,
  *   and wear the shared hatch, lift and shadow on one sampled clock
- *   [source 2026-09-29T12:22:36+10:00: `birthCopies`, `blockInkAt`, `renderFrame`].
+ *   [source 2026-09-29T12:22:36+10:00: src/animation.ts `birthCopies`, `blockInkAt`, `renderFrame`].
  *   Camera framing includes the marks' envelope. An export camera encloses
  *   the sampled marks and regions while the whole-run camera keeps a fixed
  *   envelope; the export view meets both step boundaries continuously
@@ -169,6 +169,7 @@ import { functionNames } from "./graph-frames.js";
 import type { ProgressCurve, SettleCurve } from "./motion.js";
 import type { ReductionFrame } from "./reduce-model.js";
 import { bindingGroups, cellsOf, fetchGroups, firings, lambdaAround, litPlaces, probeGroups, programRegions, stateLabels, stepCarries } from "./regions.js";
+import { ruleLabel } from "./rule-label.js";
 import {
   geometryRecords,
   handover,
@@ -801,8 +802,7 @@ export function blockPlan(
   });
   firings(regions).forEach((turn, index) => {
     for (const region of regions[index] ?? []) {
-      const at = turn.get(region.key);
-      if (at !== undefined) region.label = `${region.label} ${at}`.trim();
+      if (region.style === "rule") region.label = ruleLabel(turn.get(region.key));
     }
   });
   // What each state's box is named on each turn, by the frame the turn draws

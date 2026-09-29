@@ -23,7 +23,7 @@
  *   2026-09-28T01:23:42+10:00: test/swallow.test.ts]. A match judges stored
  *   candidates in place (`Frame.bag`); only taken copies travel onto their
  *   own alternatives (`fetchGroups`). Birth records resolve each child's
- *   parent before drawing [source 2026-09-29T00:12:20+10:00: `routeFrames`].
+ *   parent before drawing [source 2026-09-29T00:12:20+10:00: src/graph-frames.ts `routeFrames`].
  *   Every subterm a step carries between cells keeps its identity, and one
  *   that arrives whole moves as one block, in this lane and the block lane
  *   [tested 2026-09-27T06:16:06+10:00: test/rigid-subtrees.test.ts]. A settled
@@ -68,6 +68,7 @@ import { traceFrame, type TraceFrame, type TraceNode } from "./graph.js";
 import { drawnAt } from "./model.js";
 import type { AtomPath, ReductionFrame } from "./reduce-model.js";
 import { bindingGroups, cellsOf, fetchGroups, firings, instancesOf, lambdaAround, litPlaces, probeGroups, programRegions, stateLabels, stepCarries } from "./regions.js";
+import { ruleLabel } from "./rule-label.js";
 import { cellOf, extentOf, firingSlots, frameScales, segments, stage, type Packing, type StagedRun } from "./stage.js";
 import {
   geometryRecords,
@@ -1129,12 +1130,9 @@ export function reductionGraphFrames(
   // every level, and the box lands in the same place each time, so without the
   // count the four firings of `!(fact 3)` are one event drawn four times.
   firings(frames.map((frame) => frame.regions ?? [])).forEach((turn, index) => {
-    if (turn.size === 0) return;
     const frame = frames[index] as WorkFrame;
-    frame.regions = (frame.regions ?? []).map((region) => {
-      const at = turn.get(region.key);
-      return at === undefined ? region : { ...region, label: `${region.label ?? ""} ${at}`.trim() };
-    });
+    frame.regions = (frame.regions ?? []).map((region) => region.style === "rule"
+      ? { ...region, label: ruleLabel(turn.get(region.key)) } : region);
   });
   // What each state's box is named at each frame (`stateLabels`).
   stateLabels(semanticFrames).forEach((names, index) => {
