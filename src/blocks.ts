@@ -46,6 +46,11 @@
  *   middle of the room the outline leaves it [tested
  *   2026-09-28T14:06:59+10:00: test/blocks.test.ts "a space's name is drawn in
  *   its node's outline, round its glyph"].
+ *   `fitBlockInk` applies one affine map to a value's backings, glyphs and
+ *   hit areas, including independent horizontal and vertical text scale.
+ *   Held outlines follow the fitted glyph dimensions [tested
+ *   2026-09-29T10:03:45+10:00: test/block-fit.test.ts,
+ *   test/block-carry-fit.test.ts, tools/workspace-carries.mjs].
  * Fails when: a turn shows a form no placement names, or a placement names a
  *   region no region tree declares. Both are refused rather than guessed at,
  *   because inventing either puts a form in a box it is not in [tested
@@ -138,7 +143,7 @@ const COND_LIKE: ReadonlySet<string> = new Set([
  * Only ever handed to `match` and `replace`, both of which reset a global
  * pattern's cursor, so one shared pattern is safe.
  */
-const PATH_NUMBER = /-?\d+(?:\.\d+)?/g;
+const PATH_NUMBER = /-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi;
 
 /** How far a corner's control points are pulled along their edge. */
 const PULL = 0.39;
@@ -338,6 +343,8 @@ export interface Primitive {
   readonly y: number;
   readonly text: string;
   readonly size: number;
+  /** Horizontal glyph scale relative to its font size; absent means natural proportions. */
+  readonly textScaleX?: number;
   /**
    * What a text's atom is, which picks the face it is set in, and marks a
    * variable's text as a hole's; empty for a backing or a hit area.
@@ -2049,6 +2056,8 @@ export interface HeldRoom {
   readonly top: number;
   readonly width: number;
   readonly height: number;
+  readonly glyphWidth: number;
+  readonly glyphHeight: number;
 }
 
 /**
@@ -2090,9 +2099,10 @@ export function heldMarks(
     if (glyph === undefined) continue;
     // The glyph's own scale, which its hole's pill would be drawn at.
     const scale = glyph.size / s.fontSize;
-    const unit = s.unitWidth * scale;
+    const unit = s.unitWidth * scale * (glyph.textScaleX ?? 1);
     const { ty, height } = pill(primitive.y, primitive.w + unit, primitive.h, scale, s);
-    marks.set(named(glyph), { left: primitive.x - unit / 2 - glyph.x, top: ty - glyph.y, width: primitive.w + unit, height });
+    marks.set(named(glyph), { left: primitive.x - unit / 2 - glyph.x, top: ty - glyph.y, width: primitive.w + unit, height,
+      glyphWidth: glyph.size * (glyph.textScaleX ?? 1), glyphHeight: glyph.size });
   }
   return { held: marks, drawn };
 }
@@ -2154,15 +2164,20 @@ export function heldOutlines(
         w: primitive.w, h: primitive.h, radius: primitive.radius }));
       continue;
     }
-    // A glyph is ringed by its room, blended between the turns that ring it.
+    // Blend rooms in glyph units, then follow the drawn glyph's axis scales.
+    // The value may still be fitted while its enclosing layout has settled.
     const first = from ?? to, last = to ?? from;
     if (first == null || last == null) {
       output.push(primitive);
       continue;
     }
     const at = both ? amount : 1;
-    const [left, top, width, height] = (["left", "top", "width", "height"] as const).map((side) =>
-      first[side] + (last[side] - first[side]) * at) as [number, number, number, number];
+    const [left, top, width, height] = (["left", "top", "width", "height"] as const).map((side) => {
+      const horizontal = side === "left" || side === "width";
+      const dimension = horizontal ? "glyphWidth" : "glyphHeight";
+      const unit = first[side] / first[dimension] * (1 - at) + last[side] / last[dimension] * at;
+      return unit * primitive.size * (horizontal ? primitive.textScaleX ?? 1 : 1);
+    }) as [number, number, number, number];
     output.push(makePrimitive({ ...outline, path: roundedRectPath(width, height, height / 2),
       tx: primitive.x + left, ty: primitive.y + top, w: width, h: height, radius: height / 2 }), primitive);
   }
@@ -2265,6 +2280,8 @@ export function primitiveSvg(primitives: readonly Primitive[], wrap?: (primitive
       output.push(
         `<text class="${primitive.role === "variable" ? "blk-hole-text" : "blk-glyph"}" ` +
           `x="${fmt(primitive.x)}" y="${fmt(primitive.y)}" ` +
+          (primitive.textScaleX === undefined || primitive.textScaleX === 1 ? "" :
+            `transform="translate(${fmt(primitive.x)} ${fmt(primitive.y)}) scale(${primitive.textScaleX.toFixed(8)} 1) translate(${fmt(-primitive.x)} ${fmt(-primitive.y)})" `) +
           `font-size="${fmt(primitive.size)}" fill="${primitive.fill}" ` +
           `opacity="${fmt(primitive.opacity)}" text-anchor="middle" ` +
           `dominant-baseline="central" ${faceAttributes(faceOf(primitive.role))}>` +
@@ -2385,6 +2402,34 @@ export function pathBounds(primitive: Primitive): Bounds {
 }
 
 /**
+ * Map a block and all its ink between two measured rooms. Both axes share
+ * the same mapping for backings, glyphs and hit areas, so a fitted value
+ * cannot move inside its own outline. The caller supplies positive rooms
+ * and absolute M/L/C paths, the same representation as `pathBounds`.
+ * Like Svelte's FLIP, derive scales from endpoint bounds, not text length
+ * [source 2026-09-29T09:11:01+10:00:
+ * https://github.com/sveltejs/svelte/blob/803f59b171e1f962c0b0acb20dba2074bc9d2e84/packages/svelte/src/animate/index.js].
+ * Time: O(P + C), P primitives and C path coordinates. Space: O(P + C).
+ */
+export function fitBlockInk(ink: readonly Primitive[], from: Bounds, to: Bounds): Primitive[] {
+  const sx = (to[2] - to[0]) / (from[2] - from[0]);
+  const sy = (to[3] - to[1]) / (from[3] - from[1]);
+  const x = (value: number): number => to[0] + (value - from[0]) * sx;
+  const y = (value: number): number => to[1] + (value - from[1]) * sy;
+  return ink.map(primitive => {
+    let coordinate = 0;
+    return {
+      ...primitive,
+      x: x(primitive.x), y: y(primitive.y), tx: x(primitive.tx), ty: y(primitive.ty),
+      w: primitive.w * sx, h: primitive.h * sy, radius: primitive.radius * Math.min(sx, sy),
+      size: primitive.size * sy,
+      ...(primitive.kind === "text" ? { textScaleX: (primitive.textScaleX ?? 1) * sx / sy } : {}),
+      path: primitive.path.replace(PATH_NUMBER, value => String(Number(value) * (coordinate++ % 2 === 0 ? sx : sy))),
+    };
+  });
+}
+
+/**
  * Blend two paths that share their command structure.
  *
  * Number by number, in written order, which is what makes this work at all: two
@@ -2450,6 +2495,9 @@ function morphed(old: Primitive, fresh: Primitive, amount: number): Primitive {
       path: lerpPath(old.path, fresh.path, amount),
       tx: lerp(old.tx, fresh.tx, amount),
       ty: lerp(old.ty, fresh.ty, amount),
+      w: lerp(old.w, fresh.w, amount),
+      h: lerp(old.h, fresh.h, amount),
+      radius: lerp(old.radius, fresh.radius, amount),
       opacity: lerp(old.opacity, fresh.opacity, amount),
     };
   }
@@ -2462,6 +2510,10 @@ function morphed(old: Primitive, fresh: Primitive, amount: number): Primitive {
       x: lerp(old.x, fresh.x, amount),
       y: lerp(old.y, fresh.y, amount),
       size: lerp(old.size, fresh.size, amount),
+      ...(old.textScaleX === undefined && fresh.textScaleX === undefined ? {} : {
+        textScaleX: lerp(old.size * (old.textScaleX ?? 1), fresh.size * (fresh.textScaleX ?? 1), amount) /
+          lerp(old.size, fresh.size, amount),
+      }),
       opacity: lerp(old.opacity, fresh.opacity, amount),
     };
   }
@@ -2480,6 +2532,9 @@ function morphed(old: Primitive, fresh: Primitive, amount: number): Primitive {
  * cross-fades. A primitive in only one frame fades, in over `amount` or out over
  * what is left of it. A pair that cannot flow into each other CROSSES OVER: the
  * new one fades in while the old one fades out over the same span.
+ * `departure` supplies the remaining strength of removed ink. A shorter
+ * reflow can use complementary strength while ordinary transitions retain
+ * the early departure clock.
  *
  * The renderer also glided a glyph whose key changed to wherever the one glyph
  * spelled like it arrived. Matching by spelling paired a call's `if`, `0` and
@@ -2497,6 +2552,7 @@ export function interpolate(
   previous: readonly Primitive[],
   following: readonly Primitive[],
   amount: number,
+  departure = leaving(amount),
 ): Primitive[] {
   const previousByKey = new Map<string, Primitive>();
   for (const primitive of previous) previousByKey.set(named(primitive), primitive);
@@ -2536,19 +2592,20 @@ export function interpolate(
       const at = morphed(old, fresh, amount);
       const depth = Math.max(nesting(old.key), nesting(fresh.key));
       const arriving = faded(at, fresh.opacity * amount);
-      const departing = faded({ ...old, key: `${old.key}:x`, x: at.x, y: at.y, size: at.size }, old.opacity * (1 - amount));
+      const departing = faded({ ...old, key: `${old.key}:x`, x: at.x, y: at.y, size: at.size,
+        ...(at.textScaleX === undefined ? {} : { textScaleX: at.textScaleX }) }, old.opacity * (1 - amount));
       travelling.set(arriving, depth);
       travelling.set(departing, depth);
       output.push(arriving);
       leave(departing);
     } else {
       output.push(faded(fresh, amount));
-      leave(faded({ ...old, key: `${old.key}:x` }, leaving(amount)));
+      leave(faded({ ...old, key: `${old.key}:x` }, departure));
     }
   }
   for (const old of previous) {
     if (old.kind === "hit") continue;
-    if (!followingKeys.has(named(old))) leave(faded(old, leaving(amount)));
+    if (!followingKeys.has(named(old))) leave(faded(old, departure));
   }
   // A drawing is a stack of NESTED boxes, and the deeper a box is the later it
   // is painted, because a container's fill covers everything inside it. A block

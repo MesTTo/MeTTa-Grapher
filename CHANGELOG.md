@@ -21,6 +21,8 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   that both sources and the held drawing stay intact.
   The initial-load check waits for visible reserved rooms, including programs
   whose loading placeholder is outside the viewport.
+  Variable-only binding bodies retain their exact compiler argument position,
+  so their values travel from the binding into the body before handover.
   Each workspace program owns a fresh native runtime. The bundled language
   metadata lets the first program start after one boot; later source edits
   acquire their own metadata engine. Drawing bounds limit the explanation
@@ -626,12 +628,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Hovering a state's name no longer says `holds ...`: the state's box draws
   what it holds.
-- In the block view a hole opens before its value arrives, as the graph view
-  opens one: the variable's name leaves its pill and the pill is lit, then the
-  value comes in to the hole's left edge and widens over the empty pill. Each
-  value's hop now runs in quarters of its own time, the arrow, the opening,
-  the carrying and the widening, where the value used to land on a pill still
-  reading the variable's name.
+- In the block view a carried value resizes during flight to fit its hole
+  exactly. It lands at the slot's size, the enclosing expression makes room,
+  then the value returns to its natural size. Bindings, matched copies, state
+  reads and direct handovers use the same geometry, including sibling runs and
+  manually placed cells. This replaces the widening wipe after landing; the
+  key describes the new motion. The graph lane keeps its existing motion.
+  See [the motion and its checks](docs/journal/2026-09-29-values-fit-their-slots.md).
 - The settings `substitution trail-opacity` and `substitution
   trail-ghost-opacity` are gone with the propagation trail they drew, and a
   program stating either is refused as naming no setting.
@@ -714,13 +717,6 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   into `(- $a 1)`. A step that binds takes two hop-lengths, where factorial's
   took four; `arrival-stagger` now spaces only values that wait on nothing, and
   `fan-spacing` bends apart the arrows leaving a binding together.
-- In the block lane a value lands at the left edge of the hole it fills and
-  widens over it from left to right, the hole standing whole where it is until
-  the value covers it: the closure example's 10 goes into `$offset`, then
-  covers it. The hole used to be squeezed to the value's width and slid left
-  over `let` before anything had arrived. A turn is laid out as the bound turn
-  only where a value is wider than its hole, so the room is there when it
-  lands.
 - A label is measured in the cells a monospace face draws it in, by
   `string-width`: a wide East Asian character or an emoji takes two cells, a
   combining mark none, and an astral letter such as `𝔘` one. MeTTaGrapher

@@ -231,7 +231,7 @@ describe("what the animation promises whatever it is given", () => {
     );
   });
 
-  test("a hole opens before its value sets out, and the value lands at its left edge and widens over it, the hole standing whole until it does", () => {
+  test("a hole opens before its value sets out and stays in place until the fitted value lands", () => {
     // The catalog's closure example binds `$offset` to 10, a hole wider than
     // its value. Laid out as the bound turn, the hole was squeezed into the
     // value's room and slid left over `let` before anything had arrived. Its
@@ -248,8 +248,7 @@ describe("what the animation promises whatever it is given", () => {
     assert.ok(hole !== undefined && hole.kind === "path", "the hole has no pill");
     const name = plan.primitives[turn - 1]!.find((primitive) => primitive.key === "t:[h0,1]");
     assert.ok(name !== undefined && name.kind === "text", "the hole has no name");
-    const [left, , right] = pathBounds(hole);
-    const covers: number[] = [];
+    const [left, top, right, bottom] = pathBounds(hole);
     let named = 1;
     let setOut = false;
     let lit = false;
@@ -276,21 +275,17 @@ describe("what the animation promises whatever it is given", () => {
       }
       const pills = svg.split("<path ").filter((tag) => tag.startsWith(`class="blk-block" d="${hole.path}"`));
       if (strength < 0.98 && pills.some((tag) => tag.split(">")[0]!.includes('stroke="#f2cc60"'))) lit = true;
-      const cover = /class="mg-sub-cover" x="([-\d.]+)" y="[-\d.]+" width="([\d.]+)"/.exec(svg);
-      if (cover === null) return;
-      assert.ok(Math.abs(Number(cover[1]) - left) < 1e-3, `drawing ${at + 1}: the value widens from ${cover[1]}, not the hole's left edge ${left}`);
-      covers.push(Number(cover[1]) + Number(cover[2]));
+      assert.ok(!svg.includes("mg-sub-cover"), "landing needs no widening cover");
     });
     assert.ok(setOut, "the value never set out");
     assert.ok(lit, "the hole was never lit while it opened");
-    assert.ok(covers.length > 1, "the value never widened over the hole");
-    covers.slice(1).forEach((reach, at) => assert.ok(reach >= covers[at]! - 1e-6, `the value drew back from ${covers[at]} to ${reach}`));
-    assert.ok(Math.abs(covers[covers.length - 1]! - right) < 1e-3, `the value widened to ${covers[covers.length - 1]}, not the hole's right edge ${right}`);
-    // At rest it stands where it landed, and where the bound turn draws it.
+    // The bare value's hit room reaches all four edges at landing. Reflow
+    // restores its natural size on the next turn, after the copy is handed over.
     const rest = plan.primitives[turn]!.find((primitive) => primitive.key === "r:[h0,1]");
     const bound = plan.primitives[turn + 1]!.find((primitive) => primitive.key === "r:[h0,1]");
     assert.ok(rest !== undefined && Math.abs(rest.x - left) < 1e-6, `the value rests at ${rest?.x}, not the hole's left edge ${left}`);
-    assert.ok(bound !== undefined && Math.abs(bound.x - rest.x) < 1e-6, `the bound turn moves the value from ${rest.x} to ${bound?.x}`);
+    assert.ok(Math.abs(rest.y - top) < 1e-6 && Math.abs(rest.w - (right - left)) < 1e-6 && Math.abs(rest.h - (bottom - top)) < 1e-6);
+    assert.ok(bound !== undefined && bound.w < rest.w, "settling restores the narrower value");
   });
 });
 

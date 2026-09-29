@@ -31,6 +31,7 @@ import { sampleAt } from "../src/workspace/model.js";
 import { blockAt, frameAt, runOf } from "../src/workspace/run.js";
 import { PROGRAMS, settledSource } from "./programs.js";
 import { DRAWING_REGRESSIONS, FORK_CONTINUITY_REGRESSIONS } from "./drawing-regressions.js";
+import { BLOCK_CARRY_PROGRAMS } from "./block-carry-programs.js";
 
 /** A cut: more than this share of a node's opacity between two drawings. */
 const CUT = 0.5;
@@ -239,6 +240,7 @@ test("a fork copies visible settled ink when a promotion left a transparent pred
 });
 
 const RUNS: [string, string][] = [
+  ...Object.entries(BLOCK_CARRY_PROGRAMS).map(([name, source]): [string, string] => [`fitted carry ${name}`, source]),
   ["annotated-answer identity regression", DRAWING_REGRESSIONS.annotated],
   ...Object.entries(FORK_CONTINUITY_REGRESSIONS),
   ...CATALOG.map((example): [string, string] => [`the ${example.id} example`, example.source]),

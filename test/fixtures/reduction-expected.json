@@ -821,6 +821,142 @@
         "collected": [],
         "focus": null,
         "frontier": [
+          "(let $x a 2)",
+          "(let $x b 2)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              1
+            ]
+          ],
+          [
+            0,
+            [
+              3
+            ]
+          ],
+          [
+            1,
+            [
+              1
+            ]
+          ],
+          [
+            1,
+            [
+              3
+            ]
+          ]
+        ],
+        "kind": "substitute",
+        "label": "bind the pattern and propagate into the body",
+        "locals": [
+          {
+            "bindings": [
+              {
+                "name": "x",
+                "path": [
+                  2
+                ],
+                "value": "a"
+              }
+            ],
+            "call": 0,
+            "holes": [
+              {
+                "name": "x",
+                "path": [
+                  1
+                ],
+                "value": "a"
+              }
+            ]
+          },
+          {
+            "bindings": [
+              {
+                "name": "x",
+                "path": [
+                  2
+                ],
+                "value": "b"
+              }
+            ],
+            "call": 1,
+            "holes": [
+              {
+                "name": "x",
+                "path": [
+                  1
+                ],
+                "value": "b"
+              }
+            ]
+          }
+        ],
+        "matches": [],
+        "moves": [],
+        "names": [
+          "",
+          "1"
+        ],
+        "redexes": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
+          "(let a a 2)",
+          "(let b b 2)"
+        ],
+        "held": [
+          [
+            0,
+            [
+              1
+            ]
+          ],
+          [
+            0,
+            [
+              3
+            ]
+          ],
+          [
+            1,
+            [
+              1
+            ]
+          ],
+          [
+            1,
+            [
+              3
+            ]
+          ]
+        ],
+        "kind": "bind",
+        "label": "materialize the local binding",
+        "matches": [],
+        "moves": [],
+        "names": [
+          "",
+          "1"
+        ],
+        "redexes": [],
+        "slots": null,
+        "spaces": [],
+        "turns": []
+      },
+      {
+        "collected": [],
+        "focus": null,
+        "frontier": [
           "2",
           "2"
         ],
@@ -836,12 +972,16 @@
           [
             0,
             [],
-            null
+            [
+              3
+            ]
           ],
           [
             1,
             [],
-            null
+            [
+              3
+            ]
           ]
         ],
         "slots": null,

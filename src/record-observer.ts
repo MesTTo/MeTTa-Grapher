@@ -1,12 +1,15 @@
 /**
  * Purpose: record TSMeTTa's compiled expressions and native storage transitions.
  * Assumes: tsmetta@0.0.1-alpha.2 supplies the private predicates named in install
- * [tested 2026-09-29T07:59:02+10:00: test/record-run.test.ts,
- * standalone recorder tree c6a89aa, 209 passing checks].
+ * [tested 2026-09-29T11:04:43+10:00: test/record-run.test.ts and
+ * test/block-carry-fit.test.ts, snapshot 8a5c189, 227 passing checks].
  * Owns resources: wrappers last for the engine's lifetime; begin/finish own one
  * event buffer. No record owns or restores the program's spaces or state cells.
  * [source 2026-09-28T22:43:59+10:00: MeTTaAnimate@985073645d1e839540bfff76c2374336c4d9fc43,
  * src/observer.ts; tsmetta@0.0.1-alpha.2 engine/source_observation.pl]
+ * Compilation temporarily retains native helper frames and restores the caller's
+ * last_call_optimisation flag before executing the emitted goals.
+ * [tested 2026-09-29T11:02:22+10:00: ai-battery-2/ai-tmp/ai-compiler-flag-128.log]
  */
 import { RETURN_OBSERVER } from "./record-returns.js";
 import { DISPATCH_OBSERVER } from "./record-dispatch.js";
@@ -186,16 +189,18 @@ compile(call(Closure),Input,Start,End,Out) :-
       compound(Input), source_path(ParentTerm,Input,Path)
     -> Relation0 = [child,ParentSite,Path]
     ; Prior = compiling(ParentSite,_,_,_,_,_),
-      compiler_path(CompilerFrame,[1],[1|RawPath]), list_path(RawPath,Path)
+      compiler_path(CompilerFrame,[2],[1|RawPath]), list_path(RawPath,Path)
     -> Relation0 = [child,ParentSite,Path]
     ; Relation0 = [generated] ),
     lowered_view(Input,Prior,Relation0,Relation,Source,Display,Rule),
     wire(Source,Names,Template),
     Compilation=compiling(Site,Input,Names,Id,Out,[]),
+    current_prolog_flag(last_call_optimisation,Optimise),
     setup_call_cleanup(
-        nb_linkval('$grapher_compile',Compilation),
+        (nb_linkval('$grapher_compile',Compilation),set_prolog_flag(last_call_optimisation,false)),
         call(Original,Input,Inner,[],Out),
-        (nb_linkval('$grapher_compile',Prior),nb_linkval('$grapher_lowered',Lowerings))),
+        (set_prolog_flag(last_call_optimisation,Optimise),
+         nb_linkval('$grapher_compile',Prior),nb_linkval('$grapher_lowered',Lowerings))),
     translator:current_metta_module(Module),
     arg(6,Compilation,Children),
     maplist(observe_goal(Module,Input,Out,Children),Inner,Observed),
@@ -213,18 +218,27 @@ source_path(Whole,Part,[I|Path]) :-
 % its compiler call site; fresh clause variables link that argument to the
 % enclosing source argument without comparing values. SWI uses this same PC
 % reader in library(prolog_breakpoints):clause_break/2, SWI-Prolog 10.1.13.
+% Compilation retains its helper frames: otherwise translate_special_dl can
+% tail-call translate_let_dl and leave a PC referring to a different signature.
+% The flag is restored before the emitted program runs. A meta-call contributes
+% the path inside its goal, so the same variable in a let pattern and body keeps
+% distinct positions [1] and [3].
+% [tested 2026-09-29T10:51:23+10:00: ai-tmp/ai-compiler-path-120.log]
 compiler_path(Frame,Selector,Path) :-
     prolog_frame_attribute(Frame,parent,Parent),
     prolog_frame_attribute(Frame,pc,PC),
     prolog_frame_attribute(Parent,clause,Reference),
     '$clause_term_position'(Reference,PC,Position),
     clause(Head0,Body,Reference), plain_goal(Head0,Head),
-    symbolic_arg(Position,(Head0:-Body),At), plain_goal(At,Goal),
+    symbolic_arg(Position,(Head0:-Body),At), compiler_goal(At,Goal),
     symbolic_arg(Selector,Goal,Part), identity_path(Head,Part,Above),
     ( functor(Head,translate_expr_dl,4) -> Path = Above
     ; compiler_path(Parent,Above,Path) ).
 plain_goal(_:Term,Plain) :- !, plain_goal(Term,Plain).
 plain_goal(Term,Term).
+compiler_goal(Term,Goal) :- nonvar(Term), Term=(_:Inner), !, compiler_goal(Inner,Goal).
+compiler_goal(Term,Goal) :- nonvar(Term), Term=call(Inner), !, compiler_goal(Inner,Goal).
+compiler_goal(Term,Term).
 symbolic_arg([],Term,Term).
 symbolic_arg([I|Rest],Term,Part) :-
     ( var(Term) -> Term = [_|_] ; true ),

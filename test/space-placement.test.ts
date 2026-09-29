@@ -75,6 +75,16 @@ test("space translation preserves other spaces, cameras and topology in both vie
       assert.equal(primitive.y, prior.y + delta.y);
       assert.equal(primitive.ty, prior.ty + delta.y);
     }));
+    movedBlocks.arrivals.forEach((arrival, i) => arrival?.parked.forEach((primitive, j) => {
+      const prior = blocks.arrivals[i]!.parked[j]!;
+      // This program's direct arrivals stay in their own cells. Their parked
+      // expression still occupies the preceding frame's space arrangement.
+      const delta = owns.cell(i - 1, structuralPath(prior.key)?.[0] ?? "");
+      assert.equal(primitive.x, prior.x + delta.x);
+      assert.equal(primitive.tx, prior.tx + delta.x);
+      assert.equal(primitive.y, prior.y + delta.y);
+      assert.equal(primitive.ty, prior.ty + delta.y);
+    }));
     assert.deepEqual(movedBlocks.views, blocks.views);
     assert.equal(JSON.stringify({ frames: base.frames, blocks }), original, "translation must not mutate cached geometry");
   }), { numRuns: 30, seed: 3457 });

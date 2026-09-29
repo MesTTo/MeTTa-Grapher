@@ -244,3 +244,41 @@ test("annotated arrows use the engine's own arrow reader", async () => {
     assert.equal(arrowChain(engine, engine.parse("(List Number)")), null);
   } finally { engine.dispose(); }
 });
+
+test("the compiler records distinct occurrences of a variable pattern and body", async () => {
+  const engine = await metta();
+  try {
+    const before = engine.engine.once("current_prolog_flag(last_call_optimisation,Flag)").Flag;
+    for (const value of ["7", "same", "(long-value alpha beta)", "(pair (same same) (same same))"]) {
+      const query = engine.parse(`(let $x ${value} $x)`);
+      const run = recordCall(engine, query);
+      const root = run.events.find((event): event is RecordedCall => event.kind === "call" && event.parent === -1)!;
+      const variables = run.events.filter((event): event is RecordedCall =>
+        event.kind === "call" && event.parent === root.id && text(event.template) === "$x");
+      assert.deepEqual(variables.map(event => event.source), [
+        { parent: root.site, path: [1] }, { parent: root.site, path: [3] },
+      ], value);
+      assert.deepEqual(variables.map(event => event.tail), [false, true]);
+      assert.equal(engine.engine.once("current_prolog_flag(last_call_optimisation,Flag)").Flag, before);
+      await equivalent(`!${text(query)}`);
+    }
+  } finally { engine.dispose(); }
+});
+
+test("compiler frame retention restores the native optimisation flag before evaluation", async () => {
+  for (const flag of ["true", "false"]) {
+    const source = "!(let $flag (record-compiler-flag) $flag)";
+    const prepare = (engine: MeTTa): void => {
+      engine.engine.once(`set_prolog_flag(last_call_optimisation,${flag})`);
+      engine.registerProlog({ source: "'record-compiler-flag'(Flag) :- current_prolog_flag(last_call_optimisation,Flag)." }, ["record-compiler-flag"]);
+    };
+    await equivalent(source, prepare);
+    const engine = await metta();
+    try {
+      prepare(engine);
+      const run = recordSource(engine, source);
+      assert.equal(text(run.result[0]![0]!.answer), flag === "true" ? "True" : "False");
+      assert.equal(String(engine.engine.once("current_prolog_flag(last_call_optimisation,Flag)").Flag), flag);
+    } finally { engine.dispose(); }
+  }
+});

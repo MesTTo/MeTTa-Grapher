@@ -41,8 +41,8 @@
       "frames": 351,
       "width": 696,
       "height": 409,
-      "bytes": 3647553,
-      "sha256": "4c74b52ffe2f85569cca2547323f03dddb0f7027d9a20c1e007c32b400023473"
+      "bytes": 3631438,
+      "sha256": "b15ee350e8e962ecf293d9cf26562cd36d5f2b1d73a6e64fd12d7b2ea5728d4c"
     },
     {
       "file": "pattern-equation-graph.gif",
@@ -69,8 +69,8 @@
       "frames": 131,
       "width": 789,
       "height": 395,
-      "bytes": 1904736,
-      "sha256": "108047391af9752b7dd7a9540fbdbff84d8339d1ff2d1da218bbb1d175971382"
+      "bytes": 1904868,
+      "sha256": "0d6d7ee26b4a389604c5a25803616278795799aa9f4015c0ba02c8a2d3c1adec"
     },
     {
       "file": "let-star-blocks.gif",
@@ -84,8 +84,8 @@
       "frames": 360,
       "width": 666,
       "height": 416,
-      "bytes": 7034891,
-      "sha256": "4f38f8e58bf9006a9fed56cb2f93d330918abbb2f3cbfd6da774fc8a5042d1a3"
+      "bytes": 7075180,
+      "sha256": "a54e0ad2cf86e566caf3595daa40b9ab1b112df8bcbb45bc39e31bd205265f05"
     },
     {
       "file": "collapse-graph.gif",
@@ -121,8 +121,8 @@
       "frames": 360,
       "width": 1529,
       "height": 765,
-      "bytes": 10822318,
-      "sha256": "a874523bf1840d8e765bd5c6ccbf4cdb8c670cb30ea65eb79f98c790bfdbf1a2"
+      "bytes": 10822784,
+      "sha256": "c831704d1e34a8617fec2fe344cdd3f7ef4fc151207a0b28e03ae764260e44aa"
     },
     {
       "file": "fold-blocks.gif",
@@ -133,10 +133,10 @@
         "46"
       ],
       "frames": 360,
-      "width": 681,
+      "width": 682,
       "height": 407,
-      "bytes": 5924007,
-      "sha256": "dead3c6255c8c90dbfbb7a3e9ce59f09f09d8cf9e08440af4851051698c16347"
+      "bytes": 5962038,
+      "sha256": "f904e4e27e94dd36c876f89766c76bcba5e033fd1f40291179a3a1bd1e4388ed"
     },
     {
       "file": "runtime-graph.gif",
@@ -149,11 +149,11 @@
         "2",
         "refused"
       ],
-      "frames": 281,
+      "frames": 261,
       "width": 1563,
       "height": 782,
-      "bytes": 8910743,
-      "sha256": "54b183d85d31b589739f663dc7bec9be6bf3c6e5c26756b6bc299d9ea4b87935"
+      "bytes": 8297879,
+      "sha256": "767a2eacb0e1918ae3bbcafc10ef2a2a091a132a4734090ec472255acc55d788"
     }
   ]
 }

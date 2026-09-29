@@ -47,6 +47,17 @@ backtracking. An answer path follows that chain; it does not search another
 evaluation for a matching answer. Native choice, match and collection-yield
 ids distinguish alternatives even when every printed term is equal.
 
+Primitive and variable occurrences use the native compiler's return PC and
+clause variables to recover their argument positions. Compilation temporarily
+retains its helper frames; otherwise a tail call from `translate_special_dl`
+to `translate_let_dl` leaves a PC naming the former with the latter's argument
+signature. A meta-call also retains the selector inside its goal. Those two
+details distinguish the pattern at `[1]` from the body at `[3]` in
+`(let $x (long-value alpha beta) $x)`, even though both reference the same
+variable. The old missing body position suppressed its binding transport.
+The compiler restores the caller's optimisation flag before emitted goals run.
+The frame interface and the native program's execution remain unchanged.
+
 Failed calls use a trailed watermark and a pending invocation list. Garbage
 collection can coalesce undo work, so one undo callback per invocation was
 insufficient. The watermark identifies every unwound invocation above the last

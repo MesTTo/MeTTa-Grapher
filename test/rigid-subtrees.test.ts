@@ -1,6 +1,7 @@
 /**
  * Purpose: hold the rule a rewrite is animated by, in both lanes: a subtree the
- *   step did not change is carried as one block with its parent, and only what
+ *   step did not change is carried as one block with its parent, fitting as a
+ *   whole when it enters a block slot, and only what
  *   the step changed animates; a local binder (let, chain, case) binds inside
  *   its own call without ever opening a rule box; and a `let*` fires its
  *   defining rule beside the call.
@@ -43,6 +44,7 @@ import { blocksOf, frameAt, runOf } from "../src/workspace/run.js";
 import { stepDrawings, type Run } from "../src/workspace/model.js";
 import { PROGRAMS, settledSource } from "./programs.js";
 import { DRAWING_REGRESSIONS } from "./drawing-regressions.js";
+import { BLOCK_CARRY_PROGRAMS } from "./block-carry-programs.js";
 
 /** A subtree a step carries: where it stood, where it stands, and what says so. */
 interface Carried {
@@ -198,6 +200,13 @@ function blockBreaks(plan: BlockPlan, turn: number, carried: readonly Carried[])
       const fresh = blocksUnder(now, to);
       const where = `drawing ${index}, ${why} ${from.join(":")} -> ${to.join(":")}`;
       let delta: readonly [number, number] | null = null;
+      // A transported block may fit a slot; every coordinate and glyph must
+      // share its two axis scales. An untouched block still only translates.
+      const glyph = [...fresh].find(([part, p]) => p.kind === "text" && old.has(part) && drawn.has(p.key));
+      const leavingGlyph = glyph && old.get(glyph[0])!;
+      const shownGlyph = glyph && drawn.get(glyph[1].key)!;
+      const sy = why === "untouched" || !shownGlyph || !leavingGlyph ? 1 : shownGlyph.size / leavingGlyph.size;
+      const sx = why === "untouched" ? 1 : sy * (shownGlyph?.textScaleX ?? 1) / (leavingGlyph?.textScaleX ?? 1);
       for (const [part, arriving] of fresh) {
         const leaving = old.get(part);
         const shown = drawn.get(arriving.key);
@@ -209,10 +218,18 @@ function blockBreaks(plan: BlockPlan, turn: number, carried: readonly Carried[])
         const companion = drawn.get(`${leaving.key}:x`);
         if (!respelled && shown.opacity < 1 - 1e-9) broken.push(`${where}: ${part} fades to ${shown.opacity.toFixed(3)}`);
         if (!respelled && drawn.has(`${arriving.key}:x`)) broken.push(`${where}: ${part} crosses over rather than moving`);
-        if (shown.kind === "path" && shown.path !== leaving.path) broken.push(`${where}: ${part} changes shape`);
+        if (shown.kind === "path") {
+          const numbers = /-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi;
+          const original = (leaving.path.match(numbers) ?? []).map(Number);
+          const fitted = (shown.path.match(numbers) ?? []).map(Number);
+          if (shown.path.replace(numbers, "#") !== leaving.path.replace(numbers, "#") ||
+            fitted.some((value, i) => Math.abs(value - original[i]! * (i % 2 ? sy : sx)) > .02)) {
+            broken.push(`${where}: ${part} changes shape outside its common fit`);
+          }
+        }
         const [x0, y0] = spot(leaving);
         const [x1, y1] = spot(shown);
-        const moved: readonly [number, number] = [x1 - x0, y1 - y0];
+        const moved: readonly [number, number] = [x1 - x0 * sx, y1 - y0 * sy];
         if (respelled && companion !== undefined) {
           const [x2, y2] = spot(companion);
           if (Math.abs(x2 - x1) > 1e-6 || Math.abs(y2 - y1) > 1e-6) broken.push(`${where}: ${part}'s old spelling stays behind`);
@@ -317,6 +334,7 @@ after(() => engine.dispose());
 const reduced = (source: string): readonly ReductionFrame[] => reduceWorkspace(engine, source);
 
 const RUNS: [string, string][] = [
+  ...Object.entries(BLOCK_CARRY_PROGRAMS).map(([name, source]): [string, string] => [`fitted carry ${name}`, source]),
   ["random-library copied-subtree regression", DRAWING_REGRESSIONS.random],
   ...CATALOG.map((example): [string, string] => [`the ${example.id} example`, example.source]),
   ...Object.entries(PROGRAMS),
