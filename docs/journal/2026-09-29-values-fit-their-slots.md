@@ -11,14 +11,29 @@ room's width and height. Both later copies leave this fitted drawing together;
 they do not jump back to the original size at departure. Their enclosing
 expression makes room before they expand.
 
-`fitBlockInk` maps every backing, glyph and hit area between the same measured
-rectangles. Horizontal text scale is explicit, so a wide expression can fit a
-narrow variable slot without its glyphs sliding inside its backing. This uses
-the endpoint-ratio and common-origin construction of
-[Svelte's FLIP transform](https://github.com/sveltejs/svelte/blob/803f59b171e1f962c0b0acb20dba2074bc9d2e84/packages/svelte/src/animate/index.js).
-It applies because both endpoint rooms are measured and the carried subtree
-shares one transform. It would not apply to descendants laid out independently
-during flight.
+`fitBlockInk` maps backings, hit areas and glyph anchors between the same
+measured rectangles. Text scales uniformly by the smaller of the width and
+height ratios, preserving any aspect it already had. Its centre follows the
+backing, and its extents grow no more than either backing dimension, so text
+that was contained stays contained. Restoration fits the natural drawing anew;
+it does not invert the smaller scale.
+SVG preserves the fitted font size: rounding it to two decimals made a
+1,000-character value 43.4 units wide in a 42-unit slot, although the fitted
+geometry measured 41.992. The generated property checks serialized glyphs too.
+
+This separates a container's size change from its children's distortion, as
+[Motion's layout animations do](https://motion.dev/docs/react-layout-animations#fixing-child-distortion-during-layout-animations).
+Motion's [projection transform](https://github.com/motiondivision/motion/blob/bc8570a6459b127462a56fea86c5534402489e1d/packages/motion-dom/src/projection/styles/transform.ts)
+corrects inherited axis scales before applying a child's own scale. Here a
+uniform child scale keeps the letters inside the fitted backing. The argument
+requires each glyph to start inside its backing and to share its anchor map.
+
+The user's 2026-09-29 12:42 ruling, recorded as `carried-text-proportions`,
+replaces stretching the letters to fill the slot. Chrome showed a wide value's
+letters at 1.9 by 17.0 pixels and a nested value's at 0.9 by 15.7, making them
+read as bars. The user chose uniform shrinking and rejected both stretching
+and fading small text. The pill still lands exactly on the slot; the letters
+stay small through enclosing reflow and regain their size afterwards.
 
 Routed transfers use the shared arrow and hole preparation, followed by fitting
 through the full flight interval. The fitted copy stays opaque through arrival.
@@ -62,17 +77,23 @@ geometry, including the copy's absolute glyph alignment with the keyed ink.
 Its complete program sources live in `test/block-carry-programs.ts`,
 independent of the browser catalog. The tests cover narrow and wide values,
 nested expressions, matches, states, lambda parameters, equation bindings,
-ordered `let*` bindings, `case` and later-cell handovers. The generated fit and
-inverse property in `test/block-fit.test.ts` checks both axes over 300 pairs of
-rectangles. An 80-case identity property keeps the enclosing terms stable while
-a nested call is replaced. The continuity and rigid-subtree suites exercise
-these sources too, including dependent bindings and recursive nested calls.
+ordered `let*` bindings, `case` and later-cell handovers. The generated property
+in `test/block-fit.test.ts` checks exact backing bounds, unchanged glyph aspect,
+uniform width and height scaling, and containment at sampled times over 300
+pairs of rectangles with varied glyphs. An 80-case identity property keeps the
+enclosing terms stable while a nested call is replaced. The continuity and
+rigid-subtree suites exercise these sources too, including dependent bindings
+and recursive nested calls.
+The rigid-subtree check measures the backing's axis scales independently of
+glyph size, then checks common anchor motion, uniform glyph scale and unchanged
+glyph aspect. A glyph's size no longer stands for its backing's two ratios.
 The opacity property covers absent, shared, renamed and incompatible primitives
 over 300 generated endpoint strengths, including exact transition endpoints.
 
 `tools/workspace-carries.mjs`, called by the Chrome page check, compares the
-rendered bounds at departure, flight, landing, reflow and settle, saves the
-pictures, and repeats each measurement under reduced motion. It measures SVG
+rendered bounds at departure, flight, landing, reflow and settle, checks glyph
+aspect in flight, at landing and through reflow, saves the pictures, and repeats
+each measurement under reduced motion. It measures SVG
 path bounds: a pill's minimum drawn height can exceed its layout metadata.
 
 The graph lane retains its motion. Applying the same fit there could keep a

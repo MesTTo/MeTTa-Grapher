@@ -1,5 +1,5 @@
-// Purpose: measure the live block lane at departure, flight, landing and settle,
-//   with and without reduced motion, and save pictures of those beats.
+// Purpose: measure the live block lane's slot fit and glyph proportions at
+//   departure, flight, landing, reflow and settle, including reduced motion.
 // Assumes: workspace-page.mjs loaded the real browser bundle and engine worker.
 // Owns resources: pictures and a geometry receipt in the caller's scratch folder;
 //   the caller owns Chrome. The media preference is restored on every outcome.
@@ -118,9 +118,16 @@ export async function checkWorkspaceCarries(page, scratch) {
     for (const beat of beats) {
       await draw(beat.drawing);
       const normal = await measure();
-      if (beat.name === "flight" || beat.name === "landing") {
+      if (beat.name === "flight" || beat.name === "landing" || beat.name === "reflow") {
         assert.ok(normal.token, `${name} ${beat.name}: the copy is visible`);
         assert.equal(normal.glyphs.length, run.source.length, `${name}: all glyphs travel`);
+        normal.glyphs.forEach((glyph, i) => {
+          const source = run.source[i];
+          assert.ok(Math.abs(glyph[0] / glyph[1] - source[0] / source[1]) < 1e-6,
+            `${name} ${beat.name}: glyph ${i} aspect ${glyph} differs from departure ${source}`);
+          assert.ok(Math.abs(glyph[0] / source[0] - glyph[1] / source[1]) < 1e-6,
+            `${name} ${beat.name}: glyph ${i} width and height scale differently`);
+        });
       }
       if (beat.name === "landing" && run.natural && run.hole) {
         normal.token.forEach((value, axis) => assert.ok(Math.abs(value - run.hole[axis]) < .03,
@@ -152,5 +159,5 @@ export async function checkWorkspaceCarries(page, scratch) {
     }
   }
   await writeFile(join(scratch, "ai-carry-chrome-geometry.json"), JSON.stringify(receipt, null, 2));
-  console.log("block carries: departure, flight, exact slot landing, reflow and natural settle checked in Chrome for seven programs; reduced-motion geometry agrees; 35 pictures and geometry receipt saved");
+  console.log("block carries: departure, flight, exact slot landing, reflow and natural settle checked in Chrome for seven programs; glyph proportions and reduced-motion geometry agree; 35 pictures and geometry receipt saved");
 }

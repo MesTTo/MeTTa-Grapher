@@ -41,8 +41,8 @@
       "frames": 351,
       "width": 696,
       "height": 409,
-      "bytes": 3622000,
-      "sha256": "5367747d12cb470527430ccfec9fcacb90357177715b461914554c88ae380251"
+      "bytes": 3600252,
+      "sha256": "11e83f133cb71ceb7f0b7023c2a1ee581298f8b895ad0e1026fef5d722754b13"
     },
     {
       "file": "pattern-equation-graph.gif",
@@ -69,8 +69,8 @@
       "frames": 131,
       "width": 789,
       "height": 395,
-      "bytes": 1904868,
-      "sha256": "0d6d7ee26b4a389604c5a25803616278795799aa9f4015c0ba02c8a2d3c1adec"
+      "bytes": 1904893,
+      "sha256": "ffe7b3d96faadc7507857acb83fa7a33ef6cf98d7875269619bfa5480b33eee8"
     },
     {
       "file": "let-star-blocks.gif",
@@ -84,8 +84,8 @@
       "frames": 360,
       "width": 666,
       "height": 416,
-      "bytes": 7062939,
-      "sha256": "3a080e750b15c96bf83920dd11f1dcccd7670232eaa1a71c4963175eafccdedf"
+      "bytes": 7047416,
+      "sha256": "87c7b21369bba9418b0d216826141ff87d1a8a23df109b92b81525c4b005c5d5"
     },
     {
       "file": "collapse-graph.gif",
@@ -121,8 +121,8 @@
       "frames": 360,
       "width": 1529,
       "height": 765,
-      "bytes": 10822784,
-      "sha256": "c831704d1e34a8617fec2fe344cdd3f7ef4fc151207a0b28e03ae764260e44aa"
+      "bytes": 10822848,
+      "sha256": "6a035eea088744dd75f21a213f57c6f8c4649948c58ce300621ecbc82a314d8c"
     },
     {
       "file": "fold-blocks.gif",
@@ -135,8 +135,8 @@
       "frames": 360,
       "width": 682,
       "height": 407,
-      "bytes": 5955352,
-      "sha256": "1d0ef268f79503bc758cf9ef295293e605c0029065d7db4e81eb1035e8b4e4d4"
+      "bytes": 5942185,
+      "sha256": "af29a003ddb9ce50fe3499a5a1708592125cb2b1a484550ab42aaa26c4f22841"
     },
     {
       "file": "runtime-graph.gif",
@@ -153,7 +153,7 @@
       "width": 1563,
       "height": 782,
       "bytes": 8297879,
-      "sha256": "767a2eacb0e1918ae3bbcafc10ef2a2a091a132a4734090ec472255acc55d788"
+      "sha256": "efddb63892979b5568d45df4125a46cbc2212862f4e01530e8663d6275477eac"
     }
   ]
 }
