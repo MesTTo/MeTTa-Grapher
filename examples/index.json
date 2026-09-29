@@ -1167,6 +1167,173 @@
     }
   },
   {
+    "id": "stdlib-casenew",
+    "title": "An empty alternative leaves no answer",
+    "topic": "Many answers",
+    "shows": "superpose offers two calls; the one that answers empty contributes nothing, so only the other's answer remains.",
+    "views": [],
+    "origin": {
+      "repository": "https://github.com/MesTTo/MeTTa-Examples",
+      "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
+      "path": "ch06-many-answers/02-casenew.metta",
+      "forms": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    }
+  },
+  {
+    "id": "stdlib-let-superpose-if-case",
+    "title": "Bind each alternative, then branch",
+    "topic": "Many answers",
+    "shows": "let binds every value superpose offers, and if and case then answer differently for each one.",
+    "views": [],
+    "origin": {
+      "repository": "https://github.com/MesTTo/MeTTa-Examples",
+      "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
+      "path": "ch07-control-flow/07-02-case/07-let_superpose_if_case.metta",
+      "forms": [
+        0,
+        1,
+        2
+      ],
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    }
+  },
+  {
+    "id": "stdlib-if-case-nondet",
+    "title": "Branch on every alternative",
+    "topic": "Many answers",
+    "shows": "if and case run once for each superposed condition, so three conditions give three answers.",
+    "views": [],
+    "origin": {
+      "repository": "https://github.com/MesTTo/MeTTa-Examples",
+      "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
+      "path": "ch07-control-flow/07-02-case/06-ifcasenondet.metta",
+      "forms": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    }
+  },
+  {
+    "id": "stdlib-supercollapse",
+    "title": "Build a list from collapsed alternatives",
+    "topic": "Many answers",
+    "shows": "A recursive range joins two collapsed streams at each step, which turns alternatives back into one list.",
+    "views": [],
+    "origin": {
+      "repository": "https://github.com/MesTTo/MeTTa-Examples",
+      "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
+      "path": "ch06-many-answers/04-supercollapse.metta",
+      "forms": [
+        0,
+        1,
+        2
+      ],
+      "adaptation": "Selected corpus questions and their definitions; the range question asks for (range 1 4) rather than (range 1 10), the same recursion in a third of the steps, and the test wrapper is removed to show the returned value."
+    }
+  },
+  {
+    "id": "stdlib-once",
+    "title": "Commit to the first match",
+    "topic": "Many answers",
+    "shows": "once keeps only the first answer of a nondeterministic match, so a single atom is written.",
+    "views": [],
+    "origin": {
+      "repository": "https://github.com/MesTTo/MeTTa-Examples",
+      "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
+      "path": "ch06-many-answers/06-once.metta",
+      "forms": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    }
+  },
+  {
+    "id": "stdlib-metta4-streams",
+    "title": "Generate a range, then walk it or commit",
+    "topic": "Many answers",
+    "shows": "A range made of superpose and empty is walked by forall into one space and cut to its first answer by once into another.",
+    "views": [],
+    "origin": {
+      "repository": "https://github.com/MesTTo/MeTTa-Examples",
+      "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
+      "path": "ch07-control-flow/07-04-bounded-and-committed-searches/02-metta4_streams.metta",
+      "forms": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    }
+  },
+  {
+    "id": "stdlib-superpose-nested",
+    "title": "Nested alternatives flatten into one stream",
+    "topic": "Many answers",
+    "shows": "A superpose of superposes is one stream of alternatives, so collapse gathers every inner alternative in order.",
+    "views": [],
+    "origin": {
+      "repository": "https://github.com/MesTTo/MeTTa-Examples",
+      "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
+      "path": "ch06-many-answers/01-superpose_nested.metta",
+      "forms": [
+        0,
+        1
+      ],
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    }
+  },
+  {
+    "id": "stdlib-several-equations",
+    "title": "Several equations answer one call",
+    "topic": "Many answers",
+    "shows": "Three equations for (gen) make three alternatives, and foldall sums them into one value.",
+    "views": [],
+    "origin": {
+      "repository": "https://github.com/MesTTo/MeTTa-Examples",
+      "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
+      "path": "ch07-control-flow/07-04-bounded-and-committed-searches/02-metta4_streams.metta",
+      "forms": [
+        5,
+        6,
+        7,
+        8
+      ],
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    }
+  },
+  {
+    "id": "stdlib-mettaset",
+    "title": "Store one atom per alternative",
+    "topic": "Many answers",
+    "shows": "add-atom runs once for every alternative of a superposed row, and match reads each stored atom back.",
+    "views": [],
+    "origin": {
+      "repository": "https://github.com/MesTTo/MeTTa-Examples",
+      "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
+      "path": "ch06-many-answers/10-mettaset.metta",
+      "forms": [
+        0,
+        1
+      ],
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    }
+  },
+  {
     "id": "stdlib-streamops",
     "title": "Union, intersection and subtraction of streams",
     "topic": "Many answers",

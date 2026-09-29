@@ -31,6 +31,20 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Nine more lessons under Many answers, from the MeTTa-Examples corpus at its
+  pinned commit:
+  - nested superposes flattening into one stream
+  - if and case run on every superposed condition
+  - let binding each alternative before branching
+  - a range built from collapsed alternatives
+  - one atom stored per alternative
+  - an empty alternative contributing nothing
+  - once committing to the first match
+  - a range made of superpose and empty, walked by forall and cut by once
+  - three equations for one call, summed by foldall
+
+  Each runs and draws in both lanes with the same answers as native MeTTa.
+
 - Share opens an export panel beside the button rather than a drop-down list.
   It shows the drawing as it will be written and offers a picture (PNG or
   SVG), a GIF, or a video of the graph lane, the block lane or both side by
