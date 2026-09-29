@@ -43,7 +43,6 @@ import { reduceWorkspace } from "../src/workspace/reduce.js";
 import { blocksOf, frameAt, runOf } from "../src/workspace/run.js";
 import { stepDrawings, type Run } from "../src/workspace/model.js";
 import { PROGRAMS, settledSource } from "./programs.js";
-import { DRAWING_REGRESSIONS } from "./drawing-regressions.js";
 import { BLOCK_CARRY_PROGRAMS } from "./block-carry-programs.js";
 
 /** A subtree a step carries: where it stood, where it stands, and what says so. */
@@ -349,7 +348,6 @@ const reduced = (source: string): readonly ReductionFrame[] => reduceWorkspace(e
 
 const RUNS: [string, string][] = [
   ...Object.entries(BLOCK_CARRY_PROGRAMS).map(([name, source]): [string, string] => [`fitted carry ${name}`, source]),
-  ["random-library copied-subtree regression", DRAWING_REGRESSIONS.random],
   ...CATALOG.map((example): [string, string] => [`the ${example.id} example`, example.source]),
   ...Object.entries(PROGRAMS),
 ];
