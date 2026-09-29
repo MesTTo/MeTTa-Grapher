@@ -13,12 +13,16 @@
 //   the reader has zoomed the camera out; a press on the row of a program so
 //   framed moves nothing, and neither does its Back one button while the graph
 //   is wholly on screen
-//   [tested 2026-09-29T10:36:10+10:00: checkWorkspaceLoad on 3caee0a,
-//   ai-battery-0/ai-tmp/ai-load-112-page.log; four arrivals held still, p8
-//   framed in 33 views, p7 zoomed from 0.501 to 1.486 in 35 views].
-// Fails when: any of those does not hold, naming the frame and the programs.
-// Owns resources: its context, closed however the check ends.
+//   [tested 2026-09-29T12:13:43+10:00: checkWorkspaceLoad on c8102e6,
+//   ai-battery-3/ai-tmp/ai-chrome-151-page.log; four arrivals held still, p8
+//   framed in 35 views, p7 zoomed from 0.501 to 1.486 in 35 views].
+// Fails when: any of those does not hold, naming the frame and the programs;
+//   workspace-load.json retains the sampled cameras and rooms before assertions.
+// Owns resources: its context, closed however the check ends; the caller owns
+//   the output directory and the retained measurement file.
 import assert from "node:assert/strict";
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { GAP } from "../build/src/workspace/pack.js";
 import { untilStill } from "./workspace-camera.mjs";
 
@@ -63,8 +67,13 @@ const wholly = ([x, y, w, h], [width, height]) => x >= -0.5 && y >= -0.5 && x + 
 const fit = ([width, height], [canvasWidth, canvasHeight]) =>
   Math.min(canvasWidth / (width + GAP * 2), canvasHeight / (height + GAP * 2));
 
-export async function checkWorkspaceLoad(browser, url, catalog) {
+export async function checkWorkspaceLoad(browser, url, catalog, output) {
   const context = await browser.newContext({ viewport: { width: 2560, height: 1440 } });
+  const measurements = [];
+  const retain = async (label, frames) => {
+    measurements.push({ label, frames });
+    await writeFile(join(output, "workspace-load.json"), JSON.stringify(measurements) + "\n");
+  };
   try {
     const page = await context.newPage();
     const reserved = new Map(catalog.map((lesson) => [lesson.source, lesson.boxes?.graph]));
@@ -81,6 +90,7 @@ export async function checkWorkspaceLoad(browser, url, catalog) {
       return frame.t - globalThis.__settledAt > 1000;
     }, null, { timeout: 60_000, polling: 100 });
     const frames = await page.evaluate(() => globalThis.__frames);
+    await retain("initial load", frames);
     const first = frames.findIndex((frame) => frame.cards.some(({ ran }) => ran));
     assert.ok(first >= 0, "a program ran");
 
@@ -126,6 +136,7 @@ export async function checkWorkspaceLoad(browser, url, catalog) {
       await press();
       await untilStill(page, `after ${label}`);
       const moves = await page.evaluate(() => globalThis.__frames.map(({ t, camera, cards, canvas }) => ({ t, camera, cards, canvas })));
+      await retain(label, moves);
       const plane = moves.map(({ camera: [x, y, scale], canvas: [width, height] }) =>
         [(width / 2 - x) / scale, (height / 2 - y) / scale, Math.log(scale)]);
       const distinct = moves.filter((move, index) => index === 0 || move.camera.some((value, axis) => value !== moves[index - 1].camera[axis])).length;

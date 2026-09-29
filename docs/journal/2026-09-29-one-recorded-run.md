@@ -303,6 +303,14 @@ crossed the viewport while their placeholders did not. The check now measures
 reserved extents until SVG arrives, matching the page's visibility rule. Its
 readiness, overlap, stability and framing checks share those same extents.
 
+The checker writes `workspace-load.json` before each assertion group. That
+receipt distinguishes geometry changes from long browser sample gaps: check
+137 captured a 942.4-unit camera movement across 70 ms while the same reserved
+room remained in use. After the competing obsolete gate stopped, check 151
+passed the unchanged assertions, framing both requested programs in 35 views.
+No camera algorithm or assertion tolerance changed. Machine scheduling remains
+an explanation supported by those observations, not a guaranteed frame rate.
+
 `maxSteps` and `maxEvents` now bound explanation after execution. The record,
 answers and effects remain complete even when the drawing reports a bound.
 `maxInferences` and the `evaluation max-inferences` setting are removed.

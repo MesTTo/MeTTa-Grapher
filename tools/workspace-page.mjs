@@ -294,7 +294,7 @@ try {
     await checkWorkspaceTypography(page, scratch);
     await checkWorkspaceBags(page, scratch);
     await checkWorkspaceCarries(page, scratch);
-    await checkWorkspaceLoad(browser, url, CATALOG);
+    await checkWorkspaceLoad(browser, url, CATALOG, scratch);
     await checkWorkspaceExamples(browser, url, CATALOG);
   }
   assert.deepEqual(errors, [], "browser interaction errors");

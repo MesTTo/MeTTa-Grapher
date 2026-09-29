@@ -30,6 +30,8 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   independent side test, and release each lesson after checking both lanes.
   Clock and seed measurements clear their mock histories when restoring the
   controls, releasing completed native engines on success and failure.
+  The Chrome load check retains its camera and room samples before assertions,
+  so a failed motion check includes the frame timings that produced it.
   Each workspace program owns a fresh native runtime. The bundled language
   metadata lets the first program start after one boot; later source edits
   acquire their own metadata engine. Drawing bounds limit the explanation
