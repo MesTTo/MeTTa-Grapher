@@ -608,8 +608,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   exactly. It lands at the slot's size, the enclosing expression makes room,
   then the value returns to its natural size. Bindings, matched copies, state
   reads and direct handovers use the same geometry, including sibling runs and
-  manually placed cells. This replaces the widening wipe after landing; the
-  key describes the new motion. The graph lane keeps its existing motion.
+  manually placed cells. This replaces the widening wipe and fourth handover
+  beat after landing; the key describes the new motion. The graph lane keeps
+  its existing motion.
+  Dependent routes fully open their holes before arrival and retire them
+  beneath the opaque fitted copy during reflow. Forks retain every born copy,
+  and nested rewrites preserve unchanged enclosing block identities.
   See [the motion and its checks](docs/journal/2026-09-29-values-fit-their-slots.md).
 - The settings `substitution trail-opacity` and `substitution
   trail-ghost-opacity` are gone with the propagation trail they drew, and a

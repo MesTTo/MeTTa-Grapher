@@ -537,7 +537,7 @@ describe("what a binding draws travelling", () => {
           ];
         });
         const svg = drawingOf(run, drawing, DEFAULT_GRAPHER_SETTINGS, "t-", DEFAULT_GRAPHER_SETTINGS.activationGlow, "none", new Map(), "run");
-        for (const [, x, y] of svg.matchAll(/class="mg-sub-(?:value|token)" transform="translate\(([-\d.]+) ([-\d.]+)\)/g)) {
+        for (const [, x, y] of svg.matchAll(/class="mg-sub-(?:value|token)"[^>]* transform="translate\(([-\d.]+) ([-\d.]+)\)/g)) {
           tokens += 1;
           const [atX, atY] = [Number(x), Number(y)];
           assert.ok(places.some(([px, py]) => Math.hypot(px! - atX, py! - atY) <= 0.01),

@@ -4,13 +4,16 @@
  *   like on its way to the next.
  * Assumes: each program atom becomes one top-level block named by the program
  *   slot it came from; `stageProgram` is given every turn of a run at once, and
- *   a region key for every form it shows; a slot is spelled `h<n>` with ASCII
- *   digits, which is what the animation generates [source
- *   2026-09-27T07:38:58+10:00: src/animation.ts `blockStage`, which hands
+ *   a region key for every form it shows. Cells have the stable names supplied
+ *   by the run, including stored atoms and forked heads [source
+ *   2026-09-29T11:12:51+10:00: src/animation.ts `blockStage`, which hands
  *   `stageProgram` every turn with its places, and src/regions.ts `cellsOf`].
  * Guarantees: the transition between two frames morphs what is in both, carries
  *   a glyph spelled anew with its block while the spelling crossfades, fades
  *   what is in one and crosses over what cannot flow, pairing by identity alone.
+ *   Recorded rewrite and carry endpoints protect unchanged surrounding nodes
+ *   from heuristic identity reassignment [source 2026-09-29T11:12:51+10:00:
+ *   `identities`; test/block-carry-fit.test.ts tests nested repeated heads].
  *   A cell keeps one place and one size for the whole run, every form is inside
  *   the region it names, a block key with no empty component survives a round
  *   trip through `structuralPath`, and no walk here recurses, so a term is as
@@ -24,8 +27,8 @@
  *   test/block-disjoint.test.ts, the 8 catalog examples and the 16 recorded
  *   programs]. Each part a turn's forms take as written is outlined dotted
  *   round its room, in the rhythm the graph lane dots the line into it
- *   (`heldOutlines`) [tested 2026-09-28T16:45:51+10:00:
- *   test/held-blocks.test.ts, every settled turn of the same runs outlining
+ *   (`heldOutlines`) [tested 2026-09-29T11:04:22+10:00:
+ *   test/held-blocks.test.ts, every settled turn of the catalog and recorded programs outlining
  *   exactly the parts its frame holds]. A slot a turn rewrote keeps the outline of the term that stood in
  *   it while a leaf arrives there, whether the leaf was computed, handed over
  *   by that term or carried in from another cell [tested
@@ -49,8 +52,8 @@
  *   `fitBlockInk` applies one affine map to a value's backings, glyphs and
  *   hit areas, including independent horizontal and vertical text scale.
  *   Held outlines follow the fitted glyph dimensions [tested
- *   2026-09-29T10:03:45+10:00: test/block-fit.test.ts,
- *   test/block-carry-fit.test.ts, tools/workspace-carries.mjs].
+ *   2026-09-29T12:21:32+10:00: test/block-fit.test.ts,
+ *   test/block-carry-fit.test.ts].
  * Fails when: a turn shows a form no placement names, or a placement names a
  *   region no region tree declares. Both are refused rather than guessed at,
  *   because inventing either puts a form in a box it is not in [tested
@@ -770,6 +773,22 @@ export function identities(
       // carries. `stepCarries` gives a whole subtree one origin, so a rule body
       // entering its call brings its values from the rule, not the arguments.
       const moved = new Map<string, string>();
+      // A recorded rewrite only changes its subtree. Matching a nested call
+      // against its identical enclosing head must not steal the enclosing
+      // head's identity while that call's replacement lands in its slot.
+      // [source 2026-09-29T10:48:13+10:00: test/block-carry-fit.test.ts,
+      // "unchanged positions outside a rewrite keep their identities"]
+      // Time: O(N L), N tree nodes and L total length of changed endpoint paths.
+      const changed = [...(rewrites[index] ?? []), ...(carries[index] ?? [])]
+        .flatMap(one => [one.at, one.from]);
+      if (changed.length > 0) for (const [key, mark] of marks) {
+        const path = walked[index]![1].get(key)!;
+        const old = before.marks.get(key);
+        if (old?.[0] === mark[0] && old[1] === mark[1] &&
+          !changed.some(at => at.length <= path.length && at.every((part, i) => part === path[i]))) {
+          moved.set(key, key);
+        }
+      }
       const once = new Set<string>();
       for (const { at, from, whole } of carries[index] ?? []) {
         const target = pathKey(at);
@@ -782,8 +801,8 @@ export function identities(
         else claims.set(target, origin);
         for (const [arriving, source] of claims) moved.set(arriving, source);
       }
-      // A block the run carried is not also what the alignment paired with
-      // something else.
+      // A block the run carried or left untouched is not also what the
+      // alignment paired with something else.
       const movedFrom = new Set(moved.values());
       for (const [arriving, source] of [...found]) {
         if (movedFrom.has(source) && !moved.has(arriving)) found.delete(arriving);
@@ -2534,7 +2553,9 @@ function morphed(old: Primitive, fresh: Primitive, amount: number): Primitive {
  * new one fades in while the old one fades out over the same span.
  * `departure` supplies the remaining strength of removed ink. A shorter
  * reflow can use complementary strength while ordinary transitions retain
- * the early departure clock.
+ * the early departure clock. Fade weights multiply the endpoint strength;
+ * already hidden hole ink stays hidden [tested 2026-09-29T12:12:22+10:00:
+ * test/block-fit.test.ts, endpoint opacity property].
  *
  * The renderer also glided a glyph whose key changed to wherever the one glyph
  * spelled like it arrived. Matching by spelling paired a call's `if`, `0` and
@@ -2575,7 +2596,7 @@ export function interpolate(
     if (fresh.kind === "hit") continue;
     const old = previousByKey.get(named(fresh));
     if (old === undefined) {
-      output.push(faded(fresh, amount));
+      output.push(faded(fresh, fresh.opacity * amount));
     } else if (morphable(old, fresh)) {
       const drawn = morphed(old, fresh, amount);
       travelling.set(drawn, Math.max(nesting(old.key), nesting(fresh.key)));
@@ -2599,13 +2620,13 @@ export function interpolate(
       output.push(arriving);
       leave(departing);
     } else {
-      output.push(faded(fresh, amount));
-      leave(faded({ ...old, key: `${old.key}:x` }, departure));
+      output.push(faded(fresh, fresh.opacity * amount));
+      leave(faded({ ...old, key: `${old.key}:x` }, old.opacity * departure));
     }
   }
   for (const old of previous) {
     if (old.kind === "hit") continue;
-    if (!followingKeys.has(named(old))) leave(faded(old, departure));
+    if (!followingKeys.has(named(old))) leave(faded(old, old.opacity * departure));
   }
   // A drawing is a stack of NESTED boxes, and the deeper a box is the later it
   // is painted, because a container's fill covers everything inside it. A block

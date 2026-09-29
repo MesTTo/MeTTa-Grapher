@@ -10,4 +10,6 @@ export const BLOCK_CARRY_PROGRAMS = {
   equation: "(= (copy $x) (pair $x $x))\n!(copy (long-value alpha beta))",
   siblings: "!(let* (($x (one alpha)) ($y (two beta))) (pair $x $y))",
   case: "!(case (some (long-value alpha beta)) (((none $x) $x) ((some $x) (pair $x $x))))",
+  dependent: "(= (guarded-half $n) (let* (($half (floor-div $n 2))) (if (< $half 10) $half nope)))\n!(guarded-half 8)",
+  recursive: "(= (fold-nested $f $init ()) $init)\n(= (fold-nested $f $init (cons $x $xs)) (if (is-expr $x) (fold-nested $f (fold-nested $f $init $x) $xs) (fold-nested $f ($f $init $x) $xs)))\n!(fold-nested + 0 (1 (2 3)))",
 } as const;

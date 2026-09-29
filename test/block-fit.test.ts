@@ -1,6 +1,7 @@
 /**
  * Purpose: verify fitted block ink against its endpoint rectangles independently
- *   of the animation schedule, including nonuniform scale and inverse mapping.
+ *   of the animation schedule, including nonuniform scale, inverse mapping
+ *   and preservation of endpoint opacity during interpolation.
  * Guarantees: generated rooms exercise both expansion and contraction on each axis.
  *   [source 2026-09-29T09:11:01+10:00: room and the fit/inverse property below]
  */
@@ -54,4 +55,23 @@ test("fitting retains path coordinates written in scientific notation", () => {
   const fitted = fitBlockInk([ink], from, to);
   pathBounds(fitted[0]!).forEach((value, axis) => near(value, to[axis]!));
   pathBounds(interpolate([ink], fitted, .5)[0]!).forEach((value, axis) => near(value, (from[axis]! + to[axis]!) / 2));
+});
+
+test("interpolation preserves endpoint opacity through missing, renamed and incompatible ink", () => {
+  const strength = fc.integer({ min: 0, max: 100 }).map(value => value / 100);
+  fc.assert(fc.property(strength, strength, strength, (oldOpacity, newOpacity, between) => {
+    const old = makePrimitive({ kind: "text", key: "t:[h0,1]", identity: "value", text: "$x", opacity: oldOpacity });
+    const fresh = { ...old, opacity: newOpacity };
+    const path = makePrimitive({ kind: "path", key: "b:[h0,1]", identity: "value", path: "M 0 0 L 4 5 Z", opacity: oldOpacity });
+    const pairs = [
+      [[], [fresh]], [[old], []], [[old], [fresh]],
+      [[old], [{ ...fresh, identity: "other" }]],
+      [[old], [{ ...fresh, text: "value" }]],
+      [[path], [{ ...path, path: "M 0 0 C 1 2 3 4 5 6 Z", opacity: newOpacity }]],
+    ] as const;
+    for (const [before, after] of pairs) for (const amount of [0, between, 1]) {
+      const sum = (ink: readonly { opacity: number }[]) => ink.reduce((total, one) => total + one.opacity, 0);
+      near(sum(interpolate(before, after, amount, 1 - amount)), sum(before) * (1 - amount) + sum(after) * amount);
+    }
+  }), { seed: 290929, numRuns: 300 });
 });
