@@ -4,6 +4,11 @@
  * Owns resources: settledSource disposes each program's engine; generated
  * cases reuse one engine for pure queries and dispose it in finally.
  * [source 2026-09-29T03:13:18+10:00: src/record-analysis.ts:beside/#collection]
+ * Guarantees: the identity check spans a detail prefix's whole lifetime,
+ * including gaps caused by a nested empty collection.
+ * [tested 2026-09-29T22:20:48+10:00: ten checks pass in
+ * ai-battery-0/ai-tmp/ai-regressions-208-focused.log; the nested-empty probe
+ * fails before the repair in ai-tmp/ai-nested-empty-207-before.log]
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
@@ -40,6 +45,7 @@ const RUNS: readonly (readonly [string, string, number])[] = [
   ].join("\n"), 1],
   ["equal collected answers", "!(collapse (superpose ((+ 1 2) (+ 2 1) 3)))", 3],
   ["an empty collection", "!(collapse (superpose ()))", 0],
+  ["an empty collection inside a surviving caller", "!(collapse (collapse (superpose ())))", 1],
 ];
 
 /** The focused calls, excluding equation instances attached beside them. */
@@ -82,7 +88,8 @@ describe("recorded inner calls and collections preserve their drawing identities
         if (prefixes.has(prefix)) continue;
         prefixes.add(prefix);
         const held = [...focused(frames[index - 1]!).keys()];
-        for (let at = index; at < frames.length && [...focused(frames[at]!).keys()].some(key => key.startsWith(prefix)); at++) {
+        const end = frames.findLastIndex(one => [...focused(one).keys()].some(key => key.startsWith(prefix)));
+        for (let at = index; at <= end; at++) {
           for (const key of held) unchanged(key, index - 1, at);
         }
       }

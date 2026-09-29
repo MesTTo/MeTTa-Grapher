@@ -243,7 +243,8 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A collection keeps its caller cell beside the native alternatives until the
   final join. Both lanes retain its glyph identities, and the join carries
   every yielded item into that existing cell, including equal answers.
-  Empty collections keep their empty waiting frontier and have no births.
+  Empty collections keep their empty waiting frontier and have no births;
+  an inner empty collection leaves its surrounding caller visible.
 - Room measurements compare a frozen clock with an advancing clock, so a
   duration can disqualify a fixed reservation even when the final answer
   discards it. Catalog history checks hold clock and seed inputs constant

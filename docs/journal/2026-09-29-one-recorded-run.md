@@ -70,7 +70,7 @@ before that child enters. The observer delays only its private id through
 a `linked` observation. A completed `returned` observation hands over control;
 an early link only records provenance. Confusing the two promoted a `let*`
 operand before its later assertions and caused `replacement path has no child
-3` in the retained random-library regression.
+3` in the earlier random-library repro.
 
 The observer also records the native clause assignments that return operands.
 It annotates copies of static, non-meta clauses while retaining their cuts and
@@ -190,7 +190,11 @@ The splice now replaces the owner only when its bag is complete. The join's
 whole-cell redex tells `stepCarries` to gather into that existing cell;
 previously it considered only newly created destinations. Native yield IDs
 still name every item, including equal answers. Empty collections retain
-their zero-head waiting frontier and have no births.
+their zero-head waiting frontier and have no births. That exception belongs
+to the collection's own waiting frame: an empty inner collection must leave
+its outer caller on screen. `!(collapse (collapse (superpose ())))` exposed
+the distinction at frame 2. The identity test now checks the whole lifetime
+of each native detail prefix, including any gap before it reappears.
 The native collection decoder also removes the engine's private answer wrapper
 through its own `metta_answer_term` reader before drawing the collected value.
 

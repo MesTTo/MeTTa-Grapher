@@ -7,10 +7,10 @@
  * [source 2026-09-28T23:50:12+10:00: src/record-run.ts:RecordedEvent;
  * src/reduce-walk.ts:combinePaths]
  * A collection's caller remains beside its alternatives until the final join;
- * empty collections retain the zero-head waiting frontier.
- * [tested 2026-09-29T21:33:04+10:00: test/inserted-beside.test.ts,
- * record-analysis, bag and continuity checks; 280 passing checks in
- * ai-battery-0/ai-tmp/ai-regressions-202-focused.log]
+ * an empty bag contributes no item heads to its waiting frame.
+ * [tested 2026-09-29T22:20:48+10:00: test/inserted-beside.test.ts,
+ * record-analysis, bags, continuity, carries and step playback; 285 passing
+ * checks in ai-battery-0/ai-tmp/ai-regressions-208-focused.log]
  */
 import { Expression, Sym, exprOf, sym, type Atom } from "tsmetta";
 import { matchedSites, sites } from "./analysis.js";
@@ -90,9 +90,11 @@ function beside(held: ReductionFrame, detail: Detail, owner?: number): Reduction
   return detail.frames.map((one, index) => {
     // The collector still owns its caller while the native alternatives run.
     // Its final join replaces that cell; nested joins keep their own names.
-    // An empty collection retains the existing zero-head frontier contract.
-    const replaces = owner !== undefined && (one.frontier.length === 0 ||
-      index === detail.frames.length - 1 && one.kind === "join-pass");
+    // #collection appends its own wait and join after every nested detail.
+    // An inner empty wait must not remove the surrounding collector's caller.
+    const replaces = owner !== undefined && (
+      index === detail.frames.length - 1 && one.kind === "join-pass" ||
+      index === detail.frames.length - 2 && one.kind === "join-wait" && one.frontier.length === 0);
     const count = replaces ? owner : heads;
     const suffix = replaces ? owner + 1 : heads;
     const calls = one.frontier.length - one.matches.length;
