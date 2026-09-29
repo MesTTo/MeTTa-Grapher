@@ -99,10 +99,10 @@
         "(1 2 3)"
       ],
       "frames": 360,
-      "width": 1376,
-      "height": 688,
-      "bytes": 8621675,
-      "sha256": "195b6279d789ac2302888e7ba1ace521c0621bade7b4880d030bd77b9c23b060"
+      "width": 1284,
+      "height": 642,
+      "bytes": 8539278,
+      "sha256": "d0e1171ed4472e53adec4ea8cc72fb53599fd76000d8e2ac3ee642b3357525f5"
     },
     {
       "file": "two-spaces-graph.gif",

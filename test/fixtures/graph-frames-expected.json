@@ -48667,7 +48667,7 @@
             "name": "=",
             "parent": null,
             "role": "operator",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "≡",
             "textColor": "#171a20",
@@ -48677,9 +48677,9 @@
               "fill": "#ff7b72",
               "textColor": "#0d1117"
             },
-            "width": 16.979228222668667,
-            "x": 741.8180908681077,
-            "y": 64.85188971410238
+            "width": 15.243173684073877,
+            "x": 552.7687214565159,
+            "y": 248.63421324440918
           },
           {
             "active": false,
@@ -48699,7 +48699,7 @@
             "name": "colour",
             "parent": "s0:(= (colour red) warm)",
             "role": "function",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "colour",
             "textColor": "#171a20",
@@ -48709,9 +48709,9 @@
               "fill": "#a371f7",
               "textColor": "#0d1117"
             },
-            "width": 40.07097860549805,
-            "x": 716.4268417813587,
-            "y": 119.62359365819486
+            "width": 35.97388989441435,
+            "x": 529.9736205950903,
+            "y": 297.8057412575507
           },
           {
             "active": false,
@@ -48732,7 +48732,7 @@
             "name": "red",
             "parent": "s0:(= (colour red) warm).0",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "red",
             "textColor": "#494c53",
@@ -48742,9 +48742,9 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 24.280296358416194,
-            "x": 716.4268417813587,
-            "y": 174.39529760228731
+            "width": 21.797738368225648,
+            "x": 529.9736205950903,
+            "y": 346.97726927069226
           },
           {
             "active": false,
@@ -48764,7 +48764,7 @@
             "name": "warm",
             "parent": "s0:(= (colour red) warm)",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "warm",
             "textColor": "#494c53",
@@ -48774,9 +48774,9 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 29.543857107443475,
-            "x": 767.2093399548565,
-            "y": 119.62359365819486
+            "width": 26.523122210288545,
+            "x": 575.5638223179413,
+            "y": 297.8057412575507
           },
           {
             "active": false,
@@ -48794,7 +48794,7 @@
             "name": "=",
             "parent": null,
             "role": "operator",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "≡",
             "textColor": "#171a20",
@@ -48804,9 +48804,9 @@
               "fill": "#ff7b72",
               "textColor": "#0d1117"
             },
-            "width": 16.979228222668667,
-            "x": 741.8180908681077,
-            "y": 219.62759644278367
+            "width": 15.243173684073877,
+            "x": 112.30132757355642,
+            "y": 248.63421324440918
           },
           {
             "active": false,
@@ -48826,7 +48826,7 @@
             "name": "colour",
             "parent": "s1:(= (colour blue) cool)",
             "role": "function",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "colour",
             "textColor": "#171a20",
@@ -48836,9 +48836,9 @@
               "fill": "#a371f7",
               "textColor": "#0d1117"
             },
-            "width": 40.07097860549805,
-            "x": 716.4268417813587,
-            "y": 274.3993003868761
+            "width": 35.97388989441435,
+            "x": 89.50622671213091,
+            "y": 297.8057412575507
           },
           {
             "active": false,
@@ -48859,7 +48859,7 @@
             "name": "blue",
             "parent": "s1:(= (colour blue) cool).0",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "blue",
             "textColor": "#494c53",
@@ -48869,9 +48869,9 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 29.543857107443475,
-            "x": 716.4268417813587,
-            "y": 329.17100433096863
+            "width": 26.523122210288545,
+            "x": 89.50622671213091,
+            "y": 346.97726927069226
           },
           {
             "active": false,
@@ -48891,7 +48891,7 @@
             "name": "cool",
             "parent": "s1:(= (colour blue) cool)",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "cool",
             "textColor": "#494c53",
@@ -48901,9 +48901,9 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 29.543857107443475,
-            "x": 767.2093399548565,
-            "y": 274.3993003868761
+            "width": 26.523122210288545,
+            "x": 135.09642843498193,
+            "y": 297.8057412575507
           },
           {
             "active": false,
@@ -48921,13 +48921,13 @@
             "name": "collapse",
             "parent": null,
             "role": "join",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "collapse",
             "textColor": "#0d1117",
-            "width": 81.60983887669778,
-            "x": 594.1051953630171,
-            "y": 69.62159226590043
+            "width": 73.2655767395809,
+            "x": 680.6532119876274,
+            "y": 56.230121756320756
           },
           {
             "active": false,
@@ -48947,13 +48947,13 @@
             "name": "superpose",
             "parent": "h2",
             "role": "control",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "∪",
             "textColor": "#0d1117",
-            "width": 27.385851972046236,
-            "x": 594.1051953630171,
-            "y": 124.39329620999291
+            "width": 24.58576400657077,
+            "x": 680.6532119876274,
+            "y": 105.40164976946231
           },
           {
             "active": false,
@@ -48974,13 +48974,13 @@
             "name": "",
             "parent": "h2.0",
             "role": "list",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "( )",
             "textColor": "#0d1117",
-            "width": 39.16176832002612,
-            "x": 594.1051953630171,
-            "y": 179.1650001540854
+            "width": 35.157642529396206,
+            "x": 680.6532119876274,
+            "y": 154.57317778260386
           },
           {
             "active": false,
@@ -49002,13 +49002,13 @@
             "name": "colour",
             "parent": "h2.0.0",
             "role": "function",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "colour",
             "textColor": "#0d1117",
-            "width": 64.63061065402911,
-            "x": 553.8023498774891,
-            "y": 233.93670409817787
+            "width": 58.02240305550702,
+            "x": 644.4711626246242,
+            "y": 203.7447057957454
           },
           {
             "active": false,
@@ -49031,13 +49031,13 @@
             "name": "red",
             "parent": "h2.0.0.0",
             "role": "symbol",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "red",
             "textColor": "#e6edf3",
-            "width": 39.16176832002612,
-            "x": 553.8023498774891,
-            "y": 288.7084080422703
+            "width": 35.157642529396206,
+            "x": 644.4711626246242,
+            "y": 252.91623380888694
           },
           {
             "active": false,
@@ -49059,13 +49059,13 @@
             "name": "colour",
             "parent": "h2.0.0",
             "role": "function",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "colour",
             "textColor": "#0d1117",
-            "width": 64.63061065402911,
-            "x": 634.408040848545,
-            "y": 233.93670409817787
+            "width": 58.02240305550702,
+            "x": 716.8352613506308,
+            "y": 203.7447057957454
           },
           {
             "active": false,
@@ -49088,25 +49088,25 @@
             "name": "blue",
             "parent": "h2.0.0.1",
             "role": "symbol",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "blue",
             "textColor": "#e6edf3",
-            "width": 47.651382431360446,
-            "x": 634.408040848545,
-            "y": 288.7084080422703
+            "width": 42.77922937143314,
+            "x": 716.8352613506308,
+            "y": 252.91623380888694
           }
         ],
         "probes": [],
         "regions": [
           {
-            "height": 337.8834071543125,
+            "height": 367.00207728925034,
             "key": "space:&self",
             "label": "&self",
             "style": "space",
-            "width": 296.4942239581038,
-            "x": 503.4870445504745,
-            "y": 17.06974344537924
+            "width": 710.3271811134607,
+            "x": 53.51928176492373,
+            "y": 4.9616465866424875
           }
         ],
         "stage": {
@@ -49114,26 +49114,33 @@
           "width": 800
         },
         "still": {
-          "panX": -0.037465614544076924,
-          "panY": -0.024513959738474256,
-          "scale": 1.00007024802727
+          "panX": -0.21248199690670333,
+          "panY": -0.1613128629576647,
+          "scale": 1.0005312049922663
         },
         "substitutions": [],
         "viewport": {
-          "panX": -0.03746561454403263,
-          "panY": -0.024513959738470703,
-          "scale": 1.00007024802727
+          "panX": -0.2124819969066607,
+          "panY": -0.1613128629576579,
+          "scale": 1.0005312049922663
         }
       },
       {
         "containment": {
           "nodes": {
+            "h2": "space:&self",
             "h2.0": "space:&self",
             "h2.0.0": "space:&self",
             "h2.0.0.0": "space:&self",
             "h2.0.0.0.0": "space:&self",
             "h2.0.0.1": "space:&self",
             "h2.0.0.1.0": "space:&self",
+            "h2~r23:c37": "space:&self",
+            "h2~r23:c37.0": "space:&self",
+            "h2~r23:c37.0.0": "space:&self",
+            "h2~r23:c37.0.0.0": "space:&self",
+            "h2~r23:c37.0.1": "space:&self",
+            "h2~r23:c37.0.1.0": "space:&self",
             "s0:(= (colour red) warm)": "space:&self",
             "s0:(= (colour red) warm).0": "space:&self",
             "s0:(= (colour red) warm).0.0": "space:&self",
@@ -49215,6 +49222,14 @@
             }
           },
           {
+            "a": "h2",
+            "b": "h2.0",
+            "colorA": "#39c5cf",
+            "colorB": "#f2cc60",
+            "held": true,
+            "key": "h2>h2.0"
+          },
+          {
             "a": "h2.0",
             "b": "h2.0.0",
             "colorA": "#f2cc60",
@@ -49249,6 +49264,42 @@
             "colorA": "#a371f7",
             "colorB": "#454c5a",
             "key": "h2.0.0.1>h2.0.0.1.0"
+          },
+          {
+            "a": "h2~r23:c37",
+            "b": "h2~r23:c37.0",
+            "colorA": "#f2cc60",
+            "colorB": "#7ee787",
+            "held": true,
+            "key": "h2~r23:c37>h2~r23:c37.0"
+          },
+          {
+            "a": "h2~r23:c37.0",
+            "b": "h2~r23:c37.0.0",
+            "colorA": "#7ee787",
+            "colorB": "#a371f7",
+            "key": "h2~r23:c37.0>h2~r23:c37.0.0"
+          },
+          {
+            "a": "h2~r23:c37.0",
+            "b": "h2~r23:c37.0.1",
+            "colorA": "#7ee787",
+            "colorB": "#a371f7",
+            "key": "h2~r23:c37.0>h2~r23:c37.0.1"
+          },
+          {
+            "a": "h2~r23:c37.0.0",
+            "b": "h2~r23:c37.0.0.0",
+            "colorA": "#a371f7",
+            "colorB": "#454c5a",
+            "key": "h2~r23:c37.0.0>h2~r23:c37.0.0.0"
+          },
+          {
+            "a": "h2~r23:c37.0.1",
+            "b": "h2~r23:c37.0.1.0",
+            "colorA": "#a371f7",
+            "colorB": "#454c5a",
+            "key": "h2~r23:c37.0.1>h2~r23:c37.0.1.0"
           }
         ],
         "emerges": {},
@@ -49269,7 +49320,7 @@
             "name": "=",
             "parent": null,
             "role": "operator",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "≡",
             "textColor": "#171a20",
@@ -49279,9 +49330,9 @@
               "fill": "#ff7b72",
               "textColor": "#0d1117"
             },
-            "width": 16.979228222668667,
-            "x": 741.8180908681077,
-            "y": 64.85188971410238
+            "width": 15.243173684073877,
+            "x": 552.7687214565159,
+            "y": 248.63421324440918
           },
           {
             "active": false,
@@ -49301,7 +49352,7 @@
             "name": "colour",
             "parent": "s0:(= (colour red) warm)",
             "role": "function",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "colour",
             "textColor": "#171a20",
@@ -49311,9 +49362,9 @@
               "fill": "#a371f7",
               "textColor": "#0d1117"
             },
-            "width": 40.07097860549805,
-            "x": 716.4268417813587,
-            "y": 119.62359365819486
+            "width": 35.97388989441435,
+            "x": 529.9736205950903,
+            "y": 297.8057412575507
           },
           {
             "active": false,
@@ -49334,7 +49385,7 @@
             "name": "red",
             "parent": "s0:(= (colour red) warm).0",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "red",
             "textColor": "#494c53",
@@ -49344,9 +49395,9 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 24.280296358416194,
-            "x": 716.4268417813587,
-            "y": 174.39529760228731
+            "width": 21.797738368225648,
+            "x": 529.9736205950903,
+            "y": 346.97726927069226
           },
           {
             "active": false,
@@ -49366,7 +49417,7 @@
             "name": "warm",
             "parent": "s0:(= (colour red) warm)",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "warm",
             "textColor": "#494c53",
@@ -49376,9 +49427,9 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 29.543857107443475,
-            "x": 767.2093399548565,
-            "y": 119.62359365819486
+            "width": 26.523122210288545,
+            "x": 575.5638223179413,
+            "y": 297.8057412575507
           },
           {
             "active": false,
@@ -49396,7 +49447,7 @@
             "name": "=",
             "parent": null,
             "role": "operator",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "≡",
             "textColor": "#171a20",
@@ -49406,9 +49457,9 @@
               "fill": "#ff7b72",
               "textColor": "#0d1117"
             },
-            "width": 16.979228222668667,
-            "x": 741.8180908681077,
-            "y": 219.62759644278367
+            "width": 15.243173684073877,
+            "x": 112.30132757355642,
+            "y": 248.63421324440918
           },
           {
             "active": false,
@@ -49428,7 +49479,7 @@
             "name": "colour",
             "parent": "s1:(= (colour blue) cool)",
             "role": "function",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "colour",
             "textColor": "#171a20",
@@ -49438,9 +49489,9 @@
               "fill": "#a371f7",
               "textColor": "#0d1117"
             },
-            "width": 40.07097860549805,
-            "x": 716.4268417813587,
-            "y": 274.3993003868761
+            "width": 35.97388989441435,
+            "x": 89.50622671213091,
+            "y": 297.8057412575507
           },
           {
             "active": false,
@@ -49461,7 +49512,7 @@
             "name": "blue",
             "parent": "s1:(= (colour blue) cool).0",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "blue",
             "textColor": "#494c53",
@@ -49471,9 +49522,9 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 29.543857107443475,
-            "x": 716.4268417813587,
-            "y": 329.17100433096863
+            "width": 26.523122210288545,
+            "x": 89.50622671213091,
+            "y": 346.97726927069226
           },
           {
             "active": false,
@@ -49493,7 +49544,7 @@
             "name": "cool",
             "parent": "s1:(= (colour blue) cool)",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "cool",
             "textColor": "#494c53",
@@ -49503,9 +49554,200 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 29.543857107443475,
-            "x": 767.2093399548565,
-            "y": 274.3993003868761
+            "width": 26.523122210288545,
+            "x": 135.09642843498193,
+            "y": 297.8057412575507
+          },
+          {
+            "active": false,
+            "at": [],
+            "border": "#39c5cf",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": false,
+            "fill": "#39c5cf",
+            "hollow": false,
+            "key": "h2",
+            "kind": "symbol",
+            "label": "",
+            "leaf": false,
+            "name": "collapse",
+            "parent": null,
+            "role": "join",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "collapse",
+            "textColor": "#0d1117",
+            "width": 73.2655767395809,
+            "x": 680.6532119876274,
+            "y": 56.230121756320756
+          },
+          {
+            "active": false,
+            "at": [
+              1
+            ],
+            "border": "#f2cc60",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": true,
+            "fill": "#f2cc60",
+            "hollow": false,
+            "key": "h2.0",
+            "kind": "symbol",
+            "label": "",
+            "leaf": false,
+            "name": "superpose",
+            "parent": "h2",
+            "role": "control",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "∪",
+            "textColor": "#0d1117",
+            "width": 24.58576400657077,
+            "x": 680.6532119876274,
+            "y": 105.40164976946231
+          },
+          {
+            "active": false,
+            "at": [
+              1,
+              1
+            ],
+            "border": "#454c5a",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": false,
+            "fill": "#7ee787",
+            "hollow": false,
+            "key": "h2.0.0",
+            "kind": "list",
+            "label": "",
+            "leaf": false,
+            "name": "",
+            "parent": "h2.0",
+            "role": "list",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "( )",
+            "textColor": "#0d1117",
+            "width": 35.157642529396206,
+            "x": 680.6532119876274,
+            "y": 154.57317778260386
+          },
+          {
+            "active": false,
+            "at": [
+              1,
+              1,
+              0
+            ],
+            "border": "#a371f7",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": false,
+            "fill": "#a371f7",
+            "hollow": false,
+            "key": "h2.0.0.0",
+            "kind": "symbol",
+            "label": "",
+            "leaf": false,
+            "name": "colour",
+            "parent": "h2.0.0",
+            "role": "function",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "colour",
+            "textColor": "#0d1117",
+            "width": 58.02240305550702,
+            "x": 644.4711626246242,
+            "y": 203.7447057957454
+          },
+          {
+            "active": false,
+            "at": [
+              1,
+              1,
+              0,
+              1
+            ],
+            "border": "#454c5a",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": false,
+            "fill": "#454c5a",
+            "hollow": false,
+            "key": "h2.0.0.0.0",
+            "kind": "symbol",
+            "label": "",
+            "leaf": true,
+            "name": "red",
+            "parent": "h2.0.0.0",
+            "role": "symbol",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "red",
+            "textColor": "#e6edf3",
+            "width": 35.157642529396206,
+            "x": 644.4711626246242,
+            "y": 252.91623380888694
+          },
+          {
+            "active": false,
+            "at": [
+              1,
+              1,
+              1
+            ],
+            "border": "#a371f7",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": false,
+            "fill": "#a371f7",
+            "hollow": false,
+            "key": "h2.0.0.1",
+            "kind": "symbol",
+            "label": "",
+            "leaf": false,
+            "name": "colour",
+            "parent": "h2.0.0",
+            "role": "function",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "colour",
+            "textColor": "#0d1117",
+            "width": 58.02240305550702,
+            "x": 716.8352613506308,
+            "y": 203.7447057957454
+          },
+          {
+            "active": false,
+            "at": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "border": "#454c5a",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": false,
+            "fill": "#454c5a",
+            "hollow": false,
+            "key": "h2.0.0.1.0",
+            "kind": "symbol",
+            "label": "",
+            "leaf": true,
+            "name": "blue",
+            "parent": "h2.0.0.1",
+            "role": "symbol",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "blue",
+            "textColor": "#e6edf3",
+            "width": 42.77922937143314,
+            "x": 716.8352613506308,
+            "y": 252.91623380888694
           },
           {
             "active": false,
@@ -49516,20 +49758,20 @@
             "control": true,
             "fill": "#f2cc60",
             "hollow": false,
-            "key": "h2.0",
+            "key": "h2~r23:c37",
             "kind": "symbol",
             "label": "",
             "leaf": false,
             "name": "superpose",
             "parent": null,
             "role": "control",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "∪",
             "textColor": "#0d1117",
-            "width": 27.385851972046236,
-            "x": 594.1051953630171,
-            "y": 124.39329620999291
+            "width": 24.58576400657077,
+            "x": 523.6321325323288,
+            "y": 56.230121756320756
           },
           {
             "active": false,
@@ -49542,20 +49784,20 @@
             "control": false,
             "fill": "#7ee787",
             "hollow": false,
-            "key": "h2.0.0",
+            "key": "h2~r23:c37.0",
             "kind": "list",
             "label": "",
             "leaf": false,
             "name": "",
-            "parent": "h2.0",
+            "parent": "h2~r23:c37",
             "role": "list",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "( )",
             "textColor": "#0d1117",
-            "width": 39.16176832002612,
-            "x": 594.1051953630171,
-            "y": 179.1650001540854
+            "width": 35.157642529396206,
+            "x": 523.6321325323288,
+            "y": 105.40164976946231
           },
           {
             "active": false,
@@ -49569,20 +49811,20 @@
             "control": false,
             "fill": "#a371f7",
             "hollow": false,
-            "key": "h2.0.0.0",
+            "key": "h2~r23:c37.0.0",
             "kind": "symbol",
             "label": "",
             "leaf": false,
             "name": "colour",
-            "parent": "h2.0.0",
+            "parent": "h2~r23:c37.0",
             "role": "function",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "colour",
             "textColor": "#0d1117",
-            "width": 64.63061065402911,
-            "x": 553.8023498774891,
-            "y": 233.93670409817787
+            "width": 58.02240305550702,
+            "x": 487.4500831693254,
+            "y": 154.57317778260386
           },
           {
             "active": false,
@@ -49597,20 +49839,20 @@
             "control": false,
             "fill": "#454c5a",
             "hollow": false,
-            "key": "h2.0.0.0.0",
+            "key": "h2~r23:c37.0.0.0",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "red",
-            "parent": "h2.0.0.0",
+            "parent": "h2~r23:c37.0.0",
             "role": "symbol",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "red",
             "textColor": "#e6edf3",
-            "width": 39.16176832002612,
-            "x": 553.8023498774891,
-            "y": 288.7084080422703
+            "width": 35.157642529396206,
+            "x": 487.4500831693254,
+            "y": 203.7447057957454
           },
           {
             "active": false,
@@ -49624,20 +49866,20 @@
             "control": false,
             "fill": "#a371f7",
             "hollow": false,
-            "key": "h2.0.0.1",
+            "key": "h2~r23:c37.0.1",
             "kind": "symbol",
             "label": "",
             "leaf": false,
             "name": "colour",
-            "parent": "h2.0.0",
+            "parent": "h2~r23:c37.0",
             "role": "function",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "colour",
             "textColor": "#0d1117",
-            "width": 64.63061065402911,
-            "x": 634.408040848545,
-            "y": 233.93670409817787
+            "width": 58.02240305550702,
+            "x": 559.8141818953321,
+            "y": 154.57317778260386
           },
           {
             "active": false,
@@ -49652,32 +49894,32 @@
             "control": false,
             "fill": "#454c5a",
             "hollow": false,
-            "key": "h2.0.0.1.0",
+            "key": "h2~r23:c37.0.1.0",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "blue",
-            "parent": "h2.0.0.1",
+            "parent": "h2~r23:c37.0.1",
             "role": "symbol",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "blue",
             "textColor": "#e6edf3",
-            "width": 47.651382431360446,
-            "x": 634.408040848545,
-            "y": 288.7084080422703
+            "width": 42.77922937143314,
+            "x": 559.8141818953321,
+            "y": 203.7447057957454
           }
         ],
         "probes": [],
         "regions": [
           {
-            "height": 337.8834071543125,
+            "height": 367.00207728925034,
             "key": "space:&self",
             "label": "&self",
             "style": "space",
-            "width": 296.4942239581038,
-            "x": 503.4870445504745,
-            "y": 17.069743445379245
+            "width": 710.3271811134607,
+            "x": 53.51928176492373,
+            "y": 4.9616465866424875
           }
         ],
         "stage": {
@@ -49685,15 +49927,15 @@
           "width": 800
         },
         "still": {
-          "panX": -0.037465614544076924,
-          "panY": -0.024513959738474256,
-          "scale": 1.00007024802727
+          "panX": -0.21248199690670333,
+          "panY": -0.1613128629576647,
+          "scale": 1.0005312049922663
         },
         "substitutions": [],
         "viewport": {
-          "panX": -0.03746561454403263,
-          "panY": -0.024513959738470703,
-          "scale": 1.00007024802727
+          "panX": -0.2124819969066607,
+          "panY": -0.1613128629576579,
+          "scale": 1.0005312049922663
         }
       },
       {
@@ -49714,12 +49956,19 @@
         },
         "containment": {
           "nodes": {
+            "h2": "space:&self",
             "h2.0": "space:&self",
             "h2.0.0": "space:&self",
             "h2.0.0.0": "space:&self",
             "h2.0.0.0.0": "space:&self",
             "h2.0.0.1": "space:&self",
             "h2.0.0.1.0": "space:&self",
+            "h2~r23:c37": "space:&self",
+            "h2~r23:c37.0": "space:&self",
+            "h2~r23:c37.0.0": "space:&self",
+            "h2~r23:c37.0.0.0": "space:&self",
+            "h2~r23:c37.0.1": "space:&self",
+            "h2~r23:c37.0.1.0": "space:&self",
             "h2~r23:c51": "space:&self",
             "h2~r23:c51.0": "space:&self",
             "h2~r23:c51.0.0": "space:&self",
@@ -49807,6 +50056,14 @@
             }
           },
           {
+            "a": "h2",
+            "b": "h2.0",
+            "colorA": "#39c5cf",
+            "colorB": "#f2cc60",
+            "held": true,
+            "key": "h2>h2.0"
+          },
+          {
             "a": "h2.0",
             "b": "h2.0.0",
             "colorA": "#f2cc60",
@@ -49841,6 +50098,42 @@
             "colorA": "#a371f7",
             "colorB": "#454c5a",
             "key": "h2.0.0.1>h2.0.0.1.0"
+          },
+          {
+            "a": "h2~r23:c37",
+            "b": "h2~r23:c37.0",
+            "colorA": "#f2cc60",
+            "colorB": "#7ee787",
+            "held": true,
+            "key": "h2~r23:c37>h2~r23:c37.0"
+          },
+          {
+            "a": "h2~r23:c37.0",
+            "b": "h2~r23:c37.0.0",
+            "colorA": "#7ee787",
+            "colorB": "#a371f7",
+            "key": "h2~r23:c37.0>h2~r23:c37.0.0"
+          },
+          {
+            "a": "h2~r23:c37.0",
+            "b": "h2~r23:c37.0.1",
+            "colorA": "#7ee787",
+            "colorB": "#a371f7",
+            "key": "h2~r23:c37.0>h2~r23:c37.0.1"
+          },
+          {
+            "a": "h2~r23:c37.0.0",
+            "b": "h2~r23:c37.0.0.0",
+            "colorA": "#a371f7",
+            "colorB": "#454c5a",
+            "key": "h2~r23:c37.0.0>h2~r23:c37.0.0.0"
+          },
+          {
+            "a": "h2~r23:c37.0.1",
+            "b": "h2~r23:c37.0.1.0",
+            "colorA": "#a371f7",
+            "colorB": "#454c5a",
+            "key": "h2~r23:c37.0.1>h2~r23:c37.0.1.0"
           },
           {
             "a": "h2~r23:c51",
@@ -49897,7 +50190,7 @@
             "name": "=",
             "parent": null,
             "role": "operator",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "≡",
             "textColor": "#171a20",
@@ -49907,9 +50200,9 @@
               "fill": "#ff7b72",
               "textColor": "#0d1117"
             },
-            "width": 16.979228222668667,
-            "x": 741.8180908681077,
-            "y": 64.85188971410238
+            "width": 15.243173684073877,
+            "x": 552.7687214565159,
+            "y": 248.63421324440918
           },
           {
             "active": false,
@@ -49929,7 +50222,7 @@
             "name": "colour",
             "parent": "s0:(= (colour red) warm)",
             "role": "function",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "colour",
             "textColor": "#171a20",
@@ -49939,9 +50232,9 @@
               "fill": "#a371f7",
               "textColor": "#0d1117"
             },
-            "width": 40.07097860549805,
-            "x": 716.4268417813587,
-            "y": 119.62359365819486
+            "width": 35.97388989441435,
+            "x": 529.9736205950903,
+            "y": 297.8057412575507
           },
           {
             "active": false,
@@ -49962,7 +50255,7 @@
             "name": "red",
             "parent": "s0:(= (colour red) warm).0",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "red",
             "textColor": "#494c53",
@@ -49972,9 +50265,9 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 24.280296358416194,
-            "x": 716.4268417813587,
-            "y": 174.39529760228731
+            "width": 21.797738368225648,
+            "x": 529.9736205950903,
+            "y": 346.97726927069226
           },
           {
             "active": false,
@@ -49994,7 +50287,7 @@
             "name": "warm",
             "parent": "s0:(= (colour red) warm)",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "warm",
             "textColor": "#494c53",
@@ -50004,9 +50297,9 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 29.543857107443475,
-            "x": 767.2093399548565,
-            "y": 119.62359365819486
+            "width": 26.523122210288545,
+            "x": 575.5638223179413,
+            "y": 297.8057412575507
           },
           {
             "active": false,
@@ -50024,7 +50317,7 @@
             "name": "=",
             "parent": null,
             "role": "operator",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "≡",
             "textColor": "#171a20",
@@ -50034,9 +50327,9 @@
               "fill": "#ff7b72",
               "textColor": "#0d1117"
             },
-            "width": 16.979228222668667,
-            "x": 741.8180908681077,
-            "y": 219.62759644278367
+            "width": 15.243173684073877,
+            "x": 112.30132757355642,
+            "y": 248.63421324440918
           },
           {
             "active": false,
@@ -50056,7 +50349,7 @@
             "name": "colour",
             "parent": "s1:(= (colour blue) cool)",
             "role": "function",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "colour",
             "textColor": "#171a20",
@@ -50066,9 +50359,9 @@
               "fill": "#a371f7",
               "textColor": "#0d1117"
             },
-            "width": 40.07097860549805,
-            "x": 716.4268417813587,
-            "y": 274.3993003868761
+            "width": 35.97388989441435,
+            "x": 89.50622671213091,
+            "y": 297.8057412575507
           },
           {
             "active": false,
@@ -50089,7 +50382,7 @@
             "name": "blue",
             "parent": "s1:(= (colour blue) cool).0",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "blue",
             "textColor": "#494c53",
@@ -50099,9 +50392,9 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 29.543857107443475,
-            "x": 716.4268417813587,
-            "y": 329.17100433096863
+            "width": 26.523122210288545,
+            "x": 89.50622671213091,
+            "y": 346.97726927069226
           },
           {
             "active": false,
@@ -50121,7 +50414,7 @@
             "name": "cool",
             "parent": "s1:(= (colour blue) cool)",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "cool",
             "textColor": "#494c53",
@@ -50131,9 +50424,200 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 29.543857107443475,
-            "x": 767.2093399548565,
-            "y": 274.3993003868761
+            "width": 26.523122210288545,
+            "x": 135.09642843498193,
+            "y": 297.8057412575507
+          },
+          {
+            "active": true,
+            "at": [],
+            "border": "#39c5cf",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": false,
+            "fill": "#39c5cf",
+            "hollow": false,
+            "key": "h2",
+            "kind": "symbol",
+            "label": "",
+            "leaf": false,
+            "name": "collapse",
+            "parent": null,
+            "role": "join",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "collapse",
+            "textColor": "#0d1117",
+            "width": 73.2655767395809,
+            "x": 680.6532119876274,
+            "y": 56.230121756320756
+          },
+          {
+            "active": false,
+            "at": [
+              1
+            ],
+            "border": "#f2cc60",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": true,
+            "fill": "#f2cc60",
+            "hollow": false,
+            "key": "h2.0",
+            "kind": "symbol",
+            "label": "",
+            "leaf": false,
+            "name": "superpose",
+            "parent": "h2",
+            "role": "control",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "∪",
+            "textColor": "#0d1117",
+            "width": 24.58576400657077,
+            "x": 680.6532119876274,
+            "y": 105.40164976946231
+          },
+          {
+            "active": false,
+            "at": [
+              1,
+              1
+            ],
+            "border": "#454c5a",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": false,
+            "fill": "#7ee787",
+            "hollow": false,
+            "key": "h2.0.0",
+            "kind": "list",
+            "label": "",
+            "leaf": false,
+            "name": "",
+            "parent": "h2.0",
+            "role": "list",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "( )",
+            "textColor": "#0d1117",
+            "width": 35.157642529396206,
+            "x": 680.6532119876274,
+            "y": 154.57317778260386
+          },
+          {
+            "active": false,
+            "at": [
+              1,
+              1,
+              0
+            ],
+            "border": "#a371f7",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": false,
+            "fill": "#a371f7",
+            "hollow": false,
+            "key": "h2.0.0.0",
+            "kind": "symbol",
+            "label": "",
+            "leaf": false,
+            "name": "colour",
+            "parent": "h2.0.0",
+            "role": "function",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "colour",
+            "textColor": "#0d1117",
+            "width": 58.02240305550702,
+            "x": 644.4711626246242,
+            "y": 203.7447057957454
+          },
+          {
+            "active": false,
+            "at": [
+              1,
+              1,
+              0,
+              1
+            ],
+            "border": "#454c5a",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": false,
+            "fill": "#454c5a",
+            "hollow": false,
+            "key": "h2.0.0.0.0",
+            "kind": "symbol",
+            "label": "",
+            "leaf": true,
+            "name": "red",
+            "parent": "h2.0.0.0",
+            "role": "symbol",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "red",
+            "textColor": "#e6edf3",
+            "width": 35.157642529396206,
+            "x": 644.4711626246242,
+            "y": 252.91623380888694
+          },
+          {
+            "active": false,
+            "at": [
+              1,
+              1,
+              1
+            ],
+            "border": "#a371f7",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": false,
+            "fill": "#a371f7",
+            "hollow": false,
+            "key": "h2.0.0.1",
+            "kind": "symbol",
+            "label": "",
+            "leaf": false,
+            "name": "colour",
+            "parent": "h2.0.0",
+            "role": "function",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "colour",
+            "textColor": "#0d1117",
+            "width": 58.02240305550702,
+            "x": 716.8352613506308,
+            "y": 203.7447057957454
+          },
+          {
+            "active": false,
+            "at": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "border": "#454c5a",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": false,
+            "fill": "#454c5a",
+            "hollow": false,
+            "key": "h2.0.0.1.0",
+            "kind": "symbol",
+            "label": "",
+            "leaf": true,
+            "name": "blue",
+            "parent": "h2.0.0.1",
+            "role": "symbol",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "blue",
+            "textColor": "#e6edf3",
+            "width": 42.77922937143314,
+            "x": 716.8352613506308,
+            "y": 252.91623380888694
           },
           {
             "active": true,
@@ -50144,20 +50628,20 @@
             "control": true,
             "fill": "#f2cc60",
             "hollow": false,
-            "key": "h2.0",
+            "key": "h2~r23:c37",
             "kind": "symbol",
             "label": "",
             "leaf": false,
             "name": "superpose",
             "parent": null,
             "role": "control",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "∪",
             "textColor": "#0d1117",
-            "width": 27.385851972046236,
-            "x": 594.1051953630171,
-            "y": 124.39329620999291
+            "width": 24.58576400657077,
+            "x": 523.6321325323288,
+            "y": 56.230121756320756
           },
           {
             "active": false,
@@ -50171,20 +50655,20 @@
             "control": false,
             "fill": "#7ee787",
             "hollow": false,
-            "key": "h2.0.0",
+            "key": "h2~r23:c37.0",
             "kind": "list",
             "label": "",
             "leaf": false,
             "name": "",
-            "parent": "h2.0",
+            "parent": "h2~r23:c37",
             "role": "list",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "( )",
             "textColor": "#0d1117",
-            "width": 39.16176832002612,
-            "x": 594.1051953630171,
-            "y": 179.1650001540854
+            "width": 35.157642529396206,
+            "x": 523.6321325323288,
+            "y": 105.40164976946231
           },
           {
             "active": false,
@@ -50198,20 +50682,20 @@
             "control": false,
             "fill": "#a371f7",
             "hollow": false,
-            "key": "h2.0.0.0",
+            "key": "h2~r23:c37.0.0",
             "kind": "symbol",
             "label": "",
             "leaf": false,
             "name": "colour",
-            "parent": "h2.0.0",
+            "parent": "h2~r23:c37.0",
             "role": "function",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "colour",
             "textColor": "#0d1117",
-            "width": 64.63061065402911,
-            "x": 553.8023498774891,
-            "y": 233.93670409817787
+            "width": 58.02240305550702,
+            "x": 487.4500831693254,
+            "y": 154.57317778260386
           },
           {
             "active": false,
@@ -50226,20 +50710,20 @@
             "control": false,
             "fill": "#454c5a",
             "hollow": false,
-            "key": "h2.0.0.0.0",
+            "key": "h2~r23:c37.0.0.0",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "red",
-            "parent": "h2.0.0.0",
+            "parent": "h2~r23:c37.0.0",
             "role": "symbol",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "red",
             "textColor": "#e6edf3",
-            "width": 39.16176832002612,
-            "x": 553.8023498774891,
-            "y": 288.7084080422703
+            "width": 35.157642529396206,
+            "x": 487.4500831693254,
+            "y": 203.7447057957454
           },
           {
             "active": false,
@@ -50254,20 +50738,20 @@
             "control": false,
             "fill": "#a371f7",
             "hollow": false,
-            "key": "h2.0.0.1",
+            "key": "h2~r23:c37.0.1",
             "kind": "symbol",
             "label": "",
             "leaf": false,
             "name": "colour",
-            "parent": "h2.0.0",
+            "parent": "h2~r23:c37.0",
             "role": "function",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "colour",
             "textColor": "#0d1117",
-            "width": 64.63061065402911,
-            "x": 634.408040848545,
-            "y": 233.93670409817787
+            "width": 58.02240305550702,
+            "x": 559.8141818953321,
+            "y": 154.57317778260386
           },
           {
             "active": false,
@@ -50283,20 +50767,20 @@
             "control": false,
             "fill": "#454c5a",
             "hollow": false,
-            "key": "h2.0.0.1.0",
+            "key": "h2~r23:c37.0.1.0",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "blue",
-            "parent": "h2.0.0.1",
+            "parent": "h2~r23:c37.0.1",
             "role": "symbol",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "blue",
             "textColor": "#e6edf3",
-            "width": 47.651382431360446,
-            "x": 634.408040848545,
-            "y": 288.7084080422703
+            "width": 42.77922937143314,
+            "x": 559.8141818953321,
+            "y": 203.7447057957454
           },
           {
             "active": true,
@@ -50314,13 +50798,13 @@
             "name": "superpose",
             "parent": null,
             "role": "control",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "∪",
             "textColor": "#0d1117",
-            "width": 27.385851972046236,
-            "x": 419.20088743488174,
-            "y": 124.39329620999291
+            "width": 24.58576400657077,
+            "x": 119.34678801237266,
+            "y": 56.230121756320756
           },
           {
             "active": false,
@@ -50341,13 +50825,13 @@
             "name": "",
             "parent": "h2~r23:c51",
             "role": "list",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "( )",
             "textColor": "#0d1117",
-            "width": 39.16176832002612,
-            "x": 419.20088743488174,
-            "y": 179.1650001540854
+            "width": 35.157642529396206,
+            "x": 119.34678801237266,
+            "y": 105.40164976946231
           },
           {
             "active": false,
@@ -50369,13 +50853,13 @@
             "name": "colour",
             "parent": "h2~r23:c51.0",
             "role": "function",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "colour",
             "textColor": "#0d1117",
-            "width": 64.63061065402911,
-            "x": 378.8980419493536,
-            "y": 233.93670409817787
+            "width": 58.02240305550702,
+            "x": 83.16473864936927,
+            "y": 154.57317778260386
           },
           {
             "active": false,
@@ -50398,13 +50882,13 @@
             "name": "red",
             "parent": "h2~r23:c51.0.0",
             "role": "symbol",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "red",
             "textColor": "#e6edf3",
-            "width": 39.16176832002612,
-            "x": 378.8980419493536,
-            "y": 288.7084080422703
+            "width": 35.157642529396206,
+            "x": 83.16473864936927,
+            "y": 203.7447057957454
           },
           {
             "active": false,
@@ -50425,13 +50909,13 @@
             "name": "colour",
             "parent": "h2~r23:c51.0",
             "role": "function",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "colour",
             "textColor": "#0d1117",
-            "width": 64.63061065402911,
-            "x": 459.50373292040985,
-            "y": 233.93670409817787
+            "width": 58.02240305550702,
+            "x": 155.528837375376,
+            "y": 154.57317778260386
           },
           {
             "active": false,
@@ -50453,25 +50937,25 @@
             "name": "blue",
             "parent": "h2~r23:c51.0.1",
             "role": "symbol",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "blue",
             "textColor": "#e6edf3",
-            "width": 47.651382431360446,
-            "x": 459.50373292040985,
-            "y": 288.7084080422703
+            "width": 42.77922937143314,
+            "x": 155.528837375376,
+            "y": 203.7447057957454
           }
         ],
         "probes": [],
         "regions": [
           {
-            "height": 337.8834071543125,
+            "height": 367.00207728925034,
             "key": "space:&self",
             "label": "&self",
             "style": "space",
-            "width": 471.3985318862392,
-            "x": 328.5827366223391,
-            "y": 17.069743445379245
+            "width": 727.6929257567687,
+            "x": 36.153537121615756,
+            "y": 4.9616465866424875
           }
         ],
         "stage": {
@@ -50479,22 +50963,29 @@
           "width": 800
         },
         "still": {
-          "panX": -0.037465614544076924,
-          "panY": -0.024513959738474256,
-          "scale": 1.00007024802727
+          "panX": -0.21248199690670333,
+          "panY": -0.1613128629576647,
+          "scale": 1.0005312049922663
         },
         "substitutions": [],
         "viewport": {
-          "panX": -0.03746561454403263,
-          "panY": -0.024513959738470703,
-          "scale": 1.00007024802727
+          "panX": -0.2124819969066607,
+          "panY": -0.1613128629576579,
+          "scale": 1.0005312049922663
         }
       },
       {
         "containment": {
           "nodes": {
+            "h2": "space:&self",
+            "h2.0": "space:&self",
+            "h2.0.0": "space:&self",
             "h2.0.0.0": "space:&self",
             "h2.0.0.0.0": "space:&self",
+            "h2.0.0.1": "space:&self",
+            "h2.0.0.1.0": "space:&self",
+            "h2~r23:c37.0.0": "space:&self",
+            "h2~r23:c37.0.0.0": "space:&self",
             "h2~r23:c51.0.1": "space:&self",
             "h2~r23:c51.0.1.0": "space:&self",
             "s0:(= (colour red) warm)": "space:&self",
@@ -50578,11 +51069,55 @@
             }
           },
           {
+            "a": "h2",
+            "b": "h2.0",
+            "colorA": "#39c5cf",
+            "colorB": "#f2cc60",
+            "held": true,
+            "key": "h2>h2.0"
+          },
+          {
+            "a": "h2.0",
+            "b": "h2.0.0",
+            "colorA": "#f2cc60",
+            "colorB": "#7ee787",
+            "held": true,
+            "key": "h2.0>h2.0.0"
+          },
+          {
+            "a": "h2.0.0",
+            "b": "h2.0.0.0",
+            "colorA": "#7ee787",
+            "colorB": "#a371f7",
+            "key": "h2.0.0>h2.0.0.0"
+          },
+          {
+            "a": "h2.0.0",
+            "b": "h2.0.0.1",
+            "colorA": "#7ee787",
+            "colorB": "#a371f7",
+            "key": "h2.0.0>h2.0.0.1"
+          },
+          {
             "a": "h2.0.0.0",
             "b": "h2.0.0.0.0",
             "colorA": "#a371f7",
             "colorB": "#454c5a",
             "key": "h2.0.0.0>h2.0.0.0.0"
+          },
+          {
+            "a": "h2.0.0.1",
+            "b": "h2.0.0.1.0",
+            "colorA": "#a371f7",
+            "colorB": "#454c5a",
+            "key": "h2.0.0.1>h2.0.0.1.0"
+          },
+          {
+            "a": "h2~r23:c37.0.0",
+            "b": "h2~r23:c37.0.0.0",
+            "colorA": "#a371f7",
+            "colorB": "#454c5a",
+            "key": "h2~r23:c37.0.0>h2~r23:c37.0.0.0"
           },
           {
             "a": "h2~r23:c51.0.1",
@@ -50610,7 +51145,7 @@
             "name": "=",
             "parent": null,
             "role": "operator",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "≡",
             "textColor": "#171a20",
@@ -50620,9 +51155,9 @@
               "fill": "#ff7b72",
               "textColor": "#0d1117"
             },
-            "width": 16.979228222668667,
-            "x": 741.8180908681077,
-            "y": 64.85188971410238
+            "width": 15.243173684073877,
+            "x": 552.7687214565159,
+            "y": 248.63421324440918
           },
           {
             "active": false,
@@ -50642,7 +51177,7 @@
             "name": "colour",
             "parent": "s0:(= (colour red) warm)",
             "role": "function",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "colour",
             "textColor": "#171a20",
@@ -50652,9 +51187,9 @@
               "fill": "#a371f7",
               "textColor": "#0d1117"
             },
-            "width": 40.07097860549805,
-            "x": 716.4268417813587,
-            "y": 119.62359365819486
+            "width": 35.97388989441435,
+            "x": 529.9736205950903,
+            "y": 297.8057412575507
           },
           {
             "active": false,
@@ -50675,7 +51210,7 @@
             "name": "red",
             "parent": "s0:(= (colour red) warm).0",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "red",
             "textColor": "#494c53",
@@ -50685,9 +51220,9 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 24.280296358416194,
-            "x": 716.4268417813587,
-            "y": 174.39529760228731
+            "width": 21.797738368225648,
+            "x": 529.9736205950903,
+            "y": 346.97726927069226
           },
           {
             "active": false,
@@ -50707,7 +51242,7 @@
             "name": "warm",
             "parent": "s0:(= (colour red) warm)",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "warm",
             "textColor": "#494c53",
@@ -50717,9 +51252,9 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 29.543857107443475,
-            "x": 767.2093399548565,
-            "y": 119.62359365819486
+            "width": 26.523122210288545,
+            "x": 575.5638223179413,
+            "y": 297.8057412575507
           },
           {
             "active": false,
@@ -50737,7 +51272,7 @@
             "name": "=",
             "parent": null,
             "role": "operator",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "≡",
             "textColor": "#171a20",
@@ -50747,9 +51282,9 @@
               "fill": "#ff7b72",
               "textColor": "#0d1117"
             },
-            "width": 16.979228222668667,
-            "x": 741.8180908681077,
-            "y": 219.62759644278367
+            "width": 15.243173684073877,
+            "x": 112.30132757355642,
+            "y": 248.63421324440918
           },
           {
             "active": false,
@@ -50769,7 +51304,7 @@
             "name": "colour",
             "parent": "s1:(= (colour blue) cool)",
             "role": "function",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "colour",
             "textColor": "#171a20",
@@ -50779,9 +51314,9 @@
               "fill": "#a371f7",
               "textColor": "#0d1117"
             },
-            "width": 40.07097860549805,
-            "x": 716.4268417813587,
-            "y": 274.3993003868761
+            "width": 35.97388989441435,
+            "x": 89.50622671213091,
+            "y": 297.8057412575507
           },
           {
             "active": false,
@@ -50802,7 +51337,7 @@
             "name": "blue",
             "parent": "s1:(= (colour blue) cool).0",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "blue",
             "textColor": "#494c53",
@@ -50812,9 +51347,9 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 29.543857107443475,
-            "x": 716.4268417813587,
-            "y": 329.17100433096863
+            "width": 26.523122210288545,
+            "x": 89.50622671213091,
+            "y": 346.97726927069226
           },
           {
             "active": false,
@@ -50834,7 +51369,7 @@
             "name": "cool",
             "parent": "s1:(= (colour blue) cool)",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "cool",
             "textColor": "#494c53",
@@ -50844,9 +51379,200 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 29.543857107443475,
-            "x": 767.2093399548565,
-            "y": 274.3993003868761
+            "width": 26.523122210288545,
+            "x": 135.09642843498193,
+            "y": 297.8057412575507
+          },
+          {
+            "active": true,
+            "at": [],
+            "border": "#39c5cf",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": false,
+            "fill": "#39c5cf",
+            "hollow": false,
+            "key": "h2",
+            "kind": "symbol",
+            "label": "",
+            "leaf": false,
+            "name": "collapse",
+            "parent": null,
+            "role": "join",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "collapse",
+            "textColor": "#0d1117",
+            "width": 73.2655767395809,
+            "x": 680.6532119876274,
+            "y": 56.230121756320756
+          },
+          {
+            "active": false,
+            "at": [
+              1
+            ],
+            "border": "#f2cc60",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": true,
+            "fill": "#f2cc60",
+            "hollow": false,
+            "key": "h2.0",
+            "kind": "symbol",
+            "label": "",
+            "leaf": false,
+            "name": "superpose",
+            "parent": "h2",
+            "role": "control",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "∪",
+            "textColor": "#0d1117",
+            "width": 24.58576400657077,
+            "x": 680.6532119876274,
+            "y": 105.40164976946231
+          },
+          {
+            "active": false,
+            "at": [
+              1,
+              1
+            ],
+            "border": "#454c5a",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": false,
+            "fill": "#7ee787",
+            "hollow": false,
+            "key": "h2.0.0",
+            "kind": "list",
+            "label": "",
+            "leaf": false,
+            "name": "",
+            "parent": "h2.0",
+            "role": "list",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "( )",
+            "textColor": "#0d1117",
+            "width": 35.157642529396206,
+            "x": 680.6532119876274,
+            "y": 154.57317778260386
+          },
+          {
+            "active": false,
+            "at": [
+              1,
+              1,
+              0
+            ],
+            "border": "#a371f7",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": false,
+            "fill": "#a371f7",
+            "hollow": false,
+            "key": "h2.0.0.0",
+            "kind": "symbol",
+            "label": "",
+            "leaf": false,
+            "name": "colour",
+            "parent": "h2.0.0",
+            "role": "function",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "colour",
+            "textColor": "#0d1117",
+            "width": 58.02240305550702,
+            "x": 644.4711626246242,
+            "y": 203.7447057957454
+          },
+          {
+            "active": false,
+            "at": [
+              1,
+              1,
+              0,
+              1
+            ],
+            "border": "#454c5a",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": false,
+            "fill": "#454c5a",
+            "hollow": false,
+            "key": "h2.0.0.0.0",
+            "kind": "symbol",
+            "label": "",
+            "leaf": true,
+            "name": "red",
+            "parent": "h2.0.0.0",
+            "role": "symbol",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "red",
+            "textColor": "#e6edf3",
+            "width": 35.157642529396206,
+            "x": 644.4711626246242,
+            "y": 252.91623380888694
+          },
+          {
+            "active": false,
+            "at": [
+              1,
+              1,
+              1
+            ],
+            "border": "#a371f7",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": false,
+            "fill": "#a371f7",
+            "hollow": false,
+            "key": "h2.0.0.1",
+            "kind": "symbol",
+            "label": "",
+            "leaf": false,
+            "name": "colour",
+            "parent": "h2.0.0",
+            "role": "function",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "colour",
+            "textColor": "#0d1117",
+            "width": 58.02240305550702,
+            "x": 716.8352613506308,
+            "y": 203.7447057957454
+          },
+          {
+            "active": false,
+            "at": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "border": "#454c5a",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": false,
+            "fill": "#454c5a",
+            "hollow": false,
+            "key": "h2.0.0.1.0",
+            "kind": "symbol",
+            "label": "",
+            "leaf": true,
+            "name": "blue",
+            "parent": "h2.0.0.1",
+            "role": "symbol",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "blue",
+            "textColor": "#e6edf3",
+            "width": 42.77922937143314,
+            "x": 716.8352613506308,
+            "y": 252.91623380888694
           },
           {
             "active": true,
@@ -50857,7 +51583,7 @@
             "control": false,
             "fill": "#a371f7",
             "hollow": false,
-            "key": "h2.0.0.0",
+            "key": "h2~r23:c37.0.0",
             "kind": "symbol",
             "label": "",
             "leaf": false,
@@ -50865,13 +51591,13 @@
             "parent": null,
             "produced": true,
             "role": "function",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "colour",
             "textColor": "#0d1117",
-            "width": 64.63061065402911,
-            "x": 594.1051953630171,
-            "y": 124.39329620999291
+            "width": 58.02240305550702,
+            "x": 523.6321325323288,
+            "y": 56.230121756320756
           },
           {
             "active": false,
@@ -50884,20 +51610,20 @@
             "control": false,
             "fill": "#454c5a",
             "hollow": false,
-            "key": "h2.0.0.0.0",
+            "key": "h2~r23:c37.0.0.0",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "red",
-            "parent": "h2.0.0.0",
+            "parent": "h2~r23:c37.0.0",
             "role": "symbol",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "red",
             "textColor": "#e6edf3",
-            "width": 39.16176832002612,
-            "x": 594.1051953630171,
-            "y": 179.1650001540854
+            "width": 35.157642529396206,
+            "x": 523.6321325323288,
+            "y": 105.40164976946231
           },
           {
             "active": true,
@@ -50916,13 +51642,13 @@
             "parent": null,
             "produced": true,
             "role": "function",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "colour",
             "textColor": "#0d1117",
-            "width": 64.63061065402911,
-            "x": 419.20088743488174,
-            "y": 124.39329620999291
+            "width": 58.02240305550702,
+            "x": 119.34678801237266,
+            "y": 56.230121756320756
           },
           {
             "active": false,
@@ -50942,25 +51668,25 @@
             "name": "blue",
             "parent": "h2~r23:c51.0.1",
             "role": "symbol",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "blue",
             "textColor": "#e6edf3",
-            "width": 47.651382431360446,
-            "x": 419.20088743488174,
-            "y": 179.1650001540854
+            "width": 42.77922937143314,
+            "x": 119.34678801237266,
+            "y": 105.40164976946231
           }
         ],
         "probes": [],
         "regions": [
           {
-            "height": 337.8834071543125,
+            "height": 367.00207728925034,
             "key": "space:&self",
             "label": "&self",
             "style": "space",
-            "width": 431.0956864007111,
-            "x": 368.8855821078672,
-            "y": 17.069743445379245
+            "width": 710.3271811134607,
+            "x": 53.51928176492373,
+            "y": 4.9616465866424875
           }
         ],
         "stage": {
@@ -50968,15 +51694,15 @@
           "width": 800
         },
         "still": {
-          "panX": -0.037465614544076924,
-          "panY": -0.024513959738474256,
-          "scale": 1.00007024802727
+          "panX": -0.21248199690670333,
+          "panY": -0.1613128629576647,
+          "scale": 1.0005312049922663
         },
         "substitutions": [],
         "viewport": {
-          "panX": -0.03746561454403263,
-          "panY": -0.024513959738470703,
-          "scale": 1.00007024802727
+          "panX": -0.2124819969066607,
+          "panY": -0.1613128629576579,
+          "scale": 1.0005312049922663
         }
       },
       {
@@ -50998,8 +51724,13 @@
         },
         "containment": {
           "nodes": {
+            "h2": "space:&self",
+            "h2.0": "space:&self",
+            "h2.0.0": "space:&self",
             "h2.0.0.0": "space:&self",
             "h2.0.0.0.0": "space:&self",
+            "h2.0.0.1": "space:&self",
+            "h2.0.0.1.0": "space:&self",
             "h2~m0": "rule:h2",
             "h2~m0.0": "rule:h2",
             "h2~m0.0.0": "rule:h2",
@@ -51008,6 +51739,8 @@
             "h2~m1.0": "rule:h2",
             "h2~m1.0.0": "rule:h2",
             "h2~m1.1": "rule:h2",
+            "h2~r23:c37.0.0": "space:&self",
+            "h2~r23:c37.0.0.0": "space:&self",
             "h2~r23:c51.0.1": "space:&self",
             "h2~r23:c51.0.1.0": "space:&self",
             "s0:(= (colour red) warm)": "space:&self",
@@ -51091,11 +51824,55 @@
             }
           },
           {
+            "a": "h2",
+            "b": "h2.0",
+            "colorA": "#39c5cf",
+            "colorB": "#f2cc60",
+            "held": true,
+            "key": "h2>h2.0"
+          },
+          {
+            "a": "h2.0",
+            "b": "h2.0.0",
+            "colorA": "#f2cc60",
+            "colorB": "#7ee787",
+            "held": true,
+            "key": "h2.0>h2.0.0"
+          },
+          {
+            "a": "h2.0.0",
+            "b": "h2.0.0.0",
+            "colorA": "#7ee787",
+            "colorB": "#a371f7",
+            "key": "h2.0.0>h2.0.0.0"
+          },
+          {
+            "a": "h2.0.0",
+            "b": "h2.0.0.1",
+            "colorA": "#7ee787",
+            "colorB": "#a371f7",
+            "key": "h2.0.0>h2.0.0.1"
+          },
+          {
             "a": "h2.0.0.0",
             "b": "h2.0.0.0.0",
             "colorA": "#a371f7",
             "colorB": "#454c5a",
             "key": "h2.0.0.0>h2.0.0.0.0"
+          },
+          {
+            "a": "h2.0.0.1",
+            "b": "h2.0.0.1.0",
+            "colorA": "#a371f7",
+            "colorB": "#454c5a",
+            "key": "h2.0.0.1>h2.0.0.1.0"
+          },
+          {
+            "a": "h2~r23:c37.0.0",
+            "b": "h2~r23:c37.0.0.0",
+            "colorA": "#a371f7",
+            "colorB": "#454c5a",
+            "key": "h2~r23:c37.0.0>h2~r23:c37.0.0.0"
           },
           {
             "a": "h2~r23:c51.0.1",
@@ -51166,7 +51943,7 @@
             "name": "=",
             "parent": null,
             "role": "operator",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "≡",
             "textColor": "#171a20",
@@ -51176,9 +51953,9 @@
               "fill": "#ff7b72",
               "textColor": "#0d1117"
             },
-            "width": 16.979228222668667,
-            "x": 741.8180908681077,
-            "y": 64.85188971410238
+            "width": 15.243173684073877,
+            "x": 552.7687214565159,
+            "y": 248.63421324440918
           },
           {
             "active": false,
@@ -51199,7 +51976,7 @@
             "name": "colour",
             "parent": "s0:(= (colour red) warm)",
             "role": "function",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "colour",
             "textColor": "#171a20",
@@ -51209,9 +51986,9 @@
               "fill": "#a371f7",
               "textColor": "#0d1117"
             },
-            "width": 40.07097860549805,
-            "x": 716.4268417813587,
-            "y": 119.62359365819486
+            "width": 35.97388989441435,
+            "x": 529.9736205950903,
+            "y": 297.8057412575507
           },
           {
             "active": false,
@@ -51233,7 +52010,7 @@
             "name": "red",
             "parent": "s0:(= (colour red) warm).0",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "red",
             "textColor": "#494c53",
@@ -51243,9 +52020,9 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 24.280296358416194,
-            "x": 716.4268417813587,
-            "y": 174.39529760228731
+            "width": 21.797738368225648,
+            "x": 529.9736205950903,
+            "y": 346.97726927069226
           },
           {
             "active": false,
@@ -51266,7 +52043,7 @@
             "name": "warm",
             "parent": "s0:(= (colour red) warm)",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "warm",
             "textColor": "#494c53",
@@ -51276,9 +52053,9 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 29.543857107443475,
-            "x": 767.2093399548565,
-            "y": 119.62359365819486
+            "width": 26.523122210288545,
+            "x": 575.5638223179413,
+            "y": 297.8057412575507
           },
           {
             "active": false,
@@ -51297,7 +52074,7 @@
             "name": "=",
             "parent": null,
             "role": "operator",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "≡",
             "textColor": "#171a20",
@@ -51307,9 +52084,9 @@
               "fill": "#ff7b72",
               "textColor": "#0d1117"
             },
-            "width": 16.979228222668667,
-            "x": 741.8180908681077,
-            "y": 219.62759644278367
+            "width": 15.243173684073877,
+            "x": 112.30132757355642,
+            "y": 248.63421324440918
           },
           {
             "active": false,
@@ -51330,7 +52107,7 @@
             "name": "colour",
             "parent": "s1:(= (colour blue) cool)",
             "role": "function",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "colour",
             "textColor": "#171a20",
@@ -51340,9 +52117,9 @@
               "fill": "#a371f7",
               "textColor": "#0d1117"
             },
-            "width": 40.07097860549805,
-            "x": 716.4268417813587,
-            "y": 274.3993003868761
+            "width": 35.97388989441435,
+            "x": 89.50622671213091,
+            "y": 297.8057412575507
           },
           {
             "active": false,
@@ -51364,7 +52141,7 @@
             "name": "blue",
             "parent": "s1:(= (colour blue) cool).0",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "blue",
             "textColor": "#494c53",
@@ -51374,9 +52151,9 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 29.543857107443475,
-            "x": 716.4268417813587,
-            "y": 329.17100433096863
+            "width": 26.523122210288545,
+            "x": 89.50622671213091,
+            "y": 346.97726927069226
           },
           {
             "active": false,
@@ -51397,7 +52174,7 @@
             "name": "cool",
             "parent": "s1:(= (colour blue) cool)",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "cool",
             "textColor": "#494c53",
@@ -51407,9 +52184,200 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 29.543857107443475,
-            "x": 767.2093399548565,
-            "y": 274.3993003868761
+            "width": 26.523122210288545,
+            "x": 135.09642843498193,
+            "y": 297.8057412575507
+          },
+          {
+            "active": true,
+            "at": [],
+            "border": "#39c5cf",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": false,
+            "fill": "#39c5cf",
+            "hollow": false,
+            "key": "h2",
+            "kind": "symbol",
+            "label": "",
+            "leaf": false,
+            "name": "collapse",
+            "parent": null,
+            "role": "join",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "collapse",
+            "textColor": "#0d1117",
+            "width": 73.2655767395809,
+            "x": 680.6532119876274,
+            "y": 56.230121756320756
+          },
+          {
+            "active": false,
+            "at": [
+              1
+            ],
+            "border": "#f2cc60",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": true,
+            "fill": "#f2cc60",
+            "hollow": false,
+            "key": "h2.0",
+            "kind": "symbol",
+            "label": "",
+            "leaf": false,
+            "name": "superpose",
+            "parent": "h2",
+            "role": "control",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "∪",
+            "textColor": "#0d1117",
+            "width": 24.58576400657077,
+            "x": 680.6532119876274,
+            "y": 105.40164976946231
+          },
+          {
+            "active": false,
+            "at": [
+              1,
+              1
+            ],
+            "border": "#454c5a",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": false,
+            "fill": "#7ee787",
+            "hollow": false,
+            "key": "h2.0.0",
+            "kind": "list",
+            "label": "",
+            "leaf": false,
+            "name": "",
+            "parent": "h2.0",
+            "role": "list",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "( )",
+            "textColor": "#0d1117",
+            "width": 35.157642529396206,
+            "x": 680.6532119876274,
+            "y": 154.57317778260386
+          },
+          {
+            "active": false,
+            "at": [
+              1,
+              1,
+              0
+            ],
+            "border": "#a371f7",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": false,
+            "fill": "#a371f7",
+            "hollow": false,
+            "key": "h2.0.0.0",
+            "kind": "symbol",
+            "label": "",
+            "leaf": false,
+            "name": "colour",
+            "parent": "h2.0.0",
+            "role": "function",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "colour",
+            "textColor": "#0d1117",
+            "width": 58.02240305550702,
+            "x": 644.4711626246242,
+            "y": 203.7447057957454
+          },
+          {
+            "active": false,
+            "at": [
+              1,
+              1,
+              0,
+              1
+            ],
+            "border": "#454c5a",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": false,
+            "fill": "#454c5a",
+            "hollow": false,
+            "key": "h2.0.0.0.0",
+            "kind": "symbol",
+            "label": "",
+            "leaf": true,
+            "name": "red",
+            "parent": "h2.0.0.0",
+            "role": "symbol",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "red",
+            "textColor": "#e6edf3",
+            "width": 35.157642529396206,
+            "x": 644.4711626246242,
+            "y": 252.91623380888694
+          },
+          {
+            "active": false,
+            "at": [
+              1,
+              1,
+              1
+            ],
+            "border": "#a371f7",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": false,
+            "fill": "#a371f7",
+            "hollow": false,
+            "key": "h2.0.0.1",
+            "kind": "symbol",
+            "label": "",
+            "leaf": false,
+            "name": "colour",
+            "parent": "h2.0.0",
+            "role": "function",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "colour",
+            "textColor": "#0d1117",
+            "width": 58.02240305550702,
+            "x": 716.8352613506308,
+            "y": 203.7447057957454
+          },
+          {
+            "active": false,
+            "at": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "border": "#454c5a",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": false,
+            "fill": "#454c5a",
+            "hollow": false,
+            "key": "h2.0.0.1.0",
+            "kind": "symbol",
+            "label": "",
+            "leaf": true,
+            "name": "blue",
+            "parent": "h2.0.0.1",
+            "role": "symbol",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "blue",
+            "textColor": "#e6edf3",
+            "width": 42.77922937143314,
+            "x": 716.8352613506308,
+            "y": 252.91623380888694
           },
           {
             "active": true,
@@ -51420,20 +52388,20 @@
             "control": false,
             "fill": "#a371f7",
             "hollow": false,
-            "key": "h2.0.0.0",
+            "key": "h2~r23:c37.0.0",
             "kind": "symbol",
             "label": "",
             "leaf": false,
             "name": "colour",
             "parent": null,
             "role": "function",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "colour",
             "textColor": "#0d1117",
-            "width": 64.63061065402911,
-            "x": 594.1051953630171,
-            "y": 124.39329620999291
+            "width": 58.02240305550702,
+            "x": 523.6321325323288,
+            "y": 56.230121756320756
           },
           {
             "active": false,
@@ -51447,20 +52415,20 @@
             "control": false,
             "fill": "#454c5a",
             "hollow": false,
-            "key": "h2.0.0.0.0",
+            "key": "h2~r23:c37.0.0.0",
             "kind": "symbol",
             "label": "",
             "leaf": true,
             "name": "red",
-            "parent": "h2.0.0.0",
+            "parent": "h2~r23:c37.0.0",
             "role": "symbol",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "red",
             "textColor": "#e6edf3",
-            "width": 39.16176832002612,
-            "x": 594.1051953630171,
-            "y": 179.1650001540854
+            "width": 35.157642529396206,
+            "x": 523.6321325323288,
+            "y": 105.40164976946231
           },
           {
             "active": true,
@@ -51478,13 +52446,13 @@
             "name": "colour",
             "parent": null,
             "role": "function",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "colour",
             "textColor": "#0d1117",
-            "width": 64.63061065402911,
-            "x": 419.20088743488174,
-            "y": 124.39329620999291
+            "width": 58.02240305550702,
+            "x": 119.34678801237266,
+            "y": 56.230121756320756
           },
           {
             "active": false,
@@ -51505,13 +52473,13 @@
             "name": "blue",
             "parent": "h2~r23:c51.0.1",
             "role": "symbol",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "blue",
             "textColor": "#e6edf3",
-            "width": 47.651382431360446,
-            "x": 419.20088743488174,
-            "y": 179.1650001540854
+            "width": 42.77922937143314,
+            "x": 119.34678801237266,
+            "y": 105.40164976946231
           },
           {
             "active": true,
@@ -51529,13 +52497,13 @@
             "name": "=",
             "parent": null,
             "role": "operator",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "≡",
             "textColor": "#0d1117",
-            "width": 27.385851972046236,
-            "x": 279.31511466785423,
-            "y": 124.39329620999291
+            "width": 24.58576400657077,
+            "x": 396.1892065789816,
+            "y": 91.42970238793268
           },
           {
             "active": false,
@@ -51555,13 +52523,13 @@
             "name": "colour",
             "parent": "h2~m0",
             "role": "function",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "colour",
             "textColor": "#0d1117",
-            "width": 64.63061065402911,
-            "x": 243.25707623799332,
-            "y": 179.1650001540854
+            "width": 58.02240305550702,
+            "x": 363.8179506369967,
+            "y": 140.60123040107422
           },
           {
             "active": false,
@@ -51582,13 +52550,13 @@
             "name": "red",
             "parent": "h2~m0.0",
             "role": "symbol",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "red",
             "textColor": "#e6edf3",
-            "width": 39.16176832002612,
-            "x": 243.25707623799332,
-            "y": 233.93670409817787
+            "width": 35.157642529396206,
+            "x": 363.8179506369967,
+            "y": 189.77275841421576
           },
           {
             "active": false,
@@ -51608,13 +52576,13 @@
             "name": "warm",
             "parent": "h2~m0",
             "role": "symbol",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "warm",
             "textColor": "#e6edf3",
-            "width": 47.651382431360446,
-            "x": 315.37315309771515,
-            "y": 179.1650001540854
+            "width": 42.77922937143314,
+            "x": 428.5604625209665,
+            "y": 140.60123040107422
           },
           {
             "active": true,
@@ -51632,13 +52600,13 @@
             "name": "=",
             "parent": null,
             "role": "operator",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "≡",
             "textColor": "#0d1117",
-            "width": 27.385851972046236,
-            "x": 104.41080673971891,
-            "y": 124.39329620999291
+            "width": 24.58576400657077,
+            "x": 254.41130080775667,
+            "y": 91.42970238793268
           },
           {
             "active": false,
@@ -51658,13 +52626,13 @@
             "name": "colour",
             "parent": "h2~m1",
             "role": "function",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "colour",
             "textColor": "#0d1117",
-            "width": 64.63061065402911,
-            "x": 68.35276830985799,
-            "y": 179.1650001540854
+            "width": 58.02240305550702,
+            "x": 222.04004486577193,
+            "y": 140.60123040107422
           },
           {
             "active": false,
@@ -51685,13 +52653,13 @@
             "name": "blue",
             "parent": "h2~m1.0",
             "role": "symbol",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "blue",
             "textColor": "#e6edf3",
-            "width": 47.651382431360446,
-            "x": 68.35276830985799,
-            "y": 233.93670409817787
+            "width": 42.77922937143314,
+            "x": 222.04004486577193,
+            "y": 189.77275841421576
           },
           {
             "active": false,
@@ -51711,34 +52679,34 @@
             "name": "cool",
             "parent": "h2~m1",
             "role": "symbol",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "cool",
             "textColor": "#e6edf3",
-            "width": 47.651382431360446,
-            "x": 140.46884516957982,
-            "y": 179.1650001540854
+            "width": 42.77922937143314,
+            "x": 286.7825567497417,
+            "y": 140.60123040107422
           }
         ],
         "probes": [],
         "regions": [
           {
-            "height": 337.8834071543125,
+            "height": 371.8024966576384,
             "key": "space:&self",
             "label": "&self",
             "style": "space",
-            "width": 799.9438055257349,
-            "x": 0.03746298284343652,
-            "y": 17.069743445379245
+            "width": 710.3271811134607,
+            "x": 53.51928176492373,
+            "y": 0.16122721825441033
           },
           {
-            "height": 192.6471055292273,
+            "height": 178.88000636563964,
             "key": "rule:h2",
             "label": "rule",
             "style": "rule",
-            "width": 339.161381330552,
-            "x": 18.037462982843437,
-            "y": 71.84144738947172
+            "width": 292.9212338686647,
+            "x": 175.02884333801842,
+            "y": 40.16122721825441
           }
         ],
         "stage": {
@@ -51746,20 +52714,27 @@
           "width": 800
         },
         "still": {
-          "panX": -0.037465614544076924,
-          "panY": -0.024513959738474256,
-          "scale": 1.00007024802727
+          "panX": -0.21248199690670333,
+          "panY": -0.1613128629576647,
+          "scale": 1.0005312049922663
         },
         "substitutions": [],
         "viewport": {
-          "panX": -0.03746561454403263,
-          "panY": -0.024513959738470703,
-          "scale": 1.00007024802727
+          "panX": -0.2124819969066607,
+          "panY": -0.16131286295762948,
+          "scale": 1.0005312049922663
         }
       },
       {
         "containment": {
           "nodes": {
+            "h2": "space:&self",
+            "h2.0": "space:&self",
+            "h2.0.0": "space:&self",
+            "h2.0.0.0": "space:&self",
+            "h2.0.0.0.0": "space:&self",
+            "h2.0.0.1": "space:&self",
+            "h2.0.0.1.0": "space:&self",
             "h2~m0.1": "space:&self",
             "h2~m1.1": "space:&self",
             "s0:(= (colour red) warm)": "space:&self",
@@ -51841,6 +52816,50 @@
               "colorA": "#a371f7",
               "colorB": "#454c5a"
             }
+          },
+          {
+            "a": "h2",
+            "b": "h2.0",
+            "colorA": "#f85149",
+            "colorB": "#f2cc60",
+            "held": true,
+            "key": "h2>h2.0"
+          },
+          {
+            "a": "h2.0",
+            "b": "h2.0.0",
+            "colorA": "#f2cc60",
+            "colorB": "#7ee787",
+            "held": true,
+            "key": "h2.0>h2.0.0"
+          },
+          {
+            "a": "h2.0.0",
+            "b": "h2.0.0.0",
+            "colorA": "#7ee787",
+            "colorB": "#a371f7",
+            "key": "h2.0.0>h2.0.0.0"
+          },
+          {
+            "a": "h2.0.0",
+            "b": "h2.0.0.1",
+            "colorA": "#7ee787",
+            "colorB": "#a371f7",
+            "key": "h2.0.0>h2.0.0.1"
+          },
+          {
+            "a": "h2.0.0.0",
+            "b": "h2.0.0.0.0",
+            "colorA": "#a371f7",
+            "colorB": "#454c5a",
+            "key": "h2.0.0.0>h2.0.0.0.0"
+          },
+          {
+            "a": "h2.0.0.1",
+            "b": "h2.0.0.1.0",
+            "colorA": "#a371f7",
+            "colorB": "#454c5a",
+            "key": "h2.0.0.1>h2.0.0.1.0"
           }
         ],
         "emerges": {},
@@ -51861,7 +52880,7 @@
             "name": "=",
             "parent": null,
             "role": "operator",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "≡",
             "textColor": "#171a20",
@@ -51871,9 +52890,9 @@
               "fill": "#ff7b72",
               "textColor": "#0d1117"
             },
-            "width": 16.979228222668667,
-            "x": 741.8180908681077,
-            "y": 64.85188971410238
+            "width": 15.243173684073877,
+            "x": 552.7687214565159,
+            "y": 248.63421324440918
           },
           {
             "active": false,
@@ -51893,7 +52912,7 @@
             "name": "colour",
             "parent": "s0:(= (colour red) warm)",
             "role": "function",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "colour",
             "textColor": "#171a20",
@@ -51903,9 +52922,9 @@
               "fill": "#a371f7",
               "textColor": "#0d1117"
             },
-            "width": 40.07097860549805,
-            "x": 716.4268417813587,
-            "y": 119.62359365819486
+            "width": 35.97388989441435,
+            "x": 529.9736205950903,
+            "y": 297.8057412575507
           },
           {
             "active": false,
@@ -51926,7 +52945,7 @@
             "name": "red",
             "parent": "s0:(= (colour red) warm).0",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "red",
             "textColor": "#494c53",
@@ -51936,9 +52955,9 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 24.280296358416194,
-            "x": 716.4268417813587,
-            "y": 174.39529760228731
+            "width": 21.797738368225648,
+            "x": 529.9736205950903,
+            "y": 346.97726927069226
           },
           {
             "active": false,
@@ -51958,7 +52977,7 @@
             "name": "warm",
             "parent": "s0:(= (colour red) warm)",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "warm",
             "textColor": "#494c53",
@@ -51968,9 +52987,9 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 29.543857107443475,
-            "x": 767.2093399548565,
-            "y": 119.62359365819486
+            "width": 26.523122210288545,
+            "x": 575.5638223179413,
+            "y": 297.8057412575507
           },
           {
             "active": false,
@@ -51988,7 +53007,7 @@
             "name": "=",
             "parent": null,
             "role": "operator",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "≡",
             "textColor": "#171a20",
@@ -51998,9 +53017,9 @@
               "fill": "#ff7b72",
               "textColor": "#0d1117"
             },
-            "width": 16.979228222668667,
-            "x": 741.8180908681077,
-            "y": 219.62759644278367
+            "width": 15.243173684073877,
+            "x": 112.30132757355642,
+            "y": 248.63421324440918
           },
           {
             "active": false,
@@ -52020,7 +53039,7 @@
             "name": "colour",
             "parent": "s1:(= (colour blue) cool)",
             "role": "function",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "colour",
             "textColor": "#171a20",
@@ -52030,9 +53049,9 @@
               "fill": "#a371f7",
               "textColor": "#0d1117"
             },
-            "width": 40.07097860549805,
-            "x": 716.4268417813587,
-            "y": 274.3993003868761
+            "width": 35.97388989441435,
+            "x": 89.50622671213091,
+            "y": 297.8057412575507
           },
           {
             "active": false,
@@ -52053,7 +53072,7 @@
             "name": "blue",
             "parent": "s1:(= (colour blue) cool).0",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "blue",
             "textColor": "#494c53",
@@ -52063,9 +53082,9 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 29.543857107443475,
-            "x": 716.4268417813587,
-            "y": 329.17100433096863
+            "width": 26.523122210288545,
+            "x": 89.50622671213091,
+            "y": 346.97726927069226
           },
           {
             "active": false,
@@ -52085,7 +53104,7 @@
             "name": "cool",
             "parent": "s1:(= (colour blue) cool)",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "cool",
             "textColor": "#494c53",
@@ -52095,9 +53114,200 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 29.543857107443475,
-            "x": 767.2093399548565,
-            "y": 274.3993003868761
+            "width": 26.523122210288545,
+            "x": 135.09642843498193,
+            "y": 297.8057412575507
+          },
+          {
+            "active": false,
+            "at": [],
+            "border": "#f85149",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": false,
+            "fill": "#f85149",
+            "hollow": false,
+            "key": "h2",
+            "kind": "symbol",
+            "label": "answer",
+            "leaf": false,
+            "name": "collapse",
+            "parent": null,
+            "role": "join",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "collapse",
+            "textColor": "#0d1117",
+            "width": 73.2655767395809,
+            "x": 680.6532119876274,
+            "y": 56.230121756320756
+          },
+          {
+            "active": false,
+            "at": [
+              1
+            ],
+            "border": "#f2cc60",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": true,
+            "fill": "#f2cc60",
+            "hollow": false,
+            "key": "h2.0",
+            "kind": "symbol",
+            "label": "",
+            "leaf": false,
+            "name": "superpose",
+            "parent": "h2",
+            "role": "control",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "∪",
+            "textColor": "#0d1117",
+            "width": 24.58576400657077,
+            "x": 680.6532119876274,
+            "y": 105.40164976946231
+          },
+          {
+            "active": false,
+            "at": [
+              1,
+              1
+            ],
+            "border": "#454c5a",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": false,
+            "fill": "#7ee787",
+            "hollow": false,
+            "key": "h2.0.0",
+            "kind": "list",
+            "label": "",
+            "leaf": false,
+            "name": "",
+            "parent": "h2.0",
+            "role": "list",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "( )",
+            "textColor": "#0d1117",
+            "width": 35.157642529396206,
+            "x": 680.6532119876274,
+            "y": 154.57317778260386
+          },
+          {
+            "active": false,
+            "at": [
+              1,
+              1,
+              0
+            ],
+            "border": "#a371f7",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": false,
+            "fill": "#a371f7",
+            "hollow": false,
+            "key": "h2.0.0.0",
+            "kind": "symbol",
+            "label": "",
+            "leaf": false,
+            "name": "colour",
+            "parent": "h2.0.0",
+            "role": "function",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "colour",
+            "textColor": "#0d1117",
+            "width": 58.02240305550702,
+            "x": 644.4711626246242,
+            "y": 203.7447057957454
+          },
+          {
+            "active": false,
+            "at": [
+              1,
+              1,
+              0,
+              1
+            ],
+            "border": "#454c5a",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": false,
+            "fill": "#454c5a",
+            "hollow": false,
+            "key": "h2.0.0.0.0",
+            "kind": "symbol",
+            "label": "",
+            "leaf": true,
+            "name": "red",
+            "parent": "h2.0.0.0",
+            "role": "symbol",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "red",
+            "textColor": "#e6edf3",
+            "width": 35.157642529396206,
+            "x": 644.4711626246242,
+            "y": 252.91623380888694
+          },
+          {
+            "active": false,
+            "at": [
+              1,
+              1,
+              1
+            ],
+            "border": "#a371f7",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": false,
+            "fill": "#a371f7",
+            "hollow": false,
+            "key": "h2.0.0.1",
+            "kind": "symbol",
+            "label": "",
+            "leaf": false,
+            "name": "colour",
+            "parent": "h2.0.0",
+            "role": "function",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "colour",
+            "textColor": "#0d1117",
+            "width": 58.02240305550702,
+            "x": 716.8352613506308,
+            "y": 203.7447057957454
+          },
+          {
+            "active": false,
+            "at": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "border": "#454c5a",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": false,
+            "fill": "#454c5a",
+            "hollow": false,
+            "key": "h2.0.0.1.0",
+            "kind": "symbol",
+            "label": "",
+            "leaf": true,
+            "name": "blue",
+            "parent": "h2.0.0.1",
+            "role": "symbol",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "blue",
+            "textColor": "#e6edf3",
+            "width": 42.77922937143314,
+            "x": 716.8352613506308,
+            "y": 252.91623380888694
           },
           {
             "active": false,
@@ -52116,13 +53326,13 @@
             "parent": null,
             "produced": true,
             "role": "symbol",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "warm",
             "textColor": "#0d1117",
-            "width": 47.651382431360446,
-            "x": 594.1051953630171,
-            "y": 124.39329620999291
+            "width": 42.77922937143314,
+            "x": 523.6321325323288,
+            "y": 56.230121756320756
           },
           {
             "active": false,
@@ -52141,25 +53351,25 @@
             "parent": null,
             "produced": true,
             "role": "symbol",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "cool",
             "textColor": "#0d1117",
-            "width": 47.651382431360446,
-            "x": 419.20088743488174,
-            "y": 124.39329620999291
+            "width": 42.77922937143314,
+            "x": 119.34678801237266,
+            "y": 56.230121756320756
           }
         ],
         "probes": [],
         "regions": [
           {
-            "height": 337.8834071543125,
+            "height": 367.00207728925034,
             "key": "space:&self",
             "label": "&self",
             "style": "space",
-            "width": 422.6060722893768,
-            "x": 377.3751962192015,
-            "y": 17.069743445379245
+            "width": 710.3271811134607,
+            "x": 53.51928176492373,
+            "y": 4.9616465866424875
           }
         ],
         "stage": {
@@ -52167,20 +53377,27 @@
           "width": 800
         },
         "still": {
-          "panX": -0.037465614544076924,
-          "panY": -0.024513959738474256,
-          "scale": 1.00007024802727
+          "panX": -0.21248199690670333,
+          "panY": -0.1613128629576647,
+          "scale": 1.0005312049922663
         },
         "substitutions": [],
         "viewport": {
-          "panX": -0.03746561454403263,
-          "panY": -0.024513959738470703,
-          "scale": 1.00007024802727
+          "panX": -0.2124819969066607,
+          "panY": -0.1613128629576579,
+          "scale": 1.0005312049922663
         }
       },
       {
         "containment": {
           "nodes": {
+            "h2": "space:&self",
+            "h2.0": "space:&self",
+            "h2.0.0": "space:&self",
+            "h2.0.0.0": "space:&self",
+            "h2.0.0.0.0": "space:&self",
+            "h2.0.0.1": "space:&self",
+            "h2.0.0.1.0": "space:&self",
             "h2~m0.1": "space:&self",
             "h2~m1.1": "space:&self",
             "s0:(= (colour red) warm)": "space:&self",
@@ -52262,6 +53479,50 @@
               "colorA": "#a371f7",
               "colorB": "#454c5a"
             }
+          },
+          {
+            "a": "h2",
+            "b": "h2.0",
+            "colorA": "#39c5cf",
+            "colorB": "#f2cc60",
+            "held": true,
+            "key": "h2>h2.0"
+          },
+          {
+            "a": "h2.0",
+            "b": "h2.0.0",
+            "colorA": "#f2cc60",
+            "colorB": "#7ee787",
+            "held": true,
+            "key": "h2.0>h2.0.0"
+          },
+          {
+            "a": "h2.0.0",
+            "b": "h2.0.0.0",
+            "colorA": "#7ee787",
+            "colorB": "#a371f7",
+            "key": "h2.0.0>h2.0.0.0"
+          },
+          {
+            "a": "h2.0.0",
+            "b": "h2.0.0.1",
+            "colorA": "#7ee787",
+            "colorB": "#a371f7",
+            "key": "h2.0.0>h2.0.0.1"
+          },
+          {
+            "a": "h2.0.0.0",
+            "b": "h2.0.0.0.0",
+            "colorA": "#a371f7",
+            "colorB": "#454c5a",
+            "key": "h2.0.0.0>h2.0.0.0.0"
+          },
+          {
+            "a": "h2.0.0.1",
+            "b": "h2.0.0.1.0",
+            "colorA": "#a371f7",
+            "colorB": "#454c5a",
+            "key": "h2.0.0.1>h2.0.0.1.0"
           }
         ],
         "emerges": {},
@@ -52282,7 +53543,7 @@
             "name": "=",
             "parent": null,
             "role": "operator",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "≡",
             "textColor": "#171a20",
@@ -52292,9 +53553,9 @@
               "fill": "#ff7b72",
               "textColor": "#0d1117"
             },
-            "width": 16.979228222668667,
-            "x": 741.8180908681077,
-            "y": 64.85188971410238
+            "width": 15.243173684073877,
+            "x": 552.7687214565159,
+            "y": 248.63421324440918
           },
           {
             "active": false,
@@ -52314,7 +53575,7 @@
             "name": "colour",
             "parent": "s0:(= (colour red) warm)",
             "role": "function",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "colour",
             "textColor": "#171a20",
@@ -52324,9 +53585,9 @@
               "fill": "#a371f7",
               "textColor": "#0d1117"
             },
-            "width": 40.07097860549805,
-            "x": 716.4268417813587,
-            "y": 119.62359365819486
+            "width": 35.97388989441435,
+            "x": 529.9736205950903,
+            "y": 297.8057412575507
           },
           {
             "active": false,
@@ -52347,7 +53608,7 @@
             "name": "red",
             "parent": "s0:(= (colour red) warm).0",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "red",
             "textColor": "#494c53",
@@ -52357,9 +53618,9 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 24.280296358416194,
-            "x": 716.4268417813587,
-            "y": 174.39529760228731
+            "width": 21.797738368225648,
+            "x": 529.9736205950903,
+            "y": 346.97726927069226
           },
           {
             "active": false,
@@ -52379,7 +53640,7 @@
             "name": "warm",
             "parent": "s0:(= (colour red) warm)",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "warm",
             "textColor": "#494c53",
@@ -52389,9 +53650,9 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 29.543857107443475,
-            "x": 767.2093399548565,
-            "y": 119.62359365819486
+            "width": 26.523122210288545,
+            "x": 575.5638223179413,
+            "y": 297.8057412575507
           },
           {
             "active": false,
@@ -52409,7 +53670,7 @@
             "name": "=",
             "parent": null,
             "role": "operator",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "≡",
             "textColor": "#171a20",
@@ -52419,9 +53680,9 @@
               "fill": "#ff7b72",
               "textColor": "#0d1117"
             },
-            "width": 16.979228222668667,
-            "x": 741.8180908681077,
-            "y": 219.62759644278367
+            "width": 15.243173684073877,
+            "x": 112.30132757355642,
+            "y": 248.63421324440918
           },
           {
             "active": false,
@@ -52441,7 +53702,7 @@
             "name": "colour",
             "parent": "s1:(= (colour blue) cool)",
             "role": "function",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "colour",
             "textColor": "#171a20",
@@ -52451,9 +53712,9 @@
               "fill": "#a371f7",
               "textColor": "#0d1117"
             },
-            "width": 40.07097860549805,
-            "x": 716.4268417813587,
-            "y": 274.3993003868761
+            "width": 35.97388989441435,
+            "x": 89.50622671213091,
+            "y": 297.8057412575507
           },
           {
             "active": false,
@@ -52474,7 +53735,7 @@
             "name": "blue",
             "parent": "s1:(= (colour blue) cool).0",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "blue",
             "textColor": "#494c53",
@@ -52484,9 +53745,9 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 29.543857107443475,
-            "x": 716.4268417813587,
-            "y": 329.17100433096863
+            "width": 26.523122210288545,
+            "x": 89.50622671213091,
+            "y": 346.97726927069226
           },
           {
             "active": false,
@@ -52506,7 +53767,7 @@
             "name": "cool",
             "parent": "s1:(= (colour blue) cool)",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "cool",
             "textColor": "#494c53",
@@ -52516,9 +53777,206 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 29.543857107443475,
-            "x": 767.2093399548565,
-            "y": 274.3993003868761
+            "width": 26.523122210288545,
+            "x": 135.09642843498193,
+            "y": 297.8057412575507
+          },
+          {
+            "active": true,
+            "at": [],
+            "border": "#39c5cf",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "control": false,
+            "fill": "#39c5cf",
+            "hollow": false,
+            "key": "h2",
+            "kind": "symbol",
+            "label": "",
+            "leaf": false,
+            "name": "collapse",
+            "parent": null,
+            "role": "join",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "collapse",
+            "textColor": "#0d1117",
+            "width": 73.2655767395809,
+            "x": 680.6532119876274,
+            "y": 56.230121756320756
+          },
+          {
+            "active": false,
+            "at": [
+              1
+            ],
+            "border": "#f2cc60",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "consumed": true,
+            "control": true,
+            "fill": "#f2cc60",
+            "hollow": false,
+            "key": "h2.0",
+            "kind": "symbol",
+            "label": "",
+            "leaf": false,
+            "name": "superpose",
+            "parent": "h2",
+            "role": "control",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "∪",
+            "textColor": "#0d1117",
+            "width": 24.58576400657077,
+            "x": 680.6532119876274,
+            "y": 105.40164976946231
+          },
+          {
+            "active": false,
+            "at": [
+              1,
+              1
+            ],
+            "border": "#454c5a",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "consumed": true,
+            "control": false,
+            "fill": "#7ee787",
+            "hollow": false,
+            "key": "h2.0.0",
+            "kind": "list",
+            "label": "",
+            "leaf": false,
+            "name": "",
+            "parent": "h2.0",
+            "role": "list",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "( )",
+            "textColor": "#0d1117",
+            "width": 35.157642529396206,
+            "x": 680.6532119876274,
+            "y": 154.57317778260386
+          },
+          {
+            "active": false,
+            "at": [
+              1,
+              1,
+              0
+            ],
+            "border": "#a371f7",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "consumed": true,
+            "control": false,
+            "fill": "#a371f7",
+            "hollow": false,
+            "key": "h2.0.0.0",
+            "kind": "symbol",
+            "label": "",
+            "leaf": false,
+            "name": "colour",
+            "parent": "h2.0.0",
+            "role": "function",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "colour",
+            "textColor": "#0d1117",
+            "width": 58.02240305550702,
+            "x": 644.4711626246242,
+            "y": 203.7447057957454
+          },
+          {
+            "active": false,
+            "at": [
+              1,
+              1,
+              0,
+              1
+            ],
+            "border": "#454c5a",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "consumed": true,
+            "control": false,
+            "fill": "#454c5a",
+            "hollow": false,
+            "key": "h2.0.0.0.0",
+            "kind": "symbol",
+            "label": "",
+            "leaf": true,
+            "name": "red",
+            "parent": "h2.0.0.0",
+            "role": "symbol",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "red",
+            "textColor": "#e6edf3",
+            "width": 35.157642529396206,
+            "x": 644.4711626246242,
+            "y": 252.91623380888694
+          },
+          {
+            "active": false,
+            "at": [
+              1,
+              1,
+              1
+            ],
+            "border": "#a371f7",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "consumed": true,
+            "control": false,
+            "fill": "#a371f7",
+            "hollow": false,
+            "key": "h2.0.0.1",
+            "kind": "symbol",
+            "label": "",
+            "leaf": false,
+            "name": "colour",
+            "parent": "h2.0.0",
+            "role": "function",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "colour",
+            "textColor": "#0d1117",
+            "width": 58.02240305550702,
+            "x": 716.8352613506308,
+            "y": 203.7447057957454
+          },
+          {
+            "active": false,
+            "at": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "border": "#454c5a",
+            "borderOpacity": 0.3,
+            "cell": "h2",
+            "consumed": true,
+            "control": false,
+            "fill": "#454c5a",
+            "hollow": false,
+            "key": "h2.0.0.1.0",
+            "kind": "symbol",
+            "label": "",
+            "leaf": true,
+            "name": "blue",
+            "parent": "h2.0.0.1",
+            "role": "symbol",
+            "scale": 1.0244068336071155,
+            "slot": "h2",
+            "text": "blue",
+            "textColor": "#e6edf3",
+            "width": 42.77922937143314,
+            "x": 716.8352613506308,
+            "y": 252.91623380888694
           },
           {
             "active": true,
@@ -52536,13 +53994,13 @@
             "name": "warm",
             "parent": null,
             "role": "symbol",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "warm",
             "textColor": "#e6edf3",
-            "width": 47.651382431360446,
-            "x": 594.1051953630171,
-            "y": 124.39329620999291
+            "width": 42.77922937143314,
+            "x": 523.6321325323288,
+            "y": 56.230121756320756
           },
           {
             "active": true,
@@ -52560,25 +54018,25 @@
             "name": "cool",
             "parent": null,
             "role": "symbol",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "cool",
             "textColor": "#e6edf3",
-            "width": 47.651382431360446,
-            "x": 419.20088743488174,
-            "y": 124.39329620999291
+            "width": 42.77922937143314,
+            "x": 119.34678801237266,
+            "y": 56.230121756320756
           }
         ],
         "probes": [],
         "regions": [
           {
-            "height": 337.8834071543125,
+            "height": 367.00207728925034,
             "key": "space:&self",
             "label": "&self",
             "style": "space",
-            "width": 422.6060722893768,
-            "x": 377.3751962192015,
-            "y": 17.069743445379245
+            "width": 710.3271811134607,
+            "x": 53.51928176492373,
+            "y": 4.9616465866424875
           }
         ],
         "stage": {
@@ -52586,15 +54044,15 @@
           "width": 800
         },
         "still": {
-          "panX": -0.037465614544076924,
-          "panY": -0.024513959738474256,
-          "scale": 1.00007024802727
+          "panX": -0.21248199690670333,
+          "panY": -0.1613128629576647,
+          "scale": 1.0005312049922663
         },
         "substitutions": [],
         "viewport": {
-          "panX": -0.03746561454403263,
-          "panY": -0.024513959738470703,
-          "scale": 1.00007024802727
+          "panX": -0.2124819969066607,
+          "panY": -0.1613128629576579,
+          "scale": 1.0005312049922663
         }
       },
       {
@@ -52708,7 +54166,7 @@
             "name": "=",
             "parent": null,
             "role": "operator",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "≡",
             "textColor": "#171a20",
@@ -52718,9 +54176,9 @@
               "fill": "#ff7b72",
               "textColor": "#0d1117"
             },
-            "width": 16.979228222668667,
-            "x": 741.8180908681077,
-            "y": 64.85188971410238
+            "width": 15.243173684073877,
+            "x": 552.7687214565159,
+            "y": 248.63421324440918
           },
           {
             "active": false,
@@ -52740,7 +54198,7 @@
             "name": "colour",
             "parent": "s0:(= (colour red) warm)",
             "role": "function",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "colour",
             "textColor": "#171a20",
@@ -52750,9 +54208,9 @@
               "fill": "#a371f7",
               "textColor": "#0d1117"
             },
-            "width": 40.07097860549805,
-            "x": 716.4268417813587,
-            "y": 119.62359365819486
+            "width": 35.97388989441435,
+            "x": 529.9736205950903,
+            "y": 297.8057412575507
           },
           {
             "active": false,
@@ -52773,7 +54231,7 @@
             "name": "red",
             "parent": "s0:(= (colour red) warm).0",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "red",
             "textColor": "#494c53",
@@ -52783,9 +54241,9 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 24.280296358416194,
-            "x": 716.4268417813587,
-            "y": 174.39529760228731
+            "width": 21.797738368225648,
+            "x": 529.9736205950903,
+            "y": 346.97726927069226
           },
           {
             "active": false,
@@ -52805,7 +54263,7 @@
             "name": "warm",
             "parent": "s0:(= (colour red) warm)",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "warm",
             "textColor": "#494c53",
@@ -52815,9 +54273,9 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 29.543857107443475,
-            "x": 767.2093399548565,
-            "y": 119.62359365819486
+            "width": 26.523122210288545,
+            "x": 575.5638223179413,
+            "y": 297.8057412575507
           },
           {
             "active": false,
@@ -52835,7 +54293,7 @@
             "name": "=",
             "parent": null,
             "role": "operator",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "≡",
             "textColor": "#171a20",
@@ -52845,9 +54303,9 @@
               "fill": "#ff7b72",
               "textColor": "#0d1117"
             },
-            "width": 16.979228222668667,
-            "x": 741.8180908681077,
-            "y": 219.62759644278367
+            "width": 15.243173684073877,
+            "x": 112.30132757355642,
+            "y": 248.63421324440918
           },
           {
             "active": false,
@@ -52867,7 +54325,7 @@
             "name": "colour",
             "parent": "s1:(= (colour blue) cool)",
             "role": "function",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "colour",
             "textColor": "#171a20",
@@ -52877,9 +54335,9 @@
               "fill": "#a371f7",
               "textColor": "#0d1117"
             },
-            "width": 40.07097860549805,
-            "x": 716.4268417813587,
-            "y": 274.3993003868761
+            "width": 35.97388989441435,
+            "x": 89.50622671213091,
+            "y": 297.8057412575507
           },
           {
             "active": false,
@@ -52900,7 +54358,7 @@
             "name": "blue",
             "parent": "s1:(= (colour blue) cool).0",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "blue",
             "textColor": "#494c53",
@@ -52910,9 +54368,9 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 29.543857107443475,
-            "x": 716.4268417813587,
-            "y": 329.17100433096863
+            "width": 26.523122210288545,
+            "x": 89.50622671213091,
+            "y": 346.97726927069226
           },
           {
             "active": false,
@@ -52932,7 +54390,7 @@
             "name": "cool",
             "parent": "s1:(= (colour blue) cool)",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "cool",
             "textColor": "#494c53",
@@ -52942,9 +54400,9 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 29.543857107443475,
-            "x": 767.2093399548565,
-            "y": 274.3993003868761
+            "width": 26.523122210288545,
+            "x": 135.09642843498193,
+            "y": 297.8057412575507
           },
           {
             "active": true,
@@ -52961,14 +54419,15 @@
             "leaf": false,
             "name": "warm",
             "parent": null,
+            "produced": true,
             "role": "symbol",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "warm",
             "textColor": "#e6edf3",
-            "width": 47.651382431360446,
-            "x": 594.1051953630171,
-            "y": 69.62159226590043
+            "width": 42.77922937143314,
+            "x": 680.6532119876274,
+            "y": 56.230121756320756
           },
           {
             "active": false,
@@ -52988,25 +54447,25 @@
             "name": "cool",
             "parent": "h2~m0.1",
             "role": "symbol",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "cool",
             "textColor": "#e6edf3",
-            "width": 47.651382431360446,
-            "x": 594.1051953630171,
-            "y": 124.39329620999291
+            "width": 42.77922937143314,
+            "x": 680.6532119876274,
+            "y": 105.40164976946231
           }
         ],
         "probes": [],
         "regions": [
           {
-            "height": 337.8834071543125,
+            "height": 367.00207728925034,
             "key": "space:&self",
             "label": "&self",
             "style": "space",
-            "width": 247.70176436124143,
-            "x": 552.2795041473369,
-            "y": 17.06974344537924
+            "width": 666.5235449084203,
+            "x": 53.51928176492373,
+            "y": 4.9616465866424875
           }
         ],
         "stage": {
@@ -53014,15 +54473,15 @@
           "width": 800
         },
         "still": {
-          "panX": -0.037465614544076924,
-          "panY": -0.024513959738474256,
-          "scale": 1.00007024802727
+          "panX": -0.21248199690670333,
+          "panY": -0.1613128629576647,
+          "scale": 1.0005312049922663
         },
         "substitutions": [],
         "viewport": {
-          "panX": -0.03746561454403263,
-          "panY": -0.024513959738470703,
-          "scale": 1.00007024802727
+          "panX": -0.2124819969066607,
+          "panY": -0.1613128629576579,
+          "scale": 1.0005312049922663
         }
       },
       {
@@ -53139,7 +54598,7 @@
             "name": "=",
             "parent": null,
             "role": "operator",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "≡",
             "textColor": "#171a20",
@@ -53149,9 +54608,9 @@
               "fill": "#ff7b72",
               "textColor": "#0d1117"
             },
-            "width": 16.979228222668667,
-            "x": 741.8180908681077,
-            "y": 64.85188971410238
+            "width": 15.243173684073877,
+            "x": 552.7687214565159,
+            "y": 248.63421324440918
           },
           {
             "active": false,
@@ -53171,7 +54630,7 @@
             "name": "colour",
             "parent": "s0:(= (colour red) warm)",
             "role": "function",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "colour",
             "textColor": "#171a20",
@@ -53181,9 +54640,9 @@
               "fill": "#a371f7",
               "textColor": "#0d1117"
             },
-            "width": 40.07097860549805,
-            "x": 716.4268417813587,
-            "y": 119.62359365819486
+            "width": 35.97388989441435,
+            "x": 529.9736205950903,
+            "y": 297.8057412575507
           },
           {
             "active": false,
@@ -53204,7 +54663,7 @@
             "name": "red",
             "parent": "s0:(= (colour red) warm).0",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "red",
             "textColor": "#494c53",
@@ -53214,9 +54673,9 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 24.280296358416194,
-            "x": 716.4268417813587,
-            "y": 174.39529760228731
+            "width": 21.797738368225648,
+            "x": 529.9736205950903,
+            "y": 346.97726927069226
           },
           {
             "active": false,
@@ -53236,7 +54695,7 @@
             "name": "warm",
             "parent": "s0:(= (colour red) warm)",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "warm",
             "textColor": "#494c53",
@@ -53246,9 +54705,9 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 29.543857107443475,
-            "x": 767.2093399548565,
-            "y": 119.62359365819486
+            "width": 26.523122210288545,
+            "x": 575.5638223179413,
+            "y": 297.8057412575507
           },
           {
             "active": false,
@@ -53266,7 +54725,7 @@
             "name": "=",
             "parent": null,
             "role": "operator",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "≡",
             "textColor": "#171a20",
@@ -53276,9 +54735,9 @@
               "fill": "#ff7b72",
               "textColor": "#0d1117"
             },
-            "width": 16.979228222668667,
-            "x": 741.8180908681077,
-            "y": 219.62759644278367
+            "width": 15.243173684073877,
+            "x": 112.30132757355642,
+            "y": 248.63421324440918
           },
           {
             "active": false,
@@ -53298,7 +54757,7 @@
             "name": "colour",
             "parent": "s1:(= (colour blue) cool)",
             "role": "function",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "colour",
             "textColor": "#171a20",
@@ -53308,9 +54767,9 @@
               "fill": "#a371f7",
               "textColor": "#0d1117"
             },
-            "width": 40.07097860549805,
-            "x": 716.4268417813587,
-            "y": 274.3993003868761
+            "width": 35.97388989441435,
+            "x": 89.50622671213091,
+            "y": 297.8057412575507
           },
           {
             "active": false,
@@ -53331,7 +54790,7 @@
             "name": "blue",
             "parent": "s1:(= (colour blue) cool).0",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "blue",
             "textColor": "#494c53",
@@ -53341,9 +54800,9 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 29.543857107443475,
-            "x": 716.4268417813587,
-            "y": 329.17100433096863
+            "width": 26.523122210288545,
+            "x": 89.50622671213091,
+            "y": 346.97726927069226
           },
           {
             "active": false,
@@ -53363,7 +54822,7 @@
             "name": "cool",
             "parent": "s1:(= (colour blue) cool)",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "cool",
             "textColor": "#494c53",
@@ -53373,9 +54832,9 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 29.543857107443475,
-            "x": 767.2093399548565,
-            "y": 274.3993003868761
+            "width": 26.523122210288545,
+            "x": 135.09642843498193,
+            "y": 297.8057412575507
           },
           {
             "active": false,
@@ -53393,13 +54852,13 @@
             "name": "warm",
             "parent": null,
             "role": "symbol",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "warm",
             "textColor": "#0d1117",
-            "width": 47.651382431360446,
-            "x": 594.1051953630171,
-            "y": 69.62159226590043
+            "width": 42.77922937143314,
+            "x": 680.6532119876274,
+            "y": 56.230121756320756
           },
           {
             "active": false,
@@ -53419,25 +54878,25 @@
             "name": "cool",
             "parent": "h2~m0.1",
             "role": "symbol",
-            "scale": 1.1410771655019265,
+            "scale": 1.0244068336071155,
             "slot": "h2",
             "text": "cool",
             "textColor": "#e6edf3",
-            "width": 47.651382431360446,
-            "x": 594.1051953630171,
-            "y": 124.39329620999291
+            "width": 42.77922937143314,
+            "x": 680.6532119876274,
+            "y": 105.40164976946231
           }
         ],
         "probes": [],
         "regions": [
           {
-            "height": 337.8834071543125,
+            "height": 367.00207728925034,
             "key": "space:&self",
             "label": "&self",
             "style": "space",
-            "width": 247.70176436124143,
-            "x": 552.2795041473369,
-            "y": 17.06974344537924
+            "width": 666.5235449084203,
+            "x": 53.51928176492373,
+            "y": 4.9616465866424875
           }
         ],
         "stage": {
@@ -53445,15 +54904,15 @@
           "width": 800
         },
         "still": {
-          "panX": -0.037465614544076924,
-          "panY": -0.024513959738474256,
-          "scale": 1.00007024802727
+          "panX": -0.21248199690670333,
+          "panY": -0.1613128629576647,
+          "scale": 1.0005312049922663
         },
         "substitutions": [],
         "viewport": {
-          "panX": -0.03746561454403263,
-          "panY": -0.024513959738470703,
-          "scale": 1.00007024802727
+          "panX": -0.2124819969066607,
+          "panY": -0.1613128629576579,
+          "scale": 1.0005312049922663
         }
       },
       {
@@ -53558,7 +55017,7 @@
             "name": "=",
             "parent": null,
             "role": "operator",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "≡",
             "textColor": "#171a20",
@@ -53568,9 +55027,9 @@
               "fill": "#ff7b72",
               "textColor": "#0d1117"
             },
-            "width": 16.979228222668667,
-            "x": 741.8180908681077,
-            "y": 64.85188971410238
+            "width": 15.243173684073877,
+            "x": 552.7687214565159,
+            "y": 248.63421324440918
           },
           {
             "active": false,
@@ -53590,7 +55049,7 @@
             "name": "colour",
             "parent": "s0:(= (colour red) warm)",
             "role": "function",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "colour",
             "textColor": "#171a20",
@@ -53600,9 +55059,9 @@
               "fill": "#a371f7",
               "textColor": "#0d1117"
             },
-            "width": 40.07097860549805,
-            "x": 716.4268417813587,
-            "y": 119.62359365819486
+            "width": 35.97388989441435,
+            "x": 529.9736205950903,
+            "y": 297.8057412575507
           },
           {
             "active": false,
@@ -53623,7 +55082,7 @@
             "name": "red",
             "parent": "s0:(= (colour red) warm).0",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "red",
             "textColor": "#494c53",
@@ -53633,9 +55092,9 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 24.280296358416194,
-            "x": 716.4268417813587,
-            "y": 174.39529760228731
+            "width": 21.797738368225648,
+            "x": 529.9736205950903,
+            "y": 346.97726927069226
           },
           {
             "active": false,
@@ -53655,7 +55114,7 @@
             "name": "warm",
             "parent": "s0:(= (colour red) warm)",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s0:(= (colour red) warm)",
             "text": "warm",
             "textColor": "#494c53",
@@ -53665,9 +55124,9 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 29.543857107443475,
-            "x": 767.2093399548565,
-            "y": 119.62359365819486
+            "width": 26.523122210288545,
+            "x": 575.5638223179413,
+            "y": 297.8057412575507
           },
           {
             "active": false,
@@ -53685,7 +55144,7 @@
             "name": "=",
             "parent": null,
             "role": "operator",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "≡",
             "textColor": "#171a20",
@@ -53695,9 +55154,9 @@
               "fill": "#ff7b72",
               "textColor": "#0d1117"
             },
-            "width": 16.979228222668667,
-            "x": 741.8180908681077,
-            "y": 219.62759644278367
+            "width": 15.243173684073877,
+            "x": 112.30132757355642,
+            "y": 248.63421324440918
           },
           {
             "active": false,
@@ -53717,7 +55176,7 @@
             "name": "colour",
             "parent": "s1:(= (colour blue) cool)",
             "role": "function",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "colour",
             "textColor": "#171a20",
@@ -53727,9 +55186,9 @@
               "fill": "#a371f7",
               "textColor": "#0d1117"
             },
-            "width": 40.07097860549805,
-            "x": 716.4268417813587,
-            "y": 274.3993003868761
+            "width": 35.97388989441435,
+            "x": 89.50622671213091,
+            "y": 297.8057412575507
           },
           {
             "active": false,
@@ -53750,7 +55209,7 @@
             "name": "blue",
             "parent": "s1:(= (colour blue) cool).0",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "blue",
             "textColor": "#494c53",
@@ -53760,9 +55219,9 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 29.543857107443475,
-            "x": 716.4268417813587,
-            "y": 329.17100433096863
+            "width": 26.523122210288545,
+            "x": 89.50622671213091,
+            "y": 346.97726927069226
           },
           {
             "active": false,
@@ -53782,7 +55241,7 @@
             "name": "cool",
             "parent": "s1:(= (colour blue) cool)",
             "role": "symbol",
-            "scale": 0.7074678426111944,
+            "scale": 0.6351322368364116,
             "slot": "s1:(= (colour blue) cool)",
             "text": "cool",
             "textColor": "#494c53",
@@ -53792,21 +55251,21 @@
               "fill": "#454c5a",
               "textColor": "#e6edf3"
             },
-            "width": 29.543857107443475,
-            "x": 767.2093399548565,
-            "y": 274.3993003868761
+            "width": 26.523122210288545,
+            "x": 135.09642843498193,
+            "y": 297.8057412575507
           }
         ],
         "probes": [],
         "regions": [
           {
-            "height": 337.8834071543125,
+            "height": 170.31596523668415,
             "key": "space:&self",
             "label": "&self",
             "style": "space",
-            "width": 121.58991602996866,
-            "x": 678.3913524786096,
-            "y": 17.069743445379245
+            "width": 553.3061016581619,
+            "x": 53.51928176492373,
+            "y": 201.64775863920866
           }
         ],
         "stage": {
@@ -53814,9 +55273,9 @@
           "width": 800
         },
         "still": {
-          "panX": -0.037465614544076924,
-          "panY": -0.024513959738474256,
-          "scale": 1.00007024802727
+          "panX": -0.21248199690670333,
+          "panY": -0.1613128629576647,
+          "scale": 1.0005312049922663
         },
         "substitutions": [],
         "tray": {
@@ -53829,8 +55288,8 @@
             {
               "key": "h2#0",
               "lane": 0,
-              "originX": 594.1094644664381,
-              "originY": 69.60196908567404,
+              "originX": 680.8022963749306,
+              "originY": 56.0986786147558,
               "role": "paren",
               "text": "(warm cool)",
               "width": 93.83999999999999,
@@ -53847,9 +55306,9 @@
           "y": 384
         },
         "viewport": {
-          "panX": -0.03746561454403263,
-          "panY": -0.024513959738470703,
-          "scale": 1.00007024802727
+          "panX": -0.2124819969066607,
+          "panY": -0.1613128629576579,
+          "scale": 1.0005312049922663
         }
       }
     ],

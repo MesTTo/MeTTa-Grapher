@@ -51,8 +51,8 @@
     "id": "collapse",
     "sha256": "184eef97977c6f714b05c5f1e74bc802091b25c704d4dc5396627fac43f0fb7a",
     "graph": {
-      "width": 1227,
-      "height": 614
+      "width": 1064,
+      "height": 532
     },
     "blocks": {
       "width": 682,
@@ -435,8 +435,8 @@
     "id": "stdlib-sorting-and-deduplication",
     "sha256": "4110949cb29099079798d32b12b15962c2adae394324386235d0b13695679984",
     "graph": {
-      "width": 867,
-      "height": 434
+      "width": 926,
+      "height": 463
     },
     "blocks": {
       "width": 670,
@@ -465,18 +465,6 @@
     "blocks": {
       "width": 708,
       "height": 391
-    }
-  },
-  {
-    "id": "stdlib-thin-forms",
-    "sha256": "b5369f7f0d1107580567c51eddfb868945a115fdc0e28fb38ef411a0812e8c6c",
-    "graph": {
-      "width": 933,
-      "height": 467
-    },
-    "blocks": {
-      "width": 678,
-      "height": 409
     }
   },
   {
@@ -711,7 +699,7 @@
     "id": "stdlib-constructive-negation",
     "sha256": "5c7c3c903df563c43251f83a733e8de4cba30d272fbe9c0cc866a63f67d834e2",
     "graph": {
-      "width": 1236,
+      "width": 1235,
       "height": 618
     },
     "blocks": {
@@ -771,8 +759,8 @@
     "id": "stdlib-streamops",
     "sha256": "303a041e58abb3baf2d67c0546c2d7e4a25c33102c74f452b19f4e5159933e90",
     "graph": {
-      "width": 1177,
-      "height": 589
+      "width": 1270,
+      "height": 635
     },
     "blocks": {
       "width": 680,
@@ -915,8 +903,8 @@
     "id": "stdlib-time-and-pragmas",
     "sha256": "adbc4184036ae7177598e3e2cf78e6e5704be3902bb4899160a57e97de89ee38",
     "graph": {
-      "width": 741,
-      "height": 371
+      "width": 805,
+      "height": 403
     },
     "blocks": {
       "width": 667,
