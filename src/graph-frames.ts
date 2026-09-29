@@ -24,7 +24,7 @@
  *   candidates in place (`Frame.bag`); only taken copies travel onto their
  *   own alternatives (`fetchGroups`). Birth records resolve each child's
  *   parent before drawing, including a new stored-equation instance
- *   [source 2026-09-29T18:41:54+10:00: `markBagEvents` and `bagFrame`].
+ *   [source 2026-09-30T00:51:00+10:00: `markBagEvents` and `bagFrame`].
  *   Every subterm a step carries between cells keeps its identity, and one
  *   that arrives whole moves as one block, in this lane and the block lane
  *   [tested 2026-09-27T06:16:06+10:00: test/rigid-subtrees.test.ts]. A settled
@@ -524,8 +524,9 @@ export function rekey(
 /**
  * Attach the shared bag events before staging. A stored equation's new
  * instance is a distinct copy with that equation as its origin. Its nodes
- * pair by atom path through the ordinary birth mechanism; the source lights
- * once without growing. Rewrites still use `emerges` for genuinely new ink.
+ * pair by atom path through the ordinary birth mechanism. The same recorded
+ * relation drives the source's held light without another flag on each node.
+ * Rewrites still use `emerges` for genuinely new ink.
  * Time/space: O(N + E), nodes and recorded events across the run.
  */
 function markBagEvents(
@@ -536,10 +537,6 @@ function markBagEvents(
     const frame = frames[index]!, bag = bagFrame(semanticFrames[index - 1], semanticFrames[index]!);
     if (bag === undefined) continue;
     frame.bag = bag;
-    const sources = new Set(bag.fired?.map(one => one.from));
-    for (const node of frame.nodes) {
-      if (node.cell !== undefined && sources.has(node.cell)) node.firing = true;
-    }
   }
 }
 

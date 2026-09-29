@@ -15,8 +15,9 @@
  *   Alternatives begin at their parent's corresponding nodes at full
  *   strength; every born sibling lifts together, then settles while its copy
  *   lands. A firing rule copy rises off its stored equation before travelling;
- *   the source lights its retained palette once without changing geometry
- *   [source 2026-09-29T18:41:54+10:00: `pulsed`, `bagCopies`, `firingTravel`].
+ *   the source holds halfway to active above other stored atoms until arrival,
+ *   then releases without changing geometry [source
+ *   2026-09-29T23:44:00+10:00: `lightStored`, `firingLights`, `paintLayer`].
  *   Verdicts and failure witnesses share one clock in both lanes
  *   [source 2026-09-29T00:12:20+10:00: `interpolate` and `bag-drawing.ts`].
  *   A node both frames draw under one key is one node whatever its text now
@@ -113,7 +114,7 @@ import {
   type SubstitutionPlacement,
 } from "./substitution.js";
 
-import { bagCopies, bagDefs, bagLayers, bagMotion, bagWrap, firingStrength, firingTravel, type BagDrawing, type BagFrame } from "./bag-drawing.js";
+import { bagCopies, bagDefs, bagLayers, bagMotion, bagWrap, firingLights, firingTravel, type BagDrawing, type BagFrame } from "./bag-drawing.js";
 
 const lerp = (first: number, second: number, amount: number): number =>
   first + (second - first) * amount;
@@ -138,14 +139,6 @@ export interface FrameNode {
   readonly hollow: boolean;
   /** Full palette retained when staging recedes this node into its space. */
   readonly unfaded?: Pick<FrameNode, "fill" | "border" | "textColor" | "borderOpacity">;
-  /**
-   * Whether this node is part of an equation that is FIRING on this frame.
-   *
-   * Set on the atom in the space, not on the instance beside the call: the
-   * equation is what fired, and the pulse is how it says so. Read only while a
-   * step is in flight, so a settled drawing is the same with it and without it.
-   */
-  firing?: boolean;
   readonly active: boolean;
   readonly control: boolean;
   readonly label: string;
@@ -416,12 +409,19 @@ export interface Placement {
   role: string;
   texts: { text: string; color: string; opacity: number }[];
   active: boolean;
+  /** While a source is held: stored ink, the source, then foreground cells. */
+  paintLayer?: 0 | 1 | 2;
   control: boolean;
   label: string;
   labelOpacity: number;
   /** Both spellings while an answer caption is entering or leaving. */
   captions?: readonly { readonly text: string; readonly opacity: number }[];
   name?: string;
+}
+
+/** Stored ink, a held firing source, then the active expression. */
+function paintLayer(node: Placement): number {
+  return node.paintLayer ?? Number(node.active);
 }
 
 /** One edge as it is drawn part way through a step. */
@@ -435,6 +435,8 @@ export interface DrawnEdge {
   readonly x2: number;
   readonly y2: number;
   readonly opacity: number;
+  /** Retained when a bound hole is hidden under its travelling value. */
+  readonly paintLayer?: 0 | 1 | 2;
   /** How far the line is drawn as a held argument's, dotted, from 0 to 1; absent is 0. */
   readonly held?: number;
 }
@@ -757,9 +759,9 @@ function absorb(slot: Slot, anchor: Placement, amount: number, travel: number): 
   return placement;
 }
 
-/** Light the stored palette once; firing never changes a node's geometry. */
-function pulsed(placement: Placement, slot: Slot, amount: number): void {
-  const beat = firingStrength(amount), palette = slot.unfaded;
+/** Light the stored palette without changing its geometry or the copy clock. */
+function lightStored(placement: Placement, slot: Slot, beat: number): void {
+  const palette = slot.unfaded;
   if (beat === 0 || palette === undefined) return;
   placement.fill = lerpColor(placement.fill, palette.fill, beat);
   placement.border = lerpColor(placement.border, palette.border, beat);
@@ -1089,7 +1091,6 @@ export function interpolate(
     if (previous !== undefined && previous.text === obsolete) {
       placement.texts = placement.texts.filter((text) => text.text !== obsolete);
     }
-    if (slot.firing === true) pulsed(placement, slot, amount);
     bySecond.set(slot.key, placement);
     if (previous !== undefined) byFirst.set(previous.key, placement);
     nodes.push(placement);
@@ -1281,6 +1282,24 @@ export function interpolate(
       }
     }
   }
+  // The source releases over the whole step. A substitution can finish its
+  // layout in the first third, but that clock must not end the held light or
+  // lower its paint layer early [tested 2026-09-30T02:09:30+10:00:
+  // test/rule-firing.test.ts, every recorded firing's release samples].
+  const lights = firingLights(first.bag, second.bag, bindingAmount);
+  if (lights.size > 0) {
+    // `active` marks a head, not its descendants. The whole active expression
+    // and the recorded travelling copies stay in front of the held source.
+    const foreground = new Set([
+      ...[...first.slots, ...second.slots].filter(slot => slot.active).map(slot => slot.cell),
+      ...[...(first.bag?.fired ?? []), ...(second.bag?.fired ?? [])].map(copy => copy.cell),
+    ]);
+    for (const node of nodes) {
+      const slot = slots.get(node.key);
+      if (slot !== undefined) lightStored(node, slot, lights.get(slot.cell ?? "") ?? 0);
+      node.paintLayer = foreground.has(slot?.cell) ? 2 : lights.has(slot?.cell ?? "") ? 1 : 0;
+    }
+  }
   const shapes = new Map<string, BagDrawing["shapes"][number][]>();
   for (const node of nodes) {
     const slot = slots.get(node.key), cell = slot?.cell;
@@ -1320,6 +1339,7 @@ export function interpolate(
     const [x1, y1, x2, y2] = ends;
     edges.push({
       into: b.key, colorA, colorB, x1, y1, x2, y2, opacity,
+      ...(b.paintLayer === undefined ? {} : { paintLayer: b.paintLayer }),
       ...(held > 0 ? { held } : {}),
     });
   };
@@ -1333,7 +1353,7 @@ export function interpolate(
     if (a === undefined || b === undefined) return;
     const joining = unmasked.has(a.key) !== unmasked.has(b.key);
     const strength = (node: Placement): number => (joining ? unmasked.get(node.key) ?? node.opacity : node.opacity);
-    const light = secondByKey.get(edge.a)?.firing ? firingStrength(amount) : 0;
+    const light = lights.get(slots.get(edge.a)?.cell ?? "") ?? 0;
     const colorA = light === 0 || edge.unfaded === undefined ? edge.colorA : lerpColor(edge.colorA, edge.unfaded.colorA, light);
     const colorB = light === 0 || edge.unfaded === undefined ? edge.colorB : lerpColor(edge.colorB, edge.unfaded.colorB, light);
     line({ x: a.x, y: a.y, strength: strength(a), points: a.points }, { ...b, opacity: strength(b) }, colorA, colorB, presence, held);
@@ -1479,11 +1499,7 @@ export function interpolate(
     nodes: nodes
       .filter((node) => node.opacity > 0)
       .map((node, index) => [node, index] as const)
-      .sort((left, right) =>
-        Number(left[0].active) !== Number(right[0].active)
-          ? Number(left[0].active) - Number(right[0].active)
-          : left[1] - right[1],
-      )
+      .sort((left, right) => paintLayer(left[0]) - paintLayer(right[0]) || left[1] - right[1])
       .map(([node]) => node),
     edges,
     viewport: camera ?? fitViewport(first, second, viewport, fitted, stage, tray),
@@ -1724,8 +1740,8 @@ export function litBorderSvg(node: Placement, glow: number, glowWidth: number): 
  * One drawn frame, as an SVG.
  *
  * Drawn bottom to top: the boxes; the glow of the form a step rewrites; the
- * lines, the edges and every binding's route, under the nodes so a line
- * passing a node goes behind it; the nodes; what a binding carries, over the
+ * lines and nodes in stored, held-source, active order; every binding's route
+ * is under the nodes; what a binding carries, over the
  * node it replaces; and the yellow each binding lights, over what it carries;
  * then the belt. Every line ends on the borders of the nodes it joins.
  *
@@ -1787,12 +1803,8 @@ export function graphFrameSvg(
         `filter="url(#${glow})"/>`,
     );
   }
-  for (const edge of frame.edges) {
-    if (edge.colorA !== "") output.push(bagWrap(edgeSvg(edge), bagAt.get(edge.into)));
-  }
   const drawnAt = new Map(frame.nodes.map((node) => [node.key, node.points] as const));
   const bindings = substitutionLayers(frame.substitutions, { motion, outlineAt: (key) => drawnAt.get(key) });
-  if (bindings.lines !== "") output.push(`<g class="mg-substitution-lines">${bindings.lines}</g>`);
   const substitutionTargets = new Map<string, number>();
   for (const placement of frame.substitutions) {
     if (placement.targetKey !== "") {
@@ -1802,7 +1814,17 @@ export function graphFrameSvg(
       );
     }
   }
-  for (const node of frame.nodes) output.push(bagWrap(nodeSvg(node), bagAt.get(node.key)));
+  const raised = frame.nodes.some(node => node.paintLayer !== undefined);
+  const layers = new Map(frame.nodes.map(node => [node.key, raised ? paintLayer(node) : 0]));
+  // Edges belong to their expression's layer too. Raising only its nodes
+  // would leave the held equation's connectors behind other stored atoms.
+  for (const layer of [0, 1, 2]) {
+    for (const edge of frame.edges) if ((edge.paintLayer ?? layers.get(edge.into) ?? 0) === layer && edge.colorA !== "")
+      output.push(bagWrap(edgeSvg(edge), bagAt.get(edge.into)));
+    if (layer === 0 && bindings.lines !== "") output.push(`<g class="mg-substitution-lines">${bindings.lines}</g>`);
+    for (const node of frame.nodes) if (layers.get(node.key) === layer)
+      output.push(bagWrap(nodeSvg(node), bagAt.get(node.key)));
+  }
   output.push(decoration.over);
   if (bindings.values !== "") {
     output.push(`<g class="mg-substitutions" aria-label="substitution motion">${bindings.values}</g>`);

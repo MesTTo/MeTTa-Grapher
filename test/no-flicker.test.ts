@@ -25,7 +25,7 @@
  */
 
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { afterEach, test } from "node:test";
 import fc from "fast-check";
 import { structuralPath, type Primitive } from "../src/blocks.js";
 import { graphFrameSvg, interpolate, type Placement } from "../src/frames.js";
@@ -40,6 +40,10 @@ import { PROGRAMS, settledSource } from "./programs.js";
 import { DRAWING_REGRESSIONS, FORK_CONTINUITY_REGRESSIONS } from "./drawing-regressions.js";
 import { BLOCK_CARRY_PROGRAMS } from "./block-carry-programs.js";
 import { inkOpacities, opacityCuts } from "./svg-ink.js";
+
+// Rendering a program is synchronous. Give the runner an event-loop turn to
+// publish its verdict before starting the next program's engine and drawings.
+afterEach(() => new Promise<void>(resolve => setImmediate(resolve)));
 
 /** A cut: more than this share of a node's opacity between two drawings. */
 const CUT = 0.5;

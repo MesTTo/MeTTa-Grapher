@@ -12,6 +12,9 @@
  *   A firing copy shares the bag's lift and shadow, with one strength peak
  *   and exact resting endpoints [source 2026-09-29T18:41:54+10:00:
  *   `bagCopies`, `firingStrength` and `bagMotion`].
+ *   The source holds halfway to active through lift and flight, then releases
+ *   after arrival, independently of the copy's birth clock [source
+ *   2026-09-29T23:44:00+10:00: `firingLights`, record `rule-firing-holds`].
  *   `bagLayers` measures the envelope alongside its SVG, including badges,
  *   shadows, numbered judgments and witnesses [tested
  *   2026-09-29T02:35:50+10:00: test/bag-camera.test.ts, 40 generated cases
@@ -70,7 +73,7 @@ export function bagCopies(frame: BagFrame | undefined): BagFrame["born"] {
   return [...(frame?.born ?? []), ...(frame?.fired ?? [])];
 }
 
-/** A single flash, with exact resting endpoints and one full-strength peak. */
+/** The copy's birth mark, with zero endpoints and one full-strength peak. */
 export function firingStrength(amount: number): number {
   return amount <= 0 || amount >= 1 ? 0 : Math.sin(Math.PI * amount);
 }
@@ -79,6 +82,23 @@ export function firingStrength(amount: number): number {
 export function firingTravel(amount: number): number {
   const share = Math.max(0, Math.min(1, amount * 2 - 1));
   return share * share * (3 - 2 * share);
+}
+
+/**
+ * A source holds halfway to the active palette while its copy lifts and flies.
+ * Arrival is the firing step's endpoint, so release occupies the following
+ * transition. Repeated firings keep a shared source held without a dip.
+ * The 22:08 user ruling (`rule-firing-holds`) replaces the source's full flash;
+ * the copy still uses firingStrength/firingTravel unchanged.
+ * Time/space: O(F), firing records in the two endpoint frames.
+ */
+export function firingLights(before: BagFrame | undefined, after: BagFrame | undefined, amount: number): ReadonlyMap<string, number> {
+  const was = new Set(before?.fired?.map(one => one.from));
+  const now = new Set(after?.fired?.map(one => one.from));
+  return new Map([...new Set([...was, ...now])].flatMap(cell => {
+    const strength = .5 * (now.has(cell) ? was.has(cell) ? 1 : Math.min(1, amount * 2) : 1 - amount);
+    return strength <= 0 ? [] : [[cell, strength] as const];
+  }));
 }
 
 export type BagKind = CandidateVerdict["kind"] | "born" | "query";

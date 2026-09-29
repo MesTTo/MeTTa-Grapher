@@ -24,9 +24,10 @@
  *   of a plan is the frame the whole animation drew" and "a drawing is the
  *   same asked for out of order, and asked for twice"]
  *   A firing instance lifts through the bag birth before travelling; its
- *   source lights its backing and outline while keeping full glyph colours
- *   and fixed geometry [source 2026-09-29T18:41:54+10:00: `blockInkAt`,
- *   `interpolateBirths` and `birthCopies`].
+ *   source holds its backing and outline halfway lit until arrival, above
+ *   stored atoms and below the active expression, then releases while keeping
+ *   full glyph colours and fixed geometry [source 2026-09-29T23:44:00+10:00:
+ *   `blockInkAt`, `firingLights` and `BlockPlan.active`].
  *   A hole a value is carried into opens before the value sets out, its name
  *   leaving it and its outline lit, as the graph lane outlines where a value
  *   will land. The complete carried ink fits to the hole during flight and
@@ -184,7 +185,7 @@ import { quoted } from "./engine.js";
 import { functionNames } from "./graph-frames.js";
 import type { ProgressCurve, SettleCurve } from "./motion.js";
 import type { ReductionFrame } from "./reduce-model.js";
-import { bindingGroups, cellsOf, fetchGroups, firings, lambdaAround, litPlaces, probeGroups, programRegions, stateLabels, stepCarries } from "./regions.js";
+import { bindingGroups, cellsOf, fetchGroups, firings, focusSlots, lambdaAround, litPlaces, probeGroups, programRegions, stateLabels, stepCarries } from "./regions.js";
 import {
   geometryRecords,
   handover,
@@ -200,7 +201,7 @@ import {
 import { TRAY_MARGIN, TRAY_PADDING, trayView, type Tray } from "./tray.js";
 import { beneath, beneathSpan, blockBindingDrawing, blockSilhouette, spanPaths } from "./binding-drawing.js";
 import { silhouettePoints, type Point } from "./shapes.js";
-import { bagCopies, bagDefs, bagFrame, bagLayers, bagMotion, bagWrap, firingStrength, firingTravel, type BagDrawing, type BagFrame, type BagMotion, type BagShape } from "./bag-drawing.js";
+import { bagCopies, bagDefs, bagFrame, bagLayers, bagMotion, bagWrap, firingLights, firingTravel, type BagDrawing, type BagFrame, type BagMotion, type BagShape } from "./bag-drawing.js";
 
 /** The colour a block, a hole and a travelling value are all lit up in. */
 const HIGHLIGHT = "#f2cc60";
@@ -638,6 +639,8 @@ function destinationFill(
  */
 export interface BlockPlan {
   readonly bags: readonly (BagFrame | undefined)[];
+  /** The active expression paints above a held stored equation. */
+  readonly active: readonly ReadonlySet<string>[];
   /** How many drawings there are in all. */
   readonly count: number;
   /** How long each is held, in milliseconds. */
@@ -1079,6 +1082,7 @@ export function blockPlan(
   return {
     count: 1 + samples.length,
     bags,
+    active: semanticFrames.map(frame => frame.kind === "query" || frame.kind === "answer" ? new Set<string>() : focusSlots(frame)),
     durations: [roundHalfEven(holdMs), ...samples.map((sample) => sample.duration)],
     width,
     height,
@@ -2038,13 +2042,22 @@ function blockInkAt(plan: BlockPlan, sample: TransitionSample): {
   // The stored equation gains a surface coat and outline while its copy leaves.
   // Glyphs retain their role colours and inherited backgrounds. A variable's
   // orange fill already has full strength, so only its outline lights.
-  const flash = firingStrength(progress), sources = new Set(plan.bags[sample.index]?.fired?.map(one => one.from));
-  const flashed = flash === 0 || sources.size === 0 ? held : held.flatMap(one =>
-    one.kind !== "path" || !one.key.startsWith("b:") || !sources.has(structuralPath(one.key)?.[0] ?? "") ? [one] :
+  const lights = firingLights(plan.bags[sample.index - 1], plan.bags[sample.index], progress);
+  const lit = lights.size === 0 ? held : held.flatMap(one =>
+    one.kind !== "path" || !one.key.startsWith("b:") || !lights.has(structuralPath(one.key)?.[0] ?? "") ? [one] :
       [one, { ...one, key: `${one.key}:firing`, identity: `${one.identity}:firing`, dataPath: null,
         fill: one.fill === SITE_SETTINGS.holeFill ? "none" : SITE_SETTINGS.outlineBlockColor,
-        stroke: HIGHLIGHT, opacity: one.opacity * flash }]);
-  return { geometry: liftedPrimitives(continuous, motions, lift), primitives: liftedPrimitives(flashed, motions, lift), heldBefore };
+        stroke: HIGHLIGHT, opacity: one.opacity * lights.get(structuralPath(one.key)![0]!)! }]);
+  const active = new Set([...plan.active[sample.index - 1]!, ...plan.active[sample.index]!,
+    ...[...(plan.bags[sample.index - 1]?.fired ?? []), ...(plan.bags[sample.index]?.fired ?? [])].map(copy => copy.cell)]);
+  const layer = (one: Primitive): number => {
+    const cell = structuralPath(one.key)?.[0] ?? "";
+    return active.has(cell) ? 2 : lights.has(cell) ? 1 : 0;
+  };
+  // Stable sorting keeps each expression's internal paint order. Time:
+  // O(P log P), P visible primitives; space: O(P), owned by this sample.
+  const ordered = lights.size === 0 ? lit : [...lit].sort((a, b) => layer(a) - layer(b));
+  return { geometry: liftedPrimitives(continuous, motions, lift), primitives: liftedPrimitives(ordered, motions, lift), heldBefore };
 }
 
 /** One birth geometry, with rule copies lifting before their travel beat.

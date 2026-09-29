@@ -24,10 +24,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - A stored equation fires by lifting one hatched copy above its source, with
   the same shadow as a bag birth, then carrying it to the rule box. The source
-  lights once and returns to rest. Graph colours brighten from their receded
-  palette; block backing and outline light while glyphs keep their full role
-  colours. Neither source swells. This replaces the twelve-percent pulse and
-  the instance growing from a point, following the user's rule-firing request.
+  holds halfway to active through the lift and flight, above other stored atoms
+  and below the active expression, then fades back after arrival. Graph strength
+  holds at 0.63 between its resting 0.26 and active 1; the block's backing and
+  outline hold halfway lit while glyphs keep their role colours. Neither source
+  swells. The user's 22:08 ruling replaces the earlier full-strength flash;
+  the shared copy birth and travel remain unchanged.
 
 - Values carried into variable slots keep one scale for backings, outlines, letters and hit
   areas. They resize logarithmically through flight, land centred at the

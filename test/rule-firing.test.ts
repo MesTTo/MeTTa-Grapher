@@ -1,23 +1,30 @@
 /**
- * Purpose: hold rule firing in both lanes to one lifted copy and one light
- *   peak, with fixed stored geometry and exact resting endpoints.
+ * Purpose: hold rule firing in both lanes to one lifted copy and a source
+ *   held halfway to active through flight, released after arrival, with fixed
+ *   stored geometry and stored < held < active paint order throughout the catalog.
  * Owns resources: settledSource disposes each program's engine.
  * Assumes: the recorded instance relation names the stored equation copied;
  *   tests compare independent atom paths, palettes and primitive geometry.
  */
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { afterEach, test } from "node:test";
 import fc from "fast-check";
+import { lerpColor } from "../src/color.js";
 import { Resvg } from "@resvg/resvg-js";
 import { blockDrawingAt, blockSceneAt, type BlockPlan } from "../src/animation.js";
-import { bagDefs, bagLayers, bagMotion, type BagFrame, type BagDrawing } from "../src/bag-drawing.js";
-import { pathBounds, structuralPath, type Primitive } from "../src/blocks.js";
+import { bagDefs, bagLayers, bagMotion, firingLights, type BagFrame, type BagDrawing } from "../src/bag-drawing.js";
+import { paintedInk, pathBounds, structuralPath, type Primitive } from "../src/blocks.js";
 import { graphFrameSvg, interpolate, type Region } from "../src/frames.js";
 import type { Bounds } from "../src/field.js";
 import { DEFAULT_GRAPHER_SETTINGS as settings } from "../src/settings.js";
 import { blocksOf, runOf } from "../src/workspace/run.js";
+import type { Run } from "../src/workspace/model.js";
 import { CATALOG } from "../src/workspace/catalog.js";
 import { PROGRAMS as RECORDED_PROGRAMS, settledSource } from "./programs.js";
+import { svgInk } from "./svg-ink.js";
+
+// Publish each program's verdict between synchronous catalog render passes.
+afterEach(() => new Promise<void>(resolve => setImmediate(resolve)));
 
 const PROGRAMS = {
   ordinary: "(= (inc $n) (+ $n 1))\n!(inc 2)",
@@ -83,7 +90,25 @@ test("one rule birth has the same lift as a bag birth, one peak and repeatable s
   }), { seed: 2934, numRuns: 100 });
 });
 
-for (const [name, source] of Object.entries(PROGRAMS)) test(`${name}: each stored equation lights once without swelling while its lifted copy leaves`, async () => {
+test("a source's held light depends on its firing relation, not copy multiplicity or seeking order", () => {
+  fc.assert(fc.property(fc.integer({ min: 1, max: 40 }), fc.double({ min: 0, max: 1, noNaN: true }), (count, amount) => {
+    const frame = (n: number): BagFrame => ({ verdicts: [], born: [],
+      fired: Array.from({ length: n }, (_, i) => ({ from: "stored", cell: `copy${i}`, at: [] })) });
+    const first = frame(count), next = frame(count + 1);
+    const rise = firingLights(undefined, first, amount), release = firingLights(first, undefined, amount);
+    assert.deepEqual(rise, firingLights(undefined, frame(1), amount));
+    assert.deepEqual(release, firingLights(frame(1), undefined, amount));
+    assert.equal(firingLights(first, next, amount).get("stored"), .5);
+    assert.ok((rise.get("stored") ?? 0) <= .5 && (release.get("stored") ?? 0) <= .5);
+    if (amount >= .5) assert.equal(rise.get("stored"), .5);
+    assert.deepEqual(firingLights(undefined, first, 0), new Map());
+    assert.deepEqual(firingLights(first, undefined, 1), new Map());
+    firingLights(first, undefined, 1 - amount);
+    assert.deepEqual(firingLights(undefined, first, amount), rise);
+  }), { seed: 292208, numRuns: 200 });
+});
+
+for (const [name, source] of Object.entries(PROGRAMS)) test(`${name}: each stored equation holds below active while its unchanged lifted copy leaves`, async () => {
   const run = runOf(await settledSource(source), settings), plan = blocksOf(run, settings);
   let checked = 0;
   for (let index = 1; index < run.frames.length; index++) {
@@ -107,25 +132,27 @@ for (const [name, source] of Object.entries(PROGRAMS)) test(`${name}: each store
           const node = graph.nodes.find(p => p.key === slot.key)!;
           assert.ok(node, "the source remains in its space");
           assert.deepEqual([node.x, node.y, node.points], [slot.x, slot.y, slot.points], `${name} ${index}: source geometry at ${amount}`);
-          if (sample === 0 || sample === 20) {
+          if (sample === 0) {
             assert.equal(node.fill, slot.fill);
             assert.equal(node.border, slot.border);
             assert.equal(node.borderOpacity, slot.borderOpacity);
             assert.ok(node.texts.every(p => p.color === slot.textColor));
           }
-          if (sample === 10) {
+          if (sample >= 10) {
             assert.ok(slot.unfaded);
-            assert.equal(node.fill, slot.unfaded.fill);
-            assert.equal(node.border, slot.unfaded.border);
-            assert.equal(node.borderOpacity, slot.unfaded.borderOpacity);
-            assert.ok(node.texts.every(p => p.color === slot.unfaded!.textColor));
+            assert.equal(node.fill, lerpColor(slot.fill, slot.unfaded.fill, .5));
+            assert.equal(node.border, lerpColor(slot.border, slot.unfaded.border, .5));
+            close(node.borderOpacity, (slot.borderOpacity + slot.unfaded.borderOpacity) / 2);
+            assert.ok(node.texts.every(p => p.color === lerpColor(slot.textColor, slot.unfaded!.textColor, .5)));
           }
         }
         for (const edge of sourceEdges) {
           const ink = graph.edges.find(p => p.into === edge.b)!, resting = restingEdges.get(edge.b)!;
           assert.ok(ink && resting);
           assert.deepEqual([ink.x1, ink.y1, ink.x2, ink.y2], [resting.x1, resting.y1, resting.x2, resting.y2], "stored edges never swell");
-          const palette = sample === 10 ? edge.unfaded : sample === 0 || sample === 20 ? edge : undefined;
+          const palette = sample >= 10 && edge.unfaded !== undefined ? {
+            colorA: lerpColor(edge.colorA, edge.unfaded.colorA, .5), colorB: lerpColor(edge.colorB, edge.unfaded.colorB, .5),
+          } : sample === 0 ? edge : undefined;
           if (palette !== undefined) assert.deepEqual([ink.colorA, ink.colorB], [palette.colorA, palette.colorB]);
         }
         const lit = sourceNodes.find(p => (p.unfaded?.borderOpacity ?? 0) > 0)!;
@@ -163,15 +190,15 @@ for (const [name, source] of Object.entries(PROGRAMS)) test(`${name}: each store
           }
         }
       }
-      close(graphStrength[0]!, .26); close(graphStrength.at(-1)!, .26);
-      assert.equal(blockStrength[0], 0); assert.equal(blockStrength.at(-1), 0);
+      close(graphStrength[0]!, .26); close(graphStrength.at(-1)!, .63);
+      assert.equal(blockStrength[0], 0); assert.equal(blockStrength.at(-1), .5);
       for (const strengths of [graphStrength, blockStrength]) {
-        assert.equal(strengths.filter(n => Math.abs(n - 1) < 1e-9).length, 1);
+        assert.ok(strengths.every(n => n < 1));
         for (let i = 1; i <= 10; i++) assert.ok(strengths[i]! > strengths[i - 1]!);
-        for (let i = 11; i <= 20; i++) assert.ok(strengths[i]! < strengths[i - 1]!);
+        for (let i = 11; i <= 20; i++) close(strengths[i]!, strengths[10]!);
       }
-      assert.deepEqual(blockSample(plan, index, 1), finish, "seeking does not leave a pulse behind");
-      assert.ok(!finish.ink.some(p => p.key.endsWith(":firing")));
+      assert.deepEqual(blockSample(plan, index, 1), finish, "seeking reconstructs the held palette");
+      assert.ok(finish.ink.some(p => p.key.endsWith(":firing")));
       checked++;
     }
   }
@@ -196,8 +223,98 @@ function noNewOverlap(source: Bounds, before: Region | undefined, after: Region 
     `${why}: destination gained overlap ${b} with stored source ${source}; its old overlap was ${a}`);
 }
 
+/** Inspect the emitted order, including connectors and nested block backings. */
+function paintOrder(svg: string, identities: ReadonlyMap<string, number>, why: string): void {
+  const order: { layer: number; key: string }[] = [];
+  for (const paint of svgInk(svg)) {
+    if (paint.opacity <= .004) continue;
+    for (let element: typeof paint.element | null = paint.element; element !== null && element.nodeType === 1;
+      element = element.parentNode as typeof paint.element | null) {
+      const encoded = element.getAttribute("data-ink");
+      if (encoded === null) continue;
+      const [kind, first, second] = JSON.parse(encoded) as string[];
+      const layer = identities.get(JSON.stringify(kind === "block" ? [kind, first, second] : [kind, first]));
+      if (layer !== undefined) { order.push({ layer, key: encoded }); break; }
+    }
+  }
+  assert.ok(order.some(p => p.layer === 1), `${why}: the held source was not painted`);
+  for (let i = 1; i < order.length; i++) {
+    const a = order[i - 1]!, b = order[i]!;
+    assert.ok(b.layer >= a.layer, `${why}: layer ${a.layer} ${a.key} precedes layer ${b.layer} ${b.key}`);
+  }
+}
+
+/** Every recorded source uses the same rise, flight hold and post-arrival release. */
+function sourceHold(run: Run, plan: BlockPlan, index: number, cell: string, why: string): void {
+  const start = run.prepared[index - 1]!;
+  const root = start.slots.find(p => p.cell === cell && (p.unfaded?.borderOpacity ?? 0) > 0)!;
+  assert.ok(root?.unfaded, `${why}: stored source palette`);
+  const previous = run.frames[index - 1]!.bag?.fired?.some(p => p.from === cell) ?? false;
+  const strengths: number[][] = [[], []];
+  let release = index + 1;
+  while (run.frames[release]?.bag?.fired?.some(p => p.from === cell)) release++;
+  assert.ok(release < run.frames.length, `${why}: a firing must have a post-arrival release`);
+  for (const [step, amounts] of [[index, [0, .125, .25, .375, .5, .75, 1]], [release, [0, .25, .5, .75, 1]]] as const) {
+    const a = run.prepared[step - 1]!, b = run.prepared[step]!;
+    for (const amount of amounts) {
+      const graph = interpolate(a, b, amount), block = blockSample(plan, step, amount);
+      const node = graph.nodes.find(p => p.key === root.key)!;
+      assert.ok(node, `${why}: source survives through release`);
+      const coat = block.ink.filter(p => p.key.endsWith(":firing") && structuralPath(p.key)?.[0] === cell);
+      const weights = [node.borderOpacity / root.unfaded!.borderOpacity, Math.max(0, ...coat.map(p => p.opacity))];
+      const share = step === release ? 1 - amount : previous ? 1 : Math.min(1, amount * 2);
+      close(weights[0]!, .26 + .37 * share);
+      close(weights[1]!, .5 * share);
+      weights.forEach((value, lane) => {
+        assert.ok(value < 1, `${why}: source reaches the active level`);
+        strengths[lane]!.push(value);
+      });
+      assert.deepEqual(node.points, root.points, `${why}: stored graph outline changed`);
+      for (const original of plan.primitives[step - 1]!.filter(p => structuralPath(p.key)?.[0] === cell)) {
+        const drawn = block.ink.find(p => p.key === original.key && p.kind === original.kind);
+        if (original.kind === "hit") continue;
+        assert.ok(drawn, `${why}: stored block primitive disappeared`);
+        assert.deepEqual(geometry(drawn), geometry(original), `${why}: stored block geometry changed`);
+      }
+      if (weights[1]! === 0) continue;
+      const oldSources = new Set(run.frames[step - 1]!.bag?.fired?.map(p => p.from));
+      const newSources = new Set(run.frames[step]!.bag?.fired?.map(p => p.from));
+      const raised = new Set([
+        ...(amount < 1 ? oldSources : []),
+        ...[...newSources].filter(source => amount > 0 || oldSources.has(source)),
+      ]);
+      const stored = new Set(a.slots.filter(p => a.regions?.some(r => r.key === a.containment?.nodes[p.key] && r.style === "space")).map(p => p.cell));
+      const active = new Set([
+        ...[...a.slots, ...b.slots].filter(p => p.active).map(p => p.cell),
+        ...[...(run.frames[step - 1]!.bag?.fired ?? []), ...(run.frames[step]!.bag?.fired ?? [])].map(p => p.cell),
+      ]);
+      const graphIds = new Map<string, number>();
+      for (const slot of [...a.slots, ...b.slots]) {
+        const layer = active.has(slot.cell) ? 2 : raised.has(slot.cell ?? "") ? 1 : stored.has(slot.cell) ? 0 : undefined;
+        if (layer !== undefined) for (const kind of ["node", "edge"]) graphIds.set(JSON.stringify([kind, slot.key]), layer);
+      }
+      paintOrder(graphFrameSvg(graph, run.width, run.height), graphIds, `${why}: graph ${step}:${amount}`);
+      const blockIds = new Map<string, number>();
+      for (const p of paintedInk(block.ink)) {
+        const owner = structuralPath(p.key)?.[0];
+        const layer = active.has(owner) ? 2 : raised.has(owner ?? "") ? 1 : stored.has(owner) ? 0 : undefined;
+        if (layer !== undefined) blockIds.set(JSON.stringify(["block", p.kind, p.identity || p.key]), layer);
+      }
+      paintOrder(block.svg, blockIds, `${why}: blocks ${step}:${amount}`);
+    }
+  }
+  for (const [lane, values] of strengths.entries()) {
+    const resting = lane === 0 ? .26 : 0, held = lane === 0 ? .63 : .5;
+    close(values[0]!, previous ? held : resting);
+    for (let i = 1; i <= 4; i++) assert.ok(values[i]! >= values[i - 1]!, `${why}: rising source went backwards`);
+    for (let i = 4; i <= 7; i++) close(values[i]!, held);
+    for (let i = 8; i < values.length; i++) assert.ok(values[i]! <= values[i - 1]!, `${why}: releasing source went backwards`);
+    close(values.at(-1)!, resting);
+  }
+}
+
 for (const [name, source] of [...Object.entries(PROGRAMS), ...Object.entries(RECORDED_PROGRAMS), ...CATALOG.map(p => [p.id, p.source])]) {
-  test(`${name}: every lifted rule copy leaves its destination clear of the stored source`, async () => {
+  test(`${name}: every firing holds below active, releases after arrival and leaves the source clear`, async () => {
     const run = runOf(await settledSource(source!), settings);
     if (!run.frames.some(frame => frame.bag?.fired?.length)) return;
     const plan = blocksOf(run, settings);
@@ -207,6 +324,7 @@ for (const [name, source] of [...Object.entries(PROGRAMS), ...Object.entries(REC
       const before = run.prepared[index - 1]!, after = run.prepared[index]!;
       const graph = interpolate(before, after, .5);
       const blocks = blockSceneAt(plan, { index, amount: blockShare(plan, .5), duration: 0 });
+      for (const cell of new Set(fires.map(p => p.from))) sourceHold(run, plan, index, cell, `${name} step ${index}`);
       for (const fire of fires) {
         const points = before.slots.filter(p => p.cell === fire.from).flatMap(p => p.points.map(([x, y]) => [p.x + x, p.y + y]));
         assert.ok(points.length > 0);
