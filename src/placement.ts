@@ -2,11 +2,12 @@
  * Purpose: place things drawn over a run of frames, each once for its whole
  *   life, as near as it can be to where it is wanted, so that no two are ever
  *   drawn closer than a gap at a frame both are drawn at.
- * Assumes: an occupant states its extent at every frame it is drawn at,
+ * Assumes: supplied extents remain unchanged. An occupant states its extent
+ *   at every frame it is drawn at,
  *   relative to its own anchor, as left, top, right, bottom; its target names
  *   either a point of the plane or a point relative to the anchor of an
- *   occupant placed before it [source: src/stage.ts `placeSpace` and `stage`,
- *   which build every occupant from a form's drawings in its own coordinates].
+ *   occupant placed before it [source 2026-09-29T13:32:39+10:00:
+ *   src/stage.ts:placeSpace builds each extent map before supplying it to place].
  * Guarantees: `place` answers one anchor per occupant, in the order given, and
  *   no two occupants come within `gap` of each other at any frame both are
  *   drawn at: each pair is checked, at every frame the two share, when the
@@ -100,36 +101,67 @@ function inside(inner: Edges, outer: Edges): boolean {
   return outer[0] <= inner[0] && outer[1] <= inner[1] && inner[2] <= outer[2] && inner[3] <= outer[3];
 }
 
+interface ExtentRun { readonly first: number; last: number; readonly extent: Edges }
+
+/**
+ * Encode equal consecutive observations once, as Arrow's run-end layout does.
+ * A placement-local index gives arbitrary frame keys stable integer positions;
+ * a missing index breaks a run, so disjoint lifetimes never become obstacles.
+ * [source 2026-09-29T12:56:16+10:00:
+ * https://github.com/apache/arrow/blob/d0f318d1da0a26e9e0c496279f2582895dad7988/docs/source/format/Columnar.rst#run-end-encoded-layout]
+ * Time: O(F log F), F extents. Space: O(F), retaining R runs afterwards.
+ */
+function extentRuns(extents: ReadonlyMap<number, Edges>, indices: Map<number, number>): ExtentRun[] {
+  const ordered = [...extents].map(([frame, extent]) => {
+    let index = indices.get(frame);
+    if (index === undefined) { index = indices.size; indices.set(frame, index); }
+    return { index, extent };
+  }).sort((left, right) => left.index - right.index);
+  const runs: ExtentRun[] = [];
+  for (const { index, extent } of ordered) {
+    const previous = runs.at(-1);
+    if (previous !== undefined && previous.last + 1 === index && extent.every((value, axis) => Object.is(value, previous.extent[axis]))) {
+      previous.last = index;
+    } else runs.push({ first: index, last: index, extent });
+  }
+  return runs;
+}
+
 /**
  * The obstacles one occupant meets: for every occupant placed before it and
  * every frame both are drawn at, the open box of anchors that would bring the
  * two within `gap`, which is the placed extent grown by the new one's reach
  * on every side. Exact duplicates and boxes inside another are dropped, since
  * a point clear of the larger is clear of both.
- * Time: O(F P + N log N + N K), F the frames the occupant is drawn at,
- * P the occupants placed, N distinct boxes and K boxes kept. Space: O(N).
+ * Intersect runs by advancing whichever ends first. Every shared frame lies
+ * in exactly one overlap, and every overlap supplies one unchanged box.
+ * Time: O(Σ_j (R + R_j) + N log N + N K), R own runs, R_j prior occupant
+ * runs, N distinct boxes and K boxes kept. Space: O(N).
  */
 function obstacles(
-  extents: ReadonlyMap<number, Edges>,
-  placed: readonly { readonly anchor: Point; readonly extents: ReadonlyMap<number, Edges> }[],
+  runs: readonly ExtentRun[],
+  placed: readonly { readonly anchor: Point; readonly runs: readonly ExtentRun[] }[],
   gap: number,
 ): Edges[] {
   const seen = new Set<string>();
   const found: Edges[] = [];
   for (const other of placed) {
-    for (const [frame, own] of extents) {
-      const theirs = other.extents.get(frame);
-      if (theirs === undefined) continue;
-      const box: Edges = [
-        other.anchor[0] + theirs[0] - own[2] - gap,
-        other.anchor[1] + theirs[1] - own[3] - gap,
-        other.anchor[0] + theirs[2] - own[0] + gap,
-        other.anchor[1] + theirs[3] - own[1] + gap,
-      ];
-      const name = box.join(",");
-      if (seen.has(name)) continue;
-      seen.add(name);
-      found.push(box);
+    let ownIndex = 0, otherIndex = 0;
+    while (ownIndex < runs.length && otherIndex < other.runs.length) {
+      const ownRun = runs[ownIndex]!, otherRun = other.runs[otherIndex]!;
+      if (ownRun.first <= otherRun.last && otherRun.first <= ownRun.last) {
+        const own = ownRun.extent, theirs = otherRun.extent;
+        const box: Edges = [
+          other.anchor[0] + theirs[0] - own[2] - gap,
+          other.anchor[1] + theirs[1] - own[3] - gap,
+          other.anchor[0] + theirs[2] - own[0] + gap,
+          other.anchor[1] + theirs[3] - own[1] + gap,
+        ];
+        const name = box.join(",");
+        if (!seen.has(name)) { seen.add(name); found.push(box); }
+      }
+      if (ownRun.last <= otherRun.last) ownIndex++;
+      if (otherRun.last <= ownRun.last) otherIndex++;
     }
   }
   // Largest first, so a box is only ever compared with the ones that could hold it.
@@ -459,11 +491,12 @@ function fitted(
  * The occupants are read one at a time, after every one before them is
  * placed, and `anchors` is filled as they are, so an occupant whose shape
  * depends on where earlier ones went can be made when it is reached.
- * Time: O(Σ_i (F_i i + N_i^2 + H_i L_i B_i log B_i + C_i)), with F_i
- * frames, N_i distinct obstacle boxes, B_i kept boxes, L_i edge lines and
+ * Time: O(Σ_i (F_i log F_i + Σ_{j<i}(R_i + R_j) + N_i^2 + H_i L_i B_i log B_i + C_i)),
+ * with F_i frames, R_i runs of unchanged extents, N_i distinct obstacle boxes,
+ * B_i kept boxes, L_i edge lines and
  * H_i search passes for occupant i. C_i is compactest's grid cost, or zero
- * without a room or for a named target. Space: O(Σ F_i + max_i(N_i + X_i Y_i)),
- * with X_i Y_i grid points, zero when no grid is searched.
+ * without a room or for a named target. Space: O(U + Σ R_i + max_i(F_i + N_i + X_i Y_i)),
+ * with U distinct frame keys and X_i Y_i grid points, zero when no grid is searched.
  */
 export function place(
   occupants: Iterable<Occupant>,
@@ -473,7 +506,8 @@ export function place(
   room: Room | null = null,
 ): Map<string, Point> {
   if (anchors.size > 0) throw new RangeError("place fills the anchors it is handed, so they have to start empty");
-  const placed: { anchor: Point; extents: ReadonlyMap<number, Edges> }[] = [];
+  const placed: { anchor: Point; runs: readonly ExtentRun[] }[] = [];
+  const indices = new Map<number, number>();
   let union: Edges | null = null;
   // What the occupants placed so far draw at each frame, together.
   const contents = new Map<number, Edges>();
@@ -494,12 +528,13 @@ export function place(
       if (from === undefined) throw new RangeError(`${occupant.key} is wanted beside ${of}, which is not placed before it`);
       target = [from[0] + at[0], from[1] + at[1]];
     }
-    const boxes = obstacles(occupant.extents, placed, gap);
+    const runs = extentRuns(occupant.extents, indices);
+    const boxes = obstacles(runs, placed, gap);
     const anchor = room === null || union === null
       ? nearestFree(target, boxes, scale) as Point
       : fitted(target, boxes, scale, room, union, envelope, of === null ? { extents: occupant.extents, contents } : null);
     anchors.set(occupant.key, anchor);
-    placed.push({ anchor, extents: occupant.extents });
+    placed.push({ anchor, runs });
     for (const [frame, extent] of occupant.extents) {
       const drawn: Edges = [anchor[0] + extent[0], anchor[1] + extent[1], anchor[0] + extent[2], anchor[1] + extent[3]];
       const content = contents.get(frame);

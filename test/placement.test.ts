@@ -10,6 +10,10 @@
  *   edge, so every whole-number point of a range holding every box is an
  *   exhaustive check [source: src/placement.ts `nearestFree`, the edge-line
  *   argument in its comment].
+ * Guarantees: repeating an unchanged extent preserves anchors and clearance,
+ *   including sparse and reordered frame keys.
+ * [tested 2026-09-29T12:51:45+10:00: test/placement.test.ts persistent extents;
+ * ai-battery-0/ai-tmp/ai-placement-166-test.log, nine placement checks passed]
  */
 
 import assert from "node:assert/strict";
@@ -105,6 +109,17 @@ const boxes = fc.array(
 );
 
 describe("placing things drawn over a run", () => {
+  test("persistent extents keep their anchors under repeated, sparse and reordered frame keys", () => {
+    fc.assert(fc.property(occupants, gap, fc.integer({ min: 2, max: 40 }), (made, spacing, repeats) => {
+      const expanded = made.map((one): Occupant => ({ ...one,
+        extents: new Map([...one.extents].flatMap(([frame, extent]) =>
+          Array.from({ length: repeats }, (_, i) => [(frame + 1) * 1000 + i / 3, [...extent] as Edges] as const)).reverse()),
+      }));
+      assert.deepEqual(place(expanded, spacing, METRIC), place(made, spacing, METRIC));
+      assertClear(expanded, place(expanded, spacing, METRIC, new Map(), ROOM), spacing);
+    }), { seed: 929, numRuns: 200 });
+  });
+
   test("no two occupants ever come within the gap", () => {
     fc.assert(fc.property(occupants, gap, (made, spacing) => {
       assertClear(made, place(made, spacing, METRIC), spacing);
