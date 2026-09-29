@@ -232,6 +232,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A collection keeps its caller cell beside the native alternatives until the
+  final join. Both lanes retain its glyph identities, and the join carries
+  every yielded item into that existing cell, including equal answers.
+  Empty collections keep their empty waiting frontier and have no births.
 - Block binding lookups index each immutable drawing once, preserving duplicate
   ink and drawing order while avoiding a full key scan for every backing.
   Carried-subtree selection marks preorder intervals and appends groups in

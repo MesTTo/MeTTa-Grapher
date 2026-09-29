@@ -183,6 +183,14 @@ and both stream continuity checks without changing the drawing contract.
 
 The frame contract is unchanged. Nested collections keep distinct head names
 until their own final join; only that final frame inherits its caller's name.
+The caller stays beside its alternatives until that join. The original
+`beside` splice removed the caller throughout a replacing collection, so
+`inserted-beside` found `h2 disappeared at 32` in the collapse example.
+The splice now replaces the owner only when its bag is complete. The join's
+whole-cell redex tells `stepCarries` to gather into that existing cell;
+previously it considered only newly created destinations. Native yield IDs
+still name every item, including equal answers. Empty collections retain
+their zero-head waiting frontier and have no births.
 The native collection decoder also removes the engine's private answer wrapper
 through its own `metta_answer_term` reader before drawing the collected value.
 
