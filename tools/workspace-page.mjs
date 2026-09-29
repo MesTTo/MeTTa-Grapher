@@ -44,6 +44,7 @@ import { checkWorkspaceContinuity } from "./workspace-continuity.mjs";
 import { checkWorkspaceTypography } from "./workspace-typography.mjs";
 import { checkWorkspaceLoad } from "./workspace-load.mjs";
 import { checkWorkspaceBags } from "./workspace-bags.mjs";
+import { checkWorkspaceCarries } from "./workspace-carries.mjs";
 import { checkWorkspaceExamples } from "./workspace-examples.mjs";
 import { FACES, PLAIN_FACE } from "../build/src/color.js";
 import { CATALOG } from "../build/src/workspace/catalog.js";
@@ -246,6 +247,7 @@ try {
     await checkWorkspaceContinuity(page);
     await checkWorkspaceTypography(page, scratch);
     await checkWorkspaceBags(page, scratch);
+    await checkWorkspaceCarries(page, scratch);
     await checkWorkspaceLoad(browser, url, CATALOG);
     await checkWorkspaceExamples(browser, url, CATALOG);
   }

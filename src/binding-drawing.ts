@@ -165,7 +165,7 @@ export function blockBindingDrawing(primitives: readonly Primitive[], cell: stri
       x: p.x - root.x, y: p.y - root.y, tx: p.tx - root.x, ty: p.ty - root.y };
   });
   const scale = root.size / SITE_SETTINGS.fontSize;
-  const unit = SITE_SETTINGS.unitWidth * scale;
+  const unit = SITE_SETTINGS.unitWidth * scale * (root.textScaleX ?? 1);
   // Each root's own room: its backing, or the room the layout gave a bare leaf.
   const rooms = roots.flatMap((prefix): [number, number, number, number][] => {
     const own = under.filter((p) => (structuralPath(p.key) ?? []).length === prefix.length && beneath(structuralPath(p.key) ?? [], prefix));

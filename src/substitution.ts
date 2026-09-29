@@ -306,6 +306,8 @@ export interface Miniature {
 /** One value travelling from its observed origin to one variable hole. */
 export interface SubstitutionPlacement {
   readonly drawing?: { readonly source: BindingDrawing; readonly target: BindingDrawing };
+  /** The current destination outline about targetX/Y, when a lane fits ink inside a fixed slot. */
+  readonly targetOutline?: readonly Point[];
   /**
    * How far this hop is through each third of its own time: its arrow drawn,
    * its destination shaped, and (as `progress`) the value carried along it.
@@ -347,21 +349,6 @@ export interface SubstitutionPlacement {
   readonly shape: Miniature | null;
   /** The lambda form this fill crosses into from outside it (`RouteRecord.captures`). */
   readonly captures?: readonly [cell: string, at: readonly number[]];
-  /**
-   * The hole a value that has landed in the block lane widens over: from its
-   * own right edge (`from`) to the hole's (`to`), left to right, by `expand`
-   * from 0 to 1, in the colour of what holds the hole. The value's glyph is
-   * drawn over it.
-   */
-  readonly cover?: {
-    readonly left: number;
-    readonly top: number;
-    readonly bottom: number;
-    readonly from: number;
-    readonly to: number;
-    readonly expand: number;
-    readonly fill: string;
-  };
 }
 
 /** One rendered token after keyed source copies have visibly separated. */
@@ -1282,7 +1269,7 @@ export interface SubstitutionDrawingOptions {
 export interface SubstitutionLayers {
   /** Each route with its arrowhead, and the hops before it, cut to the outlines they join. */
   readonly lines: string;
-  /** What travels: a value's drawing or token, and the cover widening under it. */
+  /** What travels: a value's drawing or token. */
   readonly values: string;
   /** The yellow a binding lights round the value it reads and round the place it lands. */
   readonly outlines: string;
@@ -1316,6 +1303,7 @@ function routeEnds(placement: SubstitutionPlacement, outlineAt?: OutlineAt): rea
     drawn(outlineAt?.(placement.sourceKey)) ??
     sampleShape(placement.role, placement.originWidth, SHAPE_POINTS, scale);
   const hole =
+    placement.targetOutline ??
     drawn(outlineAt?.(placement.targetKey)) ??
     sampleShape("variable", placement.targetWidth, SHAPE_POINTS, scale);
   const landing = sampled(placement.drawing?.target.outline);
@@ -1448,16 +1436,9 @@ export function substitutionLayers(
         fill: "none", stroke: "#f2cc60", strokeWidth: motion.targetStrokeWidth, opacity: 1 }));
       const draw = (layer: string[], name: string, ink: readonly Primitive[], px: number, py: number, opacity: number, scale = 1) => {
         if (opacity <= .02) return;
-        layer.push(`<g class="${name}" transform="translate(${px.toFixed(3)} ${py.toFixed(3)}) scale(${scale.toFixed(5)})" opacity="${opacity.toFixed(3)}">${primitiveSvg(ink)}</g>`);
+        layer.push(`<g class="${name}" data-source="${escapeAttr(placement.sourceKey)}" data-target="${escapeAttr(placement.targetKey)}" ` +
+          `transform="translate(${px.toFixed(3)} ${py.toFixed(3)}) scale(${scale.toFixed(5)})" opacity="${opacity.toFixed(3)}">${primitiveSvg(ink)}</g>`);
       };
-      const cover = placement.cover;
-      if (cover !== undefined && tokenOpacityOf(placement) > 0.02) {
-        const right = cover.from + (cover.to - cover.from) * cover.expand;
-        const height = cover.bottom - cover.top;
-        values.push(`<rect class="mg-sub-cover" x="${cover.left.toFixed(3)}" y="${cover.top.toFixed(3)}" ` +
-          `width="${Math.max(0, right - cover.left).toFixed(3)}" height="${height.toFixed(3)}" ` +
-          `rx="${(height / 2).toFixed(3)}" fill="${cover.fill}" opacity="${tokenOpacityOf(placement).toFixed(3)}"/>`);
-      }
       draw(values, "mg-sub-value", blendInk(drawing.source.ink, drawing.target.ink, progress), x, y,
         tokenOpacityOf(placement));
       // Over what travels, so a value arriving is drawn inside the yellow it
