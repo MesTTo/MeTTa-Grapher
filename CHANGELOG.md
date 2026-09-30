@@ -7,6 +7,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Computed values grow from the operation's own position in both views.
+  Consumed operands converge there, and an equal-looking operand cannot lend
+  the answer its identity. See [the origin fix](docs/journal/2026-09-30-computed-values-grow-at-the-redex.md).
+
 - Editing a program stops it. The first keystroke in its code pauses a
   playing program, and so does an edit made through a node. When the edited
   program's new run arrives, it opens paused on its result, and Play replays

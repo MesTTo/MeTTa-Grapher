@@ -8,6 +8,9 @@
  *   being drawn twice; a node the rewrite consumed travels into the point where
  *   it stopped being; a node the rewrite produced grows out of that same point.
  *   Nothing crosses the picture to a node it has no relation to.
+ *   Computed replacements anchor discarded nodes at the settled redex,
+ *   independent of the result's later reflow [source
+ *   2026-09-30T01:36:11+10:00: src/frames.ts interpolate anchor].
  *   A recorded promotion keeps its value's outline and scale while that value
  *   rises above its obsolete redex; discarded nodes morph into the settled
  *   result under their own keys [source 2026-09-29T23:05:28+10:00:
@@ -21,7 +24,7 @@
  *   lands. A firing rule copy rises off its stored equation before travelling;
  *   the source holds halfway to active above other stored atoms until arrival,
  *   then releases without changing geometry [source
- *   2026-09-29T23:44:00+10:00: `lightStored`, `firingLights`, `paintLayer`].
+ *   2026-09-29T23:44:00+10:00: src/frames.ts `lightStored`, `firingLights`, `paintLayer`].
  *   Verdicts and failure witnesses share one clock in both lanes
  *   [source 2026-09-29T00:12:20+10:00: `interpolate` and `bag-drawing.ts`].
  *   A node both frames draw under one key is one node whatever its text now
@@ -124,6 +127,8 @@ import {
 } from "./substitution.js";
 
 import { bagCopies, bagDefs, bagLayers, bagMotion, bagWrap, firingLights, firingTravel, type BagDrawing, type BagFrame } from "./bag-drawing.js";
+import { absorbing, DEPARTURE, emerging, leaving } from "./rewrite-motion.js";
+export { DEPARTURE, leaving } from "./rewrite-motion.js";
 
 const lerp = (first: number, second: number, amount: number): number =>
   first + (second - first) * amount;
@@ -236,7 +241,7 @@ export interface Frame {
    * them, each carried out to that pattern and back (`probing`).
    */
   readonly probes?: readonly RouteRecord[];
-  /** For each arriving node, the node it was produced from. */
+  /** Rewrite origins, including the replacement root when it retains identity. */
   readonly emerges?: Readonly<Record<string, string>>;
   readonly containment?: Containment;
   /**
@@ -701,23 +706,6 @@ function under(slot: Slot, rootKey: string, byKey: ReadonlyMap<string, Slot>): b
 }
 
 /**
- * How much of a step a node that is LEAVING gets.
- *
- * It used to get all of it, fading straight down across the whole transition,
- * and a parent going away hung about at half strength while its replacement was
- * already arriving underneath it [reported 2026-09-04]. Leaving inside the
- * first part of the step reads as one thing happening and then the next, which
- * is what the step IS: `emerge` opens over the first 0.7, so the two overlap
- * without the outgoing one shadowing the whole beat.
- */
-export const DEPARTURE = 0.45;
-
-/** How present a node that is going still is, at this point in the step. */
-export function leaving(amount: number): number {
-  return Math.max(0, 1 - amount / DEPARTURE);
-}
-
-/**
  * A node with nowhere to go, fading where it stands.
  *
  * Only for a node whose whole form is leaving. When anything above a node
@@ -734,13 +722,6 @@ function departing(slot: Slot, amount: number): Placement {
 }
 
 /**
- * How small an absorbing node is by the time it lands. Not zero, because a node
- * that reaches nothing is gone a moment before it arrives and the eye loses
- * where it went; `emerge` opens from the same size for the same reason.
- */
-const ABSORB_FLOOR = 0.06;
-
-/**
  * A node being taken back into the point where it stopped being.
  *
  * The mirror of `emerge`, and the other half of a rewrite span: what the rule
@@ -752,19 +733,18 @@ const ABSORB_FLOOR = 0.06;
  *
  * It shrinks on the way, because a node that only slides under its parent at
  * full size reads as passing behind it rather than as being absorbed by it.
- * `anchor` is the anchor's LIVE placement, so a child follows a parent that is
- * itself still moving.
+ * The caller supplies the settled rewrite origin, or a surviving parent's
+ * placement when no recorded rewrite owns the departure.
  */
 function absorb(slot: Slot, anchor: Placement, amount: number, travel: number): Placement {
-  const placement = single(slot, leaving(amount));
+  const motion = absorbing(amount, travel);
+  const placement = single(slot, motion.opacity);
   // It arrives exactly as it goes. Travelling on the whole step while fading on
   // part of it left a node sliding on after it could no longer be seen, which
   // is the same beat spent twice.
-  const carried = Math.max(0, Math.min(1, travel / DEPARTURE));
-  const close = Math.max(ABSORB_FLOOR, leaving(amount));
-  placement.x = lerp(slot.x, anchor.x, carried);
-  placement.y = lerp(slot.y, anchor.y, carried);
-  placement.points = slot.points.map(([x, y]) => [x * close, y * close] as const);
+  placement.x = lerp(slot.x, anchor.x, motion.travel);
+  placement.y = lerp(slot.y, anchor.y, motion.travel);
+  placement.points = slot.points.map(([x, y]) => [x * motion.scale, y * motion.scale] as const);
   placement.active = false;
   placement.control = slot.control;
   return placement;
@@ -782,18 +762,16 @@ function lightStored(placement: Placement, slot: Slot, beat: number): void {
 
 /** Grow new rewrite ink out of the consumed redex; copies use bag births. */
 function emerge(slot: Slot, origin: Slot, amount: number, travel: number): Placement {
-  const placement = single(slot, Math.min(1, amount * 1.4));
-  const spread = Math.max(0, Math.min(1, amount / 0.7));
-  const carried = Math.max(0, Math.min(1, travel / 0.7));
-  placement.x = lerp(origin.x, slot.x, carried);
-  placement.y = lerp(origin.y, slot.y, carried);
+  const motion = emerging(amount, travel);
+  const placement = single(slot, motion.opacity);
+  placement.x = lerp(origin.x, slot.x, motion.travel);
+  placement.y = lerp(origin.y, slot.y, motion.travel);
   // It GROWS, always, and not only when it has somewhere to travel. A term
   // replaced in place lands within a node's width of the one it replaced, so a
   // version that moved but did not grow was a cross-fade between two pictures
   // wherever it mattered most. Opening from a point at the redex is what makes
   // it read as produced there.
-  const grow = Math.max(0.06, spread);
-  placement.points = slot.points.map(([x, y]) => [x * grow, y * grow] as const);
+  placement.points = slot.points.map(([x, y]) => [x * motion.scale, y * motion.scale] as const);
   return placement;
 }
 
@@ -1153,8 +1131,9 @@ export function interpolate(
    * consumed belongs to that place. So a node that is leaving looks up its own
    * parent chain for the first node that is still on screen -- one that
    * survived into this frame, or one that a new node was produced from -- and
-   * that is where it goes. The walk starts at the node itself, because a redex
-   * root replaced in place is consumed at its own position.
+   * that supplies its destination. A rewrite origin supplies its settled
+   * position, not its replacement's moving placement. The walk starts at the
+   * node itself, so the root is consumed where it stood.
    *
    * Nothing above it surviving means the whole form is being cut off, and then
    * there is no point to travel to and `departing` fades it.
@@ -1166,7 +1145,7 @@ export function interpolate(
       const replacement = replacements.get(current.key);
       if (replacement !== undefined) {
         const promoted = firstByKey.get(replacement.key);
-        if (promoted === undefined || !under(promoted, current.key, firstByKey)) return replacement;
+        if (promoted === undefined || promoted.key === current.key || !under(promoted, current.key, firstByKey)) return single(current, 1);
         if (current.parent == null) return single(current, 1);
       }
       if (used.has(current.key)) return byFirst.get(current.key) ?? null;

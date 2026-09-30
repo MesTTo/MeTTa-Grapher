@@ -29,6 +29,10 @@
  *   A whole carried subtree owns every destination under it; only partial
  *   carries leave descendants independent [source
  *   2026-09-29T08:04:09+10:00: src/regions.ts:stepCarries destination trie].
+ * `rewrittenRedexes` keeps each recorded redex whose term changed, up to the
+ *   spelling of variables, so a fork point is not read as a computation
+ *   [tested 2026-09-30T10:26:04+10:00: test/computed-rewrites.test.ts,
+ *   stdlib-minimal-metta step 74 in both lanes].
  * `probeGroups`, `litPlaces` and `lambdaAround` read what both lanes draw of a
  *   step from its frame alone: each value a `case` tried against a row that
  *   refused it, the forms the step lights, and the lambda a fill crosses into
@@ -128,6 +132,30 @@ export function subtermAt(atom: Atom | undefined, path: AtomPath): Atom | undefi
     current = current.items[index];
   }
   return current;
+}
+
+/**
+ * The redexes a step rewrote: each recorded redex whose term changed.
+ *
+ * A `branch` state records the position it forked at as a redex while its term
+ * stays as it was, so a redex whose cell stood before with the same term at the
+ * same path, up to the spelling of variables as `stepCarries` compares, marks
+ * where the step forked rather than what it computed. Nothing inside it was
+ * consumed or produced, and its forms keep their identities; stdlib-minimal-metta
+ * step 74 forks `(match &self (edge a $y) (found $y))` this way.
+ * Time: O(R h), R redexes, h the size of a redex's term, `alphaKey` being linear.
+ */
+export function rewrittenRedexes(before: ReductionFrame | undefined, after: ReductionFrame): ReductionFrame["redexes"] {
+  if (before === undefined) return after.redexes;
+  const was = cellsOf(before), now = cellsOf(after);
+  const termWas = new Map(was.map((cell, at) => [cell, before.frontier[at] as Atom]));
+  const offset = after.focus?.[0] ?? 0;
+  return after.redexes.filter(([head, at]) => {
+    const cell = now[offset + head];
+    const stood = cell === undefined ? undefined : subtermAt(termWas.get(cell), at);
+    const stands = subtermAt(after.frontier[offset + head], at);
+    return stood === undefined || stands === undefined || alphaKey(stood) !== alphaKey(stands);
+  });
 }
 
 /** The equations a frame draws beside its calls: the last heads of its focus, one per match. */

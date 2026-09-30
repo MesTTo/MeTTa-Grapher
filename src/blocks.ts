@@ -16,6 +16,9 @@
  *   Recorded rewrite and carry endpoints protect unchanged surrounding nodes
  *   from heuristic identity reassignment [source 2026-09-29T11:12:51+10:00:
  *   `identities`; test/block-carry-fit.test.ts tests nested repeated heads].
+ *   Computed replacements receive fresh operand identities through the same
+ *   recorded-rewrite reconciliation as graph frames [source
+ *   2026-09-30T01:36:11+10:00: src/align.ts rewritten].
  *   A cell keeps one anchor and one drawing scale for the whole run, every form is inside
  *   the region it names, a block key with no empty component survives a round
  *   trip through `structuralPath`, and no walk here recurses, so a term is as
@@ -92,7 +95,9 @@
  */
 
 import { Expression, Var, byCodePoint, type Atom } from "tsmetta";
-import { numbering, pair, transplant, type Tree } from "./align.js";
+import { numbering, pair, rewritten, transplant, type Tree } from "./align.js";
+import { leaving } from "./rewrite-motion.js";
+export { DEPARTURE, leaving } from "./rewrite-motion.js";
 import { callCell, compareMarks } from "./cells.js";
 import { atomRole, faceOf, lerpColor, ROLE_STYLES, type NodeRole } from "./color.js";
 import { quoted, text as atomText } from "./engine.js";
@@ -817,23 +822,13 @@ export function identities(
         if (movedFrom.has(source) && !moved.has(arriving)) found.delete(arriving);
       }
       for (const [arriving, source] of moved) found.set(arriving, source);
-      // What the RUN says happened, wherever the alignment found nothing.
-      // `(if (> 3 0) X 1)` becoming `(if True X 1)` rewrites the block at
-      // position 1, and an alignment cannot pair a three-child expression with
-      // the leaf that replaced it, so the condition took a fresh identity and
-      // the whole blob cross-faded where it should have changed its text and
-      // reshaped [reported 2026-09-06, `(> 3 0)` to `True`].
-      //
-      // Filled in rather than imposed. Where the alignment DID pair something
-      // it is at least as specific: a call becoming the body of the equation it
-      // matched is paired across two cells, and the redex can only say that the
-      // whole head was rewritten, which is the same fact with the cell left
-      // out. Imposing it there cost the body its rise into the call's place.
+      // Recorded carries override guesses about equal operands. The enclosing
+      // slot retains its container below; a computed leaf gets its own identity.
       for (const rewrite of rewrites[index] ?? []) {
         const after = pathKey(rewrite.at);
         const from = pathKey(rewrite.from);
-        if (found.has(after) || !marks.has(after) || !before.marks.has(from)) continue;
-        found.set(after, from);
+        if (!marks.has(after) || !before.marks.has(from)) continue;
+        rewritten(tree, after, from, marks.get(after)![1] === "expr" && before.marks.get(from)![1] === "expr", found, moved);
       }
       // What the alignment claimed, first and for every node, so what is left
       // cannot take a name one of them is owed.
@@ -867,7 +862,8 @@ export function identities(
         const stood = before.marks.get(key);
         const was = stood === undefined ? undefined : carried.get(key);
         if (
-          was !== undefined &&
+          was !== undefined && !changed.some(at => at.length <= walked[index]![1].get(key)!.length &&
+            at.every((part, i) => part === walked[index]![1].get(key)![i])) &&
           !spokenFor.has(was) &&
           ((stood as readonly [string, string])[1] === "expr") === ((marks.get(key) as readonly [string, string])[1] === "expr")
         ) {
@@ -2415,7 +2411,7 @@ export function glyphBacking(glyph: Primitive): string {
 }
 
 /** One similarity transform for paths, outlines, glyphs and hit areas. */
-function scaledInk(primitive: Primitive, scale: number, dx: number, dy: number): Primitive {
+export function scaledInk(primitive: Primitive, scale: number, dx: number, dy: number): Primitive {
   return {
       ...primitive,
       x: primitive.x * scale + dx, y: primitive.y * scale + dy,
@@ -2492,20 +2488,6 @@ export function morphable(old: Primitive, fresh: Primitive): boolean {
   if (old.kind === "path") return numbersIn(old.path).length === numbersIn(fresh.path).length;
   if (old.kind === "text") return old.text === fresh.text;
   return true;
-}
-
-/**
- * How much of a step a block that is LEAVING gets, matching the graph lane.
- *
- * A block going away used to fade across the whole transition, so a container
- * being removed was still half there while what replaced it was arriving
- * underneath.
- */
-export const DEPARTURE = 0.45;
-
-/** How present a block that is going still is, at this point in the step. */
-export function leaving(amount: number): number {
-  return Math.max(0, 1 - amount / DEPARTURE);
 }
 
 /**
