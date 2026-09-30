@@ -13,46 +13,51 @@
  * Guarantees: `reductionGraphFrames` answers frames it built itself and writes
  *   into nothing it was given, so the same run may be drawn twice. Every pass
  *   below it takes frames from that build and writes into them.
- *   Matched rule bodies retain identity at the recorded redex [tested
- *   2026-09-26T23:16:32+10:00: test/rewrite-containment.test.ts].
- *   Width reservations join across recorded whole promotions before layout,
- *   and retained result keys name each promotion for interpolation and manual
- *   space positioning [source 2026-09-29T23:05:28+10:00:
- *   src/graph-frames.ts reservedWidths, staging and positionGraphSpaces].
- *   Recorded rewrites override guessed contractions and give newly produced
- *   nodes the actual redex key as their origin [source
- *   2026-09-30T01:36:11+10:00: src/graph-frames.ts carryOver].
- *   Each frame names by key the nodes of the frame before it that its step
- *   lights (`Frame.lit`), carries each value its step tried against a pattern
- *   out to that pattern and back (`Frame.probes`), and marks each fill that
- *   crosses into a lambda from outside it (`RouteRecord.captures`); an argument
- *   a lambda takes into its parameter keeps its node's key [tested
- *   2026-09-28T01:23:42+10:00: test/swallow.test.ts]. A match judges stored
- *   candidates in place (`Frame.bag`); only taken copies travel onto their
- *   own alternatives (`fetchGroups`). Birth records resolve each child's
- *   parent before drawing, including a new stored-equation instance
- *   [source 2026-09-30T00:51:00+10:00: src/graph-frames.ts `markBagEvents` and `bagFrame`].
- *   Every subterm a step carries between cells keeps its identity, and one
- *   that arrives whole moves as one block, in this lane and the block lane
- *   [tested 2026-09-27T06:16:06+10:00: test/rigid-subtrees.test.ts]. A settled
- *   box is exactly its forms' final extent and the boxes inside it, padded by
- *   `boxRound`; every frame carries `wholeCamera`, one camera that frames
- *   every frame of the run whole, above the belt's band as the grown stage
- *   measures it [tested 2026-09-27T20:34:00+10:00: test/space-boxes.test.ts, every settled
- *   frame of the 8 catalog examples and the 16 recorded programs].
- *   No form or box of a laid-out frame lands on another it does not hold,
- *   since `stage` in src/stage.ts places each clear of everything drawn at
- *   the frames it is drawn at [tested 2026-09-27T20:34:00+10:00: test/disjoint-frames.test.ts,
- *   the same frames].
- *   `fittedCameras` frames every turn of a call on everything that call draws,
- *   so the export camera holds still while a call reduces, eases its scale by
- *   `released` only between calls, and pans no further than keeps each turn
- *   in view (`tautString` in src/taut.ts) [tested 2026-09-27T20:34:00+10:00:
+ *   Each frame it answers, and each `positionGraphSpaces` answers, holds every
+ *   record it repeats from the frame before as the frame before's object
+ *   (`shareFrom`), so a run holds what its steps change rather than every
+ *   frame whole, and nothing may write into a frame once it is answered
+ *   [assumed 2026-10-06T14:23:09+11:00, not run on this commit:
+ *   test/share.test.ts "a run's frames share what they repeat"]. Matched rule
+ *   bodies retain identity at the recorded redex [tested
+ *   2026-09-26T23:16:32+10:00: test/rewrite-containment.test.ts]. Width
+ *   reservations join across recorded whole promotions before layout, and
+ *   retained result keys name each promotion for interpolation and manual space
+ *   positioning [source 2026-09-29T23:05:28+10:00: src/graph-frames.ts
+ *   reservedWidths, staging and positionGraphSpaces]. Recorded rewrites
+ *   override guessed contractions and give newly produced nodes the actual
+ *   redex key as their origin [source 2026-09-30T01:36:11+10:00:
+ *   src/graph-frames.ts carryOver]. Each frame names by key the nodes of the
+ *   frame before it that its step lights (`Frame.lit`), carries each value its
+ *   step tried against a pattern out to that pattern and back (`Frame.probes`),
+ *   and marks each fill that crosses into a lambda from outside it
+ *   (`RouteRecord.captures`); an argument a lambda takes into its parameter
+ *   keeps its node's key [tested 2026-09-28T01:23:42+10:00:
+ *   test/swallow.test.ts]. A match judges stored candidates in place
+ *   (`Frame.bag`); only taken copies travel onto their own alternatives
+ *   (`fetchGroups`). Birth records resolve each child's parent before drawing,
+ *   including a new stored-equation instance [source 2026-09-30T00:51:00+10:00:
+ *   src/graph-frames.ts `markBagEvents` and `bagFrame`]. Every subterm a step
+ *   carries between cells keeps its identity, and one that arrives whole moves
+ *   as one block, in this lane and the block lane [tested
+ *   2026-09-27T06:16:06+10:00: test/rigid-subtrees.test.ts]. A settled box is
+ *   exactly its forms' final extent and the boxes inside it, padded by
+ *   `boxRound`; every frame carries `wholeCamera`, one camera that frames every
+ *   frame of the run whole, above the belt's band as the grown stage measures
+ *   it [tested 2026-09-27T20:34:00+10:00: test/space-boxes.test.ts, every
+ *   settled frame of the 8 catalog examples and the 16 recorded programs]. No
+ *   form or box of a laid-out frame lands on another it does not hold, since
+ *   `stage` in src/stage.ts places each clear of everything drawn at the frames
+ *   it is drawn at [tested 2026-09-27T20:34:00+10:00:
+ *   test/disjoint-frames.test.ts, the same frames]. `fittedCameras` frames
+ *   every turn of a call on everything that call draws, so the export camera
+ *   holds still while a call reduces, eases its scale by `released` only
+ *   between calls, and pans no further than keeps each turn in view
+ *   (`tautString` in src/taut.ts) [tested 2026-09-27T20:34:00+10:00:
  *   test/graph-frames.test.ts "the camera branch no program here reaches" and
- *   test/taut.test.ts].
- *   `stagedPacking` stages a run exactly as `reductionGraphFrames` stages it
- *   and answers what the placement held [source: src/graph-frames.ts
- *   `staging`, which both call].
+ *   test/taut.test.ts]. `stagedPacking` stages a run exactly as
+ *   `reductionGraphFrames` stages it and answers what the placement held
+ *   [source: src/graph-frames.ts `staging`, which both call].
  * Fails when: an edge names a node its own frame does not draw, which is
  *   refused rather than left dangling. A key holding a `>` is read correctly,
  *   because an edge's two ends are read off the edge rather than out of its
@@ -91,6 +96,7 @@ import { TRAY_MARGIN, magnifiedTray, trayView, type Tray, type TrayItem } from "
 import { spacePlacement, type SpacePositions } from "./space-placement.js";
 import { graphBindingDrawing } from "./binding-drawing.js";
 import { bagFrame, type BagFrame } from "./bag-drawing.js";
+import { shareFrom } from "./share.js";
 
 /** Every readonly modifier dropped, one level deep. */
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
@@ -1149,6 +1155,22 @@ export function reductionGraphFrames(
     });
     if (lit.length > 0) (frames[index] as WorkFrame).lit = lit;
   });
+  return sharingRepeats(frames);
+}
+
+/**
+ * The frames, each holding what it repeats from the frame before as that
+ * frame's records (`shareFrom`). A step redraws most of a program as it was:
+ * demo0's 821 frames repeated 820,251 of their 857,833 nodes and 808,863 of
+ * their 822,559 edges from the frame before and shared none, and the page
+ * could not take the 1552.5 MiB the worker sent it as one message [assumed
+ * 2026-10-06T14:23:09+11:00, not measured on this commit:
+ * ai-tmp/ai-probe-frame-sharing.mjs]. Done once every pass has written its
+ * frames, since a shared record is every sharer's.
+ * Time: O(S), S the parts of all the frames.
+ */
+function sharingRepeats(frames: WorkFrame[]): Frame[] {
+  for (let index = 1; index < frames.length; index++) shareFrom(frames[index - 1], frames[index]);
   return frames as unknown as Frame[];
 }
 
@@ -1226,5 +1248,5 @@ export function positionGraphSpaces(
     return moved;
   });
   routeFrames(semantic, frames, motion);
-  return frames as unknown as Frame[];
+  return sharingRepeats(frames);
 }

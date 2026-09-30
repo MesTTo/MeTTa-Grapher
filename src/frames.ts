@@ -503,11 +503,15 @@ export interface DrawnFrame {
 }
 
 /** Cache ordinary outlines within an owned run and derive read endpoints.
+ * A node the run's frames share (`shareFrom` in src/graph-frames.ts) is made
+ * one slot, so the frames a page has prepared hold a repeated node once.
  * Time: O(N + (U + H)*S), N nodes, U ordinary shapes, H source handoffs,
- * S shape-sampling cost. The O(U*S) outline cache dies with the run.
+ * S shape-sampling cost. The O(U*S) outline cache dies with the run, and a
+ * node's slot with its node.
  */
 export function framePreparer(): (frame: Frame) => PreparedFrame {
   const shapes = new Map<string, Pick<Slot, "points" | "radius">>();
+  const made = new WeakMap<FrameNode, Slot>();
   return (frame) => prepare(frame, (node) => {
     const key = JSON.stringify([node.role, node.width, node.scale ?? 1]);
     let shape = shapes.get(key);
@@ -517,7 +521,7 @@ export function framePreparer(): (frame: Frame) => PreparedFrame {
       shapes.set(key, shape);
     }
     return shape;
-  });
+  }, made);
 }
 
 /** Sample outlines and phase substitutions. Safe as an Array.map callback. */
@@ -530,13 +534,21 @@ export function preparePositionedFrame(frame: Frame, original: PreparedFrame): P
   return prepare(frame, (_node, index) => original.slots[index]!);
 }
 
-function prepare(frame: Frame, outline: (node: FrameNode, index: number) => Pick<Slot, "points" | "radius">): PreparedFrame {
+function prepare(
+  frame: Frame,
+  outline: (node: FrameNode, index: number) => Pick<Slot, "points" | "radius">,
+  made?: WeakMap<FrameNode, Slot>,
+): PreparedFrame {
   const substitutions = phasedRoutes(frame);
   const reads = new Map(substitutions.filter(one => one.phase === "source" && one.drawing === undefined)
     .map(one => [one.sourceKey, one]));
   const slots: Slot[] = frame.nodes.map((node, index) => {
-    const { points, radius } = outline(node, index);
-    const slot: Slot = { ...node, points, radius };
+    let slot = made?.get(node);
+    if (slot === undefined) {
+      const { points, radius } = outline(node, index);
+      slot = { ...node, points, radius };
+      made?.set(node, slot);
+    }
     const record = reads.get(node.key);
     if (record?.value !== node.text) return slot;
     // A read's settled endpoint includes the source-to-token handoff. Keeping

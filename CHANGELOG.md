@@ -388,6 +388,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A program with a long run, as a backward chainer over demo0.mm has, reaches
+  the workspace page. Its card read "Data cannot be cloned, out of memory"
+  once the worker had recorded it: the worker sent every frame of the run
+  whole, 1552.5 MiB for demo0, though a step redraws most of what the
+  frame before drew. A frame now shares with the frame before every record it
+  repeats, so demo0's run goes across in 149.3 MiB. See
+  [a long run reaches the page](docs/journal/2026-10-01-a-long-run-reaches-the-page.md).
+
 - A part a form takes as written keeps its dotted outline in the block lane
   while a value carried into it settles. The outline was missing from the end
   of the step the value landed in, where a paused reading rests, and faded in
