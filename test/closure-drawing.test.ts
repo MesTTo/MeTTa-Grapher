@@ -62,27 +62,36 @@ async function drawingEngine(): Promise<MeTTa> {
 }
 
 /**
- * Every settled drawing of both lanes, as the SVG text a reader is shown.
+ * Every settled drawing of both lanes, as the SVG text a reader is shown, one
+ * at a time: a library program's settled drawings run past a gigabyte of text
+ * together, which held at once took the file past Node's default heap
+ * [tested 2026-09-30T19:59:00+10:00: gate morph-8d5bc28, the file aborted at
+ * 4 GB after 1356 s]. stdlib-queue-fold's 97 are 1002 MiB in the graph lane,
+ * the largest 13.6 MiB, and 479 MiB in blocks, and made one at a time the
+ * program peaks at 2.91 GiB resident [measured 2026-09-30T20:45:28+10:00:
+ * ai-tmp/ai-probe-closure-sizes.mjs on 8d5bc28 in wt-perf].
  *
  * Settled state `k` is drawing `stepDrawing(run, k)` in either lane, where
  * `interpolated` in src/workspace/run.ts lands with nothing left to blend.
+ * Space: one drawing's text at a time, beside the run.
  */
-function settledDrawings(frames: readonly ReductionFrame[]): { readonly where: string; readonly svg: string }[] {
+function* settledDrawings(frames: readonly ReductionFrame[]): Generator<{ readonly where: string; readonly svg: string }> {
   const run = runOf(frames, DEFAULT_GRAPHER_SETTINGS);
-  const drawings: { where: string; svg: string }[] = [];
   for (let settled = 0; settled < run.semantic.length; settled += 1) {
     const index = stepDrawing(run, settled);
-    drawings.push({ where: `graph ${settled}`, svg: drawingOf(run, index, DEFAULT_GRAPHER_SETTINGS, "closures") });
-    drawings.push({ where: `blocks ${settled}`, svg: blockAt(run, index, DEFAULT_GRAPHER_SETTINGS) });
+    yield { where: `graph ${settled}`, svg: drawingOf(run, index, DEFAULT_GRAPHER_SETTINGS, "closures") };
+    yield { where: `blocks ${settled}`, svg: blockAt(run, index, DEFAULT_GRAPHER_SETTINGS) };
   }
-  return drawings;
 }
 
 /** Where a settled drawing of either lane draws a generated lambda name. */
 function namedDrawings(frames: readonly ReductionFrame[]): string[] {
-  return settledDrawings(frames)
-    .filter(({ svg }) => GENERATED.test(svg))
-    .map(({ where, svg }) => `${where}: ${GENERATED.exec(svg)?.[0] ?? ""}`);
+  const named: string[] = [];
+  for (const { where, svg } of settledDrawings(frames)) {
+    const name = GENERATED.exec(svg)?.[0];
+    if (name !== undefined) named.push(`${where}: ${name}`);
+  }
+  return named;
 }
 
 test("TSMeTTa names a compiled closure by the pattern no drawing may carry", async () => {
