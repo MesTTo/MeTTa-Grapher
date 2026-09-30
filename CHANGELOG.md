@@ -388,6 +388,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A form a step leaves alone stays where it is in the graph lane when a rule
+  instance appears in another cell. At let-star's step 8 the `(let* ...)`
+  call's forms moved by up to 3.2 units as its 3 lost the width its variable
+  had reserved for it.
+
 - A program whose spaces the reader has moved is drawn step by step as it was
   before the move in the graph lane. A moved space's frames lost what frames
   gained after moving was written: a rule's copy no longer started on its

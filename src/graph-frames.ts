@@ -149,19 +149,22 @@ interface WorkFrame {
  * src/layout.ts `nodeWidth`, 26 against 24], and without a reserved width the
  * equation's nodes would shift as the binding landed.
  *
- * A run is consecutive frames carrying the same keys, which is exactly when one
- * frame's nodes are the next frame's nodes; a frame whose shape differs from
- * both neighbours reserves nothing unless a promotion joins it to another
- * run's width reservation. A run also
- * starts at a frame whose step sets values out (`bindingGroups`, and the
- * copies a `match` takes, `fetchGroups`), so a slot takes the size of the
- * value landing in it on the step the value sets out, as its hole opens, and
- * not on an earlier frame whose keys happen to be the same: carried back to
- * the frame before a waiting call's turn, a match's pattern widened for the
- * atom it would take while nothing touched it [measured
- * 2026-09-28T16:52:47+10:00: ai-tmp/ai-match/ai-nodes.mjs two-spaces h3,
- * `$x` 26.9 wide at frame 5 and 41.8 at frame 6, three frames before its
- * turn].
+ * A run is a cell's consecutive frames carrying the same keys in that cell,
+ * which is exactly when one frame's nodes there are the next frame's; a cell
+ * whose shape differs from both neighbours reserves nothing unless a
+ * promotion joins it to another run's width reservation. A cell's run is its
+ * own: kept by frame, a rule's instance appearing beside a call ended the
+ * call's run too, and let-star's untouched `(let* ...)` at step 8 moved by up
+ * to 3.2 as its 3 went back from its variable's 26.9 to its own 24 [measured
+ * 2026-10-01T08:48:44+10:00: ai-tmp/ai-probe-untouched.mjs on 4e9aad2, let-star
+ * 8]. A run also starts at a frame whose step sets values out into its cell
+ * (`bindingGroups`, and the copies a `match` takes, `fetchGroups`), so a slot
+ * takes the size of the value landing in it on the step the value sets out, as
+ * its hole opens, and not on an earlier frame whose keys happen to be the same:
+ * carried back to the frame before a waiting call's turn, a match's pattern
+ * widened for the atom it would take while nothing touched it [measured
+ * 2026-09-28T16:52:47+10:00: ai-tmp/ai-match/ai-nodes.mjs two-spaces h3, `$x`
+ * 26.9 wide at frame 5 and 41.8 at frame 6, three frames before its turn].
  *
  * The width reserved is the width BEFORE the form's own scale, because
  * `traceFrame` multiplies a reserved width by that scale again. Reserving the
@@ -174,19 +177,34 @@ export function reservedWidths(
   frames: readonly Frame[],
   semanticFrames: readonly ReductionFrame[],
 ): (ReadonlyMap<string, number> | null)[] {
-  const setsOut = (index: number): boolean => {
+  /** The cells a frame's step sets values out into. */
+  const settingOut = (index: number): ReadonlySet<string> => {
     const semantic = semanticFrames[index];
-    return semantic !== undefined &&
-      (bindingGroups(semantic).length > 0 || fetchGroups(semantic, semanticFrames[index + 1]).length > 0);
+    return new Set(semantic === undefined ? [] :
+      [...bindingGroups(semantic), ...fetchGroups(semantic, semanticFrames[index + 1])].map((group) => group.into));
   };
-  const runs: [Set<string>, number[]][] = [];
-  frames.forEach((frame, index) => {
-    const keys = new Set(frame.nodes.map((node) => node.key));
-    const last = runs[runs.length - 1];
-    if (last !== undefined && sameKeys(last[0], keys) && !setsOut(index)) last[1].push(index);
-    else runs.push([keys, [index]]);
+  interface Run { readonly cell: string; readonly keys: ReadonlySet<string>; readonly indexes: number[] }
+  const runs: Run[] = [];
+  const open = new Map<string, Run>();
+  // Each frame's nodes by cell, read once for the runs and again for their widths.
+  const grouped = frames.map((frame, index) => {
+    const cells = new Map<string, FrameNode[]>();
+    for (const node of frame.nodes) {
+      const held = cells.get(cellOf(node)) ?? [];
+      held.push(node); cells.set(cellOf(node), held);
+    }
+    const into = settingOut(index);
+    for (const [cell, nodes] of cells) {
+      const keys = new Set(nodes.map((node) => node.key)), last = open.get(cell);
+      if (last !== undefined && last.indexes.at(-1) === index - 1 && sameKeys(last.keys, keys) && !into.has(cell)) last.indexes.push(index);
+      else {
+        const run: Run = { cell, keys, indexes: [index] };
+        runs.push(run); open.set(cell, run);
+      }
+    }
+    return cells;
   });
-  // Widths belong to a run and a node, rather than a frame. A recorded value
+  // Widths belong to a cell's run and a node, rather than a frame. A recorded value
   // promotion joins those variables across the shape change that ends a run.
   // Taking the maximum in each connected component preserves binding room
   // and prevents a promoted 7 shrinking when its variable reservation ends.
@@ -195,17 +213,17 @@ export function reservedWidths(
   interface Width { value: number; keep: boolean }
   const widths: Map<string, Width>[] = frames.map(() => new Map());
   const links = new Map<Width, Set<Width>>();
-  for (const [, indexes] of runs) {
+  for (const { cell, indexes } of runs) {
     const reserved = new Map<string, Width>();
     for (const index of indexes) {
-      for (const node of (frames[index] as Frame).nodes) {
+      for (const node of grouped[index]!.get(cell)!) {
         const unscaled = node.width / Math.max(1e-9, node.scale ?? 1);
         const width = reserved.get(node.key) ?? { value: unscaled, keep: indexes.length > 1 };
         width.value = Math.max(width.value, unscaled);
         reserved.set(node.key, width);
       }
     }
-    for (const index of indexes) widths[index] = reserved;
+    for (const index of indexes) for (const [key, width] of reserved) widths[index]!.set(key, width);
   }
   for (let index = 1; index < frames.length; index++) {
     const semantic = semanticFrames[index];
