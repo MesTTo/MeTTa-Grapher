@@ -44,6 +44,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.3.0",
+    "@xmldom/xmldom": "0.9.12",
     "esbuild": "0.28.2",
     "fast-check": "^4.9.0",
     "omggif": "1.0.10",

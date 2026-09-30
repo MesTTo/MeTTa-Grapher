@@ -1,4 +1,4 @@
-/** Purpose: preserve layout ownership and body identity across executable rewrites.
+/** Purpose: preserve layout ownership, body identity and projected ink through rewrites.
  * Owns resources: live TSMeTTa engines are disposed after each check.
  * [tested 2026-09-27T03:05:04+10:00: node --test build/test/visual-continuity.test.js]
  */
@@ -9,14 +9,81 @@ import fc from "fast-check";
 import { open } from "../src/engine.js";
 import { reductionGraphFrames } from "../src/graph-frames.js";
 import { stillDrawings } from "../src/stage.js";
-import { blockStage } from "../src/animation.js";
+import { blockStage, blockDrawingAt } from "../src/animation.js";
 import { reduceWorkspace } from "../src/workspace/reduce.js";
 import { DEFAULT_GRAPHER_SETTINGS as settings } from "../src/settings.js";
 import type { Frame, FrameNode } from "../src/frames.js";
+import { interpolate, graphFrameSvg } from "../src/frames.js";
 import { CATALOG } from "../src/workspace/catalog.js";
-import { frameAt, runOf } from "../src/workspace/run.js";
+import { blocksOf, frameAt, runOf } from "../src/workspace/run.js";
+import { structuralPath, type Primitive } from "../src/blocks.js";
 import { stepDrawings } from "../src/workspace/model.js";
 import { settledSource } from "./programs.js";
+import { inkOpacities, opacityCuts, svgInk } from "./svg-ink.js";
+import { FORK_CONTINUITY_REGRESSIONS } from "./drawing-regressions.js";
+
+test("a handed source, forwarded fitted value and retained outline keep their paint at the following step's opening", async () => {
+  const run = runOf(await settledSource(FORK_CONTINUITY_REGRESSIONS["stdlib-minimal-metta"]), settings);
+  const plan = blocksOf(run, settings);
+  for (const [lane, step] of [["blocks", 12], ["blocks", 15], ["graph", 23]] as const) {
+    const draw = (index: number, amount: number) => inkOpacities(lane === "blocks"
+      ? blockDrawingAt(plan, { index, amount, duration: 0 })
+      : graphFrameSvg(interpolate(run.prepared[index - 1]!, run.prepared[index]!, amount), run.width, run.height));
+    const before = draw(step - 1, 1), after = draw(step, 0);
+    for (const key of new Set([...before.keys(), ...after.keys()]))
+      assert.ok(Math.abs((before.get(key) ?? 0) - (after.get(key) ?? 0)) <= .004,
+        `${lane} step ${step} ${key}: ${before.get(key) ?? 0} -> ${after.get(key) ?? 0}`);
+  }
+});
+
+test("sorting departures fade their shadows, hatches and lettering masks with their source ink", async () => {
+  const source = CATALOG.find(one => one.id === "stdlib-sorting-and-deduplication")!.source;
+  const run = runOf(await settledSource(source), settings), blocks = blocksOf(run, settings);
+  // The user's UI drawings 768/769 straddle these two actual disappearances:
+  // the graph's .02 visibility cut, and the block mask's zero-alpha removal.
+  for (const [lane, boundary] of [["graph", .441], ["blocks", .45]] as const) {
+    const strengths = (progress: number): Map<string, number> => {
+      let lo = 0, hi = 1;
+      for (let i = 0; i < 52; i++) {
+        const mid = (lo + hi) / 2;
+        if (settings.progressCurve.at(mid) < progress) lo = mid; else hi = mid;
+      }
+      const svg = lane === "graph"
+        ? graphFrameSvg(interpolate(run.prepared[25]!, run.prepared[26]!, progress), run.width, run.height)
+        : blockDrawingAt(blocks, { index: 26, amount: (lo + hi) / 2, duration: 0 });
+      const weights = new Map<string, number>();
+      for (const ink of svgInk(svg)) {
+        let at = ink.element;
+        let kind = "";
+        while (at !== null && at.nodeType === 1) {
+          if (at.tagName === "mask") { kind = "lettering mask"; break; }
+          const name = at.getAttribute("class") ?? "";
+          if (name.startsWith("mg-bag-")) { kind = name; break; }
+          at = at.parentNode as typeof at;
+        }
+        if (kind !== "") weights.set(kind, (weights.get(kind) ?? 0) + ink.opacity);
+      }
+      return weights;
+    };
+    const from = boundary - 1e-6, to = boundary + 1e-6;
+    assert.deepEqual(opacityCuts(strengths, from, strengths(from), to, strengths(to)), [],
+      `${lane}: projected paint remains continuous at ${boundary}`);
+  }
+  const widths = (amount: number): number[] => {
+    let ink: readonly Primitive[] = [];
+    blockDrawingAt(blocks, { index: 26, amount, duration: 0 }, "none", one => { ink = one; });
+    return ["h3~r58:c118", "h3~r58:c123", "h3~r58:c128"].map(cell => {
+      const pill = ink.find(one => one.kind === "path" && one.key.startsWith("b:") && structuralPath(one.key)?.join() === cell)!;
+      assert.ok(pill);
+      return pill.w;
+    });
+  };
+  fc.assert(fc.property(fc.double({ min: .46, max: .51, noNaN: true }), amount => {
+    const a = widths(amount - 1e-7), b = widths(amount + 1e-7);
+    a.forEach((width, index) => assert.ok(Math.abs(width - b[index]!) < .001,
+      `the answer pill has a width discontinuity at ${amount}`));
+  }), { seed: 2958, numRuns: 80 });
+});
 
 test("a transferred body cannot pull its new caller back to the rule box", () => {
   fc.assert(fc.property(fc.integer({ min: 1, max: 40 }), fc.integer({ min: 100, max: 600 }), (count, distance) => {

@@ -81,10 +81,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - A stored equation fires by lifting one hatched copy above its source, with
   the same shadow as a bag birth, then carrying it to the rule box. The source
-  lights once and returns to rest. Graph colours brighten from their receded
-  palette; block backing and outline light while glyphs keep their full role
-  colours. Neither source swells. This replaces the twelve-percent pulse and
-  the instance growing from a point, following the user's rule-firing request.
+  holds halfway to active through the lift and flight, above other stored atoms
+  and below the active expression, then fades back after arrival. Graph strength
+  holds at 0.63 between its resting 0.26 and active 1; the block's backing and
+  outline hold halfway lit while glyphs keep their role colours. Neither source
+  swells. The user's 22:08 ruling replaces the earlier full-strength flash;
+  the shared copy birth and travel remain unchanged.
 
 - Values carried into variable slots keep one scale for backings, outlines, letters and hit
   areas. They resize logarithmically through flight, land centred at the
@@ -300,6 +302,15 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   keys move, and the sidebar has a styled scrollbar.
 
 ### Fixed
+
+- Fading atoms keep their shadows, hatching and lettering masks at the same
+  strength until the paint reaches zero. Sorting's answer frontier no longer
+  drops its faint alternatives in one drawing. Rewrite glows and answer
+  captions meet step boundaries continuously; short binding arrows fade as
+  they lose exposed length, and a bound hole crossfades to its value's surface.
+  The continuity sweep now reads every emitted SVG paint operation in both
+  lanes, including masks and pattern strokes, across the catalog and recorded
+  programs. Recorded origins account for copies; visual resemblance does not.
 
 - A long program's code in the side panel scrolls into view to its end. The
   code field could scroll on its own: under the scrollbars a reader's browser

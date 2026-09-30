@@ -24,9 +24,10 @@
  *   of a plan at its raster size is the frame the whole animation drew" and "a drawing is the
  *   same asked for out of order, and asked for twice"]
  *   A firing instance lifts through the bag birth before travelling; its
- *   source lights its backing and outline while keeping full glyph colours
- *   and fixed geometry [source 2026-09-29T18:41:54+10:00: `blockInkAt`,
- *   `interpolateBirths` and `birthCopies`].
+ *   source holds its backing and outline halfway lit until arrival, above
+ *   stored atoms and below the active expression, then releases while keeping
+ *   full glyph colours and fixed geometry [source 2026-09-29T23:44:00+10:00:
+ *   `blockInkAt`, `firingLights` and `BlockPlan.active`].
  *   Recorded promotions keep their values above the obsolete redex ink,
  *   whose contour converges on the settled value's room [source
  *   2026-09-29T23:05:28+10:00: src/animation.ts blockInkAt and
@@ -80,6 +81,10 @@
  *   as the graph lane draws the name a function [tested
  *   2026-09-28T02:10:00+10:00: test/typefaces.test.ts "a name the run writes
  *   equations for is set in a function's face in both lanes"].
+ *   A hole's bound surface crossfades with its variable surface, and the
+ *   retiring route reads the same border through reflow. Every bag projection
+ *   inherits its source opacity [source 2026-09-29T23:01:15+10:00:
+ *   `holdingHoles`, `blockDrawingAt`, `blockBags`].
  * Fails when: a frame names a different number of heads from the terms it holds,
  *   or a match names a head the frame does not have. Both mean the frames and
  *   what they mean have come apart, and drawing them anyway puts a form in
@@ -170,6 +175,7 @@ import {
 import { roundHalfEven } from "./rounding.js";
 import { transitionSamples, type Pace, type TransitionSample } from "./gif.js";
 import {
+  activationStrength,
   fitRegions,
   interpolateRegions,
   interpolateTray,
@@ -185,7 +191,7 @@ import { functionNames } from "./graph-frames.js";
 import { segments } from "./stage.js";
 import type { ProgressCurve, SettleCurve } from "./motion.js";
 import type { ReductionFrame } from "./reduce-model.js";
-import { bindingGroups, cellsOf, fetchGroups, firings, lambdaAround, litPlaces, probeGroups, programRegions, stateLabels, stepCarries } from "./regions.js";
+import { bindingGroups, cellsOf, fetchGroups, firings, focusSlots, lambdaAround, litPlaces, probeGroups, programRegions, stateLabels, stepCarries } from "./regions.js";
 import { ruleLabel } from "./rule-label.js";
 import {
   geometryRecords,
@@ -202,7 +208,7 @@ import {
 import { TRAY_MARGIN, TRAY_PADDING, trayView, type Tray } from "./tray.js";
 import { beneath, beneathSpan, blockBindingDrawing, blockSilhouette, spanPaths } from "./binding-drawing.js";
 import { silhouettePoints, type Point } from "./shapes.js";
-import { bagCopies, bagDefs, bagFrame, bagLayers, bagMotion, bagWrap, firingStrength, firingTravel, type BagDrawing, type BagFrame, type BagMotion, type BagShape } from "./bag-drawing.js";
+import { bagCopies, bagDefs, bagFrame, bagLayers, bagMotion, bagWrap, firingLights, firingTravel, type BagDrawing, type BagFrame, type BagMotion, type BagShape } from "./bag-drawing.js";
 
 /** The colour a block, a hole and a travelling value are all lit up in. */
 const HIGHLIGHT = "#f2cc60";
@@ -651,6 +657,8 @@ export interface BlockPlan {
   readonly bags: readonly (BagFrame | undefined)[];
   /** Recorded retained values whose obsolete redex morphs beneath them. */
   readonly promotions: readonly (readonly Promotion[])[];
+  /** The active expression paints above a held stored equation. */
+  readonly active: readonly ReadonlySet<string>[];
   /** How many drawings there are in all. */
   readonly count: number;
   /** How long each is held, in milliseconds. */
@@ -1090,6 +1098,7 @@ export function blockPlan(
     count: 1 + samples.length,
     bags,
     promotions,
+    active: semanticFrames.map(frame => frame.kind === "query" || frame.kind === "answer" ? new Set<string>() : focusSlots(frame)),
     durations: [roundHalfEven(holdMs), ...samples.map((sample) => sample.duration)],
     width,
     height,
@@ -1371,21 +1380,26 @@ function holdingHoles(
     const opens = (primitive: Primitive): boolean =>
       primitive.kind === "text" && lands.get((structuralPath(primitive.key) ?? []).slice(1 + slot[1].length).join("."))?.text !== primitive.text;
     const variables = new Set(before.filter(p => p.kind === "text" && p.role === "variable").map(p => p.key.slice(2)));
-    const was = before.filter(under).map((primitive) => {
+    const was = before.filter(under).flatMap((primitive): Primitive[] => {
       const relative = (structuralPath(primitive.key) ?? []).slice(1 + slot[1].length).join(".");
       const value = lands.get(relative);
       const backing = backings.get(relative);
-      // Once the variable has opened, its value owns the surface under its
-      // unchanged glyph. The palette's pair is reversed for coloured block
+      // As the variable opens, its surface leaves with its name while its
+      // value's surface arrives beneath it. The palette's pair is reversed for coloured block
       // glyphs (a number is blue on DARK); orange remains the binding outline.
-      const bound = opened === 1 && primitive.kind === "path" && variables.has(primitive.key.slice(2)) &&
+      const bound = primitive.kind === "path" && variables.has(primitive.key.slice(2)) &&
         (backing !== undefined || value && value.role !== "variable");
-      return {
+      const moved = {
         ...primitive,
-        ...(bound ? { fill: backing?.fill ?? glyphBacking(value!), stroke: ROLE_STYLES.variable.fill } : {}),
         x: primitive.x + dx, y: primitive.y + dy, tx: primitive.tx + dx, ty: primitive.ty + dy,
         opacity: primitive.opacity * (opens(primitive) ? 1 - opened : 1),
       };
+      return bound ? [
+        { ...moved, identity: `${moved.identity}:bound`,
+          fill: backing?.fill ?? glyphBacking(value!), stroke: ROLE_STYLES.variable.fill,
+          opacity: moved.opacity * opened },
+        { ...moved, opacity: moved.opacity * (1 - opened) },
+      ] : [moved];
     });
     const now = (slot[4] === undefined ? after.filter(landedThere) : []).map((primitive) => ({
       ...primitive,
@@ -1571,10 +1585,11 @@ function withoutOutgoingHoles(
     if (departed.has(primitive.key)) continue;
     if (backing.has(primitive.key)) {
       const glow = glows.get(primitive.key) ?? 0;
-      if (glow > 0.02) {
+      if (glow > 0) {
         outlined.push({
           ...primitive,
           key: `${primitive.key}:glow`,
+          identity: `${primitive.identity}:glow`,
           fill: "none",
           stroke: HIGHLIGHT,
           strokeWidth: motion.targetStrokeWidth * glow,
@@ -1603,7 +1618,7 @@ function withoutOutgoingHoles(
     if (primitive.kind !== "path") continue;
     const light = lit.get(primitive.key.replace("b:", "t:"));
     if (light === undefined) continue;
-    outlined.push({ ...primitive, key: `${primitive.key}:source`, fill: "none", stroke: HIGHLIGHT,
+    outlined.push({ ...primitive, key: `${primitive.key}:source`, identity: `${primitive.identity}:source`, fill: "none", stroke: HIGHLIGHT,
       strokeWidth: motion.targetStrokeWidth, opacity: primitive.opacity * light, dataPath: null });
   }
   return { primitives: output, lit: outlined };
@@ -1655,12 +1670,13 @@ function renderFrame(
     if (primitive.kind === "text") glyphs.set(primitive.key, primitive);
     if (primitive.kind === "path") backings.set(primitive.key, primitive);
     const glow = targetPaths.get(primitive.key);
-    if (glow === undefined || glow <= 0.02) continue;
+    if (glow === undefined || glow <= 0) continue;
     const bare = primitive.stroke === "" || primitive.stroke === "none";
     const base = bare ? 0 : primitive.strokeWidth;
     strokes.push({
       ...primitive,
       key: `${primitive.key}:lit`,
+      identity: `${primitive.identity}:lit`,
       fill: "none",
       stroke: HIGHLIGHT,
       strokeWidth: base + (motion.targetStrokeWidth - base) * glow,
@@ -1708,27 +1724,29 @@ function blockBags(motions: readonly BagMotion[], primitives: readonly Primitive
   if (motions.length === 0) return [];
   const marked = new Set(motions.map(one => one.cell));
   const grouped = new Map<string, BagShape[]>();
-  const lettering = new Map<string, Bounds[]>();
+  const lettering = new Map<string, NonNullable<BagDrawing["lettering"]>[number][]>();
   for (const p of paintedInk(primitives)) {
     const cell = structuralPath(p.key)?.[0];
-    if (p.kind !== "path" || !p.key.endsWith(":surface") || p.opacity === 0 || cell === undefined || !marked.has(cell)) continue;
+    if (p.kind !== "path" || !p.key.endsWith(":surface") || cell === undefined || !marked.has(cell)) continue;
     const bounds = lettering.get(cell) ?? [];
-    bounds.push(pathBounds(p)); lettering.set(cell, bounds);
+    bounds.push({ key: p.identity || p.key, bounds: pathBounds(p), opacity: p.opacity }); lettering.set(cell, bounds);
   }
   const paths = new Set(primitives.filter(one => one.kind === "path" && one.dataPath !== null)
     .map(one => JSON.stringify(structuralPath(one.key))));
   for (const primitive of primitives) {
     const path = structuralPath(primitive.key), cell = path?.[0];
-    if (cell === undefined || !marked.has(cell) || primitive.opacity <= 0.02 || primitive.kind === "hit") continue;
+    if (cell === undefined || !marked.has(cell) || primitive.kind === "hit") continue;
     const held = grouped.get(cell) ?? [];
     const at = atomPath(path!.slice(1));
     if (primitive.kind === "path" && primitive.dataPath !== null) held.push({
-      key: primitive.key, at, surface: true, path: primitive.path, x: primitive.tx, y: primitive.ty, bounds: pathBounds(primitive),
+      key: JSON.stringify([primitive.kind, primitive.identity || primitive.key]), at, surface: true, opacity: primitive.opacity,
+      path: primitive.path, x: primitive.tx, y: primitive.ty, bounds: pathBounds(primitive),
     });
     else if (primitive.kind === "text" && !paths.has(JSON.stringify(path))) {
       const width = tokenWidth(primitive.text, unit / (SITE_SETTINGS.fontSize * 2));
       const x = primitive.x - width / 2, y = primitive.y - unit / 2;
-      held.push({ key: primitive.key, at, surface: true, path: `M0 0H${width}V${unit}H0Z`, x, y, bounds: [x, y, x + width, y + unit] });
+      held.push({ key: JSON.stringify([primitive.kind, primitive.identity || primitive.key]), at, surface: true,
+        opacity: primitive.opacity, path: `M0 0H${width}V${unit}H0Z`, x, y, bounds: [x, y, x + width, y + unit] });
     }
     grouped.set(cell, held);
   }
@@ -1846,7 +1864,15 @@ export function blockDrawingAt(
     // where the block had been. A value leaving a hole another has just filled
     // leaves from where that one landed.
     const from = structuralPath(placement.sourceKey) ?? [];
-    const left = from.length === 0 ? undefined : landings.get(slotKey([from[0] as string, atomPath(from.slice(1))]));
+    const prior = before.find(one => one.phase === "transfer" && one.drawing && one.targetKey === placement.sourceKey);
+    // A forwarded value remains fitted as the next turn begins. Its source
+    // silhouette follows that same reflow geometry; returning to the raw
+    // route record here would abruptly shorten the arrow against a full-size
+    // outline while the actual value is still small.
+    const settling = prior === undefined ? null : blockBindingDrawing(geometry, ...landedSpan(recordSlot(prior)));
+    const left = (from.length === 0 ? undefined : landings.get(slotKey([from[0] as string, atomPath(from.slice(1))]))) ??
+      (settling === null ? undefined : { x: settling.x, y: settling.y, drawing: settling });
+    const departure = left?.drawing ?? placement.drawing.source;
     // A hop taking a rest pattern's run out of the call leaves as all of it.
     const source = left ?? (record.sourceRun !== undefined
       ? blockBindingDrawing(interpolated, record.cell, record.path, record.sourceRun)
@@ -1868,7 +1894,7 @@ export function blockDrawingAt(
       return {
         ...placement,
         ...origin,
-        drawing: { source: left?.drawing ?? placement.drawing.source, target: landed.drawing },
+        drawing: { source: departure, target: landed.drawing },
         ...(hole?.outline == null ? {} : { targetOutline: silhouettePoints(hole.outline).map(([x, y]): Point =>
           [x + hole.x + landed.dx - landed.x, y + hole.y + landed.dy - (lifts.get(slot[0]) ?? 0) - landed.y]) }),
         targetX: landed.x,
@@ -1886,19 +1912,25 @@ export function blockDrawingAt(
       one.phase === "transfer" && one.drawing && one.targetKey === placement.targetKey && one.sourceKey === placement.sourceKey);
     if (landedBefore && !setting) {
       const { copy } = handover(progress);
+      const border = interpolated.find(one => one.kind === "path" && one.key.startsWith("b:") &&
+        structuralPath(one.key)?.join() === [slot[0], ...slot[1]].join());
+      const outline = border === undefined || target === null ? null : blockSilhouette(border, target.x, target.y);
       return {
         ...placement,
         ...origin,
         ...(target === null ? {} : {
           targetX: target.x, targetY: target.y,
-          drawing: { source: placement.drawing.source, target: { ...target, ink: target.ink.map(one => ({ ...one, opacity: 1 })) } },
+          drawing: { source: departure, target: { ...target, ink: target.ink.map(one => ({ ...one, opacity: 1 })) } },
         }),
         tokenOpacity: copy,
+        prepare: 0,
+        ...(outline === null ? {} : { targetOutline: silhouettePoints(outline) }),
       };
     }
     return {
       ...placement,
       ...origin,
+      drawing: { ...placement.drawing, source: departure },
       ...(target === null ? {} : { targetX: target.x, targetY: target.y }),
     };
   });
@@ -1909,7 +1941,7 @@ export function blockDrawingAt(
   // (`captureGlows`): each form's block stroked with the highlight a binding's
   // destination takes.
   const lights: (readonly [string, readonly number[], number])[] = [
-    ...(plan.lit[turn] ?? []).map(([cell, at]) => [cell, at, Math.max(0, 1 - progress * 1.7)] as const),
+    ...(plan.lit[turn] ?? []).map(([cell, at]) => [cell, at, activationStrength(progress)] as const),
     ...placements.flatMap((placement) => placement.captures === undefined ? [] : [
       [...placement.captures, Math.sin(Math.PI * placement.progress) * placement.opacity] as const,
     ]),
@@ -1920,12 +1952,13 @@ export function blockDrawingAt(
     if (parts === null) return [];
     const at = atomPath(parts.slice(1)).join();
     const strength = Math.max(0, ...lights.filter(([cell, path]) => parts[0] === cell && path.join() === at).map(([, , one]) => one));
-    if (strength <= 0.02) return [];
+    if (strength <= 0) return [];
     const bare = primitive.stroke === "" || primitive.stroke === "none";
     const base = bare ? 0 : primitive.strokeWidth;
     return [{
       ...primitive,
       key: `${primitive.key}:lit`,
+      identity: `${primitive.identity}:lit`,
       fill: "none",
       stroke: HIGHLIGHT,
       strokeWidth: base + (plan.motion.targetStrokeWidth - base) * strength,
@@ -2026,13 +2059,22 @@ function blockInkAt(plan: BlockPlan, sample: TransitionSample): {
   // The stored equation gains a surface coat and outline while its copy leaves.
   // Glyphs retain their role colours and inherited backgrounds. A variable's
   // orange fill already has full strength, so only its outline lights.
-  const flash = firingStrength(progress), sources = new Set(plan.bags[sample.index]?.fired?.map(one => one.from));
-  const flashed = flash === 0 || sources.size === 0 ? held : held.flatMap(one =>
-    one.kind !== "path" || !one.key.startsWith("b:") || !sources.has(structuralPath(one.key)?.[0] ?? "") ? [one] :
+  const lights = firingLights(plan.bags[sample.index - 1], plan.bags[sample.index], progress);
+  const lit = lights.size === 0 ? held : held.flatMap(one =>
+    one.kind !== "path" || !one.key.startsWith("b:") || !lights.has(structuralPath(one.key)?.[0] ?? "") ? [one] :
       [one, { ...one, key: `${one.key}:firing`, identity: `${one.identity}:firing`, dataPath: null,
         fill: one.fill === SITE_SETTINGS.holeFill ? "none" : SITE_SETTINGS.outlineBlockColor,
-        stroke: HIGHLIGHT, opacity: one.opacity * flash }]);
-  return { geometry: liftedPrimitives(continuous, motions, lift), primitives: liftedPrimitives(flashed, motions, lift), heldBefore };
+        stroke: HIGHLIGHT, opacity: one.opacity * lights.get(structuralPath(one.key)![0]!)! }]);
+  const active = new Set([...plan.active[sample.index - 1]!, ...plan.active[sample.index]!,
+    ...[...(plan.bags[sample.index - 1]?.fired ?? []), ...(plan.bags[sample.index]?.fired ?? [])].map(copy => copy.cell)]);
+  const layer = (one: Primitive): number => {
+    const cell = structuralPath(one.key)?.[0] ?? "";
+    return active.has(cell) ? 2 : lights.has(cell) ? 1 : 0;
+  };
+  // Stable sorting keeps each expression's internal paint order. Time:
+  // O(P log P), P visible primitives; space: O(P), owned by this sample.
+  const ordered = lights.size === 0 ? lit : [...lit].sort((a, b) => layer(a) - layer(b));
+  return { geometry: liftedPrimitives(continuous, motions, lift), primitives: liftedPrimitives(ordered, motions, lift), heldBefore };
 }
 
 /** One birth geometry, with rule copies lifting before their travel beat.

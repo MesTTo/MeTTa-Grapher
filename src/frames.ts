@@ -12,11 +12,16 @@
  *   rises above its obsolete redex; discarded nodes morph into the settled
  *   result under their own keys [source 2026-09-29T23:05:28+10:00:
  *   src/frames.ts interpolate, Frame.promotions].
+ *   Positive ink reaches the renderer at its actual strength, including
+ *   shadows and silhouettes. Captions, rewrite glows and belt furniture meet
+ *   their step boundaries continuously [source 2026-09-29T23:01:15+10:00:
+ *   `interpolate`, `activationStrength`, `nodeSvg`, `interpolateTray`].
  *   Alternatives begin at their parent's corresponding nodes at full
  *   strength; every born sibling lifts together, then settles while its copy
  *   lands. A firing rule copy rises off its stored equation before travelling;
- *   the source lights its retained palette once without changing geometry
- *   [source 2026-09-29T18:41:54+10:00: `pulsed`, `bagCopies`, `firingTravel`].
+ *   the source holds halfway to active above other stored atoms until arrival,
+ *   then releases without changing geometry [source
+ *   2026-09-29T23:44:00+10:00: `lightStored`, `firingLights`, `paintLayer`].
  *   Verdicts and failure witnesses share one clock in both lanes
  *   [source 2026-09-29T00:12:20+10:00: `interpolate` and `bag-drawing.ts`].
  *   A node both frames draw under one key is one node whatever its text now
@@ -103,7 +108,7 @@ import { DEFAULT_PROGRESS_CURVE } from "./motion.js";
 import { boxRound, type Bounds } from "./field.js";
 import { SHAPE_POINTS, clipCoveredLine, labelX, sampleShape, type Point } from "./shapes.js";
 import { HELD_DOT, HELD_PERIOD, NODE_FONT, NODE_H, textUnits } from "./layout.js";
-import { escapeText } from "./svg.js";
+import { escapeText, inkKey } from "./svg.js";
 import { faceAttributes } from "./typefaces.js";
 import { beneath, beneathSpan, spanPaths } from "./binding-drawing.js";
 import type { Tray, TrayItem } from "./tray.js";
@@ -118,7 +123,7 @@ import {
   type SubstitutionPlacement,
 } from "./substitution.js";
 
-import { bagCopies, bagDefs, bagLayers, bagMotion, bagWrap, firingStrength, firingTravel, type BagDrawing, type BagFrame } from "./bag-drawing.js";
+import { bagCopies, bagDefs, bagLayers, bagMotion, bagWrap, firingLights, firingTravel, type BagDrawing, type BagFrame } from "./bag-drawing.js";
 
 const lerp = (first: number, second: number, amount: number): number =>
   first + (second - first) * amount;
@@ -143,14 +148,6 @@ export interface FrameNode {
   readonly hollow: boolean;
   /** Full palette retained when staging recedes this node into its space. */
   readonly unfaded?: Pick<FrameNode, "fill" | "border" | "textColor" | "borderOpacity">;
-  /**
-   * Whether this node is part of an equation that is FIRING on this frame.
-   *
-   * Set on the atom in the space, not on the instance beside the call: the
-   * equation is what fired, and the pulse is how it says so. Read only while a
-   * step is in flight, so a settled drawing is the same with it and without it.
-   */
-  firing?: boolean;
   readonly active: boolean;
   readonly control: boolean;
   readonly label: string;
@@ -423,10 +420,19 @@ export interface Placement {
   role: string;
   texts: { text: string; color: string; opacity: number }[];
   active: boolean;
+  /** While a source is held: stored ink, the source, then foreground cells. */
+  paintLayer?: 0 | 1 | 2;
   control: boolean;
   label: string;
   labelOpacity: number;
+  /** Both spellings while an answer caption is entering or leaving. */
+  captions?: readonly { readonly text: string; readonly opacity: number }[];
   name?: string;
+}
+
+/** Stored ink, a held firing source, then the active expression. */
+function paintLayer(node: Placement): number {
+  return node.paintLayer ?? Number(node.active);
 }
 
 /** One edge as it is drawn part way through a step. */
@@ -440,6 +446,8 @@ export interface DrawnEdge {
   readonly x2: number;
   readonly y2: number;
   readonly opacity: number;
+  /** Retained when a bound hole is hidden under its travelling value. */
+  readonly paintLayer?: 0 | 1 | 2;
   /** How far the line is drawn as a held argument's, dotted, from 0 to 1; absent is 0. */
   readonly held?: number;
 }
@@ -454,21 +462,22 @@ export interface DrawnFrame {
   readonly redex: {
     opacity: number;
     /** Each node's silhouette, as strong as its node is drawn. */
-    shapes: readonly { x: number; y: number; points: readonly Point[]; color: string; strength: number }[];
+    shapes: readonly { key: string; x: number; y: number; points: readonly Point[]; color: string; strength: number }[];
   } | null;
   /**
    * Each lambda a fill is crossing into from outside it, as its nodes'
    * silhouettes, lit as the activation glow is and as strong as the crossing:
    * rising while the value travels toward the hole and falling as it lands.
    */
-  readonly captures: readonly { x: number; y: number; points: readonly Point[]; color: string; strength: number }[];
+  readonly captures: readonly { key: string; x: number; y: number; points: readonly Point[]; color: string; strength: number }[];
   readonly tray: Tray | null;
   readonly regions: readonly Region[];
   readonly bag?: readonly BagDrawing[];
 }
 
-/** Sample each distinct outline once within an owned run. The cache dies with the run.
- * Time: O(N + U*S), N nodes, U distinct shapes, S shape-sampling cost. Space: O(U).
+/** Cache ordinary outlines within an owned run and derive read endpoints.
+ * Time: O(N + (U + H)*S), N nodes, U ordinary shapes, H source handoffs,
+ * S shape-sampling cost. The O(U*S) outline cache dies with the run.
  */
 export function framePreparer(): (frame: Frame) => PreparedFrame {
   const shapes = new Map<string, Pick<Slot, "points" | "radius">>();
@@ -495,17 +504,25 @@ export function preparePositionedFrame(frame: Frame, original: PreparedFrame): P
 }
 
 function prepare(frame: Frame, outline: (node: FrameNode, index: number) => Pick<Slot, "points" | "radius">): PreparedFrame {
+  const substitutions = phasedRoutes(frame);
+  const reads = new Map(substitutions.filter(one => one.phase === "source" && one.drawing === undefined)
+    .map(one => [one.sourceKey, one]));
   const slots: Slot[] = frame.nodes.map((node, index) => {
     const { points, radius } = outline(node, index);
-    return {
-      ...node,
-      points,
-      radius,
-    };
+    const slot: Slot = { ...node, points, radius };
+    const record = reads.get(node.key);
+    if (record?.value !== node.text) return slot;
+    // A read's settled endpoint includes the source-to-token handoff. Keeping
+    // only the raw palette here made the next transition reset its border
+    // from 1 to .3 before the copy flew (minimal-MeTTa, step 23).
+    const shown = sourceHandoff(slot, record, 1);
+    return { ...slot, points: shown.points, radius: Math.max(...shown.points.map(([x, y]) => Math.hypot(x, y))),
+      fill: shown.fill, hollow: false, border: shown.border, borderOpacity: shown.borderOpacity,
+      textColor: shown.texts[0]!.color, role: shown.role, active: shown.active, label: shown.label };
   });
   return {
     ...frame,
-    substitutions: phasedRoutes(frame),
+    substitutions,
     slots,
   };
 }
@@ -536,7 +553,7 @@ function single(slot: Slot, opacity: number): Placement {
     active: slot.active,
     control: slot.control,
     label: slot.label,
-    labelOpacity: opacity,
+    labelOpacity: 1,
     // What a reader cannot see by looking: a label is shortened to fit, so the
     // whole of it travels with the node for the hover to say.
     name: slot.name ?? slot.text,
@@ -646,7 +663,11 @@ function morph(first: Slot, second: Slot, amount: number, travel: number): Place
     active: amount < 0.5 ? first.active : second.active,
     control: amount < 0.5 ? first.control : second.control,
     label: second.label,
-    labelOpacity: second.label !== "" ? amount : 0,
+    labelOpacity: first.label === second.label ? 1 : amount,
+    ...(first.label === second.label ? {} : { captions: [
+      ...(first.label === "" ? [] : [{ text: first.label, opacity: 1 - amount }]),
+      ...(second.label === "" ? [] : [{ text: second.label, opacity: amount }]),
+    ] }),
     name: second.name ?? second.text,
   };
 }
@@ -709,8 +730,6 @@ function departing(slot: Slot, amount: number): Placement {
     ...single(slot, leaving(amount)),
     active: false,
     control: slot.control,
-    label: "",
-    labelOpacity: 0,
   };
 }
 
@@ -748,14 +767,12 @@ function absorb(slot: Slot, anchor: Placement, amount: number, travel: number): 
   placement.points = slot.points.map(([x, y]) => [x * close, y * close] as const);
   placement.active = false;
   placement.control = slot.control;
-  placement.label = "";
-  placement.labelOpacity = 0;
   return placement;
 }
 
-/** Light the stored palette once; firing never changes a node's geometry. */
-function pulsed(placement: Placement, slot: Slot, amount: number): void {
-  const beat = firingStrength(amount), palette = slot.unfaded;
+/** Light the stored palette without changing its geometry or the copy clock. */
+function lightStored(placement: Placement, slot: Slot, beat: number): void {
+  const palette = slot.unfaded;
   if (beat === 0 || palette === undefined) return;
   placement.fill = lerpColor(placement.fill, palette.fill, beat);
   placement.border = lerpColor(placement.border, palette.border, beat);
@@ -778,6 +795,12 @@ function emerge(slot: Slot, origin: Slot, amount: number, travel: number): Place
   const grow = Math.max(0.06, spread);
   placement.points = slot.points.map(([x, y]) => [x * grow, y * grow] as const);
   return placement;
+}
+
+/** The rewrite glow starts and ends at zero within its existing departure span. */
+export function activationStrength(amount: number): number {
+  const phase = amount * 1.7;
+  return phase <= 0 || phase >= 1 ? 0 : Math.sin(Math.PI * phase);
 }
 
 /**
@@ -803,8 +826,8 @@ function activationRedex(
   drawn: ReadonlyMap<string, Placement>,
   lit: readonly string[] = [],
 ): DrawnFrame["redex"] {
-  const opacity = Math.max(0, 1 - amount * 1.7);
-  if (opacity <= 0.01) return null;
+  const opacity = activationStrength(amount);
+  if (opacity <= 0) return null;
   const byKey = new Map(first.slots.map((slot) => [slot.key, slot]));
   const roots = lit.filter((key) => byKey.has(key));
   if (roots.length === 0) {
@@ -825,14 +848,13 @@ function activationRedex(
   return {
     opacity,
     shapes: first.slots
-      // A node the drawing leaves out, which it does at 0.02 and below, has no
-      // silhouette either.
-      .filter((slot) => roots.some((root) => under(slot, root, byKey)) && (drawn.get(slot.key)?.opacity ?? 1) > 0.02)
+      // A silhouette inherits its node’s complete fade.
+      .filter((slot) => roots.some((root) => under(slot, root, byKey)) && (drawn.get(slot.key)?.opacity ?? 1) > 0)
       .map((slot) => {
         const at = drawn.get(slot.key);
         return at === undefined
-          ? { x: slot.x, y: slot.y, points: slot.points, color: slot.fill, strength: 1 }
-          : { x: at.x, y: at.y, points: at.points, color: slot.fill, strength: at.opacity };
+          ? { key: slot.key, x: slot.x, y: slot.y, points: slot.points, color: slot.fill, strength: 1 }
+          : { key: slot.key, x: at.x, y: at.y, points: at.points, color: slot.fill, strength: at.opacity };
       }),
   };
 }
@@ -848,18 +870,18 @@ function captureGlows(
   placements: readonly SubstitutionPlacement[],
   drawn: ReadonlyMap<string, Placement>,
 ): DrawnFrame["captures"] {
-  const shapes: { x: number; y: number; points: readonly Point[]; color: string; strength: number }[] = [];
+  const shapes: DrawnFrame["captures"][number][] = [];
   for (const placement of placements) {
     if (placement.captures === undefined) continue;
     const strength = Math.sin(Math.PI * placement.progress) * placement.opacity;
-    if (strength <= 0.02) continue;
+    if (strength <= 0) continue;
     const [cell, scope] = placement.captures;
     for (const slot of first.slots) {
       const at = slot.at ?? [];
       if (slot.cell !== cell || at.length < scope.length || !scope.every((step, depth) => at[depth] === step)) continue;
       const node = drawn.get(slot.key);
-      if (node === undefined || node.opacity <= 0.02) continue;
-      shapes.push({ x: node.x, y: node.y, points: node.points, color: slot.fill, strength: strength * node.opacity });
+      if (node === undefined || node.opacity <= 0) continue;
+      shapes.push({ key: JSON.stringify([placement.sourceKey, placement.targetKey, slot.key]), x: node.x, y: node.y, points: node.points, color: slot.fill, strength: strength * node.opacity });
     }
   }
   return shapes;
@@ -1091,7 +1113,6 @@ export function interpolate(
     if (previous !== undefined && previous.text === obsolete) {
       placement.texts = placement.texts.filter((text) => text.text !== obsolete);
     }
-    if (slot.firing === true) pulsed(placement, slot, amount);
     bySecond.set(slot.key, placement);
     if (previous !== undefined) byFirst.set(previous.key, placement);
     nodes.push(placement);
@@ -1296,13 +1317,31 @@ export function interpolate(
       }
     }
   }
+  // The source releases over the whole step. A substitution can finish its
+  // layout in the first third, but that clock must not end the held light or
+  // lower its paint layer early [tested 2026-09-30T02:09:30+10:00:
+  // test/rule-firing.test.ts, every recorded firing's release samples].
+  const lights = firingLights(first.bag, second.bag, bindingAmount);
+  if (lights.size > 0) {
+    // `active` marks a head, not its descendants. The whole active expression
+    // and the recorded travelling copies stay in front of the held source.
+    const foreground = new Set([
+      ...[...first.slots, ...second.slots].filter(slot => slot.active).map(slot => slot.cell),
+      ...[...(first.bag?.fired ?? []), ...(second.bag?.fired ?? [])].map(copy => copy.cell),
+    ]);
+    for (const node of nodes) {
+      const slot = slots.get(node.key);
+      if (slot !== undefined) lightStored(node, slot, lights.get(slot.cell ?? "") ?? 0);
+      node.paintLayer = foreground.has(slot?.cell) ? 2 : lights.has(slot?.cell ?? "") ? 1 : 0;
+    }
+  }
   const shapes = new Map<string, BagDrawing["shapes"][number][]>();
   for (const node of nodes) {
     const slot = slots.get(node.key), cell = slot?.cell;
-    if (cell === undefined || !moving.has(cell) || node.opacity <= 0.02) continue;
+    if (cell === undefined || !moving.has(cell)) continue;
     const xs = node.points.map(([x]) => x + node.x), ys = node.points.map(([, y]) => y + node.y);
     const held = shapes.get(cell) ?? [];
-    held.push({ key: node.key, at: slot?.at ?? [], surface: true,
+    held.push({ key: node.key, at: slot?.at ?? [], surface: true, opacity: node.opacity,
       path: `M${node.points.map(([x, y]) => `${number(x)} ${number(y)}`).join("L")}Z`,
       x: node.x, y: node.y, bounds: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] });
     shapes.set(cell, held);
@@ -1330,13 +1369,14 @@ export function interpolate(
     covers: readonly Placement[] = [],
   ): void => {
     const opacity = Math.min(a.strength, b.opacity, presence);
-    if (opacity <= 0.02) return;
+    if (opacity <= 0) return;
     const clipped = clipCoveredLine(a, b, covers);
     if (clipped === null) return;
     const [x1, y1, x2, y2] = clipped.ends;
     edges.push({
       into: clipped.cover === undefined ? b.key : covers[clipped.cover]!.key,
       colorA, colorB, x1, y1, x2, y2, opacity,
+      ...(b.paintLayer === undefined ? {} : { paintLayer: b.paintLayer }),
       ...(held > 0 ? { held } : {}),
     });
   };
@@ -1350,7 +1390,7 @@ export function interpolate(
     if (a === undefined || b === undefined) return;
     const joining = unmasked.has(a.key) !== unmasked.has(b.key);
     const strength = (node: Placement): number => (joining ? unmasked.get(node.key) ?? node.opacity : node.opacity);
-    const light = secondByKey.get(edge.a)?.firing ? firingStrength(amount) : 0;
+    const light = lights.get(slots.get(edge.a)?.cell ?? "") ?? 0;
     const colorA = light === 0 || edge.unfaded === undefined ? edge.colorA : lerpColor(edge.colorA, edge.unfaded.colorA, light);
     const colorB = light === 0 || edge.unfaded === undefined ? edge.colorB : lerpColor(edge.colorB, edge.unfaded.colorB, light);
     line({ x: a.x, y: a.y, strength: strength(a), points: a.points }, { ...b, opacity: strength(b) }, colorA, colorB, presence, held);
@@ -1510,13 +1550,14 @@ export function interpolate(
   const belt = camera === undefined ? second.tray ?? null : reframed(second.tray ?? null, second.viewport, camera);
   const tray = interpolateTray(first.tray ?? null, belt, amount, travel);
   return {
-    // Promoted values paint above their retiring calls. Activity orders the
-    // other nodes; each layer retains its construction order.
+    // Paint layers put stored ink, then a held firing source, then the active
+    // expression; within a layer a promoted value paints above its retiring
+    // call, and otherwise nodes keep their construction order.
     nodes: nodes
-      .filter((node) => node.opacity > 0.02)
+      .filter((node) => node.opacity > 0)
       .map((node, index) => [node, index] as const)
-      .sort((left, right) => Number(rising.has(left[0].key)) - Number(rising.has(right[0].key)) ||
-        Number(left[0].active) - Number(right[0].active) || left[1] - right[1])
+      .sort((left, right) => paintLayer(left[0]) - paintLayer(right[0]) ||
+        Number(rising.has(left[0].key)) - Number(rising.has(right[0].key)) || left[1] - right[1])
       .map(([node]) => node),
     edges,
     viewport: camera ?? fitViewport(first, second, viewport, fitted, stage, tray),
@@ -1602,7 +1643,7 @@ export function interpolateTray(
   amount: number,
   travel: number = amount,
 ): Tray | null {
-  if (second === null) return null;
+  if (second === null) return first === null ? null : { ...first, opacity: (first.opacity ?? 1) * (1 - amount) };
   const settled = amount >= 0.999;
   const previous = new Map((first?.items ?? []).map((item) => [item.key, item]));
   const items: TrayItem[] = [];
@@ -1628,7 +1669,7 @@ export function interpolateTray(
       opacity: Math.min(1, amount * 1.6),
     });
   }
-  return { ...second, items };
+  return { ...second, items, opacity: lerp(first === null ? 0 : first.opacity ?? 1, second.opacity ?? 1, amount) };
 }
 
 function number(value: number): string {
@@ -1674,7 +1715,7 @@ export function edgeSvg(edge: DrawnEdge): string {
     const start = index / 8;
     const end = (index + 1) / 8;
     output.push(
-      `<line x1="${number(lerp(edge.x1, edge.x2, start))}" ` +
+      `<line ${inkKey("edge", edge.into, index)} x1="${number(lerp(edge.x1, edge.x2, start))}" ` +
         `y1="${number(lerp(edge.y1, edge.y2, start))}" ` +
         `x2="${number(lerp(edge.x1, edge.x2, end))}" ` +
         `y2="${number(lerp(edge.y1, edge.y2, end))}" ` +
@@ -1695,7 +1736,7 @@ export function edgeSvg(edge: DrawnEdge): string {
  */
 export function nodeSvg(node: Placement): string {
   const output: string[] = [
-    `<g class="mg-node mg-${node.role}" ` +
+    `<g class="mg-node mg-${node.role}" ${inkKey("node", node.key)} ` +
       `transform="translate(${number(node.x)} ${number(node.y)})" ` +
       `opacity="${number(node.opacity)}">`,
   ];
@@ -1709,7 +1750,7 @@ export function nodeSvg(node: Placement): string {
   const across = number(labelX(node.points));
   for (const text of node.texts) {
     output.push(
-      `<text x="${across}" y="0" font-size="${number(NODE_FONT * node.scale)}" fill="${text.color}" ` +
+      `<text ${inkKey("glyph", text.text)} x="${across}" y="0" font-size="${number(NODE_FONT * node.scale)}" fill="${text.color}" ` +
         `opacity="${number(text.opacity)}" text-anchor="middle" ` +
         `dominant-baseline="central" ${faceAttributes(faceOf(node.role))}>` +
         `${escapeText(text.text)}</text>`,
@@ -1718,17 +1759,18 @@ export function nodeSvg(node: Placement): string {
   // The answer caption, sized with its node. The hosted player has always
   // drawn this and the GIF never did, so a reduction exported to a GIF was
   // missing the one word that says a term has finished.
-  if (node.label !== "" && node.labelOpacity > 0.02) {
+  for (const caption of node.captions ?? [{ text: node.label, opacity: node.labelOpacity }]) {
+    if (caption.text === "" || caption.opacity <= 0) continue;
     const size = node.scale;
     const bottom = Math.max(...node.points.map(([, y]) => y));
     output.push(
-      '<text class="mg-answer-label" x="0" ' +
+      `<text class="mg-answer-label" ${inkKey("caption", caption.text)} x="0" ` +
         `y="${number(bottom + 14 * size)}" ` +
         `font-size="${number(11 * size)}" fill="#f87171" ` +
-        `opacity="${number(node.labelOpacity)}" text-anchor="middle" ` +
+        `opacity="${number(caption.opacity)}" text-anchor="middle" ` +
         'dominant-baseline="central" ' +
         `${faceAttributes(PLAIN_FACE)}>` +
-        `${escapeText(node.label)}</text>`,
+        `${escapeText(caption.text)}</text>`,
     );
   }
   output.push("</g>");
@@ -1745,7 +1787,7 @@ export function nodeSvg(node: Placement): string {
  */
 export function litBorderSvg(node: Placement, glow: number, glowWidth: number): string {
   return (
-    `<polygon class="mg-lit-border" points="${pointsAttr(node.points)}" ` +
+    `<polygon class="mg-lit-border" ${inkKey("binding-border", node.key)} points="${pointsAttr(node.points)}" ` +
     `transform="translate(${number(node.x)} ${number(node.y)})" fill="none" stroke="#f2cc60" ` +
     `stroke-width="${number(lerp(1.6, glowWidth, glow))}" stroke-linejoin="round" ` +
     `opacity="${number(node.opacity * glow)}"/>`
@@ -1756,8 +1798,8 @@ export function litBorderSvg(node: Placement, glow: number, glowWidth: number): 
  * One drawn frame, as an SVG.
  *
  * Drawn bottom to top: the boxes; the glow of the form a step rewrites; the
- * lines, the edges and every binding's route, under the nodes so a line
- * passing a node goes behind it; the nodes; what a binding carries, over the
+ * lines and nodes in stored, held-source, active order; every binding's route
+ * is under the nodes; what a binding carries, over the
  * node it replaces; and the yellow each binding lights, over what it carries;
  * then the belt. Every line ends on the borders of the nodes it joins.
  *
@@ -1800,9 +1842,9 @@ export function graphFrameSvg(
   if (frame.redex !== null) {
     for (const shape of frame.redex.shapes) {
       const strength = frame.redex.opacity * activation.opacity * shape.strength;
-      if (strength <= 0.005) continue;
+      if (strength <= 0) continue;
       output.push(
-        `<polygon class="mg-activation-silhouette" points="${pointsAttr(shape.points)}" ` +
+        `<polygon class="mg-activation-silhouette" ${inkKey("activation", shape.key)} points="${pointsAttr(shape.points)}" ` +
           `transform="translate(${number(shape.x)} ${number(shape.y)})" ` +
           `fill="${shape.color}" opacity="${number(strength)}" ` +
           `filter="url(#${glow})"/>`,
@@ -1811,20 +1853,16 @@ export function graphFrameSvg(
   }
   for (const shape of frame.captures) {
     const strength = activation.opacity * shape.strength;
-    if (strength <= 0.005) continue;
+    if (strength <= 0) continue;
     output.push(
-      `<polygon class="mg-capture-silhouette" points="${pointsAttr(shape.points)}" ` +
+      `<polygon class="mg-capture-silhouette" ${inkKey("capture", shape.key)} points="${pointsAttr(shape.points)}" ` +
         `transform="translate(${number(shape.x)} ${number(shape.y)})" ` +
         `fill="${shape.color}" opacity="${number(strength)}" ` +
         `filter="url(#${glow})"/>`,
     );
   }
-  for (const edge of frame.edges) {
-    if (edge.colorA !== "") output.push(bagWrap(edgeSvg(edge), bagAt.get(edge.into)));
-  }
   const drawnAt = new Map(frame.nodes.map((node) => [node.key, node.points] as const));
   const bindings = substitutionLayers(frame.substitutions, { motion, outlineAt: (key) => drawnAt.get(key) });
-  if (bindings.lines !== "") output.push(`<g class="mg-substitution-lines">${bindings.lines}</g>`);
   const substitutionTargets = new Map<string, number>();
   for (const placement of frame.substitutions) {
     if (placement.targetKey !== "") {
@@ -1834,7 +1872,17 @@ export function graphFrameSvg(
       );
     }
   }
-  for (const node of frame.nodes) output.push(bagWrap(nodeSvg(node), bagAt.get(node.key)));
+  const raised = frame.nodes.some(node => node.paintLayer !== undefined);
+  const layers = new Map(frame.nodes.map(node => [node.key, raised ? paintLayer(node) : 0]));
+  // Edges belong to their expression's layer too. Raising only its nodes
+  // would leave the held equation's connectors behind other stored atoms.
+  for (const layer of [0, 1, 2]) {
+    for (const edge of frame.edges) if ((edge.paintLayer ?? layers.get(edge.into) ?? 0) === layer && edge.colorA !== "")
+      output.push(bagWrap(edgeSvg(edge), bagAt.get(edge.into)));
+    if (layer === 0 && bindings.lines !== "") output.push(`<g class="mg-substitution-lines">${bindings.lines}</g>`);
+    for (const node of frame.nodes) if (layers.get(node.key) === layer)
+      output.push(bagWrap(nodeSvg(node), bagAt.get(node.key)));
+  }
   output.push(decoration.over);
   if (bindings.values !== "") {
     output.push(`<g class="mg-substitutions" aria-label="substitution motion">${bindings.values}</g>`);
@@ -1842,7 +1890,7 @@ export function graphFrameSvg(
   const lit: string[] = [];
   for (const node of frame.nodes) {
     const glow = substitutionTargets.get(node.key) ?? 0;
-    if (glow > 0.02) lit.push(litBorderSvg(node, glow, motion.targetStrokeWidth));
+    if (glow > 0) lit.push(litBorderSvg(node, glow, motion.targetStrokeWidth));
   }
   if (lit.length > 0 || bindings.outlines !== "") {
     output.push(`<g class="mg-binding-outlines">${lit.join("")}${bindings.outlines}</g>`);
@@ -1873,11 +1921,11 @@ export function regionsSvg(regions: readonly Region[] | undefined): string {
   const output: string[] = [];
   for (const region of regions ?? []) {
     const opacity = region.opacity ?? 1;
-    if (opacity <= 0.02) continue;
+    if (opacity <= 0) continue;
     const style = REGION_STYLES[region.style] ?? REGION_STYLES["space"];
     if (style === undefined) continue;
     output.push(
-      `<rect x="${number(region.x)}" y="${number(region.y)}" ` +
+      `<rect ${inkKey("region", region.key, "border")} x="${number(region.x)}" y="${number(region.y)}" ` +
         `width="${number(region.width)}" height="${number(region.height)}" ` +
         `rx="${number(style.radius)}" fill="none" stroke="${style.stroke}" ` +
         `stroke-width="1.25" stroke-dasharray="${style.dash}" ` +
@@ -1885,7 +1933,7 @@ export function regionsSvg(regions: readonly Region[] | undefined): string {
     );
     if (region.label === undefined || region.label === "") continue;
     output.push(
-      `<text x="${number(region.x + 12)}" y="${number(region.y + 12)}" ` +
+      `<text ${inkKey("region", region.key, "label")} x="${number(region.x + 12)}" y="${number(region.y + 12)}" ` +
         `font-size="${region.style === "rule" ? 14 : 11}" fill="${style.label}" text-anchor="start" ` +
         `dominant-baseline="central" ${faceAttributes(PLAIN_FACE)} ` +
         `opacity="${number(style.labelOpacity * opacity)}">` +
@@ -1901,6 +1949,7 @@ export function regionsSvg(regions: readonly Region[] | undefined): string {
 export function traySvg(tray: Tray | null, background: string): string {
   if (tray === null) return "";
   const output: string[] = [
+    `<g ${inkKey("belt")} opacity="${number(tray.opacity ?? 1)}">`,
     `<rect x="${number(tray.x)}" y="${number(tray.y)}" ` +
       `width="${number(tray.width)}" height="${number(tray.height)}" ` +
       `rx="9" fill="${background}" fill-opacity="0.86" ` +
@@ -1925,9 +1974,9 @@ export function traySvg(tray: Tray | null, background: string): string {
   const height = tray.itemHeight;
   for (const item of tray.items) {
     const opacity = item.opacity ?? 1;
-    if (opacity <= 0.02) continue;
+    if (opacity <= 0) continue;
     output.push(
-      `<g opacity="${number(opacity)}">` +
+      `<g ${inkKey("answer", item.key)} opacity="${number(opacity)}">` +
         `<rect x="${number(item.x - item.width / 2)}" ` +
         `y="${number(item.y - height / 2)}" width="${number(item.width)}" ` +
         `height="${number(height)}" rx="${number(height / 2)}" ` +
@@ -1939,5 +1988,5 @@ export function traySvg(tray: Tray | null, background: string): string {
         "</g>",
     );
   }
-  return output.join("");
+  return output.join("") + "</g>";
 }

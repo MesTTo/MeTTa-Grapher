@@ -97,7 +97,7 @@ test(`${name}: both cameras contain bag marks and step boundaries stay continuou
       const { view: [left, top, width, height] } = blockSceneAt(plan, sample, camera);
       // The emitted transform and circle are read together: the assertion uses
       // the actual SVG radius and stroke, not the camera's bounds calculation.
-      for (const badge of svg.matchAll(/class="mg-verdict-mark" transform="translate\(([-.\d]+) ([-.\d]+)\) scale\(([-.\d]+)\)"><circle r="([-.\d]+)"[^>]*stroke-width="([-.\d]+)"/g)) {
+      for (const badge of svg.matchAll(/class="mg-verdict-mark"[^>]* transform="translate\(([-.\d]+) ([-.\d]+)\) scale\(([-.\d]+)\)"[^>]*><circle r="([-.\d]+)"[^>]*stroke-width="([-.\d]+)"/g)) {
         const [, x, y, scale, radius, stroke] = badge.map(Number);
         const reach = (radius! + stroke! / 2) * scale!;
         assert.ok(x! - reach >= left - .01 && y! - reach >= top - .01 &&

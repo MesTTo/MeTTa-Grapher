@@ -94,8 +94,10 @@ drawing uses.
 ## 2026-09-06, the equation drawn twice
 
 The birth and pulse described in this section were replaced on 2026-09-29 by
-[a lifted rule copy and a fixed-size source flash](2026-09-29-a-rule-copy-lifts-off.md),
+[a lifted rule copy and a fixed-size source light](2026-09-29-a-rule-copy-lifts-off.md),
 following the user's rule-firing request.
+The 22:08 ruling holds that light halfway to active until the copy arrives,
+then releases it, replacing the earlier full-strength flash.
 
 Reported, on `fact` at rule 4: "why even have this rule thing show up at all",
 then "it still keeps the rule thing, but it just pulses, AND it doesn't spawn a

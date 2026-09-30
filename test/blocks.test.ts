@@ -7,9 +7,9 @@
  * Guarantees: every box, every primitive, every SVG, every staged frame, every
  *   name a rewrite carried and every blend between two turns is compared, so a
  *   drift anywhere in the module fails here rather than in a picture.
- *   Container order is checked within each cell; independent cells remain
- *   whole paint groups [source 2026-09-30T00:05:13+10:00: 21f65e6,
- *   src/blocks.ts interpolate].
+ *   Nesting orders paint within a cell; independent cells remain complete
+ *   surfaces [tested 2026-09-30T01:49:55+10:00: "independent cells paint as
+ *   complete surfaces, each container before its descendants", 200 cases].
  * Owns resources: the before hook opens one engine; the after hook disposes
  *   it [source 2026-09-30T00:05:13+10:00: test/blocks.test.ts before and after].
  */
@@ -516,25 +516,27 @@ describe("what covers what", () => {
     assert.deepEqual([...order].sort(), [...old, ...fresh].map(one => one.identity).sort());
   });
 
-  test("independent cells paint as whole groups with their containers below their children", () => {
-    fc.assert(fc.property(fc.array(fc.integer({ min: 1, max: 8 }), { minLength: 2, maxLength: 5 }), depths => {
-      const ink = depths.flatMap((depth, cell) => Array.from({ length: depth }, (_, i) =>
-        block(`b:${pathKey([`h${cell}`, ...Array<number>(i).fill(0)])}`)));
-      const drawn = interpolate([...ink].reverse(), ink, .1);
-      const closed = new Set<string>();
-      let previous: string | undefined, depth = 0;
-      for (const one of drawn) {
-        const path = structuralPath(one.key)!, cell = path[0]!;
+  test("independent cells paint as complete surfaces, each container before its descendants", () => {
+    // The order a frame lists its ink in, reversed included, does not decide the paint order.
+    fc.assert(fc.property(fc.array(fc.tuple(fc.integer({ min: 0, max: 8 }), fc.integer({ min: 0, max: 8 })),
+      { minLength: 2, maxLength: 8 }), fc.double({ min: 0, max: 1, noNaN: true }), fc.boolean(), (depths, amount, reversed) => {
+      const frame = (side: 0 | 1) => depths.flatMap((depth, cell) => Array.from({ length: depth[side] }, (_, level) =>
+        block(`b:${pathKey([`cell${cell}`, ...Array.from({ length: level }, () => 0)])}`)));
+      const before = frame(0), after = frame(1), drawn = interpolate(reversed ? [...before].reverse() : before, after, amount);
+      const closed = new Set<string>(), lastDepth = new Map<string, number>();
+      let previous: string | undefined;
+      for (const primitive of drawn) {
+        const [cell, ...path] = structuralPath(primitive.key)!;
         if (cell !== previous) {
+          assert.ok(!closed.has(cell!), `${cell} is interleaved with another cell`);
           if (previous !== undefined) closed.add(previous);
-          assert.ok(!closed.has(cell), `${cell} was interleaved with another cell`);
-          previous = cell; depth = 0;
+          previous = cell;
         }
-        assert.ok(path.length >= depth, `${one.key} covers its child`);
-        depth = path.length;
+        assert.ok(path.length >= (lastDepth.get(cell!) ?? 0), `${cell}: a parent covers its descendant`);
+        lastDepth.set(cell!, path.length);
       }
-      assert.deepEqual(drawn.map(one => one.key).sort(), ink.map(one => one.key).sort());
-    }), { seed: 290955, numRuns: 100 });
+      assert.deepEqual(new Set(drawn.map(p => p.key)), new Set([...before, ...after].map(p => p.key)));
+    }), { seed: 30022, numRuns: 200 });
   });
 
   /**
