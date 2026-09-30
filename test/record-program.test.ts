@@ -11,6 +11,7 @@ import { registerProvider } from "tsmetta/provider";
 import { open, text } from "../src/engine.js";
 import { analyseProgram, programReduction } from "../src/program.js";
 import { recordProgram } from "../src/record-program.js";
+import { installRecorder } from "../src/record-run.js";
 import { programTops } from "../src/serialize.js";
 import { cellsOf, isStateCell, stateCell, storedCell } from "../src/regions.js";
 import { DEFAULT_GRAPHER_SETTINGS as settings } from "../src/settings.js";
@@ -18,7 +19,7 @@ import { engineService } from "../src/workspace/service.js";
 import { CATALOG } from "../src/workspace/catalog.js";
 import { blocksOf, boxesOf, restoreRun, runOf } from "../src/workspace/run.js";
 import { readFixture } from "./fixture.js";
-import { nativeContents, RECORD_REGRESSIONS } from "./record-cases.js";
+import { BACKWARD_CHAINER_EASY, nativeContents, RECORD_REGRESSIONS } from "./record-cases.js";
 
 const regressions = [
   ...RECORD_REGRESSIONS.map((source, index) => ({ id: `fidelity-${index}`, source })),
@@ -71,6 +72,27 @@ test("a whole program can be analysed repeatedly after engine disposal, with eff
     assert.notEqual(storedCell(last, { space: "&self", text: "(kept after-the-last-query)", after: 0 }), null);
     blocksOf(runOf(run.frames, settings), settings);
   }
+});
+
+// A garbage collection may come whenever the recorder sweeps the calls
+// backtracking unwound, and must leave the program as the engine runs it.
+// While that sweep ran as an undo/1 goal, one coming there crashed the engine
+// on this program, a user's, and read a depth unbound on the rest of it.
+test("a garbage collection at every sweep of unwound calls leaves each form's answers as the engine gives them", async () => {
+  const plain = await open();
+  let expected: string[][];
+  try {
+    expected = plain.runStatus(BACKWARD_CHAINER_EASY, plain.self).map((group) => group.filter((row) => row.status !== "empty").map((row) => text(row.answer)));
+  } finally { plain.dispose(); }
+  const engine = await open();
+  try {
+    installRecorder(engine);
+    engine.engine.once(String.raw`\+ \+ wrap_predicate(grapher_record:unwound(Run), collection_test, Sweep, (garbage_collect, call(Sweep)))`);
+    const recorded = recordProgram(engine, engine.self, BACKWARD_CHAINER_EASY, programTops(engine, BACKWARD_CHAINER_EASY),
+      () => ({ maxSteps: 1000, showPruned: false, maxEvents: 10_000 }));
+    assert.equal(recorded.failure, null);
+    assert.deepEqual(recorded.forms.filter((form) => form.entry.group !== null).map((form) => form.answers.map(text)), expected);
+  } finally { engine.dispose(); }
 });
 
 test("a foreign provider is pulled once and equal matches fork before either template lands", async () => {

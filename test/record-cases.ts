@@ -73,3 +73,172 @@ export const RECORD_REGRESSIONS = [
   "!(maplist (|-> ($a) (+ 1 $a)) (1 2 3))",
   "!(call (msort (3 1 2)))",
 ];
+
+/**
+ * The Easy test of Nil and Zar's dependent-type backward chainer over
+ * demo0.mm, which a user ran in the workspace: its search backtracks through
+ * many recorded calls, so it unwinds calls by the hundred. Recorded with a
+ * garbage collection forced at every sweep of unwound calls, it crashed the
+ * engine while the recorder still swept them from an undo/1 goal [measured
+ * 2026-10-01T03:16:50+10:00: ai-tmp/bc/ai-probe-equiv.mjs on the 83dcaa7
+ * build with garbage_collect in that goal, "memory access out of bounds"
+ * after 636 ms].
+ */
+export const BACKWARD_CHAINER_EASY = `;;;;;;;;;
+;; Nat ;;
+;;;;;;;;;
+(: Nat Type)
+(: Z Nat)
+(: S (-> Nat Nat))
+(: fromNumber (-> Number Nat))
+(= (fromNumber $n) (if (<= $n 0) Z (S (fromNumber (- $n 1)))))
+(: fromNat (-> Nat Number))
+(= (fromNat Z) 0)
+(= (fromNat (S $k)) (+ 1 (fromNat $k)))
+
+(: bc
+  (-> $a ; Knowledge base space
+      Nat ; Maximum depth
+      $b ; Query
+      $b)) ; Result
+
+(= (bc $knowledge_base $_ (: $proof $theorem))
+   (match $knowledge_base (: $proof $theorem) (: $proof $theorem)))
+
+(= (bc $knowledge_base (S $depth) (: ($proof_rule $premise_proof) $theorem))
+   (let*
+     (((: $proof_rule (-> (: $premise_proof $premise_type) $theorem))
+       (bc
+         $knowledge_base
+         $depth
+         (: $proof_rule (-> (: $premise_proof $premise_type) $theorem))))
+      ((: $premise_proof $premise_type)
+       (bc $knowledge_base $depth (: $premise_proof $premise_type))))
+     (: ($proof_rule $premise_proof) $theorem)))
+
+(= (bc
+  $knowledge_base
+  (S $depth)
+  (: ($proof_rule $premise_proof1 $premise_proof2) $theorem))
+   (let*
+     (((: $proof_rule
+         (-> (: $premise_proof1 $premise_type1)
+             (: $premise_proof2 $premise_type2)
+             $theorem))
+       (bc
+         $knowledge_base
+         $depth
+         (: $proof_rule
+           (-> (: $premise_proof1 $premise_type1)
+               (: $premise_proof2 $premise_type2)
+               $theorem))))
+      ((: $premise_proof1 $premise_type1)
+       (bc $knowledge_base $depth (: $premise_proof1 $premise_type1)))
+      ((: $premise_proof2 $premise_type2)
+       (bc $knowledge_base $depth (: $premise_proof2 $premise_type2))))
+     (: ($proof_rule $premise_proof1 $premise_proof2) $theorem)))
+
+(= (bc
+  $knowledge_base
+  (S $depth)
+  (: ($proof_rule $premise_proof1 $premise_proof2 $premise_proof3) $theorem))
+   (let*
+     (((: $proof_rule
+         (-> (: $premise_proof1 $premise_type1)
+             (: $premise_proof2 $premise_type2)
+             (: $premise_proof3 $premise_type3)
+             $theorem))
+       (bc
+         $knowledge_base
+         $depth
+         (: $proof_rule
+           (-> (: $premise_proof1 $premise_type1)
+               (: $premise_proof2 $premise_type2)
+               (: $premise_proof3 $premise_type3)
+               $theorem))))
+      ((: $premise_proof1 $premise_type1)
+       (bc $knowledge_base $depth (: $premise_proof1 $premise_type1)))
+      ((: $premise_proof2 $premise_type2)
+       (bc $knowledge_base $depth (: $premise_proof2 $premise_type2)))
+      ((: $premise_proof3 $premise_type3)
+       (bc $knowledge_base $depth (: $premise_proof3 $premise_type3))))
+     (: ($proof_rule $premise_proof1 $premise_proof2 $premise_proof3) $theorem)))
+
+(= (bc
+  $knowledge_base
+  (S $depth)
+  (: ($proof_rule $premise_proof1 $premise_proof2 $premise_proof3
+   $premise_proof4)
+    $theorem))
+   (let*
+     (((: $proof_rule
+         (-> (: $premise_proof1 $premise_type1)
+             (: $premise_proof2 $premise_type2)
+             (: $premise_proof3 $premise_type3)
+             (: $premise_proof4 $premise_type4)
+             $theorem))
+       (bc
+         $knowledge_base
+         $depth
+         (: $proof_rule
+           (-> (: $premise_proof1 $premise_type1)
+               (: $premise_proof2 $premise_type2)
+               (: $premise_proof3 $premise_type3)
+               (: $premise_proof4 $premise_type4)
+               $theorem))))
+      ((: $premise_proof1 $premise_type1)
+       (bc $knowledge_base $depth (: $premise_proof1 $premise_type1)))
+      ((: $premise_proof2 $premise_type2)
+       (bc $knowledge_base $depth (: $premise_proof2 $premise_type2)))
+      ((: $premise_proof3 $premise_type3)
+       (bc $knowledge_base $depth (: $premise_proof3 $premise_type3)))
+      ((: $premise_proof4 $premise_type4)
+       (bc $knowledge_base $depth (: $premise_proof4 $premise_type4))))
+     (: ($proof_rule $premise_proof1 $premise_proof2 $premise_proof3
+      $premise_proof4)
+       $theorem)))
+
+(= (bc
+  $knowledge_base
+  (S $depth)
+  (: ($proof_rule $premise_proof1 $premise_proof2 $premise_proof3
+   $premise_proof4 $premise_proof5)
+    $theorem))
+   (let*
+     (((: $proof_rule
+         (-> (: $premise_proof1 $premise_type1)
+             (: $premise_proof2 $premise_type2)
+             (: $premise_proof3 $premise_type3)
+             (: $premise_proof4 $premise_type4)
+             (: $premise_proof5 $premise_type5)
+             $theorem))
+       (bc
+         $knowledge_base
+         $depth
+         (: $proof_rule
+           (-> (: $premise_proof1 $premise_type1)
+               (: $premise_proof2 $premise_type2)
+               (: $premise_proof3 $premise_type3)
+               (: $premise_proof4 $premise_type4)
+               (: $premise_proof5 $premise_type5)
+               $theorem))))
+      ((: $premise_proof1 $premise_type1)
+       (bc $knowledge_base $depth (: $premise_proof1 $premise_type1)))
+      ((: $premise_proof2 $premise_type2)
+       (bc $knowledge_base $depth (: $premise_proof2 $premise_type2)))
+      ((: $premise_proof3 $premise_type3)
+       (bc $knowledge_base $depth (: $premise_proof3 $premise_type3)))
+      ((: $premise_proof4 $premise_type4)
+       (bc $knowledge_base $depth (: $premise_proof4 $premise_type4)))
+      ((: $premise_proof5 $premise_type5)
+       (bc $knowledge_base $depth (: $premise_proof5 $premise_type5))))
+     (: ($proof_rule $premise_proof1 $premise_proof2 $premise_proof3
+      $premise_proof4 $premise_proof5)
+       $theorem)))
+
+!(bind! &kbe (new-space))
+!(add-atom
+  &kbe
+  (: a1 (-> (: $ter (⟨=⟩ $t $r)) (: $tes (⟨=⟩ $t $s)) (⟨=⟩ $r $s))))
+!(add-atom &kbe (: a2 (⟨=⟩ (⟨+⟩ $t ⟨0⟩) $t)))
+!(test (bc &kbe (fromNumber 1) (: $prf (⟨=⟩ $t $t))) (: (a1 a2 a2) (⟨=⟩ $t $t)))`;

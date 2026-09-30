@@ -335,6 +335,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Recording a program no longer changes what it computes. The recorder noted
+  the calls backtracking undid from a callback SWI runs just after
+  backtracking, and a garbage collection there could crash the engine or hand
+  a program an unbound value: a backward chainer's test answered with an
+  instantiation error. It now notes them before the next thing it records,
+  where a collection is harmless. See
+  [unwound calls swept at a row](docs/journal/2026-10-01-unwound-calls-swept-at-a-row.md).
+
 - A value a transfer carries into a slot settles there on the carry's own
   clock again: it stays at the size it landed at, then widens to its own. A
   state's value, read back into the call that asked for it, was grown like a

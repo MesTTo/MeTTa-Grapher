@@ -3,6 +3,11 @@
  * Assumes: tsmetta@0.0.1-alpha.2 supplies the private predicates named in install
  * [tested 2026-09-29T11:04:43+10:00: test/record-run.test.ts and
  * test/block-carry-fit.test.ts, snapshot 8a5c189, 227 passing checks].
+ * Guarantees: a row is written only at a call port, as a row is emitted or the
+ *   run finishes, never from an undo/1 goal, so a garbage collection at any row
+ *   leaves the program as the engine runs it [tested 2026-10-01T04:27:42+10:00:
+ *   test/record-program.test.ts, "a garbage collection at every sweep of
+ *   unwound calls leaves each form's answers as the engine gives them"].
  * Owns resources: wrappers last for the engine's lifetime; begin/finish own one
  * event buffer. No record owns or restores the program's spaces or state cells.
  * [source 2026-09-28T22:43:59+10:00: MeTTaAnimate@985073645d1e839540bfff76c2374336c4d9fc43,
@@ -133,8 +138,13 @@ form_callback(Phase,Position,Kind) :-
            retractall(inspecting_form))
     ; true ).
 
+% The run is over, so every call still pending has unwound. The watermark and
+% the epoch are global variables of the engine the program ran in, which is
+% not the one finish runs in, and only the recorded database and the flags
+% are shared: read from here they are absent, and a run's last calls, which
+% unwind as its query ends, had no terminal event.
 finish(Rows) :-
-    active(Run,_), unwound(Run),
+    active(_,_), unwind_calls(-1),
     forall(closure_definition(_,Wire),emit([closure,Wire],_)),
     forall(spelling_definition(Name,Base),
            (wire([Name,Base],[],Wire),emit([spelling,Wire],_))),
@@ -149,7 +159,16 @@ clear_rows :- forall(recorded('$grapher_record',_,Ref),erase(Ref)).
 
 % E event headers and B wire cells cost Theta(E+B) time and retained storage.
 % A completion holds one trailed predecessor, not a copied list of its history.
+% Every row first records the calls backtracking has unwound since the last
+% row (unwound/1), so the unwind rows keep the place and the identities they
+% would have had when the calls unwound: nothing is recorded in between.
 emit(Body,Id) :-
+    ( active(Run,_) -> unwound(Run) ; true ),
+    row(Body,Id).
+
+% A row is stored before its identity is bound, since binding it can wake a
+% frozen link (child_return/2) whose own row must name a row already there.
+row(Body,Id) :-
     flag('$grapher_event',Next,Next+1),
     recordz('$grapher_record',[Next|Body],_), Id=Next.
 
@@ -158,7 +177,7 @@ current(Parent,Previous) :-
     ( nb_current('$grapher_epoch',Run) -> true
     ; nb_setval('$grapher_epoch',Run), nb_setval('$grapher_parent',-1),
       nb_setval('$grapher_previous',-1), nb_setval('$grapher_context',none),
-      nb_setval('$grapher_live',-1), nb_setval('$grapher_pending',[]) ),
+      nb_setval('$grapher_live',-1), clear_pending ),
     ( nb_current('$grapher_parent',Parent) -> true ; Parent = -1 ),
     ( nb_current('$grapher_previous',Previous) -> true ; Previous = -1 ).
 
@@ -309,8 +328,8 @@ wire(Term,Names,Wire) :-
     b_setval('$grapher_inspecting',Prior)).
 
 enter(Site,Relation,Tail,Template,Input,Names,Id,Parent,Context) :-
-    ( active(Run,_)
-    -> current(Parent,Previous), unwound(Run), wire(Input,Names,Term),
+    ( active(_,_)
+    -> current(Parent,Previous), wire(Input,Names,Term),
        ( nb_current('$grapher_context',Context) -> true ; Context = none ),
        ( Context = context(_,ParentTerm,ParentNames)
        -> wire(ParentTerm,ParentNames,BoundParent) ; BoundParent = [] ),
@@ -318,9 +337,7 @@ enter(Site,Relation,Tail,Template,Input,Names,Id,Parent,Context) :-
        emit([call,Parent,Previous,Site,Relation,Template,Term,BoundParent,Tail,Held],Id),
        b_setval('$grapher_parent',Id),
        b_setval('$grapher_context',context(Site,Input,Names)),
-       nb_getval('$grapher_pending',Pending),
-       nb_linkval('$grapher_pending',[Id|Pending]),
-       b_setval('$grapher_live',Id), undo(grapher_record:unwound(Run))
+       recorda('$grapher_pending',Id), b_setval('$grapher_live',Id)
     ; Id = -1, Parent = -1, Context = none ).
 
 leave(Id,Parent,Context,Input,Out,Names) :-
@@ -331,21 +348,39 @@ leave(Id,Parent,Context,Input,Out,Names) :-
        b_setval('$grapher_context',Context), callback_returned(Parent,Id,Out)
     ; true ).
 
-% SWI 10.1.14's GC coalesces trail assignments to the undo-list cell, so one
-% undo callback need not survive for every registration. The native trailed
-% watermark still names the last surviving entry. Each pending invocation
-% above it has unwound; sweep those identities once, without a cut barrier.
+% The native trailed watermark '$grapher_live' names the last call entered
+% that backtracking has not undone; each pending invocation above it has
+% unwound [tested 2026-09-29T03:31:13+10:00: ai-tmp/ai-trailed-stack-33.jsonl].
+% They are swept once each at the next row and when the run finishes, both
+% call ports. Swept from an undo/1 goal instead, as they were, the sweep's rows
+% and relinking could bring on a garbage collection while SWI runs undo goals
+% after backtracking, and a collection there changed the program: with one
+% forced in that goal the backward chainer over demo0.mm answered its Medium
+% test with (>=)/2 not sufficiently instantiated, where the same collection
+% at the next call's entry, and the engine alone collecting at every match,
+% answered all 8 groups as the engine does [measured
+% 2026-10-01T03:06:12+10:00: ai-tmp/bc/ai-probe-equiv.mjs on the 83dcaa7
+% build with and without garbage_collect in the undo goal, and
+% ai-probe-native-gc.mjs]. SWI documents undo goals as run in a batch on the
+% first opportunity after backtracking, for reverting changes such as
+% erase(Ref) [source: https://www.swi-prolog.org/pldoc/man?predicate=undo/1].
 % Time: Theta(C) over C invocations; each is pushed and removed once.
-% [tested 2026-09-29T03:31:13+10:00: ai-tmp/ai-trailed-stack-33.jsonl]
-% https://github.com/SWI-Prolog/swipl-devel/blob/69775434c8226897626b226aefcc8266499f1e2e/src/pl-undo.c
+% The pending invocations are kept in the recorded database, newest first,
+% not in a global linked to the program's stacks: a run's last calls unwind
+% as its query ends, and the sweep at finish, a query of its own, found the
+% linked list gone with that query's stacks, so they had no terminal event.
+% Time: Theta(C) over C invocations; each is pushed and removed once.
 unwound(Run) :-
     ( active(Run,_), nb_current('$grapher_epoch',Run)
-    -> nb_getval('$grapher_live',Live), nb_getval('$grapher_pending',Pending),
-       unwind_calls(Pending,Live,Rest), nb_linkval('$grapher_pending',Rest)
+    -> nb_getval('$grapher_live',Live), unwind_calls(Live)
     ; true ).
-unwind_calls([Id|Ids],Live,Rest) :- Id > Live, !,
-    emit([unwind,Id],_), unwind_calls(Ids,Live,Rest).
-unwind_calls(Rest,_,Rest).
+% Identities strictly increase on entry, so the newest pending call at or
+% below the watermark ends the sweep.
+unwind_calls(Live) :-
+    ( recorded('$grapher_pending',Id,Ref)
+    -> ( Id > Live -> erase(Ref), row([unwind,Id],_), unwind_calls(Live) ; true )
+    ; true ).
+clear_pending :- forall(recorded('$grapher_pending',_,Ref),erase(Ref)).
 
 % Branch positions come from the exact suffix the compiler is consuming. Equal
 % literals in a superpose therefore retain distinct written positions.
