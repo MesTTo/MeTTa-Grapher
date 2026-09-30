@@ -31,6 +31,7 @@ import { quoted, text } from "./engine.js";
 import { fitting, graphemes, textUnits } from "./layout.js";
 import { framesInProgram, laneCount } from "./payload.js";
 import {
+  DEFAULT_MAX_EVENTS,
   frame,
   renamedFrame,
   type AtomPath,
@@ -391,7 +392,8 @@ export function programReduction(
     bang: content.has(form) || isConfiguration(form.atom) ? runs(form, explicit) : form.bang,
   }));
   const recorded = recordProgram(engine, space,
-    nativeForms.map(form => `${form.bang ? "!" : ""}${form.source}`).join("\n"), nativeForms, options.bounds, options.recorded);
+    nativeForms.map(form => `${form.bang ? "!" : ""}${form.source}`).join("\n"), nativeForms, options.bounds, options.recorded,
+    options.maxEvents ?? DEFAULT_MAX_EVENTS);
   return analyseProgram(recorded, options);
 }
 

@@ -37,7 +37,7 @@ collection(Original,Helper,List,Seed,Out) :-
       Written=[Name,_|Args], collection_seed(Seed,Args,Rest), Source=[Name,List|Rest],
       describe(Source,Template,Instance,Display,RuleNames,Slots)
     -> context_names(Names), append(Names,RuleNames,Known),
-       flag('$grapher_site',Site,Site+1), wire(Source,Known,Frozen),
+       flag('$grapher_site',Site,Site+1), explained_wire(Source,Known,Frozen),
        ( Relation=[child,_,[3]], nb_current('$grapher_context',context(_,[let,_,_,_],_))
        -> Tail=true ; Tail=false ),
        enter_view(Site,Relation,Tail,Frozen,Source,Display,Known,

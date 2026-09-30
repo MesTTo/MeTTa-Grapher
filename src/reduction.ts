@@ -6,6 +6,9 @@
  * Printed handle aliases preserve literal strings and stored origins
  * [tested 2026-09-29T13:49:11+10:00: test/reduction.test.ts structural renaming;
  * test/record-program.test.ts quoted child-space names].
+ *   The event bound counts the rows a recording's budget left out as recorded,
+ *   so its verdict is the run's, and a record missing any is never analysed as
+ *   a whole one.
  * Owns resources: the caller owns the engine and all effects retained in it.
  * [source 2026-09-28T23:50:12+10:00: src/record-run.ts:recordCall;
  * src/record-analysis.ts:analyseRecord]
@@ -78,7 +81,7 @@ export function reductionTrace(engine: MeTTa, query: Atom, options: ReductionOpt
   let answers: readonly Atom[];
   let failure: string | null = null;
   try {
-    const run = recordCall(engine, query, space);
+    const run = recordCall(engine, query, space, maxEvents);
     events = run.events;
     answers = run.result.filter(row => row.status !== "empty").map(row => row.answer);
   } catch (error) {
@@ -102,11 +105,20 @@ export function reductionFromRecord(
   validateReductionOptions(maxSteps, showPruned, maxEvents);
   const closures = options.closures ?? new Closures();
   closures.observe(events);
-  const count = events.filter(event => event.kind !== "closure" && event.kind !== "spelling").length;
-  const analysed = count <= maxEvents ? analyseRecord(query, answers, events, { maxSteps, showPruned, closures }) : {
+  // The rows a budget left out count as recorded, so the bound reads the same
+  // total the run made; a record missing any is never analysed as a whole one.
+  let elided = 0;
+  for (const event of events) if (event.kind === "elided") elided += event.count;
+  const count = events.filter(event => event.kind !== "closure" && event.kind !== "spelling" && event.kind !== "elided").length + elided;
+  const analysed = count <= maxEvents && elided === 0 ? analyseRecord(query, answers, events, { maxSteps, showPruned, closures }) : {
     frames: [frame([closures.drawn(query)], "query", `evaluate ${text(query)}`), frame(answers.map(answer => closures.drawn(answer)), "answer", `${answers.length} recorded answers`)],
     moments: [events[0]?.id ?? -1, events.at(-1)?.id ?? -1],
-    missing: [`events: ${count} recorded events exceed max-events ${maxEvents}; the complete native answers and effects are retained`],
+    // A record kept under a smaller budget than this analysis reads cannot
+    // be drawn at this bound either, and says so rather than that the run
+    // outgrew it.
+    missing: [count > maxEvents
+      ? `events: ${count} recorded events exceed max-events ${maxEvents}; the complete native answers and effects are retained`
+      : `events: the recording kept ${count - elided} of the run's ${count} events, fewer than max-events ${maxEvents} draws; the complete native answers and effects are retained`],
   };
   const cache = new Map(holding.map(([head, positions]) => [atomKey(head), positions]));
   let cursor = 0;

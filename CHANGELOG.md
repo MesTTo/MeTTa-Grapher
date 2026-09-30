@@ -335,6 +335,16 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A program whose search makes millions of steps runs and draws. The recorder
+  kept every step and handed them over at once, so a backward chainer over
+  demo0.mm stopped at the engine's 2 GB stack limit in the workspace and
+  filled its 4 GB memory in Node. It now keeps as many steps of each call as
+  the drawing reads, `max-events`, counts the rest, keeps every effect, and
+  hands its record over in pieces: the demo records in 43 s with every answer
+  the engine gives. An 8 GB limit cannot be set on this 32-bit engine, and was
+  not needed. See
+  [a recording within its budget](docs/journal/2026-10-01-a-recording-within-its-budget.md).
+
 - Recording a program no longer changes what it computes. The recorder noted
   the calls backtracking undid from a callback SWI runs just after
   backtracking, and a garbage collection there could crash the engine or hand

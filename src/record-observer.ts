@@ -8,8 +8,15 @@
  *   leaves the program as the engine runs it [tested 2026-10-01T04:27:42+10:00:
  *   test/record-program.test.ts, "a garbage collection at every sweep of
  *   unwound calls leaves each form's answers as the engine gives them"].
+ * Each form keeps at most as many rows of explanation as its budget, the
+ *   max-events its analysis reads (budget/1), counts the rest into one
+ *   elided row where the form ends, and keeps every row of effect or form
+ *   boundary whatever the budget; a row past the budget is not encoded
+ *   [tested 2026-10-01T06:06:45+10:00: test/record-program.test.ts, "each form keeps the rows
+ *   of explanation its budget allows, counts the rest and keeps every effect"].
  * Owns resources: wrappers last for the engine's lifetime; begin/finish own one
- * event buffer. No record owns or restores the program's spaces or state cells.
+ * event buffer, which rows/1 empties as it answers it. No record owns or
+ * restores the program's spaces or state cells.
  * [source 2026-09-28T22:43:59+10:00: MeTTaAnimate@985073645d1e839540bfff76c2374336c4d9fc43,
  * src/observer.ts; tsmetta@0.0.1-alpha.2 engine/source_observation.pl]
  * Compilation temporarily retains native helper frames and restores the caller's
@@ -27,7 +34,7 @@ import { STORAGE_OBSERVER } from "./record-storage.js";
 // conjunction preserves cut scope; wrapping that conjunction in call/1 would not.
 // https://www.swi-prolog.org/pldoc/man?predicate=wrap_predicate/4
 export const RECORD_OBSERVER = String.raw`
-:- module(grapher_record, [install/0, begin/1, finish/1, arrow/2]).
+:- module(grapher_record, [install/0, begin/1, budget/1, pause/0, resume/0, finish/0, rows/1, arrow/2]).
 :- metta_extension(grapher_record, []).
 :- use_module(library(prolog_wrap)).
 :- dynamic active/2, installed/0, closure_definition/2, spelling_definition/2.
@@ -95,7 +102,28 @@ install :-
 begin(Limit) :-
     ( active(_,_) -> throw(error(permission_error(begin,recording,active),none));true ),
     clear_rows, flag('$grapher_event',_,0), flag('$grapher_form',_,0), flag('$grapher_group',_,0), nb_linkval('$grapher_names',[]),
+    flag('$grapher_explained',_,0), flag('$grapher_elided',_,0), flag('$grapher_budget',_,0),
     flag('$grapher_run',Run,Run+1), assertz(active(Run,Limit)).
+
+% How many rows of explanation the form now recording keeps: the event budget
+% its analysis reads, a call's max-events. Set before each form and once for a
+% lone call; a recording no budget was set for keeps every row. A flag, as the
+% event counter is, since the form's callback sets it from a query of its own:
+% set by nb_setval there, it never reached the recording's emit, and a
+% depth-four backward chainer kept 155,018 rows [measured
+% 2026-10-01T02:13:57+10:00: ai-tmp/bc/ai-probe-record.mjs, ai-bc-hard-5].
+budget(Limit) :-
+    must_be(positive_integer,Limit),
+    flag('$grapher_budget',_,Limit), flag('$grapher_explained',_,0).
+
+% The rows a form's budget left out, stored as one row where the form ends, so
+% the analysis counts them as recorded and never takes a shortened record for
+% a whole one. The calls the form unwound are swept first, since the form's
+% own record ends after them: counted after the count was taken, they were
+% charged to the next form, 314 of a counting call's to the match after it.
+elision(Form) :-
+    ( active(Run,_) -> unwound(Run) ; true ),
+    ( flag('$grapher_elided',Elided,0), Elided > 0 -> row([elided,Form,Elided],_) ; true ).
 
 % The native loader keeps its whole-source preparation and its own answer
 % groups. Metadata callbacks run outside the recorded form's interval; nested
@@ -106,7 +134,11 @@ form(Original,Space,Form,Answers) :-
     ( active(_,_), \+ recording_form(_), \+ inspecting_form
     -> arg(1,Form,Kind), arg(3,Form,Input),
        (arg(4,Form,Names)->true;Names=[]),
-       flag('$grapher_form',Position,Position+1), form_callback(before,Position,Kind),
+       % What the form before left unwound is swept under its budget, before
+       % this form's budget replaces it: rows between two forms belong to
+       % neither form's record.
+       flag('$grapher_form',Position,Position+1), ( active(Run,_) -> unwound(Run) ; true ),
+       form_callback(before,Position,Kind),
        (Kind == runnable -> flag('$grapher_group',Group,Group+1); Group = -1),
        wire(Input,Names,Term), wire(Space,[],Where),
        emit([form,Position,Kind,Where,Term,Group],Id),
@@ -116,8 +148,8 @@ form(Original,Space,Form,Answers) :-
              findall(Wire,(member(Answer,Answers),
                            filereader:metta_answer_term(Answer,Value),
                            wire(Value,Names,Wire)),Values),
-             emit([formed,Id,Values],_), retractall(recording_form(Id)) ),
-           (retractall(recording_form(Id)),nb_linkval('$grapher_names',PriorNames))),
+             elision(Id), emit([formed,Id,Values],_), retractall(recording_form(Id)) ),
+           (retractall(recording_form(Id)),nb_linkval('$grapher_names',PriorNames),elision(Id))),
        form_callback(after,Position,Kind)
     ; call(Original) ).
 :- dynamic recording_form/1, executing_form/1, inspecting_form/0, form_callbacks/0.
@@ -132,10 +164,27 @@ executing(Original) :-
     ; call(Original) ).
 form_callback(Phase,Position,Kind) :-
     ( form_callbacks
-    -> setup_call_cleanup(assertz(inspecting_form),
-           (user:metta_node_ask('$grapher-form',[Phase,Position,Kind],Reply,Names),
-            user:metta_node_det_reply(Reply,Names,_)),
-           retractall(inspecting_form))
+    % Answered once, so the cleanup that resumes the recording runs as the
+    % answer returns rather than whenever a choice point it left is cut.
+    -> setup_call_cleanup((assertz(inspecting_form),pause),
+           once((user:metta_node_ask('$grapher-form',[Phase,Position,Kind],Reply,Names),
+                 user:metta_node_det_reply(Reply,Names,_))),
+           (resume,retractall(inspecting_form)))
+    ; true ).
+
+% What the grapher asks the engine while a program runs, the settings it
+% reads before each call and the snapshot it takes of each form, is not the
+% program's. The recording pauses while such a question is answered, so its
+% rows are neither kept nor counted against a form's budget, and its calls
+% leave nothing pending for the next form to sweep. Recorded, a settings read
+% before each call left three unwound calls charged to that call's own
+% budget. A stack, so a pause inside a pause resumes to the pause around it.
+pause :-
+    ( retract(active(Run,Limit)) -> recorda('$grapher_paused',active(Run,Limit))
+    ; recorda('$grapher_paused',none) ).
+resume :-
+    ( recorded('$grapher_paused',Paused,Ref)
+    -> erase(Ref), ( Paused = active(Run,Limit) -> assertz(active(Run,Limit)) ; true )
     ; true ).
 
 % The run is over, so every call still pending has unwound. The watermark and
@@ -143,21 +192,52 @@ form_callback(Phase,Position,Kind) :-
 % not the one finish runs in, and only the recorded database and the flags
 % are shared: read from here they are absent, and a run's last calls, which
 % unwind as its query ends, had no terminal event.
-finish(Rows) :-
-    active(_,_), unwind_calls(-1),
+finish :-
+    active(_,_), unwind_calls(-1), elision(-1),
     forall(closure_definition(_,Wire),emit([closure,Wire],_)),
     forall(spelling_definition(Name,Base),
            (wire([Name,Base],[],Wire),emit([spelling,Wire],_))),
     retractall(active(_,_)),
-    findall(Row,recorded('$grapher_record',Row,_),Rows), clear_rows,
     retractall(observed_clause(_,_)), nb_linkval('$grapher_lowered',[]).
+
+% The recorded rows, oldest first, a slice at a time, each slice taken out of
+% the database as it is answered: as many rows as fit in half the stack room
+% left, and one while any remain however large it is. Answered whole, as one
+% list, the rows were copied into one findall bag, which the stack limit
+% bounds [reported 2026-10-01: "Stack limit (2.0Gb) exceeded ...
+% '$add_findall_bag' ... running grapher_record:finish(Rows)"]. A term's size
+% counts its cells at eight bytes, which no word is larger than.
+% Time: Theta(R) term-size cells over the R rows the slice reads.
+rows(Rows) :-
+    current_prolog_flag(stack_limit,Limit), statistics(stack,Used),
+    Room is (Limit-Used)//2, fitting(Room,Count),
+    findall(Row-Ref,limit(Count,recorded('$grapher_record',Row,Ref)),Pairs),
+    pairs_keys_values(Pairs,Rows,Refs), maplist(erase,Refs).
+
+fitting(Room,Count) :-
+    State = fit(0,0),
+    catch(forall(recorded('$grapher_record',Row,_),
+                 ( term_size(Row,Cells), Size is Cells*8, State = fit(Taken,Taking),
+                   ( Taking > 0, Taken+Size > Room -> throw(grapher_slice_full) ; true ),
+                   Total is Taken+Size, More is Taking+1,
+                   nb_setarg(1,State,Total), nb_setarg(2,State,More) )),
+          grapher_slice_full, true),
+    arg(2,State,Count).
 
 % A program's transaction may roll its writes back. Observations survive that
 % rollback: the recorded database is separate from transactional predicates.
 % https://www.swi-prolog.org/pldoc/man?predicate=transaction/1
 clear_rows :- forall(recorded('$grapher_record',_,Ref),erase(Ref)).
 
-% E event headers and B wire cells cost Theta(E+B) time and retained storage.
+% E event headers and B wire cells cost Theta(E+B) time; storage is bounded
+% by each form's budget, beside the rows kept whatever the budget: the
+% program's effects on spaces and state cells and its form boundaries, which
+% the forms after it read. A row past the budget keeps its identity, so every
+% parent and predecessor it would have named stays consistent, and is counted
+% instead of stored. Stored in full, the rows of a backward chainer over
+% demo0.mm filled the engine's whole 4 GiB memory in 25 s [measured
+% 2026-10-01T02:02:22+10:00: ai-tmp/bc/ai-probe-bc.mjs, peak resident
+% 4,100,176 KiB].
 % A completion holds one trailed predecessor, not a copied list of its history.
 % Every row first records the calls backtracking has unwound since the last
 % row (unwound/1), so the unwind rows keep the place and the identities they
@@ -170,7 +250,32 @@ emit(Body,Id) :-
 % frozen link (child_return/2) whose own row must name a row already there.
 row(Body,Id) :-
     flag('$grapher_event',Next,Next+1),
-    recordz('$grapher_record',[Next|Body],_), Id=Next.
+    ( kept(Body) -> recordz('$grapher_record',[Next|Body],_)
+    ; flag('$grapher_explained',Count,Count+1),
+      ( flag('$grapher_budget',Limit,Limit), Limit > 0, Count >= Limit
+      -> flag('$grapher_elided',Elided,Elided+1)
+      ; recordz('$grapher_record',[Next|Body],_) ) ),
+    Id = Next.
+
+kept([Kind|_]) :- atom(Kind), !, memberchk(Kind,[form,formed,executing,elided,closure,spelling]).
+kept([[Kind|_]|_]) :- memberchk(Kind,[added,removed,written,read,alias,created]).
+
+% Whether the form now recording still has room for a row of explanation.
+% Within a form the room only ever runs out; budget/1 gives it back at the
+% next form. So a row encoded past it would be elided anyway, and an observer
+% skips encoding it (explained_wire/3), while keeping every identity and
+% chain the rows it does keep name. Encoded in full, rows the budget elided
+% took a backward chainer's recording from the 28 s the engine needs natively
+% to 272 s [measured 2026-10-01T02:20:04+10:00: ai-tmp/bc/ai-probe-bc.mjs,
+% ai-probe-native.mjs].
+explaining :-
+    \+ ( flag('$grapher_budget',Limit,Limit), Limit > 0,
+         flag('$grapher_explained',Count,Count), Count >= Limit ).
+
+% A term as a row of explanation carries it, or nothing once no row of
+% explanation will be kept.
+explained_wire(Term,Names,Wire) :-
+    ( explaining -> wire(Term,Names,Wire) ; Wire = [] ).
 
 current(Parent,Previous) :-
     active(Run,_),
@@ -329,11 +434,11 @@ wire(Term,Names,Wire) :-
 
 enter(Site,Relation,Tail,Template,Input,Names,Id,Parent,Context) :-
     ( active(_,_)
-    -> current(Parent,Previous), wire(Input,Names,Term),
+    -> current(Parent,Previous), explained_wire(Input,Names,Term),
        ( nb_current('$grapher_context',Context) -> true ; Context = none ),
        ( Context = context(_,ParentTerm,ParentNames)
-       -> wire(ParentTerm,ParentNames,BoundParent) ; BoundParent = [] ),
-       held_terms(Input,Held),
+       -> explained_wire(ParentTerm,ParentNames,BoundParent) ; BoundParent = [] ),
+       ( explaining -> held_terms(Input,Held) ; Held = [] ),
        emit([call,Parent,Previous,Site,Relation,Template,Term,BoundParent,Tail,Held],Id),
        b_setval('$grapher_parent',Id),
        b_setval('$grapher_context',context(Site,Input,Names)),
@@ -342,7 +447,7 @@ enter(Site,Relation,Tail,Template,Input,Names,Id,Parent,Context) :-
 
 leave(Id,Parent,Context,Input,Out,Names) :-
     ( active(_,_), Id >= 0
-    -> current(_,Previous), wire(Input,Names,Term), wire(Out,Names,Value),
+    -> current(_,Previous), explained_wire(Input,Names,Term), explained_wire(Out,Names,Value),
        emit([exit,Id,Previous,Term,Value],Event),
        b_setval('$grapher_previous',Event), b_setval('$grapher_parent',Parent),
        b_setval('$grapher_context',Context), callback_returned(Parent,Id,Out)
@@ -364,7 +469,6 @@ leave(Id,Parent,Context,Input,Out,Names) :-
 % ai-probe-native-gc.mjs]. SWI documents undo goals as run in a batch on the
 % first opportunity after backtracking, for reverting changes such as
 % erase(Ref) [source: https://www.swi-prolog.org/pldoc/man?predicate=undo/1].
-% Time: Theta(C) over C invocations; each is pushed and removed once.
 % The pending invocations are kept in the recorded database, newest first,
 % not in a global linked to the program's stacks: a run's last calls unwind
 % as its query ends, and the sweep at finish, a query of its own, found the
@@ -447,14 +551,14 @@ child_returned(Kind,Id,Path) :- completed([Kind,Path,Id],_).
 
 collect(Module,Template,Goal,Bag) :-
     ( active(_,_)
-    -> current(Parent,Previous), collection_value(Template,Value), wire(Value,[],Pattern),
+    -> current(Parent,Previous), collection_value(Template,Value), explained_wire(Value,[],Pattern),
        emit([gathering,Parent,Previous,Pattern],Collection),
        findall(Template-Id,
                (call(Module:Goal), yielded(Collection,Template,Id)),Pairs),
        pairs(Pairs,Bag,Ids), completed([gathered,Collection,Ids],_)
     ; findall(Template,Module:Goal,Bag) ).
 yielded(Collection,Template,Id) :-
-    collection_value(Template,Value), wire(Value,[],Term), completed([yielded,Collection,Term],Id).
+    collection_value(Template,Value), explained_wire(Value,[],Term), completed([yielded,Collection,Term],Id).
 % The source loader carries variable names beside collapse's answers. Read the
 % payload through its own projection, leaving the native findall template and
 % bag untouched. A variable template must never be instantiated by that reader.
@@ -488,21 +592,25 @@ spelling(Original,Base,Name) :-
 matched(Original,Space,Pattern,Template,Value) :-
     ( active(_,_), \+ nb_current('$grapher_inspecting',true)
     -> ( nb_current('$grapher_match',Prior) -> true ; Prior = none ),
-       current(Parent,Previous), context_names(Names), wire([Space,Pattern,Template],Names,Before),
+       current(Parent,Previous), context_names(Names), explained_wire([Space,Pattern,Template],Names,Before),
        emit([matching,Parent,Previous,Before],Id),
        candidates(Id,Parent,Space,Pattern),
        setup_call_cleanup(
            b_setval('$grapher_match',matching(Id,Space)),
            ( call(Original), b_setval('$grapher_match',Prior),
-             wire([Space,Pattern,Template,Value],Names,After),
+             explained_wire([Space,Pattern,Template,Value],Names,After),
              completed([matched,Id,After],_) ),
            b_setval('$grapher_match',Prior))
     ; call(Original) ).
 
 % A read of the indexed native store, with copied variables: no MeTTa form is
 % evaluated here. Verdict witnesses compare the candidates this lookup faced.
+% Past the form's budget the row is counted without reading the store.
 candidates(Id,Parent,Space,Pattern) :-
     ( Parent >= 0, nonvar(Space), spaces:native_storage_module_ready(Space,_)
+    , \+ explaining
+    -> current(_,Previous), emit([candidates,Parent,Previous,Id,[]],_)
+    ; Parent >= 0, nonvar(Space), spaces:native_storage_module_ready(Space,_)
     -> ( nb_current('$grapher_match',Prior) -> true ; Prior = none ),
        setup_call_cleanup(b_setval('$grapher_match',none),
           ( candidate_shape(Pattern,Probe),
@@ -559,7 +667,8 @@ attr_unify_hook(occurrence(Id,Space),Token) :-
     -> nb_getval('$grapher_match',Prior), b_setval('$grapher_match',none),
        ( once(spaces:metta_native_pair(Space,Stored,Token,Reference)) -> true
        ; throw(error(existence_error(recorded_occurrence,Space-Token),none)) ),
-       stored_wire(Reference,Space,Stored,Token,Term), completed([taken,Id,Term],_),
+       ( explaining -> stored_wire(Reference,Space,Stored,Token,Term) ; Term = [] ),
+       completed([taken,Id,Term],_),
        b_setval('$grapher_match',Prior)
     ; put_attr(Token,grapher_record,occurrence(Id,Space)) ).
 

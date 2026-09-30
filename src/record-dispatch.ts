@@ -31,7 +31,7 @@ runtime(Original,Input,Out,_) :-
            nonvar(Goal), functor(Goal,reduce,3),
            nb_current('$grapher_context',context(ParentSite,_,_))
          -> Relation=[child,ParentSite,[]] ; Relation=[generated] ) ),
-         wire(Source,Names,Template),
+         explained_wire(Source,Names,Template),
          enter(Site,Relation,false,Template,Source,Names,Id,Parent,Context),
          (Callback==true->callback_started(Parent,Id);true),
          setup_call_cleanup(b_setval('$grapher_runtime',runtime(Id,Input)),
@@ -43,7 +43,7 @@ equation_enter(Site,Head,Lhs,Names,Id,Parent,Context) :-
     ( active(_,_), current(Owner,_), \+ equation_owned(Owner,Head)
     -> (callback_view(Owner,Input,Relation,_)->Callback=true
         ;invocation(Lhs,Head,Input),Relation=[generated],Callback=false),
-       wire(Input,Names,Template),
+       explained_wire(Input,Names,Template),
        enter(Site,Relation,false,Template,Input,Names,Id,Parent,Context),
        (Callback==true->callback_started(Parent,Id);true)
     ; Id = -1, Parent = -1, Context = none ).

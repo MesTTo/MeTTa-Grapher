@@ -2,6 +2,12 @@
  * Purpose: expose one actual TSMeTTa execution as immutable events and answers.
  * Assumes: tsmetta@0.0.1-alpha.2; installRecorder runs before program definitions
  * [source 2026-09-29T07:59:02+10:00: src/record-run.ts:installRecorder].
+ * Guarantees: the rows cross from the engine a slice at a time
+ *   (grapher_record:rows), each slice at most half the stack room left, so no
+ *   one query copies the whole record; a record whose budget left rows out
+ *   says how many in an elided event [tested 2026-10-01T06:06:45+10:00:
+ *   test/record-program.test.ts, "each form keeps the rows of explanation its
+ *   budget allows, counts the rest and keeps every effect"].
  * Owns resources: one recording buffer per synchronous call, released on success
  * and error. The caller owns the engine and every effect of the recorded run.
  * [source 2026-09-28T22:43:59+10:00: src/record-observer.ts:begin/finish]
@@ -47,6 +53,16 @@ export interface RecordedExecuting {
   readonly kind: "executing";
   readonly id: number;
   readonly form: number;
+}
+/**
+ * How many rows of explanation a form's event budget left out of the record,
+ * where the form ends; `form` is -1 for a lone call's recording.
+ */
+export interface RecordedElided {
+  readonly kind: "elided";
+  readonly id: number;
+  readonly form: number;
+  readonly count: number;
 }
 
 export interface RecordedExit {
@@ -165,7 +181,7 @@ export interface RecordedSpelling {
   readonly base: Atom;
 }
 
-export type RecordedEvent = RecordedCall | RecordedExit | RecordedEnd | RecordedMatch | RecordedObservation | RecordedSelection | RecordedGathering | RecordedYield | RecordedGathered | RecordedCandidates | RecordedClosure | RecordedReturn | RecordedDecision | RecordedSpelling | RecordedForm | RecordedFormed | RecordedExecuting;
+export type RecordedEvent = RecordedCall | RecordedExit | RecordedEnd | RecordedMatch | RecordedObservation | RecordedSelection | RecordedGathering | RecordedYield | RecordedGathered | RecordedCandidates | RecordedClosure | RecordedReturn | RecordedDecision | RecordedSpelling | RecordedForm | RecordedFormed | RecordedExecuting | RecordedElided;
 
 /** Native owners and occurrence tokens needed by a recorded lookup. */
 export function* recordedReferences(events: readonly RecordedEvent[]): Generator<readonly [Atom, Atom]> {
@@ -221,21 +237,36 @@ export function installRecorder(engine: MeTTa): void {
   installed.add(engine);
 }
 
-/** Run exactly one query, retaining its effects in the supplied engine. */
+/**
+ * The rows of explanation the form now recording may keep, its analysis's
+ * max-events: set before each form of a source and once for a lone call.
+ */
+export function explainAtMost(engine: MeTTa, budget: number): void {
+  if (!Number.isInteger(budget) || budget < 1) throw new RangeError(`an event budget must be a positive integer, got ${String(budget)}`);
+  engine.engine.once(`grapher_record:budget(${budget})`);
+}
+
+/** Run exactly one query, retaining its effects in the supplied engine and at most `budget` rows explaining it. */
 export function recordCall(
   engine: MeTTa,
   query: Atom,
   space: Space = engine.self,
+  budget?: number,
 ): RecordedRun<StatusGroup> {
-  return record(engine, () => engine.evalStatus(query, space));
+  return record(engine, () => engine.evalStatus(query, space), budget);
 }
 
-/** Run a source program once, including the definitions between its queries. */
+/**
+ * Run a source program once, including the definitions between its queries,
+ * keeping at most `budget` rows explaining whatever runs before its first
+ * form; each form's own budget is set by its `before` callback.
+ */
 export function recordSource(
   engine: MeTTa,
   source: string,
   space: Space = engine.self,
   callbacks?: RecordCallbacks,
+  budget?: number,
 ): RecordedRun<readonly StatusGroup[]> {
   installRecorder(engine);
   if (callbacks !== undefined) {
@@ -245,8 +276,8 @@ export function recordSource(
   let run: RecordedRun<readonly StatusGroup[]>;
   try { run = record(engine, () => {
     try { return engine.runStatus(source, space); }
-    finally { callbacks?.complete?.(); }
-  }); } finally {
+    finally { if (callbacks?.complete !== undefined) unrecorded(engine, callbacks.complete); }
+  }, budget); } finally {
     if (callbacks !== undefined) {
       engine.engine.once("retractall(grapher_record:form_callbacks)");
       formCallbacks.delete(engine);
@@ -271,21 +302,32 @@ export function recordSource(
   return { ...run, events };
 }
 
-function record<T>(engine: MeTTa, execute: () => T): RecordedRun<T> {
+function record<T>(engine: MeTTa, execute: () => T, budget?: number): RecordedRun<T> {
   installRecorder(engine);
   engine.engine.once("grapher_record:begin(recording)");
-  let rows: unknown;
+  if (budget !== undefined) explainAtMost(engine, budget);
+  const rows: unknown[] = [];
   let outcome: { readonly result: T } | { readonly error: unknown };
   try {
     outcome = { result: execute() };
   } catch (error) {
     outcome = { error };
   } finally {
-    rows = engine.engine.once("grapher_record:finish(Rows)").Rows;
+    engine.engine.once("grapher_record:finish");
+    // A slice at a time, as grapher_record:rows answers them, so no one query
+    // copies the whole record.
+    for (let slice = drained(engine); slice.length > 0; slice = drained(engine)) for (const row of slice) rows.push(row);
   }
   const events = decodeEvents(engine, rows);
   if ("error" in outcome) throw new RecordedFailure(events, outcome.error);
   return { events, result: outcome.result };
+}
+
+/** The next slice of recorded rows, taken out of the engine's record. */
+function drained(engine: MeTTa): unknown[] {
+  const slice = engine.engine.once("grapher_record:rows(Rows)").Rows;
+  if (!Array.isArray(slice)) throw new TypeError("the recorder answered no row slice");
+  return slice;
 }
 
 /** Read every arrow spelling through the reader used by TSMeTTa's compiler. */
@@ -315,6 +357,16 @@ export function resolvedTokens(engine: MeTTa, space: Space, atom: Atom): Atom {
     Space: engine.engine.encodeAtom(space.handle), Wire: engine.engine.encodeAtom(atom),
   });
   return engine.engine.decodeAtom(row.Changed);
+}
+
+/**
+ * Ask the engine something of the grapher's own while a program is recording,
+ * with the recording paused, so the program's record holds none of it
+ * (grapher_record:pause, which the form callbacks take too).
+ */
+function unrecorded(engine: MeTTa, ask: () => void): void {
+  engine.engine.once("grapher_record:pause");
+  try { ask(); } finally { engine.engine.once("grapher_record:resume"); }
 }
 
 /** Freeze the native type readers for a term before its declarations change. */
@@ -351,6 +403,7 @@ function decodeEvents(engine: MeTTa, rows: unknown): RecordedEvent[] {
       case "form": return { kind, id, position: row[2], formKind: row[3], space: atom(row[4]), term: atom(row[5]), group: row[6] < 0 ? null : row[6] };
       case "formed": return { kind, id, form: row[2], answers: row[3].map(atom) };
       case "executing": return { kind, id, form: row[2] };
+      case "elided": return { kind, id, form: row[2], count: row[3] };
       case "exit": return { kind, id, call: row[2], previous: row[3], term: atom(row[4]), value: atom(row[5]) };
       case "closure": {
         const definition = atom(row[2]) as Expression;

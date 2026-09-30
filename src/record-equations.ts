@@ -48,8 +48,8 @@ rule_goal(grapher_record:instantiated_rule(Template,Plan,Names)) :-
 
 instantiated_rule(Template,Plan,Names) :-
     ( active(_,_)
-    -> spaces:metta_seq_instantiate(Plan,Input),
-       wire(Input,Names,Instance), completed([rule,Template,Instance],_)
+    -> ( explaining -> spaces:metta_seq_instantiate(Plan,Input), wire(Input,Names,Instance) ; Instance = [] ),
+       completed([rule,Template,Instance],_)
     ; true ).
 
 % analysis.pl's only dispatch_call_goal after equation-body translation is

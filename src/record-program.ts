@@ -5,6 +5,11 @@
  * consumes these values after execution, without a reader or evaluator callback
  * [source 2026-09-29T08:04:09+10:00: src/record-program.ts:recordProgram;
  * src/program.ts:analyseProgram].
+ *   Each form keeps as many rows of explanation as the max-events its analysis
+ *   reads, set as the form begins, so a form whose search makes millions of
+ *   events records its answers and effects in bounded memory [measured
+ *   2026-10-01T05:34:11+10:00: tools/record-time.mjs, the backward chainer
+ *   over demo0.mm, 28 of 28 answer groups alike at a 1.37 GiB peak].
  * Owns resources: the caller owns the engine; callbacks are removed by recordSource.
  * [source 2026-09-29T03:57:16+10:00: record-run.ts:recordSource;
  * tsmetta@0.0.1-alpha.2 filereader.pl:metta_host_run_source_status]
@@ -13,9 +18,10 @@ import { Expression, exprOf, type Atom, type MeTTa, type Space } from "tsmetta";
 import { atomKey } from "./canonical.js";
 import type { RecordedStore } from "./record-field.js";
 import {
-  RecordedFailure, installRecorder, recordedHolding, recordedRows, recordSource, resolvedTokens,
+  RecordedFailure, explainAtMost, installRecorder, recordedHolding, recordedRows, recordSource, resolvedTokens,
   type RecordedEvent, type RecordedForm, type RecordedHolding,
 } from "./record-run.js";
+import { DEFAULT_MAX_EVENTS } from "./reduce-model.js";
 import { isConfiguration, parseProgramTops, type TopForm } from "./serialize.js";
 import type { ProgramBounds } from "./program.js";
 import type { RecordedSpace } from "./reduction.js";
@@ -46,11 +52,17 @@ export interface RecordedProgram {
   readonly failure: string | null;
 }
 
-/** Capture native storage before the run; this census executes no MeTTa form. */
+/**
+ * Capture native storage before the run; this census executes no MeTTa form.
+ * Each form keeps at most as many rows explaining it as the analysis reads,
+ * its bounds' max-events when it is a call with bounds and `budget` otherwise,
+ * which is the analysis's own default for such a form (`analyseProgram`).
+ */
 export function recordProgram(
   engine: MeTTa, space: Space, source: string, forms: readonly TopForm[] = parseProgramTops(engine, source),
   bounds?: () => ProgramBounds,
   complete?: () => void,
+  budget: number = DEFAULT_MAX_EVENTS,
 ): RecordedProgram {
   installRecorder(engine);
   const stores: RecordedStore = engine.spaces().map(identity => {
@@ -76,13 +88,14 @@ export function recordProgram(
     if (form === undefined) throw new Error(`native source occurrence ${position} has no written form`);
     const under = phase === "before" && form.bang && !isConfiguration(form.atom) ? bounds?.() : undefined;
     (phase === "before" ? before : after).set(position, { read, holding, bounds: under });
+    if (phase === "before") explainAtMost(engine, under?.maxEvents ?? budget);
   };
   let events: readonly RecordedEvent[];
   let failure: string | null = null;
   try { events = recordSource(engine, source, space, {
     form: (phase, position) => metadata(() => snapshot(position, phase)),
     ...(complete === undefined ? {} : { complete: () => metadata(complete) }),
-  }).events; }
+  }, budget).events; }
   catch (error) {
     if (metadataFailure !== undefined) throw metadataFailure.error;
     if (!(error instanceof RecordedFailure)) throw error;

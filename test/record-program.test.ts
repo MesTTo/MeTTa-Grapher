@@ -6,15 +6,17 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { G, metta } from "tsmetta";
+import fc from "fast-check";
+import { Expression, G, exprOf, metta } from "tsmetta";
 import { registerProvider } from "tsmetta/provider";
+import { canonicalAtom } from "../src/canonical.js";
 import { open, text } from "../src/engine.js";
 import { analyseProgram, programReduction } from "../src/program.js";
-import { recordProgram } from "../src/record-program.js";
-import { installRecorder } from "../src/record-run.js";
+import { recordProgram, type RecordedProgram } from "../src/record-program.js";
+import { installRecorder, type RecordedEvent } from "../src/record-run.js";
 import { programTops } from "../src/serialize.js";
 import { cellsOf, isStateCell, stateCell, storedCell } from "../src/regions.js";
-import { DEFAULT_GRAPHER_SETTINGS as settings } from "../src/settings.js";
+import { DEFAULT_GRAPHER_SETTINGS as settings, settingsFromSpace } from "../src/settings.js";
 import { engineService } from "../src/workspace/service.js";
 import { CATALOG } from "../src/workspace/catalog.js";
 import { blocksOf, boxesOf, restoreRun, runOf } from "../src/workspace/run.js";
@@ -72,6 +74,70 @@ test("a whole program can be analysed repeatedly after engine disposal, with eff
     assert.notEqual(storedCell(last, { space: "&self", text: "(kept after-the-last-query)", after: 0 }), null);
     blocksOf(runOf(run.frames, settings), settings);
   }
+});
+
+// A form keeps no more rows of explanation than the max-events its analysis
+// reads, and counts the rest, so the total and the analysis's verdict are the
+// run's; its effects, its boundaries and its answers are kept whatever the
+// budget. Kept whole, a backward chainer's recording filled the engine's
+// memory before the analysis could discard it. The budget reaches a form
+// either from its caller or, as the workspace gives it, from the program's
+// own setting read through the engine before each call; that reading is the
+// grapher's and not the program's, so no row of it is recorded, and a form
+// keeps its whole budget for itself.
+test("each form keeps the rows of explanation its budget allows, counts the rest and keeps every effect", async () => {
+  const source = "(= (count $n) (if (== $n 0) done (count (- $n 1))))\n" +
+    "!(let $x (count 30) (add-atom &self (finished $x)))\n!(match &self (finished $x) $x)";
+  const recordAt = async (maxEvents: number, askedOf: "caller" | "program" = "caller"): Promise<RecordedProgram> => {
+    const engine = await open();
+    try {
+      if (askedOf === "caller") {
+        return recordProgram(engine, engine.self, source, programTops(engine, source), () => ({ maxSteps: 1000, showPruned: false, maxEvents }));
+      }
+      const written = `!(add-atom &mettagrapher (= (setting evaluation max-events) ${maxEvents}))\n${source}`;
+      return recordProgram(engine, engine.self, written, programTops(engine, written), () => {
+        const now = settingsFromSpace(engine);
+        return { maxSteps: now.maxSteps, showPruned: now.showPruned, maxEvents: now.maxEvents };
+      });
+    } finally { engine.dispose(); }
+  };
+  const KEPT = new Set(["form", "formed", "executing", "elided", "closure", "spelling", "added", "removed", "written", "read", "alias", "created"]);
+  const explained = (events: readonly RecordedEvent[]): number => events.filter((event) => !KEPT.has(event.kind)).length;
+  const elided = (events: readonly RecordedEvent[]): number =>
+    events.reduce((sum, event) => sum + (event.kind === "elided" ? event.count : 0), 0);
+  // An atom stored or removed is named with the occurrence token its run gave
+  // it and its variables with the numbers the recorder gave them, both counting
+  // what the run did before it, the program's own setting among it; the effect
+  // is the atom, its variables numbered by first appearance, and its space.
+  const effects = (events: readonly RecordedEvent[]): string[] =>
+    events.flatMap((event) => KEPT.has(event.kind) && "term" in event && event.kind !== "form"
+      ? [`${event.kind} ${text(canonicalAtom((event.kind === "added" || event.kind === "removed") && event.term instanceof Expression
+        ? exprOf(event.term.items.slice(0, 2)) : event.term))}`] : []);
+  const whole = await recordAt(1_000_000);
+  const made = whole.forms.map((form) => explained(form.events));
+  const most = Math.max(...made);
+  assert.ok(most > 100, `the counting call explains itself in ${most} rows`);
+  await fc.assert(fc.asyncProperty(fc.integer({ min: 1, max: most + 10 }), fc.constantFrom("caller" as const, "program" as const), async (budget, askedOf) => {
+    const recorded = await recordAt(budget, askedOf);
+    // Every row belongs to a form, but for the definitions every form shares.
+    let open: number | null = null;
+    for (const event of recorded.events) {
+      if (event.kind === "form") open = event.id;
+      else if (event.kind === "formed") open = null;
+      else assert.ok(open !== null || event.kind === "closure" || event.kind === "spelling", `row ${event.id}, ${event.kind}, stands between forms`);
+    }
+    const capped = askedOf === "caller" ? recorded.forms : recorded.forms.slice(1);
+    assert.equal(capped.length, whole.forms.length);
+    capped.forEach((form, index) => {
+      const all = made[index]!;
+      assert.equal(explained(form.events), Math.min(budget, all), `form ${index} at budget ${budget}`);
+      assert.equal(explained(form.events) + elided(form.events), all, `form ${index} at budget ${budget}`);
+      assert.deepEqual(form.answers.map(text), whole.forms[index]!.answers.map(text));
+      assert.deepEqual(effects(form.events), effects(whole.forms[index]!.events));
+    });
+    const drawn = analyseProgram(recorded, { maxEvents: budget });
+    assert.deepEqual(drawn.answers.map(text), analyseProgram(whole, { maxEvents: budget }).answers.map(text));
+  }), { seed: 20261001, numRuns: 10, examples: [[1, "caller"], [most, "caller"], [most + 1, "caller"], [1, "program"], [most + 1, "program"]] });
 });
 
 // A garbage collection may come whenever the recorder sweeps the calls

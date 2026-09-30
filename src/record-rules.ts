@@ -73,7 +73,7 @@ enter_view(Site,Relation,Tail,Template,Source,Display,Names,Rule,Id,Parent,Conte
     ( active(_,_)
     -> b_setval('$grapher_context',context(Site,Display,Names)),
        ( Rule=description(Frozen,Instance,RuleNames)
-       -> append(Names,RuleNames,Known), wire(Instance,Known,Bound),
+       -> append(Names,RuleNames,Known), explained_wire(Instance,Known,Bound),
           completed([expansion,Frozen,Bound],_)
        ; true )
     ; true ).
