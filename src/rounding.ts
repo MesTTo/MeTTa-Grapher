@@ -4,9 +4,13 @@
  * Guarantees: `roundHalfEven` answers an integer and never negative zero;
  *   `fixedHalfEven` writes the decimal nearest the double's exact value, a tie
  *   to the even last digit, with no trailing zeros and never `-0`.
- *   [tested 2026-09-27T02:06:10+10:00: test/rounding.test.ts, against exact
+ *   [tested 2026-09-30T11:19:18+10:00: test/rounding.test.ts, against exact
  *   BigInt arithmetic on the double's own bits]
  * Fails when: the value is not finite, which is refused rather than rounded.
+ * Time: O(L) in the digits written; trailing zeros come off by a character scan
+ *   3 to 4 times faster than the two regular expressions it replaced, with the
+ *   same output [measured 2026-09-30T11:16:57+10:00: ai-tmp/ai-round-bench.mjs,
+ *   400,000 values].
  */
 
 /**
@@ -68,6 +72,13 @@ export function fixedHalfEven(value: number, places: number): string {
   } else {
     written = value.toFixed(places);
   }
-  if (written.includes(".")) written = written.replace(/0+$/, "").replace(/\.$/, "");
+  // Trailing zeros of a fraction, then a bare point, come off; a character scan
+  // does what two regular expressions per call did, on every coordinate drawn.
+  if (written.includes(".")) {
+    let end = written.length;
+    while (written.charCodeAt(end - 1) === 48) end -= 1;
+    if (written.charCodeAt(end - 1) === 46) end -= 1;
+    written = written.slice(0, end);
+  }
   return written === "-0" ? "0" : written;
 }
