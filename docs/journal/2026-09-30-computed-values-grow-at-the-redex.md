@@ -53,6 +53,19 @@ Consumed ink converges there and fresh ink grows from there toward its settled
 layout. `rewrite-motion.ts` supplies both lanes' existing departure and
 growth clocks, with no timing change to the graph lane.
 
+Converging on the right point was not enough on its own. After the origin fix
+both 1s reached the × by amount 0.25 and, painted in construction order above
+their parent, covered it: from drawing 870 a 1 stood where the × had been and
+shrank away while the answer grew 16 px to its left, two 1s handing over
+rather than the × holding while the operands went into it. A node being
+absorbed now paints just beneath the node it converges on, within its paint
+layer, so the × stays in view until the answer grows out of it. The catalog
+property asserts that order at every sample; restoring the old order fails it
+at factorial step 4, `h1.0 paints above h1`. Blocks keep their nesting-depth
+order, which their own properties hold: the operands and the head glyph are
+siblings of one depth, and moving a consumed nested container above the head
+would break the depth order.
+
 Recorded promotions retain their separate rule: the value keeps its size and
 identity, rises over its call, and the call morphs into the settled value.
 This does not reverse the user's `computed-list-has-no-promotion` ruling.

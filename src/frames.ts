@@ -10,7 +10,10 @@
  *   Nothing crosses the picture to a node it has no relation to.
  *   Computed replacements anchor discarded nodes at the settled redex,
  *   independent of the result's later reflow [source
- *   2026-09-30T01:36:11+10:00: src/frames.ts interpolate anchor].
+ *   2026-09-30T01:36:11+10:00: src/frames.ts interpolate anchor], and a node
+ *   absorbed into another paints just beneath it within its paint layer
+ *   [tested 2026-09-30T10:40:43+10:00: test/computed-rewrites.test.ts,
+ *   factorial passes and fails at step 4 with the previous order restored].
  *   A recorded promotion keeps its value's outline and scale while that value
  *   rises above its obsolete redex; discarded nodes morph into the settled
  *   result under their own keys [source 2026-09-29T23:05:28+10:00:
@@ -1168,6 +1171,8 @@ export function interpolate(
       if (!used.has(slot.key) && under(slot, promotion.redex, firstByKey)) retiring.set(slot.key, target);
     }
   }
+  // Each node absorbed into another node's place, by the key of that node.
+  const absorbedInto = new Map<string, string>();
   for (const slot of first.slots) {
     if (used.has(slot.key)) continue;
     const handoff = sourceHandoffs.get(slot.key);
@@ -1181,6 +1186,7 @@ export function interpolate(
     const target = settled === undefined ? anchor(slot) : null;
     const placement = settled !== undefined ? { ...morph(slot, settled, amount, travel), key: slot.key, opacity: 1 - amount }
       : target === null ? departing(slot, amount) : absorb(slot, target, amount, travel);
+    if (settled === undefined && target !== null && target.key !== slot.key) absorbedInto.set(slot.key, target.key);
     byFirst.set(slot.key, placement);
     nodes.push(placement);
   }
@@ -1528,15 +1534,28 @@ export function interpolate(
   // drawing framed by another camera puts it through that one instead.
   const belt = camera === undefined ? second.tray ?? null : reframed(second.tray ?? null, second.viewport, camera);
   const tray = interpolateTray(first.tray ?? null, belt, amount, travel);
+  const drawn = nodes.filter((node) => node.opacity > 0);
+  const built = new Map(drawn.map((node, index) => [node.key, index]));
+  // A node being absorbed goes INTO the node it converges on, so it paints just
+  // beneath that node: factorial's (* 1 1) keeps its x in view while both 1s
+  // enter it, where painting them above hid the x under a 1 that shrank away
+  // beside the growing answer [measured 2026-09-30T10:28:33+10:00:
+  // ai-tmp/ai-user-fix/labels-connectors/after-computed-geometry.json, drawings
+  // 870 to 877]. Time: O(N log N), N drawn nodes.
+  const placeOf = (node: Placement, index: number): number => {
+    const into = absorbedInto.get(node.key);
+    const anchorAt = into === undefined ? undefined : built.get(into);
+    return anchorAt === undefined ? index : anchorAt - 0.5;
+  };
   return {
     // Paint layers put stored ink, then a held firing source, then the active
     // expression; within a layer a promoted value paints above its retiring
-    // call, and otherwise nodes keep their construction order.
-    nodes: nodes
-      .filter((node) => node.opacity > 0)
-      .map((node, index) => [node, index] as const)
+    // call, an absorbed node paints beneath the node it enters, and otherwise
+    // nodes keep their construction order.
+    nodes: drawn
+      .map((node, index) => [node, index, placeOf(node, index)] as const)
       .sort((left, right) => paintLayer(left[0]) - paintLayer(right[0]) ||
-        Number(rising.has(left[0].key)) - Number(rising.has(right[0].key)) || left[1] - right[1])
+        Number(rising.has(left[0].key)) - Number(rising.has(right[0].key)) || left[2] - right[2] || left[1] - right[1])
       .map(([node]) => node),
     edges,
     viewport: camera ?? fitViewport(first, second, viewport, fitted, stage, tray),

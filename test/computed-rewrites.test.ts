@@ -41,7 +41,8 @@ type Drawn = ReturnType<typeof interpolate>["nodes"][number];
 interface GraphStep {
   readonly visible: ReadonlySet<string>;
   readonly samples: readonly { readonly amount: number; readonly travel: number;
-    readonly byKey: ReadonlyMap<string, Drawn>; readonly lift: ReadonlyMap<string, number> }[];
+    readonly byKey: ReadonlyMap<string, Drawn>; readonly paint: ReadonlyMap<string, number>;
+    readonly lift: ReadonlyMap<string, number> }[];
 }
 
 /** A step's block drawings, likewise shared by its redexes. */
@@ -78,6 +79,7 @@ function graphStep(run: Run, index: number): GraphStep {
       assert.equal(new Set(drawing.nodes.map(n => n.key)).size, drawing.nodes.length, `step ${index}: duplicate identity @${amount}`);
       const lifts = firstBy(drawing.bag ?? [], one => one.cell);
       return { amount, travel, byKey: new Map(drawing.nodes.map(n => [n.key, n])),
+        paint: new Map(drawing.nodes.map((n, order) => [n.key, order])),
         lift: new Map([...lifts].map(([cell, one]) => [cell, one.lift * one.unit])) };
     }),
   };
@@ -148,11 +150,15 @@ function check(run: Run, lane: "graph" | "blocks"): number {
         if (result !== undefined) assert.equal(before.emerges?.[result.key], root.key, `${context}: replacement origin`);
         const kept = new Set(after.nodes.map(n => n.key));
         const consumed = before.nodes.filter(n => n.cell === cell && beneath(n.at!, at) && !kept.has(n.key) && graph!.visible.has(n.key));
-        for (const { amount, travel, byKey, lift: lifts } of graph.samples) {
+        for (const { amount, travel, byKey, paint, lift: lifts } of graph.samples) {
           const lift = lifts.get(cell) ?? 0;
           for (const old of consumed) {
             const node = byKey.get(old.key);
             assert.ok(node, `${context}: consumed ${old.key} vanished before convergence`);
+            // It goes into the redex's node, so it paints beneath that node.
+            if (old.key !== root.key && paint.has(root.key)) {
+              assert.ok(paint.get(old.key)! < paint.get(root.key)!, `${context}: ${old.key} paints above ${root.key} @${amount}`);
+            }
             for (const axis of ["x", "y"] as const) close(node[axis] + (axis === "y" ? lift : 0), old[axis] + (root[axis] - old[axis]) * travel / DEPARTURE,
               `${context}: ${old.key} converges at redex ${axis} @${amount}`);
           }
