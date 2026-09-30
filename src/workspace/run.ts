@@ -63,6 +63,7 @@ import type { Primitive } from "../blocks.js";
 import {
   MAX_TOTAL_PIXELS,
   blockDrawingAt,
+  blockDrawingMarkupAt,
   blockSceneAt,
   blockPlan,
   pacing,
@@ -73,6 +74,7 @@ import {
 import { CANVAS_BG, PLAIN_FACE } from "../color.js";
 import { STAGE_WIDTH } from "../field.js";
 import {
+  graphFrameMarkup,
   graphFrameSvg,
   interpolate,
   framePreparer,
@@ -84,6 +86,7 @@ import {
   type Viewport,
 } from "../frames.js";
 import { stepPaces, transitionSamples, type Pace, type TransitionSample } from "../gif.js";
+import { serialize, type Markup } from "../markup.js";
 import { reductionGraphFrames, positionGraphSpaces } from "../graph-frames.js";
 import type { SpacePositions } from "../space-placement.js";
 import { positionBlockSpaces } from "./spaces.js";
@@ -307,6 +310,20 @@ export function drawingOf(
   nudges: ReadonlyMap<string, Nudge> = new Map(),
   camera: Camera = "turn",
 ): string {
+  return serialize(drawingMarkupOf(run, drawing, settings, idPrefix, activation, background, nudges, camera));
+}
+
+/** The same graph drawing as keyed markup, which a page repaints only where it changed. */
+export function drawingMarkupOf(
+  run: Run,
+  drawing: number,
+  settings: GrapherSettings,
+  idPrefix: string,
+  activation: ActivationGlow = DEFAULT_ACTIVATION_GLOW,
+  background = "none",
+  nudges: ReadonlyMap<string, Nudge> = new Map(),
+  camera: Camera = "turn",
+): Markup {
   const at = Math.max(0, Math.min(drawing, run.count - 1));
   const held = run.drawings[at];
   // A drawing is kept only if it is a settled one, which the view holds on
@@ -320,7 +337,7 @@ export function drawingOf(
   const plain = camera === "run" && background === "none" && nudges.size === 0 && settled(run, at);
   if (held !== null && held !== undefined && plain) return held;
   const frame = frameAt(run, at, settings, camera);
-  const svg = graphFrameSvg(
+  const markup = graphFrameMarkup(
     nudged(frame, nudges),
     run.width,
     run.height,
@@ -329,8 +346,8 @@ export function drawingOf(
     activation,
     idPrefix,
   );
-  if (plain) run.drawings[at] = svg;
-  return svg;
+  if (plain) run.drawings[at] = markup;
+  return markup;
 }
 
 /**
@@ -393,7 +410,20 @@ export function blockAt(
   camera: Camera = "turn",
   idPrefix = "",
 ): string {
-  return blockDrawingAt(blocksOf(run, settings), sampleAt(run, drawing), background, onPrimitives, camera, idPrefix);
+  return serialize(blockMarkupAt(run, drawing, settings, background, onPrimitives, camera, idPrefix));
+}
+
+/** The same block drawing as keyed markup, which a page repaints only where it changed. */
+export function blockMarkupAt(
+  run: Run,
+  drawing: number,
+  settings: GrapherSettings,
+  background = "none",
+  onPrimitives?: (primitives: readonly Primitive[]) => void,
+  camera: Camera = "turn",
+  idPrefix = "",
+): Markup {
+  return blockDrawingMarkupAt(blocksOf(run, settings), sampleAt(run, drawing), background, onPrimitives, camera, idPrefix);
 }
 
 /** The block lane's region boxes and camera at a drawing, by the same index the graph lane uses. */

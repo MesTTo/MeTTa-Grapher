@@ -29,6 +29,11 @@
  *   Frames, scrubbing and reduced-motion steps seek directly. Both lanes use
  *   the same clock and run samples [source 2026-09-29T21:26:49+10:00:
  *   src/workspace/model.ts beginStep and advanceStep, step and turn below].
+ *   A card repaints only the parts of its drawing that changed, and at every
+ *   drawing its elements are what parsing its markup gives, apart from the
+ *   space handles and marks the workspace adds and takes back itself [tested
+ *   2026-09-30T12:37:06+10:00: tools/workspace-painting.mjs, 900 drawings of
+ *   two programs in both lanes and across lane switches].
  *   A source field is coloured by the engine's reader classes and heads as
  *   soon as the worker answers, a field built before then included
  *   [measured 2026-09-27T00:25:06+10:00: ai-tmp/ai-analysis-page-colours-ab.mjs,
@@ -130,15 +135,17 @@ import {
 import { nudged, type Nudge } from "./nudge.js";
 import {
   DEFAULT_WIDTH,
-  blockAt,
+  blockMarkupAt,
   blocksOf,
   blockSceneOf,
-  drawingOf,
+  drawingMarkupOf,
   drawingSize,
   frameAt,
   positionedRun,
   restoreRun,
 } from "./run.js";
+import { pageParse, painter } from "./paint.js";
+import { serialize, type Markup } from "../markup.js";
 import type { Primitive } from "../blocks.js";
 import type { SpaceOffset } from "../space-placement.js";
 import { CARD_LAW, centred, follows, wobble, type Wobble } from "./spring.js";
@@ -221,6 +228,14 @@ const NOTICE_MS = 5200;
 /** What the speed slider spans, as a multiple of the run's own pacing. */
 const SPEEDS = [0.1, 4] as const;
 
+/** One element's marks for one drawing: the attributes set, with the values they replaced, the classes added and the key handler. */
+interface Mark {
+  readonly node: Element;
+  readonly attributes: readonly (readonly [string, string | null])[];
+  readonly classes: readonly string[];
+  readonly keydown: ((event: KeyboardEvent) => void) | null;
+}
+
 interface Card {
   fragments: Result<"reduce">["fragments"];
   readonly program: Program;
@@ -232,6 +247,14 @@ interface Card {
   readonly lag: Wobble;
   /** The transform the card's element was last given, so an unchanged one is not written again. */
   transform: string;
+  /** The markup last painted into the card. */
+  painted: Markup | null;
+  /**
+   * What the workspace set on the drawing's own elements for this drawing, so
+   * the next one takes it back: a repaint keeps every element whose markup did
+   * not change, and a mark left on one would be stale.
+   */
+  marks: Mark[];
   /** Which drawing is on screen, so an unchanged one is not rewritten. */
   shown: number;
   /** Entrance belongs to this program container, never to an animation frame. */
@@ -300,10 +323,18 @@ export interface App {
    * Answers whether anything is still moving.
    */
   step(ms: number): boolean;
+  /**
+   * The markup last painted into a program's card, written out, or null
+   * before its first drawing: what its drawing's elements must parse from,
+   * which a check compares the repainted card with.
+   */
+  painted(id: string): string | null;
 }
 
 export function start(root: HTMLElement, bench: Bench, settings?: GrapherSettings): App {
   const law = settings ?? DEFAULT_GRAPHER_SETTINGS;
+  // Each card's drawing is repainted where it changed rather than rewritten.
+  const paintDrawing = painter(pageParse(document));
   const workspace: Workspace = { programs: [], pan: { x: 0, y: 0 }, scale: 1, selected: null };
   const cards = new Map<string, Card>();
   let active = true;
@@ -722,6 +753,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       entry,
       lag: wobble(at.x, at.y),
       transform,
+      painted: null,
+      marks: [],
       shown: -1,
       appeared: false,
       drawn: "",
@@ -993,6 +1026,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       });
       handles.append(handle);
     }
+    // A repaint keeps the drawing's svg, so the last drawing's handles give way.
+    root.querySelector(":scope > .ws-space-handles")?.remove();
     root.append(handles);
   }
 
@@ -1011,27 +1046,36 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
    * comes from the rendered primitive list, after substitution filtering.
    */
   function graphRoots(card: Card, primitives: readonly Primitive[]): void {
+    unmark(card);
     const root = card.node.querySelector("svg");
     const run = visibleRun(card);
     if (root === null || run === null || card.program.stale) return;
     type Anchor = { x: number; y: number; path: readonly number[]; label: string; node: SVGGraphicsElement };
     const anchors = new Map<string, Anchor>();
     const offer = (cell: string, at: Anchor): void => {
-      at.node.classList.add("ws-atom");
-      at.node.dataset["cell"] = cell;
-      at.node.dataset["path"] = JSON.stringify(at.path);
+      mark(card, at.node, { "data-cell": cell, "data-path": JSON.stringify(at.path) }, ["ws-atom"], null);
       const previous = anchors.get(cell);
       if (previous === undefined || at.path.length < previous.path.length) anchors.set(cell, at);
     };
     if (card.program.view === "graph") {
       const step = drawingStep(run, card.program.cursor);
       const metadata = new Map([...(run.frames[Math.max(0, step - 1)]?.nodes ?? []), ...run.frames[step]!.nodes].map((node) => [node.key, node]));
-      const elements = root.querySelectorAll<SVGGraphicsElement>(".mg-node");
-      nudged(frameAt(run, card.program.cursor, law, "run"), card.nudges).nodes.forEach((node, index) => {
+      // Each node's element by the key its ink carries. The lane paints nodes
+      // layer by layer, so a frame's order is not the document's once a layer
+      // is raised, which paired nodes with their neighbours' elements.
+      const drawn = new Map<string, SVGGraphicsElement[]>();
+      for (const element of root.querySelectorAll<SVGGraphicsElement>(".mg-node")) {
+        const ink = element.getAttribute("data-ink");
+        if (ink === null) continue;
+        const key = (JSON.parse(ink) as readonly [string, string])[1];
+        drawn.set(key, [...drawn.get(key) ?? [], element]);
+      }
+      for (const node of nudged(frameAt(run, card.program.cursor, law, "run"), card.nudges).nodes) {
         const atom = metadata.get(node.key);
-        if (atom === undefined || node.opacity < 0.1) return;
-        offer(cellOf(atom), { x: node.x, y: node.y, path: atom.at ?? [], label: atom.text, node: elements[index]! });
-      });
+        const element = drawn.get(node.key)?.shift();
+        if (atom === undefined || element === undefined || node.opacity < 0.1) continue;
+        offer(cellOf(atom), { x: node.x, y: node.y, path: atom.at ?? [], label: atom.text, node: element });
+      }
     } else {
       const elements = root.querySelectorAll<SVGGraphicsElement>(".blk-glyph, .blk-hole-text");
       let index = 0;
@@ -1044,11 +1088,9 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       }
     }
     for (const [cell, at] of anchors) {
-      const handle = at.node;
-      handle.classList.add("ws-graph-root");
-      for (const [name, value] of Object.entries({ "data-cell": cell, "data-path": JSON.stringify(at.path),
-        "data-x": String(at.x), "data-y": String(at.y), role: "button", tabindex: "0", "aria-label": `Move ${at.label} graph` })) handle.setAttribute(name, value);
-      handle.addEventListener("keydown", (event) => {
+      mark(card, at.node, { "data-cell": cell, "data-path": JSON.stringify(at.path),
+        "data-x": String(at.x), "data-y": String(at.y), role: "button", tabindex: "0", "aria-label": `Move ${at.label} graph` },
+      ["ws-graph-root"], (event) => {
         const direction = { ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10] }[event.key];
         if (direction === undefined || gesture !== null) return;
         event.preventDefault();
@@ -1063,6 +1105,33 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         for (const next of card.node.querySelectorAll<SVGGraphicsElement>(".ws-graph-root")) if (next.dataset["cell"] === cell) next.focus();
       });
     }
+  }
+
+  /** Set attributes, classes and a key handler on a drawn element for this drawing, remembering what they replaced. */
+  function mark(card: Card, node: Element, attributes: Readonly<Record<string, string>>, classes: readonly string[],
+    keydown: ((event: KeyboardEvent) => void) | null): void {
+    card.marks.push({
+      node,
+      attributes: Object.keys(attributes).map((name) => [name, node.getAttribute(name)] as const),
+      classes: classes.filter((name) => !node.classList.contains(name)),
+      keydown,
+    });
+    for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+    node.classList.add(...classes);
+    if (keydown !== null) node.addEventListener("keydown", keydown as EventListener);
+  }
+
+  /** Take back every mark of the last drawing, latest first, so each element is as its markup drew it. */
+  function unmark(card: Card): void {
+    for (const { node, attributes, classes, keydown } of card.marks.reverse()) {
+      for (const [name, value] of attributes) {
+        if (value === null) node.removeAttribute(name);
+        else node.setAttribute(name, value);
+      }
+      node.classList.remove(...classes);
+      if (keydown !== null) node.removeEventListener("keydown", keydown as EventListener);
+    }
+    card.marks = [];
   }
 
   function paintFragments(card: Card): void {
@@ -1323,10 +1392,11 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     let primitives: readonly Primitive[] = [];
     const markup = charge(spent.built, () =>
       one.view === "blocks"
-        ? blockAt(run, one.cursor, law, "none", (drawn) => { primitives = drawn; }, "run", `${id}-`)
-        : drawingOf(run, one.cursor, law, `${id}-`, law.activationGlow, "none", card.nudges, "run"),
+        ? blockMarkupAt(run, one.cursor, law, "none", (drawn) => { primitives = drawn; }, "run", `${id}-`)
+        : drawingMarkupOf(run, one.cursor, law, `${id}-`, law.activationGlow, "none", card.nudges, "run"),
     );
-    charge(spent.painted, () => draw(card.node, markup));
+    charge(spent.painted, () => paintDrawing(card.node, markup));
+    card.painted = markup;
     spaceHandles(card);
     graphRoots(card, primitives);
     card.drawn = wanted;
@@ -2897,6 +2967,10 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       return charge(spent.stepped, () => turn(elapsed));
     },
     moved: (id) => find(id).nudges,
+    painted: (id) => {
+      const drawn = find(id).painted;
+      return drawn === null ? null : serialize(drawn);
+    },
   };
   return api;
 }

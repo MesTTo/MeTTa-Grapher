@@ -146,7 +146,7 @@ import {
   interpolateCarry,
   leaving,
   morphable,
-  frameSvg as blockFrameSvg,
+  frameMarkup as blockFrameMarkup,
   pathBounds,
   pathKey,
   paintedInk,
@@ -177,6 +177,7 @@ import {
 } from "./field.js";
 import { roundHalfEven } from "./rounding.js";
 import { transitionSamples, type Pace, type TransitionSample } from "./gif.js";
+import { serialize, type MarkupBranch } from "./markup.js";
 import {
   activationStrength,
   fitRegions,
@@ -1675,7 +1676,7 @@ function renderFrame(
   lit: readonly Primitive[] = [],
   motions: readonly BagMotion[] = [],
   idPrefix = "",
-): string {
+): MarkupBranch {
   const motion = plan.motion;
   const targetPaths = new Map<string, number>();
   for (const placement of placements) {
@@ -1720,7 +1721,7 @@ function renderFrame(
       onValueInk: ink => values.push(...ink) },
   ) + primitiveSvg(strokes);
   onPrimitives?.(paintedInk(framePrimitives), paintedInk(values));
-  return blockFrameSvg(
+  return blockFrameMarkup(
     framePrimitives,
     plan.canvas,
     plan.width,
@@ -1825,6 +1826,18 @@ export function blockDrawingAt(
   camera: Camera = "turn",
   idPrefix = "",
 ): string {
+  return serialize(blockDrawingMarkupAt(plan, sample, background, onPrimitives, camera, idPrefix));
+}
+
+/** The same drawing as keyed markup, which a page repaints only where it changed. */
+export function blockDrawingMarkupAt(
+  plan: BlockPlan,
+  sample: TransitionSample | null,
+  background?: string,
+  onPrimitives?: (primitives: readonly Primitive[], values: readonly Primitive[]) => void,
+  camera: Camera = "turn",
+  idPrefix = "",
+): MarkupBranch {
   if (sample === null) {
     const scene = blockSceneAt(plan, null, camera);
     const opening = plan.routed[0] as readonly RouteRecord[];

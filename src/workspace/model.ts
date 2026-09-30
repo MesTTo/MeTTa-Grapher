@@ -23,6 +23,7 @@
 
 import type { Frame, PreparedFrame } from "../frames.js";
 import { transitionSamples, type Pace, type TransitionSample } from "../gif.js";
+import type { Markup } from "../markup.js";
 import type { ReductionFrame } from "../reduce-model.js";
 import type { SpacePositions } from "../space-placement.js";
 
@@ -74,8 +75,8 @@ export interface Run {
   readonly height: number;
   /** The width the run was laid out at before its stage grew, which the block lane is laid out at too. */
   readonly layoutWidth: number;
-  /** Every drawing, made when first asked for and kept. */
-  readonly drawings: (string | null)[];
+  /** Every settled graph drawing the workspace has shown, made when first asked for and kept. */
+  readonly drawings: (Markup | null)[];
   /**
    * The block lane's plan, made the first time that lane is shown.
    *

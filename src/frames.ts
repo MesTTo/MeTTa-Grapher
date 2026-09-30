@@ -115,6 +115,7 @@ import { boxRound, type Bounds } from "./field.js";
 import { SHAPE_POINTS, clipCoveredLine, labelX, sampleShape, type Point } from "./shapes.js";
 import { HELD_DOT, HELD_PERIOD, NODE_FONT, NODE_H, textUnits } from "./layout.js";
 import { escapeText, inkKey } from "./svg.js";
+import { keyed, serialize, type MarkupBranch } from "./markup.js";
 import { faceAttributes } from "./typefaces.js";
 import { beneath, beneathSpan, spanPaths } from "./binding-drawing.js";
 import type { Tray, TrayItem } from "./tray.js";
@@ -1817,6 +1818,19 @@ export function graphFrameSvg(
   activation: ActivationGlow = DEFAULT_ACTIVATION_GLOW,
   idPrefix = "",
 ): string {
+  return serialize(graphFrameMarkup(frame, width, height, background, motion, activation, idPrefix));
+}
+
+/** The same frame as keyed markup: each node, edge and glow under its own key, the rest by its part. */
+export function graphFrameMarkup(
+  frame: DrawnFrame,
+  width: number,
+  height: number,
+  background: string = CANVAS_BG,
+  motion: SubstitutionMotion = DEFAULT_SUBSTITUTION_MOTION,
+  activation: ActivationGlow = DEFAULT_ACTIVATION_GLOW,
+  idPrefix = "",
+): MarkupBranch {
   const glow = `${idPrefix}mg-activation-glow`;
   const viewport = frame.viewport;
   const transform =
@@ -1825,39 +1839,35 @@ export function graphFrameSvg(
   // The stage the frame was laid out on, which is larger than the nominal one
   // when the drawing had to be magnified to keep a node readable.
   const stage = frame.stage ?? DEFAULT_STAGE;
-  const output: string[] = [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" ` +
-      `viewBox="0 0 ${number(stage.width)} ${number(stage.height)}">`,
-    `<defs>${glowFilter(glow, activation)}${frame.bag?.length ? bagDefs(idPrefix) : ""}</defs>`,
-    `<rect width="${number(stage.width)}" height="${number(stage.height)}" fill="${background}"/>`,
-    `<g transform="${transform}">`,
-  ];
-  output.push(regionsSvg(frame.regions));
+  // What the camera frames, bottom to top, each part under the key a later
+  // drawing's same part is found by.
+  const output: [string, string][] = [];
+  output.push(["regions", regionsSvg(frame.regions)]);
   const bags = frame.bag ?? [];
   const decoration = bagLayers(bags, idPrefix);
   const bagAt = new Map(bags.flatMap(one => one.shapes.map(shape => [shape.key, one] as const)));
-  output.push(decoration.under);
+  output.push(["bag-under", decoration.under]);
   if (frame.redex !== null) {
     for (const shape of frame.redex.shapes) {
       const strength = frame.redex.opacity * activation.opacity * shape.strength;
       if (strength <= 0) continue;
-      output.push(
+      output.push([`activation:${shape.key}`,
         `<polygon class="mg-activation-silhouette" ${inkKey("activation", shape.key)} points="${pointsAttr(shape.points)}" ` +
           `transform="translate(${number(shape.x)} ${number(shape.y)})" ` +
           `fill="${shape.color}" opacity="${number(strength)}" ` +
           `filter="url(#${glow})"/>`,
-      );
+      ]);
     }
   }
   for (const shape of frame.captures) {
     const strength = activation.opacity * shape.strength;
     if (strength <= 0) continue;
-    output.push(
+    output.push([`capture:${shape.key}`,
       `<polygon class="mg-capture-silhouette" ${inkKey("capture", shape.key)} points="${pointsAttr(shape.points)}" ` +
         `transform="translate(${number(shape.x)} ${number(shape.y)})" ` +
         `fill="${shape.color}" opacity="${number(strength)}" ` +
         `filter="url(#${glow})"/>`,
-    );
+    ]);
   }
   const drawnAt = new Map(frame.nodes.map((node) => [node.key, node.points] as const));
   const bindings = substitutionLayers(frame.substitutions, { motion, outlineAt: (key) => drawnAt.get(key) });
@@ -1876,14 +1886,14 @@ export function graphFrameSvg(
   // would leave the held equation's connectors behind other stored atoms.
   for (const layer of [0, 1, 2]) {
     for (const edge of frame.edges) if ((edge.paintLayer ?? layers.get(edge.into) ?? 0) === layer && edge.colorA !== "")
-      output.push(bagWrap(edgeSvg(edge), bagAt.get(edge.into)));
-    if (layer === 0 && bindings.lines !== "") output.push(`<g class="mg-substitution-lines">${bindings.lines}</g>`);
+      output.push([`edge:${edge.into}`, bagWrap(edgeSvg(edge), bagAt.get(edge.into))]);
+    if (layer === 0 && bindings.lines !== "") output.push(["substitution-lines", `<g class="mg-substitution-lines">${bindings.lines}</g>`]);
     for (const node of frame.nodes) if (layers.get(node.key) === layer)
-      output.push(bagWrap(nodeSvg(node), bagAt.get(node.key)));
+      output.push([`node:${node.key}`, bagWrap(nodeSvg(node), bagAt.get(node.key))]);
   }
-  output.push(decoration.over);
+  output.push(["bag-over", decoration.over]);
   if (bindings.values !== "") {
-    output.push(`<g class="mg-substitutions" aria-label="substitution motion">${bindings.values}</g>`);
+    output.push(["substitutions", `<g class="mg-substitutions" aria-label="substitution motion">${bindings.values}</g>`]);
   }
   const lit: string[] = [];
   for (const node of frame.nodes) {
@@ -1891,14 +1901,21 @@ export function graphFrameSvg(
     if (glow > 0) lit.push(litBorderSvg(node, glow, motion.targetStrokeWidth));
   }
   if (lit.length > 0 || bindings.outlines !== "") {
-    output.push(`<g class="mg-binding-outlines">${lit.join("")}${bindings.outlines}</g>`);
+    output.push(["binding-outlines", `<g class="mg-binding-outlines">${lit.join("")}${bindings.outlines}</g>`]);
   }
   // The belt closes the camera group first: it is drawn in stage coordinates so
   // it holds still while the program above it is panned and scaled.
-  output.push("</g>");
-  output.push(traySvg(frame.tray, background));
-  output.push("</svg>");
-  return output.join("");
+  return {
+    open: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" ` +
+      `viewBox="0 0 ${number(stage.width)} ${number(stage.height)}">`,
+    children: keyed([
+      ["defs", `<defs>${glowFilter(glow, activation)}${frame.bag?.length ? bagDefs(idPrefix) : ""}</defs>`],
+      ["background", `<rect width="${number(stage.width)}" height="${number(stage.height)}" fill="${background}"/>`],
+      ["camera", { open: `<g transform="${transform}">`, children: keyed(output), close: "</g>" }],
+      ["tray", traySvg(frame.tray, background)],
+    ]),
+    close: "</svg>",
+  };
 }
 
 /**

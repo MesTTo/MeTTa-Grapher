@@ -52,6 +52,7 @@ import { checkWorkspaceCarries } from "./workspace-carries.mjs";
 import { checkWorkspaceFiring } from "./workspace-firing.mjs";
 import { checkEditHalts, checkWorkspaceStepping } from "./workspace-stepping.mjs";
 import { checkWorkspaceExamples } from "./workspace-examples.mjs";
+import { checkWorkspacePainting } from "./workspace-painting.mjs";
 import { FACES, PLAIN_FACE } from "../build/src/color.js";
 import { CATALOG } from "../build/src/workspace/catalog.js";
 import { fontFaceRules, fontStack, servedFace } from "../build/src/typefaces.js";
@@ -341,6 +342,7 @@ try {
       });
       assert.equal(await page.locator(".ws-failed").count(), 0);
     }
+    await checkWorkspacePainting(page);
     await page.locator(".ws-card").first().click();
     await checkWorkspaceInteractions(page);
     await checkWorkspaceTransitions(page);

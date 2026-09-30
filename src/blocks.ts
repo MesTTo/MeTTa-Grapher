@@ -126,6 +126,7 @@ import { fixedHalfEven, roundHalfEven } from "./rounding.js";
 import { HELD_DOT, HELD_PERIOD, NODE_H, drawnText, textUnits } from "./layout.js";
 import { heads } from "./model.js";
 import { labelX, nodeSilhouette, silhouettePoints, silhouettePolygon, type Silhouette } from "./shapes.js";
+import { keyed, serialize, serializeChildren, type MarkupBranch, type MarkupChild } from "./markup.js";
 import { escapeAttr, inkKey } from "./svg.js";
 import { ADVANCE, faceAttributes } from "./typefaces.js";
 
@@ -2235,25 +2236,35 @@ export function union(first: ViewBox, second: ViewBox): ViewBox {
  * text classed as a hole's, which is what hit-testing reads.
  */
 export function primitiveSvg(primitives: readonly Primitive[], wrap?: (primitive: Primitive, svg: string) => string): string {
-  const output: string[] = [];
+  return serializeChildren(primitiveMarkup(primitives, wrap));
+}
+
+/**
+ * The same primitives one element each, under the key its ink is known by,
+ * `data-ink`'s parts, so a page can keep the elements a drawing did not change.
+ */
+export function primitiveMarkup(primitives: readonly Primitive[], wrap?: (primitive: Primitive, svg: string) => string): MarkupChild[] {
+  const output: (readonly [string, string])[] = [];
   for (const primitive of paintedInk(primitives)) {
-    const start = output.length;
+    let ink: readonly (string | number)[];
+    let written: string;
     if (primitive.kind === "path") {
       const data =
         primitive.dataPath !== null && primitive.dataPath !== ""
           ? ` data-path="${escapeAttr(primitive.dataPath)}"`
           : "";
-      output.push(
+      ink = ["block", primitive.kind, primitive.identity || primitive.key, primitive.path.replace(PATH_NUMBER, "").replace(/[^a-z]/gi, "")];
+      written =
         `<path class="blk-block" d="${primitive.path}" ` +
           `transform="translate(${fmt(primitive.tx)} ${fmt(primitive.ty)})" ` +
           `fill="${primitive.fill}" stroke="${primitive.stroke}" ` +
           `stroke-width="${primitive.strokeWidth.toFixed(3)}" ` +
           (primitive.dash === "" ? "" : `stroke-dasharray="${primitive.dash}" `) +
-          `opacity="${primitive.opacity.toFixed(3)}"${data}${primitive.dataPath === null ? ' pointer-events="none"' : ""} ${inkKey("block", primitive.kind, primitive.identity || primitive.key, primitive.path.replace(PATH_NUMBER, "").replace(/[^a-z]/gi, ""))}/>`,
-      );
+          `opacity="${primitive.opacity.toFixed(3)}"${data}${primitive.dataPath === null ? ' pointer-events="none"' : ""} ${inkKey(...ink)}/>`;
     } else if (primitive.kind === "text") {
-      output.push(
-        `<text class="${primitive.role === "variable" ? "blk-hole-text" : "blk-glyph"}" ${inkKey("block", primitive.kind, primitive.identity || primitive.key, primitive.text)} ` +
+      ink = ["block", primitive.kind, primitive.identity || primitive.key, primitive.text];
+      written =
+        `<text class="${primitive.role === "variable" ? "blk-hole-text" : "blk-glyph"}" ${inkKey(...ink)} ` +
           `x="${fmt(primitive.x)}" y="${fmt(primitive.y)}" ` +
           (primitive.textScaleX === undefined || primitive.textScaleX === 1 ? "" :
             `transform="translate(${fmt(primitive.x)} ${fmt(primitive.y)}) scale(${primitive.textScaleX.toFixed(8)} 1) translate(${fmt(-primitive.x)} ${fmt(-primitive.y)})" `) +
@@ -2263,12 +2274,11 @@ export function primitiveSvg(primitives: readonly Primitive[], wrap?: (primitive
           `font-size="${primitive.size}" fill="${primitive.fill}" ` +
           `opacity="${primitive.opacity.toFixed(3)}" text-anchor="middle" ` +
           `dominant-baseline="central" ${faceAttributes(faceOf(primitive.role))}>` +
-          `${escapeAttr(primitive.text)}</text>`,
-      );
-    }
-    if (wrap !== undefined && output.length > start) output[start] = wrap(primitive, output[start]!);
+          `${escapeAttr(primitive.text)}</text>`;
+    } else continue;
+    output.push([JSON.stringify(ink), wrap === undefined ? written : wrap(primitive, written)]);
   }
-  return output.join("");
+  return keyed(output);
 }
 
 /**
@@ -2315,22 +2325,39 @@ export function frameSvg(
   background: string,
   options: FrameOptions = {},
 ): string {
+  return serialize(frameMarkup(primitives, viewbox, width, height, background, options));
+}
+
+/**
+ * The same frame as keyed markup: the svg element holding its background,
+ * the camera's group of underlay, primitives and overlay, and its furniture.
+ */
+export function frameMarkup(
+  primitives: readonly Primitive[],
+  viewbox: ViewBox,
+  width: number,
+  height: number,
+  background: string,
+  options: FrameOptions = {},
+): MarkupBranch {
   const [x, y, viewWidth, viewHeight] = viewbox;
   const camera = options.camera ?? null;
-  let scene = `${options.underlay ?? ""}${primitiveSvg(primitives, options.wrap)}${options.overlay ?? ""}`;
-  if (camera !== null) {
-    const [scale, panX, panY] = camera;
-    scene =
-      `<g transform="translate(${fmt(panX)} ${fmt(panY)}) ` +
-      `scale(${fmt(scale)})">${scene}</g>`;
-  }
-  return (
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" ` +
-    `viewBox="${fmt(x)} ${fmt(y)} ${fmt(viewWidth)} ${fmt(viewHeight)}">` +
-    `<rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(viewWidth)}" ` +
-    `height="${fmt(viewHeight)}" fill="${background}"/>` +
-    `${scene}${options.furniture ?? ""}</svg>`
-  );
+  const scene = keyed([["underlay", options.underlay ?? ""], ...primitiveMarkup(primitives, options.wrap), ["overlay", options.overlay ?? ""]]);
+  const framed: MarkupChild[] = camera === null ? scene : [["camera", {
+    open: `<g transform="translate(${fmt(camera[1])} ${fmt(camera[2])}) scale(${fmt(camera[0])})">`,
+    children: scene,
+    close: "</g>",
+  }]];
+  return {
+    open: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" ` +
+      `viewBox="${fmt(x)} ${fmt(y)} ${fmt(viewWidth)} ${fmt(viewHeight)}">`,
+    children: keyed([
+      ["background", `<rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(viewWidth)}" height="${fmt(viewHeight)}" fill="${background}"/>`],
+      ...framed,
+      ["furniture", options.furniture ?? ""],
+    ]),
+    close: "</svg>",
+  };
 }
 
 /** A whole program drawn as blocks, at its own size. */

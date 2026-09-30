@@ -7,6 +7,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- A playing card repaints only the parts of its drawing that changed. Each
+  lane answers a drawing as keyed markup whose string is the one every export
+  reads, and the card keeps the elements whose markup did not change, which
+  cuts the renderer's work per frame by up to 2.6 ms in Chrome. Root handles
+  and atom marks now land on the node they name when a layer is raised; they
+  were paired by position and went to neighbouring nodes. See
+  [repainting only what changed](docs/journal/2026-09-30-repainting-only-what-changed.md).
+
 - A playing program computes each frame once. Drawing it and placing its space
   handles computed the same frame three times, and every card's position was
   rewritten each frame whether it had moved or not. Script time per frame
