@@ -25,12 +25,15 @@
  *   same asked for out of order, and asked for twice"]
  *   A firing instance lifts through the bag birth before travelling; its
  *   source lights its backing and outline while keeping full glyph colours
- *   and fixed geometry [source 2026-09-29T18:41:54+10:00: `blockInkAt`,
+ *   and fixed geometry [source 2026-09-29T18:41:54+10:00: src/animation.ts `blockInkAt`,
  *   `interpolateBirths` and `birthCopies`].
  *   Recorded promotions keep their values above the obsolete redex ink,
  *   whose contour converges on the settled value's room [source
  *   2026-09-29T23:05:28+10:00: src/animation.ts blockInkAt and
- *   src/block-promotions.ts retireIntoValues].
+ *   src/block-rewrites.ts retireIntoValues].
+ *   Computed replacements grow from their redex's settled head, where the
+ *   consumed ink converges [source 2026-09-30T01:36:11+10:00:
+ *   src/block-rewrites.ts growRewrites].
  *   A hole a value is carried into opens before the value sets out, its name
  *   leaving it and its outline lit, as the graph lane outlines where a value
  *   will land. The complete carried ink fits to the hole during flight and
@@ -124,7 +127,7 @@
 
 import type { Atom } from "tsmetta";
 import type { ActivationGlow } from "./activation.js";
-import { retireIntoValues } from "./block-promotions.js";
+import { growRewrites, retireIntoValues } from "./block-rewrites.js";
 import { promotionsOf, type Promotion } from "./promotions.js";
 import {
   SITE_SETTINGS,
@@ -185,7 +188,7 @@ import { quoted } from "./engine.js";
 import { functionNames } from "./graph-frames.js";
 import type { ProgressCurve, SettleCurve } from "./motion.js";
 import type { ReductionFrame } from "./reduce-model.js";
-import { bindingGroups, cellsOf, fetchGroups, firings, lambdaAround, litPlaces, probeGroups, programRegions, stateLabels, stepCarries } from "./regions.js";
+import { bindingGroups, cellsOf, fetchGroups, firings, lambdaAround, litPlaces, probeGroups, programRegions, rewrittenRedexes, stateLabels, stepCarries } from "./regions.js";
 import { ruleLabel } from "./rule-label.js";
 import {
   geometryRecords,
@@ -251,6 +254,7 @@ export interface BlockRecord {
 /** A whole run's blocks, and what each turn asks a renderer to draw. */
 export interface BlockStaging {
   readonly staged: Staging;
+  readonly rewrites: readonly Rewrites[];
   readonly records: readonly BlockRecord[];
   /** The one view that frames every turn at once, which `Camera` "run" draws through. */
   readonly whole: BlockView;
@@ -313,7 +317,7 @@ export function blockStage(
     const cells = named[index] as readonly string[];
     const offset = frame.focus === null ? 0 : frame.focus[0];
     const pairs: Rewrite[] = [];
-    for (const [head, at, promoted] of frame.redexes) {
+    for (const [head, at, promoted] of rewrittenRedexes(frames[index - 1], frame)) {
       const cell = cells[offset + head];
       if (cell === undefined) continue;
       pairs.push({ at: [cell, ...at], from: [cell, ...(promoted ?? at)] });
@@ -437,7 +441,7 @@ export function blockStage(
       contained,
     };
   });
-  return { staged, records, whole, places, parents };
+  return { staged, rewrites, records, whole, places, parents };
 }
 
 /** The fields a pacing may be given; the rest take the shipped policy. */
@@ -640,6 +644,7 @@ function destinationFill(
  */
 export interface BlockPlan {
   readonly bags: readonly (BagFrame | undefined)[];
+  readonly rewrites: readonly Rewrites[];
   /** Recorded retained values whose obsolete redex morphs beneath them. */
   readonly promotions: readonly (readonly Promotion[])[];
   /** How many drawings there are in all. */
@@ -743,7 +748,7 @@ export function blockPlan(
   // form's room over the whole run, so a form nothing touched neither moves nor
   // is redrawn, and it says which box each form is in so the two lanes cannot
   // draw the same space or the same hyperpose differently.
-  const { staged, records, whole, places, parents } = blockStage(semanticFrames, {
+  const { staged, rewrites, records, whole, places, parents } = blockStage(semanticFrames, {
     minScale: paced.minScale,
     maxGrowth: paced.maxGrowth,
     cameraRelease: paced.cameraRelease,
@@ -1083,6 +1088,7 @@ export function blockPlan(
   return {
     count: 1 + samples.length,
     bags,
+    rewrites,
     promotions,
     durations: [roundHalfEven(holdMs), ...samples.map((sample) => sample.duration)],
     width,
@@ -1981,7 +1987,8 @@ function blockInkAt(plan: BlockPlan, sample: TransitionSample): {
       return retained.has(key) || !original.has(key) ? one : { ...one, opacity: original.get(key)! * leaving(progress) };
     });
   })() : drawn;
-  const continuous = retireIntoValues(before, after, fading, plan.promotions[sample.index]!, progress);
+  const computed = growRewrites(before, after, fading, plan.rewrites[sample.index]!, progress);
+  const continuous = retireIntoValues(before, after, computed, plan.promotions[sample.index]!, progress);
   // An alternative a copy a `match` took lands in rises under the copy on the
   // turn it arrives (`handover`), where it would fade in over the whole turn.
   const arriving = plan.routed[sample.index - 1]!.filter((record) =>

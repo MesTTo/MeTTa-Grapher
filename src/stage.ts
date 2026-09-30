@@ -81,7 +81,7 @@ import { NODE_H, layout, nodeWidth } from "./layout.js";
 import { Graph, drawnAt } from "./model.js";
 import { place, type Edges, type Occupant, type Point, type Room, type Target } from "./placement.js";
 import type { ReductionFrame } from "./reduce-model.js";
-import { activeSlots, bindingGroups, cellsOf, compareCells, fanFrames, programRegions, stepCarries } from "./regions.js";
+import { activeSlots, bindingGroups, cellsOf, compareCells, fanFrames, programRegions, rewrittenRedexes, stepCarries } from "./regions.js";
 
 /**
  * How far a static atom is faded. The banner this borrows from calls the same
@@ -295,7 +295,7 @@ export function stillDrawings(frames: readonly Frame[], semanticFrames: readonly
     if (semantic !== undefined) {
       const heads = cellsOf(semantic);
       const offset = semantic.focus === null ? 0 : semantic.focus[0];
-      for (const [head, path] of semantic.redexes) {
+      for (const [head, path] of rewrittenRedexes(semanticFrames[index - 1], semantic)) {
         const cell = heads[offset + head];
         if (cell !== undefined) rewritten.set(cell, [...(rewritten.get(cell) ?? []), path]);
       }

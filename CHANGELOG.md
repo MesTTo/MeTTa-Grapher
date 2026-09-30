@@ -7,6 +7,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Computed values grow from the operation's own position in both views.
+  Consumed operands converge there, and an equal-looking operand cannot lend
+  the answer its identity. See [the origin fix](docs/journal/2026-09-30-computed-values-grow-at-the-redex.md).
+
 - Recorded values promoted from inside a call keep their own node sizes and
   rise above it in both views. The obsolete call morphs toward the settled
   value and disappears. Computed answers keep distinct identities.

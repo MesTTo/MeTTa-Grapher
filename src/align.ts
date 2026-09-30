@@ -1,14 +1,12 @@
 /**
  * Purpose: align two terms drawn as trees, so a node keeps one identity across
  *   a rewrite in every lane that draws it.
- * Assumes: a `Tree` states each node's mark and its children in argument order,
- *   read from what a frame says rather than from the spelling of a key.
- * Guarantees: `pair` maps each key of the AFTER subtree onto the BEFORE node it
- *   came from, or records it as produced at the position the redex stood; a
- *   surviving subtree carries every one of its keys over one for one; depth is
- *   carried as data except across a head rewrite.
- * Fails when: two trees share no root, in which case nothing is paired and
- *   every node of the second is new.
+ * Assumes: Tree marks and child lists describe valid roots in argument order
+ *   [source 2026-09-30T01:36:11+10:00: src/align.ts Tree and pair].
+ * Guarantees: pair proposes correspondence from drawn structure; rewritten
+ *   imposes recorded carries inside a rewrite and returns the newly produced
+ *   nodes. Key spelling supplies no ancestry [source
+ *   2026-09-30T01:36:11+10:00: src/align.ts pair and rewritten].
  */
 
 /**
@@ -121,6 +119,26 @@ export function transplant(
       pending.push([beforeKids[at] as string, afterKids[at] as string]);
     }
   }
+}
+
+/** Reconcile a recorded rewrite after heuristic alignment.
+ * Equal operands are not evidence that a computed answer is one of them.
+ * Only recorded carries survive inside the rewritten subtree; its root may
+ * keep its identity when it remains the same kind of drawing node.
+ * Time/space: O(N + R), N paired nodes, R result nodes.
+ * [source 2026-09-30T01:36:11+10:00:
+ * docs/journal/2026-09-06-a-workspace-you-can-work-in.md, selection is not computation]
+ */
+export function rewritten(after: Tree, root: string, origin: string, retainRoot: boolean,
+  found: Map<string, string>, carried: ReadonlyMap<string, string>): string[] {
+  const nodes = descendants(after, root);
+  for (const key of nodes) {
+    const source = carried.get(key);
+    if (source === undefined) found.delete(key);
+    else found.set(key, source);
+  }
+  if (!found.has(root) && retainRoot && ![...found.values()].includes(origin)) found.set(root, origin);
+  return nodes.filter(key => !found.has(key));
 }
 
 /**

@@ -19,6 +19,9 @@
  *   and retained result keys name each promotion for interpolation and manual
  *   space positioning [source 2026-09-29T23:05:28+10:00:
  *   src/graph-frames.ts reservedWidths, staging and positionGraphSpaces].
+ *   Recorded rewrites override guessed contractions and give newly produced
+ *   nodes the actual redex key as their origin [source
+ *   2026-09-30T01:36:11+10:00: src/graph-frames.ts carryOver].
  *   Each frame names by key the nodes of the frame before it that its step
  *   lights (`Frame.lit`), carries each value its step tried against a pattern
  *   out to that pattern and back (`Frame.probes`), and marks each fill that
@@ -28,7 +31,7 @@
  *   candidates in place (`Frame.bag`); only taken copies travel onto their
  *   own alternatives (`fetchGroups`). Birth records resolve each child's
  *   parent before drawing, including a new stored-equation instance
- *   [source 2026-09-29T18:41:54+10:00: `markBagEvents` and `bagFrame`].
+ *   [source 2026-09-29T18:41:54+10:00: src/graph-frames.ts `markBagEvents` and `bagFrame`].
  *   Every subterm a step carries between cells keeps its identity, and one
  *   that arrives whole moves as one block, in this lane and the block lane
  *   [tested 2026-09-27T06:16:06+10:00: test/rigid-subtrees.test.ts]. A settled
@@ -64,7 +67,7 @@
  */
 
 import { Expression, type Atom } from "tsmetta";
-import { numbering, pair, transplant, type Tree } from "./align.js";
+import { descendants, numbering, pair, rewritten, transplant, type Tree } from "./align.js";
 import { canonicalAtom } from "./canonical.js";
 import { text } from "./engine.js";
 import { CAMERA_RELEASE, MAX_ZOOM, STAGE_WIDTH, released } from "./field.js";
@@ -73,7 +76,7 @@ import { traceFrame, type TraceFrame, type TraceNode } from "./graph.js";
 import { drawnAt } from "./model.js";
 import { promotionsOf } from "./promotions.js";
 import type { AtomPath, ReductionFrame } from "./reduce-model.js";
-import { bindingGroups, cellsOf, fetchGroups, firings, lambdaAround, litPlaces, probeGroups, programRegions, stateLabels, stepCarries } from "./regions.js";
+import { bindingGroups, cellsOf, fetchGroups, firings, lambdaAround, litPlaces, probeGroups, programRegions, rewrittenRedexes, stateLabels, stepCarries } from "./regions.js";
 import { ruleLabel } from "./rule-label.js";
 import { cellOf, extentOf, firingSlots, frameScales, segments, stage, type Packing, type StagedRun } from "./stage.js";
 import {
@@ -328,7 +331,8 @@ export function atPosition(
  * beneath it new, which faded out and in again [reported 2026-09-27, collapse's
  * rule instance].
  *
- * Time: O(N + C log C + R*D), N nodes, C carries, R redexes, D path length.
+ * Time: O(C log C + (C + R + 1) N D), N nodes, C carries, R redexes,
+ * D maximum path depth. Space: O(N D + C + R).
  */
 function carryOver(
   beforeFrame: WorkFrame,
@@ -383,26 +387,30 @@ function carryOver(
     emerged.delete(arriving);
   }
 
-  const claimed = new Set(found.values());
-  const rewritten = new Map<string, AtomPath[]>();
-  for (const [head, at] of now.redexes) {
+  const rewrites = new Map<string, AtomPath[]>();
+  for (const [head, at] of rewrittenRedexes(was, now)) {
     const cell = cells[offset + head];
     if (cell === undefined) continue;
-    rewritten.set(cell, [...(rewritten.get(cell) ?? []), at]);
+    rewrites.set(cell, [...(rewrites.get(cell) ?? []), at]);
     const origin = stoodAt.get(cell)?.get(at.join(","));
     const target = standsAt.get(cell)?.get(at.join(","));
-    if (origin === undefined || target === undefined || found.has(target.key) || claimed.has(origin.key)) continue;
-    if (origin.leaf || target.leaf) continue;
-    found.set(target.key, origin.key);
-    claimed.add(origin.key);
-    emerged.delete(target.key);
+    if (origin === undefined || target === undefined) continue;
+    // `pair` may have mistaken a computed value for an equal operand. Once
+    // that guess is rejected, every new node still needs the rewrite origin.
+    const produced = rewritten(after, target.key, origin.key, !origin.leaf && !target.leaf, found, moved);
+    for (const key of descendants(after, target.key)) emerged.delete(key);
+    for (const key of produced) emerged.set(key, origin.key);
+    // The root also names where consumed nodes converge when the replacement
+    // retains an identity. Identity and production position are separate facts.
+    emerged.set(target.key, origin.key);
   }
 
+  const claimed = new Set(found.values());
   for (const node of afterFrame.nodes) {
     if (found.has(node.key)) continue;
     const cell = cellOf(node);
     const at = node.at ?? [];
-    const inside = (rewritten.get(cell) ?? []).some(
+    const inside = (rewrites.get(cell) ?? []).some(
       (path) => path.length <= at.length && path.every((step, depth) => at[depth] === step),
     );
     if (inside) continue;
@@ -588,7 +596,8 @@ export function rekey(
  * Attach the shared bag events before staging. A stored equation's new
  * instance is a distinct copy with that equation as its origin. Its nodes
  * pair by atom path through the ordinary birth mechanism; the source lights
- * once without growing. Rewrites still use `emerges` for genuinely new ink.
+ * once without growing. Rewrites use `emerges` to locate produced ink and
+ * the point where consumed nodes converge.
  * Time/space: O(N + E), nodes and recorded events across the run.
  */
 function markBagEvents(
@@ -991,8 +1000,8 @@ export interface GraphFramesOptions {
  * the `1` the whole form became, instead of both children merging upward into
  * it [reported 2026-09-06, `!(fact 3)`, frames 297 to 304].
  *
- * Called while a key is still a path, which is the only time a recorded path
- * can be matched against one.
+ * Called before rekeying. Paths come from node.at, and the flags stay on the
+ * node when its key becomes a retained or minted identity.
  */
 function markRewrites(
   frames: readonly WorkFrame[],
@@ -1008,7 +1017,7 @@ function markRewrites(
     if (semantic === undefined || semantic.redexes.length === 0) continue;
     const cells = cellsOf(semantic);
     const offset = semantic.focus === null ? 0 : semantic.focus[0];
-    for (const [head, path, promoted] of semantic.redexes) {
+    for (const [head, path, promoted] of rewrittenRedexes(semanticFrames[index - 1], semantic)) {
       const cell = cells[offset + head];
       if (cell === undefined) continue;
       // `node.at` is the node's own path inside its term, in the ATOM's
@@ -1096,10 +1105,9 @@ function staging(
   for (const tray of trays) if (tray !== null) band = Math.max(band, tray.height);
   const inset = band === 0 ? 0 : band + 2 * TRAY_MARGIN;
 
-  // While a key is still a PATH, which is the only window where the run's record
-  // of where it rewrote can be matched against one, and before `stage` reads
-  // keys: `stage` holds each form still by the nodes that stayed in it, which
-  // it finds by the identities `rekey` mints.
+  // Mark recorded paths before rekeying, so consumed/produced flags constrain
+  // identity alignment. `stage` then holds each form still by the retained
+  // identities of its nodes.
   markRewrites(frames, semanticFrames);
   rekey(frames as unknown as TraceFrame[], semanticFrames);
   for (let index = 1; index < frames.length; index++) {
