@@ -103,3 +103,23 @@ half the way, one that skips ruling the grid and one whose `forget` leaves the
 press behind: at the fifth action, before the first, and at the fifty-seventh.
 The page check in Chrome (`tools/workspace-page.mjs --check`) is what drives
 the workspace in a real browser.
+
+## A test that runs it
+
+The harness became `test/workspace-app.test.ts`, the first test that runs the
+workspace itself. It starts `start()` in a happy-dom page with the engine in
+process behind the worker's codec, and after every action checks that the
+camera is finite, the world is drawn at the camera and the grid ruled for it,
+the page holds one card and one row per program in their order and numbered
+from 1, only the selected row is open, every cursor lies within its run and the
+open row's transport reads where its program is. Five scenarios hold what the
+parts promise each other: every opening example runs and draws once framed, a
+press that travels pans by exactly the drag, removing a program mid-drag ends
+the drag, a camera move ends where it was going whether or not motion is
+reduced, and a workspace put away stops its loop and its measuring and comes
+back where it was. Eight seeded random walks of 60 actions follow. It fails
+builds carrying each of the three planted bugs above, and runs in about half a
+minute alone. Its walks found one defect the split kept as it was: a scrub of a
+program a drag is holding is ignored but leaves the slider where the reader
+moved it, so the slider reads a position the program is not at until the row
+is painted again.

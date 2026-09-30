@@ -47,6 +47,7 @@
     "@xmldom/xmldom": "0.9.12",
     "esbuild": "0.28.2",
     "fast-check": "^4.9.0",
+    "happy-dom": "20.14.5",
     "omggif": "1.0.10",
     "opentype.js": "^2.0.0",
     "playwright-core": "1.63.0",
