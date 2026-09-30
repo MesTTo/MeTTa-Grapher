@@ -380,7 +380,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
    */
   let touched = false;
 
-  // ------------------------------------------------------------------ frame
+  // ------------------------------------------------------------------- shell
 
   const shell = element("div", { class: "ws" });
   const side = element("aside", { class: "ws-side", "aria-label": "Programs" });
@@ -479,7 +479,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     const label = pressable("file-plus", "Import a .metta file", () => open.click());
     return element("header", { class: "ws-head" }, [
       pressable("plus", "New program", () => {
-        const id = api.add(`program ${workspace.programs.length + 1}`, "!(+ 1 2)");
+        const id = add(`program ${workspace.programs.length + 1}`, "!(+ 1 2)");
         select(id);
       }),
       label,
@@ -573,6 +573,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     return bar;
   }
 
+  // ----------------------------------------------------------------- sidebar
+
   /** How far a press has to travel before it is a drag rather than a press. */
   const LIFTED = 4;
 
@@ -660,6 +662,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     });
   }
 
+  // ------------------------------------------------------------------- shell
+
   /** Put the list away, or bring it back. */
   function shelve(away: boolean): void {
     shell.classList.toggle("ws-shelved", away);
@@ -667,6 +671,14 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     if (away) shell.querySelector<HTMLButtonElement>(".ws-unshelve")?.focus();
   }
 
+  /**
+   * How big the canvas is, remembered.
+   *
+   * Reading it is a forced layout, and the loop asks every frame to decide what
+   * is on screen: sixty a second for a size that changes when the window does.
+   * The resize observer is already told when that happens.
+   */
+  let room = canvas.getBoundingClientRect();
   /**
    * The plane can change size without anyone touching the plane: the window
    * is resized, or the list is put away. What was framed should still be
@@ -676,14 +688,6 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
    * event as making the window wider, and it arrives after the grid track has
    * settled rather than before.
    */
-  /**
-   * How big the canvas is, remembered.
-   *
-   * Reading it is a forced layout, and the loop asks every frame to decide what
-   * is on screen: sixty a second for a size that changes when the window does.
-   * The observer below is already told when that happens.
-   */
-  let room = canvas.getBoundingClientRect();
   const resize = new ResizeObserver(() => {
     if (!active) return;
     room = canvas.getBoundingClientRect();
@@ -694,7 +698,16 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   });
   resize.observe(canvas);
 
-  // ----------------------------------------------------------------- notices
+  /** Measure the canvas again, and go on measuring it: a workspace brought back. */
+  function measure(): void {
+    room = canvas.getBoundingClientRect();
+    resize.observe(canvas);
+  }
+
+  /** Stop measuring the canvas: a workspace put away. */
+  function stopMeasuring(): void {
+    resize.disconnect();
+  }
 
   function notice(message: string, kind: "error" | "word"): void {
     const said = element("div", { class: `ws-notice ws-${kind}` }, [message]);
@@ -1153,6 +1166,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     }
   }
 
+  // --------------------------------------------------------------- transfers
+
   function dropSpace(clientX: number, clientY: number): { id: string; space: string } | null {
     let found: { id: string; space: string } | null = null;
     let area = Infinity;
@@ -1356,6 +1371,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     }
   }
 
+  // ----------------------------------------------------------------- drawing
+
   function paintProgram(id: string): void {
     const card = find(id);
     const one = card.program;
@@ -1419,7 +1436,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
    * A plane holding a dozen playing programs spends most of its frame budget
    * drawing ones that are off screen, and a drawing is a whole SVG parsed into
    * the page. The clock keeps running either way -- the cursor advances in the
-   * loop above, so a program comes back showing the frame it would have reached
+   * loop's `turn`, so a program comes back showing the frame it would have reached
    * -- and only the drawing is skipped, which is what viewport culling is
    * everywhere it is done [reported 2026-09-06, "if it is out of view, stop
    * animating, but keep the time running"].
@@ -1481,31 +1498,6 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     rule(workspace.scale, workspace.pan);
     for (const card of cards.values()) if (card.program.visible && onScreenNow(card, room)) paintProgram(card.program.id);
     void drain();
-  }
-
-  /** Reveal the guide's live target in the canvas area clear of its dialog. */
-  function revealGuideTarget(target: Element, avoid: DOMRect): () => void {
-    if (!world.contains(target)) {
-      target.scrollIntoView({ block: "nearest", inline: "nearest" });
-      return () => {};
-    }
-    const canvasBox = canvas.getBoundingClientRect(), box = target.getBoundingClientRect();
-    const strips = [
-      [canvasBox.left, canvasBox.top, Math.min(avoid.left, canvasBox.right), canvasBox.bottom],
-      [canvasBox.left, canvasBox.top, canvasBox.right, Math.min(avoid.top, canvasBox.bottom)],
-      [Math.max(avoid.right, canvasBox.left), canvasBox.top, canvasBox.right, canvasBox.bottom],
-      [canvasBox.left, Math.max(avoid.bottom, canvasBox.top), canvasBox.right, canvasBox.bottom],
-    ].filter(([l, t, r, b]) => r! > l! && b! > t!);
-    const free = strips.sort((a, b) => (b[2]! - b[0]!) * (b[3]! - b[1]!) - (a[2]! - a[0]!) * (a[3]! - a[1]!))[0]
-      ?? [canvasBox.left, canvasBox.top, canvasBox.right, canvasBox.bottom];
-    const x = (box.left + box.right) / 2 - canvasBox.left, y = (box.top + box.bottom) / 2 - canvasBox.top;
-    const factor = Math.min(Math.max(1, 26 / Math.max(1, box.height)),
-      (free[2]! - free[0]!) / Math.max(1, box.width + 32), (free[3]! - free[1]!) / Math.max(1, box.height + 32));
-    const to = { scale: workspace.scale * factor,
-      x: (free[0]! + free[2]!) / 2 - canvasBox.left - (x - workspace.pan.x) * factor,
-      y: (free[1]! + free[3]!) / 2 - canvasBox.top - (y - workspace.pan.y) * factor };
-    const held = ease(() => to, true);
-    return () => { if (motion === held) letGo(); };
   }
 
   // ----------------------------------------------------------------- sidebar
@@ -1602,6 +1594,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     title.style.height = "0";
     title.style.height = `${title.scrollHeight}px`;
   }
+
+  // ------------------------------------------------------------------ source
 
   /** What a comment is drawn in. The palette has no role for one: it is not part
    * of the program, and a colour that competed with the program would say it
@@ -1753,6 +1747,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     return found;
   }
 
+  // ----------------------------------------------------------------- sidebar
+
   /** The first line of a program that says something, for the closed rows. */
   function firstLine(source: string): string {
     for (const line of source.split("\n")) {
@@ -1761,6 +1757,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     }
     return "empty";
   }
+
+  // --------------------------------------------------------------- transport
 
   function transport(id: string): HTMLElement {
     const card = find(id);
@@ -1952,6 +1950,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     }
   }
 
+  // ----------------------------------------------------------------- sidebar
+
   function select(id: string): void {
     if (workspace.selected === id) return;
     const previous = workspace.selected;
@@ -2037,7 +2037,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     for (const fragment of world.querySelectorAll<HTMLElement>(".ws-fragment")) {
       if (fragment.dataset["program"] === id) fragment.remove();
     }
-    if (gesture !== null && "id" in gesture && gesture.id === id) gesture = null;
+    forget(id);
     cards.delete(id);
     workspace.programs = workspace.programs.filter((one) => one.id !== id);
     numberEntries();
@@ -2237,7 +2237,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     paintProgram(id);
   }
 
-  // ---------------------------------------------------------------- canvas
+  // ------------------------------------------------------------------ camera
 
   /**
    * Zoom about a point, which stays under it.
@@ -2410,6 +2410,35 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     else wake();
   }
 
+  /** The camera stops where it is: a workspace put away. */
+  function stopMotion(): void {
+    motion = null;
+  }
+
+  /**
+   * The camera's share of a frame: the motion in hand goes on unless a gesture
+   * holds it, and a plane framing its program by itself frames it where its
+   * card is now drawn. Answers whether the camera is still moving.
+   */
+  function moveCamera(elapsed: number): boolean {
+    let busy = false;
+    if (motion !== null && gesture === null) {
+      motion.elapsed += elapsed;
+      const eased = moveShare(motion.elapsed, law.morphMs);
+      const to = motion.to();
+      if (to === null) motion = null;
+      else {
+        // Rebuilt each frame, since `to` follows a card that may still be moving.
+        look(zoomPath(motion.from, to, room)(eased));
+        if (eased < 1) busy = true;
+        else if (!motion.holds) motion = null;
+      }
+    }
+    const itself = framesItself();
+    if (itself !== null) look(framing(itself));
+    return busy;
+  }
+
   /** A program changed size: a plane framing it by itself eases to its new framing rather than cutting to it. */
   function resized(id: string): void {
     if (framesItself()?.program.id === id) ease(() => framed(id));
@@ -2449,6 +2478,40 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       return now === undefined ? null : nearest(now, from);
     });
   }
+
+  /** Reveal the guide's live target in the canvas area clear of its dialog. */
+  function revealGuideTarget(target: Element, avoid: DOMRect): () => void {
+    if (!world.contains(target)) {
+      target.scrollIntoView({ block: "nearest", inline: "nearest" });
+      return () => {};
+    }
+    const canvasBox = canvas.getBoundingClientRect(), box = target.getBoundingClientRect();
+    const strips = [
+      [canvasBox.left, canvasBox.top, Math.min(avoid.left, canvasBox.right), canvasBox.bottom],
+      [canvasBox.left, canvasBox.top, canvasBox.right, Math.min(avoid.top, canvasBox.bottom)],
+      [Math.max(avoid.right, canvasBox.left), canvasBox.top, canvasBox.right, canvasBox.bottom],
+      [canvasBox.left, Math.max(avoid.bottom, canvasBox.top), canvasBox.right, canvasBox.bottom],
+    ].filter(([l, t, r, b]) => r! > l! && b! > t!);
+    const free = strips.sort((a, b) => (b[2]! - b[0]!) * (b[3]! - b[1]!) - (a[2]! - a[0]!) * (a[3]! - a[1]!))[0]
+      ?? [canvasBox.left, canvasBox.top, canvasBox.right, canvasBox.bottom];
+    const x = (box.left + box.right) / 2 - canvasBox.left, y = (box.top + box.bottom) / 2 - canvasBox.top;
+    const factor = Math.min(Math.max(1, 26 / Math.max(1, box.height)),
+      (free[2]! - free[0]!) / Math.max(1, box.width + 32), (free[3]! - free[1]!) / Math.max(1, box.height + 32));
+    const to = { scale: workspace.scale * factor,
+      x: (free[0]! + free[2]!) / 2 - canvasBox.left - (x - workspace.pan.x) * factor,
+      y: (free[1]! + free[3]!) / 2 - canvasBox.top - (y - workspace.pan.y) * factor };
+    const held = ease(() => to, true);
+    return () => { if (motion === held) letGo(); };
+  }
+
+  // A press, wheel or key anywhere but the guide lets go of the camera the
+  // guide is holding.
+  const stopGuideCamera = (event: Event): void => {
+    if (motion?.holds && !(event.target as Element).closest(".ws-guide")) letGo();
+  };
+  root.addEventListener("pointerdown", stopGuideCamera, { capture: true });
+  root.addEventListener("wheel", stopGuideCamera, { capture: true, passive: true });
+  root.addEventListener("keydown", stopGuideCamera, { capture: true });
 
   /** How wide a row of programs is, for a plane holding this many. */
   function rowRoom(count: number): number {
@@ -2779,6 +2842,11 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       }
     }
   }
+
+  /** A program leaving the plane takes the gesture holding it, and nothing is put back. */
+  function forget(id: string): void {
+    if (gesture !== null && "id" in gesture && gesture.id === id) gesture = null;
+  }
   canvas.addEventListener("pointerup", release);
   canvas.addEventListener("pointercancel", release);
   canvas.addEventListener("lostpointercapture", release);
@@ -2807,7 +2875,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     { passive: false },
   );
 
-  // ------------------------------------------------------------------- files
+  // ------------------------------------------------------------------- shell
 
   async function importFiles(files: FileList | null): Promise<void> {
     for (const file of [...(files ?? [])]) {
@@ -2823,12 +2891,6 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   let last = performance.now();
   let running = false;
   let animation = 0;
-  const stopGuideCamera = (event: Event): void => {
-    if (motion?.holds && !(event.target as Element).closest(".ws-guide")) letGo();
-  };
-  root.addEventListener("pointerdown", stopGuideCamera, { capture: true });
-  root.addEventListener("wheel", stopGuideCamera, { capture: true, passive: true });
-  root.addEventListener("keydown", stopGuideCamera, { capture: true });
 
   /** Cancel interactions before changing pages, preserving each page's camera.
    * [source: https://github.com/tldraw/tldraw/blob/f73c0603e63e5fa1c35f6da2c8f1d970b62c54d5/packages/editor/src/lib/editor/Editor.ts#L4988-L5006]
@@ -2837,7 +2899,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     if (active === wanted) return;
     activation++;
     if (!wanted) {
-      motion = null;
+      stopMotion();
       if (gesture !== null) {
         const pointerId = gesture.pointer;
         release(new PointerEvent("pointercancel", { pointerId }));
@@ -2851,14 +2913,13 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         paintEntry(card.program.id);
         paintProgram(card.program.id);
       }
-      resize.disconnect();
+      stopMeasuring();
       cancelAnimationFrame(animation);
       running = false;
     }
     active = wanted;
     if (active) {
-      room = canvas.getBoundingClientRect();
-      resize.observe(canvas);
+      measure();
       paintWorld();
       void drain();
       wake();
@@ -2886,6 +2947,15 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     const elapsed = Math.max(0, now - last);
     last = now;
     charge(spent.stepped, () => turn(elapsed));
+  }
+
+  /** `App.step`: advance everything by `ms`, as a frame of the loop would. */
+  function advance(ms: number): boolean {
+    const elapsed = Math.max(0, ms);
+    last += elapsed;
+    // Keep the supplied delta: adding it to a large clock then subtracting
+    // loses low bits, enough to put an exact sample boundary one frame back.
+    return charge(spent.stepped, () => turn(elapsed));
   }
 
   function turn(elapsed: number): boolean {
@@ -2936,20 +3006,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     }
     // The camera moves after the cards, so framing a card reads where it was
     // drawn this frame and the card holds still on screen.
-    if (motion !== null && gesture === null) {
-      motion.elapsed += elapsed;
-      const eased = moveShare(motion.elapsed, law.morphMs);
-      const to = motion.to();
-      if (to === null) motion = null;
-      else {
-        // Rebuilt each frame, since `to` follows a card that may still be moving.
-        look(zoomPath(motion.from, to, room)(eased));
-        if (eased < 1) busy = true;
-        else if (!motion.holds) motion = null;
-      }
-    }
-    const itself = framesItself();
-    if (itself !== null) look(framing(itself));
+    if (moveCamera(elapsed)) busy = true;
     running = busy;
     if (busy) animation = requestAnimationFrame(tick);
     return busy;
@@ -2962,13 +3019,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     workspace,
     costs: spent,
     clearCosts: () => clearCosts(spent),
-    step: (ms) => {
-      const elapsed = Math.max(0, ms);
-      last += elapsed;
-      // Keep the supplied delta: adding it to a large clock then subtracting
-      // loses low bits, enough to put an exact sample boundary one frame back.
-      return charge(spent.stepped, () => turn(elapsed));
-    },
+    step: advance,
     moved: (id) => find(id).nudges,
     painted: (id) => {
       const drawn = find(id).painted;
