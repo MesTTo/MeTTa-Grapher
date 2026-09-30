@@ -26,7 +26,8 @@
  *   what the workspace draws with [tested
  *   2026-09-27T05:32:24+10:00: test/space-boxes.test.ts]. A settled drawing the
  *   workspace asks for is made once and kept; one in flight is made each time
- *   it is shown. `drawingSize` selects the
+ *   it is shown, once however often that frame asks for it or its scene
+ *   [tested 2026-09-30T12:14:07+10:00: test/frame-once.test.ts]. `drawingSize` selects the
  *   dimensions owned by the chosen renderer, including the block lane's answer
  *   area, and layoutOf and restoreRun retain identical drawings across the
  *   worker boundary. [tested 2026-09-26T23:29:03+10:00: test/catalog.test.ts,
@@ -251,9 +252,32 @@ export function frameAt(run: Run, drawing: number, settings: GrapherSettings, ca
   return frameAtSample(run, sampleAt(run, drawing), settings, camera);
 }
 
+/**
+ * The last sample each run was drawn at, under each camera, for one settings.
+ * A playback frame asks for its sample to draw it and twice more for the
+ * space handles over it, and each asked the transition to interpolate again
+ * [measured 2026-09-30T12:04:51+10:00: docs/journal/2026-09-30-each-frame-drawn-once.md].
+ * A run is never edited once made and a sample is its turn and amount, so
+ * with the settings those are the whole key.
+ */
+const lastFrames = new WeakMap<Run, {
+  readonly index: number;
+  readonly amount: number;
+  readonly settings: GrapherSettings;
+  readonly frames: Map<Camera, DrawnFrame>;
+}>();
+
 /** The frame a sample of a transition shows, the opening one for none: what an animation paced apart from the run draws. */
 function frameAtSample(run: Run, sample: TransitionSample | null, settings: GrapherSettings, camera: Camera): DrawnFrame {
-  return between(
+  const index = sample?.index ?? -1, amount = sample?.amount ?? 1;
+  let entry = lastFrames.get(run);
+  if (entry === undefined || entry.index !== index || entry.amount !== amount || entry.settings !== settings) {
+    entry = { index, amount, settings, frames: new Map() };
+    lastFrames.set(run, entry);
+  }
+  const held = entry.frames.get(camera);
+  if (held !== undefined) return held;
+  const frame = between(
     run,
     sample,
     settings.substitutionMotion,
@@ -261,6 +285,8 @@ function frameAtSample(run: Run, sample: TransitionSample | null, settings: Grap
     settings.settleCurve,
     camera === "run" ? stillOf(run) : undefined,
   );
+  entry.frames.set(camera, frame);
+  return frame;
 }
 
 /** The camera a run frames every turn with at once, which its layout carries on each frame. */

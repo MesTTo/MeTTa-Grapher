@@ -7,6 +7,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- A playing program computes each frame once. Drawing it and placing its space
+  handles computed the same frame three times, and every card's position was
+  rewritten each frame whether it had moved or not. Script time per frame
+  falls by 23 to 27 percent in Chrome, from 9.11 to 6.66 ms for Generate,
+  prune and collect's blocks; see
+  [each frame drawn once](docs/journal/2026-09-30-each-frame-drawn-once.md).
+
 - Computed values grow from the operation's own position in both views.
   Consumed operands converge there, and an equal-looking operand cannot lend
   the answer its identity. In the graph the operands pass beneath the

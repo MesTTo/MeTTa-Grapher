@@ -230,6 +230,8 @@ interface Card {
   readonly entry: HTMLElement;
   /** Where the card is drawn, which lags where it is. */
   readonly lag: Wobble;
+  /** The transform the card's element was last given, so an unchanged one is not written again. */
+  transform: string;
   /** Which drawing is on screen, so an unchanged one is not rewritten. */
   shown: number;
   /** Entrance belongs to this program container, never to an animation frame. */
@@ -690,7 +692,8 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     workspace.programs.push(one);
     empty.hidden = true;
     const node = element("div", { class: "ws-graph", "data-id": id });
-    node.style.transform = centred(at.x, at.y);
+    const transform = centred(at.x, at.y);
+    node.style.transform = transform;
     world.append(node);
     const entry = element("li", { class: "ws-card", "data-id": id });
     // Once, here, rather than on every repaint: a repaint replaces the row's
@@ -718,6 +721,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       node,
       entry,
       lag: wobble(at.x, at.y),
+      transform,
       shown: -1,
       appeared: false,
       drawn: "",
@@ -922,10 +926,18 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
 
   function sceneOf(card: Card): { regions: readonly Region[]; camera: readonly [number, number, number] } | null {
     const run = visibleRun(card);
-    if (run === null) return null;
-    const frame = card.program.view === "blocks" ? null : frameAt(run, card.program.cursor, law, "run");
-    const scene = frame === null ? blockSceneOf(run, card.program.cursor, law, "run") :
-      { regions: frame.regions ?? [], camera: [frame.viewport.scale, frame.viewport.panX, frame.viewport.panY] as const };
+    return run === null ? null : withHome(card, laneScene(card, run));
+  }
+
+  /** The boxes and camera a card's lane draws at its cursor, through the run's camera. */
+  function laneScene(card: Card, run: Run): { regions: readonly Region[]; camera: readonly [number, number, number] } {
+    if (card.program.view === "blocks") return blockSceneOf(run, card.program.cursor, law, "run");
+    const frame = frameAt(run, card.program.cursor, law, "run");
+    return { regions: frame.regions ?? [], camera: [frame.viewport.scale, frame.viewport.panX, frame.viewport.panY] as const };
+  }
+
+  /** A lane's scene with `&self` in it, where the drawing has none. */
+  function withHome(card: Card, scene: ReturnType<typeof laneScene>): ReturnType<typeof laneScene> {
     if (scene.regions.some((region) => region.key === "space:&self")) return scene;
     // An empty home remains a destination even after its last atom is set aside.
     const offset = card.spaces.get("space:&self") ?? { x: 0, y: 0 };
@@ -939,16 +951,18 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
    */
   function spaceHandles(card: Card): void {
     const root = card.node.querySelector("svg");
-    const scene = sceneOf(card);
-    if (root === null || scene === null) return;
+    const run = visibleRun(card);
+    if (root === null || run === null) return;
+    // What the lane drew, and the same with a home it lacks, from one scene.
+    const drawnScene = laneScene(card, run);
+    const scene = withHome(card, drawnScene);
     const [scale, x, y] = scene.camera;
     const handles = svg("g", { transform: `translate(${x} ${y}) scale(${scale})`, class: "ws-space-handles" });
-    const run = visibleRun(card)!;
-    const drawn = card.program.view === "blocks" ? blockSceneOf(run, card.program.cursor, law, "run").regions : frameAt(run, card.program.cursor, law, "run").regions;
+    const drawn = drawnScene.regions;
     for (const region of scene.regions) {
       if (!isStore(region.style) || (region.opacity ?? 1) === 0) continue;
       const label = region.label ?? region.key.slice(6);
-      if (!drawn?.some((one) => one.key === region.key)) handles.append(svg("rect", {
+      if (!drawn.some((one) => one.key === region.key)) handles.append(svg("rect", {
         x: String(region.x), y: String(region.y), width: String(region.width), height: String(region.height),
         rx: "12", fill: "none", stroke: "#566172", "stroke-dasharray": "6 5",
       }));
@@ -1372,8 +1386,21 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     const target = one.at;
     const moving = follows(card.lag, target.x, target.y, seconds, CARD_LAW);
     card.node.classList.toggle("ws-moving", moving);
-    card.node.style.transform = centred(card.lag.x.value, card.lag.y.value);
+    drawCardAt(card, card.lag.x.value, card.lag.y.value);
     return moving;
+  }
+
+  /**
+   * Put a card's element where it is drawn, writing only a change: the loop
+   * places every card every frame, 178 ms over 120 frames of one program
+   * playing, most cards not moving [measured 2026-09-30T12:04:51+10:00:
+   * docs/journal/2026-09-30-each-frame-drawn-once.md].
+   */
+  function drawCardAt(card: Card, x: number, y: number): void {
+    const transform = centred(x, y);
+    if (card.transform === transform) return;
+    card.transform = transform;
+    card.node.style.transform = transform;
   }
 
   function paintWorld(): void {
@@ -2378,7 +2405,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         card.lag.x.velocity = 0;
         card.lag.y.value = placed.y;
         card.lag.y.velocity = 0;
-        card.node.style.transform = centred(placed.x, placed.y);
+        drawCardAt(card, placed.x, placed.y);
       }
     }
     wake();

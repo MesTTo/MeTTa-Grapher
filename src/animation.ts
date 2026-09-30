@@ -1826,7 +1826,7 @@ export function blockDrawingAt(
   idPrefix = "",
 ): string {
   if (sample === null) {
-    const scene = sceneOf(plan, null, camera, null);
+    const scene = blockSceneAt(plan, null, camera);
     const opening = plan.routed[0] as readonly RouteRecord[];
     const belt = plan.belts[0] ?? null;
     return renderFrame(
@@ -1848,7 +1848,7 @@ export function blockDrawingAt(
   const before = plan.routed[turn - 1] as readonly RouteRecord[];
   const after = plan.routed[turn] as readonly RouteRecord[];
   const { primitives: interpolated, geometry, heldBefore } = blockInkAt(plan, sample);
-  const scene = sceneOf(plan, sample, camera, interpolated);
+  const scene = blockSceneAt(plan, sample, camera);
   const aligned = alignMaterializing(
     plan.motion,
     interpolated,
@@ -2009,11 +2009,47 @@ export function blockDrawingAt(
  * One interpolation supplies fitted geometry and visible keyed ink. A landed
  * overlay reads the geometry, so fading old holes never enter its value.
  */
-function blockInkAt(plan: BlockPlan, sample: TransitionSample): {
+/** What a sample of a block transition draws: fitted geometry, the visible ink, and the marks held before it. */
+type SampleInk = {
   readonly geometry: readonly Primitive[];
   readonly primitives: readonly Primitive[];
   readonly heldBefore: HeldMarks;
-} {
+};
+
+/**
+ * The last sample each plan was asked for, its ink and its scene under each
+ * camera. A frame asks for one sample several times: its drawing, the scene
+ * that drawing frames, and the workspace's space handles over it, which made
+ * each playback frame interpolate three times: 267 ms of scene against 536 ms
+ * of drawing over 120 frames of Generate, prune and collect's blocks in
+ * Chrome [measured 2026-09-30T12:04:51+10:00:
+ * docs/journal/2026-09-30-each-frame-drawn-once.md]. A plan is never edited
+ * once made and a sample is its turn and amount, so those are the whole key.
+ */
+const lastSample = new WeakMap<BlockPlan, {
+  readonly index: number;
+  readonly amount: number;
+  ink?: SampleInk;
+  readonly scenes: Map<Camera, ReturnType<typeof sceneOf>>;
+}>();
+
+/** The entry for this sample of this plan, emptied when the plan is asked for another; the opening is turn -1. */
+function sampleEntry(plan: BlockPlan, sample: TransitionSample | null): NonNullable<ReturnType<typeof lastSample.get>> {
+  const index = sample?.index ?? -1, amount = sample?.amount ?? 1;
+  const held = lastSample.get(plan);
+  if (held !== undefined && held.index === index && held.amount === amount) return held;
+  const entry = { index, amount, scenes: new Map<Camera, ReturnType<typeof sceneOf>>() };
+  lastSample.set(plan, entry);
+  return entry;
+}
+
+function blockInkAt(plan: BlockPlan, sample: TransitionSample): SampleInk {
+  const entry = sampleEntry(plan, sample);
+  entry.ink ??= inkOf(plan, sample);
+  return entry.ink;
+}
+
+function inkOf(plan: BlockPlan, sample: TransitionSample): SampleInk {
   const progress = plan.progressCurve.at(sample.amount);
   const transfer = plan.routed[sample.index]!.some(record => record.phase === "transfer" && record.drawing);
   const layout = transfer ? Math.min(1, progress * 3) : progress;
@@ -2166,7 +2202,12 @@ export function blockSceneAt(
   sample: TransitionSample | null,
   camera: Camera = "turn",
 ): { regions: Region[]; camera: readonly [number, number, number]; view: ViewBox } {
-  return sceneOf(plan, sample, camera, sample === null ? null : blockInkAt(plan, sample).primitives);
+  const entry = sampleEntry(plan, sample);
+  const held = entry.scenes.get(camera);
+  if (held !== undefined) return held;
+  const scene = sceneOf(plan, sample, camera, sample === null ? null : blockInkAt(plan, sample).primitives);
+  entry.scenes.set(camera, scene);
+  return scene;
 }
 
 /** The scene at a sample, its boxes fitted to the blocks `drawn` there, or the settled ones for none. */
