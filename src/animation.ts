@@ -35,9 +35,12 @@
  *   Computed replacements grow from their redex's settled head, where the
  *   consumed ink converges [source 2026-09-30T01:36:11+10:00:
  *   src/block-rewrites.ts growRewrites].
- *   A hole a value is carried into opens before the value sets out, its name
- *   leaving it and its outline lit, as the graph lane outlines where a value
- *   will land. The complete carried ink fits to the hole during flight and
+ *   A hole a value is carried into stands as it rests, its outline lit, until
+ *   the value's copy comes over it, and opens as far as the copy covers it
+ *   (`openings`, src/substitution.ts `covered`), so its name stays until the
+ *   value reaches it and is gone under the value as it lands [tested
+ *   2026-10-01T05:22:01+10:00: test/hole-covered.test.ts, the opening examples and the
+ *   recorded programs]. The complete carried ink fits to the hole during flight and
  *   lands as its largest centred uniform fit. The enclosing layout makes room
  *   before the value regains its natural size; contracting rooms constrain
  *   it throughout. Bodies replacing calls travel at their own size while the
@@ -198,6 +201,7 @@ import type { ReductionFrame } from "./reduce-model.js";
 import { bindingGroups, cellsOf, fetchGroups, firings, focusSlots, lambdaAround, litPlaces, probeGroups, programRegions, rewrittenRedexes, stateLabels, stepCarries } from "./regions.js";
 import { ruleLabel } from "./rule-label.js";
 import {
+  covered,
   geometryRecords,
   handover,
   probing,
@@ -1310,29 +1314,39 @@ function landing(
   };
 }
 
-/** Preparation opens the hole; reflow materializes the fitted ink beneath its copy. */
+/** The copy's cover opens the hole; reflow materializes the fitted ink beneath the copy. */
 interface Opening {
   readonly opened: number;
   readonly materialized: number;
 }
 
 /**
- * Each hole follows the route's preparation. The fitted copy remains whole
- * through arrival; its keyed ink materializes during the following reflow.
+ * Each hole a value is travelling into opens as far as the value's copy covers
+ * it (`covered`), measured on flights found over the holes held whole, so a
+ * hole stands as it rests until its value reaches it and is open under the
+ * value as it lands. The fitted copy remains whole through arrival; its keyed
+ * ink materializes during the following reflow.
+ * Time: O(p·R + p·k), p flights, R route records and k the primitives a copy is drawn as.
  */
-function openings(plan: BlockPlan, turn: number, amount: number): Map<string, Opening> {
-  const after = plan.routed[turn]!;
+function openings(
+  plan: BlockPlan,
+  sample: TransitionSample,
+  flying: readonly SubstitutionPlacement[],
+  whole: readonly Primitive[],
+): Map<string, Opening> {
+  const after = plan.routed[sample.index]!;
   const holes = new Map<string, Opening>();
-  for (const placement of interpolateSubstitutions(plan.routed[turn - 1]!, after, amount, plan.motion)) {
+  for (const placement of flying) {
     const record = after.find((one) =>
       one.phase === "transfer" && one.drawing && one.targetKey === placement.targetKey && one.sourceKey === placement.sourceKey);
     if (record?.into === undefined || record.targetPath === undefined) continue;
     const key = slotKey([record.into, record.targetPath]);
+    const hole = slotBounds(whole, record.into, record.targetPath);
     const held = holes.get(key);
     holes.set(key, {
       // Dependency scheduling can leave a final hop a rounding below one.
       // Its variable is fully open at the completed transition regardless.
-      opened: amount === 1 ? 1 : Math.max(held?.opened ?? 0, placement.prepare),
+      opened: sample.amount === 1 ? 1 : Math.max(held?.opened ?? 0, hole === null ? 0 : covered(placement, hole, interpolateCarry)),
       materialized: 0,
     });
   }
@@ -1344,7 +1358,7 @@ function openings(plan: BlockPlan, turn: number, amount: number): Map<string, Op
  * drawn as it stood before the step, whole, moved only as far as its slot's
  * centre has moved by `layout`: the hole is there until its value
  * has landed inside it, which the overlay draws (`landing`), and its
- * name leaves it as it opens, so the value lands in an empty hole. A glyph
+ * name leaves it as it opens, as far as the value covers it. A glyph
  * the value agrees with, spelled alike at the same place under the landing, a
  * constant of a pattern a `match` lays a copy over, stays as the hole opens,
  * as the graph lane keeps its node (`openedBy` in src/frames.ts). On landing
@@ -1372,15 +1386,24 @@ function holdingHoles(
     const toGo = dx - (moved?.fullDx ?? 0);
     const down = dy - (moved?.fullDy ?? 0);
     const { opened, materialized } = opening.get(slotKey(slot)) ?? { opened: 0, materialized: 0 };
-    // Each glyph of the landing by its place under the landing, to tell a
-    // glyph of the hole the value agrees with from one it opens.
+    // Each glyph and backing of the landing by its place under the landing, to
+    // tell a part of the hole the value agrees with from one it opens. A run of
+    // siblings lands as a splice: it replaces the gap `(:seg $v)` whole and no
+    // part of the gap stands for any one sibling, so nothing corresponds, every
+    // part of the gap opens, its surfaces included, and none turns into a
+    // value's surface. Paired by place instead, the gap's backing and its
+    // variable's pill found nothing and stood at full strength under the
+    // landed run to the end of the step [measured 2026-10-01T01:04:36+10:00:
+    // ai-tmp/ai-probe-planturns.mjs and ai-probe-region.mjs on the tour's step
+    // 30, drawings 880 to 902].
+    const splice = slot[3] !== undefined;
     const [, landAt] = landedSpan(slot);
-    const landed = landedIn(next, slot);
+    const landed = splice ? [] : landedIn(next, slot);
     const lands = new Map(landed.filter((primitive) => primitive.kind === "text").map((primitive) =>
       [(primitive.at ?? []).slice(1 + landAt.length).join("."), primitive] as const));
     const backings = new Map(landed.filter(primitive => primitive.kind === "path" && primitive.key.startsWith("b:")).map(primitive =>
       [(primitive.at ?? []).slice(1 + landAt.length).join("."), primitive] as const));
-    const opens = (primitive: Primitive): boolean =>
+    const opens = (primitive: Primitive): boolean => splice ? primitive.kind !== "hit" :
       primitive.kind === "text" && lands.get((primitive.at ?? []).slice(1 + slot[1].length).join("."))?.text !== primitive.text;
     const was = primitivesUnder(before, slotPrefix(slot)).flatMap((primitive): Primitive[] => {
       const relative = (primitive.at ?? []).slice(1 + slot[1].length).join(".");
@@ -1854,11 +1877,85 @@ export function blockDrawingMarkupAt(
   const progress = plan.progressCurve.at(amount);
   const travel = plan.settleCurve.at(amount);
   const motions = bagMotion(plan.bags[turn - 1], plan.bags[turn], progress);
+  const before = plan.routed[turn - 1] as readonly RouteRecord[];
+  const after = plan.routed[turn] as readonly RouteRecord[];
+  const { primitives: interpolated, heldBefore, placements } = blockInkAt(plan, sample);
+  const scene = blockSceneAt(plan, sample, camera);
+  const { layout } = turnLayout(plan, turn, progress);
+  const { primitives: shown, lit } = withoutOutgoingHoles(plan.motion, interpolated, before, after, placements);
+  // What the step lights of its own accord, fading over the step as the graph
+  // lane's glow of the form being rewritten does (`activationRedex`), and each
+  // lambda a value is crossing into from outside it, as strong as the crossing
+  // (`captureGlows`): each form's block stroked with the highlight a binding's
+  // destination takes.
+  const lights: (readonly [string, readonly number[], number])[] = [
+    ...(plan.lit[turn] ?? []).map(([cell, at]) => [cell, at, activationStrength(progress)] as const),
+    ...placements.flatMap((placement) => placement.captures === undefined ? [] : [
+      [...placement.captures, Math.sin(Math.PI * placement.progress) * placement.opacity] as const,
+    ]),
+  ];
+  const lighting = shown.flatMap((primitive): Primitive[] => {
+    if (primitive.kind !== "path") return [];
+    const parts = primitive.at;
+    if (parts === null) return [];
+    const at = atomPath(parts.slice(1)).join();
+    const strength = Math.max(0, ...lights.filter(([cell, path]) => parts[0] === cell && path.join() === at).map(([, , one]) => one));
+    if (strength <= 0) return [];
+    const bare = primitive.stroke === "" || primitive.stroke === "none";
+    const base = bare ? 0 : primitive.strokeWidth;
+    return [{
+      ...primitive,
+      key: `${primitive.key}:lit`,
+      identity: `${primitive.identity}:lit`,
+      fill: "none",
+      stroke: HIGHLIGHT,
+      strokeWidth: base + (plan.motion.targetStrokeWidth - base) * strength,
+      opacity: primitive.opacity * strength,
+      dataPath: null,
+    }];
+  });
+  return renderFrame(
+    plan,
+    heldOutlines(shown, heldBefore, plan.held[turn]!, layout, plan.scale),
+    placements,
+    scene.regions,
+    interpolateTray(
+      plan.belts[turn - 1] ?? null,
+      plan.belts[turn] ?? null,
+      progress,
+      travel,
+    ),
+    scene.view,
+    background,
+    onPrimitives,
+    [...lit, ...lighting],
+    motions,
+    idPrefix,
+  );
+}
+
+/** Whether a turn carries a value into a hole, and how far its layout has moved at `progress`: a transfer's within its first third. */
+function turnLayout(plan: BlockPlan, turn: number, progress: number): { readonly transfer: boolean; readonly layout: number } {
+  const transfer = plan.routed[turn]!.some((record) => record.phase === "transfer" && record.drawing);
+  return { transfer, layout: transfer ? Math.min(1, progress * 3) : progress };
+}
+
+/**
+ * Where each binding of a sample travels and what it is drawn as, both ends
+ * anchored where `interpolated` has the value and its hole now, and a hop
+ * leaving a hole going round that hole as `interpolated` draws it.
+ * Time: O(p·R) record lookups for p placements and R route records, plus one
+ * `landing` per landing slot and one drawing query per placement, each
+ * O(d + k) after the ink's path index, d a path's depth and k the primitives
+ * under it.
+ */
+function flights(plan: BlockPlan, sample: TransitionSample, interpolated: readonly Primitive[], geometry: readonly Primitive[]): SubstitutionPlacement[] {
+  const { index: turn, amount } = sample;
+  const progress = plan.progressCurve.at(amount);
+  const motions = bagMotion(plan.bags[turn - 1], plan.bags[turn], progress);
   const lifts = new Map(motions.map(one => [one.cell, one.lift * SITE_SETTINGS.fontSize * plan.scale * 2]));
   const before = plan.routed[turn - 1] as readonly RouteRecord[];
   const after = plan.routed[turn] as readonly RouteRecord[];
-  const { primitives: interpolated, geometry, heldBefore } = blockInkAt(plan, sample);
-  const scene = blockSceneAt(plan, sample, camera);
   const aligned = alignMaterializing(
     plan.motion,
     interpolated,
@@ -1868,8 +1965,7 @@ export function blockDrawingMarkupAt(
   );
   // Where each value setting out on this step lands, found as the holes are
   // held (`blockInkAt`), so a value lands in the hole as it is drawn.
-  const transfer = after.some((record) => record.phase === "transfer" && record.drawing);
-  const layout = transfer ? Math.min(1, progress * 3) : progress;
+  const { transfer, layout } = turnLayout(plan, turn, progress);
   const landings = new Map<string, NonNullable<ReturnType<typeof landing>>>();
   if (transfer) {
     for (const slot of landingSlots(after)) {
@@ -1880,7 +1976,7 @@ export function blockDrawingMarkupAt(
       }
     }
   }
-  const placements = aligned.map((placement): SubstitutionPlacement => {
+  return aligned.map((placement): SubstitutionPlacement => {
     if (!placement.drawing) return placement;
     const record = [...after, ...before].find(record =>
       record.targetKey === placement.targetKey && record.sourceKey === placement.sourceKey) ??
@@ -1973,67 +2069,18 @@ export function blockDrawingMarkupAt(
       ...(target === null ? {} : { targetX: target.x, targetY: target.y }),
     };
   });
-  const { primitives: shown, lit } = withoutOutgoingHoles(plan.motion, interpolated, before, after, placements);
-  // What the step lights of its own accord, fading over the step as the graph
-  // lane's glow of the form being rewritten does (`activationRedex`), and each
-  // lambda a value is crossing into from outside it, as strong as the crossing
-  // (`captureGlows`): each form's block stroked with the highlight a binding's
-  // destination takes.
-  const lights: (readonly [string, readonly number[], number])[] = [
-    ...(plan.lit[turn] ?? []).map(([cell, at]) => [cell, at, activationStrength(progress)] as const),
-    ...placements.flatMap((placement) => placement.captures === undefined ? [] : [
-      [...placement.captures, Math.sin(Math.PI * placement.progress) * placement.opacity] as const,
-    ]),
-  ];
-  const lighting = shown.flatMap((primitive): Primitive[] => {
-    if (primitive.kind !== "path") return [];
-    const parts = primitive.at;
-    if (parts === null) return [];
-    const at = atomPath(parts.slice(1)).join();
-    const strength = Math.max(0, ...lights.filter(([cell, path]) => parts[0] === cell && path.join() === at).map(([, , one]) => one));
-    if (strength <= 0) return [];
-    const bare = primitive.stroke === "" || primitive.stroke === "none";
-    const base = bare ? 0 : primitive.strokeWidth;
-    return [{
-      ...primitive,
-      key: `${primitive.key}:lit`,
-      identity: `${primitive.identity}:lit`,
-      fill: "none",
-      stroke: HIGHLIGHT,
-      strokeWidth: base + (plan.motion.targetStrokeWidth - base) * strength,
-      opacity: primitive.opacity * strength,
-      dataPath: null,
-    }];
-  });
-  return renderFrame(
-    plan,
-    heldOutlines(shown, heldBefore, plan.held[turn]!, layout, plan.scale),
-    placements,
-    scene.regions,
-    interpolateTray(
-      plan.belts[turn - 1] ?? null,
-      plan.belts[turn] ?? null,
-      progress,
-      travel,
-    ),
-    scene.view,
-    background,
-    onPrimitives,
-    [...lit, ...lighting],
-    motions,
-    idPrefix,
-  );
 }
 
 /**
  * One interpolation supplies fitted geometry and visible keyed ink. A landed
  * overlay reads the geometry, so fading old holes never enter its value.
  */
-/** What a sample of a block transition draws: fitted geometry, the visible ink, and the marks held before it. */
+/** What a sample of a block transition draws: fitted geometry, the visible ink, the marks held before it, and its bindings' flights. */
 type SampleInk = {
   readonly geometry: readonly Primitive[];
   readonly primitives: readonly Primitive[];
   readonly heldBefore: HeldMarks;
+  readonly placements: readonly SubstitutionPlacement[];
 };
 
 /**
@@ -2071,8 +2118,7 @@ function blockInkAt(plan: BlockPlan, sample: TransitionSample): SampleInk {
 
 function inkOf(plan: BlockPlan, sample: TransitionSample): SampleInk {
   const progress = plan.progressCurve.at(sample.amount);
-  const transfer = plan.routed[sample.index]!.some(record => record.phase === "transfer" && record.drawing);
-  const layout = transfer ? Math.min(1, progress * 3) : progress;
+  const { transfer, layout } = turnLayout(plan, sample.index, progress);
   const before = plan.primitives[sample.index - 1]!;
   const after = plan.primitives[sample.index]!;
   const arrival = plan.arrivals[sample.index];
@@ -2126,10 +2172,10 @@ function inkOf(plan: BlockPlan, sample: TransitionSample): SampleInk {
   })();
   // A later-cell copy remains over its empty hole at the transfer endpoint;
   // putting the variable back there would flash it before the handover.
-  const held = transfer
-    ? holdingHoles(before, after, risen, [...landingSlots(plan.routed[sample.index]!), ...plan.routed[sample.index]!
-      .filter(record => record.phase === "transfer" && record.drawing && record.landingCell !== undefined).map(recordSlot)], layout,
-      openings(plan, sample.index, sample.amount), plan.primitives[sample.index + 1] ?? [])
+  const holes = transfer ? [...landingSlots(plan.routed[sample.index]!), ...plan.routed[sample.index]!
+    .filter(record => record.phase === "transfer" && record.drawing && record.landingCell !== undefined).map(recordSlot)] : [];
+  const heldWith = (opening: ReadonlyMap<string, Opening>): readonly Primitive[] => transfer
+    ? holdingHoles(before, after, risen, holes, layout, opening, plan.primitives[sample.index + 1] ?? [])
     : settledSlots.length > 0
       ? holdingHoles(plan.primitives[sample.index - 2]!, continuous, risen, settledSlots, 1,
         new Map(settledSlots.map(slot => [slotKey(slot), { opened: 1, materialized: handover(progress).landed }])), [])
@@ -2149,21 +2195,40 @@ function inkOf(plan: BlockPlan, sample: TransitionSample): SampleInk {
   // Glyphs retain their role colours and inherited backgrounds. A variable's
   // orange fill already has full strength, so only its outline lights.
   const lights = firingLights(plan.bags[sample.index - 1], plan.bags[sample.index], progress);
-  const lit = lights.size === 0 ? held : held.flatMap(one =>
-    one.kind !== "path" || !one.key.startsWith("b:") || !lights.has(one.at?.[0] ?? "") ? [one] :
-      [one, { ...one, key: `${one.key}:firing`, identity: `${one.identity}:firing`, dataPath: null,
-        fill: one.fill === SITE_SETTINGS.holeFill ? "none" : SITE_SETTINGS.outlineBlockColor,
-        stroke: HIGHLIGHT, opacity: one.opacity * lights.get(one.at![0]!)! }]);
   const active = new Set([...plan.active[sample.index - 1]!, ...plan.active[sample.index]!,
     ...[...(plan.bags[sample.index - 1]?.fired ?? []), ...(plan.bags[sample.index]?.fired ?? [])].map(copy => copy.cell)]);
   const layer = (one: Primitive): number => {
     const cell = one.at?.[0] ?? "";
     return active.has(cell) ? 2 : lights.has(cell) ? 1 : 0;
   };
-  // Stable sorting keeps each expression's internal paint order. Time:
-  // O(P log P), P visible primitives; space: O(P), owned by this sample.
-  const ordered = lights.size === 0 ? lit : [...lit].sort((a, b) => layer(a) - layer(b));
-  return { geometry: liftedPrimitives(continuous, motions, lift), primitives: liftedPrimitives(ordered, motions, lift), heldBefore };
+  const finished = (held: readonly Primitive[]): readonly Primitive[] => {
+    const lit = lights.size === 0 ? held : held.flatMap(one =>
+      one.kind !== "path" || !one.key.startsWith("b:") || !lights.has(one.at?.[0] ?? "") ? [one] :
+        [one, { ...one, key: `${one.key}:firing`, identity: `${one.identity}:firing`, dataPath: null,
+          fill: one.fill === SITE_SETTINGS.holeFill ? "none" : SITE_SETTINGS.outlineBlockColor,
+          stroke: HIGHLIGHT, opacity: one.opacity * lights.get(one.at![0]!)! }]);
+    // Stable sorting keeps each expression's internal paint order. Time:
+    // O(P log P), P visible primitives; space: O(P), owned by this sample.
+    const ordered = lights.size === 0 ? lit : [...lit].sort((a, b) => layer(a) - layer(b));
+    return liftedPrimitives(ordered, motions, lift);
+  };
+  const geometry = liftedPrimitives(continuous, motions, lift);
+  const whole = finished(heldWith(new Map()));
+  if (!transfer) return { geometry, primitives: whole, heldBefore, placements: flights(plan, sample, whole, geometry) };
+  // Each hole opens as far as its value's flight covers it, and the flights
+  // drawn are found again over the ink as drawn. The two inks differ only in
+  // which of a hole's surfaces is drawn and how strongly, never in where
+  // anything stands, so the flights agree on every position; but a hop leaving
+  // a hole goes round that hole's surface as drawn, the value's surface
+  // `:bound` once it has landed. Drawn from the whole ink, the ring kept the
+  // variable's surface to the end of the step and changed paint identity
+  // where the next step began: no-flicker failed 130 of its 143 runs [tested
+  // 2026-10-01T01:25:20+10:00: ai-tmp/ai-probe-outline.mjs, fitted carry
+  // narrow, the ring [h0,1] at step 1's end and [h0,1]:bound at step 2's
+  // start]. A transfer's sample holds its holes and finds its flights twice,
+  // O(P log P) again.
+  const primitives = finished(heldWith(openings(plan, sample, flights(plan, sample, whole, geometry), whole)));
+  return { geometry, primitives, heldBefore, placements: flights(plan, sample, primitives, geometry) };
 }
 
 /** One birth geometry, with rule copies lifting before their travel beat.

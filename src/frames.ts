@@ -90,10 +90,12 @@
  *   with it; and a lambda a value is carried into from outside it glows as
  *   strongly as the crossing (`DrawnFrame.captures`) [tested
  *   2026-09-28T01:23:42+10:00: test/swallow.test.ts].
- *   A value prepared over a hole hides the hole with everything under it, a
- *   rest pattern's gap with its marker and variable, until the value has
- *   become what lands there, a run of siblings landing as all of them
- *   [tested 2026-09-28T10:27:37+10:00: test/borders.test.ts "every drawing
+ *   A hole a value travels into stands as it rests until the value covers it,
+ *   and hides with everything under it, a rest pattern's gap with its marker
+ *   and variable, as far as the value covers it (src/substitution.ts
+ *   `covered`), until the value has become what lands there, a run of
+ *   siblings landing as all of them [tested 2026-10-01T05:22:01+10:00:
+ *   test/hole-covered.test.ts; tested 2026-09-28T10:27:37+10:00: test/borders.test.ts "every drawing
  *   of the catalog"; tested 2026-09-28T10:30:11+10:00: test/no-flicker.test.ts,
  *   the let-star and fold examples].
  *   Given a camera, a drawing is framed by it and the belt's arrivals are put
@@ -130,6 +132,7 @@ import { beneath, beneathSpan, spanPaths } from "./binding-drawing.js";
 import type { Tray, TrayItem } from "./tray.js";
 import {
   DEFAULT_SUBSTITUTION_MOTION,
+  covered,
   handover,
   interpolateSubstitutions,
   outgoingSubstitutionTargets,
@@ -451,6 +454,12 @@ export interface Placement {
 /** Stored ink, a held firing source, then the active expression. */
 function paintLayer(node: Placement): number {
   return node.paintLayer ?? Number(node.active);
+}
+
+/** The box a node's outline is drawn in, its points being about its centre. */
+function nodeBounds(node: Pick<Placement, "x" | "y" | "points">): Bounds {
+  const xs = node.points.map(([x]) => x + node.x), ys = node.points.map(([, y]) => y + node.y);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
 }
 
 /** One edge as it is drawn part way through a step. */
@@ -1258,8 +1267,9 @@ export function interpolate(
     nodes.push(placement);
   }
 
-  // A value travelling as its own drawing hides the hole it is prepared over
-  // and, as it lands, the nodes it lands as, until it has become them. Done
+  // A value travelling as its own drawing hides the hole it comes over, as
+  // far as it covers it, and, as it lands, the nodes it lands as, until it
+  // has become them. Done
   // before the edges are, because an edge is drawn as present as its fainter
   // end: masked after, the edges inside a compound value arriving were drawn
   // at full strength while the nodes they join were still hidden behind the
@@ -1320,7 +1330,12 @@ export function interpolate(
     const source = here.get(placement.sourceKey), target = here.get(placement.targetKey);
     if (source) Object.assign(placement, { originX: source.x, originY: source.y });
     if (target) Object.assign(placement, { targetX: target.x, targetY: target.y });
-    if (transfer && target) for (const node of openedBy(placement)) hide(node, 1 - placement.prepare);
+    // A hole stands as it rests until the value arriving in it covers it, and
+    // gives way only as far as it is covered, so it is gone under the value as
+    // it lands (`covered`); hidden as the destination was shaped, it stood as
+    // an empty yellow ring while the value was still on its way [reported
+    // 2026-09-30: "why is it gone yellow? and just empty"].
+    if (transfer && target) for (const node of openedBy(placement)) hide(node, 1 - covered(placement, nodeBounds(node)));
     if (second.substitutions.length === 0) {
       // The hole a value was carried into ended the step before hidden under
       // the value, and a hole the rewrite then replaces stays hidden while it
@@ -1391,11 +1406,10 @@ export function interpolate(
   for (const node of nodes) {
     const slot = slots.get(node.key), cell = slot?.cell;
     if (cell === undefined || !moving.has(cell)) continue;
-    const xs = node.points.map(([x]) => x + node.x), ys = node.points.map(([, y]) => y + node.y);
     const held = shapes.get(cell) ?? [];
     held.push({ key: node.key, at: slot?.at ?? [], surface: true, opacity: node.opacity,
       path: `M${node.points.map(([x, y]) => `${number(x)} ${number(y)}`).join("L")}Z`,
-      x: node.x, y: node.y, bounds: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] });
+      x: node.x, y: node.y, bounds: nodeBounds(node) });
     shapes.set(cell, held);
   }
   const bag = motions.flatMap(one => {

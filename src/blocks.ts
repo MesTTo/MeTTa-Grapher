@@ -64,7 +64,10 @@
  *   test/block-fit.test.ts checks generated glyph boxes, including their SVG;
  *   test/block-carry-fit.test.ts checks every carry beat and keyed alignment].
  *   Glyphs carry their inherited background through motion and role changes
- *   (`paintedInk`). The contrast contract uses WCAG 2.2 SC 1.4.3's 4.5:1
+ *   (`paintedInk`), and a glyph paints over its own block's surfaces in every
+ *   transition, whichever of them is leaving [tested 2026-10-01T05:22:01+10:00:
+ *   test/hole-covered.test.ts "no block's filled surface paints over that
+ *   block's own glyph"]. The contrast contract uses WCAG 2.2 SC 1.4.3's 4.5:1
  *   threshold for resting colour pairs, and for composited colours at settled
  *   endpoints. Transient fades are exempt from composited contrast because a
  *   fade passes through every contrast level; this is not full WCAG conformance
@@ -2293,7 +2296,7 @@ export function primitiveMarkup(primitives: readonly Primitive[], wrap?: (primit
 export function paintedInk(primitives: readonly Primitive[]): Primitive[] {
   return primitives.flatMap(primitive => {
     if (primitive.kind !== "text" || primitive.backing === undefined) return [primitive];
-    const w = textUnits(primitive.text) * ADVANCE * primitive.size * (primitive.textScaleX ?? 1), h = primitive.size;
+    const [w, h] = glyphRoom(primitive);
     return [makePrimitive({ kind: "path", key: `${primitive.key}:surface`, identity: `${primitive.identity}:surface`,
       path: roundedRectPath(w, h, 0), tx: primitive.x - w / 2, ty: primitive.y - h / 2,
       w, h, fill: primitive.backing, stroke: "none", opacity: primitive.opacity }), primitive];
@@ -2423,6 +2426,19 @@ export function pathBounds(primitive: Primitive): Bounds {
     top = Math.min(top, numbers[at + 1]!); bottom = Math.max(bottom, numbers[at + 1]!);
   }
   return [left + primitive.tx, top + primitive.ty, right + primitive.tx, bottom + primitive.ty];
+}
+
+/** The room a glyph is set in, which its matte fills: its measured advance at its size and horizontal scale, one size high. */
+function glyphRoom(primitive: Primitive): readonly [number, number] {
+  return [textUnits(primitive.text) * ADVANCE * primitive.size * (primitive.textScaleX ?? 1), primitive.size];
+}
+
+/** The box a primitive is drawn in: a path's by its points, a glyph's by its room about its centre, a hit area's by its rectangle. */
+export function primitiveBounds(primitive: Primitive): Bounds {
+  if (primitive.kind === "path") return pathBounds(primitive);
+  if (primitive.kind === "hit") return [primitive.x, primitive.y, primitive.x + primitive.w, primitive.y + primitive.h];
+  const [w, h] = glyphRoom(primitive);
+  return [primitive.x - w / 2, primitive.y - h / 2, primitive.x + w / 2, primitive.y + h / 2];
 }
 
 /**
@@ -2706,22 +2722,51 @@ export function interpolate(
     const cell = primitive.at?.[0];
     if (!cells.has(cell)) cells.set(cell, cells.size);
   }
-  return output
-    .map((primitive, index) => [primitive, index] as const)
-    .sort((left, right) => {
+  // At the same depth, what is LEAVING goes underneath what is staying, so a
+  // container being removed does not paint over the body that replaced it.
+  // Deeper still wins over both, because a box's fill covers whatever is
+  // inside it and a leaving child must not be buried by its own parent.
+  //
+  // A block, the primitives sharing an identity, leaves or stays whole, and
+  // paints its surfaces under its glyphs: a glyph is read against its own
+  // block. A hole's name, which the landed state does not draw, is leaving
+  // while its pill stays, and sorted under its own pill it vanished at full
+  // strength on the first drawing of its step [measured
+  // 2026-09-30T23:02:25+10:00: ai-tmp/ai-probe-pill.mjs, factorial's block
+  // drawings 262 to 285]. Written as an exception between two primitives the
+  // order was intransitive, and the sort put let-star's departing `$rest`
+  // under its own block's new backing [measured 2026-09-30T23:41:49+10:00:
+  // ai-tmp/ai-probe-interp.mjs, drawing 304]; ranked by each primitive alone
+  // it left a pill that leaves after its name over it [measured
+  // 2026-09-30T23:47:24+10:00: factorial drawing 29]. So each primitive
+  // gets one key, which is a total order by construction: its cell, its
+  // depth, whether its block stays, where its block first stands, its
+  // surfaces before its glyphs, then its place in the output.
+  // Time: O(P log P) comparisons of six-number keys, P primitives.
+  const blocks = new Map<string, { readonly first: number; stays: boolean }>();
+  output.forEach((primitive, index) => {
+    if (primitive.identity === "") return;
+    const block = blocks.get(primitive.identity);
+    if (block === undefined) blocks.set(primitive.identity, { first: index, stays: !going.has(primitive) });
+    else if (!going.has(primitive)) block.stays = true;
+  });
+  const keyed = output.map((primitive, index) => {
+    const block = blocks.get(primitive.identity);
+    return [primitive, [
       // Separate cells are independent surfaces. Interleaving their depths
       // paints one fork's holes between another fork's backing and glyphs.
-      const cell = cells.get(left[0].at?.[0])! - cells.get(right[0].at?.[0])!;
-      if (cell !== 0) return cell;
-      const under = travelling.get(left[0]) ?? nesting(left[0]);
-      const over = travelling.get(right[0]) ?? nesting(right[0]);
-      if (under !== over) return under - over;
-      // At the same depth, what is LEAVING goes underneath what is staying, so
-      // a container being removed does not paint over the body that replaced
-      // it. Deeper still wins over both, because a box's fill covers whatever
-      // is inside it and a leaving child must not be buried by its own parent.
-      const off = Number(going.has(right[0])) - Number(going.has(left[0]));
-      return off !== 0 ? off : left[1] - right[1];
+      cells.get(primitive.at?.[0])!,
+      travelling.get(primitive) ?? nesting(primitive),
+      Number(block === undefined ? !going.has(primitive) : block.stays),
+      block?.first ?? index,
+      Number(primitive.kind === "text"),
+      index,
+    ]] as const;
+  });
+  return keyed
+    .sort(([, left], [, right]) => {
+      for (let at = 0; at < left.length; at++) if (left[at] !== right[at]) return left[at]! - right[at]!;
+      return 0;
     })
     .map(([primitive]) => primitive);
 }

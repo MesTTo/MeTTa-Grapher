@@ -17,6 +17,10 @@
  *   does. [tested 2026-09-27T12:01:45+10:00: test/substitution.test.ts "a
  *   value binds its variable first, then fills every other hole of it at
  *   once", in both lanes, and test/animation-continuity.test.ts]
+ *   A lane hides a hole a value travels into only as far as the value's drawn
+ *   copy covers it (`covered`): the share of its landed cover the copy has
+ *   reached, 0 until the copy is drawn over the hole and 1 as it lands
+ *   [tested 2026-10-01T05:22:01+10:00: test/hole-covered.test.ts, both lanes].
  *   Staggering belongs to one destination cell. Independent alternatives
  *   start together; a dependency still waits until its parent hop lands
  *   [source 2026-09-29T00:12:20+10:00: src/substitution.ts:routeSchedule].
@@ -96,8 +100,9 @@ import {
   type Silhouette,
 } from "./shapes.js";
 import { escapeAttr, escapeText, inkKey } from "./svg.js";
-import { interpolate as blendInk, primitiveSvg, SITE_SETTINGS, type Primitive } from "./blocks.js";
+import { interpolate as blendInk, primitiveBounds, primitiveSvg, SITE_SETTINGS, type Primitive } from "./blocks.js";
 import { spanPaths, type BindingDrawing } from "./binding-drawing.js";
+import type { Bounds } from "./field.js";
 import { ADVANCE, faceAttributes } from "./typefaces.js";
 
 /**
@@ -1266,9 +1271,81 @@ export interface SubstitutionDrawingOptions {
   readonly motion?: SubstitutionMotion;
   readonly outlineAt?: OutlineAt;
   /** A lane's carry geometry; graph drawings use their ordinary morph. */
-  readonly interpolateInk?: (from: readonly Primitive[], to: readonly Primitive[], amount: number) => readonly Primitive[];
+  readonly interpolateInk?: InkBlend;
   /** Observe the visible value layer in stage coordinates, including its opacity. */
   readonly onValueInk?: (ink: readonly Primitive[]) => void;
+}
+
+/** How a lane draws a value part way between the ink it leaves as and the ink it lands as. */
+export type InkBlend = (from: readonly Primitive[], to: readonly Primitive[], amount: number) => readonly Primitive[];
+
+/** The control point of the curve a value travels along, `bend` to one side of the straight line between its ends. */
+function flightControl(placement: SubstitutionPlacement): Point {
+  const dx = placement.targetX - placement.originX;
+  const dy = placement.targetY - placement.originY;
+  const distance = Math.max(1, distanceBetween(dx, dy));
+  return [
+    (placement.originX + placement.targetX) / 2 + (-dy / distance) * placement.bend,
+    (placement.originY + placement.targetY) / 2 + (dx / distance) * placement.bend,
+  ];
+}
+
+/** Where a travelling value is drawn: `progress` of the way along its quadratic from where it stood to where it lands. */
+function flightPoint(placement: SubstitutionPlacement): Point {
+  const [controlX, controlY] = flightControl(placement);
+  const along = placement.progress, rest = 1 - along;
+  return [
+    rest * rest * placement.originX + 2 * rest * along * controlX + along * along * placement.targetX,
+    rest * rest * placement.originY + 2 * rest * along * controlY + along * along * placement.targetY,
+  ];
+}
+
+/** The box round every primitive drawn at a strength above nothing, moved to `(x, y)`; null where none is. Time: O(k). */
+function inkBounds(ink: readonly Primitive[], x: number, y: number): Bounds | null {
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+  for (const primitive of ink) {
+    if (primitive.kind === "hit" || primitive.opacity <= 0) continue;
+    const [l, t, r, b] = primitiveBounds(primitive);
+    left = Math.min(left, l); top = Math.min(top, t); right = Math.max(right, r); bottom = Math.max(bottom, b);
+  }
+  return left > right ? null : [left + x, top + y, right + x, bottom + y];
+}
+
+/** The area two boxes share. */
+function sharedArea(first: Bounds | null, second: Bounds): number {
+  if (first === null) return 0;
+  return Math.max(0, Math.min(first[2], second[2]) - Math.max(first[0], second[0])) *
+    Math.max(0, Math.min(first[3], second[3]) - Math.max(first[1], second[1]));
+}
+
+/**
+ * How much of a hole the value travelling into it covers, as a share of what
+ * it covers once it has landed: the area the box it is drawn in shares with
+ * the hole's box, over the area its landed box shares with it. It is 0 until
+ * the value is drawn over the hole and 1 as it lands, a value narrower than
+ * its hole included, so a lane draws the hole as it rests times one minus
+ * this and the hole gives way exactly as far as it is covered: the incoming
+ * value is drawn over the outgoing hole, and the hole is not faded before the
+ * value reaches it, as Android's MaterialContainerTransform FADE_MODE_IN
+ * "should only fade in the incoming content, without changing the opacity of
+ * the outgoing content" [source 2026-09-30T23:08:28+10:00:
+ * https://developer.android.com/reference/com/google/android/material/transition/MaterialContainerTransform#FADE_MODE_IN;
+ * reported 2026-09-30: "the variable text should STAY, and then when it gets
+ * substituted it is like that already does it, covering the text"]. Normalised
+ * by the landed cover rather than the hole's area, since a value landed in a
+ * wider hole covers only its middle, and a hole kept whole until then read
+ * `$2 0` round the landed 2 [measured 2026-09-30T23:13:13+10:00: factorial's
+ * block drawings 306 and 310 on branch hole-covered]. A value not drawn yet
+ * covers nothing; one whose landing does not reach its hole covers it once it
+ * has landed. Time: O(k), k the primitives the value is drawn as.
+ */
+export function covered(placement: SubstitutionPlacement, hole: Bounds, interpolateInk: InkBlend = blendInk): number {
+  const drawing = placement.drawing;
+  if (drawing === undefined || tokenOpacityOf(placement) <= 0) return 0;
+  const landed = sharedArea(inkBounds(drawing.target.ink, placement.targetX, placement.targetY), hole);
+  if (landed <= 0) return placement.progress >= 1 ? 1 : 0;
+  const [x, y] = flightPoint(placement);
+  return Math.min(1, sharedArea(inkBounds(interpolateInk(drawing.source.ink, drawing.target.ink, placement.progress), x, y), hole) / landed);
 }
 
 /**
@@ -1381,22 +1458,10 @@ export function substitutionLayers(
   const groups: (readonly [string, number, number, string])[] = [];
   for (const placement of placements) {
     const [origin, target] = routeEnds(placement, options.outlineAt);
-    const dx = placement.targetX - placement.originX;
-    const dy = placement.targetY - placement.originY;
-    const distance = Math.max(1, distanceBetween(dx, dy));
-    const controlX = (placement.originX + placement.targetX) / 2 + (-dy / distance) * placement.bend;
-    const controlY = (placement.originY + placement.targetY) / 2 + (dx / distance) * placement.bend;
+    const [controlX, controlY] = flightControl(placement);
+    const [x, y] = flightPoint(placement);
     const progress = placement.progress;
     const reveal = placement.reveal;
-    const inverse = 1 - progress;
-    const x =
-      inverse * inverse * placement.originX +
-      2 * inverse * progress * controlX +
-      progress * progress * placement.targetX;
-    const y =
-      inverse * inverse * placement.originY +
-      2 * inverse * progress * controlY +
-      progress * progress * placement.targetY;
     // Measured unscaled and then scaled as a whole, so the pill, its text and
     // its padding stay in the proportions they were designed in.
     const width = placement.scale * Math.max(28, textUnits(placement.value) * fontSize * ADVANCE + 14);

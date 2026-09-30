@@ -7,6 +7,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- A hole a value is carried into keeps its name until the value covers it, in
+  both lanes. The destination used to empty while its hop's arrow was drawn,
+  so the value flew into an empty yellow ring, and in the block lane the holes
+  the value would fill next lost their names at once, painted under their own
+  pill. A hole now gives way only as far as the arriving value covers it, and
+  a block's glyph paints over its own surfaces in every transition. See
+  [a hole stays until its value covers it](docs/journal/2026-09-30-a-hole-stays-until-covered.md).
+
 - `mettagrapher trace`, and the library's `trace`, read the run the drawing
   is made from instead of TSMeTTa's own tracer. A call is traced where the
   program's own equations rewrite it or where it reads or changes a space or

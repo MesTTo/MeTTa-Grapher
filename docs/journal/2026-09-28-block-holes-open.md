@@ -1,5 +1,9 @@
 # A block hole opens before its value lands
 
+The 2026-09-30 ruling supersedes the empty hole described here: a hole keeps
+its name until its value covers it, in both lanes
+([a hole stays until its value covers it](2026-09-30-a-hole-stays-until-covered.md)).
+
 The 2026-09-29 request supersedes the landing motion and timing recorded here.
 Values now [fit the slot during flight and regain their size after reflow](2026-09-29-values-fit-their-slots.md).
 The hole still opens before the value travels; the widening wipe and fourth
