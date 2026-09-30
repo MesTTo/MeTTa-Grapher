@@ -21,7 +21,7 @@
  *   array is reachable; no engine or global key cache is retained.
  * [source 2026-09-29T08:20:07+10:00: src/binding-drawing.ts:primitiveIndexes]
  */
-import { SITE_SETTINGS, glyphBacking, makePrimitive, pill, roundedRectPath, structuralPath, type Primitive } from "./blocks.js";
+import { SITE_SETTINGS, glyphBacking, makePrimitive, pill, roundedRectPath, type Primitive } from "./blocks.js";
 import type { Frame, FrameNode } from "./frames.js";
 import { NODE_FONT } from "./layout.js";
 import {
@@ -119,7 +119,7 @@ function primitiveIndex(primitives: readonly Primitive[]): PrimitiveBranch {
   if (existing !== undefined) return existing;
   const root: PrimitiveBranch = { children: new Map(), under: [], own: [] };
   for (const [order, primitive] of primitives.entries()) {
-    const path = structuralPath(primitive.key);
+    const path = primitive.at;
     if (path === null) continue;
     const entry: IndexedPrimitive = { primitive, at: path.slice(1).map(Number), order };
     let node = root;
@@ -227,7 +227,8 @@ export function blockBindingDrawing(primitives: readonly Primitive[], cell: stri
   const ink: Primitive[] = inside.map(({ primitive: p, at }) => {
     // Every component of a block key past its cell is a child index.
     const key = `${p.kind}:${spanRelative(at, path, run).join(".")}`;
-    return { ...p, key, identity: key, dataPath: null,
+    // A relative key names no structural path, so the copy carries none.
+    return { ...p, key, identity: key, at: null, dataPath: null,
       x: p.x - root.x, y: p.y - root.y, tx: p.tx - root.x, ty: p.ty - root.y };
   });
   const scale = root.size / SITE_SETTINGS.fontSize;

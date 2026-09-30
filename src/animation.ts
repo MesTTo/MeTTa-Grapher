@@ -834,7 +834,7 @@ export function blockPlan(
     };
     const ink = liftedPrimitives(primitives[index]!, bagMotion(undefined, bags[index], 1), SITE_SETTINGS.fontSize * staged.scale * 2);
     for (const primitive of ink) {
-      if (primitive.kind === "path" && primitive.dataPath !== null) grow(owners[index]!.get(structuralPath(primitive.key)?.[0] ?? ""), pathBounds(primitive));
+      if (primitive.kind === "path" && primitive.dataPath !== null) grow(owners[index]!.get(primitive.at?.[0] ?? ""), pathBounds(primitive));
     }
     for (const region of turn) grow(parents[region.key], [region.x, region.y, region.x + region.width, region.y + region.height]);
     const side = (REGION_PAD / 2) * staged.scale;
@@ -979,7 +979,7 @@ export function blockPlan(
     const currentNodes: DrawnNode[] = [];
     for (const primitive of framePrimitives) {
       if (primitive.kind !== "text") continue;
-      const parts = structuralPath(primitive.key);
+      const parts = primitive.at;
       const named = parts === null || parts.length === 0 ? [""] : parts;
       currentNodes.push({
         text: primitive.text,
@@ -1002,7 +1002,7 @@ export function blockPlan(
     const positions = new Set(currentNodes.map(n => JSON.stringify([n.cell, n.at])));
     for (const primitive of framePrimitives) {
       if (primitive.kind !== "path") continue;
-      const parts = structuralPath(primitive.key);
+      const parts = primitive.at;
       if (!parts?.length) continue;
       const cell = parts[0]!, at = atomPath(parts.slice(1));
       if (positions.has(JSON.stringify([cell, at]))) continue;
@@ -1074,7 +1074,7 @@ export function blockPlan(
       for (let depth = at.length - 1; depth >= 0; depth--) {
         const parent = after.find(one => one.key === `b:${pathKey([cell, ...at.slice(0, depth)])}`);
         const previous = parent === undefined ? undefined : before.find(one => one.kind === "path" && one.identity === parent.identity);
-        const path = previous === undefined ? null : structuralPath(previous.key);
+        const path = previous === undefined ? null : previous.at;
         if (path === null) continue;
         const old = [...path.slice(1).map(Number), ...at.slice(depth)];
         if (slotBounds(before, path[0]!, old) !== null) {
@@ -1088,12 +1088,12 @@ export function blockPlan(
     slots.push(...routed[index - 1]!.filter(record => record.phase === "transfer" && record.drawing && record.landingCell !== undefined).map(recordSlot));
     if (slots.length === 0) return null;
     const fits = slots.filter(slot => before.some(one => one.kind === "text" && one.role === "variable" &&
-      JSON.stringify(structuralPath(one.key)) === JSON.stringify(slotPrefix(slot).map(String))) || slot[4] !== undefined &&
+      JSON.stringify(one.at) === JSON.stringify(slotPrefix(slot).map(String))) || slot[4] !== undefined &&
       routed[index - 1]!.some(record => record.phase === "transfer" && slotKey(recordSlot(record)) === slotKey(slot)));
     const bodies = slots.filter(slot => !fits.includes(slot));
     const retained = new Set(after.map(one => JSON.stringify([one.kind, one.key, one.identity])));
-    const emptied = before.filter(one => slots.some(slot => beneath(structuralPath(one.key) ?? [], slotPrefix(slot))) ||
-      !carries.some(([cell, at]) => beneath(structuralPath(one.key) ?? [], [cell, ...at])) ||
+    const emptied = before.filter(one => slots.some(slot => beneath(one.at ?? [], slotPrefix(slot))) ||
+      !carries.some(([cell, at]) => beneath(one.at ?? [], [cell, ...at])) ||
       retained.has(JSON.stringify([one.kind, one.key, one.identity])));
     return { parked: landedPrimitives(emptied, after, fits), slots: fits, bodies, sources };
   });
@@ -1174,7 +1174,7 @@ function slotBounds(primitives: readonly Primitive[], cell: string, at: readonly
   const prefix = [cell, ...at].map(String).join("\u0000");
   let hit: Bounds | null = null;
   for (const primitive of primitives) {
-    const path = structuralPath(primitive.key);
+    const path = primitive.at;
     if (path === null || path.map(String).join("\u0000") !== prefix) continue;
     if (primitive.kind === "path") return pathBounds(primitive);
     if (primitive.kind === "hit") hit = [primitive.x, primitive.y, primitive.x + primitive.w, primitive.y + primitive.h];
@@ -1210,7 +1210,7 @@ function landedPrimitives(current: readonly Primitive[], future: readonly Primit
   const output: Primitive[] = [];
   const placed = new Set<string>();
   for (const primitive of current) {
-    const path = structuralPath(primitive.key) ?? [];
+    const path = primitive.at ?? [];
     const matching = holes.filter(slot => beneath(path, slotPrefix(slot)));
     if (matching.length === 0) {
       output.push(primitive);
@@ -1228,8 +1228,8 @@ function landedPrimitives(current: readonly Primitive[], future: readonly Primit
         continue;
       }
       placed.add(key);
-      const ink = future.filter(drawn => underLanded(structuralPath(drawn.key) ?? [], hole)).map(drawn =>
-        drawn.kind === "text" && (structuralPath(drawn.key)?.length === value[1].length + 1)
+      const ink = future.filter(drawn => underLanded(drawn.at ?? [], hole)).map(drawn =>
+        drawn.kind === "text" && (drawn.at?.length === value[1].length + 1)
           ? { ...drawn, backing: glyphBacking(drawn) } : drawn);
       output.push(...fitBlockInk(ink, now, was));
     }
@@ -1299,7 +1299,7 @@ function landing(
   const dx = fullDx * layout;
   const dy = fullDy * layout;
   const hole: Bounds = [was[0] + dx, was[1] + dy, was[2] + dx, was[3] + dy];
-  const drawing = blockBindingDrawing(fitBlockInk(after.filter(one => underLanded(structuralPath(one.key) ?? [], slot)), now, hole), ...value);
+  const drawing = blockBindingDrawing(fitBlockInk(after.filter(one => underLanded(one.at ?? [], slot)), now, hole), ...value);
   if (drawing === null) return null;
   return {
     dx,
@@ -1374,20 +1374,20 @@ function holdingHoles(
     const toGo = dx - (moved?.fullDx ?? 0);
     const down = dy - (moved?.fullDy ?? 0);
     const { opened, materialized } = opening.get(slotKey(slot)) ?? { opened: 0, materialized: 0 };
-    const under = (primitive: Primitive): boolean => beneath(structuralPath(primitive.key) ?? [], slotPrefix(slot));
-    const landedThere = (primitive: Primitive): boolean => underLanded(structuralPath(primitive.key) ?? [], slot);
+    const under = (primitive: Primitive): boolean => beneath(primitive.at ?? [], slotPrefix(slot));
+    const landedThere = (primitive: Primitive): boolean => underLanded(primitive.at ?? [], slot);
     // Each glyph of the landing by its place under the landing, to tell a
     // glyph of the hole the value agrees with from one it opens.
     const [, landAt] = landedSpan(slot);
     const lands = new Map(next.filter((primitive) => primitive.kind === "text" && landedThere(primitive)).map((primitive) =>
-      [(structuralPath(primitive.key) ?? []).slice(1 + landAt.length).join("."), primitive] as const));
+      [(primitive.at ?? []).slice(1 + landAt.length).join("."), primitive] as const));
     const backings = new Map(next.filter(primitive => primitive.kind === "path" && primitive.key.startsWith("b:") && landedThere(primitive)).map(primitive =>
-      [(structuralPath(primitive.key) ?? []).slice(1 + landAt.length).join("."), primitive] as const));
+      [(primitive.at ?? []).slice(1 + landAt.length).join("."), primitive] as const));
     const opens = (primitive: Primitive): boolean =>
-      primitive.kind === "text" && lands.get((structuralPath(primitive.key) ?? []).slice(1 + slot[1].length).join("."))?.text !== primitive.text;
+      primitive.kind === "text" && lands.get((primitive.at ?? []).slice(1 + slot[1].length).join("."))?.text !== primitive.text;
     const variables = new Set(before.filter(p => p.kind === "text" && p.role === "variable").map(p => p.key.slice(2)));
     const was = before.filter(under).flatMap((primitive): Primitive[] => {
-      const relative = (structuralPath(primitive.key) ?? []).slice(1 + slot[1].length).join(".");
+      const relative = (primitive.at ?? []).slice(1 + slot[1].length).join(".");
       const value = lands.get(relative);
       const backing = backings.get(relative);
       // As the variable opens, its surface leaves with its name while its
@@ -1431,7 +1431,7 @@ function holdingHoles(
   const output: Primitive[] = [];
   const placed = new Set<string>();
   for (const primitive of drawn) {
-    const path = structuralPath(primitive.key) ?? [];
+    const path = primitive.at ?? [];
     const slot = slots.find((one) => beneath(path, slotPrefix(one)) || underLanded(path, one));
     if (slot === undefined) {
       output.push(primitive);
@@ -1470,11 +1470,11 @@ function settleLandings(before: readonly Primitive[], after: readonly Primitive[
       ((was[axis]! + was[axis + 2]!) * (1 - layout) + (now[axis]! + now[axis + 2]!) * layout) / 2);
     const room: Bounds = [centres[0]! - dimensions[0]! / 2, centres[1]! - dimensions[1]! / 2,
       centres[0]! + dimensions[0]! / 2, centres[1]! + dimensions[1]! / 2];
-    fitted.set(slot, fitBlockInk(after.filter(one => underLanded(structuralPath(one.key) ?? [], slot)), now, room));
+    fitted.set(slot, fitBlockInk(after.filter(one => underLanded(one.at ?? [], slot)), now, room));
   }
   const placed = new Set<Slot>();
   return drawn.flatMap(one => {
-    const slot = slots.find(slot => fitted.has(slot) && underLanded(structuralPath(one.key) ?? [], slot));
+    const slot = slots.find(slot => fitted.has(slot) && underLanded(one.at ?? [], slot));
     if (slot === undefined) return [one];
     if (placed.has(slot)) return [];
     placed.add(slot);
@@ -1491,9 +1491,9 @@ function flyLandings(before: readonly Primitive[], parked: readonly Primitive[],
   const fitted = new Map<string, Primitive>();
   for (const slot of slots) {
     const origin = origins?.get(slot);
-    const departing = origin === undefined ? before : before.filter(one => beneath(structuralPath(one.key) ?? [], origin));
+    const departing = origin === undefined ? before : before.filter(one => beneath(one.at ?? [], origin));
     const carried = new Set(departing.map(one => `${one.kind}:${one.identity || one.key}`));
-    const target = parked.filter(one => underLanded(structuralPath(one.key) ?? [], slot) &&
+    const target = parked.filter(one => underLanded(one.at ?? [], slot) &&
       (origin === undefined || carried.has(`${one.kind}:${one.identity || one.key}`)));
     const identities = new Set(target.map(one => `${one.kind}:${one.identity || one.key}`));
     const source = departing.filter(one => identities.has(`${one.kind}:${one.identity || one.key}`));
@@ -1715,7 +1715,7 @@ function renderFrame(
     background,
     {
       underlay: regionsSvg(frameRegions) + (bags.length === 0 ? "" : `<defs>${bagDefs(bagPrefix)}</defs>`) + decoration.under,
-      ...(bags.length === 0 ? {} : { wrap: (primitive: Primitive, svg: string) => bagWrap(svg, bagAt.get(structuralPath(primitive.key)?.[0] ?? "")) }),
+      ...(bags.length === 0 ? {} : { wrap: (primitive: Primitive, svg: string) => bagWrap(svg, bagAt.get(primitive.at?.[0] ?? "")) }),
       overlay,
       furniture: traySvg(tray, SITE_SETTINGS.canvas),
       camera: cameraFor(plan.stageWidth, view),
@@ -1732,15 +1732,15 @@ function blockBags(motions: readonly BagMotion[], primitives: readonly Primitive
   const grouped = new Map<string, BagShape[]>();
   const lettering = new Map<string, NonNullable<BagDrawing["lettering"]>[number][]>();
   for (const p of paintedInk(primitives)) {
-    const cell = structuralPath(p.key)?.[0];
+    const cell = p.at?.[0];
     if (p.kind !== "path" || !p.key.endsWith(":surface") || cell === undefined || !marked.has(cell)) continue;
     const bounds = lettering.get(cell) ?? [];
     bounds.push({ key: p.identity || p.key, bounds: pathBounds(p), opacity: p.opacity }); lettering.set(cell, bounds);
   }
   const paths = new Set(primitives.filter(one => one.kind === "path" && one.dataPath !== null)
-    .map(one => JSON.stringify(structuralPath(one.key))));
+    .map(one => JSON.stringify(one.at)));
   for (const primitive of primitives) {
-    const path = structuralPath(primitive.key), cell = path?.[0];
+    const path = primitive.at, cell = path?.[0];
     if (cell === undefined || !marked.has(cell) || primitive.kind === "hit") continue;
     const held = grouped.get(cell) ?? [];
     const at = atomPath(path!.slice(1));
@@ -1919,7 +1919,7 @@ export function blockDrawingAt(
     if (landedBefore && !setting) {
       const { copy } = handover(progress);
       const border = interpolated.find(one => one.kind === "path" && one.key.startsWith("b:") &&
-        structuralPath(one.key)?.join() === [slot[0], ...slot[1]].join());
+        one.at?.join() === [slot[0], ...slot[1]].join());
       const outline = border === undefined || target === null ? null : blockSilhouette(border, target.x, target.y);
       return {
         ...placement,
@@ -1954,7 +1954,7 @@ export function blockDrawingAt(
   ];
   const lighting = shown.flatMap((primitive): Primitive[] => {
     if (primitive.kind !== "path") return [];
-    const parts = structuralPath(primitive.key);
+    const parts = primitive.at;
     if (parts === null) return [];
     const at = atomPath(parts.slice(1)).join();
     const strength = Math.max(0, ...lights.filter(([cell, path]) => parts[0] === cell && path.join() === at).map(([, , one]) => one));
@@ -2036,7 +2036,7 @@ function blockInkAt(plan: BlockPlan, sample: TransitionSample): {
     const { landed } = handover(progress);
     const settled = new Map(after.map((primitive) => [primitive.key, primitive.opacity] as const));
     return continuous.map((primitive) => {
-      const path = structuralPath(primitive.key) ?? [];
+      const path = primitive.at ?? [];
       const under = arriving.some((record) =>
         beneathSpan(path, [record.landingCell as string], record.landingPath ?? record.targetPath as readonly number[], record.landingRun));
       return under && primitive.kind !== "hit" ? { ...primitive, opacity: (settled.get(primitive.key) ?? primitive.opacity) * landed } : primitive;
@@ -2068,14 +2068,14 @@ function blockInkAt(plan: BlockPlan, sample: TransitionSample): {
   // orange fill already has full strength, so only its outline lights.
   const lights = firingLights(plan.bags[sample.index - 1], plan.bags[sample.index], progress);
   const lit = lights.size === 0 ? held : held.flatMap(one =>
-    one.kind !== "path" || !one.key.startsWith("b:") || !lights.has(structuralPath(one.key)?.[0] ?? "") ? [one] :
+    one.kind !== "path" || !one.key.startsWith("b:") || !lights.has(one.at?.[0] ?? "") ? [one] :
       [one, { ...one, key: `${one.key}:firing`, identity: `${one.identity}:firing`, dataPath: null,
         fill: one.fill === SITE_SETTINGS.holeFill ? "none" : SITE_SETTINGS.outlineBlockColor,
-        stroke: HIGHLIGHT, opacity: one.opacity * lights.get(structuralPath(one.key)![0]!)! }]);
+        stroke: HIGHLIGHT, opacity: one.opacity * lights.get(one.at![0]!)! }]);
   const active = new Set([...plan.active[sample.index - 1]!, ...plan.active[sample.index]!,
     ...[...(plan.bags[sample.index - 1]?.fired ?? []), ...(plan.bags[sample.index]?.fired ?? [])].map(copy => copy.cell)]);
   const layer = (one: Primitive): number => {
-    const cell = structuralPath(one.key)?.[0] ?? "";
+    const cell = one.at?.[0] ?? "";
     return active.has(cell) ? 2 : lights.has(cell) ? 1 : 0;
   };
   // Stable sorting keeps each expression's internal paint order. Time:
@@ -2090,7 +2090,7 @@ function blockInkAt(plan: BlockPlan, sample: TransitionSample): {
 function interpolateBirths(before: readonly Primitive[], after: readonly Primitive[], bag: BagFrame | undefined, amount: number): Primitive[] {
   const origins = birthCopies(before, after, bag);
   const firing = new Set(bag?.fired?.map(one => one.cell));
-  const isFiring = (one: Primitive): boolean => firing.has(structuralPath(one.key)?.[0] ?? "");
+  const isFiring = (one: Primitive): boolean => firing.has(one.at?.[0] ?? "");
   if (firing.size === 0) return interpolateBlocks(origins, after, amount);
   return [...interpolateBlocks(origins.filter(one => !isFiring(one)), after.filter(one => !isFiring(one)), amount),
     ...interpolateBlocks(origins.filter(isFiring), after.filter(isFiring), firingTravel(amount))
@@ -2102,7 +2102,7 @@ function liftedPrimitives(primitives: readonly Primitive[], motions: readonly Ba
   if (motions.length === 0) return primitives;
   const lifts = new Map(motions.map(one => [one.cell, one.lift * unit]));
   return primitives.map(one => {
-    const lift = lifts.get(structuralPath(one.key)?.[0] ?? "") ?? 0;
+    const lift = lifts.get(one.at?.[0] ?? "") ?? 0;
     return lift === 0 ? one : { ...one, y: one.y - lift, ty: one.ty - lift };
   });
 }
@@ -2117,7 +2117,7 @@ function birthCopies(before: readonly Primitive[], after: readonly Primitive[], 
   const byCell = (primitives: readonly Primitive[]): Map<string, Map<string, Primitive>> => {
     const cells = new Map<string, Map<string, Primitive>>();
     for (const primitive of primitives) {
-      const path = structuralPath(primitive.key);
+      const path = primitive.at;
       if (path === null) continue;
       const held = cells.get(path[0]!) ?? new Map<string, Primitive>();
       held.set(`${primitive.key[0]}:${JSON.stringify(path.slice(1))}`, primitive);
@@ -2132,14 +2132,14 @@ function birthCopies(before: readonly Primitive[], after: readonly Primitive[], 
   const used = new Set<Primitive>(), copies: Primitive[] = [];
   for (const fresh of after) {
     if (identities.has(`${fresh.kind}:${fresh.identity}`)) continue;
-    const path = structuralPath(fresh.key), birth = births.get(path?.[0] ?? "");
+    const path = fresh.at, birth = births.get(path?.[0] ?? "");
     if (path === null || birth === undefined) continue;
     const source = was.get(birth.from), parent = root(source), target = root(now.get(birth.cell));
     if (parent === undefined || target === undefined) throw new RangeError(`bag birth ${birth.cell} has no drawn parent or child`);
     const old = source?.get(`${fresh.key[0]}:${JSON.stringify(path.slice(1))}`);
     if (old === undefined || (!morphable(old, fresh) && !(firing.has(birth.cell) && old.kind === "text"))) continue;
     if (!retained.has(`${old.kind}:${old.identity}`)) used.add(old);
-    copies.push({ ...old, key: fresh.key, identity: fresh.identity });
+    copies.push({ ...old, key: fresh.key, identity: fresh.identity, at: fresh.at });
   }
   return [...before.filter(one => !used.has(one)), ...copies];
 }
@@ -2234,7 +2234,7 @@ function fittedRegions(plan: BlockPlan, turn: number, progress: number, blended:
   };
   const contents = drawn
     .filter((primitive) => primitive.kind === "path" && primitive.dataPath !== null)
-    .map((primitive) => [owner(structuralPath(primitive.key)?.[0]), pathBounds(primitive), primitive.opacity] as const);
+    .map((primitive) => [owner(primitive.at?.[0]), pathBounds(primitive), primitive.opacity] as const);
   const from = plan.margins[turn - 1]!, to = plan.margins[turn]!;
   const pad: BoxPadding = (holder, edges) => {
     const a = from.get(holder) ?? to.get(holder)!, b = to.get(holder) ?? a;

@@ -139,7 +139,7 @@ import {
   positionedRun,
   restoreRun,
 } from "./run.js";
-import { structuralPath, type Primitive } from "../blocks.js";
+import type { Primitive } from "../blocks.js";
 import type { SpaceOffset } from "../space-placement.js";
 import { CARD_LAW, centred, follows, wobble, type Wobble } from "./spring.js";
 import { pieces } from "./syntax.js";
@@ -1009,7 +1009,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       for (const primitive of primitives) {
         if (primitive.kind !== "text") continue;
         const node = elements[index++]!;
-        const path = structuralPath(primitive.key);
+        const path = primitive.at;
         if (path === null || primitive.opacity < 0.1) continue;
         offer(path[0]!, { x: primitive.x, y: primitive.y, path: path.slice(1).map(Number), label: primitive.text, node });
       }
@@ -1143,11 +1143,11 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
           dy: before === null ? from.y - anchorAt.y : before.y - position.y });
       }
     } else {
-      const glyphs = blocksOf(run, law).primitives[0]!.filter((one) => one.kind === "text" && structuralPath(one.key)?.[0] === inserted.cell);
-      const atPath = (parts: string) => glyphs.find((one) => structuralPath(one.key)!.slice(1).join(",") === parts);
+      const glyphs = blocksOf(run, law).primitives[0]!.filter((one) => one.kind === "text" && one.at?.[0] === inserted.cell);
+      const atPath = (parts: string) => glyphs.find((one) => one.at!.slice(1).join(",") === parts);
       const anchor = atPath(wanted) ?? atPath([wanted, "0"].filter(Boolean).join(",")) ?? glyphs[0];
       if (anchor === undefined) throw new RangeError("inserted graph has no drawn blocks");
-      const anchorAt = into(drawn.get(structuralPath(anchor.key)!.slice(1).join(","))!);
+      const anchorAt = into(drawn.get(anchor.at!.slice(1).join(","))!);
       card.cells.set(inserted.cell, { x: from.x - anchorAt.x, y: from.y - anchorAt.y });
       card.placed = null;
     }

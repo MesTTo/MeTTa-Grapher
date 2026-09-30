@@ -481,7 +481,7 @@ describe("what covers what", () => {
   });
 
   /** One backing block at a structural key, enough of a primitive to order. */
-  const block = (key: string): Primitive => ({
+  const block = (key: string): Primitive => makePrimitive({
     kind: "path", key, identity: "", opacity: 1,
     path: "M 0 0 L 40 0 L 40 20 L 0 20 Z", tx: 0, ty: 0,
     fill: "#2b313b", stroke: "#3d444d", strokeWidth: 1,

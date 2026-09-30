@@ -19,6 +19,10 @@
  *   Computed replacements receive fresh operand identities through the same
  *   recorded-rewrite reconciliation as graph frames [source
  *   2026-09-30T01:36:11+10:00: src/align.ts rewritten].
+ *   Every primitive carries the structural path its key spells, read once when
+ *   it is made, so no drawing parses a key [tested 2026-09-30T10:57:13+10:00:
+ *   test/primitive-paths.test.ts, every drawing of the 16 recorded programs and
+ *   their binding ink, failing on a copy that keeps a stale path].
  *   A cell keeps one anchor and one drawing scale for the whole run, every form is inside
  *   the region it names, a block key with no empty component survives a round
  *   trip through `structuralPath`, and no walk here recurses, so a term is as
@@ -384,11 +388,19 @@ export interface Primitive {
    * substitution lane all read a position back out of it.
    */
   readonly identity: string;
+  /**
+   * The structural path `structuralPath(key)` reads out of `key`, taken once
+   * when the primitive is made, so no drawing parses a key back into a path. A
+   * suffix after the path (`:glow`, `:lit`) leaves it unchanged, and a copy
+   * given another primitive's key takes that primitive's path with it.
+   */
+  readonly at: readonly string[] | null;
 }
 
-type NewPrimitive = Partial<Primitive> &
+type NewPrimitive = Partial<Omit<Primitive, "at">> &
   Pick<Primitive, "kind" | "key">;
 
+/** A primitive with every field it leaves out at its default, its path read from its key. */
 export function makePrimitive(fields: NewPrimitive): Primitive {
   return {
     opacity: 1,
@@ -410,6 +422,7 @@ export function makePrimitive(fields: NewPrimitive): Primitive {
     dash: "",
     identity: "",
     ...fields,
+    at: structuralPath(fields.key),
   };
 }
 
@@ -2591,10 +2604,10 @@ export function interpolate(
     going.add(primitive);
     output.push(primitive);
   };
-  // A key's components are its cell and then its path inside that cell, so the
+  // A path's components are its cell and then its path inside that cell, so the
   // number of them is the nesting depth and one, and comparing counts compares
   // nesting.
-  const nesting = (key: string): number => (structuralPath(key) ?? []).length;
+  const nesting = (primitive: Primitive): number => (primitive.at ?? []).length;
   /** How deep a block moving between two places is painted: the deeper of the two. */
   const travelling = new Map<Primitive, number>();
   for (const fresh of following) {
@@ -2604,7 +2617,7 @@ export function interpolate(
       output.push(faded(fresh, fresh.opacity * amount));
     } else if (morphable(old, fresh)) {
       const drawn = morphed(old, fresh, amount);
-      travelling.set(drawn, Math.max(nesting(old.key), nesting(fresh.key)));
+      travelling.set(drawn, Math.max(nesting(old), nesting(fresh)));
       output.push(drawn);
     } else if (old.kind === "text" && fresh.kind === "text") {
       // The same glyph spelled anew, as a variable renamed on its way into a
@@ -2616,7 +2629,7 @@ export function interpolate(
       // [source 2026-09-29T00:57:27+10:00:
       // ai-tmp/ai-bag-evidence/ai-random-continuity.json].
       const at = morphed(old, fresh, amount);
-      const depth = Math.max(nesting(old.key), nesting(fresh.key));
+      const depth = Math.max(nesting(old), nesting(fresh));
       const arriving = faded(at, fresh.opacity * amount);
       const departing = faded({ ...old, key: `${old.key}:x`, x: at.x, y: at.y, size: at.size,
         ...(at.textScaleX === undefined ? {} : { textScaleX: at.textScaleX }) }, old.opacity * (1 - amount));
@@ -2654,7 +2667,7 @@ export function interpolate(
   // what it holds is deeper on both sides.
   const cells = new Map<string | undefined, number>();
   for (const primitive of [...following, ...previous]) {
-    const cell = structuralPath(primitive.key)?.[0];
+    const cell = primitive.at?.[0];
     if (!cells.has(cell)) cells.set(cell, cells.size);
   }
   return output
@@ -2662,10 +2675,10 @@ export function interpolate(
     .sort((left, right) => {
       // Separate cells are independent surfaces. Interleaving their depths
       // paints one fork's holes between another fork's backing and glyphs.
-      const cell = cells.get(structuralPath(left[0].key)?.[0])! - cells.get(structuralPath(right[0].key)?.[0])!;
+      const cell = cells.get(left[0].at?.[0])! - cells.get(right[0].at?.[0])!;
       if (cell !== 0) return cell;
-      const under = travelling.get(left[0]) ?? nesting(left[0].key);
-      const over = travelling.get(right[0]) ?? nesting(right[0].key);
+      const under = travelling.get(left[0]) ?? nesting(left[0]);
+      const over = travelling.get(right[0]) ?? nesting(right[0]);
       if (under !== over) return under - over;
       // At the same depth, what is LEAVING goes underneath what is staying, so
       // a container being removed does not paint over the body that replaced

@@ -10,7 +10,7 @@
  *   src/block-rewrites.ts growRewrites and retireIntoValues].
  */
 import { beneath } from "./binding-drawing.js";
-import { pathKey, roundedRectPath, scaledInk, structuralPath, type Primitive, type Rewrites } from "./blocks.js";
+import { pathKey, roundedRectPath, scaledInk, type Primitive, type Rewrites } from "./blocks.js";
 import { morphPath } from "./morph-path.js";
 import { absorbing, emerging } from "./rewrite-motion.js";
 import type { Promotion } from "./promotions.js";
@@ -46,11 +46,11 @@ export function growRewrites(before: readonly Primitive[], after: readonly Primi
   // An inner rewrite owns its ink if a recorded step names nested redexes.
   for (const { at, from } of [...rewrites].sort((a, b) => a.at.length - b.at.length)) {
     const root = pathKey(at);
-    const old = before.filter(one => beneath(structuralPath(one.key) ?? [], at));
-    const fresh = after.filter(one => beneath(structuralPath(one.key) ?? [], at));
+    const old = before.filter(one => beneath(one.at ?? [], at));
+    const fresh = after.filter(one => beneath(one.at ?? [], at));
     const promoted = from.length > at.length && beneath(from, at) && fresh.some(one => {
       const source = was.get(identity(one));
-      return (one.key === `b:${root}` || one.key === `t:${root}`) && source !== undefined && beneath(structuralPath(source.key) ?? [], from);
+      return (one.key === `b:${root}` || one.key === `t:${root}`) && source !== undefined && beneath(source.at ?? [], from);
     });
     if (promoted || old.length === 0) continue;
     const backing = old.find(one => one.kind === "path" && one.key === `b:${root}`);
@@ -91,10 +91,10 @@ export function retireIntoValues(before: readonly Primitive[], after: readonly P
   if (promotions.length === 0) return drawn;
   const retained = new Set(after.map(identity)), changing = new Map<string, Primitive>();
   for (const promotion of promotions) {
-    const source = before.filter(one => beneath(structuralPath(one.key) ?? [], [promotion.cell, ...promotion.value]));
+    const source = before.filter(one => beneath(one.at ?? [], [promotion.cell, ...promotion.value]));
     const sourceKeys = new Set(source.map(identity));
     const root = pathKey([promotion.cell, ...promotion.redex]);
-    const destination = after.filter(one => beneath(structuralPath(one.key) ?? [], [promotion.cell, ...promotion.redex]));
+    const destination = after.filter(one => beneath(one.at ?? [], [promotion.cell, ...promotion.redex]));
     // A whole recorded value must really survive in this lane. A fork copy
     // bearing fresh identities never becomes a handoff from the consumed ink.
     if (!destination.some(one => (one.key === `b:${root}` || one.key === `t:${root}`) && sourceKeys.has(identity(one)))) continue;
@@ -111,7 +111,7 @@ export function retireIntoValues(before: readonly Primitive[], after: readonly P
       // contour morph when its old rows and new pill have different segments.
       const container = backing !== undefined && identity(old) === identity(backing) && !sourceKeys.has(identity(old));
       if (old.kind === "hit" || retained.has(identity(old)) && !container ||
-        !beneath(structuralPath(old.key) ?? [], [promotion.cell, ...promotion.redex])) continue;
+        !beneath(old.at ?? [], [promotion.cell, ...promotion.redex])) continue;
       const blend = (from: number, to: number): number => from + (to - from) * amount;
       changing.set(identity(old), old.kind === "path" ? {
         ...(container ? backing : old), path: morphPath(old.path, path, amount), tx: blend(old.tx, room.x), ty: blend(old.ty, room.y),

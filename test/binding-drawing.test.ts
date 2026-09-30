@@ -51,7 +51,8 @@ test("block spans retain exactly the selected ink in source order", () => {
       const relative = run === undefined ? at.slice(path.length) :
         [at[path.length - 1]! - path.at(-1)!, ...at.slice(path.length)];
       const key = `${primitive.kind}:${relative.join(".")}`;
-      return { ...primitive, key, identity: key, dataPath: null,
+      // A relative key spells no structural path, so the copy carries none.
+      return { ...primitive, key, identity: key, at: null, dataPath: null,
         x: primitive.x - root.x, y: primitive.y - root.y, tx: primitive.tx - root.x, ty: primitive.ty - root.y };
     });
     // Source membership and its enclosing paint have separate obligations.
