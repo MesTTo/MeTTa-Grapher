@@ -3,15 +3,15 @@
 // Guarantees: each row names its workload size, clock samples and rendered output.
 // Owns resources: the caller closes the CDP session and browser on every outcome.
 // Worker completion uses timer polling while the application clock is frozen.
-// [source 2026-09-29T05:00:27+10:00: workspace-page.mjs captures each worker
-// response's boot measure under the request's own id]
+// [source 2026-09-30T11:58:41+10:00: workspace-page.mjs carries each worker
+// response's boot measure on the answer, kept in the page under the request's id]
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { freezeFrames } from "./workspace-camera.mjs";
 
-export async function measureWorkspace(page, profiler, output, worker, sizes = [4, 16, 64]) {
+export async function measureWorkspace(page, profiler, output, sizes = [4, 16, 64]) {
   const rows = [];
   const profiles = [];
   async function profile(name) {
@@ -29,13 +29,18 @@ export async function measureWorkspace(page, profiler, output, worker, sizes = [
   }
   const bootDuration = async (source) => {
     const id = await page.evaluate(source => globalThis.__programRequests.findLast(one => one.source === source)?.id, source);
-    const timing = await worker.evaluate(id => globalThis.__programTimings.find(one => one.id === id), id);
+    // A pool numbers every worker's requests from one sequence, so an id is one
+    // request whichever worker answered it, and the answer brought its timing
+    // to the page before the pool could retire that worker.
+    const timing = await page.evaluate(id => globalThis.__programTimings.get(id), id);
     assert.ok(timing, `the worker completed its own request ${id}`);
     return { workerBootMs: timing.bootMs, workerEngines: timing.boots,
       bootMemoryBytes: timing.bootMemoryBytes, memoryBytes: timing.memoryBytes };
   };
   const opening = await page.evaluate(() => globalThis.workspaceApp.workspace.programs.find(one => one.id === globalThis.workspaceApp.workspace.selected).source);
-  rows.push({ ...await page.evaluate(() => ({ workload: "startup", elapsed: performance.now(), costs: globalThis.workspaceApp.costs,
+  // The page check stamped first readiness before waiting for the recordings
+  // after it; the rest of this row is read once they have answered.
+  rows.push({ ...await page.evaluate(() => ({ workload: "startup", elapsed: globalThis.__firstReady, costs: globalThis.workspaceApp.costs,
     programs: globalThis.workspaceApp.workspace.programs.length, ready: globalThis.workspaceApp.workspace.programs.filter((one) => one.run !== null).length,
     longTasks: globalThis.__startupLongTasks, paints: globalThis.__startupPaints,
     mainThreadEngines: globalThis.__mettagrapherBoots })), ...await bootDuration(opening) });

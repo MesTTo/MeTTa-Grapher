@@ -963,9 +963,15 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The workspace dropdown opens Examples by default and includes an Empty workspace.
   Create more workspaces with +. Switching preserves source, layout, camera and
   selection for the current tab, pauses playback and cancels unfinished gestures.
-- Browser evaluation and graph layout run in one worker. Only viewed or selected opening programs
-  are reduced; edits and drops reject stale results after a source or workspace change.
-  Sidebar selection rebuilds two rows, and packing reuses observed canvas dimensions.
+- Browser evaluation and graph layout run in background workers. The first program
+  records alone; then up to four programs record at once, half the device's logical
+  processors, or one or two on a device reporting 4 GiB of memory or less. A worker
+  left idle after a burst stops, so at rest the page keeps one. The eight opening
+  programs are ready about 3.6 s sooner and the first as soon as before; see
+  [the pool](docs/journal/2026-09-30-a-pool-of-workers.md).
+  Only viewed or selected opening programs are reduced; edits and drops reject
+  stale results after a source or workspace change. Sidebar selection rebuilds
+  two rows, and packing reuses observed canvas dimensions.
 - The top bar's question mark opens a ten-step walkthrough with live highlights,
   keyboard dismissal and focus restoration. Canvas dragging no longer selects text.
 - Graph rewrites preserve the instantiated rule body. Removed parents finish

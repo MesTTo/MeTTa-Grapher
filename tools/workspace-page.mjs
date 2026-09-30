@@ -17,8 +17,11 @@
 // Guarantees: the page has no reference to anything outside its own directory.
 //   Its @font-face rules are written from the same face table the drawings are
 //   set by, each face fetched from fonts/ beside it.
-//   With `--check`, one worker boots the engine and each example draws when
-//   selected, wherever the checkout is
+//   With `--check`, once every recording the page asked for at startup has
+//   answered, it has started between one and its capacity of evaluation
+//   workers and no other worker, each worker fetched the runtime once, every
+//   worker but the first then retires, and each example draws when selected,
+//   wherever the checkout is
 //   [tested 2026-09-28T11:08:51+10:00: node tools/workspace-page.mjs --check from
 //   ai-tmp/wt-typography/ai-battery-1, whose 61-character path had made Chrome's
 //   socket path 109 bytes].
@@ -131,10 +134,10 @@ const server = createServer((request, response) => {
   readFile(file).then(
     (bytes) => {
       if (measuring && relative === "workspace-worker.js") {
-        // Capture the measure at the response boundary. Reading the worker's
-        // latest measure later can accidentally charge the next queued program.
+        // Capture the measure at the response boundary and carry it on the
+        // answer. Reading the worker's latest measure later can charge the next
+        // queued program, and the pool may have retired the worker by then.
         bytes = Buffer.concat([Buffer.from(`
-globalThis.__programTimings = [];
 globalThis.__workerBoots = 0;
 globalThis.__workerMemory = null;
 globalThis.__bootMemoryBytes = null;
@@ -157,12 +160,12 @@ performance.measure = function(name, ...options) {
 };
 const measuredPostMessage = globalThis.postMessage;
 globalThis.postMessage = function(message, ...options) {
-  globalThis.__programTimings.push({ id: message.id, boots: globalThis.__workerBoots,
+  const timing = { boots: globalThis.__workerBoots,
     bootMs: performance.getEntriesByName("mettagrapher.program.boot").at(-1)?.duration ?? null,
     bootMemoryBytes: globalThis.__bootMemoryBytes,
-    memoryBytes: globalThis.__workerMemory?.buffer.byteLength ?? null });
+    memoryBytes: globalThis.__workerMemory?.buffer.byteLength ?? null };
   globalThis.__workerMemory = null;
-  return measuredPostMessage.call(this, message, ...options);
+  return measuredPostMessage.call(this, { ...message, timing }, ...options);
 };
 `), bytes]);
       }
@@ -200,8 +203,11 @@ try {
     await profiler.send("Profiler.start");
   }
   const errors = [];
-  const workers = [];
-  page.on("worker", (worker) => workers.push(worker));
+  // Each worker as it starts, the evaluation worker apart from any other; the
+  // pool keeps starting workers after the first program is ready.
+  const evaluation = [];
+  const others = [];
+  page.on("worker", (worker) => (worker.url().endsWith("/workspace-worker.js") ? evaluation : others).push(worker));
   page.on("pageerror", (error) => errors.push(error.message));
   // TSMeTTa links each runtime through this constructor. Count instances,
   // since cached assets make request counts unable to detect duplicate boots.
@@ -212,6 +218,12 @@ try {
     globalThis.__startupLongTasks = [];
     globalThis.__startupPaints = [];
     globalThis.__programRequests = [];
+    globalThis.__programAnswers = new Set();
+    globalThis.__programTimings = new Map();
+    // Every worker a request reached, in the order of its first, and those since terminated.
+    globalThis.__workersAsked = [];
+    globalThis.__workersRetired = new Set();
+    const answering = new WeakSet();
     const heartbeat = (at) => {
       globalThis.__startupPaints.push(at);
       if (!globalThis.workspaceApp?.workspace.programs.some((one) => one.run)) requestAnimationFrame(heartbeat);
@@ -223,6 +235,17 @@ try {
       // as the video encoder's alpha splitter, pass untouched: with no failure
       // asked for, an unset global equalled their missing method and failed them.
       const method = message?.method;
+      // An answer carries its request's id, and a listener added before a
+      // worker's first request hears every answer that worker gives.
+      if (method !== undefined && !answering.has(this)) {
+        answering.add(this);
+        globalThis.__workersAsked.push(this);
+        this.addEventListener("message", (event) => {
+          if (typeof event.data?.id !== "number") return;
+          globalThis.__programAnswers.add(event.data.id);
+          if (event.data.timing !== undefined) globalThis.__programTimings.set(event.data.id, event.data.timing);
+        });
+      }
       if (method === "reduce") globalThis.__programRequests.push({ id: message.id, source: message.packet.data[0] });
       // Use the worker's error response to test failed preparation independently
       // of which MeTTa expressions the native engine leaves unreduced.
@@ -236,6 +259,11 @@ try {
         globalThis.__releaseWorker = () => postMessage.call(this, message, ...options);
         globalThis.__holdWorkerMethod = null;
       } else postMessage.call(this, message, ...options);
+    };
+    const terminate = Worker.prototype.terminate;
+    Worker.prototype.terminate = function() {
+      globalThis.__workersRetired.add(this);
+      return terminate.call(this);
     };
     new PerformanceObserver((list) => {
       globalThis.__startupLongTasks.push(...list.getEntries().map(({ startTime, duration }) => ({ startTime, duration })));
@@ -256,9 +284,20 @@ try {
   await page.goto(url);
   await page.waitForFunction(() => {
     const selected = globalThis.workspaceApp?.workspace.programs.find((one) => one.id === globalThis.workspaceApp.workspace.selected);
+    // First readiness is stamped here, the frame it is seen in, since the
+    // pool check below waits on the recordings that follow it.
+    if (selected?.run != null) globalThis.__firstReady ??= performance.now();
     return document.querySelector(".ws-failed, .ws-boot-failed") !== null ||
       selected?.run != null;
   });
+  // All workspaces share one pool, which starts a worker only while every one
+  // it has is busy, up to its capacity, and a worker fetches the runtime for
+  // its first recording. The recordings after the first program are still
+  // starting workers here, so startup is read once every recording the page
+  // asked for has answered. The drain posts its next request in the task that
+  // delivers an answer, so no polling task sees every request answered while a
+  // visible program still waits.
+  await page.waitForFunction(() => globalThis.__programRequests.every(({ id }) => globalThis.__programAnswers.has(id)));
   const result = await page.evaluate(() => ({
     cards: document.querySelectorAll(".ws-card").length,
     drawn: document.querySelectorAll(".ws-graph > svg").length,
@@ -274,12 +313,21 @@ try {
   assert.ok(result.cards > 0);
   assert.ok(result.drawn > 0 && result.drawn < result.cards, "offscreen examples wait until requested");
   assert.equal(result.boots, 0, "the main thread never instantiates the engine");
-  assert.equal(workers.length, 1, "all workspaces share one evaluation worker");
-  assert.equal(manifests, 1, "the runtime manifest is fetched once");
-  console.log(`one worker, ${result.drawn} viewed programs ready; ${result.cards} opening programs and ${CATALOG.length} examples in the chooser`);
+  const capacity = await page.evaluate(() => globalThis.workspaceCapacity);
+  assert.deepEqual(others.map((worker) => worker.url()), [], "every worker at startup is an evaluation worker");
+  assert.ok(evaluation.length >= 1 && evaluation.length <= capacity,
+    `between one and ${capacity} evaluation workers, got ${evaluation.length}`);
+  assert.equal(manifests, evaluation.length, "each evaluation worker fetches the runtime manifest once");
+  // Then every worker but the first retires, a task after its last answer, and
+  // the first stays with the metadata engine source operations use.
+  await page.waitForFunction(() => {
+    const [first, ...rest] = globalThis.__workersAsked;
+    return !globalThis.__workersRetired.has(first) && rest.every((worker) => globalThis.__workersRetired.has(worker));
+  });
+  console.log(`${evaluation.length} of at most ${capacity} evaluation workers, all but the first retired once startup settled; ${result.drawn} of ${result.cards} opening programs drawn, ${CATALOG.length} examples in the chooser`);
   if (measuring) {
     const { measureWorkspace } = await import("./workspace-performance.mjs");
-    await measureWorkspace(page, profiler, scratch, workers[0], process.argv.includes("--startup-only") ? [] : undefined);
+    await measureWorkspace(page, profiler, scratch, process.argv.includes("--startup-only") ? [] : undefined);
   } else if (process.argv.includes("--examples-only")) {
     await checkWorkspaceExamples(browser, url, CATALOG);
   } else {

@@ -29,7 +29,7 @@ In the graph view a node's outline and typeface say what it is, and a dotted lin
 
 ![What each outline, typeface, line and mark in the two views means](docs/media/legend.svg)
 
-The eight programs below open the Examples workspace. The app’s chooser also holds the [standard-library catalog](examples/README.md), grouped by topic and searchable by what each program shows. Selecting a program adds it to your workspace. The browser evaluates viewed programs in a worker so evaluation leaves the controls responsive.
+The eight programs below open the Examples workspace. The app’s chooser also holds the [standard-library catalog](examples/README.md), grouped by topic and searchable by what each program shows. Selecting a program adds it to your workspace. The browser evaluates viewed programs in background workers, several at once, so evaluation leaves the controls responsive.
 
 <!-- examples:start -->
 

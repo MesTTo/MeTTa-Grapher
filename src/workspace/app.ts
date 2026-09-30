@@ -804,11 +804,14 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   }
 
   /** Prioritize selection, then visible programs; leave offscreen work queued.
-   * The worker owns evaluation and layout. Reconsider visibility after every
-   * response so a pan or workspace switch changes which request goes next.
+   * The workers own evaluation and layout. Up to the bench's capacity run at
+   * once, and each freed slot reconsiders selection and visibility, so a pan
+   * or workspace switch changes which request goes next.
    */
   const pending: string[] = [];
   let draining = false;
+  // Programs being recorded now, at most the bench's capacity.
+  let recording = 0;
 
   async function drain(): Promise<void> {
     if (draining || !active || pending.length === 0) return;
@@ -831,14 +834,26 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
         notice(said, "error");
         return;
       }
-      while (active && pending.length > 0) {
+      // One at a time until the workspace shows a run: booting more workers
+      // beside the first recording made the first program slower, on cores
+      // the page cannot claim, 7564 ms against 2593 to 3493 ms for one worker.
+      // With the first alone, the pool's capacity after it leaves first
+      // readiness where one worker has it and brings every opening program in
+      // sooner, a median 11381 ms against 14985 ms [measured
+      // 2026-09-30T11:48:47+10:00: docs/journal/2026-09-30-a-pool-of-workers.md].
+      const capacity = workspace.programs.some((one) => one.run !== null) ? bench.capacity ?? 1 : 1;
+      while (active && pending.length > 0 && recording < capacity) {
         const selected = pending.indexOf(workspace.selected ?? "");
         const seen = selected >= 0 ? selected : pending.findIndex((id) => cards.has(id) && find(id).program.visible && onScreenNow(find(id), room, NEARBY));
         if (seen < 0) break;
         const id = pending.splice(seen, 1)[0] as string;
         // Removed while it waited: nothing to run.
-        if (cards.has(id)) await runNow(id);
-        if (pending.length > 0) await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        if (!cards.has(id)) continue;
+        recording += 1;
+        void runNow(id).finally(() => {
+          recording -= 1;
+          void drain();
+        });
       }
     } finally {
       draining = false;

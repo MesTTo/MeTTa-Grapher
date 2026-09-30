@@ -71,4 +71,6 @@ export type Operations = ReturnType<typeof engineService>;
 export type Result<K extends keyof Operations> = Awaited<ReturnType<Operations[K]>>;
 export interface Bench {
   call<K extends keyof Operations>(method: K, ...args: Parameters<Operations[K]>): Promise<Result<K>>;
+  /** How many program recordings can run at once; absent means one. */
+  readonly capacity?: number;
 }
