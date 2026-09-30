@@ -393,7 +393,8 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   once the worker had recorded it: the worker sent every frame of the run
   whole, 1552.5 MiB for demo0, though a step redraws most of what the
   frame before drew. A frame now shares with the frame before every record it
-  repeats, so demo0's run goes across in 149.3 MiB. See
+  repeats, and names the box holding its nodes once a cell rather than once a
+  node, so demo0's run goes across in 57.4 MiB. See
   [a long run reaches the page](docs/journal/2026-10-01-a-long-run-reaches-the-page.md).
 
 - A part a form takes as written keeps its dotted outline in the block lane

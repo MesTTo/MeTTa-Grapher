@@ -4,14 +4,14 @@
  *   node sits inside a drawn box that does not hold it, and no two drawn boxes
  *   overlap unless one holds the other.
  * Assumes: `runOf` lays a run out as the workspace does, under the shipped
- *   settings, and each frame's `containment` names every node's box and every
- *   box's container.
+ *   settings, and each frame's `containment` names every cell's box, a node
+ *   being in its cell's (`holderOf`), and every box's container.
  * Owns resources: one engine per run, through `settledSource`.
  */
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Frame, FrameNode } from "../src/frames.js";
+import { holderOf, type Frame, type FrameNode } from "../src/frames.js";
 import { NODE_H } from "../src/layout.js";
 import { CATALOG } from "../src/workspace/catalog.js";
 import { runOf } from "../src/workspace/run.js";
@@ -32,7 +32,6 @@ function inked(node: FrameNode): Edges {
 
 /** Every way one frame breaks disjointness, spelt for the assertion message. */
 function collisions(frame: Frame): string[] {
-  const owner = frame.containment?.nodes ?? {};
   const parents = frame.containment?.parents ?? {};
   // The renderers draw no box at this opacity or below (src/frames.ts).
   const boxes = (frame.regions ?? []).filter((region) => (region.opacity ?? 1) > 0.02);
@@ -53,7 +52,7 @@ function collisions(frame: Frame): string[] {
   for (const box of boxes) {
     const edges: Edges = [box.x, box.y, box.x + box.width, box.y + box.height];
     for (const node of frame.nodes) {
-      if (!holding(owner[node.key]).has(box.key) && cut(inked(node), edges)) {
+      if (!holding(holderOf(frame.containment, node)).has(box.key) && cut(inked(node), edges)) {
         found.push(`${node.text} in ${node.cell} is inside ${box.key}, which does not hold it`);
       }
     }

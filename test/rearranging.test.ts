@@ -15,6 +15,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { Expression, type MeTTa } from "tsmetta";
 import { open, text } from "../src/engine.js";
+import { holderOf } from "../src/frames.js";
 import type { ReductionFrame } from "../src/reduce-model.js";
 import { cellsOf, ruleReplacements } from "../src/regions.js";
 import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
@@ -124,7 +125,8 @@ describe("a rewrite that rearranges its form", () => {
         // The user's recorded-promotion rule moves the value and redex at
         // once. Its boxes follow that motion while containing whole nodes.
         for (const node of frame.nodes.filter(node => node.opacity === 1)) {
-          let owner = after.containment?.nodes[node.key] ?? before.containment?.nodes[node.key];
+          const inAfter = after.nodes.find(one => one.key === node.key), inBefore = before.nodes.find(one => one.key === node.key);
+          let owner = (inAfter && holderOf(after.containment, inAfter)) ?? (inBefore && holderOf(before.containment, inBefore));
           while (owner !== undefined) {
             const region = frame.regions.find(one => one.key === owner);
             assert.ok(region, `drawing ${drawing}: no box ${owner}`);

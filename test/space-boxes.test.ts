@@ -29,7 +29,7 @@ import fc from "fast-check";
 import { blockDrawingAt, blockSceneAt } from "../src/animation.js";
 import { pathBounds, structuralPath, type Primitive } from "../src/blocks.js";
 import { boxRound } from "../src/field.js";
-import { fitRegions, interpolate, prepareFrame, type Frame, type Region } from "../src/frames.js";
+import { fitRegions, holderOf, interpolate, prepareFrame, type Frame, type Region } from "../src/frames.js";
 import { DEFAULT_GRAPHER_SETTINGS as settings } from "../src/settings.js";
 import { extentOf } from "../src/stage.js";
 import { CATALOG } from "../src/workspace/catalog.js";
@@ -175,13 +175,13 @@ test("a node moving from one box to another pulls on neither while it travels", 
     nodes: [node("a", "h1", 0), node("m", "h1", 100), node("b", "h2", 600)],
     edges: [], viewport,
     regions: [box("space:&self", -60, 160), box("space:&store", 540, 660)],
-    containment: { nodes: { a: "space:&self", m: "space:&self", b: "space:&store" }, parents: {} },
+    containment: { cells: { h1: "space:&self", h2: "space:&store" }, parents: {} },
   };
   const second: Frame = {
     nodes: [node("a", "h1", 0), node("m", "h2", 650), node("b", "h2", 600)],
     edges: [], viewport,
     regions: [box("space:&self", -60, 60), box("space:&store", 540, 710)],
-    containment: { nodes: { a: "space:&self", m: "space:&store", b: "space:&store" }, parents: {} },
+    containment: { cells: { h1: "space:&self", h2: "space:&store" }, parents: {} },
   };
   const before = prepareFrame(first), after = prepareFrame(second);
   for (const amount of [0.05, 0.25, 0.5, 0.75]) {
@@ -208,12 +208,11 @@ const RUNS: [string, string][] = [
 
 /** Each box's own forms and inner boxes as a settled frame states them, padded. */
 function hugOf(frame: Frame): Map<string, Edges> {
-  const owner = frame.containment?.nodes ?? {};
   const parents = frame.containment?.parents ?? {};
   const regions = frame.regions ?? [];
   const found = new Map<string, Edges>();
   for (const node of frame.nodes) {
-    const key = owner[node.key];
+    const key = holderOf(frame.containment, node);
     if (key === undefined) continue;
     const [left, right, top, bottom] = extentOf(node);
     found.set(key, hull(found.get(key) ?? null, boxRound([left, top, right, bottom]) as Edges));
@@ -242,7 +241,6 @@ for (const [name, source] of RUNS) {
     const moved: string[] = [];
     for (let step = 1; step < run.frames.length; step++) {
       const a = run.frames[step - 1]!, b = run.frames[step]!;
-      const owner = { ...a.containment?.nodes, ...b.containment?.nodes };
       const parents = { ...a.containment?.parents, ...b.containment?.parents };
       const inside = (key: string | undefined, box: string): boolean => {
         for (let at = key, seen = 0; at !== undefined && seen < 64; at = parents[at], seen++) if (at === box) return true;
@@ -250,6 +248,9 @@ for (const [name, source] of RUNS) {
       };
       const before = new Map(a.nodes.map((node) => [node.key, node]));
       const after = new Map(b.nodes.map((node) => [node.key, node]));
+      // The box each frame puts a node in, read through the node's cell.
+      const inA = (key: string): string | undefined => { const node = before.get(key); return node && holderOf(a.containment, node); };
+      const inB = (key: string): string | undefined => { const node = after.get(key); return node && holderOf(b.containment, node); };
       const regionsA = new Map((a.regions ?? []).map((region) => [region.key, region]));
       // Everything the box holds stays in the same place, including its
       // sampled depth motion. A newborn settles even when its flat layout
@@ -260,11 +261,11 @@ for (const [name, source] of RUNS) {
         const was = regionsA.get(region.key);
         if (was === undefined || edgesOf(was).some((edge, side) => edge !== edgesOf(region)[side])) continue;
         const keys = new Set([...before.keys(), ...after.keys()].filter((key) =>
-          inside(a.containment?.nodes[key], region.key) || inside(b.containment?.nodes[key], region.key) || inside(owner[key], region.key)));
+          inside(inA(key), region.key) || inside(inB(key), region.key)));
         const still = [...keys].every((key) => {
           const x = before.get(key), y = after.get(key);
           return x !== undefined && y !== undefined && !lifting.has(x.cell ?? "") && !lifting.has(y.cell ?? "") && x.x === y.x && x.y === y.y &&
-            a.containment?.nodes[key] === b.containment?.nodes[key];
+            inA(key) === inB(key);
         });
         const innerSame = [...regionsA.values()].every((inner) => !inside(parents[inner.key], region.key) ||
           (b.regions ?? []).some((other) => other.key === inner.key && edgesOf(other).every((edge, side) => edge === edgesOf(inner)[side])));

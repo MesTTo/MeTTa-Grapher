@@ -273,10 +273,35 @@ export interface Frame {
   readonly promotions?: readonly { readonly redex: string; readonly value: string }[];
 }
 
-/** Semantic ownership survives motion; user-detached nodes have no entry. */
+/**
+ * Which box holds each cell's forms, by cell, a node being in its cell's box
+ * (`holderOf`), and which box holds each box. Semantic ownership survives
+ * motion; a cell the reader has moved out of every box has no entry. Kept by
+ * node, each frame named every node's box again, 1045 entries a frame in
+ * demo0, and a frame with one new node repeated none of its predecessor's
+ * record: 93.2 of the run's 149.3 MiB once the frames shared what they repeat
+ * [assumed 2026-10-06T14:23:09+11:00, not measured on this commit:
+ * ai-tmp/ai-probe-frame-fields.mjs].
+ */
 export interface Containment {
-  readonly nodes: Readonly<Record<string, string>>;
+  readonly cells: Readonly<Record<string, string>>;
   readonly parents: Readonly<Record<string, string>>;
+}
+
+/** The box holding a node, its cell's, or undefined for a node in no box. */
+export function holderOf(containment: Containment | undefined, node: Pick<FrameNode, "cell" | "slot">): string | undefined {
+  const cell = node.cell ?? node.slot;
+  return containment === undefined || cell === undefined || !Object.hasOwn(containment.cells, cell) ? undefined : containment.cells[cell];
+}
+
+/** Each node of a frame's box, by node key, leaving out a node in no box. Time: O(N), N nodes. */
+function holders(frame: PreparedFrame): Record<string, string | undefined> {
+  const found: Record<string, string | undefined> = {};
+  for (const slot of frame.slots) {
+    const box = holderOf(frame.containment, slot);
+    if (box !== undefined) found[slot.key] = box;
+  }
+  return found;
 }
 
 /**
@@ -1590,8 +1615,7 @@ export function interpolate(
     for (let at = key; at !== undefined && !chain.includes(at); at = parents[at]) chain.push(at);
     return chain;
   };
-  const was: Record<string, string | undefined> = { ...first.containment?.nodes };
-  const now = second.containment?.nodes ?? {};
+  const was = holders(first), now = holders(second);
   // A new copy starts inside its recorded source's box. Treating it as born
   // in the destination stretched the rule box back over the stored equation.
   for (const [key, copy] of copies) was[key] ??= was[copy.source.key];

@@ -14,7 +14,7 @@ import { Resvg } from "@resvg/resvg-js";
 import { blockDrawingAt, blockSceneAt, type BlockPlan } from "../src/animation.js";
 import { bagDefs, bagLayers, bagMotion, firingLights, type BagFrame, type BagDrawing } from "../src/bag-drawing.js";
 import { paintedInk, pathBounds, structuralPath, type Primitive } from "../src/blocks.js";
-import { graphFrameSvg, interpolate, type Region } from "../src/frames.js";
+import { graphFrameSvg, holderOf, interpolate, type Region } from "../src/frames.js";
 import type { Bounds } from "../src/field.js";
 import { DEFAULT_GRAPHER_SETTINGS as settings } from "../src/settings.js";
 import { blocksOf, runOf } from "../src/workspace/run.js";
@@ -283,7 +283,7 @@ function sourceHold(run: Run, plan: BlockPlan, index: number, cell: string, why:
         ...(amount < 1 ? oldSources : []),
         ...[...newSources].filter(source => amount > 0 || oldSources.has(source)),
       ]);
-      const stored = new Set(a.slots.filter(p => a.regions?.some(r => r.key === a.containment?.nodes[p.key] && r.style === "space")).map(p => p.cell));
+      const stored = new Set(a.slots.filter(p => a.regions?.some(r => r.key === holderOf(a.containment, p) && r.style === "space")).map(p => p.cell));
       const active = new Set([
         ...[...a.slots, ...b.slots].filter(p => p.active).map(p => p.cell),
         ...[...(run.frames[step - 1]!.bag?.fired ?? []), ...(run.frames[step]!.bag?.fired ?? [])].map(p => p.cell),
@@ -331,7 +331,7 @@ for (const [name, source] of [...Object.entries(PROGRAMS), ...Object.entries(REC
         const box: Bounds = [Math.min(...points.map(p => p[0]!)), Math.min(...points.map(p => p[1]!)),
           Math.max(...points.map(p => p[0]!)), Math.max(...points.map(p => p[1]!))];
         const root = after.slots.find(p => p.cell === fire.cell && p.at?.length === 0)!;
-        const holder = after.containment!.nodes[root.key]!;
+        const holder = holderOf(after.containment, root)!;
         noNewOverlap(box, before.regions?.find(p => p.key === holder), graph.regions.find(p => p.key === holder), `${name} step ${index}, graph`);
         const source = plan.primitives[index - 1]!.find(p => p.kind === "path" && p.key.startsWith("b:") && structuralPath(p.key)?.join() === fire.from)!;
         assert.ok(source);

@@ -78,7 +78,7 @@ import { text } from "./engine.js";
 import { CAMERA_RELEASE, STAGE_WIDTH } from "./field.js";
 import { fittedViews, wholeView, widened, type CameraSpan } from "./camera.js";
 export { FOCUS_BELOW } from "./camera.js";
-import { fitRegions, type Containment, type Frame, type FrameEdge, type FrameNode, type Region, type Viewport } from "./frames.js";
+import { fitRegions, holderOf, type Containment, type Frame, type FrameEdge, type FrameNode, type Region, type Viewport } from "./frames.js";
 import { traceFrame, type TraceFrame, type TraceNode } from "./graph.js";
 import { drawnAt } from "./model.js";
 import { promotionsOf } from "./promotions.js";
@@ -1103,23 +1103,24 @@ export function reductionGraphFrames(
     for (const child of region.children) parents[child.key] = region.key;
   }
   const owners = frames.map((frame, index) => {
-    const nodes: Record<string, string> = {};
+    const cells: Record<string, string> = {};
     for (const node of frame.nodes) {
-      const region = staged.holders[index]?.get(cellOf(node));
-      if (region !== undefined) {
-        nodes[node.key] = region;
-        const semanticRegion = ownership.places[index]?.get(cellOf(node));
-        if (semanticRegion !== undefined && region === `${semanticRegion}/${cellOf(node)}`) parents[region] = parents[semanticRegion] ?? semanticRegion;
-      }
+      const cell = cellOf(node);
+      if (Object.hasOwn(cells, cell)) continue;
+      const region = staged.holders[index]?.get(cell);
+      if (region === undefined) continue;
+      cells[cell] = region;
+      const semanticRegion = ownership.places[index]?.get(cell);
+      if (semanticRegion !== undefined && region === `${semanticRegion}/${cell}`) parents[region] = parents[semanticRegion] ?? semanticRegion;
     }
-    return nodes;
+    return cells;
   });
   frames.forEach((frame, index) => {
-    const nodes = owners[index] ?? {};
-    frame.containment = { nodes, parents };
+    const containment = { cells: owners[index] ?? {}, parents };
+    frame.containment = containment;
     frame.regions = fitRegions(frame.regions ?? [], parents, frame.nodes.map((node) => {
       const [left, right, top, bottom] = extentOf(node);
-      return [nodes[node.key], [left, top, right, bottom], 1] as const;
+      return [holderOf(containment, node), [left, top, right, bottom], 1] as const;
     }), true);
   });
   // Where each arriving answer comes FROM, read once every pass that moves a node
@@ -1233,9 +1234,9 @@ export function positionGraphSpaces(
       ...(frame.promotions === undefined ? {} : { promotions: frame.promotions }),
       ...(frame.emerges === undefined ? {} : { emerges: { ...frame.emerges } }) };
     if (frame.containment !== undefined) {
-      const owned = { ...frame.containment.nodes };
-      for (const node of frame.nodes) if (cells.has(cellOf(node))) delete owned[node.key];
-      moved.containment = { nodes: owned, parents: frame.containment.parents };
+      const owned = { ...frame.containment.cells };
+      for (const cell of cells.keys()) delete owned[cell];
+      moved.containment = { cells: owned, parents: frame.containment.parents };
     }
     if (frame.tray != null) {
       moved.tray = { ...frame.tray, items: frame.tray.items.map((item) => {

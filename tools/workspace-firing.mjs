@@ -39,7 +39,7 @@ export async function captureWorkspaceFiring(page, scratch) {
     const start = run.paces.slice(0, step - 1).reduce((sum, p) => sum + p.drawings, 0);
     const count = run.paces[step - 1].drawings, next = run.paces[step].drawings;
     const before = run.prepared[step - 1], after = run.prepared[step];
-    const stored = new Set(before.slots.filter(p => before.regions.some(r => r.key === before.containment.nodes[p.key] && r.style === "space")).map(p => p.cell));
+    const stored = new Set(before.slots.filter(p => before.regions.some(r => r.key === before.containment.cells[p.cell ?? p.slot] && r.style === "space")).map(p => p.cell));
     const active = new Set([...before.slots, ...after.slots].filter(p => p.active).map(p => p.cell));
     active.add(birth.cell);
     const layer = cell => cell === birth.from ? 1 : active.has(cell) ? 2 : stored.has(cell) ? 0 : null;

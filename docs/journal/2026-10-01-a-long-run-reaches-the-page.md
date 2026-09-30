@@ -58,3 +58,19 @@ placed.
 The sizes on this page were measured with probes on the branches these changes
 were written on, before they were rebased onto the branch they landed from,
 and were not measured again there.
+
+## Which box holds a node
+
+Shared, demo0's run was 149.3 MiB, and 93.2 of them
+were one field: containment, which named the box holding every node, about
+1045 entries a frame, though a node's box is its cell's. One new
+node made a frame's whole record new, so containment still grew as frames
+times nodes.
+
+`Containment.cells` now names each cell's box, and `holderOf` in
+`src/frames.ts` reads a node's box through its cell. `interpolate` and the
+disjointness, box and rearranging tests read it that way, and a placed run
+takes the cells the reader moved out of every box, as it took their nodes. A
+frame whose cells keep their boxes shares its predecessor's record whole:
+demo0's containment goes across in 1.4 MiB and its run in
+57.4 MiB.
