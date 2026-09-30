@@ -21,6 +21,19 @@ export interface SvgInk {
 const GRAPHICS = new Set(["path", "polygon", "polyline", "rect", "circle", "ellipse", "line", "text"]);
 const DEFINITIONS = new Set(["defs", "pattern", "mask", "filter", "clipPath", "style", "title", "desc"]);
 
+/**
+ * Every element of some markup, a whole drawing or a fragment of one, in
+ * document order, which is the order SVG paints it in [source:
+ * https://www.w3.org/TR/SVG2/render.html#PaintersModel], so a check reads an
+ * attribute by name whatever order a renderer writes them in.
+ * Time: O(M), M the markup's length.
+ */
+export function painted(markup: string): Element[] {
+  const document = new DOMParser({ onError: (level, message) => { throw new Error(`${level}: ${message}`); } })
+    .parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${markup}</svg>`, "image/svg+xml");
+  return Array.from(document.getElementsByTagName("*"));
+}
+
 /** Time/space: O(E + R), elements and referenced paint operations. */
 export function svgInk(svg: string): SvgInk[] {
   const document = new DOMParser({ onError: (level, message) => { throw new Error(`${level}: ${message}`); } })

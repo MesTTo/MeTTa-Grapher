@@ -27,6 +27,7 @@ import {
   placeProgram,
   resized,
   roundedBackingPath,
+  slotKey,
   stageProgram,
   interpolate,
   makePrimitive,
@@ -115,15 +116,19 @@ describe("a whole run staged at once", () => {
   });
 
   /**
-   * A block that was rewritten in place keeps its identity.
+   * A block that was rewritten in place reshapes as the block it was.
    *
    * `(if (> 3 0) X 1)` becoming `(if True X 1)` rewrites the condition, and no
    * alignment pairs a three-child expression with the leaf that replaced it: the
-   * condition took a fresh identity and the whole blob cross-faded where it
-   * should have changed its text and reshaped [reported 2026-09-06]. The run
-   * says where it rewrote, and that is what fills the pairing in.
+   * whole blob cross-faded where it should have changed its text and reshaped
+   * [reported 2026-09-06]. The run says where it rewrote, and the slot keeps the
+   * condition's block as its container for that turn, so the outline reshapes
+   * round `True`. `True` itself is newly made, since a root keeps its identity
+   * across a rewrite only as the same kind of node and a computed value is
+   * never one of its operands [source 2026-09-30T10:30:46+10:00: src/align.ts
+   * `rewritten`, docs/journal/2026-09-30-computed-values-grow-at-the-redex.md].
    */
-  test("a block rewritten in place keeps the identity it had", () => {
+  test("a block rewritten in place reshapes as the block it was", () => {
     const each = CASES.runs["a condition settling, then its branch rising"];
     assert.ok(each !== undefined, "the case went missing");
     const turns = turnsOf(engine, each);
@@ -132,22 +137,24 @@ describe("a whole run staged at once", () => {
     );
 
     // Turn 1 is the equation's body in the call's place; turn 2 is that body
-    // with its condition rewritten, which is the step under test.
-    const [told] = identities(turns, rewrites);
+    // with its condition rewritten, which is the step under test. The
+    // condition is child 1 of the `if` at [h0].
+    const [told, held] = identities(turns, rewrites);
     const condition = "[h0,1]";
+    const slot = (names: ReadonlyMap<string, string>): string => slotKey(names.get("[h0]") ?? "[h0]", 1);
     assert.equal(
-      (told[2] as Map<string, string>).get(condition),
+      (held[2] as Map<string, string>).get(slot(told[2] as Map<string, string>)),
       (told[1] as Map<string, string>).get(condition),
-      "the condition did not carry its identity across its own rewrite",
+      "the condition's block did not reshape across its own rewrite",
     );
 
-    // And that it is the RUN saying so: without its account the alignment
-    // cannot pair them, which is the state that was reported.
-    const [guessed] = identities(turns);
+    // And that it is the RUN saying so: without its account nothing keeps the
+    // condition's block in the slot, which is the state that was reported.
+    const [guessed, guessedHeld] = identities(turns);
     assert.notEqual(
-      (guessed[2] as Map<string, string>).get(condition),
+      (guessedHeld[2] as Map<string, string>).get(slot(guessed[2] as Map<string, string>)),
       (guessed[1] as Map<string, string>).get(condition),
-      "the alignment paired them on its own, so this case proves nothing",
+      "the alignment kept the block on its own, so this case proves nothing",
     );
   });
 

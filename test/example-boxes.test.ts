@@ -9,9 +9,11 @@
  * [source 2026-09-30T01:23:57+10:00: measurement/catalogHistories below and test/example-rooms.ts]
  * Guarantees: the focused thin-forms regression measures its room alone,
  *   inside and after both complete catalog orders under identical inputs.
- * [tested 2026-09-30T01:27:13+10:00: node --test --test-concurrency=2
- *   --test-name-pattern=stdlib-thin-forms build/test/example-boxes.test.js;
- *   ai-battery-0/ai-tmp/ai-focused-212-rooms.log, Graph 909x455 and Blocks 678x409]
+ *   Its room alone is Graph 909x455 and Blocks 785x493: 2042b0d measured
+ *   Blocks 678x409 before block-room's rooms reached it, and integrating the
+ *   two at 1faeb70 gives 785x493 [measured 2026-09-30T20:40:02+10:00:
+ *   ai-tmp/ai-probe-room.mjs in wt-perf over 2042b0d, 06b53ef, 1faeb70 and
+ *   8d5bc28, built in wt-value-grows/ai-battery-0].
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -111,7 +113,7 @@ test("an example's room does not depend on what the engine ran before it", async
 
 test("stdlib-thin-forms has the same room alone and after each complete catalog history", async (t) => {
   const { samples, reservation } = await measurement(thinForms);
-  assert.deepEqual(samples[0], { graph: { width: 909, height: 455 }, blocks: { width: 678, height: 409 } });
+  assert.deepEqual(samples[0], { graph: { width: 909, height: 455 }, blocks: { width: 785, height: 493 } });
   assert.equal(reservation, undefined, "elapsed time changes a visible value's width");
   t.diagnostic(`alone: ${JSON.stringify(samples[0])}`);
   for (const { direction, order, rooms, afterThinForms } of await catalogHistories()) {

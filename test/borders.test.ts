@@ -17,6 +17,7 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import type { Element } from "@xmldom/xmldom";
 import fc from "fast-check";
 import { makePrimitive } from "../src/blocks.js";
 import { ROLE_STYLES } from "../src/color.js";
@@ -41,6 +42,7 @@ import type { Run } from "../src/workspace/model.js";
 import { animationOf, frameAt, runOf } from "../src/workspace/run.js";
 import { real, unit } from "./arbitraries.js";
 import { settledSource } from "./programs.js";
+import { painted } from "./svg-ink.js";
 
 /** The distance from a point to the nearest side of a polygon. Time: O(n) in its points. */
 function toBorder(polygon: readonly Point[], [x, y]: Point): number {
@@ -55,6 +57,22 @@ function toBorder(polygon: readonly Point[], [x, y]: Point): number {
     nearest = Math.min(nearest, Math.hypot(x - (x1 + along * dx), y - (y1 + along * dy)));
   }
   return nearest;
+}
+
+/**
+ * Whether an element is yellow a binding lights: a hole's `:lit` copy, drawn
+ * round the hole a value lands in (src/animation.ts), or a ring its drawing
+ * outlines at either end. A firing equation's `:firing` coat is the space's
+ * own light, under whatever travels over it, and is not one.
+ */
+function bindingLight(element: Element): boolean {
+  const ink = element.getAttribute("data-ink");
+  if (ink !== null && String((JSON.parse(ink) as unknown[])[2]).endsWith(":lit")) return true;
+  for (let up = element.parentNode; up !== null && up.nodeType === 1; up = up.parentNode) {
+    const name = (up as Element).getAttribute("class");
+    if (name === "mg-sub-source-outline" || name === "mg-sub-target-outline") return true;
+  }
+  return false;
 }
 
 /**
@@ -388,8 +406,12 @@ describe("every drawing of the catalog", () => {
       if (!lesson.views.includes("blocks")) return;
       const settings = { ...DEFAULT_GRAPHER_SETTINGS, maxFrames: Math.max(DEFAULT_GRAPHER_SETTINGS.maxFrames, run.semantic.length) };
       animationOf(run, "blocks", settings).frames.forEach(({ svg }, index) => {
-        const yellow = [...svg.matchAll(/<path class="blk-block"[^>]* stroke="#f2cc60"/g)].map((match) => match.index);
-        const carried = svg.lastIndexOf('class="mg-sub-value"');
+        // Only a drawing with a value in flight has an order to hold, and
+        // reading one is a parse of the whole drawing, megabytes for a library.
+        if (!svg.includes('class="mg-sub-value"')) return;
+        const elements = painted(svg);
+        const yellow = elements.flatMap((element, at) => element.tagName === "path" && bindingLight(element) ? [at] : []);
+        const carried = elements.findLastIndex((element) => element.getAttribute("class") === "mg-sub-value");
         if (yellow.length === 0 || carried < 0) return;
         assert.ok(Math.min(...yellow) > carried, `${lesson.id} ${index}: a lit block is drawn under the value landing in it`);
         lit += 1;
@@ -416,13 +438,17 @@ describe("a route", () => {
   /** The route one placement draws, as its path's two ends and its arrowhead's point. */
   const drawnRoute = (one: SubstitutionPlacement, outlineAt?: (key: string) => readonly Point[] | undefined) => {
     const { lines } = substitutionLayers([one], outlineAt === undefined ? {} : { outlineAt });
-    const path = /class="mg-sub-arrow" d="M ([-\d.]+) ([-\d.]+) Q [-\d.]+ [-\d.]+ ([-\d.]+) ([-\d.]+)"/.exec(lines);
-    const head = /class="mg-sub-arrowhead" points="([-\d.]+),([-\d.]+) /.exec(lines);
-    assert.ok(path !== null && head !== null, `no route was drawn: ${lines}`);
+    const elements = painted(lines);
+    const path = elements.find((element) => element.getAttribute("class") === "mg-sub-arrow")?.getAttribute("d");
+    const head = elements.find((element) => element.getAttribute("class") === "mg-sub-arrowhead")?.getAttribute("points");
+    assert.ok(path && head, `no route was drawn: ${lines}`);
+    const curve = /^M (\S+) (\S+) Q \S+ \S+ (\S+) (\S+)$/.exec(path);
+    assert.ok(curve !== null, `the route is not one quadratic curve: ${path}`);
+    const [tipX, tipY] = head.split(/[\s,]+/).map(Number);
     return {
-      start: [Number(path[1]), Number(path[2])] as Point,
-      end: [Number(path[3]), Number(path[4])] as Point,
-      tip: [Number(head[1]), Number(head[2])] as Point,
+      start: [Number(curve[1]), Number(curve[2])] as Point,
+      end: [Number(curve[3]), Number(curve[4])] as Point,
+      tip: [tipX, tipY] as Point,
     };
   };
 

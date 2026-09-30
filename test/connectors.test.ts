@@ -21,6 +21,7 @@ import { sampleAt, stepDrawing } from "../src/workspace/model.js";
 import { blockAt, blocksOf, frameAt, runOf } from "../src/workspace/run.js";
 import { real } from "./arbitraries.js";
 import { PROGRAMS, settledSource } from "./programs.js";
+import { painted } from "./svg-ink.js";
 
 /** A source-over composite, so two faint strokes cannot pass as one whole stroke. */
 const composite = (alphas: readonly number[]): number => 1 - alphas.reduce((clear, alpha) => clear * (1 - alpha), 1);
@@ -97,15 +98,60 @@ test("a connector ends on the outer visible replacement border", () => {
 /** The route's two recorded identities, independent of its colour or position. */
 const routeKey = (one: SubstitutionPlacement): string => JSON.stringify([one.sourceKey, one.targetKey]);
 
+/**
+ * The length of a route drawn as one quadratic curve, `M x0 y0 Q cx cy x1 y1`,
+ * summed over `chords` equal steps of its parameter. A polyline inscribed in a
+ * curve is never longer than the curve, so any count gives a length at most
+ * the curve's own, and 1024 give it to far under a thousandth of a unit on any
+ * route a drawing makes. Time: O(chords).
+ */
+function chordLength(d: string, chords: number): number {
+  const curve = /^M (\S+) (\S+) Q (\S+) (\S+) (\S+) (\S+)$/.exec(d);
+  assert.ok(curve !== null, `the route is not one quadratic curve: ${d}`);
+  const [x0, y0, cx, cy, x1, y1] = curve.slice(1).map(Number) as [number, number, number, number, number, number];
+  let length = 0, px = x0, py = y0;
+  for (let chord = 1; chord <= chords; chord++) {
+    const t = chord / chords, u = 1 - t;
+    const x = u * u * x0 + 2 * u * t * cx + t * t * x1, y = u * u * y0 + 2 * u * t * cy + t * t * y1;
+    length += Math.hypot(x - px, y - py);
+    px = x;
+    py = y;
+  }
+  return length;
+}
+
 /** Each painted route's opacity, including duplicated strokes in one connection. */
 function routes(placements: readonly SubstitutionPlacement[]): Map<string, number> {
   const groups = new Map<string, number>();
   for (const one of placements) {
     const alpha = one.opacity * settings.substitutionMotion.routeOpacity;
     // A route covered by its endpoint outlines has no exposed stroke. Its
-    // geometric absence must not be mistaken for a lower opacity attribute.
-    const ink = substitutionLayers([one], { motion: settings.substitutionMotion }).lines;
-    if (ink !== "") assert.ok(ink.includes(`opacity="${alpha.toFixed(3)}"`));
+    // geometric absence must not be mistaken for a lower opacity attribute,
+    // nor must its shortness: a route shorter than the room kept round its
+    // ends is drawn at the share of that room it spans, so a stub withdrawing
+    // into an outline fades rather than standing as a dash [source
+    // 2026-09-30T20:22:47+10:00: src/substitution.ts substitutionLayers,
+    // `coverage`, since 49d5654].
+    const line = painted(substitutionLayers([one], { motion: settings.substitutionMotion }).lines)
+      .find((element) => element.getAttribute("class") === "mg-sub-arrow");
+    if (line !== undefined) {
+      const d = line.getAttribute("d") ?? "";
+      const { overlapPadding, pathSamples } = settings.substitutionMotion;
+      const strength = (length: number): number => alpha * Math.min(1, length / overlapPadding);
+      const drawn = Number(line.getAttribute("opacity"));
+      // The renderer measures its route over `pathSamples` chords, which fall
+      // short of the curve, so its strength lies between the one those chords
+      // give and the one the curve's own length gives: stdlib-reflect-lib's
+      // route [t:[h0~r103:,2], t:[h0~r103:,1]] is drawn at 0.569 where the
+      // curve's length gives 0.5700 [measured 2026-09-30T23:28:17+10:00:
+      // ai-tmp/ai-oracles-connectors.log]. Its opacity is written to three
+      // decimals and its curve's six numbers to three, which move a length by
+      // at most 0.004 of a unit.
+      const slack = 0.0005 + alpha * 0.004 / overlapPadding;
+      const least = strength(chordLength(d, pathSamples)), most = strength(chordLength(d, 1024));
+      assert.ok(drawn >= least - slack && drawn <= most + slack,
+        `route ${routeKey(one)} drawn at ${drawn} outside ${least} to ${most}, what ${alpha} over its chords and its curve give`);
+    }
     const key = routeKey(one);
     groups.set(key, 1 - (1 - (groups.get(key) ?? 0)) * (1 - alpha));
   }
