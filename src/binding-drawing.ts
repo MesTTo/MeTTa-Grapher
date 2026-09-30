@@ -48,6 +48,15 @@ export interface BindingDrawing {
    * block has no box to say it by.
    */
   readonly outline: Silhouette | null;
+  /**
+   * What the yellow a binding lights at this end is drawn round: the one form
+   * standing there, the block round a block value or the hole a value was
+   * carried into, so an end has one ring and not one for each block nested in
+   * it [reported 2026-09-30 14:02: "i dont like how there is like, two
+   * circles"]. Left out, every outline the drawing holds, as a graph value's
+   * nodes are each their own form.
+   */
+  readonly ring?: readonly Primitive[];
 }
 
 export function beneath(path: readonly (string | number)[], root: readonly (string | number)[]): boolean {
@@ -212,5 +221,6 @@ export function blockBindingDrawing(primitives: readonly Primitive[], cell: stri
   // keyed by the empty path under the root; the glyph the drawing is placed
   // from lies inside it, so the silhouette can be sampled about the glyph.
   const silhouette = ink.find(p => p.key === "path:");
-  return { x: root.x, y: root.y, ink, outline: silhouette === undefined ? null : blockSilhouette(silhouette, 0, 0) };
+  return { x: root.x, y: root.y, ink, outline: silhouette === undefined ? null : blockSilhouette(silhouette, 0, 0),
+    ring: silhouette === undefined ? [] : [silhouette] };
 }

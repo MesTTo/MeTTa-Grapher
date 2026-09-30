@@ -5,8 +5,16 @@
  *   from [source 2026-09-27T17:29:20+10:00: src/graph-frames.ts `rekey` and
  *   `carryOver`, which give a node the run kept its key, and `emerges`].
  * Guarantees: a node that survives a rewrite morphs into itself rather than
- *   being drawn twice; a node the rewrite consumed travels into the point where
- *   it stopped being; a node the rewrite produced grows out of that same point.
+ *   being drawn twice; a redex root the rewrite consumes turns into the root
+ *   of what it made anew, outline, colour, label and place at full strength,
+ *   the redex's other nodes travelling into that node at their own size and
+ *   the answer's other nodes coming out of it, unless a binding landed that
+ *   answer on the root, which then hands it over from the value's token; where
+ *   no root turns, a node the rewrite consumed travels into the point where it
+ *   stopped being and a node it produced grows out of that same point [tested
+ *   2026-09-30T21:45:55+10:00: test/computed-rewrites.test.ts, every catalog
+ *   program in both lanes, 3066 redexes, and both generated suites, the
+ *   turning outline and kept sizes; each fails on 18f207c].
  *   Nothing crosses the picture to a node it has no relation to.
  *   Computed replacements anchor discarded nodes at the settled redex,
  *   independent of the result's later reflow [source
@@ -15,9 +23,10 @@
  *   [tested 2026-09-30T10:40:43+10:00: test/computed-rewrites.test.ts,
  *   factorial passes and fails at step 4 with the previous order restored].
  *   A recorded promotion keeps its value's outline and scale while that value
- *   rises above its obsolete redex; discarded nodes morph into the settled
- *   result under their own keys [source 2026-09-29T23:05:28+10:00:
- *   src/frames.ts interpolate, Frame.promotions].
+ *   rises above its obsolete redex; the call's root morphs into the settled
+ *   result under its own key and the call's other nodes go into that root as
+ *   it is drawn [source 2026-09-30T14:20:19+10:00: src/frames.ts interpolate,
+ *   `retiring`; ai-tmp/ai-probe-fact/after3-27g-graph.png in wt-perf].
  *   Positive ink reaches the renderer at its actual strength, including
  *   shadows and silhouettes. Captions, rewrite glows and belt furniture meet
  *   their step boundaries continuously [source 2026-09-29T23:01:15+10:00:
@@ -131,7 +140,7 @@ import {
 } from "./substitution.js";
 
 import { bagCopies, bagDefs, bagLayers, bagMotion, bagWrap, firingLights, firingTravel, type BagDrawing, type BagFrame } from "./bag-drawing.js";
-import { absorbing, DEPARTURE, emerging, leaving } from "./rewrite-motion.js";
+import { appearing, arrived, DEPARTURE, departed, growing, leaving, shrinking } from "./rewrite-motion.js";
 export { DEPARTURE, leaving } from "./rewrite-motion.js";
 
 const lerp = (first: number, second: number, amount: number): number =>
@@ -726,31 +735,37 @@ function departing(slot: Slot, amount: number): Placement {
 }
 
 /**
- * A node being taken back into the point where it stopped being.
+ * A node its redex takes into the node that redex turns into (`morph`): it
+ * travels to where that node stood and fades on the way, at its own size.
+ * `(* 1 1)` -> `1` draws both 1s going into the x while the x turns into the
+ * answer, where closing everything to a point for the answer to open out of
+ * read as the redex squashed away and the answer blown up [reported
+ * 2026-09-30 13:52: "it squishes in just to squish back out, rather than
+ * morphing to the new result"].
  *
- * The mirror of `emerge`, and the other half of a rewrite span: what the rule
- * adds is produced at the gluing point and opens out of it, so what the rule
- * consumes travels back into that same point and closes. `(+ 1 2)` -> `3` draws
- * `+`, `1` and `2` converging on the node `3` grows out of, rather than three
- * labels fading where they stand while a fourth fades up beside them
- * [reported 2026-09-04].
- *
- * It shrinks on the way, because a node that only slides under its parent at
- * full size reads as passing behind it rather than as being absorbed by it.
- * The caller supplies the settled rewrite origin, or a surviving parent's
- * placement when no recorded rewrite owns the departure.
+ * It arrives exactly as it goes. Travelling on the whole step while fading on
+ * part of it left a node sliding on after it could no longer be seen, which is
+ * the same beat spent twice. The caller supplies the settled rewrite origin.
  */
-function absorb(slot: Slot, anchor: Placement, amount: number, travel: number): Placement {
-  const motion = absorbing(amount, travel);
-  const placement = single(slot, motion.opacity);
-  // It arrives exactly as it goes. Travelling on the whole step while fading on
-  // part of it left a node sliding on after it could no longer be seen, which
-  // is the same beat spent twice.
-  placement.x = lerp(slot.x, anchor.x, motion.travel);
-  placement.y = lerp(slot.y, anchor.y, motion.travel);
-  placement.points = slot.points.map(([x, y]) => [x * motion.scale, y * motion.scale] as const);
+function merge(slot: Slot, anchor: Placement, amount: number, travel: number): Placement {
+  const placement = single(slot, leaving(amount));
+  placement.x = lerp(slot.x, anchor.x, departed(travel));
+  placement.y = lerp(slot.y, anchor.y, departed(travel));
   placement.active = false;
   placement.control = slot.control;
+  return placement;
+}
+
+/**
+ * A node being taken back into a node that stays: `merge`, shrinking on the
+ * way, because a node that only slides under its parent at full size reads as
+ * passing behind it rather than as being absorbed by it. The caller supplies a
+ * surviving parent's placement, or a rewrite origin nothing turns into.
+ */
+function absorb(slot: Slot, anchor: Placement, amount: number, travel: number): Placement {
+  const placement = merge(slot, anchor, amount, travel);
+  const scale = shrinking(amount);
+  placement.points = slot.points.map(([x, y]) => [x * scale, y * scale] as const);
   return placement;
 }
 
@@ -764,18 +779,28 @@ function lightStored(placement: Placement, slot: Slot, beat: number): void {
   placement.texts = placement.texts.map(ink => ({ ...ink, color: lerpColor(ink.color, palette.textColor, beat) }));
 }
 
-/** Grow new rewrite ink out of the consumed redex; copies use bag births. */
+/**
+ * New ink coming out of the node its redex turns into, at its own size,
+ * fading in on its way from where that node stood to its own place: the
+ * children of an answer the root of which is the redex turning (`morph`).
+ */
+function unfold(slot: Slot, origin: Slot, amount: number, travel: number): Placement {
+  const placement = single(slot, appearing(amount));
+  placement.x = lerp(origin.x, slot.x, arrived(travel));
+  placement.y = lerp(origin.y, slot.y, arrived(travel));
+  return placement;
+}
+
+/**
+ * New rewrite ink growing out of an origin that stays; copies use bag births.
+ * It GROWS, always, and not only when it has somewhere to travel: a version
+ * that moved but did not grow was a cross-fade between two pictures, and
+ * opening from a point at the origin is what makes it read as produced there.
+ */
 function emerge(slot: Slot, origin: Slot, amount: number, travel: number): Placement {
-  const motion = emerging(amount, travel);
-  const placement = single(slot, motion.opacity);
-  placement.x = lerp(origin.x, slot.x, motion.travel);
-  placement.y = lerp(origin.y, slot.y, motion.travel);
-  // It GROWS, always, and not only when it has somewhere to travel. A term
-  // replaced in place lands within a node's width of the one it replaced, so a
-  // version that moved but did not grow was a cross-fade between two pictures
-  // wherever it mattered most. Opening from a point at the redex is what makes
-  // it read as produced there.
-  placement.points = slot.points.map(([x, y]) => [x * motion.scale, y * motion.scale] as const);
+  const placement = unfold(slot, origin, amount, travel);
+  const scale = growing(amount);
+  placement.points = slot.points.map(([x, y]) => [x * scale, y * scale] as const);
   return placement;
 }
 
@@ -1024,6 +1049,49 @@ export function interpolate(
   const handoffs = outgoingSubstitutionTargets(first.substitutions, second.substitutions);
   const nodes: Placement[] = [];
   const emerges = first.emerges ?? {};
+  // Which node stands where a departing one used to. `emerges` is keyed by the
+  // arriving node and valued by the node it was produced from, so reversing it
+  // says, for a node that is going, what took its place.
+  // A whole subtree can name the same origin, and only one of them can stand
+  // where it stood. The ROOT of what replaced it does -- a rewrite glues its
+  // replacement in at one place -- so the shallowest arrival wins, by its own
+  // path inside its term. Keeping whichever came last instead made the answer
+  // depend on the order the map happened to be in, and that order is not
+  // preserved: the same map read back from a recorded run is sorted, so the two
+  // renderers absorbed a departing node into different nodes and drew it in
+  // different places [reported 2026-09-06, frames 297 to 304].
+  const depth = (key: string): number => secondByKey.get(key)?.at?.length ?? Infinity;
+  const shallowest = new Map<string, string>();
+  for (const [arriving, origin] of Object.entries(emerges)) {
+    if (!secondByKey.has(arriving)) continue;
+    const standing = shallowest.get(origin);
+    if (
+      standing === undefined ||
+      depth(arriving) < depth(standing) ||
+      (depth(arriving) === depth(standing) && byCodePoint(arriving, standing) < 0)
+    ) {
+      shallowest.set(origin, arriving);
+    }
+  }
+  // The root of what a rewrite made anew takes the place of the redex root the
+  // step consumes as that one node turning into it (`morph`): its outline,
+  // colour, label and place change at full strength, the redex's other nodes
+  // go into it (`merge`) and the answer's other nodes come out of it
+  // (`unfold`), so the redex does not close to a point for the answer to open
+  // out of [reported 2026-09-30 13:52: "it squishes in just to squish back
+  // out, rather than morphing to the new result"]. A root the next frame
+  // keeps, a root inside a promoted call, and an answer drawn before are each
+  // drawn as what they are.
+  const promotedRedexes = (second.promotions ?? []).map(one => one.redex);
+  const turningFrom = new Map<string, Slot>();
+  const turnsInto = new Map<string, string>();
+  for (const [origin, arriving] of shallowest) {
+    const root = firstByKey.get(origin);
+    if (root === undefined || secondByKey.has(origin) || used.has(origin) || sourceHandoffs.has(origin) ||
+      matches.has(arriving) || copies.has(arriving) || promotedRedexes.some(redex => under(root, redex, firstByKey))) continue;
+    turningFrom.set(arriving, root);
+    turnsInto.set(origin, arriving);
+  }
   for (const slot of second.slots) {
     const copy = copies.get(slot.key);
     if (copy !== undefined) {
@@ -1060,12 +1128,19 @@ export function interpolate(
     }
     const origin =
       previous !== undefined ? undefined : firstByKey.get(emerges[slot.key] ?? "\u0000");
+    const turning = previous === undefined ? turningFrom.get(slot.key) : undefined;
     const placement =
       previous !== undefined
         ? morph(previous, slot, phase(slot.key), groups.has(slot.key) && !rising.has(slot.key) ? promotedTravel : travel)
-        : origin !== undefined
-          ? emerge(slot, origin, amount, travel)
-          : single(slot, amount);
+        : turning !== undefined
+          ? morph(turning, slot, amount, travel)
+          : origin !== undefined
+            ? (turnsInto.has(origin.key) ? unfold : emerge)(slot, origin, amount, travel)
+            : single(slot, amount);
+    if (turning !== undefined) {
+      used.add(turning.key);
+      byFirst.set(turning.key, placement);
+    }
     const group = rising.get(slot.key) ?? groups.get(slot.key);
     if (previous !== undefined && group !== undefined) {
       const root = secondByKey.get(group)!;
@@ -1099,31 +1174,7 @@ export function interpolate(
     if (previous !== undefined) byFirst.set(previous.key, placement);
     nodes.push(placement);
   }
-  // Which node stands where a departing one used to. `emerges` is keyed by the
-  // arriving node and valued by the node it was produced from, so reversing it
-  // says, for a node that is going, what took its place.
   const replacements = new Map<string, Placement>();
-  // A whole subtree can name the same origin, and only one of them can stand
-  // where it stood. The ROOT of what replaced it does -- a rewrite glues its
-  // replacement in at one place -- so the shallowest arrival wins, by its own
-  // path inside its term. Keeping whichever came last instead made the answer
-  // depend on the order the map happened to be in, and that order is not
-  // preserved: the same map read back from a recorded run is sorted, so the two
-  // renderers absorbed a departing node into different nodes and drew it in
-  // different places [reported 2026-09-06, frames 297 to 304].
-  const depth = (key: string): number => secondByKey.get(key)?.at?.length ?? Infinity;
-  const shallowest = new Map<string, string>();
-  for (const [arriving, origin] of Object.entries(emerges)) {
-    if (!bySecond.has(arriving)) continue;
-    const standing = shallowest.get(origin);
-    if (
-      standing === undefined ||
-      depth(arriving) < depth(standing) ||
-      (depth(arriving) === depth(standing) && byCodePoint(arriving, standing) < 0)
-    ) {
-      shallowest.set(origin, arriving);
-    }
-  }
   for (const [origin, arriving] of shallowest) {
     replacements.set(origin, bySecond.get(arriving) as Placement);
   }
@@ -1136,8 +1187,11 @@ export function interpolate(
    * parent chain for the first node that is still on screen -- one that
    * survived into this frame, or one that a new node was produced from -- and
    * that supplies its destination. A rewrite origin supplies its settled
-   * position, not its replacement's moving placement. The walk starts at the
-   * node itself, so the root is consumed where it stood.
+   * position, not its replacement's moving placement, unless the origin is
+   * itself turning into its replacement (`turnsInto`), where what goes into it
+   * follows it as it is drawn: a node converging on where the root stood
+   * would gather where nothing is once the layout moves. The walk starts at
+   * the node itself, so the root is consumed where it stood.
    *
    * Nothing above it surviving means the whole form is being cut off, and then
    * there is no point to travel to and `departing` fades it.
@@ -1146,6 +1200,7 @@ export function interpolate(
     let current: Slot | undefined = slot;
     let steps = 0;
     while (current !== undefined && steps <= firstByKey.size) {
+      if (turnsInto.has(current.key)) return byFirst.get(current.key) ?? null;
       const replacement = replacements.get(current.key);
       if (replacement !== undefined) {
         const promoted = firstByKey.get(replacement.key);
@@ -1160,16 +1215,23 @@ export function interpolate(
     return null;
   };
 
-  // A recorded promotion has one fixed destination. Every obsolete node
-  // inside its redex converges there under its own key; no correspondence
-  // between the discarded children and the value's children is inferred.
+  // A recorded promotion has one fixed destination. The obsolete call's root
+  // morphs into the value's settled geometry under its own key while the
+  // value rises over it, and the call's other nodes go into that root as
+  // consumed nodes go into a redex turning into its answer (`merge`), so the
+  // call does not close into a pile of copies of the value's outline
+  // [reported 2026-09-30 13:52: "it squishes in just to squish back out"]; no
+  // correspondence between the discarded children and the value's children is
+  // inferred.
   // Time: O(N P h), N old nodes, P promotions, h ancestor depth. Space: O(N).
-  const retiring = new Map<string, Slot>();
+  const retiring = new Map<string, { readonly call: Slot; readonly placement: Placement }>();
   for (const promotion of second.promotions ?? []) {
     const target = secondByKey.get(promotion.value);
-    if (target === undefined || !matches.has(target.key)) continue;
+    const call = firstByKey.get(promotion.redex);
+    if (target === undefined || call === undefined || !matches.has(target.key)) continue;
+    const placement = { ...morph(call, target, amount, travel), key: call.key, opacity: 1 - amount };
     for (const slot of first.slots) {
-      if (!used.has(slot.key) && under(slot, promotion.redex, firstByKey)) retiring.set(slot.key, target);
+      if (!used.has(slot.key) && under(slot, promotion.redex, firstByKey)) retiring.set(slot.key, { call, placement });
     }
   }
   // Each node absorbed into another node's place, by the key of that node.
@@ -1185,9 +1247,13 @@ export function interpolate(
     }
     const settled = retiring.get(slot.key);
     const target = settled === undefined ? anchor(slot) : null;
-    const placement = settled !== undefined ? { ...morph(slot, settled, amount, travel), key: slot.key, opacity: 1 - amount }
-      : target === null ? departing(slot, amount) : absorb(slot, target, amount, travel);
-    if (settled === undefined && target !== null && target.key !== slot.key) absorbedInto.set(slot.key, target.key);
+    const placement = settled !== undefined
+      ? settled.call.key === slot.key ? settled.placement : merge(slot, settled.placement, amount, travel)
+      : target === null ? departing(slot, amount)
+        : (turningFrom.has(target.key) ? merge : absorb)(slot, target, amount, travel);
+    // What goes into a node paints beneath it, a redex turning into its answer included.
+    const into = settled !== undefined ? settled.call.key : target?.key;
+    if (into !== undefined && into !== slot.key) absorbedInto.set(slot.key, into);
     byFirst.set(slot.key, placement);
     nodes.push(placement);
   }
@@ -1548,6 +1614,18 @@ export function interpolate(
     const anchorAt = into === undefined ? undefined : built.get(into);
     return anchorAt === undefined ? index : anchorAt - 0.5;
   };
+  // A promoted value takes its call's place, so it paints on its call's layer
+  // at least: the call being reduced is `active`, a layer above the ink its
+  // value rises out of, and ranking layers before the rise left factorial's
+  // step-6 `if` over the value handed out of it [tested 2026-09-30T15:03:16+10:00:
+  // test/promotions.test.ts, 6 of 6, factorial and 60 generated promotions].
+  // A frame that raises layers by cell puts a call and its value on one.
+  const callOf = new Map((second.promotions ?? []).map(one => [one.value, one.redex] as const));
+  const layerOf = (node: Placement): number => {
+    const root = rising.get(node.key);
+    const call = root === undefined ? undefined : byFirst.get(callOf.get(root) ?? "");
+    return call === undefined ? paintLayer(node) : Math.max(paintLayer(node), paintLayer(call));
+  };
   return {
     // Paint layers put stored ink, then a held firing source, then the active
     // expression; within a layer a promoted value paints above its retiring
@@ -1555,7 +1633,7 @@ export function interpolate(
     // nodes keep their construction order.
     nodes: drawn
       .map((node, index) => [node, index, placeOf(node, index)] as const)
-      .sort((left, right) => paintLayer(left[0]) - paintLayer(right[0]) ||
+      .sort((left, right) => layerOf(left[0]) - layerOf(right[0]) ||
         Number(rising.has(left[0].key)) - Number(rising.has(right[0].key)) || left[2] - right[2] || left[1] - right[1])
       .map(([node]) => node),
     edges,

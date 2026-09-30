@@ -2444,8 +2444,17 @@ export function fitBlockInk(ink: readonly Primitive[], from: Bounds, to: Bounds)
   return ink.map(primitive => scaledInk(primitive, scale, dx, dy));
 }
 
-/** The other colour in a glyph's role pair, including dark variable lettering. */
+/**
+ * The surface a glyph is read against: the colour it sits on, which a value
+ * carried out of its block takes with it and lands on in its slot, so a filled
+ * hole opens onto the colour its value keeps rather than onto a black it
+ * loses again when the slot settles [reported 2026-09-30 13:54: "why does it
+ * turn black in subsitution"]; for a glyph given nothing to sit on, the other
+ * colour of its role's pair. Either passes 4.5 to 1, since the colour it sits
+ * on is the pair the contrast property holds at rest (test/block-contrast.test.ts).
+ */
 export function glyphBacking(glyph: Primitive): string {
+  if (glyph.backing !== undefined && glyph.backing !== "none") return glyph.backing;
   const style = ROLE_STYLES[glyph.role as NodeRole] ?? ROLE_STYLES.symbol;
   return glyph.fill === style.text ? style.fill : style.text;
 }

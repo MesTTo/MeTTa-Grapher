@@ -22,11 +22,21 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   prune and collect's blocks; see
   [each frame drawn once](docs/journal/2026-09-30-each-frame-drawn-once.md).
 
-- Computed values grow from the operation's own position in both views.
-  Consumed operands converge there, and an equal-looking operand cannot lend
-  the answer its identity. In the graph the operands pass beneath the
-  operation's node, which stays in view until the answer grows out of it.
-  See [the origin fix](docs/journal/2026-09-30-computed-values-grow-at-the-redex.md).
+- A computed value takes its operation's place without the operation
+  squashing away and the answer growing out of a point. In the graph the
+  operation's node turns into the answer where it stands, its outline, colour
+  and label changing at full size, while the operands go into it beneath it.
+  In the blocks the operation's letters move toward the answer at their own
+  size and fade as the answer fades in at its own. An equal-looking operand
+  still cannot lend the answer its identity. See
+  [the origin fix](docs/journal/2026-09-30-computed-values-grow-at-the-redex.md)
+  and [a redex turns into its answer](docs/journal/2026-09-30-a-redex-turns-into-its-answer.md).
+
+- A value carried into a variable's hole lands on the colour it keeps. The
+  hole used to open onto black and change colour again as the expression
+  settled; it now opens onto the block's own colour, still outlined in its
+  binding's orange. The yellow round a hole a value has landed in is one ring,
+  the hole's, where the value's own outline was ringed inside it as well.
 
 - Editing a program stops it. The first keystroke in its code pauses a
   playing program, and so does an edit made through a node. When the edited
@@ -37,7 +47,8 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Recorded values promoted from inside a call keep their own node sizes and
   rise above it in both views. The obsolete call morphs toward the settled
-  value and disappears. Computed answers keep distinct identities.
+  value and disappears, its other parts going into it rather than each
+  collapsing onto the value. Computed answers keep distinct identities.
   See [the promotion decision](docs/journal/2026-09-29-values-rise.md).
 
 - Rule boxes use `ρ` in both views and exports. Repeated firings retain their

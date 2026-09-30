@@ -118,32 +118,32 @@ describe("the frames between two settled ones", () => {
     assert.equal(leaving(1), 0);
   });
 
-  test("a consumed node travels into the point its answer grows from", () => {
-    // `(+ 1 2)` -> `3` draws `+`, `1` and `2` converging on the node `3` grows
-    // out of, rather than three labels fading where they stand.
+  test("a redex root turns into its answer while its arguments go into it at their own size", () => {
+    // `(+ 1 2)` -> `3` draws the `+` turning into the `3` in its place, whole,
+    // and `1` and `2` going into that node as it is drawn at their own size,
+    // where all three used to close to a point for the `3` to open out of
+    // [reported 2026-09-30 13:52: "it squishes in just to squish back out,
+    // rather than morphing to the new result"].
     const answering = CASES.find((each) => each.name === "a redex answers");
     assert.ok(answering !== undefined);
     const early = drawn(answering, 0.2);
-    const grown = early.nodes.find((node) => node.key === "z");
-    const consumed = early.nodes.filter((node) => ["a", "b", "c"].includes(node.key));
+    const turned = early.nodes.find((node) => node.key === "z");
+    assert.ok(turned !== undefined, "the answer is on screen");
+    assert.equal(turned.opacity, 1, "the redex turning into the answer is not drawn whole");
+    assert.ok(!early.nodes.some((node) => node.key === "a"), "the redex root is drawn beside the answer it turns into");
 
-    assert.ok(grown !== undefined, "the answer is on screen");
-    assert.equal(consumed.length, 3, "and so is everything it replaced");
-    let closed = 0;
+    const settled = new Map(prepareFrame(answering.first).slots.map((slot) => [slot.key, slot]));
+    const consumed = early.nodes.filter((node) => ["b", "c"].includes(node.key));
+    assert.equal(consumed.length, 2, "an argument is gone before it went in");
     for (const node of consumed) {
-      const reach = Math.max(...node.points.map(([x, y]) => Math.sqrt(x * x + y * y)));
       const was: (typeof answering.first.nodes)[number] | undefined =
         answering.first.nodes.find((each) => each.key === node.key);
       assert.ok(was !== undefined);
-      const started = Math.sqrt((was.x - grown.x) ** 2 + (was.y - grown.y) ** 2);
-      const now = Math.sqrt((node.x - grown.x) ** 2 + (node.y - grown.y) ** 2);
-      assert.ok(now <= started + 1e-9, `${node.key} moved AWAY from the answer`);
-      if (now < started) closed += 1;
-      assert.ok(reach < 20, `${node.key} did not shrink as it went`);
+      const started = Math.hypot(was.x - turned.x, was.y - turned.y);
+      const now = Math.hypot(node.x - turned.x, node.y - turned.y);
+      assert.ok(now < started, `${node.key} did not travel into the answer`);
+      assert.deepEqual(node.points, settled.get(node.key)?.points, `${node.key} changed size going in`);
     }
-    // The redex ROOT is replaced in place, so it has no distance to close; its
-    // arguments do, and they are what has to be seen converging.
-    assert.equal(closed, 2, "the arguments did not travel into the answer");
   });
 
   test("different node identities stay distinct however alike or close they look", () => {

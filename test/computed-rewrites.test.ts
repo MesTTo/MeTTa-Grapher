@@ -1,6 +1,12 @@
 /**
  * Purpose: verify computed rewrite origins and convergence across the catalog
- *   and generated nested calls in both drawing lanes.
+ *   and generated nested calls in both drawing lanes, and that neither lane
+ *   changes the size of what a rewrite takes away or brings: a graph redex
+ *   root the step consumes turns into the answer made anew at full size,
+ *   and what goes into it keeps its own [reported 2026-09-30 13:52 and 14:02];
+ *   an answer a binding landed on the redex root is handed over from its
+ *   token and does not turn [tested 2026-09-30T20:31:34+10:00: runtime step
+ *   16, ai-tmp/ai-probe-turning.mjs in wt-perf].
  * Assumes: a redex whose term is unchanged marks a fork rather than a
  *   computation, so only rewrittenRedexes are checked [source
  *   2026-09-30T10:23:00+10:00: src/regions.ts rewrittenRedexes].
@@ -34,12 +40,23 @@ const position = (one: Primitive): readonly [number, number] => one.kind === "pa
   ? [one.tx + one.w / 2, one.ty + one.h / 2] : [one.x, one.y];
 const close = (actual: number, expected: number, label: string): void =>
   assert.ok(Math.abs(actual - expected) < 1e-6, `${label}: ${actual} != ${expected}`);
+/** One ink drawn at its settled size: a glyph's font size, a backing's width and height. */
+const sameSize = (drawn: Primitive, settled: Primitive, label: string): void => {
+  if (drawn.kind === "text") close(drawn.size, settled.size, `${label}, font size`);
+  if (drawn.kind === "path") {
+    close(drawn.w, settled.w, `${label}, width`);
+    close(drawn.h, settled.h, `${label}, height`);
+  }
+};
 
 type Drawn = ReturnType<typeof interpolate>["nodes"][number];
 
 /** A step's graph drawings, which every redex the step rewrote is read in. */
 interface GraphStep {
   readonly visible: ReadonlySet<string>;
+  /** Each node's settled outline either side of the step, by key. */
+  readonly was: ReadonlyMap<string, { readonly points: readonly (readonly [number, number])[] }>;
+  readonly now: ReadonlyMap<string, { readonly points: readonly (readonly [number, number])[] }>;
   readonly samples: readonly { readonly amount: number; readonly travel: number;
     readonly byKey: ReadonlyMap<string, Drawn>; readonly paint: ReadonlyMap<string, number>;
     readonly lift: ReadonlyMap<string, number> }[];
@@ -74,6 +91,8 @@ function graphStep(run: Run, index: number): GraphStep {
   const endpoint = interpolate(run.prepared[Math.max(0, index - 2)]!, first, 1, undefined, 1);
   return {
     visible: new Set(endpoint.nodes.map(n => n.key)),
+    was: new Map(first.slots.map(slot => [slot.key, slot])),
+    now: new Map(second.slots.map(slot => [slot.key, slot])),
     samples: ([[.05, 0], [DEPARTURE / 2, DEPARTURE / 2], [DEPARTURE * .95, DEPARTURE]] as const).map(([amount, travel]) => {
       const drawing = interpolate(first, second, amount, undefined, travel);
       assert.equal(new Set(drawing.nodes.map(n => n.key)).size, drawing.nodes.length, `step ${index}: duplicate identity @${amount}`);
@@ -149,18 +168,45 @@ function check(run: Run, lane: "graph" | "blocks"): number {
         graph ??= graphStep(run, index);
         if (result !== undefined) assert.equal(before.emerges?.[result.key], root.key, `${context}: replacement origin`);
         const kept = new Set(after.nodes.map(n => n.key));
+        // An answer a binding landed on the redex root is handed over from the
+        // value's token, not made there: `(get-state $cell)` answers the value
+        // its state holds, carried onto the call by that value's route, which
+        // already hides the call's node (runtime step 16).
+        const handedOver = before.substitutions?.some(route => route.drawing !== undefined && route.into === cell &&
+          route.targetPath?.join() === at.join() && route.phase !== "source") ?? false;
+        // A root the step consumes, replaced by an answer made anew, is drawn
+        // as that answer: one node turning from the redex's outline into its.
+        const turning = !handedOver && result !== undefined && !kept.has(root.key) && !before.nodes.some(n => n.key === result.key);
+        const into = turning ? result!.key : root.key;
         const consumed = before.nodes.filter(n => n.cell === cell && beneath(n.at!, at) && !kept.has(n.key) && graph!.visible.has(n.key));
         for (const { amount, travel, byKey, paint, lift: lifts } of graph.samples) {
           const lift = lifts.get(cell) ?? 0;
+          const turned = turning ? byKey.get(result!.key) : undefined;
+          if (turning) {
+            assert.ok(turned, `${context}: the redex root is not drawn turning into ${result!.key} @${amount}`);
+            const from = graph.was.get(root.key)!.points, to = graph.now.get(result!.key)!.points;
+            turned.points.forEach(([x, y], i) => {
+              close(x, from[i]![0] + ((to[i] ?? from[i]!)[0] - from[i]![0]) * amount, `${context}: turning outline x ${i} @${amount}`);
+              close(y, from[i]![1] + ((to[i] ?? from[i]!)[1] - from[i]![1]) * amount, `${context}: turning outline y ${i} @${amount}`);
+            });
+            close(turned.opacity, 1, `${context}: the turning root is drawn whole @${amount}`);
+          }
+          // What goes into the redex converges where the node it goes into is drawn.
+          const towards = turned === undefined ? root : { x: turned.x, y: turned.y + lift };
           for (const old of consumed) {
+            if (turning && old.key === root.key) continue;
             const node = byKey.get(old.key);
             assert.ok(node, `${context}: consumed ${old.key} vanished before convergence`);
             // It goes into the redex's node, so it paints beneath that node.
-            if (old.key !== root.key && paint.has(root.key)) {
-              assert.ok(paint.get(old.key)! < paint.get(root.key)!, `${context}: ${old.key} paints above ${root.key} @${amount}`);
+            if (old.key !== into && paint.has(into)) {
+              assert.ok(paint.get(old.key)! < paint.get(into)!, `${context}: ${old.key} paints above ${into} @${amount}`);
             }
-            for (const axis of ["x", "y"] as const) close(node[axis] + (axis === "y" ? lift : 0), old[axis] + (root[axis] - old[axis]) * travel / DEPARTURE,
+            for (const axis of ["x", "y"] as const) close(node[axis] + (axis === "y" ? lift : 0), old[axis] + (towards[axis] - old[axis]) * travel / DEPARTURE,
               `${context}: ${old.key} converges at redex ${axis} @${amount}`);
+            if (turning) graph.was.get(old.key)!.points.forEach(([x, y], i) => {
+              close(node.points[i]![0], x, `${context}: ${old.key} keeps its size going in, x ${i} @${amount}`);
+              close(node.points[i]![1], y, `${context}: ${old.key} keeps its size going in, y ${i} @${amount}`);
+            });
           }
           if (travel === 0 && result !== undefined && !before.nodes.some(n => n.key === result.key)) {
             const node = byKey.get(result.key)!;
@@ -191,10 +237,13 @@ function check(run: Run, lane: "graph" | "blocks"): number {
             const origin = position(old), drawn = position(matches[0]!);
             for (const [i, axis] of ["x", "y"].entries()) close(drawn[i]! + (i === 1 ? lift : 0), origin[i]! +
               (point[i]! - origin[i]!) * distance, `${context}: ${named(old)} converges at redex ${axis}`);
+            sameSize(matches[0]!, old, `${context}: ${named(old)} leaves at its own size @${amount}`);
           }
-          if (amount === 0) for (const fresh of produced) {
+          for (const fresh of produced) {
             const node = byIdentity.get(named(fresh))?.[0];
             assert.ok(node, `${context}: result has no starting placement`);
+            sameSize(node, fresh, `${context}: ${named(fresh)} arrives at its own size @${amount}`);
+            if (amount !== 0) continue;
             const drawn = position(node);
             close(drawn[0], point[0]!, `${context}: ${named(fresh)} starts at redex x`);
             close(drawn[1] + lift, point[1]!, `${context}: ${named(fresh)} starts at redex y`);

@@ -1228,10 +1228,7 @@ function landedPrimitives(current: readonly Primitive[], future: readonly Primit
         continue;
       }
       placed.add(key);
-      const ink = landedIn(future, hole).map(drawn =>
-        drawn.kind === "text" && (drawn.at?.length === value[1].length + 1)
-          ? { ...drawn, backing: glyphBacking(drawn) } : drawn);
-      output.push(...fitBlockInk(ink, now, was));
+      output.push(...fitBlockInk(landedIn(future, hole), now, was));
     }
   }
   return output;
@@ -1902,9 +1899,19 @@ export function blockDrawingMarkupAt(
     // route record here would abruptly shorten the arrow against a full-size
     // outline while the actual value is still small.
     const settling = prior === undefined ? null : blockBindingDrawing(geometry, ...landedSpan(recordSlot(prior)));
-    const left = (from.length === 0 ? undefined : landings.get(slotKey([from[0] as string, atomPath(from.slice(1))]))) ??
-      (settling === null ? undefined : { x: settling.x, y: settling.y, drawing: settling });
-    const departure = left?.drawing ?? placement.drawing.source;
+    const leaving = from.length === 0 ? undefined : [from[0] as string, atomPath(from.slice(1))] as const;
+    const filled = leaving === undefined ? undefined : landings.get(slotKey(leaving));
+    const left = filled ?? (settling === null ? undefined : { x: settling.x, y: settling.y, drawing: settling });
+    // A value leaving a hole it was carried into leaves from that hole, so the
+    // yellow at this end goes round the hole as it is drawn now, over the
+    // orange of its binding, and not round the value inside it as a second
+    // ring [reported 2026-09-30 14:02: "the circle of the 3 shouldnt be
+    // highlighted"]; the hole is the slot's backing where the value landed.
+    const holeAt = left === undefined ? undefined : filled !== undefined ? leaving : prior === undefined ? undefined : landedSpan(recordSlot(prior));
+    const hole = holeAt === undefined ? undefined : interpolated.find(one => one.kind === "path" && one.key.startsWith("b:") &&
+      one.at?.join() === [holeAt[0], ...holeAt[1]].join());
+    const departure = left === undefined ? placement.drawing.source : hole === undefined ? left.drawing :
+      { ...left.drawing, ring: [{ ...hole, tx: hole.tx - left.x, ty: hole.ty - left.y }] };
     // A hop taking a rest pattern's run out of the call leaves as all of it.
     const source = left ?? (record.sourceRun !== undefined
       ? blockBindingDrawing(interpolated, record.cell, record.path, record.sourceRun)

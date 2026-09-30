@@ -1441,7 +1441,7 @@ export function substitutionLayers(
     }
     const drawing = placement.drawing;
     if (drawing) {
-      const outlined = (ink: readonly Primitive[]) => ink.filter(p => p.kind === "path").map(p => ({ ...p,
+      const outlined = (end: BindingDrawing) => (end.ring ?? end.ink).filter(p => p.kind === "path").map(p => ({ ...p,
         fill: "none", stroke: "#f2cc60", strokeWidth: motion.targetStrokeWidth, opacity: 1 }));
       const draw = (layer: string[], name: string, ink: readonly Primitive[], px: number, py: number, opacity: number, scale = 1) => {
         if (opacity <= 0) return;
@@ -1455,10 +1455,10 @@ export function substitutionLayers(
       // Over what travels, so a value arriving is drawn inside the yellow it
       // lands in rather than over it [reported 2026-09-27: "the yellow border
       // should be on top, and THEN fade out"].
-      draw(outlines, "mg-sub-source-outline", outlined(drawing.source.ink), placement.originX, placement.originY,
+      draw(outlines, "mg-sub-source-outline", outlined(drawing.source), placement.originX, placement.originY,
         placement.sourceHighlight);
       const prepare = placement.prepare;
-      draw(outlines, "mg-sub-target-outline", outlined(drawing.target.ink), placement.targetX, placement.targetY,
+      draw(outlines, "mg-sub-target-outline", outlined(drawing.target), placement.targetX, placement.targetY,
         placement.opacity * prepare, prepare);
       continue;
     }
