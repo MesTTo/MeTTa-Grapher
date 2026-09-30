@@ -4,21 +4,22 @@
  * Guarantees: every command writes to a named file or to standard output and
  *   nothing else; a program that refuses says why and the exit status says so
  *   too; an SVG or a page carries the faces its text is set in, so it draws in
- *   them wherever it is opened. [tested 2026-09-28T02:10:00+10:00:
- *   test/cli.test.ts]
+ *   them wherever it is opened; a reader that stops reading early, as `head`
+ *   does, ends the command quietly. [tested 2026-10-01T06:08:32+10:00: test/cli.test.ts]
  * Fails when: the command or an option is unknown, or a file it was given is
  *   not there.
  */
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { open, text, trace } from "./engine.js";
+import { open, text } from "./engine.js";
 import { standalone } from "./fonts-node.js";
 import { graphPage, graphSvg } from "./graph.js";
 import { renderReductionGif } from "./reduction-gif.js";
 import { programForms } from "./serialize.js";
 import { scan, summary } from "./corpus.js";
 import { OUTPUT_VIEWS, type OutputView } from "./settings.js";
+import { trace } from "./trace.js";
 
 const USAGE = `mettagrapher <command> [arguments]
 
@@ -58,8 +59,9 @@ async function main(argv: readonly string[]): Promise<number> {
     try {
       for (const example of await scan(engine, first)) {
         const record = summary(example);
+        const heads = Number(record["heads"]);
         process.stdout.write(
-          `${String(record["slug"]).padEnd(64)} ${String(record["heads"]).padStart(3)} heads` +
+          `${String(record["slug"]).padEnd(64)} ${String(heads).padStart(3)} ${heads === 1 ? "head" : "heads"}` +
             `${record["refusal"] === null ? "" : `  ${String(record["refusal"])}`}\n`,
         );
       }
@@ -87,10 +89,11 @@ async function main(argv: readonly string[]): Promise<number> {
             `${step.answer === undefined ? "" : ` -> ${step.answer}`}\n`,
         );
       }
-      if (recorded.truncated) {
-        process.stderr.write(`stopped early at ${String(recorded.stopped)}\n`);
+      if (recorded.stopped !== null) {
+        process.stderr.write(`the record left out ${recorded.stopped}; (setting evaluation max-events) keeps more\n`);
       }
-      return 0;
+      for (const refusal of recorded.refusals) process.stderr.write(`${refusal}\n`);
+      return recorded.refusals.length === 0 ? 0 : 1;
     }
     const atoms = programForms(engine, source).map((form) => form.atom);
     const drawn = standalone(command === "svg" ? graphSvg(atoms) : graphPage(atoms, first));
@@ -102,6 +105,14 @@ async function main(argv: readonly string[]): Promise<number> {
   }
 }
 
+// A reader that stops early, as `| head` does, closes the pipe, and the next
+// write fails with EPIPE. The command ends there, as a Unix filter does, rather
+// than with a stack: epipebomb's filter, which exits on EPIPE and hands any
+// other error on (https://github.com/mhart/epipebomb/blob/v1.0.0/epipebomb.js).
+process.stdout.on("error", (error: NodeJS.ErrnoException) => {
+  if (error.code !== "EPIPE") throw error;
+  process.exit();
+});
 // The engine's own text for an atom is what a refusal names, so an error is
 // reported as written rather than as a stack.
 main(process.argv.slice(2)).then(

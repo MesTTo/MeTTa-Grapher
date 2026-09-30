@@ -1,12 +1,12 @@
 /**
- * Purpose: the engine adapter boots a real engine and reads a real trace out of
- *   it, spelling atoms the way MeTTa does.
+ * Purpose: the engine adapter boots a real engine and spells its atoms the way
+ *   MeTTa does.
  * Assumes: the exact TSMeTTa dependency is installed with its bundled runtime.
  */
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { engineRoot, open, text, trace } from "../src/engine.js";
+import { engineRoot, open, text } from "../src/engine.js";
 
 /**
  * One engine per test, disposed after it.
@@ -30,60 +30,6 @@ describe("the engine adapter", () => {
     const root = engineRoot();
     assert.ok(root !== null);
     assert.match(root, /\/tsmetta\/_runtime$/);
-  });
-
-  test("reads a recursion as one call per level, each answering in place", async () => {
-    const { steps, truncated } = await traced((engine) =>
-      trace(engine, "(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n!(fact 3)"),
-    );
-
-    assert.equal(truncated, false, "the whole reduction fits inside the bound");
-    assert.deepEqual(
-      steps.map((step) => `d${step.depth} ${step.kind} ${step.term}`),
-      [
-        "d0 call (fact 3)",
-        "d1 call (fact 2)",
-        "d2 call (fact 1)",
-        "d3 call (fact 0)",
-        "d3 exit (fact 0)",
-        "d2 exit (fact 1)",
-        "d1 exit (fact 2)",
-        "d0 exit (fact 3)",
-      ],
-    );
-    assert.deepEqual(
-      steps.filter((step) => step.kind === "exit").map((step) => step.answer),
-      ["1", "1", "2", "6"],
-    );
-  });
-
-  test("spells a boolean the way MeTTa does, not the way JavaScript does", async () => {
-    // The engine answers with a grounded HOST value, so `String(atom)` gives
-    // JavaScript's `true`. MeTTa writes `True`, and that is what is drawn.
-    const { steps } = await traced((engine) =>
-      trace(engine, "(= (same $a $b) (== $a $b))\n!(same 1 1)\n!(same 1 2)"),
-    );
-    const answers = steps.filter((step) => step.kind === "exit").map((step) => step.answer);
-
-    assert.deepEqual(answers, ["True", "False"]);
-  });
-
-  test("a failed call retains TSMeTTa's explicit failure event", async () => {
-    const { steps } = await traced((engine) => trace(engine, "(= (dead) (empty))\n!(dead)"));
-    assert.deepEqual(steps.map(({ kind }) => kind), ["call", "fail"]);
-    assert.ok(steps.every(({ term, answer }) => term === "(dead)" && answer === undefined));
-  });
-
-  test("says so when a bound cut the recording short", async () => {
-    // A prefix that does not admit to being one would draw as a program that
-    // stopped where the bound fell.
-    const short = await traced((engine) =>
-      trace(engine, "(= (down $n) (if (> $n 0) (down (- $n 1)) 0))\n!(down 40)", 6),
-    );
-
-    assert.equal(short.steps.length, 6);
-    assert.equal(short.truncated, true);
-    assert.notEqual(short.stopped, null);
   });
 
   test("renders a boolean given directly", () => {

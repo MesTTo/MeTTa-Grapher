@@ -7,6 +7,18 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `mettagrapher trace`, and the library's `trace`, read the run the drawing
+  is made from instead of TSMeTTa's own tracer. A call is traced where the
+  program's own equations rewrite it or where it reads or changes a space or
+  a state, and is entered there, so `(fact (- 3 1))` traces as `(fact 2)` and
+  a call backtracking hands a new argument is entered again. Wherever the
+  engine's tracer read a program, the trace reads it line for line; it now
+  also traces matches and the effects on spaces. `Trace` drops `truncated`,
+  since `stopped` already says whether rows were left out and how many, and
+  gains `refusals`, and `trace` takes no event bound of its own: a program's
+  `(setting evaluation max-events)` bounds it as it bounds the drawing. See
+  [the trace reads the drawn run](docs/journal/2026-10-01-the-trace-reads-the-drawn-run.md).
+
 - A playing card repaints only the parts of its drawing that changed. Each
   lane answers a drawing as keyed markup whose string is the one every export
   reads, and the card keeps the elements whose markup did not change, which
@@ -334,6 +346,16 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   keys move, and the sidebar has a styled scrollbar.
 
 ### Fixed
+
+- `mettagrapher trace` prints a program whose questions are all `match`:
+  TSMeTTa's tracer followed function calls alone and printed nothing for one.
+  A join written as a rule traces with the matches inside it. A form the
+  engine refused is named on standard error and the command fails.
+
+- `mettagrapher index` counts one head as `1 head`, not `1 heads`.
+
+- A command whose reader stops early, as `mettagrapher trace ... | head`
+  does, ends quietly. It ended with an unhandled `EPIPE` error and its stack.
 
 - A program whose search makes millions of steps runs and draws. The recorder
   kept every step and handed them over at once, so a backward chainer over

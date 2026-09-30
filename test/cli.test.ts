@@ -5,7 +5,7 @@
  */
 
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
@@ -42,6 +42,56 @@ describe("the command line", () => {
 
     assert.match(stdout, /^d0 call \(fact 3\)$/m);
     assert.match(stdout, /^d0 exit \(fact 3\) -> 6$/m);
+  });
+
+  // TSMeTTa's tracer printed nothing for a program asking only `match`
+  // [reported 2026-10-01: `cli.js trace grapher/facts.metta` printed no lines].
+  test("trace prints the matches of a program whose questions are matches", async () => {
+    const where = scratch();
+    const path = join(where, "facts.metta");
+    writeFileSync(path, "(depends app express)\n(depends express debug)\n\n!(match &self (depends app $x) $x)\n");
+    const { stdout } = await run("node", [CLI, "trace", path]);
+
+    assert.equal(stdout, "d0 call (match &self (depends app $x) $x)\nd0 exit (match &self (depends app $x) $x) -> express\n");
+  });
+
+  test("trace names a form the engine refused and fails", async () => {
+    const where = scratch();
+    const path = join(where, "missing.metta");
+    writeFileSync(path, "!(import! &self nosuchmodule)\n!(+ 1 2)\n");
+    const failed = await run("node", [CLI, "trace", path]).catch((error: unknown) => error);
+
+    assert.equal((failed as { code?: number }).code, 1);
+    assert.match(String((failed as { stderr?: string }).stderr), /nosuchmodule/);
+  });
+
+  // A reader that has what it wants closes the pipe; the next write fails with
+  // EPIPE, which ended the command with an unhandled 'error' stack
+  // [measured 2026-10-01T04:33:30+10:00: `cli.js trace resolve.metta | head`].
+  test("a reader that stops reading early ends the command quietly", async () => {
+    const where = scratch();
+    const path = join(where, "down.metta");
+    // Enough lines to outlast a pipe's buffer after the reader has gone.
+    writeFileSync(path, "!(add-atom &mettagrapher (= (setting evaluation max-events) 100000))\n" +
+      "(= (down $n) (if (> $n 0) (down (- $n 1)) 0))\n!(down 3000)\n");
+    const child = spawn("node", [CLI, "trace", path], { stdio: ["ignore", "pipe", "pipe"] });
+    let said = "";
+    child.stderr.on("data", (chunk: Buffer) => { said += chunk.toString(); });
+    child.stdout.once("data", () => child.stdout.destroy());
+    const status = await new Promise<number | null>((done) => child.on("close", (code) => done(code)));
+
+    assert.equal(said, "");
+    assert.equal(status, 0);
+  });
+
+  test("index counts one head as one head", async () => {
+    const where = scratch();
+    writeFileSync(join(where, "fact.metta"), PROGRAM);
+    writeFileSync(join(where, "two.metta"), `${PROGRAM}!(fact 2)\n`);
+    const { stdout } = await run("node", [CLI, "index", where]);
+
+    assert.match(stdout, /^fact\.metta +1 head$/m);
+    assert.match(stdout, /^two\.metta +2 heads$/m);
   });
 
   test("svg writes a drawing to the file it was given", async () => {

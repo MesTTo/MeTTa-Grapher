@@ -1,5 +1,6 @@
 /**
- * Purpose: boot TSMeTTa and read a program's reduction out of it.
+ * Purpose: boot TSMeTTa, and read its answers and stored atoms spelled the way
+ *   MeTTa spells them.
  * Assumes: `host` knows where the engine's tree is. Nothing here reads a file,
  *   a path or an environment variable, so this module is the same in Node and
  *   in a browser [source 2026-09-29T08:04:09+10:00: src/host.ts:host;
@@ -27,7 +28,6 @@ import {
   type MeTTa,
   type Space,
   type Term,
-  type TraceEvent,
 } from "tsmetta";
 import { host } from "./host.js";
 
@@ -183,45 +183,4 @@ export function storedAtoms(engine: MeTTa, space: string): Atom[] {
 export function answers(engine: MeTTa, term: Atom, space?: Space): Atom[] {
   const rows = space === undefined ? engine.evalStatus(term) : engine.evalStatus(term, space);
   return rows.filter((row) => row.status !== "empty").map((row) => row.answer);
-}
-
-/** One step the engine recorded, including a call that produced no answer. */
-export interface Step {
-  readonly depth: number;
-  readonly kind: "call" | "exit" | "fail";
-  readonly term: string;
-  readonly answer?: string;
-}
-
-/**
- * What the engine did while running a program, and whether that is all of it.
- *
- * `stopped` names the bound that cut the recording, because a bounded trace
- * that does not admit to being a prefix is worse than the failure it replaced:
- * a drawing of it would end mid-reduction and say the program did.
- */
-export interface Trace {
-  readonly steps: readonly Step[];
-  readonly stopped: string | null;
-  readonly truncated: boolean;
-}
-
-/**
- * What the engine did while running `source`, as text.
- *
- * The event model is the Byrd box: a call opens at a depth and exits at the
- * same one with the answer standing in its place.
- */
-export function trace(engine: MeTTa, source: string, maxEvents = 10_000): Trace {
-  const events = engine.trace(source, { maxEvents });
-  return {
-    steps: events.map(written),
-    stopped: events.stopped,
-    truncated: events.truncated,
-  };
-}
-
-function written(event: TraceEvent): Step {
-  const step: Step = { depth: event.depth, kind: event.kind, term: text(event.term) };
-  return event.kind === "exit" ? { ...step, answer: text(event.answer) } : step;
 }

@@ -43,7 +43,8 @@ export {
   type TraceRequest,
 } from "./requests.js";
 export { bySlug, read, scan, summary, type Example } from "./corpus.js";
-export { engineRoot, open, storedAtoms, trace, type Step, type Trace } from "./engine.js";
+export { engineRoot, open, storedAtoms } from "./engine.js";
+export { trace, type Step, type Trace } from "./trace.js";
 export { useHost, type Host } from "./host.js";
 export {
   FIELD_LIMIT,

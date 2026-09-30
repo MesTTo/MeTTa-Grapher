@@ -359,16 +359,6 @@ export interface ProgramRun {
  * so the last frame shows every answer the program produced, in order, and
  * nothing still waiting to run.
  *
- * recordProgram executes the complete source once. The recorded field advances
- * through its mutations while each call's explanation is assembled.
- *
- * A configuration write, `!(add-atom &mettagrapher ...)`, is not a call and is
- * not drawn: it is performed where the program wrote it, so the calls after it
- * run under what it set, and it is not numbered among the program's forms, so
- * the calls keep the numbers the editor gives them. One written after the last
- * call is performed as well, since it changes no call and the drawing's
- * settings are the whole program's.
- *
  * The engine and the space are separate arguments because TSMeTTa separates
  * them: a `Space` is a name and a store, and every ask goes through the surface
  * that owns it.
@@ -379,6 +369,28 @@ export function programReduction(
   source: string,
   options: ProgramOptions = {},
 ): ProgramRun {
+  return analyseProgram(programRecord(engine, space, source, options), options);
+}
+
+/**
+ * Run a whole program once and record it as `programReduction` draws it.
+ *
+ * recordProgram executes the complete source once. The recorded field advances
+ * through its mutations while each call's explanation is assembled.
+ *
+ * A configuration write, `!(add-atom &mettagrapher ...)`, is not a call and is
+ * not drawn: it is performed where the program wrote it, so the calls after it
+ * run under what it set, and it is not numbered among the program's forms, so
+ * the calls keep the numbers the editor gives them. One written after the last
+ * call is performed as well, since it changes no call and the drawing's
+ * settings are the whole program's.
+ */
+export function programRecord(
+  engine: MeTTa,
+  space: Space,
+  source: string,
+  options: Pick<ProgramOptions, "head" | "maxEvents" | "bounds" | "recorded"> = {},
+): RecordedProgram {
   installRecorder(engine);
   const tops = programTops(engine, source);
   const forms = splitDirectives(tops).content;
@@ -391,10 +403,9 @@ export function programReduction(
   const nativeForms = tops.map(form => ({ ...form,
     bang: content.has(form) || isConfiguration(form.atom) ? runs(form, explicit) : form.bang,
   }));
-  const recorded = recordProgram(engine, space,
+  return recordProgram(engine, space,
     nativeForms.map(form => `${form.bang ? "!" : ""}${form.source}`).join("\n"), nativeForms, options.bounds, options.recorded,
     options.maxEvents ?? DEFAULT_MAX_EVENTS);
-  return analyseProgram(recorded, options);
 }
 
 /** Build both lanes' frame input from a complete record, even after engine disposal. */
