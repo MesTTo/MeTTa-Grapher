@@ -48,3 +48,10 @@ work in the frame, script, style, layout, parsing and paint. The frames were
 already held to the display's 60 Hz, so the wall time per frame stays about
 17 ms; what the change buys is headroom under that interval, which a slower
 machine or a larger program spends.
+
+The row of a playing program was rewritten the same way. `paintWhere` set its
+position label, its closed-row peek line and its scrubber's range and value
+every frame, although in the step grain a position lasts a whole step: 54 ms
+of self time over 120 frames of Generate, prune and collect once the drawing
+itself was cheaper. Each is now written only when it differs from what the row
+shows.

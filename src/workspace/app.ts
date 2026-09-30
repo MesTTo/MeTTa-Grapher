@@ -1936,16 +1936,19 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       play.replaceChildren(icon(card.program.playing ? "pause" : "play", 17));
     }
     const said = reads(card.program);
+    // Each written only when it changes: the loop calls this every frame of a
+    // playing program, and in the step grain a position lasts a whole step.
     const where = card.entry.querySelector(".ws-where");
-    if (where !== null) where.textContent = said;
+    if (where !== null && where.textContent !== said) where.textContent = said;
     // A closed row that is going says where it has got to in the line that
     // otherwise holds its source.
     const peek = card.entry.querySelector(".ws-peek");
-    if (peek !== null && card.program.playing) peek.textContent = said;
+    if (peek !== null && card.program.playing && peek.textContent !== said) peek.textContent = said;
     const scrub = card.entry.querySelector<HTMLInputElement>(".ws-scrub");
     if (scrub !== null) {
-      scrub.max = String(positions(card.program) - 1);
-      scrub.value = String(position(card.program));
+      const max = String(positions(card.program) - 1), value = String(position(card.program));
+      if (scrub.max !== max) scrub.max = max;
+      if (scrub.value !== value) scrub.value = value;
     }
   }
 
