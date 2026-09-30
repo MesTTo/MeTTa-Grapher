@@ -55,8 +55,9 @@ export interface Size {
 
 /**
  * The background that draws nothing, which is what the drawings themselves
- * are given to draw no plate [source: src/workspace/app.ts, the canvas's own
- * drawings drawn on "none"].
+ * are given to draw no plate [source 2026-10-01T01:23:19+10:00:
+ * src/workspace/app/drawing.ts `paintProgram`, which draws every card on
+ * "none"].
  */
 export const TRANSPARENT = "none";
 

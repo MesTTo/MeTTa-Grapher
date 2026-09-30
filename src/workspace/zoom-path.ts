@@ -3,9 +3,9 @@
  *   plane when it zooms and pans at once, and how far along it the move is at
  *   each moment.
  * Assumes: a view is a pan in canvas pixels and a positive, finite zoom, as
- *   src/workspace/app.ts keeps it: a plane point p is drawn at p * scale + pan.
- * [source 2026-09-29T14:03:59+10:00: src/workspace/app.ts:start,
- *   src/workspace/zoom-path.ts:View]
+ *   the workspace keeps it: a plane point p is drawn at p * scale + pan.
+ * [source 2026-10-01T01:23:19+10:00: src/workspace/app/drawing.ts:paintWorld,
+ *   src/workspace/app/camera.ts:current, src/workspace/zoom-path.ts:View]
  * Guarantees: `zoomPath(from, to, room)` answers `from` at 0 and exactly `to`
  *   at 1. Between them the plane point at the middle of the canvas moves along
  *   the straight line from where it starts to where it ends and never turns

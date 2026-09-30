@@ -65,7 +65,7 @@ function recorder(reservations) {
         const node = document.querySelector(`.ws-graph[data-id="${one.id}"]`);
         const box = node.getBoundingClientRect();
         const svg = node.querySelector(":scope > svg");
-        // The pending placeholder occupies the room app.ts onScreenNow uses.
+        // The pending placeholder occupies the room onScreenNow uses (src/workspace/app/drawing.ts).
         const room = svg === null ? reserved.get(one.source) : null;
         if (room === undefined) throw new Error(`${one.id} has no reserved room before its run`);
         const width = room === null ? box.width : room.width * app.workspace.scale;

@@ -8,8 +8,8 @@
  *   Inactive fragments are comments, so a plain MeTTa runner also skips them.
  *   putGraph returns the inserted slot and structural path for both renderers.
  *   A state's value is never taken out of its state (`takeGraph` refuses its
- *   cell) [source 2026-09-28T18:39:48+10:00: `takeGraph` below, and
- *   src/workspace/app.ts `release`, which puts a dragged value back].
+ *   cell) [source 2026-10-01T01:23:40+10:00: `takeGraph` below, and
+ *   src/workspace/app/input.ts `release`, which puts a dragged value back].
  * [tested: test/space-placement.test.ts inserted identity; commit=0c8215d338fc897fec4857e55c53c5213b3859c4]
  * [source: https://github.com/MesTTo/MeTTa/blob/749f5864a9cd84863fb177e0c1e985b14ab3772e/extensions/python/metta/_source_forms.py]
  */

@@ -5,7 +5,8 @@
  *   drawn where it was drawn the step before, node for node.
  * Assumes: the workspace draws a run through one camera for the whole run
  *   (`Camera` "run"), so a node's place in its settled frame is where it is
- *   seen [source: src/workspace/app.ts, every `frameAt` there passes "run"];
+ *   seen [source 2026-10-01T01:23:19+10:00: src/workspace/app/, every `frameAt`
+ *   there passes "run"];
  *   `runOf` lays a run out as the workspace does; a form that a binding or a
  *   copy a `match` takes lands in is laid out for the value on the step the
  *   value sets out (`reserveBindings` in src/stage.ts, `reservedWidths` in

@@ -2,9 +2,10 @@
  * Purpose: put the programs where they can all be read, and keep a program
  *   being dragged from landing on top of another.
  * Assumes: each program reports the box its drawing occupies at REST [source:
- *   src/workspace/app.ts `organise` and `boxOf`, which hand in `drawingSize`,
- *   one size for the whole run, or before an example has run the size its run
- *   was recorded taking].
+ *   2026-10-01T01:23:19+10:00: src/workspace/app/camera.ts `organise` and
+ *   src/workspace/app/programs.ts `boxOf`, which hand in `drawingSize`, one
+ *   size for the whole run, or before an example has run the size its run was
+ *   recorded taking].
  * Guarantees: `organised` answers a position for every box it was given, in the
  *   order it was given them, and never overlaps two boxes. `apart` moves boxes
  *   the least distance that separates them, which is what keeps a nudge from
@@ -19,7 +20,7 @@
  *   the whole run, not the one it needs right now. A program that is animating
  *   grows and shrinks, and packing against what it happens to be doing this
  *   frame would shove its neighbours around for the length of the run [source:
- *   src/workspace/app.ts `boxOf`].
+ *   2026-10-01T01:23:19+10:00: src/workspace/app/programs.ts `boxOf`].
  */
 
 import { removeOverlaps, type Rect } from "../vpsc.js";

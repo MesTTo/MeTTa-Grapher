@@ -4,8 +4,9 @@
  * Assumes: `model.editable` has said the program can be pointed at, and a
  *   `Drawn` pairs the drawing on screen, settled or part way through a step,
  *   with the settled state it is at or heading for [source
- *   2026-09-27T06:49:33+10:00: src/workspace/app.ts `editAt` asks `editable`
- *   before `viewOf`, which pairs `frameAt` at the cursor with `drawingStep`].
+ *   2026-10-01T01:23:19+10:00: src/workspace/app/input.ts `editAt` asks
+ *   `editable` before `viewOf`, which pairs `frameAt` at the cursor with
+ *   `drawingStep`].
  * Guarantees: a node is found by GEOMETRY rather than by anything written into
  *   the drawing, so nothing about the SVG has to change to make it clickable
  *   and the same arithmetic works for a drawing that came from a file. A point

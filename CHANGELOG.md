@@ -27,6 +27,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `(setting evaluation max-events)` bounds it as it bounds the drawing. See
   [the trace reads the drawn run](docs/journal/2026-10-01-the-trace-reads-the-drawn-run.md).
 
+- The workspace's code is eleven modules under `src/workspace/app/`, one per
+  concern, where it was one 2,982-line file whose `start()` held all of it; each
+  module owns the state it writes, and nothing the workspace does changed. See
+  [the workspace in parts](docs/journal/2026-10-01-the-workspace-in-parts.md).
+
 - A playing card repaints only the parts of its drawing that changed. Each
   lane answers a drawing as keyed markup whose string is the one every export
   reads, and the card keeps the elements whose markup did not change, which

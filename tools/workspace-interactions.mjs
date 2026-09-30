@@ -12,7 +12,7 @@ import { unit } from "../build/test/arbitraries.js";
 import { formatMetta } from "../build/src/workspace/format/formatMetta.js";
 import { freezeFrames, untilStill } from "./workspace-camera.mjs";
 
-/** How far a press travels before it is a drag, in screen pixels: PICKED_UP in src/workspace/app.ts. */
+/** How far a press travels before it is a drag, in screen pixels: PICKED_UP in src/workspace/app/input.ts. */
 const PICKED_UP = 4;
 /** How near a node a click lands to be on its drawing, in that drawing's units: pressedAmong's reach in src/workspace/edit.ts. */
 const REACH = 90;

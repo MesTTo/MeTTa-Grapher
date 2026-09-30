@@ -10,9 +10,9 @@
 // Assumes: the page exposes the active workspace as `globalThis.workspaceApp`.
 // Owns resources: freezeFrames stops new animation callbacks until navigation
 //   or page disposal; its document-local promise also makes repeated calls safe.
-// [source 2026-09-29T23:09:00+10:00: freezeFrames below, using the queued-frame
-//   drain from tools/workspace-load.mjs; src/workspace/app.ts turn requests
-//   each next callback through globalThis.requestAnimationFrame]
+// [source 2026-10-01T01:23:51+10:00: freezeFrames below, using the queued-frame
+//   drain from tools/workspace-load.mjs; src/workspace/app/loop.ts turn
+//   requests each next callback through globalThis.requestAnimationFrame]
 
 /**
  * Navigation replaces both the native callback and this promise. Every caller

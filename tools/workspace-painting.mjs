@@ -13,7 +13,7 @@
 //   lane and playing state it had.
 import assert from "node:assert/strict";
 
-/** What the workspace sets on drawn elements after painting them (src/workspace/app.ts graphRoots). */
+/** What the workspace sets on drawn elements after painting them (src/workspace/app/drawing.ts graphRoots). */
 const MARKS = ["data-cell", "data-path", "data-x", "data-y", "role", "tabindex", "aria-label"];
 
 export async function checkWorkspacePainting(page, names = ["factorial", "generate, prune"], steps = 150) {

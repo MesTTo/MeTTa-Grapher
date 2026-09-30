@@ -14,11 +14,11 @@
  *   Only recorded fork origins or a binding's source at departure license
  *   a change of paint identity [source 2026-09-29T22:51:49+10:00:
  *   `bagCopies`, `interpolateSubstitutions`, `svg-ink.ts:opacityCuts`].
- * Assumes: `runOf` paces a run as the workspace does, by time alone, and the
- *   workspace draws it through the run's camera [source
+ * Assumes: `runOf` paces a run as the workspace does, by time alone [source
  *   2026-09-27T09:16:12+10:00: src/workspace/run.ts `runOf`, `frameAt` and
- *   `blockAt`, and src/workspace/app.ts, which draws a card with the "run"
- *   camera].
+ *   `blockAt`]. The workspace draws a run through the run's camera [source
+ *   2026-10-01T01:23:19+10:00: src/workspace/app/drawing.ts `paintProgram`,
+ *   which draws a card with the "run" camera].
  * Owns resources: one engine per run, through `settledSource`, which disposes
  *   it however the run ends [source 2026-09-27T09:16:12+10:00: test/programs.ts
  *   `settledSource`, its `finally`].
