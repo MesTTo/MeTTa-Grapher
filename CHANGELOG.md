@@ -324,6 +324,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A value a transfer carries into a slot settles there on the carry's own
+  clock again: it stays at the size it landed at, then widens to its own. A
+  state's value, read back into the call that asked for it, was grown like a
+  computed answer, and its slot widened from 290 to 321 px before the reflow
+  began.
+
 - Fading atoms keep their shadows, hatching and lettering masks at the same
   strength until the paint reaches zero. Sorting's answer frontier no longer
   drops its faint alternatives in one drawing. Rewrite glows and answer

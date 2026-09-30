@@ -2088,7 +2088,20 @@ function inkOf(plan: BlockPlan, sample: TransitionSample): SampleInk {
       return retained.has(key) || !original.has(key) ? one : { ...one, opacity: original.get(key)! * leaving(progress) };
     });
   })() : drawn;
-  const computed = growRewrites(before, after, fading, plan.rewrites[sample.index]!, progress);
+  // A value a carry landed last turn settles in its slot this turn on the
+  // carry's own clock, parked and then restored (settleLandings, holdingHoles).
+  // The redex it answers is a recorded carry, which supplies its identity, not
+  // a computed value opening at the redex's head; grown as one, the slot's
+  // backing blended linearly and the state example's room widened 290 to
+  // 321 px before the reflow began [tested 2026-09-30T12:56:59+10:00:
+  // test/block-carry-fit.test.ts, "state", bisected to bf67d12; source:
+  // docs/journal/2026-09-30-computed-values-grow-at-the-redex.md].
+  const rewrites = settledSlots.length === 0 ? plan.rewrites[sample.index]! : plan.rewrites[sample.index]!
+    .filter(({ at }) => !settledSlots.some((slot) => {
+      const [cell, landing, run] = landedSpan(slot);
+      return beneathSpan(at, [cell], landing, run);
+    }));
+  const computed = growRewrites(before, after, fading, rewrites, progress);
   const continuous = retireIntoValues(before, after, computed, plan.promotions[sample.index]!, progress);
   // An alternative a copy a `match` took lands in rises under the copy on the
   // turn it arrives (`handover`), where it would fade in over the whole turn.
