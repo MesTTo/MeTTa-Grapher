@@ -17,11 +17,13 @@
  *   mutate a primitive array or its keys after passing it to a drawing query
  *   [source 2026-09-29T06:45:08+10:00: src/animation.ts: blockPlan,
  *   landedPrimitives and blockDrawingAt replace arrays rather than editing them].
- * Owns resources: a WeakMap retains each path index only while its primitive
- *   array is reachable; no engine or global key cache is retained.
- * [source 2026-09-29T08:20:07+10:00: src/binding-drawing.ts:primitiveIndexes]
+ * Owns resources: none; the path index a query reads is src/primitive-index.ts's,
+ *   kept only while its primitive array is reachable, and no engine or global
+ *   key cache is retained [source 2026-09-30T11:04:44+10:00:
+ *   src/primitive-index.ts primitiveIndex].
  */
 import { SITE_SETTINGS, glyphBacking, makePrimitive, pill, roundedRectPath, type Primitive } from "./blocks.js";
+import { primitiveIndex, spanPaths } from "./primitive-index.js";
 import type { Frame, FrameNode } from "./frames.js";
 import { NODE_FONT } from "./layout.js";
 import {
@@ -52,18 +54,7 @@ export function beneath(path: readonly (string | number)[], root: readonly (stri
   return path.length >= root.length && root.every((part, index) => String(part) === String(path[index]));
 }
 
-/**
- * The paths a span covers: the subterm at `path`, or, with a `run`, that many
- * siblings from it, which is what a rest pattern takes; none for a run of
- * none, and none for a run with no parent to stand in.
- * Time: O(r) over the run's r siblings.
- */
-export function spanPaths(path: readonly number[], run?: number): (readonly number[])[] {
-  if (run === undefined) return [path];
-  const first = path.at(-1);
-  if (first === undefined) return [];
-  return Array.from({ length: run }, (_unused, index) => [...path.slice(0, -1), first + index]);
-}
+export { spanPaths } from "./primitive-index.js";
 
 /** Whether a path lies at or under any path a span covers. */
 export function beneathSpan(path: readonly (string | number)[], prefix: readonly (string | number)[], root: readonly number[], run?: number): boolean {
@@ -91,52 +82,6 @@ export function blockSilhouette(box: Primitive, aboutX: number, aboutY: number):
   return boxSilhouette(box.w, box.h, box.radius, box.tx + box.w / 2 - aboutX, box.ty + box.h / 2 - aboutY);
 }
 
-interface IndexedPrimitive {
-  readonly primitive: Primitive;
-  readonly at: readonly number[];
-  readonly order: number;
-}
-
-interface PrimitiveBranch {
-  readonly children: Map<string, PrimitiveBranch>;
-  readonly under: IndexedPrimitive[];
-  readonly own: IndexedPrimitive[];
-}
-
-const primitiveIndexes = new WeakMap<readonly Primitive[], PrimitiveBranch>();
-
-/**
- * Prefix lookup follows the component trie used by Mnemonist TrieMap.set/get
- * [source 2026-09-29T06:45:08+10:00:
- * https://github.com/Yomguithereal/mnemonist/blob/b92dfa0e61e0032cdcb3718b5a05f46ab41c71d7/trie-map.js].
- * Each prefix also holds its descendants in input order: traversing child maps
- * instead would reorder overlapping ink and lose duplicate primitives.
- * Time and space: O(C + L), C decoded key characters, L path components in the
- * snapshot. A primitive is parsed once and referenced once per ancestor.
- */
-function primitiveIndex(primitives: readonly Primitive[]): PrimitiveBranch {
-  const existing = primitiveIndexes.get(primitives);
-  if (existing !== undefined) return existing;
-  const root: PrimitiveBranch = { children: new Map(), under: [], own: [] };
-  for (const [order, primitive] of primitives.entries()) {
-    const path = primitive.at;
-    if (path === null) continue;
-    const entry: IndexedPrimitive = { primitive, at: path.slice(1).map(Number), order };
-    let node = root;
-    for (const component of path) {
-      let child = node.children.get(component);
-      if (child === undefined) {
-        child = { children: new Map(), under: [], own: [] };
-        node.children.set(component, child);
-      }
-      child.under.push(entry);
-      node = child;
-    }
-    node.own.push(entry);
-  }
-  primitiveIndexes.set(primitives, root);
-  return root;
-}
 
 /**
  * One span of a graph drawing, as the ink a binding carries: every node under

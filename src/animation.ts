@@ -210,6 +210,7 @@ import {
 } from "./substitution.js";
 import { TRAY_MARGIN, TRAY_PADDING, trayView, type Tray } from "./tray.js";
 import { beneath, beneathSpan, blockBindingDrawing, blockSilhouette, spanPaths } from "./binding-drawing.js";
+import { primitivesAt, primitivesUnder, primitivesUnderSpan } from "./primitive-index.js";
 import { silhouettePoints, type Point } from "./shapes.js";
 import { bagCopies, bagDefs, bagFrame, bagLayers, bagMotion, bagWrap, firingLights, firingTravel, type BagDrawing, type BagFrame, type BagMotion, type BagShape } from "./bag-drawing.js";
 
@@ -1155,10 +1156,10 @@ const slotPrefix = ([cell, at]: Slot): readonly (string | number)[] => [cell, ..
 const landedSpan = ([cell, at, landed, run, landsIn]: Slot): readonly [string, readonly number[], number | undefined] =>
   [landsIn ?? cell, landed ?? at, run];
 
-/** Whether a structural path lies under where a slot's value stands once landed. */
-const underLanded = (path: readonly (string | number)[], slot: Slot): boolean => {
+/** The primitives at or under where a slot's value stands once landed, in drawing order. */
+const landedIn = (primitives: readonly Primitive[], slot: Slot): readonly Primitive[] => {
   const [cell, at, run] = landedSpan(slot);
-  return beneathSpan(path, [cell], at, run);
+  return primitivesUnderSpan(primitives, [cell], at, run);
 };
 
 /**
@@ -1168,14 +1169,12 @@ const underLanded = (path: readonly (string | number)[], slot: Slot): boolean =>
  * the slot's left edge. Measured by the pill a binding drawing gives a bare
  * leaf, half a unit wider each side, a value landed half a unit right of where
  * the bound turn draws it and slid back at the bind step.
- * Time: O(P) in the primitives drawn.
+ * Time: O(d + k) after the array's path index, d the path's depth and k the
+ * primitives standing at it.
  */
 function slotBounds(primitives: readonly Primitive[], cell: string, at: readonly number[]): Bounds | null {
-  const prefix = [cell, ...at].map(String).join("\u0000");
   let hit: Bounds | null = null;
-  for (const primitive of primitives) {
-    const path = primitive.at;
-    if (path === null || path.map(String).join("\u0000") !== prefix) continue;
+  for (const primitive of primitivesAt(primitives, [cell, ...at])) {
     if (primitive.kind === "path") return pathBounds(primitive);
     if (primitive.kind === "hit") hit = [primitive.x, primitive.y, primitive.x + primitive.w, primitive.y + primitive.h];
   }
@@ -1228,7 +1227,7 @@ function landedPrimitives(current: readonly Primitive[], future: readonly Primit
         continue;
       }
       placed.add(key);
-      const ink = future.filter(drawn => underLanded(drawn.at ?? [], hole)).map(drawn =>
+      const ink = landedIn(future, hole).map(drawn =>
         drawn.kind === "text" && (drawn.at?.length === value[1].length + 1)
           ? { ...drawn, backing: glyphBacking(drawn) } : drawn);
       output.push(...fitBlockInk(ink, now, was));
@@ -1299,7 +1298,7 @@ function landing(
   const dx = fullDx * layout;
   const dy = fullDy * layout;
   const hole: Bounds = [was[0] + dx, was[1] + dy, was[2] + dx, was[3] + dy];
-  const drawing = blockBindingDrawing(fitBlockInk(after.filter(one => underLanded(one.at ?? [], slot)), now, hole), ...value);
+  const drawing = blockBindingDrawing(fitBlockInk(landedIn(after, slot), now, hole), ...value);
   if (drawing === null) return null;
   return {
     dx,
@@ -1353,8 +1352,8 @@ function openings(plan: BlockPlan, turn: number, amount: number): Map<string, Op
  * as the graph lane keeps its node (`openedBy` in src/frames.ts). On landing
  * the travelling copy stays opaque. During reflow the old hole retires and
  * the fitted block rises beneath that copy, without a separate handover beat.
- * Time: O(P H + S log P), P frame primitives, H holes, S slot primitives
- * including overlaps. Space: O(P + S).
+ * Time: O(P + H d + S log S), P frame primitives, H holes d deep and S slot
+ * primitives including overlaps, after each array's path index. Space: O(P + S).
  */
 function holdingHoles(
   before: readonly Primitive[],
@@ -1366,6 +1365,7 @@ function holdingHoles(
   future: readonly Primitive[],
 ): Primitive[] {
   const held = new Map<string, Primitive[]>();
+  const variables = new Set(before.filter(p => p.kind === "text" && p.role === "variable").map(p => p.key.slice(2)));
   for (const slot of slots) {
     const next = slot[4] === undefined ? after : future;
     const moved = landing(before, next, slot, layout);
@@ -1374,19 +1374,17 @@ function holdingHoles(
     const toGo = dx - (moved?.fullDx ?? 0);
     const down = dy - (moved?.fullDy ?? 0);
     const { opened, materialized } = opening.get(slotKey(slot)) ?? { opened: 0, materialized: 0 };
-    const under = (primitive: Primitive): boolean => beneath(primitive.at ?? [], slotPrefix(slot));
-    const landedThere = (primitive: Primitive): boolean => underLanded(primitive.at ?? [], slot);
     // Each glyph of the landing by its place under the landing, to tell a
     // glyph of the hole the value agrees with from one it opens.
     const [, landAt] = landedSpan(slot);
-    const lands = new Map(next.filter((primitive) => primitive.kind === "text" && landedThere(primitive)).map((primitive) =>
+    const landed = landedIn(next, slot);
+    const lands = new Map(landed.filter((primitive) => primitive.kind === "text").map((primitive) =>
       [(primitive.at ?? []).slice(1 + landAt.length).join("."), primitive] as const));
-    const backings = new Map(next.filter(primitive => primitive.kind === "path" && primitive.key.startsWith("b:") && landedThere(primitive)).map(primitive =>
+    const backings = new Map(landed.filter(primitive => primitive.kind === "path" && primitive.key.startsWith("b:")).map(primitive =>
       [(primitive.at ?? []).slice(1 + landAt.length).join("."), primitive] as const));
     const opens = (primitive: Primitive): boolean =>
       primitive.kind === "text" && lands.get((primitive.at ?? []).slice(1 + slot[1].length).join("."))?.text !== primitive.text;
-    const variables = new Set(before.filter(p => p.kind === "text" && p.role === "variable").map(p => p.key.slice(2)));
-    const was = before.filter(under).flatMap((primitive): Primitive[] => {
+    const was = primitivesUnder(before, slotPrefix(slot)).flatMap((primitive): Primitive[] => {
       const relative = (primitive.at ?? []).slice(1 + slot[1].length).join(".");
       const value = lands.get(relative);
       const backing = backings.get(relative);
@@ -1407,7 +1405,7 @@ function holdingHoles(
         { ...moved, opacity: moved.opacity * (1 - opened) },
       ] : [moved];
     });
-    const now = (slot[4] === undefined ? after.filter(landedThere) : []).map((primitive) => ({
+    const now = (slot[4] === undefined ? landedIn(after, slot) : []).map((primitive) => ({
       ...primitive,
       x: primitive.x + toGo, y: primitive.y + down, tx: primitive.tx + toGo, ty: primitive.ty + down,
     }));
@@ -1428,11 +1426,18 @@ function holdingHoles(
       ...now.filter(p => p.kind === "hit").map(p => ({ ...p, opacity: p.opacity * materialized })),
     ].filter(primitive => primitive.opacity > 0));
   }
+  // Each drawn primitive's first slot, in the slots' order, that it stands in
+  // or under where that slot's value lands.
+  const slotOf = new Map<Primitive, Slot>();
+  for (const slot of slots) {
+    for (const primitive of [...primitivesUnder(drawn, slotPrefix(slot)), ...landedIn(drawn, slot)]) {
+      if (!slotOf.has(primitive)) slotOf.set(primitive, slot);
+    }
+  }
   const output: Primitive[] = [];
   const placed = new Set<string>();
   for (const primitive of drawn) {
-    const path = primitive.at ?? [];
-    const slot = slots.find((one) => beneath(path, slotPrefix(one)) || underLanded(path, one));
+    const slot = slotOf.get(primitive);
     if (slot === undefined) {
       output.push(primitive);
       continue;
@@ -1449,7 +1454,8 @@ function holdingHoles(
  * Reflow the enclosing expression, then restore each landed value's natural
  * size about the moving slot centre. A contracting slot constrains its value
  * throughout; expansion waits until the layout has made room on both sides.
- * Time: O(P log P + P·H), P primitives and H slots. Space: O(P + H).
+ * Time: O(P log P + H d + K), P primitives, H slots d deep and K primitives
+ * under their landings, after each array's path index. Space: O(P + H).
  */
 function settleLandings(before: readonly Primitive[], after: readonly Primitive[], slots: readonly Slot[], amount: number,
   curve: ProgressCurve): readonly Primitive[] {
@@ -1470,11 +1476,17 @@ function settleLandings(before: readonly Primitive[], after: readonly Primitive[
       ((was[axis]! + was[axis + 2]!) * (1 - layout) + (now[axis]! + now[axis + 2]!) * layout) / 2);
     const room: Bounds = [centres[0]! - dimensions[0]! / 2, centres[1]! - dimensions[1]! / 2,
       centres[0]! + dimensions[0]! / 2, centres[1]! + dimensions[1]! / 2];
-    fitted.set(slot, fitBlockInk(after.filter(one => underLanded(one.at ?? [], slot)), now, room));
+    fitted.set(slot, fitBlockInk(landedIn(after, slot), now, room));
+  }
+  // Each drawn primitive's first fitted slot, in the slots' order, whose value it lands under.
+  const slotOf = new Map<Primitive, Slot>();
+  for (const slot of slots) {
+    if (!fitted.has(slot)) continue;
+    for (const one of landedIn(drawn, slot)) if (!slotOf.has(one)) slotOf.set(one, slot);
   }
   const placed = new Set<Slot>();
   return drawn.flatMap(one => {
-    const slot = slots.find(slot => fitted.has(slot) && underLanded(one.at ?? [], slot));
+    const slot = slotOf.get(one);
     if (slot === undefined) return [one];
     if (placed.has(slot)) return [];
     placed.add(slot);
@@ -1483,7 +1495,8 @@ function settleLandings(before: readonly Primitive[], after: readonly Primitive[
 }
 
 /** Each keyed carry keeps one similarity transform while the enclosing ink retires.
- * Time: O(P H + C), P primitives, H arrivals, C carried path coordinates.
+ * Time: O(P + H d + K + C), P primitives, H arrivals d deep, K primitives
+ * under them and C carried path coordinates, after each array's path index.
  */
 function flyLandings(before: readonly Primitive[], parked: readonly Primitive[], slots: readonly Slot[], amount: number,
   surrounding: readonly Primitive[] = interpolateBlocks(before, parked, amount),
@@ -1491,10 +1504,10 @@ function flyLandings(before: readonly Primitive[], parked: readonly Primitive[],
   const fitted = new Map<string, Primitive>();
   for (const slot of slots) {
     const origin = origins?.get(slot);
-    const departing = origin === undefined ? before : before.filter(one => beneath(one.at ?? [], origin));
+    const departing = origin === undefined ? before : primitivesUnder(before, origin);
     const carried = new Set(departing.map(one => `${one.kind}:${one.identity || one.key}`));
-    const target = parked.filter(one => underLanded(one.at ?? [], slot) &&
-      (origin === undefined || carried.has(`${one.kind}:${one.identity || one.key}`)));
+    const target = landedIn(parked, slot).filter(one =>
+      origin === undefined || carried.has(`${one.kind}:${one.identity || one.key}`));
     const identities = new Set(target.map(one => `${one.kind}:${one.identity || one.key}`));
     const source = departing.filter(one => identities.has(`${one.kind}:${one.identity || one.key}`));
     for (const one of interpolateCarry(source, target, amount)) fitted.set(one.key, one);
