@@ -77,7 +77,7 @@ Measured inputs: Date.now starts at 1800000000123, advances 0 ms per read, rando
 
 | Lesson without a reservation | Graph, first input → second input | Blocks, first input → second input |
 |---|---|---|
-| [Control a stream of answers](stdlib-thin-forms.metta) | 909 × 455 → 975 × 488 | 678 × 409 → 678 × 409 |
+| [Control a stream of answers](stdlib-thin-forms.metta) | 909 × 455 → 975 × 488 | 785 × 493 → 785 × 493 |
 
 <!-- rooms:end -->
 

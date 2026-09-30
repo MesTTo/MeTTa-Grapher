@@ -115,6 +115,9 @@
   "stdlib-casecomputed": [
     "one"
   ],
+  "stdlib-casenew": [
+    "(full)"
+  ],
   "stdlib-clamp": [
     "0",
     "0.6",
@@ -213,6 +216,10 @@
     "10",
     "(4 5)"
   ],
+  "stdlib-if-case-nondet": [
+    "(a b a)",
+    "(a b a)"
+  ],
   "stdlib-if-decons-expr": [
     "(1 2)"
   ],
@@ -236,6 +243,9 @@
   ],
   "stdlib-lambda": [
     "(2 3 4)"
+  ],
+  "stdlib-let-superpose-if-case": [
+    "(answertoeverything 42 (42 42) (42 42 42))"
   ],
   "stdlib-lib-roman-pair-helpers": [
     "True",
@@ -265,6 +275,23 @@
   "stdlib-metta4-prog": [
     "1"
   ],
+  "stdlib-metta4-streams": [
+    "True",
+    "True",
+    "((num 1) (num 2) (num 3) (num 4))",
+    "((num 1))"
+  ],
+  "stdlib-mettaset": [
+    "True",
+    "True",
+    "True",
+    "True",
+    "True",
+    "True",
+    "True",
+    "True",
+    "((set 1 a) (set 1 b) (set 1 c) (set 2 d) (set 2 e) (set 2 f) (set 3 a) (set 3 b))"
+  ],
   "stdlib-migrating-and-counting": [
     "True",
     "True",
@@ -292,6 +319,10 @@
   ],
   "stdlib-nop": [
     "()"
+  ],
+  "stdlib-once": [
+    "True",
+    "((bar 1))"
   ],
   "stdlib-owned-records": [
     "True",
@@ -409,6 +440,9 @@
   "stdlib-sealed": [
     "42"
   ],
+  "stdlib-several-equations": [
+    "6"
+  ],
   "stdlib-single-answer": [
     "()"
   ],
@@ -439,6 +473,12 @@
     "(stored good)",
     "refused",
     "(stored bad)"
+  ],
+  "stdlib-supercollapse": [
+    "(1 2 3)"
+  ],
+  "stdlib-superpose-nested": [
+    "((a b c x y z) (a b c) (a b c) (a b c x y z))"
   ],
   "stdlib-swi-term-doors": [
     "abc",
@@ -506,6 +546,9 @@
   ],
   "stdlib-walrus": [
     "4"
+  ],
+  "subset-sum": [
+    "(:: 1 (:: 0 (:: 1 ())))"
   ],
   "two-spaces": [
     "True",

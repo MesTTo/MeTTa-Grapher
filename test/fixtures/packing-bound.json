@@ -5,15 +5,15 @@
       "turn": 1
     },
     "bound": 361600,
-    "overRun": 1.0720389921271123,
-    "ratio": 1.4289770973451332,
-    "turnRatio": 1.332952539823009,
+    "overRun": 1.0000000000000002,
+    "ratio": 1.260265486725664,
+    "turnRatio": 1.2602654867256637,
     "turns": 66,
     "union": [
-      1363.0272000000004,
-      474.00000000000006
+      1181.8872000000001,
+      543.6400000000001
     ],
-    "worst": 516718.11840000015
+    "worst": 455712.00000000006
   },
   "catalog/factorial": {
     "binding": {
@@ -314,7 +314,7 @@
     "turnRatio": 1.3516486876756153,
     "turns": 154,
     "union": [
-      2037.4808000000012,
+      2039.3408000000009,
       945.64
     ],
     "worst": 777312
@@ -334,6 +334,22 @@
       425.64
     ],
     "worst": 362661.312
+  },
+  "catalog/stdlib-casenew": {
+    "binding": {
+      "term": "height",
+      "turn": 1
+    },
+    "bound": 270036.63895509084,
+    "overRun": 1,
+    "ratio": 1.0000000000000002,
+    "turnRatio": 1.0000000000000002,
+    "turns": 7,
+    "union": [
+      563.547268154812,
+      311.5457986938636
+    ],
+    "worst": 270036.6389550909
   },
   "catalog/stdlib-clamp": {
     "binding": {
@@ -370,18 +386,18 @@
   "catalog/stdlib-constructive-negation": {
     "binding": {
       "term": "area",
-      "turn": 0
+      "turn": 21
     },
-    "bound": 300935.5473319827,
-    "overRun": 1.0678278913640527,
-    "ratio": 1.7302431640805438,
-    "turnRatio": 1.62033898727848,
+    "bound": 315185.8980411707,
+    "overRun": 1.2063679831269292,
+    "ratio": 1.6504225704033602,
+    "turnRatio": 1.3680921522182914,
     "turns": 59,
     "union": [
-      1373.7087999999999,
-      456
+      1372.3600000000008,
+      551.64
     ],
-    "worst": 520691.6736
+    "worst": 520189.9200000003
   },
   "catalog/stdlib-cut": {
     "binding": {
@@ -623,6 +639,22 @@
     ],
     "worst": 594653.9783999999
   },
+  "catalog/stdlib-if-case-nondet": {
+    "binding": {
+      "term": "area",
+      "turn": 19
+    },
+    "bound": 321420.9554425971,
+    "overRun": 1.0282952326536337,
+    "ratio": 1.4626053218983657,
+    "turnRatio": 1.4223593336360658,
+    "turns": 29,
+    "union": [
+      1202.968,
+      561.64
+    ],
+    "worst": 470112
+  },
   "catalog/stdlib-if-decons-expr": {
     "binding": {
       "term": "height",
@@ -735,6 +767,22 @@
     ],
     "worst": 298836.62111226725
   },
+  "catalog/stdlib-let-superpose-if-case": {
+    "binding": {
+      "term": "area",
+      "turn": 4
+    },
+    "bound": 699485.9754183064,
+    "overRun": 1,
+    "ratio": 1.2645171327002578,
+    "turnRatio": 1.2645171327002578,
+    "turns": 22,
+    "union": [
+      2159.623800000003,
+      1079.6399999999999
+    ],
+    "worst": 884511.9999999999
+  },
   "catalog/stdlib-lib-roman-pair-helpers": {
     "binding": {
       "term": "area",
@@ -815,6 +863,38 @@
     ],
     "worst": 100000
   },
+  "catalog/stdlib-metta4-streams": {
+    "binding": {
+      "term": "area",
+      "turn": 30
+    },
+    "bound": 365775.3781283721,
+    "overRun": 1,
+    "ratio": 2.1076104245853355,
+    "turnRatio": 2.1076104245853355,
+    "turns": 95,
+    "union": [
+      1377.0472000000004,
+      937.64
+    ],
+    "worst": 770912
+  },
+  "catalog/stdlib-mettaset": {
+    "binding": {
+      "term": "area",
+      "turn": 1
+    },
+    "bound": 447066.38261448377,
+    "overRun": 1,
+    "ratio": 1.4780802710675385,
+    "turnRatio": 1.4780802710675385,
+    "turns": 85,
+    "union": [
+      1605.920000000001,
+      800
+    ],
+    "worst": 660800
+  },
   "catalog/stdlib-migrating-and-counting": {
     "binding": {
       "term": "area",
@@ -836,16 +916,16 @@
       "term": "area",
       "turn": 50
     },
-    "bound": 1894194.7605194119,
+    "bound": 1893371.1514105038,
     "overRun": 1,
-    "ratio": 1.3426403822312634,
-    "turnRatio": 1.3426403822312634,
+    "ratio": 1.3543038416433388,
+    "turnRatio": 1.3543038416433388,
     "turns": 94,
     "union": [
-      6599.81540669505,
-      3153.0279716052996
+      6854.745151731833,
+      3179.2497800148967
     ],
-    "worst": 2543222.3772842395
+    "worst": 2564199.824011917
   },
   "catalog/stdlib-multiset-operations": {
     "binding": {
@@ -894,6 +974,22 @@
       99
     ],
     "worst": 100000
+  },
+  "catalog/stdlib-once": {
+    "binding": {
+      "term": "height",
+      "turn": 3
+    },
+    "bound": 284800,
+    "overRun": 1,
+    "ratio": 1.4034831460674158,
+    "turnRatio": 1.4034831460674158,
+    "turns": 29,
+    "union": [
+      918.1504000000002,
+      473.64
+    ],
+    "worst": 399712
   },
   "catalog/stdlib-owned-records": {
     "binding": {
@@ -1183,6 +1279,22 @@
     ],
     "worst": 100000
   },
+  "catalog/stdlib-several-equations": {
+    "binding": {
+      "term": "area",
+      "turn": 2
+    },
+    "bound": 221922.83675118434,
+    "overRun": 1,
+    "ratio": 1.5330734095718714,
+    "turnRatio": 1.5330734095718714,
+    "turns": 24,
+    "union": [
+      845.0368000000005,
+      399.28
+    ],
+    "worst": 340224
+  },
   "catalog/stdlib-single-answer": {
     "binding": {
       "term": "height",
@@ -1220,16 +1332,16 @@
       "term": "area",
       "turn": 13
     },
-    "bound": 269784.93834904867,
-    "overRun": 1.030233241525129,
-    "ratio": 1.4055628246725556,
-    "turnRatio": 1.3643151550728445,
+    "bound": 290684.4491196596,
+    "overRun": 1,
+    "ratio": 1.3502773925082812,
+    "turnRatio": 1.3502773925082812,
     "turns": 53,
     "union": [
-      963.4400000000003,
-      447.99960000000016
+      1029.1200000000001,
+      464
     ],
-    "worst": 379199.6800000001
+    "worst": 392504.6400000001
   },
   "catalog/stdlib-specialize": {
     "binding": {
@@ -1268,16 +1380,16 @@
       "term": "area",
       "turn": 25
     },
-    "bound": 363738.66662756656,
+    "bound": 386584.5025346981,
     "overRun": 1,
-    "ratio": 1.3944077067817595,
-    "turnRatio": 1.3944077067817595,
+    "ratio": 1.411334382063154,
+    "turnRatio": 1.411334382063154,
     "turns": 93,
     "union": [
-      1307.52688172043,
-      608
+      1357.9499999999998,
+      656
     ],
-    "worst": 507200
+    "worst": 545600
   },
   "catalog/stdlib-super": {
     "binding": {
@@ -1294,6 +1406,38 @@
       478.18
     ],
     "worst": 504522.17280000006
+  },
+  "catalog/stdlib-supercollapse": {
+    "binding": {
+      "term": "height",
+      "turn": 30
+    },
+    "bound": 361600,
+    "overRun": 1,
+    "ratio": 1.387787610619469,
+    "turnRatio": 1.387787610619469,
+    "turns": 62,
+    "union": [
+      1182.7297000000003,
+      601.28
+    ],
+    "worst": 501824
+  },
+  "catalog/stdlib-superpose-nested": {
+    "binding": {
+      "term": "area",
+      "turn": 25
+    },
+    "bound": 401298.1574425958,
+    "overRun": 1.0039969906171107,
+    "ratio": 1.511192373931467,
+    "turnRatio": 1.505176198787814,
+    "turns": 35,
+    "union": [
+      1604.2116,
+      552
+    ],
+    "worst": 606438.7152
   },
   "catalog/stdlib-swi-term-doors": {
     "binding": {
@@ -1322,7 +1466,7 @@
     "turnRatio": 1,
     "turns": 9,
     "union": [
-      122.33848567240665,
+      234.09848567240664,
       253.5986713610996
     ],
     "worst": 223678.9370888797
@@ -1380,16 +1524,16 @@
       "term": "area",
       "turn": 9
     },
-    "bound": 297770.7805020177,
-    "overRun": 1,
-    "ratio": 1.364808190094549,
-    "turnRatio": 1.364808190094549,
+    "bound": 308366.47645420354,
+    "overRun": 1.003904130822289,
+    "ratio": 1.2501113753759503,
+    "turnRatio": 1.2452497574165724,
     "turns": 32,
     "union": [
-      974.4171999999996,
-      482
+      1010.27,
+      416
     ],
-    "worst": 406400
+    "worst": 385492.44
   },
   "catalog/stdlib-throwing-and-tracing": {
     "binding": {
@@ -1409,19 +1553,19 @@
   },
   "catalog/stdlib-time-and-pragmas": {
     "binding": {
-      "term": "height",
-      "turn": 0
+      "term": "area",
+      "turn": 14
     },
-    "bound": 238400,
-    "overRun": 1.049651697050541,
-    "ratio": 1.3260926174496643,
-    "turnRatio": 1.2633644295302013,
+    "bound": 246062.96325940645,
+    "overRun": 1,
+    "ratio": 1.4370305685834768,
+    "turnRatio": 1.4370305685834768,
     "turns": 25,
     "union": [
-      823.8399999999999,
-      272
+      796.5599999999998,
+      416
     ],
-    "worst": 316140.48
+    "worst": 353600
   },
   "catalog/stdlib-translatorrule-direction": {
     "binding": {
@@ -1502,6 +1646,22 @@
       591.64
     ],
     "worst": 494112
+  },
+  "catalog/subset-sum": {
+    "binding": {
+      "term": "area",
+      "turn": 93
+    },
+    "bound": 498610.9585301054,
+    "overRun": 1.0026490258656586,
+    "ratio": 1.4571140962120115,
+    "turnRatio": 1.4532643613292107,
+    "turns": 233,
+    "union": [
+      1927.0458499999982,
+      862.56
+    ],
+    "worst": 726533.0561999993
   },
   "catalog/two-spaces": {
     "binding": {
@@ -1636,16 +1796,16 @@
       "term": "height",
       "turn": 0
     },
-    "bound": 232705.64816,
-    "overRun": 1.0360226028014765,
-    "ratio": 1.1623190181599246,
-    "turnRatio": 1.1219050771835808,
+    "bound": 237385.78840095765,
+    "overRun": 1.0123961626333557,
+    "ratio": 1.3114078272855747,
+    "turnRatio": 1.2953504524103057,
     "turns": 10,
     "union": [
-      701.0919368000002,
-      300.3420602
+      710.4262233807965,
+      363.1369762442164
     ],
-    "worst": 270478.2004896001
+    "worst": 311309.5809953731
   },
   "program/a-value-carried-through-two-rewrites": {
     "binding": {
