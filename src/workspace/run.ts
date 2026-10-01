@@ -94,7 +94,7 @@ import type { ProgressCurve, SettleCurve } from "../motion.js";
 import type { SvgAnimation } from "../raster.js";
 import type { ReductionFrame } from "../reduce-model.js";
 import { DEFAULT_GRAPHER_SETTINGS, MAX_DIMENSION, type GrapherSettings, type OutputView } from "../settings.js";
-import { scheduleLength, type SubstitutionMotion } from "../substitution.js";
+import { GIVE_WAY_DRAWINGS, scheduleLength, type SubstitutionMotion } from "../substitution.js";
 import { escapeText } from "../svg.js";
 import { faceAttributes } from "../typefaces.js";
 import { sampleAt, settled, type Run, type RunData } from "./model.js";
@@ -216,8 +216,13 @@ function between(
   return { ...drawn, viewport: between(run.placement.base, sample, motion, progress, settle).viewport };
 }
 
-/** The drawing a sample of a transition shows, or the opening one for none. */
-function drawnAt(
+/**
+ * The drawing a sample of a transition shows, or the opening one for none,
+ * with its holes paced by the run's own drawings of the step (`DrawingGrid`),
+ * whoever samples it: an animation paced apart from the run samples the same
+ * motion.
+ */
+export function drawnAt(
   run: Run,
   sample: TransitionSample | null,
   motion: SubstitutionMotion,
@@ -236,7 +241,12 @@ function drawnAt(
   if (first === undefined || second === undefined) {
     throw new RangeError(`transition ${step} is not one this run has`);
   }
-  return interpolate(first, second, progress.at(amount), motion, settle.at(amount), still);
+  const drawings = run.paces[step - 1]?.drawings;
+  const grid = drawings === undefined ? undefined : {
+    earlier: Array.from({ length: GIVE_WAY_DRAWINGS - 1 }, (_, back) => progress.at(Math.max(0, amount - (back + 1) / drawings))),
+    left: (1 - amount) * drawings,
+  };
+  return interpolate(first, second, progress.at(amount), motion, settle.at(amount), still, grid);
 }
 
 /**

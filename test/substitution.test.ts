@@ -2,6 +2,10 @@
  * Purpose: hold the substitution motion to its recorded answers, over cases that
  *   exercise every branch of it, and hold real runs in both lanes to binding a
  *   value once and then filling every other hole of its variable at once.
+ *   And hold a hole to giving way behind its value's cover, by no more than
+ *   a third a drawing, and open by its step's end (`giveWay`) [assumed
+ *   2026-10-06T14:23:09+11:00, not run on this commit: node --test
+ *   build/test/substitution.test.js].
  * Owns resources: one engine for the recorded cases, disposed in `after`, and
  *   one for each real run, disposed in that run's `finally` [source
  *   2026-09-27T12:03:02+10:00: test/substitution.test.ts `before`, `after`
@@ -14,6 +18,7 @@
  */
 
 import assert from "node:assert/strict";
+import fc from "fast-check";
 import { after, before, describe, test } from "node:test";
 import { open } from "../src/engine.js";
 import { programReduction } from "../src/program.js";
@@ -21,6 +26,8 @@ import { bindingGroups } from "../src/regions.js";
 import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
 import {
   DEFAULT_SUBSTITUTION_MOTION,
+  GIVE_WAY_DRAWINGS,
+  giveWay,
   interpolateSubstitutions,
   miniature,
   type RouteRecord,
@@ -213,4 +220,31 @@ describe("carrying a value into an equation's holes", () => {
     assert.ok(fanned > 0, "no value filled two holes or more");
     assert.ok(local > 0, "no binder's value filled its body");
   });
+});
+
+/** How far a hole has given way at each of a step's drawings, the last settled, under a cover drawn at each (0 before the step). */
+function givenWay(covers: readonly number[]): number[] {
+  const at = (drawing: number): number => drawing < 0 ? 0 : covers[drawing]!;
+  return covers.map((_, drawing) => giveWay(Array.from({ length: GIVE_WAY_DRAWINGS }, (_, back) => at(drawing - back)), covers.length - 1 - drawing));
+}
+
+test("a hole gives way behind its cover, by a third a drawing at most, and is open by its step's end", () => {
+  fc.assert(fc.property(fc.array(fc.double({ min: 0, max: 1, noNaN: true }), { minLength: GIVE_WAY_DRAWINGS, maxLength: 40 }), (shares) => {
+    // A cover only grows as a copy comes in over its hole.
+    const covers = [...shares].sort((a, b) => a - b);
+    const opened = givenWay(covers);
+    opened.forEach((share, drawing) => {
+      const before = drawing === 0 ? 0 : opened[drawing - 1]!;
+      assert.ok(share >= before && share - before <= 1 / GIVE_WAY_DRAWINGS + 1e-12, `drawing ${drawing}: ${before} to ${share}`);
+      // Ahead of its cover only where it has to be, to be open by the step's end.
+      const left = covers.length - 1 - drawing;
+      assert.ok(share <= Math.max(covers[drawing]!, 1 - left / GIVE_WAY_DRAWINGS) + 1e-12, `drawing ${drawing}: ${share} over a cover of ${covers[drawing]}`);
+    });
+    assert.equal(opened.at(-1), 1);
+  }), { seed: 20261001, numRuns: 500 });
+  // Covered within one drawing in the middle of its step, a hole gives way
+  // under the landed copy over the drawings after; a cover growing slowly is
+  // followed as it is.
+  assert.deepEqual(givenWay([0, 0, 1, 1, 1, 1, 1, 1]).map((share) => Math.round(share * 3) / 3), [0, 0, 1 / 3, 2 / 3, 1, 1, 1, 1]);
+  assert.deepEqual(givenWay([0, .1, .3, .5, .7, .9, 1, 1, 1, 1]), [0, .1, .3, .5, .7, .9, 1, 1, 1, 1]);
 });

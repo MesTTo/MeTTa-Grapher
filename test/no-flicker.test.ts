@@ -35,7 +35,7 @@ import { interpolateSubstitutions, type SubstitutionPlacement } from "../src/sub
 import { DEFAULT_GRAPHER_SETTINGS as settings } from "../src/settings.js";
 import { CATALOG } from "../src/workspace/catalog.js";
 import { sampleAt } from "../src/workspace/model.js";
-import { blockAt, blocksOf, frameAt, runOf } from "../src/workspace/run.js";
+import { blockAt, blocksOf, drawnAt, frameAt, runOf } from "../src/workspace/run.js";
 import { PROGRAMS, settledSource } from "./programs.js";
 import { DRAWING_REGRESSIONS, FORK_CONTINUITY_REGRESSIONS } from "./drawing-regressions.js";
 import { BLOCK_CARRY_PROGRAMS } from "./block-carry-programs.js";
@@ -323,8 +323,11 @@ for (const [name, source] of RUNS) {
         const cache = caches[lane]!;
         const held = cache.get(amount);
         if (held !== undefined) return held;
-        const svg = lane === 0 ? graphFrameSvg(interpolate(run.prepared[step - 1]!, run.prepared[step]!,
-          settings.progressCurve.at(amount), settings.substitutionMotion, settings.settleCurve.at(amount), run.frames[0]!.still),
+        // Drawn as the run's drawings are, its holes paced by the run's own
+        // drawings of the step (`drawnAt`), so a sample between two drawings
+        // is a moment of the same motion.
+        const svg = lane === 0 ? graphFrameSvg(drawnAt(run, { index: step, amount, duration: 0 }, settings.substitutionMotion,
+          settings.progressCurve, settings.settleCurve, run.frames[0]!.still),
         run.width, run.height) : blockDrawingAt(plan, { index: step, amount, duration: 0 }, "none", undefined, "run");
         const ink = inkOpacities(svg);
         cache.set(amount, ink);

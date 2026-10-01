@@ -18,49 +18,50 @@
  *   value binds its variable first, then fills every other hole of it at
  *   once", in both lanes, and test/animation-continuity.test.ts]
  *   A lane hides a hole a value travels into only as far as the value's drawn
- *   copy covers it (`covered`): the share of its landed cover the copy has
- *   reached, 0 until the copy is drawn over the hole and 1 as it lands
- *   [tested 2026-10-01T05:22:01+10:00: test/hole-covered.test.ts, both lanes].
- *   Staggering belongs to one destination cell. Independent alternatives
- *   start together; a dependency still waits until its parent hop lands
- *   [source 2026-09-29T00:12:20+10:00: src/substitution.ts:routeSchedule].
- *   `scheduleLength` is how many hop-lengths that schedule takes, which the
- *   pacing gives the step in morphs [tested 2026-09-27T12:01:45+10:00:
- *   test/gif.test.ts].
- *   Positive paint is retained until its fade reaches zero. A short route's
- *   strength follows its exposed length instead of a visibility switch
- *   [source 2026-09-29T23:01:15+10:00: `substitutionLayers`].
- *   A travelling value reads as the node it leaves reads, each name in its
- *   notation, and is set in its role's face [tested 2026-09-28T02:10:00+10:00:
- *   test/glyphs.test.ts "a travelling value is drawn as the node it leaves"].
- *   A `SubstitutionMotion` that `substitutionMotion` accepts has every field in
- *   its range, each minimum within its maximum and the fan-out opening before
- *   it closes. [tested 2026-09-26T23:10:46+10:00: test/settings.test.ts, "a
- *   substitution motion out of its range is refused by name"]
- *   A route runs from the border of what is drawn where its value stands to
- *   the border of what is drawn where it lands, its arrowhead's point on that
- *   border, and `substitutionLayers` draws the routes, what travels and the
- *   yellow round each end as three layers, bottom to top [tested
- *   2026-09-28T00:31:35+10:00: test/borders.test.ts "a route"].
- *   A probe (`probing`) goes out to a pattern that refuses its value and
- *   back on one hop-length, and lands nowhere: nothing is shaped, lit or
- *   hidden where it turns [tested 2026-09-28T01:23:42+10:00:
- *   test/swallow.test.ts, in both lanes].
- *   A rest pattern's run of siblings leaves the call as all of them, from the
- *   box round them, lands in the gap its variable is written in and stands
- *   where the bound instance holds the run (`RouteRecord.landingPath`,
- *   `landingRun`); a run of none carries nothing, and the bind step fills its
- *   holes [tested 2026-09-28T10:35:03+10:00: test/rules.test.ts "a run
- *   travels as its siblings together, in both lanes, and lands as all of
- *   them"; tested 2026-09-28T10:20:31+10:00: test/substitution.test.ts "a
- *   value binds its variable first, then fills every other hole of it at
- *   once", over a map-atom whose rule takes a run of two].
- *   A group may land its value in a cell of the frame after other than the
- *   one its hole is in (`MatchGroup.landsIn`), which its routes carry as
- *   `RouteRecord.landingCell`: a copy a `match` takes lands in the
- *   alternative its answer is [tested 2026-09-28T16:28:29+10:00: test/match-walk.test.ts
- *   "several atoms taken at once each land in the alternative their answer
- *   is, in both lanes"].
+ *   copy covers it, the share of its landed cover the copy has reached, 0
+ *   until the copy is drawn over the hole and 1 as it lands, and no faster
+ *   than a third a drawing, so what a copy covers within a drawing is given
+ *   way under it after it lands (`opened`, `giveWay`) [tested
+ *   2026-10-01T05:22:01+10:00: test/hole-covered.test.ts, both lanes; assumed
+ *   2026-10-06T14:23:09+11:00, not run on this commit:
+ *   test/substitution.test.ts, the shaper's property]. Staggering belongs to
+ *   one destination cell. Independent alternatives start together; a dependency
+ *   still waits until its parent hop lands [source 2026-09-29T00:12:20+10:00:
+ *   src/substitution.ts:routeSchedule]. `scheduleLength` is how many
+ *   hop-lengths that schedule takes, which the pacing gives the step in morphs
+ *   [tested 2026-09-27T12:01:45+10:00: test/gif.test.ts]. Positive paint is
+ *   retained until its fade reaches zero. A short route's strength follows its
+ *   exposed length instead of a visibility switch [source
+ *   2026-09-29T23:01:15+10:00: `substitutionLayers`]. A travelling value reads
+ *   as the node it leaves reads, each name in its notation, and is set in its
+ *   role's face [tested 2026-09-28T02:10:00+10:00: test/glyphs.test.ts "a
+ *   travelling value is drawn as the node it leaves"]. A `SubstitutionMotion`
+ *   that `substitutionMotion` accepts has every field in its range, each
+ *   minimum within its maximum and the fan-out opening before it closes.
+ *   [tested 2026-09-26T23:10:46+10:00: test/settings.test.ts, "a substitution
+ *   motion out of its range is refused by name"] A route runs from the border
+ *   of what is drawn where its value stands to the border of what is drawn
+ *   where it lands, its arrowhead's point on that border, and
+ *   `substitutionLayers` draws the routes, what travels and the yellow round
+ *   each end as three layers, bottom to top [tested 2026-09-28T00:31:35+10:00:
+ *   test/borders.test.ts "a route"]. A probe (`probing`) goes out to a pattern
+ *   that refuses its value and back on one hop-length, and lands nowhere:
+ *   nothing is shaped, lit or hidden where it turns [tested
+ *   2026-09-28T01:23:42+10:00: test/swallow.test.ts, in both lanes]. A rest
+ *   pattern's run of siblings leaves the call as all of them, from the box
+ *   round them, lands in the gap its variable is written in and stands where
+ *   the bound instance holds the run (`RouteRecord.landingPath`, `landingRun`);
+ *   a run of none carries nothing, and the bind step fills its holes [tested
+ *   2026-09-28T10:35:03+10:00: test/rules.test.ts "a run travels as its
+ *   siblings together, in both lanes, and lands as all of them"; tested
+ *   2026-09-28T10:20:31+10:00: test/substitution.test.ts "a value binds its
+ *   variable first, then fills every other hole of it at once", over a map-atom
+ *   whose rule takes a run of two]. A group may land its value in a cell of the
+ *   frame after other than the one its hole is in (`MatchGroup.landsIn`), which
+ *   its routes carry as `RouteRecord.landingCell`: a copy a `match` takes lands
+ *   in the alternative its answer is [tested 2026-09-28T16:28:29+10:00:
+ *   test/match-walk.test.ts "several atoms taken at once each land in the
+ *   alternative their answer is, in both lanes"].
  * Fails when: a binding's argument is not drawn. Then there is no record at
  *   all, because an arrow from an invented point claims a propagation the run
  *   never performed. Cyclic propagation routes raise RangeError [tested
@@ -334,6 +335,13 @@ export interface SubstitutionPlacement {
   readonly bend: number;
   readonly fill: string;
   readonly progress: number;
+  /**
+   * Where the value's copy was one, two and more drawings before this one, as
+   * `progress` measures it, or null where it was not drawn yet: what the hole
+   * it lands in is held to giving way behind (`opened`). Absent where no
+   * drawings are known, as between a lane's drawings.
+   */
+  readonly earlier?: readonly (number | null)[];
   readonly opacity: number;
   readonly tokenOpacity: number | null;
   readonly targetOpacity: number;
@@ -1319,16 +1327,16 @@ function sharedArea(first: Bounds | null, second: Bounds): number {
 }
 
 /**
- * How much of a hole the value travelling into it covers, as a share of what
- * it covers once it has landed: the area the box it is drawn in shares with
- * the hole's box, over the area its landed box shares with it. It is 0 until
- * the value is drawn over the hole and 1 as it lands, a value narrower than
- * its hole included, so a lane draws the hole as it rests times one minus
- * this and the hole gives way exactly as far as it is covered: the incoming
- * value is drawn over the outgoing hole, and the hole is not faded before the
- * value reaches it, as Android's MaterialContainerTransform FADE_MODE_IN
- * "should only fade in the incoming content, without changing the opacity of
- * the outgoing content" [source 2026-09-30T23:08:28+10:00:
+ * How much of a hole the value travelling into it covers at `progress`, as a
+ * share of what it covers once it has landed: the area the box it is drawn in
+ * shares with the hole's box, over the area its landed box shares with it. It
+ * is 0 until the value is drawn over the hole and 1 as it lands, a value
+ * narrower than its hole included, so the hole gives way as far as it is
+ * covered: the incoming value is drawn over the outgoing hole, and the hole is
+ * not faded before the value reaches it, as Android's
+ * MaterialContainerTransform FADE_MODE_IN "should only fade in the incoming
+ * content, without changing the opacity of the outgoing content" [source
+ * 2026-09-30T23:08:28+10:00:
  * https://developer.android.com/reference/com/google/android/material/transition/MaterialContainerTransform#FADE_MODE_IN;
  * reported 2026-09-30: "the variable text should STAY, and then when it gets
  * substituted it is like that already does it, covering the text"]. Normalised
@@ -1337,15 +1345,81 @@ function sharedArea(first: Bounds | null, second: Bounds): number {
  * `$2 0` round the landed 2 [measured 2026-09-30T23:13:13+10:00: factorial's
  * block drawings 306 and 310 on branch hole-covered]. A value not drawn yet
  * covers nothing; one whose landing does not reach its hole covers it once it
- * has landed. Time: O(k), k the primitives the value is drawn as.
+ * has landed.
+ * Time: O(k), k the primitives the value is drawn as.
  */
-export function covered(placement: SubstitutionPlacement, hole: Bounds, interpolateInk: InkBlend = blendInk): number {
+function covered(placement: SubstitutionPlacement, hole: Bounds, interpolateInk: InkBlend, progress: number): number {
   const drawing = placement.drawing;
   if (drawing === undefined || tokenOpacityOf(placement) <= 0) return 0;
   const landed = sharedArea(inkBounds(drawing.target.ink, placement.targetX, placement.targetY), hole);
-  if (landed <= 0) return placement.progress >= 1 ? 1 : 0;
-  const [x, y] = flightPoint(placement);
-  return Math.min(1, sharedArea(inkBounds(interpolateInk(drawing.source.ink, drawing.target.ink, placement.progress), x, y), hole) / landed);
+  if (landed <= 0) return progress >= 1 ? 1 : 0;
+  const [x, y] = flightPoint({ ...placement, progress });
+  return Math.min(1, sharedArea(inkBounds(interpolateInk(drawing.source.ink, drawing.target.ink, progress), x, y), hole) / landed);
+}
+
+/**
+ * Where a lane's drawings of a step fall about the one being drawn: the
+ * amounts it was drawn at one, two and more drawings before it (the step's
+ * start where that is before it), one fewer than a hole gives way over, and
+ * how many drawings are left before the step settles.
+ */
+export interface DrawingGrid {
+  readonly earlier: readonly number[];
+  readonly left: number;
+}
+
+/** What a binding's placements share at every amount of a step, its source and target, which matches a placement with itself a drawing before. */
+export const routeKey = (placement: { readonly sourceKey: string; readonly targetKey: string }): string =>
+  JSON.stringify([placement.sourceKey, placement.targetKey]);
+
+/**
+ * The fewest drawings a hole gives way over. test/no-flicker.test.ts takes a
+ * change of more than half a node's or block's strength between two drawings
+ * for a cut (`CUT`), and a hole given way at exactly that pace sat on the
+ * bound, a rounding over it; over three, each drawing changes it by a third.
+ */
+export const GIVE_WAY_DRAWINGS = 3;
+
+/**
+ * How far a hole has given way at a drawing, from how far its value's copy
+ * covers it there and at the drawings before (`covers[j]` is the cover `j`
+ * drawings back, 0 where the copy was not drawn yet) and how many drawings
+ * are left before the step settles (`left`).
+ *
+ * A copy can cover its hole within one drawing: a value carried at full
+ * speed through the middle of a step of several hops came over its hole
+ * between progress 0.90 and 1.0 of its flight, and the hole went from whole
+ * to gone in one drawing [measured 2026-10-01T14:17:02+10:00:
+ * ai-tmp/ai-probe-cover-rate.mjs on f78f734, fitted carry dependent drawing 56,
+ * recursive 56, siblings 61]. So the hole gives way no faster than a third a
+ * drawing, behind its cover: the largest share at or under the cover that rises
+ * no more than that, which is a greedy shaper's output, the min-plus
+ * convolution of its input with the line of its rate [source: J.-Y. Le Boudec
+ * and P. Thiran, Network Calculus, LNCS 2050, Springer 2001, Theorem 1.5.1], on
+ * the drawings: the least of each earlier cover with a third for each drawing
+ * since. What a copy covers in its last drawing is given way under it once it
+ * has landed, still covered. And a hole is gone by the step's end at the same
+ * pace, since the next step draws it gone: at least one less a third for each
+ * drawing left, the only place a hole may give way ahead of its cover.
+ * Time: O(n), n the covers given.
+ */
+export function giveWay(covers: readonly number[], left: number): number {
+  let shaped = Infinity;
+  covers.forEach((cover, back) => { shaped = Math.min(shaped, cover + back / GIVE_WAY_DRAWINGS); });
+  return Math.min(1, Math.max(0, shaped, 1 - left / GIVE_WAY_DRAWINGS));
+}
+
+/**
+ * How far the hole `placement` carries its value into has given way
+ * (`giveWay`), its copy measured where it is now and where it was at each
+ * earlier drawing (`SubstitutionPlacement.earlier`), with `left` drawings to
+ * go before the step settles; with neither, as far as the copy covers it.
+ * Time: O(n k), n the drawings measured and k the primitives the value is drawn as.
+ */
+export function opened(placement: SubstitutionPlacement, hole: Bounds, interpolateInk: InkBlend = blendInk, left = Infinity): number {
+  const covers = [placement.progress, ...(placement.earlier ?? [])]
+    .map((progress) => progress === null ? 0 : covered(placement, hole, interpolateInk, progress));
+  return giveWay(covers, left);
 }
 
 /**

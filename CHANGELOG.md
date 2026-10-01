@@ -388,6 +388,15 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A hole no longer vanishes within a drawing as its value lands, in either
+  lane. A hole gave way exactly as far as the arriving value covered it, and a
+  value can cover its hole within one drawing: at the end of a block-lane
+  flight, which slows into the hole, and when a graph-lane hop lands at full
+  speed in the middle of a step. A hole now gives way behind its cover by at
+  most a third a drawing, so what the value covers in its last drawing gives
+  way under it once it has landed. See
+  [a hole gives way at the pace of the drawings](docs/journal/2026-10-01-a-hole-gives-way-at-the-pace-of-the-drawings.md).
+
 - A form a step leaves alone stays where it is in the graph lane when a rule
   instance appears in another cell. At let-star's step 8 the `(let* ...)`
   call's forms moved by up to 3.2 units as its 3 lost the width its variable

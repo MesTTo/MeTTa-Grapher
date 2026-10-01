@@ -37,8 +37,9 @@
  *   src/block-rewrites.ts growRewrites].
  *   A hole a value is carried into stands as it rests, its outline lit, until
  *   the value's copy comes over it, and opens as far as the copy covers it
- *   (`openings`, src/substitution.ts `covered`), so its name stays until the
- *   value reaches it and is gone under the value as it lands [tested
+ *   and no faster than a third a drawing (`openings`, src/substitution.ts
+ *   `opened`), so its name stays until the value reaches it and is gone under
+ *   the value by a drawing or two after it lands [tested
  *   2026-10-01T05:22:01+10:00: test/hole-covered.test.ts, the opening examples and the
  *   recorded programs]. The complete carried ink fits to the hole during flight and
  *   lands as its largest centred uniform fit. The enclosing layout makes room
@@ -202,12 +203,15 @@ import type { ReductionFrame } from "./reduce-model.js";
 import { bindingGroups, cellsOf, fetchGroups, firings, focusSlots, lambdaAround, litPlaces, probeGroups, programRegions, rewrittenRedexes, stateLabels, stepCarries } from "./regions.js";
 import { ruleLabel } from "./rule-label.js";
 import {
-  covered,
+  GIVE_WAY_DRAWINGS,
   geometryRecords,
+  giveWay,
   handover,
   probing,
   interpolateSubstitutions,
+  opened,
   outgoingSubstitutionTargets,
+  routeKey,
   substitutionOverlaySvg,
   type DrawnNode,
   type RouteRecord,
@@ -673,6 +677,11 @@ export interface BlockPlan {
   readonly active: readonly ReadonlySet<string>[];
   /** How many drawings there are in all. */
   readonly count: number;
+  /**
+   * How many drawings each transition is drawn over, `drawings[t - 1]` for
+   * transition `t`: the pace a hole gives way at (`openings`).
+   */
+  readonly drawings: readonly number[];
   /** How long each is held, in milliseconds. */
   readonly durations: readonly number[];
   /** Natural drawing dimensions. Raster exports apply their own pixel budget. */
@@ -1108,6 +1117,7 @@ export function blockPlan(
   const samples = [...transitionSamples(paces, holdMs)];
   return {
     count: 1 + samples.length,
+    drawings: paces.map((pace) => pace.drawings),
     bags,
     rewrites,
     promotions,
@@ -1323,10 +1333,11 @@ interface Opening {
 
 /**
  * Each hole a value is travelling into opens as far as the value's copy covers
- * it (`covered`), measured on flights found over the holes held whole, so a
- * hole stands as it rests until its value reaches it and is open under the
- * value as it lands. The fitted copy remains whole through arrival; its keyed
- * ink materializes during the following reflow.
+ * it and no faster than a third a drawing (`opened`), measured on flights found
+ * over the holes held whole, so a hole stands as it rests until its value
+ * reaches it and is open under the value a drawing or two after it lands, and
+ * open by the step's end. The fitted copy remains whole through arrival; its
+ * keyed ink materializes during the following reflow.
  * Time: O(p·R + p·k), p flights, R route records and k the primitives a copy is drawn as.
  */
 function openings(
@@ -1336,6 +1347,7 @@ function openings(
   whole: readonly Primitive[],
 ): Map<string, Opening> {
   const after = plan.routed[sample.index]!;
+  const left = (1 - sample.amount) * plan.drawings[sample.index - 1]!;
   const holes = new Map<string, Opening>();
   for (const placement of flying) {
     const record = after.find((one) =>
@@ -1345,9 +1357,9 @@ function openings(
     const hole = slotBounds(whole, record.into, record.targetPath);
     const held = holes.get(key);
     holes.set(key, {
-      // Dependency scheduling can leave a final hop a rounding below one.
-      // Its variable is fully open at the completed transition regardless.
-      opened: sample.amount === 1 ? 1 : Math.max(held?.opened ?? 0, hole === null ? 0 : covered(placement, hole, interpolateCarry)),
+      // Dependency scheduling can leave a final hop a rounding below one; its
+      // variable is open by the completed transition all the same (`left`).
+      opened: Math.max(held?.opened ?? 0, hole === null ? giveWay([0], left) : opened(placement, hole, interpolateCarry, left)),
       materialized: 0,
     });
   }
@@ -1964,6 +1976,12 @@ function flights(plan: BlockPlan, sample: TransitionSample, interpolated: readon
     after,
     interpolateSubstitutions(before, after, amount, plan.motion),
   );
+  // Where each value was carried to at the drawings before this one, which the
+  // hole it lands in gives way behind (`openings`).
+  const drawings = plan.drawings[turn - 1]!;
+  const earlier = Array.from({ length: GIVE_WAY_DRAWINGS - 1 }, (_, back) => new Map(
+    interpolateSubstitutions(before, after, Math.max(0, amount - (back + 1) / drawings), plan.motion)
+      .map((one) => [routeKey(one), one] as const)));
   // Where each value setting out on this step lands, found as the holes are
   // held (`blockInkAt`), so a value lands in the hole as it is drawn.
   const { transfer, layout } = turnLayout(plan, turn, progress);
@@ -2036,6 +2054,11 @@ function flights(plan: BlockPlan, sample: TransitionSample, interpolated: readon
         targetX: landed.x,
         targetY: landed.y,
         progress: carried,
+        earlier: earlier.map((routes) => {
+          const then = routes.get(routeKey(placement));
+          const at = then === undefined ? 0 : plan.progressCurve.at(then.progress);
+          return at > 0 ? at : null;
+        }),
         prepare: 0,
         tokenOpacity: carried > 0 ? 1 : 0,
         targetOpacity: placement.prepare,

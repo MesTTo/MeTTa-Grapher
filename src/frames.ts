@@ -92,9 +92,10 @@
  *   2026-09-28T01:23:42+10:00: test/swallow.test.ts].
  *   A hole a value travels into stands as it rests until the value covers it,
  *   and hides with everything under it, a rest pattern's gap with its marker
- *   and variable, as far as the value covers it (src/substitution.ts
- *   `covered`), until the value has become what lands there, a run of
- *   siblings landing as all of them [tested 2026-10-01T05:22:01+10:00:
+ *   and variable, as far as the value covers it and no faster than a third a
+ *   drawing of the run's (src/substitution.ts `opened`, `DrawingGrid`), until
+ *   the value has become what lands there, a run of siblings landing as all
+ *   of them [tested 2026-10-01T05:22:01+10:00:
  *   test/hole-covered.test.ts; tested 2026-09-28T10:27:37+10:00: test/borders.test.ts "every drawing
  *   of the catalog"; tested 2026-09-28T10:30:11+10:00: test/no-flicker.test.ts,
  *   the let-star and fold examples].
@@ -132,11 +133,14 @@ import { beneath, beneathSpan, spanPaths } from "./binding-drawing.js";
 import type { Tray, TrayItem } from "./tray.js";
 import {
   DEFAULT_SUBSTITUTION_MOTION,
-  covered,
   handover,
   interpolateSubstitutions,
+  opened,
   outgoingSubstitutionTargets,
+  routeKey,
   substitutionLayers,
+  tokenOpacityOf,
+  type DrawingGrid,
   type RouteRecord,
   type SubstitutionMotion,
   type SubstitutionPlacement,
@@ -949,6 +953,11 @@ function captureGlows(
  * has become another -- keeps `amount`, because overshooting any of those means
  * nothing. Defaulting to `amount` keeps a caller that has only one clock
  * working exactly as before.
+ *
+ * `grid` is where the run's drawings of this step fall about `amount`, which a
+ * hole is held to giving way behind (src/substitution.ts `opened`); without
+ * one a hole gives way as far as it is covered, as between drawings no one
+ * paces.
  */
 export function interpolate(
   first: PreparedFrame,
@@ -957,6 +966,7 @@ export function interpolate(
   motion: SubstitutionMotion = DEFAULT_SUBSTITUTION_MOTION,
   travel: number = amount,
   camera?: Viewport,
+  grid?: DrawingGrid,
 ): DrawnFrame {
   const bindingAmount = amount;
   const transfer = second.substitutions.some(record => record.phase === "transfer" && record.drawing);
@@ -1322,6 +1332,10 @@ export function interpolate(
     node.opacity *= share;
   };
   const substitutions = interpolateSubstitutions(first.substitutions, second.substitutions, bindingAmount, motion, true);
+  // The same bindings at the run's drawings before this one, which a hole
+  // gives way behind (`opened`).
+  const earlier = (grid?.earlier ?? []).map((at) => new Map(
+    interpolateSubstitutions(first.substitutions, second.substitutions, at, motion, true).map((one) => [routeKey(one), one] as const)));
   const motions = bagMotion(first.bag, second.bag, bindingAmount);
   const moving = new Map(motions.map(one => [one.cell, one]));
   const slots = new Map([...first.slots, ...second.slots].map(slot => [slot.key, slot]));
@@ -1397,7 +1411,13 @@ export function interpolate(
     // it lands (`covered`); hidden as the destination was shaped, it stood as
     // an empty yellow ring while the value was still on its way [reported
     // 2026-09-30: "why is it gone yellow? and just empty"].
-    if (transfer && target) for (const node of openedBy(placement)) hide(node, 1 - covered(placement, nodeBounds(node)));
+    if (transfer && target) {
+      const back = earlier.map((routes) => {
+        const then = routes.get(routeKey(placement));
+        return then === undefined || tokenOpacityOf(then) <= 0 ? null : then.progress;
+      });
+      for (const node of openedBy(placement)) hide(node, 1 - opened({ ...placement, earlier: back }, nodeBounds(node), undefined, grid?.left));
+    }
     if (second.substitutions.length === 0) {
       // The hole a value was carried into ended the step before hidden under
       // the value, and a hole the rewrite then replaces stays hidden while it
