@@ -75,19 +75,39 @@ test("nested equation nodes drawn whole stay inside their rule and space in ever
   // what keeps a box from jumping as the node appears or goes; a box that
   // held a 3%-opaque node whole also let go of it at once. The fading case is
   // held by the properties in test/space-boxes.test.ts.
+  // A node changing boxes is held by the box holding both of them, and a rule
+  // instance a step bears starts in its stored equation's box, as interpolate
+  // in src/frames.ts fits them: held to the box it lands in, the lifted copy of
+  // (dbl $x) failed at drawing 14 while it still stood on its equation, once
+  // rules were born from their equations (6ddab24) [assumed
+  // 2026-10-06T14:23:09+11:00, not run on this commit].
   const engine = await open();
   try {
     const run = runOf(reduceWorkspace(engine, "(= (dbl $x) (* 2 $x))\n(= (quad $x) (dbl (dbl $x)))\n!(quad 3)", () => {}));
     const ownership = programRegions(run.semantic);
+    const parents = new Map<string, string>();
+    for (const root of ownership.regions) for (const region of root.walk()) for (const child of region.children) parents.set(child.key, region.key);
+    const holding = (key: string): string[] => {
+      const chain: string[] = [];
+      for (let at: string | undefined = key; at !== undefined && !chain.includes(at); at = parents.get(at)) chain.push(at);
+      return chain;
+    };
     let checked = 0;
     for (let drawing = 0; drawing < run.count; drawing++) {
       const turn = drawingStep(run, drawing);
       const frame = frameAt(run, drawing, DEFAULT_GRAPHER_SETTINGS);
       const slots = new Map([...run.frames[Math.max(0, turn - 1)]!.nodes, ...run.frames[turn]!.nodes].map((n) => [n.key, n]));
-      const places = new Map([...ownership.places[Math.max(0, turn - 1)]!, ...ownership.places[turn]!]);
+      const before = ownership.places[Math.max(0, turn - 1)]!, after = ownership.places[turn]!;
+      const bag = run.frames[turn]!.bag;
+      const born = new Map([...bag?.fired ?? [], ...bag?.born ?? []].map((one) => [one.cell, one.from] as const));
+      const boxOf = (cell: string): string | undefined => {
+        const was = before.get(cell) ?? before.get(born.get(cell) ?? ""), now = after.get(cell) ?? was;
+        return was === undefined || now === undefined || was === now ? now : holding(now).find((box) => holding(was).includes(box));
+      };
       const regions = new Map(frame.regions.map((r) => [r.key, r]));
       for (const node of frame.nodes) {
-        const region = regions.get(places.get(slots.get(node.key)!.cell!)!);
+        const box = boxOf(slots.get(node.key)!.cell!);
+        const region = box === undefined ? undefined : regions.get(box);
         if (!region || (region.opacity ?? 1) < .02 || node.opacity < 1) continue;
         for (const [dx, dy] of node.points) {
           assert.ok(node.x + dx >= region.x - 1e-6 && node.x + dx <= region.x + region.width + 1e-6 &&
