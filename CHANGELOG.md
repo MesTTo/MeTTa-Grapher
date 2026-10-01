@@ -388,6 +388,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A program whose spaces the reader has moved is drawn step by step as it was
+  before the move in the graph lane. A moved space's frames lost what frames
+  gained after moving was written: a rule's copy no longer started on its
+  stored equation, fact 3's 270 units from it, and nothing a firing lights was
+  lit.
+
 - A rule's stored equation lights its lines with its nodes as the rule fires
   in the graph lane. From halfway through a firing its nodes were lit while
   its lines kept their resting colour.

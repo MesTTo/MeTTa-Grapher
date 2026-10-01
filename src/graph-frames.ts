@@ -1228,11 +1228,16 @@ export function positionGraphSpaces(
       const offset = placement.region(region.key);
       return { ...region, x: region.x + offset.x, y: region.y + offset.y };
     });
-    const moved: WorkFrame = { nodes, regions, edges: frame.edges.map((edge) => ({ ...edge })), viewport: frame.viewport,
-      ...(frame.still === undefined ? {} : { still: frame.still }),
-      ...(frame.stage === undefined ? {} : { stage: frame.stage }),
-      ...(frame.promotions === undefined ? {} : { promotions: frame.promotions }),
-      ...(frame.emerges === undefined ? {} : { emerges: { ...frame.emerges } }) };
+    // Every field but what placement moves and the routes made again for the
+    // moved nodes (`routeFrames`), so a field a frame gains later is carried
+    // too: listed field by field, a placed run lost the frame's bag (870f5c8)
+    // and its lit marks (7c12bcf), and drew fact 3's rule copy 270 units from
+    // where its run draws it [assumed 2026-10-06T14:23:09+11:00, not run on
+    // this commit: test/space-placement.test.ts "a placed run is drawn with its
+    // unplaced run's camera, its graph carried rigidly under it"].
+    const { substitutions: _routes, substitutionSources: _sources, probes: _probes, ...kept } = frame;
+    const moved = { ...kept, nodes, regions, edges: frame.edges.map((edge) => ({ ...edge })),
+      ...(frame.emerges === undefined ? {} : { emerges: { ...frame.emerges } }) } as unknown as WorkFrame;
     if (frame.containment !== undefined) {
       const owned = { ...frame.containment.cells };
       for (const cell of cells.keys()) delete owned[cell];
