@@ -388,6 +388,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A rule's stored equation lights its lines with its nodes as the rule fires
+  in the graph lane. From halfway through a firing its nodes were lit while
+  its lines kept their resting colour.
+
 - A program with a long run, as a backward chainer over demo0.mm has, reaches
   the workspace page. Its card read "Data cannot be cloned, out of memory"
   once the worker had recorded it: the worker sent every frame of the run

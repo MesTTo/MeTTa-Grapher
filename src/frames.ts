@@ -1496,6 +1496,22 @@ export function interpolate(
       ...(held > 0 ? { held } : {}),
     });
   };
+  // One end of a line's colour, blended from the line the frame before drew
+  // into this child to this frame's by `moved`, and lit as its parent's cell
+  // fires (`firingLights`), toward the palette it has unfaded. A line both
+  // frames draw is lit as a new one is: drawn at its resting palette alone, a
+  // stored equation's lines stayed receded while its nodes lit halfway, since
+  // 8bdf76a kept every line the two frames share [assumed
+  // 2026-10-06T14:23:09+11:00, not run on this commit: test/rule-firing.test.ts
+  // "each stored equation holds below active while its unchanged lifted copy
+  // leaves", ordinary, recursive and alternatives].
+  const edgeColor = (before: FrameEdge, edge: FrameEdge, moved: number, end: "colorA" | "colorB"): string => {
+    const blend = (from: string, to: string): string => before === edge ? to : lerpColor(from, to, moved);
+    const resting = blend(before[end], edge[end]);
+    const light = lights.get(slots.get(edge.a)?.cell ?? "") ?? 0;
+    if (light === 0 || edge.unfaded === undefined) return resting;
+    return lerpColor(resting, blend(before.unfaded?.[end] ?? before[end], edge.unfaded[end]), light);
+  };
   const push = (
     edge: FrameEdge,
     a: Placement | undefined,
@@ -1506,10 +1522,8 @@ export function interpolate(
     if (a === undefined || b === undefined) return;
     const joining = unmasked.has(a.key) !== unmasked.has(b.key);
     const strength = (node: Placement): number => (joining ? unmasked.get(node.key) ?? node.opacity : node.opacity);
-    const light = lights.get(slots.get(edge.a)?.cell ?? "") ?? 0;
-    const colorA = light === 0 || edge.unfaded === undefined ? edge.colorA : lerpColor(edge.colorA, edge.unfaded.colorA, light);
-    const colorB = light === 0 || edge.unfaded === undefined ? edge.colorB : lerpColor(edge.colorB, edge.unfaded.colorB, light);
-    line({ x: a.x, y: a.y, strength: strength(a), points: a.points }, { ...b, opacity: strength(b) }, colorA, colorB, presence, held);
+    line({ x: a.x, y: a.y, strength: strength(a), points: a.points }, { ...b, opacity: strength(b) },
+      edgeColor(edge, edge, 1, "colorA"), edgeColor(edge, edge, 1, "colorB"), presence, held);
   };
   // A line is the line INTO the node it leads to, and in a tree a node has one
   // parent, so a node a step gives a new parent keeps its one line, whose parent
@@ -1575,8 +1589,8 @@ export function interpolate(
           }),
         },
         { ...child, opacity: strength(child) },
-        lerpColor(before.colorA, edge.colorA, moved),
-        lerpColor(before.colorB, edge.colorB, moved),
+        edgeColor(before, edge, moved, "colorA"),
+        edgeColor(before, edge, moved, "colorB"),
         1,
         lerp(heldOf(before), heldOf(edge), moved),
         oldChild === undefined || oldChild.opacity <= 0.02 ? [] : [oldChild],
