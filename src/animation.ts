@@ -1443,14 +1443,20 @@ function holdingHoles(
       ...primitive,
       x: primitive.x + toGo, y: primitive.y + down, tx: primitive.tx + toGo, ty: primitive.ty + down,
     }));
-    // Pair agreed pattern parts once. During reflow, incoming ink already has
-    // the copy's fitted geometry: interpolate only its strength, or a bare
-    // value and its copy paint at different sizes. The hole keeps its geometry
-    // during flight, before materialization starts.
+    // Pair agreed pattern parts once. During reflow, an incoming glyph already
+    // has the copy's fitted geometry: interpolate only its strength, or a bare
+    // value and its copy paint at different sizes. An outline or surface
+    // closes from the hole's room onto the value's as the value materializes,
+    // as the transition morphs any pair: taking the fitted outline at once
+    // dropped the state example's [h1] backing from a stroke of 1 to 0.826
+    // within the first instant of the reflow [measured
+    // 2026-10-01T14:24:22+10:00: ai-tmp/ai-probe-step-start.mjs on f78f734,
+    // fitted carry state step 7]. The hole keeps its geometry during flight,
+    // before materialization starts.
     const arriving = new Map(now.map(primitive => [primitive.key, primitive]));
     const materializing = interpolateBlocks(was, now, materialized, 1 - materialized).map(primitive => {
       const fresh = arriving.get(primitive.key);
-      return materialized > 0 && fresh?.kind === primitive.kind &&
+      return materialized > 0 && primitive.kind === "text" && fresh?.kind === "text" &&
         fresh.identity === primitive.identity && fresh.text === primitive.text
         ? { ...fresh, opacity: primitive.opacity } : primitive;
     });

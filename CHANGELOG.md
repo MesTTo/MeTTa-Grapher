@@ -388,6 +388,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A hole's outline closes onto the value landed in it as the value settles in
+  the block lane; it jumped to the value's size in the first instant.
+
 - Blocks no longer blink where a step starts in the block lane. A block a
   transition cross-fades was drawn as a new element as the step opened, its
   old paint dropping to nothing while the same paint rose from nothing, and a
