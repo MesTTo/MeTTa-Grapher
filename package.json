@@ -29,6 +29,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "bundle": "node tools/bundle-browser.mjs",
     "page": "node tools/browser-page.mjs",
+    "present:check": "node tools/present-check.mjs",
     "workspace": "npm run build --silent && node tools/bundle-workspace.mjs && node tools/workspace-page.mjs",
     "serve": "node tools/serve.mjs",
     "site": "npm run workspace && node tools/build-site.mjs",

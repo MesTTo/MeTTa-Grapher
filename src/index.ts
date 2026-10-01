@@ -46,6 +46,7 @@ export { bySlug, read, scan, summary, type Example } from "./corpus.js";
 export { engineRoot, open, storedAtoms } from "./engine.js";
 export { trace, type Step, type Trace } from "./trace.js";
 export { useHost, type Host } from "./host.js";
+export { deckOf, deckPage, type DeckProgram } from "./present-deck.js";
 export {
   FIELD_LIMIT,
   FIELD_SPACES,

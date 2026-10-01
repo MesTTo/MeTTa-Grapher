@@ -90,6 +90,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `mettagrapher present` writes one self-contained HTML page that presents
+  programs step by step, a slide for each: a press plays one reduction step's
+  transition as the workspace plays it and holds on the result, a program's
+  last step hands on to the next, and the graph lane, the block lane or both
+  are shown. The keys are the ones presentation software and clickers use. See
+  [presenting a reduction](docs/journal/2026-09-30-presenting-a-reduction.md).
+
 - Ten more lessons under Many answers. Nine come from the MeTTa-Examples
   corpus at its pinned commit:
   - nested superposes flattening into one stream

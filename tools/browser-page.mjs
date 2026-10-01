@@ -28,6 +28,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { FACES, PLAIN_FACE } from "../build/src/color.js";
 import { faceData } from "../build/src/fonts-node.js";
+import { safeJson } from "../build/src/payload.js";
 import { fontFaceRules, fontStack } from "../build/src/typefaces.js";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -35,15 +36,6 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 // filtered out so `--check` alone still means the default build.
 const named = process.argv.slice(2).find((one) => !one.startsWith("--"));
 const out = resolve(root, named ?? "build");
-
-/**
- * JSON that cannot end the element it sits in.
- *
- * Every `<` becomes `<`, which is the same string to a JSON reader and
- * cannot begin a tag to an HTML parser. That covers `</script` and `<!--`
- * together.
- */
-const embedded = (value) => JSON.stringify(value).replaceAll("<", "\\u003c");
 
 const bundle = await readFile(join(out, "browser", "mettagrapher.min.js"), "utf8");
 for (const forbidden of ["</script", "<!--"]) {
@@ -109,8 +101,8 @@ SVG. The page checks all of them against what the package's own modules drew.</p
 <div id="stage"></div>
 <div id="source"></div>
 <script>${bundle}</script>
-<script id="cases" type="application/json">${embedded(cases)}</script>
-<script id="expected" type="application/json">${embedded(expected)}</script>
+<script id="cases" type="application/json">${safeJson(cases)}</script>
+<script id="expected" type="application/json">${safeJson(expected)}</script>
 <script>
 (() => {
   const CASES = JSON.parse(document.getElementById("cases").textContent);

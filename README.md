@@ -103,6 +103,20 @@ Or from the command line, where `--view` is `blocks`, `graph` or `side-by-side`:
 npx mettagrapher gif sum.metta sum.gif --view side-by-side
 ```
 
+Or present it step by step, for a talk or a screen share. `present` writes one
+HTML page, a slide for each program it is given:
+
+```sh
+npx mettagrapher present factorial.metta collapse.metta --view side-by-side --out talk.html
+```
+
+The page opens in any browser, with no server, and loads nothing. →, Space,
+PageDown or a presentation clicker plays the next step and holds on its result,
+and a program's last step hands on to the next program. ← plays a step back,
+Home and End go to the first and the last program, 1, 2 and 3 show the graph
+lane, the block lane or both, B blacks the screen, F fills it and ? lists the
+keys. The address keeps the place, so a reload opens where you were.
+
 A program can choose its own view, size and pacing, and bound its recorded explanation, with equations in `&mettagrapher`. A line that sets a bound governs the calls after it. A view or setting passed to `renderReductionGif` overrides the program's own. In the workspace a program's drawing bounds apply, and the canvas keeps its own view and pacing. [Settings](docs/settings.md) lists every setting with its range and default.
 
 ```metta

@@ -12,6 +12,7 @@ import { describe, test } from "node:test";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { FACES } from "../src/color.js";
+import { readDeck } from "../src/present.js";
 import { facesIn } from "../src/typefaces.js";
 
 const run = promisify(execFile);
@@ -132,17 +133,54 @@ describe("the command line", () => {
     assert.match(screen(stdout), /^\d+x\d+$/);
   });
 
-  test("--view is refused where no GIF is drawn, and so is a view gif does not draw", async () => {
+  test("--view is refused where nothing is animated, and so is a view nothing draws", async () => {
     const where = scratch();
     const path = join(where, "sum.metta");
     writeFileSync(path, QUICK);
     const elsewhere = await run("node", [CLI, "svg", path, "--view", "graph"]).catch((error: unknown) => error);
-    assert.match(String((elsewhere as { stderr?: string }).stderr), /--view is an option of gif alone/);
+    assert.match(String((elsewhere as { stderr?: string }).stderr), /--view is an option of gif and present alone/);
     const sideways = await run("node", [CLI, "gif", path, "--view", "sideways"]).catch((error: unknown) => error);
     assert.match(
       String((sideways as { stderr?: string }).stderr),
       /--view must be one of blocks, graph, side-by-side, got sideways/,
     );
+  });
+
+  test("present writes one page that presents each program it is given as a slide", async () => {
+    const where = scratch();
+    const first = join(where, "fact.metta"), second = join(where, "sum.metta");
+    writeFileSync(first, PROGRAM);
+    writeFileSync(second, QUICK);
+    const out = join(where, "deck.html");
+    await run("node", [CLI, "present", first, second, "--view", "side-by-side", "--title", "Two programs", "-o", out], { maxBuffer: 1 << 26 });
+
+    const page = readFileSync(out, "utf8");
+    assert.match(page, /^<!doctype html>/);
+    assert.match(page, /<title>Two programs<\/title>/);
+    const packet = /<script id="deck-packet" type="application\/json">([^<]*)<\/script>/.exec(page)?.[1];
+    assert.ok(packet !== undefined);
+    const deck = readDeck(JSON.parse(packet));
+    assert.deepEqual([deck.view, deck.slides.map((slide) => slide.name)], ["side-by-side", ["fact", "sum"]]);
+  });
+
+  test("present without --out writes the page to standard output, and wants a program", async () => {
+    const where = scratch();
+    const path = join(where, "sum.metta");
+    writeFileSync(path, QUICK);
+    const { stdout } = await run("node", [CLI, "present", path], { maxBuffer: 1 << 26 });
+    assert.match(stdout, /^<!doctype html>[^]*<\/html>\n$/);
+    const none = await run("node", [CLI, "present"]).catch((error: unknown) => error);
+    assert.match(String((none as { stderr?: string }).stderr), /present wants a program/);
+  });
+
+  test("--out and --title are refused by the commands that do not take them", async () => {
+    const where = scratch();
+    const path = join(where, "sum.metta");
+    writeFileSync(path, QUICK);
+    const out = await run("node", [CLI, "svg", path, "--out", join(where, "x.svg")]).catch((error: unknown) => error);
+    assert.match(String((out as { stderr?: string }).stderr), /--out is an option of present alone/);
+    const titled = await run("node", [CLI, "gif", path, "--title", "t"]).catch((error: unknown) => error);
+    assert.match(String((titled as { stderr?: string }).stderr), /--title is an option of present alone/);
   });
 
   test("an unknown command is refused by name, with a failing status", async () => {
@@ -157,7 +195,7 @@ describe("the command line", () => {
     const said = String((failed as { stdout?: string }).stdout);
 
     assert.match(said, /mettagrapher <command>/);
-    for (const command of ["trace", "svg", "page", "gif", "index"]) {
+    for (const command of ["trace", "svg", "page", "gif", "present", "index"]) {
       assert.match(said, new RegExp(`\\n  ${command} `));
     }
   });

@@ -240,6 +240,17 @@ export {
   type PlayerPayload,
   type TraceEvent,
 } from "./payload.js";
+export {
+  lanesOf,
+  presentDeck,
+  pressed,
+  readDeck,
+  type Deck,
+  type DeckControl,
+  type Place,
+  type Press,
+  type Slide,
+} from "./present.js";
 export { roundHalfEven } from "./rounding.js";
 export {
   activeSlots,

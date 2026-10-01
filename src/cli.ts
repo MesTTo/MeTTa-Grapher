@@ -1,20 +1,25 @@
 /**
- * Purpose: trace, draw, animate and index MeTTa programs from a terminal.
+ * Purpose: trace, draw, animate, present and index MeTTa programs from a
+ *   terminal.
  * Assumes: the locked TSMeTTa dependency includes its runtime.
  * Guarantees: every command writes to a named file or to standard output and
  *   nothing else; a program that refuses says why and the exit status says so
  *   too; an SVG or a page carries the faces its text is set in, so it draws in
- *   them wherever it is opened; a reader that stops reading early, as `head`
- *   does, ends the command quietly. [tested 2026-10-01T06:08:32+10:00: test/cli.test.ts]
- * Fails when: the command or an option is unknown, or a file it was given is
- *   not there.
+ *   them wherever it is opened; an option is taken only by the commands
+ *   `TAKES` names for it and refused by name elsewhere; a reader that stops
+ *   reading early, as `head` does, ends the command quietly. [tested
+ *   2026-10-01T11:57:13+10:00: test/cli.test.ts]
+ * Fails when: the command or an option is unknown or given to a command that
+ *   does not take it, or a file it was given is not there.
  */
 
 import { readFileSync, writeFileSync } from "node:fs";
+import { basename } from "node:path";
 import { parseArgs } from "node:util";
 import { open, text } from "./engine.js";
 import { standalone } from "./fonts-node.js";
 import { graphPage, graphSvg } from "./graph.js";
+import { deckOf, deckPage } from "./present-deck.js";
 import { renderReductionGif } from "./reduction-gif.js";
 import { programForms } from "./serialize.js";
 import { scan, summary } from "./corpus.js";
@@ -29,17 +34,32 @@ const USAGE = `mettagrapher <command> [arguments]
   gif <program.metta> [out.gif] [--view ${OUTPUT_VIEWS.join("|")}]
                                    the reduction, animated; the view is the
                                    program's own (setting output view) unless named
+  present <program.metta>... [--view ${OUTPUT_VIEWS.join("|")}] [--title text] [--out deck.html]
+                                   one page that steps through each program's
+                                   reduction a press at a time, a slide a program,
+                                   in any browser with no server; ? on it lists its keys
   index <directory>                every program under it, and its heads
 
 The engine uses the runtime shipped by the installed TSMeTTa package.`;
 
 /** What may be asked for, checked before anything is asked OF it. */
-const COMMANDS: ReadonlySet<string> = new Set(["trace", "svg", "page", "gif", "index"]);
+const COMMANDS: ReadonlySet<string> = new Set(["trace", "svg", "page", "gif", "present", "index"]);
+
+/** The options each command takes; an option given to any other command is refused by name. */
+const TAKES: Readonly<Record<string, readonly ("view" | "out" | "title")[]>> = {
+  gif: ["view"],
+  present: ["view", "out", "title"],
+};
 
 async function main(argv: readonly string[]): Promise<number> {
   const { values, positionals } = parseArgs({
     args: [...argv],
-    options: { view: { type: "string" }, help: { type: "boolean", short: "h" } },
+    options: {
+      view: { type: "string" },
+      out: { type: "string", short: "o" },
+      title: { type: "string" },
+      help: { type: "boolean", short: "h" },
+    },
     allowPositionals: true,
   });
   const [command, first, second] = positionals;
@@ -49,7 +69,11 @@ async function main(argv: readonly string[]): Promise<number> {
   }
   // Named as unknown before it is asked for an argument it would never use.
   if (!COMMANDS.has(command)) throw new Error(`unknown command ${command}`);
-  if (values.view !== undefined && command !== "gif") throw new Error("--view is an option of gif alone");
+  for (const option of ["view", "out", "title"] as const) {
+    if (values[option] === undefined || (TAKES[command] ?? []).includes(option)) continue;
+    const takers = Object.keys(TAKES).filter((one) => TAKES[one]!.includes(option));
+    throw new Error(`--${option} is an option of ${takers.join(" and ")} alone`);
+  }
   if (values.view !== undefined && !(OUTPUT_VIEWS as readonly string[]).includes(values.view)) {
     throw new Error(`--view must be one of ${OUTPUT_VIEWS.join(", ")}, got ${values.view}`);
   }
@@ -68,6 +92,18 @@ async function main(argv: readonly string[]): Promise<number> {
     } finally {
       engine.dispose();
     }
+    return 0;
+  }
+  if (command === "present") {
+    const paths = positionals.slice(1);
+    if (paths.length === 0) throw new Error("present wants a program");
+    const deck = await deckOf(
+      paths.map((path) => ({ name: basename(path, ".metta"), source: readFileSync(path, "utf8") })),
+      { ...(values.view === undefined ? {} : { view: values.view as OutputView }), ...(values.title === undefined ? {} : { title: values.title }) },
+    );
+    const page = await deckPage(deck);
+    if (values.out === undefined) process.stdout.write(page);
+    else writeFileSync(values.out, page);
     return 0;
   }
   if (first === undefined) throw new Error(`${command} wants a program`);
