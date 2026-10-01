@@ -388,6 +388,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A rule whose head takes a list apart with `(cons $x $xs)` carries the
+  list's first item and the rest of it into `$x` and `$xs` in both lanes. The
+  pattern was read item for item against the list, so the values appeared
+  without travelling and the variables' nodes cut out where the rule was
+  bound. See
+  [cons cells as TSMeTTa matches them](docs/journal/2026-10-01-cons-cells-as-tsmetta-matches-them.md).
+
 - A block whose colour changes in a step, as a variable's pill does becoming
   the call bound to it, blends its colours and its outline over the step in
   the block lane; it changed them at once as the step began.

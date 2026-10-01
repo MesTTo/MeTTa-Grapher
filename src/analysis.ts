@@ -146,33 +146,7 @@ export type Site = readonly [
  * a pattern and what it matched share no variable however they are spelled.
  */
 export function sites(pattern: Atom, filled: Atom): Site[] {
-  const found: Site[] = [];
-  const stack: [Atom, Atom, readonly number[]][] = [[pattern, filled, []]];
-  while (stack.length > 0) {
-    const [left, right, path] = stack.pop() as [Atom, Atom, readonly number[]];
-    if (left instanceof Var) {
-      if (!(right instanceof Var && right.name === left.name)) found.push([left, right, path]);
-      continue;
-    }
-    // Shapes that stopped agreeing are not descended into. The two terms are
-    // the same term before and after a substitution, so they agree by
-    // construction; refusing rather than guessing is what keeps a position a
-    // fact when they do not.
-    if (
-      left instanceof Expression &&
-      right instanceof Expression &&
-      left.items.length === right.items.length
-    ) {
-      for (let index = left.items.length - 1; index >= 0; index -= 1) {
-        stack.push([
-          left.items[index] as Atom,
-          right.items[index] as Atom,
-          [...path, index],
-        ]);
-      }
-    }
-  }
-  return found;
+  return alignedSites(pattern, filled, false);
 }
 
 /**
@@ -216,6 +190,38 @@ function gapOf(child: Atom): Var | null | undefined {
  * Time: O(n) over the pattern's n nodes.
  */
 export function matchedSites(pattern: Atom, filled: Atom): Site[] {
+  return alignedSites(pattern, filled, true);
+}
+
+/**
+ * The variable a written `(cons X $t)` takes the rest of a list in, where the
+ * term filling it reads it so: TSMeTTa compiles a written cons head to the
+ * list cell `[X|$t]` [source: tsmetta@0.0.1-alpha.2
+ * _runtime/engine/specializer.pl, "a written `(cons $x $xs)` head is
+ * represented as the Prolog list cell `[$x|$xs]`"], which matches any
+ * expression of one item or more, X its first and `$t` the run of the rest,
+ * so its `cons` is written and stands nowhere in what it matched. A filled
+ * term still reading `(cons a b)` is the construction not yet evaluated, a
+ * body not yet reduced, and is read place for place; a tail that is not a
+ * variable is refused, as two gaps in one expression are.
+ */
+function consTail(pattern: Expression, filled: Expression): Var | undefined {
+  const [head, , tail] = pattern.items;
+  if (pattern.items.length !== 3 || !(head instanceof Sym) || head.name !== "cons" || !(tail instanceof Var)) return undefined;
+  const first = filled.items[0];
+  const kept = filled.items.length === 3 && first instanceof Sym && first.name === "cons";
+  return kept || filled.items.length === 0 ? undefined : tail;
+}
+
+/**
+ * `sites` and `matchedSites` as one walk, `splicing` saying whether a written
+ * gap takes the run of siblings it matched (an instance, `matchedSites`) or
+ * stands in place (a binder's body, `sites`), which also decides whether a
+ * variable the filling left in place is a site. A cons cell takes the rest of
+ * its list as a run either way (`consTail`).
+ * Time: O(n) over the pattern's n nodes.
+ */
+function alignedSites(pattern: Atom, filled: Atom, splicing: boolean): Site[] {
   const found: Site[] = [];
   // Each entry aligns two terms, at their place in the filled term and in the
   // pattern, or with a run is a gap's own site, emitted when its turn comes so
@@ -224,12 +230,24 @@ export function matchedSites(pattern: Atom, filled: Atom): Site[] {
   while (stack.length > 0) {
     const [left, right, path, at, run] = stack.pop() as readonly [Atom, Atom, readonly number[], readonly number[], number?];
     if (left instanceof Var) {
+      if (!splicing && right instanceof Var && right.name === left.name) continue;
       const moved = at.length !== path.length || at.some((step, depth) => step !== path[depth]);
       found.push(moved ? [left, right, path, run, at] : run === undefined ? [left, right, path] : [left, right, path, run]);
       continue;
     }
+    // Shapes that stopped agreeing are not descended into. The two terms are
+    // the same term before and after a substitution, so they agree by
+    // construction; refusing rather than guessing is what keeps a position a
+    // fact when they do not.
     if (!(left instanceof Expression) || !(right instanceof Expression)) continue;
-    const gaps = left.items.flatMap((child, index) => (gapOf(child) === undefined ? [] : [index]));
+    const tail = consTail(left, right);
+    if (tail !== undefined) {
+      // The tail pushed first, so the head's sites come before it.
+      stack.push([tail, exprOf(right.items.slice(1)), [...path, 1], [...at, 2], right.items.length - 1]);
+      stack.push([left.items[1] as Atom, right.items[0] as Atom, [...path, 0], [...at, 1]]);
+      continue;
+    }
+    const gaps = splicing ? left.items.flatMap((child, index) => (gapOf(child) === undefined ? [] : [index])) : [];
     if (gaps.length > 1) continue;
     const gap = gaps[0] ?? -1;
     const taken = right.items.length - left.items.length + (gap < 0 ? 0 : 1);

@@ -2678,7 +2678,7 @@ export function morphable(old: Primitive, fresh: Primitive): boolean {
  * A path is a position, and removing a wrapper renumbers everything under it, so
  * pairing on the key cross-faded a subtree that a rewrite had not touched.
  */
-function named(primitive: Primitive): string {
+export function named(primitive: Primitive): string {
   return `${primitive.kind}:${primitive.identity === "" ? primitive.key : primitive.identity}`;
 }
 

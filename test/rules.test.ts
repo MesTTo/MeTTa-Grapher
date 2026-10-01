@@ -2,7 +2,9 @@
  * Purpose: hold each defining rule of src/rules.metta to the native form it
  *   defines, the engine's own equation matcher to firing exactly one of them on
  *   every call a rule is for, `matchedSites` to reading a gap as the run it
- *   took, the walk to drawing each native form as its rules firing and a
+ *   took and a cons cell as its first item and the run of the rest, the
+ *   regions' path maps to the places those sites name, the walk to drawing
+ *   each native form as its rules firing and a
  *   program's rest-pattern equation as the engine fires it, and both lanes to
  *   carrying a run as its siblings together.
  * Assumes: TSMeTTa 0.0.1-alpha.2 runs an equation whose head holds a gap by
@@ -24,6 +26,7 @@ import { test } from "node:test";
 import fc from "fast-check";
 import { Expression, Sym, exprOf, sym, variable, type Atom } from "tsmetta";
 import { definingRules, matchedSites, probedRewrites, rewrites, type Site } from "../src/analysis.js";
+import { boundPath, writtenPath, type Gap } from "../src/regions.js";
 import { canonicalText } from "../src/canonical.js";
 import { open, text } from "../src/engine.js";
 import { EVALUATED_FIRST } from "../src/reduce-walk.js";
@@ -211,9 +214,11 @@ function shownSite(name: string, value: string, path: readonly number[], run: nu
 
 /**
  * A term and a pattern made from it, with the sites `matchedSites` must read,
- * in document order: each chosen subterm becomes a variable, and in each
+ * in document order: each chosen subterm becomes a variable, in each
  * expression at most one chosen run of siblings, possibly none of them,
- * becomes a gap, so every site is known by construction.
+ * becomes a gap, and a chosen expression of one item or more becomes a cons
+ * cell, its first item and a variable for the run of the rest, as TSMeTTa
+ * matches a written `(cons X $t)`, so every site is known by construction.
  */
 function abstracted(engine: Engine): fc.Arbitrary<{ pattern: Atom; filled: Atom; sites: ShownSite[] }> {
   const tree = fc.letrec<{ node: string }>((self) => ({
@@ -236,6 +241,12 @@ function abstracted(engine: Engine): fc.Arbitrary<{ pattern: Atom; filled: Atom;
       }
       if (!(atom instanceof Expression) || atom.items.length === 0) return atom;
       const count = atom.items.length;
+      if (path.length > 0 && next() % 6 === 0) {
+        const head = walk(atom.items[0] as Atom, [...path, 0], [...at, 1]);
+        const name = `c${counter++}`;
+        sites.push(shownSite(name, text(exprOf(atom.items.slice(1))), [...path, 1], count - 1, [...at, 2]));
+        return exprOf([sym("cons"), head, variable(name)]);
+      }
       const start = next() % 3 === 0 ? next() % (count + 1) : -1;
       const length = start < 0 ? 0 : next() % (count - start + 1);
       const items: Atom[] = [];
@@ -268,10 +279,30 @@ test("matchedSites reads a gap as the run it took, and every other variable wher
     const shown = ([name, value, path, run, at]: Site): ShownSite => shownSite(name.name, text(value), path, run, at ?? path);
     fc.assert(
       fc.property(abstracted(engine), ({ pattern, filled, sites }) => {
-        assert.deepEqual(matchedSites(pattern, filled).map(shown), sites, `${text(pattern)} against ${text(filled)}`);
+        const found = matchedSites(pattern, filled);
+        assert.deepEqual(found.map(shown), sites, `${text(pattern)} against ${text(filled)}`);
+        // The gaps those sites write, as src/regions.ts gapsIn reads them off
+        // the holes, carry every written place to where it stands and back.
+        const gaps = new Map<string, Gap>(found.flatMap(([, , path, run, at]) => run === undefined ? [] : [[
+          JSON.stringify((at ?? path).slice(0, -1)),
+          { index: (at ?? path).at(-1)!, run, shift: (at ?? path).at(-1)! - path.at(-1)! },
+        ] as const]));
+        for (const [variable, , path, run, at] of found) {
+          const written = at ?? path;
+          const stands = run === 0 ? [...path.slice(0, -1), path.at(-1)! - 0.5] : [...path];
+          assert.deepEqual(boundPath(written, gaps), stands, `${variable.name} written at ${written.join()} in ${text(pattern)}`);
+          if (run === undefined) assert.deepEqual(writtenPath(path, gaps), [...written], `${variable.name} at ${path.join()} in ${text(filled)}`);
+        }
       }),
       { numRuns: 400, seed: 2813 },
     );
+    // A written cons cell is the list cell TSMeTTa compiles it to: its first
+    // item and the run of the rest, its `cons` standing nowhere; one the
+    // filled term still writes as a cons is read place for place.
+    assert.deepEqual(matchedSites(engine.parse("(f (cons $h $t))"), engine.parse("(f (1 (2 3)))")).map(shown),
+      [["h", "1", [1, 0], undefined, [1, 1]], ["t", "((2 3))", [1, 1], 1, [1, 2]]]);
+    assert.deepEqual(matchedSites(engine.parse("(f (cons $h $t))"), engine.parse("(f (cons 7 ()))")).map(shown),
+      [["h", "7", [1, 1]], ["t", "()", [1, 2]]]);
     // Two gaps in one expression leave the split undecided, so nothing below it is read.
     assert.deepEqual(matchedSites(engine.parse("(f (:seg $l) x (:seg $r))"), engine.parse("(f 1 x 2 x 3)")), []);
   } finally {

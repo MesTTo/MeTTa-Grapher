@@ -739,24 +739,32 @@ export function bindingGroups(semantic: ReductionFrame): BindingGroup[] {
   return groups;
 }
 
-/** A gap `(:seg $v)` as the expression it is written in holds it: its index there and the run of siblings it took. */
+/**
+ * A gap as the expression it is written in holds it: its index there, the run
+ * of siblings it took, and how many places written before it stand nowhere in
+ * the term it matched, the `cons` of a written `(cons X $t)` (src/analysis.ts
+ * `consTail`), none for a `(:seg $v)`.
+ */
 export interface Gap {
   readonly index: number;
   readonly run: number;
+  readonly shift: number;
 }
 
 /**
  * The gaps a step's holes write in one cell, keyed by the path of the
  * expression each is written in. A hole carrying a run is a gap, written at its
- * `at` where the binding says so and at its `path` otherwise. One gap an
- * expression, which is all `analysis.sites` aligns (record gap-aware-sites).
+ * `at` where the binding says so and at its `path` otherwise, its shift the
+ * places between the two. One gap an expression, which is all
+ * `analysis.matchedSites` aligns (record gap-aware-sites).
  */
 export function gapsIn(groups: readonly BindingGroup[], cell: string): ReadonlyMap<string, Gap> {
   return new Map(groups.filter((group) => group.into === cell).flatMap((group) => group.holes ?? [])
     .filter((hole) => hole.run !== undefined)
     .map((hole) => {
       const written = hole.at ?? hole.path;
-      return [JSON.stringify(written.slice(0, -1)), { index: written.at(-1)!, run: hole.run! }] as const;
+      return [JSON.stringify(written.slice(0, -1)),
+        { index: written.at(-1)!, run: hole.run!, shift: written.at(-1)! - hole.path.at(-1)! }] as const;
     }));
 }
 
@@ -765,15 +773,18 @@ export function gapsIn(groups: readonly BindingGroup[], cell: string): ReadonlyM
  * A gap written at index g of its expression stands for the run of r siblings
  * it took, from g, so every sibling written after it moves r - 1 places along
  * with everything under it; a gap that took none keeps a place of its own, half
- * a place before the sibling that takes its index.
+ * a place before the sibling that takes its index. Every sibling of a gap with
+ * a shift s stands s places nearer the front, and one written in those s
+ * places, a cons cell's `cons`, half a place before the first that stands.
  * Time: O(d) for a path d deep.
  */
 export function boundPath(written: readonly number[], gaps: ReadonlyMap<string, Gap>): number[] {
   return written.map((index, depth) => {
     const gap = gaps.get(JSON.stringify(written.slice(0, depth)));
     if (gap === undefined) return index;
-    if (index > gap.index) return index + gap.run - 1;
-    return index === gap.index && gap.run === 0 ? index - 0.5 : index;
+    if (index < gap.shift) return -0.5;
+    if (index > gap.index) return index - gap.shift + gap.run - 1;
+    return index === gap.index && gap.run === 0 ? index - gap.shift - 0.5 : index - gap.shift;
   });
 }
 
@@ -787,11 +798,46 @@ export function writtenPath(bound: readonly number[], gaps: ReadonlyMap<string, 
   const written: number[] = [];
   for (const index of bound) {
     const gap = gaps.get(JSON.stringify(written));
-    if (gap === undefined || index < gap.index) written.push(index);
-    else if (index < gap.index + gap.run) return null;
-    else written.push(index - gap.run + 1);
+    if (gap === undefined) written.push(index);
+    else if (index < gap.index - gap.shift) written.push(index + gap.shift);
+    else if (index < gap.index - gap.shift + gap.run) return null;
+    else written.push(index - gap.run + 1 + gap.shift);
   }
   return written;
+}
+
+/**
+ * A bind step's moves within the patterns it binds, in the shape `stepCarries`
+ * gives a step's other moves: where a written pattern and the term it binds
+ * count places differently (`writtenPath`), each bound subterm comes from the
+ * subterm written where it stands. A run's siblings, written as no node, come
+ * from none, and a part written in no place of the bound term, a cons cell's
+ * `cons`, goes. Paired by place instead, a cons cell's `cons` was the bound
+ * list's first item and that item's hole was nothing, so the value parked in
+ * the hole took the `cons`'s identity [measured 2026-10-01T16:19:43+10:00:
+ * ai-tmp/ai-probe-turn-ids.mjs on 967d238, fitted carry recursive turns 2 and
+ * 3].
+ * Time: O(N·d), N nodes of the bound terms and d their depth.
+ */
+export function bindMoves(before: ReductionFrame | undefined, after: ReductionFrame): Carry[] {
+  if (before === undefined || after.kind !== "bind") return [];
+  const groups = bindingGroups(before);
+  const termWas = new Map(cellsOf(before).map((cell, at) => [cell, before.frontier[at] as Atom]));
+  const found: Carry[] = [];
+  cellsOf(after).forEach((cell, index) => {
+    const gaps = gapsIn(groups, cell);
+    if (gaps.size === 0) return;
+    const visit = (term: Atom, at: readonly number[]): void => {
+      const written = writtenPath(at, gaps);
+      if (written !== null && written.join() !== at.join()) {
+        const stood = subtermAt(termWas.get(cell), written);
+        if (stood !== undefined) found.push([cell, written, cell, at, alphaKey(stood) === alphaKey(term)]);
+      }
+      if (term instanceof Expression) term.items.forEach((child, place) => visit(child, [...at, place]));
+    };
+    visit(after.frontier[index] as Atom, []);
+  });
+  return found;
 }
 
 /**

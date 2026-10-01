@@ -409,7 +409,7 @@ function reserveBindings(frames: readonly Frame[], semanticFrames: readonly Redu
       for (const [expression, gap] of gaps) {
         if (gap.run === 0) continue;
         const parent = JSON.parse(expression) as number[];
-        const xs = Array.from({ length: gap.run }, (_, sibling) => graph.nodes.get(JSON.stringify([...parent, gap.index + sibling]))?.x);
+        const xs = Array.from({ length: gap.run }, (_, sibling) => graph.nodes.get(JSON.stringify([...parent, gap.index - gap.shift + sibling]))?.x);
         const first = xs[0];
         if (first === undefined || xs.some((x) => x === undefined)) continue;
         centring.set(JSON.stringify([...parent, gap.index]), (Math.min(...(xs as number[])) + Math.max(...(xs as number[]))) / 2 - first);

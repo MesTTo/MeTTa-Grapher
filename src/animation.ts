@@ -151,6 +151,7 @@ import {
   interpolateCarry,
   leaving,
   morphable,
+  named,
   frameMarkup as blockFrameMarkup,
   pathBounds,
   pathKey,
@@ -200,7 +201,7 @@ import { functionNames } from "./graph-frames.js";
 import { segments } from "./stage.js";
 import type { ProgressCurve, SettleCurve } from "./motion.js";
 import type { ReductionFrame } from "./reduce-model.js";
-import { bindingGroups, cellsOf, fetchGroups, firings, focusSlots, lambdaAround, litPlaces, probeGroups, programRegions, rewrittenRedexes, stateLabels, stepCarries } from "./regions.js";
+import { bindMoves, bindingGroups, boundPath, cellsOf, fetchGroups, firings, focusSlots, lambdaAround, litPlaces, probeGroups, programRegions, rewrittenRedexes, stateLabels, stepCarries, type Gap } from "./regions.js";
 import { ruleLabel } from "./rule-label.js";
 import {
   GIVE_WAY_DRAWINGS,
@@ -342,12 +343,14 @@ export function blockStage(
     return pairs;
   });
   // What each turn CARRIED from the one before it: a body promoted out of the
-  // form it stood in, every subterm a rewrite moved (`moves`), and a rule
-  // body replacing the call it matched, which crosses from the rule's cell
-  // into the call's. Each is the block where the subterm stands now and the
-  // block where it stood.
+  // form it stood in, every subterm a rewrite moved (`moves`), a rule body
+  // replacing the call it matched, which crosses from the rule's cell into the
+  // call's, and on a bind step each subterm of a bound pattern from the place
+  // written where it stands (`bindMoves`). Each is the block where the subterm
+  // stands now and the block where it stood.
   const carries: Carried[][] = frames.map((frame, index) =>
-    stepCarries(frames[index - 1], frame).map(([fromCell, from, toCell, to, whole]): Carried => ({ at: [toCell, ...to], from: [fromCell, ...from], whole })));
+    [...stepCarries(frames[index - 1], frame), ...bindMoves(frames[index - 1], frame)]
+      .map(([fromCell, from, toCell, to, whole]): Carried => ({ at: [toCell, ...to], from: [fromCell, ...from], whole })));
   const minScale = options.minScale ?? null;
   const maxGrowth = options.maxGrowth ?? null;
   const staged = stageProgram(
@@ -791,6 +794,7 @@ export function blockPlan(
   const primitives = staged.frames.map((frame) =>
     boxesToPrimitives(frame.boxes, SITE_SETTINGS),
   );
+  const written: (Primitive[] | undefined)[] = [];
   // A transfer parks each value in the room its hole already has. The next
   // semantic frame supplies its natural size, including a state read whose
   // next frame is an answer. No enclosing expression expands before landing.
@@ -808,6 +812,8 @@ export function blockPlan(
     const holes = groups.flatMap((group) => group.landsIn !== undefined ? [] :
       group.holes.map((hole): Slot => [group.into, hole.at ?? hole.path, hole.path, hole.run]));
     if (holes.length === 0) continue;
+    // Kept as written too, which its bindings are routed over (`substitutions`).
+    written[index] = current;
     primitives[index] = landedPrimitives(current, future, holes);
   }
   // The same count the graph lane says, so a reader switching lanes is told the
@@ -990,8 +996,15 @@ export function blockPlan(
   // values and stored atoms it tries against a pattern that refuses them, each
   // carried out to that pattern and back as its own glyph.
   const probes: RouteRecord[][] = [];
+  // Routed over each turn as written, as the graph lane routes over its
+  // frames: a parked turn holds its values where the bound turn draws them, so
+  // a hole is found where it is written only before they are parked, and
+  // recursive's `$_1`, written at the bound place of the run its tail takes,
+  // was routed into the run's block and the tail into nothing [measured
+  // 2026-10-01T16:26:30+10:00: ai-tmp/ai-probe-routes2.mjs on 9469e18, fitted
+  // carry recursive turn 2].
   const substitutions: RouteRecord[][] = semanticFrames.map((semantic, index) => {
-    const framePrimitives = primitives[index] as Primitive[];
+    const framePrimitives = (written[index] ?? primitives[index]) as Primitive[];
     const currentNodes: DrawnNode[] = [];
     for (const primitive of framePrimitives) {
       if (primitive.kind !== "text") continue;
@@ -1218,17 +1231,40 @@ function spanBounds(primitives: readonly Primitive[], [cell, at, run]: readonly 
  * A turn's primitives with each hole's replaced by the value that fills it, as
  * the bound turn draws that value, uniformly contained in the hole's rectangle:
  * what a transfer shows at rest. A hole the bound turn cannot draw a
- * value for keeps its own primitives.
+ * value for keeps its own primitives. The values stand at their places in the
+ * bound turn, so every other part of an expression a gap is written in stands
+ * at its place there too (src/regions.ts `boundPath`), and one written in no
+ * place of the bound turn, a cons cell's `cons`, half a place before the
+ * first: kept at its written place, recursive's `cons` shared [h2~m0,1,3,0]
+ * with the 1 parked where the bound turn draws it, and the hole the 1 was
+ * carried into took the `cons` into its own ink [measured
+ * 2026-10-01T16:05:46+10:00: ai-tmp/ai-probe-step-start.mjs on f8df247, fitted
+ * carry recursive step 2].
  * Time: O(P·H), P primitives and H paths covered by the holes and sibling runs.
  */
 function landedPrimitives(current: readonly Primitive[], future: readonly Primitive[], holes: readonly Slot[]): Primitive[] {
+  // The gaps the holes write, per cell, as src/regions.ts gapsIn reads them.
+  const gaps = new Map<string, Map<string, Gap>>();
+  for (const [cell, at, landed, run] of holes) {
+    if (run === undefined || landed === undefined || at.length === 0) continue;
+    const written = gaps.get(cell) ?? new Map<string, Gap>();
+    written.set(JSON.stringify(at.slice(0, -1)), { index: at.at(-1)!, run, shift: at.at(-1)! - landed.at(-1)! });
+    gaps.set(cell, written);
+  }
   const output: Primitive[] = [];
   const placed = new Set<string>();
   for (const primitive of current) {
     const path = primitive.at ?? [];
     const matching = holes.filter(slot => beneath(path, slotPrefix(slot)));
     if (matching.length === 0) {
-      output.push(primitive);
+      const written = path.length === 0 ? undefined : gaps.get(path[0]!);
+      if (written === undefined) {
+        output.push(primitive);
+        continue;
+      }
+      // Its key names its place as `at` does, so both move.
+      const bound = [path[0]!, ...boundPath(path.slice(1).map(Number), written).map(String)];
+      output.push({ ...primitive, at: bound, key: primitive.key.replace(/\[[^\]]*\]/, pathKey(bound)) });
       continue;
     }
     for (const hole of matching) {
@@ -1468,16 +1504,25 @@ function holdingHoles(
   }
   // Each drawn primitive's first slot, in the slots' order, that it stands in
   // or under where that slot's value lands.
-  const slotOf = new Map<Primitive, Slot>();
+  // Each part's first slot, in the slots' order: a part of the hole found
+  // where it stands in the turn before, a part of what lands found where it
+  // stands in the turn it lands in, and the drawn ink, which holds parts of
+  // both, read by who each part is (`named`). A pattern and its bound term
+  // count places differently once a cons cell or a gap mid-expression is
+  // written in it, and read by place in the drawn ink, recursive's run, at
+  // the bound place where `$_1` is written, was taken into `$_1`'s slot and
+  // never drawn [measured 2026-10-01T16:25:56+10:00: ai-tmp/ai-trace-hold.mjs
+  // on 9469e18, fitted carry recursive step 3].
+  const owner = new Map<string, Slot>();
   for (const slot of slots) {
-    for (const primitive of [...primitivesUnder(drawn, slotPrefix(slot)), ...landedIn(drawn, slot)]) {
-      if (!slotOf.has(primitive)) slotOf.set(primitive, slot);
+    for (const primitive of [...primitivesUnder(before, slotPrefix(slot)), ...landedIn(slot[4] === undefined ? after : future, slot)]) {
+      if (!owner.has(named(primitive))) owner.set(named(primitive), slot);
     }
   }
   const output: Primitive[] = [];
   const placed = new Set<string>();
   for (const primitive of drawn) {
-    const slot = slotOf.get(primitive);
+    const slot = owner.get(named(primitive));
     if (slot === undefined) {
       output.push(primitive);
       continue;
