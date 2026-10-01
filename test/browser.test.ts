@@ -100,6 +100,8 @@ describe("the browser bundle", () => {
       "src/requests.js",
       "src/raster.js",
       "src/cli.js",
+      "src/commands.js",
+      "src/installation.js",
       "src/index.js",
       "src/host.default.js",
     ]) {

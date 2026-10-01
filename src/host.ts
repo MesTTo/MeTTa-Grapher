@@ -5,8 +5,8 @@
  * Guarantees: of the modules Node and a browser share, this is the only one
  *   that depends on the platform. Its Node form, `host.default.ts`, is the one
  *   `package.json`'s `browser` field swaps for `host.browser.ts`, so no `node:`
- *   import enters a browser bundle; `corpus.ts` and `cli.ts`, which read files,
- *   are Node's alone.
+ *   import enters a browser bundle; `corpus.ts` and the command line's
+ *   `cli.ts` and `commands.ts`, which read files, are Node's alone.
  * Fails when: the installed TSMeTTa runtime cannot be located.
  * Decides: that the seam is a module-level installation rather than an argument
  *   threaded through every call, because every caller wants the same host and

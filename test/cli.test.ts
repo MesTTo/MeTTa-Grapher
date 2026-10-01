@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { FACES } from "../src/color.js";
 import { readDeck } from "../src/present.js";
 import { facesIn } from "../src/typefaces.js";
+import { missing } from "../src/installation.js";
 
 const run = promisify(execFile);
 const CLI = fileURLToPath(new URL("../src/cli.js", import.meta.url));
@@ -93,6 +94,40 @@ describe("the command line", () => {
 
     assert.match(stdout, /^fact\.metta +1 head$/m);
     assert.match(stdout, /^two\.metta +2 heads$/m);
+  });
+
+  // npm links a bin file as the command itself, so one that does not start
+  // with this line is run without node [source: npm's package.json
+  // documentation, bin]; `npx mettagrapher` could not start.
+  test("the command starts with the line npm runs a bin file with node by", () => {
+    assert.ok(readFileSync(CLI, "utf8").startsWith("#!/usr/bin/env node\n"));
+  });
+
+  // A copy of the build without its node_modules failed on tsmetta with
+  // Node's ERR_MODULE_NOT_FOUND stack [reported 2026-10-01, a vendored copy].
+  test("a copy without its dependencies names each one it lacks", async () => {
+    const where = scratch();
+    // A resolve hook finds neither package, as a copy without them would not.
+    writeFileSync(join(where, "hide.mjs"), `const HIDDEN = ["tsmetta", "@resvg/resvg-js"];
+export async function resolve(specifier, context, next) {
+  if (HIDDEN.some((name) => specifier === name || specifier.startsWith(name + "/"))) {
+    const error = new Error("Cannot find package '" + specifier + "' imported from " + context.parentURL);
+    error.code = "ERR_MODULE_NOT_FOUND";
+    throw error;
+  }
+  return next(specifier, context);
+}
+`);
+    writeFileSync(join(where, "register.mjs"), `import { register } from "node:module";\nregister("./hide.mjs", import.meta.url);\n`);
+    const failed = await run("node", ["--import", join(where, "register.mjs"), CLI, "--help"]).catch((error: unknown) => error);
+
+    assert.equal((failed as { code?: number }).code, 1);
+    assert.equal(String((failed as { stderr?: string }).stderr),
+      "mettagrapher cannot find @resvg/resvg-js and tsmetta, which it needs; install it with its dependencies " +
+        "(npm install mettagrapher, or npm install in its folder) rather than copying its build alone\n");
+    const unresolved = (name: string): never => { throw Object.assign(new Error(name), { code: "ERR_MODULE_NOT_FOUND" }); };
+    assert.deepEqual(missing(["a", "b", "c"], (name) => name === "b" ? name : unresolved(name)), ["a", "c"]);
+    assert.throws(() => missing(["a"], () => { throw new TypeError("not a lookup failure"); }), TypeError);
   });
 
   test("svg writes a drawing to the file it was given", async () => {

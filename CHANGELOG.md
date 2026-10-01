@@ -399,6 +399,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the gap, the hole after the gap slid across the run into its middle letter,
   and the gap's fill left two empty rings beside the list.
 
+- `mettagrapher` runs where npm installs it. Its file now starts with the line
+  npm runs a bin file with node by, so `npx mettagrapher`, as the README
+  writes it, starts on Linux and macOS, where it could not. A copy of the
+  build without its dependencies names the packages it cannot find and how to
+  install them, where it failed with Node's module-resolution stack.
+
 - `mettagrapher trace` prints a program whose questions are all `match`:
   TSMeTTa's tracer followed function calls alone and printed nothing for one.
   A join written as a rule traces with the matches inside it. A form the
