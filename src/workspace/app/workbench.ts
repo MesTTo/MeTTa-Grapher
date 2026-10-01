@@ -61,7 +61,11 @@ export interface Card {
    * not change, and a mark left on one would be stale.
    */
   marks: Mark[];
-  /** Which drawing is on screen, so an unchanged one is not rewritten. */
+  /**
+   * Which drawing is on screen, so an unchanged one is not rewritten, or what
+   * stands in for one: -1 nothing yet, -2 the notice that the program is being
+   * evaluated, -3 the notice that its blocks are being laid out.
+   */
   shown: number;
   /** Entrance belongs to this program container, never to an animation frame. */
   appeared: boolean;

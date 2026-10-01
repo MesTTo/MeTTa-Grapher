@@ -403,6 +403,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Switching a long program's card to the block lane no longer freezes the
+  page. The page laid the run out as blocks on its own thread, which froze
+  it for 44 s for demo0; the worker that records a run now lays
+  it out as blocks too, and the card says it is laying them out until it can
+  draw them. See
+  [a long run laid out as blocks](docs/journal/2026-10-01-a-long-run-laid-out-as-blocks.md).
+
 - A rule whose head takes a list apart with `(cons $x $xs)` carries the
   list's first item and the rest of it into `$x` and `$xs` in both lanes. The
   pattern was read item for item against the list, so the values appeared

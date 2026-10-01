@@ -99,6 +99,11 @@ export interface ExportHost {
   program(id: string): Program | null;
   /** The run as the card draws it, or null before it has one. */
   run(id: string): Run | null;
+  /**
+   * Whether the card's run is laid out as blocks, asking for it when it is
+   * not; the panel is drawn again once it is (`refresh`).
+   */
+  blocksReady(id: string): boolean;
   /** How the card dresses its drawings: its ids apart and the nodes a hand moved. */
   plate(id: string): Plate;
   /** The card's Share button as it is on the page now, or null when the card is not open. */
@@ -125,6 +130,8 @@ export interface ExportPanel {
   openFor(): string | null;
   /** The export a card is making, or null. */
   job(id: string): ExportJob | null;
+  /** Draw the open panel again, as when a run the panel waits on is laid out as blocks. */
+  refresh(): void;
 }
 
 const KIND_NAMES: Readonly<Record<ExportKind, string>> = { picture: "Picture", gif: "GIF", video: "Video" };
@@ -392,7 +399,7 @@ export function exportPanel(host: ExportHost): ExportPanel {
   /** What the export would be, from the choices as they are now. */
   function planned(id: string): Planned | null {
     const run = host.run(id);
-    if (run === null) return null;
+    if (run === null || lane !== "graph" && !host.blocksReady(id)) return null;
     const kind = chosen.kind;
     const size = chosen.sizes[kind];
     const background = chosen.backdrop === "transparent" ? TRANSPARENT : CANVAS_BG;
@@ -526,7 +533,8 @@ export function exportPanel(host: ExportHost): ExportPanel {
     // What it will be, and anything the reader should know before it is made.
     const warned: string[] = [];
     if (plan === null) {
-      facts.textContent = program.error === null ? "Nothing to export until the program has run." : "The program did not run, so there is nothing to export.";
+      facts.textContent = program.error !== null ? "The program did not run, so there is nothing to export." :
+        host.run(id) !== null ? "Laying out the blocks…" : "Nothing to export until the program has run.";
     } else {
       const said = kind === "picture" && chosen.pictureType === "svg"
         ? [`opens at ${plan.output.width} × ${plan.output.height}`, "sharp at any size"]
@@ -547,7 +555,7 @@ export function exportPanel(host: ExportHost): ExportPanel {
     const run = host.run(id);
     preview.classList.toggle("ws-export-clear", chosen.backdrop === "transparent");
     const drawn = `${lane} ${plan?.background} ${program.cursor}`;
-    if (run === null) {
+    if (run === null || plan === null) {
       preview.replaceChildren();
       delete preview.dataset["drawn"];
     } else if (preview.dataset["drawn"] !== drawn) {
@@ -697,5 +705,6 @@ export function exportPanel(host: ExportHost): ExportPanel {
     close,
     openFor: () => bound,
     job: (id) => jobs.get(id) ?? null,
+    refresh: render,
   };
 }

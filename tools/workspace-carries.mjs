@@ -40,6 +40,8 @@ export async function checkWorkspaceCarries(page, scratch) {
     // Changing the lane through its control paints even a new, offscreen
     // program; mutating the model then zooming only paints visible programs.
     await card.getByRole("button", { name: "Blocks", exact: true }).click();
+    // The worker lays a run out as blocks the first time its card is drawn so.
+    await page.evaluate((id) => globalThis.workspaceApp.blocksLaidOut(id), id);
     await card.locator(".ws-name").click();
     const graph = page.locator(`.ws-graph[data-id="${id}"]`);
     await graph.locator(".blk-glyph").first().waitFor();

@@ -688,6 +688,8 @@ export async function checkWorkspaceInteractions(page) {
   await landing(plus, { x: home.x, y: home.y + 60 });
 
   await page.locator(`.ws-card[data-id="${id}"] button[title="Draw it as nested blocks"]`).click();
+  // The worker lays a run out as blocks the first time its card is drawn so.
+  await page.evaluate((id) => globalThis.workspaceApp.blocksLaidOut(id), id);
   await placement(".blk-glyph", "+");
   // In the block lane too, a glyph that is not a root pans the plane.
   await panFromOn(page, graph.locator(".blk-glyph:not(.ws-graph-root)"), { x: -18, y: -24 }, "a drag from a block glyph that is not a root");
@@ -736,6 +738,7 @@ export async function checkWorkspaceInteractions(page) {
   await landing(graph.locator(".blk-glyph").filter({ hasText: /^evalc$/ }).first(), { x: returningHome.x, y: returningHome.y + 45 });
   await page.locator(`.ws-card[data-id="${receiver}"]`).click();
   await page.locator(`.ws-card[data-id="${receiver}"] button[title="Draw it as nested blocks"]`).click();
+  await page.evaluate((id) => globalThis.workspaceApp.blocksLaidOut(id), receiver);
   const blockDestination = await centre(receiverHandle);
   await dragGraph(graph.locator(".blk-glyph").filter({ hasText: /^evalc$/ }).first(), { x: blockDestination.x, y: blockDestination.y + 45 });
   await page.waitForFunction((receiver) => globalThis.workspaceApp.workspace.programs.find((one) => one.id === receiver).source.includes("evalc"), receiver, { polling: 100 });

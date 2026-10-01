@@ -350,6 +350,44 @@ export function blocksOf(run: Run, settings: GrapherSettings, width = run.layout
   return plan;
 }
 
+/** What makes a run's block plan from its frames and pacing, as `blockPlan` and the worker's `blocks` do. */
+export type BlockMaker = (semantic: readonly ReductionFrame[], paced: Pacing) => Promise<BlockPlan>;
+
+/** The request each run's plan was asked by, so a run is laid out as blocks once. */
+const asked = new WeakMap<Run, Promise<BlockPlan>>();
+
+/**
+ * A run's block plan if it has been made, without making it: a placed run's
+ * is its base's moved with the reader's spaces, which `blocksOf` derives from
+ * the base's at once; null while the base's has not been made.
+ */
+export function blocksMade(run: Run, settings: GrapherSettings): BlockPlan | null {
+  if (run.blocks !== null) return run.blocks as BlockPlan;
+  return run.placement !== undefined && run.placement.base.blocks !== null ? blocksOf(run, settings) : null;
+}
+
+/**
+ * A run's block plan made by `make`, asked once for the run and kept on it as
+ * `blocksOf` keeps its own, so the page lays a run out as blocks off its own
+ * thread: drawn there, demo0's plan took 44 s with the page frozen [measured
+ * 2026-10-01T11:24:28+10:00: ai-tmp/wt-share/ai-battery-0/ai-tmp/ai-share-bc.log].
+ * A request that fails is forgotten, so the run may be asked again.
+ */
+export function askBlocks(run: Run, settings: GrapherSettings, make: BlockMaker): Promise<BlockPlan> {
+  const base = run.placement?.base ?? run;
+  let request = asked.get(base);
+  if (request === undefined) {
+    request = base.blocks !== null ? Promise.resolve(base.blocks as BlockPlan) :
+      make(base.semantic, blockPacing(base, settings, base.layoutWidth)).then((plan) => {
+        base.blocks ??= plan;
+        return base.blocks as BlockPlan;
+      });
+    asked.set(base, request);
+    request.catch(() => { if (asked.get(base) === request) asked.delete(base); });
+  }
+  return request.then(() => blocksOf(run, settings));
+}
+
 /**
  * One drawing of the block lane, by the same index the graph lane uses.
  *

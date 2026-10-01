@@ -12,6 +12,11 @@
  *   tools/workspace-page.mjs --check, which runs
  *   tools/workspace-interactions.mjs, tools/workspace-transitions.mjs and
  *   tools/workspace-presentation.mjs].
+ *   A card shows its block lane once its run is laid out as blocks, which the
+ *   worker does the first time the card is drawn in that lane (`blocksFor`);
+ *   until then it says so, and it is drawn again when the plan comes [assumed
+ *   2026-10-06T14:23:09+11:00, not run on this commit: tools/workspace-page.mjs
+ *   --check].
  * Owns resources: the key handlers it marks on drawn elements, which `unmark`
  *   takes back before the next drawing [source 2026-10-01T00:53:42+10:00:
  *   src/workspace/app/drawing.ts `mark` and `unmark`].
@@ -27,7 +32,8 @@ import { traceFrame } from "../../graph.js";
 import { cellOf } from "../../stage.js";
 import { isStore } from "../../field.js";
 import { nudged } from "../nudge.js";
-import { blockMarkupAt, blockSceneOf, drawingMarkupOf, frameAt, positionedRun } from "../run.js";
+import { askBlocks, blockMarkupAt, blockSceneOf, blocksMade, drawingMarkupOf, frameAt, positionedRun } from "../run.js";
+import type { BlockPlan } from "../../animation.js";
 import { pageParse, painter } from "../paint.js";
 import type { Primitive } from "../../blocks.js";
 import type { SpaceOffset } from "../../space-placement.js";
@@ -48,9 +54,50 @@ export function createDrawing(ctx: Workbench) {
     return card.placed;
   }
 
+  /** The wait for each run's block plan, so a run is asked for and drawn again once. */
+  const awaited = new WeakMap<Run, Promise<void>>();
+
+  /**
+   * The run a card draws laid out as blocks by the worker: drawn on the page,
+   * demo0's plan took 44 s with the page frozen. Once it comes, the card is
+   * drawn again, the plane organised for the card's new size while the reader
+   * has not taken the camera, and the share panel drawn again; a plan that
+   * fails is said once and may be asked for again.
+   */
+  function layOutBlocks(card: Card): Promise<void> {
+    const base = card.program.run;
+    if (base === null) return Promise.reject(new Error(`${card.program.name} has not run`));
+    let waiting = awaited.get(base);
+    if (waiting === undefined) {
+      waiting = askBlocks(visibleRun(card)!, ctx.law, (semantic, paced) => ctx.bench.call("blocks", semantic, paced)).then(() => {
+        if (card.program.run !== base || ctx.cards.get(card.program.id) !== card) return;
+        card.drawn = "";
+        paintProgram(card.program.id);
+        if (ctx.active && !ctx.touched) ctx.camera.organise();
+        ctx.sharing.refresh();
+      });
+      awaited.set(base, waiting);
+      waiting.catch((error: unknown) => {
+        awaited.delete(base);
+        ctx.shell.notice(`${card.program.name}: its blocks could not be laid out (${(error as Error).message})`, "error");
+      });
+    }
+    return waiting;
+  }
+
+  /** The block plan of the run a card draws, or null after asking the worker for it (`layOutBlocks`). Time: O(1). */
+  function blocksFor(card: Card): BlockPlan | null {
+    const run = visibleRun(card);
+    if (run === null) return null;
+    const made = blocksMade(run, ctx.law);
+    if (made === null) layOutBlocks(card).catch(() => {});
+    return made;
+  }
+
   function sceneOf(card: Card): { regions: readonly Region[]; camera: readonly [number, number, number] } | null {
     const run = visibleRun(card);
-    return run === null ? null : withHome(card, laneScene(card, run));
+    if (run === null || card.program.view === "blocks" && blocksFor(card) === null) return null;
+    return withHome(card, laneScene(card, run));
   }
 
   /** The boxes and camera a card's lane draws at its cursor. */
@@ -277,6 +324,15 @@ export function createDrawing(ctx: Workbench) {
       revealProgram(card);
       return;
     }
+    if (one.view === "blocks" && blocksFor(card) === null) {
+      if (card.shown !== -3) {
+        draw(card.node, "");
+        card.node.append(element("div", { class: "ws-placeholder" }, ["Laying out the blocks…"]));
+        card.painted = null;
+        card.shown = -3;
+      }
+      return;
+    }
     let primitives: readonly Primitive[] = [];
     const markup = charge(ctx.spent.built, () =>
       one.view === "blocks"
@@ -371,7 +427,7 @@ export function createDrawing(ctx: Workbench) {
     void ctx.programs.drain();
   }
 
-  return { visibleRun, sceneOf, moveSpace, paintFragments, paintProgram, onScreenNow, place, drawCardAt, paintWorld };
+  return { visibleRun, blocksFor, layOutBlocks, sceneOf, moveSpace, paintFragments, paintProgram, onScreenNow, place, drawCardAt, paintWorld };
 }
 
 /** What the drawing part offers the others. */

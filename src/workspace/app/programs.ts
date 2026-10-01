@@ -29,7 +29,7 @@ import { element } from "../dom.js";
 import { reservedBox } from "../catalog.js";
 import { program as newProgram, type Placement, type Program } from "../model.js";
 import { GAP } from "../pack.js";
-import { DEFAULT_WIDTH, drawingSize, restoreRun } from "../run.js";
+import { DEFAULT_WIDTH, blocksMade, drawingSize, restoreRun } from "../run.js";
 import { centred, wobble } from "../spring.js";
 import { awaited } from "../cost.js";
 import type { Workbench, Card } from "./workbench.js";
@@ -183,6 +183,9 @@ export function createPrograms(ctx: Workbench) {
   function boxOf(one: Program | null): { width: number; height: number } {
     const run = one?.run ?? null;
     if (run === null) return (one === null ? undefined : reservedBox(one.source, one.view)) ?? { width: DEFAULT_WIDTH, height: DEFAULT_WIDTH / 2 };
+    // Until the worker has laid the run out as blocks, a card drawn as blocks
+    // claims the room its run was recorded taking as blocks, or its graph's.
+    if (one!.view === "blocks" && blocksMade(run, ctx.law) === null) return reservedBox(one!.source, "blocks") ?? drawingSize(run, "graph", ctx.law);
     return drawingSize(run, one!.view, ctx.law);
   }
 

@@ -108,7 +108,11 @@ export async function measureWorkspace(page, profiler, output, sizes = [4, 16, 6
     const card = page.locator(`.ws-card[data-id="${id}"]`);
     await card.click();
     for (const view of ["graph", "blocks"]) {
-      if (view === "blocks") await card.locator('[title="Draw it as nested blocks"]').click();
+      if (view === "blocks") {
+        await card.locator('[title="Draw it as nested blocks"]').click();
+        // The worker lays a run out as blocks the first time its card is drawn so.
+        await page.evaluate((id) => globalThis.workspaceApp.blocksLaidOut(id), id);
+      }
       for (const workload of ["space-drag", "playback"]) {
         const result = await page.evaluate(({ id, workload }) => {
           const app = globalThis.workspaceApp;

@@ -21,6 +21,8 @@ export async function checkWorkspaceBags(page, scratch) {
       const one = globalThis.workspaceApp.workspace.programs.find(one => one.id === id);
       return one?.run != null || one?.error != null;
     }, id);
+    // The worker lays a run out as blocks the first time its card is drawn so.
+    await page.evaluate((id) => globalThis.workspaceApp.blocksLaidOut(id), id);
     const beats = await page.evaluate(id => {
       const one = globalThis.workspaceApp.workspace.programs.find(one => one.id === id);
       if (one.error) throw new Error(one.error);

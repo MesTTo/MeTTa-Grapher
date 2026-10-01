@@ -31,6 +31,8 @@ export async function checkWorkspaceStepping(page, scratch) {
     const one = globalThis.workspaceApp.workspace.programs.find(p => p.id === id);
     return one?.run != null || one?.error != null;
   }, id, { polling: 100 });
+  // The worker lays a run out as blocks the first time its card is drawn so.
+  await page.evaluate((id) => globalThis.workspaceApp.blocksLaidOut(id), id);
   const info = await page.evaluate(id => {
     const one = globalThis.workspaceApp.workspace.programs.find(p => p.id === id);
     if (one.error) throw new Error(one.error);

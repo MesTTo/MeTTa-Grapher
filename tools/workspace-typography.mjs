@@ -235,6 +235,8 @@ export async function checkWorkspaceTypography(page, scratch) {
   await page.locator(".ws-node-editor").waitFor({ state: "detached" });
   await settledShot(graph, "ai-typography-fold-graph.png");
   await card.locator('button[title="Draw it as nested blocks"]').click();
+  // The worker lays a run out as blocks the first time its card is drawn so.
+  await page.evaluate((id) => globalThis.workspaceApp.blocksLaidOut(id), id);
   await graph.locator(".blk-glyph", { hasText: /^λ$/ }).first().waitFor();
   await settledShot(graph, "ai-typography-fold-blocks.png");
   await card.locator('button[title="Draw it as a graph"]').click();

@@ -54,6 +54,8 @@ export async function checkWorkspaceExamples(browser, url, catalog) {
       assert.equal(selected.error, null, `${example.id}: worker error`);
       for (const view of ["Graph", "Blocks"]) {
         await page.getByRole("button", { name: view, exact: true }).click({ timeout: 0 });
+        // The worker lays a run out as blocks the first time its card is drawn so.
+        if (view === "Blocks") await page.evaluate((id) => globalThis.workspaceApp.blocksLaidOut(id), selected.id);
         const geometry = await page.locator(`.ws-graph[data-id="${selected.id}"] > svg`).evaluate((svg) => {
           const names = new Set(["x", "y", "x1", "y1", "x2", "y2", "cx", "cy", "r", "rx", "ry", "width", "height", "viewBox", "d", "points", "transform", "opacity", "stroke-width"]);
           return { width: Number(svg.getAttribute("width")), height: Number(svg.getAttribute("height")),

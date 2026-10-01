@@ -88,6 +88,12 @@ export interface App {
    * which a check compares the repainted card with.
    */
   painted(id: string): string | null;
+  /**
+   * Resolves once a program's run is laid out as blocks, asking the worker for
+   * it if it is not, as a check waits for a run: a card shown as blocks says
+   * so until then.
+   */
+  blocksLaidOut(id: string): Promise<void>;
 }
 
 export function start(root: HTMLElement, bench: Bench, settings?: GrapherSettings): App {
@@ -138,6 +144,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
       const drawn = ctx.programs.find(id).painted;
       return drawn === null ? null : serialize(drawn);
     },
+    blocksLaidOut: (id) => ctx.drawing.layOutBlocks(ctx.programs.find(id)),
   };
   return api;
 }

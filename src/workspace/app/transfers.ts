@@ -23,7 +23,7 @@ import { drawingStep, type Placement } from "../model.js";
 import { cellOf } from "../../stage.js";
 import { asideComment, changeAside, type Aside, type Inserted } from "../transfer.js";
 import type { Nudge } from "../nudge.js";
-import { blocksOf, frameAt, restoreRun } from "../run.js";
+import { askBlocks, blocksOf, frameAt, restoreRun } from "../run.js";
 import type { Workbench, Card } from "./workbench.js";
 
 /** The transfers part, made over the context; it reaches the other parts through `ctx` once start() has made them all. */
@@ -167,7 +167,11 @@ export function createTransfers(ctx: Workbench) {
       }
       const prepared = await Promise.all([...changed].map(async ([owner, source]) => {
         const result = await ctx.bench.call("reduce", source, ctx.law);
-        return { owner, source, run: restoreRun(result.layout), diagnostics: result.diagnostics, fragments: result.fragments };
+        const run = restoreRun(result.layout);
+        // A card drawn as blocks takes its new run laid out as blocks, which
+        // the worker makes, so the drop settles on drawn blocks (settleDrop).
+        if (owner.program.view === "blocks") await askBlocks(run, ctx.law, (semantic, paced) => ctx.bench.call("blocks", semantic, paced));
+        return { owner, source, run, diagnostics: result.diagnostics, fragments: result.fragments };
       }));
       if (revision !== ctx.activation || ctx.cards.get(id) !== card || card.program.source !== original ||
           (destination !== null && (ctx.cards.get(destination.program.id) !== destination || destination.program.source !== targetSource))) {

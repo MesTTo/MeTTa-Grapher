@@ -340,6 +340,10 @@ export function createShell(ctx: Workbench) {
         const card = ctx.cards.get(id);
         return card === undefined ? null : ctx.drawing.visibleRun(card);
       },
+      blocksReady: (id) => {
+        const card = ctx.cards.get(id);
+        return card !== undefined && ctx.drawing.blocksFor(card) !== null;
+      },
       plate: (id) => ({ idPrefix: `${id}-`, nudges: ctx.cards.get(id)?.nudges ?? new Map() }),
       share: (id) => ctx.root.querySelector<HTMLElement>(`.ws-share[data-share="${CSS.escape(id)}"]`),
       notice,

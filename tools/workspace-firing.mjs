@@ -27,6 +27,8 @@ export async function captureWorkspaceFiring(page, scratch) {
     return one?.run != null || one?.error != null;
   }, id);
   await card.getByRole("button", { name: "Blocks", exact: true }).click();
+  // The worker lays a run out as blocks the first time its card is drawn so.
+  await page.evaluate((id) => globalThis.workspaceApp.blocksLaidOut(id), id);
   const info = await page.evaluate(id => {
     const one = globalThis.workspaceApp.workspace.programs.find(p => p.id === id);
     if (one.error) throw new Error(one.error);

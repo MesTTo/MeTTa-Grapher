@@ -25,6 +25,8 @@ export async function checkWorkspaceTransitions(page) {
   const graph = page.locator(`.ws-graph[data-id="${id}"]`);
   const row = page.locator(`.ws-card[data-id="${id}"]`);
   await graph.locator("svg").waitFor();
+  // The worker lays a run out as blocks the first time its card is drawn so.
+  await page.evaluate((id) => globalThis.workspaceApp.blocksLaidOut(id), id);
   await row.click();
   const grip = graph.locator('.ws-graph-root[data-cell="h1"]');
   const centre = async (node) => {
@@ -149,6 +151,7 @@ export async function checkWorkspaceTransitions(page) {
     const receiverGraph = page.locator(`.ws-graph[data-id="${receiver}"]`);
     await donorGraph.locator("svg").waitFor();
     await receiverGraph.locator("svg").waitFor();
+    await page.evaluate((ids) => Promise.all(ids.map((id) => globalThis.workspaceApp.blocksLaidOut(id))), [donor, receiver]);
     await page.locator(`.ws-card[data-id="${donor}"]`).click();
     await page.evaluate(({ donor, view }) => {
       const app = globalThis.workspaceApp;

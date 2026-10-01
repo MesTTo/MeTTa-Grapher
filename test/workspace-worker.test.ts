@@ -2,7 +2,9 @@
  * Owns resources: the live engine is disposed after the semantic differential.
  * [source 2026-09-29T12:42:35+10:00: test/workspace-worker.test.ts: engine.dispose
  * in the semantic differential's finally]
- * Guarantees: shared and cyclic records retain a bijection of object identities.
+ * Guarantees: shared and cyclic records, Maps and Sets retain a bijection of
+ *   object identities, a Map's keys included, and the worker's block plan is
+ *   `blockPlan`'s through the codec.
  * [tested 2026-09-29T12:43:49+10:00: 300 generated graphs in the worker transport
  * property; ai-battery-1/ai-tmp/ai-codec-162-test.log, four selected checks passed]
  *   A worker pool routes, bounds and retires its workers over scripted ports
@@ -19,7 +21,7 @@ import { engineService } from "../src/workspace/service.js";
 import { CATALOG } from "../src/workspace/catalog.js";
 import { poolLimit, workerBench, workerPool } from "../src/workspace/worker-client.js";
 import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
-import { restoreRun, runOf, drawingOf } from "../src/workspace/run.js";
+import { blockPacing, blocksOf, restoreRun, runOf, drawingOf } from "../src/workspace/run.js";
 import { ProgressCurve, SettleCurve } from "../src/motion.js";
 
 test("worker atom transport preserves identity, numeric kinds and deep expressions", () => {
@@ -40,7 +42,7 @@ test("worker atom transport preserves identity, numeric kinds and deep expressio
 test("worker transport preserves all object identities in shared and cyclic record graphs", () => {
   fc.assert(fc.property(
     fc.array(fc.record({
-      array: fc.boolean(), value: fc.string(),
+      kind: fc.constantFrom("array", "record", "map", "set"), value: fc.string(),
       links: fc.array(fc.nat(), { maxLength: 6 }),
     }), { minLength: 1, maxLength: 24 }),
     fc.boolean(), fc.double({ min: 0, max: 1, noNaN: true }),
@@ -49,13 +51,18 @@ test("worker transport preserves all object identities in shared and cyclic reco
       const settle = new SettleCurve([0, middle, 1]);
       const leaves = [sym("shared"), exprOf([sym("f"), G(middle)]), progress, settle,
         new ProgressCurve([0, middle, 1]), new SettleCurve([0, middle, 1]), progress.samples, settle.samples];
-      const nodes: (unknown[] | Record<string, unknown>)[] = descriptions.map(({ array }) => array ? [] : {});
+      // A Map keyed by the graph's own objects is how a block plan's arrivals
+      // name their slots, so keys are drawn from the graph too.
+      const nodes: (unknown[] | Record<string, unknown> | Map<unknown, unknown> | Set<unknown>)[] = descriptions.map(({ kind }) =>
+        kind === "array" ? [] : kind === "map" ? new Map() : kind === "set" ? new Set() : {});
       const all = [...leaves, ...nodes];
-      descriptions.forEach(({ links, value, array }, index) => {
+      descriptions.forEach(({ links, value, kind }, index) => {
         const node = nodes[index]!;
         const count = cyclic ? all.length : leaves.length + index;
         const children = links.map(link => all[link % count]);
-        if (array) (node as unknown[]).push(value, ...children);
+        if (kind === "array") (node as unknown[]).push(value, ...children);
+        else if (kind === "map") children.forEach((child, at) => (node as Map<unknown, unknown>).set(at % 2 === 0 ? child : `${value}${at}`, child));
+        else if (kind === "set") for (const child of [value, ...children]) (node as Set<unknown>).add(child);
         else Object.assign(node, { value, children });
       });
       const source: Record<string, unknown> = { all, again: all, progress, settle };
@@ -76,6 +83,13 @@ test("worker transport preserves all object identities in shared and cyclic reco
         assert.ok(!reverse.has(after), "distinct input objects must stay distinct");
         forward.set(before, after); reverse.set(after, before);
         if (before instanceof Atom) continue;
+        if (before instanceof Map || before instanceof Set) {
+          assert.equal(Object.getPrototypeOf(after), Object.getPrototypeOf(before));
+          const was = [...before.entries()], now = [...(after as Map<unknown, unknown> | Set<unknown>).entries()];
+          assert.equal(now.length, was.length);
+          was.forEach(([key, one], at) => pairs.push([key, now[at]![0]], [one, now[at]![1]]));
+          continue;
+        }
         assert.deepEqual(Object.keys(after), Object.keys(before));
         for (const key of Object.keys(before)) pairs.push([
           (before as Record<string, unknown>)[key], (after as Record<string, unknown>)[key],
@@ -264,4 +278,19 @@ test("poolLimit runs half a device's logical processors at most four at once, fe
     assert.ok(poolLimit(processors, gib === undefined ? undefined : 8) >= limit);
     assert.equal(poolLimit(processors, undefined), poolLimit(processors, 8));
   }), { seed: 30013, numRuns: 500 });
+});
+
+test("the worker lays a run out as blocks as blocksOf does, and the plan crosses the codec whole", async () => {
+  const engine = await open();
+  try {
+    const service = engineService(engine);
+    for (const id of ["factorial", "let-star"]) {
+      const example = CATALOG.find((one) => one.id === id)!;
+      const semantic = (await service.reduce(example.source)).layout.semantic;
+      const run = runOf(semantic, DEFAULT_GRAPHER_SETTINGS);
+      const plan = service.blocks(semantic, blockPacing(run, DEFAULT_GRAPHER_SETTINGS, run.layoutWidth));
+      assert.deepStrictEqual(plan, blocksOf(run, DEFAULT_GRAPHER_SETTINGS), `${id}: the worker's plan is blocksOf's`);
+      assert.deepStrictEqual(unpack(structuredClone(pack(plan))), plan, `${id}: the plan survives the codec`);
+    }
+  } finally { engine.dispose(); }
 });

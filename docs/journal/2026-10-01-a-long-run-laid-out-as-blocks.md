@@ -35,3 +35,19 @@ The freeze and the heap above were measured on the build where demo0's run
 first reached the page, before the camera and plan changes, and the repeated
 primitives with a probe on that build. None was measured again once these
 changes landed.
+
+## Laid out by the worker
+
+The worker that records a run now lays it out as blocks too (`blocks` in
+`src/workspace/service.ts` and `src/workspace/worker.ts`), the first time a
+card is drawn in that lane. The page asks for it (`askBlocks` in
+`src/workspace/run.ts`) and says "Laying out the blocks…" on the card until it
+comes. Meanwhile the card takes the room its run was recorded taking as
+blocks, or its graph's. When the plan arrives the card is drawn, the plane is
+organised and the share panel is drawn again. A move between cards drawn as
+blocks waits for the new run's plan before it settles, and the share panel
+exports blocks once they are laid out. The worker's codec carries Maps and
+Sets, which a plan's arrivals and marks are made of.
+
+Laid out on the page's own thread, demo0's blocks had frozen the page for
+44 s. How long the worker takes over them has not been measured.

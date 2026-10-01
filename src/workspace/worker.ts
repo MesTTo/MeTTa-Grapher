@@ -13,6 +13,7 @@ import { learnHeads, learnTokens } from "../color.js";
 import { pack, unpack, type Packet } from "./codec.js";
 import { engineService, recordedReduction, type Operations, type Result } from "./service.js";
 import { layoutOf } from "./run.js";
+import { blockPlan } from "../animation.js";
 
 // The workspace bundler derives this packet with engineService.ready from the
 // locked runtime. It is output data, never a separately maintained head list.
@@ -20,7 +21,7 @@ declare const __METTAGRAPHER_LANGUAGE__: Packet;
 const language = unpack(__METTAGRAPHER_LANGUAGE__) as Result<"ready">;
 learnHeads(language.heads);
 learnTokens(language.tokens);
-const drawing = { ready: () => language, reduce: recordedReduction, layout: layoutOf };
+const drawing = { ready: () => language, reduce: recordedReduction, layout: layoutOf, blocks: blockPlan };
 
 let booting: Promise<Operations> | null = null;
 function ready(): Promise<Operations> {

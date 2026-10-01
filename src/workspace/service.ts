@@ -6,9 +6,14 @@
  *   [source 2026-09-29T08:04:09+10:00: src/workspace/service.ts:recordedReduction].
  * Guarantees: program handles and rooms cannot inherit another program's
  *   native counters; source operations use TSMeTTa's reader.
+ *   `blocks` lays a run out as blocks where `layout` lays it out as a graph,
+ *   off the page's thread: the plan is `blockPlan`'s for the same frames and
+ *   pacing [assumed 2026-10-06T14:23:09+11:00, not run on this commit:
+ *   test/workspace-worker.test.ts].
  * [tested 2026-09-29T04:04:48+10:00: test/program.test.ts shared service cases]
  */
 import type { MeTTa } from "tsmetta";
+import { blockPlan } from "../animation.js";
 import { open } from "../engine.js";
 import { engineHeads, readerTokens, type ReaderClass } from "../analysis.js";
 import { learnHeads, learnTokens } from "../color.js";
@@ -57,6 +62,7 @@ export function engineService(engine: MeTTa) {
     forms: (source: string) => parseProgramTops(engine, source),
     format: (source: string) => formatSource(engine, source),
     layout: layoutOf,
+    blocks: blockPlan,
     reduce: async (source: string, settings: GrapherSettings = DEFAULT_GRAPHER_SETTINGS) => {
       ready();
       return recordedReduction(source, settings);

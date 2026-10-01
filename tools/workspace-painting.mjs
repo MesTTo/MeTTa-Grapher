@@ -27,6 +27,8 @@ export async function checkWorkspacePainting(page, names = ["factorial", "genera
     }, name);
     await page.locator(`.ws-card[data-id="${id}"]`).click();
     await page.waitForFunction((id) => globalThis.workspaceApp.workspace.programs.find((p) => p.id === id).run != null, id);
+    // The worker lays a run out as blocks the first time its card is drawn so.
+    await page.evaluate((id) => globalThis.workspaceApp.blocksLaidOut(id), id);
     for (const lane of ["graph", "blocks", "graph"]) {
       await page.locator(`.ws-card[data-id="${id}"]`).getByTitle(lane === "graph" ? "Draw it as a graph" : "Draw it as nested blocks").click();
       const checked = await page.evaluate(({ id, steps, marks }) => {
