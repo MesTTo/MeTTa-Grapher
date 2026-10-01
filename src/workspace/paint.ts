@@ -34,7 +34,14 @@ type Planned =
   | { readonly key: string; readonly open: string; readonly kept: Element | null; readonly parsed: number;
       readonly children: readonly Planned[] };
 
-/** Nodes a parse separates pieces with; no lane writes a comment. */
+/**
+ * The element a parse separates pieces with, which no lane writes. An element
+ * rather than a comment, because this module is in the browser bundle a deck
+ * page inlines in a script element, and `<!--` there puts the HTML parser in
+ * its escaped state, which the bundle refuses to carry [source
+ * 2026-09-30T23:52:17+10:00: tools/bundle-browser.mjs `FORBIDDEN`, which
+ * refused the bundle for `<!--${SEPARATOR}-->` here].
+ */
 const SEPARATOR = "mg-piece";
 
 /**
@@ -52,7 +59,7 @@ export function pageParse(document: Document): Parse {
 
 /** One svg element holding every piece, each followed by a separator. */
 export function piecesMarkup(pieces: readonly string[]): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg">${pieces.map((piece) => `${piece}<!--${SEPARATOR}-->`).join("")}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg">${pieces.map((piece) => `${piece}<${SEPARATOR}/>`).join("")}</svg>`;
 }
 
 /** The children of a parsed `piecesMarkup`, split at each separator into one array per piece. */
@@ -60,7 +67,7 @@ export function separated(wrapper: Node, count: number): Node[][] {
   const groups: Node[][] = [];
   let group: Node[] = [];
   for (let node = wrapper.firstChild; node !== null; node = node.nextSibling) {
-    if (node.nodeType === 8 && node.nodeValue === SEPARATOR) {
+    if (node.nodeType === 1 && (node as Element).localName === SEPARATOR) {
       groups.push(group);
       group = [];
     } else group.push(node);
