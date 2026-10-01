@@ -291,6 +291,26 @@ describe("what a frozen record cannot say", () => {
     }
   });
 
+  test("no specializer residue is drawn in a space, its type declaration no more than its equation, though the engine reads that declaration", async () => {
+    const engine = await open();
+    try {
+      const run = programReduction(engine, engine.space(PROGRAM_SPACE),
+        "(: double (-> Number Number))\n(= (double $x) (* $x 2))\n(: apply (-> (-> $a $b) $a $b))\n(= (apply $f $x) ($f $x))\n!(apply double 21)");
+      assert.deepEqual(run.answers.map(text), ["42"]);
+      // The engine specialized apply for double and stored the residue and its
+      // type declaration in the program's space, which its type lookups read.
+      assert.ok(storedAtoms(engine, PROGRAM_SPACE).map(text).some((atom) => atom.includes("_Spec_")),
+        "nothing was specialized, so the drawing has no residue to leave out");
+      for (const [index, frame] of run.frames.entries()) {
+        const stored = (frame.slots ?? []).flatMap((slot, at) => (slot.startsWith("s") ? [text(frame.frontier[at]!)] : []));
+        assert.equal(stored.filter((atom) => atom.startsWith("(: apply ")).length, 1, `frame ${index}: ${stored.join(" | ")}`);
+        assert.equal(stored.filter((atom) => atom.startsWith("(= (apply ")).length, 1, `frame ${index}: ${stored.join(" | ")}`);
+      }
+    } finally {
+      engine.dispose();
+    }
+  });
+
   test("a program with no call, and a head that names none, are refused", async () => {
     const engine = await open();
     try {

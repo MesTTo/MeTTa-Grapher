@@ -403,6 +403,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A space's drawing no longer shows what TSMeTTa's specializer stores in it.
+  Calling a function with a function as an argument has the engine store a
+  copy of it specialised for that argument, and a type declaration for the
+  copy, in the program's space. The copy was left out of the drawing, but its
+  declaration was drawn as a second declaration of the function it
+  specialises: `(apply double 21)` drew two `(: apply ...)`. A program that
+  lists or matches its own space still gets the copies, as TSMeTTa answers it.
+
 - Switching a long program's card to the block lane no longer freezes the
   page. The page laid the run out as blocks on its own thread, which froze
   it for 44 s for demo0; the worker that records a run now lays

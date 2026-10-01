@@ -7,6 +7,10 @@
  * FIELD_SPACES, with the newest FIELD_LIMIT occurrences of each. Occurrences
  * referenced by the run remain visible regardless of background limits or
  * hidden-store policy, and local-space aliases never collapse their owners.
+ * What the engine's specializer stores, a residue's equation or its type
+ * declaration, is never shown, referenced or not, so a space shows what the
+ * program wrote; the engine's type lookups read a residue's declaration, which
+ * kept it on view as a second declaration of the function it specializes.
  * [source 2026-09-29T06:24:56+10:00: record-storage.ts native_rows/storage_changed;
  * record-run.ts recordedReferences; reduction.ts selfForRecord]
  */
@@ -110,8 +114,8 @@ export class RecordedField {
       const all = [...this.#spaces.get(name)!].sort(([, a], [, b]) => a.order - b.order);
       const rows = all.filter(([key], index) => this.#required.has(key) ||
         (!this.#hidden(name) && index >= all.length - FIELD_LIMIT));
-      for (const [key, { atom, order }] of rows) {
-        if (!this.#required.has(key) && atom instanceof Expression && ["=", ":"].includes(text(atom.items[0]))) {
+      for (const [, { atom, order }] of rows) {
+        if (atom instanceof Expression && ["=", ":"].includes(text(atom.items[0]))) {
           const declared = atom.items[1];
           const head = declared instanceof Expression ? declared.items[0] : declared;
           if (head !== undefined && this.#generated.has(text(head))) continue;
