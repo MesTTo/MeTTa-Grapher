@@ -1663,6 +1663,22 @@
     ],
     "worst": 726533.0561999993
   },
+  "catalog/tour": {
+    "binding": {
+      "term": "area",
+      "turn": 5
+    },
+    "bound": 415269.0466800377,
+    "overRun": 1,
+    "ratio": 1.2816365781533325,
+    "turnRatio": 1.2816365781533325,
+    "turns": 73,
+    "union": [
+      1354.946000000001,
+      639.28
+    ],
+    "worst": 532224
+  },
   "catalog/two-spaces": {
     "binding": {
       "term": "area",

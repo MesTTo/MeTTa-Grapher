@@ -98,6 +98,19 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The Examples workspace opens on a tour: `examples/tour.metta`, one program
+  that shows every kind of step and mark both views draw for a program this
+  engine runs; only hyperpose's parallel branches, which the engine refuses,
+  are left out. It writes an edge into a space and later removes one, forks
+  on three colours whose matches judge every stored edge at once (taken,
+  refused or near miss) and land their copies in alternatives of their own,
+  prunes the branch that finds nothing, collapses the rest, recurses over a
+  rest pattern, captures a value in a closure, tries a case's rows, and makes,
+  names, writes and reads a state.
+  `test/tour.test.ts` reads the kinds from the drawing's own definitions and
+  fails, naming the kind and the view, when the tour stops showing one. See
+  [a tour of every animation](docs/journal/2026-10-01-a-tour-of-every-animation.md).
+
 - `mettagrapher present` writes one self-contained HTML page that presents
   programs step by step, a slide for each: a press plays one reduction step's
   transition as the workspace plays it and holds on the result, a program's

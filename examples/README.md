@@ -2,8 +2,8 @@
 
 Open **Examples** in the app to browse these programs by topic or search their
 titles, explanations and code. Each program offers Graph and Blocks. Selecting
-one adds it to the workspace. The eight introductory programs open at startup;
-the rest are loaded when you choose them.
+one adds it to the workspace. The nine introductory programs open at startup,
+the tour first; the rest are loaded when you choose them.
 
 `index.json` supplies titles, topics and descriptions. Its `opening` flag chooses
 the initial workspace, and `views` chooses README GIF exports. An empty `views`
@@ -53,6 +53,15 @@ The native side runs a program exactly as written, its configuration writes to
 walk performs a configuration write where the program wrote it and never draws
 it, and `programAnswerGroups` beside `isConfiguration` in `src/serialize.ts`
 leaves out exactly the answers of the forms that predicate names.
+
+[tour.metta](tour.metta) is written here rather than selected: one program
+showing every kind of step and mark in both views. `test/tour-kinds.ts` reads
+the kinds from the drawing's own definitions, `FrameKind`, the fields of a
+`ReductionFrame`, `BagKind` and `REGION_STYLES`, and `test/tour.test.ts` fails
+when the tour stops showing one in either view. A parallel frame and the
+hyperpose box it opens are its named exclusions: no code has made one since
+`b68b366`, and the engine refuses `hyperpose`. The tour sets
+`evaluation show-pruned` so its failing branch is drawn pruned.
 
 [blocked/index.json](blocked/index.json) keeps candidates whose exact rational
 intermediates cannot cross TSMeTTa's current portable worker wire. Their sources

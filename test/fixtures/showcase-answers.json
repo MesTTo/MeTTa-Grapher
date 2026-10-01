@@ -550,6 +550,17 @@
   "subset-sum": [
     "(:: 1 (:: 0 (:: 1 ())))"
   ],
+  "tour": [
+    "True",
+    "(a d e)",
+    "True",
+    "True",
+    "15",
+    "8",
+    "True",
+    "True",
+    "5"
+  ],
   "two-spaces": [
     "True",
     "True",

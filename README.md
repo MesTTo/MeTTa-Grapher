@@ -29,9 +29,17 @@ In the graph view a node's outline and typeface say what it is, and a dotted lin
 
 ![What each outline, typeface, line and mark in the two views means](docs/media/legend.svg)
 
-The eight programs below open the Examples workspace. The app’s chooser also holds the [standard-library catalog](examples/README.md), grouped by topic and searchable by what each program shows. Selecting a program adds it to your workspace. The browser evaluates viewed programs in background workers, several at once, so evaluation leaves the controls responsive.
+The nine programs below open the Examples workspace. The first is a tour: one program that shows every kind of step and mark the two views draw for a program this engine runs. The app’s chooser also holds the [standard-library catalog](examples/README.md), grouped by topic and searchable by what each program shows. Selecting a program adds it to your workspace. The browser evaluates viewed programs in background workers, several at once, so evaluation leaves the controls responsive.
 
 <!-- examples:start -->
+
+### [A tour of every animation](examples/tour.metta)
+
+Every kind of step and mark in one program: a space write and a removal, a fork whose matches judge every stored edge at once, a pruned branch and a collapse, recursion over a rest pattern, a closure, a case that tries its rows, and a state.
+
+![A tour of every animation, graph view](docs/media/tour-graph.gif)
+
+![A tour of every animation, blocks view](docs/media/tour-blocks.gif)
 
 ### [Factorial: recursive substitution](examples/factorial.metta)
 

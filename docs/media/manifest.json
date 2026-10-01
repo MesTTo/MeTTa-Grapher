@@ -2,6 +2,50 @@
   "generator": "npm run docs:gifs",
   "records": [
     {
+      "file": "tour-graph.gif",
+      "example": "tour",
+      "source": "; Purpose: Every kind of step and mark in one program: a space write and a removal, a fork whose matches judge every stored edge at once, a pruned branch and a collapse, recursion over a rest pattern, a closure, a case that tries its rows, and a state.\n; Guarantees: both views show every kind test/tour-kinds.ts reads from the\n;   drawing's own definitions, a parallel step and the hyperpose box excepted,\n;   and each ! form below shows a kind the tour loses without it [tested\n;   2026-10-01T00:26:29+10:00: test/tour.test.ts; measured\n;   2026-10-01T00:27:10+10:00: ai-tmp/ai-tour-coverage.mjs].\n\n; Coloured edges. A loop is an edge from a node to itself.\n(edge a a red)\n(edge b c red)\n(edge d d blue)\n\n; A list is a palindrome when its ends are equal and what lies between them is one.\n(= (pal ()) True)\n(= (pal ($x)) True)\n(= (pal ($x (:seg $middle) $x)) (pal $middle))\n\n; Draw the branches a search prunes, which a drawing otherwise leaves out.\n!(add-atom &mettagrapher (= (setting evaluation show-pruned) True))\n\n; The new edge travels from the call into the space.\n!(add-atom &self (edge e e blue))\n\n; One branch per colour, each matching that colour's loops. Every stored edge\n; is judged at once, numbered by the pattern judging it: taken, refused, or a\n; near miss, where only $x being both b and c fails. Each taken copy lands in\n; an alternative of its own, green's branch finds nothing and is pruned, and\n; collapse gathers what is left.\n!(collapse (let $c (superpose (red blue green)) (match &self (edge $x $x $c) $x)))\n\n; The edge leaves the space.\n!(remove-atom &self (edge b c red))\n\n; Each firing carries the run between the ends as one value, and the rule's\n; box counts its firings.\n!(pal (l e v e l))\n\n; let fills $k inside the lambda, which captures it; the lambda then takes 5\n; into its parameter and opens onto its body.\n!(let $k 10 ((|-> ($x) (+ $x $k)) 5))\n\n; case tries its key against each row: (none 0) refuses it, (some $x) takes it.\n!(case (some 7) ((none 0) ((some $x) (+ $x 1))))\n\n; A state gets a box of its own and its first value, is named by its token,\n; then a new value replaces the old one, and a read copies it out.\n!(bind! &counter (new-state 0))\n!(change-state! &counter 5)\n!(get-state &counter)\n",
+      "view": "graph",
+      "answers": [
+        "True",
+        "(a d e)",
+        "True",
+        "True",
+        "15",
+        "8",
+        "True",
+        "True",
+        "5"
+      ],
+      "frames": 360,
+      "width": 745,
+      "height": 372,
+      "bytes": 5252064,
+      "sha256": "5bcab35599b6170cd48cf2df57ced4e98d922b1f4f39654262dd8b2353b74ef3"
+    },
+    {
+      "file": "tour-blocks.gif",
+      "example": "tour",
+      "source": "; Purpose: Every kind of step and mark in one program: a space write and a removal, a fork whose matches judge every stored edge at once, a pruned branch and a collapse, recursion over a rest pattern, a closure, a case that tries its rows, and a state.\n; Guarantees: both views show every kind test/tour-kinds.ts reads from the\n;   drawing's own definitions, a parallel step and the hyperpose box excepted,\n;   and each ! form below shows a kind the tour loses without it [tested\n;   2026-10-01T00:26:29+10:00: test/tour.test.ts; measured\n;   2026-10-01T00:27:10+10:00: ai-tmp/ai-tour-coverage.mjs].\n\n; Coloured edges. A loop is an edge from a node to itself.\n(edge a a red)\n(edge b c red)\n(edge d d blue)\n\n; A list is a palindrome when its ends are equal and what lies between them is one.\n(= (pal ()) True)\n(= (pal ($x)) True)\n(= (pal ($x (:seg $middle) $x)) (pal $middle))\n\n; Draw the branches a search prunes, which a drawing otherwise leaves out.\n!(add-atom &mettagrapher (= (setting evaluation show-pruned) True))\n\n; The new edge travels from the call into the space.\n!(add-atom &self (edge e e blue))\n\n; One branch per colour, each matching that colour's loops. Every stored edge\n; is judged at once, numbered by the pattern judging it: taken, refused, or a\n; near miss, where only $x being both b and c fails. Each taken copy lands in\n; an alternative of its own, green's branch finds nothing and is pruned, and\n; collapse gathers what is left.\n!(collapse (let $c (superpose (red blue green)) (match &self (edge $x $x $c) $x)))\n\n; The edge leaves the space.\n!(remove-atom &self (edge b c red))\n\n; Each firing carries the run between the ends as one value, and the rule's\n; box counts its firings.\n!(pal (l e v e l))\n\n; let fills $k inside the lambda, which captures it; the lambda then takes 5\n; into its parameter and opens onto its body.\n!(let $k 10 ((|-> ($x) (+ $x $k)) 5))\n\n; case tries its key against each row: (none 0) refuses it, (some $x) takes it.\n!(case (some 7) ((none 0) ((some $x) (+ $x 1))))\n\n; A state gets a box of its own and its first value, is named by its token,\n; then a new value replaces the old one, and a read copies it out.\n!(bind! &counter (new-state 0))\n!(change-state! &counter 5)\n!(get-state &counter)\n",
+      "view": "blocks",
+      "answers": [
+        "True",
+        "(a d e)",
+        "True",
+        "True",
+        "15",
+        "8",
+        "True",
+        "True",
+        "5"
+      ],
+      "frames": 360,
+      "width": 677,
+      "height": 409,
+      "bytes": 6805706,
+      "sha256": "2896317445e8e00fcbde4fd664abf9b1ebeffd640e285c7daa680b6ed637f279"
+    },
+    {
       "file": "factorial-graph.gif",
       "example": "factorial",
       "source": "; Purpose: Recursive rules, copied bindings and parent-before-child replacement.\n(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n!(fact 3)\n",

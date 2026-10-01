@@ -1,5 +1,17 @@
 [
   {
+    "id": "tour",
+    "sha256": "643b6eaadc0cdc85745da0f48ee8fe9b1cc7c0ff9a7aa5e92591e76a880950b2",
+    "graph": {
+      "width": 1237,
+      "height": 619
+    },
+    "blocks": {
+      "width": 1109,
+      "height": 671
+    }
+  },
+  {
     "id": "factorial",
     "sha256": "d1c930b473c3b7e5b18b2e7f9154bc78c67365ece84be25a7f9d9b16666f9d64",
     "graph": {
