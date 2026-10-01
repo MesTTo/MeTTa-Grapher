@@ -388,6 +388,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A block whose colour changes in a step, as a variable's pill does becoming
+  the call bound to it, blends its colours and its outline over the step in
+  the block lane; it changed them at once as the step began.
+
 - A rest pattern's variable stays hidden in the graph lane while the run that
   filled it settles; it came back at full strength for an instant with the
   line into it.

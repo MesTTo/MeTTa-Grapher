@@ -2691,8 +2691,32 @@ function faded(primitive: Primitive, opacity: number): Primitive {
  * taking that width immediately cuts visible paint before its shape moves
  * [measured 2026-09-30T00:18:35+10:00: ai-tmp/ai-pop-boundaries.json].
  */
+/** Whether a fill or stroke paints at all. */
+const painted = (paint: string): boolean => paint !== "" && paint !== "none";
+
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
+/**
+ * A paint a morph passes through, `amount` of the way from `from` to `to`:
+ * blended in OKLab where both are colours (`lerpColor`), the one it is going
+ * to otherwise, and each end exactly at its end.
+ */
+function blendPaint(from: string, to: string, amount: number): string {
+  if (amount <= 0 && painted(from)) return from;
+  if (amount >= 1 || from === to || !HEX_COLOR.test(from) || !HEX_COLOR.test(to)) return to;
+  return lerpColor(from, to, amount);
+}
+
 function morphed(old: Primitive, fresh: Primitive, amount: number): Primitive {
   if (fresh.kind === "path") {
+    // Its paint as well as its shape: taken from where it was going, a
+    // variable's orange pill turning into the dark block of the call bound
+    // to it changed colour and gained its outline at full in the first
+    // instant of the step [measured 2026-10-01T15:41:55+10:00:
+    // ai-tmp/ai-probe-step-start.mjs on bfeda17, fitted carry dependent step 6,
+    // [h1~m0,2,3,1]]. A stroke only one side has comes or goes by its width, in
+    // that side's colour.
+    const strokes = painted(old.stroke) === painted(fresh.stroke);
     return {
       ...fresh,
       path: lerpPath(old.path, fresh.path, amount),
@@ -2701,7 +2725,10 @@ function morphed(old: Primitive, fresh: Primitive, amount: number): Primitive {
       w: lerp(old.w, fresh.w, amount),
       h: lerp(old.h, fresh.h, amount),
       radius: lerp(old.radius, fresh.radius, amount),
-      strokeWidth: lerp(old.strokeWidth, fresh.strokeWidth, amount),
+      fill: blendPaint(old.fill, fresh.fill, amount),
+      stroke: painted(fresh.stroke) ? blendPaint(old.stroke, fresh.stroke, amount) : painted(old.stroke) && amount < 1 ? old.stroke : fresh.stroke,
+      strokeWidth: strokes ? lerp(old.strokeWidth, fresh.strokeWidth, amount)
+        : lerp(painted(old.stroke) ? old.strokeWidth : 0, painted(fresh.stroke) ? fresh.strokeWidth : 0, amount),
       opacity: lerp(old.opacity, fresh.opacity, amount),
     };
   }
@@ -2714,6 +2741,7 @@ function morphed(old: Primitive, fresh: Primitive, amount: number): Primitive {
       x: lerp(old.x, fresh.x, amount),
       y: lerp(old.y, fresh.y, amount),
       size: lerp(old.size, fresh.size, amount),
+      fill: blendPaint(old.fill, fresh.fill, amount),
       ...(old.backing !== undefined && fresh.backing !== undefined && old.fill === fresh.fill
         ? { backing: lerpColor(old.backing, fresh.backing, amount) } : {}),
       ...(old.textScaleX === undefined && fresh.textScaleX === undefined ? {} : {
