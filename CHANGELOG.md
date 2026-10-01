@@ -388,6 +388,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Blocks no longer blink where a step starts in the block lane. A block a
+  transition cross-fades was drawn as a new element as the step opened, its
+  old paint dropping to nothing while the same paint rose from nothing, and a
+  block whose outline settled from a morph was redrawn the same way. A
+  block's paint is now keyed by what the block is, so only a real cross-over
+  is two elements. See
+  [block ink keyed by what it is](docs/journal/2026-10-01-block-ink-keyed-by-what-it-is.md).
+
 - A hole no longer vanishes within a drawing as its value lands, in either
   lane. A hole gave way exactly as far as the arriving value covered it, and a
   value can cover its hole within one drawing: at the end of a block-lane

@@ -31,6 +31,8 @@ import {
   stageProgram,
   interpolate,
   makePrimitive,
+  morphable,
+  primitiveMarkup,
   structuralPath,
   type Primitive,
   type BlockBox,
@@ -561,5 +563,38 @@ describe("what covers what", () => {
     );
     const order = drawn.map((primitive) => primitive.key);
     assert.ok(order.indexOf("b:[h0]") < order.indexOf("b:[h0,1]"), "under its parent");
+  });
+});
+
+describe("what an element is known by", () => {
+  test("an element keeps one key through a morph, an outline gaining or losing curves among them, and a pair that crosses over has two, the departing one its old element's", () => {
+    const keyOf = (primitive: Primitive): string => primitiveMarkup([primitive])[0]![0];
+    const glyph = (text: string): Primitive => makePrimitive({ kind: "text", key: "t:[c,1]", identity: "[c,1]", text,
+      x: 4, y: 8, size: 12, fill: "#e6edf3" });
+    const backing = (path: string, dash: string): Primitive => makePrimitive({ kind: "path", key: "b:[c,1]", identity: "[c,1]",
+      path, dash, fill: "#21262d", stroke: "#3d444d" });
+    // An outline drawn in more curves while it morphs than once it settles.
+    const square = "M0 0L20 0L20 20L0 20Z";
+    const rounded = "M4 0L16 0C18 0 20 2 20 4L20 16C20 18 18 20 16 20L4 20C2 20 0 18 0 16L0 4C0 2 2 0 4 0Z";
+    const pairs = fc.oneof(
+      fc.tuple(fc.constantFrom("10", "7", "$x"), fc.constantFrom("10", "7", "$x"))
+        .map(([was, now]): readonly [Primitive, Primitive] => [glyph(was), glyph(now)]),
+      fc.tuple(fc.constantFrom(square, rounded), fc.constantFrom(square, rounded), fc.constantFrom("", "1.4 4.5"), fc.constantFrom("", "1.4 4.5"))
+        .map(([was, now, dashed, dashing]): readonly [Primitive, Primitive] => [backing(was, dashed), backing(now, dashing)]),
+    );
+    fc.assert(fc.property(pairs, fc.double({ min: 0.01, max: 0.99, noNaN: true }), ([old, fresh], amount) => {
+      const drawn = primitiveMarkup(interpolate([old], [fresh], amount)).map(([key]) => key);
+      // Only a new dash or a new spelling crosses over; an outline drawn in
+      // more curves or fewer is the same element changing shape.
+      assert.equal(morphable(old, fresh), old.dash === fresh.dash && old.text === fresh.text);
+      if (morphable(old, fresh)) {
+        assert.equal(keyOf(old), keyOf(fresh));
+        assert.deepEqual(drawn, [keyOf(old)]);
+      } else {
+        assert.notEqual(keyOf(old), keyOf(fresh));
+        assert.deepEqual(new Set(drawn), new Set([keyOf(old), keyOf(fresh)]));
+        assert.equal(drawn.length, 2);
+      }
+    }), { seed: 3013, numRuns: 300 });
   });
 });

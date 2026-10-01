@@ -11,24 +11,27 @@
  * Guarantees: the transition between two frames morphs what is in both, carries
  *   a glyph spelled anew with its block while the spelling crossfades, fades
  *   what is in one and crosses over what cannot flow, pairing by identity alone.
- *   `primitiveSvg` preserves that identity for each paint part and serializes
- *   opacity to three decimals [source 2026-09-29T23:01:15+10:00: `primitiveSvg`].
- *   Recorded rewrite and carry endpoints protect unchanged surrounding nodes
- *   from heuristic identity reassignment [source 2026-09-29T11:12:51+10:00:
- *   `identities`; test/block-carry-fit.test.ts tests nested repeated heads].
- *   Computed replacements receive fresh operand identities through the same
- *   recorded-rewrite reconciliation as graph frames [source
- *   2026-09-30T01:36:11+10:00: src/align.ts rewritten].
- *   Every primitive carries the structural path its key spells, read once when
- *   it is made, so no drawing parses a key [tested 2026-09-30T10:57:13+10:00:
+ *   `primitiveSvg` keys each paint part's element by what it is (`inkOf`), one
+ *   key through a morph and two for a pair that crosses over, and serializes
+ *   opacity to three decimals [source 2026-09-29T23:01:15+10:00:
+ *   `primitiveSvg`; assumed 2026-10-06T14:23:09+11:00, not run on this commit,
+ *   passed on 67ddd5c: test/blocks.test.ts "an element keeps one key through a
+ *   morph"]. Recorded rewrite and carry endpoints protect unchanged surrounding
+ *   nodes from heuristic identity reassignment [source
+ *   2026-09-29T11:12:51+10:00: `identities`; test/block-carry-fit.test.ts tests
+ *   nested repeated heads]. Computed replacements receive fresh operand
+ *   identities through the same recorded-rewrite reconciliation as graph frames
+ *   [source 2026-09-30T01:36:11+10:00: src/align.ts rewritten]. Every primitive
+ *   carries the structural path its key spells, read once when it is made, so
+ *   no drawing parses a key [tested 2026-09-30T10:57:13+10:00:
  *   test/primitive-paths.test.ts, every drawing of the 16 recorded programs and
- *   their binding ink, failing on a copy that keeps a stale path].
- *   A cell keeps one anchor and one drawing scale for the whole run, every form is inside
+ *   their binding ink, failing on a copy that keeps a stale path]. A cell keeps
+ *   one anchor and one drawing scale for the whole run, every form is inside
  *   the region it names, a block key with no empty component survives a round
  *   trip through `structuralPath`, and no walk here recurses, so a term is as
  *   deep as the program makes it [tested 2026-09-27T08:13:57+10:00:
- *   test/blocks.test.ts, which compares every blend between two turns with
- *   its record and holds the rest in "what the module promises whatever it is
+ *   test/blocks.test.ts, which compares every blend between two turns with its
+ *   record and holds the rest in "what the module promises whatever it is
  *   given"; tested 2026-09-28T15:03:54+10:00: test/blocks.test.ts, the round
  *   trip of a component holding `]`]. No settled turn draws a form over
  *   another, or inside a box that does not hold it, a rule's box standing
@@ -127,6 +130,7 @@ import { place as placeOccupants, type Edges, type Point as Anchor, type Occupan
 import { fixedHalfEven, roundHalfEven } from "./rounding.js";
 import { HELD_DOT, HELD_PERIOD, NODE_H, drawnText, textUnits } from "./layout.js";
 import { heads } from "./model.js";
+import { morphPath } from "./morph-path.js";
 import { labelX, nodeSilhouette, silhouettePoints, silhouettePolygon, type Silhouette } from "./shapes.js";
 import { keyed, serialize, serializeChildren, type MarkupBranch, type MarkupChild } from "./markup.js";
 import { escapeAttr, inkKey } from "./svg.js";
@@ -2296,20 +2300,69 @@ export function primitiveSvg(primitives: readonly Primitive[], wrap?: (primitive
 }
 
 /**
+ * The mark a cross-fade's departing copy carries on its key (`departed`), so
+ * it stands beside the arriving primitive of its identity, wherever the mark
+ * falls once a layer named after the copy (`:surface`) follows it.
+ */
+const DEPARTED = ":x";
+const DEPARTED_MARK = new RegExp(`${DEPARTED}(?=:|$)`);
+
+/** The old primitive of a pair that crosses over, as it leaves beside the new one. */
+function departed(primitive: Primitive): Primitive {
+  return { ...primitive, key: `${primitive.key}${DEPARTED}` };
+}
+
+/**
+ * The key a primitive's element is known by, `data-ink`'s parts: what the
+ * element is, never what it holds, since a keyed list's key names an item and
+ * an element whose key changes is made anew [source:
+ * https://react.dev/learn/rendering-lists#rules-of-keys, "Keys must not
+ * change"]. What it is, in order:
+ * - its identity, or its key where it has none;
+ * - its role in its block, the key with the block's path taken out: `b:` its
+ *   surface, `h:` a hole, `o:` and `r:` its outlines, `t:` its glyph, and the
+ *   layers named after them, `:surface`, `:glow`, `:lit`, `:source`,
+ *   `:firing`;
+ * - what no transition blends, its dash and its spelling, a glyph's matte
+ *   taking its glyph's (`paintedInk`), which is all `morphable` reads.
+ * So a pair that has to cross over is two elements under two keys, and every
+ * other pair is one element changing shape, as a view transition's group
+ * animates what it can while its old and new images cross-fade inside it
+ * [source: https://www.w3.org/TR/css-view-transitions-1/ 1.6, "these groups
+ * will transition size and position ... while their visual states
+ * cross-fade"], and as react-transition-group's SwitchTransition keys a child
+ * by its text [source: https://reactcommunity.org/react-transition-group/switch-transition,
+ * `key={state ? "Goodbye, world!" : "Hello, world!"}`]. A departing copy is
+ * the element it continues, so its mark is read out of its key.
+ * Keyed by its command letters, a block's path became a new element at every
+ * settle of a morph, whose outline is drawn in more curves while it runs than
+ * once it settles, cutting in at full strength where the old one cut out
+ * [measured 2026-10-01T04:13:25+10:00: ai-tmp/ai-probe-block-ink.mjs on
+ * 685c1ae, join's [h2,3] and streamops' [h0~r7:c108] at both ends of a step];
+ * keyed by its role alone, a departing copy took the mark into its role and cut
+ * in where every cross-fade began [measured 2026-10-01T07:37:10+10:00:
+ * test/no-flicker.test.ts on 233b5a3, 42 of the fitted carries' 72 cuts].
+ */
+function inkOf(primitive: Primitive): readonly string[] {
+  const key = primitive.key.replace(DEPARTED_MARK, "");
+  return ["block", primitive.kind, primitive.identity || key, key.replace(/\[[^\]]*\]/, ""), primitive.dash, primitive.text];
+}
+
+/**
  * The same primitives one element each, under the key its ink is known by,
  * `data-ink`'s parts, so a page can keep the elements a drawing did not change.
  */
 export function primitiveMarkup(primitives: readonly Primitive[], wrap?: (primitive: Primitive, svg: string) => string): MarkupChild[] {
   const output: (readonly [string, string])[] = [];
   for (const primitive of paintedInk(primitives)) {
-    let ink: readonly (string | number)[];
+    if (primitive.kind === "hit") continue;
+    const ink = inkOf(primitive);
     let written: string;
     if (primitive.kind === "path") {
       const data =
         primitive.dataPath !== null && primitive.dataPath !== ""
           ? ` data-path="${escapeAttr(primitive.dataPath)}"`
           : "";
-      ink = ["block", primitive.kind, primitive.identity || primitive.key, primitive.path.replace(PATH_NUMBER, "").replace(/[^a-z]/gi, "")];
       written =
         `<path class="blk-block" d="${primitive.path}" ` +
           `transform="translate(${fmt(primitive.tx)} ${fmt(primitive.ty)})" ` +
@@ -2317,8 +2370,7 @@ export function primitiveMarkup(primitives: readonly Primitive[], wrap?: (primit
           `stroke-width="${primitive.strokeWidth.toFixed(3)}" ` +
           (primitive.dash === "" ? "" : `stroke-dasharray="${primitive.dash}" `) +
           `opacity="${primitive.opacity.toFixed(3)}"${data}${primitive.dataPath === null ? ' pointer-events="none"' : ""} ${inkKey(...ink)}/>`;
-    } else if (primitive.kind === "text") {
-      ink = ["block", primitive.kind, primitive.identity || primitive.key, primitive.text];
+    } else {
       written =
         `<text class="${primitive.role === "variable" ? "blk-hole-text" : "blk-glyph"}" ${inkKey(...ink)} ` +
           `x="${fmt(primitive.x)}" y="${fmt(primitive.y)}" ` +
@@ -2331,7 +2383,7 @@ export function primitiveMarkup(primitives: readonly Primitive[], wrap?: (primit
           `opacity="${primitive.opacity.toFixed(3)}" text-anchor="middle" ` +
           `dominant-baseline="central" ${faceAttributes(faceOf(primitive.role))}>` +
           `${escapeAttr(primitive.text)}</text>`;
-    } else continue;
+    }
     output.push([JSON.stringify(ink), wrap === undefined ? written : wrap(primitive, written)]);
   }
   return keyed(output);
@@ -2344,13 +2396,17 @@ export function primitiveMarkup(primitives: readonly Primitive[], wrap?: (primit
  * parent at rest and follows the same similarity transform during a carry.
  * This is source-over compositing with the background included in the source
  * [source 2026-09-29T17:58:00+10:00: https://www.w3.org/TR/2024/CRD-compositing-1-20240321/#simplealphacompositing].
+ * A matte is known by its glyph's spelling as its glyph is (`inkOf`), so a
+ * glyph spelled anew and the one it replaces keep a matte each, and one
+ * without an identity by its own key.
  * Time and space: O(P), P primitives. Layout never measures these paint layers.
  */
 export function paintedInk(primitives: readonly Primitive[]): Primitive[] {
   return primitives.flatMap(primitive => {
     if (primitive.kind !== "text" || primitive.backing === undefined) return [primitive];
     const [w, h] = glyphRoom(primitive);
-    return [makePrimitive({ kind: "path", key: `${primitive.key}:surface`, identity: `${primitive.identity}:surface`,
+    return [makePrimitive({ kind: "path", key: `${primitive.key}:surface`,
+      identity: primitive.identity === "" ? "" : `${primitive.identity}:surface`, text: primitive.text,
       path: roundedRectPath(w, h, 0), tx: primitive.x - w / 2, ty: primitive.y - h / 2,
       w, h, fill: primitive.backing, stroke: "none", opacity: primitive.opacity }), primitive];
   });
@@ -2579,17 +2635,19 @@ export function interpolateCarry(previous: readonly Primitive[], following: read
 }
 
 /**
- * Blend two paths that share their command structure.
+ * Blend two outlines.
  *
- * Number by number, in written order, which is what makes this work at all: two
- * block backings with the same number of coordinates describe the same sequence
- * of curves at different sizes, so the numbers correspond one to one. Paths that
- * do not correspond are cross-faded instead of being resampled into each other.
+ * Number by number, in written order, where the two are written with the same
+ * commands: two block backings with the same commands describe the same
+ * sequence of curves at different sizes, so the numbers correspond one to one.
+ * Outlines written with other commands, a backing gaining a row, are split to
+ * a common count of curves first (`morphPath`), so every pair a transition
+ * pairs changes shape as one element (`inkOf`).
  */
 function lerpPath(first: string, second: string, amount: number): string {
+  if (commandsOf(first) !== commandsOf(second)) return morphPath(first, second, amount);
   const before = numbersIn(first);
   const after = numbersIn(second);
-  if (before.length !== after.length) return second;
   let at = 0;
   return second.replace(PATH_NUMBER, () => {
     const blended = fmt(
@@ -2600,12 +2658,18 @@ function lerpPath(first: string, second: string, amount: number): string {
   });
 }
 
-/** Whether these two can flow into each other, or have to cross over. */
+/** A path's commands in the order they are written, its numbers taken out whole first. */
+function commandsOf(path: string): string {
+  return path.replace(PATH_NUMBER, "").replace(/[^a-z]/gi, "");
+}
+
+/**
+ * Whether two primitives of one identity flow into each other, or have to
+ * cross over: they flow unless one has what no transition blends into the
+ * other, its dash or its spelling, which `inkOf` keys an element by.
+ */
 export function morphable(old: Primitive, fresh: Primitive): boolean {
-  if (old.kind !== fresh.kind) return false;
-  if (old.kind === "path") return numbersIn(old.path).length === numbersIn(fresh.path).length;
-  if (old.kind === "text") return old.text === fresh.text;
-  return true;
+  return old.kind === fresh.kind && old.dash === fresh.dash && old.text === fresh.text;
 }
 
 /**
@@ -2668,12 +2732,14 @@ function morphed(old: Primitive, fresh: Primitive, amount: number): Primitive {
  * Four rules, and no more, ported from the renderer this view comes from.
  * Primitives are paired by identity alone.
  *
- * A primitive in both frames MORPHS: its backing blends coordinate by coordinate
- * and its glyph slides straight to its new slot. A glyph in both frames spelled
- * anew, as a renamed variable is, TRAVELS with its block while its spelling
- * cross-fades. A primitive in only one frame fades, in over `amount` or out over
- * what is left of it. A pair that cannot flow into each other CROSSES OVER: the
- * new one fades in while the old one fades out over the same span.
+ * A primitive in both frames MORPHS: its backing blends coordinate by
+ * coordinate, split to a common count of curves where its outline gains or
+ * loses some, and its glyph slides straight to its new slot. A glyph in both
+ * frames spelled anew, as a renamed variable is, TRAVELS with its block while
+ * its spelling cross-fades. A primitive in only one frame fades, in over
+ * `amount` or out over what is left of it. A pair that cannot flow into each
+ * other, a path dashed anew, CROSSES OVER: the new one fades in while the old
+ * one fades out over the same span, under a key of its own (`departed`).
  * `departure` supplies the remaining strength of removed ink. A shorter
  * reflow can use complementary strength while ordinary transitions retain
  * the early departure clock. Fade weights multiply the endpoint strength;
@@ -2736,7 +2802,7 @@ export function interpolate(
       const at = morphed(old, fresh, amount);
       const depth = Math.max(nesting(old), nesting(fresh));
       const arriving = faded(at, fresh.opacity * amount);
-      const departing = faded({ ...old, key: `${old.key}:x`, x: at.x, y: at.y, size: at.size,
+      const departing = faded({ ...departed(old), x: at.x, y: at.y, size: at.size,
         ...(at.textScaleX === undefined ? {} : { textScaleX: at.textScaleX }) }, old.opacity * (1 - amount));
       travelling.set(arriving, depth);
       travelling.set(departing, depth);
@@ -2744,7 +2810,7 @@ export function interpolate(
       leave(departing);
     } else {
       output.push(faded(fresh, fresh.opacity * amount));
-      leave(faded({ ...old, key: `${old.key}:x` }, old.opacity * departure));
+      leave(faded(departed(old), old.opacity * departure));
     }
   }
   for (const old of previous) {
