@@ -69,10 +69,10 @@ test("a deck carried in its page as a packet draws what the package draws, in bo
     const settled = Array.from({ length: made.semantic.length }, (_, step) => stepDrawing(made, step));
     const drawings = [...new Set(settled.flatMap((at, step) => (step === 0 ? [at] : [Math.floor((settled[step - 1]! + at) / 2), at])))];
     for (const drawing of drawings) {
-      assert.equal(serialize(drawingMarkupOf(shown, drawing, settings, "p-", settings.activationGlow, "none", new Map(), "run")),
-        serialize(drawingMarkupOf(made, drawing, settings, "p-", settings.activationGlow, "none", new Map(), "run")), `${programs[index]!.name} graph drawing ${drawing}`);
-      assert.equal(serialize(blockMarkupAt(shown, drawing, settings, "none", undefined, "run", "p-")),
-        serialize(blockMarkupAt(made, drawing, settings, "none", undefined, "run", "p-")), `${programs[index]!.name} block drawing ${drawing}`);
+      assert.equal(serialize(drawingMarkupOf(shown, drawing, settings, "p-", settings.activationGlow, "none", new Map())),
+        serialize(drawingMarkupOf(made, drawing, settings, "p-", settings.activationGlow, "none", new Map())), `${programs[index]!.name} graph drawing ${drawing}`);
+      assert.equal(serialize(blockMarkupAt(shown, drawing, settings, "none", undefined, "p-")),
+        serialize(blockMarkupAt(made, drawing, settings, "none", undefined, "p-")), `${programs[index]!.name} block drawing ${drawing}`);
     }
   }
 });

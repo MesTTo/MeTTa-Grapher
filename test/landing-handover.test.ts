@@ -37,7 +37,7 @@ for (const example of CATALOG) {
       const before = run.frames[sample.index - 1];
       const after = run.frames[sample.index];
       if (before === undefined || after === undefined || (after.substitutions ?? []).length > 0) continue;
-      const drawn = frameAt(run, drawing, DEFAULT_GRAPHER_SETTINGS, "run");
+      const drawn = frameAt(run, drawing, DEFAULT_GRAPHER_SETTINGS);
       for (const record of before.substitutions ?? []) {
         if (record.drawing === undefined || record.targetPath === undefined || record.into === undefined) continue;
         const landing = record.landingPath ?? record.targetPath;

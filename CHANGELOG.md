@@ -7,6 +7,17 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- An export shows what the workspace draws. A picture, a GIF and a video of a
+  program, the command line's `gif` and the README's GIFs were each drawn
+  through a camera of their own, which framed each call on what it drew and
+  moved from call to call, while the workspace frames the whole run once and
+  holds it still: at two-spaces' last drawing the two differed by 94.8% in
+  scale and 701 units in place. Every drawing now goes through the
+  workspace's one camera, and an export is drawn at the size the workspace
+  draws it, a GIF no longer shrunk until all its frames fit a hundred million
+  pixels, since each frame is encoded before the next is drawn. See
+  [exports draw what the page draws](docs/journal/2026-10-01-exports-draw-what-the-page-draws.md).
+
 - A hole a value is carried into keeps its name until the value covers it, in
   both lanes. The destination used to empty while its hop's arrow was drawn,
   so the value flew into an empty yellow ring, and in the block lane the holes
@@ -971,6 +982,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   analysis had made.
 
 ### Removed
+
+- The setting `(setting animation camera-release)`, which paced the export
+  camera's zoom from call to call; one camera frames every drawing now. A
+  program stating it is refused as it is for any unknown setting. The browser
+  bundle's `fittedCameras`, `FOCUS_BELOW`, `segments`, `CAMERA_RELEASE`,
+  `MAX_TOTAL_PIXELS` and `withinPixelBudget` go with it, and `exportSize`,
+  `sideBySideLayout` and `scaledSize` no longer take a frame count.
 
 - The setting `(setting substitution source-anchor-ratio)`: an arrow now
   always starts on the border of the value it carries. A program stating it is

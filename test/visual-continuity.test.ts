@@ -151,7 +151,7 @@ test("a hole a value was carried into stays hidden while the rewrite that follow
         .filter((record) => record.drawing && record.phase === "transfer" && !staying.has(record.targetKey))
         .map((record) => record.targetKey);
       for (const drawing of holes.length > 0 ? stepDrawings(run, step).slice(1) : []) {
-        const shown = new Map(frameAt(run, drawing, settings, "run").nodes.map((node) => [node.key, node]));
+        const shown = new Map(frameAt(run, drawing, settings).nodes.map((node) => [node.key, node]));
         for (const key of holes) {
           assert.equal(shown.get(key)?.opacity, undefined, `${example.id} drawing ${drawing}: ${key} is drawn after a value landed on it`);
         }

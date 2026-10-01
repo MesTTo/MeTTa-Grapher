@@ -223,8 +223,8 @@ export function presentDeck(root: HTMLElement, deck: Deck, reducedMotion = match
     lanesOf(view).forEach((lane, index) => {
       const prefix = `deck-${slide}-${lane}-`;
       paint(lanes[index]!, lane === "blocks"
-        ? blockMarkupAt(run, one.cursor, settings, "none", undefined, "run", prefix)
-        : drawingMarkupOf(run, one.cursor, settings, prefix, settings.activationGlow, "none", new Map(), "run"));
+        ? blockMarkupAt(run, one.cursor, settings, "none", undefined, prefix)
+        : drawingMarkupOf(run, one.cursor, settings, prefix, settings.activationGlow, "none", new Map()));
     });
     name.textContent = one.name;
     where.textContent = `step ${drawingStep(run, one.cursor) + 1} / ${run.semantic.length}  ·  ${slide + 1} / ${programs.length}`;

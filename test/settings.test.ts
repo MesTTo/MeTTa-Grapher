@@ -98,13 +98,13 @@ describe("what a program's own equations decide", () => {
   test("a number setting is the number MeTTa made, of every kind, and nothing spelled like one", () => {
     const name = "&pg-settings-number-kinds";
     const space = engine.space(name);
-    // The camera release is read as a number with no upper bound, so every
-    // number of at least 1 is answered as itself.
-    const head = engine.parse("(setting animation camera-release)");
+    // The arrows' fan spacing is read as a number with no upper bound, so
+    // every number of at least 1 is answered as itself.
+    const head = engine.parse("(setting substitution fan-spacing)");
     const read = (value: Atom): number => {
       space.clear();
       space.add(exprOf([sym("="), head, value]));
-      return settingsFromSpace(engine, name).cameraRelease;
+      return settingsFromSpace(engine, name).substitutionMotion.fanSpacing;
     };
     const numbers: fc.Arbitrary<readonly [Atom, number]> = fc.oneof(
       fc.integer({ min: 1, max: 1_000_000 }).map((whole) => [G(whole), whole] as const),
@@ -133,7 +133,7 @@ describe("what a program's own equations decide", () => {
         fc.property(others, (value) => {
           assert.throws(() => read(value), {
             name: "TypeError",
-            message: `(setting animation camera-release) must evaluate to a number, got ${text(value)}`,
+            message: `(setting substitution fan-spacing) must evaluate to a number, got ${text(value)}`,
           });
         }),
         { seed: 2609, numRuns: 150 },
@@ -157,7 +157,6 @@ describe("the bounds a resolved policy has to fall inside", () => {
     holdMs: [-1, 60_001, Number.NaN],
     stepMs: [0, 60_001, Number.NaN],
     morphMs: [-1, 60_001],
-    cameraRelease: [0.5, 0, Number.NaN, Number.POSITIVE_INFINITY],
   };
   for (const [name, values] of Object.entries(refused)) {
     test(`${name} is refused by name`, () => {

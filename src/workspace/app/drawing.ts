@@ -53,10 +53,10 @@ export function createDrawing(ctx: Workbench) {
     return run === null ? null : withHome(card, laneScene(card, run));
   }
 
-  /** The boxes and camera a card's lane draws at its cursor, through the run's camera. */
+  /** The boxes and camera a card's lane draws at its cursor. */
   function laneScene(card: Card, run: Run): { regions: readonly Region[]; camera: readonly [number, number, number] } {
-    if (card.program.view === "blocks") return blockSceneOf(run, card.program.cursor, ctx.law, "run");
-    const frame = frameAt(run, card.program.cursor, ctx.law, "run");
+    if (card.program.view === "blocks") return blockSceneOf(run, card.program.cursor, ctx.law);
+    const frame = frameAt(run, card.program.cursor, ctx.law);
     return { regions: frame.regions ?? [], camera: [frame.viewport.scale, frame.viewport.panX, frame.viewport.panY] as const };
   }
 
@@ -161,7 +161,7 @@ export function createDrawing(ctx: Workbench) {
         const key = (JSON.parse(ink) as readonly [string, string])[1];
         drawn.set(key, [...drawn.get(key) ?? [], element]);
       }
-      for (const node of nudged(frameAt(run, card.program.cursor, ctx.law, "run"), card.nudges).nodes) {
+      for (const node of nudged(frameAt(run, card.program.cursor, ctx.law), card.nudges).nodes) {
         const atom = metadata.get(node.key);
         const element = drawn.get(node.key)?.shift();
         if (atom === undefined || element === undefined || node.opacity < 0.1) continue;
@@ -280,8 +280,8 @@ export function createDrawing(ctx: Workbench) {
     let primitives: readonly Primitive[] = [];
     const markup = charge(ctx.spent.built, () =>
       one.view === "blocks"
-        ? blockMarkupAt(run, one.cursor, ctx.law, "none", (drawn) => { primitives = drawn; }, "run", `${id}-`)
-        : drawingMarkupOf(run, one.cursor, ctx.law, `${id}-`, ctx.law.activationGlow, "none", card.nudges, "run"),
+        ? blockMarkupAt(run, one.cursor, ctx.law, "none", (drawn) => { primitives = drawn; }, `${id}-`)
+        : drawingMarkupOf(run, one.cursor, ctx.law, `${id}-`, ctx.law.activationGlow, "none", card.nudges),
     );
     charge(ctx.spent.painted, () => paintDrawing(card.node, markup));
     card.painted = markup;

@@ -65,7 +65,7 @@ export function createInput(ctx: Workbench) {
     return {
       run: one.run,
       step: drawingStep(one.run, one.cursor),
-      shown: frameAt(ctx.drawing.visibleRun(card)!, one.cursor, ctx.law, "run"),
+      shown: frameAt(ctx.drawing.visibleRun(card)!, one.cursor, ctx.law),
       rect,
       nudges: card.nudges,
     };

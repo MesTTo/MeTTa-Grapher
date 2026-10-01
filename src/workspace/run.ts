@@ -5,50 +5,47 @@
  *   settled through them, and the settings are a whole `GrapherSettings`
  *   [source 2026-09-26T23:28:42+10:00: src/workspace/service.ts, which hands
  *   `layoutOf` what `reduceWorkspace` answers].
- * Guarantees: the canvas and every export share one layout and the same stage
- *   growth. The canvas keeps its natural dimensions; an export fits those
- *   dimensions to the pixel budget for its own frame count. A still export
- *   depicts the canvas's drawing `n` [source 2026-09-29T17:21:00+10:00:
- *   drawingSize, exportSize and exportAt]. The canvas
- *   paces every step by time alone, at `step-ms` a drawing, and a file of
- *   frames paces the same steps from the same demands within `max-frames`, so
- *   no graph drawing on the canvas cuts a node in or out [tested
- *   2026-09-27T05:32:24+10:00: test/no-flicker.test.ts, every drawing of the
- *   8 catalog examples and the 16 recorded programs]. The block lane's layout
- *   retains at least one sample per semantic state even when an export budget
- *   cannot hold them [source 2026-09-29T08:04:09+10:00: src/workspace/run.ts:blockPacing].
- *   The canvas draws either lane at the moment its
- *   own timeline gives a drawing, `sampleAt` [source: src/workspace/run.ts
- *   `frameAt`, `blockAt` and `blockSceneOf`].
- *   `frameAt`, `drawingOf` and `blockAt` draw through the camera asked for:
- *   the export camera, which frames each call on everything it draws, or with
- *   `"run"` the one camera that frames the whole run and never moves, which is
- *   what the workspace draws with [tested
- *   2026-09-27T05:32:24+10:00: test/space-boxes.test.ts]. A settled drawing the
+ * Guarantees: the canvas and every export share one layout, the same stage
+ *   growth, one camera and the drawing's natural dimensions, so an export is
+ *   the picture the canvas draws at the same moment: a still export depicts
+ *   the canvas's drawing `n` [assumed 2026-10-06T14:23:09+11:00, not run on
+ *   this commit: test/export-views.test.ts "an export is the drawing the page
+ *   shows at the same moment"]. The canvas paces every step by time alone, at
+ *   `step-ms` a drawing, and a file of frames paces the same steps from the
+ *   same demands within `max-frames`, so no graph drawing on the canvas cuts a
+ *   node in or out [tested 2026-09-27T05:32:24+10:00: test/no-flicker.test.ts,
+ *   every drawing of the 8 catalog examples and the 16 recorded programs]. The
+ *   block lane's layout retains at least one sample per semantic state even
+ *   when an export budget cannot hold them [source 2026-09-29T08:04:09+10:00:
+ *   src/workspace/run.ts:blockPacing]. The canvas draws either lane at the
+ *   moment its own timeline gives a drawing, `sampleAt` [source:
+ *   src/workspace/run.ts `frameAt`, `blockAt` and `blockSceneOf`]. `frameAt`,
+ *   `drawingOf` and `blockAt` draw through the run's one camera, which frames
+ *   every turn at once and never moves [assumed 2026-10-06T14:23:09+11:00, not
+ *   run on this commit: test/space-boxes.test.ts]. A settled drawing the
  *   workspace asks for is made once and kept; one in flight is made each time
- *   it is shown, once however often that frame asks for it or its scene
- *   [tested 2026-09-30T12:14:07+10:00: test/frame-once.test.ts]. `drawingSize` selects the
- *   dimensions owned by the chosen renderer, including the block lane's answer
- *   area, and layoutOf and restoreRun retain identical drawings across the
- *   worker boundary. [tested 2026-09-26T23:29:03+10:00: test/catalog.test.ts,
- *   test/workspace-worker.test.ts]
- *   `animationOf` draws a run in graph, blocks or side-by-side at its file's
- *   pace and the size `exportSize` gives that many frames, the side-by-side
- *   view within the pixel budget and the largest side; `scaledAnimation` sizes
- *   any animation to a render scale within the pixel budget.
- *   [tested 2026-09-27T05:32:24+10:00: test/export-views.test.ts]
- *   `exportFrame` draws any sample of a run as one picture at the view's own
- *   size, the frame a video is made of, so a video is drawn at the moments its
- *   frame rate asks for rather than a file's frames [tested
- *   2026-09-29T23:04:07+10:00: test/export-views.test.ts "a video frame is the
- *   export's own drawing", "animationTiming states the frames and length
- *   animationOf draws" and "scaledSize is the size scaledAnimation makes"];
- *   `scaledSize` is the one computation of what `scaledAnimation` makes.
- *   A run the reader has placed is drawn with its unplaced run's camera at
- *   every drawing, its graph carried rigidly under it, so a graph grabbed
- *   mid-transition moves exactly with the pointer.
- *   [tested 2026-09-27T01:19:36+10:00: test/space-placement.test.ts "a placed
- *   run is drawn with its unplaced run's camera"]
+ *   it is shown, once however often that frame asks for it or its scene [tested
+ *   2026-09-30T12:14:07+10:00: test/frame-once.test.ts]. `drawingSize` selects
+ *   the dimensions owned by the chosen renderer, including the block lane's
+ *   answer area, and layoutOf and restoreRun retain identical drawings across
+ *   the worker boundary. [tested 2026-09-26T23:29:03+10:00:
+ *   test/catalog.test.ts, test/workspace-worker.test.ts] `animationOf` draws a
+ *   run in graph, blocks or side-by-side at its file's pace and the size
+ *   `exportSize` gives, the side-by-side view within the largest side;
+ *   `scaledAnimation` sizes any animation to a render scale. [tested
+ *   2026-09-27T05:32:24+10:00: test/export-views.test.ts] `exportFrame` draws
+ *   any sample of a run as one picture at the view's own size, the frame a
+ *   video is made of, so a video is drawn at the moments its frame rate asks
+ *   for rather than a file's frames [tested 2026-09-29T23:04:07+10:00:
+ *   test/export-views.test.ts "a video frame is the export's own drawing",
+ *   "animationTiming states the frames and length animationOf draws" and
+ *   "scaledSize is the size scaledAnimation makes"]; `scaledSize` in
+ *   src/workspace/export-options.ts is the one computation of what
+ *   `scaledAnimation` makes. A run the reader has placed is drawn with its
+ *   unplaced run's camera at every drawing, its graph carried rigidly under it,
+ *   so a graph grabbed mid-transition moves exactly with the pointer. [tested
+ *   2026-09-27T01:19:36+10:00: test/space-placement.test.ts "a placed run is
+ *   drawn with its unplaced run's camera"]
  * Fails when: there is no settled state to open on, which is a program that
  *   reduced to nothing and has no animation to play [source:
  *   src/workspace/run.ts `layoutOf`, its RangeError].
@@ -61,13 +58,11 @@
 import { DEFAULT_ACTIVATION_GLOW, type ActivationGlow } from "../activation.js";
 import type { Primitive } from "../blocks.js";
 import {
-  MAX_TOTAL_PIXELS,
   blockDrawingAt,
   blockDrawingMarkupAt,
   blockSceneAt,
   blockPlan,
   pacing,
-  withinPixelBudget,
   type BlockPlan,
   type Pacing,
 } from "../animation.js";
@@ -80,10 +75,8 @@ import {
   framePreparer,
   phasedRoutes,
   preparePositionedFrame,
-  type Camera,
   type DrawnFrame,
   type Frame,
-  type Viewport,
 } from "../frames.js";
 import { stepPaces, transitionSamples, type Pace, type TransitionSample } from "../gif.js";
 import { serialize, type Markup } from "../markup.js";
@@ -98,6 +91,7 @@ import { GIVE_WAY_DRAWINGS, scheduleLength, type SubstitutionMotion } from "../s
 import { escapeText } from "../svg.js";
 import { faceAttributes } from "../typefaces.js";
 import { sampleAt, settled, type Run, type RunData } from "./model.js";
+import { scaledSize } from "./export-options.js";
 import { nudged, type Nudge } from "./nudge.js";
 import { lazyMap } from "./lazy.js";
 
@@ -159,7 +153,6 @@ export function layoutOf(
   const frames = reductionGraphFrames(semantic, settings.substitutionMotion, {
     minScale: settings.minScale,
     maxGrowth: settings.maxStageGrowth,
-    cameraRelease: settings.cameraRelease,
   });
   const demands = demandsOf(frames, settings.substitutionMotion);
   const paces = pacesFor(demands, settings, Number.POSITIVE_INFINITY);
@@ -188,39 +181,18 @@ export function layoutOf(
 }
 
 /**
- * The drawing at an index, as interpolated from the settled frames either side.
- *
- * A run the reader has placed is drawn with the camera its unplaced run shows
- * at the same index: placement moves what is drawn and never the view onto it.
- * `interpolate` fits the camera round the boxes of the frames it is given, and
- * a placed run's boxes are the moved ones, so neither fitting them nor skipping
- * the fit keeps the view the reader was looking at. Placed frames used to skip
- * it, which swapped the fitted camera for the raw one as a drag began, and a
- * graph grabbed mid-transition slid under the pointer by the difference (1.6
- * units at factorial's tenth step once `separated` moved its boxes)
- * [measured 2026-09-27T01:16:01+10:00: tools/workspace-page.mjs --check on
- * e3b2cf4, the handle's move logged].
- */
-function between(
-  run: Run,
-  sample: TransitionSample | null,
-  motion: SubstitutionMotion,
-  progress: ProgressCurve,
-  settle: SettleCurve,
-  still?: Viewport,
-): DrawnFrame {
-  const drawn = drawnAt(run, sample, motion, progress, settle, still);
-  // A placed run's frames carry its base run's whole-run camera, so only the
-  // per-turn camera needs the base run asked for it.
-  if (still !== undefined || run.placement === undefined) return drawn;
-  return { ...drawn, viewport: between(run.placement.base, sample, motion, progress, settle).viewport };
-}
-
-/**
  * The drawing a sample of a transition shows, or the opening one for none,
  * with its holes paced by the run's own drawings of the step (`DrawingGrid`),
  * whoever samples it: an animation paced apart from the run samples the same
  * motion.
+ *
+ * A run the reader has placed is drawn with the camera its unplaced run shows,
+ * since its frames carry their base run's camera (`positionGraphSpaces`):
+ * placement moves what is drawn and never the view onto it. Framed afresh
+ * round the moved boxes, a graph grabbed mid-transition slid under the pointer
+ * as a drag began (1.6 units at factorial's tenth step) [measured
+ * 2026-09-27T01:16:01+10:00: tools/workspace-page.mjs --check on e3b2cf4, the
+ * handle's move logged].
  */
 export function drawnAt(
   run: Run,
@@ -228,12 +200,11 @@ export function drawnAt(
   motion: SubstitutionMotion,
   progress: ProgressCurve,
   settle: SettleCurve,
-  still?: Viewport,
 ): DrawnFrame {
   if (sample === null) {
     const opening = run.prepared[0];
     if (opening === undefined) throw new RangeError("a run with no opening frame");
-    return interpolate(opening, opening, 1, motion, 1, still);
+    return interpolate(opening, opening, 1, motion, 1);
   }
   const { index: step, amount } = sample;
   const first = run.prepared[step - 1];
@@ -246,7 +217,7 @@ export function drawnAt(
     earlier: Array.from({ length: GIVE_WAY_DRAWINGS - 1 }, (_, back) => progress.at(Math.max(0, amount - (back + 1) / drawings))),
     left: (1 - amount) * drawings,
   };
-  return interpolate(first, second, progress.at(amount), motion, settle.at(amount), still, grid);
+  return interpolate(first, second, progress.at(amount), motion, settle.at(amount), grid);
 }
 
 /**
@@ -257,16 +228,13 @@ export function drawnAt(
  * screen right now -- a pointer over it, a sheet of springs picking it up --
  * has to ask this rather than the settled state it is heading for, or it aims
  * at where the node will be when the step finishes.
- *
- * `camera` says what frames it; everything that turns a pointer into a place
- * on the drawing has to ask with the camera the drawing was made with.
  */
-export function frameAt(run: Run, drawing: number, settings: GrapherSettings, camera: Camera = "turn"): DrawnFrame {
-  return frameAtSample(run, sampleAt(run, drawing), settings, camera);
+export function frameAt(run: Run, drawing: number, settings: GrapherSettings): DrawnFrame {
+  return frameAtSample(run, sampleAt(run, drawing), settings);
 }
 
 /**
- * The last sample each run was drawn at, under each camera, for one settings.
+ * The last sample each run was drawn at, for one settings, and its frame.
  * A playback frame asks for its sample to draw it and twice more for the
  * space handles over it, and each asked the transition to interpolate again
  * [measured 2026-09-30T12:04:51+10:00: docs/journal/2026-09-30-each-frame-drawn-once.md].
@@ -277,36 +245,17 @@ const lastFrames = new WeakMap<Run, {
   readonly index: number;
   readonly amount: number;
   readonly settings: GrapherSettings;
-  readonly frames: Map<Camera, DrawnFrame>;
+  readonly frame: DrawnFrame;
 }>();
 
 /** The frame a sample of a transition shows, the opening one for none: what an animation paced apart from the run draws. */
-function frameAtSample(run: Run, sample: TransitionSample | null, settings: GrapherSettings, camera: Camera): DrawnFrame {
+function frameAtSample(run: Run, sample: TransitionSample | null, settings: GrapherSettings): DrawnFrame {
   const index = sample?.index ?? -1, amount = sample?.amount ?? 1;
-  let entry = lastFrames.get(run);
-  if (entry === undefined || entry.index !== index || entry.amount !== amount || entry.settings !== settings) {
-    entry = { index, amount, settings, frames: new Map() };
-    lastFrames.set(run, entry);
-  }
-  const held = entry.frames.get(camera);
-  if (held !== undefined) return held;
-  const frame = between(
-    run,
-    sample,
-    settings.substitutionMotion,
-    settings.progressCurve,
-    settings.settleCurve,
-    camera === "run" ? stillOf(run) : undefined,
-  );
-  entry.frames.set(camera, frame);
+  const held = lastFrames.get(run);
+  if (held !== undefined && held.index === index && held.amount === amount && held.settings === settings) return held.frame;
+  const frame = drawnAt(run, sample, settings.substitutionMotion, settings.progressCurve, settings.settleCurve);
+  lastFrames.set(run, { index, amount, settings, frame });
   return frame;
-}
-
-/** The camera a run frames every turn with at once, which its layout carries on each frame. */
-function stillOf(run: Run): Viewport {
-  const still = run.frames[0]?.still;
-  if (still === undefined) throw new RangeError("this run was laid out without a camera for the whole run, so none can frame it");
-  return still;
 }
 
 /** One drawing of a run, made if it has not been made before. */
@@ -318,9 +267,8 @@ export function drawingOf(
   activation: ActivationGlow = DEFAULT_ACTIVATION_GLOW,
   background = "none",
   nudges: ReadonlyMap<string, Nudge> = new Map(),
-  camera: Camera = "turn",
 ): string {
-  return serialize(drawingMarkupOf(run, drawing, settings, idPrefix, activation, background, nudges, camera));
+  return serialize(drawingMarkupOf(run, drawing, settings, idPrefix, activation, background, nudges));
 }
 
 /** The same graph drawing as keyed markup, which a page repaints only where it changed. */
@@ -332,21 +280,20 @@ export function drawingMarkupOf(
   activation: ActivationGlow = DEFAULT_ACTIVATION_GLOW,
   background = "none",
   nudges: ReadonlyMap<string, Nudge> = new Map(),
-  camera: Camera = "turn",
 ): Markup {
   const at = Math.max(0, Math.min(drawing, run.count - 1));
   const held = run.drawings[at];
   // A drawing is kept only if it is a settled one, which the view holds on
-  // screen, and only in the shape the workspace asks for: through the run's own
-  // camera, on the plane's background, and no node moved. A drawing in flight
+  // screen, and only in the shape the workspace asks for: on the plane's
+  // background, and no node moved. A drawing in flight
   // is shown for one sample and costs about a millisecond to make again, while
   // keeping every one kept fifty kilobytes a drawing, sixty megabytes for a run
   // of factorial's length paced at step-ms [measured 2026-09-27T04:45:44+10:00:
   // ai-tmp/ai-probe-cost.mjs, 1.06 ms and 51.7 KiB a graph drawing]. A program
   // someone is dragging a node in is drawn afresh, which is what the drag needs.
-  const plain = camera === "run" && background === "none" && nudges.size === 0 && settled(run, at);
+  const plain = background === "none" && nudges.size === 0 && settled(run, at);
   if (held !== null && held !== undefined && plain) return held;
-  const frame = frameAt(run, at, settings, camera);
+  const frame = frameAt(run, at, settings);
   const markup = graphFrameMarkup(
     nudged(frame, nudges),
     run.width,
@@ -377,7 +324,6 @@ export function blockPacing(run: Run, settings: GrapherSettings, width = DEFAULT
     activation: settings.activationGlow,
     progressCurve: settings.progressCurve,
     settleCurve: settings.settleCurve,
-    cameraRelease: settings.cameraRelease,
     minScale: settings.minScale,
     maxGrowth: settings.maxStageGrowth,
   });
@@ -417,10 +363,9 @@ export function blockAt(
   settings: GrapherSettings,
   background = "none",
   onPrimitives?: (primitives: readonly Primitive[]) => void,
-  camera: Camera = "turn",
   idPrefix = "",
 ): string {
-  return serialize(blockMarkupAt(run, drawing, settings, background, onPrimitives, camera, idPrefix));
+  return serialize(blockMarkupAt(run, drawing, settings, background, onPrimitives, idPrefix));
 }
 
 /** The same block drawing as keyed markup, which a page repaints only where it changed. */
@@ -430,15 +375,14 @@ export function blockMarkupAt(
   settings: GrapherSettings,
   background = "none",
   onPrimitives?: (primitives: readonly Primitive[]) => void,
-  camera: Camera = "turn",
   idPrefix = "",
 ): Markup {
-  return blockDrawingMarkupAt(blocksOf(run, settings), sampleAt(run, drawing), background, onPrimitives, camera, idPrefix);
+  return blockDrawingMarkupAt(blocksOf(run, settings), sampleAt(run, drawing), background, onPrimitives, idPrefix);
 }
 
 /** The block lane's region boxes and camera at a drawing, by the same index the graph lane uses. */
-export function blockSceneOf(run: Run, drawing: number, settings: GrapherSettings, camera: Camera = "turn"): ReturnType<typeof blockSceneAt> {
-  return blockSceneAt(blocksOf(run, settings), sampleAt(run, drawing), camera);
+export function blockSceneOf(run: Run, drawing: number, settings: GrapherSettings): ReturnType<typeof blockSceneAt> {
+  return blockSceneAt(blocksOf(run, settings), sampleAt(run, drawing));
 }
 
 /** Each renderer's natural room, including the block belt, independent of export sampling. */
@@ -494,8 +438,8 @@ export interface SideBySide {
  * high, a gap of 28, a label strip of 30 and 13-point captions, each rounded
  * and at least a pixel. The scale makes a cell as wide as the wider lane is
  * drawn, so neither drawing is shrunk to fit it, or else is the largest at
- * which the whole fits the pixel budget and the largest side, down to three
- * pixels by two, where every part is its one pixel.
+ * which the whole fits the largest side, down to three pixels by two, where
+ * every part is its one pixel.
  * Time: at most 53 + log2(2·W·max(1, 1/aspect)) layouts, W the wider lane's
  * width: every scale below 1/(680·max(1, aspect)) is the smallest layout, so
  * the halving starts no further than that from where the fit changes.
@@ -504,7 +448,6 @@ export interface SideBySide {
 export function sideBySideLayout(
   graph: { width: number; height: number },
   blocks: { width: number; height: number },
-  count: number,
 ): SideBySide {
   const aspect = Math.sqrt((graph.width / graph.height) * (blocks.width / blocks.height));
   const at = (scale: number): SideBySide => {
@@ -522,10 +465,7 @@ export function sideBySideLayout(
       height: label + panel,
     };
   };
-  const fits = (whole: SideBySide): boolean =>
-    whole.width <= MAX_DIMENSION &&
-    whole.height <= MAX_DIMENSION &&
-    whole.width * whole.height * Math.max(1, count) <= MAX_TOTAL_PIXELS;
+  const fits = (whole: SideBySide): boolean => whole.width <= MAX_DIMENSION && whole.height <= MAX_DIMENSION;
   const drawn = Math.max(graph.width, blocks.width) / (340 * aspect);
   if (fits(at(drawn))) return at(drawn);
   if (!fits(at(0))) return at(0);
@@ -543,16 +483,13 @@ export function sideBySideLayout(
 }
 
 /**
- * The size a run is exported at in a view: one picture, or `count` frames of
- * one animation. Every view shares its pixel budget among those frames.
+ * The size a run is exported at in a view, a picture or every frame of an
+ * animation alike: the size the page draws the lane at, or both lanes' cells
+ * side by side.
  */
-export function exportSize(run: Run, view: ExportView, settings: GrapherSettings, count = 1): { width: number; height: number } {
-  if (view !== "side-by-side") {
-    const natural = drawingSize(run, view, settings);
-    const [width, height] = withinPixelBudget(natural.width, natural.height, count);
-    return { width, height };
-  }
-  const { width, height } = sideBySideLayout(drawingSize(run, "graph", settings), drawingSize(run, "blocks", settings), count);
+export function exportSize(run: Run, view: ExportView, settings: GrapherSettings): { width: number; height: number } {
+  if (view !== "side-by-side") return drawingSize(run, view, settings);
+  const { width, height } = sideBySideLayout(drawingSize(run, "graph", settings), drawingSize(run, "blocks", settings));
   return { width, height };
 }
 
@@ -567,7 +504,7 @@ export function exportDrawing(
   settings: GrapherSettings,
   plate: Plate = {},
 ): string {
-  return exportAt(run, sampleAt(run, drawing), view, settings, plate, 1);
+  return exportAt(run, sampleAt(run, drawing), view, settings, plate);
 }
 
 /**
@@ -582,12 +519,12 @@ export function exportFrame(
   settings: GrapherSettings,
   plate: Plate = {},
 ): string {
-  return exportAt(run, sample, view, settings, plate, 1);
+  return exportAt(run, sample, view, settings, plate);
 }
 
 /**
  * The picture of one sample of a transition, or of the opening for none, in an
- * export view, on a plate; `count` is how many frames the file holds.
+ * export view, on a plate, drawn as the page draws it.
  *
  * Side by side, the two lanes' own drawings of the same moment are nested,
  * each the document it is, in a viewport the size of its cell. Each lane's
@@ -603,12 +540,11 @@ function exportAt(
   view: ExportView,
   settings: GrapherSettings,
   plate: Plate,
-  count: number,
 ): string {
   const background = plate.background ?? CANVAS_BG;
-  const graph = (size = exportSize(run, "graph", settings, count)): string =>
+  const graph = (size = exportSize(run, "graph", settings)): string =>
     graphFrameSvg(
-      nudged(frameAtSample(run, sample, settings, "turn"), plate.nudges ?? new Map()),
+      nudged(frameAtSample(run, sample, settings), plate.nudges ?? new Map()),
       size.width,
       size.height,
       background,
@@ -616,14 +552,14 @@ function exportAt(
       settings.activationGlow,
       plate.idPrefix ?? "",
     );
-  const blocks = (size = exportSize(run, "blocks", settings, count)): string =>
-    blockDrawingAt({ ...blocksOf(run, settings), ...size }, sample, background, undefined, "turn", plate.idPrefix ?? "");
+  const blocks = (size = exportSize(run, "blocks", settings)): string =>
+    blockDrawingAt({ ...blocksOf(run, settings), ...size }, sample, background, undefined, plate.idPrefix ?? "");
   if (view === "graph") return graph();
   if (view === "blocks") return blocks();
-  const graphSize = exportSize(run, "graph", settings, count);
-  const blocksSize = exportSize(run, "blocks", settings, count);
+  const graphSize = exportSize(run, "graph", settings);
+  const blocksSize = exportSize(run, "blocks", settings);
   const { cell, panel, gap, label, fontSize, width, height } =
-    sideBySideLayout(drawingSize(run, "graph", settings), drawingSize(run, "blocks", settings), count);
+    sideBySideLayout(drawingSize(run, "graph", settings), drawingSize(run, "blocks", settings));
   const caption = (x: number, said: string): string =>
     `<text x="${x}" y="${label / 2}" font-size="${fontSize}" fill="#8b949e" ` +
     `text-anchor="middle" dominant-baseline="central" ${faceAttributes(PLAIN_FACE)}>${escapeText(said)}</text>`;
@@ -659,10 +595,10 @@ export function animationOf(
     frames: samples.map((sample, index) => ({
       // Each frame names its ids apart from every other frame's, so any number
       // of them can share one document, as the canvas rasterizer stacks them.
-      svg: exportAt(run, sample, view, settings, { ...plate, idPrefix: `${plate.idPrefix ?? ""}${index}-` }, samples.length),
+      svg: exportAt(run, sample, view, settings, { ...plate, idPrefix: `${plate.idPrefix ?? ""}${index}-` }),
       delay: sample === null ? Math.round(settings.holdMs) : sample.duration,
     })),
-    ...exportSize(run, view, settings, samples.length),
+    ...exportSize(run, view, settings),
     background: plate.background ?? CANVAS_BG,
   };
 }
@@ -689,22 +625,7 @@ export function animationTiming(run: Run, settings: GrapherSettings): { readonly
 }
 
 /**
- * The size an animation of `frames` frames drawn `width` by `height` is at
- * `scale`: scaled and rounded, then shrunk as a whole until all its frames fit
- * the pixel budget. What `scaledAnimation` makes, for a caller that needs the
- * size before any frame is drawn.
- */
-export function scaledSize(width: number, height: number, scale: number, frames: number): readonly [number, number] {
-  return withinPixelBudget(
-    Math.max(1, Math.round(width * scale)),
-    Math.max(1, Math.round(height * scale)),
-    frames,
-  );
-}
-
-/**
- * An animation drawn `scale` times its size, shrunk rather than refused until
- * all its frames together fit the pixel budget.
+ * An animation drawn `scale` times its size.
  *
  * Each frame's own document is nested, as it is, inside a root of the new size
  * whose view box is the old one, so a rasterizer draws it at exactly the pixels
@@ -712,7 +633,7 @@ export function scaledSize(width: number, height: number, scale: number, frames:
  * is returned as it is.
  */
 export function scaledAnimation(animation: SvgAnimation, scale: number): SvgAnimation {
-  const [width, height] = scaledSize(animation.width, animation.height, scale, animation.frames.length);
+  const [width, height] = scaledSize(animation.width, animation.height, scale);
   if (width === animation.width && height === animation.height) return animation;
   return {
     ...animation,

@@ -142,8 +142,8 @@ test("generated programs show the playback drawings in forward and reversed step
       // sampleAt supplies positions, with no settled hold attached to them.
       const samples = [null, ...transitionSamples(run.paces, 0)];
       const hash = (lane: "graph" | "blocks", cursor: number) => createHash("sha256").update(lane === "graph"
-        ? drawingOf(run, cursor, settings, "step", undefined, "none", undefined, "run")
-        : blockAt(run, cursor, settings, "none", undefined, "run", "step")).digest("hex");
+        ? drawingOf(run, cursor, settings, "step", undefined, "none", undefined)
+        : blockAt(run, cursor, settings, "none", undefined, "step")).digest("hex");
       for (const lane of ["graph", "blocks"] as const) {
         // Continuous playback is the oracle: visit every sample by its duration.
         const played: string[] = [];

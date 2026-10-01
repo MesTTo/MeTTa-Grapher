@@ -81,7 +81,7 @@ import { NODE_H, layout, nodeWidth } from "./layout.js";
 import { Graph, drawnAt } from "./model.js";
 import { place, type Edges, type Occupant, type Point, type Room, type Target } from "./placement.js";
 import type { ReductionFrame } from "./reduce-model.js";
-import { activeSlots, bindingGroups, boundPath, cellsOf, compareCells, fanFrames, gapsIn, programRegions, rewrittenRedexes, stepCarries } from "./regions.js";
+import { activeSlots, bindingGroups, boundPath, cellsOf, compareCells, gapsIn, programRegions, rewrittenRedexes, stepCarries } from "./regions.js";
 
 /**
  * How far a static atom is faded. The banner this borrows from calls the same
@@ -158,46 +158,6 @@ function pullAt(semantic: ReductionFrame, fires: ReadonlySet<string>, cell: stri
   if (!fires.has(slot)) return STATIC_PULL;
   const turn = new Map(semantic.turns).get(slot) ?? 1;
   return Math.max(STATIC_PULL, PENDING_PULL - PENDING_PULL_STEP * Math.max(0, turn - 1));
-}
-
-/**
- * The frames grouped by which CALL they are about.
- *
- * A call is the unit the export camera frames: each turn is framed on
- * everything its call draws, so the camera makes room for a call's rule boxes
- * and branches before they open, holds still while the call reduces rather
- * than breathing out and in round each, and takes up the next call afresh.
- *
- * The beat where a call comes off the line into the belt has no active call of
- * its own. It belongs to the call that just finished, not to a group of its
- * own, or every call would end on a frame framed differently from the one
- * before it.
- *
- * A call that FANS OUT is grouped apart from the same call before it fanned,
- * because those are two different pictures: one term, then a branch per way it
- * ran.
- */
-export function segments(frames: readonly ReductionFrame[]): number[][] {
-  const shows = fanFrames(frames);
-  const found: number[][] = [];
-  let previous: string | null = null;
-  frames.forEach((semantic, index) => {
-    const active = [...activeSlots(semantic)].sort();
-    const fanned = shows.has(index);
-    const last = found[found.length - 1];
-    if (active.length === 0 && last !== undefined) {
-      last.push(index);
-      return;
-    }
-    const shape = JSON.stringify([active, fanned]);
-    if (previous === null || shape !== previous) {
-      found.push([index]);
-      previous = shape;
-    } else {
-      (found[found.length - 1] as number[]).push(index);
-    }
-  });
-  return found;
 }
 
 /** One node's drawn box, at the size it is drawn. */

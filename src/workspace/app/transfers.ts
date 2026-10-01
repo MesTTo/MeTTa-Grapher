@@ -97,7 +97,7 @@ export function createTransfers(ctx: Workbench) {
     const from = into(origins.get(path.join(",")) ?? at);
     const drawn = graphPositions(card, inserted.cell);
     if (card.program.view === "graph") {
-      const positions = new Map(frameAt(run, 0, ctx.law, "run").nodes.map((node) => [node.key, node]));
+      const positions = new Map(frameAt(run, 0, ctx.law).nodes.map((node) => [node.key, node]));
       const nodes = run.frames[0]!.nodes.filter((node) => cellOf(node) === inserted.cell)
         .map((node) => ({ ...node, ...positions.get(node.key)! }));
       const anchor = nodes.find((node) => (node.at ?? []).join(",") === wanted) ??

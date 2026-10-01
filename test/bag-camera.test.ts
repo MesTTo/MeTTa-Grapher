@@ -1,6 +1,6 @@
 /**
- * Purpose: keep bag marks inside both block cameras, with continuous step
- *   boundaries and the staged region boxes at settled endpoints.
+ * Purpose: keep bag marks inside the block lane's one camera, with continuous
+ *   step boundaries and the staged region boxes at settled endpoints.
  * Owns resources: `settledSource` disposes its engine after reducing the source
  *   [source 2026-09-29T02:35:50+10:00: test/programs.ts `settledSource`, its `finally`].
  */
@@ -91,10 +91,10 @@ test(`${name}: both cameras contain bag marks and step boundaries stay continuou
         `turn ${index} at ${amount}: camera jumps from ${edge} to ${near}`);
     }
     if (![semantic[index]!, semantic[index - 1]!].some(frame => frame.born.length || frame.verdicts.length)) continue;
-    for (const camera of ["turn", "run"] as const) for (const amount of [0, .1, .3, .5, .7, .9, 1]) {
+    for (const amount of [0, .1, .3, .5, .7, .9, 1]) {
       const sample = { index, amount, duration: 0 };
-      const svg = blockDrawingAt(plan, sample, "none", undefined, camera);
-      const { view: [left, top, width, height] } = blockSceneAt(plan, sample, camera);
+      const svg = blockDrawingAt(plan, sample, "none", undefined);
+      const { view: [left, top, width, height] } = blockSceneAt(plan, sample);
       // The emitted transform and circle are read together: the assertion uses
       // the actual SVG radius and stroke, not the camera's bounds calculation.
       for (const badge of svg.matchAll(/class="mg-verdict-mark"[^>]* transform="translate\(([-.\d]+) ([-.\d]+)\) scale\(([-.\d]+)\)"[^>]*><circle r="([-.\d]+)"[^>]*stroke-width="([-.\d]+)"/g)) {
@@ -102,7 +102,7 @@ test(`${name}: both cameras contain bag marks and step boundaries stay continuou
         const reach = (radius! + stroke! / 2) * scale!;
         assert.ok(x! - reach >= left - .01 && y! - reach >= top - .01 &&
           x! + reach <= left + width + .01 && y! + reach <= top + height + .01,
-        `${camera} turn ${index} at ${amount}: badge ${[x, y, reach]} leaves ${[left, top, width, height]}`);
+        `turn ${index} at ${amount}: badge ${[x, y, reach]} leaves ${[left, top, width, height]}`);
         checked++;
       }
     }

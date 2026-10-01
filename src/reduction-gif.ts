@@ -6,9 +6,8 @@
  * Guarantees: what the caller leaves out the program decides through its own
  *   `(setting ...)` equations in `&mettagrapher`: the view (`output view`), the
  *   width, the render scale and the pacing, and the evaluation bounds its calls
- *   run under; what neither says is the default. The animation is drawn at the
- *   render scale and then shrunk, rather than refused, until all its frames
- *   together fit the pixel budget. A program with no call is drawn as the one
+ *   run under; what neither says is the default. The animation is the page's
+ *   drawing at the render scale. A program with no call is drawn as the one
  *   frame the workspace shows for it. [tested 2026-09-26T22:52:44+10:00:
  *   test/export-views.test.ts, "renderReductionGif"]
  * Fails when: every call the program makes refuses, a setting it wrote is

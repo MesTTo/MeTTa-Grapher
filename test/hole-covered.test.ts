@@ -104,7 +104,7 @@ function inside(run: ReturnType<typeof runOf>, step: number): number[] {
  * every copy drawn in flight, read from one drawing's markup.
  */
 function graphDrawing(run: ReturnType<typeof runOf>, drawing: number, wanted: ReadonlySet<string>) {
-  const svg = serialize(drawingMarkupOf(run, drawing, settings, "c-", undefined, CANVAS_BG, new Map(), "run"));
+  const svg = serialize(drawingMarkupOf(run, drawing, settings, "c-", undefined, CANVAS_BG, new Map()));
   const document = new DOMParser().parseFromString(svg, "image/svg+xml");
   const holes = new Map<string, { readonly strength: number; readonly box: Bounds }>();
   for (const group of Array.from(document.getElementsByTagName("g"))) {
@@ -132,7 +132,7 @@ function blockDrawing(run: ReturnType<typeof runOf>, plan: BlockPlan, drawing: n
   blockDrawingMarkupAt(plan, sampleAt(run, drawing), CANVAS_BG, (primitives, travelling) => {
     frame = primitives;
     values = travelling;
-  }, "run", "c-");
+  }, "c-");
   const holes = new Map<string, { readonly strength: number; readonly box: Bounds }>();
   for (const primitive of frame) {
     if (primitive.kind === "text" && wanted.has(primitive.key)) holes.set(primitive.key, { strength: primitive.opacity, box: primitiveBounds(primitive) });

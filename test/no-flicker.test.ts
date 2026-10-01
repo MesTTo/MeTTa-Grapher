@@ -21,9 +21,9 @@
  *   this commit: fitted carry narrow step 4 and wide step 2].
  * Assumes: `runOf` paces a run as the workspace does, by time alone [source
  *   2026-09-27T09:16:12+10:00: src/workspace/run.ts `runOf`, `frameAt` and
- *   `blockAt`]. The workspace draws a run through the run's camera [source
- *   2026-10-01T01:23:19+10:00: src/workspace/app/drawing.ts `paintProgram`,
- *   which draws a card with the "run" camera].
+ *   `blockAt`]. The workspace and every export draw a run through its one
+ *   camera [source 2026-10-01T18:39:54+10:00: src/graph-frames.ts wholeCamera,
+ *   the viewport of every frame].
  * Owns resources: one engine per run, through `settledSource`, which disposes
  *   it however the run ends [source 2026-09-27T09:16:12+10:00: test/programs.ts
  *   `settledSource`, its `finally`].
@@ -340,16 +340,16 @@ for (const [name, source] of RUNS) {
     // over a settled drawing alone and never seen.
     const blocks = (drawing: number): readonly Primitive[] => {
       let drawn: readonly Primitive[] = [];
-      blockSvg = blockAt(run, drawing, settings, "none", (primitives) => { drawn = primitives; }, "run");
+      blockSvg = blockAt(run, drawing, settings, "none", (primitives) => { drawn = primitives; });
       return drawn.filter((primitive) => primitive.kind !== "hit");
     };
-    const opening = frameAt(run, 0, settings, "run");
+    const opening = frameAt(run, 0, settings);
     let was = opening.nodes;
     let wasBlocks = blocks(0);
     let wasPaint = [inkOpacities(graphFrameSvg(opening, run.width, run.height)), inkOpacities(blockSvg)];
     for (let drawing = 1; drawing < run.count; drawing++) {
       const found: string[] = [];
-      const frame = frameAt(run, drawing, settings, "run");
+      const frame = frameAt(run, drawing, settings);
       const now = frame.nodes;
       const nowBlocks = blocks(drawing);
       const sample = sampleAt(run, drawing)!, previous = sampleAt(run, drawing - 1);
@@ -367,8 +367,8 @@ for (const [name, source] of RUNS) {
         // drawings of the step (`drawnAt`), so a sample between two drawings
         // is a moment of the same motion.
         const svg = lane === 0 ? graphFrameSvg(drawnAt(run, { index: step, amount, duration: 0 }, settings.substitutionMotion,
-          settings.progressCurve, settings.settleCurve, run.frames[0]!.still),
-        run.width, run.height) : blockDrawingAt(plan, { index: step, amount, duration: 0 }, "none", undefined, "run");
+          settings.progressCurve, settings.settleCurve),
+        run.width, run.height) : blockDrawingAt(plan, { index: step, amount, duration: 0 }, "none", undefined);
         const ink = inkOpacities(svg);
         cache.set(amount, ink);
         return ink;

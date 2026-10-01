@@ -24,9 +24,8 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import fc from "fast-check";
-import { Sym, type MeTTa } from "tsmetta";
+import type { MeTTa } from "tsmetta";
 import {
-  MAX_TOTAL_PIXELS,
   blockAnimation,
   blockDrawing,
   blockDrawingAt,
@@ -37,7 +36,6 @@ import {
   positiveInteger,
   renderScale,
   tokenWidth,
-  withinPixelBudget,
   type BlockPlan,
   type Pacing,
 } from "../src/animation.js";
@@ -45,11 +43,10 @@ import { SITE_SETTINGS, pathBounds, type Primitive } from "../src/blocks.js";
 import { transitionSamples, type Pace } from "../src/gif.js";
 import { programReduction } from "../src/program.js";
 import { bindingGroups } from "../src/regions.js";
-import { CAMERA_RELEASE } from "../src/field.js";
 import { open } from "../src/engine.js";
 import { reductionFrameRecord } from "../src/reduce-json.js";
 import { frame, type ReductionFrame } from "../src/reduce-model.js";
-import { DEFAULT_GRAPHER_SETTINGS, grapherSettings } from "../src/settings.js";
+import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
 import { blockPacing, blocksOf, runOf } from "../src/workspace/run.js";
 import { OPENING } from "../src/workspace/examples.js";
 import { DRAWN, animate, digestOf, type AnimationDigest } from "./animation-record.js";
@@ -120,13 +117,11 @@ describe("what the animation promises whatever it is given", () => {
     }
   });
 
-  test("no animation asks for more than the pixel budget", () => {
+  test("an animation is drawn at the size its plan lays out, however many frames it has", () => {
     for (const name of DRAWN) {
       const drawn = animate(framesOf(name));
-      assert.ok(
-        drawn.width * drawn.height * drawn.frames.length <= MAX_TOTAL_PIXELS,
-        `${name}: ${drawn.width}x${drawn.height} over ${drawn.frames.length} frames`,
-      );
+      const plan = planOf(name);
+      assert.deepEqual([drawn.width, drawn.height], [plan.width, plan.height], `${name}: ${drawn.frames.length} frames`);
       assert.ok(Number.isInteger(drawn.width) && drawn.width >= 1);
       assert.ok(Number.isInteger(drawn.height) && drawn.height >= 1);
       for (const duration of drawn.durations) {
@@ -143,35 +138,6 @@ describe("what the animation promises whatever it is given", () => {
     for (const svg of animate(frames).frames) {
       assert.ok(!svg.includes("stroke-dasharray=\"3 4\""), "a belt lane was drawn");
     }
-  });
-
-  test("the camera release is obeyed", () => {
-    // Release limits zoom between two calls, while the wide first call keeps
-    // one fit throughout. A quota of moving drawings would penalise that hold.
-    assert.equal(DEFAULT_GRAPHER_SETTINGS.cameraRelease, CAMERA_RELEASE);
-    const frames = [
-      frame([new Sym("x".repeat(60))], "query", "wide", { slots: ["h0"] }),
-      frame([new Sym("x")], "answer", "wide answered", { slots: ["h0"] }),
-      frame([new Sym("x")], "query", "small", { slots: ["h1"] }),
-      frame([new Sym("x")], "answer", "small answered", { slots: ["h1"] }),
-    ];
-    const releases = [CAMERA_RELEASE, 1.5, 2];
-    const plans = releases.map(cameraRelease => {
-      const settings = grapherSettings({ cameraRelease });
-      return blocksOf(runOf(frames, settings), settings);
-    });
-    const scales = plans.map(plan => plan.views.map(view => plan.stageWidth / view[2]));
-    for (const [at, release] of releases.entries()) {
-      const scale = scales[at]!;
-      assert.ok(Math.abs(scale[0]! - scale[1]!) < 1e-10, "the wide call keeps its scale");
-      assert.ok(Math.abs(scale[2]! - Math.min(scales[2]![2]!, scale[1]! * release)) < 1e-10);
-      for (let index = 1; index < scale.length; index++) {
-        assert.ok(Math.max(scale[index]! / scale[index - 1]!, scale[index - 1]! / scale[index]!) <= release + 1e-10);
-      }
-      assert.deepEqual(plans[at]!.whole, plans[0]!.whole, "release never changes the workspace camera");
-    }
-    assert.ok(scales[1]![2]! > scales[0]![2]!, "the larger release zooms in faster");
-    assert.notEqual(blockDrawing(plans[0]!, plans[0]!.count - 1), blockDrawing(plans[1]!, plans[1]!.count - 1));
   });
 
   test("a travelling value is measured in the cells its block is", () => {
@@ -322,8 +288,7 @@ describe("one drawing at a time", () => {
   test("every drawing of a plan at its raster size is the frame the whole animation drew", () => {
     // The two doors onto this lane, over every case: `blockAnimation` for a GIF,
     // which wants all of them at once, and `blockPlan` then `blockDrawing` for a
-    // workspace, which wants one. Only the raster dimensions differ: the
-    // workspace keeps its natural size. Every frame is compared as
+    // workspace, which wants one, both at the plan's natural size. Every frame is compared as
     // the whole string it draws, because the whole string is the only thing that
     // says the split between the two doors changes nothing.
     for (const name of DRAWN) {
@@ -332,8 +297,7 @@ describe("one drawing at a time", () => {
       const plan = planOf(name);
       assert.equal(plan.count, drawn.frames.length, `${name}: drawing count`);
       assert.deepEqual([...plan.durations], drawn.durations, `${name}: durations`);
-      const [width, height] = withinPixelBudget(plan.width, plan.height, plan.count);
-      assert.deepEqual([width, height], [drawn.width, drawn.height], `${name}: raster size`);
+      assert.deepEqual([plan.width, plan.height], [drawn.width, drawn.height], `${name}: raster size`);
       assert.equal(
         plan.count,
         1 + pacedOf(frames).paces.reduce((sum, pace) => sum + pace.drawings, 0),
@@ -341,7 +305,7 @@ describe("one drawing at a time", () => {
       );
       for (let index = 0; index < plan.count; index += 1) {
         assert.equal(
-          blockDrawing({ ...plan, width, height }, index),
+          blockDrawing(plan, index),
           drawn.frames[index],
           `${name}: drawing ${index} is not the frame the animation drew`,
         );
@@ -356,7 +320,7 @@ describe("one drawing at a time", () => {
     // cannot agree with itself and pass.
     const animation = animate(framesOf("a-recursive-call"));
     const forwards = animation.frames;
-    const plan = { ...planOf("a-recursive-call"), width: animation.width, height: animation.height };
+    const plan = planOf("a-recursive-call");
     assert.equal(plan.count, forwards.length);
 
     // Seven before three, which is the whole of the request.
@@ -463,44 +427,6 @@ describe("the bounds a rendering has to fall inside", () => {
     }
   });
 
-  test("an image inside the budget is left alone, and one over it shrinks", () => {
-    assert.deepEqual(withinPixelBudget(800, 440, 100), [800, 440]);
-    const [width, height] = withinPixelBudget(4000, 3000, 100);
-    assert.ok(width * height * 100 <= MAX_TOTAL_PIXELS);
-    // Both axes come down by the square root of the overshoot, so the aspect
-    // holds to within the truncation of each.
-    assert.ok(Math.abs(width / height - 4000 / 3000) < 0.01, `${width}x${height}`);
-  });
-
-  test("whatever it is handed, the budget is met and nothing collapses", () => {
-    fc.assert(
-      fc.property(
-        fc.integer({ min: 1, max: 20_000 }),
-        fc.integer({ min: 1, max: 20_000 }),
-        fc.integer({ min: 1, max: 4_000 }),
-        (width, height, count) => {
-          const [w, h] = withinPixelBudget(width, height, count);
-          assert.ok(Number.isInteger(w) && w >= 1);
-          assert.ok(Number.isInteger(h) && h >= 1);
-          assert.ok(w <= width && h <= height, "the budget grew an image");
-          const total = width * height * count;
-          if (total <= MAX_TOTAL_PIXELS) {
-            assert.equal(w, width);
-            assert.equal(h, height);
-          } else {
-            // Truncating each axis can only take pixels away, so the shrunk
-            // image is inside the budget except where a floor of 1 holds an
-            // axis up, which is an image the budget cannot hold at all.
-            assert.ok(
-              w * h * count <= MAX_TOTAL_PIXELS || w === 1 || h === 1,
-              `${w}x${h} over ${count} is still over the budget`,
-            );
-          }
-        },
-      ),
-      { numRuns: 2_000 },
-    );
-  });
 });
 
 describe("how a step is sampled", () => {

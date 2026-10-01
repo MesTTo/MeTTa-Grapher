@@ -36,7 +36,6 @@ export {
   type Tree,
 } from "./align.js";
 export {
-  MAX_TOTAL_PIXELS,
   blockAnimation,
   blockDrawing,
   blockPlan,
@@ -46,7 +45,6 @@ export {
   positiveInteger,
   renderScale,
   tokenWidth,
-  withinPixelBudget,
   type BlockAnimation,
   type BlockPlan,
   type BlockRecord,
@@ -121,7 +119,6 @@ export {
 } from "./color.js";
 export { completionsFor, knownSymbols, STDLIB } from "./completions.js";
 export {
-  CAMERA_RELEASE,
   FORM_GAP,
   MAX_STAGE_GROWTH,
   MAX_ZOOM,
@@ -170,9 +167,7 @@ export {
   type TransitionSample,
 } from "./gif.js";
 export {
-  FOCUS_BELOW,
   atPosition,
-  fittedCameras,
   functionNames,
   reductionGraphFrames,
   rekey,
@@ -311,7 +306,6 @@ export {
   firingSlots,
   frameScales,
   receded,
-  segments,
   stage,
   type StagedRun,
   type StageOptions as StagePassOptions,

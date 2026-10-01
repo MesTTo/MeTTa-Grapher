@@ -99,8 +99,8 @@
  *   test/hole-covered.test.ts; tested 2026-09-28T10:27:37+10:00: test/borders.test.ts "every drawing
  *   of the catalog"; tested 2026-09-28T10:30:11+10:00: test/no-flicker.test.ts,
  *   the let-star and fold examples].
- *   Given a camera, a drawing is framed by it and the belt's arrivals are put
- *   through it; otherwise by each turn's own.
+ *   A drawing is framed by the camera its frames carry, the run's one, and
+ *   the belt's arrivals are put through it.
  *   A node's label is set in its role's face and every caption in the plain
  *   face, an answer on the belt in its own role's [tested
  *   2026-09-28T02:10:00+10:00: test/typefaces.test.ts "every text a drawing of
@@ -244,13 +244,18 @@ export interface Region {
 export interface Frame {
   readonly nodes: readonly FrameNode[];
   readonly edges: readonly FrameEdge[];
-  readonly viewport: Viewport;
   /**
-   * The camera that frames every turn of the run at once, the same on each of
-   * its frames as `stage` is. A drawing the reader frames with a camera of
-   * their own is drawn through this in place of `viewport`.
+   * The camera: the run's one, which frames every turn at once and never
+   * moves, the same on each of its frames as `stage` is. A camera that moved
+   * at every turn moved everything, what the step left alone included:
+   * collapse's drawing panned from 248 to -102 to 162 and zoomed from 1.51 to
+   * 2 between steps 29 and 35 while its space's left, top and bottom edges
+   * stood still [measured 2026-09-27T03:24:33+10:00: ai-tmp/ai-probe-window.mjs
+   * collapse 281 341 on e98226b]. The page and every export draw through it,
+   * so a file shows what the page does [reported 2026-10-01: an export did
+   * not show what the page draws].
    */
-  readonly still?: Viewport;
+  readonly viewport: Viewport;
   readonly stage?: { width: number; height: number };
   readonly regions?: readonly Region[];
   readonly tray?: Tray | null;
@@ -306,49 +311,6 @@ function holders(frame: PreparedFrame): Record<string, string | undefined> {
     if (box !== undefined) found[slot.key] = box;
   }
   return found;
-}
-
-/**
- * Which camera frames a drawing: each turn's own, which centres and zooms on
- * what that turn holds, or the run's, which frames every turn at once and
- * never moves.
- *
- * The run's is for a view whose reader owns the camera, as the workspace's
- * reader pans, zooms and locks a program to follow it. There a camera that
- * moved at every turn moved everything, what the step left alone included:
- * collapse's drawing panned from 248 to -102 to 162 and zoomed from 1.51 to 2
- * between steps 29 and 35 while its space's left, top and bottom edges stood
- * still [measured 2026-09-27T03:24:33+10:00: ai-tmp/ai-probe-window.mjs
- * collapse 281 341 on e98226b]. A GIF or an export has no reader camera, so
- * the turn's own frames what is happening.
- */
-export type Camera = "turn" | "run";
-
-/** Keep an automatic overview around its moving boxes. A deliberately cropped
- * view, one whose own camera leaves a box out, retains its camera; so does a run
- * the reader has placed, which `between` in `src/workspace/run.ts` draws with its
- * unplaced run's camera. Time: O(R), R regions. Space: O(1).
- */
-export function fitViewport(first: Frame, second: Frame, viewport: Viewport,
-  regions: readonly Region[], stage: { width: number; height: number }, tray: Tray | null): Viewport {
-  if (!first.containment && !second.containment) return viewport;
-  const contains = (frame: Frame): boolean => (frame.regions ?? []).every((r) => (r.opacity ?? 1) <= .02 ||
-    (frame.viewport.panX + r.x * frame.viewport.scale >= -1e-6 &&
-     frame.viewport.panY + r.y * frame.viewport.scale >= -1e-6 &&
-     frame.viewport.panX + (r.x + r.width) * frame.viewport.scale <= stage.width + 1e-6 &&
-     frame.viewport.panY + (r.y + r.height) * frame.viewport.scale <= (frame.tray?.y ?? stage.height) + 1e-6));
-  if (!contains(first) || !contains(second)) return viewport;
-  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
-  for (const region of regions) {
-    if ((region.opacity ?? 1) <= .02) continue;
-    left = Math.min(left, region.x); top = Math.min(top, region.y);
-    right = Math.max(right, region.x + region.width); bottom = Math.max(bottom, region.y + region.height);
-  }
-  if (left === Infinity) return viewport;
-  const height = tray?.y ?? stage.height;
-  const scale = Math.min(viewport.scale, stage.width / (right - left), height / (bottom - top));
-  return { scale, panX: Math.max(-left * scale, Math.min(stage.width - right * scale, viewport.panX)),
-    panY: Math.max(-top * scale, Math.min(height - bottom * scale, viewport.panY)) };
 }
 
 /**
@@ -965,7 +927,6 @@ export function interpolate(
   amount: number,
   motion: SubstitutionMotion = DEFAULT_SUBSTITUTION_MOTION,
   travel: number = amount,
-  camera?: Viewport,
   grid?: DrawingGrid,
 ): DrawnFrame {
   const bindingAmount = amount;
@@ -1699,11 +1660,7 @@ export function interpolate(
   });
   const fitted = fitRegions(regions, parents, bounds, false);
   const stage = first.stage ?? second.stage ?? DEFAULT_STAGE;
-  // The belt is drawn outside the camera, and an arriving answer's origin was
-  // put into the stage's terms through its settled frame's own camera, so a
-  // drawing framed by another camera puts it through that one instead.
-  const belt = camera === undefined ? second.tray ?? null : reframed(second.tray ?? null, second.viewport, camera);
-  const tray = interpolateTray(first.tray ?? null, belt, amount, travel);
+  const tray = interpolateTray(first.tray ?? null, second.tray ?? null, amount, travel);
   const drawn = nodes.filter((node) => node.opacity > 0);
   const built = new Map(drawn.map((node, index) => [node.key, index]));
   // A node being absorbed goes INTO the node it converges on, so it paints just
@@ -1740,7 +1697,7 @@ export function interpolate(
         Number(rising.has(left[0].key)) - Number(rising.has(right[0].key)) || left[2] - right[2] || left[1] - right[1])
       .map(([node]) => node),
     edges,
-    viewport: camera ?? fitViewport(first, second, viewport, fitted, stage, tray),
+    viewport,
     // One size for the whole run, so it is carried rather than blended.
     stage,
     substitutions,
@@ -1793,20 +1750,6 @@ export function interpolateRegions(
     if (!following.has(region.key)) output.push({ ...region, opacity: 1 - amount });
   }
   return output;
-}
-
-/** A belt whose arrivals' origins went through one camera, put through another. */
-function reframed(tray: Tray | null, from: Viewport, to: Viewport): Tray | null {
-  if (tray === null) return null;
-  const scale = to.scale / Math.max(1e-9, from.scale);
-  return {
-    ...tray,
-    items: tray.items.map((item) => item.originX === undefined ? item : {
-      ...item,
-      originX: to.panX + (item.originX - from.panX) * scale,
-      originY: to.panY + ((item.originY as number) - from.panY) * scale,
-    }),
-  };
 }
 
 /**

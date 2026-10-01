@@ -124,8 +124,7 @@ export interface PixelSize {
  * A picture or GIF preset multiplies the drawing; a video preset is the short
  * side, so a wide run at 1080p is 1080 pixels tall and a tall one 1080 wide,
  * which is how a player names a video that is not 16:9. A width scales the
- * drawing to it. A video's sides are then made even. A GIF's frame budget may
- * shrink this further, which the caller asks `scaledSize` about.
+ * drawing to it. A video's sides are then made even.
  */
 export function outputSize(kind: ExportKind, drawing: { readonly width: number; readonly height: number }, size: SizeChoice): PixelSize {
   const scale = "width" in size
@@ -134,7 +133,17 @@ export function outputSize(kind: ExportKind, drawing: { readonly width: number; 
   if (kind === "video") {
     return { width: even(drawing.width * scale), height: even(drawing.height * scale), scale };
   }
-  return { width: Math.max(1, Math.round(drawing.width * scale)), height: Math.max(1, Math.round(drawing.height * scale)), scale };
+  const [width, height] = scaledSize(drawing.width, drawing.height, scale);
+  return { width, height, scale };
+}
+
+/**
+ * A drawing's size at `scale`, rounded to whole pixels and at least one on
+ * each side: what a picture and a GIF are made at, and what `scaledAnimation`
+ * in src/workspace/run.ts draws an animation at.
+ */
+export function scaledSize(width: number, height: number, scale: number): readonly [number, number] {
+  return [Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale))];
 }
 
 /** A preset's name as the panel shows it: `2x`, or `1080p` and `4K`. */

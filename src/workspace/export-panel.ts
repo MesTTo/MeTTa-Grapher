@@ -84,7 +84,6 @@ import {
   exportFrame,
   exportSize,
   scaledAnimation,
-  scaledSize,
   type ExportView,
   type Plate,
 } from "./run.js";
@@ -201,8 +200,6 @@ interface Planned {
   readonly drawing: Size;
   /** The file's size. */
   readonly output: Size;
-  /** What was asked for, when a GIF's frame budget draws it smaller. */
-  readonly asked: Size | null;
   readonly frames: number;
   readonly durationMs: number;
   readonly extension: string;
@@ -399,24 +396,18 @@ export function exportPanel(host: ExportHost): ExportPanel {
     const kind = chosen.kind;
     const size = chosen.sizes[kind];
     const background = chosen.backdrop === "transparent" ? TRANSPARENT : CANVAS_BG;
+    const drawing = exportSize(run, lane, law);
+    const output = outputSize(kind, drawing, size);
     if (kind === "gif") {
       const { frames, durationMs } = animationTiming(run, law);
-      const drawing = exportSize(run, lane, law, frames);
-      const asked = outputSize(kind, drawing, size);
-      const [w, h] = scaledSize(drawing.width, drawing.height, asked.scale, frames);
-      return {
-        kind, view: lane, drawing, output: { width: w, height: h }, asked: w < asked.width ? asked : null,
-        frames, durationMs, extension: "gif", background,
-      };
+      return { kind, view: lane, drawing, output, frames, durationMs, extension: "gif", background };
     }
-    const drawing = exportSize(run, lane, law, 1);
-    const output = outputSize(kind, drawing, size);
     if (kind === "picture") {
-      return { kind, view: lane, drawing, output, asked: null, frames: 1, durationMs: 0, extension: chosen.pictureType, background };
+      return { kind, view: lane, drawing, output, frames: 1, durationMs: 0, extension: chosen.pictureType, background };
     }
     const { paces, holdMs } = paced(run, chosen);
     const { durationMs, frames } = videoLength(paces, holdMs, chosen.endHold * 1000, chosen.fps);
-    return { kind, view: lane, drawing, output, asked: null, frames, durationMs, extension: containerOf(chosen.encoding).extension, background };
+    return { kind, view: lane, drawing, output, frames, durationMs, extension: containerOf(chosen.encoding).extension, background };
   }
 
   function videoPlan(plan: Planned, choices: ExportChoices, encoding = choices.encoding): VideoPlan {
@@ -543,9 +534,6 @@ export function exportPanel(host: ExportHost): ExportPanel {
       if (kind !== "picture") said.push(`${(plan.durationMs / 1000).toFixed(1)} s`, `${plan.frames} frames`);
       if (kind === "video") said.push(`${chosen.fps} fps`);
       facts.textContent = said.join(" · ");
-      if (plan.asked !== null) {
-        warned.push(`A GIF keeps every frame whole, so its ${plan.frames} frames are drawn at ${plan.output.width} × ${plan.output.height} rather than ${plan.asked.width} × ${plan.asked.height}. A video has no such limit.`);
-      }
       if (plan.background === TRANSPARENT) {
         warned.push("The drawing is coloured for a dark page, so it needs something dark behind it wherever it goes.");
         if (kind === "gif") warned.push("A GIF has one level of transparency, so the drawing's soft edges come out hard.");

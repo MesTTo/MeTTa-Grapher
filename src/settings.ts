@@ -29,7 +29,6 @@ import {
   MAX_STAGE_GROWTH,
   MAX_ZOOM,
   MIN_SCALE,
-  CAMERA_RELEASE,
 } from "./field.js";
 import {
   DEFAULT_HOLD_MS,
@@ -87,13 +86,6 @@ export interface GrapherSettings {
   readonly holdMs: number;
   readonly stepMs: number;
   readonly morphMs: number;
-  /**
-   * How much the export camera may zoom back IN from one turn to the next as
-   * the turn passes from call to call. It pulls OUT at once, because not
-   * pulling out crops. 1 holds the whole run at its widest call; a large number
-   * fits each call the moment it starts, which snaps.
-   */
-  readonly cameraRelease: number;
   readonly autoplay: boolean;
   readonly loop: boolean;
   readonly progressCurve: ProgressCurve;
@@ -118,7 +110,6 @@ const DEFAULTS: GrapherSettings = {
   holdMs: DEFAULT_HOLD_MS,
   stepMs: DEFAULT_STEP_MS,
   morphMs: DEFAULT_MORPH_MS,
-  cameraRelease: CAMERA_RELEASE,
   autoplay: true,
   loop: false,
   progressCurve: DEFAULT_PROGRESS_CURVE,
@@ -192,11 +183,6 @@ export function grapherSettings(fields: Partial<GrapherSettings> = {}): GrapherS
   milliseconds("holdMs", settings.holdMs);
   milliseconds("stepMs", settings.stepMs, true);
   milliseconds("morphMs", settings.morphMs);
-  if (!Number.isFinite(settings.cameraRelease) || settings.cameraRelease < 1) {
-    throw new RangeError(
-      `cameraRelease must be a finite number of at least 1, got ${settings.cameraRelease}`,
-    );
-  }
   if (!(settings.progressCurve instanceof ProgressCurve)) {
     throw new TypeError("progressCurve must be a ProgressCurve");
   }
@@ -231,7 +217,6 @@ export function settingsToJson(settings: GrapherSettings): Record<string, unknow
       holdMs: settings.holdMs,
       stepMs: settings.stepMs,
       morphMs: settings.morphMs,
-      cameraRelease: settings.cameraRelease,
       progressCurve: [...settings.progressCurve.samples],
       settleCurve: [...settings.settleCurve.samples],
     },
@@ -327,7 +312,6 @@ const SETTING_SPECS: ReadonlyMap<string, readonly [keyof GrapherSettings, Reader
   ["animation hold-ms", ["holdMs", readNumber]],
   ["animation step-ms", ["stepMs", readNumber]],
   ["animation morph-ms", ["morphMs", readNumber]],
-  ["animation camera-release", ["cameraRelease", readNumber]],
   ["evaluation max-steps", ["maxSteps", readWholeNumber]],
   ["evaluation max-events", ["maxEvents", readWholeNumber]],
   ["evaluation show-pruned", ["showPruned", readBoolean]],

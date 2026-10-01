@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import fc from "fast-check";
-import { MAX_TOTAL_PIXELS, blockAnimation } from "../src/animation.js";
+import { blockAnimation } from "../src/animation.js";
 import type { ReductionFrame } from "../src/reduce-model.js";
 import { DEFAULT_GRAPHER_SETTINGS as defaults, MAX_DIMENSION } from "../src/settings.js";
 import { blockAt, blockPacing, drawingSize, exportDrawing, exportSize, runOf } from "../src/workspace/run.js";
@@ -35,23 +35,18 @@ test("changing the raster sample count changes neither block workspace room nor 
     }), { seed: 929, numRuns: 60 });
 });
 
-test("each raster export uses the largest allowed size for its own frame count", () => {
+test("every export is drawn at the size the page draws it, however many frames it has", () => {
   const settings = { ...defaults, framesPerStep: 60, maxFrames: 1000 };
   const run = runOf(semantic, settings, MAX_DIMENSION);
   const natural = drawingSize(run, "blocks", settings);
   for (const view of ["graph", "blocks", "side-by-side"] as const) {
-    for (const count of [1, 121]) {
-      const size = exportSize(run, view, settings, count);
-      assert.ok(size.width <= MAX_DIMENSION && size.height <= MAX_DIMENSION);
-      assert.ok(size.width * size.height * count <= MAX_TOTAL_PIXELS);
-    }
-    assert.deepEqual(dimensions(exportDrawing(run, 0, view, settings)), exportSize(run, view, settings));
+    const size = exportSize(run, view, settings);
+    assert.ok(size.width <= MAX_DIMENSION && size.height <= MAX_DIMENSION);
+    assert.deepEqual(dimensions(exportDrawing(run, 0, view, settings)), size);
+    if (view !== "side-by-side") assert.deepEqual(size, drawingSize(run, view, settings), `${view}: the page's own size`);
   }
-  const picture = exportSize(run, "blocks", settings);
-  const animation = exportSize(run, "blocks", settings, 121);
-  assert.deepEqual(picture, natural, "one picture at this size fits without being reduced");
-  assert.ok(animation.width < picture.width, "only the animation needs less resolution");
   const direct = blockAnimation(semantic, blockPacing(run, settings, MAX_DIMENSION));
-  assert.ok(direct.width * direct.height * direct.frames.length <= MAX_TOTAL_PIXELS);
+  assert.ok(direct.frames.length > 1);
+  assert.deepEqual({ width: direct.width, height: direct.height }, natural, "an animation is drawn as large as one picture");
   for (const svg of direct.frames) assert.deepEqual(dimensions(svg), { width: direct.width, height: direct.height });
 });

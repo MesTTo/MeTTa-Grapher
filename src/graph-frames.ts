@@ -42,22 +42,18 @@
  *   as one block, in this lane and the block lane [tested
  *   2026-09-27T06:16:06+10:00: test/rigid-subtrees.test.ts]. A settled box is
  *   exactly its forms' final extent and the boxes inside it, padded by
- *   `boxRound`; every frame carries `wholeCamera`, one camera that frames every
- *   frame of the run whole, above the belt's band as the grown stage measures
- *   it [tested 2026-09-27T20:34:00+10:00: test/space-boxes.test.ts, every
- *   settled frame of the 8 catalog examples and the 16 recorded programs]. No
- *   form or box of a laid-out frame lands on another it does not hold, since
- *   `stage` in src/stage.ts places each clear of everything drawn at the frames
- *   it is drawn at [tested 2026-09-27T20:34:00+10:00:
- *   test/disjoint-frames.test.ts, the same frames]. `fittedCameras` frames
- *   every turn of a call on everything that call draws, so the export camera
- *   holds still while a call reduces, eases its scale by `released` only
- *   between calls, and pans no further than keeps each turn in view
- *   (`tautString` in src/taut.ts) [tested 2026-09-27T20:34:00+10:00:
- *   test/graph-frames.test.ts "the camera branch no program here reaches" and
- *   test/taut.test.ts]. `stagedPacking` stages a run exactly as
- *   `reductionGraphFrames` stages it and answers what the placement held
- *   [source: src/graph-frames.ts `staging`, which both call].
+ *   `boxRound`; every frame's viewport is `wholeCamera`, one camera that frames
+ *   every frame of the run whole, above the belt's band as the grown stage
+ *   measures it, so the page and every export draw a run through the same
+ *   camera [assumed 2026-10-06T14:23:09+11:00, not run on this commit:
+ *   test/space-boxes.test.ts, every settled frame of the 8 catalog examples and
+ *   the 16 recorded programs]. No form or box of a laid-out frame lands on
+ *   another it does not hold, since `stage` in src/stage.ts places each clear
+ *   of everything drawn at the frames it is drawn at [tested
+ *   2026-09-27T20:34:00+10:00: test/disjoint-frames.test.ts, the same frames].
+ *   `stagedPacking` stages a run exactly as `reductionGraphFrames` stages it
+ *   and answers what the placement held [source: src/graph-frames.ts `staging`,
+ *   which both call].
  * Fails when: an edge names a node its own frame does not draw, which is
  *   refused rather than left dangling. A key holding a `>` is read correctly,
  *   because an edge's two ends are read off the edge rather than out of its
@@ -65,9 +61,9 @@
  *   test/graph-frames.test.ts "an edge naming a node its frame does not draw
  *   stops the rekeying" and "a form whose slot names a term with a > is still
  *   one tree"].
- * Decides: the export camera's unit is the call, as `segments` in src/stage.ts
- *   groups the turns. src/camera.ts owns the shared fit and focus policy
- *   [source 2026-09-29T17:43:00+10:00: fittedCameras and wholeCamera].
+ * Decides: src/camera.ts owns the whole-run fit both lanes share
+ *   [source 2026-10-01T18:39:54+10:00: src/camera.ts wholeView,
+ *   src/graph-frames.ts wholeCamera].
  * [tested 2026-09-26T23:16:32+10:00: test/graph-frames.test.ts]
  */
 
@@ -75,9 +71,8 @@ import { Expression, type Atom } from "tsmetta";
 import { descendants, numbering, pair, rewritten, transplant, type Tree } from "./align.js";
 import { canonicalAtom } from "./canonical.js";
 import { text } from "./engine.js";
-import { CAMERA_RELEASE, STAGE_WIDTH } from "./field.js";
-import { fittedViews, wholeView, widened, type CameraSpan } from "./camera.js";
-export { FOCUS_BELOW } from "./camera.js";
+import { STAGE_WIDTH } from "./field.js";
+import { wholeView, widened, type CameraSpan } from "./camera.js";
 import { fitRegions, holderOf, type Containment, type Frame, type FrameEdge, type FrameNode, type Region, type Viewport } from "./frames.js";
 import { traceFrame, type TraceFrame, type TraceNode } from "./graph.js";
 import { drawnAt } from "./model.js";
@@ -85,7 +80,7 @@ import { promotionsOf } from "./promotions.js";
 import type { AtomPath, ReductionFrame } from "./reduce-model.js";
 import { bindingGroups, cellsOf, fetchGroups, firings, gapsIn, lambdaAround, litPlaces, probeGroups, programRegions, rewrittenRedexes, stateLabels, stepCarries, writtenPath } from "./regions.js";
 import { ruleLabel } from "./rule-label.js";
-import { cellOf, extentOf, firingSlots, frameScales, segments, stage, type Packing, type StagedRun } from "./stage.js";
+import { cellOf, extentOf, firingSlots, frameScales, stage, type Packing, type StagedRun } from "./stage.js";
 import {
   geometryRecords,
   probing,
@@ -755,97 +750,10 @@ export function trayOrigins(
 }
 
 /**
- * What the rewrite is happening TO, or null when nothing is reducing.
- *
- * Semantic focusing: when a drawing is too big to read whole, what matters is
- * where the step is, and an atom off screen is not lost -- it is just not what is
- * being watched. The call that is reducing and the equation it matched are the
- * two halves of a substitution, so they are what the camera holds; the space
- * around them is not, because a space is as wide as everything it ever stored
- * [source: Furnas 1986, "Generalized Fisheye Views", which calls this the degree
- * of interest].
- */
-function acting(frame: WorkFrame): CameraSpan | null {
-  const live = frame.nodes.filter((node) => node.active);
-  if (live.length === 0) return null;
-  let span: CameraSpan | null = null;
-  for (const node of live) span = widened(span, extentOf(node));
-  // And the equation THIS call is being matched against, which is the other half
-  // of what is being watched. Its own box, not the space it sits in, and not
-  // every rule box on the turn: a program matching two calls at once has two, and
-  // framing both is framing the picture again.
-  const matching = new Set(live.map((node) => `rule:${node.cell ?? ""}`));
-  for (const record of frame.regions ?? []) {
-    if (!matching.has(record.key)) continue;
-    span = widened(span, [
-      record.x,
-      record.x + record.width,
-      record.y,
-      record.y + record.height,
-    ]);
-  }
-  return span;
-}
-
-/**
- * Frame each call's turns on everything the call draws, holding the frame
- * still while the call reduces and easing only between calls.
- *
- * The staging is ONE drawing for the whole run -- every form is placed once
- * and keeps its place -- so this is a camera over it rather than a second
- * layout. Everything it does is a similarity: nothing moves relative to
- * anything else, the picture is simply framed closer or wider.
- *
- * `calls` groups the turns (`segments` in src/stage.ts), and every turn of a
- * call is framed on the union of what all of them draw, so a rule box opening
- * beside the call and closing again moves nothing, and neither does a call's
- * content finishing. Fitted turn by turn, with forms that never move, the
- * camera breathes round every box that opens beside its call: 399% of zoom
- * summed over a-program-that-has-to-be-magnified against 3% on d73c5b0, whose
- * spread layout kept every turn's span the same; framed on what the call
- * still draws, it zooms in as the call empties, 47.9% over two-spaces against
- * 37.2% held on the union [measured 2026-09-27T19:59:42+10:00:
- * ai-tmp/probes/camtable2.mjs over the 8 catalog examples and 16 recorded
- * programs]. A call too large to read whole is framed turn by turn on its
- * action instead. Between calls the scale eases as `released` eases it, the
- * pull-out at once because a camera that eased outward would crop.
- *
- * The pan moves as little as the framing allows: each turn keeps the world
- * point the turn before had at the view's centre where it was, at the turn's
- * own scale, and moves only as far as keeps what the turn holds inside the
- * view, which is the camera window of a side-scrolling game with the window
- * the view itself [source: Keren, "Scroll Back: The Theory and Practice of
- * Cameras in Side-Scrollers", GDC 2015]. At the same scale the turn's content
- * is the same size and wholly in view either way, so the share of the view it
- * covers is what centring gave; centring every turn panned collapse's camera
- * 15 to 20% of the view whenever a rule box opened beside its call [measured
- * 2026-09-27T18:41:43+10:00: ai-tmp/probes/measure.mjs]. The first turn, and
- * the first after a turn that holds nothing, is centred. Without `calls` the
- * whole run is one call.
- *
- * The belt owns the bottom of the stage and is drawn outside the camera, so the
- * room to frame in is the stage less its band.
- * Time: O(F (N + R) + F squared) worst case for F frames of N nodes and R
- * boxes, including the tautString pan. Space: O(F).
- */
-export function fittedCameras(
-  frames: readonly Frame[],
-  size: readonly [number, number],
-  inset: number,
-  release?: number | null,
-  calls: readonly (readonly number[])[] = [frames.map((_frame, index) => index)],
-): void {
-  const working = frames as unknown as WorkFrame[];
-  const views = fittedViews(working.map(drawnSpan), working.map(acting), size, inset,
-    release ?? CAMERA_RELEASE, calls);
-  working.forEach((frame, index) => { frame.viewport = views[index]!; });
-}
-
-/**
  * The one camera for the whole run: the union of what every frame draws,
- * fitted as `fittedCameras` fits one frame's whole drawing and centred in the
- * same room, so it frames every turn at once and never has to move. `Camera`
- * "run" draws through it.
+ * fitted to the room and centred in it, so it frames every turn at once and
+ * never has to move. Every frame is drawn through it, on the page and in every
+ * export alike.
  * Time: O(F (N + R)) for F frames of N nodes and R boxes. Space: O(F).
  */
 export function wholeCamera(frames: readonly Frame[], size: readonly [number, number], inset: number): Viewport {
@@ -903,7 +811,6 @@ export function targetFills(frames: readonly Frame[]): Map<string, string>[] {
 export interface GraphFramesOptions {
   readonly minScale?: number;
   readonly maxGrowth?: number;
-  readonly cameraRelease?: number;
 }
 
 
@@ -1144,9 +1051,8 @@ export function reductionGraphFrames(
   // Where each arriving answer comes FROM, read once every pass that moves a node
   // has run, so the belt points at the call as the frame draws it.
   trayOrigins(frames, trays);
-  fittedCameras(frames, drawn, below, options.cameraRelease, segments(semanticFrames));
-  const still = wholeCamera(frames, drawn, below);
-  for (const frame of frames) frame.still = still;
+  const camera = wholeCamera(frames, drawn, below);
+  for (const frame of frames) frame.viewport = camera;
   // The belt lives in stage coordinates, so an arrival's origin is converted once
   // the camera that will actually be shown is known.
   for (const frame of frames) {

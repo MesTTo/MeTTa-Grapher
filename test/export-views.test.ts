@@ -1,9 +1,9 @@
 /**
  * Purpose: hold the export views and `renderReductionGif` to what they promise:
  *   every view draws every drawing of a run, held as the run holds it, at the
- *   size `exportSize` gives; the side-by-side view embeds the two lanes' own
- *   drawings of one index and fits the pixel budget and the largest side
- *   whatever it is given; a program's own settings, written to `&mettagrapher`
+ *   size `exportSize` gives, the size the page draws it at; the side-by-side
+ *   view embeds the two lanes' own drawings of one index and fits the largest
+ *   side whatever it is given; a program's own settings, written to `&mettagrapher`
  *   anywhere in it, decide the view, the size and the bounds, and outlive
  *   nothing.
  * Assumes: omggif decodes what gifenc encodes, and gifenc 1.0.3 writes a
@@ -20,7 +20,6 @@ import { after, before, describe, test } from "node:test";
 import fc from "fast-check";
 import omggif from "omggif";
 import type { MeTTa } from "tsmetta";
-import { MAX_TOTAL_PIXELS, withinPixelBudget } from "../src/animation.js";
 import { transitionSamples } from "../src/gif.js";
 import { engineHeads, readerTokens } from "../src/analysis.js";
 import { learnHeads, learnTokens } from "../src/color.js";
@@ -43,15 +42,16 @@ import {
   blockAt,
   blocksOf,
   boxesOf,
+  drawingOf,
   exportDrawing,
   exportFrame,
   exportSize,
   runOf,
   scaledAnimation,
-  scaledSize,
   sideBySideLayout,
   type ExportView,
 } from "../src/workspace/run.js";
+import { scaledSize } from "../src/workspace/export-options.js";
 import { sampleAt, type Run } from "../src/workspace/model.js";
 
 const FACT = "(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n";
@@ -107,22 +107,19 @@ function nestedDocuments(svg: string): string[] {
 }
 
 describe("the side-by-side geometry", () => {
-  test("fits the pixel budget and the largest side, or is the smallest picture there is", () => {
+  test("fits the largest side, or is the smallest picture there is", () => {
     const size = fc.record({ width: fc.integer({ min: 1, max: 8000 }), height: fc.integer({ min: 1, max: 8000 }) });
     fc.assert(
-      fc.property(size, size, fc.integer({ min: 1, max: 2000 }), (graph, blocks, count) => {
-        const whole = sideBySideLayout(graph, blocks, count);
+      fc.property(size, size, (graph, blocks) => {
+        const whole = sideBySideLayout(graph, blocks);
         assert.equal(whole.width, whole.cell * 2 + whole.gap);
         assert.equal(whole.height, whole.label + whole.panel);
         for (const part of [whole.cell, whole.panel, whole.gap, whole.label]) {
           assert.ok(Number.isInteger(part) && part >= 1, `part ${part}`);
         }
         assert.ok(whole.fontSize >= 8);
-        const fits =
-          whole.width <= MAX_DIMENSION &&
-          whole.height <= MAX_DIMENSION &&
-          whole.width * whole.height * count <= MAX_TOTAL_PIXELS;
-        assert.ok(fits || (whole.width === 3 && whole.height === 2), JSON.stringify({ graph, blocks, count, whole }));
+        const fits = whole.width <= MAX_DIMENSION && whole.height <= MAX_DIMENSION;
+        assert.ok(fits || (whole.width === 3 && whole.height === 2), JSON.stringify({ graph, blocks, whole }));
       }),
       { numRuns: 2000 },
     );
@@ -134,16 +131,12 @@ describe("the side-by-side geometry", () => {
     // one of its limits to within a few percent.
     const size = fc.record({ width: fc.integer({ min: 300, max: 3000 }), height: fc.integer({ min: 300, max: 3000 }) });
     fc.assert(
-      fc.property(size, size, fc.integer({ min: 1, max: 400 }), (graph, blocks, count) => {
-        const whole = sideBySideLayout(graph, blocks, count);
+      fc.property(size, size, (graph, blocks) => {
+        const whole = sideBySideLayout(graph, blocks);
         if (whole.cell === Math.max(graph.width, blocks.width)) return;
         fc.pre(Math.min(whole.cell, whole.panel) >= 50);
-        const pressed = Math.max(
-          whole.width / MAX_DIMENSION,
-          whole.height / MAX_DIMENSION,
-          Math.sqrt((whole.width * whole.height * count) / MAX_TOTAL_PIXELS),
-        );
-        assert.ok(pressed >= 0.95, JSON.stringify({ graph, blocks, count, whole, pressed }));
+        const pressed = Math.max(whole.width / MAX_DIMENSION, whole.height / MAX_DIMENSION);
+        assert.ok(pressed >= 0.95, JSON.stringify({ graph, blocks, whole, pressed }));
       }),
       { numRuns: 1000 },
     );
@@ -153,7 +146,7 @@ describe("the side-by-side geometry", () => {
     // A graph drawn 764 by 382 and blocks 678 by 430 meet at an aspect of
     // sqrt(2 * 678/430) = 1.7758, so a 764-wide cell stands 430 high, and the
     // gap, label and captions are 28, 30 and 13 in 340 of that height.
-    assert.deepEqual(sideBySideLayout({ width: 764, height: 382 }, { width: 678, height: 430 }, 1), {
+    assert.deepEqual(sideBySideLayout({ width: 764, height: 382 }, { width: 678, height: 430 }), {
       cell: 764,
       panel: 430,
       gap: 35,
@@ -166,12 +159,12 @@ describe("the side-by-side geometry", () => {
 });
 
 describe("a run drawn in each export view", () => {
-  test("draws every step at its file's pace, held as that pace holds it, at the size exportSize gives that many frames", async () => {
+  test("draws every step at its file's pace, held as that pace holds it, at the size exportSize gives", async () => {
     const { run, settings } = await built(`${FACT}!(fact 2)`);
     const samples = [...transitionSamples(animationPaces(run, settings), settings.holdMs)];
     for (const view of OUTPUT_VIEWS) {
       const animation = animationOf(run, view, settings);
-      const size = exportSize(run, view, settings, animation.frames.length);
+      const size = exportSize(run, view, settings);
       assert.equal(animation.frames.length, 1 + samples.length, view);
       assert.deepEqual(animation.frames.map((frame) => frame.delay), [Math.round(settings.holdMs), ...samples.map((sample) => sample.duration)], view);
       assert.deepEqual({ width: animation.width, height: animation.height }, size, view);
@@ -236,7 +229,7 @@ describe("a run drawn in each export view", () => {
       }
       // A moment between two drawings is drawn too, at the view's one-picture size.
       const between = exportFrame(run, { index: 1, amount: 0.37, duration: 16 }, view, settings, plate);
-      const size = exportSize(run, view, settings, 1);
+      const size = exportSize(run, view, settings);
       assert.match(between, new RegExp(`^<svg[^>]*\\swidth="${size.width}"[^>]*\\sheight="${size.height}"`), view);
     }
   });
@@ -257,8 +250,24 @@ describe("a run drawn in each export view", () => {
     const animation = animationOf(run, "graph", settings);
     fc.assert(fc.property(fc.double({ min: 0.1, max: 8, noNaN: true }), (scale) => {
       const scaled = scaledAnimation(animation, scale);
-      assert.deepEqual([scaled.width, scaled.height], [...scaledSize(animation.width, animation.height, scale, animation.frames.length)]);
+      assert.deepEqual([scaled.width, scaled.height], [...scaledSize(animation.width, animation.height, scale)]);
     }), { numRuns: 64 });
+  });
+
+  // The user found an export was not what the page draws: every export went
+  // through a camera of its own, which framed each call and moved between
+  // calls, where the page frames the whole run once [reported 2026-10-01].
+  test("an export is the drawing the page shows at the same moment", async () => {
+    for (const source of [`${FACT}!(fact 2)`, "!(bind! &kb (new-space))\n!(add-atom &kb (edge a b))\n!(add-atom &self (edge b c))\n!(match &kb (edge $x $y) (match &self (edge $y $z) $z))"]) {
+      const { run, settings } = await built(source, {});
+      const plate = { idPrefix: "p-", background: "none" };
+      for (const at of new Set([0, 1, Math.floor(run.count / 3), Math.floor(run.count / 2), run.count - 1])) {
+        assert.equal(exportDrawing(run, at, "graph", settings, plate),
+          drawingOf(run, at, settings, "p-", settings.activationGlow, "none"), `graph drawing ${at} of ${source}`);
+        assert.equal(exportDrawing(run, at, "blocks", settings, plate),
+          blockAt(run, at, settings, "none", undefined, "p-"), `blocks drawing ${at} of ${source}`);
+      }
+    }
   });
 
   test("side by side nests the two lanes' own drawings of the same index", async () => {
@@ -275,7 +284,7 @@ describe("a run drawn in each export view", () => {
     }
   });
 
-  test("scaled, is the budget's size for the scale, each frame nested whole in the new root", () => {
+  test("scaled, is its size at the scale, each frame nested whole in the new root", () => {
     const frames = fc.array(fc.integer({ min: 0, max: 5000 }), { minLength: 1, maxLength: 400 });
     fc.assert(
       fc.property(
@@ -291,13 +300,8 @@ describe("a run drawn in each export view", () => {
             frames: delays.map((delay, at) => ({ delay, svg: `<svg id="f${at}"/>` })),
           };
           const scaled = scaledAnimation(animation, scale);
-          const [wanted, high] = withinPixelBudget(
-            Math.max(1, Math.round(width * scale)),
-            Math.max(1, Math.round(height * scale)),
-            delays.length,
-          );
+          const [wanted, high] = [Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale))];
           assert.deepEqual([scaled.width, scaled.height], [wanted, high]);
-          assert.ok(scaled.width * scaled.height * delays.length <= MAX_TOTAL_PIXELS);
           assert.deepEqual(scaled.frames.map((frame) => frame.delay), delays);
           if (wanted === width && high === height) {
             assert.equal(scaled, animation);

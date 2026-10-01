@@ -85,7 +85,7 @@ test("space translation preserves other spaces, cameras and topology in both vie
       assert.equal(primitive.y, prior.y + delta.y);
       assert.equal(primitive.ty, prior.ty + delta.y);
     }));
-    assert.deepEqual(movedBlocks.views, blocks.views);
+    assert.deepEqual(movedBlocks.whole, blocks.whole);
     assert.equal(JSON.stringify({ frames: base.frames, blocks }), original, "translation must not mutate cached geometry");
   }), { numRuns: 30, seed: 3457 });
 });

@@ -276,7 +276,7 @@ for (const [name, source] of RUNS) {
       // D drawings are computed once, instead of S times: O(D*C + D*(R+S)),
       // C = frameAt cost, R = drawn regions, S = stationary regions. Space: O(R+S).
       for (const drawing of stepDrawings(run, step)) {
-        const regions = new Map(frameAt(run, drawing, settings, "run").regions.map((one) => [one.key, one]));
+        const regions = new Map(frameAt(run, drawing, settings).regions.map((one) => [one.key, one]));
         for (const region of stationary) {
           const drawn = regions.get(region.key);
           if (drawn === undefined) { moved.push(`step ${step} drawing ${drawing}: ${region.key} is not drawn`); continue; }
@@ -307,11 +307,11 @@ for (const example of CATALOG) {
 for (const example of CATALOG) {
   test(`the ${example.id} example: its own camera frames every drawing of both lanes with one view that shows every frame whole`, async () => {
     const run = runOf(await settledSource(example.source), settings);
-    const first = frameAt(run, 0, settings, "run").viewport;
+    const first = frameAt(run, 0, settings).viewport;
     const stage = run.frames[0]!.stage!;
     const bottom = Math.min(stage.height, ...run.frames.map((frame) => frame.tray?.y ?? stage.height));
     for (let drawing = 0; drawing < run.count; drawing++) {
-      assert.deepEqual(frameAt(run, drawing, settings, "run").viewport, first, `drawing ${drawing}`);
+      assert.deepEqual(frameAt(run, drawing, settings).viewport, first, `drawing ${drawing}`);
     }
     const screen = (edges: Edges): Edges => [
       first.panX + edges[0] * first.scale, first.panY + edges[1] * first.scale,
@@ -327,9 +327,9 @@ for (const example of CATALOG) {
       }
     });
     const plan = blocksOf(run, settings);
-    const opening = blockSceneOf(run, 0, settings, "run");
+    const opening = blockSceneOf(run, 0, settings);
     for (let drawing = 0; drawing < run.count; drawing++) {
-      assert.deepEqual(blockSceneOf(run, drawing, settings, "run").camera, opening.camera, `blocks drawing ${drawing}`);
+      assert.deepEqual(blockSceneOf(run, drawing, settings).camera, opening.camera, `blocks drawing ${drawing}`);
     }
     const [x, y, width, height] = plan.whole;
     const view: Edges = [x, y, x + width, y + height];
@@ -371,7 +371,7 @@ for (const [name, source] of BLOCK_RUNS) {
     for (let drawing = 0; drawing < run.count; drawing++) {
       const sample = sampleAt(run, drawing);
       const turn = sample?.index ?? 0;
-      const regions = blockSceneAt(plan, sample, "run").regions;
+      const regions = blockSceneAt(plan, sample).regions;
       if (settled(run, drawing)) {
         // Blended at the end of a step, so the same up to rounding, and a box
         // the step left behind is drawn not at all.
@@ -401,7 +401,7 @@ for (const [name, source] of BLOCK_RUNS) {
         return holding(to).find((box) => before.has(box));
       };
       let drawn: readonly Primitive[] = [];
-      blockDrawingAt(plan, sample, "none", (primitives) => { drawn = primitives; }, "run");
+      blockDrawingAt(plan, sample, "none", (primitives) => { drawn = primitives; });
       for (const block of drawn) {
         if (block.kind !== "path" || block.dataPath === null || block.opacity < 1) continue;
         for (const key of holding(owner(structuralPath(block.key)?.[0]))) {

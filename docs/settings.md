@@ -55,7 +55,6 @@ in `&mettagrapher`:
 | `animation hold-ms` | milliseconds from 0 to 60000 that each settled state is held | `120` |
 | `animation step-ms` | milliseconds from 1 to 60000 that automatic pacing gives one frame | `20` |
 | `animation morph-ms` | milliseconds from 0 to 60000 that one transition takes, or each hop-length of one whose values take several | `550` |
-| `animation camera-release` | a number of at least 1: how far the export camera may zoom back in from one turn to the next as the turn passes from call to call; 1 holds the whole run at its widest call | `1.06` |
 
 Two timing laws are equations rather than settings, written into
 `&mettagrapher` the same way. Each is asked for its value at 65 points from

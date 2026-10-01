@@ -64,7 +64,7 @@ async function check(source: string): Promise<{ faces: number; rings: number }> 
   for (let drawing = 1; drawing < run.count; drawing++) {
     const sample = sampleAt(run, drawing)!;
     let ink: readonly Primitive[] = [];
-    const svg = blockDrawingAt(plan, sample, undefined, (primitives) => { ink = primitives; }, "run");
+    const svg = blockDrawingAt(plan, sample, undefined, (primitives) => { ink = primitives; });
     const filled = ink.filter(p => p.kind === "path" && p.opacity > 0 && (p.identity ?? "").endsWith(":bound"));
     if (filled.length === 0) continue;
     // The state the step lands in, and what a value filling each hole sits on there.

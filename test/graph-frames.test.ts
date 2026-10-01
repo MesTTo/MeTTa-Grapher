@@ -36,8 +36,6 @@ import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
 import {
   DRAWN,
   graphFramesAnswer,
-  passAnswer,
-  PASSES,
 } from "./graph-frames-record.js";
 import { readFixture } from "./fixture.js";
 import { settledAll } from "./programs.js";
@@ -412,31 +410,6 @@ describe("rekeying, over generated runs", () => {
   });
 });
 
-describe("the camera branch no program here reaches", () => {
-  for (const [name, each] of Object.entries(PASSES)) {
-    test(`${name}, to the last digit`, () => {
-      assert.deepEqual(
-        JSON.parse(JSON.stringify(passAnswer(each))),
-        (EXPECTED["passes"] as Record<string, unknown>)[name],
-      );
-    });
-  }
-
-  test("a frame with nothing active holds the framing the action asked for", () => {
-    const answered = passAnswer(
-      PASSES["the camera frames the action when the drawing is too wide to read"] as never,
-    ) as { viewports: { scale: number; panX: number; panY: number }[] };
-    // The first frame cannot be read whole, so the camera goes to the call and
-    // the equation beside it; the second has nothing active and KEEPS that
-    // framing rather than pulling out to show the whole drawing again; the third
-    // holds nothing at all and keeps it too, so what leaves on the way into it
-    // fades where it was drawn.
-    assert.deepEqual(answered.viewports[0], answered.viewports[1]);
-    assert.ok((answered.viewports[0] as { scale: number }).scale > 0.6);
-    assert.deepEqual(answered.viewports[2], answered.viewports[1]);
-  });
-});
-
 describe("what is refused rather than left dangling", () => {
   test("an edge naming a node its frame does not draw stops the rekeying", () => {
     const shaped = synthetic(["h0"], ["a"]);
@@ -525,7 +498,7 @@ describe("what a binding draws travelling", () => {
         // Where each live route puts its value now, computed here from its two
         // ends, its bend and its progress, and where it sets out from, where
         // one value bound into several holes is drawn once until the routes part.
-        const places = frameAt(run, drawing, DEFAULT_GRAPHER_SETTINGS, "run").substitutions.flatMap((route) => {
+        const places = frameAt(run, drawing, DEFAULT_GRAPHER_SETTINGS).substitutions.flatMap((route) => {
           const dx = route.targetX - route.originX, dy = route.targetY - route.originY;
           const reach = Math.max(1, Math.hypot(dx, dy));
           const cx = (route.originX + route.targetX) / 2 + (-dy / reach) * route.bend;
@@ -536,7 +509,7 @@ describe("what a binding draws travelling", () => {
             [route.originX, route.originY],
           ];
         });
-        const svg = drawingOf(run, drawing, DEFAULT_GRAPHER_SETTINGS, "t-", DEFAULT_GRAPHER_SETTINGS.activationGlow, "none", new Map(), "run");
+        const svg = drawingOf(run, drawing, DEFAULT_GRAPHER_SETTINGS, "t-", DEFAULT_GRAPHER_SETTINGS.activationGlow, "none", new Map());
         for (const [, x, y] of svg.matchAll(/class="mg-sub-(?:value|token)"[^>]* transform="translate\(([-\d.]+) ([-\d.]+)\)/g)) {
           tokens += 1;
           const [atX, atY] = [Number(x), Number(y)];

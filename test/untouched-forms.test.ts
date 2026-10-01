@@ -3,14 +3,13 @@
  *   its steps rewrite, as the workspace draws them: a form whose term a step
  *   leaves exactly as it was, and that no binding lands in at that step, is
  *   drawn where it was drawn the step before, node for node.
- * Assumes: the workspace draws a run through one camera for the whole run
- *   (`Camera` "run"), so a node's place in its settled frame is where it is
- *   seen [source 2026-10-01T01:23:19+10:00: src/workspace/app/, every `frameAt`
- *   there passes "run"];
- *   `runOf` lays a run out as the workspace does; a form that a binding or a
- *   copy a `match` takes lands in is laid out for the value on the step the
- *   value sets out (`reserveBindings` in src/stage.ts, `reservedWidths` in
- *   src/graph-frames.ts), which is that step's rewrite.
+ * Assumes: the workspace draws a run through one camera for the whole run,
+ *   so a node's place in its settled frame is where it is seen [source
+ *   2026-10-01T18:39:54+10:00: src/graph-frames.ts wholeCamera, the viewport of
+ *   every frame]; `runOf` lays a run out as the workspace does; a form that a
+ *   binding or a copy a `match` takes lands in is laid out for the value on the
+ *   step the value sets out (`reserveBindings` in src/stage.ts,
+ *   `reservedWidths` in src/graph-frames.ts), which is that step's rewrite.
  * Guarantees: fails where settling pulls forms a step does not touch toward
  *   the call being reduced, as d73c5b0 did [tested 2026-09-27T20:19:37+10:00:
  *   against a build of d73c5b0 it fails 14 of its 24 runs, 6 of the 8 catalog

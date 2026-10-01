@@ -1,8 +1,7 @@
 /**
- * Purpose: draw a run's blocks as an animation -- lay every form out once, fit a
- *   camera to what each turn holds and one to every turn at once, and answer
- *   the SVG of every frame between the settled ones together with how long
- *   each is shown. `blockPlan` does the
+ * Purpose: draw a run's blocks as an animation -- lay every form out once, fit
+ *   one camera to every turn at once, and answer the SVG of every frame
+ *   between the settled ones together with how long each is shown. `blockPlan` does the
  *   per-run work, `blockDrawing` answers one frame of it, and `blockAnimation`
  *   is the two together for a lane that wants every frame at once.
  * Assumes: the frames are a whole run in order, each naming its heads through
@@ -73,25 +72,23 @@
  *   Births duplicate their parent's ink, keep existing carried identities,
  *   and wear the shared hatch, lift and shadow on one sampled clock
  *   [source 2026-09-29T12:22:36+10:00: src/animation.ts `birthCopies`, `blockInkAt`, `renderFrame`].
- *   Camera framing includes the marks' envelope. An export camera encloses
- *   the sampled marks and regions while the whole-run camera keeps a fixed
- *   envelope; the export view meets both step boundaries continuously
- *   [tested 2026-09-29T03:13:42+10:00: test/bag-camera.test.ts, six programs
- *   checking badges, one-sided camera limits and adjacent step endpoints].
- *   Between two turns every box is fitted to the blocks drawn in it, as the
- *   graph lane's are, so a block drawn whole is inside its box and every box
- *   holding that one at every drawing, and a settled drawing's boxes are the
- *   staged ones [tested 2026-09-29T03:13:42+10:00: test/space-boxes.test.ts
- *   "in the block lane", every drawing of the catalog examples, the
- *   recorded programs and a compound value bound twice].
- *   A block of a name the run writes equations for is set in a function's face,
- *   as the graph lane draws the name a function [tested
- *   2026-09-28T02:10:00+10:00: test/typefaces.test.ts "a name the run writes
- *   equations for is set in a function's face in both lanes"].
- *   A hole's bound surface crossfades with its variable surface, and the
- *   retiring route reads the same border through reflow. Every bag projection
- *   inherits its source opacity [source 2026-09-29T23:01:15+10:00:
- *   `holdingHoles`, `blockDrawingAt`, `blockBags`].
+ *   Camera framing includes the marks' envelope: the one camera the page and
+ *   every export draw a run through encloses every turn's marks and regions
+ *   [assumed 2026-10-06T14:23:09+11:00, not run on this commit:
+ *   test/bag-camera.test.ts, six programs checking badges and adjacent step
+ *   endpoints]. Between two turns every box is fitted to the blocks drawn in
+ *   it, as the graph lane's are, so a block drawn whole is inside its box and
+ *   every box holding that one at every drawing, and a settled drawing's boxes
+ *   are the staged ones [tested 2026-09-29T03:13:42+10:00:
+ *   test/space-boxes.test.ts "in the block lane", every drawing of the catalog
+ *   examples, the recorded programs and a compound value bound twice]. A block
+ *   of a name the run writes equations for is set in a function's face, as the
+ *   graph lane draws the name a function [tested 2026-09-28T02:10:00+10:00:
+ *   test/typefaces.test.ts "a name the run writes equations for is set in a
+ *   function's face in both lanes"]. A hole's bound surface crossfades with its
+ *   variable surface, and the retiring route reads the same border through
+ *   reflow. Every bag projection inherits its source opacity [source
+ *   2026-09-29T23:01:15+10:00: `holdingHoles`, `blockDrawingAt`, `blockBags`].
  * Fails when: a frame names a different number of heads from the terms it holds,
  *   or a match names a head the frame does not have. Both mean the frames and
  *   what they mean have come apart, and drawing them anyway puts a form in
@@ -103,12 +100,12 @@
  *   refused", "a run with no frames at all is refused" and "a drawing the plan
  *   has not got is refused"].
  * Decides: a plan's image is `width` scaled by how far the stage grew, independent
- *   of how many samples will be exported. `blockAnimation` applies the hundred
- *   million pixel budget to its complete raster output; a workspace drawing one
- *   moment retains the natural size [source 2026-09-29T17:21:00+10:00:
- *   blockPlan, blockAnimation and src/workspace/run.ts exportSize]. A plan keeps no
- *   drawing that has been made from it: holding every drawing is the cost the
- *   split exists to avoid, and which few to keep is the caller's to decide.
+ *   of how many samples will be exported, and `blockAnimation` draws every frame
+ *   at that size, as the workspace draws one moment [source
+ *   2026-10-01T18:39:54+10:00: blockPlan, blockAnimation and
+ *   src/workspace/run.ts exportSize]. A plan keeps no drawing that has been
+ *   made from it: holding every drawing is the cost the split exists to avoid,
+ *   and which few to keep is the caller's to decide.
  * [tested 2026-09-30T00:32:19+10:00: test/animation.test.ts "every drawing of a
  *   plan at its raster size is the frame the whole animation drew", through both doors for every
  *   drawing of every program the record draws, and "a drawing is the same
@@ -123,9 +120,7 @@
  *   1.1 to 1.3 MB over three runs (2.4 MB on b1093c1, a drop not yet
  *   explained) where the
  *   animation retains 14 MB, and the plan grows by 47.7 characters of JSON per
- *   drawing where a drawing is 20,133 characters of SVG; 1,224 of the 1,960
- *   drawings are framed differently at a camera release of 1.5 than at the
- *   shipped 1.06; command=`node --expose-gc
+ *   drawing where a drawing is 20,133 characters of SVG; command=`node --expose-gc
  *   ai-tmp/comments-proof/ai-comments-animation.mjs <checkout>`;
  *   program=test/fixtures/programs/a-recursive-call.metta]
  * `tokenWidth` measures a travelling value in the cells its block counts, and
@@ -171,10 +166,9 @@ import {
   type ViewBox,
 } from "./blocks.js";
 import { canonicalAtom } from "./canonical.js";
-import { fittedViews, wholeView, widened, type CameraSpan } from "./camera.js";
+import { wholeView, type CameraSpan } from "./camera.js";
 import { ROLE_STYLES } from "./color.js";
 import {
-  CAMERA_RELEASE,
   REGION_LABEL,
   REGION_PAD,
   STAGE_WIDTH,
@@ -192,13 +186,11 @@ import {
   regionsSvg,
   traySvg,
   type BoxPadding,
-  type Camera,
   type Region,
 } from "./frames.js";
 import { textUnits } from "./layout.js";
 import { quoted } from "./engine.js";
 import { functionNames } from "./graph-frames.js";
-import { segments } from "./stage.js";
 import type { ProgressCurve, SettleCurve } from "./motion.js";
 import type { ReductionFrame } from "./reduce-model.js";
 import { bindMoves, bindingGroups, boundPath, cellsOf, fetchGroups, firings, focusSlots, lambdaAround, litPlaces, probeGroups, programRegions, rewrittenRedexes, stateLabels, stepCarries, type Gap } from "./regions.js";
@@ -228,18 +220,9 @@ import { bagCopies, bagDefs, bagFrame, bagLayers, bagMotion, bagWrap, firingLigh
 /** The colour a block, a hole and a travelling value are all lit up in. */
 const HIGHLIGHT = "#f2cc60";
 
-/**
- * The most pixels one animation may decode to.
- *
- * It is about MEMORY rather than about file size: every frame is decoded to
- * RGB before the GIF is assembled, so it is the total across the whole
- * animation that has to come down.
- */
-export const MAX_TOTAL_PIXELS = 100_000_000;
-
 /** One match, what it bound, and the two cells the values move between. */
 
-/** The room one turn asks the camera for. */
+/** A room of the stage the camera frames. */
 export interface BlockView {
   readonly x: number;
   readonly y: number;
@@ -257,7 +240,6 @@ export interface BlockSpot {
 /** One turn, in the shape a renderer can draw without laying anything out. */
 export interface BlockRecord {
   readonly stage: { readonly width: number; readonly height: number };
-  readonly view: BlockView;
   readonly scale: number;
   /** In FRONTIER order, so a renderer holding the frame's terms can pair them
    *  off by position without knowing the staging order. */
@@ -274,7 +256,7 @@ export interface BlockStaging {
   readonly staged: Staging;
   readonly rewrites: readonly Rewrites[];
   readonly records: readonly BlockRecord[];
-  /** The one view that frames every turn at once, which `Camera` "run" draws through. */
+  /** The one view that frames every turn at once, which every drawing is framed with. */
   readonly whole: BlockView;
   /** Which box each turn's cells are drawn in. */
   readonly places: readonly ReadonlyMap<string, string>[];
@@ -286,7 +268,6 @@ export interface BlockStaging {
 export interface BlockStageOptions {
   readonly minScale?: number | null;
   readonly maxGrowth?: number | null;
-  readonly cameraRelease?: number;
 }
 
 /**
@@ -372,7 +353,7 @@ export function blockStage(
   // whole run out once so a form keeps its place, and most turns use only part
   // of it; framing the stage instead drew every turn at the size the busiest one
   // needed. Empty turns supply no span, as in the graph lane: they must neither
-  // enlarge the run's room nor pull the export camera away from a fading form.
+  // enlarge the run's room nor pull the camera away from a fading form.
   const bags = frames.map((frame, index) => bagFrame(frames[index - 1], frame));
   const held: (ViewBox | null)[] = staged.frames.map((placed, index) => {
     let span: ViewBox | null = null;
@@ -415,29 +396,9 @@ export function blockStage(
   });
   const spans = held.map((span): CameraSpan | null => span === null ? null :
     [span[0], span[0] + span[2], span[1], span[1] + span[3]]);
-  // The graph camera focuses the active frontier and the rule matching it when
-  // their call cannot be read whole. Blocks supply their complete nested form.
-  const actions = staged.frames.map((placed, index): CameraSpan | null => {
-    const frame = frames[index]!;
-    if (frame.kind === "query" || frame.kind === "answer") return null;
-    const cells = named[index]!;
-    const [offset, count] = frame.focus ?? [0, cells.length];
-    const active = new Set(cells.slice(offset, offset + count));
-    let span: CameraSpan | null = null;
-    placed.boxes.forEach((box, at) => {
-      if (active.has(placed.cells[at]!)) span = widened(span, [box.x, box.x + box.w, box.y, box.y + box.h]);
-    });
-    for (const region of placed.regions) {
-      if (active.has(region.key.slice("rule:".length)) && region.key.startsWith("rule:")) {
-        span = widened(span, [region.x, region.x + region.width, region.y, region.y + region.height]);
-      }
-    }
-    return span;
-  });
   const size: [number, number] = [staged.stage[2], staged.stage[3]];
   const asView = ({ scale, panX, panY }: { scale: number; panX: number; panY: number }): BlockView =>
     ({ x: -panX / scale, y: -panY / scale, width: size[0] / scale, height: size[1] / scale });
-  const views = fittedViews(spans, actions, size, 0, options.cameraRelease, segments(frames)).map(asView);
   const whole = asView(wholeView(spans, size, 0));
 
   const records: BlockRecord[] = staged.frames.map((placed, index) => {
@@ -453,7 +414,6 @@ export function blockStage(
     const [identities, contained] = boxMarks(placed.boxes);
     return {
       stage: { width: staged.stage[2], height: staged.stage[3] },
-      view: views[index] as BlockView,
       scale: staged.scale,
       spots: cells.map((cell) => {
         const box = byCell.get(cell);
@@ -487,8 +447,6 @@ export interface PacingFields {
    *  allowed to overshoot where `progressCurve` is not. */
   readonly progressCurve: ProgressCurve;
   readonly settleCurve: SettleCurve;
-  /** How much the camera may zoom back IN from one turn to the next. */
-  readonly cameraRelease?: number;
   readonly minScale?: number | null;
   readonly maxGrowth?: number | null;
 }
@@ -510,7 +468,6 @@ export interface Pacing {
   readonly activation: ActivationGlow;
   readonly progressCurve: ProgressCurve;
   readonly settleCurve: SettleCurve;
-  readonly cameraRelease: number;
   readonly minScale: number | null;
   readonly maxGrowth: number | null;
 }
@@ -525,7 +482,6 @@ export function pacing(fields: PacingFields): Pacing {
     activation: fields.activation,
     progressCurve: fields.progressCurve,
     settleCurve: fields.settleCurve,
-    cameraRelease: fields.cameraRelease ?? CAMERA_RELEASE,
     minScale: fields.minScale ?? null,
     maxGrowth: fields.maxGrowth ?? null,
   };
@@ -569,29 +525,6 @@ export function renderScale(value: unknown): number {
     );
   }
   return value;
-}
-
-/**
- * The largest image of `count` frames that fits the pixel budget.
- *
- * A drawing too large for the budget is drawn smaller rather than refused,
- * which is what a rasteriser does with one; losing the picture entirely is not
- * an improvement on losing some of its pixels.
- *
- * Both axes shrink by the square root of the overshoot, so the aspect holds.
- */
-export function withinPixelBudget(
-  width: number,
-  height: number,
-  count: number,
-): readonly [number, number] {
-  const total = Math.max(1, width) * Math.max(1, height) * Math.max(1, count);
-  if (total <= MAX_TOTAL_PIXELS) return [width, height];
-  const shrink = Math.sqrt(MAX_TOTAL_PIXELS / total);
-  return [
-    Math.max(1, Math.trunc(width * shrink)),
-    Math.max(1, Math.trunc(height * shrink)),
-  ];
 }
 
 /** The frames a lane drew, how long each is shown, and the size of each. */
@@ -687,7 +620,7 @@ export interface BlockPlan {
   readonly drawings: readonly number[];
   /** How long each is held, in milliseconds. */
   readonly durations: readonly number[];
-  /** Natural drawing dimensions. Raster exports apply their own pixel budget. */
+  /** The drawing's natural dimensions, which every export draws at. */
   readonly width: number;
   readonly height: number;
   /**
@@ -726,9 +659,7 @@ export interface BlockPlan {
   readonly regions: readonly (readonly RegionBox[])[];
   /** Each turn's answer belt, or null on a run that collects nothing. */
   readonly belts: readonly (Tray | null)[];
-  /** The room each turn asks the camera for. */
-  readonly views: readonly ViewBox[];
-  /** The room every turn asks for at once, which `Camera` "run" frames every drawing with. */
+  /** The room every turn asks for at once, which every drawing is framed with. */
   readonly whole: ViewBox;
   /** Which box each turn's cells are drawn in, as the turn is laid out. */
   readonly places: readonly ReadonlyMap<string, string>[];
@@ -788,7 +719,6 @@ export function blockPlan(
   const { staged, rewrites, records, whole, places, parents } = blockStage(semanticFrames, {
     minScale: paced.minScale,
     maxGrowth: paced.maxGrowth,
-    cameraRelease: paced.cameraRelease,
   });
   const boxes = staged.frames.map((frame) => frame.boxes);
   const primitives = staged.frames.map((frame) =>
@@ -880,10 +810,6 @@ export function blockPlan(
     const names = named[laidAs[index]!]!;
     for (const region of turn) region.label = names.get(region.key) ?? region.label;
   });
-  const views = laid.map(
-    (record) =>
-      [record.view.x, record.view.y, record.view.width, record.view.height] as const,
-  );
   let viewbox: ViewBox = staged.stage;
 
   // The belt is measured twice: once to learn how tall and how wide it wants to
@@ -984,9 +910,9 @@ export function blockPlan(
 
   // A drawing magnified to keep its type readable is drawn on a larger stage,
   // and the image grows with it, exactly as the graph lane does: the requested
-  // width is the width of the NOMINAL stage. Sampling belongs to an export:
-  // charging its pixel budget here made a workspace program smaller whenever
-  // its file gained frames, without changing anything the program draws.
+  // width is the width of the NOMINAL stage. How many samples a file takes
+  // changes nothing the program draws: a pixel budget once charged here made a
+  // workspace program smaller whenever its file gained frames.
   // [measured 2026-09-29T16:56:50+10:00: ai-tmp/ai-block-room-helper-before.json,
   // collapse's 1740.3-unit stage rendered at 682 pixels instead of 1566]
   const width = Math.max(1, roundHalfEven((paced.width * staged.stage[2]) / STAGE_WIDTH));
@@ -1151,7 +1077,6 @@ export function blockPlan(
     lit: semanticFrames.map(litPlaces),
     regions,
     belts,
-    views,
     whole: [whole.x, whole.y, whole.width, whole.height],
     places: owners,
     parents,
@@ -1879,9 +1804,8 @@ export function blockDrawing(
   index: number,
   background?: string,
   onPrimitives?: (primitives: readonly Primitive[], values: readonly Primitive[]) => void,
-  camera: Camera = "turn",
 ): string {
-  return blockDrawingAt(plan, sampleOf(plan, index), background, onPrimitives, camera);
+  return blockDrawingAt(plan, sampleOf(plan, index), background, onPrimitives);
 }
 
 /** Which transition a drawing of the plan is inside and how far, or null for the opening one. */
@@ -1907,10 +1831,9 @@ export function blockDrawingAt(
   sample: TransitionSample | null,
   background?: string,
   onPrimitives?: (primitives: readonly Primitive[], values: readonly Primitive[]) => void,
-  camera: Camera = "turn",
   idPrefix = "",
 ): string {
-  return serialize(blockDrawingMarkupAt(plan, sample, background, onPrimitives, camera, idPrefix));
+  return serialize(blockDrawingMarkupAt(plan, sample, background, onPrimitives, idPrefix));
 }
 
 /** The same drawing as keyed markup, which a page repaints only where it changed. */
@@ -1919,11 +1842,10 @@ export function blockDrawingMarkupAt(
   sample: TransitionSample | null,
   background?: string,
   onPrimitives?: (primitives: readonly Primitive[], values: readonly Primitive[]) => void,
-  camera: Camera = "turn",
   idPrefix = "",
 ): MarkupBranch {
   if (sample === null) {
-    const scene = blockSceneAt(plan, null, camera);
+    const scene = blockSceneAt(plan, null);
     const opening = plan.routed[0] as readonly RouteRecord[];
     const belt = plan.belts[0] ?? null;
     return renderFrame(
@@ -1944,7 +1866,7 @@ export function blockDrawingMarkupAt(
   const before = plan.routed[turn - 1] as readonly RouteRecord[];
   const after = plan.routed[turn] as readonly RouteRecord[];
   const { primitives: interpolated, heldBefore, placements } = blockInkAt(plan, sample);
-  const scene = blockSceneAt(plan, sample, camera);
+  const scene = blockSceneAt(plan, sample);
   const { layout } = turnLayout(plan, turn, progress);
   const { primitives: shown, lit } = withoutOutgoingHoles(plan.motion, interpolated, before, after, placements);
   // What the step lights of its own accord, fading over the step as the graph
@@ -2159,8 +2081,8 @@ type SampleInk = {
 };
 
 /**
- * The last sample each plan was asked for, its ink and its scene under each
- * camera. A frame asks for one sample several times: its drawing, the scene
+ * The last sample each plan was asked for, its ink and its scene. A frame
+ * asks for one sample several times: its drawing, the scene
  * that drawing frames, and the workspace's space handles over it, which made
  * each playback frame interpolate three times: 267 ms of scene against 536 ms
  * of drawing over 120 frames of Generate, prune and collect's blocks in
@@ -2172,7 +2094,7 @@ const lastSample = new WeakMap<BlockPlan, {
   readonly index: number;
   readonly amount: number;
   ink?: SampleInk;
-  readonly scenes: Map<Camera, ReturnType<typeof sceneOf>>;
+  scene?: ReturnType<typeof sceneOf>;
 }>();
 
 /** The entry for this sample of this plan, emptied when the plan is asked for another; the opening is turn -1. */
@@ -2180,7 +2102,7 @@ function sampleEntry(plan: BlockPlan, sample: TransitionSample | null): NonNulla
   const index = sample?.index ?? -1, amount = sample?.amount ?? 1;
   const held = lastSample.get(plan);
   if (held !== undefined && held.index === index && held.amount === amount) return held;
-  const entry = { index, amount, scenes: new Map<Camera, ReturnType<typeof sceneOf>>() };
+  const entry = { index, amount };
   lastSample.set(plan, entry);
   return entry;
 }
@@ -2373,56 +2295,31 @@ function birthCopies(before: readonly Primitive[], after: readonly Primitive[], 
 export function blockSceneAt(
   plan: BlockPlan,
   sample: TransitionSample | null,
-  camera: Camera = "turn",
 ): { regions: Region[]; camera: readonly [number, number, number]; view: ViewBox } {
   const entry = sampleEntry(plan, sample);
-  const held = entry.scenes.get(camera);
-  if (held !== undefined) return held;
-  const scene = sceneOf(plan, sample, camera, sample === null ? null : blockInkAt(plan, sample).primitives);
-  entry.scenes.set(camera, scene);
-  return scene;
+  entry.scene ??= sceneOf(plan, sample, sample === null ? null : blockInkAt(plan, sample).primitives);
+  return entry.scene;
 }
 
-/** The scene at a sample, its boxes fitted to the blocks `drawn` there, or the settled ones for none. */
+/**
+ * The scene at a sample, its boxes fitted to the blocks `drawn` there, or the
+ * settled ones for none, framed by the one view of the whole run.
+ */
 function sceneOf(
   plan: BlockPlan,
   sample: TransitionSample | null,
-  camera: Camera,
   drawn: readonly Primitive[] | null,
 ): { regions: Region[]; camera: readonly [number, number, number]; view: ViewBox } {
   const turn = sample?.index ?? 0;
   const before = Math.max(0, turn - 1);
   const progress = sample == null ? 1 : plan.progressCurve.at(sample.amount);
   const travel = sample == null ? 1 : plan.settleCurve.at(sample.amount);
-  const was = plan.views[before]!;
-  const now = plan.views[turn]!;
-  let view = camera === "run" ? plan.whole : was.map((value, i) => value + (now[i]! - value) * travel) as unknown as ViewBox;
   const blended = interpolateRegions(plan.regions[before], plan.regions[turn], progress, travel);
-  const motions = bagMotion(plan.bags[before], plan.bags[turn], progress);
   // Endpoint margins are measured from the ink including its lift, so the
   // fitted region meets the staged box as a step settles.
   const settled = sample === null || sample.amount === 1;
   const regions = drawn === null || settled ? blended : fittedRegions(plan, turn, progress, blended, drawn);
-  if (camera === "turn" && drawn !== null) {
-    let bounds = bagLayers(blockBags(motions, drawn, SITE_SETTINGS.fontSize * plan.scale * 2)).bounds;
-    for (const region of regions) {
-      if ((region.opacity ?? 1) <= .02) continue;
-      const next: Bounds = [region.x, region.y, region.x + region.width, region.y + region.height];
-      bounds = bounds === null ? next : [Math.min(bounds[0], next[0]), Math.min(bounds[1], next[1]),
-        Math.max(bounds[2], next[2]), Math.max(bounds[3], next[3])];
-    }
-    if (bounds !== null) {
-      // As fitViewport does for the graph, retain the zoom and pan wherever
-      // they fit; a camera on the settle curve must not outrun the ink on the
-      // progress curve. Its aspect stays the stage's, including while growing.
-      const aspect = view[2] / view[3];
-      const width = Math.max(view[2], bounds[2] - bounds[0], (bounds[3] - bounds[1]) * aspect);
-      const height = width / aspect;
-      view = [Math.min(bounds[0], Math.max(bounds[2] - width, view[0])),
-        Math.min(bounds[1], Math.max(bounds[3] - height, view[1])), width, height];
-    }
-  }
-  return { regions, camera: cameraFor(plan.stageWidth, view), view };
+  return { regions, camera: cameraFor(plan.stageWidth, plan.whole), view: plan.whole };
 }
 
 /**
@@ -2484,9 +2381,7 @@ export function blockAnimation(
   semanticFrames: readonly ReductionFrame[],
   paced: Pacing,
 ): BlockAnimation {
-  const natural = blockPlan(semanticFrames, paced);
-  const [width, height] = withinPixelBudget(natural.width, natural.height, natural.count);
-  const plan = { ...natural, width, height };
+  const plan = blockPlan(semanticFrames, paced);
   return {
     frames: Array.from({ length: plan.count }, (_, index) => blockDrawing(plan, index)),
     durations: [...plan.durations],
