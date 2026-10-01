@@ -1325,9 +1325,34 @@ export function interpolate(
       .filter(slot => lands.get(`t:${(slot.at ?? []).slice(depth).join(".")}`) !== slot.text)
       .flatMap(slot => here.get(slot.key) ?? []);
   };
+  // Where a value that landed on the step before stands now it has landed: the
+  // hole's place, or its record's (`RouteRecord.landingCell`, `landingPath`), a
+  // run on the middle of its siblings; undefined while any of them is undrawn.
+  const landedAt = (record: RouteRecord): { readonly x: number; readonly y: number } | undefined => {
+    if (record.targetPath === undefined) return undefined;
+    const landingCell = record.landingCell ?? record.into;
+    const roots = spanPaths(record.landingPath ?? record.targetPath, record.landingRun).map((one) => one.join());
+    const landed = second.slots
+      .filter(slot => slot.cell === landingCell && roots.includes((slot.at ?? []).join()))
+      .flatMap(slot => here.get(slot.key) ?? []);
+    if (landed.length === 0 || landed.length !== roots.length) return undefined;
+    const xs = landed.map(node => node.x);
+    return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: landed.reduce((sum, node) => sum + node.y, 0) / landed.length };
+  };
+  // A fill leaving a hole a run landed in leaves from the run: the bound term
+  // replaces the gap with the run's siblings, so the gap's own node is going,
+  // drawn into its parent, and the fill's yellow followed it there as a pair
+  // of empty rings beside the list [measured 2026-10-01T01:17:44+10:00: the
+  // tour's graph drawing 912]. A hole a single value fills keeps its key into
+  // the bound term, so its fill already leaves from the value.
+  const runsLanded = new Map(second.substitutions.length > 0 ? [] : first.substitutions.flatMap((record) => {
+    if (record.landingRun === undefined) return [];
+    const at = landedAt(record);
+    return at === undefined ? [] : [[record.targetKey, at] as const];
+  }));
   for (const placement of substitutions) {
     if (!placement.drawing) continue;
-    const source = here.get(placement.sourceKey), target = here.get(placement.targetKey);
+    const source = runsLanded.get(placement.sourceKey) ?? here.get(placement.sourceKey), target = here.get(placement.targetKey);
     if (source) Object.assign(placement, { originX: source.x, originY: source.y });
     if (target) Object.assign(placement, { targetX: target.x, targetY: target.y });
     // A hole stands as it rests until the value arriving in it covers it, and
@@ -1346,22 +1371,10 @@ export function interpolate(
       const record = first.substitutions.find(record =>
         record.targetKey === placement.targetKey && record.sourceKey === placement.sourceKey);
       if (record?.targetPath === undefined) continue;
-      // Where the value stands now it has landed: the hole's place, or its
-      // record's (`RouteRecord.landingCell`, `landingPath`), a run on the
-      // middle of its siblings.
       const landingCell = record.landingCell ?? record.into;
       const landingPath = record.landingPath ?? record.targetPath;
-      const roots = spanPaths(landingPath, record.landingRun).map((one) => one.join());
-      const landed = second.slots
-        .filter(slot => slot.cell === landingCell && roots.includes((slot.at ?? []).join()))
-        .flatMap(slot => here.get(slot.key) ?? []);
-      if (landed.length > 0 && landed.length === roots.length) {
-        const xs = landed.map(node => node.x);
-        Object.assign(placement, {
-          targetX: (Math.min(...xs) + Math.max(...xs)) / 2,
-          targetY: landed.reduce((sum, node) => sum + node.y, 0) / landed.length,
-        });
-      }
+      const landed = landedAt(record);
+      if (landed !== undefined) Object.assign(placement, { targetX: landed.x, targetY: landed.y });
       // The value hands over to the nodes it landed as (`handover`): they rise
       // under the copy, drawn as the step settles on them, and the copy then
       // fades from over them. Morphed from its hole instead, a node showed its

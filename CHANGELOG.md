@@ -355,6 +355,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A run of siblings landing in a gap written in the middle of a pattern, as
+  `(pal ($x (:seg $middle) $x))` takes `e v e` from `(l e v e l)`, lands in a
+  room of its own in the graph lane. It was laid over the holes either side of
+  the gap, the hole after the gap slid across the run into its middle letter,
+  and the gap's fill left two empty rings beside the list.
+
 - `mettagrapher trace` prints a program whose questions are all `match`:
   TSMeTTa's tracer followed function calls alone and printed nothing for one.
   A join written as a rule traces with the matches inside it. A form the

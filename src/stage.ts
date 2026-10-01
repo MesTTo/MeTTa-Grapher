@@ -81,7 +81,7 @@ import { NODE_H, layout, nodeWidth } from "./layout.js";
 import { Graph, drawnAt } from "./model.js";
 import { place, type Edges, type Occupant, type Point, type Room, type Target } from "./placement.js";
 import type { ReductionFrame } from "./reduce-model.js";
-import { activeSlots, bindingGroups, cellsOf, compareCells, fanFrames, programRegions, rewrittenRedexes, stepCarries } from "./regions.js";
+import { activeSlots, bindingGroups, boundPath, cellsOf, compareCells, fanFrames, gapsIn, programRegions, rewrittenRedexes, stepCarries } from "./regions.js";
 
 /**
  * How far a static atom is faded. The banner this borrows from calls the same
@@ -350,12 +350,20 @@ export function stillDrawings(frames: readonly Frame[], semanticFrames: readonly
  * vanished (:seg $rest) still needs room while the other holes fill. Copying
  * only the bound positions left that gap in the old layout under its neighbor.
  * The union is layout data; it neither pairs identities nor changes the terms.
+ * The two shapes meet in the bound one's paths: the frame before is written
+ * with its gaps (`boundPath`), so a sibling written after a gap in the middle
+ * of an expression stands where its value will, not where the run's middle
+ * sibling will; united by the written path, the second hole of
+ * `($_0 (:seg $_1) $_0)` was laid where the `v` of `(l e v e l)` goes, and
+ * the run landed over it [measured 2026-10-01T01:09:03+10:00:
+ * ai-tmp/ai-probe-frames.mjs on the tour's frames 30 and 31].
  * Space: O(N+P), N nodes in the two shapes, P child-path entries. Building the
  * union costs O(P + N log N), followed by the existing tidy-tree layout.
  */
 function reserveBindings(frames: readonly Frame[], semanticFrames: readonly ReductionFrame[], drawings: Drawings): void {
   for (let index = 0; index + 1 < frames.length; index += 1) {
-    const targets = new Set(bindingGroups(semanticFrames[index] as ReductionFrame).map(group => group.into));
+    const groups = bindingGroups(semanticFrames[index] as ReductionFrame);
+    const targets = new Set(groups.map(group => group.into));
     if (targets.size === 0) continue;
     if ((semanticFrames[index + 1] as ReductionFrame).kind !== "bind") continue;
     const cells = new Map<string, [FrameNode[], FrameNode[]]>();
@@ -367,10 +375,12 @@ function reserveBindings(frames: readonly Frame[], semanticFrames: readonly Redu
       cells.set(cell, pair);
     }
     for (const [cell, pair] of cells) {
+      const gaps = gapsIn(groups, cell);
+      const placeOf = (node: FrameNode, side: 0 | 1): readonly number[] => side === 1 ? node.at ?? [] : boundPath(node.at ?? [], gaps);
       const graph = new Graph();
       const widths = new Map<string, number>();
-      for (const nodes of pair) for (const node of nodes) {
-        const path = node.at ?? [];
+      for (const side of [0, 1] as const) for (const node of pair[side]) {
+        const path = placeOf(node, side);
         const id = JSON.stringify(path);
         if (!graph.nodes.has(id)) graph.add("", { id }).at = path;
         widths.set(id, Math.max(widths.get(id) ?? 0, node.width));
@@ -390,10 +400,33 @@ function reserveBindings(frames: readonly Frame[], semanticFrames: readonly Redu
       const root = graph.nodes.get("[]")!;
       const nativeRoot = pair[1].find(node => (node.at?.length ?? 0) === 0)!;
       const anchor = drawings.get(cell)!.get(index + 1)!.get(nativeRoot.key)!;
+      // A gap that took a run stands at the middle of the run's reserved room,
+      // with what is written under it, since the run lands on the gap's centre:
+      // left at the run's first place, the copy of `e v e` landed half a run to
+      // the left, its first `e` over the `l` before the gap [measured
+      // 2026-10-01T01:12:31+10:00: the tour's graph drawing 902].
+      const centring = new Map<string, number>();
+      for (const [expression, gap] of gaps) {
+        if (gap.run === 0) continue;
+        const parent = JSON.parse(expression) as number[];
+        const xs = Array.from({ length: gap.run }, (_, sibling) => graph.nodes.get(JSON.stringify([...parent, gap.index + sibling]))?.x);
+        const first = xs[0];
+        if (first === undefined || xs.some((x) => x === undefined)) continue;
+        centring.set(JSON.stringify([...parent, gap.index]), (Math.min(...(xs as number[])) + Math.max(...(xs as number[]))) / 2 - first);
+      }
+      const shiftOf = (node: FrameNode): number => {
+        const at = node.at ?? [];
+        for (let depth = at.length; depth > 0; depth--) {
+          const shift = centring.get(JSON.stringify(at.slice(0, depth)));
+          if (shift !== undefined) return shift;
+        }
+        return 0;
+      };
       for (const side of [0, 1] as const) for (const node of pair[side]) {
-        const placed = graph.nodes.get(JSON.stringify(node.at ?? []))!;
+        const placed = graph.nodes.get(JSON.stringify(placeOf(node, side)))!;
+        const shift = side === 0 ? shiftOf(node) : 0;
         drawings.get(cell)!.get(index + side)!.set(node.key,
-          [placed.x - root.x + anchor[0], placed.y - root.y + anchor[1]]);
+          [placed.x + shift - root.x + anchor[0], placed.y - root.y + anchor[1]]);
       }
     }
   }

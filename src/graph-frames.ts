@@ -78,7 +78,7 @@ import { traceFrame, type TraceFrame, type TraceNode } from "./graph.js";
 import { drawnAt } from "./model.js";
 import { promotionsOf } from "./promotions.js";
 import type { AtomPath, ReductionFrame } from "./reduce-model.js";
-import { bindingGroups, cellsOf, fetchGroups, firings, lambdaAround, litPlaces, probeGroups, programRegions, rewrittenRedexes, stateLabels, stepCarries } from "./regions.js";
+import { bindingGroups, cellsOf, fetchGroups, firings, gapsIn, lambdaAround, litPlaces, probeGroups, programRegions, rewrittenRedexes, stateLabels, stepCarries, writtenPath } from "./regions.js";
 import { ruleLabel } from "./rule-label.js";
 import { cellOf, extentOf, firingSlots, frameScales, segments, stage, type Packing, type StagedRun } from "./stage.js";
 import {
@@ -379,6 +379,39 @@ function carryOver(
     else claims.set(target, origin);
     for (const [arriving, source] of claims) moved.set(arriving, source);
   }
+  // A bind step turns a pattern into its bound term, and after a gap written
+  // in the middle of an expression the two count places differently: a sibling
+  // written after the gap stands r - 1 places along in the bound term, and the
+  // run's own siblings were written as no node (`writtenPath`). Paired by place,
+  // the second hole of `($_0 (:seg $_1) $_0)` became the `v` of `(l e v e l)`
+  // and slid across the run into it [measured 2026-10-01T01:14:18+10:00: the
+  // tour's graph drawing 912]. Each bound node takes the node written where it
+  // stands, over whatever `pair` guessed, and a run's siblings are new.
+  const gapsOf = new Map<string, ReturnType<typeof gapsIn>>();
+  if (now.kind === "bind") {
+    const groups = bindingGroups(was);
+    for (const group of groups) if (!gapsOf.has(group.into)) gapsOf.set(group.into, gapsIn(groups, group.into));
+  }
+  const writtenAt = (cell: string, at: AtomPath): AtomPath | null => {
+    const gaps = gapsOf.get(cell);
+    return gaps === undefined || gaps.size === 0 ? at : writtenPath(at, gaps);
+  };
+  const unwritten = new Set<string>();
+  for (const node of afterFrame.nodes) {
+    const cell = cellOf(node);
+    const at = node.at ?? [];
+    const written = writtenAt(cell, at);
+    if (written === null) {
+      unwritten.add(node.key);
+      continue;
+    }
+    if (written.join(",") === at.join(",") || moved.has(node.key)) continue;
+    const origin = stoodAt.get(cell)?.get(written.join(","));
+    if (origin !== undefined && origin.leaf === node.leaf) moved.set(node.key, origin.key);
+  }
+  for (const key of unwritten) {
+    if (!moved.has(key)) found.delete(key);
+  }
   const movedFrom = new Set(moved.values());
   for (const [arriving, source] of [...found]) {
     if (movedFrom.has(source) && !moved.has(arriving)) found.delete(arriving);
@@ -415,7 +448,9 @@ function carryOver(
       (path) => path.length <= at.length && path.every((step, depth) => at[depth] === step),
     );
     if (inside) continue;
-    const origin = stoodAt.get(cell)?.get(at.join(","));
+    const written = writtenAt(cell, at);
+    if (written === null) continue;
+    const origin = stoodAt.get(cell)?.get(written.join(","));
     if (origin === undefined || claimed.has(origin.key) || origin.leaf !== node.leaf) continue;
     found.set(node.key, origin.key);
     claimed.add(origin.key);

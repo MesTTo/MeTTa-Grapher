@@ -731,6 +731,61 @@ export function bindingGroups(semantic: ReductionFrame): BindingGroup[] {
   return groups;
 }
 
+/** A gap `(:seg $v)` as the expression it is written in holds it: its index there and the run of siblings it took. */
+export interface Gap {
+  readonly index: number;
+  readonly run: number;
+}
+
+/**
+ * The gaps a step's holes write in one cell, keyed by the path of the
+ * expression each is written in. A hole carrying a run is a gap, written at its
+ * `at` where the binding says so and at its `path` otherwise. One gap an
+ * expression, which is all `analysis.sites` aligns (record gap-aware-sites).
+ */
+export function gapsIn(groups: readonly BindingGroup[], cell: string): ReadonlyMap<string, Gap> {
+  return new Map(groups.filter((group) => group.into === cell).flatMap((group) => group.holes ?? [])
+    .filter((hole) => hole.run !== undefined)
+    .map((hole) => {
+      const written = hole.at ?? hole.path;
+      return [JSON.stringify(written.slice(0, -1)), { index: written.at(-1)!, run: hole.run! }] as const;
+    }));
+}
+
+/**
+ * Where a path written in a pattern stands once its gaps have taken their runs.
+ * A gap written at index g of its expression stands for the run of r siblings
+ * it took, from g, so every sibling written after it moves r - 1 places along
+ * with everything under it; a gap that took none keeps a place of its own, half
+ * a place before the sibling that takes its index.
+ * Time: O(d) for a path d deep.
+ */
+export function boundPath(written: readonly number[], gaps: ReadonlyMap<string, Gap>): number[] {
+  return written.map((index, depth) => {
+    const gap = gaps.get(JSON.stringify(written.slice(0, depth)));
+    if (gap === undefined) return index;
+    if (index > gap.index) return index + gap.run - 1;
+    return index === gap.index && gap.run === 0 ? index - 0.5 : index;
+  });
+}
+
+/**
+ * Where the node at a bound path was written, or null for a sibling of a run,
+ * which its gap took whole and which was written as no node: `boundPath`'s
+ * inverse everywhere else.
+ * Time: O(d) for a path d deep.
+ */
+export function writtenPath(bound: readonly number[], gaps: ReadonlyMap<string, Gap>): number[] | null {
+  const written: number[] = [];
+  for (const index of bound) {
+    const gap = gaps.get(JSON.stringify(written));
+    if (gap === undefined || index < gap.index) written.push(index);
+    else if (index < gap.index + gap.run) return null;
+    else written.push(index - gap.run + 1);
+  }
+  return written;
+}
+
 /**
  * Each value the step into this frame tried against a pattern that refused it
  * (`ReductionFrame.tried`), as a group of that one value whose one hole is the

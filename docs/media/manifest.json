@@ -135,8 +135,8 @@
       "frames": 360,
       "width": 680,
       "height": 408,
-      "bytes": 6164558,
-      "sha256": "aeaea6df7d809ba486a6cc3afaefe8fd9072e39e4211a0a94d348a39a1a1facb"
+      "bytes": 6343540,
+      "sha256": "0a5c3655a7365a62d70917d892fec11b0d2459027e7b2b6de4f4a1c42282e1f2"
     },
     {
       "file": "runtime-graph.gif",
@@ -152,8 +152,8 @@
       "frames": 261,
       "width": 875,
       "height": 437,
-      "bytes": 4176078,
-      "sha256": "b51d039f5616b986ecbfed467cd8623729499ee06cb4342834bb126426bb9852"
+      "bytes": 4176061,
+      "sha256": "783b3ba0618a1542c6fa513d59589c964c781ae046f796c09a60c44bc1f86ea3"
     }
   ]
 }

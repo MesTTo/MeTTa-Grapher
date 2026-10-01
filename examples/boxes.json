@@ -39,8 +39,8 @@
     "id": "let-star",
     "sha256": "2d2584d042e03ecb96f7911f0b93972e9b8e4b4de6e3df1ba261e80e532d35c7",
     "graph": {
-      "width": 1065,
-      "height": 533
+      "width": 1058,
+      "height": 529
     },
     "blocks": {
       "width": 720,
@@ -411,8 +411,8 @@
     "id": "stdlib-alpha-member",
     "sha256": "5e4d6914f61c1ddcaeef43838d32648ba4e27ce3e5f7fdf955ce9092a4f0e212",
     "graph": {
-      "width": 2168,
-      "height": 1084
+      "width": 1947,
+      "height": 974
     },
     "blocks": {
       "width": 1668,
@@ -975,8 +975,8 @@
     "id": "stdlib-include",
     "sha256": "232457748658eadde857b1c7dc31223ff211eba8198f0d08c97773482aa17ff0",
     "graph": {
-      "width": 2823,
-      "height": 1412
+      "width": 2825,
+      "height": 1413
     },
     "blocks": {
       "width": 2721,
