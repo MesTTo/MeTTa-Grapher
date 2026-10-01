@@ -1580,8 +1580,17 @@ export function substitutionLayers(
     }
     const drawing = placement.drawing;
     if (drawing) {
-      const outlined = (end: BindingDrawing) => (end.ring ?? end.ink).filter(p => p.kind === "path").map(p => ({ ...p,
-        fill: "none", stroke: "#f2cc60", strokeWidth: motion.targetStrokeWidth, opacity: 1 }));
+      // An end's ring is one outline whatever lends it its shape, the hole a
+      // value was carried into or the value's own block, so each of its paths
+      // is keyed by its place in the ring: keyed by what it was copied from, a
+      // fill's source outline went from the hole's backing to the value's
+      // silhouette as the hole gave way, one outline cut out and another in
+      // within an instant [measured 2026-10-01T15:17:52+10:00:
+      // test/no-flicker.test.ts on 4f0d854, fitted carry siblings, block
+      // drawing 73].
+      const outlined = (end: BindingDrawing) => (end.ring === undefined ? end.ink.filter(p => p.kind === "path")
+        : end.ring.filter(p => p.kind === "path").map((p, place) => ({ ...p, key: `ring:${place}`, identity: `ring:${place}` })))
+        .map(p => ({ ...p, fill: "none", stroke: "#f2cc60", strokeWidth: motion.targetStrokeWidth, opacity: 1 }));
       const draw = (layer: string[], name: string, ink: readonly Primitive[], px: number, py: number, opacity: number, scale = 1) => {
         if (opacity <= 0) return;
         if (name === "mg-sub-value") options.onValueInk?.(ink.map(p => ({ ...p,

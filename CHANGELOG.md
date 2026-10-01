@@ -388,6 +388,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A binding's yellow ring stays one outline in the block lane as the hole its
+  value leaves gives way; it was redrawn from the hole's outline to the
+  value's within an instant.
+
 - A hole's outline closes onto the value landed in it as the value settles in
   the block lane; it jumped to the value's size in the first instant.
 
