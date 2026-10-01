@@ -1424,7 +1424,13 @@ export function interpolate(
       // leaves: shown again, runtime's $result came back at full strength on
       // the first drawing after the value had landed on it [measured
       // 2026-09-27T04:07:01+10:00: ai-tmp/ai-probe-keys.mjs runtime 283 289].
-      if (target) for (const node of openedBy(placement)) if (!secondByKey.has(node.key)) hide(node, 0);
+      // So with the parts under it whether or not its own node is still
+      // drawn: a rest pattern's gap a run replaces is drawn into its parent,
+      // and its variable, asked for only through the gap, came back at full
+      // strength with the line into it [measured 2026-10-01T15:37:04+10:00:
+      // ai-tmp/ai-probe-edge.mjs on 873b619, fitted carry siblings step 3,
+      // $rest].
+      for (const node of openedBy(placement)) if (!secondByKey.has(node.key)) hide(node, 0);
       const record = first.substitutions.find(record =>
         record.targetKey === placement.targetKey && record.sourceKey === placement.sourceKey);
       if (record?.targetPath === undefined) continue;

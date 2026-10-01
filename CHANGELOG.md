@@ -388,6 +388,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A rest pattern's variable stays hidden in the graph lane while the run that
+  filled it settles; it came back at full strength for an instant with the
+  line into it.
+
 - A binding's yellow ring stays one outline in the block lane as the hole its
   value leaves gives way; it was redrawn from the hole's outline to the
   value's within an instant.
