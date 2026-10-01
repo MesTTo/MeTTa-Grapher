@@ -1,8 +1,10 @@
 /**
  * Purpose: hold `shareFrom` to leaving a value deep-equal to what it was while
  *   making each part it repeats from the value before that value's object, and
- *   a run's laid-out frames to sharing what each repeats from the frame before.
- * [tested PENDING-SHARE: node --test build/test/share.test.js]
+ *   a run's laid-out frames and its block plan's turns to sharing what each
+ *   repeats from the one before.
+ * [assumed 2026-10-06T14:23:09+11:00, not run on this commit: node --test
+ *   build/test/share.test.js; the block plan's turns]
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -12,7 +14,7 @@ import { shareFrom } from "../src/share.js";
 import { positionGraphSpaces } from "../src/graph-frames.js";
 import { DEFAULT_GRAPHER_SETTINGS as settings } from "../src/settings.js";
 import { CATALOG } from "../src/workspace/catalog.js";
-import { runOf } from "../src/workspace/run.js";
+import { blocksOf, runOf } from "../src/workspace/run.js";
 import { settledSource } from "./programs.js";
 
 /**
@@ -129,4 +131,21 @@ for (const id of ["factorial", "join", "collapse"]) test(`${id}: a run's frames 
     });
     assert.ok(shared > 0, `${id}: some node repeats`);
   }
+});
+
+for (const id of ["factorial", "join", "collapse"]) test(`${id}: a block plan's turns share the primitives they repeat`, async () => {
+  const run = runOf(await settledSource(CATALOG.find((one) => one.id === id)!.source), settings);
+  const turns = blocksOf(run, settings).primitives;
+  let shared = 0;
+  turns.forEach((turn, index) => {
+    if (index === 0) return;
+    const before = new Map(turns[index - 1]!.map((primitive) => [primitive.key, primitive]));
+    for (const primitive of turn) {
+      const old = before.get(primitive.key);
+      if (old === undefined || !isDeepStrictEqual(old, primitive)) continue;
+      assert.equal(primitive, old, `${id} turn ${index}: ${primitive.key} repeats the turn before's primitive`);
+      shared += 1;
+    }
+  });
+  assert.ok(shared > 0, `${id}: some primitive repeats`);
 });

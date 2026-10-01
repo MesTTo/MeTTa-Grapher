@@ -2054,6 +2054,27 @@ export interface HeldMarks {
   readonly drawn: ReadonlySet<string>;
 }
 
+/** What each primitive array draws, made once per array (`drawnNames`). */
+const drawnByArray = new WeakMap<readonly Primitive[], ReadonlySet<string>>();
+
+/**
+ * The names a drawing draws, every primitive but its hit areas, by the name a
+ * transition pairs a primitive on (`named`): a function of the primitives, so
+ * a plan keeps a turn's marks and works this out from its primitives where it
+ * is read, once per array. Kept in the plan, demo0's 821 turns of it were
+ * 253.8 MiB of the plan the worker posts [measured
+ * 2026-10-01T14:31:08+10:00: ai-tmp/ai-probe-plan-size.mjs].
+ * Time: O(P) the first time an array is asked about, O(1) after.
+ */
+export function drawnNames(primitives: readonly Primitive[]): ReadonlySet<string> {
+  let names = drawnByArray.get(primitives);
+  if (names === undefined) {
+    names = new Set(primitives.flatMap((primitive) => (primitive.kind === "hit" ? [] : [named(primitive)])));
+    drawnByArray.set(primitives, names);
+  }
+  return names;
+}
+
 /**
  * What a hole's surface is named once it has become the surface of the value
  * landing in it (`holdingHoles` in src/animation.ts): the hole's identity with
@@ -2073,7 +2094,7 @@ export function heldMarks(
   held: ReadonlySet<string>,
   s: BlockSettings = SITE_SETTINGS,
 ): HeldMarks {
-  const drawn = new Set(primitives.flatMap((primitive) => (primitive.kind === "hit" ? [] : [named(primitive)])));
+  const drawn = drawnNames(primitives);
   const marks = new Map<string, HeldRoom | null>();
   if (held.size === 0) return { held: marks, drawn };
   const backed = new Set(primitives.flatMap((primitive) =>

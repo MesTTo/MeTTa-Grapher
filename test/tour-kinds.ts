@@ -141,7 +141,7 @@ function blockLane(plan: BlockPlan): Lane {
     cells: (step) => new Set(plan.primitives[step]!.flatMap((primitive) => primitive.at === null ? [] : [primitive.at[0]!])),
     belt: (step) => new Set((plan.belts[step]?.items ?? []).map((item) => item.key)),
     lit: (step) => plan.lit[step]!.length > 0,
-    held: (step) => plan.held[step]!.held.size > 0,
+    held: (step) => plan.held[step]!.size > 0,
     promotes: (step, cell, redex) => plan.promotions[step]!.some((one) => one.cell === cell && same(one.redex, redex)),
     computes: (step, cell, redex) => plan.rewrites[step]!.some(({ at, from }) => same(at, [cell, ...redex]) && same(from, [cell, ...redex])),
   };

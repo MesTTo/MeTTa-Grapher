@@ -7,6 +7,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- A program's block plan shares what each turn's blocks repeat with the turn
+  before, as a run's graph frames do. See
+  [a long run laid out as blocks](docs/journal/2026-10-01-a-long-run-laid-out-as-blocks.md).
+
 - An export shows what the workspace draws. A picture, a GIF and a video of a
   program, the command line's `gif` and the README's GIFs were each drawn
   through a camera of their own, which framed each call on what it drew and

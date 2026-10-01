@@ -141,6 +141,7 @@ import {
   fitBlockInk,
   glyphBacking,
   heldMarks,
+  drawnNames,
   heldOutlines,
   interpolate as interpolateBlocks,
   interpolateCarry,
@@ -214,6 +215,7 @@ import {
 import { TRAY_MARGIN, TRAY_PADDING, trayView, type Tray } from "./tray.js";
 import { beneath, beneathSpan, blockBindingDrawing, blockSilhouette, spanPaths } from "./binding-drawing.js";
 import { primitivesAt, primitivesUnder, primitivesUnderSpan } from "./primitive-index.js";
+import { shareFrom } from "./share.js";
 import { silhouettePoints, type Point } from "./shapes.js";
 import { bagCopies, bagDefs, bagFrame, bagLayers, bagMotion, bagWrap, firingLights, firingTravel, type BagDrawing, type BagFrame, type BagMotion, type BagShape } from "./bag-drawing.js";
 
@@ -644,9 +646,10 @@ export interface BlockPlan {
   /**
    * What each turn outlines dotted, the parts the forms of the frame it draws
    * the terms of take as written (`heldMarks`), ringed in each drawing where
-   * the drawing draws them (`heldOutlines`).
+   * the drawing draws them (`heldOutlines`). What a turn draws at all is its
+   * primitives' (`heldAt`), so only the marks are kept.
    */
-  readonly held: readonly HeldMarks[];
+  readonly held: readonly HeldMarks["held"][];
   /** The scale the stage draws at, which a dotted outline's rhythm and weight are drawn at. */
   readonly scale: number;
   /**
@@ -721,30 +724,37 @@ export function blockPlan(
     maxGrowth: paced.maxGrowth,
   });
   const boxes = staged.frames.map((frame) => frame.boxes);
-  const primitives = staged.frames.map((frame) =>
-    boxesToPrimitives(frame.boxes, SITE_SETTINGS),
-  );
+  // Each turn's blocks, holding what they repeat from the turn before as that
+  // turn's records (`shareFrom`), as the graph lane's frames do: a step
+  // redraws most of a program as it was, and the worker posts the plan to the
+  // page whole [assumed 2026-10-06T14:23:09+11:00, not measured on this commit:
+  // ai-tmp/ai-probe-plan-size.mjs, demo0's plan]. Primitives are read-only, so
+  // a shared record is never written through. Each turn is made one ahead of
+  // the turn its values land from, so no unshared copy of every turn is held at
+  // once.
+  // Time: O(P) for P primitives over all turns, each paired once.
+  const primitives: Primitive[][] = [];
   const written: (Primitive[] | undefined)[] = [];
-  // A transfer parks each value in the room its hole already has. The next
-  // semantic frame supplies its natural size, including a state read whose
-  // next frame is an answer. No enclosing expression expands before landing.
-  for (let index = 0; index + 1 < primitives.length; index++) {
-    const groups = [
-      ...bindingGroups(semanticFrames[index]!),
-      ...fetchGroups(semanticFrames[index]!, semanticFrames[index + 1]),
-    ];
-    if (groups.length === 0) continue;
-    const current = primitives[index]!;
-    const future = primitives[index + 1]!;
+  let next = boxesToPrimitives(boxes[0]!, SITE_SETTINGS);
+  for (let index = 0; index < boxes.length; index++) {
+    const current = next;
+    next = index + 1 < boxes.length ? boxesToPrimitives(boxes[index + 1]!, SITE_SETTINGS) : [];
+    // A transfer parks each value in the room its hole already has. The next
+    // semantic frame supplies its natural size, including a state read whose
+    // next frame is an answer. No enclosing expression expands before landing.
     // A value that lands in its hole's own cell stands in the hole at rest; a
     // copy a `match` lands in another alternative stands there, in the turn
     // after (`handover`).
-    const holes = groups.flatMap((group) => group.landsIn !== undefined ? [] :
+    const holes = index + 1 === boxes.length ? [] : [
+      ...bindingGroups(semanticFrames[index]!),
+      ...fetchGroups(semanticFrames[index]!, semanticFrames[index + 1]),
+    ].flatMap((group) => group.landsIn !== undefined ? [] :
       group.holes.map((hole): Slot => [group.into, hole.at ?? hole.path, hole.path, hole.run]));
-    if (holes.length === 0) continue;
-    // Kept as written too, which its bindings are routed over (`substitutions`).
-    written[index] = current;
-    primitives[index] = landedPrimitives(current, future, holes);
+    const drawn = holes.length === 0 ? current : landedPrimitives(current, next, holes);
+    primitives.push(index === 0 ? drawn : shareFrom(primitives[index - 1]!, drawn));
+    // A turn whose values were parked is kept as written too, which its
+    // bindings are routed over (`substitutions`), sharing what parking left.
+    if (holes.length > 0) written[index] = shareFrom(primitives[index]!, current);
   }
   // The same count the graph lane says, so a reader switching lanes is told the
   // same fact: which firing of the equation this box is.
@@ -760,7 +770,7 @@ export function blockPlan(
     return heldMarks(drawn, new Set(semantic.held.flatMap(([head, path]) => {
       const cell = cells[offset + head];
       return cell === undefined ? [] : [pathKey([cell, ...path])];
-    })));
+    }))).held;
   });
   const owners = places;
   const regions = laid.map((record) => record.regions.map((one) => ({ ...one })));
@@ -1850,7 +1860,7 @@ export function blockDrawingMarkupAt(
     const belt = plan.belts[0] ?? null;
     return renderFrame(
       plan,
-      heldOutlines(plan.primitives[0]!, null, plan.held[0]!, 1, plan.scale),
+      heldOutlines(plan.primitives[0]!, null, heldAt(plan, 0), 1, plan.scale),
       interpolateSubstitutions(opening, opening, 1, plan.motion),
       scene.regions,
       interpolateTray(belt, belt, 1),
@@ -1902,7 +1912,7 @@ export function blockDrawingMarkupAt(
   });
   return renderFrame(
     plan,
-    heldOutlines(shown, heldBefore, plan.held[turn]!, layout, plan.scale),
+    heldOutlines(shown, heldBefore, heldAt(plan, turn), layout, plan.scale),
     placements,
     scene.regions,
     interpolateTray(
@@ -2179,11 +2189,11 @@ function inkOf(plan: BlockPlan, sample: TransitionSample): SampleInk {
       : risen;
   const motions = bagMotion(plan.bags[sample.index - 1], plan.bags[sample.index], progress);
   const lift = SITE_SETTINGS.fontSize * plan.scale * 2;
-  const previous = plan.held[sample.index - 1]!;
+  const previous = heldAt(plan, sample.index - 1);
   // Retiring hole ink comes from the frame before its value travelled. Its
   // held status leaves with that ink, even though the planned landed frame
   // already gives the slot to a different identity.
-  const origin = settledSlots.length === 0 ? undefined : plan.held[sample.index - 2];
+  const origin = settledSlots.length === 0 ? undefined : heldAt(plan, sample.index - 2);
   const heldBefore = origin === undefined ? previous : {
     held: new Map([...origin.held].filter(([key]) => !previous.drawn.has(key)).concat([...previous.held])),
     drawn: new Set([...origin.drawn, ...previous.drawn]),
@@ -2249,6 +2259,11 @@ function liftedPrimitives(primitives: readonly Primitive[], motions: readonly Ba
     const lift = lifts.get(one.at?.[0] ?? "") ?? 0;
     return lift === 0 ? one : { ...one, y: one.y - lift, ty: one.ty - lift };
   });
+}
+
+/** A turn's marks with what it draws, worked out from its primitives (`drawnNames`). Time: O(P) once per turn. */
+function heldAt(plan: BlockPlan, turn: number): HeldMarks {
+  return { held: plan.held[turn]!, drawn: drawnNames(plan.primitives[turn]!) };
 }
 
 /** Clone each recorded parent into all its children before interpolating them.
