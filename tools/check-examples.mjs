@@ -1,6 +1,10 @@
 // Purpose: verify every example in both views and write the engine-derived coverage table.
 // Assumes: npm run build has compiled this checkout; an optional candidate JSON file adds its unselected programs to the audit.
-// Guarantees: clean witnesses match native answers, cross the worker codec and draw both views without diagnostics.
+// Guarantees: clean witnesses match the answers native MeTTa.load gives the program as written, less its
+//   configuration writes' own, which the walk performs undrawn (src/serialize.ts programAnswerGroups);
+//   they cross the worker codec and draw both views without diagnostics.
+// [tested 2026-10-01T00:27:38+10:00: npm run examples:check, 106 shipped examples pass, the tour among
+//   them writing evaluation show-pruned, and the one rational exclusion still refused]
 // Owns resources: fresh native and drawing engines per program, plus a catalog reader, all disposed on every outcome.
 // [source 2026-09-29T00:28:03+10:00: engineService.reduce, pack/unpack, MeTTa.load, restoreRun and publicOperations]
 import assert from "node:assert/strict";
@@ -10,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { open } from "../build/src/engine.js";
 import { atomKey } from "../build/src/canonical.js";
 import { publicOperations, sourceHeads } from "../build/src/example-coverage.js";
+import { parseProgramTops, programAnswerGroups } from "../build/src/serialize.js";
 import { engineService } from "../build/src/workspace/service.js";
 import { pack, unpack } from "../build/src/workspace/codec.js";
 import { restoreRun, drawingOf, blockAt, drawingSize } from "../build/src/workspace/run.js";
@@ -37,7 +42,12 @@ try {
     const engine = await open();
     try {
       const native = await open();
-      try { row.nativeAnswers = native.load(example.source).flatMap(({ answers }) => answers.map(atomKey)); }
+      // The program runs as written, configuration writes included; only their
+      // own answers are left out, since the walk performs them undrawn.
+      try {
+        const tops = parseProgramTops(native, example.source);
+        row.nativeAnswers = programAnswerGroups(tops, native.load(example.source)).flatMap(({ answers }) => answers.map(atomKey));
+      }
       finally { native.dispose(); }
       const local = await engineService(engine).reduce(example.source);
       row.diagnostics = [...local.diagnostics];
@@ -89,7 +99,7 @@ try {
   const report = [`# MeTTa standard-library example coverage`, "",
     `Engine-derived universe: ${operations.length} PUBLIC operations from a fresh TSMeTTa catalog.`,
     `${operations.length - omissions.reduce((sum, one) => sum + one.operations.length, 0)} browser operations required; ${shipped.length} browser examples and ${rows.length - shipped.length} excluded or unselected candidates checked; ${unexpected.length} unexpected drawing failures, ${blocked.length} rational exclusions, ${staleExclusions.length} stale exclusions; ${uncovered.length} required operations have no selected witness and ${missing.length} have no clean shipped drawing witness.`, "",
-    "Coverage counts expression-head occurrences read by TSMeTTa, including bodies and unevaluated arguments. Each clean witness agrees with fresh native MeTTa.load answers, reduces without diagnostics, survives the worker codec through pack, structuredClone and unpack, and exports the first, middle and last animation frame in both Graph and Blocks. Answer comparison uses atomKey to remove engine variable counters while preserving binding structure. Optional Library Pack imports are distinct from the boot-loaded public language; INTERNAL names are excluded. See examples/README.md for the scope and provenance.", "",
+    "Coverage counts expression-head occurrences read by TSMeTTa, including bodies and unevaluated arguments. Each clean witness agrees with the answers of a fresh native MeTTa.load less its configuration writes' own, reduces without diagnostics, survives the worker codec through pack, structuredClone and unpack, and exports the first, middle and last animation frame in both Graph and Blocks. Answer comparison uses atomKey to remove engine variable counters while preserving binding structure. Optional Library Pack imports are distinct from the boot-loaded public language; INTERNAL names are excluded. See examples/README.md for the scope and provenance.", "",
     "| Operation | Shipped witness | Verification or omission |", "|---|---|---|", ...table, "", "## Drawing failures and reproductions", "",
     ...[...failures, ...staleExclusions.filter((row) => row.ok)].flatMap((row) => [`### ${row.id}${row.shipped ? "" : row.blocked ? " (excluded from browser catalog)" : " (unselected candidate)"}`, "",
       ...(row.blocked === undefined ? [] : [row.blocked, ""]),

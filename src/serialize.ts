@@ -12,6 +12,12 @@
  *   graph carries its own stack, so a term is as deep as a program makes it.
  *   [tested 2026-09-26T22:52:44+10:00: test/corpus.test.ts, "heads are counted
  *   over the program's own forms, as the walk counts its calls"]
+ *   `programAnswerGroups` keeps a native run's answer groups except the
+ *   configuration writes' own, which are the groups the walk never draws
+ *   [tested 2026-10-01T00:06:21+10:00: test/corpus.test.ts "a native run
+ *   answers what the walk draws once only its configuration writes' own
+ *   answers are left out", 25 generated programs; failing on a mutant that
+ *   keeps every group, ai-battery-0/ai-tmp/ai-tour-corpus-mutant.log].
  */
 
 // `exprOf` and `sym` rather than `new`: both intern, so two spellings of the
@@ -116,6 +122,29 @@ export function splitDirectives(
     }
   }
   return { content, directives };
+}
+
+/**
+ * The answer groups a native run of a program gives its own forms.
+ *
+ * TSMeTTa's `load` and `run` answer one group per form `!` marks, in source
+ * order. The walk performs each configuration write where the program wrote
+ * it and never draws or numbers it, so no drawing answers one, and comparing
+ * a drawing with every group the engine answered compared unlike things: a
+ * program setting `evaluation show-pruned` answered one `True` more natively
+ * than drawn. This leaves out exactly the groups of the forms `isConfiguration`
+ * calls configuration writes and keeps the rest in order.
+ *
+ * Refuses groups that do not number the marked forms, since they could not
+ * then be paired with the forms that answered them.
+ * Time: O(F) over the program's F top-level forms.
+ */
+export function programAnswerGroups<T>(tops: readonly TopForm[], groups: readonly T[]): T[] {
+  const marked = tops.filter((form) => form.bang);
+  if (groups.length !== marked.length) {
+    throw new RangeError(`the engine answered ${groups.length} groups for ${marked.length} forms marked with !`);
+  }
+  return groups.filter((_group, at) => !isConfiguration((marked[at] as TopForm).atom));
 }
 
 /**

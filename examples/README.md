@@ -48,6 +48,11 @@ Separate checks require every chosen program to reduce without diagnostics and
 survive `pack`, `structuredClone` and `unpack` before drawing in both views.
 Native-answer, diagnostic, closure, packing and engine-history assertions run
 as ordinary tests. The drawing consumes the completed native execution record.
+The native side runs a program exactly as written, its configuration writes to
+`&mettagrapher` included, and compares every answer but those writes' own: the
+walk performs a configuration write where the program wrote it and never draws
+it, and `programAnswerGroups` beside `isConfiguration` in `src/serialize.ts`
+leaves out exactly the answers of the forms that predicate names.
 
 [blocked/index.json](blocked/index.json) keeps candidates whose exact rational
 intermediates cannot cross TSMeTTa's current portable worker wire. Their sources
@@ -103,7 +108,8 @@ browses every topic and selects every lesson through the actual Chrome chooser.
 `test/example-coverage.test.ts` derives the obligation again and fails if an
 operation loses all its examples. Its negative controls remove each operation's
 witnesses in turn. Catalog answer fixtures come from native `MeTTa.load`, each
-program in a fresh engine, independently of the grapher's reduction walk.
+program in a fresh engine, independently of the grapher's reduction walk, less
+the answers of its configuration writes.
 The prior 54 cases in `test/fixtures/catalog-cases.json` remain
 in the semantic regression suite.
 

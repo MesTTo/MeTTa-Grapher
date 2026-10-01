@@ -1,13 +1,16 @@
 /**
  * Purpose: the corpus index names every program and every head it offers, and
- *   names them the same way twice.
+ *   names them the same way twice; and a native run of a program answers what
+ *   the walk draws once only its configuration writes' own answers are left out.
  * Assumes: `fixtures/corpus/` is a corpus built to reach every case `scan`
  *   decides, and `examples/` holds both shipped and excluded lessons [assumed
  *   2026-09-27T12:07:34+10:00: its directories were written for the cases the
  *   tests below name; nothing measures which of scan's branches they reach].
  * Owns resources: the directory suite disposes its engine in `after`; the
  *   completion probe disposes its engine in `finally` [source
- *   2026-09-29T01:38:27+10:00: test/corpus.test.ts engine.dispose].
+ *   2026-09-29T01:38:27+10:00: test/corpus.test.ts engine.dispose]; the
+ *   native-answer property disposes its two engines in `finally` and releases
+ *   each walk's space after it.
  */
 
 import assert from "node:assert/strict";
@@ -15,10 +18,13 @@ import { readdirSync } from "node:fs";
 import { sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { after, before, describe, test } from "node:test";
+import fc from "fast-check";
+import { atomKey } from "../src/canonical.js";
 import { bySlug, read, scan, summary, type Example } from "../src/corpus.js";
 import { completionsFor, knownSymbols, STDLIB } from "../src/completions.js";
 import { open, text } from "../src/engine.js";
 import { programReduction } from "../src/program.js";
+import { parseProgramTops, programAnswerGroups } from "../src/serialize.js";
 import { completionAnswers } from "./completions-record.js";
 import { readFixture } from "./fixture.js";
 
@@ -139,6 +145,47 @@ describe("indexing a directory of programs", () => {
   test("an unknown slug is refused by name", () => {
     assert.throws(() => bySlug(examples, "nothing/here.metta"), /nothing\/here\.metta/);
   });
+});
+
+test("a native run answers what the walk draws once only its configuration writes' own answers are left out", async () => {
+  // The catalog's native oracles (tools/check-examples.mjs, test/catalog-record.ts)
+  // run a program as written; the walk performs each configuration write where
+  // the program wrote it and draws none. Every generated program defines its own
+  // function, so one native engine serves them all, and the walk runs each in a
+  // space of its own.
+  const native = await open(), walking = await open();
+  const settings = ["(setting output view) graph", "(setting output width) 400", "(setting evaluation max-steps) 50",
+    "(setting evaluation show-pruned) True"];
+  // A line is a call of the program's function, or a configuration write, run
+  // with `!` or left inert without it.
+  const line = fc.oneof(fc.record({ call: fc.integer({ min: 1, max: 99 }) }),
+    fc.record({ setting: fc.nat(settings.length - 1), bang: fc.boolean() }));
+  const programs = fc.array(line, { minLength: 1, maxLength: 7 })
+    .filter((lines) => lines.some((one) => "call" in one) &&
+      new Set(lines.flatMap((one) => "setting" in one ? [one.setting] : [])).size === lines.filter((one) => "setting" in one).length);
+  let run = 0;
+  try {
+    await fc.assert(fc.asyncProperty(programs, async (lines) => {
+      run += 1;
+      const source = [`(= (f${run} $x) (* $x 2))`, ...lines.map((one) => "call" in one ? `!(f${run} ${one.call})`
+        : `${one.bang ? "!" : ""}(add-atom &mettagrapher (= ${settings[one.setting]}))`)].join("\n");
+      const groups = native.load(source);
+      const own = programAnswerGroups(parseProgramTops(native, source), groups).flatMap(({ answers }) => answers.map(atomKey));
+      const space = walking.space(`&pg-native-answers-${run}`);
+      try {
+        assert.deepEqual(own, programReduction(walking, space, source).answers.map(atomKey), source);
+      } finally { space.release(); }
+      // What is left out is exactly each marked write's own answer.
+      const writes = lines.filter((one) => "setting" in one && one.bang).length;
+      assert.equal(groups.flatMap(({ answers }) => answers).length - own.length, writes, source);
+    }), { numRuns: 25, seed: 3010 });
+    // Groups that do not number the marked forms cannot be paired with them.
+    const source = "!(add-atom &mettagrapher (= (setting output view) graph))\n!(+ 1 2)";
+    assert.throws(() => programAnswerGroups(parseProgramTops(native, source), native.load(source).slice(1)), /1 groups for 2 forms/);
+  } finally {
+    native.dispose();
+    walking.dispose();
+  }
 });
 
 describe("completing a name", () => {

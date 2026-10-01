@@ -87,6 +87,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   keep their fades. See [the connector decision](docs/journal/2026-09-29-retained-connectors.md).
 - `npm test` runs at most two test files concurrently, limiting simultaneous
   native engines and drawing plans during the regression gate.
+- The catalog's native answer checks, `npm run examples:check` and the
+  recorded answer fixtures, still run each program as written but leave out
+  the answers of its `(add-atom &mettagrapher ...)` configuration writes,
+  which the drawing performs and never draws. They compared a drawing with a
+  `True` it cannot have, so a shipped example could not set its own drawing
+  settings. The one definition of a configuration write, `isConfiguration`,
+  decides which answers go, and a generated property holds the native answers
+  left equal to the walk's. See [the examples' README](examples/README.md).
 
 ### Added
 
