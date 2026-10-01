@@ -18,7 +18,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import fc from "fast-check";
 import { blockDrawing, type BlockPlan } from "../src/animation.js";
-import { heldMarks, heldOutlines, makePrimitive, pathKey, structuralPath, type Primitive } from "../src/blocks.js";
+import { BOUND, heldMarks, heldOutlines, makePrimitive, pathKey, structuralPath, type Primitive } from "../src/blocks.js";
 import { HELD_DOT, HELD_PERIOD } from "../src/layout.js";
 import type { ReductionFrame } from "../src/reduce-model.js";
 import { cellsOf } from "../src/regions.js";
@@ -60,9 +60,12 @@ function drawnAt(plan: BlockPlan, index: number): readonly Primitive[] {
 /**
  * Whether an outline rings a block or glyph drawn beside it: a path's outline
  * is the drawn path it follows, and a glyph's the pill round it, centred on it.
+ * A part a value has landed in is drawn by its hole's surface until the
+ * value's ink materializes (`BOUND`), and its outline follows that surface.
  */
 function follows(outline: Primitive, drawn: readonly Primitive[]): boolean {
-  return drawn.some((primitive) => primitive.identity === outline.identity.slice(2) && (primitive.kind === "path"
+  const part = outline.identity.slice(2);
+  return drawn.some((primitive) => (primitive.identity === part || primitive.identity === `${part}${BOUND}`) && (primitive.kind === "path"
     ? primitive.path === outline.path && primitive.tx === outline.tx && primitive.ty === outline.ty
     : primitive.kind === "text" && Math.abs(outline.ty + outline.h / 2 - primitive.y) < 1e-6 &&
       outline.tx < primitive.x && primitive.x < outline.tx + outline.w));
@@ -87,6 +90,43 @@ test("a held outline keeps the graph lane's dot-to-gap ratio at every drawing sc
     assert.ok(dot > 0 && gap > 0, `${scale}: ${outline.dash}`);
     assert.ok(Math.abs(dot / (dot + gap) - HELD_DOT / HELD_PERIOD) < 1e-12, `${scale}: ${outline.dash}`);
   }), { seed: 2835, numRuns: 300 });
+});
+
+test("a part a value has landed in keeps one outline as strong as the part is drawn, from its hole's surface to its value's glyph", () => {
+  // The turn's own ink for the part, a bare atom's room and its glyph centred
+  // on the room's row, and the hole's surface turned the value's (`BOUND`),
+  // which draws the part until the glyph materializes over it.
+  const room = makePrimitive({ kind: "hit", key: "r:[part]", identity: "[part]", dataPath: "[part]", x: 10, y: 4, w: 12, h: 16 });
+  const glyph = makePrimitive({ kind: "text", key: "t:[part]", identity: "[part]", text: "2", x: 16, y: 12, size: 12 });
+  const surface = makePrimitive({ kind: "path", key: "b:[part]", identity: `[part]${BOUND}`, path: "M0 0H20V16H0Z", tx: 6, ty: 4,
+    fill: "#21262d", stroke: "none" });
+  const marks = heldMarks([room, glyph], new Set(["[part]"]));
+  fc.assert(fc.property(fc.double({ min: 0, max: 1, noNaN: true }), (materialized) => {
+    const drawn = [{ ...surface, opacity: 1 - materialized }, { ...glyph, opacity: materialized }].filter((one) => one.opacity > 0);
+    const outlines = heldOutlines(drawn, null, marks, 1, 1).filter((one) => one.key.startsWith("h:"));
+    assert.equal(outlines.length, 1, `${materialized}: ${outlines.map((one) => one.identity).join(" ")}`);
+    const [outline] = outlines as [Primitive];
+    assert.equal(outline.identity, "h:[part]", `${materialized}`);
+    assert.ok(Math.abs(outline.opacity - 1) < 1e-12, `${materialized}: drawn at ${outline.opacity}`);
+    assert.ok(follows(outline, drawn), `${materialized}: rings nothing drawn`);
+  }), { seed: 3011, numRuns: 300, examples: [[0], [1], [0.5]] });
+});
+
+test("a held glyph crossing over to a new spelling keeps one outline as strong as the part is drawn", () => {
+  // The departing copy and the arriving one of one part, in its place, as a
+  // transition draws a pair that cannot morph.
+  const room = makePrimitive({ kind: "hit", key: "r:[part]", identity: "[part]", dataPath: "[part]", x: 10, y: 4, w: 12, h: 16 });
+  const old = makePrimitive({ kind: "text", key: "t:[part]:x", identity: "[part]", text: "10", x: 16, y: 12, size: 12 });
+  const fresh = makePrimitive({ kind: "text", key: "t:[part]", identity: "[part]", text: "7", x: 16, y: 12, size: 12 });
+  const marks = heldMarks([room, fresh], new Set(["[part]"]));
+  fc.assert(fc.property(fc.double({ min: 0, max: 1, noNaN: true }), (crossed) => {
+    const drawn = [{ ...old, opacity: 1 - crossed }, { ...fresh, opacity: crossed }].filter((one) => one.opacity > 0);
+    const outlines = heldOutlines(drawn, null, marks, 1, 1).filter((one) => one.key.startsWith("h:"));
+    assert.equal(outlines.length, 1, `${crossed}: ${outlines.map((one) => one.key).join(" ")}`);
+    const [outline] = outlines as [Primitive];
+    assert.ok(Math.abs(outline.opacity - 1) < 1e-12, `${crossed}: drawn at ${outline.opacity}`);
+    assert.ok(follows(outline, drawn), `${crossed}: rings nothing drawn`);
+  }), { seed: 3012, numRuns: 300, examples: [[0], [1], [0.5]] });
 });
 
 for (const [name, source] of RUNS) {

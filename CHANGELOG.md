@@ -388,6 +388,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A part a form takes as written keeps its dotted outline in the block lane
+  while a value carried into it settles. The outline was missing from the end
+  of the step the value landed in, where a paused reading rests, and faded in
+  over the next step.
+
 - The README's GIFs show each example as the workspace runs it. They were
   drawn one after another in one engine, so each ran over every earlier
   example's atoms, and factorial's block view held two copies of its equation

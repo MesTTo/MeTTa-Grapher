@@ -138,6 +138,7 @@ import type { ActivationGlow } from "./activation.js";
 import { growRewrites, retireIntoValues } from "./block-rewrites.js";
 import { promotionsOf, type Promotion } from "./promotions.js";
 import {
+  BOUND,
   SITE_SETTINGS,
   boxMarks,
   boxesToPrimitives,
@@ -1420,7 +1421,7 @@ function holdingHoles(
         opacity: primitive.opacity * (opens(primitive) ? 1 - opened : 1),
       };
       return bound ? [
-        { ...moved, identity: `${moved.identity}:bound`,
+        { ...moved, identity: `${moved.identity}${BOUND}`,
           fill: backing?.fill ?? glyphBacking(value!), stroke: ROLE_STYLES.variable.fill,
           opacity: moved.opacity * opened },
         { ...moved, opacity: moved.opacity * (1 - opened) },

@@ -36,42 +36,41 @@
  *   test/block-disjoint.test.ts, the 8 catalog examples and the 16 recorded
  *   programs]. Each part a turn's forms take as written is outlined dotted
  *   round its room, in the rhythm the graph lane dots the line into it
- *   (`heldOutlines`) [tested 2026-09-29T11:04:22+10:00:
- *   test/held-blocks.test.ts, every settled turn of the catalog and recorded programs outlining
- *   exactly the parts its frame holds]. A slot a turn rewrote keeps the outline of the term that stood in
- *   it while a leaf arrives there, whether the leaf was computed, handed over
- *   by that term or carried in from another cell [tested
- *   2026-09-27T08:00:08+10:00: test/animation-continuity.test.ts "a value
- *   replacing its call keeps the call's outline while it travels in from the
- *   rule", "a leaf a form hands over keeps the form's outline while it rises
- *   into the form's place"].
- *   Every text a block draws is set in the face of its role, a name the run
- *   writes equations for being a function as the graph lane has it, each name
- *   in the notation `displayGlyph` gives it; the cell every length is built
- *   from, `unitWidth`, is what a glyph of the bundled faces advances at the
- *   size a block's text is drawn [tested 2026-09-28T02:10:00+10:00:
+ *   (`heldOutlines`) [assumed 2026-10-06T14:23:09+11:00, not run on this
+ *   commit: test/held-blocks.test.ts, every settled turn of the catalog and
+ *   recorded programs outlining exactly the parts its frame holds]. A slot a
+ *   turn rewrote keeps the outline of the term that stood in it while a leaf
+ *   arrives there, whether the leaf was computed, handed over by that term or
+ *   carried in from another cell [tested 2026-09-27T08:00:08+10:00:
+ *   test/animation-continuity.test.ts "a value replacing its call keeps the
+ *   call's outline while it travels in from the rule", "a leaf a form hands
+ *   over keeps the form's outline while it rises into the form's place"]. Every
+ *   text a block draws is set in the face of its role, a name the run writes
+ *   equations for being a function as the graph lane has it, each name in the
+ *   notation `displayGlyph` gives it; the cell every length is built from,
+ *   `unitWidth`, is what a glyph of the bundled faces advances at the size a
+ *   block's text is drawn [tested 2026-09-28T02:10:00+10:00:
  *   test/glyphs.test.ts "|-> is drawn as λ in both lanes and measured by the
- *   text it draws", test/typefaces.test.ts "a node's cell and a block's
- *   are the faces' advance at the size each is drawn"].
- *   A space's name is drawn in the bowed outline its node has in the graph
- *   lane, round its glyph at the height of a hole's pill, the glyph in the
- *   middle of the room the outline leaves it [tested
- *   2026-09-28T14:06:59+10:00: test/blocks.test.ts "a space's name is drawn in
- *   its node's outline, round its glyph"].
- *   `fitBlockInk` maps every carried primitive by one scale, the smaller room
- *   ratio, and centres the result. `interpolateCarry` changes that scale
- *   geometrically through the flight [tested 2026-09-29T18:17:00+10:00:
- *   test/block-fit.test.ts checks generated glyph boxes, including their SVG;
- *   test/block-carry-fit.test.ts checks every carry beat and keyed alignment].
- *   Glyphs carry their inherited background through motion and role changes
- *   (`paintedInk`), and a glyph paints over its own block's surfaces in every
- *   transition, whichever of them is leaving [tested 2026-10-01T05:22:01+10:00:
- *   test/hole-covered.test.ts "no block's filled surface paints over that
- *   block's own glyph"]. The contrast contract uses WCAG 2.2 SC 1.4.3's 4.5:1
- *   threshold for resting colour pairs, and for composited colours at settled
- *   endpoints. Transient fades are exempt from composited contrast because a
- *   fade passes through every contrast level; this is not full WCAG conformance
- *   [source 2026-09-29T18:26:47+10:00: test/block-contrast.test.ts;
+ *   text it draws", test/typefaces.test.ts "a node's cell and a block's are the
+ *   faces' advance at the size each is drawn"]. A space's name is drawn in the
+ *   bowed outline its node has in the graph lane, round its glyph at the height
+ *   of a hole's pill, the glyph in the middle of the room the outline leaves it
+ *   [tested 2026-09-28T14:06:59+10:00: test/blocks.test.ts "a space's name is
+ *   drawn in its node's outline, round its glyph"]. `fitBlockInk` maps every
+ *   carried primitive by one scale, the smaller room ratio, and centres the
+ *   result. `interpolateCarry` changes that scale geometrically through the
+ *   flight [tested 2026-09-29T18:17:00+10:00: test/block-fit.test.ts checks
+ *   generated glyph boxes, including their SVG; test/block-carry-fit.test.ts
+ *   checks every carry beat and keyed alignment]. Glyphs carry their inherited
+ *   background through motion and role changes (`paintedInk`), and a glyph
+ *   paints over its own block's surfaces in every transition, whichever of them
+ *   is leaving [tested 2026-10-01T05:22:01+10:00: test/hole-covered.test.ts "no
+ *   block's filled surface paints over that block's own glyph"]. The contrast
+ *   contract uses WCAG 2.2 SC 1.4.3's 4.5:1 threshold for resting colour pairs,
+ *   and for composited colours at settled endpoints. Transient fades are exempt
+ *   from composited contrast because a fade passes through every contrast
+ *   level; this is not full WCAG conformance [source 2026-09-29T18:26:47+10:00:
+ *   test/block-contrast.test.ts;
  *   https://www.w3.org/TR/WCAG22/#contrast-minimum].
  * Fails when: a turn shows a form no placement names, or a placement names a
  *   region no region tree declares. Both are refused rather than guessed at,
@@ -2052,6 +2051,15 @@ export interface HeldMarks {
 }
 
 /**
+ * What a hole's surface is named once it has become the surface of the value
+ * landing in it (`holdingHoles` in src/animation.ts): the hole's identity with
+ * this after it. Until the value's own ink materializes in the slot, which is
+ * the reflow after it lands, this surface is what the drawing draws for the
+ * part, so the part's dotted outline rings it (`heldOutlines`).
+ */
+export const BOUND = ":bound";
+
+/**
  * A settled turn's marks (`HeldMarks`), `held` naming each part its forms take
  * as written by its structural path, cell first.
  * Time: O(P) over the turn's P primitives.
@@ -2106,6 +2114,20 @@ export function heldMarks(
  * drawn in one of them as that one holds it, so an outline fades where a part
  * stops or starts being held and otherwise comes and goes with its block.
  * `was` is null for a settled turn.
+ *
+ * A part is drawn by more than one primitive while a transition hands it from
+ * one to another: a glyph crossing over to a new spelling, or a slot a value
+ * has landed in, drawn by its hole's surface (`BOUND`) until the value's own
+ * ink materializes over the reflow after the landing. The part has one
+ * outline all the same, under one key: as strong as the part is held and as
+ * its primitives draw it together, one fading as another rises, and shaped on
+ * the part's own ink where any is drawn, its glyphs' pills blended by how
+ * strongly each is drawn, and on its hole's surface before. Ringing only a
+ * glyph its mark named, the outline was missing from the end of the step a
+ * value landed in and faded in over the next, though the part was held
+ * throughout: join's [h2,3] at turn 10's settled drawing 278 [measured
+ * 2026-10-01T17:30:51+10:00: ai-tmp/ai-probe-held-missing.mjs on 51c80d3,
+ * join 10 'h2,3'].
  * Time: O(P) over the P primitives drawn.
  */
 export function heldOutlines(
@@ -2121,44 +2143,75 @@ export function heldOutlines(
   // two decimals changed the reflected-builtins scene to 0.16 / 0.52
   // [tested 2026-09-29T00:31:22+10:00: ai-tmp/ai-bag-evidence/ai-held-before.log].
   const dash = `${HELD_DOT * scale} ${(HELD_PERIOD - HELD_DOT) * scale}`;
-  const output: Primitive[] = [];
-  for (const primitive of drawn) {
+  const marked = (name: string): boolean => now.held.has(name) || (was?.held.has(name) ?? false);
+  // The held part each drawn primitive stands for, by the name its mark is
+  // under: its own, or, for a hole's surface turned its value's, the part the
+  // hole is, whose mark names the value's glyph or backing.
+  const partOf = (primitive: Primitive): string | undefined => {
+    if (primitive.kind === "hit" || primitive.opacity <= 0) return undefined;
     const name = named(primitive);
-    const from = was?.held.get(name);
-    const to = now.held.get(name);
-    const inWas = was?.drawn.has(name) ?? false;
-    const both = inWas && now.drawn.has(name);
+    if (marked(name)) return name;
+    if (primitive.kind !== "path" || !primitive.identity.endsWith(BOUND)) return undefined;
+    const identity = primitive.identity.slice(0, -BOUND.length);
+    return [`text:${identity}`, `path:${identity}`].find(marked);
+  };
+  const parts = new Map<string, Primitive[]>();
+  for (const primitive of drawn) {
+    const part = partOf(primitive);
+    if (part !== undefined) parts.set(part, [...(parts.get(part) ?? []), primitive]);
+  }
+  const strongest = (stands: readonly Primitive[]): Primitive =>
+    stands.reduce((best, one) => (one.opacity > best.opacity ? one : best));
+  // Each part's outline by the primitive it is drawn beside: after the
+  // backing or surface it copies, and under the strongest glyph it rings.
+  const outlines = new Map<Primitive, Primitive>();
+  for (const [part, stands] of parts) {
+    const from = was?.held.get(part);
+    const to = now.held.get(part);
+    const inWas = was?.drawn.has(part) ?? false;
+    const both = inWas && now.drawn.has(part);
     const strength = both
       ? Number(from !== undefined) + (Number(to !== undefined) - Number(from !== undefined)) * amount
       : Number((inWas ? from : to) !== undefined);
-    const opacity = primitive.opacity * strength;
-    if (primitive.kind === "hit" || opacity <= 0) {
-      output.push(primitive);
-      continue;
-    }
-    const outline = { kind: "path" as const, key: `h:${primitive.key.slice(2)}`, identity: `h:${primitive.identity}`,
+    const opacity = Math.min(1, stands.reduce((sum, one) => sum + one.opacity, 0)) * strength;
+    if (opacity <= 0) continue;
+    const own = stands.filter((one) => named(one) === part);
+    const anchor = strongest(own.length > 0 ? own : stands);
+    const identity = anchor.identity.endsWith(BOUND) ? anchor.identity.slice(0, -BOUND.length) : anchor.identity;
+    const outline = { kind: "path" as const, key: `h:${anchor.key.slice(2)}`, identity: `h:${identity}`,
       fill: "none", stroke: s.identifierColor, strokeWidth: 1.2 * scale, dash, dataPath: null, opacity };
-    if (primitive.kind === "path") {
-      output.push(primitive, makePrimitive({ ...outline, path: primitive.path, tx: primitive.tx, ty: primitive.ty,
-        w: primitive.w, h: primitive.h, radius: primitive.radius }));
+    if (anchor.kind === "path") {
+      outlines.set(anchor, makePrimitive({ ...outline, path: anchor.path, tx: anchor.tx, ty: anchor.ty,
+        w: anchor.w, h: anchor.h, radius: anchor.radius }));
       continue;
     }
-    // Blend rooms in glyph units, then follow the drawn glyph's axis scales.
-    // The value may still be fitted while its enclosing layout has settled.
+    // Each glyph's pill, its room blended in glyph units between the turns and
+    // following the drawn glyph's axis scales, since the value may still be
+    // fitted while its enclosing layout has settled; then the glyphs' pills
+    // blended by how strongly each is drawn.
     const first = from ?? to, last = to ?? from;
-    if (first == null || last == null) {
-      output.push(primitive);
-      continue;
-    }
+    if (first == null || last == null) continue;
     const at = both ? amount : 1;
-    const [left, top, width, height] = (["left", "top", "width", "height"] as const).map((side) => {
-      const horizontal = side === "left" || side === "width";
-      const dimension = horizontal ? "glyphWidth" : "glyphHeight";
-      const unit = first[side] / first[dimension] * (1 - at) + last[side] / last[dimension] * at;
-      return unit * primitive.size * (horizontal ? primitive.textScaleX ?? 1 : 1);
-    }) as [number, number, number, number];
-    output.push(makePrimitive({ ...outline, path: roundedRectPath(width, height, height / 2),
-      tx: primitive.x + left, ty: primitive.y + top, w: width, h: height, radius: height / 2 }), primitive);
+    const total = own.reduce((sum, glyph) => sum + glyph.opacity, 0);
+    const [tx, ty, width, height] = own.reduce((pill, glyph) => {
+      const [left, top, w, h] = (["left", "top", "width", "height"] as const).map((side) => {
+        const horizontal = side === "left" || side === "width";
+        const dimension = horizontal ? "glyphWidth" : "glyphHeight";
+        const unit = first[side] / first[dimension] * (1 - at) + last[side] / last[dimension] * at;
+        return unit * glyph.size * (horizontal ? glyph.textScaleX ?? 1 : 1);
+      }) as [number, number, number, number];
+      const share = glyph.opacity / total;
+      return [pill[0] + (glyph.x + left) * share, pill[1] + (glyph.y + top) * share, pill[2] + w * share, pill[3] + h * share];
+    }, [0, 0, 0, 0]);
+    outlines.set(anchor, makePrimitive({ ...outline, path: roundedRectPath(width, height, height / 2),
+      tx, ty, w: width, h: height, radius: height / 2 }));
+  }
+  const output: Primitive[] = [];
+  for (const primitive of drawn) {
+    const outline = outlines.get(primitive);
+    if (outline === undefined) output.push(primitive);
+    else if (primitive.kind === "text") output.push(outline, primitive);
+    else output.push(primitive, outline);
   }
   return output;
 }
