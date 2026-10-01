@@ -375,6 +375,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The README's GIFs show each example as the workspace runs it. They were
+  drawn one after another in one engine, so each ran over every earlier
+  example's atoms, and factorial's block view held two copies of its equation
+  and answered 6 sixteen times.
+
 - A run of siblings landing in a gap written in the middle of a pattern, as
   `(pal ($x (:seg $middle) $x))` takes `e v e` from `(l e v e l)`, lands in a
   room of its own in the graph lane. It was laid over the holes either side of

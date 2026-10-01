@@ -1,5 +1,6 @@
 // Purpose: export the README demonstrations from live catalog evaluations.
-// Owns resources: one TSMeTTa engine, disposed even if rendering fails.
+// Owns resources: one TSMeTTa engine per example, disposed once its run is laid
+//   out, even if that fails.
 // Guarantees: GIFs use the workspace renderer and every frame of each run, set
 //   in the bundled faces by resvg; the key to the graph view is written with
 //   its text outlined in those faces, so GitHub's image of it draws them.
@@ -25,20 +26,27 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const output = join(root, "docs", "media");
 await mkdir(output, { recursive: true });
 const previous = JSON.parse(await readFile(join(output, "manifest.json"), "utf8"));
-// The view is the independent axis: the two factorial exports show the same run.
-const demos = CATALOG.flatMap(({ id, views }) => views.map((view) => [id, view]));
+// One engine and one run for each example, as the workspace gives each program
+// its own: src/workspace/reduce.ts runs a document in its engine's root space
+// and keeps its effects. Run in one engine after one another, factorial's
+// block view ran over two copies of its equation and answered 6 sixteen times,
+// and the tour, whose program writes a setting into &mettagrapher, could not
+// be drawn a second time. The view is the independent axis: both of an
+// example's exports draw its one run.
 const settings = { ...DEFAULT_GRAPHER_SETTINGS, framesPerStep: 10, morphMs: 500, holdMs: 180 };
-const engine = await open();
 const records = [];
-try {
-  learnHeads(engineHeads(engine));
-  learnTokens(readerTokens(engine));
-  for (const [id, view] of demos) {
-    const example = CATALOG.find((one) => one.id === id);
-    assert.ok(example, id);
+for (const example of CATALOG.filter(({ views }) => views.length > 0)) {
+  const { id } = example;
+  const engine = await open();
+  let run, answers;
+  try {
+    learnHeads(engineHeads(engine));
+    learnTokens(readerTokens(engine));
     const semantic = reduceWorkspace(engine, example.source, (refusals) => assert.deepEqual(refusals, []));
-    const answers = semantic.at(-1).collected.map(({ atom }) => text(atom));
-    const run = runOf(semantic, settings, 720);
+    answers = semantic.at(-1).collected.map(({ atom }) => text(atom));
+    run = runOf(semantic, settings, 720);
+  } finally { engine.dispose(); }
+  for (const view of example.views) {
     const animation = animationOf(run, view, settings, { background: CANVAS_BG, idPrefix: `${id}-` });
     // The opening and the answer are held longer than the run holds them, so a
     // reader sees the program before it moves and the answer before it loops.
@@ -54,7 +62,7 @@ try {
       sha256: createHash("sha256").update(bytes).digest("hex") });
     console.log(`${file}: ${animation.frames.length} frames, ${Math.round(bytes.length / 1024)} KiB`);
   }
-} finally { engine.dispose(); }
+}
 await writeFile(join(output, "manifest.json"), JSON.stringify({ generator: "npm run docs:gifs", records }, null, 2) + "\n");
 // The key to the graph view, drawn by the graph view's own writers, its text
 // outlined in the faces it is set in so GitHub's image of it draws them.
