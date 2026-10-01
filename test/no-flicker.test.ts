@@ -14,6 +14,11 @@
  *   Only recorded fork origins or a binding's source at departure license
  *   a change of paint identity [source 2026-09-29T22:51:49+10:00:
  *   `bagCopies`, `interpolateSubstitutions`, `svg-ink.ts:opacityCuts`].
+ *   So does a node a step replaces where it stood, at the step's first
+ *   drawing, where what replaces it starts on its place, outline, glyphs and
+ *   strength, and the line into it takes over the line into the node it
+ *   replaces (`replacements`) [assumed 2026-10-06T14:23:09+11:00, not run on
+ *   this commit: fitted carry narrow step 4 and wide step 2].
  * Assumes: `runOf` paces a run as the workspace does, by time alone [source
  *   2026-09-27T09:16:12+10:00: src/workspace/run.ts `runOf`, `frameAt` and
  *   `blockAt`]. The workspace draws a run through the run's camera [source
@@ -28,13 +33,14 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import fc from "fast-check";
 import { structuralPath, type Primitive } from "../src/blocks.js";
-import { graphFrameSvg, interpolate, type Placement } from "../src/frames.js";
+import { graphFrameSvg, interpolate, type Frame, type Placement } from "../src/frames.js";
 import { blockDrawingAt } from "../src/animation.js";
 import { bagCopies } from "../src/bag-drawing.js";
+import { cellsOf, rewrittenRedexes } from "../src/regions.js";
 import { interpolateSubstitutions, type SubstitutionPlacement } from "../src/substitution.js";
 import { DEFAULT_GRAPHER_SETTINGS as settings } from "../src/settings.js";
 import { CATALOG } from "../src/workspace/catalog.js";
-import { sampleAt } from "../src/workspace/model.js";
+import { sampleAt, type Run } from "../src/workspace/model.js";
 import { blockAt, blocksOf, drawnAt, frameAt, runOf } from "../src/workspace/run.js";
 import { PROGRAMS, settledSource } from "./programs.js";
 import { DRAWING_REGRESSIONS, FORK_CONTINUITY_REGRESSIONS } from "./drawing-regressions.js";
@@ -95,6 +101,40 @@ function forkPredecessors<T>(
   const retained = new Set(now.map(key));
   const copied = new Set(copies.map(one => one.parent));
   return [...was.filter(one => !copied.has(one) || retained.has(key(one))), ...copies.map(one => one.child)];
+}
+
+/**
+ * Each node a step replaces where it stood, at a place the run records the
+ * step changing: the root of a redex it rewrote (`rewrittenRedexes`), or a
+ * hole a value landed in on the step before (a route of the frame before) or
+ * any place under it, since a value lands over its hole part for part, as a
+ * copy a `match` lays over its pattern binds each variable under it. The node
+ * there before the step, which the frame after does not draw, pairs with the
+ * node the frame after makes anew there. Found from recorded paths and the
+ * frames' key sets, not from the emergence record the renderer draws from, as
+ * test/computed-rewrites.test.ts finds a rewrite's origin [source
+ * 2026-09-29T16:45:17+00:00: the record's computed-origin-verification-method].
+ * Time: O(N·L + R), N nodes in the two frames, L the places values landed
+ * in and R recorded places.
+ */
+function replacements(run: Run, step: number): (readonly [origin: string, arrival: string])[] {
+  const before = run.frames[step - 1]!, after = run.frames[step]!, state = run.semantic[step]!;
+  const cells = cellsOf(state);
+  const rewritten = rewrittenRedexes(run.semantic[step - 1], state).map(([head, at]) => [cells[(state.focus?.[0] ?? 0) + head], at] as const);
+  const landed = (before.substitutions ?? []).filter((route) => route.drawing !== undefined && route.phase !== "source" &&
+    route.into !== undefined && route.targetPath !== undefined).map((route) => [route.into, route.targetPath!] as const);
+  const kept = new Set(after.nodes.map((node) => node.key));
+  const had = new Set(before.nodes.map((node) => node.key));
+  const went = before.nodes.filter((node) => node.at !== undefined && !kept.has(node.key));
+  const came = new Map(after.nodes.filter((node) => node.at !== undefined && !had.has(node.key))
+    .map((node) => [JSON.stringify([node.cell, ...node.at!]), node.key] as const));
+  const replaced = (node: Frame["nodes"][number]): boolean =>
+    rewritten.some(([cell, at]) => node.cell === cell && JSON.stringify(node.at) === JSON.stringify(at)) ||
+    landed.some(([cell, at]) => node.cell === cell && at.every((part, depth) => node.at![depth] === part));
+  return went.filter(replaced).flatMap((node) => {
+    const arrival = came.get(JSON.stringify([node.cell, ...node.at!]));
+    return arrival === undefined ? [] : [[node.key, arrival] as const];
+  });
 }
 
 /** Every cut between two consecutive drawings, spelt for the assertion message. */
@@ -334,6 +374,9 @@ for (const [name, source] of RUNS) {
         return ink;
       };
       const from = previous?.index === step ? previous.amount : 0;
+      // A step's replacements may hand a paint identity on at its first
+      // drawing only, where the replacing node starts on the replaced one's ink.
+      const replaced = from === 0 ? replacements(run, step) : [];
       if (from === 0) {
         const start = [paint(0, 0), paint(0, 1)];
         const aliases: [string, string][] = [];
@@ -361,6 +404,10 @@ for (const [name, source] of RUNS) {
             ]);
           }
         }
+        for (const [origin, arrival] of replaced) aliases.push(
+          [JSON.stringify(["node", origin]), JSON.stringify(["node", arrival])],
+          [JSON.stringify(["edge", origin]).slice(0, -1) + ",", JSON.stringify(["edge", arrival]).slice(0, -1) + ","],
+        );
         for (const lane of [0, 1]) {
           const before = wasPaint[lane]!, after = start[lane]!, consumed = new Set<string>();
           for (const [key, alpha] of after) {
@@ -413,6 +460,11 @@ for (const [name, source] of RUNS) {
           const parent = parents.get(JSON.stringify([block.kind, block.key[0], birth.from, ...birth.at.map(String), ...path.slice(1)]));
           if (parent !== undefined) blockCopies.push({ parent, child: { ...parent, key: block.key, identity: block.identity } });
         }
+      }
+      for (const [origin, arrival] of replaced) {
+        if (was.some(one => one.key === arrival) || (now.find(one => one.key === arrival)?.opacity ?? 0) <= CUT) continue;
+        const parent = was.find(one => one.key === origin);
+        if (parent !== undefined) copies.push({ parent, child: { ...parent, key: arrival } });
       }
       if (copies.length > 0) {
         // Provenance licenses a copy only if the renderer starts it on its
