@@ -1,0 +1,1520 @@
+{
+  "repository": "https://github.com/MesTTo/MeTTa-Examples",
+  "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
+  "programs": [
+    {
+      "id": "stdlib-inclusive-bounds",
+      "path": "ch05-equations-and-evaluation/05-03-the-number-library/02-math_exp_random.metta",
+      "forms": [4, 5, 7],
+      "title": "Check inclusive integer bounds",
+      "topic": "Mathematics",
+      "shows": "Use two inclusive comparisons to check random integers, including a range with equal endpoints.",
+      "adaptation": "The in-range definition and its two integer questions are unchanged; test wrappers are removed to show their truth values."
+    },
+    {
+      "id": "stdlib-seeded-shuffle",
+      "path": "ch08-data/08-03-the-shipped-libraries/36-random_lib.metta",
+      "forms": [0, 6],
+      "title": "Seed a shuffle and preserve duplicates",
+      "topic": "Data and libraries",
+      "shows": "Shuffle a bag under a fixed seed, then sort it to check that repeated values survive.",
+      "adaptation": "The seeded shuffle question and its import are unchanged; the test wrapper is removed to show the returned bag."
+    },
+    {
+      "id": "stdlib-random-lib",
+      "path": "ch08-data/08-03-the-shipped-libraries/36-random_lib.metta",
+      "forms": [
+        0,
+        28
+      ],
+      "title": "Seeded random sampling",
+      "topic": "Data and libraries",
+      "shows": "Draw a bounded random value inside a reproducible seed scope.",
+      "blocked": "TSMeTTa's portable wire cannot carry the exact rational intermediate without licensing live host references.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-throwing-and-tracing",
+      "path": "ch10-errors-and-refusals/02-throwing_and_tracing.metta",
+      "forms": [
+        5,
+        8,
+        14
+      ],
+      "title": "Throw, recover and trace",
+      "topic": "Errors",
+      "shows": "Keep an ordinary answer through error recovery, then trace a conditional calculation.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-add-reducts-and-containment",
+      "path": "ch04-spaces-and-matching/04-01-a-space-is-where-a-program-lives/12-add_reducts_and_containment.metta",
+      "forms": [
+        0,
+        2,
+        4,
+        5,
+        12
+      ],
+      "title": "Store expressions or their values",
+      "topic": "Spaces and matching",
+      "shows": "Compare add-atoms with add-reducts and query what each space actually holds.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-testing-lib",
+      "path": "ch08-data/08-03-the-shipped-libraries/43-testing_lib.metta",
+      "forms": [
+        0,
+        1,
+        29,
+        35
+      ],
+      "title": "Assertions over generated values",
+      "topic": "Data and libraries",
+      "shows": "Check generated terms while preserving their variables and unevaluated structure.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-thin-forms",
+      "path": "ch17-concurrency-and-the-loop/04-thin_forms.metta",
+      "forms": [
+        0,
+        9,
+        10,
+        11,
+        15,
+        20,
+        24,
+        29
+      ],
+      "title": "Control a stream of answers",
+      "topic": "Control flow",
+      "shows": "Observe no answers, atomic branches, elapsed values, locks and an inline Prolog goal.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values.",
+      "retain": true
+    },
+    {
+      "id": "stdlib-math-exp-random",
+      "path": "ch05-equations-and-evaluation/05-03-the-number-library/02-math_exp_random.metta",
+      "forms": [
+        3
+      ],
+      "title": "Exponential and logarithm",
+      "topic": "Mathematics",
+      "shows": "Check a logarithm against the exponential that produced its operand.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-minimal-metta",
+      "path": "ch20-extending-the-engine/20-02-metta-written-in-metta/04-minimal_metta.metta",
+      "forms": [
+        0,
+        2,
+        18,
+        19,
+        21
+      ],
+      "title": "Carry values with their bindings",
+      "topic": "Binding and evaluation",
+      "shows": "Collect alternative matches together with each branch's variable bindings, then restore them.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-registering-prolog-predicates",
+      "path": "ch20-extending-the-engine/20-03-prolog-underneath/04-registering_prolog_predicates.metta",
+      "forms": [
+        0,
+        1,
+        2,
+        5,
+        10,
+        11,
+        12,
+        13,
+        14,
+        16,
+        17,
+        18
+      ],
+      "title": "Register functions and predicates",
+      "topic": "Foreign predicates",
+      "shows": "Check names, change predicate order, read bindings and register a virtual library path.",
+      "adaptation": "Selected registration and predicate-database questions; the library-path alias points at TSMeTTa's bundled virtual filesystem.",
+      "replace": {
+        "18": "!(register_metta_library_path corpus-bundled \"/metta/lib\")"
+      }
+    },
+    {
+      "id": "stdlib-patrick",
+      "path": "ch08-data/08-01-atoms-lists-and-folds/11-patrick.metta",
+      "forms": [
+        0,
+        1,
+        2
+      ],
+      "title": "Name a whole pattern and its parts",
+      "topic": "Collections",
+      "shows": "Reverse the whole matched list while retaining the tail bound by the same pattern.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values.",
+      "retain": true
+    },
+    {
+      "id": "stdlib-single-answer",
+      "path": "ch05-equations-and-evaluation/05-01-an-equation-is-a-rewrite/11-single_answer.metta",
+      "forms": [
+        5
+      ],
+      "title": "An empty expression is one answer",
+      "topic": "Equations and rewriting",
+      "shows": "Request one reduction of an explicitly held empty expression.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-reader-tokens",
+      "path": "ch20-extending-the-engine/20-07-tokens-and-the-reader/01-reader-tokens.metta",
+      "forms": [
+        0,
+        1,
+        2,
+        3,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        15,
+        16,
+        17
+      ],
+      "title": "Teach the reader a token",
+      "topic": "Atoms and reading",
+      "shows": "Register pixel and percentage tokens, replace a constructor and remove the token classes.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-math",
+      "path": "ch05-equations-and-evaluation/05-03-the-number-library/01-math.metta",
+      "forms": [
+        1,
+        10,
+        12,
+        18,
+        19,
+        20,
+        21,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28
+      ],
+      "title": "Real numbers and exceptional values",
+      "topic": "Mathematics",
+      "shows": "Draw rounding, trigonometry, NaN and infinity through the engine's math operations.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-backward-arithmetic",
+      "path": "ch05-equations-and-evaluation/05-04-arithmetic-that-runs-backwards/01-backward_arithmetic.metta",
+      "forms": [
+        12,
+        15,
+        16,
+        17,
+        19,
+        20,
+        21,
+        22,
+        24
+      ],
+      "title": "Arithmetic can run backwards",
+      "topic": "Logic and constraints",
+      "shows": "Solve an unknown integer, then compare and bound integer expressions.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-relational-integer-division",
+      "path": "ch05-equations-and-evaluation/05-04-arithmetic-that-runs-backwards/04-relational_integer_division.metta",
+      "forms": [
+        1,
+        7
+      ],
+      "title": "Integer division and remainder",
+      "topic": "Logic and constraints",
+      "shows": "Compare division with the quotient and remainder of a negative number.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-swi-term-doors",
+      "path": "ch08-data/08-01-atoms-lists-and-folds/17-swi_term_doors.metta",
+      "forms": [
+        4,
+        10,
+        15,
+        17,
+        20
+      ],
+      "title": "Atoms through the host term interface",
+      "topic": "Collections",
+      "shows": "Split and join atom names, copy shared variables, test grounding and inspect a term hash.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values.",
+      "retain": true
+    },
+    {
+      "id": "stdlib-decons-and-substitution",
+      "path": "ch08-data/08-01-atoms-lists-and-folds/19-decons_and_substitution.metta",
+      "forms": [
+        4,
+        11
+      ],
+      "title": "Deconstruct and substitute",
+      "topic": "Collections",
+      "shows": "Compare two expression destructors and substitute through an atom.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-single-occurrence-subtraction",
+      "path": "ch15-writing-transactions-and-worlds/06-single_occurrence_subtraction.metta",
+      "forms": [
+        2
+      ],
+      "title": "Subtract one occurrence",
+      "topic": "State and transactions",
+      "shows": "Attempt a single-occurrence removal inside a transaction.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-assertion-difference",
+      "path": "ch12-testing/03-assertion_difference.metta",
+      "forms": [
+        6
+      ],
+      "title": "Inspect a failed assertion",
+      "topic": "Testing",
+      "shows": "Catch a failed equality assertion and read the error it carries.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-and-then-or-else",
+      "path": "ch07-control-flow/07-01-if-and-booleans/10-and_then_or_else.metta",
+      "forms": [
+        6,
+        13,
+        18
+      ],
+      "title": "Short-circuit with variables",
+      "topic": "Booleans",
+      "shows": "Carry logical choices through and-then and or-else.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-casecomputed",
+      "path": "ch07-control-flow/07-02-case/05-casecomputed.metta",
+      "forms": [
+        0,
+        3,
+        4
+      ],
+      "title": "Compute a branch table",
+      "topic": "Branches",
+      "shows": "Construct a case table and select the matching branch.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-post-add-hooks",
+      "path": "ch15-writing-transactions-and-worlds/05-post_add_hooks.metta",
+      "forms": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        7,
+        10,
+        18,
+        19,
+        20,
+        21,
+        22,
+        24,
+        26,
+        27
+      ],
+      "title": "Admission hooks before and after writes",
+      "topic": "State and transactions",
+      "shows": "Accept, transform or drop incoming atoms, then remove both hooks.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-migrating-and-counting",
+      "path": "ch04-spaces-and-matching/04-01-a-space-is-where-a-program-lives/13-migrating_and_counting.metta",
+      "forms": [
+        0,
+        1,
+        2,
+        3,
+        7
+      ],
+      "title": "Count atoms in a space",
+      "topic": "Spaces and matching",
+      "shows": "Compare a library match count with the engine's space count.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-alpha-member",
+      "path": "ch08-data/08-01-atoms-lists-and-folds/08-alpha_member.metta",
+      "forms": [
+        22
+      ],
+      "title": "Membership up to variable names",
+      "topic": "Collections",
+      "shows": "Test membership while treating a consistent variable renaming as equivalent.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-foreign-rules",
+      "path": "ch20-extending-the-engine/20-03-prolog-underneath/03-foreign_rules.metta",
+      "forms": [
+        0,
+        2,
+        4,
+        5,
+        6
+      ],
+      "title": "Evaluate rules in another space",
+      "topic": "Foreign predicates",
+      "shows": "Run a nondeterministic function where its defining equations live.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-typing-rules",
+      "path": "ch09-types/16-typing_rules.metta",
+      "forms": [
+        0,
+        1,
+        3,
+        5
+      ],
+      "title": "Install a typing rule",
+      "topic": "Types",
+      "shows": "Register and remove a rule that refuses an unknown payload type.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-callquoteevalreduce",
+      "path": "ch20-extending-the-engine/20-02-metta-written-in-metta/01-callquoteevalreduce.metta",
+      "forms": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        6,
+        7,
+        8,
+        9,
+        10,
+        12
+      ],
+      "title": "Call, quote, evaluate and reduce",
+      "topic": "Binding and evaluation",
+      "shows": "Create a recursive function at runtime and compare the evaluator doors that call it.",
+      "adaptation": "The runtime definition and evaluator comparisons are retained; calls to fib use two instead of five so each comparison fits the same visual sequence. Test wrappers are removed to show the returned values.",
+      "replace": {
+        "0": "(= (before-call)\n   (call-before (call (fib 2))))",
+        "1": "(= (before-quote)\n   (quote-before (quote (fib 2))))",
+        "2": "(= (before-eval)\n   (eval-before (eval (fib 2))))",
+        "3": "(= (before-reduce)\n   (reduce-before (reduce (fib 2))))",
+        "4": "(= (compilefib)\n   (let $temp (add-atom &self (= (fib $N)\n                                 (if (< $N 2)\n                                     $N\n                                     (+ (fib (- $N 1)) ;remark: these inside are \n                                        (fib (- $N 2)))))) ;mapped to direct calls once add-atom happens\n    ((within (fib 2)) ;but these are not since when compilefib is compiled, it was not yet executed to compile fib\n     (call-within (call (fib 2)))\n     (quote-within (quote (fib 2)))\n     (eval-within (eval (fib 2)))\n     (reduce-within (reduce (fib 2))))))",
+        "6": "!(compilefib)",
+        "7": "(= (after-call)\n   (call-after (call (fib 2))))",
+        "8": "(= (after-quote)\n   (quote-after (quote (fib 2))))",
+        "9": "(= (after-eval)\n   (eval-after (eval (fib 2))))",
+        "10": "(= (after-reduce)\n   (reduce-after (reduce (fib 2))))",
+        "12": "!((after-call) (after-quote) (after-eval) (after-reduce))"
+      }
+    },
+    {
+      "id": "stdlib-nop",
+      "path": "ch07-control-flow/07-03-let-and-sequencing/11-nop.metta",
+      "forms": [
+        0
+      ],
+      "title": "Do nothing",
+      "topic": "Binding and evaluation",
+      "shows": "Observe the unit answer from nop.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-atomops",
+      "path": "ch08-data/08-01-atoms-lists-and-folds/07-atomops.metta",
+      "forms": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        7,
+        8,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17
+      ],
+      "title": "Expression access and wrong kinds",
+      "topic": "Collections",
+      "shows": "Read expression elements, then observe empty answers when list operations receive a number.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values.",
+      "retain": true
+    },
+    {
+      "id": "stdlib-exp-and-seeded-randomness",
+      "path": "ch05-equations-and-evaluation/05-03-the-number-library/03-exp_and_seeded_randomness.metta",
+      "forms": [
+        0,
+        3,
+        6
+      ],
+      "title": "Reproduce random draws",
+      "topic": "Mathematics",
+      "shows": "Use a fixed seed to make integer and floating-point draws repeat.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-relational-arithmetic",
+      "path": "ch05-equations-and-evaluation/05-04-arithmetic-that-runs-backwards/02-relational_arithmetic.metta",
+      "forms": [
+        2
+      ],
+      "title": "Subtract with an integer relation",
+      "topic": "Logic and constraints",
+      "shows": "Evaluate relational subtraction through the constraint arithmetic family.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-sorting-and-deduplication",
+      "path": "ch08-data/08-01-atoms-lists-and-folds/18-sorting_and_deduplication.metta",
+      "forms": [
+        3,
+        7,
+        10,
+        13,
+        14
+      ],
+      "title": "Sort and keep distinct answers",
+      "topic": "Collections",
+      "shows": "Compare sorting, stable deduplication, exclusion and unique answer streams.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-bit-operations",
+      "path": "ch05-equations-and-evaluation/05-03-the-number-library/04-bit_operations.metta",
+      "forms": [
+        0,
+        1,
+        2,
+        3,
+        6,
+        7
+      ],
+      "title": "Bit operations",
+      "topic": "Mathematics",
+      "shows": "Combine, invert and shift integer bit patterns.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-time-and-pragmas",
+      "path": "ch14-seeing-your-program/01-time_and_pragmas.metta",
+      "forms": [
+        5,
+        9,
+        11,
+        21,
+        22
+      ],
+      "title": "Bound a computation locally",
+      "topic": "Reflection and time",
+      "shows": "Sleep briefly, set an inference budget and scope a pragma to one expression.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-metta4-prog",
+      "path": "ch07-control-flow/07-03-let-and-sequencing/05-metta4_prog.metta",
+      "forms": [
+        1
+      ],
+      "title": "Return the first, run the rest",
+      "topic": "Binding and evaluation",
+      "shows": "Sequence three values while retaining the first answer.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-sealed",
+      "path": "ch07-control-flow/07-03-let-and-sequencing/08-sealed.metta",
+      "forms": [
+        3
+      ],
+      "title": "Seal the visible variables",
+      "topic": "Binding and evaluation",
+      "shows": "Evaluate a value with an explicit empty set of escaping variables.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-reading-forms",
+      "path": "ch03-atoms-and-expressions/06-reading_forms.metta",
+      "forms": [
+        0,
+        1,
+        4,
+        8
+      ],
+      "title": "Complete or still being typed",
+      "topic": "Atoms and reading",
+      "shows": "Read complete and incomplete forms, including parentheses inside strings.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-he-types-native",
+      "path": "ch20-extending-the-engine/20-02-metta-written-in-metta/09-he_types.metta",
+      "forms": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        10
+      ],
+      "title": "Types as data",
+      "topic": "Binding and evaluation",
+      "shows": "Recognise arrow types, cast declared atoms and compare type descriptions.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values. The lib_he compatibility import is omitted to use the engine prelude."
+    },
+    {
+      "id": "stdlib-reading-forms-native",
+      "path": "ch03-atoms-and-expressions/06-reading_forms.metta",
+      "forms": [
+        13,
+        14,
+        15,
+        16
+      ],
+      "title": "Read text into an atom",
+      "topic": "Atoms and reading",
+      "shows": "Parse a number, symbol or expression and inspect its written form.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values. The lib_he compatibility import is omitted to use the engine prelude."
+    },
+    {
+      "id": "stdlib-boolean-domain",
+      "path": "ch07-control-flow/07-01-if-and-booleans/11-boolean_domain.metta",
+      "forms": [
+        3,
+        5
+      ],
+      "title": "Boolean domains",
+      "topic": "Booleans",
+      "shows": "Observe how non-Boolean inputs constrain or and xor.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-implication-and-unifiability",
+      "path": "ch07-control-flow/07-01-if-and-booleans/12-implication_and_unifiability.metta",
+      "forms": [
+        2,
+        17
+      ],
+      "title": "Implication and term identity",
+      "topic": "Booleans",
+      "shows": "Evaluate implication and branch on identical terms containing a shared variable.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-he-quoting-native",
+      "path": "ch20-extending-the-engine/20-02-metta-written-in-metta/07-he_quoting.metta",
+      "forms": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "title": "Hold syntax, then evaluate it",
+      "topic": "Binding and evaluation",
+      "shows": "Compare quoting, unquoting and equality of unevaluated expressions.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values. The lib_he compatibility import is omitted to use the engine prelude."
+    },
+    {
+      "id": "stdlib-reference-loading",
+      "path": "ch20-extending-the-engine/20-04-modules-and-the-catalog/13-reference_loading.metta",
+      "forms": [
+        0
+      ],
+      "title": "Choose a module loading policy",
+      "topic": "Modules",
+      "shows": "Set the module loader to lazy compilation.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-multiset-operations",
+      "path": "ch08-data/08-01-atoms-lists-and-folds/10-multiset_operations.metta",
+      "forms": [
+        1,
+        6
+      ],
+      "title": "Multisets retain multiplicity",
+      "topic": "Collections",
+      "shows": "Union two bags and subtract individual occurrences.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-he-assert-native",
+      "path": "ch12-testing/01-he_assert.metta",
+      "forms": [
+        2,
+        4,
+        6,
+        7,
+        8,
+        10,
+        11,
+        12,
+        13
+      ],
+      "title": "Assert answer bags and alpha equivalence",
+      "topic": "Testing",
+      "shows": "Compare results, renamed variables, subsets and assertions carrying failure messages.",
+      "adaptation": "Selected assertions use the native prelude instead of importing lib_he; ToResult expectations are bags, so scalar expectations are wrapped once.",
+      "replace": {
+        "4": "!(assertEqualToResult (+ 1 2) (3))",
+        "7": "!(assertAlphaEqualToResult (adder) (($y)))"
+      }
+    },
+    {
+      "id": "stdlib-translatorrule-direction",
+      "path": "ch20-extending-the-engine/20-01-translator-rules/02-translatorrule_direction.metta",
+      "forms": [
+        0,
+        1,
+        2,
+        4,
+        5,
+        6,
+        13
+      ],
+      "title": "Translator rules in both directions",
+      "topic": "Translator rules",
+      "shows": "Register forward and bidirectional translation rules, then remove one.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values.",
+      "append": [
+        "!(unpack (wrap (box 9)))"
+      ]
+    },
+    {
+      "id": "stdlib-he-equalreduct-native",
+      "path": "ch12-testing/02-he_equalreduct.metta",
+      "forms": [
+        5
+      ],
+      "title": "Branch on equal values",
+      "topic": "Testing",
+      "shows": "Choose between two text values with if-equal.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values. The lib_he compatibility import is omitted to use the engine prelude."
+    },
+    {
+      "id": "stdlib-prologimport",
+      "path": "ch20-extending-the-engine/20-03-prolog-underneath/02-prologimport.metta",
+      "forms": [
+        9,
+        10,
+        11,
+        12,
+        13
+      ],
+      "title": "Expose a Prolog predicate",
+      "topic": "Foreign predicates",
+      "shows": "Assert a fact, call it with a binding and register the same predicate as a MeTTa operation.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-take",
+      "path": "ch07-control-flow/07-04-bounded-and-committed-searches/03-take.metta",
+      "forms": [
+        1
+      ],
+      "title": "Bound an answer stream",
+      "topic": "Search and streams",
+      "shows": "Take at most nine answers from a stream containing only two.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-if-decons-expr",
+      "path": "ch08-data/08-01-atoms-lists-and-folds/16-if_decons_expr.metta",
+      "forms": [
+        3
+      ],
+      "title": "Destructure a written expression",
+      "topic": "Collections",
+      "shows": "Read the head and tail of syntax without first evaluating that syntax.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-he-evaluation-native",
+      "path": "ch20-extending-the-engine/20-02-metta-written-in-metta/06-he_evaluation.metta",
+      "forms": [
+        5
+      ],
+      "title": "Visit each expression element",
+      "topic": "Binding and evaluation",
+      "shows": "Apply println! to each item and collect the effect answers.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values. The lib_he compatibility import is omitted to use the engine prelude."
+    },
+    {
+      "id": "stdlib-assert-answers",
+      "path": "ch12-testing/04-assert_answers.metta",
+      "forms": [
+        0,
+        4
+      ],
+      "title": "Check answer agreement directly",
+      "topic": "Testing",
+      "shows": "Supply successful equality and inclusion verdicts to the assertion-reporting operations.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values.",
+      "retain": true
+    },
+    {
+      "id": "stdlib-holfunctions",
+      "path": "ch08-data/08-01-atoms-lists-and-folds/02-holfunctions.metta",
+      "forms": [
+        0,
+        2,
+        9,
+        11
+      ],
+      "title": "Templates for folds and filters",
+      "topic": "Collections",
+      "shows": "Bind a fresh accumulator and item at every fold step, then filter a sequence.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values.",
+      "retain": true
+    },
+    {
+      "id": "stdlib-the-clock-and-the-command-line",
+      "path": "ch14-seeing-your-program/03-the_clock_and_the_command_line.metta",
+      "forms": [
+        0,
+        1,
+        3,
+        12
+      ],
+      "title": "The clock and command-line boundary",
+      "topic": "Reflection and time",
+      "shows": "Check the clock, format fixed text and ask for an absent argument slot.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-foldallmatch",
+      "path": "ch07-control-flow/07-04-bounded-and-committed-searches/06-foldallmatch.metta",
+      "forms": [
+        0,
+        1,
+        2
+      ],
+      "title": "Fold a relational query",
+      "topic": "Search and streams",
+      "shows": "Add the values produced by matching two stored facts.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values.",
+      "retain": true
+    },
+    {
+      "id": "stdlib-streamops",
+      "path": "ch06-many-answers/09-streamops.metta",
+      "forms": [
+        1,
+        2,
+        3
+      ],
+      "title": "Union, intersection and subtraction of streams",
+      "topic": "Many answers",
+      "shows": "Combine nondeterministic answers while retaining the documented multiplicities.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-lib-roman-pair-helpers",
+      "path": "ch08-data/08-01-atoms-lists-and-folds/14-lib_roman_pair_helpers.metta",
+      "forms": [
+        0,
+        1,
+        2
+      ],
+      "title": "Transform one half of a pair",
+      "topic": "Collections",
+      "shows": "Apply a function to the first element while carrying the second through unchanged.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-reflect-lib",
+      "path": "ch08-data/08-03-the-shipped-libraries/14-reflect_lib.metta",
+      "forms": [
+        0,
+        18
+      ],
+      "title": "Read the operation catalog",
+      "topic": "Data and libraries",
+      "shows": "Check that a known language form occurs in the engine's reflected builtin vocabulary.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-add-atom-fun-space",
+      "path": "ch04-spaces-and-matching/04-01-a-space-is-where-a-program-lives/07-add_atom_fun_space.metta",
+      "forms": [
+        0,
+        1,
+        4
+      ],
+      "title": "Spaces are values",
+      "topic": "Spaces and matching",
+      "shows": "Compute a space name, store an atom there and recognise a space handle.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-interpret-and-metta-thread",
+      "path": "ch20-extending-the-engine/20-02-metta-written-in-metta/12-interpret_and_metta_thread.metta",
+      "forms": [
+        0,
+        1,
+        4
+      ],
+      "title": "Evaluate to a fixed point",
+      "topic": "Binding and evaluation",
+      "shows": "Run a typed doubling function through metta-thread.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-unwind-cleanup",
+      "path": "ch05-equations-and-evaluation/05-01-an-equation-is-a-rewrite/10-unwind_cleanup.metta",
+      "forms": [
+        0,
+        1
+      ],
+      "title": "Cleanup on every exit",
+      "topic": "Equations and rewriting",
+      "shows": "Record the outcome of a computation through an unwind handler.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-text-lib",
+      "path": "ch08-data/08-03-the-shipped-libraries/03-text_lib.metta",
+      "forms": [
+        0,
+        23,
+        24,
+        25
+      ],
+      "title": "Format and sort text",
+      "topic": "Data and libraries",
+      "shows": "Substitute values into text and order a collection of strings.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-walrus",
+      "path": "ch07-control-flow/07-03-let-and-sequencing/09-walrus.metta",
+      "forms": [
+        2,
+        3
+      ],
+      "title": "Name a guarded intermediate value",
+      "topic": "Binding and evaluation",
+      "shows": "Compute an integer half once and choose a result from its range.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-specializefunctiontypes",
+      "path": "ch05-equations-and-evaluation/05-02-changing-the-equations/07-specializefunctiontypes.metta",
+      "forms": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "title": "Print a higher-order application",
+      "topic": "Equations and rewriting",
+      "shows": "Carry a callable and a typed argument into the atom representation printer.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-he-atomspace-native",
+      "path": "ch20-extending-the-engine/20-02-metta-written-in-metta/08-he_atomspace.metta",
+      "forms": [
+        6,
+        7
+      ],
+      "title": "Read a type in its own space",
+      "topic": "Binding and evaluation",
+      "shows": "Resolve a declared atom's type against the space that holds its declaration.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values. The lib_he compatibility import is omitted to use the engine prelude."
+    },
+    {
+      "id": "stdlib-type-casts-that-hold",
+      "path": "ch09-types/20-type_casts_that_hold.metta",
+      "forms": [
+        0,
+        1,
+        2,
+        3,
+        6,
+        7,
+        8
+      ],
+      "title": "Cast while holding the argument",
+      "topic": "Types",
+      "shows": "Contrast a value's type with the syntax supplied to the held cast operation.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-evalc",
+      "path": "ch19-spaces-backed-by-anything/19-01-spaces-of-your-own/05-evalc.metta",
+      "forms": [
+        0,
+        1,
+        2,
+        8
+      ],
+      "title": "Observe the current evaluation space",
+      "topic": "Custom spaces",
+      "shows": "Define different meanings in separate spaces and inspect the active context.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-constraint-domains",
+      "path": "ch05-equations-and-evaluation/05-04-arithmetic-that-runs-backwards/03-constraint_domains.metta",
+      "forms": [
+        0,
+        7
+      ],
+      "title": "Read remaining constraints",
+      "topic": "Logic and constraints",
+      "shows": "Constrain a rational variable and inspect the goals still attached to it.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-lambda",
+      "path": "ch08-data/08-01-atoms-lists-and-folds/05-lambda.metta",
+      "forms": [
+        0,
+        1,
+        6
+      ],
+      "title": "Apply a lambda across a list",
+      "topic": "Collections",
+      "shows": "Pass an explicit lambda to maplist and draw every returned value.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values.",
+      "retain": true
+    },
+    {
+      "id": "stdlib-restricted-spaces",
+      "path": "ch19-spaces-backed-by-anything/19-01-spaces-of-your-own/02-restricted_spaces.metta",
+      "forms": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ],
+      "title": "Grant access to bundled files",
+      "topic": "Custom spaces",
+      "shows": "Evaluate in restricted spaces and grant file access to the browser's virtual runtime tree.",
+      "adaptation": "The restricted-space comparison uses an installed virtual runtime file instead of a corpus checkout path.",
+      "replace": {
+        "5": "!(evalc (exists_file \"/metta/lib/lib_he/lib.metta\") &reader)"
+      }
+    },
+    {
+      "id": "stdlib-super",
+      "path": "ch19-spaces-backed-by-anything/19-01-spaces-of-your-own/04-super.metta",
+      "forms": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "title": "Delegate to an inherited definition",
+      "topic": "Custom spaces",
+      "shows": "Override a function in another space and use super to reach its inherited body.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values.",
+      "retain": true
+    },
+    {
+      "id": "stdlib-cut",
+      "path": "ch07-control-flow/07-04-bounded-and-committed-searches/04-cut.metta",
+      "forms": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "title": "Commit to the first match",
+      "topic": "Search and streams",
+      "shows": "Cut a relational query after its first answer and store that selected value.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-documentation-as-data",
+      "path": "ch08-data/08-03-the-shipped-libraries/10-documentation_as_data.metta",
+      "forms": [
+        0,
+        1,
+        2,
+        4,
+        5,
+        6,
+        7,
+        8,
+        11,
+        18
+      ],
+      "title": "Documentation is queryable data",
+      "topic": "Data and libraries",
+      "shows": "Inspect documented and undocumented names and retrieve a declaration's documentation.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-owned-records",
+      "path": "ch15-writing-transactions-and-worlds/07-owned_records.metta",
+      "forms": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "title": "Owned records through a transaction",
+      "topic": "State and transactions",
+      "shows": "Read an empty record, store its unevaluated value and replace it atomically.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-package-rows",
+      "path": "ch20-extending-the-engine/20-03-prolog-underneath/06-package_rows.metta",
+      "forms": [
+        1
+      ],
+      "title": "Prepare packaged runtime code",
+      "topic": "Foreign predicates",
+      "shows": "Load a packaged Prolog source and prepare an installed package inside the virtual filesystem.",
+      "adaptation": "The package-loading example points at shipped Prolog and package sources in TSMeTTa's virtual filesystem instead of an external fixture or temporary host directory.",
+      "replace": {
+        "1": "!(package-prolog \"/metta/lib/lib_math/lib_math.pl\" ())"
+      },
+      "append": [
+        "!(setup! (library lib_import))"
+      ]
+    },
+    {
+      "id": "stdlib-doc-lib",
+      "path": "ch08-data/08-03-the-shipped-libraries/08-doc_lib.metta",
+      "forms": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        9
+      ],
+      "title": "Read native documentation",
+      "topic": "Data and libraries",
+      "shows": "Query one function's documentation and enumerate names without documentation.",
+      "adaptation": "Native get-doc and undocumented are already available; the optional lib_doc import is omitted."
+    },
+    {
+      "id": "stdlib-functionhead2",
+      "path": "ch05-equations-and-evaluation/05-01-an-equation-is-a-rewrite/07-functionhead2.metta",
+      "forms": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14
+      ],
+      "title": "Constrain a function's head",
+      "topic": "Equations and rewriting",
+      "shows": "Combine predicates to find values satisfying a higher-order rule.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-peano",
+      "path": "ch07-control-flow/07-05-recursion/06-peano.metta",
+      "forms": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "title": "Generate and count Peano numbers",
+      "topic": "Recursion",
+      "shows": "Expand a small successor relation and count the answers it produces.",
+      "adaptation": "The original recursive program is retained; its benchmark query is reduced from 300 expansions to three so each new Peano atom can be followed.",
+      "replace": {
+        "4": "!(length (collapse (demo-peano 3)))"
+      }
+    },
+    {
+      "id": "stdlib-admission-pools",
+      "path": "ch15-writing-transactions-and-worlds/04-admission_pools.metta",
+      "forms": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        15,
+        19,
+        21
+      ],
+      "title": "Admission rules for a bounded space",
+      "topic": "State and transactions",
+      "shows": "Combine type requirements and capacity limits when deciding whether an atom can enter a space.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-specialize",
+      "path": "ch05-equations-and-evaluation/05-02-changing-the-equations/04-specialize.metta",
+      "forms": [
+        6,
+        7,
+        8,
+        11,
+        12,
+        13,
+        22,
+        23,
+        24
+      ],
+      "title": "Fold a nested expression",
+      "topic": "Equations and rewriting",
+      "shows": "Walk nested expression data and combine its leaves.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-reference-rows",
+      "path": "ch20-extending-the-engine/20-04-modules-and-the-catalog/11-reference_rows.metta",
+      "forms": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        16
+      ],
+      "title": "References keep their defining home",
+      "topic": "Modules",
+      "shows": "Import a space's public equations while preserving the private helper they call.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    {
+      "id": "stdlib-name-maps",
+      "path": "ch20-extending-the-engine/20-04-modules-and-the-catalog/12-reference_maps.metta",
+      "forms": [
+        17
+      ],
+      "append": [
+        "!(only (map-value) map-value)",
+        "!(except (map-value) map-label)",
+        "!(rename ((map-value renamed)) map-value)",
+        "!((qualified module) map-value)"
+      ],
+      "title": "Select, rename and qualify names",
+      "topic": "Modules",
+      "shows": "Apply the corpus module-name maps directly and see each resulting name.",
+      "adaptation": "The map functions and their arguments come from the from directives; applied directly, they need no external fixture."
+    },
+    {
+      "id": "stdlib-include",
+      "path": "ch20-extending-the-engine/20-04-modules-and-the-catalog/10-include.metta",
+      "forms": [
+        0
+      ],
+      "replace": {
+        "0": "!(include \"/metta/lib/lib_import/lib.metta\")"
+      },
+      "title": "Include a packaged module",
+      "topic": "Modules",
+      "shows": "Load the forms of a packaged module into the current space.",
+      "adaptation": "The include query names a library already mounted by TSMeTTa instead of the corpus-relative fixture."
+    },
+    {
+      "id": "stdlib-constructive-negation",
+      "path": "ch22-a-reasoner-you-can-serve/22-01-logic-programs/03-constructive_negation.metta",
+      "forms": [
+        0,
+        1,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        45,
+        46,
+        47
+      ],
+      "title": "Negation and disequality",
+      "topic": "Logic and constraints",
+      "shows": "Distinguish Boolean negation, absence of proof and a constraint on a future value.",
+      "adaptation": "Selected complete bird/penguin and disequality examples; test wrappers are removed."
+    },
+    {
+      "id": "stdlib-membership",
+      "path": "ch22-a-reasoner-you-can-serve/22-01-logic-programs/02-logicprogset.metta",
+      "forms": [
+        0,
+        1
+      ],
+      "title": "Solve a list from its members",
+      "topic": "Logic and constraints",
+      "shows": "Generate a two-element list containing both a and b.",
+      "adaptation": "The complete program with its test wrapper removed."
+    },
+    {
+      "id": "stdlib-clamp",
+      "path": "ch22-a-reasoner-you-can-serve/22-02-weighted-answers/04-plntestdirect.metta",
+      "forms": [
+        0
+      ],
+      "append": [
+        "!(clamp -0.2 0 1)",
+        "!(clamp 0.6 0 1)",
+        "!(clamp 1.2 0 1)"
+      ],
+      "title": "Clamp a probability",
+      "topic": "Mathematics",
+      "shows": "Compose min and max to keep a probability between zero and one.",
+      "adaptation": "The corpus clamp definition is unchanged; three added calls show values below, inside and above its probability range."
+    },
+    {
+      "id": "stdlib-annotated-answers",
+      "path": "ch22-a-reasoner-you-can-serve/22-01-logic-programs/08-guarded_rules.metta",
+      "forms": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "append": [
+        "!(annotation)",
+        "!(explain (match &self (fact $weight $value) $value))",
+        "!(top 1 (superpose (a b)))"
+      ],
+      "title": "Scored answers and their query plan",
+      "topic": "Logic and constraints",
+      "shows": "Filter scored facts with a guard, inspect an annotation and plan, and bound a query.",
+      "adaptation": "The scored facts, guard and match-under question are unchanged. Added annotation, explain and top queries exercise TSMeTTa forms absent from this corpus revision; top's unannotated alternatives tie and retain their emission order."
+    },
+    {
+      "id": "stdlib-queue-fold",
+      "path": "ch22-a-reasoner-you-can-serve/22-03-search/02-tilepuzzle.metta",
+      "forms": [
+        24
+      ],
+      "append": [
+        "!(foldl enqueue (a b c) (empty-queue))"
+      ],
+      "title": "Build a queue with a fold",
+      "topic": "Collections",
+      "shows": "Fold three items into the queue used by the tile-puzzle search.",
+      "adaptation": "The search's foldl/enqueue/empty-queue composition is applied to three visible items instead of enumerating all 181440 puzzle boards."
+    },
+    {
+      "id": "stdlib-iteration",
+      "path": "ch08-data/08-01-atoms-lists-and-folds/13-patrick_iterate_quad.metta",
+      "forms": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "replace": {
+        "3": "!(quad-sum 4)"
+      },
+      "title": "Carry a sum through iteration",
+      "topic": "Collections",
+      "shows": "Follow the iteration state and take its last component as the answer.",
+      "adaptation": "The definitions are unchanged; the quadratic workload's size is reduced from 1000 to four for a drawable sequence."
+    },
+    {
+      "id": "stdlib-superpose-nested",
+      "path": "ch06-many-answers/01-superpose_nested.metta",
+      "forms": [
+        0,
+        1
+      ],
+      "title": "Nested alternatives flatten into one stream",
+      "topic": "Many answers",
+      "shows": "A superpose of superposes is one stream of alternatives, so collapse gathers every inner alternative in order.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values.",
+      "retain": true
+    },
+    {
+      "id": "stdlib-if-case-nondet",
+      "path": "ch07-control-flow/07-02-case/06-ifcasenondet.metta",
+      "forms": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "title": "Branch on every alternative",
+      "topic": "Many answers",
+      "shows": "if and case run once for each superposed condition, so three conditions give three answers.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values.",
+      "retain": true
+    },
+    {
+      "id": "stdlib-let-superpose-if-case",
+      "path": "ch07-control-flow/07-02-case/07-let_superpose_if_case.metta",
+      "forms": [
+        0,
+        1,
+        2
+      ],
+      "title": "Bind each alternative, then branch",
+      "topic": "Many answers",
+      "shows": "let binds every value superpose offers, and if and case then answer differently for each one.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values.",
+      "retain": true
+    },
+    {
+      "id": "stdlib-supercollapse",
+      "path": "ch06-many-answers/04-supercollapse.metta",
+      "forms": [
+        0,
+        1,
+        2
+      ],
+      "title": "Build a list from collapsed alternatives",
+      "topic": "Many answers",
+      "shows": "A recursive range joins two collapsed streams at each step, which turns alternatives back into one list.",
+      "adaptation": "Selected corpus questions and their definitions; the range question asks for (range 1 4) rather than (range 1 10), the same recursion in a third of the steps, and the test wrapper is removed to show the returned value.",
+      "retain": true,
+      "replace": {
+        "2": "!(range 1 4)"
+      }
+    },
+    {
+      "id": "stdlib-mettaset",
+      "path": "ch06-many-answers/10-mettaset.metta",
+      "forms": [
+        0,
+        1
+      ],
+      "title": "Store one atom per alternative",
+      "topic": "Many answers",
+      "shows": "add-atom runs once for every alternative of a superposed row, and match reads each stored atom back.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values.",
+      "retain": true
+    },
+    {
+      "id": "stdlib-casenew",
+      "path": "ch06-many-answers/02-casenew.metta",
+      "forms": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "title": "An empty alternative leaves no answer",
+      "topic": "Many answers",
+      "shows": "superpose offers two calls; the one that answers empty contributes nothing, so only the other's answer remains.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values.",
+      "retain": true
+    },
+    {
+      "id": "stdlib-once",
+      "path": "ch06-many-answers/06-once.metta",
+      "forms": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "title": "Commit to the first match",
+      "topic": "Many answers",
+      "shows": "once keeps only the first answer of a nondeterministic match, so a single atom is written.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values.",
+      "retain": true
+    },
+    {
+      "id": "stdlib-metta4-streams",
+      "path": "ch07-control-flow/07-04-bounded-and-committed-searches/02-metta4_streams.metta",
+      "forms": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "title": "Generate a range, then walk it or commit",
+      "topic": "Many answers",
+      "shows": "A range made of superpose and empty is walked by forall into one space and cut to its first answer by once into another.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values.",
+      "retain": true
+    },
+    {
+      "id": "stdlib-several-equations",
+      "path": "ch07-control-flow/07-04-bounded-and-committed-searches/02-metta4_streams.metta",
+      "forms": [
+        5,
+        6,
+        7,
+        8
+      ],
+      "title": "Several equations answer one call",
+      "topic": "Many answers",
+      "shows": "Three equations for (gen) make three alternatives, and foldall sums them into one value.",
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values.",
+      "retain": true
+    }
+  ]
+}

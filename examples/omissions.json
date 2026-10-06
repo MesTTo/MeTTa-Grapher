@@ -1,0 +1,30 @@
+[
+  {
+    "operations": ["py-atom", "py-call", "py-dict", "py-dot", "py-iter", "py-iter-once", "py-list", "py-tuple"],
+    "capability": "python",
+    "reason": "The engine platform census reports python absent: extension(python) is unavailable in TSMeTTa's WebAssembly build."
+  },
+  {
+    "operations": ["hyperpose"],
+    "capability": "concurrency",
+    "reason": "The engine platform census reports concurrency absent: library(thread) is unavailable in this single-threaded WebAssembly build."
+  },
+  {
+    "operations": ["timeout"],
+    "capability": "deadlines",
+    "reason": "The engine platform census reports deadlines absent: library(time) is unavailable; the browser host must impose wall-clock limits."
+  },
+  {
+    "operations": ["git-import!"],
+    "capability": "subprocess",
+    "reason": "The engine platform census reports subprocess absent: library(process) cannot launch Git in the browser."
+  },
+  {
+    "operations": ["read-form!", "readln!"],
+    "reason": "These terminal-input operations require a standard-input stream; the browser program is supplied as editor source."
+  },
+  {
+    "operations": ["require-extension!"],
+    "reason": "The host extension loader requires external engine extensions; the browser ships the fixed TSMeTTa runtime."
+  }
+]

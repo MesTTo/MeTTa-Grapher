@@ -1,0 +1,1310 @@
+[
+  {
+    "id": "tour",
+    "sha256": "2faf8ec680f46cd5d057c09518b0d2d97942498ff45a84c3c8e2076cd68b6222",
+    "graph": {
+      "width": 1452,
+      "height": 726
+    },
+    "blocks": {
+      "width": 1249,
+      "height": 755
+    }
+  },
+  {
+    "id": "tour-search",
+    "sha256": "202e744aac077c2cd9fb6768f442fbf443261adf33b9a6a248150ace86d09975",
+    "graph": {
+      "width": 866,
+      "height": 433
+    },
+    "blocks": {
+      "width": 776,
+      "height": 488
+    }
+  },
+  {
+    "id": "tour-palindrome",
+    "sha256": "741b1a62ea449fd7281998c162e66e60499ef7dfcd05f11214762106d9cc0cae",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "tour-state",
+    "sha256": "426cf4efeb379e3f6890f39341a0bdbc8850d7615bd8a5fa2cfde895efe3b8f0",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "tour-other-space",
+    "sha256": "c3da19033d47b05adf0a57bec64be9e98d71d982fa8a73a2b570845b175c6908",
+    "graph": {
+      "width": 893,
+      "height": 447
+    },
+    "blocks": {
+      "width": 743,
+      "height": 470
+    }
+  },
+  {
+    "id": "factorial",
+    "sha256": "d1c930b473c3b7e5b18b2e7f9154bc78c67365ece84be25a7f9d9b16666f9d64",
+    "graph": {
+      "width": 897,
+      "height": 449
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "pattern-equation",
+    "sha256": "a700118187ec6211e843c4ab304fdf08be33df9b551497e10d7eaa8f8637a71b",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "join",
+    "sha256": "87d4406d4d871c37013d087c155702dda4e299a41ca68272fce16008bf2ce065",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "let-star",
+    "sha256": "2d2584d042e03ecb96f7911f0b93972e9b8e4b4de6e3df1ba261e80e532d35c7",
+    "graph": {
+      "width": 1059,
+      "height": 530
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "collapse",
+    "sha256": "184eef97977c6f714b05c5f1e74bc802091b25c704d4dc5396627fac43f0fb7a",
+    "graph": {
+      "width": 1064,
+      "height": 532
+    },
+    "blocks": {
+      "width": 906,
+      "height": 562
+    }
+  },
+  {
+    "id": "two-spaces",
+    "sha256": "937e79e02613c57647c97228dfbed24adf2586b86ac3ec0ea96c97a469676ceb",
+    "graph": {
+      "width": 1054,
+      "height": 527
+    },
+    "blocks": {
+      "width": 880,
+      "height": 547
+    }
+  },
+  {
+    "id": "fold",
+    "sha256": "4f483aa3ec815558e0b143deae1911ba65d7374090ea7b222579a1e66d11987b",
+    "graph": {
+      "width": 1425,
+      "height": 713
+    },
+    "blocks": {
+      "width": 1234,
+      "height": 741
+    }
+  },
+  {
+    "id": "runtime",
+    "sha256": "884a977e2bac6175b34192617db42c8d96ca93a926b4a1dcd4ee3261a4d49f96",
+    "graph": {
+      "width": 1563,
+      "height": 782
+    },
+    "blocks": {
+      "width": 1171,
+      "height": 709
+    }
+  },
+  {
+    "id": "subset-sum",
+    "sha256": "0634450132e82d64d067307777e277fab68bf6c3484ecbb457072dfb2838760d",
+    "graph": {
+      "width": 1734,
+      "height": 867
+    },
+    "blocks": {
+      "width": 1509,
+      "height": 902
+    }
+  },
+  {
+    "id": "stdlib-reading-forms",
+    "sha256": "d177afbe541a605a7c16b8a27c53bb06be787573ef72ab3b9bcb0053304f2266",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-reading-forms-native",
+    "sha256": "e0ecf939821af3a4bae5fcd33cda62258fdbfdaa551fad7901350e476062a830",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-reader-tokens",
+    "sha256": "64c9741adf8ce15cdc69dc3c2c613bf815f649aeee5a66f00d008882c4ae89f5",
+    "graph": {
+      "width": 811,
+      "height": 406
+    },
+    "blocks": {
+      "width": 820,
+      "height": 511
+    }
+  },
+  {
+    "id": "stdlib-callquoteevalreduce",
+    "sha256": "90e362525037bfd76497dd47b8923952da09ecbd6b47d16b87e90c6c907fa57e",
+    "graph": {
+      "width": 1835,
+      "height": 918
+    },
+    "blocks": {
+      "width": 1731,
+      "height": 1037
+    }
+  },
+  {
+    "id": "stdlib-minimal-metta",
+    "sha256": "698e8b255245923959cccfff76b326cdc95dc8c32b1b5cbe68eaced8f8888dcf",
+    "graph": {
+      "width": 2880,
+      "height": 1440
+    },
+    "blocks": {
+      "width": 2880,
+      "height": 1672
+    }
+  },
+  {
+    "id": "stdlib-nop",
+    "sha256": "7cdb713f39623f9f3edcdc6413f5f65f232149cd8f6e282d022473c3e2312fce",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-interpret-and-metta-thread",
+    "sha256": "fe249cdd361f5ea24dec936f269be3d26d762073ec82f34760155ea2be8691ac",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-he-quoting-native",
+    "sha256": "d430a0fef30f784de6a5a3e2353d0e79318ecf3c038746472cd8802b8eda196a",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-walrus",
+    "sha256": "21f83de04c48e411fc73d2838ba647272b7e0780cb4dbc6214e18ddb959836cd",
+    "graph": {
+      "width": 1145,
+      "height": 573
+    },
+    "blocks": {
+      "width": 828,
+      "height": 517
+    }
+  },
+  {
+    "id": "stdlib-he-atomspace-native",
+    "sha256": "b958461da98cdc46beec9dc511c070c4872cfbc5d37ec3c90e54e8133311b0d4",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-metta4-prog",
+    "sha256": "05eab2bd608dfb4be488f3e35b6968d7dd914dd307b48963e8747e6d876040e0",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-sealed",
+    "sha256": "810784ddc581d4c973eeb234fd78930b53a7287de7d6c2619604aeefb84a84a6",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-he-types-native",
+    "sha256": "0593b7a6b15d039593d1a3e32badd75c6838d1e0f520c0a54c6a98cd9757310b",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-he-evaluation-native",
+    "sha256": "5777491ac6e3a3ab5e1c5825e2d7275e43ff5edf8e41301e40193255af0df13b",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-boolean-domain",
+    "sha256": "23dd50c1845c43cd9cb6b229d1f443eadc490a72ff156e47d0a7d1abc30e0baf",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 456
+    }
+  },
+  {
+    "id": "stdlib-implication-and-unifiability",
+    "sha256": "0ee3c24f5d25ade95d8020652d3e3e568e57533eab9247f773bb9f7c4de9c47a",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-and-then-or-else",
+    "sha256": "a8866f49f06c273d9415d25a7a9bb660acd950008a556f8d68321c6b170df791",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-casecomputed",
+    "sha256": "cfb8b4732992efde78a878827c94ffdd398e939641c194066559fb55576879bb",
+    "graph": {
+      "width": 854,
+      "height": 427
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-lambda",
+    "sha256": "bdf4d75858b0b500791ce5051dd53df4dc87e90537aea1d59d239b86a4898251",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 456
+    }
+  },
+  {
+    "id": "stdlib-swi-term-doors",
+    "sha256": "01efb62e93230cf13e59c04e3a020d1c18846b4da36db6717a30f25ae8ff191d",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-queue-fold",
+    "sha256": "938dbdd8220d5b4853519edc2f648b1dacf71d14545a860681bb16c73f37adef",
+    "graph": {
+      "width": 2880,
+      "height": 1440
+    },
+    "blocks": {
+      "width": 2880,
+      "height": 1677
+    }
+  },
+  {
+    "id": "stdlib-iteration",
+    "sha256": "dfcb4e75da6d25cd07ebe5382559b8b25f0f1e0b53e732fd5ce7487a7c90d949",
+    "graph": {
+      "width": 2880,
+      "height": 1440
+    },
+    "blocks": {
+      "width": 2880,
+      "height": 1623
+    }
+  },
+  {
+    "id": "stdlib-decons-and-substitution",
+    "sha256": "226b3ded43bcbb3f5f63eb200f195d1188336aa11119d72271bd327a133aafa0",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-if-decons-expr",
+    "sha256": "66131a42b8ffb4ef73992748d1b9291dbf5940704fd6191009ced3cc7a99cd76",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-atomops",
+    "sha256": "c77128a26db8c6e4d2e3bef1b9deb7b28b0ba40a08d5d284aee0d4d322ff214b",
+    "graph": {
+      "width": 805,
+      "height": 403
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-alpha-member",
+    "sha256": "5e4d6914f61c1ddcaeef43838d32648ba4e27ce3e5f7fdf955ce9092a4f0e212",
+    "graph": {
+      "width": 1947,
+      "height": 974
+    },
+    "blocks": {
+      "width": 1668,
+      "height": 987
+    }
+  },
+  {
+    "id": "stdlib-multiset-operations",
+    "sha256": "17c8542c5c4eb7431622e13384fc004da60e8be1cf6727d8bd8dc17f1bf792a7",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-patrick",
+    "sha256": "647e62b92d05c78c16a5de03bcc15944dbbf64608411c38b03a03086c172b8d0",
+    "graph": {
+      "width": 2880,
+      "height": 1440
+    },
+    "blocks": {
+      "width": 2880,
+      "height": 1624
+    }
+  },
+  {
+    "id": "stdlib-sorting-and-deduplication",
+    "sha256": "4110949cb29099079798d32b12b15962c2adae394324386235d0b13695679984",
+    "graph": {
+      "width": 926,
+      "height": 463
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-holfunctions",
+    "sha256": "fcf9a7feaa4668a9b4dd5a7ea792cfd6fb04aed8eab2eb44fdf168e02b458224",
+    "graph": {
+      "width": 1415,
+      "height": 708
+    },
+    "blocks": {
+      "width": 785,
+      "height": 493
+    }
+  },
+  {
+    "id": "stdlib-lib-roman-pair-helpers",
+    "sha256": "355f5c9d53ffc4ce99623ae3ffdef278e1ab50b6114d3dcbfc6d14ebb11a9850",
+    "graph": {
+      "width": 2880,
+      "height": 1440
+    },
+    "blocks": {
+      "width": 2880,
+      "height": 1686
+    }
+  },
+  {
+    "id": "stdlib-super",
+    "sha256": "ead89cbe57e3d55a44b6bfe359387d3e7a70de2165a55424a571a10a6c64e29f",
+    "graph": {
+      "width": 1201,
+      "height": 601
+    },
+    "blocks": {
+      "width": 1044,
+      "height": 629
+    }
+  },
+  {
+    "id": "stdlib-restricted-spaces",
+    "sha256": "58dcbe9cde7be32715831f6c6cc2627df63af44d19e9fc9b0221d28c44c7ea6f",
+    "graph": {
+      "width": 851,
+      "height": 426
+    },
+    "blocks": {
+      "width": 929,
+      "height": 575
+    }
+  },
+  {
+    "id": "stdlib-evalc",
+    "sha256": "b719dcbe61eda811cd0ae1fbc37026df73ea579537ad4766fb2e6281098a43dc",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-testing-lib",
+    "sha256": "3d4d0185a48148ae79960f9139da6de721e79e364d76db7b7483d04d6b8bf5a7",
+    "graph": {
+      "width": 2880,
+      "height": 1440
+    },
+    "blocks": {
+      "width": 2880,
+      "height": 1697
+    }
+  },
+  {
+    "id": "stdlib-documentation-as-data",
+    "sha256": "b04fd3ecf62203668d3a801c6088fe024570363ec991bd777265b780708aecf6",
+    "graph": {
+      "width": 1086,
+      "height": 543
+    },
+    "blocks": {
+      "width": 1037,
+      "height": 633
+    }
+  },
+  {
+    "id": "stdlib-text-lib",
+    "sha256": "b47e81b50687c382f091c1c3575a211169fa9d86044952703f602e94fbc283ce",
+    "graph": {
+      "width": 2880,
+      "height": 1440
+    },
+    "blocks": {
+      "width": 2880,
+      "height": 1672
+    }
+  },
+  {
+    "id": "stdlib-doc-lib",
+    "sha256": "1f8882c5e7036b2d4753835027d988071de79b4c70658549c40915f0e33ac7a3",
+    "graph": {
+      "width": 756,
+      "height": 378
+    },
+    "blocks": {
+      "width": 1123,
+      "height": 680
+    }
+  },
+  {
+    "id": "stdlib-reflect-lib",
+    "sha256": "f158c4deca361e6c6ae16ffabc46a727a461e52424542733e406eee35ea083c8",
+    "graph": {
+      "width": 2880,
+      "height": 1440
+    },
+    "blocks": {
+      "width": 2880,
+      "height": 1665
+    }
+  },
+  {
+    "id": "stdlib-single-answer",
+    "sha256": "dbca10c1ad804fd8f905e1e2559c5ae6dae5835788462056e0359c266bdb7ad4",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-unwind-cleanup",
+    "sha256": "1258919d51d2c295c3cc2b9afec7ddbec6165aec24850099ab97dd600a1ca1a1",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-specialize",
+    "sha256": "55d9e1a385c72424dcce94036698837b9114d9bebc6070a5a1dccafd64150092",
+    "graph": {
+      "width": 1442,
+      "height": 721
+    },
+    "blocks": {
+      "width": 1126,
+      "height": 675
+    }
+  },
+  {
+    "id": "stdlib-specializefunctiontypes",
+    "sha256": "bcadd283e80dcf9b06fe6f7e88a5bf90614342df3707946d55a8cef3298d85aa",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-throwing-and-tracing",
+    "sha256": "182b86883ecbd99eeebad8c6e469bf753964107159ba9eb201afb8e646e7a966",
+    "graph": {
+      "width": 858,
+      "height": 429
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-foreign-rules",
+    "sha256": "2996ef5e6fe3d1c2e481fdb4413e86c011d676766e3b58b0550c8943fb1a9d81",
+    "graph": {
+      "width": 2880,
+      "height": 1440
+    },
+    "blocks": {
+      "width": 2880,
+      "height": 1679
+    }
+  },
+  {
+    "id": "stdlib-prologimport",
+    "sha256": "0b02f584f0b881fb718014679d49dcd3c6dd528f2f2a15c2f98b1d181576697e",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-package-rows",
+    "sha256": "64f7b94e536d89a24ebc3d78c849bbd2dee8369ed772e013f2575de2931a796d",
+    "graph": {
+      "width": 2880,
+      "height": 1440
+    },
+    "blocks": {
+      "width": 2880,
+      "height": 1681
+    }
+  },
+  {
+    "id": "stdlib-registering-prolog-predicates",
+    "sha256": "d3959eeabe10ecb6611639fd9cbf4fd3a9050549b5b754eedde0395b857347b0",
+    "graph": {
+      "width": 2880,
+      "height": 1440
+    },
+    "blocks": {
+      "width": 2880,
+      "height": 1697
+    }
+  },
+  {
+    "id": "stdlib-backward-arithmetic",
+    "sha256": "0ca6ca58bdaaaaf2f9cec799f4163e58d1b29d104800a210248402376f93f192",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-relational-integer-division",
+    "sha256": "83586e3a1ec0aad20aecc2d60d20c41f246dacd83b428fdfd648e9a2fda47d5b",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-constructive-negation",
+    "sha256": "5c7c3c903df563c43251f83a733e8de4cba30d272fbe9c0cc866a63f67d834e2",
+    "graph": {
+      "width": 1235,
+      "height": 618
+    },
+    "blocks": {
+      "width": 956,
+      "height": 589
+    }
+  },
+  {
+    "id": "stdlib-constraint-domains",
+    "sha256": "5fe903b6f559f7e53aa299026c77eee44af6150dc24f35300f1d38e3b98a59a0",
+    "graph": {
+      "width": 2880,
+      "height": 1440
+    },
+    "blocks": {
+      "width": 2880,
+      "height": 1688
+    }
+  },
+  {
+    "id": "stdlib-annotated-answers",
+    "sha256": "cc6bffe1b2c1217299994867e1ddd6f249ffea4ee2c27f5a41df1c9dfc0644d6",
+    "graph": {
+      "width": 1346,
+      "height": 673
+    },
+    "blocks": {
+      "width": 2404,
+      "height": 1404
+    }
+  },
+  {
+    "id": "stdlib-membership",
+    "sha256": "519a97d4dc6ff7caade8d82843d832eee0cfd6b7f0e7cdc49b48424e78c86c1b",
+    "graph": {
+      "width": 726,
+      "height": 363
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-relational-arithmetic",
+    "sha256": "00c99b82e832ddba2933eab0f4a441761487c4b8b4497b622f216fce2c657789",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-casenew",
+    "sha256": "82051976a987981f1350c6db091dc4552844905776049700e9e17c4adbc37098",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 454
+    }
+  },
+  {
+    "id": "stdlib-let-superpose-if-case",
+    "sha256": "2c63624902cf5725664b4fc99a738c1878ec9c754923787cccaf17c5f0a4bb8c",
+    "graph": {
+      "width": 2090,
+      "height": 1045
+    },
+    "blocks": {
+      "width": 1455,
+      "height": 871
+    }
+  },
+  {
+    "id": "stdlib-if-case-nondet",
+    "sha256": "eaa34459f849fa9042beaecb3582e525d08cfe0efb4303c24c8c6e3b8824bbcd",
+    "graph": {
+      "width": 1087,
+      "height": 544
+    },
+    "blocks": {
+      "width": 871,
+      "height": 542
+    }
+  },
+  {
+    "id": "stdlib-supercollapse",
+    "sha256": "94a595a557a891519ac955c9fc62fb5265e1f25a5f0d6a4b31e040108a732be2",
+    "graph": {
+      "width": 1164,
+      "height": 582
+    },
+    "blocks": {
+      "width": 871,
+      "height": 540
+    }
+  },
+  {
+    "id": "stdlib-once",
+    "sha256": "9eab6315d8a3fe74c814fd52dc79e4383aa5f6f7c647358f923b44b266cedec3",
+    "graph": {
+      "width": 917,
+      "height": 459
+    },
+    "blocks": {
+      "width": 771,
+      "height": 485
+    }
+  },
+  {
+    "id": "stdlib-metta4-streams",
+    "sha256": "eb8e35528cb6bb0177d6b8d761a4cb81d096dc5b8e5a052c29fc7b3ba71a717a",
+    "graph": {
+      "width": 1815,
+      "height": 908
+    },
+    "blocks": {
+      "width": 1391,
+      "height": 839
+    }
+  },
+  {
+    "id": "stdlib-superpose-nested",
+    "sha256": "cc973d6c054e90478a4a20d7cc6d0273955e49c9850325ff1ef7e642970aac65",
+    "graph": {
+      "width": 1444,
+      "height": 722
+    },
+    "blocks": {
+      "width": 1073,
+      "height": 653
+    }
+  },
+  {
+    "id": "stdlib-several-equations",
+    "sha256": "82c7bae0516f9a639712c62cf7fd92a4dca634328ab81de031affeb3738d4d3a",
+    "graph": {
+      "width": 773,
+      "height": 387
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-mettaset",
+    "sha256": "db61c67eb83b5e4aecd39a65349e52fc6c7c0bebc0eae2658ec15fbffe8dffb0",
+    "graph": {
+      "width": 1548,
+      "height": 774
+    },
+    "blocks": {
+      "width": 1202,
+      "height": 732
+    }
+  },
+  {
+    "id": "stdlib-streamops",
+    "sha256": "303a041e58abb3baf2d67c0546c2d7e4a25c33102c74f452b19f4e5159933e90",
+    "graph": {
+      "width": 1270,
+      "height": 635
+    },
+    "blocks": {
+      "width": 946,
+      "height": 585
+    }
+  },
+  {
+    "id": "stdlib-bit-operations",
+    "sha256": "0de7bfdb4e82176ae3b3b97a97c48583101d5f5d3ff56a859bc960aadcc00df7",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 455
+    }
+  },
+  {
+    "id": "stdlib-inclusive-bounds",
+    "sha256": "51e6d094527d2b7a51b5acd44748d09c9e5694539699ba32bd3dbbfea49b14f6",
+    "graph": {
+      "width": 773,
+      "height": 387
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-clamp",
+    "sha256": "b9ef0d03adcb91e0d27fb8bed26e579e8a6cd42b7fa312d75d44fd98ca03f2d8",
+    "graph": {
+      "width": 780,
+      "height": 390
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-math-exp-random",
+    "sha256": "6f327ba4ef9e11d26891055cd0a77c776fc537ff1a2107d49aab4a3f94a30e43",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 753,
+      "height": 475
+    }
+  },
+  {
+    "id": "stdlib-math",
+    "sha256": "444d123c8f86d3d96498e1f7ee6148e08b761863d07ad6be105fdb3a907a20d5",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-exp-and-seeded-randomness",
+    "sha256": "6b56921e6131f5f9fecb4a025acb1debe1d9015eff958a9ad0b0706422fe4e0a",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 744,
+      "height": 470
+    }
+  },
+  {
+    "id": "stdlib-reference-loading",
+    "sha256": "9d23549b40a112c4889c6e675d69240a5a73894f0457ac7e7c7ad38d38026acc",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-include",
+    "sha256": "232457748658eadde857b1c7dc31223ff211eba8198f0d08c97773482aa17ff0",
+    "graph": {
+      "width": 2825,
+      "height": 1413
+    },
+    "blocks": {
+      "width": 2721,
+      "height": 1577
+    }
+  },
+  {
+    "id": "stdlib-reference-rows",
+    "sha256": "6fbcf45e24d8e4adbe5771082ba147c342dd26799416fb8898411dedf2c96bb1",
+    "graph": {
+      "width": 1729,
+      "height": 865
+    },
+    "blocks": {
+      "width": 1211,
+      "height": 731
+    }
+  },
+  {
+    "id": "stdlib-name-maps",
+    "sha256": "411b4c4fc31c373493c665140de9cf1295f6d51db46296c762840140781d40bb",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-peano",
+    "sha256": "315669b445181373cedfd80715062a2d4233f43d1399160cbe437dd7563b76ed",
+    "graph": {
+      "width": 2032,
+      "height": 1016
+    },
+    "blocks": {
+      "width": 1783,
+      "height": 1065
+    }
+  },
+  {
+    "id": "stdlib-time-and-pragmas",
+    "sha256": "adbc4184036ae7177598e3e2cf78e6e5704be3902bb4899160a57e97de89ee38",
+    "graph": {
+      "width": 805,
+      "height": 403
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-the-clock-and-the-command-line",
+    "sha256": "37cc9e59cadd47894994d5d6b95151ada9af1b8c5173069784c939a1d954ca30",
+    "graph": {
+      "width": 2880,
+      "height": 1440
+    },
+    "blocks": {
+      "width": 2880,
+      "height": 1673
+    }
+  },
+  {
+    "id": "stdlib-take",
+    "sha256": "87047014361e58f515cc4ad4fde46612055e44376733723506825866fd83c75e",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-cut",
+    "sha256": "5642547db40dc80b821d87efc945904e0ee02f7dba065e986dd5f1461091f90d",
+    "graph": {
+      "width": 1288,
+      "height": 644
+    },
+    "blocks": {
+      "width": 913,
+      "height": 566
+    }
+  },
+  {
+    "id": "stdlib-foldallmatch",
+    "sha256": "51e2b8dfb61142b42d35641469a54530e36e81a06fbfd6dbbf4858e62308c978",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-migrating-and-counting",
+    "sha256": "c46e108790b400265abbb4a53127b339eafec9dd94476db3ee9e81411699ea72",
+    "graph": {
+      "width": 2880,
+      "height": 1440
+    },
+    "blocks": {
+      "width": 2880,
+      "height": 1662
+    }
+  },
+  {
+    "id": "stdlib-add-atom-fun-space",
+    "sha256": "e8991d22db76945bceeeeb4ccfd3b570a039beed3bdd2ec51e225ebe4db61658",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-add-reducts-and-containment",
+    "sha256": "0de8b7c1d3fbea28748d69cc3a8e296e87685c838d763b47b6e18c544f9436b6",
+    "graph": {
+      "width": 771,
+      "height": 386
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-post-add-hooks",
+    "sha256": "b9838cd51b801df6074406af46302999e6edd86ab625876b017d3a5e2ffca856",
+    "graph": {
+      "width": 1459,
+      "height": 730
+    },
+    "blocks": {
+      "width": 1139,
+      "height": 696
+    }
+  },
+  {
+    "id": "stdlib-admission-pools",
+    "sha256": "85f3559c92e3a5dd640d98b5944553540ce9e7ddbe9f7a8e159298810061f7d9",
+    "graph": {
+      "width": 2880,
+      "height": 1440
+    },
+    "blocks": {
+      "width": 2124,
+      "height": 1229
+    }
+  },
+  {
+    "id": "stdlib-owned-records",
+    "sha256": "d5fa531f6c12a04f963316930ae69199ca303bd59670a556bd4226220ed06eb9",
+    "graph": {
+      "width": 1477,
+      "height": 739
+    },
+    "blocks": {
+      "width": 1114,
+      "height": 682
+    }
+  },
+  {
+    "id": "stdlib-single-occurrence-subtraction",
+    "sha256": "f4eaf6ab89393cffc5d9d3a9b8d0365ea8ba003f4cf188f82e4758169c1d8cc6",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-he-assert-native",
+    "sha256": "044f301a393ad7e2fc2f992780aae157b3affad5b9cbcc495334af2f540d5270",
+    "graph": {
+      "width": 991,
+      "height": 496
+    },
+    "blocks": {
+      "width": 903,
+      "height": 561
+    }
+  },
+  {
+    "id": "stdlib-he-equalreduct-native",
+    "sha256": "3826f1c112c4712e61608b4f8af95ea0830b044d10ff410eab0edd053f5a5355",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-assert-answers",
+    "sha256": "f3804bca72b1c79a3b243efc66b2eb7a5aa8931a4fe864adcc2586102f712e27",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-assertion-difference",
+    "sha256": "28b5e753774b58bfdb0f47b3dedde0b8f4033fb53cf08f2985386fc01b943b75",
+    "graph": {
+      "width": 1502,
+      "height": 751
+    },
+    "blocks": {
+      "width": 905,
+      "height": 559
+    }
+  },
+  {
+    "id": "stdlib-translatorrule-direction",
+    "sha256": "b1c7a11628dca66d3bd94f047e727274b9074e1c4b67ffb39838c0c88dbdef5d",
+    "graph": {
+      "width": 789,
+      "height": 395
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-type-casts-that-hold",
+    "sha256": "6d710211b64562932880f7f3ee0c88ff3ecb5cd1609d551005a1f3bf991ba6c3",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "stdlib-typing-rules",
+    "sha256": "08cd1c9c4a312971d9983f6a49a9f3fba6dac72e0522721b5b8cbba847c1b7db",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 1047,
+      "height": 637
+    }
+  }
+]

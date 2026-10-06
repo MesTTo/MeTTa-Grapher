@@ -1,0 +1,20 @@
+[
+  {
+    "id": "stdlib-random-lib",
+    "title": "Seeded random sampling",
+    "topic": "Data and libraries",
+    "shows": "Draw a bounded random value inside a reproducible seed scope.",
+    "views": [],
+    "origin": {
+      "repository": "https://github.com/MesTTo/MeTTa-Examples",
+      "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
+      "path": "ch08-data/08-03-the-shipped-libraries/36-random_lib.metta",
+      "forms": [
+        0,
+        28
+      ],
+      "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
+    },
+    "blocked": "TSMeTTa's portable wire cannot carry the exact rational intermediate without licensing live host references."
+  }
+]
