@@ -982,23 +982,9 @@
     "frames": [
       {
         "containment": {
-          "nodes": {
+          "cells": {
             "h1": "space:&self",
-            "h1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.2": "space:&self"
+            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -1694,15 +1680,10 @@
           "height": 547.9843325,
           "width": 996.33515
         },
-        "still": {
-          "panX": -1.4210854715202004e-14,
-          "panY": 0,
-          "scale": 1
-        },
         "substitutions": [],
         "viewport": {
-          "panX": 0,
-          "panY": 2.842170943040401e-14,
+          "panX": -1.4210854715202004e-14,
+          "panY": 0,
           "scale": 1
         }
       },
@@ -1719,37 +1700,10 @@
           "verdicts": []
         },
         "containment": {
-          "nodes": {
+          "cells": {
             "h1": "space:&self",
-            "h1.0": "space:&self",
             "h1~m0": "rule:h1",
-            "h1~m0.0": "rule:h1",
-            "h1~m0.0.0": "rule:h1",
-            "h1~m0.1": "rule:h1",
-            "h1~m0.1.0": "rule:h1",
-            "h1~m0.1.0.0": "rule:h1",
-            "h1~m0.1.0.1": "rule:h1",
-            "h1~m0.1.1": "rule:h1",
-            "h1~m0.1.1.0": "rule:h1",
-            "h1~m0.1.1.1": "rule:h1",
-            "h1~m0.1.1.1.0": "rule:h1",
-            "h1~m0.1.1.1.0.0": "rule:h1",
-            "h1~m0.1.1.1.0.1": "rule:h1",
-            "h1~m0.1.2": "rule:h1",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.2": "space:&self"
+            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -2932,11 +2886,6 @@
           "height": 547.9843325,
           "width": 996.33515
         },
-        "still": {
-          "panX": -1.4210854715202004e-14,
-          "panY": 0,
-          "scale": 1
-        },
         "substitutionSources": [
           {
             "bend": -18,
@@ -3598,44 +3547,17 @@
         ],
         "substitutions": [],
         "viewport": {
-          "panX": 0,
-          "panY": 2.842170943040401e-14,
+          "panX": -1.4210854715202004e-14,
+          "panY": 0,
           "scale": 1
         }
       },
       {
         "containment": {
-          "nodes": {
+          "cells": {
             "h1": "space:&self",
-            "h1.0": "space:&self",
             "h1~m0": "rule:h1",
-            "h1~m0.0": "rule:h1",
-            "h1~m0.0.0": "rule:h1",
-            "h1~m0.1": "rule:h1",
-            "h1~m0.1.0": "rule:h1",
-            "h1~m0.1.0.0": "rule:h1",
-            "h1~m0.1.0.1": "rule:h1",
-            "h1~m0.1.1": "rule:h1",
-            "h1~m0.1.1.0": "rule:h1",
-            "h1~m0.1.1.1": "rule:h1",
-            "h1~m0.1.1.1.0": "rule:h1",
-            "h1~m0.1.1.1.0.0": "rule:h1",
-            "h1~m0.1.1.1.0.1": "rule:h1",
-            "h1~m0.1.2": "rule:h1",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.2": "space:&self"
+            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -4818,11 +4740,6 @@
           "height": 547.9843325,
           "width": 996.33515
         },
-        "still": {
-          "panX": -1.4210854715202004e-14,
-          "panY": 0,
-          "scale": 1
-        },
         "substitutions": [
           {
             "bend": -18,
@@ -5483,44 +5400,17 @@
           }
         ],
         "viewport": {
-          "panX": 0,
-          "panY": 2.842170943040401e-14,
+          "panX": -1.4210854715202004e-14,
+          "panY": 0,
           "scale": 1
         }
       },
       {
         "containment": {
-          "nodes": {
+          "cells": {
             "h1": "space:&self",
-            "h1.0": "space:&self",
             "h1~m0": "rule:h1",
-            "h1~m0.0": "rule:h1",
-            "h1~m0.0.0": "rule:h1",
-            "h1~m0.1": "rule:h1",
-            "h1~m0.1.0": "rule:h1",
-            "h1~m0.1.0.0": "rule:h1",
-            "h1~m0.1.0.1": "rule:h1",
-            "h1~m0.1.1": "rule:h1",
-            "h1~m0.1.1.0": "rule:h1",
-            "h1~m0.1.1.1": "rule:h1",
-            "h1~m0.1.1.1.0": "rule:h1",
-            "h1~m0.1.1.1.0.0": "rule:h1",
-            "h1~m0.1.1.1.0.1": "rule:h1",
-            "h1~m0.1.2": "rule:h1",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.2": "space:&self"
+            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -6706,46 +6596,18 @@
           "height": 547.9843325,
           "width": 996.33515
         },
-        "still": {
-          "panX": -1.4210854715202004e-14,
-          "panY": 0,
-          "scale": 1
-        },
         "substitutions": [],
         "viewport": {
-          "panX": 0,
-          "panY": 2.842170943040401e-14,
+          "panX": -1.4210854715202004e-14,
+          "panY": 0,
           "scale": 1
         }
       },
       {
         "containment": {
-          "nodes": {
-            "h1~m0.1": "space:&self",
-            "h1~m0.1.0": "space:&self",
-            "h1~m0.1.0.0": "space:&self",
-            "h1~m0.1.0.1": "space:&self",
-            "h1~m0.1.1": "space:&self",
-            "h1~m0.1.1.0": "space:&self",
-            "h1~m0.1.1.1": "space:&self",
-            "h1~m0.1.1.1.0": "space:&self",
-            "h1~m0.1.1.1.0.0": "space:&self",
-            "h1~m0.1.1.1.0.1": "space:&self",
-            "h1~m0.1.2": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.2": "space:&self"
+          "cells": {
+            "h1": "space:&self",
+            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -7757,44 +7619,18 @@
           "height": 547.9843325,
           "width": 996.33515
         },
-        "still": {
-          "panX": -1.4210854715202004e-14,
-          "panY": 0,
-          "scale": 1
-        },
         "substitutions": [],
         "viewport": {
-          "panX": 0,
-          "panY": 2.842170943040401e-14,
+          "panX": -1.4210854715202004e-14,
+          "panY": 0,
           "scale": 1
         }
       },
       {
         "containment": {
-          "nodes": {
-            "h1.0": "space:&self",
-            "h1~m0.1": "space:&self",
-            "h1~m0.1.1": "space:&self",
-            "h1~m0.1.1.0": "space:&self",
-            "h1~m0.1.1.1": "space:&self",
-            "h1~m0.1.1.1.0": "space:&self",
-            "h1~m0.1.1.1.0.0": "space:&self",
-            "h1~m0.1.1.1.0.1": "space:&self",
-            "h1~m0.1.2": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.2": "space:&self"
+          "cells": {
+            "h1": "space:&self",
+            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -8738,41 +8574,18 @@
           "height": 547.9843325,
           "width": 996.33515
         },
-        "still": {
-          "panX": -1.4210854715202004e-14,
-          "panY": 0,
-          "scale": 1
-        },
         "substitutions": [],
         "viewport": {
-          "panX": 0,
-          "panY": 2.842170943040401e-14,
+          "panX": -1.4210854715202004e-14,
+          "panY": 0,
           "scale": 1
         }
       },
       {
         "containment": {
-          "nodes": {
-            "h1~m0.1.1": "space:&self",
-            "h1~m0.1.1.0": "space:&self",
-            "h1~m0.1.1.1": "space:&self",
-            "h1~m0.1.1.1.0": "space:&self",
-            "h1~m0.1.1.1.0.0": "space:&self",
-            "h1~m0.1.1.1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.2": "space:&self"
+          "cells": {
+            "h1": "space:&self",
+            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -9616,39 +9429,18 @@
           "height": 547.9843325,
           "width": 996.33515
         },
-        "still": {
-          "panX": -1.4210854715202004e-14,
-          "panY": 0,
-          "scale": 1
-        },
         "substitutions": [],
         "viewport": {
-          "panX": 0,
-          "panY": 2.842170943040401e-14,
+          "panX": -1.4210854715202004e-14,
+          "panY": 0,
           "scale": 1
         }
       },
       {
         "containment": {
-          "nodes": {
-            "h1.1.0": "space:&self",
-            "h1~m0.1.1": "space:&self",
-            "h1~m0.1.1.0": "space:&self",
-            "h1~m0.1.1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.2": "space:&self"
+          "cells": {
+            "h1": "space:&self",
+            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -10412,15 +10204,10 @@
           "height": 547.9843325,
           "width": 996.33515
         },
-        "still": {
-          "panX": -1.4210854715202004e-14,
-          "panY": 0,
-          "scale": 1
-        },
         "substitutions": [],
         "viewport": {
-          "panX": 0,
-          "panY": 2.842170943040401e-14,
+          "panX": -1.4210854715202004e-14,
+          "panY": 0,
           "scale": 1
         }
       },
@@ -10437,39 +10224,10 @@
           "verdicts": []
         },
         "containment": {
-          "nodes": {
-            "h1.1.0": "space:&self",
+          "cells": {
+            "h1": "space:&self",
             "h1~m0": "rule:h1",
-            "h1~m0.0": "rule:h1",
-            "h1~m0.0.0": "rule:h1",
-            "h1~m0.1": "rule:h1",
-            "h1~m0.1.0": "rule:h1",
-            "h1~m0.1.0.0": "rule:h1",
-            "h1~m0.1.0.1": "rule:h1",
-            "h1~m0.1.1": "space:&self",
-            "h1~m0.1.1.0": "space:&self",
-            "h1~m0.1.1.1": "space:&self",
-            "h1~m0.1.1.1.0": "rule:h1",
-            "h1~m0.1.1.1.0.0": "rule:h1",
-            "h1~m0.1.1.1.0.1": "rule:h1",
-            "h1~m0.1.2": "rule:h1",
-            "new1": "rule:h1",
-            "new2": "rule:h1",
-            "new3": "rule:h1",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.2": "space:&self"
+            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -11719,11 +11477,6 @@
           "height": 547.9843325,
           "width": 996.33515
         },
-        "still": {
-          "panX": -1.4210854715202004e-14,
-          "panY": 0,
-          "scale": 1
-        },
         "substitutionSources": [
           {
             "bend": -18,
@@ -12389,46 +12142,17 @@
         ],
         "substitutions": [],
         "viewport": {
-          "panX": 0,
-          "panY": 2.842170943040401e-14,
+          "panX": -1.4210854715202004e-14,
+          "panY": 0,
           "scale": 1
         }
       },
       {
         "containment": {
-          "nodes": {
-            "h1.1.0": "space:&self",
+          "cells": {
+            "h1": "space:&self",
             "h1~m0": "rule:h1",
-            "h1~m0.0": "rule:h1",
-            "h1~m0.0.0": "rule:h1",
-            "h1~m0.1": "rule:h1",
-            "h1~m0.1.0": "rule:h1",
-            "h1~m0.1.0.0": "rule:h1",
-            "h1~m0.1.0.1": "rule:h1",
-            "h1~m0.1.1": "space:&self",
-            "h1~m0.1.1.0": "space:&self",
-            "h1~m0.1.1.1": "space:&self",
-            "h1~m0.1.1.1.0": "rule:h1",
-            "h1~m0.1.1.1.0.0": "rule:h1",
-            "h1~m0.1.1.1.0.1": "rule:h1",
-            "h1~m0.1.2": "rule:h1",
-            "new1": "rule:h1",
-            "new2": "rule:h1",
-            "new3": "rule:h1",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.2": "space:&self"
+            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -13678,11 +13402,6 @@
           "height": 547.9843325,
           "width": 996.33515
         },
-        "still": {
-          "panX": -1.4210854715202004e-14,
-          "panY": 0,
-          "scale": 1
-        },
         "substitutions": [
           {
             "bend": -18,
@@ -14347,46 +14066,17 @@
           }
         ],
         "viewport": {
-          "panX": 0,
-          "panY": 2.842170943040401e-14,
+          "panX": -1.4210854715202004e-14,
+          "panY": 0,
           "scale": 1
         }
       },
       {
         "containment": {
-          "nodes": {
-            "h1.1.0": "space:&self",
+          "cells": {
+            "h1": "space:&self",
             "h1~m0": "rule:h1",
-            "h1~m0.0": "rule:h1",
-            "h1~m0.0.0": "rule:h1",
-            "h1~m0.1": "rule:h1",
-            "h1~m0.1.0": "rule:h1",
-            "h1~m0.1.0.0": "rule:h1",
-            "h1~m0.1.0.1": "rule:h1",
-            "h1~m0.1.1": "space:&self",
-            "h1~m0.1.1.0": "space:&self",
-            "h1~m0.1.1.1": "space:&self",
-            "h1~m0.1.1.1.0": "rule:h1",
-            "h1~m0.1.1.1.0.0": "rule:h1",
-            "h1~m0.1.1.1.0.1": "rule:h1",
-            "h1~m0.1.2": "rule:h1",
-            "new1": "rule:h1",
-            "new2": "rule:h1",
-            "new3": "rule:h1",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.2": "space:&self"
+            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -15639,48 +15329,18 @@
           "height": 547.9843325,
           "width": 996.33515
         },
-        "still": {
-          "panX": -1.4210854715202004e-14,
-          "panY": 0,
-          "scale": 1
-        },
         "substitutions": [],
         "viewport": {
-          "panX": 0,
-          "panY": 2.842170943040401e-14,
+          "panX": -1.4210854715202004e-14,
+          "panY": 0,
           "scale": 1
         }
       },
       {
         "containment": {
-          "nodes": {
-            "h1~m0.1": "space:&self",
-            "h1~m0.1.0": "space:&self",
-            "h1~m0.1.0.0": "space:&self",
-            "h1~m0.1.0.1": "space:&self",
-            "h1~m0.1.1": "space:&self",
-            "h1~m0.1.1.0": "space:&self",
-            "h1~m0.1.1.1.0": "space:&self",
-            "h1~m0.1.1.1.0.0": "space:&self",
-            "h1~m0.1.1.1.0.1": "space:&self",
-            "h1~m0.1.2": "space:&self",
-            "new1": "space:&self",
-            "new2": "space:&self",
-            "new3": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.2": "space:&self"
+          "cells": {
+            "h1": "space:&self",
+            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -16768,46 +16428,18 @@
           "height": 547.9843325,
           "width": 996.33515
         },
-        "still": {
-          "panX": -1.4210854715202004e-14,
-          "panY": 0,
-          "scale": 1
-        },
         "substitutions": [],
         "viewport": {
-          "panX": 0,
-          "panY": 2.842170943040401e-14,
+          "panX": -1.4210854715202004e-14,
+          "panY": 0,
           "scale": 1
         }
       },
       {
         "containment": {
-          "nodes": {
-            "h1.1.0": "space:&self",
-            "h1~m0.1": "space:&self",
-            "h1~m0.1.1": "space:&self",
-            "h1~m0.1.1.0": "space:&self",
-            "h1~m0.1.1.1.0": "space:&self",
-            "h1~m0.1.1.1.0.0": "space:&self",
-            "h1~m0.1.1.1.0.1": "space:&self",
-            "h1~m0.1.2": "space:&self",
-            "new1": "space:&self",
-            "new2": "space:&self",
-            "new3": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.2": "space:&self"
+          "cells": {
+            "h1": "space:&self",
+            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -17825,43 +17457,18 @@
           "height": 547.9843325,
           "width": 996.33515
         },
-        "still": {
-          "panX": -1.4210854715202004e-14,
-          "panY": 0,
-          "scale": 1
-        },
         "substitutions": [],
         "viewport": {
-          "panX": 0,
-          "panY": 2.842170943040401e-14,
+          "panX": -1.4210854715202004e-14,
+          "panY": 0,
           "scale": 1
         }
       },
       {
         "containment": {
-          "nodes": {
-            "h1~m0.1.1": "space:&self",
-            "h1~m0.1.1.0": "space:&self",
-            "h1~m0.1.1.1.0": "space:&self",
-            "h1~m0.1.1.1.0.0": "space:&self",
-            "h1~m0.1.1.1.0.1": "space:&self",
-            "new1": "space:&self",
-            "new2": "space:&self",
-            "new3": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.2": "space:&self"
+          "cells": {
+            "h1": "space:&self",
+            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -18776,41 +18383,18 @@
           "height": 547.9843325,
           "width": 996.33515
         },
-        "still": {
-          "panX": -1.4210854715202004e-14,
-          "panY": 0,
-          "scale": 1
-        },
         "substitutions": [],
         "viewport": {
-          "panX": 0,
-          "panY": 2.842170943040401e-14,
+          "panX": -1.4210854715202004e-14,
+          "panY": 0,
           "scale": 1
         }
       },
       {
         "containment": {
-          "nodes": {
-            "h1.1.1.0": "space:&self",
-            "h1~m0.1.1": "space:&self",
-            "h1~m0.1.1.0": "space:&self",
-            "new1": "space:&self",
-            "new2": "space:&self",
-            "new3": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.2": "space:&self"
+          "cells": {
+            "h1": "space:&self",
+            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -19643,15 +19227,10 @@
           "height": 547.9843325,
           "width": 996.33515
         },
-        "still": {
-          "panX": -1.4210854715202004e-14,
-          "panY": 0,
-          "scale": 1
-        },
         "substitutions": [],
         "viewport": {
-          "panX": 0,
-          "panY": 2.842170943040401e-14,
+          "panX": -1.4210854715202004e-14,
+          "panY": 0,
           "scale": 1
         }
       },
@@ -19668,41 +19247,10 @@
           "verdicts": []
         },
         "containment": {
-          "nodes": {
-            "h1.1.1.0": "space:&self",
+          "cells": {
+            "h1": "space:&self",
             "h1~m0": "rule:h1",
-            "h1~m0.0": "rule:h1",
-            "h1~m0.0.0": "rule:h1",
-            "h1~m0.1": "rule:h1",
-            "h1~m0.1.0": "rule:h1",
-            "h1~m0.1.0.0": "rule:h1",
-            "h1~m0.1.0.1": "rule:h1",
-            "h1~m0.1.1": "space:&self",
-            "h1~m0.1.1.0": "space:&self",
-            "h1~m0.1.1.1": "rule:h1",
-            "h1~m0.1.1.1.0": "rule:h1",
-            "h1~m0.1.1.1.0.0": "rule:h1",
-            "h1~m0.1.1.1.0.1": "rule:h1",
-            "h1~m0.1.2": "rule:h1",
-            "new1": "space:&self",
-            "new2": "space:&self",
-            "new3": "space:&self",
-            "new4": "rule:h1",
-            "new5": "rule:h1",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.2": "space:&self"
+            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -21021,11 +20569,6 @@
           "height": 547.9843325,
           "width": 996.33515
         },
-        "still": {
-          "panX": -1.4210854715202004e-14,
-          "panY": 0,
-          "scale": 1
-        },
         "substitutionSources": [
           {
             "bend": -18,
@@ -21695,48 +21238,17 @@
         ],
         "substitutions": [],
         "viewport": {
-          "panX": 0,
-          "panY": 2.842170943040401e-14,
+          "panX": -1.4210854715202004e-14,
+          "panY": 0,
           "scale": 1
         }
       },
       {
         "containment": {
-          "nodes": {
-            "h1.1.1.0": "space:&self",
+          "cells": {
+            "h1": "space:&self",
             "h1~m0": "rule:h1",
-            "h1~m0.0": "rule:h1",
-            "h1~m0.0.0": "rule:h1",
-            "h1~m0.1": "rule:h1",
-            "h1~m0.1.0": "rule:h1",
-            "h1~m0.1.0.0": "rule:h1",
-            "h1~m0.1.0.1": "rule:h1",
-            "h1~m0.1.1": "space:&self",
-            "h1~m0.1.1.0": "space:&self",
-            "h1~m0.1.1.1": "rule:h1",
-            "h1~m0.1.1.1.0": "rule:h1",
-            "h1~m0.1.1.1.0.0": "rule:h1",
-            "h1~m0.1.1.1.0.1": "rule:h1",
-            "h1~m0.1.2": "rule:h1",
-            "new1": "space:&self",
-            "new2": "space:&self",
-            "new3": "space:&self",
-            "new4": "rule:h1",
-            "new5": "rule:h1",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.2": "space:&self"
+            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -23055,11 +22567,6 @@
           "height": 547.9843325,
           "width": 996.33515
         },
-        "still": {
-          "panX": -1.4210854715202004e-14,
-          "panY": 0,
-          "scale": 1
-        },
         "substitutions": [
           {
             "bend": -18,
@@ -23728,48 +23235,17 @@
           }
         ],
         "viewport": {
-          "panX": 0,
-          "panY": 2.842170943040401e-14,
+          "panX": -1.4210854715202004e-14,
+          "panY": 0,
           "scale": 1
         }
       },
       {
         "containment": {
-          "nodes": {
-            "h1.1.1.0": "space:&self",
+          "cells": {
+            "h1": "space:&self",
             "h1~m0": "rule:h1",
-            "h1~m0.0": "rule:h1",
-            "h1~m0.0.0": "rule:h1",
-            "h1~m0.1": "rule:h1",
-            "h1~m0.1.0": "rule:h1",
-            "h1~m0.1.0.0": "rule:h1",
-            "h1~m0.1.0.1": "rule:h1",
-            "h1~m0.1.1": "space:&self",
-            "h1~m0.1.1.0": "space:&self",
-            "h1~m0.1.1.1": "rule:h1",
-            "h1~m0.1.1.1.0": "rule:h1",
-            "h1~m0.1.1.1.0.0": "rule:h1",
-            "h1~m0.1.1.1.0.1": "rule:h1",
-            "h1~m0.1.2": "rule:h1",
-            "new1": "space:&self",
-            "new2": "space:&self",
-            "new3": "space:&self",
-            "new4": "rule:h1",
-            "new5": "rule:h1",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.2": "space:&self"
+            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -25091,50 +24567,18 @@
           "height": 547.9843325,
           "width": 996.33515
         },
-        "still": {
-          "panX": -1.4210854715202004e-14,
-          "panY": 0,
-          "scale": 1
-        },
         "substitutions": [],
         "viewport": {
-          "panX": 0,
-          "panY": 2.842170943040401e-14,
+          "panX": -1.4210854715202004e-14,
+          "panY": 0,
           "scale": 1
         }
       },
       {
         "containment": {
-          "nodes": {
-            "h1~m0.1": "space:&self",
-            "h1~m0.1.0": "space:&self",
-            "h1~m0.1.0.0": "space:&self",
-            "h1~m0.1.0.1": "space:&self",
-            "h1~m0.1.1": "space:&self",
-            "h1~m0.1.1.0": "space:&self",
-            "h1~m0.1.1.1": "space:&self",
-            "h1~m0.1.1.1.0": "space:&self",
-            "h1~m0.1.1.1.0.0": "space:&self",
-            "h1~m0.1.1.1.0.1": "space:&self",
-            "h1~m0.1.2": "space:&self",
-            "new1": "space:&self",
-            "new2": "space:&self",
-            "new4": "space:&self",
-            "new5": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.2": "space:&self"
+          "cells": {
+            "h1": "space:&self",
+            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -26300,48 +25744,18 @@
           "height": 547.9843325,
           "width": 996.33515
         },
-        "still": {
-          "panX": -1.4210854715202004e-14,
-          "panY": 0,
-          "scale": 1
-        },
         "substitutions": [],
         "viewport": {
-          "panX": 0,
-          "panY": 2.842170943040401e-14,
+          "panX": -1.4210854715202004e-14,
+          "panY": 0,
           "scale": 1
         }
       },
       {
         "containment": {
-          "nodes": {
-            "h1.1.1.0": "space:&self",
-            "h1~m0.1": "space:&self",
-            "h1~m0.1.1": "space:&self",
-            "h1~m0.1.1.0": "space:&self",
-            "h1~m0.1.1.1": "space:&self",
-            "h1~m0.1.1.1.0": "space:&self",
-            "h1~m0.1.1.1.0.0": "space:&self",
-            "h1~m0.1.1.1.0.1": "space:&self",
-            "h1~m0.1.2": "space:&self",
-            "new1": "space:&self",
-            "new2": "space:&self",
-            "new4": "space:&self",
-            "new5": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.2": "space:&self"
+          "cells": {
+            "h1": "space:&self",
+            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -27435,45 +26849,18 @@
           "height": 547.9843325,
           "width": 996.33515
         },
-        "still": {
-          "panX": -1.4210854715202004e-14,
-          "panY": 0,
-          "scale": 1
-        },
         "substitutions": [],
         "viewport": {
-          "panX": 0,
-          "panY": 2.842170943040401e-14,
+          "panX": -1.4210854715202004e-14,
+          "panY": 0,
           "scale": 1
         }
       },
       {
         "containment": {
-          "nodes": {
-            "h1~m0.1.1": "space:&self",
-            "h1~m0.1.1.0": "space:&self",
-            "h1~m0.1.1.1": "space:&self",
-            "h1~m0.1.1.1.0": "space:&self",
-            "h1~m0.1.1.1.0.0": "space:&self",
-            "h1~m0.1.1.1.0.1": "space:&self",
-            "new1": "space:&self",
-            "new2": "space:&self",
-            "new4": "space:&self",
-            "new5": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.2": "space:&self"
+          "cells": {
+            "h1": "space:&self",
+            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -28461,43 +27848,18 @@
           "height": 547.9843325,
           "width": 996.33515
         },
-        "still": {
-          "panX": -1.4210854715202004e-14,
-          "panY": 0,
-          "scale": 1
-        },
         "substitutions": [],
         "viewport": {
-          "panX": 0,
-          "panY": 2.842170943040401e-14,
+          "panX": -1.4210854715202004e-14,
+          "panY": 0,
           "scale": 1
         }
       },
       {
         "containment": {
-          "nodes": {
-            "h1.1.1.1.0": "space:&self",
-            "h1~m0.1.1": "space:&self",
-            "h1~m0.1.1.0": "space:&self",
-            "h1~m0.1.1.1": "space:&self",
-            "new1": "space:&self",
-            "new2": "space:&self",
-            "new4": "space:&self",
-            "new5": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.2": "space:&self"
+          "cells": {
+            "h1": "space:&self",
+            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -29401,15 +28763,10 @@
           "height": 547.9843325,
           "width": 996.33515
         },
-        "still": {
-          "panX": -1.4210854715202004e-14,
-          "panY": 0,
-          "scale": 1
-        },
         "substitutions": [],
         "viewport": {
-          "panX": 0,
-          "panY": 2.842170943040401e-14,
+          "panX": -1.4210854715202004e-14,
+          "panY": 0,
           "scale": 1
         }
       },
@@ -29426,43 +28783,10 @@
           "verdicts": []
         },
         "containment": {
-          "nodes": {
-            "h1.1.1.1.0": "space:&self",
+          "cells": {
+            "h1": "space:&self",
             "h1~m0": "rule:h1",
-            "h1~m0.0": "rule:h1",
-            "h1~m0.0.0": "rule:h1",
-            "h1~m0.1": "rule:h1",
-            "h1~m0.1.0": "rule:h1",
-            "h1~m0.1.0.0": "rule:h1",
-            "h1~m0.1.0.1": "rule:h1",
-            "h1~m0.1.1": "space:&self",
-            "h1~m0.1.1.0": "space:&self",
-            "h1~m0.1.1.1": "space:&self",
-            "h1~m0.1.1.1.0": "rule:h1",
-            "h1~m0.1.1.1.0.0": "rule:h1",
-            "h1~m0.1.1.1.0.1": "rule:h1",
-            "h1~m0.1.2": "rule:h1",
-            "new1": "space:&self",
-            "new2": "space:&self",
-            "new4": "space:&self",
-            "new5": "space:&self",
-            "new6": "rule:h1",
-            "new7": "rule:h1",
-            "new8": "rule:h1",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.2": "space:&self"
+            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -30852,11 +30176,6 @@
           "height": 547.9843325,
           "width": 996.33515
         },
-        "still": {
-          "panX": -1.4210854715202004e-14,
-          "panY": 0,
-          "scale": 1
-        },
         "substitutionSources": [
           {
             "bend": -18,
@@ -31530,50 +30849,17 @@
         ],
         "substitutions": [],
         "viewport": {
-          "panX": 0,
-          "panY": 2.842170943040401e-14,
+          "panX": -1.4210854715202004e-14,
+          "panY": 0,
           "scale": 1
         }
       },
       {
         "containment": {
-          "nodes": {
-            "h1.1.1.1.0": "space:&self",
+          "cells": {
+            "h1": "space:&self",
             "h1~m0": "rule:h1",
-            "h1~m0.0": "rule:h1",
-            "h1~m0.0.0": "rule:h1",
-            "h1~m0.1": "rule:h1",
-            "h1~m0.1.0": "rule:h1",
-            "h1~m0.1.0.0": "rule:h1",
-            "h1~m0.1.0.1": "rule:h1",
-            "h1~m0.1.1": "space:&self",
-            "h1~m0.1.1.0": "space:&self",
-            "h1~m0.1.1.1": "space:&self",
-            "h1~m0.1.1.1.0": "rule:h1",
-            "h1~m0.1.1.1.0.0": "rule:h1",
-            "h1~m0.1.1.1.0.1": "rule:h1",
-            "h1~m0.1.2": "rule:h1",
-            "new1": "space:&self",
-            "new2": "space:&self",
-            "new4": "space:&self",
-            "new5": "space:&self",
-            "new6": "rule:h1",
-            "new7": "rule:h1",
-            "new8": "rule:h1",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.2": "space:&self"
+            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -32963,11 +32249,6 @@
           "height": 547.9843325,
           "width": 996.33515
         },
-        "still": {
-          "panX": -1.4210854715202004e-14,
-          "panY": 0,
-          "scale": 1
-        },
         "substitutions": [
           {
             "bend": -18,
@@ -33640,50 +32921,17 @@
           }
         ],
         "viewport": {
-          "panX": 0,
-          "panY": 2.842170943040401e-14,
+          "panX": -1.4210854715202004e-14,
+          "panY": 0,
           "scale": 1
         }
       },
       {
         "containment": {
-          "nodes": {
-            "h1.1.1.1.0": "space:&self",
+          "cells": {
+            "h1": "space:&self",
             "h1~m0": "rule:h1",
-            "h1~m0.0": "rule:h1",
-            "h1~m0.0.0": "rule:h1",
-            "h1~m0.1": "rule:h1",
-            "h1~m0.1.0": "rule:h1",
-            "h1~m0.1.0.0": "rule:h1",
-            "h1~m0.1.0.1": "rule:h1",
-            "h1~m0.1.1": "space:&self",
-            "h1~m0.1.1.0": "space:&self",
-            "h1~m0.1.1.1": "space:&self",
-            "h1~m0.1.1.1.0": "rule:h1",
-            "h1~m0.1.1.1.0.0": "rule:h1",
-            "h1~m0.1.1.1.0.1": "rule:h1",
-            "h1~m0.1.2": "rule:h1",
-            "new1": "space:&self",
-            "new2": "space:&self",
-            "new4": "space:&self",
-            "new5": "space:&self",
-            "new6": "rule:h1",
-            "new7": "rule:h1",
-            "new8": "rule:h1",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.2": "space:&self"
+            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -35076,52 +34324,18 @@
           "height": 547.9843325,
           "width": 996.33515
         },
-        "still": {
-          "panX": -1.4210854715202004e-14,
-          "panY": 0,
-          "scale": 1
-        },
         "substitutions": [],
         "viewport": {
-          "panX": 0,
-          "panY": 2.842170943040401e-14,
+          "panX": -1.4210854715202004e-14,
+          "panY": 0,
           "scale": 1
         }
       },
       {
         "containment": {
-          "nodes": {
-            "h1~m0.1": "space:&self",
-            "h1~m0.1.0": "space:&self",
-            "h1~m0.1.0.0": "space:&self",
-            "h1~m0.1.0.1": "space:&self",
-            "h1~m0.1.1": "space:&self",
-            "h1~m0.1.1.0": "space:&self",
-            "h1~m0.1.1.1.0": "space:&self",
-            "h1~m0.1.1.1.0.0": "space:&self",
-            "h1~m0.1.1.1.0.1": "space:&self",
-            "h1~m0.1.2": "space:&self",
-            "new1": "space:&self",
-            "new2": "space:&self",
-            "new4": "space:&self",
-            "new5": "space:&self",
-            "new6": "space:&self",
-            "new7": "space:&self",
-            "new8": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.2": "space:&self"
+          "cells": {
+            "h1": "space:&self",
+            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -36367,50 +35581,18 @@
           "height": 547.9843325,
           "width": 996.33515
         },
-        "still": {
-          "panX": -1.4210854715202004e-14,
-          "panY": 0,
-          "scale": 1
-        },
         "substitutions": [],
         "viewport": {
-          "panX": 0,
-          "panY": 2.842170943040401e-14,
+          "panX": -1.4210854715202004e-14,
+          "panY": 0,
           "scale": 1
         }
       },
       {
         "containment": {
-          "nodes": {
-            "h1.1.1.1.0": "space:&self",
-            "h1~m0.1": "space:&self",
-            "h1~m0.1.1": "space:&self",
-            "h1~m0.1.1.0": "space:&self",
-            "h1~m0.1.1.1.0": "space:&self",
-            "h1~m0.1.1.1.0.0": "space:&self",
-            "h1~m0.1.1.1.0.1": "space:&self",
-            "h1~m0.1.2": "space:&self",
-            "new1": "space:&self",
-            "new2": "space:&self",
-            "new4": "space:&self",
-            "new5": "space:&self",
-            "new6": "space:&self",
-            "new7": "space:&self",
-            "new8": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.2": "space:&self"
+          "cells": {
+            "h1": "space:&self",
+            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -37587,42 +36769,18 @@
           "height": 547.9843325,
           "width": 996.33515
         },
-        "still": {
-          "panX": -1.4210854715202004e-14,
-          "panY": 0,
-          "scale": 1
-        },
         "substitutions": [],
         "viewport": {
-          "panX": 0,
-          "panY": 2.842170943040401e-14,
+          "panX": -1.4210854715202004e-14,
+          "panY": 0,
           "scale": 1
         }
       },
       {
         "containment": {
-          "nodes": {
-            "h1~m0.1.1": "space:&self",
-            "h1~m0.1.1.0": "space:&self",
-            "h1~m0.1.2": "space:&self",
-            "new1": "space:&self",
-            "new2": "space:&self",
-            "new4": "space:&self",
-            "new5": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.2": "space:&self"
+          "cells": {
+            "h1": "space:&self",
+            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -38500,40 +37658,18 @@
           "height": 547.9843325,
           "width": 996.33515
         },
-        "still": {
-          "panX": -1.4210854715202004e-14,
-          "panY": 0,
-          "scale": 1
-        },
         "substitutions": [],
         "viewport": {
-          "panX": 0,
-          "panY": 2.842170943040401e-14,
+          "panX": -1.4210854715202004e-14,
+          "panY": 0,
           "scale": 1
         }
       },
       {
         "containment": {
-          "nodes": {
-            "h1.1.1": "space:&self",
-            "h1~m0.1.1": "space:&self",
-            "h1~m0.1.1.0": "space:&self",
-            "new1": "space:&self",
-            "new2": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.2": "space:&self"
+          "cells": {
+            "h1": "space:&self",
+            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -39335,38 +38471,18 @@
           "height": 547.9843325,
           "width": 996.33515
         },
-        "still": {
-          "panX": -1.4210854715202004e-14,
-          "panY": 0,
-          "scale": 1
-        },
         "substitutions": [],
         "viewport": {
-          "panX": 0,
-          "panY": 2.842170943040401e-14,
+          "panX": -1.4210854715202004e-14,
+          "panY": 0,
           "scale": 1
         }
       },
       {
         "containment": {
-          "nodes": {
-            "h1.1": "space:&self",
-            "h1~m0.1.1": "space:&self",
-            "h1~m0.1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.2": "space:&self"
+          "cells": {
+            "h1": "space:&self",
+            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -40100,36 +39216,18 @@
           "height": 547.9843325,
           "width": 996.33515
         },
-        "still": {
-          "panX": -1.4210854715202004e-14,
-          "panY": 0,
-          "scale": 1
-        },
         "substitutions": [],
         "viewport": {
-          "panX": 0,
-          "panY": 2.842170943040401e-14,
+          "panX": -1.4210854715202004e-14,
+          "panY": 0,
           "scale": 1
         }
       },
       {
         "containment": {
-          "nodes": {
+          "cells": {
             "h1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.2": "space:&self"
+            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -40793,35 +39891,17 @@
           "height": 547.9843325,
           "width": 996.33515
         },
-        "still": {
-          "panX": -1.4210854715202004e-14,
-          "panY": 0,
-          "scale": 1
-        },
         "substitutions": [],
         "viewport": {
-          "panX": 0,
-          "panY": 2.842170943040401e-14,
+          "panX": -1.4210854715202004e-14,
+          "panY": 0,
           "scale": 1
         }
       },
       {
         "containment": {
-          "nodes": {
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.0": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.1.1.0.1": "space:&self",
-            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1)).1.2": "space:&self"
+          "cells": {
+            "s0:(= (fact $_0) (if (> $_0 0) (* $_0 (fact (- $_0 1))) 1))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -41460,11 +40540,6 @@
           "height": 547.9843325,
           "width": 996.33515
         },
-        "still": {
-          "panX": -1.4210854715202004e-14,
-          "panY": 0,
-          "scale": 1
-        },
         "substitutions": [],
         "tray": {
           "fontSize": 14.945027249999999,
@@ -41477,7 +40552,7 @@
               "key": "h1#0",
               "lane": 0,
               "originX": 705.5914,
-              "originY": 74.64792237500006,
+              "originY": 74.64792237500004,
               "role": "number",
               "text": "6",
               "width": 29.890054499999998,
@@ -41494,8 +40569,8 @@
           "y": 478.24087199999997
         },
         "viewport": {
-          "panX": 0,
-          "panY": 2.842170943040401e-14,
+          "panX": -1.4210854715202004e-14,
+          "panY": 0,
           "scale": 1
         }
       }
@@ -41832,15 +40907,9 @@
     "frames": [
       {
         "containment": {
-          "nodes": {
+          "cells": {
             "h1": "space:&self",
-            "h1.0": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0))": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).0": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).0.0": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).1": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).1.0": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).1.1": "space:&self"
+            "s0:(= (twice $_0) (* 2 $_0))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -42172,15 +41241,10 @@
           "height": 440,
           "width": 800
         },
-        "still": {
-          "panX": -22.7272727272728,
-          "panY": -10.568181818181818,
-          "scale": 1.0568181818181819
-        },
         "substitutions": [],
         "viewport": {
-          "panX": -22.727272727272748,
-          "panY": -10.568181818181841,
+          "panX": -22.7272727272728,
+          "panY": -10.568181818181818,
           "scale": 1.0568181818181819
         }
       },
@@ -42197,21 +41261,10 @@
           "verdicts": []
         },
         "containment": {
-          "nodes": {
+          "cells": {
             "h1": "space:&self",
-            "h1.0": "space:&self",
             "h1~m0": "rule:h1",
-            "h1~m0.0": "rule:h1",
-            "h1~m0.0.0": "rule:h1",
-            "h1~m0.1": "rule:h1",
-            "h1~m0.1.0": "rule:h1",
-            "h1~m0.1.1": "rule:h1",
-            "s0:(= (twice $_0) (* 2 $_0))": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).0": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).0.0": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).1": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).1.0": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).1.1": "space:&self"
+            "s0:(= (twice $_0) (* 2 $_0))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -42744,11 +41797,6 @@
           "height": 440,
           "width": 800
         },
-        "still": {
-          "panX": -22.7272727272728,
-          "panY": -10.568181818181818,
-          "scale": 1.0568181818181819
-        },
         "substitutionSources": [
           {
             "bend": 17.630495088344265,
@@ -43079,28 +42127,17 @@
         ],
         "substitutions": [],
         "viewport": {
-          "panX": -22.727272727272748,
-          "panY": -10.568181818181841,
+          "panX": -22.7272727272728,
+          "panY": -10.568181818181818,
           "scale": 1.0568181818181819
         }
       },
       {
         "containment": {
-          "nodes": {
+          "cells": {
             "h1": "space:&self",
-            "h1.0": "space:&self",
             "h1~m0": "rule:h1",
-            "h1~m0.0": "rule:h1",
-            "h1~m0.0.0": "rule:h1",
-            "h1~m0.1": "rule:h1",
-            "h1~m0.1.0": "rule:h1",
-            "h1~m0.1.1": "rule:h1",
-            "s0:(= (twice $_0) (* 2 $_0))": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).0": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).0.0": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).1": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).1.0": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).1.1": "space:&self"
+            "s0:(= (twice $_0) (* 2 $_0))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -43633,11 +42670,6 @@
           "height": 440,
           "width": 800
         },
-        "still": {
-          "panX": -22.7272727272728,
-          "panY": -10.568181818181818,
-          "scale": 1.0568181818181819
-        },
         "substitutions": [
           {
             "bend": 17.630495088344265,
@@ -43967,28 +42999,17 @@
           }
         ],
         "viewport": {
-          "panX": -22.727272727272748,
-          "panY": -10.568181818181841,
+          "panX": -22.7272727272728,
+          "panY": -10.568181818181818,
           "scale": 1.0568181818181819
         }
       },
       {
         "containment": {
-          "nodes": {
+          "cells": {
             "h1": "space:&self",
-            "h1.0": "space:&self",
             "h1~m0": "rule:h1",
-            "h1~m0.0": "rule:h1",
-            "h1~m0.0.0": "rule:h1",
-            "h1~m0.1": "rule:h1",
-            "h1~m0.1.0": "rule:h1",
-            "h1~m0.1.1": "rule:h1",
-            "s0:(= (twice $_0) (* 2 $_0))": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).0": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).0.0": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).1": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).1.0": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).1.1": "space:&self"
+            "s0:(= (twice $_0) (* 2 $_0))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -44524,30 +43545,18 @@
           "height": 440,
           "width": 800
         },
-        "still": {
-          "panX": -22.7272727272728,
-          "panY": -10.568181818181818,
-          "scale": 1.0568181818181819
-        },
         "substitutions": [],
         "viewport": {
-          "panX": -22.727272727272748,
-          "panY": -10.568181818181841,
+          "panX": -22.7272727272728,
+          "panY": -10.568181818181818,
           "scale": 1.0568181818181819
         }
       },
       {
         "containment": {
-          "nodes": {
-            "h1~m0.1": "space:&self",
-            "h1~m0.1.0": "space:&self",
-            "h1~m0.1.1": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0))": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).0": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).0.0": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).1": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).1.0": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).1.1": "space:&self"
+          "cells": {
+            "h1": "space:&self",
+            "s0:(= (twice $_0) (* 2 $_0))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -44917,28 +43926,18 @@
           "height": 440,
           "width": 800
         },
-        "still": {
-          "panX": -22.7272727272728,
-          "panY": -10.568181818181818,
-          "scale": 1.0568181818181819
-        },
         "substitutions": [],
         "viewport": {
-          "panX": -22.727272727272748,
-          "panY": -10.568181818181841,
+          "panX": -22.7272727272728,
+          "panY": -10.568181818181818,
           "scale": 1.0568181818181819
         }
       },
       {
         "containment": {
-          "nodes": {
+          "cells": {
             "h1": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0))": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).0": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).0.0": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).1": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).1.0": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).1.1": "space:&self"
+            "s0:(= (twice $_0) (* 2 $_0))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -45238,27 +44237,17 @@
           "height": 440,
           "width": 800
         },
-        "still": {
-          "panX": -22.7272727272728,
-          "panY": -10.568181818181818,
-          "scale": 1.0568181818181819
-        },
         "substitutions": [],
         "viewport": {
-          "panX": -22.727272727272748,
-          "panY": -10.568181818181841,
+          "panX": -22.7272727272728,
+          "panY": -10.568181818181818,
           "scale": 1.0568181818181819
         }
       },
       {
         "containment": {
-          "nodes": {
-            "s0:(= (twice $_0) (* 2 $_0))": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).0": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).0.0": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).1": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).1.0": "space:&self",
-            "s0:(= (twice $_0) (* 2 $_0)).1.1": "space:&self"
+          "cells": {
+            "s0:(= (twice $_0) (* 2 $_0))": "space:&self"
           },
           "parents": {
             "rule:h1": "space:&self"
@@ -45533,11 +44522,6 @@
           "height": 440,
           "width": 800
         },
-        "still": {
-          "panX": -22.7272727272728,
-          "panY": -10.568181818181818,
-          "scale": 1.0568181818181819
-        },
         "substitutions": [],
         "tray": {
           "fontSize": 12,
@@ -45549,8 +44533,8 @@
             {
               "key": "h1#0",
               "lane": 0,
-              "originX": 345.3227636363636,
-              "originY": 107.79545454545453,
+              "originX": 345.32276363636356,
+              "originY": 107.79545454545456,
               "role": "number",
               "text": "42",
               "width": 26.88,
@@ -45567,8 +44551,8 @@
           "y": 384
         },
         "viewport": {
-          "panX": -22.727272727272748,
-          "panY": -10.568181818181841,
+          "panX": -22.7272727272728,
+          "panY": -10.568181818181818,
           "scale": 1.0568181818181819
         }
       }
@@ -46030,22 +45014,10 @@
     "frames": [
       {
         "containment": {
-          "nodes": {
+          "cells": {
             "h0": "space:&self",
-            "h0.0": "space:&self",
-            "h0.1": "space:&self",
-            "h0.1.0": "space:&self",
             "h1": "space:&store",
-            "h1.0": "space:&store",
-            "h1.1": "space:&store",
-            "h1.1.0": "space:&store",
-            "h1.1.1": "space:&store",
-            "h2": "space:&store",
-            "h2.0": "space:&store",
-            "h2.1": "space:&store",
-            "h2.1.0": "space:&store",
-            "h2.1.1": "space:&store",
-            "h2.2": "space:&store"
+            "h2": "space:&store"
           },
           "parents": {}
         },
@@ -46660,35 +45632,19 @@
           "height": 440,
           "width": 800
         },
-        "still": {
-          "panX": -0.03722634960760652,
-          "panY": -0.04005968843884489,
-          "scale": 1.000093065874019
-        },
         "substitutions": [],
         "viewport": {
-          "panX": -0.03722634960763571,
-          "panY": -0.040059688438816465,
+          "panX": -0.03722634960760652,
+          "panY": -0.04005968843884489,
           "scale": 1.000093065874019
         }
       },
       {
         "containment": {
-          "nodes": {
+          "cells": {
             "h0": "space:&self",
-            "h0.0": "space:&self",
             "h1": "space:&store",
-            "h1.0": "space:&store",
-            "h1.1": "space:&store",
-            "h1.1.0": "space:&store",
-            "h1.1.1": "space:&store",
-            "h2": "space:&store",
-            "h2.0": "space:&store",
-            "h2.1": "space:&store",
-            "h2.1.0": "space:&store",
-            "h2.1.1": "space:&store",
-            "h2.2": "space:&store",
-            "new1": "space:&self"
+            "h2": "space:&store"
           },
           "parents": {}
         },
@@ -47267,35 +46223,19 @@
           "height": 440,
           "width": 800
         },
-        "still": {
-          "panX": -0.03722634960760652,
-          "panY": -0.04005968843884489,
-          "scale": 1.000093065874019
-        },
         "substitutions": [],
         "viewport": {
-          "panX": -0.03722634960763571,
-          "panY": -0.040059688438816465,
+          "panX": -0.03722634960760652,
+          "panY": -0.04005968843884489,
           "scale": 1.000093065874019
         }
       },
       {
         "containment": {
-          "nodes": {
+          "cells": {
             "h0": "space:&self",
-            "h0.0": "space:&self",
             "h1": "space:&store",
-            "h1.0": "space:&store",
-            "h1.1": "space:&store",
-            "h1.1.0": "space:&store",
-            "h1.1.1": "space:&store",
-            "h2": "space:&store",
-            "h2.0": "space:&store",
-            "h2.1": "space:&store",
-            "h2.1.0": "space:&store",
-            "h2.1.1": "space:&store",
-            "h2.2": "space:&store",
-            "new1": "space:&self"
+            "h2": "space:&store"
           },
           "parents": {}
         },
@@ -47877,33 +46817,19 @@
           "height": 440,
           "width": 800
         },
-        "still": {
-          "panX": -0.03722634960760652,
-          "panY": -0.04005968843884489,
-          "scale": 1.000093065874019
-        },
         "substitutions": [],
         "viewport": {
-          "panX": -0.03722634960763571,
-          "panY": -0.040059688438816465,
+          "panX": -0.03722634960760652,
+          "panY": -0.04005968843884489,
           "scale": 1.000093065874019
         }
       },
       {
         "containment": {
-          "nodes": {
+          "cells": {
+            "h0": "space:&self",
             "h1": "space:&store",
-            "h1.0": "space:&store",
-            "h1.1": "space:&store",
-            "h1.1.0": "space:&store",
-            "h1.1.1": "space:&store",
-            "h2": "space:&store",
-            "h2.0": "space:&store",
-            "h2.1": "space:&store",
-            "h2.1.0": "space:&store",
-            "h2.1.1": "space:&store",
-            "h2.2": "space:&store",
-            "new2": "space:&self"
+            "h2": "space:&store"
           },
           "parents": {}
         },
@@ -48416,32 +47342,18 @@
           "height": 440,
           "width": 800
         },
-        "still": {
-          "panX": -0.03722634960760652,
-          "panY": -0.04005968843884489,
-          "scale": 1.000093065874019
-        },
         "substitutions": [],
         "viewport": {
-          "panX": 7.509943461713135,
-          "panY": -0.040059688438816465,
+          "panX": -0.03722634960760652,
+          "panY": -0.04005968843884489,
           "scale": 1.000093065874019
         }
       },
       {
         "containment": {
-          "nodes": {
+          "cells": {
             "h1": "space:&store",
-            "h1.0": "space:&store",
-            "h1.1": "space:&store",
-            "h1.1.0": "space:&store",
-            "h1.1.1": "space:&store",
-            "h2": "space:&store",
-            "h2.0": "space:&store",
-            "h2.1": "space:&store",
-            "h2.1.0": "space:&store",
-            "h2.1.1": "space:&store",
-            "h2.2": "space:&store"
+            "h2": "space:&store"
           },
           "parents": {}
         },
@@ -48874,11 +47786,6 @@
           "height": 440,
           "width": 800
         },
-        "still": {
-          "panX": -0.03722634960760652,
-          "panY": -0.04005968843884489,
-          "scale": 1.000093065874019
-        },
         "substitutions": [],
         "tray": {
           "fontSize": 12,
@@ -48890,8 +47797,8 @@
             {
               "key": "h0#0",
               "lane": 0,
-              "originX": 658.443894550045,
-              "originY": 135.5386949975226,
+              "originX": 643.3495549274035,
+              "originY": 135.53869499752258,
               "role": "boolean",
               "text": "True",
               "width": 41.76,
@@ -48908,25 +47815,16 @@
           "y": 384
         },
         "viewport": {
-          "panX": 15.057113273033906,
-          "panY": -0.040059688438816465,
+          "panX": -0.03722634960760652,
+          "panY": -0.04005968843884489,
           "scale": 1.000093065874019
         }
       },
       {
         "containment": {
-          "nodes": {
+          "cells": {
             "h1": "space:&store",
-            "h1.0": "space:&store",
-            "h1.1": "space:&store",
-            "h1.1.0": "space:&store",
-            "h1.1.1": "space:&store",
-            "h2": "space:&store",
-            "h2.0": "space:&store",
-            "h2.1": "space:&store",
-            "h2.1.0": "space:&store",
-            "h2.1.1": "space:&store",
-            "h2.2": "space:&store"
+            "h2": "space:&store"
           },
           "parents": {}
         },
@@ -49365,11 +48263,6 @@
           "height": 440,
           "width": 800
         },
-        "still": {
-          "panX": -0.03722634960760652,
-          "panY": -0.04005968843884489,
-          "scale": 1.000093065874019
-        },
         "substitutions": [],
         "tray": {
           "fontSize": 12,
@@ -49397,24 +48290,17 @@
           "y": 384
         },
         "viewport": {
-          "panX": -0.03945993058403019,
-          "panY": -11.202463269745152,
-          "scale": 1.0600986498264602
+          "panX": -0.03722634960760652,
+          "panY": -0.04005968843884489,
+          "scale": 1.000093065874019
         }
       },
       {
         "containment": {
-          "nodes": {
-            "h1.1": "space:&store",
-            "h1.1.0": "space:&store",
-            "h1.1.1": "space:&store",
+          "cells": {
+            "h1": "space:&store",
             "h2": "space:&store",
-            "h2.0": "space:&store",
-            "h2.1": "space:&store",
-            "h2.1.0": "space:&store",
-            "h2.1.1": "space:&store",
-            "h2.2": "space:&store",
-            "new3": "space:&store"
+            "s0:(kv key 7)": "space:&store"
           },
           "parents": {}
         },
@@ -49829,11 +48715,6 @@
           "height": 440,
           "width": 800
         },
-        "still": {
-          "panX": -0.03722634960760652,
-          "panY": -0.04005968843884489,
-          "scale": 1.000093065874019
-        },
         "substitutions": [],
         "tray": {
           "fontSize": 12,
@@ -49861,23 +48742,16 @@
           "y": 384
         },
         "viewport": {
-          "panX": -18.221147221795547,
-          "panY": -23.03461106592988,
-          "scale": 1.1237045688160479
+          "panX": -0.03722634960760652,
+          "panY": -0.04005968843884489,
+          "scale": 1.000093065874019
         }
       },
       {
         "containment": {
-          "nodes": {
-            "h1.1": "space:&store",
-            "h1.1.0": "space:&store",
-            "h1.1.1": "space:&store",
+          "cells": {
             "h2": "space:&store",
-            "h2.0": "space:&store",
-            "h2.1": "space:&store",
-            "h2.1.0": "space:&store",
-            "h2.1.1": "space:&store",
-            "h2.2": "space:&store"
+            "s0:(kv key 7)": "space:&store"
           },
           "parents": {}
         },
@@ -50211,11 +49085,6 @@
           "height": 440,
           "width": 800
         },
-        "still": {
-          "panX": -0.03722634960760652,
-          "panY": -0.04005968843884489,
-          "scale": 1.000093065874019
-        },
         "substitutions": [],
         "tray": {
           "fontSize": 12,
@@ -50236,8 +49105,8 @@
             {
               "key": "h1#0",
               "lane": 0,
-              "originX": 89.34012905085159,
-              "originY": 125.89977836116935,
+              "originX": 106.16170295365441,
+              "originY": 135.53869499752258,
               "role": "boolean",
               "text": "True",
               "width": 41.76,
@@ -50254,23 +49123,16 @@
           "y": 384
         },
         "viewport": {
-          "panX": -37.14449493220235,
-          "panY": -35.57668772988569,
-          "scale": 1.1911268429450108
+          "panX": -0.03722634960760652,
+          "panY": -0.04005968843884489,
+          "scale": 1.000093065874019
         }
       },
       {
         "containment": {
-          "nodes": {
-            "h1.1": "space:&store",
-            "h1.1.0": "space:&store",
-            "h1.1.1": "space:&store",
+          "cells": {
             "h2": "space:&store",
-            "h2.0": "space:&store",
-            "h2.1": "space:&store",
-            "h2.1.0": "space:&store",
-            "h2.1.1": "space:&store",
-            "h2.2": "space:&store"
+            "s0:(kv key 7)": "space:&store"
           },
           "parents": {}
         },
@@ -50604,11 +49466,6 @@
           "height": 440,
           "width": 800
         },
-        "still": {
-          "panX": -0.03722634960760652,
-          "panY": -0.04005968843884489,
-          "scale": 1.000093065874019
-        },
         "substitutions": [],
         "tray": {
           "fontSize": 12,
@@ -50645,9 +49502,9 @@
           "y": 384
         },
         "viewport": {
-          "panX": -56.83304823785949,
-          "panY": -48.87128899367883,
-          "scale": 1.2625944535217115
+          "panX": -0.03722634960760652,
+          "panY": -0.04005968843884489,
+          "scale": 1.000093065874019
         }
       },
       {
@@ -50662,16 +49519,9 @@
           ]
         },
         "containment": {
-          "nodes": {
-            "h1.1": "space:&store",
-            "h1.1.0": "space:&store",
-            "h1.1.1": "space:&store",
+          "cells": {
             "h2": "space:&store",
-            "h2.0": "space:&store",
-            "h2.1": "space:&store",
-            "h2.1.0": "space:&store",
-            "h2.1.1": "space:&store",
-            "h2.2": "space:&store"
+            "s0:(kv key 7)": "space:&store"
           },
           "parents": {}
         },
@@ -51007,11 +49857,6 @@
         "stage": {
           "height": 440,
           "width": 800
-        },
-        "still": {
-          "panX": -0.03722634960760652,
-          "panY": -0.04005968843884489,
-          "scale": 1.000093065874019
         },
         "substitutionSources": [
           {
@@ -51523,23 +50368,16 @@
           "y": 384
         },
         "viewport": {
-          "panX": -77.31050775843954,
-          "panY": -62.96356633329958,
-          "scale": 1.3383501207330142
+          "panX": -0.03722634960760652,
+          "panY": -0.04005968843884489,
+          "scale": 1.000093065874019
         }
       },
       {
         "containment": {
-          "nodes": {
-            "h1.1": "space:&store",
-            "h1.1.0": "space:&store",
-            "h1.1.1": "space:&store",
+          "cells": {
             "h2": "space:&store",
-            "h2.0": "space:&store",
-            "h2.1": "space:&store",
-            "h2.1.0": "space:&store",
-            "h2.1.1": "space:&store",
-            "h2.2": "space:&store"
+            "s0:(kv key 7)": "space:&store"
           },
           "parents": {}
         },
@@ -51875,11 +50713,6 @@
         "stage": {
           "height": 440,
           "width": 800
-        },
-        "still": {
-          "panX": -0.03722634960760652,
-          "panY": -0.04005968843884489,
-          "scale": 1.000093065874019
         },
         "substitutions": [
           {
@@ -52390,23 +51223,16 @@
           "y": 384
         },
         "viewport": {
-          "panX": -98.60066344783286,
-          "panY": -77.90138031329758,
-          "scale": 1.418651127976995
+          "panX": -0.03722634960760652,
+          "panY": -0.04005968843884489,
+          "scale": 1.000093065874019
         }
       },
       {
         "containment": {
-          "nodes": {
-            "h1.1": "space:&store",
-            "h1.1.0": "space:&store",
-            "h1.1.1": "space:&store",
+          "cells": {
             "h2": "space:&store",
-            "h2.0": "space:&store",
-            "h2.1": "space:&store",
-            "h2.1.0": "space:&store",
-            "h2.1.1": "space:&store",
-            "h2.2": "space:&store"
+            "s0:(kv key 7)": "space:&store"
           },
           "parents": {}
         },
@@ -52743,11 +51569,6 @@
           "height": 440,
           "width": 800
         },
-        "still": {
-          "panX": -0.03722634960760652,
-          "panY": -0.04005968843884489,
-          "scale": 1.000093065874019
-        },
         "substitutionSources": [],
         "substitutions": [],
         "tray": {
@@ -52785,23 +51606,16 @@
           "y": 384
         },
         "viewport": {
-          "panX": -120.72731999202313,
-          "panY": -93.73546313209545,
-          "scale": 1.5037701956556149
+          "panX": -0.03722634960760652,
+          "panY": -0.04005968843884489,
+          "scale": 1.000093065874019
         }
       },
       {
         "containment": {
-          "nodes": {
-            "h1.1": "space:&store",
-            "h1.1.0": "space:&store",
-            "h1.1.1": "space:&store",
+          "cells": {
             "h2": "space:&store",
-            "h2.0": "space:&store",
-            "h2.1": "space:&store",
-            "h2.1.0": "space:&store",
-            "h2.1.1": "space:&store",
-            "h2.2": "space:&store"
+            "s0:(kv key 7)": "space:&store"
           },
           "parents": {}
         },
@@ -53135,11 +51949,6 @@
           "height": 440,
           "width": 800
         },
-        "still": {
-          "panX": -0.03722634960760652,
-          "panY": -0.04005968843884489,
-          "scale": 1.000093065874019
-        },
         "substitutions": [
           {
             "bend": 10.77248855726931,
@@ -53340,23 +52149,16 @@
           "y": 384
         },
         "viewport": {
-          "panX": -143.7142129331039,
-          "panY": -110.51959092002113,
-          "scale": 1.5939964073949517
+          "panX": -0.03722634960760652,
+          "panY": -0.04005968843884489,
+          "scale": 1.000093065874019
         }
       },
       {
         "containment": {
-          "nodes": {
-            "h1.1": "space:&store",
-            "h1.1.0": "space:&store",
-            "h1.1.1": "space:&store",
+          "cells": {
             "h2": "space:&store",
-            "h2.0": "space:&store",
-            "h2.1": "space:&store",
-            "h2.1.0": "space:&store",
-            "h2.1.1": "space:&store",
-            "h2.2": "space:&store"
+            "s0:(kv key 7)": "space:&store"
           },
           "parents": {}
         },
@@ -53696,11 +52498,6 @@
           "height": 440,
           "width": 800
         },
-        "still": {
-          "panX": -0.03722634960760652,
-          "panY": -0.04005968843884489,
-          "scale": 1.000093065874019
-        },
         "substitutions": [],
         "tray": {
           "fontSize": 12,
@@ -53737,18 +52534,16 @@
           "y": 384
         },
         "viewport": {
-          "panX": -167.58491467514307,
-          "panY": -128.31076637522244,
-          "scale": 1.6896361918386489
+          "panX": -0.03722634960760652,
+          "panY": -0.04005968843884489,
+          "scale": 1.000093065874019
         }
       },
       {
         "containment": {
-          "nodes": {
-            "h1.1": "space:&store",
-            "h1.1.0": "space:&store",
-            "h1.1.1": "space:&store",
-            "h2.2": "space:&store"
+          "cells": {
+            "h2": "space:&store",
+            "s0:(kv key 7)": "space:&store"
           },
           "parents": {}
         },
@@ -53920,11 +52715,6 @@
           "height": 440,
           "width": 800
         },
-        "still": {
-          "panX": -0.03722634960760652,
-          "panY": -0.04005968843884489,
-          "scale": 1.000093065874019
-        },
         "substitutions": [],
         "tray": {
           "fontSize": 12,
@@ -53961,17 +52751,15 @@
           "y": 384
         },
         "viewport": {
-          "panX": -188.4605850034701,
-          "panY": -144.97468417726384,
-          "scale": 1.7792161923612562
+          "panX": -0.03722634960760652,
+          "panY": -0.04005968843884489,
+          "scale": 1.000093065874019
         }
       },
       {
         "containment": {
-          "nodes": {
-            "h1.1": "space:&store",
-            "h1.1.0": "space:&store",
-            "h1.1.1": "space:&store"
+          "cells": {
+            "s0:(kv key 7)": "space:&store"
           },
           "parents": {}
         },
@@ -54112,11 +52900,6 @@
           "height": 440,
           "width": 800
         },
-        "still": {
-          "panX": -0.03722634960760652,
-          "panY": -0.04005968843884489,
-          "scale": 1.000093065874019
-        },
         "substitutions": [],
         "tray": {
           "fontSize": 12,
@@ -54146,8 +52929,8 @@
             {
               "key": "h2#0",
               "lane": 0,
-              "originX": 457.32806919846803,
-              "originY": 96.22678387473434,
+              "originX": 362.95899516653424,
+              "originY": 135.53869499752258,
               "role": "number",
               "text": "7",
               "width": 24,
@@ -54164,9 +52947,9 @@
           "y": 384
         },
         "viewport": {
-          "panX": -188.4605850034701,
-          "panY": -144.97468417726384,
-          "scale": 1.7792161923612562
+          "panX": -0.03722634960760652,
+          "panY": -0.04005968843884489,
+          "scale": 1.000093065874019
         }
       }
     ],

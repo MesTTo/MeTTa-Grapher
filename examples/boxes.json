@@ -1,14 +1,14 @@
 [
   {
     "id": "tour",
-    "sha256": "643b6eaadc0cdc85745da0f48ee8fe9b1cc7c0ff9a7aa5e92591e76a880950b2",
+    "sha256": "c08ea1e3e275a2c107285be558cdd071c35d84e682be0cf2a12eadbdfe2bcd99",
     "graph": {
-      "width": 1237,
-      "height": 619
+      "width": 1452,
+      "height": 726
     },
     "blocks": {
-      "width": 1109,
-      "height": 671
+      "width": 1249,
+      "height": 755
     }
   },
   {
@@ -51,8 +51,8 @@
     "id": "let-star",
     "sha256": "2d2584d042e03ecb96f7911f0b93972e9b8e4b4de6e3df1ba261e80e532d35c7",
     "graph": {
-      "width": 1058,
-      "height": 529
+      "width": 1059,
+      "height": 530
     },
     "blocks": {
       "width": 720,
@@ -488,15 +488,15 @@
     },
     "blocks": {
       "width": 2880,
-      "height": 1635
+      "height": 1686
     }
   },
   {
     "id": "stdlib-super",
     "sha256": "ead89cbe57e3d55a44b6bfe359387d3e7a70de2165a55424a571a10a6c64e29f",
     "graph": {
-      "width": 1197,
-      "height": 599
+      "width": 1201,
+      "height": 601
     },
     "blocks": {
       "width": 1044,

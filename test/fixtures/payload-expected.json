@@ -2179,7 +2179,6 @@
           "opacity": 0.52
         },
         "animation": {
-          "cameraRelease": 1.06,
           "framesPerStep": null,
           "holdMs": 120,
           "morphMs": 550,
@@ -3578,7 +3577,6 @@
           "opacity": 0.52
         },
         "animation": {
-          "cameraRelease": 1.06,
           "framesPerStep": null,
           "holdMs": 120,
           "morphMs": 550,
@@ -4394,7 +4392,6 @@
           "opacity": 0.52
         },
         "animation": {
-          "cameraRelease": 1.06,
           "framesPerStep": null,
           "holdMs": 120,
           "morphMs": 550,

@@ -1,12 +1,4 @@
 {
-  "a camera release below one": {
-    "isDefault": false,
-    "refused": "RangeError: cameraRelease must be a finite number of at least 1, got 0.5",
-    "settings": null,
-    "stored": [
-      "(= (setting animation camera-release) 0.5)"
-    ]
-  },
   "a floor above the zoom cap": {
     "isDefault": false,
     "refused": "RangeError: minScale must be a number from 0 to 2, got 5",
@@ -81,7 +73,6 @@
         "opacity": 0.52
       },
       "animation": {
-        "cameraRelease": 1.06,
         "framesPerStep": null,
         "holdMs": 120,
         "morphMs": 550,
@@ -280,7 +271,6 @@
         "opacity": 0.52
       },
       "animation": {
-        "cameraRelease": 1.06,
         "framesPerStep": null,
         "holdMs": 120,
         "morphMs": 550,
@@ -615,7 +605,6 @@
         "opacity": 0.52
       },
       "animation": {
-        "cameraRelease": 1.06,
         "framesPerStep": null,
         "holdMs": 120,
         "morphMs": 550,
@@ -844,7 +833,6 @@
         "opacity": 0.52
       },
       "animation": {
-        "cameraRelease": 1.06,
         "framesPerStep": null,
         "holdMs": 120,
         "morphMs": 550,
@@ -1045,7 +1033,6 @@
         "opacity": 0.52
       },
       "animation": {
-        "cameraRelease": 1.06,
         "framesPerStep": null,
         "holdMs": 120,
         "morphMs": 550,
@@ -1247,7 +1234,6 @@
         "opacity": 0.52
       },
       "animation": {
-        "cameraRelease": 1.25,
         "framesPerStep": 8,
         "holdMs": 400,
         "morphMs": 700,
@@ -1433,7 +1419,6 @@
       }
     },
     "stored": [
-      "(= (setting animation camera-release) 1.25)",
       "(= (setting animation frames-per-step) 8)",
       "(= (setting animation hold-ms) 400)",
       "(= (setting animation morph-ms) 700)",
@@ -1462,7 +1447,6 @@
         "opacity": 0.52
       },
       "animation": {
-        "cameraRelease": 1.06,
         "framesPerStep": null,
         "holdMs": 120,
         "morphMs": 550,
@@ -1661,7 +1645,6 @@
         "opacity": 0.52
       },
       "animation": {
-        "cameraRelease": 1.06,
         "framesPerStep": null,
         "holdMs": 120,
         "morphMs": 550,
@@ -1873,7 +1856,6 @@
         "opacity": 0.52
       },
       "animation": {
-        "cameraRelease": 1.06,
         "framesPerStep": null,
         "holdMs": 120,
         "morphMs": 550,
@@ -2075,7 +2057,6 @@
         "opacity": 0.4
       },
       "animation": {
-        "cameraRelease": 1.06,
         "framesPerStep": null,
         "holdMs": 120,
         "morphMs": 550,
@@ -2264,6 +2245,14 @@
       "(= (setting activation blur) 1.25)",
       "(= (setting activation expansion) 3.5)",
       "(= (setting activation opacity) 0.4)"
+    ]
+  },
+  "the camera release, which nothing reads now that one camera frames every drawing": {
+    "isDefault": false,
+    "refused": "RangeError: unsupported &pg-settings-32 setting (setting animation camera-release)",
+    "settings": null,
+    "stored": [
+      "(= (setting animation camera-release) 1.25)"
     ]
   },
   "the drift setting, which nothing reads now that no form moves once placed": {
