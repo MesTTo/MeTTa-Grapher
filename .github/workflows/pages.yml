@@ -1,22 +1,23 @@
-# Purpose: build and deploy the workspace once this repository is public.
-# Source: https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages
+# Purpose: build the workspace site and publish it to the gh-pages branch,
+#   which GitHub Pages serves, run on this machine through act rather than on
+#   GitHub's runners (docs/deployment.md has the command).
+# Source: https://nektos.github.io/act/ runs a workflow in Docker locally;
+#   https://github.com/peaceiris/actions-gh-pages publishes a directory to a
+#   branch, since actions/deploy-pages needs the OIDC token only GitHub's own
+#   runners are given.
 name: GitHub Pages
 on:
-  push:
-    branches: [main]
-  public:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
-  build:
-    if: github.event.repository.private == false
+  site:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -26,19 +27,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run site
-      - uses: actions/upload-pages-artifact@v4
+      - uses: peaceiris/actions-gh-pages@v4
         with:
-          path: dist/site
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/configure-pages@v5
-      - uses: actions/deploy-pages@v4
-        id: deployment
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: dist/site
+          force_orphan: true
+          user_name: MesTTo
+          user_email: a.mesto@student.unsw.edu.au

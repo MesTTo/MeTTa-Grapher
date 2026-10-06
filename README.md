@@ -12,6 +12,8 @@ and a state keeps the handle the native run gave it.
 
 ## Try it
 
+The workspace runs at [mestto.github.io/mettagrapher](https://mestto.github.io/mettagrapher/). To run it from a checkout:
+
 ```sh
 npm ci
 npm run workspace
@@ -150,7 +152,7 @@ The browser workspace records TSMeTTa's native execution. Its current runtime ca
 
 ## Build and publish
 
-`npm run site` builds `dist/site` for static hosting. The [GitHub Pages workflow](.github/workflows/pages.yml) deploys when the repository is public and Pages uses **GitHub Actions** as its source. The repository stays private until its owner changes its visibility. See [deployment](docs/deployment.md).
+`npm run site` builds `dist/site` for static hosting. The [GitHub Pages workflow](.github/workflows/pages.yml) builds it on this machine under [act](https://nektos.github.io/act/) and publishes it to the `gh-pages` branch, which Pages serves at [mestto.github.io/mettagrapher](https://mestto.github.io/mettagrapher/). See [deployment](docs/deployment.md).
 
 `npm test` checks the TypeScript implementation. `npm run docs:gifs` evaluates the examples and regenerates every GIF above through the workspace renderers. [The export manifest](docs/media/manifest.json) records each source, computed answers, dimensions, frame count, and file hash.
 

@@ -7,6 +7,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The GitHub Pages site is built on this machine with act and published to
+  the `gh-pages` branch, which Pages serves while the repository stays
+  private. The workflow no longer runs on GitHub's runners or waits for the
+  repository to be made public. See [deployment](docs/deployment.md).
+
 - The README shows twenty GIFs of short programs, one kind of animation or a
   few that go together after another as you scroll, in place of the tour's
   two GIFs, which drew every kind in one long run. Eleven come from the
