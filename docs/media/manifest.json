@@ -2,50 +2,6 @@
   "generator": "npm run docs:gifs",
   "records": [
     {
-      "file": "tour-graph.gif",
-      "example": "tour",
-      "source": "; Purpose: Every kind of step and mark in one program: a space write and a removal, a fork whose matches judge every stored edge at once, a pruned branch and a collapse, recursion over a rest pattern, a closure, a case that tries its rows, and a state.\n; Guarantees: both views show every kind test/tour-kinds.ts reads from the\n;   drawing's own definitions, a parallel step and the hyperpose box excepted,\n;   and each ! form below shows a kind the tour loses without it [tested\n;   2026-10-01T00:26:29+10:00: test/tour.test.ts; measured\n;   2026-10-01T00:27:10+10:00: ai-tmp/ai-tour-coverage.mjs].\n\n; Coloured edges. A loop is an edge from a node to itself.\n(edge a a red)\n(edge b c red)\n(edge d d blue)\n\n; A list is a palindrome when its ends are equal and what lies between them is one.\n(= (pal ()) True)\n(= (pal ($x)) True)\n(= (pal ($x (:seg $middle) $x)) (pal $middle))\n\n; Draw the branches a search prunes, which a drawing otherwise leaves out.\n!(add-atom &mettagrapher (= (setting evaluation show-pruned) True))\n\n; The new edge travels from the call into the space.\n!(add-atom &self (edge e e blue))\n\n; One branch per colour, each matching that colour's loops. Every stored edge\n; is judged at once, numbered by the pattern judging it: taken, refused, or a\n; near miss, where only $x being both b and c fails. Each taken copy lands in\n; an alternative of its own, green's branch finds nothing and is pruned, and\n; collapse gathers what is left.\n!(collapse (let $c (superpose (red blue green)) (match &self (edge $x $x $c) $x)))\n\n; The edge leaves the space.\n!(remove-atom &self (edge b c red))\n\n; Each firing carries the run between the ends as one value, and the rule's\n; box counts its firings.\n!(pal (l e v e l))\n\n; let fills $k inside the lambda, which captures it; the lambda then takes 5\n; into its parameter and opens onto its body.\n!(let $k 10 ((|-> ($x) (+ $x $k)) 5))\n\n; case tries its key against each row: (none 0) refuses it, (some $x) takes it.\n!(case (some 7) ((none 0) ((some $x) (+ $x 1))))\n\n; A state gets a box of its own and its first value, is named by its token,\n; then a new value replaces the old one, and a read copies it out.\n!(bind! &counter (new-state 0))\n!(change-state! &counter 5)\n!(get-state &counter)\n",
-      "view": "graph",
-      "answers": [
-        "True",
-        "(a d e)",
-        "True",
-        "True",
-        "15",
-        "8",
-        "True",
-        "True",
-        "5"
-      ],
-      "frames": 360,
-      "width": 745,
-      "height": 372,
-      "bytes": 5252064,
-      "sha256": "5bcab35599b6170cd48cf2df57ced4e98d922b1f4f39654262dd8b2353b74ef3"
-    },
-    {
-      "file": "tour-blocks.gif",
-      "example": "tour",
-      "source": "; Purpose: Every kind of step and mark in one program: a space write and a removal, a fork whose matches judge every stored edge at once, a pruned branch and a collapse, recursion over a rest pattern, a closure, a case that tries its rows, and a state.\n; Guarantees: both views show every kind test/tour-kinds.ts reads from the\n;   drawing's own definitions, a parallel step and the hyperpose box excepted,\n;   and each ! form below shows a kind the tour loses without it [tested\n;   2026-10-01T00:26:29+10:00: test/tour.test.ts; measured\n;   2026-10-01T00:27:10+10:00: ai-tmp/ai-tour-coverage.mjs].\n\n; Coloured edges. A loop is an edge from a node to itself.\n(edge a a red)\n(edge b c red)\n(edge d d blue)\n\n; A list is a palindrome when its ends are equal and what lies between them is one.\n(= (pal ()) True)\n(= (pal ($x)) True)\n(= (pal ($x (:seg $middle) $x)) (pal $middle))\n\n; Draw the branches a search prunes, which a drawing otherwise leaves out.\n!(add-atom &mettagrapher (= (setting evaluation show-pruned) True))\n\n; The new edge travels from the call into the space.\n!(add-atom &self (edge e e blue))\n\n; One branch per colour, each matching that colour's loops. Every stored edge\n; is judged at once, numbered by the pattern judging it: taken, refused, or a\n; near miss, where only $x being both b and c fails. Each taken copy lands in\n; an alternative of its own, green's branch finds nothing and is pruned, and\n; collapse gathers what is left.\n!(collapse (let $c (superpose (red blue green)) (match &self (edge $x $x $c) $x)))\n\n; The edge leaves the space.\n!(remove-atom &self (edge b c red))\n\n; Each firing carries the run between the ends as one value, and the rule's\n; box counts its firings.\n!(pal (l e v e l))\n\n; let fills $k inside the lambda, which captures it; the lambda then takes 5\n; into its parameter and opens onto its body.\n!(let $k 10 ((|-> ($x) (+ $x $k)) 5))\n\n; case tries its key against each row: (none 0) refuses it, (some $x) takes it.\n!(case (some 7) ((none 0) ((some $x) (+ $x 1))))\n\n; A state gets a box of its own and its first value, is named by its token,\n; then a new value replaces the old one, and a read copies it out.\n!(bind! &counter (new-state 0))\n!(change-state! &counter 5)\n!(get-state &counter)\n",
-      "view": "blocks",
-      "answers": [
-        "True",
-        "(a d e)",
-        "True",
-        "True",
-        "15",
-        "8",
-        "True",
-        "True",
-        "5"
-      ],
-      "frames": 360,
-      "width": 677,
-      "height": 409,
-      "bytes": 6805706,
-      "sha256": "2896317445e8e00fcbde4fd664abf9b1ebeffd640e285c7daa680b6ed637f279"
-    },
-    {
       "file": "factorial-graph.gif",
       "example": "factorial",
       "source": "; Purpose: Recursive rules, copied bindings and parent-before-child replacement.\n(= (fact $n) (if (> $n 0) (* $n (fact (- $n 1))) 1))\n!(fact 3)\n",
@@ -54,10 +10,10 @@
         "6"
       ],
       "frames": 351,
-      "width": 754,
-      "height": 377,
-      "bytes": 3296099,
-      "sha256": "67c0c0717d441c769d569b26a28e5f58771496613832ee937819d42236026dd5"
+      "width": 897,
+      "height": 449,
+      "bytes": 4091048,
+      "sha256": "1219f8d00820474ce6f5957b62ac8299ecdba46d5c220f69c363af61ce0e4afc"
     },
     {
       "file": "factorial-blocks.gif",
@@ -68,10 +24,10 @@
         "6"
       ],
       "frames": 351,
-      "width": 669,
-      "height": 425,
-      "bytes": 4713648,
-      "sha256": "ec98f890cd3efe5bfe854d79656607155d955ab9f3ff5e1b5a1c17ca233a9b63"
+      "width": 720,
+      "height": 457,
+      "bytes": 5214866,
+      "sha256": "198ae835214a3654e163844dd50e676c026d657446766c47bf17593a8b79cab3"
     },
     {
       "file": "pattern-equation-graph.gif",
@@ -84,8 +40,8 @@
       "frames": 64,
       "width": 720,
       "height": 360,
-      "bytes": 715196,
-      "sha256": "ad76a913ffe01fad961eaea363a3641cf451e9ff4c61242851790043ee7ecf9e"
+      "bytes": 719669,
+      "sha256": "c1977f129a9b64336bc21a4568ed7852d831eedef1ff65198631e105917fa9e3"
     },
     {
       "file": "join-graph.gif",
@@ -98,8 +54,8 @@
       "frames": 131,
       "width": 720,
       "height": 360,
-      "bytes": 1445480,
-      "sha256": "93ddc0ace500f6850ba0410b845100fe99cb3d73130447eec654264fd2f31401"
+      "bytes": 1445929,
+      "sha256": "763277cdc41159666640850ad30eda3d12101edb4aee0fea905ace94ca4e9560"
     },
     {
       "file": "let-star-blocks.gif",
@@ -111,10 +67,10 @@
         "8"
       ],
       "frames": 360,
-      "width": 661,
-      "height": 419,
-      "bytes": 4015026,
-      "sha256": "1e3487cfadd42bae2dfbca2e24be7699660d12290bfc089e678398eac9e89151"
+      "width": 720,
+      "height": 457,
+      "bytes": 4419778,
+      "sha256": "891bbbfcf43f456bb99a7b10ffdbdc6609df1926784b20f8fa3c9ded892c2859"
     },
     {
       "file": "collapse-graph.gif",
@@ -128,10 +84,10 @@
         "(1 2 3)"
       ],
       "frames": 360,
-      "width": 745,
-      "height": 372,
-      "bytes": 3612452,
-      "sha256": "d931ec19b2b9987b56ce2124134a81b8061bd0766cf153221915235818de7d6d"
+      "width": 1064,
+      "height": 532,
+      "bytes": 5406644,
+      "sha256": "574cd3b72254a3f63eb4e6372c2635ed4f2bb1449bc2e5521cce252832264aef"
     },
     {
       "file": "two-spaces-graph.gif",
@@ -148,10 +104,10 @@
         "home"
       ],
       "frames": 360,
-      "width": 745,
-      "height": 372,
-      "bytes": 4065586,
-      "sha256": "b795ffeadce4033d9260ccae6122b622e500aafa3d8826f06252320934c74fa2"
+      "width": 1054,
+      "height": 527,
+      "bytes": 5007734,
+      "sha256": "56f8d8c9367d6506f8de0ec24fd98eb4166433bafb6402fff1e7acd0511af45e"
     },
     {
       "file": "fold-blocks.gif",
@@ -162,10 +118,10 @@
         "46"
       ],
       "frames": 360,
-      "width": 680,
-      "height": 408,
-      "bytes": 2633270,
-      "sha256": "8e30a7d892614d6bfe750304dd439660c6396283876c1bbbee6384a0fc0171b6"
+      "width": 1234,
+      "height": 741,
+      "bytes": 5391757,
+      "sha256": "92f4f83b3c65a81750a4688b58b8af5031c7b79de29ae354182c5071ec6ecaf0"
     },
     {
       "file": "runtime-graph.gif",
@@ -179,10 +135,176 @@
         "refused"
       ],
       "frames": 261,
-      "width": 875,
-      "height": 437,
-      "bytes": 3114194,
-      "sha256": "975165b9165049c72c4bbbae2e09f1a86fe3c5d57b98484251c8e50042354fb8"
+      "width": 1563,
+      "height": 782,
+      "bytes": 4480474,
+      "sha256": "c3869305dffb0824552f60cf85c57624a113704bef1af107c8d90b1a592488c2"
+    },
+    {
+      "file": "stdlib-walrus-graph.gif",
+      "example": "stdlib-walrus",
+      "source": "; Purpose: Compute an integer half once and choose a result from its range.\n; Adapted from https://github.com/MesTTo/MeTTa-Examples/blob/1e42d9bba48d6585368f23ede7d4808a56fe1cce/ch07-control-flow/07-03-let-and-sequencing/09-walrus.metta\n; Selected corpus questions and their definitions; test wrappers are removed to show the returned values.\n; Generated by npm run examples:select; edit examples/corpus.json.\n\n(= (guarded-half $n)\n   (let* (($half (floor-div $n 2)))\n     (if (< $half 10) $half nope)))\n!(guarded-half 8)\n",
+      "view": "graph",
+      "answers": [
+        "4"
+      ],
+      "frames": 237,
+      "width": 1145,
+      "height": 573,
+      "bytes": 3625862,
+      "sha256": "1b1e239db51e0fb5c2509bb748b8381b7f586e9c52b26479ff0dca6bdc37a255"
+    },
+    {
+      "file": "stdlib-casecomputed-blocks.gif",
+      "example": "stdlib-casecomputed",
+      "source": "; Purpose: Construct a case table and select the matching branch.\n; Adapted from https://github.com/MesTTo/MeTTa-Examples/blob/1e42d9bba48d6585368f23ede7d4808a56fe1cce/ch07-control-flow/07-02-case/05-casecomputed.metta\n; Selected corpus questions and their definitions; test wrappers are removed to show the returned values.\n; Generated by npm run examples:select; edit examples/corpus.json.\n\n(= (switch $value $cases) (case $value $cases))\n(= (numbered-cases) (cons-atom (1 one) ((2 two))))\n!(switch 1 (numbered-cases))\n",
+      "view": "blocks",
+      "answers": [
+        "one"
+      ],
+      "frames": 104,
+      "width": 720,
+      "height": 457,
+      "bytes": 1546096,
+      "sha256": "35439afaddf01c0bc2d37bac63720a240ed35bb199110edb7e09231956fa3182"
+    },
+    {
+      "file": "stdlib-lambda-graph.gif",
+      "example": "stdlib-lambda",
+      "source": "; Purpose: Pass an explicit lambda to maplist and draw every returned value.\n; Adapted from https://github.com/MesTTo/MeTTa-Examples/blob/1e42d9bba48d6585368f23ede7d4808a56fe1cce/ch08-data/08-01-atoms-lists-and-folds/05-lambda.metta\n; Selected corpus questions and their definitions; test wrappers are removed to show the returned values.\n; Generated by npm run examples:select; edit examples/corpus.json.\n\n(: apply (-> Atom %Undefined% %Undefined%))\n(= (apply (lambda $var $body) $arg)\n   (eval (let $var $arg $body)))\n!(maplist (|-> ($a) (+ 1 $a)) (1 2 3))\n",
+      "view": "graph",
+      "answers": [
+        "(2 3 4)"
+      ],
+      "frames": 231,
+      "width": 720,
+      "height": 360,
+      "bytes": 2660037,
+      "sha256": "7ec7f9064ff00d055d347b65980533ac72d8062f7567bcefc372095a4d27f46a"
+    },
+    {
+      "file": "stdlib-if-decons-expr-blocks.gif",
+      "example": "stdlib-if-decons-expr",
+      "source": "; Purpose: Read the head and tail of syntax without first evaluating that syntax.\n; Adapted from https://github.com/MesTTo/MeTTa-Examples/blob/1e42d9bba48d6585368f23ede7d4808a56fe1cce/ch08-data/08-01-atoms-lists-and-folds/16-if_decons_expr.metta\n; Selected corpus questions and their definitions; test wrappers are removed to show the returned values.\n; Generated by npm run examples:select; edit examples/corpus.json.\n\n!(if-decons-expr (+ 1 2) $h $t $t fallback)\n",
+      "view": "blocks",
+      "answers": [
+        "(1 2)"
+      ],
+      "frames": 31,
+      "width": 720,
+      "height": 457,
+      "bytes": 115824,
+      "sha256": "d011cf4837bc6e25b34d9d1d05016bc197fb063773eeef545e960d93c9a9c1a1"
+    },
+    {
+      "file": "stdlib-holfunctions-blocks.gif",
+      "example": "stdlib-holfunctions",
+      "source": "; Purpose: Bind a fresh accumulator and item at every fold step, then filter a sequence.\n; Adapted from https://github.com/MesTTo/MeTTa-Examples/blob/1e42d9bba48d6585368f23ede7d4808a56fe1cce/ch08-data/08-01-atoms-lists-and-folds/02-holfunctions.metta\n; Selected corpus questions and their definitions; test wrappers are removed to show the returned values.\n; Generated by npm run examples:select; edit examples/corpus.json.\n\n(= (f1a)\n   (foldl-atom (1 2 3 4) 0 $acc $x (+ $acc $x)))\n(= (f3a)\n   (filter-atom (1 2 3 4 5) $x (> $x 3)))\n!(f1a)\n!(f3a)\n",
+      "view": "blocks",
+      "answers": [
+        "10",
+        "(4 5)"
+      ],
+      "frames": 360,
+      "width": 785,
+      "height": 493,
+      "bytes": 7628895,
+      "sha256": "780fcbc8272448ac0353824df627f95198ec1f074d89847d166988769a34cdf9"
+    },
+    {
+      "file": "stdlib-evalc-graph.gif",
+      "example": "stdlib-evalc",
+      "source": "; Purpose: Define different meanings in separate spaces and inspect the active context.\n; Adapted from https://github.com/MesTTo/MeTTa-Examples/blob/1e42d9bba48d6585368f23ede7d4808a56fe1cce/ch19-spaces-backed-by-anything/19-01-spaces-of-your-own/05-evalc.metta\n; Selected corpus questions and their definitions; test wrappers are removed to show the returned values.\n; Generated by npm run examples:select; edit examples/corpus.json.\n\n!(bind! &metric (new-space))\n!(add-atom &metric (= (distance $x) (* $x 1000)))\n(= (distance $x) (* $x 5280))\n!(context-space)\n",
+      "view": "graph",
+      "answers": [
+        "True",
+        "True",
+        "&self"
+      ],
+      "frames": 101,
+      "width": 720,
+      "height": 360,
+      "bytes": 884407,
+      "sha256": "0b2327d5861135c471aaffd2bd3c38ddb930d6acbda40ff47de829943185607d"
+    },
+    {
+      "file": "stdlib-casenew-graph.gif",
+      "example": "stdlib-casenew",
+      "source": "; Purpose: superpose offers two calls; the one that answers empty contributes nothing, so only the other's answer remains.\n; Adapted from https://github.com/MesTTo/MeTTa-Examples/blob/1e42d9bba48d6585368f23ede7d4808a56fe1cce/ch06-many-answers/02-casenew.metta\n; Selected corpus questions and their definitions; test wrappers are removed to show the returned values.\n; Generated by npm run examples:select; edit examples/corpus.json.\n\n(= (wu1)\n   (empty))\n(= (wu2)\n   (full))\n(= (wu)\n   (superpose ((wu1)\n               (wu2))))\n!(wu)\n",
+      "view": "graph",
+      "answers": [
+        "(full)"
+      ],
+      "frames": 61,
+      "width": 720,
+      "height": 360,
+      "bytes": 557269,
+      "sha256": "40b43f154ae21a22d61c22f6639245217e3bd844512ed73583142d5c404f8b9b"
+    },
+    {
+      "file": "stdlib-once-blocks.gif",
+      "example": "stdlib-once",
+      "source": "; Purpose: once keeps only the first answer of a nondeterministic match, so a single atom is written.\n; Adapted from https://github.com/MesTTo/MeTTa-Examples/blob/1e42d9bba48d6585368f23ede7d4808a56fe1cce/ch06-many-answers/06-once.metta\n; Selected corpus questions and their definitions; test wrappers are removed to show the returned values.\n; Generated by npm run examples:select; edit examples/corpus.json.\n\n(foo 1)\n(foo 2)\n(= (match-single $space $pat $ret)\n   (once (match $space $pat $ret)))\n!(let $x (match-single &self (foo $1) $1) (add-atom &self (bar $x)))\n!(collapse (match &self (bar $1) (bar $1)))\n",
+      "view": "blocks",
+      "answers": [
+        "True",
+        "((bar 1))"
+      ],
+      "frames": 307,
+      "width": 771,
+      "height": 485,
+      "bytes": 5326530,
+      "sha256": "a93a9e17c35e2575fa1727bcb2584de2a190b1048daafebcf5541da448ab49b9"
+    },
+    {
+      "file": "stdlib-several-equations-graph.gif",
+      "example": "stdlib-several-equations",
+      "source": "; Purpose: Three equations for (gen) make three alternatives, and foldall sums them into one value.\n; Adapted from https://github.com/MesTTo/MeTTa-Examples/blob/1e42d9bba48d6585368f23ede7d4808a56fe1cce/ch07-control-flow/07-04-bounded-and-committed-searches/02-metta4_streams.metta\n; Selected corpus questions and their definitions; test wrappers are removed to show the returned values.\n; Generated by npm run examples:select; edit examples/corpus.json.\n\n(= (gen) 1)\n(= (gen) 2)\n(= (gen) 3)\n!(foldall (|-> ($x $y) (+ $x $y)) (gen) 0)\n",
+      "view": "graph",
+      "answers": [
+        "6"
+      ],
+      "frames": 240,
+      "width": 773,
+      "height": 387,
+      "bytes": 2693998,
+      "sha256": "f310d7ef2b82ac38d94d49e86af4033e988e870ea035c12818c5980a0cbf24b1"
+    },
+    {
+      "file": "stdlib-mettaset-graph.gif",
+      "example": "stdlib-mettaset",
+      "source": "; Purpose: add-atom runs once for every alternative of a superposed row, and match reads each stored atom back.\n; Adapted from https://github.com/MesTTo/MeTTa-Examples/blob/1e42d9bba48d6585368f23ede7d4808a56fe1cce/ch06-many-answers/10-mettaset.metta\n; Selected corpus questions and their definitions; test wrappers are removed to show the returned values.\n; Generated by npm run examples:select; edit examples/corpus.json.\n\n!(let $row (superpose ((1 (superpose (a b c)))\n                       (2 (superpose (d e f)))\n                       (3 (superpose (a b)))))\n      (let $x (cons set $row) (add-atom &self $x)))\n!(collapse (match &self (set $x $y) (set $x $y)))\n",
+      "view": "graph",
+      "answers": [
+        "True",
+        "True",
+        "True",
+        "True",
+        "True",
+        "True",
+        "True",
+        "True",
+        "((set 1 a) (set 1 b) (set 1 c) (set 2 d) (set 2 e) (set 2 f) (set 3 a) (set 3 b))"
+      ],
+      "frames": 360,
+      "width": 1548,
+      "height": 774,
+      "bytes": 9872599,
+      "sha256": "eb9359675af223c052c395f91f8f4f91818347d23de0aa7f927bba50e99021cc"
+    },
+    {
+      "file": "stdlib-foldallmatch-blocks.gif",
+      "example": "stdlib-foldallmatch",
+      "source": "; Purpose: Add the values produced by matching two stored facts.\n; Adapted from https://github.com/MesTTo/MeTTa-Examples/blob/1e42d9bba48d6585368f23ede7d4808a56fe1cce/ch07-control-flow/07-04-bounded-and-committed-searches/06-foldallmatch.metta\n; Selected corpus questions and their definitions; test wrappers are removed to show the returned values.\n; Generated by npm run examples:select; edit examples/corpus.json.\n\n(kb 1)\n(kb 2)\n!(foldall + (match &self (kb $n) (+ $n 1)) 0)\n",
+      "view": "blocks",
+      "answers": [
+        "5"
+      ],
+      "frames": 181,
+      "width": 720,
+      "height": 457,
+      "bytes": 2808645,
+      "sha256": "13d168c0b2a6c6100173089e501753d019a3ebb25de9c3f75f34ea15ba327a59"
     }
   ]
 }

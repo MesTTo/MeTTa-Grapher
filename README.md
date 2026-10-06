@@ -38,14 +38,6 @@ Each program below is short and shows one kind of animation, or a few that go to
 
 <!-- examples:start -->
 
-### [A tour of every animation](examples/tour.metta)
-
-Every kind of step and mark in one program: a space write and a removal, a fork whose matches judge every stored edge at once, a pruned branch and a collapse, recursion over a rest pattern, a closure, a case that tries its rows, and a state.
-
-![A tour of every animation, graph view](docs/media/tour-graph.gif)
-
-![A tour of every animation, blocks view](docs/media/tour-blocks.gif)
-
 ### [Factorial: recursive substitution](examples/factorial.metta)
 
 Recursive rules, copied bindings and parent-before-child replacement.
@@ -95,6 +87,72 @@ A closure captures a value and, applied, takes its argument into its parameter a
 Grounded calls return type information, state values and a caught refusal.
 
 ![Types, state and handled errors, graph view](docs/media/runtime-graph.gif)
+
+### [Name a guarded intermediate value](examples/stdlib-walrus.metta)
+
+Compute an integer half once and choose a result from its range.
+
+![Name a guarded intermediate value, graph view](docs/media/stdlib-walrus-graph.gif)
+
+### [Compute a branch table](examples/stdlib-casecomputed.metta)
+
+Construct a case table and select the matching branch.
+
+![Compute a branch table, blocks view](docs/media/stdlib-casecomputed-blocks.gif)
+
+### [Apply a lambda across a list](examples/stdlib-lambda.metta)
+
+Pass an explicit lambda to maplist and draw every returned value.
+
+![Apply a lambda across a list, graph view](docs/media/stdlib-lambda-graph.gif)
+
+### [Destructure a written expression](examples/stdlib-if-decons-expr.metta)
+
+Read the head and tail of syntax without first evaluating that syntax.
+
+![Destructure a written expression, blocks view](docs/media/stdlib-if-decons-expr-blocks.gif)
+
+### [Templates for folds and filters](examples/stdlib-holfunctions.metta)
+
+Bind a fresh accumulator and item at every fold step, then filter a sequence.
+
+![Templates for folds and filters, blocks view](docs/media/stdlib-holfunctions-blocks.gif)
+
+### [Observe the current evaluation space](examples/stdlib-evalc.metta)
+
+Define different meanings in separate spaces and inspect the active context.
+
+![Observe the current evaluation space, graph view](docs/media/stdlib-evalc-graph.gif)
+
+### [An empty alternative leaves no answer](examples/stdlib-casenew.metta)
+
+superpose offers two calls; the one that answers empty contributes nothing, so only the other's answer remains.
+
+![An empty alternative leaves no answer, graph view](docs/media/stdlib-casenew-graph.gif)
+
+### [Commit to the first match](examples/stdlib-once.metta)
+
+once keeps only the first answer of a nondeterministic match, so a single atom is written.
+
+![Commit to the first match, blocks view](docs/media/stdlib-once-blocks.gif)
+
+### [Several equations answer one call](examples/stdlib-several-equations.metta)
+
+Three equations for (gen) make three alternatives, and foldall sums them into one value.
+
+![Several equations answer one call, graph view](docs/media/stdlib-several-equations-graph.gif)
+
+### [Store one atom per alternative](examples/stdlib-mettaset.metta)
+
+add-atom runs once for every alternative of a superposed row, and match reads each stored atom back.
+
+![Store one atom per alternative, graph view](docs/media/stdlib-mettaset-graph.gif)
+
+### [Fold a relational query](examples/stdlib-foldallmatch.metta)
+
+Add the values produced by matching two stored facts.
+
+![Fold a relational query, blocks view](docs/media/stdlib-foldallmatch-blocks.gif)
 
 <!-- examples:end -->
 
