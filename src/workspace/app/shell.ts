@@ -329,7 +329,7 @@ export function createShell(ctx: Workbench) {
     ctx.root.append(element("header", { class: "ws-topbar" }, [
       element("h1", { class: "ws-brand" }, ["MeTTaGrapher"]),
       help,
-      element("a", { class: "ws-icon ws-github", href: "https://github.com/MesTTo/mettagrapher",
+      element("a", { class: "ws-icon ws-github", href: "https://github.com/MesTTo/MeTTa-Grapher",
         target: "_blank", rel: "noopener noreferrer", "aria-label": "MeTTaGrapher on GitHub", title: "MeTTaGrapher on GitHub" }, [icon("github", 23)]),
     ]), shell);
 

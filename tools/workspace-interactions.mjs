@@ -317,7 +317,7 @@ export async function checkPlanePresses(page) {
 
 export async function checkWorkspaceInteractions(page) {
   assert.equal(await page.getByRole("heading", { name: "MeTTaGrapher" }).count(), 1);
-  assert.equal(await page.getByRole("link", { name: "MeTTaGrapher on GitHub" }).getAttribute("href"), "https://github.com/MesTTo/mettagrapher");
+  assert.equal(await page.getByRole("link", { name: "MeTTaGrapher on GitHub" }).getAttribute("href"), "https://github.com/MesTTo/MeTTa-Grapher");
   const startingCount = await page.locator(".ws-card").count();
   const help = page.getByRole("button", { name: "Help", exact: true });
   await help.click();

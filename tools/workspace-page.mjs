@@ -122,7 +122,7 @@ const TYPES = {
 };
 const site = process.argv.includes("--site");
 const served = site ? join(root, "dist", "site") : join(out, "browser");
-const prefix = site ? "/mettagrapher/" : "/";
+const prefix = site ? "/MeTTa-Grapher/" : "/";
 let manifests = 0;
 const server = createServer((request, response) => {
   const path = new URL(request.url ?? "/", "http://127.0.0.1").pathname;

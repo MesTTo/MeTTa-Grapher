@@ -8,7 +8,7 @@ npm run site
 node tools/serve.mjs dist/site 8733
 ```
 
-`dist/site` contains `index.html`, `workspace.js`, `workspace-worker.js`, TSMeTTa's matching `_runtime` directory, fonts, and licence notices. Its `examples/` directory carries the runnable sources, provenance and upstream license notices linked from `THIRD-PARTY-NOTICES.md`. Keep them together. Runtime URLs resolve relative to the page, including under `/mettagrapher/`. A custom content security policy must allow the same-origin worker and WebAssembly runtime.
+`dist/site` contains `index.html`, `workspace.js`, `workspace-worker.js`, TSMeTTa's matching `_runtime` directory, fonts, and licence notices. Its `examples/` directory carries the runnable sources, provenance and upstream license notices linked from `THIRD-PARTY-NOTICES.md`. Keep them together. Runtime URLs resolve relative to the page, including under `/MeTTa-Grapher/`. A custom content security policy must allow the same-origin worker and WebAssembly runtime.
 
 Workspaces are retained for the lifetime of the browser tab. Export source through Share before a reload or deployment refresh; there is no browser-storage migration. The example source is bundled from `examples/` on every build. The catalog's `opening` flags select the initial nine programs independently of the chooser and README exports; adding a lesson does not add startup evaluations.
 
@@ -23,9 +23,9 @@ GITHUB_TOKEN="$(gh auth token)" act workflow_dispatch -W .github/workflows/pages
 
 `-s GITHUB_TOKEN` reads the token from the environment, so it never stands on the command line. It needs the `repo` scope to push the branch.
 
-Pages serves the `gh-pages` branch from its root, set once under **Settings → Pages → Build and deployment → Source → Deploy from a branch**. GitHub then deploys each push to that branch itself, and the site is at [mestto.github.io/mettagrapher](https://mestto.github.io/mettagrapher/). The site is public while the repository is private: anyone with its address can open it, and its scripts are the workspace as built.
+Pages serves the `gh-pages` branch from its root, set once under **Settings → Pages → Build and deployment → Source → Deploy from a branch**. GitHub then deploys each push to that branch itself, and the site is at [mestto.github.io/MeTTa-Grapher](https://mestto.github.io/MeTTa-Grapher/). The site is public while the repository is private: anyone with its address can open it, and its scripts are the workspace as built.
 
-To validate the published layout locally, run `node tools/workspace-page.mjs --check --site` after `npm run site`. This serves the actual artifact under `/mettagrapher/` and checks engine boot, editing, exports, graph movement, keyboard controls, and narrow screens in Chrome. Set `METTAGRAPHER_CHROME` if Chrome is not in a standard system location. The check keeps Chrome's profile in the checkout's `ai-tmp/`, and its socket and shared memory in `$XDG_RUNTIME_DIR`, or the system temp directory where that is unset.
+To validate the published layout locally, run `node tools/workspace-page.mjs --check --site` after `npm run site`. This serves the actual artifact under `/MeTTa-Grapher/` and checks engine boot, editing, exports, graph movement, keyboard controls, and narrow screens in Chrome. Set `METTAGRAPHER_CHROME` if Chrome is not in a standard system location. The check keeps Chrome's profile in the checkout's `ai-tmp/`, and its socket and shared memory in `$XDG_RUNTIME_DIR`, or the system temp directory where that is unset.
 
 To roll back a deployment, check out the commit to publish and run the workflow again.
 
