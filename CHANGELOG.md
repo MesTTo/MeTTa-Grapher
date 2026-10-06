@@ -7,6 +7,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The tour's source says only what it shows, beside the comments on its
+  forms; the claims about it are its test's.
+
 - THIRD-PARTY-NOTICES.md credits only other people's work: PeTTa, whose MIT
   notice stays with the examples and the engine taken from it, SWI-Prolog,
   the icons, the packages the bundles carry and the fonts. The entries for
