@@ -1,24 +1,10 @@
-# MeTTa-Examples
+# PeTTa
 
-The corpus-derived programs in `examples/` adapt
-[MesTTo/MeTTa-Examples at 1e42d9bba48d6585368f23ede7d4808a56fe1cce](https://github.com/MesTTo/MeTTa-Examples/tree/1e42d9bba48d6585368f23ede7d4808a56fe1cce).
-Each program and the [provenance table](examples/README.md) identify the pinned
-source and its adaptations. The corpus's [Apache-2.0 license](examples/MeTTa-Examples.LICENSE),
-[NOTICE](examples/MeTTa-Examples.NOTICE) and [ORIGINS.tsv](examples/MeTTa-Examples.ORIGINS.tsv)
-are copied from that commit. The NOTICE preserves PeTTa's MIT notice for the
-programs the origins table attributes to PeTTa.
-
-# MeTTa-LSP formatter and MeTTaScript reader
-
-`src/workspace/format/formatMetta.ts` and `doc.ts` are copied, with the
-author's leave, from
-[MesTTo/MeTTa-LSP at 657a4eeeea0a29dffcecbae05d7f19c18eaee8a8](https://github.com/MesTTo/MeTTa-LSP/tree/657a4eeeea0a29dffcecbae05d7f19c18eaee8a8/src/formatter),
-under Apache-2.0, whose text is [examples/MeTTa-Examples.LICENSE](examples/MeTTa-Examples.LICENSE);
-`formatMetta.ts` differs only in its import. `src/workspace/format/cst.ts`
-adapts `packages/core/src/cst.ts` and the lexical helpers it imports from
-[MesTTo/MeTTaScript at 5252e560329d6c8268e581386d7544847748a288](https://github.com/MesTTo/MeTTaScript/tree/5252e560329d6c8268e581386d7544847748a288/packages/core/src),
-under MIT, Copyright (c) 2026 MesTTo, keeping each node's kind where the
-original built its atom. Each file keeps its SPDX lines.
+Some programs in `examples/` derive from the MeTTa sources of
+[PeTTa at 43705f5d9ff8958ffe7f0aa6777fb8477f2401f2](https://github.com/patham9/PeTTa/tree/43705f5d9ff8958ffe7f0aa6777fb8477f2401f2).
+[ORIGINS.tsv](examples/MeTTa-Examples.ORIGINS.tsv) names each beside the file it
+came from and who wrote it, and [NOTICE](examples/MeTTa-Examples.NOTICE) carries
+PeTTa's MIT license.
 
 # Octicons GitHub mark
 

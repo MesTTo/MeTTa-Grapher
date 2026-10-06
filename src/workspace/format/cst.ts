@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 MesTTo
-// SPDX-License-Identifier: MIT
-//
 /**
  * Purpose: read MeTTa source into the recovering concrete syntax tree the
  *   copied formatter (`./formatMetta.ts`) lays out: every node's syntactic kind
@@ -14,8 +11,8 @@
  *   never an atom [source: MesTTo/MeTTaScript
  *   5252e560329d6c8268e581386d7544847748a288, packages/core/src/cst.ts,
  *   parser.ts (isWordBodyDelim, isBangQueryPrefixAt, readStringAt, MAX_DEPTH),
- *   runner.ts standardTokenizer and builtins.ts GROUNDED_CONSTANTS; copied with
- *   the author's leave, 2026-09-29].
+ *   runner.ts standardTokenizer and builtins.ts GROUNDED_CONSTANTS; copied
+ *   2026-09-29].
  * Guarantees: `parseCst` never throws. On source it can read whole it reports
  *   no diagnostic, and every node's span is where its text stands; an unclosed
  *   `(`, an unexpected `)`, an unterminated string and nesting past MAX_DEPTH

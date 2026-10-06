@@ -1,8 +1,4 @@
-// SPDX-FileCopyrightText: 2026 MesTTo
-// SPDX-License-Identifier: Apache-2.0
-//
-// Copied from MesTTo/MeTTa-LSP 657a4eeeea0a29dffcecbae05d7f19c18eaee8a8, src/formatter/doc.ts, unchanged, with the
-// author's leave.
+// Copied from MesTTo/MeTTa-LSP 657a4eeeea0a29dffcecbae05d7f19c18eaee8a8, src/formatter/doc.ts, its code unchanged.
 //
 // A Wadler-Leijen pretty-printing document algebra, the engine behind width-driven reflow (the model Prettier
 // and Clojure's zprint use). You build a `Doc` describing the STRUCTURE of the output, then `render` decides

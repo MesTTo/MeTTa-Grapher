@@ -5,8 +5,8 @@
  *   TSMeTTa's reader where the originals asked MeTTaScript's [source:
  *   MesTTo/MeTTa-LSP 657a4eeeea0a29dffcecbae05d7f19c18eaee8a8,
  *   src/formatter/__tests__/doc.test.ts, formatMetta.test.ts,
- *   formatMetta.property.test.ts and src/__fixtures__/mettaProgramArb.ts,
- *   copied with the author's leave]; the parser's recovery cases, the guard in
+ *   formatMetta.property.test.ts and src/__fixtures__/mettaProgramArb.ts];
+ *   the parser's recovery cases, the guard in
  *   `formatSource`, and the catalog case are the grapher's.
  */
 import assert from "node:assert/strict";

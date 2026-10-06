@@ -24,7 +24,7 @@ files remain available, so `include`, `exists_file`, `package-prolog`, `setup!`
 and library path registration have examples. `argv` demonstrates an absent
 argument through the native empty answer.
 
-[corpus.json](corpus.json) records teaching excerpts from the user's
+[corpus.json](corpus.json) records teaching excerpts from the
 [MeTTa-Examples corpus at 1e42d9b](https://github.com/MesTTo/MeTTa-Examples/tree/1e42d9bba48d6585368f23ede7d4808a56fe1cce).
 Form indices are zero-based indices from TSMeTTa's own reader. Each recipe names
 its adaptations, including smaller inputs, omitted test scaffolding, replacement
@@ -107,7 +107,7 @@ npm run docs:check
 ```
 
 `examples:select` owns the corpus-derived `.metta` files, both indexes, provenance
-table below and copied license files. Edit the recipes instead of those outputs.
+table below and copied notice files. Edit the recipes instead of those outputs.
 `record` refreshes measured room reservations, the differing-room table and regression fixtures.
 `examples:check` writes `ai-tmp/ai-stdlib-coverage.md` and per-program evidence in
 `ai-tmp/ai-stdlib-drawings.json`, including reproductions for failures and blocked candidates.
@@ -123,10 +123,10 @@ the answers of its configuration writes.
 The prior 54 cases in `test/fixtures/catalog-cases.json` remain
 in the semantic regression suite.
 
-The corpus is Apache-2.0 licensed. Copies of its [LICENSE](MeTTa-Examples.LICENSE),
-[NOTICE](MeTTa-Examples.NOTICE) and [ORIGINS.tsv](MeTTa-Examples.ORIGINS.tsv) retain
-the original notices, including PeTTa's MIT notice for the programs derived from
-it. Every adapted program carries a pinned source link and description of changes.
+Copies of the corpus's [NOTICE](MeTTa-Examples.NOTICE) and
+[ORIGINS.tsv](MeTTa-Examples.ORIGINS.tsv) carry PeTTa's MIT notice and name the
+programs derived from it. Every adapted program carries a pinned source link and
+description of changes.
 
 The earlier binding and stream introductions adapt the rules in
 [MeTTa Examples at 8873433](https://github.com/MesTTo/MeTTa-Examples/tree/8873433badf622e8d58cfaa09fef3b34d6ba8552).

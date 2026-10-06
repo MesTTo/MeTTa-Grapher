@@ -7,6 +7,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- THIRD-PARTY-NOTICES.md credits only other people's work: PeTTa, whose MIT
+  notice stays with the examples taken from it, the icons and the fonts. The
+  entries for MesTTo's own MeTTa-Examples, MeTTa-LSP and MeTTaScript are gone,
+  with the corpus's Apache licence copy, and the formatter files copied from
+  MeTTa-LSP and MeTTaScript fall under the repository's MIT licence like every
+  other file.
+
 - The repository is MesTTo/MeTTa-Grapher, renamed from mettagrapher, and its
   site is at [mestto.github.io/MeTTa-Grapher](https://mestto.github.io/MeTTa-Grapher/).
   The workspace's GitHub link points there; the package and its command keep

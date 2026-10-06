@@ -28,7 +28,10 @@ const readmePath = join(root, "examples/README.md");
 const readme = readFileSync(readmePath, "utf8");
 const provenanceSection = /<!-- corpus:start -->[\s\S]*?<!-- corpus:end -->/;
 if (!provenanceSection.test(readme)) throw new Error("examples/README.md has no corpus provenance markers");
-const notices = ["LICENSE", "NOTICE", "ORIGINS.tsv"].map((name) => [name, upstream(name)]);
+// The NOTICE carries PeTTa's MIT notice and ORIGINS.tsv names the programs
+// taken from PeTTa; the corpus itself is this repository's owner's, so its own
+// licence needs no copy here.
+const notices = ["NOTICE", "ORIGINS.tsv"].map((name) => [name, upstream(name)]);
 const engine = await open();
 try {
   const operations = await publicOperations(engine);

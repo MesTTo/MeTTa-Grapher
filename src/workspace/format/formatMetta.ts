@@ -1,8 +1,5 @@
-// SPDX-FileCopyrightText: 2026 MesTTo
-// SPDX-License-Identifier: Apache-2.0
-//
-// Copied from MesTTo/MeTTa-LSP 657a4eeeea0a29dffcecbae05d7f19c18eaee8a8, src/formatter/formatMetta.ts, with the
-// author's leave, unchanged but for its import, which reads `./cst.js` where it read `@metta-ts/core`.
+// Copied from MesTTo/MeTTa-LSP 657a4eeeea0a29dffcecbae05d7f19c18eaee8a8, src/formatter/formatMetta.ts, its
+// code unchanged but for its import, which reads `./cst.js` where it read `@metta-ts/core`.
 //
 // Format MeTTa source in the block, width-driven style: a form that fits the target width prints on one line,
 // and a form that overflows breaks with each argument on its own line indented by a fixed amount. Def-like
