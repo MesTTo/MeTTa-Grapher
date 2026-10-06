@@ -563,6 +563,23 @@
     "True",
     "5"
   ],
+  "tour-other-space": [
+    "True",
+    "True",
+    "True",
+    "(b c)"
+  ],
+  "tour-palindrome": [
+    "True"
+  ],
+  "tour-search": [
+    "(a d e)"
+  ],
+  "tour-state": [
+    "True",
+    "True",
+    "5"
+  ],
   "two-spaces": [
     "True",
     "True",

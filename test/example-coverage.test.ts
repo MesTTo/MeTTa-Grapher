@@ -8,7 +8,7 @@ import { test } from "node:test";
 import fc from "fast-check";
 import { open } from "../src/engine.js";
 import { coverOperations, publicOperations, sourceHeads, uncoveredOperations } from "../src/example-coverage.js";
-import { CATALOG } from "../src/workspace/catalog.js";
+import { CATALOG, README_GIFS } from "../src/workspace/catalog.js";
 import { OPENING } from "../src/workspace/examples.js";
 import { engineService } from "../src/workspace/service.js";
 import { pack, unpack } from "../src/workspace/codec.js";
@@ -66,7 +66,7 @@ test("set cover preserves every available feature for arbitrary overlapping cand
 test("opening and README selections stay proper subsets of the browsable catalog", () => {
   assert.ok(OPENING.length > 0 && OPENING.length < CATALOG.length);
   assert.deepEqual(OPENING, CATALOG.filter(({ opening }) => opening).map(({ title, source }) => [title, source]));
-  const demos = CATALOG.filter(({ views }) => views.length > 0);
+  const demos = CATALOG.filter((lesson) => README_GIFS.some(({ id }) => id === lesson.id));
   assert.ok(demos.length > 0 && demos.length < CATALOG.length);
 });
 

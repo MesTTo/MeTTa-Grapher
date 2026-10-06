@@ -6,9 +6,9 @@ one adds it to the workspace. The nine introductory programs open at startup,
 the tour first; the rest are loaded when you choose them.
 
 `index.json` supplies titles, topics and descriptions. Its `opening` flag chooses
-the initial workspace, and `views` chooses README GIF exports, which a corpus
-recipe's `views` in corpus.json carries into it. An empty `views` array still
-offers both interactive views.
+the initial workspace. [readme.json](readme.json) lists the README's GIFs in the
+order it shows them, each a lesson and the view it is drawn in; every lesson
+offers both views in the workspace.
 
 The coverage obligation is the fresh engine's **PUBLIC** catalog: registered
 builtins, prelude operations and translator forms loaded by TSMeTTa
@@ -31,6 +31,12 @@ its adaptations, including smaller inputs, omitted test scaffolding, replacement
 paths into the packaged runtime and added queries. `annotation`, `explain` and
 `top` are absent from the corpus's expression heads; the annotated-answer lesson
 adds those questions to its weighted facts.
+
+The tour's four parts, [tour-search](tour-search.metta), [tour-palindrome](tour-palindrome.metta),
+[tour-state](tour-state.metta) and [tour-other-space](tour-other-space.metta), are its forms
+as programs of their own, short enough for a README GIF each, which no corpus
+lesson shows: a pruned branch, numbered simultaneous queries, a value written
+after a gap and a box named by its token.
 
 [subset-sum.metta](subset-sum.metta) is written here rather than selected from
 the corpus, which has no subset search. It is the subset-sum search from the

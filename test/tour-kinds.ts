@@ -427,6 +427,26 @@ export function universe(): Named[] {
 }
 
 /**
+ * Each kind a program's run shows in one lane: some step records it and that
+ * lane draws it there, as a GIF of the lane alone shows it. The README's GIFs
+ * each draw one lane, so what they show together is the union of these.
+ * Time: O(K S) predicate calls, K kinds and S steps, as `unshown`.
+ */
+export function shownIn(tour: Tour): Record<"graph" | "blocks", Set<string>> {
+  const steps = stepsOf(tour.frames);
+  const lanes = { graph: graphLane(tour.run), blocks: blockLane(tour.plan) };
+  const shown = { graph: new Set<string>(), blocks: new Set<string>() };
+  for (const [name, row] of universe()) {
+    if ("aside" in row || "absent" in row) continue;
+    const recorded = steps.flatMap((step) => row.at(step).map((one) => [step, one] as const));
+    for (const view of ["graph", "blocks"] as const) {
+      if (recorded.some(([step, one]) => row.drawn(lanes[view], step, one))) shown[view].add(name);
+    }
+  }
+  return shown;
+}
+
+/**
  * What is wrong with the tour against the universe: each kind no step shows in
  * both lanes, named with the steps that record it and the lanes that do not
  * draw it there, and each exclusion whose reason no longer holds.

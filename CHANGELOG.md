@@ -7,6 +7,15 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The README's GIFs open on a lambda applied across a list, a fold over a
+  relational query, a computed branch table, an empty alternative and several
+  equations answering one call, and between them now show every kind of step
+  and mark the drawings make: four more GIFs come from the tour's parts, each
+  now a lesson of its own (a pruned search, a palindrome's rest pattern, a
+  named state, and a second space, `&other`). `examples/readme.json` lists the
+  README's GIFs in order, in place of each lesson's `views`, and
+  `tools/readme-kinds.mjs` says which kinds they show and which they miss.
+
 - The README opens on the GIFs, and shows the workspace's controls as
   recordings of the workspace, which `npm run docs:ui` makes, in place of
   paragraphs describing them; how to run it, the legend and how a drawing is

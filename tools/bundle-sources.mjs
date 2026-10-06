@@ -14,6 +14,10 @@
 // older source is left out. test/example-boxes.test.ts requires exact rooms
 // for reproducible examples and no reservations when different clock and seed
 // inputs change a drawing's dimensions without changing its source.
+//
+// examples/readme.json lists the README's GIFs, each a lesson and the view it
+// is drawn in, in the order the README shows them; one naming no lesson or
+// view, or one GIF twice, stops the build.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,6 +33,15 @@ const examples = readExamples(root).map((one) => {
   const box = boxes.get(one.id);
   return box !== undefined && box.sha256 === digest(one.source) ? { ...one, boxes: box.boxes } : one;
 });
+const readmeGifs = JSON.parse(readFileSync(join(root, "examples", "readme.json"), "utf8"));
+const lessons = new Set(examples.map(({ id }) => id));
+const drawn = new Set();
+for (const { id, view } of readmeGifs) {
+  if (!lessons.has(id)) throw new Error(`examples/readme.json names ${id}, which is no lesson`);
+  if (view !== "graph" && view !== "blocks") throw new Error(`examples/readme.json draws ${id} in ${view}, which is no view`);
+  if (drawn.has(`${id}/${view}`)) throw new Error(`examples/readme.json names ${id} in ${view} twice`);
+  drawn.add(`${id}/${view}`);
+}
 
 writeFileSync(
   join(root, "src", "sources.ts"),
@@ -60,5 +73,8 @@ export const RULES_METTA = ${JSON.stringify(read("rules.metta"))};
 
 /** Executable sources and display metadata, verbatim from examples/. */
 export const EXAMPLES = ${JSON.stringify(examples)} as const;
+
+/** The README's GIFs in its order, verbatim from examples/readme.json: each a lesson and the view it is drawn in. */
+export const README_GIFS = ${JSON.stringify(readmeGifs)} as const;
 `,
 );

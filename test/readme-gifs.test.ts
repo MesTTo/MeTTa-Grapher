@@ -56,8 +56,8 @@ async function treeWith(name: string, tamper: (tree: Tree) => Promise<void>): Pr
   await copyFile(join(ROOT, "docs", "media", record.file), join(root, "docs", "media", record.file));
   await copyFile(join(ROOT, "examples", `${record.example}.metta`), join(root, "examples", `${record.example}.metta`));
   await writeFile(
-    join(root, "examples", "index.json"),
-    JSON.stringify([{ id: record.example, views: [record.view] }]),
+    join(root, "examples", "readme.json"),
+    JSON.stringify([{ id: record.example, view: record.view }]),
   );
   await writeFile(join(root, "README.md"), `![one](docs/media/${record.file})\n`);
   const write = (changed: MediaRecord): Promise<void> =>

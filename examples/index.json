@@ -4,18 +4,37 @@
     "opening": true,
     "title": "A tour of every animation",
     "topic": "Tour",
-    "views": [],
     "shows": "Every kind of step and mark in one program: a space write and a removal, a second space, &other, and a write into it, a fork whose matches judge every stored edge at once, a pruned branch and a collapse, recursion over a rest pattern, a closure, a case that tries its rows, and a state."
+  },
+  {
+    "id": "tour-search",
+    "title": "Judge every branch's matches at once, and prune the empty one",
+    "topic": "Tour",
+    "shows": "One branch per colour, each matching that colour's loops: every stored edge is judged at once, numbered by the pattern judging it, taken, refused or a near miss, where only $x being both b and c fails; green's branch finds nothing and is pruned, and collapse gathers what is left."
+  },
+  {
+    "id": "tour-palindrome",
+    "title": "A rest pattern carries the run between the ends",
+    "topic": "Tour",
+    "shows": "A list is a palindrome when its ends are equal and what lies between them is one. Each firing carries the run between the ends as one value, the end written after the gap lands where the filled instance holds it, and the rule's box counts its firings."
+  },
+  {
+    "id": "tour-state",
+    "title": "Name a state, write it and read it",
+    "topic": "Tour",
+    "shows": "A state gets a box of its own and its first value, and takes the name of the token bound to it; a new value then replaces the old one, and a read copies it out."
+  },
+  {
+    "id": "tour-other-space",
+    "title": "Move an atom into a second space, &other",
+    "topic": "Tour",
+    "shows": "An edge leaves &self, a second space gets a box of its own, named &other by the token bound to it, and the edge is carried into it."
   },
   {
     "id": "factorial",
     "opening": true,
     "title": "Factorial: recursive substitution",
     "topic": "Equations",
-    "views": [
-      "graph",
-      "blocks"
-    ],
     "shows": "Recursive rules, copied bindings and parent-before-child replacement."
   },
   {
@@ -23,9 +42,6 @@
     "opening": true,
     "title": "Deconstruct and rebuild a pattern",
     "topic": "Equations",
-    "views": [
-      "graph"
-    ],
     "shows": "Whole expressions bind to nested patterns and move to different argument positions."
   },
   {
@@ -33,9 +49,6 @@
     "opening": true,
     "title": "Join two relations",
     "topic": "Matching",
-    "views": [
-      "graph"
-    ],
     "shows": "Each match copies the stored fact it takes onto its pattern and fills its template from what the pattern binds, so the inner match asks about bob."
   },
   {
@@ -43,9 +56,6 @@
     "opening": true,
     "title": "Sequential and pattern bindings",
     "topic": "Bindings and control",
-    "views": [
-      "blocks"
-    ],
     "shows": "Let* fires its definition as a rule, a let for its first pair around a let* of the rest; case tries its key against each row in turn and takes it into the pattern of the first that matches."
   },
   {
@@ -53,9 +63,6 @@
     "opening": true,
     "title": "Generate, prune and collect answers",
     "topic": "Many answers",
-    "views": [
-      "graph"
-    ],
     "shows": "Alternatives split, an empty branch disappears, and collapse collects the stream."
   },
   {
@@ -63,9 +70,6 @@
     "opening": true,
     "title": "Write, query and evaluate in another space",
     "topic": "Spaces",
-    "views": [
-      "graph"
-    ],
     "shows": "Space creation, writes, removals and evaluation in a different context."
   },
   {
@@ -73,9 +77,6 @@
     "opening": true,
     "title": "Map a closure, then fold its values",
     "topic": "Lists and functions",
-    "views": [
-      "blocks"
-    ],
     "shows": "A closure captures a value and, applied, takes its argument into its parameter and opens onto its body; map-atom and foldl-atom fire their definitions as rules, one item at a time."
   },
   {
@@ -83,16 +84,12 @@
     "opening": true,
     "title": "Types, state and handled errors",
     "topic": "Runtime values",
-    "views": [
-      "graph"
-    ],
     "shows": "Grounded calls return type information, state values and a caught refusal."
   },
   {
     "id": "subset-sum",
     "title": "Search every selection for a target sum",
     "topic": "Many answers",
-    "views": [],
     "shows": "gen-bin-list offers every selection of the numbers at once, and test-solution keeps the one whose numbers sum to the target and prunes every other with empty."
   },
   {
@@ -100,7 +97,6 @@
     "title": "Complete or still being typed",
     "topic": "Atoms and reading",
     "shows": "Read complete and incomplete forms, including parentheses inside strings.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -119,7 +115,6 @@
     "title": "Read text into an atom",
     "topic": "Atoms and reading",
     "shows": "Parse a number, symbol or expression and inspect its written form.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -138,7 +133,6 @@
     "title": "Teach the reader a token",
     "topic": "Atoms and reading",
     "shows": "Register pixel and percentage tokens, replace a constructor and remove the token classes.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -166,7 +160,6 @@
     "title": "Call, quote, evaluate and reduce",
     "topic": "Binding and evaluation",
     "shows": "Create a recursive function at runtime and compare the evaluator doors that call it.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -192,7 +185,6 @@
     "title": "Carry values with their bindings",
     "topic": "Binding and evaluation",
     "shows": "Collect alternative matches together with each branch's variable bindings, then restore them.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -212,7 +204,6 @@
     "title": "Do nothing",
     "topic": "Binding and evaluation",
     "shows": "Observe the unit answer from nop.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -228,7 +219,6 @@
     "title": "Evaluate to a fixed point",
     "topic": "Binding and evaluation",
     "shows": "Run a typed doubling function through metta-thread.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -246,7 +236,6 @@
     "title": "Hold syntax, then evaluate it",
     "topic": "Binding and evaluation",
     "shows": "Compare quoting, unquoting and equality of unevaluated expressions.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -267,9 +256,6 @@
     "title": "Name a guarded intermediate value",
     "topic": "Binding and evaluation",
     "shows": "Compute an integer half once and choose a result from its range.",
-    "views": [
-      "graph"
-    ],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -286,7 +272,6 @@
     "title": "Read a type in its own space",
     "topic": "Binding and evaluation",
     "shows": "Resolve a declared atom's type against the space that holds its declaration.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -303,7 +288,6 @@
     "title": "Return the first, run the rest",
     "topic": "Binding and evaluation",
     "shows": "Sequence three values while retaining the first answer.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -319,7 +303,6 @@
     "title": "Seal the visible variables",
     "topic": "Binding and evaluation",
     "shows": "Evaluate a value with an explicit empty set of escaping variables.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -335,7 +318,6 @@
     "title": "Types as data",
     "topic": "Binding and evaluation",
     "shows": "Recognise arrow types, cast declared atoms and compare type descriptions.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -357,7 +339,6 @@
     "title": "Visit each expression element",
     "topic": "Binding and evaluation",
     "shows": "Apply println! to each item and collect the effect answers.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -373,7 +354,6 @@
     "title": "Boolean domains",
     "topic": "Booleans",
     "shows": "Observe how non-Boolean inputs constrain or and xor.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -390,7 +370,6 @@
     "title": "Implication and term identity",
     "topic": "Booleans",
     "shows": "Evaluate implication and branch on identical terms containing a shared variable.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -407,7 +386,6 @@
     "title": "Short-circuit with variables",
     "topic": "Booleans",
     "shows": "Carry logical choices through and-then and or-else.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -425,9 +403,6 @@
     "title": "Compute a branch table",
     "topic": "Branches",
     "shows": "Construct a case table and select the matching branch.",
-    "views": [
-      "blocks"
-    ],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -445,9 +420,6 @@
     "title": "Apply a lambda across a list",
     "topic": "Collections",
     "shows": "Pass an explicit lambda to maplist and draw every returned value.",
-    "views": [
-      "graph"
-    ],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -465,7 +437,6 @@
     "title": "Atoms through the host term interface",
     "topic": "Collections",
     "shows": "Split and join atom names, copy shared variables, test grounding and inspect a term hash.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -485,7 +456,6 @@
     "title": "Build a queue with a fold",
     "topic": "Collections",
     "shows": "Fold three items into the queue used by the tile-puzzle search.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -501,7 +471,6 @@
     "title": "Carry a sum through iteration",
     "topic": "Collections",
     "shows": "Follow the iteration state and take its last component as the answer.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -520,7 +489,6 @@
     "title": "Deconstruct and substitute",
     "topic": "Collections",
     "shows": "Compare two expression destructors and substitute through an atom.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -537,9 +505,6 @@
     "title": "Destructure a written expression",
     "topic": "Collections",
     "shows": "Read the head and tail of syntax without first evaluating that syntax.",
-    "views": [
-      "blocks"
-    ],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -555,7 +520,6 @@
     "title": "Expression access and wrong kinds",
     "topic": "Collections",
     "shows": "Read expression elements, then observe empty answers when list operations receive a number.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -585,7 +549,6 @@
     "title": "Membership up to variable names",
     "topic": "Collections",
     "shows": "Test membership while treating a consistent variable renaming as equivalent.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -601,7 +564,6 @@
     "title": "Multisets retain multiplicity",
     "topic": "Collections",
     "shows": "Union two bags and subtract individual occurrences.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -618,7 +580,6 @@
     "title": "Name a whole pattern and its parts",
     "topic": "Collections",
     "shows": "Reverse the whole matched list while retaining the tail bound by the same pattern.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -636,7 +597,6 @@
     "title": "Sort and keep distinct answers",
     "topic": "Collections",
     "shows": "Compare sorting, stable deduplication, exclusion and unique answer streams.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -656,9 +616,6 @@
     "title": "Templates for folds and filters",
     "topic": "Collections",
     "shows": "Bind a fresh accumulator and item at every fold step, then filter a sequence.",
-    "views": [
-      "blocks"
-    ],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -677,7 +634,6 @@
     "title": "Transform one half of a pair",
     "topic": "Collections",
     "shows": "Apply a function to the first element while carrying the second through unchanged.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -695,7 +651,6 @@
     "title": "Control a stream of answers",
     "topic": "Control flow",
     "shows": "Observe no answers, atomic branches, elapsed values, locks and an inline Prolog goal.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -718,7 +673,6 @@
     "title": "Delegate to an inherited definition",
     "topic": "Custom spaces",
     "shows": "Override a function in another space and use super to reach its inherited body.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -739,7 +693,6 @@
     "title": "Grant access to bundled files",
     "topic": "Custom spaces",
     "shows": "Evaluate in restricted spaces and grant file access to the browser's virtual runtime tree.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -759,9 +712,6 @@
     "title": "Observe the current evaluation space",
     "topic": "Custom spaces",
     "shows": "Define different meanings in separate spaces and inspect the active context.",
-    "views": [
-      "graph"
-    ],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -780,7 +730,6 @@
     "title": "Assertions over generated values",
     "topic": "Data and libraries",
     "shows": "Check generated terms while preserving their variables and unevaluated structure.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -799,7 +748,6 @@
     "title": "Documentation is queryable data",
     "topic": "Data and libraries",
     "shows": "Inspect documented and undocumented names and retrieve a declaration's documentation.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -824,7 +772,6 @@
     "title": "Format and sort text",
     "topic": "Data and libraries",
     "shows": "Substitute values into text and order a collection of strings.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -843,7 +790,6 @@
     "title": "Read native documentation",
     "topic": "Data and libraries",
     "shows": "Query one function's documentation and enumerate names without documentation.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -864,7 +810,6 @@
     "title": "Read the operation catalog",
     "topic": "Data and libraries",
     "shows": "Check that a known language form occurs in the engine's reflected builtin vocabulary.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -881,7 +826,6 @@
     "title": "An empty expression is one answer",
     "topic": "Equations and rewriting",
     "shows": "Request one reduction of an explicitly held empty expression.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -897,7 +841,6 @@
     "title": "Cleanup on every exit",
     "topic": "Equations and rewriting",
     "shows": "Record the outcome of a computation through an unwind handler.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -914,7 +857,6 @@
     "title": "Fold a nested expression",
     "topic": "Equations and rewriting",
     "shows": "Walk nested expression data and combine its leaves.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -938,7 +880,6 @@
     "title": "Print a higher-order application",
     "topic": "Equations and rewriting",
     "shows": "Carry a callable and a typed argument into the atom representation printer.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -958,7 +899,6 @@
     "title": "Throw, recover and trace",
     "topic": "Errors",
     "shows": "Keep an ordinary answer through error recovery, then trace a conditional calculation.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -976,7 +916,6 @@
     "title": "Evaluate rules in another space",
     "topic": "Foreign predicates",
     "shows": "Run a nondeterministic function where its defining equations live.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -996,7 +935,6 @@
     "title": "Expose a Prolog predicate",
     "topic": "Foreign predicates",
     "shows": "Assert a fact, call it with a binding and register the same predicate as a MeTTa operation.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1016,7 +954,6 @@
     "title": "Prepare packaged runtime code",
     "topic": "Foreign predicates",
     "shows": "Load a packaged Prolog source and prepare an installed package inside the virtual filesystem.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1032,7 +969,6 @@
     "title": "Register functions and predicates",
     "topic": "Foreign predicates",
     "shows": "Check names, change predicate order, read bindings and register a virtual library path.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1059,7 +995,6 @@
     "title": "Arithmetic can run backwards",
     "topic": "Logic and constraints",
     "shows": "Solve an unknown integer, then compare and bound integer expressions.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1083,7 +1018,6 @@
     "title": "Integer division and remainder",
     "topic": "Logic and constraints",
     "shows": "Compare division with the quotient and remainder of a negative number.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1100,7 +1034,6 @@
     "title": "Negation and disequality",
     "topic": "Logic and constraints",
     "shows": "Distinguish Boolean negation, absence of proof and a constraint on a future value.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1128,7 +1061,6 @@
     "title": "Read remaining constraints",
     "topic": "Logic and constraints",
     "shows": "Constrain a rational variable and inspect the goals still attached to it.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1145,7 +1077,6 @@
     "title": "Scored answers and their query plan",
     "topic": "Logic and constraints",
     "shows": "Filter scored facts with a guard, inspect an annotation and plan, and bound a query.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1165,7 +1096,6 @@
     "title": "Solve a list from its members",
     "topic": "Logic and constraints",
     "shows": "Generate a two-element list containing both a and b.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1182,7 +1112,6 @@
     "title": "Subtract with an integer relation",
     "topic": "Logic and constraints",
     "shows": "Evaluate relational subtraction through the constraint arithmetic family.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1198,9 +1127,6 @@
     "title": "An empty alternative leaves no answer",
     "topic": "Many answers",
     "shows": "superpose offers two calls; the one that answers empty contributes nothing, so only the other's answer remains.",
-    "views": [
-      "graph"
-    ],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1219,7 +1145,6 @@
     "title": "Bind each alternative, then branch",
     "topic": "Many answers",
     "shows": "let binds every value superpose offers, and if and case then answer differently for each one.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1237,7 +1162,6 @@
     "title": "Branch on every alternative",
     "topic": "Many answers",
     "shows": "if and case run once for each superposed condition, so three conditions give three answers.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1256,7 +1180,6 @@
     "title": "Build a list from collapsed alternatives",
     "topic": "Many answers",
     "shows": "A recursive range joins two collapsed streams at each step, which turns alternatives back into one list.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1274,9 +1197,6 @@
     "title": "Commit to the first match",
     "topic": "Many answers",
     "shows": "once keeps only the first answer of a nondeterministic match, so a single atom is written.",
-    "views": [
-      "blocks"
-    ],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1296,7 +1216,6 @@
     "title": "Generate a range, then walk it or commit",
     "topic": "Many answers",
     "shows": "A range made of superpose and empty is walked by forall into one space and cut to its first answer by once into another.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1316,7 +1235,6 @@
     "title": "Nested alternatives flatten into one stream",
     "topic": "Many answers",
     "shows": "A superpose of superposes is one stream of alternatives, so collapse gathers every inner alternative in order.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1333,9 +1251,6 @@
     "title": "Several equations answer one call",
     "topic": "Many answers",
     "shows": "Three equations for (gen) make three alternatives, and foldall sums them into one value.",
-    "views": [
-      "graph"
-    ],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1354,9 +1269,6 @@
     "title": "Store one atom per alternative",
     "topic": "Many answers",
     "shows": "add-atom runs once for every alternative of a superposed row, and match reads each stored atom back.",
-    "views": [
-      "graph"
-    ],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1373,7 +1285,6 @@
     "title": "Union, intersection and subtraction of streams",
     "topic": "Many answers",
     "shows": "Combine nondeterministic answers while retaining the documented multiplicities.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1391,7 +1302,6 @@
     "title": "Bit operations",
     "topic": "Mathematics",
     "shows": "Combine, invert and shift integer bit patterns.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1412,7 +1322,6 @@
     "title": "Check inclusive integer bounds",
     "topic": "Mathematics",
     "shows": "Use two inclusive comparisons to check random integers, including a range with equal endpoints.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1430,7 +1339,6 @@
     "title": "Clamp a probability",
     "topic": "Mathematics",
     "shows": "Compose min and max to keep a probability between zero and one.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1446,7 +1354,6 @@
     "title": "Exponential and logarithm",
     "topic": "Mathematics",
     "shows": "Check a logarithm against the exponential that produced its operand.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1462,7 +1369,6 @@
     "title": "Real numbers and exceptional values",
     "topic": "Mathematics",
     "shows": "Draw rounding, trigonometry, NaN and infinity through the engine's math operations.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1490,7 +1396,6 @@
     "title": "Reproduce random draws",
     "topic": "Mathematics",
     "shows": "Use a fixed seed to make integer and floating-point draws repeat.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1508,7 +1413,6 @@
     "title": "Choose a module loading policy",
     "topic": "Modules",
     "shows": "Set the module loader to lazy compilation.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1524,7 +1428,6 @@
     "title": "Include a packaged module",
     "topic": "Modules",
     "shows": "Load the forms of a packaged module into the current space.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1540,7 +1443,6 @@
     "title": "References keep their defining home",
     "topic": "Modules",
     "shows": "Import a space's public equations while preserving the private helper they call.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1567,7 +1469,6 @@
     "title": "Select, rename and qualify names",
     "topic": "Modules",
     "shows": "Apply the corpus module-name maps directly and see each resulting name.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1583,7 +1484,6 @@
     "title": "Generate and count Peano numbers",
     "topic": "Recursion",
     "shows": "Expand a small successor relation and count the answers it produces.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1603,7 +1503,6 @@
     "title": "Bound a computation locally",
     "topic": "Reflection and time",
     "shows": "Sleep briefly, set an inference budget and scope a pragma to one expression.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1623,7 +1522,6 @@
     "title": "The clock and command-line boundary",
     "topic": "Reflection and time",
     "shows": "Check the clock, format fixed text and ask for an absent argument slot.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1642,7 +1540,6 @@
     "title": "Bound an answer stream",
     "topic": "Search and streams",
     "shows": "Take at most nine answers from a stream containing only two.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1658,7 +1555,6 @@
     "title": "Commit to the first match",
     "topic": "Search and streams",
     "shows": "Cut a relational query after its first answer and store that selected value.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1677,9 +1573,6 @@
     "title": "Fold a relational query",
     "topic": "Search and streams",
     "shows": "Add the values produced by matching two stored facts.",
-    "views": [
-      "blocks"
-    ],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1697,7 +1590,6 @@
     "title": "Count atoms in a space",
     "topic": "Spaces and matching",
     "shows": "Compare a library match count with the engine's space count.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1717,7 +1609,6 @@
     "title": "Spaces are values",
     "topic": "Spaces and matching",
     "shows": "Compute a space name, store an atom there and recognise a space handle.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1735,7 +1626,6 @@
     "title": "Store expressions or their values",
     "topic": "Spaces and matching",
     "shows": "Compare add-atoms with add-reducts and query what each space actually holds.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1755,7 +1645,6 @@
     "title": "Admission hooks before and after writes",
     "topic": "State and transactions",
     "shows": "Accept, transform or drop incoming atoms, then remove both hooks.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1786,7 +1675,6 @@
     "title": "Admission rules for a bounded space",
     "topic": "State and transactions",
     "shows": "Combine type requirements and capacity limits when deciding whether an atom can enter a space.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1817,7 +1705,6 @@
     "title": "Owned records through a transaction",
     "topic": "State and transactions",
     "shows": "Read an empty record, store its unevaluated value and replace it atomically.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1840,7 +1727,6 @@
     "title": "Subtract one occurrence",
     "topic": "State and transactions",
     "shows": "Attempt a single-occurrence removal inside a transaction.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1856,7 +1742,6 @@
     "title": "Assert answer bags and alpha equivalence",
     "topic": "Testing",
     "shows": "Compare results, renamed variables, subsets and assertions carrying failure messages.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1880,7 +1765,6 @@
     "title": "Branch on equal values",
     "topic": "Testing",
     "shows": "Choose between two text values with if-equal.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1896,7 +1780,6 @@
     "title": "Check answer agreement directly",
     "topic": "Testing",
     "shows": "Supply successful equality and inclusion verdicts to the assertion-reporting operations.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1913,7 +1796,6 @@
     "title": "Inspect a failed assertion",
     "topic": "Testing",
     "shows": "Catch a failed equality assertion and read the error it carries.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1929,7 +1811,6 @@
     "title": "Translator rules in both directions",
     "topic": "Translator rules",
     "shows": "Register forward and bidirectional translation rules, then remove one.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1951,7 +1832,6 @@
     "title": "Cast while holding the argument",
     "topic": "Types",
     "shows": "Contrast a value's type with the syntax supplied to the held cast operation.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1973,7 +1853,6 @@
     "title": "Install a typing rule",
     "topic": "Types",
     "shows": "Register and remove a rule that refuses an unknown payload type.",
-    "views": [],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",

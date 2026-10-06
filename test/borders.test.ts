@@ -37,7 +37,7 @@ import {
   type Point,
 } from "../src/shapes.js";
 import { substitutionLayers, type SubstitutionPlacement } from "../src/substitution.js";
-import { CATALOG } from "../src/workspace/catalog.js";
+import { CATALOG, README_GIFS } from "../src/workspace/catalog.js";
 import type { Run } from "../src/workspace/model.js";
 import { animationOf, frameAt, runOf } from "../src/workspace/run.js";
 import { real, unit } from "./arbitraries.js";
@@ -403,7 +403,7 @@ describe("every drawing of the catalog", () => {
           }
         }
       });
-      if (!lesson.views.includes("blocks")) return;
+      if (!README_GIFS.some(({ id, view }) => id === lesson.id && view === "blocks")) return;
       const settings = { ...DEFAULT_GRAPHER_SETTINGS, maxFrames: Math.max(DEFAULT_GRAPHER_SETTINGS.maxFrames, run.semantic.length) };
       animationOf(run, "blocks", settings).frames.forEach(({ svg }, index) => {
         // Only a drawing with a value in flight has an order to hold, and

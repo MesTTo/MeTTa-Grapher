@@ -12,6 +12,54 @@
     }
   },
   {
+    "id": "tour-search",
+    "sha256": "202e744aac077c2cd9fb6768f442fbf443261adf33b9a6a248150ace86d09975",
+    "graph": {
+      "width": 866,
+      "height": 433
+    },
+    "blocks": {
+      "width": 776,
+      "height": 488
+    }
+  },
+  {
+    "id": "tour-palindrome",
+    "sha256": "741b1a62ea449fd7281998c162e66e60499ef7dfcd05f11214762106d9cc0cae",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "tour-state",
+    "sha256": "426cf4efeb379e3f6890f39341a0bdbc8850d7615bd8a5fa2cfde895efe3b8f0",
+    "graph": {
+      "width": 720,
+      "height": 360
+    },
+    "blocks": {
+      "width": 720,
+      "height": 457
+    }
+  },
+  {
+    "id": "tour-other-space",
+    "sha256": "c3da19033d47b05adf0a57bec64be9e98d71d982fa8a73a2b570845b175c6908",
+    "graph": {
+      "width": 893,
+      "height": 447
+    },
+    "blocks": {
+      "width": 743,
+      "height": 470
+    }
+  },
+  {
     "id": "factorial",
     "sha256": "d1c930b473c3b7e5b18b2e7f9154bc78c67365ece84be25a7f9d9b16666f9d64",
     "graph": {

@@ -75,8 +75,8 @@ try {
   const { selected, missing } = coverOperations(required.filter((name) => !covered.has(name)), eligible.filter(({ retain }) => !retain));
   if (missing.length > 0) throw new Error(`Corpus has no candidates for: ${missing.join(", ")}`);
   const chosen = [...retained, ...selected].sort((a, b) => byCodePoint(a.topic, b.topic) || byCodePoint(a.title, b.title));
-  const entriesOf = (lessons) => lessons.map(({ id, title, topic, shows, views = [], origin, blocked }) =>
-    ({ id, title, topic, shows, views, origin, ...(blocked === undefined ? {} : { blocked }) }));
+  const entriesOf = (lessons) => lessons.map(({ id, title, topic, shows, origin, blocked }) =>
+    ({ id, title, topic, shows, origin, ...(blocked === undefined ? {} : { blocked }) }));
   const blocked = candidates.filter(({ blocked }) => blocked !== undefined);
   const entries = entriesOf(chosen);
   for (const [directory, lessons, metadata] of [

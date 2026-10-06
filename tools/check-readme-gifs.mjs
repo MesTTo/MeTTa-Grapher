@@ -1,7 +1,7 @@
 // Purpose: verify the README's animations against their manifest, the example sources and the
 //   README's own links, run as `npm run docs:check` and called by `test/readme-gifs.test.ts`.
 // Assumes: `docs/media/manifest.json` holds one record per example and view, and
-//   `examples/index.json` names every example with the views it is drawn in.
+//   `examples/readme.json` names every lesson and view the README draws.
 // Guarantees: `checkReadmeGifs` reports every problem it finds rather than the first, each line
 //   naming the file and the check it failed, and throws once with all of them; a GIF counts as
 //   moving once one composited frame differs from the first in its RGB, as the checker this
@@ -90,10 +90,10 @@ function backgroundOf(bytes) {
  */
 export async function checkReadmeGifs(root) {
   const { records } = JSON.parse(await readFile(join(root, "docs", "media", "manifest.json"), "utf8"));
-  const examples = JSON.parse(await readFile(join(root, "examples", "index.json"), "utf8"));
+  const readmeGifs = JSON.parse(await readFile(join(root, "examples", "readme.json"), "utf8"));
   const readme = await readFile(join(root, "README.md"), "utf8");
   const problems = [];
-  const wanted = new Set(examples.flatMap((example) => example.views.map((view) => `${example.id}/${view}`)));
+  const wanted = new Set(readmeGifs.map(({ id, view }) => `${id}/${view}`));
   const recorded = records.map((record) => `${record.example}/${record.view}`);
   for (const pair of wanted) {
     if (!recorded.includes(pair)) problems.push(`manifest.json: coverage: no record draws ${pair}`);

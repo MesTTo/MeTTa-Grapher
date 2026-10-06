@@ -18,6 +18,7 @@ import { REGION_STYLES } from "../src/color.js";
 import { open } from "../src/engine.js";
 import { frame } from "../src/reduce-model.js";
 import { parseProgramTops, programAnswerGroups } from "../src/serialize.js";
+import { README_GIFS } from "../src/workspace/catalog.js";
 import { OPENING } from "../src/workspace/examples.js";
 import { BAG_KINDS, FIELDS, REGIONS, TOUR, tourOf, universe, unshown, type Tour } from "./tour-kinds.js";
 
@@ -49,5 +50,5 @@ test("the tour answers what MeTTa answers for it natively, less its configuratio
 
 test("the tour is the first program the Examples workspace opens, and the README shows its kinds through shorter programs", () => {
   assert.deepEqual(OPENING[0], [TOUR.title, TOUR.source]);
-  assert.deepEqual(TOUR.views, []);
+  assert.ok(!README_GIFS.some(({ id }) => id === TOUR.id), "the README shows the tour's kinds through shorter programs");
 });

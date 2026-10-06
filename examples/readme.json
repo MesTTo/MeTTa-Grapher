@@ -1,0 +1,98 @@
+[
+  {
+    "id": "stdlib-lambda",
+    "view": "graph"
+  },
+  {
+    "id": "stdlib-foldallmatch",
+    "view": "blocks"
+  },
+  {
+    "id": "stdlib-casecomputed",
+    "view": "blocks"
+  },
+  {
+    "id": "stdlib-casenew",
+    "view": "graph"
+  },
+  {
+    "id": "stdlib-several-equations",
+    "view": "graph"
+  },
+  {
+    "id": "factorial",
+    "view": "graph"
+  },
+  {
+    "id": "factorial",
+    "view": "blocks"
+  },
+  {
+    "id": "pattern-equation",
+    "view": "graph"
+  },
+  {
+    "id": "join",
+    "view": "graph"
+  },
+  {
+    "id": "let-star",
+    "view": "blocks"
+  },
+  {
+    "id": "collapse",
+    "view": "graph"
+  },
+  {
+    "id": "two-spaces",
+    "view": "graph"
+  },
+  {
+    "id": "fold",
+    "view": "blocks"
+  },
+  {
+    "id": "runtime",
+    "view": "graph"
+  },
+  {
+    "id": "stdlib-walrus",
+    "view": "graph"
+  },
+  {
+    "id": "stdlib-if-decons-expr",
+    "view": "blocks"
+  },
+  {
+    "id": "stdlib-holfunctions",
+    "view": "blocks"
+  },
+  {
+    "id": "stdlib-evalc",
+    "view": "graph"
+  },
+  {
+    "id": "stdlib-once",
+    "view": "blocks"
+  },
+  {
+    "id": "stdlib-mettaset",
+    "view": "graph"
+  },
+  {
+    "id": "tour-search",
+    "view": "graph"
+  },
+  {
+    "id": "tour-palindrome",
+    "view": "blocks"
+  },
+  {
+    "id": "tour-state",
+    "view": "graph"
+  },
+  {
+    "id": "tour-other-space",
+    "view": "blocks"
+  }
+]

@@ -1679,6 +1679,70 @@
     ],
     "worst": 609804.4224000002
   },
+  "catalog/tour-other-space": {
+    "binding": {
+      "term": "area",
+      "turn": 0
+    },
+    "bound": 207759.2714549567,
+    "overRun": 1,
+    "ratio": 1.8770185189282738,
+    "turnRatio": 1.8770185189282738,
+    "turns": 19,
+    "union": [
+      511.44000000000017,
+      461.46
+    ],
+    "worst": 389968
+  },
+  "catalog/tour-palindrome": {
+    "binding": {
+      "term": "height",
+      "turn": 1
+    },
+    "bound": 281470.33600000007,
+    "overRun": 1,
+    "ratio": 1.0633412112031582,
+    "turnRatio": 1.0633412112031582,
+    "turns": 14,
+    "union": [
+      768.7126400000001,
+      348.12375999999995
+    ],
+    "worst": 299299.008
+  },
+  "catalog/tour-search": {
+    "binding": {
+      "term": "area",
+      "turn": 2
+    },
+    "bound": 291911.754759874,
+    "overRun": 1,
+    "ratio": 1.2970495152257753,
+    "turnRatio": 1.2970495152257753,
+    "turns": 22,
+    "union": [
+      931.6512,
+      447.28
+    ],
+    "worst": 378624
+  },
+  "catalog/tour-state": {
+    "binding": {
+      "term": "height",
+      "turn": 0
+    },
+    "bound": 139817.79955417805,
+    "overRun": 1,
+    "ratio": 1.2746431435943202,
+    "turnRatio": 1.2746431435943202,
+    "turns": 12,
+    "union": [
+      390.5600337909659,
+      196.77224944272257
+    ],
+    "worst": 178217.79955417805
+  },
   "catalog/two-spaces": {
     "binding": {
       "term": "area",
