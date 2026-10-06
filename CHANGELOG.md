@@ -7,6 +7,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The README opens on the GIFs, and shows the workspace's controls as
+  recordings of the workspace, which `npm run docs:ui` makes, in place of
+  paragraphs describing them; how to run it, the legend and how a drawing is
+  made come after.
+
 - The tour's source says only what it shows, beside the comments on its
   forms; the claims about it are its test's.
 

@@ -34,7 +34,8 @@
     "serve": "node tools/serve.mjs",
     "site": "npm run workspace && node tools/build-site.mjs",
     "docs:gifs": "npm run build --silent && node tools/readme-gifs.mjs",
-    "docs:check": "node tools/check-readme-gifs.mjs"
+    "docs:check": "node tools/check-readme-gifs.mjs",
+    "docs:ui": "npm run workspace --silent && node tools/readme-ui.mjs"
   },
   "dependencies": {
     "@resvg/resvg-js": "^2.6.2",

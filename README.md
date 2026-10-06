@@ -3,38 +3,7 @@
 > [!WARNING]
 > MeTTaGrapher is unfinished and has some bugs.
 
-Watch MeTTa evaluate. Follow a value into a rule, through its copies, and back into the expression that called it.
-
-TSMeTTa executes each program once. MeTTaGrapher records that run's evaluations,
-branches, bindings and effects, then builds both drawing lanes from the record.
-Drawing a step never evaluates it again. Equal answers remain separate alternatives,
-and a state keeps the handle the native run gave it.
-
-## Try it
-
-The workspace runs at [mestto.github.io/MeTTa-Grapher](https://mestto.github.io/MeTTa-Grapher/). To run it from a checkout:
-
-```sh
-npm ci
-npm run workspace
-npm run serve
-```
-
-Open [localhost:8733/workspace.html](http://localhost:8733/workspace.html). Node 22.18 or later is required. TSMeTTa and its WebAssembly runtime come with the install.
-
-The workspace dropdown opens on **Examples**. Choose **Empty workspace** for a blank sidebar and canvas, or use **+** beside the dropdown to create one. Switching keeps each workspace’s programs, layout and camera for this tab, and pauses its playback. Export source before closing or reloading the tab.
-
-The **?** button beside the GitHub icon opens the key, which draws every outline, line and mark as a drawing draws it and says what it means, and from there an interactive walkthrough. Follow the highlighted controls and try them as you go.
-
-Drag a graph by its root, or a space by its label. Moving a graph into another space updates the code and reruns its original call there. Moving it onto the open canvas sets it aside. **Play** eases moved graphs back into their layout.
-
-The sidebar's Share icon opens the export panel beside it. It saves the program's source, or exports a picture (PNG or SVG), a GIF or a video (MP4 or WebM) of the graph lane, the block lane or both. Sizes are 1× to 4× for a picture or GIF, 720p to 4K for a video, or any width. The background is the canvas colour or transparent. **Advanced** sets a video's encoding, frame rate, quality, speed and how long it holds the answer. The panel says what the file will be before it is made, and the browser remembers your choices.
-
-In the graph view a node's outline and typeface say what it is, and a dotted line leads to an argument its form takes as written rather than evaluating it first, such as an `if`'s two branches; the block view outlines such an argument dotted. Every drawing is set in GitHub Next's [Monaspace](https://github.com/githubnext/monaspace), bundled in [fonts/](fonts/LICENSE): what the engine computes and the forms that decide what it evaluates in Krypton, a variable in Radon italic and the form that binds it in Radon, a number, string or truth value in Xenon, a name the program writes equations for in Argon, and any other name in Neon, with every special form bold. A head the engine defines with a sign of its own is drawn as that sign: `|->` as λ, `implies` as ⇒, `forall` as ∀, `empty` as ∅ and `sqrt-math` as √, beside `*` as × and the other operators.
-
-![What each outline, typeface, line and mark in the two views means](docs/media/legend.svg)
-
-Each program below is short and shows one kind of animation, or a few that go together; scroll on for the next. The first eight open the Examples workspace after the tour, which opens first and shows every kind of step and mark the two views draw in one program. The rest come from the [standard-library catalog](examples/README.md) in the app’s chooser, grouped by topic and searchable by what each program shows. Selecting a program adds it to your workspace. The browser evaluates viewed programs in background workers, several at once, so evaluation leaves the controls responsive.
+Watch MeTTa evaluate. Follow a value into a rule, through its copies, and back into the expression that called it. **[Open the workspace](https://mestto.github.io/MeTTa-Grapher/)**
 
 <!-- examples:start -->
 
@@ -156,6 +125,63 @@ Add the values produced by matching two stored facts.
 
 <!-- examples:end -->
 
+## The workspace
+
+<!-- ui:start -->
+
+### Make a workspace and add an example
+
+![Make a workspace and add an example](docs/media/ui-workspace.gif)
+
+### Write your own program
+
+![Write your own program](docs/media/ui-write.gif)
+
+### Step through a run
+
+![Step through a run](docs/media/ui-step.gif)
+
+### Drag a graph into another space
+
+![Drag a graph into another space](docs/media/ui-move.gif)
+
+### Read the key, or take the walkthrough
+
+![Read the key, or take the walkthrough](docs/media/ui-key.gif)
+
+### Export a picture, a GIF or a video
+
+![Export a picture, a GIF or a video](docs/media/ui-share.gif)
+
+<!-- ui:end -->
+
+A workspace lasts as long as its tab, so **Share** a program's source to keep it.
+
+## Run it locally
+
+```sh
+npm ci
+npm run workspace
+npm run serve
+```
+
+Open [localhost:8733/workspace.html](http://localhost:8733/workspace.html). Node 22.18 or later is required. TSMeTTa and its WebAssembly runtime come with the install.
+
+## What the drawings mean
+
+![What each outline, typeface, line and mark in the two views means](docs/media/legend.svg)
+
+In the graph view a node's outline and typeface say what it is, and a dotted line leads to an argument its form takes as written rather than evaluating it first, such as an `if`'s two branches; the block view outlines such an argument dotted. Every drawing is set in GitHub Next's [Monaspace](https://github.com/githubnext/monaspace), bundled in [fonts/](fonts/LICENSE): what the engine computes and the forms that decide what it evaluates in Krypton, a variable in Radon italic and the form that binds it in Radon, a number, string or truth value in Xenon, a name the program writes equations for in Argon, and any other name in Neon, with every special form bold. A head the engine defines with a sign of its own is drawn as that sign: `|->` as λ, `implies` as ⇒, `forall` as ∀, `empty` as ∅ and `sqrt-math` as √, beside `*` as × and the other operators.
+
+## How it works
+
+TSMeTTa executes each program once. MeTTaGrapher records that run's evaluations,
+branches, bindings and effects, then builds both drawing lanes from the record.
+Drawing a step never evaluates it again. Equal answers remain separate alternatives,
+and a state keeps the handle the native run gave it.
+
+The first eight programs above open the Examples workspace after the tour, which opens first and shows every kind of step and mark the two views draw in one program. The rest come from the [standard-library catalog](examples/README.md) in the app’s chooser, grouped by topic and searchable by what each program shows. The browser evaluates viewed programs in background workers, several at once, so evaluation leaves the controls responsive.
+
 ## Use the library
 
 Render a program's reduction as a GIF from TypeScript or JavaScript:
@@ -212,6 +238,6 @@ The browser workspace records TSMeTTa's native execution. Its current runtime ca
 
 `npm run site` builds `dist/site` for static hosting. The [GitHub Pages workflow](.github/workflows/pages.yml) builds it on this machine under [act](https://nektos.github.io/act/) and publishes it to the `gh-pages` branch, which Pages serves at [mestto.github.io/MeTTa-Grapher](https://mestto.github.io/MeTTa-Grapher/). See [deployment](docs/deployment.md).
 
-`npm test` checks the TypeScript implementation. `npm run docs:gifs` evaluates the examples and regenerates every GIF above through the workspace renderers. [The export manifest](docs/media/manifest.json) records each source, computed answers, dimensions, frame count, and file hash.
+`npm test` checks the TypeScript implementation. `npm run docs:gifs` evaluates the examples and regenerates every example GIF above through the workspace renderers, and [the export manifest](docs/media/manifest.json) records each source, computed answers, dimensions, frame count, and file hash. `npm run docs:ui` records the workspace's own GIFs in Chrome, and [their manifest](docs/media/ui-manifest.json) records each.
 
 [MIT licence](LICENSE) · [Third-party notices](THIRD-PARTY-NOTICES.md)

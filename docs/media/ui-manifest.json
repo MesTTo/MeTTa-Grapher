@@ -1,0 +1,65 @@
+{
+  "generator": "npm run docs:ui",
+  "records": [
+    {
+      "file": "ui-workspace.gif",
+      "scene": "workspace",
+      "title": "Make a workspace and add an example",
+      "frames": 191,
+      "width": 960,
+      "height": 570,
+      "bytes": 1334731,
+      "sha256": "15abed9200b14aeea92501bc1f9db03c8d936f6477ae57a144c1053754489e8c"
+    },
+    {
+      "file": "ui-write.gif",
+      "scene": "write",
+      "title": "Write your own program",
+      "frames": 174,
+      "width": 960,
+      "height": 570,
+      "bytes": 1393790,
+      "sha256": "e3a2286d632e018d4d851308dada28d52d68aeb994dd22d22eaba95f81ddf10e"
+    },
+    {
+      "file": "ui-step.gif",
+      "scene": "step",
+      "title": "Step through a run",
+      "frames": 221,
+      "width": 960,
+      "height": 570,
+      "bytes": 1113485,
+      "sha256": "b8b2f1f3ec3820307e2ba845794f660b4e99d1e81051a897e338c15344bc2f35"
+    },
+    {
+      "file": "ui-move.gif",
+      "scene": "move",
+      "title": "Drag a graph into another space",
+      "frames": 136,
+      "width": 960,
+      "height": 570,
+      "bytes": 941902,
+      "sha256": "3aacaf3e6455995624cc34226d6ac51fb1eba32001a5bf3023a4385ce22ad3b9"
+    },
+    {
+      "file": "ui-key.gif",
+      "scene": "key",
+      "title": "Read the key, or take the walkthrough",
+      "frames": 203,
+      "width": 960,
+      "height": 570,
+      "bytes": 1045452,
+      "sha256": "79ce69258f263ee6aa780bfbeee8f6cb5bf9abaaa8b527c0dfe04fc05aaf2128"
+    },
+    {
+      "file": "ui-share.gif",
+      "scene": "share",
+      "title": "Export a picture, a GIF or a video",
+      "frames": 63,
+      "width": 960,
+      "height": 570,
+      "bytes": 527671,
+      "sha256": "f43202975d8ee2f863f9a435555dc623d3973013dc89e51b0964578af2d0bdc4"
+    }
+  ]
+}
