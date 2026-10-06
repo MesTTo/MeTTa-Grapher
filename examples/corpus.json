@@ -321,6 +321,7 @@
       "title": "Compute a branch table",
       "topic": "Branches",
       "shows": "Construct a case table and select the matching branch.",
+      "views": ["blocks"],
       "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
     },
     {
@@ -764,6 +765,7 @@
       "title": "Destructure a written expression",
       "topic": "Collections",
       "shows": "Read the head and tail of syntax without first evaluating that syntax.",
+      "views": ["blocks"],
       "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
     },
     {
@@ -802,6 +804,7 @@
       "title": "Templates for folds and filters",
       "topic": "Collections",
       "shows": "Bind a fresh accumulator and item at every fold step, then filter a sequence.",
+      "views": ["blocks"],
       "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values.",
       "retain": true
     },
@@ -830,6 +833,7 @@
       "title": "Fold a relational query",
       "topic": "Search and streams",
       "shows": "Add the values produced by matching two stored facts.",
+      "views": ["blocks"],
       "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values.",
       "retain": true
     },
@@ -933,6 +937,7 @@
       "title": "Name a guarded intermediate value",
       "topic": "Binding and evaluation",
       "shows": "Compute an integer half once and choose a result from its range.",
+      "views": ["graph"],
       "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
     },
     {
@@ -991,6 +996,7 @@
       "title": "Observe the current evaluation space",
       "topic": "Custom spaces",
       "shows": "Define different meanings in separate spaces and inspect the active context.",
+      "views": ["graph"],
       "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values."
     },
     {
@@ -1016,6 +1022,7 @@
       "title": "Apply a lambda across a list",
       "topic": "Collections",
       "shows": "Pass an explicit lambda to maplist and draw every returned value.",
+      "views": ["graph"],
       "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values.",
       "retain": true
     },
@@ -1451,6 +1458,7 @@
       "title": "Store one atom per alternative",
       "topic": "Many answers",
       "shows": "add-atom runs once for every alternative of a superposed row, and match reads each stored atom back.",
+      "views": ["graph"],
       "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values.",
       "retain": true
     },
@@ -1466,6 +1474,7 @@
       "title": "An empty alternative leaves no answer",
       "topic": "Many answers",
       "shows": "superpose offers two calls; the one that answers empty contributes nothing, so only the other's answer remains.",
+      "views": ["graph"],
       "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values.",
       "retain": true
     },
@@ -1482,6 +1491,7 @@
       "title": "Commit to the first match",
       "topic": "Many answers",
       "shows": "once keeps only the first answer of a nondeterministic match, so a single atom is written.",
+      "views": ["blocks"],
       "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values.",
       "retain": true
     },
@@ -1513,6 +1523,7 @@
       "title": "Several equations answer one call",
       "topic": "Many answers",
       "shows": "Three equations for (gen) make three alternatives, and foldall sums them into one value.",
+      "views": ["graph"],
       "adaptation": "Selected corpus questions and their definitions; test wrappers are removed to show the returned values.",
       "retain": true
     }

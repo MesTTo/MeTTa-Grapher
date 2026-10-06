@@ -4,11 +4,8 @@
     "opening": true,
     "title": "A tour of every animation",
     "topic": "Tour",
-    "views": [
-      "graph",
-      "blocks"
-    ],
-    "shows": "Every kind of step and mark in one program: a space write and a removal, a fork whose matches judge every stored edge at once, a pruned branch and a collapse, recursion over a rest pattern, a closure, a case that tries its rows, and a state."
+    "views": [],
+    "shows": "Every kind of step and mark in one program: a space write and a removal, a second space, &other, and a write into it, a fork whose matches judge every stored edge at once, a pruned branch and a collapse, recursion over a rest pattern, a closure, a case that tries its rows, and a state."
   },
   {
     "id": "factorial",
@@ -270,7 +267,9 @@
     "title": "Name a guarded intermediate value",
     "topic": "Binding and evaluation",
     "shows": "Compute an integer half once and choose a result from its range.",
-    "views": [],
+    "views": [
+      "graph"
+    ],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -426,7 +425,9 @@
     "title": "Compute a branch table",
     "topic": "Branches",
     "shows": "Construct a case table and select the matching branch.",
-    "views": [],
+    "views": [
+      "blocks"
+    ],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -444,7 +445,9 @@
     "title": "Apply a lambda across a list",
     "topic": "Collections",
     "shows": "Pass an explicit lambda to maplist and draw every returned value.",
-    "views": [],
+    "views": [
+      "graph"
+    ],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -534,7 +537,9 @@
     "title": "Destructure a written expression",
     "topic": "Collections",
     "shows": "Read the head and tail of syntax without first evaluating that syntax.",
-    "views": [],
+    "views": [
+      "blocks"
+    ],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -651,7 +656,9 @@
     "title": "Templates for folds and filters",
     "topic": "Collections",
     "shows": "Bind a fresh accumulator and item at every fold step, then filter a sequence.",
-    "views": [],
+    "views": [
+      "blocks"
+    ],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -752,7 +759,9 @@
     "title": "Observe the current evaluation space",
     "topic": "Custom spaces",
     "shows": "Define different meanings in separate spaces and inspect the active context.",
-    "views": [],
+    "views": [
+      "graph"
+    ],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1189,7 +1198,9 @@
     "title": "An empty alternative leaves no answer",
     "topic": "Many answers",
     "shows": "superpose offers two calls; the one that answers empty contributes nothing, so only the other's answer remains.",
-    "views": [],
+    "views": [
+      "graph"
+    ],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1263,7 +1274,9 @@
     "title": "Commit to the first match",
     "topic": "Many answers",
     "shows": "once keeps only the first answer of a nondeterministic match, so a single atom is written.",
-    "views": [],
+    "views": [
+      "blocks"
+    ],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1320,7 +1333,9 @@
     "title": "Several equations answer one call",
     "topic": "Many answers",
     "shows": "Three equations for (gen) make three alternatives, and foldall sums them into one value.",
-    "views": [],
+    "views": [
+      "graph"
+    ],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1339,7 +1354,9 @@
     "title": "Store one atom per alternative",
     "topic": "Many answers",
     "shows": "add-atom runs once for every alternative of a superposed row, and match reads each stored atom back.",
-    "views": [],
+    "views": [
+      "graph"
+    ],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",
@@ -1660,7 +1677,9 @@
     "title": "Fold a relational query",
     "topic": "Search and streams",
     "shows": "Add the values produced by matching two stored facts.",
-    "views": [],
+    "views": [
+      "blocks"
+    ],
     "origin": {
       "repository": "https://github.com/MesTTo/MeTTa-Examples",
       "commit": "1e42d9bba48d6585368f23ede7d4808a56fe1cce",

@@ -7,6 +7,15 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The README shows twenty GIFs of short programs, one kind of animation or a
+  few that go together after another as you scroll, in place of the tour's
+  two GIFs, which drew every kind in one long run. Eleven come from the
+  standard-library lessons, whose recipes in `examples/corpus.json` now carry
+  the views the README exports.
+
+- The tour makes a second space, `&other`, and carries the edge `&self` lets
+  go into it.
+
 - A program's block plan shares what each turn's blocks repeat with the turn
   before, as a run's graph frames do. See
   [a long run laid out as blocks](docs/journal/2026-10-01-a-long-run-laid-out-as-blocks.md).

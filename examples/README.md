@@ -6,8 +6,9 @@ one adds it to the workspace. The nine introductory programs open at startup,
 the tour first; the rest are loaded when you choose them.
 
 `index.json` supplies titles, topics and descriptions. Its `opening` flag chooses
-the initial workspace, and `views` chooses README GIF exports. An empty `views`
-array still offers both interactive views. The README stays a short demonstration.
+the initial workspace, and `views` chooses README GIF exports, which a corpus
+recipe's `views` in corpus.json carries into it. An empty `views` array still
+offers both interactive views.
 
 The coverage obligation is the fresh engine's **PUBLIC** catalog: registered
 builtins, prelude operations and translator forms loaded by TSMeTTa

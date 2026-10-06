@@ -47,7 +47,7 @@ test("the tour answers what MeTTa answers for it natively, less its configuratio
   } finally { native.dispose(); }
 });
 
-test("the tour is the first program the Examples workspace opens, drawn in both views", () => {
+test("the tour is the first program the Examples workspace opens, and the README shows its kinds through shorter programs", () => {
   assert.deepEqual(OPENING[0], [TOUR.title, TOUR.source]);
-  assert.deepEqual([...TOUR.views].sort(), ["blocks", "graph"]);
+  assert.deepEqual(TOUR.views, []);
 });

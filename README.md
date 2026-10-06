@@ -1,5 +1,8 @@
 # MeTTaGrapher
 
+> [!WARNING]
+> MeTTaGrapher is unfinished and has some bugs.
+
 Watch MeTTa evaluate. Follow a value into a rule, through its copies, and back into the expression that called it.
 
 TSMeTTa executes each program once. MeTTaGrapher records that run's evaluations,
@@ -29,7 +32,7 @@ In the graph view a node's outline and typeface say what it is, and a dotted lin
 
 ![What each outline, typeface, line and mark in the two views means](docs/media/legend.svg)
 
-The nine programs below open the Examples workspace. The first is a tour: one program that shows every kind of step and mark the two views draw for a program this engine runs. The app’s chooser also holds the [standard-library catalog](examples/README.md), grouped by topic and searchable by what each program shows. Selecting a program adds it to your workspace. The browser evaluates viewed programs in background workers, several at once, so evaluation leaves the controls responsive.
+Each program below is short and shows one kind of animation, or a few that go together; scroll on for the next. The first eight open the Examples workspace after the tour, which opens first and shows every kind of step and mark the two views draw in one program. The rest come from the [standard-library catalog](examples/README.md) in the app’s chooser, grouped by topic and searchable by what each program shows. Selecting a program adds it to your workspace. The browser evaluates viewed programs in background workers, several at once, so evaluation leaves the controls responsive.
 
 <!-- examples:start -->
 
