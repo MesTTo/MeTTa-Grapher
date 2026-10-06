@@ -8,8 +8,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - THIRD-PARTY-NOTICES.md credits only other people's work: PeTTa, whose MIT
-  notice stays with the examples taken from it, the icons and the fonts. The
-  entries for MesTTo's own MeTTa-Examples, MeTTa-LSP and MeTTaScript are gone,
+  notice stays with the examples and the engine taken from it, SWI-Prolog,
+  the icons, the packages the bundles carry and the fonts. The entries for
+  MesTTo's own MeTTa-Examples, MeTTa-LSP, MeTTaScript and TSMeTTa are gone,
   with the corpus's Apache licence copy, and the formatter files copied from
   MeTTa-LSP and MeTTaScript fall under the repository's MIT licence like every
   other file.

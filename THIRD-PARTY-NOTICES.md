@@ -6,6 +6,9 @@ Some programs in `examples/` derive from the MeTTa sources of
 came from and who wrote it, and [NOTICE](examples/MeTTa-Examples.NOTICE) carries
 PeTTa's MIT license.
 
+The engine and libraries the site's worker runs, under `_runtime/engine` and
+`_runtime/lib`, also carry NOTICE files that include PeTTa's MIT notice.
+
 # Octicons GitHub mark
 
 The GitHub mark in src/workspace/icons.ts is from primer/octicons,
@@ -148,17 +151,12 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 
 
-# TSMeTTa
+# SWI-Prolog
 
-workspace-worker.js bundles the browser build of TSMeTTa 0.0.1-alpha.2,
-https://github.com/MesTTo/TSMeTTa, Copyright 2026 MesTTo, licensed under the
-Apache License, Version 2.0. The engine and libraries it runs, under
-_runtime/engine and _runtime/lib, carry their own LICENSE (the Apache License
-2.0 text) and NOTICE files, which include PeTTa's MIT notice.
-
-_runtime/wasm/swipl-web.wasm and swipl-web.data are SWI-Prolog 10.1.14 compiled
-to WebAssembly, as TSMeTTa ships it. Its licence, as TSMeTTa gives it beside its
-own copy of the build (_host/LICENSE in the tsmetta package), follows.
+_runtime/wasm/swipl-web.wasm and swipl-web.data, which the site's worker loads,
+are SWI-Prolog 10.1.14 compiled to WebAssembly, as TSMeTTa 0.0.1-alpha.2 ships
+it. Its licence, as TSMeTTa gives it beside its own copy of the build
+(_host/LICENSE in the tsmetta package), follows.
 
 ## SWI-Prolog copyright status
 
