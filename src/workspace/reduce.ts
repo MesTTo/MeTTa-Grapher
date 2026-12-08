@@ -61,6 +61,7 @@ export function recordDocument(
           maxSteps: now.maxSteps,
           showPruned: now.showPruned,
           maxEvents: now.maxEvents,
+          stepOver: now.stepOver,
         };
       },
     })

@@ -148,6 +148,7 @@ export function validateReductionOptions(
   maxSteps: unknown,
   showPruned: unknown,
   maxEvents: unknown,
+  stepOver: unknown,
 ): asserts maxSteps is number {
   if (!Number.isInteger(maxSteps) || (maxSteps as number) < 1) {
     throw new RangeError(`maxSteps must be a positive integer, got ${String(maxSteps)}`);
@@ -157,6 +158,11 @@ export function validateReductionOptions(
   }
   if (!Number.isInteger(maxEvents) || (maxEvents as number) < 1) {
     throw new RangeError(`maxEvents must be a positive integer, got ${String(maxEvents)}`);
+  }
+  // A head is named by a symbol, and a symbol's text is never empty, so a name
+  // that is not a non-empty string names nothing a call can be drawn as.
+  if (!Array.isArray(stepOver) || stepOver.some((one) => typeof one !== "string" || one === "")) {
+    throw new TypeError(`stepOver must be a list of head names, got ${JSON.stringify(stepOver)}`);
   }
 }
 

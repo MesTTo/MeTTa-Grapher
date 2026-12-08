@@ -92,12 +92,12 @@ test("each form keeps the rows of explanation its budget allows, counts the rest
     const engine = await open();
     try {
       if (askedOf === "caller") {
-        return recordProgram(engine, engine.self, source, programTops(engine, source), () => ({ maxSteps: 1000, showPruned: false, maxEvents }));
+        return recordProgram(engine, engine.self, source, programTops(engine, source), () => ({ maxSteps: 1000, showPruned: false, maxEvents, stepOver: [] }));
       }
       const written = `!(add-atom &mettagrapher (= (setting evaluation max-events) ${maxEvents}))\n${source}`;
       return recordProgram(engine, engine.self, written, programTops(engine, written), () => {
         const now = settingsFromSpace(engine);
-        return { maxSteps: now.maxSteps, showPruned: now.showPruned, maxEvents: now.maxEvents };
+        return { maxSteps: now.maxSteps, showPruned: now.showPruned, maxEvents: now.maxEvents, stepOver: now.stepOver };
       });
     } finally { engine.dispose(); }
   };
@@ -155,7 +155,7 @@ test("a garbage collection at every sweep of unwound calls leaves each form's an
     installRecorder(engine);
     engine.engine.once(String.raw`\+ \+ wrap_predicate(grapher_record:unwound(Run), collection_test, Sweep, (garbage_collect, call(Sweep)))`);
     const recorded = recordProgram(engine, engine.self, BACKWARD_CHAINER_EASY, programTops(engine, BACKWARD_CHAINER_EASY),
-      () => ({ maxSteps: 1000, showPruned: false, maxEvents: 10_000 }));
+      () => ({ maxSteps: 1000, showPruned: false, maxEvents: 10_000, stepOver: [] }));
     assert.equal(recorded.failure, null);
     assert.deepEqual(recorded.forms.filter((form) => form.entry.group !== null).map((form) => form.answers.map(text)), expected);
   } finally { engine.dispose(); }

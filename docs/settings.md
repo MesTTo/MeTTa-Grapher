@@ -73,10 +73,37 @@ start and 1 at the end.
 | `evaluation max-steps` | a whole number from 1 to 10000: the explanatory frames a call is drawn in before its answer | `1000` |
 | `evaluation max-events` | a whole number from 1 to 10000000: the recorded events expanded into explanatory detail for one call | `10000` |
 | `evaluation show-pruned` | `True` or `False`: whether branches confirmed empty are drawn | `False` |
+| `evaluation step-over` | a list of head names, written as strings: `("foo" "bar")` | `()` |
 
 Drawing bounds leave the native run complete. When a bound cuts the explanation,
 the drawing reports it and retains the actual answers and final state. The former
 `evaluation max-inferences` setting is removed: analysis no longer evaluates MeTTa.
+
+`evaluation step-over` chooses which calls are stepped INTO. A call of a head it
+names is still drawn matching its equation and binding its variables, and then
+the answer the run reached replaces the call in that same step, with none of the
+body between:
+
+```metta
+(= (foo $x) (+ $x 1))
+(= (bar $x) (* (foo $x) 2))
+!(add-atom &mettagrapher (= (setting evaluation step-over) ("foo")))
+!(bar 42)
+```
+
+`(foo 42)` shows `(= (foo 42) (+ 42 1))` and then becomes `43`, so the drawing
+goes from `(* (foo 42) 2)` to `(* 43 2)`, where without the line it passed
+through `(* (+ 42 1) 2)`. A recursion is folded whole: every call the folded one
+made belongs to that one step, so stepping over a head answers a call at any
+depth in one step, and a call that answers nothing is drawn in full, since
+there is no answer to land in its place. The run itself is the same run either
+way: its answers, its effects and its final state do not change.
+
+The names are strings because a setting is evaluated, and a list of symbols would
+be evaluated too: `(foo bar)` calls `foo` and `bar`, and a head this setting
+names is one the program writes equations for, so it answers something else
+entirely. A call whose subtree wrote to a space, a state or a token is drawn in
+full whatever it names, so no effect leaves the picture.
 
 ## playback
 

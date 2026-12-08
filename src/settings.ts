@@ -80,6 +80,13 @@ export interface GrapherSettings {
   readonly maxSteps: number;
   readonly maxEvents: number;
   readonly showPruned: boolean;
+  /**
+   * The heads whose calls the drawing answers in one step, as a program writes
+   * them: the equation each fires still matches and shows what it bound, and
+   * its answer replaces the call in that same step, with nothing of the body
+   * between.
+   */
+  readonly stepOver: readonly string[];
   /** The smallest a node is drawn, and how far the stage may grow to reach it. */
   readonly minScale: number;
   readonly maxStageGrowth: number;
@@ -105,6 +112,7 @@ const DEFAULTS: GrapherSettings = {
   maxSteps: DEFAULT_MAX_STEPS,
   maxEvents: DEFAULT_MAX_EVENTS,
   showPruned: false,
+  stepOver: [],
   minScale: MIN_SCALE,
   maxStageGrowth: MAX_STAGE_GROWTH,
   holdMs: DEFAULT_HOLD_MS,
@@ -175,6 +183,9 @@ export function grapherSettings(fields: Partial<GrapherSettings> = {}): GrapherS
   wholeNumber("maxFrames", settings.maxFrames, MAX_FRAMES);
   wholeNumber("maxSteps", settings.maxSteps, MAX_STEPS);
   wholeNumber("maxEvents", settings.maxEvents, MAX_EVENTS);
+  if (!Array.isArray(settings.stepOver) || settings.stepOver.some((one) => typeof one !== "string" || one === "")) {
+    throw new TypeError(`stepOver must be a list of head names, got ${JSON.stringify(settings.stepOver)}`);
+  }
   for (const name of ["showPruned", "autoplay", "loop"] as const) {
     if (typeof settings[name] !== "boolean") {
       throw new TypeError(`${name} must be a boolean, got ${typeof settings[name]}`);
@@ -292,6 +303,47 @@ function readChoice(...choices: readonly string[]): (atom: Atom, path: string) =
   };
 }
 
+/**
+ * The heads one call of which is drawn in a single step: `("foo" "bar")` for
+ * two, `()` for none.
+ *
+ * A setting is evaluated, so a list of SYMBOLS would be evaluated too: `(foo
+ * bar)` calls `foo` and `bar`, and a head this setting names is one the program
+ * writes equations for, so it answers something else entirely. Strings are data
+ * and evaluate to themselves [measured 2026-10-06T12:00:00+11:00:
+ * ai-tmp/stepover/probe-setting2.mjs, `(foo)` answering `(partial setting
+ * (evaluation step-over))` and `(foo bar)` answering a `+` type error].
+ * A name is read as the drawing spells it, so a program names the head it
+ * wrote. A name written twice asks the same question twice and is taken once.
+ */
+function readHeads(atom: Atom, path: string): readonly string[] {
+  const names = headNames(atom);
+  if (names === null) {
+    throw new TypeError(`${path} must evaluate to a list of head names, written as strings, as in ("foo" "bar"), got ${text(atom)}`);
+  }
+  return names;
+}
+
+/**
+ * The head names a list atom names, each once and in the order written, or
+ * null where it holds anything that is not a name.
+ *
+ * A name is a symbol's text or a string's value. The one reader of both the
+ * setting and the line the workspace rewrites when a reader presses a call's
+ * head, so what a press writes is what the setting reads
+ * [source 2026-10-06T12:00:00+11:00: src/workspace/edit.ts `steppedOver`].
+ */
+export function headNames(atom: Atom): readonly string[] | null {
+  if (!(atom instanceof Expression)) return null;
+  const names: string[] = [];
+  for (const item of atom.items) {
+    const value = item instanceof Sym ? text(item) : item instanceof Grounded ? item.value : null;
+    if (typeof value !== "string" || value === "") return null;
+    if (!names.includes(value)) names.push(value);
+  }
+  return names;
+}
+
 /** A whole number, or the symbol `auto` for as many as it needs. */
 function readOptionalWholeNumber(atom: Atom, path: string): number | null {
   if (atom instanceof Sym && text(atom) === "auto") return null;
@@ -315,6 +367,7 @@ const SETTING_SPECS: ReadonlyMap<string, readonly [keyof GrapherSettings, Reader
   ["evaluation max-steps", ["maxSteps", readWholeNumber]],
   ["evaluation max-events", ["maxEvents", readWholeNumber]],
   ["evaluation show-pruned", ["showPruned", readBoolean]],
+  ["evaluation step-over", ["stepOver", readHeads]],
   ["playback autoplay", ["autoplay", readBoolean]],
   ["playback loop", ["loop", readBoolean]],
 ] as [string, [keyof GrapherSettings, Reader]][]);

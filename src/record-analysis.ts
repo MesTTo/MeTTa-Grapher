@@ -19,7 +19,7 @@ import { text } from "./engine.js";
 import { isLambda } from "./lambda.js";
 import { clash, ties } from "./match-witness.js";
 import { frame, pathState, type AtomPath, type CandidateVerdict, type PathState, type ReductionFrame, type StoredRef } from "./reduce-model.js";
-import { binderPlaces, boundValues, combinePaths, readable, replaceAt, rewriteStates, successor } from "./reduce-walk.js";
+import { binderPlaces, boundValues, combinePaths, headName, readable, replaceAt, rewriteStates, successor } from "./reduce-walk.js";
 import { withinBudget } from "./reduce-budget.js";
 import type { RecordedCall, RecordedCandidates, RecordedEnd, RecordedEvent, RecordedExit, RecordedGathered, RecordedObservation, RecordedSelection } from "./record-run.js";
 import type { Binding } from "./substitution.js";
@@ -33,6 +33,12 @@ interface Detail {
 export interface RecordAnalysisOptions {
   readonly maxSteps: number;
   readonly showPruned: boolean;
+  /**
+   * The heads whose calls are drawn in one step: the equation each fires still
+   * matches and shows what it bound, and its answer replaces the call in that
+   * same step, with nothing of the body between.
+   */
+  readonly stepOver: readonly string[];
   readonly closures: Closures;
 }
 
@@ -129,6 +135,8 @@ class Recording {
   readonly #candidates = new Map<number, RecordedCandidates>();
   readonly #taken = new Map<number, RecordedObservation[]>();
   readonly #paths = new Map<number, readonly PathState[]>();
+  readonly #children = new Map<number, RecordedCall[]>();
+  readonly #stepOver: ReadonlySet<string>;
   readonly #details = new WeakMap<PathState, readonly Detail[]>();
   readonly #moments = new WeakMap<PathState, number>();
   readonly #frameMoments = new WeakMap<ReductionFrame, number>();
@@ -140,6 +148,7 @@ class Recording {
   constructor(events: readonly RecordedEvent[], options: RecordAnalysisOptions) {
     this.#events = events;
     this.#options = options;
+    this.#stepOver = new Set(options.stepOver);
     options.closures.observe(events);
     this.#byId = new Map(events.map(event => [event.id, event]));
     let epoch = 0;
@@ -149,7 +158,14 @@ class Recording {
       this.#epochs.set(event.id, epoch);
       if (changes) epoch++;
       if (event.kind === "selected" && !this.#choices.has(event.parent)) this.#choices.set(event.parent, event.id);
-      if (event.kind === "call") this.#calls.set(event.id, event);
+      if (event.kind === "call") {
+        this.#calls.set(event.id, event);
+        if (event.parent >= 0) {
+          const siblings = this.#children.get(event.parent) ?? [];
+          siblings.push(event);
+          this.#children.set(event.parent, siblings);
+        }
+      }
       else if (event.kind === "failed" || event.kind === "exhausted") this.#ends.set(event.call, event);
       else if (event.kind === "exit") {
         const exits = this.#exits.get(event.call) ?? [];
@@ -390,6 +406,10 @@ class Recording {
     if (cached !== undefined && written === undefined) return cached;
     const call = this.#calls.get(end.call);
     if (call === undefined) throw new Error(`recorded end ${end.id} lost call ${end.call}`);
+    // What the reader asked to step over, answered once for the whole path: a
+    // call that ends on an answer, whose head is one of theirs and which wrote
+    // nothing on the way.
+    const answer = end.kind === "exit" && this.#stepsOver(call) ? this.#draw(end.value) : null;
     const states: PathState[] = [pathState(this.#draw(written ?? call.term), "query", `evaluate ${text(call.term)}`)];
     this.#moments.set(states[0]!, call.id);
     if (written !== undefined && text(states[0]!.atom) !== text(this.#draw(call.term))) {
@@ -440,7 +460,15 @@ class Recording {
         continue;
       }
       if (event.kind === "rule" || event.kind === "expansion") {
-        this.#rule(states, event);
+        this.#rule(states, event, answer ?? undefined);
+        if (answer !== null) {
+          // The equation fired and its answer stands in the call's place. The
+          // body ran, and everything the run did inside it belongs to the one
+          // step the reader asked for, so none of the rest of this history is
+          // drawn and no call inside it is drawn beside this one later.
+          this.#drawnNowhere(call);
+          break;
+        }
         body = event.kind === "rule";
         continue;
       }
@@ -556,7 +584,34 @@ class Recording {
     return states;
   }
 
-  #rule(states: PathState[], event: RecordedObservation): void {
+  /**
+   * Whether this call is the one the reader asked for in one step: a head they
+   * named, whose subtree wrote nothing into a space, a state or a token. A call
+   * that did write is drawn in full, so no effect leaves the picture.
+   */
+  #stepsOver(call: RecordedCall): boolean {
+    return this.#stepOver.size > 0 && !this.#effectful.has(call.id) &&
+      this.#stepOver.has(headName(this.#draw(call.term)) ?? "");
+  }
+
+  /**
+   * Mark every call inside this one as drawn: the step that replaced it with
+   * its answer stands for all of them, so the census finds none of them left
+   * over to draw beside it.
+   */
+  #drawnNowhere(call: RecordedCall): void {
+    for (const child of this.#children.get(call.id) ?? []) {
+      this.#used.add(child.id);
+      this.#drawnNowhere(child);
+    }
+  }
+
+  /**
+   * The equation this call fired, drawn as it bound its variables, and what it
+   * hands over: its body, or `over` -- the answer the run reached -- for a call
+   * the reader steps over, which draws none of that body.
+   */
+  #rule(states: PathState[], event: RecordedObservation, over?: Atom): void {
     if (!(event.template instanceof Expression) || !(event.term instanceof Expression)) return;
     // Bindings and their holes share this one displayed variable namespace.
     // Normalizing only the equation leaves _recorded18 unable to reach _0.
@@ -566,8 +621,8 @@ class Recording {
     const [, filledHead, filledBody] = bound.items;
     if (!(head instanceof Sym) || head.name !== "=" || lhs === undefined || rhs === undefined || filledHead === undefined || filledBody === undefined) return;
     const current = states.at(-1)!.atom;
-    const places = current instanceof Expression ? binderPlaces(current) : null;
-    if (current instanceof Expression && isLambda(current.items[0]!) && places !== null && filledHead instanceof Expression) {
+    const places = over === undefined && current instanceof Expression ? binderPlaces(current) : null;
+    if (current instanceof Expression && places !== null && isLambda(current.items[0]!) && filledHead instanceof Expression) {
       const row = places.rows[0]!;
       let bound: Atom = current;
       const captured = filledHead.items.length - current.items.length;
@@ -577,11 +632,13 @@ class Recording {
       return;
     }
     const start = states.length;
-    rewriteStates(states, current, successor(this.#draw(filledBody), {
+    rewriteStates(states, current, successor(over ?? this.#draw(filledBody), {
       instance, bound,
       bindings: boundValues(matchedSites(lhs, filledHead), true),
-      carried: boundValues(matchedSites(rhs, filledBody), false),
-      label: "reduce the bound equation to its body",
+      // A body nobody draws has nowhere for a value to stand in it: what the
+      // reader sees is the call itself answering, not the body receiving.
+      carried: over === undefined ? boundValues(matchedSites(rhs, filledBody), false) : [],
+      label: over === undefined ? "reduce the bound equation to its body" : "reduce the bound equation to its answer",
     }));
     if (states[start] !== undefined) states[start] = { ...states[start]!, fork: `rule:${event.id}` };
   }

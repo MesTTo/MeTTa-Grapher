@@ -16,7 +16,7 @@ export function recordedPaths(engine: MeTTa, space: Space, query: Atom): readonl
   const run = recordCall(engine, query, space);
   const answers = run.result.filter(row => row.status !== "empty").map(row => row.answer);
   return analyseRecord(query, answers, run.events, {
-    maxSteps: 1000, showPruned: false, closures: new Closures(),
+    maxSteps: 1000, showPruned: false, stepOver: [], closures: new Closures(),
   }).paths;
 }
 
