@@ -54,15 +54,16 @@ export const MAX_DIMENSION = 4096;
 /** The views a picture of a whole run is written in: either lane alone, or both side by side. */
 export const OUTPUT_VIEWS = ["blocks", "graph", "side-by-side"] as const;
 export type OutputView = (typeof OUTPUT_VIEWS)[number];
-const MAX_FRAMES = 360;
-const MAX_STEPS = 10_000;
-const MAX_EVENTS = 10_000_000;
-const MAX_MILLISECONDS = 60_000;
+/** The most frames an exported animation may have. */
+export const MAX_FRAMES = 360;
+export const MAX_STEPS = 10_000;
+export const MAX_EVENTS = 10_000_000;
+export const MAX_MILLISECONDS = 60_000;
 /**
  * Past this the image stops being one anyone can look at: the stage is already
  * allowed to be sixteen times the nominal one in each direction.
  */
-const MAX_GROWTH_LIMIT = 16;
+export const MAX_GROWTH_LIMIT = 16;
 
 /** What a picture of a program is drawn as, and how the run is evaluated. */
 export interface GrapherSettings {
