@@ -178,10 +178,12 @@ export function createEditing(ctx: Workbench) {
     // An edit stops the program, whatever answers it.
     ctx.transport.halt(id);
     const original = one.source, before = one.run, revision = ctx.activation;
+    const base = ctx.law;
     const step = drawingStep(one.run, one.cursor);
     try {
       const change = await ctx.bench.call("edit", { source: original, run: { semantic: before.semantic } }, step, node, said);
-      const { layout, diagnostics, fragments } = await ctx.bench.call("reduce", change.source, ctx.law);
+      const { layout, diagnostics, fragments, settings: resolved } =
+        await ctx.bench.call("reduce", change.source, base);
       if (ctx.cards.get(id) !== card || one.source !== original || one.run !== before || ctx.activation !== revision) return;
       if (change.whole) {
         one.source = change.source;
@@ -190,7 +192,7 @@ export function createEditing(ctx: Workbench) {
         one.cursor = one.run.count - 1;
       } else {
         const kept = one.run.semantic.slice(0, change.keep);
-        const combined = await ctx.bench.call("layout", [...kept, ...layout.semantic], ctx.law);
+        const combined = await ctx.bench.call("layout", [...kept, ...layout.semantic], base);
         if (ctx.cards.get(id) !== card || one.source !== original || one.run !== before || ctx.activation !== revision) return;
         one.run = restoreRun(combined);
         one.cursor = stepDrawing(one.run, change.keep);
@@ -198,6 +200,7 @@ export function createEditing(ctx: Workbench) {
       one.error = null;
       one.diagnostics = diagnostics;
       card.fragments = fragments;
+      card.resolved = { settings: resolved, base };
       ctx.drawing.paintFragments(card);
       card.shown = -1;
       card.drawn = "";

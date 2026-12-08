@@ -22,7 +22,7 @@ import { parseProgramTops } from "../serialize.js";
 import { edited } from "./edit.js";
 import { formatSource } from "./format/source.js";
 import type { SourceProgram } from "./model.js";
-import { reduceWorkspace } from "./reduce.js";
+import { reduceProgram } from "./reduce.js";
 import { layoutOf } from "./run.js";
 import { DEFAULT_GRAPHER_SETTINGS, type GrapherSettings } from "../settings.js";
 import { asides, takeGraph, putGraph, type Fragment } from "./transfer.js";
@@ -38,13 +38,19 @@ export async function recordedReduction(source: string, settings: GrapherSetting
     // construction from recording and layout without growing a history.
     performance.measure("mettagrapher.program.boot", { start: bootStart, end: performance.now() });
     let diagnostics: readonly string[] = [];
-    const semantic = reduceWorkspace(runtime, source, (messages) => { diagnostics = messages; });
+    const reduced = reduceProgram(runtime, source, (messages) => { diagnostics = messages; }, settings);
     const fragments = asides(source).map((fragment) => {
       const forms = parseProgramTops(runtime, fragment.atom);
       if (forms.length !== 1 || forms[0]!.bang) throw new RangeError("invalid set-aside atom");
       return { fragment, atom: forms[0]!.atom };
     });
-    return { layout: layoutOf(semantic, settings), diagnostics, fragments, ms: performance.now() - before };
+    return {
+      layout: layoutOf(reduced.frames, settings),
+      diagnostics,
+      fragments,
+      ms: performance.now() - before,
+      settings: reduced.settings,
+    };
   } finally { runtime.dispose(); }
 }
 

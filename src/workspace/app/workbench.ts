@@ -81,6 +81,12 @@ export interface Card {
   readonly nudges: Map<string, Nudge>;
   readonly spaces: Map<string, SpaceOffset>;
   readonly cells: Map<string, SpaceOffset>;
+  /**
+   * The settings the program's run resolved, and the base they were resolved
+   * over, so the settings panel can show what the program states for itself;
+   * null before it has run.
+   */
+  resolved: { readonly settings: GrapherSettings; readonly base: GrapherSettings } | null;
   returning: { elapsed: number; readonly automatic: boolean; readonly nudges: ReadonlyMap<string, Nudge>; readonly cells: ReadonlyMap<string, SpaceOffset> } | null;
   placed: Run | null;
   /**
@@ -102,6 +108,13 @@ export interface Workbench {
   readonly bench: Bench;
   /** The grapher's settings, which every drawing and reduction is made with. */
   readonly law: GrapherSettings;
+  /**
+   * How many times the settings have been applied.
+   *
+   * A reduction begun under one policy is dropped when this has moved by the
+   * time its answer arrives, and run again under the policy in force.
+   */
+  settingsRevision: number;
   /** The programs, the camera's pan and scale, and which program is selected. */
   readonly workspace: Workspace;
   /** Each program's card, by program id: its drawing, its row and what the reader did to it. */

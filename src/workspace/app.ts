@@ -103,6 +103,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   ctx.root = root;
   ctx.bench = bench;
   ctx.law = settings ?? DEFAULT_GRAPHER_SETTINGS;
+  ctx.settingsRevision = 0;
 
   ctx.workspace = { programs: [], pan: { x: 0, y: 0 }, scale: 1, selected: null };
   ctx.cards = new Map<string, Card>();
