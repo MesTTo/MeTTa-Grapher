@@ -17,6 +17,9 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { open, text } from "../src/engine.js";
+import type { TraceNode } from "../src/graph.js";
+import { cellsOf } from "../src/regions.js";
+import { steppedOver } from "../src/workspace/edit.js";
 import { analyseProgram, programReduction, type ProgramOptions } from "../src/program.js";
 import { recordProgram } from "../src/record-program.js";
 import { validateReductionOptions } from "../src/reduce-walk.js";
@@ -262,5 +265,88 @@ describe("the options a caller hands in", () => {
       assert.deepEqual(run.answers.map(text), ["42"]);
       assert.deepEqual(run.frames.map(frame => frame.kind), ["query", "rule", "substitute", "bind", "answer", "answer"]);
     } finally { engine.dispose(); }
+  });
+});
+
+describe("a press on a call's head", () => {
+  /** A program's frames and settings as the workspace draws it, in an engine of its own. */
+  async function reduced(source: string) {
+    const engine = await open();
+    try { return reduceProgram(engine, source); } finally { engine.dispose(); }
+  }
+
+  /** What a press does to `source`, and the frames the program it leaves is drawn in. */
+  async function press(source: string, step = 0, index = -1, path: readonly number[] = []) {
+    const before = await reduced(source);
+    const semantic = before.frames[step]!;
+    const asked = semantic.frontier.slice(0, semantic.frontier.length - semantic.matches.length);
+    const which = index < 0 ? semantic.frontier.indexOf(asked.at(-1)!) : index;
+    const cell = cellsOf(semantic)[which]!;
+    const node = { cell, slot: cell, at: path, text: "the node" } as unknown as TraceNode;
+    const engine = await open();
+    try {
+      const change = steppedOver(engine, { source, run: { semantic: before.frames } }, step, node);
+      return { change, after: await reduced(change.source) };
+    } finally { engine.dispose(); }
+  }
+  /** The line a program writes, holding this very list of names. */
+  const LINE = (list: string) => `!(add-atom &mettagrapher (= (setting evaluation step-over) ${list}))`;
+
+  test("writes the program's own line before its first call, and leaves the rest of the source alone", async () => {
+    const source = "; a worked example\n(= (foo $x) (+ $x 1))\n\n(= (bar $x) (* (foo $x) 2))\n!(bar 42)";
+    const { change } = await press(source);
+    assert.equal(change.head, "bar");
+    assert.deepEqual(change.over, ["bar"]);
+    assert.equal(change.stepping, true);
+    assert.equal(change.source, `; a worked example\n(= (foo $x) (+ $x 1))\n\n(= (bar $x) (* (foo $x) 2))\n${LINE(`("bar")`)}\n!(bar 42)`);
+  });
+
+  test("keeps the line a program already wrote where it wrote it, and adds the head to it", async () => {
+    const source = `${FOO_AND_BAR}${LINE(`("foo")`)}\n!(bar 42)`;
+    const { change } = await press(source);
+    assert.deepEqual(change.over, ["foo", "bar"]);
+    assert.equal(change.source, `${FOO_AND_BAR}${LINE(`("foo" "bar")`)}\n!(bar 42)`);
+  });
+
+  test("takes a head back out again, which is stepping into it once more", async () => {
+    const source = `${FOO_AND_BAR}${LINE(`("foo")`)}\n!(foo 41)`;
+    const { change, after } = await press(source);
+    assert.equal(change.head, "foo");
+    assert.equal(change.stepping, false);
+    assert.deepEqual(change.over, []);
+    assert.equal(change.source, `${FOO_AND_BAR}${LINE("()")}\n!(foo 41)`);
+    assert.ok(calls(after.frames).some(one => one.includes("(+ 41 1)")), "the body is drawn again");
+  });
+
+  test("reads the names a quoted list writes, so a press does not lose them", async () => {
+    // The frames of the same program without the line, since the line is a
+    // configuration write and is not drawn: what is under test is the line the
+    // press reads and rewrites.
+    const plain = `${FOO_AND_BAR}!(foo 41)`;
+    const written = `${FOO_AND_BAR}${LINE("(quote (bar baz))")}\n!(foo 41)`;
+    const before = await reduced(plain);
+    const engine = await open();
+    try {
+      const cell = cellsOf(before.frames[0]!)[before.frames[0]!.frontier.length - 1]!;
+      const node = { cell, slot: cell, at: [], text: "foo" } as unknown as TraceNode;
+      const change = steppedOver(engine, { source: written, run: { semantic: before.frames } }, 0, node);
+      assert.equal(change.head, "foo");
+      assert.deepEqual(change.over, ["bar", "baz", "foo"]);
+      assert.equal(change.source, `${FOO_AND_BAR}${LINE(`("bar" "baz" "foo")`)}\n!(foo 41)`);
+    } finally { engine.dispose(); }
+  });
+
+  test("leaves a program that draws the call in one step", async () => {
+    const { change, after } = await press(`${FOO_AND_BAR}!(bar 42)`);
+    assert.deepEqual(change.over, ["bar"]);
+    assert.ok(!calls(after.frames).some(one => one.includes("(* (foo 42) 2)")));
+    assert.ok(calls(after.frames).some(one => one.endsWith("86")));
+  });
+
+  test("refuses a node that is not the head of a call", async () => {
+    await assert.rejects(press(`${FOO_AND_BAR}!(bar 42)`, 0, -1, [1]), /a call is stepped over by its head/);
+    // The equation drawn beside a call is a node of the drawing too, and it is
+    // not a call to step over.
+    await assert.rejects(press(`${FOO_AND_BAR}!(bar 42)`, 1, 3, []), /part of the equation that matched/);
   });
 });

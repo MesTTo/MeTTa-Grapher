@@ -1,13 +1,15 @@
 /**
  * Purpose: what a press on the canvas does, from the press to its release or
  *   cancel: dragging a space, a graph or a set-aside fragment, panning the
- *   plane, or clicking a program's node open for editing; and the wheel's zoom.
+ *   plane, clicking a program's node open for editing, or Alt-clicking a call's
+ *   head to step over it; and the wheel's zoom.
  * Guarantees: only a graph root or space label of a program with a current run,
  *   or an aside root whose fragment its source still holds, moves what is
  *   drawn. Every other primary press on the canvas is on the plane: once it has
  *   travelled PICKED_UP screen pixels it pans by exactly the drag; released
  *   before that it is a click, which selects the program `pressedOn` names and
- *   opens the editor on the node under the release, pausing that program;
+ *   opens the editor on the node under the release, or steps over the call the
+ *   node heads under Alt, pausing that program;
  *   cancelled, it puts the plane back and is neither. Captured gestures pause
  *   their exact drawing and cannot overwrite a newer source revision [tested
  *   2026-09-27T06:50:15+10:00: node tools/workspace-page.mjs --check, which
@@ -31,6 +33,7 @@ import { isStateCell } from "../../regions.js";
 import { slotOf } from "../../cells.js";
 import { asides, type Aside } from "../transfer.js";
 import { type Drawn, nodeAt, pressedAmong } from "../edit.js";
+import type { TraceNode } from "../../graph.js";
 import { frameAt } from "../run.js";
 import type { SpaceOffset } from "../../space-placement.js";
 import { centred } from "../spring.js";
@@ -132,10 +135,10 @@ export function createInput(ctx: Workbench) {
   }
 
   /**
-   * Open the node of an editable graph under a point for editing, stopping its
+   * Do something to the node of an editable graph under a point, stopping its
    * program there. Nothing happens when no such node is under it.
    */
-  function editAt(id: string, clientX: number, clientY: number): void {
+  function nodeAtPress(id: string, clientX: number, clientY: number, act: (id: string, view: Drawn, node: TraceNode) => void): void {
     const card = ctx.programs.find(id);
     const one = card.program;
     const view = editable(one) && one.view === "graph" ? viewOf(id, card.node.getBoundingClientRect()) : null;
@@ -144,7 +147,21 @@ export function createInput(ctx: Workbench) {
     one.playing = false;
     card.returning = null;
     ctx.sidebar.paintEntry(id);
-    ctx.editing.openEditor(id, view, node);
+    act(id, view, node);
+  }
+
+  /** Open the node of an editable graph under a point for editing, stopping its program there. */
+  function editAt(id: string, clientX: number, clientY: number): void {
+    nodeAtPress(id, clientX, clientY, (which, view, node) => ctx.editing.openEditor(which, view, node));
+  }
+
+  /**
+   * Step over, or back into, the call whose head is under a point, which is
+   * what a press with Alt asks for: the program says which heads it steps over,
+   * and the drawing follows from what it says.
+   */
+  function stepOverAt(id: string, clientX: number, clientY: number): void {
+    nodeAtPress(id, clientX, clientY, (which, _view, node) => { void ctx.editing.stepOver(which, node); });
   }
 
   /**
@@ -234,7 +251,8 @@ export function createInput(ctx: Workbench) {
         // A click, read at the release: the program stops here, so the node is
         // the one in the drawing the editor opens over.
         ctx.sidebar.select(held.on);
-        editAt(held.on, event.clientX, event.clientY);
+        if (event.altKey) stepOverAt(held.on, event.clientX, event.clientY);
+        else editAt(held.on, event.clientX, event.clientY);
       }
       return;
     }
@@ -257,7 +275,8 @@ export function createInput(ctx: Workbench) {
       };
       if (cancelled) { restore(); return; }
       if (!held.moved) {
-        editAt(held.id, event.clientX, event.clientY);
+        if (event.altKey) stepOverAt(held.id, event.clientX, event.clientY);
+        else editAt(held.id, event.clientX, event.clientY);
         return;
       }
       // A state's value stays in its state, which holds nothing else to set

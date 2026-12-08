@@ -1,6 +1,6 @@
 /**
  * Purpose: point at a node of a drawing on screen, and change what the program
- *   says there.
+ *   says there -- what one atom is, or which calls the reader steps over.
  * Assumes: `model.editable` has said the program can be pointed at, and a
  *   `Drawn` pairs the drawing on screen, settled or part way through a step,
  *   with the settled state it is at or heading for [source
@@ -14,6 +14,13 @@
  *   with, at any scale, and on the nearest of several
  *   [tested 2026-09-27T06:50:15+10:00: test/workspace.test.ts "a node is
  *   found over its outline and not beside it, at any scale"].
+ *   `steppedOver` rewrites the program's own `(setting evaluation step-over)`
+ *   line, before its first call, and leaves every other byte of the source
+ *   where the reader wrote it, so a choice made by pressing a drawing is one
+ *   the program carries and Share keeps
+ *   [tested 2026-10-06T12:00:00+11:00: test/step-over.test.ts "writes the
+ *   program's own line before its first call, and leaves the rest of the
+ *   source alone"].
  * Fails when: the pointer is not over a node, which answers null; and when an
  *   edit does not parse, which is the caller's to report.
  * Decides: an edit is expressed as SOURCE and reduced again, rather than
@@ -21,13 +28,16 @@
  *   thing that knows what the program does after a change is the engine.
  */
 
-import type { Atom, MeTTa } from "tsmetta";
+import { Expression, Sym, type Atom, type MeTTa } from "tsmetta";
 import { text } from "../engine.js";
 import { DEFAULT_STAGE, type DrawnFrame } from "../frames.js";
 import type { TraceNode } from "../graph.js";
+import { functionNames } from "../graph-frames.js";
 import { replaceAt } from "../reduce-walk.js";
 import { parseProgramTops } from "../serialize.js";
+import { headNames } from "../settings.js";
 import { outlineHalves } from "../shapes.js";
+import { locatedForms } from "./transfer.js";
 import type { Nudge } from "./nudge.js";
 import type { SourceProgram, Run } from "./model.js";
 
@@ -415,4 +425,98 @@ function calls(
   const [offset, count] = semantic.focus ?? [0, terms.length];
   const first = offset + count - semantic.matches.length;
   return terms.slice(0, Math.max(0, first));
+}
+
+/** A program with one call's head added to, or taken out of, the heads it steps over. */
+export interface Stepped {
+  /** The program to reduce, as source. */
+  readonly source: string;
+  /** The head that was pressed, as the drawing spells it. */
+  readonly head: string;
+  /** Every head the program now steps over, in the order its own line names them. */
+  readonly over: readonly string[];
+  /** Whether that head is one of them, so a caller can say what the press did. */
+  readonly stepping: boolean;
+}
+
+/**
+ * The heads one `!(add-atom &mettagrapher (= (setting evaluation step-over)
+ * LIST))` names, or null for any other atom.
+ *
+ * The equation is read as the program wrote it, not as the engine evaluates it,
+ * because a press edits that line rather than asking what it answered: a line
+ * the reader cannot see changed would lose its choice the moment the program is
+ * shared. A list written `(quote (foo bar))` names the same heads, and keeps
+ * them when the press writes the line back as strings
+ * [source 2026-10-06T12:00:00+11:00: docs/settings.md, `evaluation step-over`].
+ */
+function stepOverLine(atom: Atom): readonly string[] | null {
+  if (!(atom instanceof Expression)) return null;
+  const [add, space, setting] = atom.items;
+  if (!(add instanceof Sym) || text(add) !== "add-atom") return null;
+  if (!(space instanceof Sym) || text(space) !== "&mettagrapher") return null;
+  if (!(setting instanceof Expression)) return null;
+  const [equals, path, value] = setting.items;
+  if (!(equals instanceof Sym) || text(equals) !== "=") return null;
+  if (!(path instanceof Expression) || text(path) !== "(setting evaluation step-over)") return null;
+  const quoted = value instanceof Expression && value.items.length === 2 &&
+    value.items[0] instanceof Sym && text(value.items[0]) === "quote" ? value.items[1] : value;
+  return quoted === undefined ? null : headNames(quoted);
+}
+
+/**
+ * The program with the head of the call `node` is the head of stepped over, or
+ * stepped into again.
+ *
+ * The choice lives in the program's own `(setting evaluation step-over)` line,
+ * because a drawing that only knew it would lose it when the program is
+ * shared, and a reader cannot see what a picture keeps to itself. The line
+ * stands before the program's first call, since a setting governs the calls
+ * after it and anywhere later would leave the calls before it stepped into.
+ *
+ * Fails when the node is not the head of a call -- of an equation drawn beside
+ * one, or of a value -- which is the caller's to report.
+ */
+export function steppedOver(engine: MeTTa, program: SourceProgram, step: number, node: TraceNode): Stepped {
+  const run = program.run;
+  if (run === null) throw new RangeError("this program has not run");
+  const semantic = run.semantic[step];
+  if (semantic === undefined) throw new RangeError(`this run has no step ${step}`);
+  const which = Math.max(0, cellIndex(semantic, node.cell ?? node.slot ?? ""));
+  const target = semantic.frontier[which];
+  if (target === undefined) throw new RangeError(`this state has no term ${which}`);
+  if (which >= calls(semantic, semantic.frontier).length) {
+    throw new RangeError("that node is part of the equation that matched, not of the call. A call is stepped over by its head");
+  }
+  const head = target instanceof Expression ? target.items[0] : undefined;
+  // A call is drawn as its head, at the root of its term, with its arguments
+  // under it: the node at [0] of anything else is a value's or an equation's
+  // own part, which is not a call to step over.
+  if (!(head instanceof Sym) || node.at?.length !== 0) {
+    throw new RangeError(`a call is stepped over by its head, and ${node.text} is not one`);
+  }
+  const name = text(head);
+  if (!functionNames(run.semantic).has(name)) {
+    throw new RangeError(`${name} is not a head the program writes equations for: its calls already answer in one step`);
+  }
+  const forms = locatedForms(engine, program.source);
+  const lines = forms.flatMap((form) => {
+    const names = form.bang ? stepOverLine(form.atom) : null;
+    return names === null ? [] : [{ form, names }];
+  });
+  const written = [...new Set(lines.flatMap((line) => line.names))];
+  const stepping = !written.includes(name);
+  const over = stepping ? [...written, name] : written.filter((one) => one !== name);
+  const line = `!(add-atom &mettagrapher (= (setting evaluation step-over) (${over.map((one) => JSON.stringify(one)).join(" ")})))`;
+  if (lines.length > 0) {
+    // A program that already writes the line keeps it where it wrote it; a
+    // second line would have been refused where it ran, which is the program's
+    // to fix rather than this press's to hide.
+    const first = lines[0]!.form;
+    return { source: `${program.source.slice(0, first.start)}${line}${program.source.slice(first.end)}`, head: name, over, stepping };
+  }
+  const at = forms.find((form) => form.bang)?.start ?? program.source.length;
+  const before = program.source.slice(0, at);
+  const separator = before === "" || before.endsWith("\n") ? "" : "\n";
+  return { source: `${before}${separator}${line}\n${program.source.slice(at)}`, head: name, over, stepping };
 }

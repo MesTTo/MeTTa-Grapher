@@ -181,6 +181,11 @@ An edge leaves &self, a second space gets a box of its own, named &other by the 
 
 A workspace lasts as long as its tab, so **Share** a program's source to keep it.
 
+Alt-click a call's head to step over it: its equation still fires, and its answer
+replaces the call in one step, where the body would have been drawn. The program
+says so in its own `(setting evaluation step-over)` line, so **Share** keeps it;
+[the settings](docs/settings.md) say how to write one by hand.
+
 ## Run it locally
 
 ```sh

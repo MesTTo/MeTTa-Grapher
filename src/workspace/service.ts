@@ -19,7 +19,7 @@ import { engineHeads, readerTokens, type ReaderClass } from "../analysis.js";
 import { learnHeads, learnTokens } from "../color.js";
 import type { TraceNode } from "../graph.js";
 import { parseProgramTops } from "../serialize.js";
-import { edited } from "./edit.js";
+import { edited, steppedOver } from "./edit.js";
 import { formatSource } from "./format/source.js";
 import type { SourceProgram } from "./model.js";
 import { reduceWorkspace } from "./reduce.js";
@@ -68,6 +68,7 @@ export function engineService(engine: MeTTa) {
       return recordedReduction(source, settings);
     },
     edit: (program: SourceProgram, step: number, node: TraceNode, said: string) => edited(engine, program, step, node, said),
+    stepOver: (program: SourceProgram, step: number, node: TraceNode) => steppedOver(engine, program, step, node),
     take: (program: SourceProgram, step: number, cell: string) => takeGraph(engine, program, step, cell),
     put: (source: string, fragment: Fragment, space: string, preferred?: number) => putGraph(engine, source, fragment, space, preferred),
   };

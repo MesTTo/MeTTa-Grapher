@@ -99,6 +99,10 @@ depth in one step, and a call that answers nothing is drawn in full, since
 there is no answer to land in its place. The run itself is the same run either
 way: its answers, its effects and its final state do not change.
 
+In the browser workspace, Alt-clicking a call's head steps over that head, and
+Alt-clicking it again steps back into it: the program's own line is written for
+you, so the choice is part of the program and Share keeps it.
+
 The names are strings because a setting is evaluated, and a list of symbols would
 be evaluated too: `(foo bar)` calls `foo` and `bar`, and a head this setting
 names is one the program writes equations for, so it answers something else
