@@ -24,3 +24,13 @@ test("elapsed playback preserves every frame duration, including full skipped cy
       assert.ok(Math.abs(skipped.held - next.held) < 1e-4);
     }), { seed: 924, numRuns: 200 });
 });
+
+test("playback stops on the last drawing when it does not loop", () => {
+  const run = { durations: [100, 200, 300], count: 3 };
+  assert.deepEqual(advancePlayback(run, 0, 0, 50, 1, false), { cursor: 0, held: 50, ended: false });
+  assert.deepEqual(advancePlayback(run, 0, 0, 250, 1, false), { cursor: 1, held: 150, ended: false });
+  assert.deepEqual(advancePlayback(run, 0, 0, 600, 1, false), { cursor: 2, held: 0, ended: true });
+  assert.deepEqual(advancePlayback(run, 0, 0, 5000, 1, false), { cursor: 2, held: 0, ended: true });
+  // The same run with looping on wraps onto its opening drawing.
+  assert.deepEqual(advancePlayback(run, 0, 0, 600, 1, true), { cursor: 0, held: 0, ended: false });
+});
