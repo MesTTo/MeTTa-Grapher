@@ -31,6 +31,17 @@ in `&mettagrapher`:
   playback and by `playerPayload`, the payload a player page is built from;
   autoplay is read by player pages alone, and `editor view` by nothing yet.
 
+## The workspace's own settings
+
+The gear beside Help opens every setting below as a form: the value in force,
+its default and bounds, one line saying what it does, and where it is read.
+Apply changes the canvas's own settings; it writes nothing into a program's
+source. Programs whose bounds or layout the change affects are recorded again,
+and the selected program's own evaluation bounds, where it states any, are
+listed under the note as overrides that take precedence for it. The list is
+`src/setting-catalog.ts`, which `test/setting-catalog.test.ts` holds to
+`SETTING_PATHS` and to the checks in `src/settings.ts`.
+
 ## output
 
 | Setting | Value | Default |
