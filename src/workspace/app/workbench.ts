@@ -7,9 +7,11 @@
  *   parts attach in the order their statements have to run [source
  *   2026-10-01T00:53:42+10:00: src/workspace/app.ts `start`].
  * Guarantees: each field a part sets is set by that part alone, which the field
- *   names; every other field is set by `start` alone and is `readonly` [tested
- *   2026-10-01T01:27:45+10:00: ai-tmp/ai-split-app.mjs, which resolves every
- *   write with the TypeScript checker and refuses a field two parts set].
+ *   names; `law` and `settingsRevision` are set by `start` and changed by
+ *   `createSettings`; every other field is set by `start` alone and is
+ *   `readonly` [tested 2026-10-01T01:27:45+10:00: ai-tmp/ai-split-app.mjs,
+ *   which resolves every write with the TypeScript checker and refuses a field
+ *   two parts set].
  */
 
 import type { Bench, Result } from "../service.js";
@@ -22,6 +24,7 @@ import type { Wobble } from "../spring.js";
 import type { Costs } from "../cost.js";
 import type { ExportPanel } from "../export-panel.js";
 import type { Gesture } from "./input.js";
+import type { Settings } from "./settings.js";
 import type { Shell } from "./shell.js";
 import type { Sidebar } from "./sidebar.js";
 import type { Programs } from "./programs.js";
@@ -106,13 +109,21 @@ export interface Workbench {
   readonly root: HTMLElement;
   /** What reduces, formats, reads and edits programs: the engine, in the page or behind a worker. */
   readonly bench: Bench;
-  /** The grapher's settings, which every drawing and reduction is made with. */
-  readonly law: GrapherSettings;
+  /**
+   * The grapher's settings, which every drawing and reduction is made with.
+   *
+   * start() sets it, and the settings panel replaces it when a reader applies
+   * a change; every reader asks for it at the moment it is used rather than
+   * keeping a copy of the policy.
+   */
+  law: GrapherSettings;
   /**
    * How many times the settings have been applied.
    *
    * A reduction begun under one policy is dropped when this has moved by the
    * time its answer arrives, and run again under the policy in force.
+   *
+   * Only `createSettings` sets it beyond start()'s zero.
    */
   settingsRevision: number;
   /** The programs, the camera's pan and scale, and which program is selected. */
@@ -192,6 +203,7 @@ export interface Workbench {
   gesture: Gesture | null;
   // The parts, each set by start() as it makes them, before any part attaches.
   readonly shell: Shell;
+  readonly settings: Settings;
   readonly sidebar: Sidebar;
   readonly programs: Programs;
   readonly drawing: Drawing;

@@ -34,6 +34,10 @@ const box = (x: number, y: number, width: number, height: number, rx = 2): Shape
 export const ICON_SHAPES = {
   "chevron-down": [path("m6 9 6 6 6-6")],
   "circle-question-mark": [circle(12, 12, 10), path("M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"), path("M12 17h.01")],
+  settings: [
+    path("M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"),
+    circle(12, 12, 3),
+  ],
   "share-2": [circle(18, 5, 3), circle(6, 12, 3), circle(18, 19, 3),
     path("M8.59 13.51 15.42 17.49"), path("M15.41 6.51 8.59 10.49")],
   // GitHub's mark, MIT licensed; the notice is in THIRD-PARTY-NOTICES.md.

@@ -1,8 +1,8 @@
 /**
  * Purpose: the workspace's shell: the page it builds into `root` (the top bar
- *   with the guide's button, the sidebar's frame with its head, list, hint and
- *   grip, and the canvas with the plane's grid, the world the cards sit in, the
- *   empty state and the notices), the export panel, the list's width and
+ *   with the guide's and settings' buttons, the sidebar's frame with its head,
+ *   list, hint and grip, and the canvas with the plane's grid, the world the
+ *   cards sit in, the empty state and the notices), the export panel, the list's width and
  *   shelving, the notices, the canvas's measured size, and the ways a program
  *   arrives from outside: a new program, an example chosen or a file opened.
  * Guarantees: the canvas's size (`room`) is measured when the shell is built,
@@ -329,12 +329,13 @@ export function createShell(ctx: Workbench) {
     ctx.root.append(element("header", { class: "ws-topbar" }, [
       element("h1", { class: "ws-brand" }, ["MeTTaGrapher"]),
       help,
+      ctx.settings.button(),
       element("a", { class: "ws-icon ws-github", href: "https://github.com/MesTTo/MeTTa-Grapher",
         target: "_blank", rel: "noopener noreferrer", "aria-label": "MeTTaGrapher on GitHub", title: "MeTTaGrapher on GitHub" }, [icon("github", 23)]),
     ]), shell);
 
     ctx.sharing = exportPanel({
-      settings: ctx.law,
+      settings: () => ctx.law,
       program: (id) => ctx.cards.get(id)?.program ?? null,
       run: (id) => {
         const card = ctx.cards.get(id);

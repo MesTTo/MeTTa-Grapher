@@ -54,6 +54,8 @@ import fc from "fast-check";
 import { Window } from "happy-dom";
 import type { MeTTa } from "tsmetta";
 import { open } from "../src/engine.js";
+import { SETTING_CATALOG } from "../src/setting-catalog.js";
+import { DEFAULT_GRAPHER_SETTINGS } from "../src/settings.js";
 import { start, type App, type Bench } from "../src/workspace/app.js";
 import { pack, unpack, type Packet } from "../src/workspace/codec.js";
 import { OPENING } from "../src/workspace/examples.js";
@@ -445,6 +447,102 @@ test("a workspace put away stops playing and measuring and gives up its frames, 
   assert.deepEqual([...page.observers].map((one) => [...one.targets]), [[canvasOf(page)]], "the canvas is not measured again");
   assert.deepEqual(camera(app), before, "the camera moved while the workspace was away");
   consistent(opened, "brought back");
+  await close(opened);
+});
+
+test("the settings dialog shows every setting, applies one, and lists a program's own bounds", async () => {
+  const opened = await session([[
+    "bounds",
+    "!(add-atom &mettagrapher (= (setting evaluation max-steps) 42))\n!(+ 1 2)",
+  ]]);
+  const { app, page } = opened;
+  await settle();
+  const settingsButton = labelled(page, "Settings");
+  assert.ok(settingsButton !== null, "the top bar has no Settings button");
+  click(settingsButton);
+  const dialog = page.root.querySelector<HTMLDialogElement>(".ws-settings");
+  assert.ok(dialog !== null && dialog.open, "the Settings dialog did not open");
+  assert.equal(
+    dialog.querySelectorAll(".ws-setting").length,
+    SETTING_CATALOG.length,
+    "the dialog does not show every setting",
+  );
+  assert.match(
+    dialog.querySelector(".ws-settings-own")?.textContent ?? "",
+    /evaluation max-steps = 42/,
+    "the program's own evaluation bound is not shown",
+  );
+  // One change, made the way a reader makes it, and applied.
+  const input = dialog.querySelector<HTMLInputElement>(
+    '.ws-setting[data-path="animation morph-ms"] input[type="number"]',
+  );
+  assert.ok(input !== null, "the dialog has no morph-ms control");
+  input.value = "900";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  const apply = [...dialog.querySelectorAll("button")].find((button) => button.textContent === "Apply");
+  assert.equal(apply?.disabled, false, "a valid change cannot be applied");
+  click(apply);
+  await settle();
+  assert.equal(dialog.open, false, "Apply did not close the dialog");
+  assert.equal(app.settings.morphMs, 900, "the applied value is not the workspace's");
+  assert.equal(app.settings.holdMs, DEFAULT_GRAPHER_SETTINGS.holdMs, "another setting changed too");
+  consistent(opened, "after applying a setting");
+  await close(opened);
+});
+
+test("the settings dialog refuses what the engine refuses, and cancelling changes nothing", async () => {
+  const opened = await session([["sum", "!(+ 1 2)"]]);
+  const { app, page } = opened;
+  await settle();
+  click(labelled(page, "Settings"));
+  const dialog = page.root.querySelector<HTMLDialogElement>(".ws-settings");
+  assert.ok(dialog !== null && dialog.open, "the Settings dialog did not open");
+  const input = dialog.querySelector<HTMLInputElement>(
+    '.ws-setting[data-path="output width"] input[type="number"]',
+  );
+  assert.ok(input !== null, "the dialog has no width control");
+  input.value = "9999";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  const apply = [...dialog.querySelectorAll("button")].find((button) => button.textContent === "Apply");
+  assert.equal(apply?.disabled, true, "a refused value can be applied");
+  assert.match(
+    dialog.querySelector(".ws-settings-error")?.textContent ?? "",
+    /width/,
+    "the refusal does not name the setting",
+  );
+  click([...dialog.querySelectorAll("button")].find((button) => button.textContent === "Cancel"));
+  assert.equal(dialog.open, false, "Cancel did not close the dialog");
+  assert.equal(app.settings.width, DEFAULT_GRAPHER_SETTINGS.width, "Cancel changed a setting");
+  await close(opened);
+});
+
+test("the playback loop setting is what continuous playback obeys", async () => {
+  const opened = await session([["sum", "!(+ 1 2)"]]);
+  const { app, page } = opened;
+  await settle();
+  const setLoop = (loop: boolean): void => {
+    click(labelled(page, "Settings"));
+    const dialog = page.root.querySelector<HTMLDialogElement>(".ws-settings");
+    assert.ok(dialog !== null && dialog.open, "the Settings dialog did not open");
+    const select = dialog.querySelector<HTMLSelectElement>(
+      '.ws-setting[data-path="playback loop"] select',
+    );
+    assert.ok(select !== null, "the dialog has no loop control");
+    select.value = String(loop);
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    click([...dialog.querySelectorAll("button")].find((button) => button.textContent === "Apply"));
+    assert.equal(app.settings.loop, loop, "the loop setting was not applied");
+  };
+  const one = app.workspace.programs[0]!;
+  setLoop(true);
+  click(openRow(page).querySelector(".ws-play"));
+  assert.equal(one.playing, true, "Play did not start");
+  app.step(1_000_000_000);
+  assert.equal(one.playing, true, "with looping on, playback stopped");
+  setLoop(false);
+  app.step(1_000_000_000);
+  assert.equal(one.playing, false, "with looping off, playback did not stop");
+  assert.equal(one.cursor, one.run!.count - 1, "playback did not stop on the last drawing");
   await close(opened);
 });
 
