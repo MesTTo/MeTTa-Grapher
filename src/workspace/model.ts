@@ -223,13 +223,26 @@ export function holdMs(program: Program, drawing: number): number {
 
 const playbackTimes = new WeakMap<Pick<Run, "durations" | "count">, readonly number[]>();
 
-/** Jump over elapsed cycles, then find the held frame by its cumulative time.
+/**
+ * Jump over elapsed cycles, then find the held frame by its cumulative time.
+ *
+ * `loop` is whether the run starts again at the end. When it does not, the
+ * last drawing is held for the rest of its duration and then `ended` says to
+ * stop the transport there, rather than wrapping onto the opening drawing.
  * Time: O(log F) per tick after O(F) preparation; space: O(F) per live run.
  * F is the frame count. Full elapsed time matters when a tab resumes or a
  * drawing returns to view. Seeking does no rendering or engine evaluation.
- * [tested 2026-09-27T03:05:04+10:00: test/playback-clock.test.ts]
+ * [tested 2026-12-08T11:00:00+00:00: test/playback-clock.test.ts "playback stops
+ * on the last drawing when it does not loop"]
  */
-export function advancePlayback(run: Pick<Run, "durations" | "count">, cursor: number, held: number, elapsed: number, speed: number): { cursor: number; held: number } {
+export function advancePlayback(
+  run: Pick<Run, "durations" | "count">,
+  cursor: number,
+  held: number,
+  elapsed: number,
+  speed: number,
+  loop = true,
+): { cursor: number; held: number; ended: boolean } {
   let times = playbackTimes.get(run);
   if (times === undefined) {
     const prefix = [0];
@@ -240,17 +253,23 @@ export function advancePlayback(run: Pick<Run, "durations" | "count">, cursor: n
   const rate = Math.max(.05, speed);
   const time = times[cursor]! + (held + Math.max(0, elapsed)) * rate;
   const total = times.at(-1)!;
+  if (total <= 0) {
+    return { cursor: loop ? 0 : Math.max(0, run.count - 1), held: 0, ended: !loop };
+  }
   // Four arithmetic operations can round a cycle boundary onto either side.
   const tolerance = Number.EPSILON * Math.max(total, time) * 4;
-  let phase = time % total;
-  if (total - phase <= tolerance) phase = 0;
+  if (!loop && total - time <= tolerance) {
+    return { cursor: Math.max(0, run.count - 1), held: 0, ended: true };
+  }
+  let phase = loop ? time % total : time;
+  if (loop && total - phase <= tolerance) phase = 0;
   let low = 0, high = run.count;
   while (low + 1 < high) {
     const mid = (low + high) >>> 1;
     if (times[mid]! <= phase + tolerance) low = mid;
     else high = mid;
   }
-  return { cursor: low, held: Math.max(0, phase - times[low]!) / rate };
+  return { cursor: low, held: Math.max(0, phase - times[low]!) / rate, ended: false };
 }
 
 /**

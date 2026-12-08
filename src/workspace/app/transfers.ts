@@ -165,13 +165,21 @@ export function createTransfers(ctx: Workbench) {
         inserted = await ctx.bench.call("put", targetSource!, taken.fragment, target.space);
         changed.set(destination!, inserted.source);
       }
+      const base = ctx.law;
       const prepared = await Promise.all([...changed].map(async ([owner, source]) => {
-        const result = await ctx.bench.call("reduce", source, ctx.law);
+        const result = await ctx.bench.call("reduce", source, base);
         const run = restoreRun(result.layout);
         // A card drawn as blocks takes its new run laid out as blocks, which
         // the worker makes, so the drop settles on drawn blocks (settleDrop).
-        if (owner.program.view === "blocks") await askBlocks(run, ctx.law, (semantic, paced) => ctx.bench.call("blocks", semantic, paced));
-        return { owner, source, run, diagnostics: result.diagnostics, fragments: result.fragments };
+        if (owner.program.view === "blocks") await askBlocks(run, base, (semantic, paced) => ctx.bench.call("blocks", semantic, paced));
+        return {
+          owner,
+          source,
+          run,
+          diagnostics: result.diagnostics,
+          fragments: result.fragments,
+          settings: result.settings,
+        };
       }));
       if (revision !== ctx.activation || ctx.cards.get(id) !== card || card.program.source !== original ||
           (destination !== null && (ctx.cards.get(destination.program.id) !== destination || destination.program.source !== targetSource))) {
@@ -182,6 +190,7 @@ export function createTransfers(ctx: Workbench) {
         const nudges = new Map(owner.nudges), cells = new Map(owner.cells);
         const returning = owner.returning;
         const fragments = owner.fragments;
+        const resolved = owner.resolved;
         rollbacks.push(() => {
           Object.assign(owner.program, program);
           owner.nudges.clear();
@@ -190,11 +199,12 @@ export function createTransfers(ctx: Workbench) {
           for (const [key, value] of cells) owner.cells.set(key, value);
           owner.returning = returning;
           owner.fragments = fragments;
+          owner.resolved = resolved;
           owner.placed = null;
           owner.drawn = "";
         });
       }
-      for (const { owner, source, run, diagnostics, fragments } of prepared) {
+      for (const { owner, source, run, diagnostics, fragments, settings: resolved } of prepared) {
         owner.program.source = source;
         owner.program.run = run;
         owner.program.cursor = 0;
@@ -203,6 +213,7 @@ export function createTransfers(ctx: Workbench) {
         owner.program.diagnostics = diagnostics;
         owner.program.stale = false;
         owner.fragments = fragments;
+        owner.resolved = { settings: resolved, base };
         owner.nudges.clear();
         owner.cells.clear();
         owner.returning = null;

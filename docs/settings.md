@@ -27,8 +27,20 @@ in `&mettagrapher`:
   evaluation, activation and substitution settings, and a `view` or `settings`
   the caller passes to `renderReductionGif` is laid over the program's own. The
   browser workspace reads the evaluation settings and draws with its own view,
-  size and pacing. The playback settings are read by `playerPayload`, the
-  payload a player page is built from, and `editor view` by nothing yet.
+  size and pacing. The playback loop is read by the workspace's own continuous
+  playback and by `playerPayload`, the payload a player page is built from;
+  autoplay is read by player pages alone, and `editor view` by nothing yet.
+
+## The workspace's own settings
+
+The gear beside Help opens every setting below as a form: the value in force,
+its default and bounds, one line saying what it does, and where it is read.
+Apply changes the canvas's own settings; it writes nothing into a program's
+source. Programs whose bounds or layout the change affects are recorded again,
+and the selected program's own evaluation bounds, where it states any, are
+listed under the note as overrides that take precedence for it. The list is
+`src/setting-catalog.ts`, which `test/setting-catalog.test.ts` holds to
+`SETTING_PATHS` and to the checks in `src/settings.ts`.
 
 ## output
 
@@ -83,7 +95,7 @@ the drawing reports it and retains the actual answers and final state. The forme
 | Setting | Value | Default |
 |---|---|---|
 | `playback autoplay` | `True` or `False`: whether a player starts on its own | `True` |
-| `playback loop` | `True` or `False`: whether a player starts again at the end | `False` |
+| `playback loop` | `True` or `False`: whether continuous playback starts again at the end, on the canvas and in a player, rather than stopping on the last drawing | `False` |
 
 ## activation
 

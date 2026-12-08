@@ -5,7 +5,23 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- The workspace's top bar has a Settings button beside Help. It opens every
+  setting a program may write, grouped by what it changes, with the value in
+  force, its default, the bounds it accepts, a one-line description and where
+  it is read. Apply changes the canvas's own policy and records again the
+  programs whose bounds or layout the change affects; nothing is written into
+  a program's source. The selected program's own evaluation bounds are listed
+  as overrides. The list is `src/setting-catalog.ts`, held to `SETTING_PATHS`
+  and to the parser's checks by `test/setting-catalog.test.ts`.
+
 ### Changed
+
+- `playback loop` now governs the workspace's continuous playback as well as a
+  player page. It was read only by `playerPayload`, so the canvas always
+  wrapped onto its opening drawing; the playback clock now stops on the last
+  drawing when Loop is off. Its default remains `False`.
 
 - The README's GIFs open on a lambda applied across a list, a fold over a
   relational query, a computed branch table, an empty alternative and several

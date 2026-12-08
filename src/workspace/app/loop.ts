@@ -116,9 +116,13 @@ export function createLoop(ctx: Workbench) {
         if (ctx.drawing.onScreenNow(card, ctx.room)) ctx.drawing.paintProgram(one.id);
       } else if (one.playing && one.run !== null) {
         if (card.stepping === null) {
-          const next = advancePlayback(one.run, one.cursor, card.held, elapsed, one.speed);
+          const next = advancePlayback(one.run, one.cursor, card.held, elapsed, one.speed, ctx.law.loop);
           one.cursor = next.cursor;
           card.held = next.held;
+          if (next.ended) {
+            one.playing = false;
+            ctx.sidebar.paintEntry(one.id);
+          }
         } else {
           const next = advanceStep(card.stepping, elapsed, one.speed, window.matchMedia("(prefers-reduced-motion: reduce)").matches);
           one.cursor = next.cursor;

@@ -9,8 +9,8 @@
  *   behind a request [source 2026-10-01T00:52:27+10:00: src/workspace/app.ts
  *   `start`, which takes the `Bench` and puts it on the context].
  * Guarantees: every part is made before any part attaches, and the parts attach
- *   in the order their statements have to run: shell, editing, camera, input,
- *   loop; the other parts have nothing to attach [source
+ *   in the order their statements have to run: shell, settings, editing,
+ *   camera, input, loop; the other parts have nothing to attach [source
  *   2026-10-01T00:53:42+10:00: src/workspace/app.ts `start`].
  * Fails when: a part calls another part while it is being made, in
  *   `create<Part>` itself rather than in its `attach` or later: the other part
@@ -28,6 +28,7 @@ import type { Nudge } from "./nudge.js";
 import { serialize } from "../markup.js";
 import { clearCosts, costs, type Costs } from "./cost.js";
 import { createShell } from "./app/shell.js";
+import { createSettings } from "./app/settings.js";
 import { createSidebar } from "./app/sidebar.js";
 import { createPrograms } from "./app/programs.js";
 import { createDrawing } from "./app/drawing.js";
@@ -47,6 +48,8 @@ export interface App {
   add(name: string, source: string): string;
   /** The workspace, for a test or an export to read. */
   readonly workspace: Workspace;
+  /** The policy every drawing and reduction in this workspace is made with. */
+  readonly settings: GrapherSettings;
   /**
    * Where the frame time is going, live.
    *
@@ -103,6 +106,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   ctx.root = root;
   ctx.bench = bench;
   ctx.law = settings ?? DEFAULT_GRAPHER_SETTINGS;
+  ctx.settingsRevision = 0;
 
   ctx.workspace = { programs: [], pan: { x: 0, y: 0 }, scale: 1, selected: null };
   ctx.cards = new Map<string, Card>();
@@ -115,6 +119,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   ctx.touched = false;
 
   ctx.shell = createShell(ctx);
+  ctx.settings = createSettings(ctx);
   ctx.sidebar = createSidebar(ctx);
   ctx.programs = createPrograms(ctx);
   ctx.drawing = createDrawing(ctx);
@@ -127,6 +132,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
   ctx.loop = createLoop(ctx);
 
   ctx.shell.attach();
+  ctx.settings.attach();
   ctx.editing.attach();
   ctx.camera.attach();
   ctx.input.attach();
@@ -136,6 +142,7 @@ export function start(root: HTMLElement, bench: Bench, settings?: GrapherSetting
     setActive: ctx.loop.setActive,
     add: ctx.programs.add,
     workspace: ctx.workspace,
+    get settings() { return ctx.law; },
     costs: ctx.spent,
     clearCosts: () => clearCosts(ctx.spent),
     step: ctx.loop.advance,

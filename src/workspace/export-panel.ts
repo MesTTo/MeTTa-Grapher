@@ -94,7 +94,8 @@ export const EXPORT_PANEL = "ws-export";
 
 /** What the panel needs of the workspace it sits in. */
 export interface ExportHost {
-  readonly settings: GrapherSettings;
+  /** The workspace's settings, asked for when an export is planned or drawn. */
+  settings(): GrapherSettings;
   /** The program a card holds, or null once it is gone. */
   program(id: string): Program | null;
   /** The run as the card draws it, or null before it has one. */
@@ -214,7 +215,8 @@ interface Planned {
 }
 
 export function exportPanel(host: ExportHost): ExportPanel {
-  const law = host.settings;
+  /** The policy in force, asked for each time an export is planned or drawn. */
+  const law = (): GrapherSettings => host.settings();
   const kept = preference("export", decodeChoices, DEFAULT_CHOICES, pageStorage(), (message) => host.notice(message, "error"));
   let chosen: ExportChoices = kept.read();
   /** The card the panel is open for. */
@@ -391,9 +393,9 @@ export function exportPanel(host: ExportHost): ExportPanel {
     return was;
   }
 
-  /** The run's paces at the chosen speed, and its hold at that speed. */
-  function paced(run: Run, choices: ExportChoices): { readonly paces: Pace[]; readonly holdMs: number } {
-    return { paces: atSpeed(run.paces, choices.speed), holdMs: law.holdMs / choices.speed };
+  /** The run's paces at the chosen speed, and its hold at that speed, under the policy given. */
+  function paced(run: Run, choices: ExportChoices, settings: GrapherSettings): { readonly paces: Pace[]; readonly holdMs: number } {
+    return { paces: atSpeed(run.paces, choices.speed), holdMs: settings.holdMs / choices.speed };
   }
 
   /** What the export would be, from the choices as they are now. */
@@ -403,16 +405,16 @@ export function exportPanel(host: ExportHost): ExportPanel {
     const kind = chosen.kind;
     const size = chosen.sizes[kind];
     const background = chosen.backdrop === "transparent" ? TRANSPARENT : CANVAS_BG;
-    const drawing = exportSize(run, lane, law);
+    const drawing = exportSize(run, lane, law());
     const output = outputSize(kind, drawing, size);
     if (kind === "gif") {
-      const { frames, durationMs } = animationTiming(run, law);
+      const { frames, durationMs } = animationTiming(run, law());
       return { kind, view: lane, drawing, output, frames, durationMs, extension: "gif", background };
     }
     if (kind === "picture") {
       return { kind, view: lane, drawing, output, frames: 1, durationMs: 0, extension: chosen.pictureType, background };
     }
-    const { paces, holdMs } = paced(run, chosen);
+    const { paces, holdMs } = paced(run, chosen, law());
     const { durationMs, frames } = videoLength(paces, holdMs, chosen.endHold * 1000, chosen.fps);
     return { kind, view: lane, drawing, output, frames, durationMs, extension: containerOf(chosen.encoding).extension, background };
   }
@@ -560,7 +562,7 @@ export function exportPanel(host: ExportHost): ExportPanel {
       delete preview.dataset["drawn"];
     } else if (preview.dataset["drawn"] !== drawn) {
       preview.dataset["drawn"] = drawn;
-      draw(preview, exportDrawing(run, program.cursor, lane, law, {
+      draw(preview, exportDrawing(run, program.cursor, lane, law(), {
         ...host.plate(id),
         background: plan?.background ?? CANVAS_BG,
         idPrefix: `${EXPORT_PANEL}-preview-`,
@@ -616,7 +618,8 @@ export function exportPanel(host: ExportHost): ExportPanel {
     const run = host.run(id);
     const plan = planned(id);
     if (program === null || run === null || plan === null) return;
-    const svg = exportDrawing(run, program.cursor, plan.view, law, { ...host.plate(id), background: plan.background });
+    const settings = host.settings();
+    const svg = exportDrawing(run, program.cursor, plan.view, settings, { ...host.plate(id), background: plan.background });
     try {
       // Handed a promise, the item keeps the press's permission to write while the picture is drawn.
       await navigator.clipboard.write([new ClipboardItem({ "image/png": pictureOf(svg, plan.drawing, plan.output, plan.background) })]);
@@ -632,8 +635,9 @@ export function exportPanel(host: ExportHost): ExportPanel {
     const run = host.run(id);
     const plan = planned(id);
     if (program === null || run === null || plan === null || jobs.has(id)) return;
-    // Everything the export needs, fixed now: choices made while it runs are for the next one.
+    // Everything the export needs, fixed now: choices and settings made while it runs are for the next one.
     const choices = chosen;
+    const settings = host.settings();
     const plate: Plate = { ...host.plate(id), background: plan.background };
     const file = fileName(program.name, plan.extension);
     const job: ExportJob = { file, done: 0, total: plan.frames, started: performance.now(), stop: new AbortController() };
@@ -648,24 +652,24 @@ export function exportPanel(host: ExportHost): ExportPanel {
     try {
       let blob: Blob;
       if (plan.kind === "picture") {
-        const svg = exportDrawing(run, program.cursor, plan.view, law, plate);
+        const svg = exportDrawing(run, program.cursor, plan.view, settings, plate);
         blob = choices.pictureType === "svg"
           ? await vectorOf(svg, plan.drawing, plan.output)
           : await pictureOf(svg, plan.drawing, plan.output, plan.background);
         heard(1, 1);
       } else if (plan.kind === "gif") {
-        const animation = scaledAnimation(animationOf(run, plan.view, law, plate), plan.output.width / plan.drawing.width);
+        const animation = scaledAnimation(animationOf(run, plan.view, settings, plate), plan.output.width / plan.drawing.width);
         if (!canvasHolds(animation)) {
           throw new RangeError(`this browser cannot draw a ${animation.width} × ${animation.height} frame; choose a smaller size`);
         }
         blob = await gifOf(animation, heard, job.stop.signal);
       } else {
-        const { paces, holdMs } = paced(run, choices);
+        const { paces, holdMs } = paced(run, choices, settings);
         const frames = (function* drawn(): Generator<string> {
           let index = 0;
           for (const sample of videoSamples(paces, holdMs, choices.endHold * 1000, choices.fps)) {
             // Each frame names its ids apart, since a batch of frames shares one document.
-            yield exportFrame(run, sample, plan.view, law, { ...plate, idPrefix: `${plate.idPrefix ?? ""}v${index}-` });
+            yield exportFrame(run, sample, plan.view, settings, { ...plate, idPrefix: `${plate.idPrefix ?? ""}v${index}-` });
             index += 1;
           }
         })();

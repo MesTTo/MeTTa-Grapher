@@ -179,7 +179,7 @@ export interface SubstitutionMotion {
  * Where one motion field has to lie: between `least` and `most`, each end
  * included unless it is open, and a whole number where `whole` says so.
  */
-interface MotionRange {
+export interface MotionRange {
   readonly least: number;
   readonly most: number;
   readonly openLeast: boolean;
@@ -199,10 +199,11 @@ const START: MotionRange = { least: 0, most: 1, openLeast: false, openMost: true
 const SHARE: MotionRange = { least: 0, most: 1, openLeast: true, openMost: false };
 
 /**
- * Every motion field's range. Keyed by the fields themselves, so a field added
- * to `SubstitutionMotion` without a range does not compile.
+ * Every motion field's range, exported so the settings panel states the same
+ * bounds the checks do. Keyed by the fields themselves, so a field added to
+ * `SubstitutionMotion` without a range does not compile.
  */
-const MOTION_RANGES: { readonly [Field in keyof SubstitutionMotion]: MotionRange } = {
+export const SUBSTITUTION_MOTION_RANGES: { readonly [Field in keyof SubstitutionMotion]: MotionRange } = {
   curveDistanceRatio: NON_NEGATIVE,
   curveMinBend: NON_NEGATIVE,
   curveMaxBend: POSITIVE,
@@ -247,7 +248,7 @@ function asked(range: MotionRange): string {
  * so no drawing is made of a division by nothing.
  */
 export function substitutionMotion(motion: SubstitutionMotion): SubstitutionMotion {
-  for (const [field, range] of Object.entries(MOTION_RANGES) as [keyof SubstitutionMotion, MotionRange][]) {
+  for (const [field, range] of Object.entries(SUBSTITUTION_MOTION_RANGES) as [keyof SubstitutionMotion, MotionRange][]) {
     const value = motion[field];
     const inside =
       typeof value === "number" &&

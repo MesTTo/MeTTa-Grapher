@@ -122,6 +122,7 @@ export function createSource(ctx: Workbench) {
         one.source = typed;
         one.stale = true;
         ctx.programs.find(id).edited = true;
+        ctx.programs.find(id).resolved = null;
         ctx.transport.halt(id);
       }
       let formatted = typed;
@@ -132,6 +133,7 @@ export function createSource(ctx: Workbench) {
         one.source = formatted;
         one.stale = true;
         ctx.programs.find(id).edited = true;
+        ctx.programs.find(id).resolved = null;
         // The field showing this program now, which a repaint may have made anew.
         const shown = ctx.cards.get(id)?.entry.querySelector<HTMLTextAreaElement>(".ws-source") ?? null;
         if (shown !== null && shown.value === typed) {

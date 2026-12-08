@@ -122,6 +122,7 @@ export function createPrograms(ctx: Workbench) {
       nudges: new Map(),
       spaces: new Map(),
       cells: new Map(),
+      resolved: null,
       returning: null,
       placed: null,
       edited: false,
@@ -263,12 +264,24 @@ export function createPrograms(ctx: Workbench) {
     const card = find(id);
     const one = card.program;
     const source = one.source;
+    // The policy this recording is made under. If a reader applies another
+    // while it runs, its answer describes a picture the canvas no longer
+    // asks for, so it is dropped and the program is queued again.
+    const base = ctx.law;
+    const revision = ctx.settingsRevision;
     try {
-      const { layout, diagnostics, fragments, ms } = await ctx.bench.call("reduce", source, ctx.law);
+      const { layout, diagnostics, fragments, ms, settings: resolved } =
+        await ctx.bench.call("reduce", source, base);
       ctx.spent.reduced.count++; ctx.spent.reduced.ms += ms;
       if (ctx.cards.get(id) !== card || one.source !== source) return;
+      if (ctx.settingsRevision !== revision) {
+        one.stale = true;
+        ensureRun(id);
+        return;
+      }
       one.diagnostics = diagnostics;
       card.fragments = fragments;
+      card.resolved = { settings: resolved, base };
       one.run = restoreRun(layout);
       card.nudges.clear();
       card.cells.clear();
@@ -289,7 +302,13 @@ export function createPrograms(ctx: Workbench) {
       ctx.drawing.paintFragments(card);
     } catch (error) {
       if (ctx.cards.get(id) !== card || one.source !== source) return;
+      if (ctx.settingsRevision !== revision) {
+        one.stale = true;
+        ensureRun(id);
+        return;
+      }
       one.run = null;
+      card.resolved = null;
       one.error = (error as Error).message;
       ctx.shell.notice(`${one.name}: ${one.error}`, "error");
     }
