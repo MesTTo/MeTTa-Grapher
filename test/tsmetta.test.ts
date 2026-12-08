@@ -79,7 +79,7 @@ test("native failure prunes while exhausting a successful invocation does not", 
         assert.equal(run.events.some(event => event.kind === "failed"), failed);
         assert.ok(run.events.some(event => event.kind === "exhausted"));
         for (const showPruned of [false, true]) {
-          const drawn = analyseRecord(query, answers, run.events, { maxSteps: 10000, showPruned, closures: new Closures() });
+          const drawn = analyseRecord(query, answers, run.events, { maxSteps: 10000, showPruned, stepOver: [], closures: new Closures() });
           assert.deepEqual(drawn.missing, []);
           assert.equal(drawn.frames.some(one => one.kind === "prune"), failed && showPruned);
         }

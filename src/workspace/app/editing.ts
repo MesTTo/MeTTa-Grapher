@@ -2,7 +2,9 @@
  * Purpose: the node editor: a node of an editable graph opened in place, in the
  *   node's own outline, colour and face, recoloured as it is typed by what the
  *   engine reads it as, and committed as a new source at the opening state or
- *   as the run carried on from the state it was opened at.
+ *   as the run carried on from the state it was opened at; and the press that
+ *   steps over a call's head, or steps back into it, which writes the
+ *   program's own `(setting evaluation step-over)` line and records it again.
  * Guarantees: the node editor opens on the atom's own text in the node's face
  *   [tested 2026-09-28T02:10:00+10:00: node tools/workspace-page.mjs --check,
  *   tools/workspace-typography.mjs].
@@ -211,6 +213,50 @@ export function createEditing(ctx: Workbench) {
   }
 
   /**
+   * Step over the call whose head was pressed, or step into it again.
+   *
+   * The program says which heads it steps over, so this writes its own
+   * `(setting evaluation step-over)` line and records the program again: what a
+   * call draws is decided as the record is read, and nothing on the page can
+   * fold a step the run has already been drawn from.
+   *
+   * The drawing stays at the step it was at, so the press is seen where it
+   * happened rather than at the end of the run.
+   */
+  async function stepOver(id: string, node: TraceNode): Promise<void> {
+    const card = ctx.programs.find(id);
+    const one = card.program;
+    closeEditor();
+    if (one.run === null) return;
+    ctx.transport.halt(id);
+    const original = one.source, before = one.run, revision = ctx.activation;
+    const step = drawingStep(before, one.cursor);
+    try {
+      const change = await ctx.bench.call("stepOver", { source: original, run: { semantic: before.semantic } }, step, node);
+      const { layout, diagnostics, fragments } = await ctx.bench.call("reduce", change.source, ctx.law);
+      if (ctx.cards.get(id) !== card || one.source !== original || one.run !== before || ctx.activation !== revision) return;
+      one.source = change.source;
+      one.run = restoreRun(layout);
+      one.cursor = stepDrawing(one.run, Math.min(step, one.run.semantic.length - 1));
+      one.error = null;
+      one.diagnostics = diagnostics;
+      card.fragments = fragments;
+      ctx.drawing.paintFragments(card);
+      card.shown = -1;
+      card.drawn = "";
+      ctx.shell.notice(change.stepping
+        ? `${change.head} is stepped over, so its call answers in one step`
+        : `${change.head} is stepped into again, so its equation body is drawn`, "word");
+    } catch (error) {
+      if (ctx.cards.get(id) !== card || one.source !== original || one.run !== before || ctx.activation !== revision) return;
+      one.error = (error as Error).message;
+      ctx.shell.notice(`${one.name}: ${one.error}`, "error");
+    }
+    ctx.sidebar.paintEntry(id);
+    ctx.drawing.paintProgram(id);
+  }
+
+  /**
    * The part's share of putting the workspace together: start() runs it once every part is made, in the order
    * the parts attach, which is the order their statements must run in.
    */
@@ -222,7 +268,7 @@ export function createEditing(ctx: Workbench) {
     }, { capture: true });
   }
 
-  return { closeEditor, openEditor, attach };
+  return { closeEditor, openEditor, stepOver, attach };
 }
 
 /** What the editing part offers the others. */

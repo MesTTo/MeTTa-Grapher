@@ -78,6 +78,7 @@ export function optionsOf(engine: MeTTa, each: ProgramCase): ProgramOptions {
               maxSteps: resolved.maxSteps,
               showPruned: resolved.showPruned,
               maxEvents: resolved.maxEvents,
+              stepOver: resolved.stepOver,
             };
           },
         }),

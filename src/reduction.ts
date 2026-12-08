@@ -33,6 +33,12 @@ export interface ReductionOptions {
   readonly maxSteps?: number;
   readonly showPruned?: boolean;
   readonly maxEvents?: number;
+  /**
+   * The heads whose calls are drawn in one step: the equation each fires still
+   * matches and shows what it bound, and its answer replaces the call in that
+   * same step, with nothing of the body between.
+   */
+  readonly stepOver?: readonly string[];
   readonly closures?: Closures;
 }
 
@@ -75,7 +81,8 @@ export function reductionTrace(engine: MeTTa, query: Atom, options: ReductionOpt
   const maxSteps = options.maxSteps ?? DEFAULT_MAX_STEPS;
   const maxEvents = options.maxEvents ?? DEFAULT_MAX_EVENTS;
   const showPruned = options.showPruned ?? false;
-  validateReductionOptions(maxSteps, showPruned, maxEvents);
+  const stepOver = options.stepOver ?? [];
+  validateReductionOptions(maxSteps, showPruned, maxEvents, stepOver);
   const holding = recordedHolding(engine, space, query);
   let events: readonly RecordedEvent[];
   let answers: readonly Atom[];
@@ -102,7 +109,8 @@ export function reductionFromRecord(
   const maxSteps = options.maxSteps ?? DEFAULT_MAX_STEPS;
   const maxEvents = options.maxEvents ?? DEFAULT_MAX_EVENTS;
   const showPruned = options.showPruned ?? false;
-  validateReductionOptions(maxSteps, showPruned, maxEvents);
+  const stepOver = options.stepOver ?? [];
+  validateReductionOptions(maxSteps, showPruned, maxEvents, stepOver);
   const closures = options.closures ?? new Closures();
   closures.observe(events);
   // The rows a budget left out count as recorded, so the bound reads the same
@@ -110,7 +118,7 @@ export function reductionFromRecord(
   let elided = 0;
   for (const event of events) if (event.kind === "elided") elided += event.count;
   const count = events.filter(event => event.kind !== "closure" && event.kind !== "spelling" && event.kind !== "elided").length + elided;
-  const analysed = count <= maxEvents && elided === 0 ? analyseRecord(query, answers, events, { maxSteps, showPruned, closures }) : {
+  const analysed = count <= maxEvents && elided === 0 ? analyseRecord(query, answers, events, { maxSteps, showPruned, stepOver, closures }) : {
     frames: [frame([closures.drawn(query)], "query", `evaluate ${text(query)}`), frame(answers.map(answer => closures.drawn(answer)), "answer", `${answers.length} recorded answers`)],
     moments: [events[0]?.id ?? -1, events.at(-1)?.id ?? -1],
     // A record kept under a smaller budget than this analysis reads cannot

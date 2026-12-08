@@ -25,7 +25,7 @@ async function analyse(query: string, definitions = "", prepare?: (engine: MeTTa
     // The native engine is gone before analysis, so even a hidden analysis
     // query cannot pass this test by restoring what it changed afterwards.
     engine.dispose();
-    const drawn = analyseRecord(term, answers, run.events, { maxSteps: 1000, showPruned: true, closures: new Closures() });
+    const drawn = analyseRecord(term, answers, run.events, { maxSteps: 1000, showPruned: true, stepOver: [], closures: new Closures() });
     assert.deepEqual(drawn.missing, []);
     return { ...drawn, answers, events: run.events };
   } finally { engine.dispose(); }

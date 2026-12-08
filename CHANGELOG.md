@@ -157,6 +157,19 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- A call can be stepped OVER rather than into: `(setting evaluation step-over)`
+  names the heads whose calls answer in one step, their equations still
+  matching and showing what they bound. In a program that steps over `foo`,
+  `(foo 42)` becomes `43` where the drawing used to pass through `(+ 42 1)`.
+  The run is the same run either way: its answers, its effects and its final
+  state do not change, a recursion is folded whole because its calls were
+  inside the call that was folded, and a call whose subtree wrote to a space, a
+  state or a token -- or that answers nothing -- is drawn in full. In the
+  workspace, Alt-clicking a call's head writes the line for you, before the
+  program's first call, and Alt-clicking it again steps back in. See
+  [the settings](docs/settings.md) and
+  [stepping over a call](docs/journal/2026-10-06-stepping-over-a-call.md).
+
 - The Examples workspace opens on a tour: `examples/tour.metta`, one program
   that shows every kind of step and mark both views draw for a program this
   engine runs; only hyperpose's parallel branches, which the engine refuses,

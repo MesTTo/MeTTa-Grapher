@@ -280,7 +280,7 @@ function collectedLabel(collected: readonly Collected[]): string {
   return `${count} answer${count === 1 ? "" : "s"}${parallel}: ${joined}`;
 }
 
-/** The three controls for explaining a completed call. */
+/** The controls for explaining a completed call. */
 export interface ProgramBounds {
   /** Explanatory frames before the authoritative final answer. */
   readonly maxSteps: number;
@@ -288,6 +288,8 @@ export interface ProgramBounds {
   readonly showPruned: boolean;
   /** Maximum recorded events expanded into explanatory detail. */
   readonly maxEvents: number;
+  /** The heads whose calls are drawn in one step, their equations still firing. */
+  readonly stepOver: readonly string[];
 }
 
 /** What a program walk accepts beside the source. */
@@ -302,6 +304,12 @@ export interface ProgramOptions {
   readonly maxSteps?: number;
   readonly showPruned?: boolean;
   readonly maxEvents?: number;
+  /**
+   * The heads whose calls are drawn in one step: the equation each fires still
+   * matches and shows what it bound, and its answer replaces the call in that
+   * same step, with nothing of the body between.
+   */
+  readonly stepOver?: readonly string[];
   /**
    * The bounds, captured before each call, replacing the values above.
    *
@@ -444,6 +452,7 @@ export function analyseProgram(recorded: RecordedProgram, options: Omit<ProgramO
     ...(options.maxSteps === undefined ? {} : { maxSteps: options.maxSteps }),
     ...(options.showPruned === undefined ? {} : { showPruned: options.showPruned }),
     ...(options.maxEvents === undefined ? {} : { maxEvents: options.maxEvents }),
+    ...(options.stepOver === undefined ? {} : { stepOver: options.stepOver }),
   };
 
   // Each state or space the program has named, by its handle, the first token
